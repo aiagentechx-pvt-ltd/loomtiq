@@ -23,6 +23,7 @@ Docker Compose can also build the app: `docker compose up -d --wait iam`. Inside
 
 Issuer: `${IAM_BASE_URL}/api/auth`. Discovery: `{issuer}/.well-known/openid-configuration`.
 
+The web client id (`IAM_WEB_CLIENT_ID`) and the product name on the sign-in page (`IAM_DISPLAY_NAME`) are required settings. Local defaults in `.env.example` are `loomtiq-web` and `loomtiq`. Optional `IAM_SIGN_IN_BRAND` is JSON for the brand panel (tag line, headline, steps, chips); unset shows the product name only. Industry, country and ERP words belong in that setting, never in this package. The client is public (PKCE S256, no secret). Scopes: `openid offline_access`. There is no `email` scope: Better Auth's email is a placeholder and never leaves IAM. Send `resource` = `IAM_API_AUDIENCE` on authorize and token so the access token is a JWT. `tenant_id` is the organisation id. Tokens do not carry application permissions.
 
 Development only: `IAM_SEED_LOGIN_ID` (an employee code), `IAM_SEED_PASSWORD`, `IAM_SEED_ORG_SLUG`, and optional `IAM_SEED_ORG_NAME` and `IAM_SEED_HOSTS` (default `localhost,127.0.0.1`) create one customer, its host names, and one login. The seeded password is a normal one, not a temporary password. Changing it does not update a user that already exists. There is no provisioning API.
 

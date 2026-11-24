@@ -1,6 +1,8 @@
 import { PASSWORD_POLICY } from './password-policy.js';
 
 /**
+ * The page people reach from "Sign in" in any app this IAM serves. Plain HTML, CSS and a small
+ * script because IAM does not import `@loomtiq/ui`. Layout follows the approved AUTH-01 design:
  *
  * States: first visit, returning (remembered person, password only), wrong code or password, access
  * not active, timed out and signed in elsewhere (`?reason=timed-out|elsewhere`), signing in, and the
@@ -11,6 +13,8 @@ export type Notice = { when: string; what: string };
 export type SignInPageOptions = {
   /** Product name on the brand line and page title. From `IAM_DISPLAY_NAME`. */
   product: string;
+  /** Brand-panel copy from `IAM_SIGN_IN_BRAND`, or null / omitted for the product name only. */
+  brand?: SignInBrand | null;
   /** Notices from the support desk, newest first. None hides the board. */
   notices?: readonly Notice[];
   /** Footer items, left to right. */
@@ -49,6 +53,8 @@ const baseText = {
   show: 'Show',
   hide: 'Hide',
   notYou: 'Not you?',
+  keepSignedIn: 'Keep me signed in',
+  capsLock: 'Caps Lock is on',
   submit: 'Sign in',
   submitting: 'Signing in',
   enter: 'Enter',
@@ -111,10 +117,43 @@ const spinner = `<svg class="spin" width="18" height="18" viewBox="0 0 24 24" fi
       line-height: 20px;
     }
     a { color: var(--lq-color-primary); }
+    [hidden] { display: none !important; }
+
+    .shell {
+      container-type: inline-size;
+      container-name: signin;
+      display: flex;
+      min-height: 100vh;
+      width: 100%;
+    }
+    .form-panel {
+      flex: 1 1 42%;
+      display: flex;
+      flex-direction: column;
       min-width: 0;
       background: var(--lq-color-surface);
       color: var(--lq-color-text-secondary);
     }
+    .form-panel main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 48px 56px 32px;
+      max-width: 480px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    h1 {
+      margin: 0;
+      font-size: 28px;
+      line-height: 36px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--lq-color-text-base);
+    }
+    .intro { margin: 8px 0 0; }
+    form { display: flex; flex-direction: column; gap: 12px; margin: 28px 0 0; }
 
     .banner { display: flex; gap: 12px; padding: 16px; border-radius: 8px; color: var(--lq-color-text-base); border: 1px solid; }
     .banner.error { background: var(--lq-color-error-soft); border-color: var(--lq-color-error-border); }
@@ -125,6 +164,7 @@ const spinner = `<svg class="spin" width="18" height="18" viewBox="0 0 24 24" fi
     .banner-text { display: flex; flex-direction: column; gap: 4px; }
     .banner-text strong { font-weight: 600; }
 
+    .person { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--lq-page-line); border-radius: 8px; }
     .avatar { flex: none; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 9999px; background: var(--lq-color-marker); color: var(--lq-color-text-base); font-size: 13px; font-weight: 600; }
     .who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
     .who strong { font-weight: 600; color: var(--lq-color-text-base); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -135,7 +175,10 @@ const spinner = `<svg class="spin" width="18" height="18" viewBox="0 0 24 24" fi
       display: flex;
       align-items: center;
       gap: 8px;
+      min-height: 48px;
+      height: 56px;
       padding: 0 12px 0 16px;
+      background: var(--lq-color-surface);
       border: 1px solid var(--lq-color-control-border);
       border-radius: 8px;
     }
@@ -159,9 +202,31 @@ const spinner = `<svg class="spin" width="18" height="18" viewBox="0 0 24 24" fi
       line-height: 24px;
     }
     #code { font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+    .toggle { flex: none; min-width: 48px; min-height: 48px; padding: 0 4px; border: 0; background: none; font: inherit; font-weight: 600; color: var(--lq-color-primary); cursor: pointer; }
     .field-error { margin: -6px 0 0; font-size: 12px; line-height: 16px; color: var(--lq-color-error); }
     .field-error[id] { padding-left: 2px; }
     .field.off { opacity: 0.55; }
+    .caps-hint {
+      margin: -4px 0 0;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--lq-color-warn);
+    }
+
+    .keep {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 48px;
+      margin: 0;
+      color: var(--lq-color-text-base);
+      cursor: pointer;
+    }
+    .keep input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--lq-color-primary);
+    }
 
     .submit {
       position: relative;
@@ -170,6 +235,8 @@ const spinner = `<svg class="spin" width="18" height="18" viewBox="0 0 24 24" fi
       justify-content: center;
       gap: 10px;
       width: 100%;
+      min-height: 48px;
+      height: 52px;
       margin-top: 4px;
       border: 0;
       border-radius: 8px;
@@ -201,11 +268,50 @@ const spinner = `<svg class="spin" width="18" height="18" viewBox="0 0 24 24" fi
     .field input:focus-visible { outline: none; }
     .support { margin: 8px 0 0; }
 
+    .notices {
+      padding: 0 56px 24px;
+      max-width: 480px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .notices h2 { margin: 0 0 12px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--lq-color-text-base); }
+    .notice {
+      padding: 12px 14px;
+      margin-bottom: 8px;
+      border-radius: 8px;
+      background: var(--lq-color-warn-soft);
+      border: 1px solid var(--lq-color-warn-border);
+      color: var(--lq-color-text-base);
+    }
+    .notice:last-child { margin-bottom: 0; }
+    .notice .when { font-weight: 600; margin-bottom: 4px; }
 
+    footer {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 24px;
+      padding: 16px 56px 24px;
+      max-width: 480px;
+      width: 100%;
+      margin: 0 auto;
+      font-size: 12px;
+      line-height: 16px;
+    }
     footer .env { display: inline-flex; align-items: center; gap: 8px; color: var(--lq-page-strong); }
     footer .dot { width: 8px; height: 8px; border-radius: 9999px; background: var(--lq-dot); }
+
+    @container signin (max-width: 1279px) {
+      .form-panel { flex: 1 1 47%; }
+      .form-panel main, .notices, footer { padding-left: 40px; padding-right: 40px; }
+    }
+    @container signin (max-width: 899px) {
+      .shell { flex-direction: column; }
+      .form-panel { flex: 1 1 auto; width: 100%; }
+      .form-panel main { padding: 28px 20px 20px; justify-content: flex-start; }
+      .notices, footer { padding-left: 20px; padding-right: 20px; }
       .submit kbd { display: none; }
     }
+
     @media (prefers-reduced-motion: no-preference) {
       .spin { animation: turn 0.9s linear infinite; }
       @keyframes turn { to { transform: rotate(360deg); } }
@@ -231,6 +337,7 @@ const script = `
     const toggle = document.querySelector('#toggle');
     const codeError = document.querySelector('#code-error');
     const passwordError = document.querySelector('#password-error');
+    const capsHint = document.querySelector('#caps-hint');
     // The server puts the remembered person and the customer's policy here. Nothing is read from the browser's storage.
     let pageData = {};
     try { pageData = JSON.parse(document.querySelector('#page-data').textContent) || {}; } catch { pageData = {}; }
@@ -296,6 +403,11 @@ const script = `
       if (reason === 'timed-out') showBanner('info', t.notices.timedOutTitle, t.notices.timedOutBody);
       else if (reason === 'elsewhere') showBanner('info', t.notices.elsewhereTitle, t.notices.elsewhereBody);
     }
+    function syncCaps(event) {
+      if (!capsHint) return;
+      const on = Boolean(event.getModifierState && event.getModifierState('CapsLock'));
+      capsHint.hidden = !on;
+    }
 
     toggle.addEventListener('click', () => {
       const showing = passwordInput.type === 'text';
@@ -303,6 +415,8 @@ const script = `
       toggle.textContent = showing ? t.show : t.hide;
       toggle.setAttribute('aria-pressed', String(!showing));
     });
+    passwordInput.addEventListener('keydown', syncCaps);
+    passwordInput.addEventListener('keyup', syncCaps);
     document.querySelector('#not-you').addEventListener('click', () => {
       // The cookie is HttpOnly, so the server clears it. If that fails the next visit shows the person again.
       fetch('/api/public/sign-in/forget-employee', { method: 'POST', credentials: 'same-origin' }).catch(() => undefined);
@@ -477,19 +591,78 @@ export function renderSignInPage(options: SignInPageOptions): string {
         ${notices.map((n) => `<div class="notice"><div class="when">${escape(n.when)}</div><div>${escape(n.what)}</div></div>`).join('\n        ')}
       </aside>`;
   const footerItems = footer.map((item) => `<span>${escape(item)}</span>`).join('');
+  const keepRow =
+    options.keepSignedInAllowed === true
+      ? `<label class="keep"><input type="checkbox" id="keep-signed-in" name="keepSignedIn" />${escape(text.keepSignedIn)}</label>`
+      : '';
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light dark" />
+  <title>${escape(text.signIn)} · ${escape(text.product)}</title>
   <style>${css}  </style>
 </head>
 <body>
+  <div class="shell">
+    ${renderBrandPanel(options.product, options.brand)}
+    <div class="form-panel">
+      <main>
+        <h1 id="heading">${escape(text.signIn)}</h1>
+        <p class="intro" id="intro">${escape(text.signInIntro)}</p>
+        <form id="sign-in" novalidate>
+          <div id="banner" class="banner error" role="alert" hidden>
+            <span class="banner-icon-error">${alertIcon}</span><span class="banner-icon-info" hidden>${infoIcon}</span>
+            <div class="banner-text"><strong id="banner-title"></strong><span id="banner-body"></span></div>
           </div>
+          <div id="person" class="person" hidden>
+            <div id="person-avatar" class="avatar" aria-hidden="true"></div>
+            <div class="who"><strong id="person-name"></strong><span id="person-code"></span></div>
+            <button type="button" id="not-you" class="linkish">${escape(text.notYou)}</button>
           </div>
+          <div id="code-field" class="field plain">
+            <div class="field-body">
+              <label for="code">${escape(text.code)}</label>
+              <input id="code" name="code" type="text" inputmode="text" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="code-error" />
+            </div>
           </div>
+          <p id="code-error" class="field-error" hidden></p>
+          <div id="password-field" class="field">
+            <div class="field-body">
+              <label for="password">${escape(text.password)}</label>
+              <input id="password" name="password" type="password" autocomplete="current-password" aria-describedby="password-error caps-hint" />
+            </div>
+            <button type="button" id="toggle" class="toggle" aria-pressed="false" aria-controls="password">${escape(text.show)}</button>
           </div>
+          <p id="password-error" class="field-error" hidden></p>
+          <p id="caps-hint" class="caps-hint" hidden>${escape(text.capsLock)}</p>
+          ${keepRow}
+          <button type="submit" id="submit" class="submit"><span id="submit-spin" hidden>${spinner}</span><span id="submit-label">${escape(text.submit)}</span><kbd>${escape(text.enter)}</kbd></button>
+          <p class="support">${escape(text.support)}</p>
+        </form>
+        <form id="change-password" novalidate hidden>
+          <div id="new-field" class="field plain">
+            <div class="field-body">
+              <label for="new-password">${escape(text.newPassword)}</label>
+              <input id="new-password" name="newPassword" type="password" autocomplete="new-password" aria-describedby="new-error" />
+            </div>
+          </div>
+          <p id="new-error" class="field-error" role="alert" hidden></p>
+          <div id="confirm-field" class="field plain">
+            <div class="field-body">
+              <label for="confirm-password">${escape(text.confirmPassword)}</label>
+              <input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" aria-describedby="confirm-error" />
+            </div>
+          </div>
+          <p id="confirm-error" class="field-error" role="alert" hidden></p>
+          <button type="submit" id="change-submit" class="submit"><span id="change-label">${escape(text.changeSubmit)}</span></button>
+          <p class="support">${escape(text.support)}</p>
+        </form>
+      </main>
+      ${noticeBoard}
+      <footer>${footerItems}</footer>
+    </div>
   </div>
   <script type="application/json" id="page-data">${json(pageData)}</script>
   <script type="application/json" id="text">${json(text)}</script>

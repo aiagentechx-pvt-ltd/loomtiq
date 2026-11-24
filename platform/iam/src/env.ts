@@ -130,6 +130,77 @@ const trustedProxyHops = z
     return parsed;
   });
 
+/** Icons the sign-in brand panel can draw as inline SVG. */
+  'truck',
+  'gate',
+  'box',
+  'check',
+  'shelf',
+  'scissors',
+] as const;
+
+export type SignInBrandIcon = (typeof SIGN_IN_BRAND_ICONS)[number];
+
+/** Plain brand copy: no markup characters. */
+const brandPlain = z
+  .string()
+  .trim()
+  .min(1)
+  .refine((value) => !/[<>]/.test(value), 'must not contain HTML');
+
+const signInBrandStep = z.object({
+  icon: z.enum(SIGN_IN_BRAND_ICONS),
+  name: brandPlain,
+  caption: brandPlain,
+});
+
+const signInBrandObject = z.object({
+  tagLine: brandPlain.optional(),
+  eyebrow: brandPlain.optional(),
+  headline: brandPlain.optional(),
+  lead: brandPlain.optional(),
+  steps: z.array(signInBrandStep).max(6).optional(),
+  loopLabel: brandPlain.optional(),
+  chips: z.array(brandPlain).max(4).optional(),
+});
+
+export type SignInBrand = z.infer<typeof signInBrandObject>;
+
+/**
+ * Optional JSON for the sign-in brand panel (`IAM_SIGN_IN_BRAND`).
+ * Empty or unset means the panel shows the product name only.
+ */
+const signInBrand = z
+  .union([z.string(), z.undefined()])
+  .transform((value, context): SignInBrand | null => {
+    const trimmed = value?.trim() ?? '';
+    if (trimmed === '') {
+      return null;
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      context.addIssue({
+        code: 'custom',
+        message: 'must be a JSON object',
+      });
+      return z.NEVER;
+    }
+    const checked = signInBrandObject.safeParse(parsed);
+    if (!checked.success) {
+      for (const issue of checked.error.issues) {
+        context.addIssue({
+          code: 'custom',
+          message: issue.message,
+          path: issue.path,
+        });
+      }
+      return z.NEVER;
+    }
+    return checked.data;
+  });
+
 const baseSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   IAM_PORT: port,
@@ -140,6 +211,11 @@ const baseSchema = z.object({
   IAM_WEB_CLIENT_ID: z.string().trim().min(1),
   /** Product name on the sign-in page and in OIDC client labels. No product default. */
   IAM_DISPLAY_NAME: z.string().trim().min(1),
+  /**
+   * Optional brand-panel copy for the sign-in page (JSON). Industry, country and ERP words
+   * belong here, never in platform code. Unset: product name only.
+   */
+  IAM_SIGN_IN_BRAND: signInBrand,
   IAM_WEB_REDIRECT_URIS: absoluteUrlList,
   IAM_WEB_POST_LOGOUT_REDIRECT_URIS: absoluteUrlList,
   IAM_API_AUDIENCE: audience,
@@ -206,6 +282,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): IamEnv {
     IAM_BASE_URL: source.IAM_BASE_URL,
     IAM_WEB_CLIENT_ID: source.IAM_WEB_CLIENT_ID,
     IAM_DISPLAY_NAME: source.IAM_DISPLAY_NAME,
+    IAM_SIGN_IN_BRAND: source.IAM_SIGN_IN_BRAND,
     IAM_WEB_REDIRECT_URIS: source.IAM_WEB_REDIRECT_URIS,
     IAM_WEB_POST_LOGOUT_REDIRECT_URIS: source.IAM_WEB_POST_LOGOUT_REDIRECT_URIS,
     IAM_API_AUDIENCE: source.IAM_API_AUDIENCE,

@@ -58,6 +58,51 @@ describe('loadEnv', () => {
     expect(() => loadEnv(rest)).toThrow(/IAM_DISPLAY_NAME/);
   });
 
+  it('reads optional sign-in brand JSON and is null when unset', () => {
+    expect(loadEnv(base).IAM_SIGN_IN_BRAND).toBeNull();
+    const brand = {
+      tagLine: 'Plant operations',
+      headline: 'One thread from truck to table.',
+      steps: [{ icon: 'truck' as const, name: 'ASN', caption: 'Supplier packs' }],
+      chips: ['North', 'South'],
+    };
+    expect(
+      loadEnv({ ...base, IAM_SIGN_IN_BRAND: JSON.stringify(brand) }).IAM_SIGN_IN_BRAND,
+    ).toEqual(brand);
+  });
+
+  it('stops on a bad IAM_SIGN_IN_BRAND naming the setting and the field', () => {
+    const tooManySteps = {
+      steps: Array.from({ length: 7 }, (_, index) => ({
+        icon: 'truck',
+        name: `Step ${index + 1}`,
+        caption: 'Caption',
+      })),
+    };
+    expect(() => loadEnv({ ...base, IAM_SIGN_IN_BRAND: JSON.stringify(tooManySteps) })).toThrow(
+      /IAM_SIGN_IN_BRAND/,
+    );
+    expect(() => loadEnv({ ...base, IAM_SIGN_IN_BRAND: JSON.stringify(tooManySteps) })).toThrow(
+      /steps/,
+    );
+
+    const unknownIcon = { steps: [{ icon: 'plane', name: 'Fly', caption: 'Away' }] };
+    expect(() => loadEnv({ ...base, IAM_SIGN_IN_BRAND: JSON.stringify(unknownIcon) })).toThrow(
+      /IAM_SIGN_IN_BRAND/,
+    );
+    expect(() => loadEnv({ ...base, IAM_SIGN_IN_BRAND: JSON.stringify(unknownIcon) })).toThrow(
+      /icon/,
+    );
+
+    const withMarkup = { headline: 'Hello <b>there</b>' };
+    expect(() => loadEnv({ ...base, IAM_SIGN_IN_BRAND: JSON.stringify(withMarkup) })).toThrow(
+      /IAM_SIGN_IN_BRAND/,
+    );
+    expect(() => loadEnv({ ...base, IAM_SIGN_IN_BRAND: JSON.stringify(withMarkup) })).toThrow(
+      /headline/,
+    );
+  });
+
   it('trusts no proxy by default and reads the number of hops when set', () => {
     expect(loadEnv(base).IAM_TRUSTED_PROXY_HOPS).toBe(0);
     expect(loadEnv({ ...base, IAM_TRUSTED_PROXY_HOPS: '1' }).IAM_TRUSTED_PROXY_HOPS).toBe(1);

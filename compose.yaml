@@ -32,6 +32,7 @@ services:
       IAM_BASE_URL: http://localhost:3100
       IAM_WEB_CLIENT_ID: loomtiq-web
       IAM_DISPLAY_NAME: loomtiq
+      IAM_SIGN_IN_BRAND: '{"tagLine":"Apparel plant operations","eyebrow":"Gate · GRN · Inspection · Inventory","headline":"From supplier truck to cutting table, one thread.","lead":"Every roll and carton traced across your plants, in two-way sync with your ERP.","steps":[{"icon":"truck","name":"ASN","caption":"Supplier packs"},{"icon":"gate","name":"Gate","caption":"Vehicle in"},{"icon":"box","name":"GRN","caption":"Goods received"},{"icon":"check","name":"Inspection","caption":"Quality check"},{"icon":"shelf","name":"Inventory","caption":"Put away"},{"icon":"scissors","name":"Issue","caption":"To cutting"}],"loopLabel":"Two-way ERP sync","chips":["India","Bangladesh","Sri Lanka"]}'
       IAM_WEB_REDIRECT_URIS: http://localhost:4200/auth/callback
       IAM_WEB_POST_LOGOUT_REDIRECT_URIS: http://localhost:4200/
       IAM_API_AUDIENCE: http://localhost:3000

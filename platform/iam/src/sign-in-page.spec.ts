@@ -91,9 +91,94 @@ describe('sign-in page', () => {
     expect(page).toContain('at least 12 characters');
     expect(page).not.toContain('at least 8 characters');
     expect(page).toContain('"keepSignedInAllowed":true');
+    expect(page).toContain('id="keep-signed-in"');
+    expect(page).toContain('Keep me signed in');
     expect(page).not.toContain('</script>Ada');
     expect(page).not.toContain('localStorage');
     expect(page).toContain('/api/public/sign-in/forget-employee');
     expect(renderSignInPage({ product: 'loomtiq' })).toContain('"remembered":null');
+  });
+
+  it('lays out the brand panel then the form with the 58/42 split and container breakpoints', () => {
+    expect(html).toContain('class="shell"');
+    expect(html).toContain('class="brand-panel"');
+    expect(html).toContain('class="form-panel"');
+    expect(html.indexOf('brand-panel')).toBeLessThan(html.indexOf('form-panel'));
+    expect(html).toContain('flex: 1 1 58%');
+    expect(html).toContain('flex: 1 1 42%');
+    expect(html).toContain('max-width: 1279px');
+    expect(html).toContain('max-width: 899px');
+    expect(html).toContain('container-type: inline-size');
+  });
+
+  it('shows the product name only when brand configuration is absent', () => {
+    expect(html).toContain('class="brand-product">loomtiq</');
+    expect(html).not.toContain('class="brand-headline"');
+    expect(html).not.toContain('class="thread-step"');
+    expect(html).not.toContain('class="brand-chip"');
+  });
+
+  it('takes every headline, step and chip from brand configuration', () => {
+    const brand = {
+      tagLine: 'Sample plant operations',
+      eyebrow: 'Gate · Store · Issue',
+      headline: 'One thread from dock to floor.',
+      lead: 'Trace every carton across your plants.',
+      steps: [
+        { icon: 'truck' as const, name: 'Arrive', caption: 'At the dock' },
+        { icon: 'gate' as const, name: 'Enter', caption: 'Through the gate' },
+        { icon: 'box' as const, name: 'Receive', caption: 'Into stock' },
+      ],
+      loopLabel: 'Two-way sync',
+      chips: ['Plant North', 'Plant South'],
+    };
+    const page = renderSignInPage({ product: 'loomtiq', brand });
+    expect(page).toContain(brand.tagLine);
+    expect(page).toContain(brand.eyebrow);
+    expect(page).toContain(brand.headline);
+    expect(page).toContain(brand.lead);
+    expect(page).toContain(brand.loopLabel);
+    for (const step of brand.steps) {
+      expect(page).toContain(step.name);
+      expect(page).toContain(step.caption);
+    }
+    for (const chip of brand.chips) {
+      expect(page).toContain(chip);
+    }
+  });
+
+  it('stops the thread dot when motion is reduced', () => {
+    expect(html).toContain('prefers-reduced-motion: reduce');
+    expect(html).toContain('.thread-dot { left: 40%; animation: none; }');
+    expect(html).toContain('animation: thread-run 7s linear infinite');
+  });
+
+  it('puts visible form words only through text or brand configuration', () => {
+    const brand = {
+      headline: 'Configured headline only',
+      steps: [{ icon: 'check' as const, name: 'Step A', caption: 'Caption A' }],
+      chips: ['Chip A'],
+    };
+    const page = renderSignInPage({
+      product: 'Acme',
+      brand,
+      notices: [],
+      footer: [],
+      keepSignedInAllowed: true,
+    });
+    const textJson = /<script type="application\/json" id="text">([\s\S]*?)<\/script>/.exec(page);
+    const text = JSON.parse(textJson?.[1] ?? '{}') as Record<string, unknown>;
+    expect(page).toContain(`>${text.signIn as string}<`);
+    expect(page).toContain(`>${text.code as string}<`);
+    expect(page).toContain(`>${text.password as string}<`);
+    expect(page).toContain(`>${text.keepSignedIn as string}<`);
+    expect(page).toContain(`>${text.capsLock as string}<`);
+    expect(page).toContain(brand.headline);
+    expect(page).toContain('Step A');
+    expect(page).toContain('Chip A');
+    // No SSO / forgot / language / badge / workspace copy on the page.
+    expect(page.toLowerCase()).not.toContain('continue with company sso');
+    expect(page.toLowerCase()).not.toContain('forgot password');
+    expect(page.toLowerCase()).not.toContain('shared floor device');
   });
 });

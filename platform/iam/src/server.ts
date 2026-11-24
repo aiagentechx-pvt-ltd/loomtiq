@@ -2,6 +2,7 @@ import { createServer, type Server, type ServerResponse } from 'node:http';
 import { toNodeHandler } from 'better-auth/node';
 import type { IamAuth } from './auth.js';
 import { PEER_HEADER } from './client-address.js';
+import type { IamEnv, SignInBrand } from './env.js';
 import { findOrganizationIdByHost } from './host.js';
 import { resolvePolicy } from './policy.js';
 import { createSignInInfoHandler } from './public-sign-in.js';
@@ -30,6 +31,8 @@ export type HttpServerOptions = {
   secret: string;
   /** `IAM_DISPLAY_NAME`: product name on the sign-in page. */
   displayName: string;
+  /** `IAM_SIGN_IN_BRAND`: optional brand-panel copy, or null. */
+  signInBrand: SignInBrand | null;
 };
 
 export function createHttpServer(
@@ -85,6 +88,7 @@ async function sendSignIn(
   db: IamDatabase,
   host: string | undefined,
   cookie: string | undefined,
+  options: Pick<HttpServerOptions, 'secret' | 'displayName' | 'signInBrand'>,
   res: ServerResponse,
 ): Promise<void> {
   try {
@@ -103,6 +107,7 @@ async function sendSignIn(
     res.end(
       renderSignInPage({
         product: options.displayName,
+        brand: options.signInBrand,
         minPasswordLength: values.password.minLength,
         remembered,
         keepSignedInAllowed: values.keepSignedInAllowed,
@@ -135,6 +140,7 @@ export async function startIam(env: IamEnv): Promise<RunningIam> {
       secureCookies: env.IAM_BASE_URL.startsWith('https:'),
       secret: env.BETTER_AUTH_SECRET,
       displayName: env.IAM_DISPLAY_NAME,
+      signInBrand: env.IAM_SIGN_IN_BRAND,
     });
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject);
