@@ -3,6 +3,7 @@ import { stockStatuses } from '@loomtiq/contracts';
 import { Select, TextField, type SelectOption } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 
+type StockStatus = StockLine['status'];
 
 export interface StockFilterValues {
   search: string;

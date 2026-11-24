@@ -10,6 +10,10 @@
     "platform/ui/src/shell/entry.ts",
     "platform/ui/src/grid/index.ts",
     "platform/ui/src/shell/layout/screen/entry.ts",
+    "core/*/index.ts",
+    "core/*/ui/index.ts",
+    "core/*/infra/drizzle.config.ts",
+    "core/*/vitest*.config.ts",
     "tools/**/*.{mjs,js,ts}",
     "eslint.config.mjs"
   ],
