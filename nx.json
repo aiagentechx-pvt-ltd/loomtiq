@@ -23,6 +23,7 @@
       }
     },
     {
+      "plugin": "./tools/readability/nx-eslint-plugin.mjs",
       "options": {
         "targetName": "lint"
       }

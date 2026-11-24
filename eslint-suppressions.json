@@ -1,0 +1,2985 @@
+{
+  "core/access/api/access.controller.ts": {
+    "id-denylist": {
+      "count": 15
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/access/api/access.module.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "core/access/application/admin.ts": {
+    "id-denylist": {
+      "count": 28
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 11
+    }
+  },
+  "core/access/application/branch-access.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/access/application/fulfil.ts": {
+    "id-denylist": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "core/access/application/grants.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "core/access/application/module-plan.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/access/application/notices.ts": {
+    "id-denylist": {
+      "count": 4
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "core/access/application/password.ts": {
+    "id-denylist": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/access/application/plan.ts": {
+    "id-denylist": {
+      "count": 2
+    }
+  },
+  "core/access/application/policy.ts": {
+    "id-denylist": {
+      "count": 5
+    }
+  },
+  "core/access/application/profile.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/access/application/security-events.ts": {
+    "id-denylist": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "core/access/application/session-lifecycle.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "core/access/application/session.ts": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 3
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "core/access/domain/selection.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "core/access/domain/session-state.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "core/access/infra/repository.ts": {
+    "max-lines": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 3
+    },
+    "no-restricted-syntax": {
+      "count": 13
+    }
+  },
+  "core/access/infra/transaction.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/access/tests/integration/access.integration.spec.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/access/tests/integration/admin.integration.spec.ts": {
+    "id-denylist": {
+      "count": 26
+    },
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "core/access/tests/integration/password-events.integration.spec.ts": {
+    "id-denylist": {
+      "count": 1
+    }
+  },
+  "core/access/tests/integration/plan.integration.spec.ts": {
+    "id-denylist": {
+      "count": 3
+    }
+  },
+  "core/access/tests/integration/security-events.integration.spec.ts": {
+    "id-denylist": {
+      "count": 1
+    }
+  },
+  "core/access/ui/access-request-api.ts": {
+    "id-denylist": {
+      "count": 4
+    }
+  },
+  "core/access/ui/access-request-screen.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "core/access/ui/admin-api.ts": {
+    "id-denylist": {
+      "count": 1
+    }
+  },
+  "core/access/ui/admin-overview.stories.tsx": {
+    "id-denylist": {
+      "count": 4
+    }
+  },
+  "core/access/ui/admin-overview.tsx": {
+    "id-denylist": {
+      "count": 25
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 4
+    }
+  },
+  "core/access/ui/change-password-dialog.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 3
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/access/ui/helpdesk-panel.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "core/access/ui/helpdesk.stories.tsx": {
+    "id-denylist": {
+      "count": 2
+    }
+  },
+  "core/access/ui/http-admin-api.ts": {
+    "id-denylist": {
+      "count": 4
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "core/access/ui/matrix.ts": {
+    "max-depth": {
+      "count": 4
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "core/access/ui/memory-admin-api.ts": {
+    "id-denylist": {
+      "count": 10
+    }
+  },
+  "core/access/ui/my-tickets-screen.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "core/access/ui/my-tickets.stories.tsx": {
+    "id-denylist": {
+      "count": 3
+    }
+  },
+  "core/access/ui/notice-api.ts": {
+    "id-denylist": {
+      "count": 2
+    }
+  },
+  "core/access/ui/notice-screen.tsx": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 3
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "core/access/ui/password-api.ts": {
+    "id-denylist": {
+      "count": 2
+    }
+  },
+  "core/access/ui/plan-api.ts": {
+    "id-denylist": {
+      "count": 2
+    }
+  },
+  "core/access/ui/plan-usage-screen.stories.tsx": {
+    "id-denylist": {
+      "count": 1
+    }
+  },
+  "core/access/ui/plan-usage-screen.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "core/access/ui/policy-api.ts": {
+    "id-denylist": {
+      "count": 2
+    }
+  },
+  "core/access/ui/policy-screen.stories.tsx": {
+    "id-denylist": {
+      "count": 3
+    }
+  },
+  "core/access/ui/policy-screen.tsx": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 4
+    },
+    "no-nested-ternary": {
+      "count": 3
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    }
+  },
+  "core/access/ui/raise-ticket-form.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "core/access/ui/role-save-dialog.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "core/access/ui/role-screen.stories.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/access/ui/role-screen.tsx": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "core/access/ui/security-log-api.ts": {
+    "id-denylist": {
+      "count": 2
+    }
+  },
+  "core/access/ui/security-log-screen.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "core/access/ui/support-api.ts": {
+    "id-denylist": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "core/access/ui/support-screen.tsx": {
+    "id-denylist": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 4
+    }
+  },
+  "core/access/ui/ticket-detail-screen.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "core/access/ui/user-screen.tsx": {
+    "id-denylist": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 4
+    },
+    "no-nested-ternary": {
+      "count": 4
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "core/contracts/src/access.ts": {
+    "id-denylist": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "core/contracts/src/index.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "core/contracts/src/policy.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "core/contracts/tests/access.spec.ts": {
+    "id-denylist": {
+      "count": 4
+    }
+  },
+  "core/finance-core/api/finance-core.controller.ts": {
+    "id-denylist": {
+      "count": 10
+    }
+  },
+  "core/finance-core/application/groups.ts": {
+    "id-denylist": {
+      "count": 6
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "core/finance-core/application/ledgers.ts": {
+    "id-denylist": {
+      "count": 6
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "core/finance-core/application/parties.ts": {
+    "id-denylist": {
+      "count": 6
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "core/finance-core/application/shared.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/finance-core/domain/permissions.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/finance-core/infra/repository.ts": {
+    "max-lines": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "core/workforce/api/employee.controller.ts": {
+    "id-denylist": {
+      "count": 11
+    }
+  },
+  "core/workforce/api/guards.ts": {
+    "id-denylist": {
+      "count": 6
+    }
+  },
+  "core/workforce/application/access-request.ts": {
+    "id-denylist": {
+      "count": 8
+    }
+  },
+  "core/workforce/application/audit.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "core/workforce/application/employee.ts": {
+    "id-denylist": {
+      "count": 6
+    }
+  },
+  "core/workforce/application/external-event.ts": {
+    "max-lines": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "core/workforce/application/separation.ts": {
+    "id-denylist": {
+      "count": 8
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "core/workforce/application/status.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/workforce/application/view.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "core/workforce/infra/repository.ts": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 7
+    }
+  },
+  "core/workforce/tests/integration/employee.integration.spec.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/workforce/tests/integration/review.integration.spec.ts": {
+    "id-denylist": {
+      "count": 3
+    }
+  },
+  "core/workforce/tests/integration/separation.integration.spec.ts": {
+    "id-denylist": {
+      "count": 3
+    }
+  },
+  "core/workforce/ui/access-request-dialog.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "core/workforce/ui/employee-api.ts": {
+    "id-denylist": {
+      "count": 2
+    }
+  },
+  "core/workforce/ui/employee-drawer.tsx": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "core/workforce/ui/employee-list.tsx": {
+    "id-denylist": {
+      "count": 9
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "core/workforce/ui/http-employee-api.ts": {
+    "id-denylist": {
+      "count": 8
+    }
+  },
+  "core/workforce/ui/memory-employee-api.ts": {
+    "id-denylist": {
+      "count": 3
+    },
+    "no-nested-ternary": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/workforce/ui/separation-section.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "core/workforce/ui/status-dialog.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "core/org/api/branch.controller.ts": {
+    "id-denylist": {
+      "count": 3
+    }
+  },
+  "core/org/api/company.controller.ts": {
+    "id-denylist": {
+      "count": 3
+    }
+  },
+  "core/org/api/cost-centre.controller.ts": {
+    "id-denylist": {
+      "count": 2
+    }
+  },
+  "core/org/api/organisation.controller.ts": {
+    "id-denylist": {
+      "count": 9
+    }
+  },
+  "core/org/api/unit.controller.ts": {
+    "id-denylist": {
+      "count": 3
+    }
+  },
+  "core/org/application/branch.ts": {
+    "id-denylist": {
+      "count": 10
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "core/org/application/company.ts": {
+    "id-denylist": {
+      "count": 6
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/org/application/cost-centre.ts": {
+    "id-denylist": {
+      "count": 4
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "core/org/application/organisation.ts": {
+    "id-denylist": {
+      "count": 4
+    }
+  },
+  "core/org/application/scope-resolver.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/org/application/unit-sync.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "core/org/application/unit.ts": {
+    "id-denylist": {
+      "count": 7
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 3
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/org/application/writes.ts": {
+    "id-denylist": {
+      "count": 14
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "core/org/infra/cost-centre-repository.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "core/org/infra/hierarchy.sql-escape.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "core/org/infra/repository.ts": {
+    "max-lines": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 11
+    }
+  },
+  "core/org/infra/unit-repository.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "core/org/tests/integration/hierarchy-benchmark.integration.spec.ts": {
+    "no-console": {
+      "count": 1
+    }
+  },
+  "core/org/tests/integration/hierarchy-equivalence.integration.spec.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/org/tests/integration/org-unit-spike.integration.spec.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/org/tests/integration/org-unit.integration.spec.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/org/tests/integration/regional-scope.integration.spec.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/org/tests/integration/scratch-database.sql-escape.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/org/ui/branch-api.ts": {
+    "id-denylist": {
+      "count": 2
+    }
+  },
+  "core/org/ui/branch-form.tsx": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "core/org/ui/branch-list.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "core/org/ui/company-api.ts": {
+    "id-denylist": {
+      "count": 2
+    }
+  },
+  "core/org/ui/company-form.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "core/org/ui/company-list.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "core/org/ui/cost-centre-api.ts": {
+    "id-denylist": {
+      "count": 1
+    }
+  },
+  "core/org/ui/cost-centre-screen.stories.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/org/ui/cost-centre-screen.tsx": {
+    "id-denylist": {
+      "count": 2
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "no-nested-ternary": {
+      "count": 2
+    }
+  },
+  "core/org/ui/hierarchy-screen.stories.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/org/ui/hierarchy-screen.tsx": {
+    "id-denylist": {
+      "count": 4
+    },
+    "max-depth": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 5
+    },
+    "no-nested-ternary": {
+      "count": 4
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    }
+  },
+  "core/org/ui/http-branch-api.ts": {
+    "id-denylist": {
+      "count": 8
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "core/org/ui/http-company-api.ts": {
+    "id-denylist": {
+      "count": 8
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "core/org/ui/http-cost-centre-api.ts": {
+    "id-denylist": {
+      "count": 7
+    }
+  },
+  "core/org/ui/http-organisation-api.ts": {
+    "id-denylist": {
+      "count": 5
+    }
+  },
+  "core/org/ui/http-unit-api.ts": {
+    "id-denylist": {
+      "count": 9
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "core/org/ui/memory-branch-api.ts": {
+    "id-denylist": {
+      "count": 5
+    },
+    "no-nested-ternary": {
+      "count": 2
+    }
+  },
+  "core/org/ui/memory-company-api.ts": {
+    "id-denylist": {
+      "count": 4
+    },
+    "no-nested-ternary": {
+      "count": 7
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "core/org/ui/memory-organisation-api.ts": {
+    "id-denylist": {
+      "count": 3
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/org/ui/organisation-api.ts": {
+    "id-denylist": {
+      "count": 2
+    }
+  },
+  "core/org/ui/organisation-screen.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "core/org/ui/unit-api.ts": {
+    "id-denylist": {
+      "count": 2
+    }
+  },
+  "core/reference/api/reference.controller.ts": {
+    "id-denylist": {
+      "count": 11
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/reference/application/global-master.ts": {
+    "id-denylist": {
+      "count": 6
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/reference/application/places.ts": {
+    "id-denylist": {
+      "count": 6
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/reference/application/units.ts": {
+    "id-denylist": {
+      "count": 10
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "core/reference/infra/repository.ts": {
+    "max-lines": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "core/reference/tests/integration/reference.integration.spec.ts": {
+    "id-denylist": {
+      "count": 1
+    }
+  },
+  "core/support/api/support.controller.ts": {
+    "id-denylist": {
+      "count": 6
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/support/application/ticket.ts": {
+    "id-denylist": {
+      "count": 4
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "core/support/infra/repository.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "core/support/tests/integration/support.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/ai/src/encryption.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "platform/ai/src/providers/anthropic.ts": {
+    "id-denylist": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "platform/ai/src/providers/http.ts": {
+    "id-denylist": {
+      "count": 4
+    },
+    "max-depth": {
+      "count": 3
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/ai/src/providers/openai.ts": {
+    "id-denylist": {
+      "count": 1
+    }
+  },
+  "platform/ai/src/router.ts": {
+    "max-depth": {
+      "count": 9
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "platform/ai/tests/helpers.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/ai/tests/providers.spec.ts": {
+    "id-denylist": {
+      "count": 2
+    }
+  },
+  "platform/audit/src/api/audit-history.controller.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/audit/src/application/audited-transaction.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/audit/src/application/list-events.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/audit/src/domain/values.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/audit/tests/integration/list-events.integration.spec.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/auth/src/catalogue.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/auth/src/jwt.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/db/src/append-only.sql-escape.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/db/src/journal.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/db/src/migrate-cli.ts": {
+    "no-console": {
+      "count": 4
+    }
+  },
+  "platform/db/src/migrate.ts": {
+    "max-depth": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/db/tests/integration/append-only.integration.spec.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/db/tests/integration/database.integration.spec.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "platform/db/tests/journal.spec.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/decimal/src/decimal.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/entitlements/infra/repository.ts": {
+    "no-restricted-syntax": {
+      "count": 6
+    }
+  },
+  "platform/entitlements/src/cli.ts": {
+    "no-console": {
+      "count": 2
+    }
+  },
+  "platform/entitlements/src/domain/plan.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/files/src/application/attachments.ts": {
+    "id-denylist": {
+      "count": 5
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/files/src/azure.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/files/src/local.ts": {
+    "id-denylist": {
+      "count": 2
+    },
+    "max-depth": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "platform/files/tests/integration/attachments.integration.spec.ts": {
+    "id-denylist": {
+      "count": 9
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/files/tests/service.spec.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/iam/src/auth.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/iam/src/employee-code-login.ts": {
+    "max-depth": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 3
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "platform/iam/src/ensure-client.ts": {
+    "id-denylist": {
+      "count": 3
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/iam/src/login.ts": {
+    "id-denylist": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/iam/src/main.ts": {
+    "no-console": {
+      "count": 2
+    }
+  },
+  "platform/iam/src/notice.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "platform/iam/src/oidc.integration.spec.ts": {
+    "id-denylist": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "platform/iam/src/password-change.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/iam/src/password-rules.integration.spec.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "platform/iam/src/policy.integration.spec.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/iam/src/public-sign-in.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "platform/iam/src/schema.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "platform/iam/src/seed.ts": {
+    "id-denylist": {
+      "count": 1
+    }
+  },
+  "platform/iam/src/server.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/iam/src/sign-in-attempts.ts": {
+    "no-restricted-syntax": {
+      "count": 6
+    }
+  },
+  "platform/iam/src/sign-in-page-api.integration.spec.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/iam/src/sign-in-page.ts": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/iam/src/unlock.integration.spec.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/iam/src/unlock.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/migration/src/commit.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/migration/src/crosswalk.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/migration/src/csv.ts": {
+    "max-depth": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/migration/src/mapping.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/migration/src/memory.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/migration/src/reconcile.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/migration/src/validate.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/migration/src/values.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "platform/migration/tests/csv-export.spec.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/migration/tests/import-flow.spec.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/money/src/money.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/notify/src/memory.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "platform/notify/src/ports.ts": {
+    "id-denylist": {
+      "count": 1
+    }
+  },
+  "platform/notify/src/retry.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/notify/src/send.ts": {
+    "id-denylist": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/numbering/src/application/series.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/periods/src/application/resolve-period.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/periods/src/domain/calendar.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "platform/periods/src/domain/status.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/periods/tests/integration/periods.integration.spec.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/quantity/src/quantity.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/rules/src/decision-service.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/rules/src/domain/document.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/rules/src/sandbox/child.ts": {
+    "max-depth": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "platform/rules/tests/integration/rules.integration.spec.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/schema/conformance/src/mutate.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/schema/conformance/test/designer-output.test.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/schema/conformance/test/grid-designer-output.test.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/schema/conformance/test/rjsf-parity.test.tsx": {
+    "id-denylist": {
+      "count": 2
+    },
+    "no-console": {
+      "count": 6
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/schema/core/src/branches.ts": {
+    "max-depth": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "platform/schema/core/src/bridge.ts": {
+    "id-denylist": {
+      "count": 4
+    }
+  },
+  "platform/schema/core/src/canonical.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/schema/core/src/compile.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/schema/core/src/consistency.ts": {
+    "max-depth": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 3
+    },
+    "no-nested-ternary": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 9
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 6
+    }
+  },
+  "platform/schema/core/src/edits.ts": {
+    "max-depth": {
+      "count": 6
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "platform/schema/core/src/equal.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/schema/core/src/guards.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/schema/core/src/inspect.ts": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 4
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "platform/schema/core/src/interpreter.ts": {
+    "id-denylist": {
+      "count": 34
+    },
+    "max-depth": {
+      "count": 4
+    },
+    "no-restricted-syntax": {
+      "count": 11
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 4
+    }
+  },
+  "platform/schema/core/src/lookups.ts": {
+    "max-depth": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "platform/schema/core/src/map-errors.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "platform/schema/core/src/match.ts": {
+    "id-denylist": {
+      "count": 7
+    }
+  },
+  "platform/schema/core/src/placement.ts": {
+    "max-depth": {
+      "count": 7
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "platform/schema/core/src/problem.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "platform/schema/core/src/schema.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/schema/core/src/sha256.ts": {
+    "id-denylist": {
+      "count": 3
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/schema/core/test/bridge.test.ts": {
+    "id-denylist": {
+      "count": 4
+    }
+  },
+  "platform/schema/core/test/support/memory-source.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/schema/designer/src/assess.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "platform/schema/designer/src/chrome.tsx": {
+    "no-nested-ternary": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/schema/designer/src/embed-guest.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/schema/designer/src/embed.ts": {
+    "id-denylist": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/schema/designer/src/form-designer.tsx": {
+    "id-denylist": {
+      "count": 3
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 4
+    },
+    "no-nested-ternary": {
+      "count": 3
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "platform/schema/designer/src/grid-designer.tsx": {
+    "id-denylist": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 3
+    },
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/schema/designer/src/grid-mutate.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 3
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/schema/designer/src/grid-view.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "platform/schema/designer/src/lookup-panel.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "platform/schema/designer/src/messages.ts": {
+    "id-denylist": {
+      "count": 1
+    }
+  },
+  "platform/schema/designer/src/mutate.ts": {
+    "id-denylist": {
+      "count": 6
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 14
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 5
+    }
+  },
+  "platform/schema/designer/src/sample.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/schema/designer/src/view.ts": {
+    "no-nested-ternary": {
+      "count": 4
+    }
+  },
+  "platform/schema/designer/test/drag.test.tsx": {
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "platform/schema/designer/test/embed-guest.test.tsx": {
+    "id-denylist": {
+      "count": 8
+    }
+  },
+  "platform/schema/designer/test/embed.test.ts": {
+    "id-denylist": {
+      "count": 15
+    }
+  },
+  "platform/schema/designer/test/grid-drag.test.tsx": {
+    "no-nested-ternary": {
+      "count": 2
+    }
+  },
+  "platform/schema/form/src/condition.ts": {
+    "id-denylist": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/schema/form/src/decimal.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/schema/form/src/defaults.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/schema/form/src/display.tsx": {
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "platform/schema/form/src/fields.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 3
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/schema/form/src/form.tsx": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/schema/form/src/lines.tsx": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 3
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    }
+  },
+  "platform/schema/form/src/lookup-widget.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/schema/form/src/model.ts": {
+    "max-depth": {
+      "count": 6
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "no-nested-ternary": {
+      "count": 3
+    },
+    "no-restricted-syntax": {
+      "count": 6
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "platform/schema/form/src/sheet.ts": {
+    "max-depth": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "platform/schema/form/src/widgets.tsx": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "platform/schema/form/test/branches.test.tsx": {
+    "id-denylist": {
+      "count": 5
+    }
+  },
+  "platform/schema/form/test/hostile.test.tsx": {
+    "max-depth": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/schema/form/test/import-policy.test.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/schema/form/test/sweep-arms.test.tsx": {
+    "id-denylist": {
+      "count": 2
+    }
+  },
+  "platform/schema/form/test/widgets.test.tsx": {
+    "id-denylist": {
+      "count": 10
+    }
+  },
+  "platform/schema/grid/src/cells.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/schema/grid/src/columns.ts": {
+    "no-nested-ternary": {
+      "count": 4
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/schema/grid/src/count.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/schema/grid/src/dialog.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/schema/grid/src/format.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/schema/grid/src/grid.tsx": {
+    "id-denylist": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 9
+    },
+    "no-nested-ternary": {
+      "count": 4
+    },
+    "no-restricted-syntax": {
+      "count": 5
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 4
+    }
+  },
+  "platform/schema/grid/src/lookup.ts": {
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/schema/grid/src/query.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "platform/schema/grid/src/row-actions.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "platform/schema/grid/src/use-armed-action.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/schema/grid/src/validate.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/schema/grid/src/views.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/schema/grid/test/import-policy.test.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/schema/grid/test/review.test.tsx": {
+    "no-nested-ternary": {
+      "count": 3
+    }
+  },
+  "platform/schema/playground/src/editors-page.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/schema/playground/src/main.tsx": {
+    "no-nested-ternary": {
+      "count": 12
+    }
+  },
+  "platform/schema/playground/src/memory-source.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/schema/playground/tests/embed.spec.ts": {
+    "id-denylist": {
+      "count": 1
+    }
+  },
+  "platform/schema/playground/tests/sheet.spec.ts": {
+    "id-denylist": {
+      "count": 3
+    }
+  },
+  "platform/settings/infra/repository.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "platform/settings/src/application/hierarchy.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "platform/settings/src/application/read.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "platform/settings/src/application/write.ts": {
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 3
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/settings/src/domain/group.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/settings/src/domain/resolve.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/settings/tests/integration/settings.integration.spec.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "platform/settings/tests/resolve.spec.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/tenancy/src/rls-check-cli.ts": {
+    "no-console": {
+      "count": 2
+    }
+  },
+  "platform/tenancy/src/rls-coverage.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/tenancy/src/session.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/tenancy/tests/integration/rls.integration.spec.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/testing/src/database.sql-escape.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/testing/src/scope.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "platform/testing/src/seed.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/testing/src/server.ts": {
+    "no-console": {
+      "count": 2
+    }
+  },
+  "platform/testing/tests/probes.sql-escape.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/components/controls.tsx": {
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/components/fields.tsx": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/components/patterns.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 2
+    }
+  },
+  "platform/ui/src/components/states.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/components/switch-guard.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/components/undo-toast.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/datetime/format.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/form/entity-form.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/grid/data-grid.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/grid/server-row-adapter.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/i18n/en.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/list/list-page.tsx": {
+    "id-denylist": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/provider/ui-provider.tsx": {
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/shell/branch-step-frame.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/shell/header.tsx": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 5
+    }
+  },
+  "platform/ui/src/shell/home/add-widget-panel.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/shell/home/quick-access.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/shell/home/suggestions-row.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/shell/layout/layout-provider.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/shell/layout/nav-layouts.spec.tsx": {
+    "no-restricted-syntax": {
+      "count": 3
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/shell/layout/parts/strips.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/shell/layout/parts/tree-parts.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/shell/layout/resizer.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/shell/layout/screen-search.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/shell/layout/screen/layout-controls.tsx": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "platform/ui/src/shell/layout/screen/layout-preview.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/shell/layout/screen/layout-screen.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/shell/layout/side-panel.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/shell/layout/slots.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/shell/layout/storage.ts": {
+    "no-nested-ternary": {
+      "count": 2
+    }
+  },
+  "platform/ui/src/shell/layout/tabs-bar.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/shell/modules-launcher.tsx": {
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/shell/my-home.tsx": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/shell/my-profile.tsx": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/shell/no-branch-page.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/shell/shell-frame.tsx": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/shell/shell.tsx": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/shell/sign-in-form.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/shell/sign-in-page.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "platform/ui/src/shell/year-menu.tsx": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "platform/ui/src/theme/themes.ts": {
+    "id-denylist": {
+      "count": 10
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 3
+    }
+  },
+  "platform/write/src/envelope.ts": {
+    "id-denylist": {
+      "count": 1
+    }
+  },
+  "platform/write/src/pipeline.ts": {
+    "id-denylist": {
+    }
+  },
+  "platform/write/src/where-used.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "platform/write/tests/envelope.spec.ts": {
+    "id-denylist": {
+      "count": 3
+    }
+  },
+  "products/loomtiq/apps/api/src/app.module.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/api/src/files/files.controller.ts": {
+    "id-denylist": {
+      "count": 4
+    }
+  },
+  "products/loomtiq/apps/api/src/identity/iam-directory.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/api/src/integration/access-from-employee.integration.spec.ts": {
+    "id-denylist": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/api/src/integration/auth.integration.spec.ts": {
+    "id-denylist": {
+      "count": 6
+    }
+  },
+  "products/loomtiq/apps/api/src/integration/change-password.integration.spec.ts": {
+    "id-denylist": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/api/src/integration/files.integration.spec.ts": {
+    "id-denylist": {
+      "count": 3
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/api/src/integration/notices.integration.spec.ts": {
+    "id-denylist": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/api/src/integration/policy.integration.spec.ts": {
+    "id-denylist": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/api/src/integration/profile.integration.spec.ts": {
+    "id-denylist": {
+      "count": 17
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/api/src/integration/session.integration.spec.ts": {
+    "id-denylist": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/api/src/integration/settings.integration.spec.ts": {
+    "id-denylist": {
+      "count": 3
+    },
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "products/loomtiq/apps/api/src/integration/support.integration.spec.ts": {
+    "id-denylist": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/api/src/integration/working-context.integration.spec.ts": {
+    "id-denylist": {
+      "count": 3
+    },
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "products/loomtiq/apps/api/src/main.ts": {
+    "no-console": {
+      "count": 2
+    }
+  },
+  "products/loomtiq/apps/api/src/settings/settings.controller.ts": {
+    "id-denylist": {
+      "count": 10
+    },
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "products/loomtiq/apps/api/src/system/backfill-plan-allocations.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 2
+    }
+  },
+  "products/loomtiq/apps/api/src/system/employment-exit-consumer.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/web/src/App.spec.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/web/src/modules/access/access-admin-page.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/web/src/modules/access/access-request-screen.spec.tsx": {
+    "id-denylist": {
+      "count": 6
+    }
+  },
+  "products/loomtiq/apps/web/src/modules/access/admin-overview.spec.tsx": {
+    "id-denylist": {
+      "count": 6
+    }
+  },
+  "products/loomtiq/apps/web/src/modules/access/admin-screens.spec.tsx": {
+    "id-denylist": {
+      "count": 8
+    }
+  },
+  "products/loomtiq/apps/web/src/modules/access/change-password-dialog.spec.tsx": {
+    "id-denylist": {
+      "count": 2
+    }
+  },
+  "products/loomtiq/apps/web/src/modules/access/helpdesk-panel.spec.tsx": {
+    "id-denylist": {
+      "count": 4
+    }
+  },
+  "products/loomtiq/apps/web/src/modules/access/matrix.spec.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/web/src/modules/access/my-tickets-screen.spec.tsx": {
+    "id-denylist": {
+      "count": 7
+    }
+  },
+  "products/loomtiq/apps/web/src/modules/access/notice-screen.spec.tsx": {
+    "id-denylist": {
+      "count": 13
+    }
+  },
+  "products/loomtiq/apps/web/src/modules/access/password-api.spec.ts": {
+    "id-denylist": {
+      "count": 3
+    }
+  },
+  "products/loomtiq/apps/web/src/modules/access/plan-api.spec.ts": {
+    "id-denylist": {
+      "count": 3
+    }
+  },
+  "products/loomtiq/apps/web/src/modules/access/plan-usage-screen.spec.tsx": {
+    "id-denylist": {
+      "count": 11
+    }
+  },
+  "products/loomtiq/apps/web/src/modules/access/policy-screen.spec.tsx": {
+    "id-denylist": {
+      "count": 12
+    }
+  },
+  "products/loomtiq/apps/web/src/modules/access/role-matrix.spec.tsx": {
+    "id-denylist": {
+      "count": 9
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "products/loomtiq/apps/web/src/modules/access/security-log-screen.spec.tsx": {
+    "id-denylist": {
+      "count": 4
+    }
+  },
+  "products/loomtiq/apps/web/src/modules/access/support-api.spec.ts": {
+    "id-denylist": {
+      "count": 7
+    }
+  },
+  "products/loomtiq/apps/web/src/modules/access/support-screen.spec.tsx": {
+    "id-denylist": {
+      "count": 16
+    }
+  },
+  "products/loomtiq/apps/web/src/modules/workforce/employee-page.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/web/src/modules/workforce/employee-screen.spec.tsx": {
+    "id-denylist": {
+      "count": 2
+    }
+  },
+  "products/loomtiq/apps/web/src/modules/master-data/branch-page.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/web/src/modules/master-data/company-page.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/web/src/modules/master-data/hierarchy-screen.spec.tsx": {
+    "id-denylist": {
+      "count": 8
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/web/src/modules/master-data/organisation-screen.spec.tsx": {
+    "id-denylist": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/web/src/modules/routes.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/web/src/session/financial-years.spec.ts": {
+    "id-denylist": {
+      "count": 2
+    }
+  },
+  "products/loomtiq/apps/web/src/session/financial-years.ts": {
+    "id-denylist": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/web/src/session/idle.spec.ts": {
+    "id-denylist": {
+      "count": 4
+    }
+  },
+  "products/loomtiq/apps/web/src/session/idle.ts": {
+    "id-denylist": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/web/src/session/my-tickets.ts": {
+    "id-denylist": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/web/src/session/preferences.ts": {
+    "id-denylist": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/web/src/session/profile.spec.ts": {
+    "id-denylist": {
+      "count": 3
+    }
+  },
+  "products/loomtiq/apps/web/src/session/profile.ts": {
+    "id-denylist": {
+      "count": 2
+    }
+  },
+  "products/loomtiq/apps/web/src/session/recent.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/web/src/session/session.tsx": {
+    "id-denylist": {
+      "count": 5
+    },
+    "max-depth": {
+      "count": 1
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "products/loomtiq/apps/web/src/session/working-context.spec.ts": {
+    "id-denylist": {
+      "count": 4
+    }
+  },
+  "products/loomtiq/apps/web/src/session/working-context.ts": {
+    "id-denylist": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/web/src/shell/breadcrumbs.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/web/src/shell/helpdesk.spec.tsx": {
+    "id-denylist": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/web/src/shell/helpdesk.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/web/src/shell/home-preferences.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/web/src/shell/layout.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/web/src/shell/nav-pin.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/web/src/shell/navigation.spec.ts": {
+    "no-nested-ternary": {
+      "count": 2
+    }
+  },
+  "products/loomtiq/apps/web/src/shell/profile-page.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/web/src/shell/session-lock.tsx": {
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "products/loomtiq/apps/web/src/shell/tab-year.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "tools/workspace-plugin/src/generators/module/generator.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    }
+  }

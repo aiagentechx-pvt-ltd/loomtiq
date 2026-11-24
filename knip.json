@@ -1,0 +1,43 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "products/loomtiq/apps/api/src/main.ts",
+    "products/loomtiq/apps/web/src/main.tsx",
+    "platform/iam/src/main.ts",
+    "{platform,core,products,tools}/**/src/index.ts",
+    "{platform,core,products,tools}/**/src/index.tsx",
+    "platform/ui/src/form/entry.ts",
+    "platform/ui/src/shell/entry.ts",
+    "platform/ui/src/grid/index.ts",
+    "platform/ui/src/shell/layout/screen/entry.ts",
+    "tools/**/*.{mjs,js,ts}",
+    "eslint.config.mjs"
+  ],
+  "project": [
+    "{platform,core,products,tools}/**/*.{ts,tsx,mjs,js}",
+    "!**/dist/**",
+    "!**/storybook-static/**",
+    "!**/*.sample.ts",
+    "!design/**"
+  ],
+  "ignore": [
+    "**/*.spec.ts",
+    "**/*.spec.tsx",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/*.integration.spec.ts",
+    "**/*.stories.ts",
+    "**/*.stories.tsx",
+    "**/migrations/**",
+    "**/meta/**",
+    "design/**"
+  ],
+  "ignoreDependencies": [
+    "eslint-plugin-sonarjs",
+    "knip",
+    "jscpd"
+  ],
+  "ignoreIssues": {
+    "tools/readability/nx-eslint-plugin.mjs": ["duplicates"]
+  }
+}

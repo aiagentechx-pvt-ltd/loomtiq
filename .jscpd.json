@@ -1,0 +1,21 @@
+{
+  "threshold": 0,
+  "minLines": 10,
+  "minTokens": 70,
+  "format": ["typescript", "tsx"],
+  "ignore": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.nx/**",
+    "**/coverage/**",
+    "**/storybook-static/**",
+    "**/migrations/**",
+    "**/*.snap",
+    "**/meta/**",
+    "design/**"
+  ],
+  "reporters": ["json", "console"],
+  "output": ".jscpd-report",
+  "absolute": false,
+  "gitignore": true
+}

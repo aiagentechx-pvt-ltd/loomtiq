@@ -115,6 +115,13 @@ jobs:
             nx-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.head_ref }}-
             nx-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
 
+      # Readability baselines may only shrink (R01). ESLint suppressions apply inside lint below.
+      - name: Readability baselines
+        run: |
+          set -euo pipefail
+          pnpm readability:check "${{ github.event.pull_request.base.sha }}"
+          pnpm readability:knip-jscpd
+
       # Tests run at most two projects at a time: more starves the UI tests on a 4-CPU runner.
       # The grid performance budget is skipped here and runs alone in the next step. The scale
       # also widens the rules sandbox's timing margins on shared runners.

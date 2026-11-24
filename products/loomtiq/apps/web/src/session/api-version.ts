@@ -1,4 +1,5 @@
 /** The version the api serves its module routes under (engineering standards §9). */
+const API_VERSION_PATH = '/v1';
 
 /** Sign-in routes keep their own path: the identity provider's redirects name them. */
 const UNVERSIONED_ROOT = /^\/auth(?:[/?#]|$)/;

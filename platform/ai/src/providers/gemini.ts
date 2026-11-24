@@ -47,6 +47,8 @@ export class GeminiProvider implements ChatProvider {
     const res = await this.send(req, ctx, true);
     let finish: FinishReason = 'unknown';
     let usage: TokenUsage = { inputTokens: 0, outputTokens: 0 };
+    for await (const sseChunk of sseData(res, this.name)) {
+      const ev = parseJsonObject(sseChunk);
       const candidate = asRecord(asArray(ev.candidates)[0]);
       const text = textOf(candidate);
       if (text) yield { type: 'text_delta', text };

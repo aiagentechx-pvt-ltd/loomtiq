@@ -1,5 +1,6 @@
 import nx from '@nx/eslint-plugin';
 import prettier from 'eslint-config-prettier';
+import sonarjs from 'eslint-plugin-sonarjs';
 import tseslint from 'typescript-eslint';
 import noAntdStyling from './tools/workspace-plugin/src/rules/no-antd-styling.mjs';
 import noRawSql from './tools/workspace-plugin/src/rules/no-raw-sql.mjs';
@@ -9,6 +10,45 @@ import {
   formImportRegex,
   gridImportRegex,
 } from './platform/schema/scripts/import-policy.mjs';
+
+// R6: at most 3 parameters; constructors exempt (NestJS DI).
+// @typescript-eslint/max-params has no constructor exemption (typescript-eslint#7934),
+// so we use no-restricted-syntax selectors instead of that rule or core max-params.
+const maxParamsRestricted = [
+  {
+    selector: 'FunctionDeclaration[params.length>3]',
+    message:
+      'At most 3 parameters (R6). Pass a named options object; constructors are exempt.',
+  },
+  {
+    selector: 'ArrowFunctionExpression[params.length>3]',
+    message:
+      'At most 3 parameters (R6). Pass a named options object; constructors are exempt.',
+  },
+  {
+    selector:
+      'MethodDefinition[kind=/^(method|get|set)$/] > FunctionExpression[params.length>3]',
+    message:
+      'At most 3 parameters (R6). Pass a named options object; constructors are exempt.',
+  },
+  {
+    selector:
+      'FunctionExpression[params.length>3]:not(MethodDefinition > FunctionExpression)',
+    message:
+      'At most 3 parameters (R6). Pass a named options object; constructors are exempt.',
+  },
+];
+
+const domainClockRestricted = [
+  {
+    selector: "NewExpression[callee.name='Date']",
+    message: 'Use the injected Clock.',
+  },
+  {
+    selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']",
+    message: 'Use the injected Clock.',
+  },
+];
 
 // A module is imported only through its public index.ts.
 const publicEntryOnly = {
@@ -97,6 +137,12 @@ const noDynamicImport = [
 
 const schemaSourceRules = (importPatterns) => ({
   'no-restricted-imports': ['error', { patterns: [publicEntryOnly, jobsWrapperOnly, ...importPatterns] }],
+  'no-restricted-syntax': [
+    'error',
+    ...htmlInjection,
+    ...noDynamicImport,
+    ...maxParamsRestricted,
+  ],
 });
 
 const coreImportMessage =
@@ -163,6 +209,7 @@ export default tseslint.config(
     files: ['**/*.ts', '**/*.tsx'],
     plugins: {
       '@nx': nx,
+      sonarjs,
       loomtiq: {
         rules: {
           'no-antd-styling': noAntdStyling,
@@ -193,6 +240,30 @@ export default tseslint.config(
         {
           allowWithDecorator: true,
         },
+      ],
+      // Readability guide R3–R7, R13–R14 (machine-checked). R14 any / non-null
+      // assertion already come from typescript-eslint `strict` above.
+      'id-denylist': ['error', 'data', 'tmp', 'obj', 'val'],
+      'max-depth': ['error', 3],
+      'max-lines-per-function': [
+        'error',
+        { max: 60, skipBlankLines: true, skipComments: true },
+      ],
+      'sonarjs/cognitive-complexity': ['error', 15],
+      'no-nested-ternary': 'error',
+      'no-console': 'error',
+      'max-lines': ['error', { max: 400, skipBlankLines: true, skipComments: true }],
+      'no-restricted-syntax': ['error', ...maxParamsRestricted],
+    },
+  },
+  {
+    // R15 / engineering standards §3: domain code never builds dates or parses floats.
+    files: ['**/domain/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', ...maxParamsRestricted, ...domainClockRestricted],
+      'no-restricted-globals': [
+        'error',
+        { name: 'parseFloat', message: 'Use Decimal or Quantity.' },
       ],
     },
   },
@@ -344,8 +415,20 @@ export default tseslint.config(
   },
   {
     // Tests may use the test-only entries.
+    files: [
+      '**/tests/**/*.ts',
+      '**/test/**/*.ts',
+      '**/*.spec.ts',
+      '**/*.spec.tsx',
+      '**/*.test.ts',
+      '**/*.test.tsx',
+      '**/*.integration.spec.ts',
+    ],
     rules: {
       '@typescript-eslint/no-restricted-imports': 'off',
+      // A describe block is one long function by design (R01).
+      'max-lines-per-function': 'off',
+      'max-lines': 'off',
     },
   },
   prettier,

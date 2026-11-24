@@ -19,5 +19,12 @@ blob-report
 .stryker-tmp
 reports/mutation
 
+# Readability tool scratch (baselines at repo root are committed)
+.jscpd-report
+tools/readability/.knip-raw.json
+tools/readability/last-knip-jscpd.json
+knip-out.json
+knip-err.txt
+
 # Office lock files
 ~$*

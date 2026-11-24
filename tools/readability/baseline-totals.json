@@ -1,0 +1,15 @@
+{
+  "takenAt": "2026-11-25",
+  "eslintByRule": {
+    "id-denylist": 828,
+    "no-restricted-syntax": 346,
+    "max-lines-per-function": 196,
+    "max-lines": 49,
+    "no-nested-ternary": 147,
+    "sonarjs/cognitive-complexity": 121,
+    "max-depth": 58,
+    "no-console": 26
+  },
+  "knipFiles": 283,
+  "jscpdClones": 239
+}
