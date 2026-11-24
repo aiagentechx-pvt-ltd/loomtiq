@@ -61,3 +61,34 @@ describe('moduleGenerator', () => {
     expect(project.tags?.filter((tag) => tag.startsWith('runtime:'))).toEqual(['runtime:server']);
   });
 });
+
+describe('moduleGenerator with tier core', () => {
+  const orgUiTags = ['tier:core', 'module:org', 'type:ui', 'runtime:web'];
+
+  function readTags(tree: Tree, path: string): string[] {
+    const project = JSON.parse(tree.read(path, 'utf-8') ?? '{}') as { tags?: string[] };
+    return project.tags ?? [];
+  }
+
+  it('INV-T01 TC1 writes a core module tagged tier:core with a web UI project', async () => {
+    const tree = createTreeWithEmptyWorkspace();
+    await moduleGenerator(tree, { tier: 'core', name: 'inventory' });
+    expect(readTags(tree, 'core/inventory/project.json')).toEqual(
+      expect.arrayContaining(['tier:core', 'module:inventory', 'runtime:server']),
+    );
+    expect(readTags(tree, 'core/inventory/ui/project.json')).toEqual(
+      orgUiTags.map((tag) => tag.replace('module:org', 'module:inventory')),
+    );
+  });
+
+  it('INV-T01 TC2 registers the module alias once, even when run twice', async () => {
+    const tree = createTreeWithEmptyWorkspace();
+    await moduleGenerator(tree, { tier: 'core', name: 'inventory' });
+    await expect(moduleGenerator(tree, { tier: 'core', name: 'inventory' })).rejects.toThrow(
+      /already exists/,
+    );
+    const base = tree.read('tsconfig.base.json', 'utf-8') ?? '';
+    expect(base.split('"@loomtiq/inventory"')).toHaveLength(2);
+    expect(base.split('"@loomtiq/inventory/ui"')).toHaveLength(2);
+  });
+});

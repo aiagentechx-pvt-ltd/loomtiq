@@ -34,15 +34,20 @@ const SUPPORTING_MODULES = [
 ] as const;
 
 export interface ModuleGeneratorSchema {
+  tier?: 'core' | 'product';
+  product?: string;
   name: string;
 }
 
+export type ModulePlacement = 'operational' | 'supporting' | 'unlisted' | 'core';
 
 export interface ModuleLocation {
   product: string;
   name: string;
   directory: string;
   placement: ModulePlacement;
+  tierTag: string;
+  ownerLabel: string;
   projectName: string;
   className: string;
   propertyName: string;
@@ -84,6 +89,8 @@ export function resolveModuleLocation(product: string, name: string): ModuleLoca
     name,
     directory,
     placement,
+    tierTag: `product:${product}`,
+    ownerLabel: `Product \`${product}\``,
     projectName: `${product}-${named.fileName}`,
     className: named.className,
     propertyName: named.propertyName,
@@ -94,6 +101,10 @@ export function resolveModuleLocation(product: string, name: string): ModuleLoca
 }
 
 export async function moduleGenerator(tree: Tree, schema: ModuleGeneratorSchema): Promise<void> {
+  const isCore = schema.tier === 'core';
+  const location = isCore
+    ? resolveCoreModuleLocation(schema.name)
+    : resolveModuleLocation(schema.product ?? '', schema.name);
   if (tree.exists(location.directory)) {
     throw new Error(`Module directory already exists: ${location.directory}`);
   }
@@ -112,6 +123,8 @@ export async function moduleGenerator(tree: Tree, schema: ModuleGeneratorSchema)
     projectName,
     directory,
     importPath,
+    tierTag,
+    ownerLabel,
   } = location;
 
   write(
@@ -211,6 +224,7 @@ describe('${fileName}', () => {
     joinPathFragments(directory, 'README.md'),
     `# ${fileName}
 
+${ownerLabel}. Postgres schema \`${schemaName}.*\`. Nx tags: \`${tierTag}\`, \`module:${fileName}\`, \`type:domain\`, \`type:application\`, \`type:infra\`, \`type:api\`, \`runtime:server\`. Screens for this module go in a \`ui/\` folder with its own \`project.json\` tagged \`runtime:web\`.
 
 Other modules import only \`index.ts\` (\`${importPath}\`).
 
@@ -235,6 +249,7 @@ Work only in this module. Domain code does not import Nest, Drizzle, or another 
         projectType: 'library',
         sourceRoot: directory,
         tags: [
+          tierTag,
           `module:${fileName}`,
           'type:domain',
           'type:application',
@@ -307,6 +322,10 @@ Work only in this module. Domain code does not import Nest, Drizzle, or another 
     ),
   );
 
+  if (isCore) {
+    writeCoreUiProject(tree, location);
+  }
+
   updateJson(
     tree,
     'tsconfig.base.json',
@@ -317,6 +336,11 @@ Work only in this module. Domain code does not import Nest, Drizzle, or another 
         throw new Error(`TypeScript path ${importPath} already exists.`);
       }
       json.compilerOptions.paths[importPath] = [joinPathFragments(directory, 'index.ts')];
+      if (isCore) {
+        json.compilerOptions.paths[`${importPath}/ui`] = [
+          joinPathFragments(directory, 'ui/index.ts'),
+        ];
+      }
       return json;
     },
   );

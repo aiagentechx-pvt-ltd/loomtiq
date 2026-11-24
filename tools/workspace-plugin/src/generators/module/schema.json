@@ -5,8 +5,24 @@
   "type": "object",
   "cli": "nx",
   "properties": {
+    "tier": {
+      "type": "string",
+      "description": "Where the module lives: core (core/<name>) or product (products/<product>/modules).",
+      "enum": ["core", "product"],
+      "default": "product",
+      "x-prompt": {
+        "message": "Which tier does this module belong to?",
+        "type": "list",
+        "items": [
+          { "value": "core", "label": "core (industry-neutral)" },
+          { "value": "product", "label": "product (an edition's module)" }
+        ]
+      }
+    },
     "product": {
       "type": "string",
+      "description": "Product directory name, for example loomtiq. Needed only for the product tier.",
+      "pattern": "^[a-z][a-z0-9]*$"
     },
     "name": {
       "type": "string",
@@ -15,4 +31,5 @@
       "x-prompt": "What is the module name?"
     }
   },
+  "required": ["name"]
 }
