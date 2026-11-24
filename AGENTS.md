@@ -1,5 +1,6 @@
 # loomtiq
 
+loomtiq is an industry-neutral manufacturing platform. Each industry is an edition built on a shared core: apparel first, then paints. This is an Nx monorepo (pnpm, TypeScript). Stack: NestJS API, React web with Ant Design 6, an Expo field app, PostgreSQL 18 with Drizzle and row-level security, zod contracts.
 
 - `platform/`: technical building blocks. No domain logic. Never imports `core/` or `products/`.
 - `core/`: industry-neutral business modules, such as inventory and production.
@@ -121,6 +122,7 @@ pnpm lint:local
 pnpm typecheck:local
 pnpm test:local
 pnpm build:local
+pnpm db:up            # Docker; without Docker: pnpm db:setup:native
 pnpm db:migrate && pnpm db:migrate:check && pnpm db:rls:check
 pnpm exec nx run <project>:integration-test --skip-nx-cache
 ```
