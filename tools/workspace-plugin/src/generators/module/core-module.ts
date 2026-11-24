@@ -51,3 +51,6 @@ export function writeCoreUiProject(tree: Tree, location: ModuleLocation): void {
     ),
   );
 }
+
+export function typecheckExcludes(location: ModuleLocation): string[] {
+}

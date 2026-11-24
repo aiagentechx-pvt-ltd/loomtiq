@@ -9,6 +9,7 @@ import {
 import {
   MODULE_PATTERN,
   resolveCoreModuleLocation,
+  typecheckExcludes,
   write,
   writeCoreUiProject,
 } from './core-module';
@@ -297,6 +298,7 @@ Work only in this module. Domain code does not import Nest, Drizzle, or another 
           noEmit: true,
         },
         include: ['**/*.ts'],
+        exclude: typecheckExcludes(location),
       },
       null,
       2,

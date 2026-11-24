@@ -91,4 +91,12 @@ describe('moduleGenerator with tier core', () => {
     expect(base.split('"@loomtiq/inventory"')).toHaveLength(2);
     expect(base.split('"@loomtiq/inventory/ui"')).toHaveLength(2);
   });
+
+  it("a core module's typecheck leaves out its web ui", async () => {
+    const tree = createTreeWithEmptyWorkspace();
+    await moduleGenerator(tree, { tier: 'core', name: 'inventory' });
+    const config = JSON.parse(tree.read('core/inventory/tsconfig.json', 'utf-8') ?? '{}') as {
+      exclude?: string[];
+    };
+  });
 });
