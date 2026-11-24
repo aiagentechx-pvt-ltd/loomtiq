@@ -5,6 +5,7 @@
     "moduleResolution": "NodeNext",
     "customConditions": [],
     "types": ["node", "vitest/globals"],
+    "lib": ["es2022", "dom"],
     "noEmit": true,
     "verbatimModuleSyntax": true,
     "noUncheckedIndexedAccess": true

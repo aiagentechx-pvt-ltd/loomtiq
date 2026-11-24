@@ -1,0 +1,39 @@
+// @vitest-environment jsdom
+import axe from 'axe-core';
+import { renderSignInPage } from './sign-in-page.js';
+
+/** Prefer the browser colour scheme so axe contrast uses light or dark tokens. */
+function setColorScheme(scheme: 'light' | 'dark'): void {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    configurable: true,
+    value: (query: string) => ({
+      matches: scheme === 'dark' && query.includes('prefers-color-scheme: dark'),
+      media: query,
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => false,
+    }),
+  });
+}
+
+describe('sign-in page accessibility', () => {
+  it('reports no axe violations in light and dark', async () => {
+    // Smallest page: product name only, no notices or footer. One document for both schemes.
+    const page = renderSignInPage({ product: 'loomtiq', notices: [], footer: [] });
+    document.open();
+    document.write(page);
+    document.close();
+
+    for (const scheme of ['light', 'dark'] as const) {
+      setColorScheme(scheme);
+      const results = await axe.run(document.body, { resultTypes: ['violations'] });
+      expect(results.violations, `${scheme}: ${JSON.stringify(results.violations, null, 2)}`).toEqual(
+        [],
+      );
+    }
+  });
+});
