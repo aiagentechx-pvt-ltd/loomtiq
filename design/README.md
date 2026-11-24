@@ -1,2 +1,50 @@
+# loomtiq design
 
+loomtiq is an industry-neutral manufacturing platform. Apparel is its first edition, and paints and other industries follow. It replaces the systems that apparel clients run today.
 
+## Read in this order
+
+1. [Platform plan](platform-plan.md): what we are building, what is decided, the architecture, what we build on, the module map, mobile, versioning and the roadmap.
+2. [Inventory design](inventory-design.md): the from-scratch, multi-industry inventory core.
+3. [Operating model](operating-model.md): how we decide, build, ship, run, secure and measure. These are product-company practices sized for our team, with what we deliberately leave out.
+4. [AI-assisted development](ai-assisted-development.md): how sloppy code is stopped while it is written, and the supportability rules that keep AMS costs down and SLAs met.
+5. [AI coding tools](ai-coding-tools.md): Claude Code plans and reviews, Cursor and Antigravity build. One set of rules and checks for all three, and the issue as the handoff.
+6. [Development at scale](development-at-scale.md): the priority order (readability and maintainability first, with scalability), and how many developers and agents work in parallel without conflicts.
+7. [Readability guide](readability-guide.md) (rules R1–R25) and [readability programme](readability.md): two-key review and readability certification.
+8. [Engineering standards](engineering-standards.md): the rules every pull request meets, including API design.
+9. [Requirements baseline](requirements-baseline.md): the capabilities an apparel manufacturer needs and where each part lands in loomtiq.
+
+Templates: [design doc](templates/design-doc.md), [postmortem](templates/postmortem.md).
+
+Tasks ready for an implementer are under [tasks/](tasks/), one folder per area. The [sign-in page redesign](tasks/sign-in/T01-sign-in-page-redesign.md) is one example.
+
+## Decisions
+
+An architecture change needs an ADR here and CTO office approval. Files are `decisions/NNNN-slug.md`, numbered in order and never reused.
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| [0001](decisions/0001-loomtiq-monorepo.md) | loomtiq is a new, industry-neutral platform monorepo | Accepted (owner) |
+| [0002](decisions/0002-tiers-platform-core-editions.md) | Four tiers: platform, core, packs and editions | Proposed |
+| [0003](decisions/0003-editions-and-packs-on-main.md) | Industries and clients differ by editions and packs on `main`, not by branches | Accepted (owner) |
+| [0004](decisions/0004-inventory-core.md) | Industry-neutral inventory core with a double-entry ledger | Accepted (CTO office, 25 Nov 2026) |
+| [0005](decisions/0005-native-expo-field-app.md) | Native Expo field app in the monorepo, with a shared mobile kit | Accepted (owner) |
+| [0006](decisions/0006-greenfield-onboarding.md) | Greenfield onboarding; no data migration from earlier systems | Accepted (owner) |
+| [0007](decisions/0007-versioning-and-release.md) | Versioning and release: SemVer, Conventional Commits, release-please, promote by digest | Proposed |
+| [0008](decisions/0008-idempotent-commands.md) | Every write command is idempotent | Accepted (CTO office, 25 Nov 2026) |
+| [0009](decisions/0009-progressive-delivery.md) | Progressive delivery in a shared multi-tenant deployment: flag rings, safe schema changes, canary by traffic share | Proposed |
+| [0010](decisions/0010-enterprise-identity.md) | Enterprise identity: SSO federation and SCIM provisioning in `platform/iam` | Proposed |
+| [0011](decisions/0011-inventory-allocation-and-stock-segregation.md) | Inventory additions: configurable allocation policy, order-segregated stock, measured attributes, store classes, approvals | Accepted (CTO office, 25 Nov 2026) |
+| [0012](decisions/0012-integration-framework.md) | Integration framework: one ERP-neutral connector core, one adapter per ERP | Accepted (CTO office, 25 Nov 2026) |
+| [0013](decisions/0013-schema-driven-screens.md) | Schema-driven forms, grids and designer (`platform/schema`) | Accepted (25 Nov 2026) |
+| [0014](decisions/0014-quantity-and-money.md) | Quantities carry their unit; decimal, quantity and money are separate packages | Accepted (25 Nov 2026) |
+| [0017](decisions/0017-effective-dated-org-hierarchy.md) | Effective-dated organisational hierarchy | Accepted (25 Nov 2026) |
+| [0018](decisions/0018-navigation-layouts.md) | Navigation layouts are rows in one table | Accepted (25 Nov 2026) |
+| [0019](decisions/0019-plan-entitlements.md) | Plan entitlements in `platform/entitlements` | Accepted (25 Nov 2026) |
+| [0020](decisions/0020-menu-model.md) | The menu is the code catalogue, filtered by plan and role, arranged by settings | Accepted (25 Nov 2026) |
+| [0021](decisions/0021-file-storage-adapters.md) | File storage adapters: local files by default, Azure Blob or S3 by configuration | Accepted (25 Nov 2026) |
+| [0022](decisions/0022-branch-step-in-the-product.md) | The branch step after sign-in lives in the product, not in the identity service | Accepted (25 Nov 2026) |
+
+## The technical plan
+
+- [Technical plan](technical-plan.md): decisions D1 to D41, which the code cites as "technical plan D<number>". ADR-0013 to ADR-0022 hold the decisions the code links to. A loomtiq ADR always wins over the plan.
