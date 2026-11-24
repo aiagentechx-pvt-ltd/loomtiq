@@ -37,6 +37,8 @@ INV-T08 apparel pack labels              INV-T14 posting: receipt, put-away, tra
 
 | Task | What | Module | Size | Depends on |
 | --- | --- | --- | --- | --- |
+| [INV-T01](INV-T01-generator-core-modules.md) | The module generator creates core-tier modules (tags `tier:core`, `module:inventory`, a `ui/` project tagged `runtime:web`). Today it writes to `products/<product>/modules/` | `tools/workspace-plugin` | S | — |
+| [INV-T02](INV-T02-read-contract.md) | The read contract (§4) | `core/contracts` | M | — |
 | INV-T03 | `executeCommand`: multi-line commands with permission, validation, audit and the ADR-0008 receipt | `platform/write` | M | Docker |
 | INV-T04 | M0 spike: stock-key interning, the conditional decrement under RLS at the §4.2 rates, striped hot keys, a month-partitioned ledger. Records whether to partition and stripe now | `core/inventory` (scratch database) | M | Docker |
 | INV-T05 | Movement commands: receive, put away, transfer, adjust, change status | `core/contracts` | S | INV-T02 |
