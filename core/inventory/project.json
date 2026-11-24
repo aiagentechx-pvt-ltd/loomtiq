@@ -1,0 +1,37 @@
+{
+  "name": "core-inventory",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "core/inventory",
+  "tags": [
+    "tier:core",
+    "module:inventory",
+    "type:domain",
+    "type:application",
+    "type:infra",
+    "type:api",
+    "runtime:server"
+  ],
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "dependsOn": [
+        {
+          "target": "build"
+        }
+      ],
+      "cache": true,
+      "options": {
+        "cwd": "core/inventory"
+      },
+      "outputs": ["{projectRoot}/dist"]
+    },
+    "db:generate": {
+      "command": "drizzle-kit generate --config drizzle.config.ts",
+      "cache": false,
+      "options": {
+        "cwd": "core/inventory/infra"
+      }
+    }
+  }
+}

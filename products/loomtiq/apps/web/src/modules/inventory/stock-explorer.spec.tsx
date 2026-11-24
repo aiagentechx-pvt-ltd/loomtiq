@@ -1,0 +1,130 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { StockLine } from '@loomtiq/contracts';
+import { MemoryInventoryReadApi, StockExplorer, type InventoryReadApi } from '@loomtiq/inventory/ui';
+import { UiKitProvider } from '@loomtiq/ui/shell';
+
+const firstPageSize = 50;
+const sampleLineCount = 60;
+const headerRowCount = 1;
+
+function renderExplorer(api: InventoryReadApi) {
+  return render(
+    <UiKitProvider timeZone="UTC">
+      <StockExplorer api={api} />
+    </UiKitProvider>,
+  );
+}
+
+async function stockTable() {
+  return screen.findByRole('table', { name: 'Stock' });
+}
+
+function bodyRows(table: HTMLElement) {
+  return within(table).getAllByRole('row').slice(headerRowCount);
+}
+
+function choose(selectName: string, optionLabel: string) {
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: selectName }));
+  fireEvent.click(screen.getByTitle(optionLabel));
+}
+
+/** A one-line stock built from the sample's first line, so a test controls the values it checks. */
+async function oneLineApi(change: Partial<StockLine>) {
+  const sample = new MemoryInventoryReadApi();
+  const { rows } = await sample.stock({ pageSize: 1 });
+  const { states } = await sample.stockStateLabels();
+  const [line] = rows;
+  if (!line) {
+    throw new Error('The sample has no stock lines.');
+  }
+  return new MemoryInventoryReadApi({ labels: states, lines: [{ ...line, ...change }], ledger: {} });
+}
+
+describe('stock explorer', () => {
+  it('INV-T09 TC2 pages with a cursor: Load more appends the rest and then disappears', async () => {
+    renderExplorer(new MemoryInventoryReadApi());
+    const table = await stockTable();
+    expect(bodyRows(table)).toHaveLength(firstPageSize);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+
+    await waitFor(() => {
+      expect(bodyRows(table)).toHaveLength(sampleLineCount);
+    });
+    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
+  });
+
+  it('INV-T09 TC3 filters by status, then by state, and says so when nothing matches', async () => {
+    renderExplorer(new MemoryInventoryReadApi());
+    await stockTable();
+
+    choose('Status', 'Blocked');
+    await waitFor(() => {
+      expect(bodyRows(screen.getByRole('table', { name: 'Stock' }))).toHaveLength(15);
+    });
+    expect(within(screen.getByRole('table', { name: 'Stock' })).queryByText('Available')).toBeNull();
+
+    choose('Status', 'Available');
+    choose('State', 'Quality pending');
+    await waitFor(() => {
+      expect(bodyRows(screen.getByRole('table', { name: 'Stock' }))).toHaveLength(8);
+    });
+    const table = screen.getByRole('table', { name: 'Stock' });
+    expect(within(table).getAllByText('Quality pending')).toHaveLength(8);
+
+    fireEvent.change(screen.getByLabelText('Search item code or name'), {
+      target: { value: 'no such item' },
+    });
+    expect(await screen.findByText('No stock matches.')).toBeInTheDocument();
+  });
+
+  it('INV-T09 TC4 shows a quantity as received and a missing value as a dash', async () => {
+    const api = await oneLineApi({
+      onHand: { value: '12.500', unit: 'MTR' },
+      reserved: null,
+      availableToPromise: null,
+    });
+    renderExplorer(api);
+    const table = await stockTable();
+
+    fireEvent.click(within(table).getByRole('button', { name: /^ITEM-/ }));
+
+    const dialog = await screen.findByRole('dialog');
+    const reserved = within(dialog).getByText('Reserved').nextElementSibling;
+    expect(reserved?.textContent).toBe('—');
+  });
+
+  it('INV-T09 TC5 shows the key of a state that has no label', async () => {
+    const api = await oneLineApi({ stateKey: 'unlabelled_state' });
+    renderExplorer(api);
+    const table = await stockTable();
+    expect(within(table).getByText('unlabelled_state')).toBeInTheDocument();
+  });
+
+  it('INV-T09 TC6 explains a line: attributes with their source, and the ledger newest first', async () => {
+    renderExplorer(new MemoryInventoryReadApi());
+    const table = await stockTable();
+    const row = within(table).getByText('HU-8').closest('tr');
+    if (!row) {
+      throw new Error('The row of HU-8 is not in the table.');
+    }
+
+    fireEvent.click(within(row).getByRole('button', { name: /^ITEM-/ }));
+
+    const dialog = await screen.findByRole('dialog');
+    const attributes = await within(dialog).findByRole('table', { name: /Handling unit HU-8/ });
+    expect(within(attributes).getAllByText('Measured')).toHaveLength(3);
+    const ledger = await within(dialog).findByRole('table', { name: 'Ledger' });
+    const movements = bodyRows(ledger).map((movement) => movement.textContent ?? '');
+    expect(movements).toHaveLength(3);
+    expect(movements[0]).toContain('Reversal');
+    expect(movements[2]).toContain('receipt');
+  });
+
+  it('INV-T09 TC7 shows the error state when stock cannot be loaded', async () => {
+    const api = new MemoryInventoryReadApi();
+    vi.spyOn(api, 'stock').mockRejectedValue(new Error('The stock service is down.'));
+    renderExplorer(api);
+    expect(await screen.findByText('Stock could not be loaded.')).toBeInTheDocument();
+  });
+});

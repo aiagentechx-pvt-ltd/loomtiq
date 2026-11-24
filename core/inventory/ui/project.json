@@ -1,0 +1,8 @@
+{
+  "name": "core-inventory-ui",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "core/inventory/ui",
+  "tags": ["tier:core", "module:inventory", "type:ui", "runtime:web"],
+  "targets": {}
+}

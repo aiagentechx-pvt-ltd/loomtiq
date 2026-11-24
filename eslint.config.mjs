@@ -73,6 +73,7 @@ const publicEntryOnly = {
     '!@loomtiq/org/ui',
     '!@loomtiq/access/ui',
     '!@loomtiq/workforce/ui',
+    '!@loomtiq/inventory/ui',
   ],
   message:
 };

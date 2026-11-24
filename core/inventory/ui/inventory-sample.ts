@@ -1,0 +1,196 @@
+import type {
+  LedgerRow,
+  Quantity,
+  StockAttribute,
+  StockLine,
+  StockStateLabel,
+} from '@loomtiq/contracts';
+
+/** The data behind `MemoryInventoryReadApi`. Neutral words only: core knows no industry. */
+export interface InventorySample {
+  labels: readonly StockStateLabel[];
+  lines: readonly StockLine[];
+  /** Newest first, keyed by stock key id. */
+  ledger: Readonly<Record<string, readonly LedgerRow[]>>;
+}
+
+const SAMPLE_LINE_COUNT = 60;
+
+const idKind = {
+  line: 1,
+  item: 2,
+  location: 3,
+  variant: 4,
+  lot: 5,
+  handlingUnit: 6,
+  segment: 7,
+  movement: 8,
+  user: 9,
+  document: 10,
+} as const;
+
+function sampleId(kind: number, index: number): string {
+  return `0199b2a0-7c31-7abc-8def-${String(kind).padStart(2, '0')}${String(index).padStart(10, '0')}`;
+}
+
+const labels: readonly StockStateLabel[] = [
+  { key: 'available', label: 'Available', tone: 'teal', order: 0 },
+  { key: 'quality_pending', label: 'Quality pending', tone: 'amber', order: 1 },
+  { key: 'quality_hold', label: 'On hold', tone: 'orange', order: 2 },
+  { key: 'blocked', label: 'Blocked', tone: 'rose', order: 3 },
+];
+
+const items = [
+  { code: 'ITEM-100', name: 'Packing film', unit: 'MTR' },
+  { code: 'ITEM-200', name: 'Corrugated board', unit: 'PCE' },
+  { code: 'ITEM-300', name: 'Steel wire', unit: 'KGM' },
+  { code: 'ITEM-400', name: 'Label stock', unit: 'MTR' },
+] as const;
+
+const locations = [
+  { code: 'WH-A1', type: 'bin', path: 'Main warehouse / A1' },
+  { code: 'WH-B1', type: 'bin', path: 'Main warehouse / B1' },
+  { code: 'QC-1', type: 'zone', path: 'Inspection / QC-1' },
+] as const;
+
+const statuses = ['available', 'quality_hold', 'blocked', 'damaged'] as const;
+
+const statusReasons = {
+  available: null,
+  quality_hold: 'Awaiting inspection',
+  blocked: 'Blocked by the planner',
+  damaged: 'Damaged in handling',
+} as const satisfies Record<StockLine['status'], string | null>;
+
+function stateKeyOf(status: StockLine['status'], index: number): string {
+  if (status === 'available') {
+    return index % 8 === 0 ? 'quality_pending' : 'available';
+  }
+  return status === 'quality_hold' ? 'quality_hold' : 'blocked';
+}
+
+function attributes(source: StockAttribute['source']): StockAttribute[] {
+  return [
+    { code: 'length', value: source === 'supplier' ? '50.000' : '49.800', unit: 'MTR', source },
+    { code: 'width', value: '1.500', unit: 'MTR', source },
+    { code: 'grade', value: 'A', source },
+  ];
+}
+
+function stockLine(index: number): StockLine {
+  const item = items[Math.floor(index / 4) % items.length] ?? items[0];
+  const location = locations[index % locations.length] ?? locations[0];
+  const status = statuses[index % statuses.length] ?? statuses[0];
+  const onHand: Quantity = { value: `${10 + index}.500`, unit: item.unit };
+  const hasReservation = index % 5 !== 0;
+  const variantNumber = index % 6;
+  return {
+    stockKeyId: sampleId(idKind.line, index),
+    item: { id: sampleId(idKind.item, index % items.length), code: item.code, name: item.name },
+    variant:
+      index % 2 === 0
+        ? null
+        : {
+            id: sampleId(idKind.variant, variantNumber),
+            code: `V-${variantNumber}`,
+            label: `Variant ${variantNumber}`,
+          },
+    location: { id: sampleId(idKind.location, index % locations.length), ...location },
+    status,
+    statusReason: statusReasons[status],
+    stateKey: stateKeyOf(status, index),
+    segment:
+      index % 10 === 0
+        ? { id: sampleId(idKind.segment, 1), code: 'SEG-1', kind: 'order' }
+        : null,
+    onHand,
+    reserved: hasReservation ? { value: '0', unit: item.unit } : null,
+    availableToPromise: hasReservation ? onHand : null,
+    lot:
+      index % 3 === 2
+        ? null
+        : { id: sampleId(idKind.lot, index), code: `LOT-${index}`, attributes: attributes('supplier') },
+    handlingUnit:
+      index % 2 === 1
+        ? null
+        : {
+            id: sampleId(idKind.handlingUnit, index),
+            code: `HU-${index}`,
+            typeKey: index % 4 === 0 ? 'roll' : 'pallet',
+            attributes: attributes('measured'),
+          },
+    lastMovementAt: `2026-11-${String(1 + (index % 24)).padStart(2, '0')}T09:00:00.000Z`,
+  };
+}
+
+interface LedgerRowSource {
+  line: StockLine;
+  lineIndex: number;
+  /** Day of November 2026, 1 for the oldest movement. */
+  day: number;
+}
+
+function ledgerRow(source: LedgerRowSource, change: Partial<LedgerRow>): LedgerRow {
+  const { line, lineIndex, day } = source;
+  const place = { locationId: line.location.id, code: line.location.code, status: line.status };
+  const dayText = String(day).padStart(2, '0');
+  return {
+    movementId: sampleId(idKind.movement, lineIndex * 10 + day),
+    lineId: line.stockKeyId,
+    movementType: 'receipt',
+    postedAt: `2026-11-${dayText}T08:00:00.000Z`,
+    businessDate: `2026-11-${dayText}`,
+    from: place,
+    to: place,
+    quantity: line.onHand,
+    baseQuantity: line.onHand,
+    reasonCode: null,
+    sourceDocument: {
+      type: 'receipt_note',
+      id: sampleId(idKind.document, lineIndex),
+      code: `RN-${lineIndex}`,
+    },
+    postedBy: { id: sampleId(idKind.user, 1), name: 'Store keeper' },
+    reversalOf: null,
+    ...change,
+  };
+}
+
+/** Newest first: a receipt, a transfer and, on every seventh line, a reversal of the transfer. */
+function ledgerRows(line: StockLine, lineIndex: number): LedgerRow[] {
+  const receipt = ledgerRow({ line, lineIndex, day: 1 }, {});
+  const transfer = ledgerRow(
+    { line, lineIndex, day: 2 },
+    {
+      movementType: 'transfer',
+      quantity: { value: '-1.000', unit: line.onHand.unit },
+      baseQuantity: { value: '-1.000', unit: line.onHand.unit },
+      sourceDocument: null,
+    },
+  );
+  if (lineIndex % 7 !== 1) {
+    return [transfer, receipt];
+  }
+  const reversal = ledgerRow(
+    { line, lineIndex, day: 3 },
+    {
+      movementType: 'transfer',
+      quantity: { value: '1.000', unit: line.onHand.unit },
+      baseQuantity: { value: '1.000', unit: line.onHand.unit },
+      reasonCode: 'entered_in_error',
+      sourceDocument: null,
+      reversalOf: transfer.movementId,
+    },
+  );
+  return [reversal, transfer, receipt];
+}
+
+function buildSample(): InventorySample {
+  const lines = Array.from({ length: SAMPLE_LINE_COUNT }, (_, index) => stockLine(index));
+  const ledger = Object.fromEntries(
+    lines.map((line, index) => [line.stockKeyId, ledgerRows(line, index)]),
+  );
+  return { labels, lines, ledger };
+}
+
+export const inventorySample: InventorySample = buildSample();
