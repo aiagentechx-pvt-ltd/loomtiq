@@ -48,4 +48,5 @@ export const BranchTakenAway: Story = {
 };
 export const OpenFailed: Story = { args: { failed: true } };
 export const DefaultNotSaved: Story = {
+  args: { defaultNotSaved: 'The default branch was not saved. Try again.' },
 };

@@ -18,6 +18,8 @@ async function saveDefault(
 
 /**
  * Opens the branch the person chose on the branch step. When they asked for it to be their default,
+ * that is saved first. If saving fails the branch does not open: `notSaved` says why, and the person
+ * can try again or open the branch without making it their default.
  */
 export function useChosenBranch(openBranch: (branchId: string) => Promise<void>) {
   const t = useMessages();
@@ -30,9 +32,15 @@ export function useChosenBranch(openBranch: (branchId: string) => Promise<void>)
     }
     setNotSaved(null);
     setSaving(branchId);
+    let failure: string | null;
     try {
+      failure = await saveDefault(branchId, choice.makeDefault, t('profile.branchNotSaved'));
     } finally {
       setSaving(null);
+    }
+    if (failure !== null) {
+      setNotSaved(failure);
+      return;
     }
     await openBranch(branchId);
   }

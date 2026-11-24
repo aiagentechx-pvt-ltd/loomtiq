@@ -149,6 +149,13 @@ describe('ChooseBranchPage', () => {
   });
 
   it('T04 TC2 says why the default was not saved', () => {
+    renderPage({ defaultNotSaved: 'The default branch was not saved.' });
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('The default branch was not saved.');
+    expect(alert.parentElement?.contains(document.activeElement)).toBe(true);
+    for (const card of screen.getAllByRole('button', { name: /^Open / })) {
+      expect(card.hasAttribute('disabled')).toBe(false);
+    }
   });
 
   it('T04 TC4 signs out from the top bar', async () => {

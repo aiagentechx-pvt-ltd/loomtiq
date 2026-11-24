@@ -31,6 +31,7 @@ export interface ChooseBranchPageProps extends BranchStepFooter {
   lost?: { name: string } | null;
   /** The last open did not finish, for a reason other than the branch being taken away. */
   failed?: boolean;
+  /** Why the chosen branch could not be saved as the default. The branch did not open. */
   defaultNotSaved?: string | null;
   /** At this many branches or more the list gets a search field. */
   searchFrom?: number;
@@ -58,9 +59,12 @@ export function ChooseBranchPage({
   const busy = opening !== null;
   const [firstName = ''] = employee.name.trim().split(/\s+/);
 
+  // A lost branch, a failed open or an unsaved default is said first, so focus goes to it.
   useEffect(() => {
+    if (lost || failed || defaultNotSaved) {
       alertRef.current?.focus();
     }
+  }, [lost, failed, defaultNotSaved]);
 
   return (
     <div className="lq-sign-in lq-choose-branch lq-choose-branch-page">
