@@ -30,6 +30,8 @@ const meta = {
     environment: 'Production',
     businessDate: '18/11/2026',
     version: '4.12',
+    companyName: 'Example Industries',
+    supportEmail: 'support@example.com',
   },
 } satisfies Meta<typeof ChooseBranchPage>;
 export default meta;
@@ -45,3 +47,5 @@ export const BranchTakenAway: Story = {
   },
 };
 export const OpenFailed: Story = { args: { failed: true } };
+export const DefaultNotSaved: Story = {
+};

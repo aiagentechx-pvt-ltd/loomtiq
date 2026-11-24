@@ -808,8 +808,162 @@ a.lq-home-row:hover {
   font-size: 12px;
 }
 
+/*
+ * The branch step with several branches: a top bar, a greeting and a
+ * grid of branch cards. Below 900px of page width the paddings shrink and the name hides.
+ */
+.lq-choose-branch-page {
+  container-type: inline-size;
+}
+
+.lq-branch-top-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 32px;
+  border-bottom: 1px solid var(--lq-border);
+  background: var(--lq-surface);
+  color: var(--lq-text);
+}
+
+.lq-branch-top-bar .lq-sign-in-logo {
+  margin: 0;
+  margin-inline-end: auto;
+}
+
+.lq-branch-top-bar-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lq-branch-top-bar-name {
+  display: flex;
+  flex-direction: column;
+}
+
+.lq-branch-top-bar-name span {
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+}
+
+.lq-choose-branch-main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 24px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 40px 32px 48px;
+}
+
+.lq-choose-branch-greeting h1 {
+  margin: 0 0 6px;
+  font-size: 30px;
+  line-height: 1.15;
+  font-weight: var(--lq-font-weight-label, 600);
+  color: var(--lq-text);
+}
+
+.lq-choose-branch-greeting p {
   margin: 0;
   color: var(--lq-text-secondary);
+}
+
+.lq-choose-branch-search label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--lq-text);
+}
+
+.lq-branch-cards {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+
+.lq-branch-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 160px;
+  padding: 20px;
+  border: 1px solid var(--lq-border);
+  border-radius: 16px;
+  background: var(--lq-surface);
+  color: var(--lq-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.lq-branch-card:hover:enabled {
+  border-color: var(--lq-primary);
+}
+
+.lq-branch-card:focus-visible {
+  outline: 2px solid var(--lq-color-focus-ring);
+  outline-offset: 2px;
+}
+
+.lq-branch-card:disabled {
+  cursor: not-allowed;
+  color: var(--lq-disabled);
+}
+
+.lq-branch-card-name {
+  font-size: 22px;
+  line-height: 1.1;
+  font-weight: var(--lq-font-weight-label, 600);
+}
+
+.lq-branch-card-details {
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+}
+
+.lq-branch-card-action {
+  margin-top: auto;
+  font-weight: var(--lq-font-weight-label, 600);
+  color: var(--lq-primary);
+}
+
+.lq-branch-card:disabled .lq-branch-card-action,
+.lq-branch-card:disabled .lq-branch-card-details {
+  color: var(--lq-disabled);
+}
+
+.lq-choose-branch-default {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--lq-text);
+}
+
+.lq-choose-branch-default input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--lq-primary);
+}
+
+@container (max-width: 900px) {
+  .lq-branch-top-bar {
+    padding: 10px 20px;
+  }
+
+  .lq-branch-top-bar-name {
+    display: none;
+  }
+
+  .lq-choose-branch-main {
+    padding: 28px 20px 32px;
+  }
 }
 
 /* No branch: the same card, with the request's facts as a list. */
@@ -923,6 +1077,7 @@ a.lq-home-row:hover {
 
 
 .lq-home-tile--drop {
+  border-radius: 16px;
   outline: 2px dashed var(--lq-primary);
   outline-offset: 2px;
 }
@@ -930,43 +1085,58 @@ a.lq-home-row:hover {
 
 /* All modules: a sheet under the header; its content is centred, tiles fill the row. */
 .lq-launcher-inner {
+  box-sizing: border-box;
+  width: 100%;
   max-width: 1152px;
+  margin-inline: auto;
   padding-inline: 16px;
 }
 
 
 .lq-launcher-grid {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(208px, 1fr));
   gap: 2px 4px;
 }
 
 
   .lq-launcher-grid {
+    grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
   }
 
 
+.lq-launcher-trigger.is-open {
   background: var(--lq-chrome-hover);
 }
 
 
 /* The header's search trigger: a quiet field-like button on the chrome. Its fill and borders come
    from the chrome theme's tokens, inline. */
+.lq-search-trigger {
   flex: 0 1 340px;
   min-width: 0;
   height: 32px;
+  margin: 0 auto;
   padding: 0 6px 0 10px;
+  display: flex;
+  align-items: center;
   gap: 8px;
+  box-sizing: border-box;
   border-radius: 8px;
   color: var(--lq-chrome-text);
+  font: inherit;
   font-size: 13px;
   line-height: 20px;
+  cursor: pointer;
 }
 
 
+.lq-search-trigger:hover {
   color: var(--lq-chrome-text-active);
 }
 
 
+.lq-search-trigger:focus-visible {
   outline: 2px solid var(--lq-color-focus-ring);
   outline-offset: 1px;
 }
@@ -976,13 +1146,17 @@ a.lq-home-row:hover {
   flex: 1;
   min-width: 0;
   overflow: hidden;
+  text-align: left;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 
+.lq-search-trigger-key {
+  flex: none;
   padding: 1px 6px;
   line-height: 16px;
+  font-family: inherit;
   font-weight: 600;
   border-radius: 5px;
 }
@@ -990,13 +1164,21 @@ a.lq-home-row:hover {
 
 /* The command search dialog. */
 .lq-command {
+  display: flex;
+  flex-direction: column;
+  height: min(484px, calc(100vh - 120px));
   color: var(--lq-text);
 }
 
 
 .lq-command-field {
+  flex: none;
   height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   padding: 0 16px 0 20px;
+  border-bottom: 1px solid var(--lq-border);
 }
 
 
@@ -1011,23 +1193,31 @@ a.lq-home-row:hover {
 }
 
 
+.lq-command-scopes {
+  flex: none;
+  display: flex;
   flex-wrap: wrap;
   gap: 6px;
   padding: 8px 16px;
 }
 
 
+.lq-command-scope {
   height: 28px;
   padding: 0 12px;
   border: 1px solid var(--lq-border);
   border-radius: 999px;
   background: transparent;
   color: var(--lq-text-secondary);
+  font: inherit;
+  font-size: 12px;
   font-weight: 600;
+  cursor: pointer;
 }
 
 
 .lq-command-scope[aria-pressed='true'] {
+  border-color: var(--lq-primary-tint);
   background: var(--lq-primary-soft);
   color: var(--lq-primary);
 }
@@ -1039,6 +1229,7 @@ a.lq-home-row:hover {
 }
 
 
+.lq-command-results {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -1048,14 +1239,20 @@ a.lq-home-row:hover {
 
 .lq-command-heading {
   padding: 12px 12px 6px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--lq-text-secondary);
 }
 
 
+.lq-command-option {
   min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   padding: 0 12px;
   border-radius: 10px;
+  cursor: pointer;
 }
 
 
@@ -1065,7 +1262,11 @@ a.lq-home-row:hover {
 
 
 .lq-command-well {
+  flex: none;
+  width: 28px;
   height: 28px;
+  display: flex;
+  align-items: center;
   justify-content: center;
   border-radius: 8px;
 }
@@ -1078,6 +1279,7 @@ a.lq-home-row:hover {
 
 
 .lq-command-option[aria-selected='true'] .lq-command-well.is-screen {
+  background: var(--lq-surface);
 }
 
 
@@ -1097,8 +1299,11 @@ a.lq-home-row:hover {
 }
 
 
+.lq-command-meta {
+  flex: none;
   max-width: 40%;
   overflow: hidden;
+  font-size: 12px;
   color: var(--lq-text-secondary);
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1114,6 +1319,8 @@ a.lq-home-row:hover {
 
 
 .lq-command-enter {
+  flex: none;
+  display: flex;
 }
 
 
@@ -1121,24 +1328,36 @@ a.lq-home-row:hover {
   min-width: 20px;
   height: 20px;
   display: inline-flex;
+  align-items: center;
   justify-content: center;
+  box-sizing: border-box;
   padding: 0 6px;
   border: 1px solid var(--lq-border);
+  border-bottom-width: 2px;
   border-radius: 5px;
+  background: var(--lq-surface);
   color: var(--lq-text-secondary);
+  font-family: inherit;
+  font-size: 11px;
   font-weight: 600;
 }
 
 
 .lq-command-note {
   padding: 8px 12px;
+  font-size: 12px;
   color: var(--lq-text-secondary);
 }
 
 
 .lq-command-empty {
   height: 100%;
+  min-height: 160px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
+  gap: 12px;
   text-align: center;
 }
 
@@ -1146,41 +1365,59 @@ a.lq-home-row:hover {
 .lq-command-empty-icon {
   width: 40px;
   height: 40px;
+  display: flex;
+  align-items: center;
   justify-content: center;
+  border-radius: 11px;
   background: var(--lq-tone-teal-soft);
   color: var(--lq-tone-teal-strong);
 }
 
 
 .lq-command-keys {
+  flex: none;
   height: 40px;
+  display: flex;
+  align-items: center;
   gap: 16px;
   padding: 0 20px;
   border-top: 1px solid var(--lq-border);
   background: var(--lq-muted);
+  font-size: 12px;
   color: var(--lq-text-secondary);
 }
 
 
+.lq-command-keys > span {
+  display: flex;
+  align-items: center;
   gap: 4px;
 }
 
 
   .lq-command-keys {
+    display: none;
   }
 
 
+  .lq-search-trigger {
+    flex: none;
     width: 32px;
+    margin: 0 0 0 auto;
     padding: 0;
     justify-content: center;
   }
 
 
+  .lq-search-trigger-key {
+    display: none;
   }
 
 
 /* A screen still loading inside the app: the ring mark breathing in the middle of the work area. */
 .lq-page-loading {
+  display: flex;
+  align-items: center;
   justify-content: center;
   min-height: 240px;
   color: var(--lq-text-secondary);
@@ -1208,6 +1445,10 @@ a.lq-home-row:hover {
 
 /* The not-found page under the frame's heading: a line of help, then the way back. */
 .lq-not-found {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
 }
 
 
@@ -1220,11 +1461,15 @@ a.lq-home-row:hover {
 .lq-notify-panel {
   width: 380px;
   max-width: calc(100vw - 24px);
+  box-sizing: border-box;
   overflow: hidden;
 }
 
 .lq-notify-head {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: 12px;
   padding: 12px 16px 4px;
 }
 
@@ -1244,7 +1489,15 @@ a.lq-home-row:hover {
 }
 
 .lq-notify-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 56px;
   padding: 10px 16px;
+  font: inherit;
+  text-align: left;
   color: var(--lq-text);
   background: none;
   border: 0;
@@ -1252,6 +1505,7 @@ a.lq-home-row:hover {
 }
 
 button.lq-notify-row {
+  cursor: pointer;
 }
 
 button.lq-notify-row:hover {
@@ -1264,7 +1518,9 @@ button.lq-notify-row:focus-visible {
 }
 
 .lq-notify-icon {
+  flex: none;
   display: inline-flex;
+  align-items: center;
   justify-content: center;
   width: 32px;
   height: 32px;
@@ -1272,7 +1528,9 @@ button.lq-notify-row:focus-visible {
 }
 
 .lq-notify-text {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-width: 0;
   gap: 2px;
 }
@@ -1291,7 +1549,12 @@ button.lq-notify-row:focus-visible {
 }
 
 .lq-notify-end {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
   gap: 8px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--lq-text-secondary);
 }

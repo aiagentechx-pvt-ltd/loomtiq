@@ -25,18 +25,23 @@ interface BranchStepFrameProps extends BranchStepFooter {
   children: ReactNode;
 }
 
+export function initials(name: string): string {
   const words = name.trim().split(/\s+/);
   const first = words[0]?.[0] ?? '';
   const last = words.length > 1 ? (words.at(-1)?.[0] ?? '') : '';
   return `${first}${last}`.toUpperCase();
 }
 
+/** The footer line of the branch-step pages: each fact is left out when not given. */
+export function BranchStepFooterBar({
   environment,
   businessDate,
   version,
   companyName,
   supportEmail,
+}: BranchStepFooter) {
   const t = useMessages();
+  const facts = [
     environment ? (
       <span key="env" className="lq-sign-in-env">
         {environment}
@@ -49,7 +54,42 @@ interface BranchStepFrameProps extends BranchStepFooter {
     companyName ? <span key="company">{companyName}</span> : null,
     supportEmail ? <span key="email">{supportEmail}</span> : null,
   ].filter((item) => item !== null);
+  return facts.length > 0 ? <footer className="lq-sign-in-foot">{facts}</footer> : null;
+}
 
+/** The product mark and name. */
+export function BranchStepLogo() {
+  const t = useMessages();
+  return (
+    <p className="lq-sign-in-logo">
+      <svg width="26" height="26" viewBox="0 0 22 22" aria-hidden="true">
+        <circle cx="11" cy="11" r="9" fill="none" stroke="currentColor" strokeWidth="2.2" />
+        <circle className="lq-sign-in-marker" cx="11" cy="11" r="3.4" />
+      </svg>
+      {t('shell.wordmark')} <span className="lq-sign-in-product">{t('shell.signIn.product')}</span>
+    </p>
+  );
+}
+
+/**
+ * The page around the steps after sign-in (choosing a branch, having none): the sign-in card on the
+ * page surface, the signed-in person with "Sign out", and the sign-in footer.
+ */
+export function BranchStepFrame({
+  title,
+  lead,
+  employee,
+  onSignOut,
+  busy = false,
+  notice,
+  children,
+  environment,
+  businessDate,
+  version,
+  companyName,
+  supportEmail,
+}: BranchStepFrameProps) {
+  const t = useMessages();
   return (
     <div className="lq-sign-in lq-choose-branch">
       <svg className="lq-sign-in-rings" viewBox="0 0 200 200" fill="none" aria-hidden="true">
@@ -68,6 +108,7 @@ interface BranchStepFrameProps extends BranchStepFooter {
       </svg>
       <div className="lq-sign-in-body lq-choose-branch-body">
         <main className="lq-sign-in-card lq-choose-branch-card">
+          <BranchStepLogo />
           <h1 className="lq-sign-in-title">{title}</h1>
           <p className="lq-sign-in-lead">{lead}</p>
           {notice}
@@ -86,6 +127,13 @@ interface BranchStepFrameProps extends BranchStepFooter {
           {children}
         </main>
       </div>
+      <BranchStepFooterBar
+        environment={environment}
+        businessDate={businessDate}
+        version={version}
+        companyName={companyName}
+        supportEmail={supportEmail}
+      />
     </div>
   );
 }

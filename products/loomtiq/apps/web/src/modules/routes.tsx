@@ -23,6 +23,7 @@ import {
 import { allows, allowsScreen, assignmentAllows, routeAllowed, type WebRoute } from './registry';
 import { useSession, type SignedOutReason } from '../session/session';
 import { takeSignedOut } from '../session/sign-out-notice';
+import { useChosenBranch } from '../session/use-chosen-branch';
 import { useHomePreferences } from '../shell/home-preferences';
 import { homeGreeting } from '../shell/home-view';
 import { homeWidgets, useWorkingContext } from '../shell/home-widgets';
@@ -81,6 +82,7 @@ function SessionGate() {
   const session = useSession();
   const t = useMessages();
   const [params] = useSearchParams();
+  const chosen = useChosenBranch(session.chooseBranch);
   if (session.status === 'loading') {
     return <p>{t('shell.loading')}</p>;
   }
@@ -114,8 +116,11 @@ function SessionGate() {
             name: branch.name,
             division: branch.division?.name ?? null,
           }))}
+          opening={chooser.opening ?? chosen.saving}
           lost={chooser.lost}
           failed={chooser.failed}
+          defaultNotSaved={chosen.notSaved}
+          onOpen={(branchId, choice) => void chosen.open(branchId, choice)}
           onSignOut={submitSignOut}
           {...(build?.environment ? { environment: build.environment } : {})}
           {...(build?.version ? { version: build.version } : {})}

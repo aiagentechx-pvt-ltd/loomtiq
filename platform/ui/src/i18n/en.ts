@@ -167,6 +167,8 @@ export const en = {
   'profile.signOutAll': 'Sign out everywhere',
   'profile.signOutAll.title': 'Sign out everywhere?',
   'profile.signOutAll.bodyOne': 'This signs you out on 1 other device. You stay signed in here.',
+  'profile.signOutAll.bodyMany':
+    'This signs you out on {count} other devices. You stay signed in here.',
   'profile.signOutAll.stay': 'Stay signed in',
   'profile.signedOutOne': 'Signed out on 1 other device',
   'profile.signedOutMany': 'Signed out on {count} other devices',
@@ -223,6 +225,7 @@ export const en = {
   'shell.lock.wrong': 'Check the password and enter it again.',
   'shell.lock.wrong.description': 'Too many wrong attempts pause sign-in for a while.',
   'shell.signIn.busy': 'loomtiq is busy checking passwords. Wait a moment and try again.',
+  'shell.chooseBranch.title': 'Welcome, {name}',
   'shell.chooseBranch.lead': 'You can work in {count} branches. Choose one to start.',
   'shell.chooseBranch.legend': 'Your branches',
   'shell.chooseBranch.legend.filtered': '{shown} of {total} branches',
@@ -238,6 +241,7 @@ export const en = {
   'shell.chooseBranch.lost.description':
     'It was taken off your branches while this page was open. Choose another branch.',
   'shell.chooseBranch.failed': 'The branch did not open. Try again.',
+  'shell.chooseBranch.makeDefault': 'Always open the branch I choose after I sign in',
   'shell.chooseBranch.signOut': 'Sign out',
   'shell.key.enter': 'Enter',
   'shell.noBranch.neverAssigned.title': 'No branch assigned yet',

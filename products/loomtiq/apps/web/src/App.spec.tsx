@@ -717,6 +717,7 @@ describe('App shell', () => {
     expect(sessionStorage.getItem('loomtiq.tab.branch')).toBe('branch-a');
     // A tab with no branch reads the list first and names the default on the first menu read.
     expect(sentBranch(callsTo(fetchMock, '/auth/menu')[0]?.[1])).toBe('branch-a');
+    expect(screen.queryByRole('heading', { name: /^Welcome, / })).toBeNull();
     document.dispatchEvent(new Event('visibilitychange'));
     await vi.waitFor(() => expect(callsTo(fetchMock, '/auth/refresh')).not.toHaveLength(0));
     expect(sentBranch(callsTo(fetchMock, '/auth/refresh')[0]?.[1])).toBe('branch-a');
@@ -735,11 +736,13 @@ describe('App shell', () => {
       });
       vi.stubGlobal('fetch', fetchMock);
       renderAt('/master-data/organisation', [route(async () => ({ default: Probe }))]);
+      expect(await screen.findByRole('heading', { name: /^Welcome, / })).toBeTruthy();
       expect(screen.getByText('You can work in 2 branches. Choose one to start.')).toBeTruthy();
       expect(screen.getByText('EMP-0001')).toBeTruthy();
       // Nothing is pinned until a branch is chosen.
       expect(sessionStorage.getItem('loomtiq.tab.branch')).toBeNull();
       expect(screen.queryByText('mount-1')).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Open Hillside plant' }));
       expect(await screen.findByText('mount-1')).toBeTruthy();
       expect(sessionStorage.getItem('loomtiq.tab.branch')).toBe('branch-b');
       expect(sentBranch(callsTo(fetchMock, '/auth/menu').at(-1)?.[1])).toBe('branch-b');
@@ -753,10 +756,14 @@ describe('App shell', () => {
       });
       vi.stubGlobal('fetch', fetchMock);
       renderAt('/master-data/organisation', [route(async () => ({ default: Probe }))]);
+      await screen.findByRole('heading', { name: /^Welcome, / });
       // The list read after the refusal no longer has the branch.
       const after = installFetch({ menu: menu(), refused: ['branch-b'], branches: riversideOnly });
       fetchMock.mockImplementation((url, init) => after(url, init));
+      await userEvent.click(screen.getByRole('button', { name: 'Open Hillside plant' }));
       expect(await screen.findByText('Hillside plant is no longer available')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /Hillside plant/ })).toBeNull();
+      expect(screen.getByRole('button', { name: /Open Riverside/ })).toBeTruthy();
       expect(sessionStorage.getItem('loomtiq.tab.branch')).toBeNull();
     });
 
@@ -778,6 +785,7 @@ describe('App shell', () => {
       vi.stubGlobal('fetch', fetchMock);
       renderAt('/master-data/organisation', [route(async () => ({ default: Probe }))]);
       expect(await screen.findByText('mount-1')).toBeTruthy();
+      expect(screen.queryByRole('heading', { name: /^Welcome, / })).toBeNull();
       expect(sentBranch(callsTo(fetchMock, '/auth/menu')[0]?.[1])).toBe('branch-b');
     });
   });
