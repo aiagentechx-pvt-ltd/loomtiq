@@ -1,0 +1,7 @@
+{
+  "name": "loomtiq-web",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "products/loomtiq/apps/web/src",
+  "tags": ["tier:product", "product:loomtiq", "module:web", "type:app", "runtime:web"]
+}

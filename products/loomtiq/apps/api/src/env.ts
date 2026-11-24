@@ -1,0 +1,201 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { issuerFromBaseUrl } from '@loomtiq/auth';
+import { z } from 'zod';
+import {
+  checkFileStorage,
+  FILE_STORAGE_KEYS,
+  fileStorageShape,
+  resolveFileStorage,
+  type FileStorageSettings,
+  type RawFileStorage,
+} from './files/storage-settings';
+
+const postgresUrl = z
+  .string()
+  .min(1)
+  .refine((value) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === 'postgres:' || url.protocol === 'postgresql:';
+    } catch {
+      return false;
+    }
+  }, 'must be a postgres connection string');
+
+const port = z.union([z.string(), z.number(), z.undefined()]).transform((value, context) => {
+  if (value === undefined || value === '') {
+    return 3000;
+  }
+  const parsed = typeof value === 'number' ? value : Number(value);
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    context.addIssue({
+      code: 'custom',
+      message: 'PORT must be a positive integer',
+    });
+    return z.NEVER;
+  }
+  return parsed;
+});
+
+const httpUrl = z
+  .string()
+  .min(1)
+  .refine((value) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === 'http:' || url.protocol === 'https:';
+    } catch {
+      return false;
+    }
+  }, 'must be an absolute http(s) URL');
+
+const iamBaseUrl = z
+  .string()
+  .min(1)
+  .transform((value, context) => {
+    let url: URL;
+    try {
+      url = new URL(value);
+    } catch {
+      context.addIssue({ code: 'custom', message: 'IAM_BASE_URL must be an absolute http(s) URL' });
+      return z.NEVER;
+    }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      context.addIssue({ code: 'custom', message: 'IAM_BASE_URL must be an absolute http(s) URL' });
+      return z.NEVER;
+    }
+    if ((url.pathname !== '/' && url.pathname !== '') || url.search !== '' || url.hash !== '') {
+      context.addIssue({
+        code: 'custom',
+        message: 'IAM_BASE_URL is the issuer origin. The api appends /api/auth.',
+      });
+      return z.NEVER;
+    }
+    return url.origin;
+  });
+
+const sessionKey = z
+  .string()
+  .min(1)
+  .transform((value, context) => {
+    const key = Buffer.from(value, 'base64');
+    if (key.length !== 32) {
+      context.addIssue({
+        code: 'custom',
+        message: 'AUTH_SESSION_KEY must be 32 bytes, base64-encoded',
+      });
+      return z.NEVER;
+    }
+    return key;
+  });
+
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: port,
+    DATABASE_URL: postgresUrl,
+    IAM_DATABASE_URL: postgresUrl,
+    BETTER_AUTH_SECRET: z.string().min(32, 'BETTER_AUTH_SECRET must be at least 32 characters'),
+    IAM_BASE_URL: iamBaseUrl,
+    IAM_API_AUDIENCE: httpUrl,
+    IAM_WEB_CLIENT_ID: z.string().trim().min(1),
+    /** Same product display name IAM shows on sign-in. Required with the IAM settings. */
+    IAM_DISPLAY_NAME: z.string().trim().min(1),
+    AUTH_REDIRECT_URI: httpUrl,
+    AUTH_POST_LOGOUT_REDIRECT_URI: httpUrl,
+    AUTH_WEB_ORIGIN: httpUrl,
+    AUTH_SESSION_KEY: sessionKey,
+    /** Reverse proxies in front of the api that add to X-Forwarded-For. 0 (the default): none, the socket's address is the client's. */
+    TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+    ...fileStorageShape,
+  })
+  .superRefine(checkFileStorage);
+
+type ParsedEnv = z.infer<typeof envSchema>;
+
+export interface AppEnv extends Omit<
+  ParsedEnv,
+> {
+  /** See `TRUSTED_PROXY_HOPS`. A test that builds an `AppEnv` by hand may leave it out: no proxy is trusted. */
+  TRUSTED_PROXY_HOPS?: number;
+  iamIssuer: string;
+  sessionKey: Buffer;
+  /**
+   * The one file-storage backend, chosen by `FILE_STORAGE` (default `local`). `loadEnv` always
+   * sets it. A test that builds an `AppEnv` by hand may leave it out and pass `files.storage`
+   * to `AppModule.register`; without both, the host uses local files with a throwaway signing key.
+   */
+  fileStorage?: FileStorageSettings;
+}
+
+export class EnvironmentSettingsError extends Error {
+  constructor(details: string) {
+    super(`Invalid environment settings:\n${details}`);
+    this.name = 'EnvironmentSettingsError';
+  }
+}
+
+export function loadDotEnv(start: string = process.cwd()): void {
+  let dir = start;
+  for (let depth = 0; depth < 8; depth += 1) {
+    const candidate = resolve(dir, '.env');
+    if (existsSync(candidate)) {
+      process.loadEnvFile(candidate);
+      return;
+    }
+    const parent = resolve(dir, '..');
+    if (parent === dir) {
+      return;
+    }
+    dir = parent;
+  }
+}
+
+function blankToUndefined(value: string | undefined): string | undefined {
+  return value === '' ? undefined : value;
+}
+
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
+  const parsed = envSchema.safeParse({
+    NODE_ENV: source.NODE_ENV,
+    PORT: source.PORT,
+    DATABASE_URL: source.DATABASE_URL,
+    IAM_DATABASE_URL: source.IAM_DATABASE_URL,
+    BETTER_AUTH_SECRET: source.BETTER_AUTH_SECRET,
+    IAM_BASE_URL: source.IAM_BASE_URL,
+    IAM_API_AUDIENCE: source.IAM_API_AUDIENCE,
+    IAM_WEB_CLIENT_ID: source.IAM_WEB_CLIENT_ID,
+    IAM_DISPLAY_NAME: source.IAM_DISPLAY_NAME,
+    AUTH_REDIRECT_URI: source.AUTH_REDIRECT_URI,
+    AUTH_POST_LOGOUT_REDIRECT_URI: source.AUTH_POST_LOGOUT_REDIRECT_URI,
+    AUTH_WEB_ORIGIN: source.AUTH_WEB_ORIGIN,
+    AUTH_SESSION_KEY: source.AUTH_SESSION_KEY,
+    TRUSTED_PROXY_HOPS: blankToUndefined(source.TRUSTED_PROXY_HOPS),
+    ...Object.fromEntries(FILE_STORAGE_KEYS.map((name) => [name, blankToUndefined(source[name])])),
+  });
+  if (!parsed.success) {
+    const details = parsed.error.issues
+      .map((issue) => `- ${issue.path.join('.') || '(root)'}: ${issue.message}`)
+      .join('\n');
+    throw new EnvironmentSettingsError(details);
+  }
+  if (
+    parsed.data.NODE_ENV === 'production' &&
+    (source.TRUSTED_PROXY_HOPS === undefined || source.TRUSTED_PROXY_HOPS === '')
+  ) {
+    throw new EnvironmentSettingsError(
+      '- TRUSTED_PROXY_HOPS: must be set in production. Give the number of reverse proxies in front of the api (0 if there are none): with a wrong number every client behind a proxy shares its address.',
+    );
+  }
+  const { AUTH_SESSION_KEY, ...rest } = parsed.data;
+  const app = Object.fromEntries(
+    Object.entries(rest).filter(([name]) => !FILE_STORAGE_KEYS.includes(name as never)),
+  ) as Omit<typeof rest, keyof RawFileStorage>;
+  return {
+    ...app,
+    iamIssuer: issuerFromBaseUrl(rest.IAM_BASE_URL),
+    sessionKey: AUTH_SESSION_KEY,
+    fileStorage: resolveFileStorage(rest),
+  };
+}

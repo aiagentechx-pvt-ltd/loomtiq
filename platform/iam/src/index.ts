@@ -1,0 +1,85 @@
+export { createAuth } from './auth.js';
+export type { IamAuth } from './auth.js';
+export { createDatabase } from './db.js';
+export type { IamDatabase } from './db.js';
+export { loadEnv } from './env.js';
+export type { IamEnv } from './env.js';
+export { listOrganizationIds } from './organization.js';
+export { addOrganizationHost, findOrganizationIdByHost, normaliseHost } from './host.js';
+export {
+  createLogin,
+  disableLogin,
+  discardLogin,
+  enableLogin,
+  findLoginUserId,
+  IdentityError,
+  issueTemporaryPassword,
+  updateLogin,
+  type Iam,
+  type IdentityCheck,
+  type TemporaryPassword,
+} from './login.js';
+export { PASSWORD_POLICY } from './password-policy.js';
+export {
+  countOtherSessions,
+  endOtherSessions,
+  revokeUser,
+  type OtherSessionsInput,
+} from './revoke-user.js';
+export { passwordChangedAt } from './password-history.js';
+export {
+  PolicyError,
+  policyLevelId,
+  readPolicyLevel,
+  resolvePolicy,
+  savePolicyLevel,
+  type EffectivePolicy,
+  type PolicyLevel,
+  type SavePolicyInput,
+} from './policy.js';
+export {
+  createNotice,
+  currentNotices,
+  listNotices,
+  NOTICE_TEXT_LIMIT,
+  NoticeError,
+  readNotice,
+  saveNotice,
+  type CreateNoticeInput,
+  type Notice,
+  type NoticeFields,
+  type NoticeState,
+  type SaveNoticeInput,
+} from './notice.js';
+export {
+  applyPolicyPatch,
+  checkPolicyPatch,
+  isPolicyApplication,
+  layerPolicy,
+  policyValuesOf,
+  POLICY_APPLICATIONS,
+  POLICY_FIELD_NAMES,
+  POLICY_FIELDS,
+  type PolicyApplication,
+  type PolicyField,
+  type PolicyIssue,
+  type PolicyOverrides,
+  type PolicyPatch,
+  type PolicySource,
+  type PolicyValue,
+  type PolicyValues,
+  type ResolvedPolicy,
+} from './policy-values.js';
+export {
+  changePassword,
+  PasswordChangeError,
+  type ChangePasswordInput,
+} from './password-change.js';
+export {
+  acknowledgeSignInEvents,
+  takeSignInEvents,
+  type FailureCategory,
+  type PendingSignInEvent,
+} from './sign-in-attempts.js';
+export { HashPoolBusyError } from './password-hash.js';
+export { checkUnlockPassword, type UnlockCheckInput, type UnlockCheckResult } from './unlock.js';

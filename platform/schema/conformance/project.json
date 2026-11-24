@@ -1,0 +1,42 @@
+{
+  "name": "schema-conformance",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "platform/schema/conformance/src",
+  "tags": [
+    "tier:platform", "product:platform",
+    "module:schema",
+    "type:library",
+    "runtime:web"
+  ],
+  "targets": {
+    "build": {
+      "command": "tsc --noEmit",
+      "cache": true,
+      "options": {
+        "cwd": "platform/schema/conformance"
+      }
+    },
+    "guards": {
+      "command": "node ../scripts/guard-removal.mjs",
+      "cache": false,
+      "options": {
+        "cwd": "platform/schema/conformance"
+      }
+    },
+    "coverage-suite": {
+      "command": "node node_modules/vitest/vitest.mjs run --config platform/schema/vitest.suite.config.ts --coverage.enabled",
+      "cache": false,
+      "options": {
+        "cwd": "{workspaceRoot}"
+      }
+    },
+    "mutation": {
+      "command": "node node_modules/@stryker-mutator/core/bin/stryker.js run platform/schema/stryker.config.json",
+      "cache": false,
+      "options": {
+        "cwd": "{workspaceRoot}"
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "@loomtiq/workspace-plugin",
+  "private": true,
+  "main": "./src/generators/module/generator.ts",
+  "generators": "./generators.json"
+}

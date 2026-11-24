@@ -1,0 +1,63 @@
+export { AccessModule, type AccessModuleOptions } from './api/access.module';
+export type { BusinessDateCaller, BusinessToday } from './application/business-date';
+export type {
+  BranchContext,
+  BranchContextReader,
+  BranchName,
+  BranchNameReader,
+} from './application/working-context';
+export {
+  IdentityDirectoryError,
+  PasswordChangeRefusedError,
+  type ChangePasswordRequest,
+  type CreateLoginInput,
+  type IdentityCheckRecord,
+  type IdentityDirectory,
+  type IssuedTemporaryPassword,
+  type CreateNoticeRecordInput,
+  type NoticeRecord,
+  type OtherSessionsRequest,
+  type PolicyLevelData,
+  type SaveNoticeRecordInput,
+  type SavePolicyInput,
+  type SignInEventData,
+} from './application/identity';
+export { recordSignInEvent } from './application/sign-in-events';
+export {
+  blockExitedUser,
+  type AccessRequestMarker,
+  noUserDeactivatedHook,
+  type ExitBlockDeps,
+  type ExitBlockInput,
+  type ExitBlockResult,
+  type UserDeactivatedHook,
+} from './application/admin';
+export { releaseNamedUserSeat, NAMED_USER } from './application/seats';
+export {
+  CORE_FEATURE,
+  OPERATIONS_FEATURE,
+  ModuleNotInPlanError,
+  catalogueModules,
+  featureForModule,
+  isModuleMapped,
+} from './application/module-plan';
+export { type UnitDescription, type UnitDirectory } from './application/units';
+export { moduleName, postgresSchema } from './domain/name';
+export {
+  allocationBackfillEdit,
+  permissions,
+  signInEventEdit,
+  userExitEdit,
+} from './domain/permissions';
+export { countUsers, listActiveUserIds } from './infra/repository';
+export { pendingOrgScopeResolver } from './domain/resolver';
+export {
+  pendingWriters,
+  securityActivities,
+  securityEventRules,
+  writtenActivities,
+  type SecurityActivity,
+  type SecurityEventRule,
+} from './domain/security-events';
+export { securityEventsView } from './domain/permissions';
+export type { UnlockCheckRequest, UnlockCheckResult } from './application/identity';

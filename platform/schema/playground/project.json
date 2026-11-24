@@ -1,0 +1,39 @@
+{
+  "name": "schema-playground",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "platform/schema/playground/src",
+  "tags": [
+    "tier:platform", "product:platform",
+    "module:schema",
+    "type:app",
+    "runtime:web"
+  ],
+  "implicitDependencies": [
+    "schema-core",
+    "schema-form",
+    "schema-grid",
+    "schema-designer"
+  ],
+  "targets": {
+    "e2e": {
+      "command": "node ../../../node_modules/@playwright/test/cli.js test --config ../playwright.config.ts",
+      "dependsOn": [
+        "build"
+      ],
+      "options": {
+        "cwd": "platform/schema/playground"
+      }
+    },
+    "check-bundle": {
+      "command": "node ../scripts/check-production-bundle.mjs",
+      "dependsOn": [
+        "build"
+      ],
+      "cache": false,
+      "options": {
+        "cwd": "platform/schema/playground"
+      }
+    }
+  }
+}

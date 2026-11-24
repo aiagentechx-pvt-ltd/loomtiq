@@ -1,0 +1,3190 @@
+.lq-root {
+  color: var(--lq-text);
+  background: var(--lq-canvas);
+  font-family: var(--lq-font);
+}
+
+.lq-skip {
+  position: absolute;
+  left: 8px;
+  top: -48px;
+  z-index: 2000;
+  padding: 8px 12px;
+  background: var(--lq-surface);
+  color: var(--lq-text);
+}
+
+.lq-skip:focus {
+  top: 8px;
+}
+
+.lq-root button:focus-visible,
+.lq-root a:focus-visible,
+.lq-root input:focus-visible,
+.lq-root textarea:focus-visible,
+.lq-root select:focus-visible,
+.lq-root [role='button']:focus-visible,
+.lq-root [role='tab']:focus-visible,
+.lq-root .ag-cell:focus-visible,
+.lq-root .ant-menu-item:focus-visible,
+.lq-root .ant-select-selector:focus-visible {
+  outline: 2px solid var(--lq-color-focus-ring);
+  outline-offset: 2px;
+}
+
+.lq-root :focus-visible {
+  scroll-margin-top: 48px;
+}
+
+/* A field with a prefix or suffix wraps its input: the ring goes round the whole field, not inside it. */
+.lq-root .ant-input-affix-wrapper:has(> input:focus-visible) {
+  outline: 2px solid var(--lq-color-focus-ring);
+  outline-offset: 2px;
+}
+
+.lq-root .ant-input-affix-wrapper > input:focus-visible {
+  outline: none;
+}
+
+/* A choice drawn as a tile or swatch: its input is hidden, so the ring goes on the wrapper that shows. */
+.lq-root .lq-choice-tile:has(:focus-visible) {
+  outline: 2px solid var(--lq-color-focus-ring);
+  outline-offset: 2px;
+}
+
+.lq-root .ant-menu-item-selected {
+  font-weight: 600;
+}
+
+.lq-chrome {
+  --lq-color-focus-ring: var(--lq-chrome-text-active);
+  color: var(--lq-chrome-text-active);
+  background: var(--lq-chrome-bg);
+}
+
+.lq-changed {
+  background: var(--lq-color-changed-bg);
+  border: 2px solid var(--lq-color-changed-border);
+}
+
+.lq-changed-label {
+  font-weight: 600;
+  color: var(--lq-color-changed-border);
+}
+
+.lq-field-invalid .ant-input {
+  border: 2px solid var(--lq-negative);
+}
+
+.lq-form-summary:focus {
+  outline: 2px solid var(--lq-color-focus-ring);
+  outline-offset: 2px;
+}
+
+.lq-list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+/* Drawers, review dialogs and a confirmation's person card re-provide the kit; it keeps their surface. */
+.lq-entity-drawer .lq-root,
+.lq-review-body .lq-root,
+.lq-root:has(> .lq-confirm-person) {
+  background: transparent;
+}
+
+/* Stack: the gap is the only space between blocks (the gap itself is a token, set inline). */
+.lq-stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lq-stack > * {
+  margin-block: 0;
+}
+
+/* A list sits in one flat card: tabs, toolbar, grid and pager. */
+.lq-list-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.lq-list-card > .lq-status-tabs {
+  padding: 0 16px;
+}
+
+.lq-list-card > .lq-list-toolbar {
+  align-items: center;
+  padding: 0 16px 12px;
+}
+
+.lq-list-card > .lq-list-grid {
+  border-top: 1px solid var(--lq-border);
+}
+
+.lq-list-card > [role='alert'],
+.lq-list-card > .lq-bulk-bar {
+  margin: 0 16px 12px;
+}
+
+.lq-count {
+  display: inline-block;
+  min-width: 20px;
+  margin-inline-start: 4px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--lq-muted);
+  color: var(--lq-text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.lq-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+}
+
+.lq-filter-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: min(100%, 360px);
+}
+
+/* A screen filter in the list toolbar: label beside the field, like search. */
+.lq-filter-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: min(100%, 260px);
+}
+
+.lq-filter-label {
+  flex: none;
+  font-size: 13px;
+  font-weight: var(--lq-font-weight-label);
+  color: var(--lq-text-secondary);
+}
+
+.lq-list-tool {
+  color: var(--lq-text-secondary);
+}
+
+.lq-bulk-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--lq-primary-soft);
+}
+
+.lq-bulk-bar > p {
+  margin: 0 8px 0 0;
+  font-weight: 600;
+}
+
+.lq-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  height: 100%;
+}
+
+.lq-grid-pager {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 12px 0 16px;
+  border-top: 1px solid var(--lq-border);
+  font-size: 13px;
+  color: var(--lq-text-secondary);
+}
+
+.lq-grid-pager-range {
+  margin-inline-end: auto;
+  color: var(--lq-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.lq-grid-pager-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lq-grid-pager-size select {
+  height: 28px;
+  padding: 0 8px;
+  font: inherit;
+  color: var(--lq-text);
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-control-border);
+  border-radius: 8px;
+}
+
+.lq-grid-pager-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--lq-text-secondary);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.lq-grid-pager-step:hover:not(:disabled) {
+  background: var(--lq-muted);
+  color: var(--lq-text);
+}
+
+.lq-grid-pager-step:disabled {
+  cursor: default;
+  color: var(--lq-disabled);
+}
+
+/* Initials in a neutral circle: never a status, so no tone. */
+.lq-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--lq-border);
+  color: var(--lq-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.lq-avatar[data-size='small'] {
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+}
+
+.lq-avatar[data-size='large'] {
+  width: 40px;
+  height: 40px;
+  font-size: 13px;
+}
+
+.lq-avatar[data-size='32'] {
+  width: 32px;
+  height: 32px;
+  font-size: 12px;
+}
+
+.lq-avatar[data-size='36'] {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  font-size: 13px;
+}
+
+/*
+ * A person's identity colour (DESIGN.md, Colour): a product-owner exception to the category
+ * tones, drawn on the avatar only. White initials, and a ring outside a surface-coloured gap.
+ */
+.lq-avatar[data-tone] {
+  position: relative;
+  color: var(--lq-avatar-text);
+}
+
+.lq-avatar[data-tone='1'] {
+  background: var(--lq-avatar-1);
+  box-shadow:
+    0 0 0 2px var(--lq-surface),
+    0 0 0 4px var(--lq-avatar-1-ring);
+}
+
+.lq-avatar[data-tone='2'] {
+  background: var(--lq-avatar-2);
+  box-shadow:
+    0 0 0 2px var(--lq-surface),
+    0 0 0 4px var(--lq-avatar-2-ring);
+}
+
+.lq-avatar[data-tone='3'] {
+  background: var(--lq-avatar-3);
+  box-shadow:
+    0 0 0 2px var(--lq-surface),
+    0 0 0 4px var(--lq-avatar-3-ring);
+}
+
+.lq-avatar[data-tone='4'] {
+  background: var(--lq-avatar-4);
+  box-shadow:
+    0 0 0 2px var(--lq-surface),
+    0 0 0 4px var(--lq-avatar-4-ring);
+}
+
+.lq-avatar[data-tone='5'] {
+  background: var(--lq-avatar-5);
+  box-shadow:
+    0 0 0 2px var(--lq-surface),
+    0 0 0 4px var(--lq-avatar-5-ring);
+}
+
+.lq-avatar[data-tone='6'] {
+  background: var(--lq-avatar-6);
+  box-shadow:
+    0 0 0 2px var(--lq-surface),
+    0 0 0 4px var(--lq-avatar-6-ring);
+}
+
+/* The kind of task, at the avatar's bottom right. */
+.lq-avatar-badge {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  color: var(--lq-text);
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-border);
+}
+
+.lq-avatar-badge > svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* A record form inside a drawer: fields and sections stacked with even space. */
+.lq-drawer-form > form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lq-drawer-form > form > p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+}
+
+.lq-drawer-form label[for] {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: var(--lq-font-weight-label);
+}
+
+/* A titled group of fields, set apart from the one above by a hairline. */
+.lq-form-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--lq-border);
+}
+
+.lq-form-section > legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--lq-text);
+}
+
+.lq-form-section .lq-form-section {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.lq-form-section .lq-form-section > legend {
+  font-size: 13px;
+  color: var(--lq-text-secondary);
+}
+
+.lq-form-section > button {
+  align-self: flex-start;
+}
+
+.lq-section-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--lq-text-secondary);
+}
+
+.lq-select-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: var(--lq-font-weight-label);
+}
+
+.lq-select-field > :not(span) {
+  font-weight: normal;
+}
+
+.lq-assignment-row {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+
+.lq-assignment-row > :last-child:is(button) {
+  grid-column: 4;
+}
+
+.lq-title-stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.lq-title-stack > small {
+  font-size: 12px;
+  font-weight: normal;
+  color: var(--lq-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.lq-secret-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lq-secret-panel > h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.lq-secret-panel > p {
+  margin: 0;
+}
+
+.lq-secret {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  background: var(--lq-muted);
+  border: 1px solid var(--lq-border);
+  border-radius: 8px;
+}
+
+.lq-secret > code {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 20px;
+  letter-spacing: 0.08em;
+  color: var(--lq-text);
+  overflow-wrap: anywhere;
+}
+
+.lq-warning-note {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--lq-warning-soft);
+  color: var(--lq-warning);
+  font-size: 13px;
+}
+
+.lq-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lq-conflict {
+  display: grid;
+  gap: 16px;
+}
+
+@media (min-width: 1100px) {
+  .lq-conflict {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    align-items: start;
+  }
+
+  .lq-conflict-banner {
+    grid-column: 1 / -1;
+  }
+}
+
+.lq-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.lq-heading-row > h2 {
+  margin: 0;
+}
+
+.lq-grow {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.lq-field-row {
+  display: flex;
+  gap: 12px;
+}
+
+.lq-field-row > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.lq-plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* A fixed list of records beside the record on view. */
+.lq-split {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.lq-split-nav {
+  flex: none;
+  width: 240px;
+}
+
+/* The list and the record in one flat card, split by a hairline. */
+.lq-split-card {
+  align-items: stretch;
+  gap: 0;
+  margin-top: 12px;
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.lq-split-card > .lq-split-nav {
+  width: 260px;
+  padding: 12px 8px;
+  border-inline-end: 1px solid var(--lq-border);
+}
+
+.lq-split-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 20px 20px;
+}
+
+.lq-split-detail .lq-heading-row > h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.lq-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 14px;
+  text-align: start;
+  color: var(--lq-text);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.lq-nav-item:hover {
+  background: var(--lq-muted);
+}
+
+.lq-nav-item[aria-current='page'] {
+  font-weight: 600;
+  color: var(--lq-primary);
+  background: var(--lq-primary-soft);
+}
+
+.lq-nav-count {
+  flex: none;
+  font-size: 12px;
+  font-weight: normal;
+  color: var(--lq-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.lq-nav-group {
+  margin: 16px 12px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--lq-text-secondary);
+}
+
+/* Hidden visually, kept for screen readers. */
+.lq-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.lq-pending-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--lq-warning-soft);
+  color: var(--lq-warning);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.lq-matrix {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--lq-border);
+}
+
+.lq-matrix th {
+  text-align: left;
+  padding: 8px 12px;
+}
+
+.lq-matrix thead th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lq-text-secondary);
+  background: var(--lq-muted);
+}
+
+.lq-matrix tr {
+  border-bottom: 1px solid var(--lq-border);
+}
+
+.lq-matrix .lq-matrix-row {
+  font-size: 14px;
+  font-weight: normal;
+}
+
+.lq-matrix .lq-matrix-group {
+  padding: 10px 12px 6px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--lq-text-secondary);
+}
+
+.lq-matrix .lq-matrix-cell {
+  text-align: center;
+  padding: 10px 4px;
+}
+
+.lq-matrix-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+}
+
+.lq-legend-changed::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-inline-end: 8px;
+  vertical-align: -2px;
+  border-radius: 3px;
+  background: var(--lq-color-changed-bg);
+  box-shadow: inset 0 0 0 1px var(--lq-color-changed-border);
+}
+
+/* A review dialog's content: its own blocks, evenly spaced. */
+.lq-review-body > .lq-root {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.lq-review-body p {
+  margin: 0;
+}
+
+.lq-change-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lq-change-list > li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--lq-border);
+}
+
+.lq-people > h3 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lq-text-secondary);
+}
+
+.lq-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lq-person-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px 0 4px;
+  border: 1px solid var(--lq-border);
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+.lq-matrix-cell[data-changed] {
+  background: var(--lq-color-changed-bg);
+  box-shadow: inset 0 0 0 1px var(--lq-color-changed-border);
+}
+
+.lq-matrix-note {
+  margin-inline-start: 8px;
+  color: var(--lq-text-secondary);
+}
+
+/* Fields: label, control, then one line of hint or error. */
+.lq-field-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: var(--lq-font-weight-label);
+}
+
+.lq-field-hint,
+.lq-field-error,
+.lq-form-legend {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+}
+
+.lq-field-error {
+  color: var(--lq-negative);
+}
+
+.lq-form-legend {
+  margin: 0;
+}
+
+.lq-form,
+.lq-record-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lq-record-section + .lq-record-section,
+.lq-form-grid + .lq-record-section {
+  padding-top: 20px;
+  border-top: 1px solid var(--lq-border);
+}
+
+.lq-record-section-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.lq-record-section-note {
+  margin: -12px 0 0;
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+}
+
+/* Two columns where there is room, one on a narrow screen. A multi-line field takes the row. */
+.lq-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px 24px;
+  align-items: start;
+}
+
+/* Warehouse screens: a section as its own card, three columns, a segmented choice, an amount with its unit. */
+.lq-section-card {
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.lq-section-card-title {
+  margin: 0;
+  padding: 14px 20px;
+  font-size: 16px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--lq-border);
+}
+
+.lq-section-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px 20px;
+}
+
+.lq-section-card-body > .lq-record-section-note {
+  margin: 0;
+  font-size: 13px;
+}
+
+.lq-form-grid-3 {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+
+@media (min-width: 900px) {
+  .lq-form-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .lq-form-grid-3 > .lq-span-2 {
+    grid-column: span 2;
+  }
+}
+
+.lq-quantity-field {
+  display: flex;
+  gap: 8px;
+}
+
+.lq-quantity-field > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.lq-quantity-field > .ant-select {
+  flex: none;
+  width: 96px;
+}
+
+.lq-choice-field {
+  max-width: 100%;
+}
+
+.lq-form-summary a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.lq-root .lq-usage-list {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-border);
+  border-radius: 8px;
+}
+
+.lq-root .lq-usage-list > div {
+  display: flex;
+  gap: 12px;
+  padding: 10px 12px;
+}
+
+.lq-root .lq-usage-list > div + div {
+  border-top: 1px solid var(--lq-border);
+}
+
+.lq-root .lq-usage-list > div > span:first-child {
+  flex: 1;
+}
+
+.lq-form-grid > .lq-field-wide {
+  grid-column: 1 / -1;
+}
+
+/* A record page: the card, then its Save and Cancel bar at the same width. */
+.lq-entity-page {
+  max-width: 880px;
+}
+
+.lq-entity-card {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 24px;
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-border);
+  border-radius: 16px;
+}
+
+/* Nothing to show yet: a short title and at most one action, centred in a quiet panel. */
+.lq-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 32px 24px;
+  text-align: center;
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-border);
+  border-radius: 16px;
+}
+
+.lq-empty-title {
+  margin: 0;
+  color: var(--lq-text-secondary);
+}
+
+/* A filter that narrows a page, such as the company a list belongs to. */
+.lq-page-filter {
+  max-width: 360px;
+  margin-bottom: 16px;
+}
+
+/* An action beside the field it acts on, level with the control. */
+.lq-form-row-end {
+  display: flex;
+  align-self: end;
+}
+
+.lq-sticky-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: 8px;
+  background: var(--lq-surface);
+  padding: 12px 0;
+}
+
+/* A drawer's Cancel and primary button, apart by the same gap as a record page's bar. */
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Below a record card the bar sits on the page, at the card's right edge. */
+.lq-entity-page > .lq-sticky-actions {
+  justify-content: flex-end;
+  background: var(--lq-canvas);
+}
+
+.lq-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+/* A loading drawing waits before it shows, so a fast read never flashes it. */
+.lq-loading-art {
+  animation: lq-loading-in 160ms ease-out 200ms both;
+}
+
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* The first-load table: the grid's header and row heights, so the rows land where the skeleton was. */
+.lq-table-skeleton-row {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1.5fr 1.5fr 1fr;
+  align-items: center;
+  column-gap: 16px;
+  height: var(--lq-grid-row-height);
+  padding: 0 16px;
+  border-bottom: 1px solid var(--lq-border);
+}
+
+.lq-table-skeleton-head {
+  height: var(--lq-grid-header-height);
+  background: var(--lq-inset);
+}
+
+@media (max-width: 575px) {
+  .lq-table-skeleton-row {
+    grid-template-columns: 1fr 2fr;
+  }
+
+  .lq-table-skeleton-row > :nth-child(n + 3) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lq-root,
+  .lq-root * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.lq-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.lq-error-note {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--lq-negative-soft);
+  color: var(--lq-negative);
+  font-size: 13px;
+}
+
+/* A bar of tabs that sits on its own above the content it switches. */
+.lq-tab-bar {
+  margin: 12px 0 16px;
+  padding: 0 16px;
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-border);
+  border-radius: 16px;
+}
+
+/* Settings on the left, what they mean for people on the right. */
+.lq-policy-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: start;
+  gap: 16px;
+}
+
+@media (max-width: 1000px) {
+  .lq-policy-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.lq-policy-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.lq-policy-card {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.lq-policy-card > legend {
+  float: left;
+  width: 100%;
+  padding: 16px 20px 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.lq-policy-row {
+  clear: both;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 56px;
+  padding: 10px 20px;
+  border-top: 1px solid var(--lq-border);
+}
+
+.lq-policy-row > p {
+  margin: 0;
+}
+
+.lq-policy-number {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lq-policy-number > :first-child {
+  flex: none;
+  width: 240px;
+}
+
+.lq-policy-number label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+
+.lq-policy-source .lq-changed-label {
+  font-size: 13px;
+}
+
+.lq-policy-unit {
+  padding-bottom: 6px;
+  font-size: 13px;
+  color: var(--lq-text-secondary);
+}
+
+.lq-policy-source {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.lq-policy-preview {
+  position: sticky;
+  top: 16px;
+  padding: 20px;
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-border);
+  border-radius: 16px;
+}
+
+.lq-policy-preview > h2 {
+  margin: 0 0 16px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.lq-policy-preview > h3 {
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lq-text-secondary);
+}
+
+.lq-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 16px;
+  list-style: none;
+  background: var(--lq-muted);
+  border-radius: 8px;
+}
+
+.lq-check-list > li {
+  font-size: 14px;
+}
+
+.lq-check-list > li::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 10px;
+  border-radius: 999px;
+  background: var(--lq-primary);
+  vertical-align: 1px;
+}
+
+.lq-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lq-plan-card {
+  padding: 16px 20px 20px;
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-border);
+  border-radius: 16px;
+}
+
+.lq-plan-card > h2 {
+  margin: 0 0 16px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.lq-plan-card > p {
+  margin: 0;
+}
+
+/* A few facts side by side: the label small above its value. */
+.lq-fact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px;
+  margin: 0;
+}
+
+.lq-fact-grid > dt {
+  grid-row: 1;
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+}
+
+.lq-fact-grid > dd {
+  grid-row: 2;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.lq-module-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lq-module-list > li {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--lq-border);
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.lq-plan-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.lq-plan-table th,
+.lq-plan-table td {
+  height: 44px;
+  padding: 0 12px;
+  text-align: start;
+  border-bottom: 1px solid var(--lq-border);
+  font-variant-numeric: tabular-nums;
+}
+
+  background: var(--lq-muted);
+.lq-request-capped {
+  margin: 0;
+  padding: 12px 16px;
+  color: var(--lq-text-secondary);
+  font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  .lq-request-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .lq-request-table,
+  .lq-request-table th,
+  .lq-request-table td {
+    display: block;
+    height: auto;
+  }
+
+  .lq-request-table tr {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--lq-border);
+  }
+
+  .lq-request-table tbody th {
+    padding: 4px 16px;
+    border-bottom: 0;
+  }
+
+  .lq-request-table .lq-row-actions {
+    justify-content: flex-start;
+  }
+
+  /* Stacked rows are tapped, not clicked: the row's action meets the 44px touch target. */
+  .lq-request-table .lq-row-actions > button {
+    min-height: 44px;
+  }
+
+  /* The header row is hidden, so each stacked value names its column. */
+  .lq-request-table tbody [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--lq-text-secondary);
+    font-size: 12px;
+  }
+}
+
+.lq-usage {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* A bar for a share of a limit; the figure beside it carries the value. */
+.lq-meter {
+  display: inline-block;
+  width: 160px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--lq-muted);
+}
+
+.lq-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--lq-primary);
+}
+
+.lq-meter[data-full] > span {
+  background: var(--lq-warning);
+}
+
+.lq-org-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lq-org-screen > .lq-split-card {
+  margin-top: 0;
+}
+
+.lq-tree-pane {
+  flex: none;
+  width: 380px;
+  min-width: 0;
+  padding: 12px 8px;
+  border-inline-end: 1px solid var(--lq-border);
+}
+
+.lq-tree-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 8px 12px;
+}
+
+.lq-tree-tools label[for] {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: var(--lq-font-weight-label);
+}
+
+/* A tree of units: each level indented, the open unit marked. */
+.lq-tree,
+.lq-tree .lq-tree {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lq-tree .lq-tree {
+  padding-inline-start: 18px;
+}
+
+.lq-tree > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.lq-tree > li > .lq-tree {
+  flex-basis: 100%;
+}
+
+.lq-tree-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--lq-text-secondary);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.lq-tree-node {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 14px;
+  text-align: start;
+  color: var(--lq-text);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.lq-tree-node:hover {
+  background: var(--lq-muted);
+}
+
+.lq-tree-node[aria-current='true'] {
+  font-weight: 600;
+  color: var(--lq-primary);
+  background: var(--lq-primary-soft);
+}
+
+.lq-tree-code {
+  flex: none;
+  min-width: 36px;
+  font-size: 12px;
+  font-weight: normal;
+  color: var(--lq-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The Organisation screen: the first-run steps, and the tree beside the record. */
+.lq-setup-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-border);
+  border-radius: 8px;
+}
+
+.lq-setup-steps {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.lq-setup-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--lq-text-secondary);
+}
+
+.lq-setup-step-done {
+  color: var(--lq-text);
+}
+
+.lq-setup-step-current {
+  font-weight: 600;
+  color: var(--lq-primary);
+}
+
+.lq-setup-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+  border: 1px solid var(--lq-control-border);
+  border-radius: 999px;
+}
+
+.lq-setup-step-done .lq-setup-mark {
+  color: var(--lq-tone-teal-strong);
+  border-color: var(--lq-tone-teal-strong);
+}
+
+.lq-setup-step-current .lq-setup-mark {
+  border: 2px solid var(--lq-primary);
+}
+
+.lq-tree-add {
+  font-size: 16px;
+  color: var(--lq-primary);
+}
+
+.lq-tree-add:hover {
+  background: var(--lq-primary-soft);
+}
+
+.lq-pane-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.lq-not-set {
+  color: var(--lq-text-secondary);
+}
+
+.lq-org-setup .lq-unit-detail > .lq-heading-row {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.lq-org-setup .lq-unit-detail > .lq-heading-row > .lq-grow {
+  min-width: 180px;
+}
+
+.lq-org-setup .lq-detail-section > .lq-ruled-list > li {
+  padding: 0;
+}
+
+@media (max-width: 760px) {
+  .lq-org-setup > .lq-split-card {
+    flex-direction: column;
+  }
+
+  .lq-org-setup .lq-tree-pane {
+    width: auto;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--lq-border);
+  }
+
+  .lq-org-setup .lq-detail-list {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+  }
+
+  .lq-org-setup .lq-detail-list > dd {
+    margin-bottom: 8px;
+  }
+
+  .lq-org-setup .lq-tree-toggle {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+.lq-unit-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.lq-unit-detail h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.lq-path ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 -12px;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+}
+
+.lq-path li + li::before {
+  content: '›';
+  margin-inline-end: 6px;
+}
+
+.lq-detail-list {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  row-gap: 10px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.lq-detail-list > dt {
+  color: var(--lq-text-secondary);
+}
+
+.lq-detail-list > dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.lq-detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lq-detail-section h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lq-text-secondary);
+}
+
+.lq-ruled-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.lq-ruled-list > li {
+  display: flex;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--lq-border);
+}
+
+.lq-history-date {
+  flex: none;
+  width: 100px;
+  font-size: 13px;
+  color: var(--lq-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.lq-history-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* A plain table with its filters, in one flat card. */
+.lq-table-card {
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.lq-table-card > :not(.lq-filter-row) {
+  margin: 0;
+}
+
+.lq-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.lq-filter-row > * {
+  width: 220px;
+}
+
+.lq-filter-row label[for] {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: var(--lq-font-weight-label);
+}
+
+.lq-code-link {
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lq-primary);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* The Administration overview (canvas 18.5): the To do queue first, the other blocks around it. */
+.lq-overview {
+  width: 100%;
+  max-width: 1280px;
+}
+
+.lq-overview-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  align-items: stretch;
+  gap: 16px;
+}
+
+.lq-overview-row[data-wide] {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
+@media (max-width: 991px) {
+  .lq-overview-row[data-wide] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.lq-overview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 20px;
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-border);
+  border-radius: 16px;
+}
+
+.lq-overview-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 32px;
+}
+
+.lq-overview-card-head > h2 {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* On a narrow screen the chips beside a heading take their own line under it. */
+@media (max-width: 599px) {
+  .lq-overview-card-head > .lq-chip-tabs {
+    order: 3;
+    flex-basis: 100%;
+  }
+}
+
+/* The card's content sits at its foot, so cards of one row line up at the bottom. */
+.lq-overview-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: auto;
+}
+
+.lq-overview-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lq-overview-list > li + li {
+  border-top: 1px solid var(--lq-border);
+}
+
+.lq-overview-row-item {
+  display: grid;
+  grid-template-areas: 'avatar text date action';
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 60px;
+  padding: 8px 0;
+}
+
+.lq-overview-row-item > .lq-avatar {
+  grid-area: avatar;
+}
+
+.lq-overview-row-item > .lq-overview-lines {
+  grid-area: text;
+}
+
+.lq-overview-row-item > .lq-overview-date {
+  grid-area: date;
+}
+
+.lq-overview-row-item > .lq-overview-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  grid-area: action;
+}
+
+@media (max-width: 599px) {
+  .lq-overview-row-item {
+    grid-template-areas:
+      'avatar text action'
+      'avatar date action';
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+}
+
+.lq-overview-lines {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lq-overview-name {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lq-overview-word {
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--lq-text-secondary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lq-overview-date {
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A count of wrong passwords: amber text with its word in the accessible name. */
+.lq-overview-tally {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lq-warning);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A row that opens a screen: a glyph, the label and a chevron, the whole row one target. */
+.lq-overview-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--lq-text);
+  text-align: start;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.lq-overview-link:hover {
+  background: var(--lq-hover);
+}
+
+.lq-overview-link > .lq-grow {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lq-overview-link > svg:last-child {
+  color: var(--lq-text-secondary);
+}
+
+.lq-overview-event {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 0.6fr) auto auto;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 56px;
+  margin: 0 -8px;
+  padding: 8px;
+}
+
+@media (max-width: 599px) {
+  .lq-overview-event {
+    grid-template-areas:
+      'avatar name time chevron'
+      'avatar kind word chevron';
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+
+  .lq-overview-event > .lq-avatar {
+    grid-area: avatar;
+  }
+
+  .lq-overview-event > .lq-overview-name {
+    grid-area: name;
+  }
+
+  .lq-overview-event > .lq-overview-event-kind {
+    grid-area: kind;
+  }
+
+  .lq-overview-event > .lq-overview-word {
+    grid-area: word;
+  }
+
+  .lq-overview-event > .lq-overview-date {
+    grid-area: time;
+  }
+
+  .lq-overview-event > svg:last-child {
+    grid-area: chevron;
+  }
+}
+
+.lq-overview-event-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.lq-overview-event-kind > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lq-overview-event-kind > svg {
+  color: var(--lq-text-secondary);
+}
+
+/* The current notice: an icon well, one line of text, its state and when it ends. */
+.lq-overview-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.lq-overview-well {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  color: var(--lq-tone-blue-strong);
+  background: var(--lq-tone-blue-soft);
+}
+
+.lq-overview-notice > p {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lq-overview-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+}
+
+.lq-overview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lq-overview-figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+}
+
+.lq-overview-figure > span:first-child {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lq-overview-figure > span + span {
+  font-size: 13px;
+  color: var(--lq-text-secondary);
+}
+
+.lq-overview-card .lq-meter {
+  width: 100%;
+}
+
+/* Nothing left to do: a quiet tray with a tick and one word. */
+.lq-overview-done {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 160px;
+  margin: 0;
+  color: var(--lq-text-secondary);
+  font-size: 14px;
+}
+
+.lq-overview-state {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.lq-overview-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--lq-warning);
+}
+
+.lq-overview-loading {
+  margin: 0;
+  font-size: 13px;
+  color: var(--lq-text-secondary);
+}
+
+/* The person a confirmation is about: avatar, name and code on the inset fill. */
+.lq-confirm-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--lq-inset);
+}
+
+.lq-confirm-person > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lq-confirm-person small {
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+}
+
+/* Chips that switch what a card shows; the selected one on the primary tint. */
+.lq-chip-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lq-chip-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--lq-text);
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-control-border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.lq-chip-tab:hover {
+  background: var(--lq-hover);
+}
+
+.lq-chip-tab[aria-selected='true'] {
+  color: var(--lq-primary);
+  font-weight: 600;
+  background: var(--lq-primary-soft);
+  border-color: var(--lq-primary);
+}
+
+.lq-chip-tab-count {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A list shown as cards: the same rows, a few labelled values each (Users, Cards view). */
+.lq-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  padding: 16px;
+  border-top: 1px solid var(--lq-border);
+}
+
+.lq-record-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-border);
+  border-radius: 12px;
+}
+
+.lq-record-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lq-record-card-head h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.lq-record-card-head p {
+  margin: 2px 0 0;
+  color: var(--lq-text-secondary);
+  font-size: 12px;
+}
+
+.lq-record-card dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.lq-record-card dt {
+  color: var(--lq-text-secondary);
+  font-size: 12px;
+}
+
+.lq-record-card dd {
+  margin: 2px 0 0;
+  overflow: hidden;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A record's code (`Code`, the grid's code column): the body font in tabular figures, no colour of its own. */
+.lq-code {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A short code on a hairline outline, such as a user class (CO, RO, BR). Never a status. */
+.lq-code-tag {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--lq-control-border);
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.lq-card-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px 16px;
+  font-size: 13px;
+}
+
+.lq-list-card > .lq-list-toolbar .lq-view-toggle {
+  margin-inline-start: auto;
+}
+
+/* The view toggle's glyph sits beside its label, not above it. A block flex box: an inline one
+   sits on the text baseline and adds descender space under the label. antd spaces the icon. */
+.lq-view-toggle .ant-segmented-item-label {
+  display: flex;
+  align-items: center;
+}
+
+/* A record shown as a page: panels in two columns, one on a narrow screen (Users person page). */
+.lq-person-page {
+  display: grid;
+  gap: 16px;
+}
+
+.lq-record-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .lq-record-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.lq-record-column {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.lq-panel {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 20px 20px;
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-border);
+  border-radius: 16px;
+}
+
+.lq-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lq-panel-head > h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.lq-panel-head > span {
+  color: var(--lq-text-secondary);
+  font-size: 12px;
+}
+
+.lq-fact-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+  margin: 0;
+}
+
+.lq-fact-grid[data-wide='true'] {
+  grid-template-columns: 1fr;
+}
+
+.lq-fact-grid dt {
+  color: var(--lq-text-secondary);
+  font-size: 12px;
+}
+
+.lq-fact-grid dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+
+.lq-session-line {
+  display: block;
+}
+
+.lq-tick-group {
+  display: grid;
+  gap: 4px;
+}
+
+.lq-tick-group > h3 {
+  margin: 8px 0 2px;
+  color: var(--lq-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.lq-tick-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: 8px;
+}
+
+.lq-tick-row:hover,
+.lq-tick-row[data-ticked] {
+  background: var(--lq-hover);
+}
+
+.lq-tick-row[data-inactive] {
+  color: var(--lq-disabled);
+}
+
+.lq-tick-code {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* A short list of dated events, oldest first, each on a dot (Users exit page). */
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.lq-timeline > li {
+  display: grid;
+  grid-template-columns: 8px 150px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+}
+
+.lq-timeline > li::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--lq-text-secondary);
+}
+
+.lq-timeline > li[data-stop]::before {
+  background: var(--lq-negative);
+}
+
+  color: var(--lq-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Warehouses of a branch: the codes table beside the Add a warehouse panel. */
+.lq-warehouse-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .lq-warehouse-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.lq-mono {
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+}
+
+.lq-code-preview {
+  padding: 12px 14px;
+  background: var(--lq-muted);
+  border-radius: 8px;
+}
+
+.lq-code-preview > .lq-code-preview-value {
+  margin: 2px 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.lq-code-preview > .lq-code-preview-value > span {
+  color: var(--lq-primary);
+}
+
+.lq-code-preview > p {
+  margin: 0;
+  font-size: 12px;
+}
+
+.lq-add-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lq-add-panel > .lq-row-actions {
+  justify-content: flex-end;
+}
+
+/* The summary above a form: what needs attention, each item a link to its field. */
+.lq-form-summary {
+  padding: 12px 16px;
+  color: var(--lq-negative);
+  background: var(--lq-negative-soft);
+  border: 1px solid var(--lq-negative);
+  border-radius: 12px;
+}
+
+.lq-form-summary > p {
+  margin: 0;
+}
+
+.lq-form-summary > ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+/* Each item reads as a text link to its field, not as a browser button. */
+.lq-form-summary-link {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.lq-form-summary-link:focus-visible {
+  outline: 2px solid var(--lq-color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* A page heading with a tile: the glyph, the title at record size, a line under it, then the actions. */
+.lq-page-heading-tile {
+  align-items: center;
+}
+
+.lq-page-tile {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: var(--lq-primary);
+  background: var(--lq-primary-tint);
+  border-radius: 8px;
+}
+
+.lq-page-heading-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.lq-page-heading-text > header > h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+}
+
+.lq-page-heading-text > p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--lq-text-secondary);
+}
+
+/* A code on a light teal chip, as the warehouse list draws it. */
+.lq-code-chip {
+  display: inline-block;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 22px;
+  color: var(--lq-primary);
+  background: var(--lq-primary-tint);
+  border: 1px solid var(--lq-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.lq-strong {
+  font-weight: 600;
+}
+
+/* A warehouse card: the code and status on top, the name, then a footer with its actions. */
+.lq-warehouse-card > .lq-row-actions {
+  justify-content: flex-end;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--lq-border);
+}
+
+.lq-warehouse-card .lq-record-card-head h3 {
+  margin: 8px 0 0;
+}
+
+.lq-warehouse-card dt {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 11px;
+}
+
+.lq-warehouse-card .lq-record-card-head > div:first-child {
+  min-width: 0;
+}
+
+.lq-warehouse-card .lq-record-card-head p {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Item type screens (inventory,). */
+.lq-yes-no {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.lq-yes-no:not([data-on]) {
+  color: var(--lq-text-secondary);
+  font-weight: 400;
+}
+
+.lq-item-type-page,
+.lq-item-type-form,
+.lq-posting-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lq-record-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.lq-record-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--lq-primary-soft);
+  color: var(--lq-primary);
+}
+
+.lq-record-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.lq-movements-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--lq-border);
+  border-radius: 12px;
+}
+
+.lq-movements {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.lq-movements thead th {
+  padding: 10px 12px;
+  background: var(--lq-inset);
+  color: var(--lq-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: start;
+  text-transform: uppercase;
+}
+
+.lq-movements tbody th,
+.lq-movements tbody td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--lq-border);
+  font-weight: 400;
+  text-align: start;
+  vertical-align: middle;
+}
+
+.lq-movement-name {
+  display: block;
+  font-weight: 600;
+}
+
+.lq-movement-hint {
+  display: block;
+  color: var(--lq-text-secondary);
+  font-size: 12px;
+}
+
+.lq-movement-used {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.lq-movement-none {
+  color: var(--lq-text-secondary);
+}
+
+.lq-charge-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px 24px;
+}
+
+.lq-charge-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.lq-item-type-form {
+  max-width: none;
+}
+
+.lq-item-type-form > .lq-item-type-bar {
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--lq-border);
+}
+
+.lq-item-type-bar-note {
+  margin: 0;
+  color: var(--lq-text-secondary);
+  font-size: 12px;
+}
+
+.lq-posting-scope {
+  display: grid;
+  grid-template-columns: minmax(240px, 420px) minmax(180px, 240px);
+  gap: 16px;
+}
+
+.lq-posting-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lq-posting-head > * {
+  margin: 0;
+}
+
+.lq-posting-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lq-posting-section th {
+  padding: 8px 12px;
+  background: var(--lq-inset);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: start;
+  text-transform: uppercase;
+}
+
+.lq-posting-hidden {
+  color: var(--lq-text-secondary);
+}
+
+.lq-posting-table tbody th[scope='colgroup'] {
+  border-top: 1px solid var(--lq-border);
+}
+
+.lq-posting-row[data-missing] td:nth-child(2) {
+  background: var(--lq-warning-soft);
+}
+
+.lq-posting-action {
+}
+
+.lq-posting-action small,
+.lq-origin small {
+  display: block;
+  color: var(--lq-text-secondary);
+}
+
+@media (max-width: 640px) {
+  .lq-posting-scope {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lq-record-card-title h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.lq-record-card-title p {
+  margin: 2px 0 0;
+  color: var(--lq-text-secondary);
+  font-size: 12px;
+}
+
+/* Item categories (inventory): the tree of one item type beside the open category. */
+.lq-category-split {
+  overflow: visible;
+}
+
+.lq-category-split > .lq-category-tree {
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+  padding-inline: 0;
+}
+
+.lq-category-tree > .lq-tree-tools {
+  padding-inline: 16px;
+}
+
+.lq-category-tree-body {
+  flex: 1 1 auto;
+  min-height: 160px;
+  max-height: 560px;
+  padding: 0 8px;
+  overflow-y: auto;
+}
+
+.lq-category-item {
+  display: flex;
+  align-items: center;
+}
+
+.lq-category-item > .lq-tree-node {
+  gap: 10px;
+}
+
+.lq-category-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lq-category-parent {
+  margin: 0;
+}
+
+.lq-category-code {
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-size: 12px;
+}
+
+.lq-category-readvalue {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  font-size: 14px;
+}
+
+.lq-category-more {
+  padding: 8px;
+}
+
+.lq-category-tree-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 12px 16px 0;
+  border-top: 1px solid var(--lq-border);
+}
+
+.lq-category-detail {
+  gap: 16px;
+  background: var(--lq-canvas);
+}
+
+.lq-category-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.lq-category-head > h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.lq-category-card {
+  gap: 16px;
+  padding: 20px;
+}
+
+.lq-category-card .lq-record-card-head {
+  align-items: center;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--lq-border);
+}
+
+.lq-category-card .lq-record-card-head h3 {
+  font-size: 16px;
+}
+
+.lq-category-grid,
+.lq-category-scope {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 16px 20px;
+  align-items: start;
+}
+
+.lq-category-ledger-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+}
+
+.lq-category-origin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 6px;
+}
+
+.lq-category-usage {
+  display: flex;
+  flex-direction: column;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--lq-border);
+  border-radius: 8px;
+}
+
+.lq-category-usage > li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+.lq-category-usage > li + li {
+  border-top: 1px solid var(--lq-border);
+}
+
+.lq-category-usage p {
+  margin: 2px 0 0;
+}
+
+/* The bar under the record: its state at the left, its actions at the right. */
+.lq-category-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-border);
+  border-radius: 12px;
+}
+
+.lq-category-bar-state {
+  font-size: 13px;
+  color: var(--lq-text-secondary);
+}
+
+@media (max-width: 900px) {
+  .lq-category-split {
+    flex-direction: column;
+  }
+
+  .lq-category-split > .lq-category-tree {
+    width: auto;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--lq-border);
+  }
+}
+
+/* Item Branch and Posting tabs. */
+.lq-branch-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lq-branch-default {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 320px));
+  gap: 16px;
+}
+
+.lq-branch-filters {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.2fr) minmax(220px, 1fr) minmax(180px, 1fr) auto;
+  gap: 12px 16px;
+  align-items: end;
+}
+
+.lq-branch-table {
+  min-width: 880px;
+}
+
+.lq-branch-table tbody tr.lq-branch-head th {
+  padding: 8px 12px;
+  background: var(--lq-inset);
+  border-top: 1px solid var(--lq-border);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: start;
+}
+
+.lq-branch-row[data-changed] {
+  background: var(--lq-color-changed-bg);
+}
+
+.lq-branch-nature span {
+  display: block;
+}
+
+.lq-branch-nature .lq-field-hint {
+  margin: 0;
+}
+
+.lq-branch-num {
+  min-width: 84px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lq-branch-same {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--lq-text-secondary);
+}
+
+.lq-branch-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lq-branch-foot > p {
+  margin: 0;
+}
+
+.lq-branch-pick,
+.lq-branch-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lq-branch-pick {
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.lq-posting-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 16px;
+}
+
+.lq-posting-tab .lq-charge-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.lq-posting-tab .lq-charge-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lq-posting-tab .lq-charge-block > p {
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .lq-branch-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .lq-branch-filters {
+    grid-template-columns: 1fr;
+  }
+
+  /* Each nature becomes a short stack of labelled values, so no row scrolls sideways. */
+  .lq-branch-table {
+    min-width: 0;
+  }
+
+  .lq-branch-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .lq-branch-table th,
+  .lq-branch-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .lq-branch-table tbody td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--lq-text-secondary);
+    font-size: 12px;
+  }
+
+  .lq-branch-table tbody tr.lq-branch-row {
+    border-top: 1px solid var(--lq-border);
+  }
+
+  .lq-branch-table tbody tr.lq-branch-head {
+    border-top: 0;
+  }
+
+  .lq-branch-table tbody td {
+    border-top: 0;
+    padding: 4px 12px;
+  }
+}
+
+/* Item screens: the record page, its form bar, and the second filter row. */
+.lq-item-page,
+.lq-item-form,
+.lq-item-natures {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lq-item-form {
+  max-width: none;
+}
+
+.lq-item-form > .lq-item-bar {
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--lq-border);
+}
+
+.lq-item-bar-note {
+  margin: 0;
+  color: var(--lq-text-secondary);
+  font-size: 12px;
+}
+
+.lq-list-card > .lq-item-more {
+  padding: 0 16px 12px;
+}
+
+.lq-item-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.lq-item-controls > .lq-field-hint {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+/* Vendor contracts tab: the table with its add form beneath. */
+.lq-item-vendors {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lq-vendor-num,
+.lq-vendor-date {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lq-movements thead th.lq-vendor-num,
+.lq-movements tbody td.lq-vendor-num {
+}
+
+.lq-vendor-pager {
+  padding: 12px 0 0;
+}
+
+.lq-vendor-document {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lq-vendor-document > .lq-field-hint,
+.lq-vendor-document > .lq-field-error {
+  margin: 0;
+}
+
+/* The spinner on a busy button (components/busy.tsx). Still when the person asks for less motion. */
+.lq-busy-spinner {
+  animation: lq-busy-spin 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lq-busy-spinner {
+    animation: none;
+  }
+}
+
+@keyframes lq-busy-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

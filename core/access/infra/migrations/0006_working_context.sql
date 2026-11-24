@@ -1,0 +1,1 @@
+ALTER TABLE "access"."app_user" ADD COLUMN "previous_sign_in_at" timestamp with time zone;

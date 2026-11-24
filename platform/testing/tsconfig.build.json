@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src",
+    "noEmit": false,
+    "declaration": true,
+    "module": "commonjs",
+    "paths": {
+      "@loomtiq/db": ["platform/db/dist/index.d.ts"],
+      "@loomtiq/tenancy": ["platform/tenancy/dist/index.d.ts"]
+    }
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["**/*.spec.ts", "dist"]
+}

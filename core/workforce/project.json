@@ -1,0 +1,55 @@
+{
+  "name": "core-workforce",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "core/workforce",
+  "tags": [
+    "tier:core",
+    "module:workforce",
+    "type:domain",
+    "type:application",
+    "type:infra",
+    "type:api",
+    "runtime:server"
+  ],
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "dependsOn": [
+        {
+          "projects": [
+            "platform-db",
+            "platform-tenancy",
+            "platform-auth",
+            "platform-audit",
+            "platform-write",
+            "core-contracts",
+            "core-org"
+          ],
+          "target": "build"
+        }
+      ],
+      "cache": true,
+      "outputs": [
+        "{projectRoot}/dist"
+      ],
+      "options": {
+        "cwd": "core/workforce"
+      }
+    },
+    "db:generate": {
+      "command": "drizzle-kit generate --config drizzle.config.ts",
+      "cache": false,
+      "options": {
+        "cwd": "core/workforce/infra"
+      }
+    },
+    "integration-test": {
+      "command": "vitest run --config vitest.integration.config.ts",
+      "cache": false,
+      "options": {
+        "cwd": "core/workforce"
+      }
+    }
+  }
+}

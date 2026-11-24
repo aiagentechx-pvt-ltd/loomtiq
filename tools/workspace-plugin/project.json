@@ -1,0 +1,17 @@
+{
+  "name": "workspace-plugin",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "tools/workspace-plugin/src",
+  "tags": ["tier:platform", "product:platform", "module:tooling", "type:infra", "runtime:server"],
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "cache": true,
+      "options": {
+        "cwd": "tools/workspace-plugin"
+      },
+      "outputs": ["{projectRoot}/dist"]
+    }
+  }
+}

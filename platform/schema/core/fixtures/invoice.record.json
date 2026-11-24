@@ -1,0 +1,6 @@
+{
+  "invoiceNumber": "INV-1001",
+  "supplier": "Northwind",
+  "currency": "USD",
+  "note": "Net 30"
+}

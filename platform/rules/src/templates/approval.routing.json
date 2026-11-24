@@ -1,0 +1,119 @@
+{
+  "x-meta": {
+    "sample": true,
+    "note": "Sample thresholds for illustration only. Replace them with the tenant's approval policy. number() only picks a row and is not exact; the amount string is copied through unchanged. Do not compute money in this table."
+  },
+  "nodes": [
+    {
+      "id": "input",
+      "type": "inputNode",
+      "name": "Request",
+      "position": { "x": 0, "y": 0 }
+    },
+    {
+      "id": "routing",
+      "type": "decisionTableNode",
+      "name": "approval.routing",
+      "position": { "x": 280, "y": 0 },
+      "content": {
+        "hitPolicy": "first",
+        "passThrough": true,
+        "executionMode": "single",
+        "inputs": [
+          { "id": "documentType", "name": "Document type", "field": "documentType" },
+          { "id": "branchCode", "name": "Branch code", "field": "branchCode" },
+          { "id": "amount", "name": "Amount (decimal string)", "field": "amount" }
+        ],
+        "outputs": [
+          { "id": "role", "name": "Approver role", "field": "approverRole", "type": "string" },
+          { "id": "levels", "name": "Levels", "field": "levels", "type": "string" },
+          { "id": "amountOut", "name": "Amount", "field": "amount", "type": "string" }
+        ],
+        "rules": [
+          {
+            "_id": "po-under-10000",
+            "documentType": "'purchase-order'",
+            "branchCode": "",
+            "amount": "number($) < 10000",
+            "role": "\"branch-manager\"",
+            "levels": "\"1\"",
+            "amountOut": "amount"
+          },
+          {
+            "_id": "po-under-100000",
+            "documentType": "'purchase-order'",
+            "branchCode": "",
+            "amount": "number($) < 100000",
+            "role": "\"company-manager\"",
+            "levels": "\"2\"",
+            "amountOut": "amount"
+          },
+          {
+            "_id": "po-from-100000",
+            "documentType": "'purchase-order'",
+            "branchCode": "",
+            "amount": "",
+            "role": "\"director\"",
+            "levels": "\"3\"",
+            "amountOut": "amount"
+          },
+          {
+            "_id": "expense-under-1000",
+            "documentType": "'expense-claim'",
+            "branchCode": "",
+            "amount": "number($) < 1000",
+            "role": "\"branch-manager\"",
+            "levels": "\"1\"",
+            "amountOut": "amount"
+          },
+          {
+            "_id": "expense-from-1000",
+            "documentType": "'expense-claim'",
+            "branchCode": "",
+            "amount": "",
+            "role": "\"company-manager\"",
+            "levels": "\"2\"",
+            "amountOut": "amount"
+          },
+          {
+            "_id": "transfer-main-branch",
+            "documentType": "'stock-transfer'",
+            "branchCode": "'MAIN'",
+            "amount": "",
+            "role": "\"warehouse-supervisor\"",
+            "levels": "\"1\"",
+            "amountOut": "amount"
+          },
+          {
+            "_id": "transfer-other-branch",
+            "documentType": "'stock-transfer'",
+            "branchCode": "",
+            "amount": "",
+            "role": "\"branch-manager\"",
+            "levels": "\"1\"",
+            "amountOut": "amount"
+          },
+          {
+            "_id": "fallback",
+            "documentType": "",
+            "branchCode": "",
+            "amount": "",
+            "role": "\"review\"",
+            "levels": "\"0\"",
+            "amountOut": "amount"
+          }
+        ]
+      }
+    },
+    {
+      "id": "output",
+      "type": "outputNode",
+      "name": "Response",
+      "position": { "x": 560, "y": 0 }
+    }
+  ],
+  "edges": [
+    { "id": "e1", "sourceId": "input", "targetId": "routing" },
+    { "id": "e2", "sourceId": "routing", "targetId": "output" }
+  ]
+}

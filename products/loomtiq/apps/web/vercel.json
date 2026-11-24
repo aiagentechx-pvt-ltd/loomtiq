@@ -1,0 +1,22 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "routes": [
+    {
+      "src": "/((?!assets/).*)",
+      "headers": { "Cache-Control": "no-store" },
+      "continue": true
+    },
+    {
+      "src": "/auth(/.*)?",
+      "dest": "${API_ORIGIN}/auth$1",
+      "env": ["API_ORIGIN"]
+    },
+    {
+      "src": "/v1(/.*)?",
+      "dest": "${API_ORIGIN}/v1$1",
+      "env": ["API_ORIGIN"]
+    },
+    { "handle": "filesystem" },
+    { "src": "/.*", "dest": "/index.html" }
+  ]
+}

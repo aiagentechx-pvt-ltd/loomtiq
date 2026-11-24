@@ -1,0 +1,10 @@
+{
+  "ui:order": ["supplierId", "code"],
+  "ui:loomtiq": {
+    "version": 1,
+    "sections": [{ "id": "s_look", "title": "Supplier", "columns": 1, "fields": ["/supplierId", "/code"] }]
+  },
+  "supplierId": {
+    "ui:loomtiq": { "widget": "dataset-lookup", "source": "suppliers", "valueColumn": "id", "labelColumn": "name", "display": "lookup" }
+  }
+}

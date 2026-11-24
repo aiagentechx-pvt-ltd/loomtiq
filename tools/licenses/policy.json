@@ -1,0 +1,20 @@
+{
+  "allowed": [
+    "0BSD",
+    "Apache-2.0",
+    "BlueOak-1.0.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "CC0-1.0",
+    "ISC",
+    "MIT",
+    "MIT-0",
+    "MIT/X11",
+    "MPL-2.0",
+    "Unlicense",
+    "Zlib"
+  ],
+  "exceptions": {
+    "buffers@0.1.1": "Declares no licence. Reaches production through exceljs, unzipper and binary. Replace or clear: issue #13."
+  }
+}

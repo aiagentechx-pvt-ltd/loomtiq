@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.pdf binary
+*.xlsx binary
+*.pptx binary
+*.png binary
+*.jpg binary
+*.woff2 binary
+# Parser fixtures keep their exact bytes, including CRLF line endings.
+platform/migration/tests/fixtures/** -text

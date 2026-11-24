@@ -1,0 +1,31 @@
+{
+  "name": "platform-jobs",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "platform/jobs/src",
+  "tags": ["tier:platform", "product:platform", "module:jobs", "type:application", "runtime:server"],
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "cache": true,
+      "options": {
+        "cwd": "platform/jobs"
+      },
+      "outputs": ["{projectRoot}/dist"],
+      "dependsOn": [
+        {
+          "projects": ["platform-db"],
+          "target": "build"
+        }
+      ]
+    },
+    "integration-test": {
+      "command": "vitest run --config vitest.integration.config.ts",
+      "dependsOn": ["build"],
+      "cache": false,
+      "options": {
+        "cwd": "platform/jobs"
+      }
+    }
+  }
+}

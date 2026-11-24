@@ -1,0 +1,24 @@
+{
+  "name": "platform-ai",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "platform/ai/src",
+  "tags": [
+    "tier:platform", "product:platform",
+    "module:ai",
+    "type:application",
+    "runtime:server"
+  ],
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "cache": true,
+      "options": {
+        "cwd": "platform/ai"
+      },
+      "outputs": [
+        "{projectRoot}/dist"
+      ]
+    }
+  }
+}

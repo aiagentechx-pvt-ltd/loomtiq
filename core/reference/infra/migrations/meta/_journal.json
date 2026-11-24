@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1793040595864,
+      "tag": "0000_note",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1793071350261,
+      "tag": "0001_drop_note",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795425957914,
+      "tag": "0002_reference_masters",
+      "breakpoints": true
+    }
+  ]
+}

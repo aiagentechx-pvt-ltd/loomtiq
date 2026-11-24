@@ -1,0 +1,61 @@
+# Local PostgreSQL 18. No cloud services. Credentials are the local development
+# defaults documented in .env.example, not production secrets.
+services:
+  postgres:
+    image: postgres:18
+    ports:
+      - '5432:5432'
+    environment:
+      POSTGRES_USER: loomtiq
+      POSTGRES_PASSWORD: loomtiq
+      POSTGRES_DB: loomtiq
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U loomtiq -d loomtiq']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - loomtiq_postgres:/var/lib/postgresql/data
+      - ./platform/iam/docker/init-iam.sh:/docker-entrypoint-initdb.d/10-init-iam.sh:ro
+
+  iam:
+    build:
+      context: .
+      dockerfile: platform/iam/Dockerfile
+    ports:
+      - '3100:3100'
+    environment:
+      NODE_ENV: development
+      IAM_PORT: '3100'
+      IAM_DATABASE_URL: postgresql://iam:iam@postgres:5432/iam
+      BETTER_AUTH_SECRET: local-only-iam-secret-change-me-now
+      IAM_BASE_URL: http://localhost:3100
+      IAM_WEB_CLIENT_ID: loomtiq-web
+      IAM_DISPLAY_NAME: loomtiq
+      IAM_WEB_REDIRECT_URIS: http://localhost:4200/auth/callback
+      IAM_WEB_POST_LOGOUT_REDIRECT_URIS: http://localhost:4200/
+      IAM_API_AUDIENCE: http://localhost:3000
+      IAM_TRUSTED_ORIGINS: http://localhost:3100,http://localhost:4200
+      IAM_SEED_LOGIN_ID: EMP-0001
+      IAM_SEED_PASSWORD: local-dev-password
+      IAM_SEED_ORG_SLUG: dev
+      IAM_SEED_ORG_NAME: Dev
+      IAM_SEED_HOSTS: localhost,127.0.0.1
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3100/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+volumes:
+  loomtiq_postgres:

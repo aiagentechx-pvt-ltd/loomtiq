@@ -1,0 +1,24 @@
+{
+  "name": "platform-decimal",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "platform/decimal/src",
+  "tags": [
+    "tier:platform", "product:platform",
+    "module:decimal",
+    "type:application",
+    "runtime:universal"
+  ],
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "cache": true,
+      "options": {
+        "cwd": "platform/decimal"
+      },
+      "outputs": [
+        "{projectRoot}/dist"
+      ]
+    }
+  }
+}

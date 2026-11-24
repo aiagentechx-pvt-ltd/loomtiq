@@ -1,0 +1,22 @@
+# ui
+
+Read technical plan D21 before changing theme code. Read `DESIGN.md` before building or reviewing a screen.
+
+- loomtiq theme values live only in `src/theme/palette.ts`.
+- Themes come from `buildTheme(scheme, density)`.
+- Values antd has no token for are `--lq-*` variables from `src/theme/extra.ts`.
+- Do not hard-code the derived 1–10 palette steps.
+- The shell layout is one object (`src/shell/layout/config.ts`). Read and change the saved layout with `useLayout()`; the Layout and colours screen edits a draft through `useLayoutDraft()`. Do not mount a second `UiKitProvider` at the app root: `LayoutProvider` already does. Add a preset as data in `layoutPresets`, not as code.
+- When antd is bumped in the root `package.json`, the CLI follows on its own: `tools/antd/run.mjs` reads the version from there. Update the version in the root `AGENTS.md` Ant Design paragraph and in `.claude/skills/antd/SKILL.md`.
+
+This library is the P0 set only: shell, master list, simple form, conflict, and deactivate. Do not add P1 or P3 components until a product needs them.
+
+The login shell imports `@loomtiq/ui/shell`. That entry must not import the grid. `@loomtiq/ui/layout-screen` is loaded from a lazy route only, and the shell entry must not re-export it (`entry-chunk.spec.ts` enforces this). Screens that need AG Grid import `@loomtiq/ui/grid` from a lazy route. The list page is exported from that grid entry and must not load with the shell. Forms and the save-conflict view import `@loomtiq/ui/form`. That entry must not import AG Grid, and it must not be imported from the shell entry.
+
+- Visible UI copy is a key in `src/i18n/en.ts`. English only. No language menu.
+- Format instants in the branch time zone with `src/datetime/format.ts`. Do not add date-fns or luxon.
+- AG Grid stays behind `@loomtiq/ui/grid`. It is Community only. The server-side adapter is the page model or the infinite row model, not Enterprise SSRM.
+- Do not add a component library, form library, or icon package that technical plan D21 does not name.
+- Product code may not import `antd` or use its `ant-*` class names or `--ant-*` variables; lint and a stylesheet scan in `tools/workspace-plugin` enforce it. Antd-specific styling lives here or in `platform/schema`. When a screen needs a bare control, wrap it in `src/components/controls.tsx` with narrow props that expose no Ant Design types.
+- Per-tenant logo and accent administration is not built. Do not add an accent gate here.
+- Storybook axe does not run in CI. Keep `@storybook/addon-a11y` for local runs.

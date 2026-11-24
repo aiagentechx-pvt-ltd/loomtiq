@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795250241789,
+      "tag": "0000_hr_employee_master",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795262159645,
+      "tag": "0001_hr_supersede_and_receipt",
+      "breakpoints": true
+    }
+  ]
+}

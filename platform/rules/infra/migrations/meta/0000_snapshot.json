@@ -1,0 +1,97 @@
+{
+  "id": "912b1482-c919-40df-8fd4-ad683ea0c79a",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "rules.rule_decision": {
+      "name": "rule_decision",
+      "schema": "rules",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decision_key": {
+          "name": "decision_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "effective_from": {
+          "name": "effective_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content": {
+          "name": "content",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "rule_decision_tenant_key_version": {
+          "name": "rule_decision_tenant_key_version",
+          "nullsNotDistinct": false,
+          "columns": ["tenant_id", "decision_key", "version"]
+        },
+        "rule_decision_tenant_key_effective": {
+          "name": "rule_decision_tenant_key_effective",
+          "nullsNotDistinct": false,
+          "columns": ["tenant_id", "decision_key", "effective_from"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "rule_decision_version_positive": {
+          "name": "rule_decision_version_positive",
+          "value": "\"rules\".\"rule_decision\".\"version\" >= 1"
+        },
+        "rule_decision_key_not_blank": {
+          "name": "rule_decision_key_not_blank",
+          "value": "char_length(btrim(\"rules\".\"rule_decision\".\"decision_key\")) > 0"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {
+    "rules": "rules"
+  },
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

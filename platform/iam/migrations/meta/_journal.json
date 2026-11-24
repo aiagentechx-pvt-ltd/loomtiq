@@ -1,0 +1,55 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1793035547347,
+      "tag": "0000_iam_init",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795250057220,
+      "tag": "0001_iam_employee_code_login",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795290980375,
+      "tag": "0002_iam_login_disabled",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795334178036,
+      "tag": "0003_iam_policy",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795360899777,
+      "tag": "0004_iam_notice",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795373528733,
+      "tag": "0005_iam_password_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795413291027,
+      "tag": "0006_iam_session_keep_signed_in",
+      "breakpoints": true
+    }
+  ]
+}

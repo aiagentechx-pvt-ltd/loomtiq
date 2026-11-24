@@ -1,0 +1,32 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src",
+    "noEmit": false,
+    "declaration": true,
+    "allowImportingTsExtensions": false,
+    "paths": {
+      "@loomtiq/schema-core": [
+        "platform/schema/core/dist/index.d.ts"
+      ],
+      "@loomtiq/money": [
+        "platform/money/dist/index.d.ts"
+      ],
+      "@loomtiq/decimal": [
+        "platform/decimal/dist/index.d.ts"
+      ],
+      "@loomtiq/quantity": [
+        "platform/quantity/dist/index.d.ts"
+      ]
+    }
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx"
+  ],
+  "exclude": [
+    "dist",
+    "test"
+  ]
+}

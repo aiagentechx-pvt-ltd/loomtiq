@@ -1,0 +1,33 @@
+{
+  "name": "platform-numbering",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "platform/numbering/src",
+  "tags": ["tier:platform", "product:platform", "module:numbering", "type:application", "type:infra", "runtime:server"],
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "dependsOn": [{ "projects": ["platform-db", "platform-tenancy"], "target": "build" }],
+      "cache": true,
+      "options": {
+        "cwd": "platform/numbering"
+      },
+      "outputs": ["{projectRoot}/dist"]
+    },
+    "db:generate": {
+      "command": "drizzle-kit generate --config drizzle.config.ts",
+      "cache": false,
+      "options": {
+        "cwd": "platform/numbering/infra"
+      }
+    },
+    "integration-test": {
+      "command": "vitest run --config vitest.integration.config.ts",
+      "dependsOn": ["build"],
+      "cache": false,
+      "options": {
+        "cwd": "platform/numbering"
+      }
+    }
+  }
+}

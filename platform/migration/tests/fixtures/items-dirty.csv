@@ -1,0 +1,5 @@
+Item Code,Item Name,Status,Unit Price,Opening Qty,Opening Date,Warehouse
+YARN-C,Cotton yarn coarse,A,185.50,120,01/04/2025,GD-MAIN
+YARN-C,Cotton yarn coarse copy,A,185.50,120,2025-04-01,GD-MAIN
+,Nameless,A,10,5,2025-04-01,GD-MAIN
+YARN-P,Polyester yarn,Z,10.125,5,2025-13-01,GD-NONE

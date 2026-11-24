@@ -1,0 +1,39 @@
+{
+  "name": "iam",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "platform/iam/src",
+  "tags": ["tier:platform", "product:platform", "module:iam", "type:app", "runtime:server"],
+  "targets": {
+    "typecheck": {
+      "command": "tsc -p tsconfig.json --noEmit",
+      "cache": true,
+      "options": {
+        "cwd": "platform/iam"
+      }
+    },
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "cache": true,
+      "outputs": ["{projectRoot}/dist"],
+      "options": {
+        "cwd": "platform/iam"
+      }
+    },
+    "serve": {
+      "command": "node dist/main.js",
+      "continuous": true,
+      "dependsOn": ["build"],
+      "options": {
+        "cwd": "platform/iam"
+      }
+    },
+    "integration-test": {
+      "command": "vitest run --config vitest.integration.config.ts",
+      "cache": false,
+      "options": {
+        "cwd": "platform/iam"
+      }
+    }
+  }
+}

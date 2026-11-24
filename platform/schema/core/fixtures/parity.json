@@ -1,0 +1,277 @@
+{
+  "sets": [
+    {
+      "name": "required name",
+      "dataSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "title": "Name", "minLength": 1 }
+        }
+      },
+      "uiSchema": { "ui:order": ["name"] },
+      "records": [
+        {
+          "mode": "submit",
+          "record": {},
+          "rjsfValid": false,
+          "errors": [
+            { "pointer": "/name", "keyword": "required", "message": "Required", "params": { "missingProperty": "name" } }
+          ]
+        },
+        {
+          "mode": "submit",
+          "record": { "name": "Alpha" },
+          "rjsfValid": true,
+          "errors": []
+        },
+        {
+          "mode": "submit",
+          "record": { "name": "" },
+          "rjsfValid": false,
+          "errors": [
+            { "pointer": "/name", "keyword": "minLength", "message": "Must be at least 1 characters", "params": { "limit": 1 } }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "read only edit",
+      "dataSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "title": "Id", "readOnly": true },
+          "title": { "type": "string", "title": "Title", "minLength": 1 }
+        }
+      },
+      "uiSchema": {},
+      "records": [
+        {
+          "mode": "edit",
+          "before": { "id": "a", "title": "Hello" },
+          "record": { "id": "b", "title": "Hello" },
+          "rjsfValid": true,
+          "errors": [
+            { "pointer": "/id", "keyword": "readOnly", "message": "This field can't be changed", "params": {} }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "purchase order",
+      "fixture": "po",
+      "records": [
+        {
+          "mode": "edit",
+          "before": {
+            "poNumber": "PO-10482",
+            "supplier": "Northwind",
+            "status": "open",
+            "orderDate": "2026-10-28",
+            "currency": "USD",
+            "extractConfidence": 0.82,
+            "deliveryMethod": "courier",
+            "deliveryAddress": "12 Dock Street",
+            "lines": [
+              { "sku": "GL-220", "description": "Clear", "qty": 4, "unitPrice": "112.50" },
+              { "sku": "GL-221", "description": "Tinted", "qty": 2, "unitPrice": "19.99" }
+            ],
+            "total": "489.98"
+          },
+          "record": {
+            "poNumber": "PO-10482",
+            "supplier": "Northwind",
+            "status": "open",
+            "orderDate": "2026-10-28",
+            "currency": "USD",
+            "extractConfidence": 0.82,
+            "deliveryMethod": "courier",
+            "deliveryAddress": "12 Dock Street",
+            "lines": [
+              { "sku": "GL-220", "description": "Clear", "qty": 4, "unitPrice": "112.50" },
+              { "sku": "GL-221", "description": "Tinted", "qty": 2, "unitPrice": "19.99" }
+            ],
+            "total": "489.98"
+          },
+          "rjsfValid": true,
+          "errors": []
+        },
+        {
+          "mode": "submit",
+          "record": {
+            "orderDate": "2026-10-28",
+            "currency": "USD",
+            "deliveryMethod": "pickup",
+            "lines": [{ "sku": "GL-220", "qty": 4, "unitPrice": "112.50" }]
+          },
+          "rjsfValid": false,
+          "errors": [
+            { "pointer": "/poNumber", "keyword": "required", "message": "Required", "params": { "missingProperty": "poNumber" } },
+            { "pointer": "/supplier", "keyword": "required", "message": "Supplier is required", "params": { "missingProperty": "supplier" } }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "invoice",
+      "fixture": "invoice",
+      "records": [
+        {
+          "mode": "edit",
+          "before": { "invoiceNumber": "INV-1001", "supplier": "Northwind", "currency": "USD", "note": "Net 30" },
+          "record": { "invoiceNumber": "INV-1001", "supplier": "Northwind", "currency": "USD", "note": "Net 30" },
+          "rjsfValid": true,
+          "errors": []
+        },
+        {
+          "mode": "submit",
+          "record": { "invoiceNumber": "INV-1001", "currency": "USD" },
+          "rjsfValid": false,
+          "errors": [
+            { "pointer": "/supplier", "keyword": "required", "message": "Required", "params": { "missingProperty": "supplier" } }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "settings",
+      "fixture": "settings",
+      "records": [
+        {
+          "mode": "edit",
+          "before": { "name": "Desk", "notify": true, "theme": "dark", "locked": "system" },
+          "record": { "name": "Desk", "notify": true, "theme": "dark", "locked": "system" },
+          "rjsfValid": true,
+          "errors": []
+        },
+        {
+          "mode": "submit",
+          "record": { "notify": true, "theme": "dark", "locked": "system" },
+          "rjsfValid": false,
+          "errors": [
+            { "pointer": "/name", "keyword": "required", "message": "Required", "params": { "missingProperty": "name" } }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "lookup",
+      "fixture": "lookup",
+      "records": [
+        {
+          "mode": "edit",
+          "before": { "supplierId": "sup-1", "code": "A" },
+          "record": { "supplierId": "sup-1", "code": "A" },
+          "rjsfValid": true,
+          "errors": []
+        },
+        {
+          "mode": "submit",
+          "record": { "code": "A" },
+          "rjsfValid": false,
+          "errors": [
+            { "pointer": "/supplierId", "keyword": "required", "message": "Required", "params": { "missingProperty": "supplierId" } }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "nullable union",
+      "dataSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "age": { "type": ["integer", "null"], "title": "Age" }
+        }
+      },
+      "uiSchema": { "ui:order": ["age"] },
+      "records": [
+        {
+          "mode": "submit",
+          "record": { "age": null },
+          "rjsfValid": true,
+          "errors": []
+        },
+        {
+          "mode": "submit",
+          "record": { "age": 4 },
+          "rjsfValid": true,
+          "errors": []
+        },
+        {
+          "mode": "submit",
+          "record": { "age": "no" },
+          "rjsfValid": false,
+          "errors": [
+            { "pointer": "/age", "keyword": "type", "message": "Value is not valid", "params": { "type": ["integer", "null"] } }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "read only tamper",
+      "dataSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "readOnly": true, "default": "keep" },
+          "tags": { "type": "array", "items": { "type": "string", "readOnly": true } },
+          "title": { "type": "string" }
+        }
+      },
+      "uiSchema": { "ui:order": ["id", "tags", "title"] },
+      "records": [
+        {
+          "mode": "edit",
+          "before": { "id": "keep", "tags": ["t1"], "title": "Hello" },
+          "record": { "id": "keep", "tags": ["X"], "title": "Hello" },
+          "rjsfValid": true,
+          "errors": [
+            { "pointer": "/tags/0", "keyword": "readOnly", "message": "This field can't be changed", "params": {} }
+          ]
+        },
+        {
+          "mode": "submit",
+          "record": { "id": "changed", "title": "Hello" },
+          "rjsfValid": true,
+          "errors": [
+            { "pointer": "/id", "keyword": "readOnly", "message": "This field can't be changed", "params": {} }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "line item row",
+      "dataSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": { "qty": { "type": "integer", "minimum": 1, "title": "Qty" } }
+            }
+          }
+        }
+      },
+      "uiSchema": {
+        "ui:order": ["lines"],
+        "lines": { "ui:loomtiq": { "grid": { "columns": [{ "field": "qty" }] } } }
+      },
+      "records": [
+        {
+          "mode": "submit",
+          "record": { "lines": [{ "qty": 0 }] },
+          "rjsfValid": false,
+          "errors": [
+            { "pointer": "/lines/0/qty", "keyword": "minimum", "message": "Must be at least 1", "params": { "comparison": ">=", "limit": 1 } }
+          ]
+        }
+      ]
+    }
+  ]
+}

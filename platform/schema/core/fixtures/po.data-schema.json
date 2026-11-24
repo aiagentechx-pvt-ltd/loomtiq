@@ -1,0 +1,91 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "x-loomtiq": { "version": 1 },
+  "title": "Purchase order",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["poNumber", "supplier", "orderDate", "currency", "lines"],
+  "properties": {
+    "poNumber": {
+      "type": "string",
+      "title": "PO number",
+      "pattern": "^PO-[0-9]{5}$",
+      "readOnly": true
+    },
+    "supplier": {
+      "type": "string",
+      "title": "Supplier",
+      "minLength": 1,
+      "maxLength": 120,
+      "x-loomtiq": {
+        "messages": {
+          "minLength": "Supplier is required",
+          "required": "Supplier is required"
+        }
+      }
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": ["open", "exception", "matched"],
+      "readOnly": true
+    },
+    "orderDate": { "type": "string", "title": "Order date", "format": "date" },
+    "currency": { "type": "string", "title": "Currency", "enum": ["USD", "EUR", "INR"] },
+    "extractConfidence": {
+      "type": "number",
+      "title": "Confidence",
+      "minimum": 0,
+      "maximum": 1,
+      "readOnly": true
+    },
+    "deliveryMethod": {
+      "type": "string",
+      "title": "Delivery method",
+      "enum": ["pickup", "courier"]
+    },
+    "deliveryAddress": { "type": "string", "title": "Address", "maxLength": 300 },
+    "lines": {
+      "type": "array",
+      "title": "Line items",
+      "minItems": 1,
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sku", "qty", "unitPrice"],
+        "properties": {
+          "sku": { "type": "string", "title": "SKU", "pattern": "^[A-Z0-9-]{3,20}$" },
+          "description": { "type": "string", "title": "Description", "maxLength": 200 },
+          "qty": {
+            "type": "integer",
+            "title": "Qty",
+            "minimum": 1,
+            "x-loomtiq": { "messages": { "minimum": "Quantity must be at least {limit}" } }
+          },
+          "unitPrice": {
+            "type": "string",
+            "title": "Unit price",
+            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,2})?$",
+            "x-loomtiq": { "type": "money", "currencyPointer": "/currency", "scale": 2, "signed": false }
+          }
+        }
+      }
+    },
+    "total": {
+      "type": "string",
+      "title": "Total",
+      "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,2})?$",
+      "x-loomtiq": { "type": "money", "currencyPointer": "/currency", "scale": 2, "signed": false }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "deliveryMethod": { "const": "courier" } },
+        "required": ["deliveryMethod"]
+      },
+      "then": { "required": ["deliveryAddress"] }
+    }
+  ]
+}

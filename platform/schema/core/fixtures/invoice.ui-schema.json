@@ -1,0 +1,6 @@
+{
+  "ui:order": ["invoiceNumber", "supplier", "currency", "note"],
+  "ui:loomtiq": { "version": 1, "sections": [{ "id": "s_inv", "title": "Invoice", "columns": 1, "fields": ["/invoiceNumber", "/supplier", "/currency", "/note"] }] },
+  "currency": { "ui:enumNames": ["US dollar", "Euro"] },
+  "note": { "ui:widget": "textarea", "ui:loomtiq": { "display": "text" } }
+}

@@ -1,0 +1,84 @@
+{
+  "x-meta": {
+    "sample": true,
+    "note": "Sample date policy for illustration only. Replace it with the tenant's policy per transaction type (technical plan D12). It says what is allowed; the write pipeline enforces it."
+  },
+  "nodes": [
+    {
+      "id": "input",
+      "type": "inputNode",
+      "name": "Request",
+      "position": { "x": 0, "y": 0 }
+    },
+    {
+      "id": "policy",
+      "type": "decisionTableNode",
+      "name": "date.policy",
+      "position": { "x": 280, "y": 0 },
+      "content": {
+        "hitPolicy": "first",
+        "passThrough": false,
+        "executionMode": "single",
+        "inputs": [
+          { "id": "transactionType", "name": "Transaction type", "field": "transactionType" }
+        ],
+        "outputs": [
+          { "id": "future", "name": "Future dates allowed", "field": "futureDateAllowed" },
+          { "id": "back", "name": "Backdating allowed", "field": "backdatingAllowed" },
+          {
+            "id": "approval",
+            "name": "Backdating needs approval",
+            "field": "backdateNeedsApproval"
+          }
+        ],
+        "rules": [
+          {
+            "_id": "purchase-order",
+            "transactionType": "'purchase-order', 'sales-order'",
+            "future": "true",
+            "back": "true",
+            "approval": "false"
+          },
+          {
+            "_id": "invoice",
+            "transactionType": "'sales-invoice', 'purchase-invoice'",
+            "future": "false",
+            "back": "true",
+            "approval": "true"
+          },
+          {
+            "_id": "stock-movement",
+            "transactionType": "'stock-transfer', 'goods-receipt'",
+            "future": "false",
+            "back": "true",
+            "approval": "false"
+          },
+          {
+            "_id": "journal",
+            "transactionType": "'journal-voucher'",
+            "future": "false",
+            "back": "false",
+            "approval": "true"
+          },
+          {
+            "_id": "fallback",
+            "transactionType": "",
+            "future": "false",
+            "back": "true",
+            "approval": "true"
+          }
+        ]
+      }
+    },
+    {
+      "id": "output",
+      "type": "outputNode",
+      "name": "Response",
+      "position": { "x": 560, "y": 0 }
+    }
+  ],
+  "edges": [
+    { "id": "e1", "sourceId": "input", "targetId": "policy" },
+    { "id": "e2", "sourceId": "policy", "targetId": "output" }
+  ]
+}

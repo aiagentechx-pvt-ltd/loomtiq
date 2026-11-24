@@ -1,0 +1,9 @@
+{
+  "ui:order": ["name", "notify", "theme", "locked"],
+  "ui:loomtiq": {
+    "version": 1,
+    "sections": [{ "id": "s_set", "title": "Preferences", "columns": 1, "fields": ["/name", "/notify", "/theme", "/locked"] }]
+  },
+  "theme": { "ui:widget": "radio", "ui:enumNames": ["Light", "Dark"] },
+  "notify": { "ui:loomtiq": { "widget": "switch" } }
+}

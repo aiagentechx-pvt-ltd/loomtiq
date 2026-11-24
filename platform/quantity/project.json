@@ -1,0 +1,32 @@
+{
+  "name": "platform-quantity",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "platform/quantity/src",
+  "tags": [
+    "tier:platform", "product:platform",
+    "module:quantity",
+    "type:application",
+    "runtime:universal"
+  ],
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "dependsOn": [
+        {
+          "projects": [
+            "platform-decimal"
+          ],
+          "target": "build"
+        }
+      ],
+      "cache": true,
+      "options": {
+        "cwd": "platform/quantity"
+      },
+      "outputs": [
+        "{projectRoot}/dist"
+      ]
+    }
+  }
+}

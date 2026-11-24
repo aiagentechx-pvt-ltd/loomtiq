@@ -1,0 +1,61 @@
+import { fileURLToPath } from 'node:url';
+
+function source(path: string): string {
+  return fileURLToPath(new URL(path, import.meta.url));
+}
+
+/** Vite does not read tsconfig paths. These match tsconfig.base.json. */
+export const webAliases = [
+  {
+    find: /^@loomtiq\/ui\/shell$/,
+    replacement: source('../../../../platform/ui/src/shell/entry.ts'),
+  },
+  {
+    find: /^@loomtiq\/ui\/layout-screen$/,
+    replacement: source('../../../../platform/ui/src/shell/layout/screen/entry.ts'),
+  },
+  {
+    find: /^@loomtiq\/ui\/grid$/,
+    replacement: source('../../../../platform/ui/src/grid/index.ts'),
+  },
+  {
+    find: /^@loomtiq\/ui\/form$/,
+    replacement: source('../../../../platform/ui/src/form/entry.ts'),
+  },
+  {
+    find: /^@loomtiq\/ui$/,
+    replacement: source('../../../../platform/ui/src/index.ts'),
+  },
+  {
+    find: /^@loomtiq\/org\/ui$/,
+    replacement: source('../../../../core/org/ui/index.ts'),
+  },
+  {
+    find: /^@loomtiq\/workforce\/ui$/,
+    replacement: source('../../../../core/workforce/ui/index.ts'),
+  },
+  {
+    find: /^@loomtiq\/access\/ui$/,
+    replacement: source('../../../../core/access/ui/index.ts'),
+  },
+  {
+    find: /^@loomtiq\/contracts$/,
+    replacement: source('../../../../core/contracts/src/index.ts'),
+  },
+  {
+    find: /^@loomtiq\/write\/envelope$/,
+    replacement: source('../../../../platform/write/src/envelope.ts'),
+  },
+];
+
+export const testAliases = [
+  ...webAliases,
+  {
+    find: /^@loomtiq\/master-data$/,
+    replacement: source('../../../../core/master-data/index.ts'),
+  },
+  {
+    find: /^@loomtiq\/auth$/,
+    replacement: source('../../../../platform/auth/src/index.ts'),
+  },
+];

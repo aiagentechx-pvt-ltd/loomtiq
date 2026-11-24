@@ -1,0 +1,1 @@
+export { financeCore } from './schema';

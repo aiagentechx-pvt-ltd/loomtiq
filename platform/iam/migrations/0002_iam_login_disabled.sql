@@ -1,0 +1,1 @@
+ALTER TABLE "iam"."login" ADD COLUMN "disabled_at" timestamp with time zone;

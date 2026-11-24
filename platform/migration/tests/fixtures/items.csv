@@ -1,0 +1,5 @@
+Item Code,Item Name,Status,Unit Price,Opening Qty,Opening Date,Warehouse
+YARN-C,"Cotton yarn, coarse (carton of 30)",A,185.50,120.000,2025-04-01,GD-MAIN
+YARN-P,"Polyester yarn
+50 kg bag",A,"1,250.00",40.500,2025-04-01,GD-MAIN
+CHK-BR,"Widget ""live"" pack",I,95.25,300,2025-04-01,GD-COLD

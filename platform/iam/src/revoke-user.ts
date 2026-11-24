@@ -1,0 +1,181 @@
+import { createHash } from 'node:crypto';
+import { and, eq, gt, isNull, like, ne, or } from 'drizzle-orm';
+import type { IamAuth } from './auth.js';
+import { changeTicketIdentifierPrefix, ticketValuePrefix } from './change-ticket.js';
+import type { IamDatabase } from './db.js';
+import { login, oauthAccessToken, oauthRefreshToken, session, verification } from './schema.js';
+
+/** Ends the user's sessions and tokens, and any password-change ticket still waiting for them. */
+export async function revokeUser(auth: IamAuth, userId: string): Promise<void> {
+  const ctx = await auth.$context;
+  await ctx.internalAdapter.deleteUserSessions(userId);
+  await ctx.adapter.deleteMany({
+    model: 'oauthRefreshToken',
+    where: [{ field: 'userId', value: userId }],
+  });
+  await ctx.adapter.deleteMany({
+    model: 'oauthAccessToken',
+    where: [{ field: 'userId', value: userId }],
+  });
+  await ctx.adapter.deleteMany({
+    model: 'verification',
+    where: [
+      { field: 'identifier', operator: 'starts_with', value: changeTicketIdentifierPrefix },
+      { field: 'value', operator: 'starts_with', value: ticketValuePrefix(userId) },
+    ],
+  });
+}
+
+/** How Better Auth stores a refresh token: the SHA-256 of the token, base64url without padding. */
+function storedRefreshToken(token: string): string {
+  return createHash('sha256').update(token).digest('base64url');
+}
+
+/**
+ * Ends every session and token of the user except the one that holds `keepRefreshToken`: the
+ * sign-in the person is using to change their password. Pending password-change tickets go too.
+ * A token IAM does not recognise (an old rotation, or none) keeps nothing, which is the safe side.
+ */
+export async function revokeOtherSessions(
+  iam: { auth: IamAuth; db: IamDatabase },
+  userId: string,
+  keepRefreshToken: string | null,
+): Promise<void> {
+  const kept = await keptRefreshToken(iam.db, userId, keepRefreshToken);
+  if (!kept) {
+    await revokeUser(iam.auth, userId);
+    return;
+  }
+  await iam.db.transaction(async (tx) => {
+    await tx
+      .delete(oauthAccessToken)
+      .where(
+        and(
+          eq(oauthAccessToken.userId, userId),
+          or(isNull(oauthAccessToken.refreshId), ne(oauthAccessToken.refreshId, kept.id)),
+        ),
+      );
+    await tx
+      .delete(oauthRefreshToken)
+      .where(and(eq(oauthRefreshToken.userId, userId), ne(oauthRefreshToken.id, kept.id)));
+    await tx
+      .delete(session)
+      .where(
+        kept.sessionId
+          ? and(eq(session.userId, userId), ne(session.id, kept.sessionId))
+          : eq(session.userId, userId),
+      );
+    await tx
+      .delete(verification)
+      .where(
+        and(
+          like(verification.identifier, `${changeTicketIdentifierPrefix}%`),
+          like(verification.value, `${ticketValuePrefix(userId)}%`),
+        ),
+      );
+  });
+}
+
+/** The live refresh token the caller keeps, or undefined: then nothing is kept. */
+async function keptRefreshToken(
+  db: IamDatabase,
+  userId: string,
+  keepRefreshToken: string | null,
+): Promise<{ id: string; sessionId: string | null } | undefined> {
+  if (!keepRefreshToken) {
+    return undefined;
+  }
+  const [kept] = await db
+    .select({ id: oauthRefreshToken.id, sessionId: oauthRefreshToken.sessionId })
+    .from(oauthRefreshToken)
+    .where(
+      and(
+        eq(oauthRefreshToken.userId, userId),
+        eq(oauthRefreshToken.token, storedRefreshToken(keepRefreshToken)),
+        isNull(oauthRefreshToken.revoked),
+      ),
+    )
+    .limit(1);
+  return kept;
+}
+
+export interface OtherSessionsInput {
+  /** The organisation of the caller. A user of another organisation has nothing here. */
+  organizationId: string;
+  userId: string;
+  /** As for `revokeOtherSessions`: the sign-in that stays. Null, or one IAM does not know, keeps none. */
+  keepRefreshToken: string | null;
+  /**
+   * The refresh tokens the product's own browser sessions hold. The product counts those sessions
+   * itself, so they are left out here and one sign-in is never counted twice. They still end.
+   */
+  browserRefreshTokens: readonly string[];
+}
+
+/**
+ * The live refresh tokens (not revoked, not expired) that `endOtherSessions` would end and count:
+ * every one of the user's except the kept one and those the product's browser sessions hold. The
+ * count and the end both read this, so what the profile shows is what ending them reports.
+ */
+async function otherLiveRefreshTokens(
+  db: IamDatabase,
+  input: OtherSessionsInput,
+  now: Date,
+): Promise<string[]> {
+  const kept = await keptRefreshToken(db, input.userId, input.keepRefreshToken);
+  const held = new Set(input.browserRefreshTokens.map(storedRefreshToken));
+  const live = await db
+    .select({ id: oauthRefreshToken.id, token: oauthRefreshToken.token })
+    .from(oauthRefreshToken)
+    .where(
+      and(
+        eq(oauthRefreshToken.userId, input.userId),
+        isNull(oauthRefreshToken.revoked),
+        or(isNull(oauthRefreshToken.expiresAt), gt(oauthRefreshToken.expiresAt, now)),
+      ),
+    );
+  return live
+    .filter((row) => row.id !== kept?.id && !held.has(row.token))
+    .map((row) => row.id)
+    .sort();
+}
+
+async function isMember(
+  db: IamDatabase,
+  input: Pick<OtherSessionsInput, 'organizationId' | 'userId'>,
+): Promise<boolean> {
+  const [member] = await db
+    .select({ userId: login.userId })
+    .from(login)
+    .where(and(eq(login.userId, input.userId), eq(login.organizationId, input.organizationId)))
+    .limit(1);
+  return member !== undefined;
+}
+
+/** How many sign-ins `endOtherSessions` would end now, outside the product's browser sessions. */
+export async function countOtherSessions(
+  iam: { db: IamDatabase },
+  input: OtherSessionsInput,
+): Promise<number> {
+  if (!(await isMember(iam.db, input))) {
+    return 0;
+  }
+  return (await otherLiveRefreshTokens(iam.db, input, new Date())).length;
+}
+
+/**
+ * Ends every session and token of the user except the kept one (`revokeOtherSessions`), and
+ * returns the ids of the live refresh tokens it ended that no browser session of the product held.
+ * A user of another organisation is left alone.
+ */
+export async function endOtherSessions(
+  iam: { auth: IamAuth; db: IamDatabase },
+  input: OtherSessionsInput,
+): Promise<{ endedRefreshTokenIds: string[] }> {
+  if (!(await isMember(iam.db, input))) {
+    return { endedRefreshTokenIds: [] };
+  }
+  const ended = await otherLiveRefreshTokens(iam.db, input, new Date());
+  await revokeOtherSessions(iam, input.userId, input.keepRefreshToken);
+  return { endedRefreshTokenIds: ended };
+}

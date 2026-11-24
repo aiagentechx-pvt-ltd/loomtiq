@@ -1,0 +1,203 @@
+import { randomBytes } from 'node:crypto';
+
+const databaseUrl = 'postgresql://loomtiq:loomtiq@localhost:5432/loomtiq';
+const sessionKey = 'bG9jYWwtb25seS1zZXNzaW9uLWtleS0zMi1ieXRlcyE=';
+const signingKey = randomBytes(32).toString('base64');
+
+function validSource(overrides: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
+  return {
+    DATABASE_URL: databaseUrl,
+    IAM_DATABASE_URL: 'postgresql://iam:iam@localhost:5432/iam',
+    BETTER_AUTH_SECRET: 'local-only-iam-secret-change-me-now',
+    IAM_BASE_URL: 'http://localhost:3100',
+    IAM_API_AUDIENCE: 'http://localhost:3000',
+    IAM_WEB_CLIENT_ID: 'loomtiq-web',
+    IAM_DISPLAY_NAME: 'loomtiq',
+    AUTH_REDIRECT_URI: 'http://localhost:4200/auth/callback',
+    AUTH_POST_LOGOUT_REDIRECT_URI: 'http://localhost:4200/',
+    AUTH_WEB_ORIGIN: 'http://localhost:4200',
+    AUTH_SESSION_KEY: sessionKey,
+    FILE_UPLOAD_SIGNING_KEY: signingKey,
+    ...overrides,
+  };
+}
+
+describe('loadEnv', () => {
+  it('accepts a postgres url and fills defaults', () => {
+    const env = loadEnv(validSource());
+    expect(env.DATABASE_URL).toBe(databaseUrl);
+    expect(env.PORT).toBe(3000);
+    expect(env.NODE_ENV).toBe('development');
+    expect(env.IAM_WEB_CLIENT_ID).toBe('loomtiq-web');
+    expect(env.iamIssuer).toBe('http://localhost:3100/api/auth');
+    expect(env.sessionKey).toEqual(Buffer.from('local-only-session-key-32-bytes!'));
+  });
+
+  it('trusts no proxy by default and reads the hop count when set', () => {
+    expect(loadEnv(validSource()).TRUSTED_PROXY_HOPS).toBe(0);
+    expect(loadEnv(validSource({ TRUSTED_PROXY_HOPS: '2' })).TRUSTED_PROXY_HOPS).toBe(2);
+    expect(() => loadEnv(validSource({ TRUSTED_PROXY_HOPS: '9' }))).toThrow(
+      EnvironmentSettingsError,
+    );
+  });
+
+  it('refuses to start in production without an explicit proxy hop count, and accepts 0 set on purpose', () => {
+    const production = validSource({
+      NODE_ENV: 'production',
+      IAM_BASE_URL: 'https://iam.example.com',
+    });
+    expect(() => loadEnv(production)).toThrow(/TRUSTED_PROXY_HOPS: must be set in production/);
+    expect(() => loadEnv({ ...production, TRUSTED_PROXY_HOPS: '' })).toThrow(
+      /TRUSTED_PROXY_HOPS: must be set in production/,
+    );
+    expect(loadEnv({ ...production, TRUSTED_PROXY_HOPS: '0' }).TRUSTED_PROXY_HOPS).toBe(0);
+  });
+
+  it('stops on a bad setting with a clear message', () => {
+    expect(() => loadEnv(validSource({ DATABASE_URL: 'not-a-url' }))).toThrow(
+      EnvironmentSettingsError,
+    );
+    expect(() => loadEnv(validSource({ DATABASE_URL: 'not-a-url' }))).toThrow(
+      /Invalid environment settings/,
+    );
+    expect(() => loadEnv(validSource({ DATABASE_URL: 'not-a-url' }))).toThrow(/DATABASE_URL/);
+  });
+
+  it('stops when the database url is missing', () => {
+    expect(() => loadEnv({})).toThrow(/DATABASE_URL/);
+  });
+
+  it('rejects a session key that is not 32 bytes', () => {
+    expect(() => loadEnv(validSource({ AUTH_SESSION_KEY: 'c2hvcnQ=' }))).toThrow(
+      /AUTH_SESSION_KEY/,
+    );
+  });
+
+  it('rejects a short identity secret', () => {
+    expect(() => loadEnv(validSource({ BETTER_AUTH_SECRET: 'too-short' }))).toThrow(
+      /BETTER_AUTH_SECRET/,
+    );
+  });
+
+  describe('file storage', () => {
+    const s3 = {
+      FILE_STORAGE: 's3',
+      S3_BUCKET: 'loomtiq-files',
+      S3_REGION: 'ap-south-1',
+      S3_ACCESS_KEY_ID: 'key',
+      S3_SECRET_ACCESS_KEY: 'secret',
+    };
+    const azure = {
+      FILE_STORAGE: 'azure',
+      AZURE_STORAGE_ACCOUNT: 'loomtiqfiles',
+      AZURE_STORAGE_CONTAINER: 'uploads',
+      AZURE_STORAGE_KEY: 'a2V5',
+    };
+
+    it('defaults to local files', () => {
+      const settings = loadEnv(validSource()).fileStorage;
+      expect(settings).toMatchObject({ kind: 'local' });
+      expect(settings?.kind === 'local' && settings.path.endsWith('files')).toBe(true);
+    });
+
+    it('does not guess a backend from the S3 or Azure settings that are present', () => {
+      expect(loadEnv(validSource({ ...s3, FILE_STORAGE: undefined })).fileStorage?.kind).toBe(
+        'local',
+      );
+      expect(loadEnv(validSource({ ...azure, FILE_STORAGE: '' })).fileStorage?.kind).toBe('local');
+    });
+
+    it('takes the local path from FILE_STORAGE_PATH', () => {
+      const settings = loadEnv(validSource({ FILE_STORAGE_PATH: '/var/lib/loomtiq/files' }));
+      expect(settings.fileStorage).toMatchObject({ kind: 'local' });
+    });
+
+    it('refuses an unknown backend', () => {
+      expect(() => loadEnv(validSource({ FILE_STORAGE: 'memory' }))).toThrow(/FILE_STORAGE/);
+    });
+
+    it('refuses a short signing key, and a missing one in production', () => {
+      expect(() => loadEnv(validSource({ FILE_UPLOAD_SIGNING_KEY: 'c2hvcnQ=' }))).toThrow(
+        /FILE_UPLOAD_SIGNING_KEY/,
+      );
+      expect(() =>
+        loadEnv(
+          validSource({
+            NODE_ENV: 'production',
+            TRUSTED_PROXY_HOPS: '0',
+            FILE_UPLOAD_SIGNING_KEY: undefined,
+          }),
+        ),
+      ).toThrow(/FILE_UPLOAD_SIGNING_KEY/);
+    });
+
+    it('starts on local files with nothing configured outside production', () => {
+      const env = loadEnv(validSource({ FILE_UPLOAD_SIGNING_KEY: undefined }));
+      expect(env.fileStorage).toMatchObject({ kind: 'local' });
+    });
+
+    it('accepts s3 with its settings, and needs no signing key', () => {
+      const env = loadEnv(validSource({ ...s3, FILE_UPLOAD_SIGNING_KEY: undefined }));
+      expect(env.fileStorage).toMatchObject({ kind: 's3', bucket: 'loomtiq-files' });
+    });
+
+    it.each(['S3_BUCKET', 'S3_REGION', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'])(
+      'refuses s3 without %s',
+      (name) => {
+        expect(() => loadEnv(validSource({ ...s3, [name]: undefined }))).toThrow(new RegExp(name));
+      },
+    );
+
+    it('accepts azure with a key, or with a connection string that carries one', () => {
+      expect(loadEnv(validSource(azure)).fileStorage).toMatchObject({
+        kind: 'azure',
+        account: 'loomtiqfiles',
+        container: 'uploads',
+        accountKey: 'a2V5',
+      });
+      const withConnection = loadEnv(
+        validSource({
+          ...azure,
+          AZURE_STORAGE_KEY: undefined,
+          AZURE_STORAGE_CONNECTION_STRING:
+            'DefaultEndpointsProtocol=https;AccountName=loomtiqfiles;AccountKey=c2VjcmV0;BlobEndpoint=https://files.example.test/',
+        }),
+      );
+      expect(withConnection.fileStorage).toMatchObject({
+        kind: 'azure',
+        accountKey: 'c2VjcmV0',
+        endpoint: 'https://files.example.test/',
+      });
+    });
+
+    it.each(['AZURE_STORAGE_ACCOUNT', 'AZURE_STORAGE_CONTAINER'])(
+      'refuses azure without %s',
+      (name) => {
+        expect(() => loadEnv(validSource({ ...azure, [name]: undefined }))).toThrow(
+          new RegExp(name),
+        );
+      },
+    );
+
+    it('refuses azure with neither a key nor a connection string', () => {
+      expect(() => loadEnv(validSource({ ...azure, AZURE_STORAGE_KEY: undefined }))).toThrow(
+        /AZURE_STORAGE_KEY/,
+      );
+      expect(() =>
+        loadEnv(
+          validSource({
+            ...azure,
+            AZURE_STORAGE_KEY: undefined,
+            AZURE_STORAGE_CONNECTION_STRING: 'AccountName=loomtiqfiles',
+          }),
+        ),
+      ).toThrow(/AZURE_STORAGE_KEY/);
+    });
+
+    it('does not require a bucket in production', () => {
+      expect(
+        loadEnv(validSource({ NODE_ENV: 'production', TRUSTED_PROXY_HOPS: '0' })).fileStorage?.kind,
+      ).toBe('local');
+    });
+  });
+});

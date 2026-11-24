@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "noEmit": false,
+    "declaration": true,
+    "paths": {
+      "@loomtiq/audit": ["platform/audit/dist/src/index.d.ts"],
+      "@loomtiq/auth": ["platform/auth/dist/index.d.ts"],
+      "@loomtiq/db": ["platform/db/dist/index.d.ts"],
+      "@loomtiq/tenancy": ["platform/tenancy/dist/index.d.ts"],
+      "@loomtiq/contracts": ["core/contracts/dist/index.d.ts"]
+    }
+  },
+  "include": ["domain/**/*.ts", "application/**/*.ts", "infra/**/*.ts", "api/**/*.ts", "index.ts"],
+  "exclude": ["**/*.spec.ts", "tests/**/*.ts", "dist", "infra/drizzle.config.ts"]
+}

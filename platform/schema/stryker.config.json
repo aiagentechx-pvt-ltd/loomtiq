@@ -1,0 +1,41 @@
+{
+  "$schema": "../../node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "vitest": {
+    "configFile": "platform/schema/vitest.suite.config.ts",
+    "related": false
+  },
+  "plugins": ["@stryker-mutator/vitest-runner"],
+  "mutate": [
+    "platform/schema/core/src/placement.ts",
+    "platform/schema/core/src/edits.ts",
+    "platform/schema/core/src/guards.ts",
+    "platform/schema/core/src/unsafe.ts",
+    "platform/schema/core/src/submission.ts",
+    "platform/schema/core/src/consistency.ts",
+    "platform/schema/core/src/decimal.ts",
+    "platform/schema/core/src/pointer.ts",
+    "platform/schema/core/src/branches.ts",
+    "platform/schema/core/src/match.ts",
+    "platform/schema/form/src/assess.ts",
+    "platform/schema/form/src/unsafe.ts",
+    "platform/schema/form/src/values.ts",
+    "platform/schema/form/src/plain.ts",
+    "platform/schema/form/src/condition.ts",
+    "platform/schema/form/src/decimal.ts"
+  ],
+  "coverageAnalysis": "perTest",
+  "thresholds": {
+    "high": 80,
+    "low": 80,
+    "break": 80
+  },
+  "reporters": ["clear-text", "json"],
+  "jsonReporter": {
+    "fileName": "platform/schema/reports/mutation/mutation.json"
+  },
+  "concurrency": 4,
+  "timeoutMS": 30000,
+  "dryRunTimeoutMinutes": 30,
+  "ignorePatterns": ["coverage", "reports", "dist", "platform/schema/playground/dist"]
+}

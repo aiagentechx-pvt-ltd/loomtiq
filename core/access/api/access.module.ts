@@ -1,0 +1,173 @@
+import {
+  Inject,
+  Injectable,
+  Logger,
+  type DynamicModule,
+  type OnModuleDestroy,
+  Module,
+} from '@nestjs/common';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { createDatabase, createPool, type AppDatabase } from '@loomtiq/db';
+import { PermissionCatalogue, type AccessTokenVerifier } from '@loomtiq/auth';
+import type { ScopeResolver } from '@loomtiq/tenancy';
+import type { Pool } from 'pg';
+import { ADMIN_DEPS, AdminController } from './admin.controller';
+import {
+  createLazyVerifier,
+  createOidcGateway,
+  type OidcGateway,
+} from '../application/oidc-gateway';
+import {
+  ACCESS_DEPS,
+  AccessService,
+  type AccessDeps,
+  type AccessRuntime,
+} from '../application/session';
+import type { AccessRequestMarker, AdminDeps, UserDeactivatedHook } from '../application/admin';
+import type { BusinessToday } from '../application/business-date';
+import type { BranchContextReader, BranchNameReader } from '../application/working-context';
+import type { IdentityDirectory } from '../application/identity';
+import type { UnitDirectory } from '../application/units';
+import type { PlanDeps } from '../application/plan';
+import { pendingOrgScopeResolver } from '../domain/resolver';
+import { AccessController } from './access.controller';
+import { AccessGuard } from './access.guard';
+import { AuthErrorFilter } from './auth-error.filter';
+import { EntitlementErrorFilter } from './entitlement-error.filter';
+import { NoticeController } from './notice.controller';
+import { PLAN_DEPS, PlanController } from './plan.controller';
+import { PolicyController } from './policy.controller';
+import { SecurityEventsController } from './security-events.controller';
+
+const accessLogger = new Logger('access');
+
+export const ACCESS_POOL = Symbol('ACCESS_POOL');
+
+export interface AccessModuleOptions {
+  /** The product the tenant's plan and seats are kept under. The host names it. */
+  productKey: string;
+  runtime: AccessRuntime;
+  catalogue: PermissionCatalogue;
+  resolver?: ScopeResolver;
+  verifier?: AccessTokenVerifier;
+  oidc?: OidcGateway;
+  db?: AppDatabase;
+  pool?: Pool;
+  identity: IdentityDirectory;
+  /** Runs inside every user deactivation. Default: nothing. */
+  onUserDeactivated?: UserDeactivatedHook;
+  /** Checks a regional assignment's unit. Without it, such an assignment is refused. */
+  units?: UnitDirectory;
+  /** Today's business date for the signed-in user. Required: the host builds it from org. */
+  businessToday: BusinessToday;
+  /** Names and the financial year for `GET /auth/context`. The host builds it from org and periods. */
+  branchContext?: BranchContextReader;
+  /** Code and name of a branch, for `GET /auth/branches`. The host builds it from org. */
+  branchNames?: BranchNameReader;
+  /**
+   * Builds the function that marks a Workforce access request fulfilled, from this module's own database
+   * handle. The host supplies it because it holds the system caller (api AGENTS.md). Without it
+   * `POST /access/access-requests/:id/fulfil` fails.
+   */
+  accessRequestMarker?: (env: {
+    db: AppDatabase;
+    catalogue: PermissionCatalogue;
+    resolver: ScopeResolver;
+  }) => AccessRequestMarker;
+}
+
+@Module({})
+export class AccessModule {
+  static register(options: AccessModuleOptions): DynamicModule {
+    const pool = options.pool ?? createPool(options.runtime.databaseUrl);
+    const db = options.db ?? createDatabase(pool);
+    const deps: AccessDeps = {
+      productKey: options.productKey,
+      businessToday: options.businessToday,
+      identity: options.identity,
+      ...(options.branchContext ? { branchContext: options.branchContext } : {}),
+      ...(options.branchNames ? { branchNames: options.branchNames } : {}),
+      db,
+      runtime: options.runtime,
+      catalogue: options.catalogue,
+      resolver: options.resolver ?? pendingOrgScopeResolver,
+      verifier:
+        options.verifier ??
+        createLazyVerifier({
+          issuer: options.runtime.issuer,
+          accessAudience: options.runtime.audience,
+          idTokenAudience: options.runtime.clientId,
+        }),
+      oidc:
+        options.oidc ??
+        createOidcGateway({
+          issuer: options.runtime.issuer,
+          clientId: options.runtime.clientId,
+          redirectUri: options.runtime.redirectUri,
+          audience: options.runtime.audience,
+          postLogoutRedirectUri: options.runtime.postLogoutRedirectUri,
+        }),
+    };
+    const admin: AdminDeps = {
+      db,
+      productKey: options.productKey,
+      catalogue: options.catalogue,
+      resolver: deps.resolver,
+      identity: options.identity,
+      ...(options.onUserDeactivated ? { onUserDeactivated: options.onUserDeactivated } : {}),
+      ...(options.units ? { units: options.units } : {}),
+      businessToday: options.businessToday,
+      ...(options.accessRequestMarker
+        ? {
+            markAccessRequestFulfilled: options.accessRequestMarker({
+              db,
+              catalogue: options.catalogue,
+              resolver: deps.resolver,
+            }),
+          }
+        : {}),
+      report: (message) => {
+        accessLogger.error(message);
+      },
+    };
+    const plan: PlanDeps = {
+      db,
+      productKey: options.productKey,
+      catalogue: options.catalogue,
+      resolver: deps.resolver,
+      businessToday: options.businessToday,
+    };
+    return {
+      module: AccessModule,
+      controllers: [
+        AccessController,
+        AdminController,
+        NoticeController,
+        PlanController,
+        PolicyController,
+        SecurityEventsController,
+      ],
+      providers: [
+        { provide: ACCESS_DEPS, useValue: deps },
+        { provide: ADMIN_DEPS, useValue: admin },
+        { provide: PLAN_DEPS, useValue: plan },
+        { provide: ACCESS_POOL, useValue: pool },
+        AccessService,
+        AccessGuard,
+        { provide: APP_GUARD, useExisting: AccessGuard },
+        { provide: APP_FILTER, useClass: AuthErrorFilter },
+        { provide: APP_FILTER, useClass: EntitlementErrorFilter },
+        AccessPoolShutdown,
+      ],
+    };
+  }
+}
+
+@Injectable()
+class AccessPoolShutdown implements OnModuleDestroy {
+  constructor(@Inject(ACCESS_POOL) private readonly pool: Pool) {}
+
+  onModuleDestroy(): Promise<void> {
+    return this.pool.end();
+  }
+}

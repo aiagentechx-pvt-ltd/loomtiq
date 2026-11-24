@@ -1,0 +1,9 @@
+{
+  "generators": {
+    "@loomtiq/module": {
+      "factory": "./src/generators/module/generator.ts",
+      "schema": "./src/generators/module/schema.json",
+      "description": "Scaffold a product module with domain, application, infra, api, tests, index.ts, README.md, and AGENTS.md."
+    }
+  }
+}

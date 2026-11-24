@@ -1,0 +1,43 @@
+{
+  "name": "platform-audit",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "platform/audit/src",
+  "tags": [
+    "tier:platform", "product:platform",
+    "module:audit",
+    "type:domain",
+    "type:application",
+    "type:infra",
+    "type:api",
+    "runtime:server"
+  ],
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "dependsOn": [
+        { "projects": ["platform-db", "platform-tenancy", "platform-auth"], "target": "build" }
+      ],
+      "cache": true,
+      "options": {
+        "cwd": "platform/audit"
+      },
+      "outputs": ["{projectRoot}/dist"]
+    },
+    "db:generate": {
+      "command": "drizzle-kit generate --config drizzle.config.ts",
+      "cache": false,
+      "options": {
+        "cwd": "platform/audit/infra"
+      }
+    },
+    "integration-test": {
+      "command": "vitest run --config vitest.integration.config.ts",
+      "dependsOn": ["build"],
+      "cache": false,
+      "options": {
+        "cwd": "platform/audit"
+      }
+    }
+  }
+}

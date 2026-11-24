@@ -1,0 +1,473 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { vi } from 'vitest';
+import { UiKitProvider } from '@loomtiq/ui/shell';
+import { PolicyScreen, type PolicyApi, type PolicyView } from '@loomtiq/access/ui';
+
+const EDIT = [{ module: 'access', menu: 'policy', actions: ['view', 'edit'] }];
+const VIEW_ONLY = [{ module: 'access', menu: 'policy', actions: ['view'] }];
+
+function view(
+  application: PolicyView['application'] = null,
+  overrides: PolicyView['values'] = {},
+  version = 7,
+): PolicyView {
+  const own = application ? 'application' : 'customer';
+  return {
+    application,
+    version,
+    values: {
+      idleMinutes: { value: 30, source: own },
+      absoluteHours: { value: 12, source: 'default' },
+      warnSeconds: { value: 60, source: 'default' },
+      singleSessionPerChannel: { value: true, source: 'default' },
+      keepSignedInAllowed: { value: false, source: 'customer' },
+      rememberEmployeeAllowed: { value: true, source: 'default' },
+      'password.minLength': { value: 10, source: 'customer' },
+      'password.upper': { value: true, source: 'default' },
+      'password.lower': { value: false, source: 'default' },
+      'password.digit': { value: true, source: 'default' },
+      'password.special': { value: false, source: 'default' },
+      'password.historyCount': { value: 5, source: 'default' },
+      'password.temporaryHours': { value: 24, source: 'default' },
+      'throttle.attempts': { value: 5, source: 'default' },
+      'throttle.windowMinutes': { value: 15, source: 'default' },
+      'mfa.requiredForPrivileged': { value: true, source: 'default' },
+      ...overrides,
+    },
+  };
+}
+
+function makeApi(overrides: Partial<PolicyApi> = {}): PolicyApi {
+  return {
+    readPolicy: vi
+      .fn<PolicyApi['readPolicy']>()
+      .mockImplementation((application) => Promise.resolve({ ok: true, data: view(application) })),
+    savePolicy: vi.fn<PolicyApi['savePolicy']>().mockResolvedValue({
+      ok: true,
+      data: view(null, { idleMinutes: { value: 45, source: 'customer' } }, 8),
+    }),
+    listApplications: vi.fn<PolicyApi['listApplications']>().mockResolvedValue({
+      ok: true,
+      data: [
+        { id: 'web', name: 'Web' },
+        { id: 'mobile', name: 'Mobile' },
+      ],
+    }),
+    ...overrides,
+  };
+}
+
+function renderScreen(api: PolicyApi, grants = EDIT) {
+  return render(
+    <UiKitProvider>
+      <PolicyScreen api={api} grants={grants} />
+    </UiKitProvider>,
+  );
+}
+
+function row(name: string): HTMLElement {
+  const found = document.querySelector<HTMLElement>(`[data-field="${name}"]`);
+  if (!found) {
+    throw new Error(`no row for ${name}`);
+  }
+  return found;
+}
+
+function numberInput(label: string): HTMLInputElement {
+  return screen.getByLabelText(label, { exact: false, selector: 'input' });
+}
+
+function setNumber(label: string, value: string) {
+  fireEvent.change(numberInput(label), { target: { value } });
+}
+
+function saveButton(): HTMLButtonElement {
+  return screen.getByRole('button', { name: 'Save settings' });
+}
+
+async function ready() {
+  await screen.findByRole('group', { name: 'Minimum length' });
+}
+
+describe('Security settings screen', () => {
+  it('shows each value with where it comes from, in the design order', async () => {
+    renderScreen(makeApi());
+    expect(await screen.findByRole('heading', { name: 'Security settings' })).toBeTruthy();
+    await ready();
+    const legends = [...document.querySelectorAll('legend')].map((legend) => legend.textContent);
+    expect(legends).toEqual(['Password rules', 'Sessions', 'Wrong passwords', 'Two-step sign-in']);
+    expect(within(row('idleMinutes')).getByText('Set for all applications')).toBeTruthy();
+    expect(within(row('absoluteHours')).getByText('Default')).toBeTruthy();
+    expect(within(row('idleMinutes')).getByText('minutes')).toBeTruthy();
+    expect(numberInput('Sign out after no activity for').value).toBe('30');
+  });
+
+  it('previews the password rules people are asked for', async () => {
+    renderScreen(makeApi());
+    await ready();
+    const preview = screen.getByRole('list', { name: 'Your new password needs' });
+    expect(within(preview).getByText('At least 10 characters')).toBeTruthy();
+    expect(within(preview).getByText('At least one capital letter')).toBeTruthy();
+    expect(within(preview).queryByText('At least one small letter')).toBeNull();
+    expect(within(preview).getByText('Not one of their last 5 passwords')).toBeTruthy();
+    setNumber('Minimum length', '12');
+    expect(within(preview).getByText('At least 12 characters')).toBeTruthy();
+  });
+
+  it('names applications by id, and reads the application level', async () => {
+    const api = makeApi();
+    renderScreen(api);
+    await ready();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Field app' }));
+    await waitFor(() => {
+      expect(api.readPolicy).toHaveBeenLastCalledWith('mobile');
+    });
+    expect(await screen.findByText('Set for this application')).toBeTruthy();
+    expect(within(row('keepSignedInAllowed')).getByText('Set for all applications')).toBeTruthy();
+  });
+
+  it('drops a slow answer for a level that is no longer shown', async () => {
+    let answerWeb: (value: Awaited<ReturnType<PolicyApi['readPolicy']>>) => void = () => undefined;
+    const readPolicy = vi.fn<PolicyApi['readPolicy']>().mockImplementation((application) =>
+      application === 'web'
+        ? new Promise((resolve) => {
+            answerWeb = resolve;
+          })
+        : Promise.resolve({ ok: true, data: view(application) }),
+    );
+    renderScreen(makeApi({ readPolicy }));
+    await ready();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Web app' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Field app' }));
+    expect(await screen.findByText('Set for this application')).toBeTruthy();
+    await act(async () => {
+      answerWeb({
+        ok: true,
+        data: view('web', { idleMinutes: { value: 99, source: 'application' } }),
+      });
+      await Promise.resolve();
+    });
+    expect(numberInput('Sign out after no activity for').value).toBe('30');
+  });
+
+  it('saves only the changed values, nested, with the version read', async () => {
+    const api = makeApi();
+    renderScreen(api);
+    await ready();
+    setNumber('Sign out after no activity for', '45');
+    setNumber('Minimum length', '12');
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'At least one special character, like @ # $' }),
+    );
+    expect(within(row('idleMinutes')).getByText('Changed')).toBeTruthy();
+    fireEvent.click(saveButton());
+    await waitFor(() => {
+      expect(api.savePolicy).toHaveBeenCalledTimes(1);
+    });
+    expect(api.savePolicy).toHaveBeenCalledWith({
+      application: null,
+      version: 7,
+      values: { idleMinutes: 45, password: { minLength: 12, special: true } },
+    });
+    expect(await screen.findByText('The settings were saved.')).toBeTruthy();
+  });
+
+  it('does not send a value set back to what was loaded', async () => {
+    const api = makeApi();
+    renderScreen(api);
+    await ready();
+    const special = screen.getByRole('checkbox', {
+      name: 'At least one special character, like @ # $',
+    });
+    fireEvent.click(special);
+    expect(saveButton().disabled).toBe(false);
+    fireEvent.click(special);
+    expect(within(row('password.special')).queryByText('Changed')).toBeNull();
+    expect(saveButton().disabled).toBe(true);
+    setNumber('Sign out after no activity for', '31');
+    setNumber('Sign out after no activity for', '30');
+    expect(saveButton().disabled).toBe(true);
+    expect(api.savePolicy).not.toHaveBeenCalled();
+  });
+
+  it('removes an override with null so the level above applies', async () => {
+    const api = makeApi();
+    renderScreen(api);
+    await ready();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Web app' }));
+    await screen.findByText('Set for this application');
+    fireEvent.click(
+      within(row('idleMinutes')).getByRole('button', { name: 'Use the all-applications value' }),
+    );
+    expect(within(row('idleMinutes')).getByText('Inherited after saving')).toBeTruthy();
+    fireEvent.click(saveButton());
+    await waitFor(() => {
+      expect(api.savePolicy).toHaveBeenCalledWith({
+        application: 'web',
+        version: 7,
+        values: { idleMinutes: null },
+      });
+    });
+  });
+
+  it('offers no inherit button for a value set at another level', async () => {
+    renderScreen(makeApi());
+    await ready();
+    expect(within(row('absoluteHours')).queryByRole('button', { name: /^Use the/ })).toBeNull();
+    expect(
+      within(row('idleMinutes')).getByRole('button', { name: 'Use the default' }),
+    ).toBeTruthy();
+  });
+
+  it('refuses values outside the ranges, decimals included, and moves focus to the summary', async () => {
+    const api = makeApi();
+    renderScreen(api);
+    await ready();
+    setNumber('Sign out after no activity for', '481');
+    setNumber('Minimum length', '7');
+    setNumber('Pause sign-in after', '2.5');
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('Enter a whole number from 1 to 480.')).toBeTruthy();
+    expect(screen.getByText('Enter a whole number from 8 to 64.')).toBeTruthy();
+    expect(screen.getByText('Enter a whole number from 1 to 20.')).toBeTruthy();
+    const summary = screen.getByText('Some values need attention.');
+    await waitFor(() => {
+      expect(document.activeElement).toBe(summary);
+    });
+    expect(api.savePolicy).not.toHaveBeenCalled();
+  });
+
+  it('shows a server message on the value it names, without the values. prefix', async () => {
+    const api = makeApi({
+      savePolicy: vi.fn<PolicyApi['savePolicy']>().mockResolvedValue({
+        ok: false,
+        failure: {
+          code: 'WRITE-001',
+          message: 'Invalid',
+          fields: [{ field: 'values.throttle.attempts', message: 'Too many attempts allowed.' }],
+        },
+      }),
+    });
+    renderScreen(api);
+    await ready();
+    setNumber('Pause sign-in after', '19');
+    fireEvent.click(saveButton());
+    expect(
+      await within(row('throttle.attempts')).findByText('Too many attempts allowed.'),
+    ).toBeTruthy();
+  });
+
+  it('shows a server message no value owns in the summary', async () => {
+    const api = makeApi({
+      savePolicy: vi.fn<PolicyApi['savePolicy']>().mockResolvedValue({
+        ok: false,
+        failure: {
+          code: 'WRITE-001',
+          message: 'Invalid',
+          fields: [{ field: 'values', message: 'Change at least one value.' }],
+        },
+      }),
+    });
+    renderScreen(api);
+    await ready();
+    setNumber('Pause sign-in after', '6');
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('Change at least one value.')).toBeTruthy();
+  });
+
+  it('keeps a message no value owns when another message has a row', async () => {
+    const api = makeApi({
+      savePolicy: vi.fn<PolicyApi['savePolicy']>().mockResolvedValue({
+        ok: false,
+        failure: {
+          code: 'WRITE-001',
+          message: 'Invalid',
+          fields: [
+            { field: 'values.idleMinutes', message: 'Too long.' },
+            { field: 'values', message: 'Change at least one value.' },
+          ],
+        },
+      }),
+    });
+    renderScreen(api);
+    await ready();
+    setNumber('Sign out after no activity for', '45');
+    fireEvent.click(saveButton());
+    expect(await within(row('idleMinutes')).findByText('Too long.')).toBeTruthy();
+    expect(screen.getByText('Change at least one value.')).toBeTruthy();
+    expect(screen.queryByText('Some values need attention.')).toBeNull();
+  });
+
+  it('shows the settings even when the answer names the level differently', async () => {
+    const readPolicy = vi
+      .fn<PolicyApi['readPolicy']>()
+      .mockResolvedValue({ ok: true, data: { ...view(), application: undefined as never } });
+    renderScreen(makeApi({ readPolicy }));
+    await ready();
+  });
+
+  it('sends one request when Save is clicked twice', async () => {
+    let finish: () => void = () => undefined;
+    const api = makeApi({
+      savePolicy: vi.fn<PolicyApi['savePolicy']>().mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            finish = () => {
+              resolve({ ok: true, data: view() });
+            };
+          }),
+      ),
+    });
+    renderScreen(api);
+    await ready();
+    setNumber('Sign out after no activity for', '45');
+    const form = screen.getByRole('form', { name: 'Security settings' });
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(api.savePolicy).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      finish();
+      await Promise.resolve();
+    });
+  });
+
+  it('keeps the changes when someone else saved first, names them, and saves on their version', async () => {
+    const readPolicy = vi
+      .fn<PolicyApi['readPolicy']>()
+      .mockResolvedValueOnce({ ok: true, data: view() })
+      .mockResolvedValue({
+        ok: true,
+        data: view(null, { 'password.minLength': { value: 14, source: 'customer' } }, 8),
+      });
+    const savePolicy = vi
+      .fn<PolicyApi['savePolicy']>()
+      .mockResolvedValueOnce({
+        ok: false,
+        failure: {
+          code: 'WRITE-003',
+          message: 'Someone saved first',
+          conflict: {
+            version: 8,
+            changedBy: { type: 'user', displayName: 'Ravi Kumar' },
+            changedAt: '2026-11-22T05:00:00.000Z',
+            server: null,
+          },
+        },
+      })
+      .mockResolvedValueOnce({ ok: true, data: view(null, {}, 9) });
+    renderScreen(makeApi({ readPolicy, savePolicy }));
+    await ready();
+    setNumber('Sign out after no activity for', '45');
+    fireEvent.click(saveButton());
+    expect(await screen.findByText(/Ravi Kumar changed these settings/)).toBeTruthy();
+    await ready();
+    expect(numberInput('Sign out after no activity for').value).toBe('45');
+    expect(numberInput('Minimum length').value).toBe('14');
+    expect(within(row('idleMinutes')).getByText('Changed')).toBeTruthy();
+    fireEvent.click(saveButton());
+    await waitFor(() => {
+      expect(savePolicy).toHaveBeenLastCalledWith({
+        application: null,
+        version: 8,
+        values: { idleMinutes: 45 },
+      });
+    });
+  });
+
+  it('asks before leaving a level with unsaved changes', async () => {
+    const api = makeApi();
+    renderScreen(api);
+    await ready();
+    setNumber('Sign out after no activity for', '45');
+    fireEvent.click(await screen.findByRole('tab', { name: 'Web app' }));
+    expect(await screen.findByText('Unsaved changes')).toBeTruthy();
+    expect(api.readPolicy).not.toHaveBeenCalledWith('web');
+  });
+
+  it('reports unsaved changes, and asks before the page is left', async () => {
+    const onDirtyChange = vi.fn();
+    const onLeavingStay = vi.fn();
+    const onLeavingLeave = vi.fn();
+    const api = makeApi();
+    const props = { api, grants: EDIT, onDirtyChange, onLeavingStay, onLeavingLeave };
+    const { rerender } = render(
+      <UiKitProvider>
+        <PolicyScreen {...props} />
+      </UiKitProvider>,
+    );
+    await ready();
+    setNumber('Sign out after no activity for', '45');
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    rerender(
+      <UiKitProvider>
+        <PolicyScreen {...props} leaving />
+      </UiKitProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Stay here' }));
+    expect(onLeavingStay).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(onLeavingLeave).toHaveBeenCalledTimes(1);
+    });
+    expect(api.savePolicy).toHaveBeenCalledTimes(1);
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('leaves the title to the page frame when asked', async () => {
+    render(
+      <UiKitProvider>
+        <PolicyScreen api={makeApi()} grants={EDIT} showHeader={false} />
+      </UiKitProvider>,
+    );
+    await ready();
+    expect(screen.queryByRole('heading', { name: 'Security settings' })).toBeNull();
+    expect(saveButton()).toBeTruthy();
+  });
+
+  it('shows a value the API did not send as not available', async () => {
+    const values = view().values;
+    delete values['mfa.requiredForPrivileged'];
+    renderScreen(
+      makeApi({
+        readPolicy: vi
+          .fn<PolicyApi['readPolicy']>()
+          .mockResolvedValue({ ok: true, data: { application: null, version: 7, values } }),
+      }),
+    );
+    await ready();
+    expect(
+      within(row('mfa.requiredForPrivileged')).getByText(
+        'Ask privileged roles for a second step: Not available',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('checkbox', { name: 'Ask privileged roles for a second step' }),
+    ).toBeNull();
+  });
+
+  it('shows a retryable error when the settings cannot be read', async () => {
+    const readPolicy = vi
+      .fn<PolicyApi['readPolicy']>()
+      .mockResolvedValueOnce({ ok: false, failure: { code: 'AUTH-005', message: 'no' } })
+      .mockResolvedValueOnce({ ok: true, data: view() });
+    renderScreen(makeApi({ readPolicy }));
+    expect(await screen.findByText('The settings could not be loaded. Code AUTH-005')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await ready();
+  });
+
+  it('without edit rights shows values and sources but no way to change them', async () => {
+    renderScreen(makeApi(), VIEW_ONLY);
+    await ready();
+    expect(screen.queryByRole('button', { name: 'Save settings' })).toBeNull();
+    expect(within(row('idleMinutes')).queryByRole('button', { name: /^Use the/ })).toBeNull();
+    expect(within(row('idleMinutes')).getByText('Set for all applications')).toBeTruthy();
+    expect(
+      (
+        screen.getByRole('checkbox', {
+          name: 'At least one special character, like @ # $',
+        }) as HTMLInputElement
+      ).disabled,
+    ).toBe(true);
+  });
+});

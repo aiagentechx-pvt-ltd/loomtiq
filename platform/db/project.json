@@ -1,0 +1,41 @@
+{
+  "name": "platform-db",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "platform/db/src",
+  "tags": ["tier:platform", "product:platform", "module:db", "type:infra", "runtime:server"],
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "cache": true,
+      "options": {
+        "cwd": "platform/db"
+      },
+      "outputs": ["{projectRoot}/dist"]
+    },
+    "migrate": {
+      "command": "node dist/migrate-cli.js",
+      "dependsOn": ["build"],
+      "cache": false,
+      "options": {
+        "cwd": "platform/db"
+      }
+    },
+    "migrate-check": {
+      "command": "node dist/migrate-cli.js --check",
+      "dependsOn": ["build"],
+      "cache": false,
+      "options": {
+        "cwd": "platform/db"
+      }
+    },
+    "integration-test": {
+      "command": "vitest run --config vitest.integration.config.ts",
+      "dependsOn": ["build"],
+      "cache": false,
+      "options": {
+        "cwd": "platform/db"
+      }
+    }
+  }
+}

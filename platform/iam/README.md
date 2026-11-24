@@ -1,0 +1,45 @@
+# IAM
+
+Identity service for loomtiq. Better Auth issues standard OIDC tokens. Products do not use a Better Auth client.
+
+```bash
+cp .env.example .env
+pnpm db:up
+pnpm serve:iam
+```
+
+`pnpm db:up` starts PostgreSQL only. The first time, or after an older volume, recreate it so the `iam` role exists:
+
+```bash
+docker compose down -v
+pnpm db:up
+```
+
+The local database password `iam` matches `.env.example`. It is a development default, not a production secret.
+
+IAM keeps its own database and Drizzle migrator. It is not an `infra/migration.json` module, so `pnpm db:migrate` does not apply these tables to the `loomtiq` database or the `master_data` schema.
+
+Docker Compose can also build the app: `docker compose up -d --wait iam`. Inside Compose, the database host is `postgres` and `IAM_BASE_URL` stays `http://localhost:3100` so a browser on the host uses the published issuer.
+
+Issuer: `${IAM_BASE_URL}/api/auth`. Discovery: `{issuer}/.well-known/openid-configuration`.
+
+
+Development only: `IAM_SEED_LOGIN_ID` (an employee code), `IAM_SEED_PASSWORD`, `IAM_SEED_ORG_SLUG`, and optional `IAM_SEED_ORG_NAME` and `IAM_SEED_HOSTS` (default `localhost,127.0.0.1`) create one customer, its host names, and one login. The seeded password is a normal one, not a temporary password. Changing it does not update a user that already exists. There is no provisioning API.
+
+A development IAM database made before sign-in by employee code has users with no `iam.login` row. Token issuance fails for them with a message that names the user. There is no backfill: drop the IAM database (or its `iam` schema) and start IAM again, so the seed re-creates the login.
+
+## Sign-in by employee code
+
+The login ID is the employee code. It is unique within a customer (an IAM organisation), ignoring case, and not across customers: the same code on two customers is two users.
+
+- **Host per customer.** `iam.organization_host` stores each customer's host names. IAM reads the request `Host` header (port ignored) to find the customer before it shows the sign-in page or checks a password. An unknown host gets `404 not_found` on `/sign-in` and the same generic failure as a wrong password on the sign-in call. The proxy in front of IAM must pass the original `Host`. DNS and certificates are deployment work. Cookies stay host-only.
+- **Better Auth.** The `employee-code-login` plugin adds `POST /api/auth/sign-in/employee-code` and `POST /api/auth/sign-in/change-password`. They finish with Better Auth's `setSessionCookie`, so its hashing, sessions and OIDC provider run unchanged. `/sign-in/email` is disabled, because it would skip the host scoping and the forced change. `iam.user.email` holds a placeholder `<uuid>@login.invalid`, which Better Auth needs. It is never a login and never in a token. Access tokens carry `login_id` instead.
+- **Temporary password.** `createLogin` and `issueTemporaryPassword` (the reset) return a random password once. IAM stores only its hash, the expiry (`PASSWORD_POLICY.temporaryPasswordTtlMs`, 24 hours) and the must-change flag. It works for one sign-in: the sign-in marks it used and returns a short-lived change ticket, with no session. The user then sets a new password at `/sign-in/change-password`, which refuses the temporary password and anything the `checkNewPassword` function refuses. Only then does the session start and the OIDC flow finish. Both calls require an identity check (who, how, when); the access module records it and audits the issue. A reset also ends the user's sessions and tokens.
+
+Sign-out calls the end-session endpoint with `id_token_hint`. That ends the browser session. Refresh then fails because the grant still needs that session. `revokeUser` is an internal function, not an HTTP route. It deletes sessions, stored tokens and any pending password-change ticket. An access token that was already issued stays valid until it expires (15 minutes). `disableLogin` marks the login disabled (`login.disabled_at`) and then calls `revokeUser`; sign-in refuses a disabled login with 403 `ACCESS_NOT_ACTIVE`, but only after the password is verified, so a wrong password stays the generic 401. `enableLogin` clears the mark. `findLoginUserId` finds a login's user by organisation and login ID, ignoring case.
+
+```bash
+pnpm exec nx integration-test iam
+```
+
+CI runs this target when the project is affected (`nx affected -t integration-test`). On CI the test uses the Postgres service and creates a separate `iam` database. Set `IAM_TEST_DATABASE_NAME` to use another name, so parallel worktrees on one server do not share a database. Without `IAM_TEST_DATABASE_URL` or `MIGRATION_DATABASE_URL`, it starts a Testcontainers Postgres 16 container.

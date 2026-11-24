@@ -1,0 +1,38 @@
+# api host
+
+The NestJS host that wires modules together. Domain rules stay in the modules.
+
+## System callers
+
+Work the server starts on its own (an outbox consumer, a scheduled job) is not a user and has no request. It uses a system caller from `src/system/system-caller.ts`:
+
+- Declare a purpose once with `systemPurpose(catalogue, { id, name, keys })`. `id` is a fixed UUID that never changes: it is the audit actor id. `keys` are internal permission keys only. A key a person can be granted, or an unknown key, throws at start-up.
+- Build the caller for one tenant with `systemWriteCaller` (for `executeWrite`) or `systemContext` (for a module that wants its own deps shape, such as `WorkforceWriteDeps`). The result has corporate scope for that tenant, the actor `{ type: 'system', id, label: 'system: <name>' }`, and only the purpose's keys.
+- The tenant id must come from a stored row, never from an HTTP request. Do not build a system caller in a controller.
+- Every write the caller makes goes through `@loomtiq/write`, so it is permission-checked, validated and audited under the system actor.
+
+A new purpose adds its own internal key to the owning module's `permissions`, a constant for its id next to the code that uses it, and a test that its audit rows carry the system actor.
+
+## Employment exit consumer
+
+`src/system/employment-exit-consumer.ts` processes unprocessed `workforce.employment_event` rows with the purpose `employment exit` (internal keys `workforce.employment-event.edit` and `access.user-exit.edit`). `EmploymentExitWorker` runs it every 15 seconds from API start and stops with the API. `runOnce()` is the entry point for tests; `AppModuleOptions.employmentExit.intervalMs: 0` builds the consumer without a timer.
+
+- Why not `platform/jobs`: it is not wired into the API, and it starts one durable workflow per business key. This is a poll over an outbox, so a timer with row locks fits and adds nothing to start-up.
+- One event, one transaction: `FOR UPDATE SKIP LOCKED` claims the row, the access write, the IAM disable and the mark commit together. Two instances never take one event. An IAM failure, or an IAM call slower than `iamTimeoutMs` (default 10 seconds), rolls everything back, the event stays unprocessed, and the next pass retries. The claimed event id is known before anything else is read, so an event that fails, its employee lookup included, is skipped for the rest of the pass and does not hold up the others.
+- The employee's current Workforce status decides, not the event's: an exit Workforce has undone before the consumer ran is only marked processed.
+- Shutdown: the worker calls `consumer.stop()`, which ends the pass after the event in flight, waits for that event, then closes the consumer's pool. The IAM pool closes in `onApplicationShutdown`, after every `onModuleDestroy`, so it outlives the worker.
+- Tenants come from IAM organisations (`listOrganizationIds`), because the product tables show nothing until a tenant is set. A test that injects its own identity passes `employmentExit.tenants`, or gets no consumer.
+
+## Seats, sites and the access-request mark
+
+- `AppModule` always composes the named-user seat release in front of any `onUserDeactivated` hook a caller passes, for the access module and for the exit consumer alike.
+- `OrgModule` gets `sites`, a `SiteLedger` over `@loomtiq/entitlements` (`reserve` and `release`, resource `site`). Org never imports the platform package.
+- `src/system/access-request-marker.ts` marks a Workforce access request fulfilled with the purpose `access request` (internal key `workforce.access-request.approve`). It is idempotent: a request already fulfilled is success, and a stale version is read again. The access module builds it through `AccessModuleOptions.accessRequestMarker` so it shares the module's own pool.
+
+## Plan backfill command
+
+`src/system/backfill-plan-allocations.ts` is a second webpack entry (`dist/backfill-plan-allocations.js`) behind `nx run loomtiq-api:backfill-plan-allocations -- (--tenant <uuid> | --all) [--yes]`. It uses the purpose `plan backfill` (internal key `access.allocation-backfill.edit`) and `executeWrite`, and reads the active users and branches through `listActiveUserIds` (access) and `listActiveBranchIds` (org). Tenants for `--all` are the IAM organisations (`IAM_DATABASE_URL`).
+
+## Scoped settings
+
+`src/settings/` wires `@loomtiq/settings`. `groups.ts` declares the groups, and each module that owns a setting adds its group there. `org-hierarchy.ts` is the `HierarchyPort` over `@loomtiq/org` (`unitPathAsOfTx`, `businessToday`). Keys are `master-data.settings.view` and `master-data.settings.edit`. Scope is checked in the platform package against the caller's assignment, so a route never trusts a client scope.

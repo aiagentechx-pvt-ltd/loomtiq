@@ -1,0 +1,5 @@
+{
+  "module": "rules",
+  "schema": "rules",
+  "appendOnlyTables": ["rule_decision"]
+}

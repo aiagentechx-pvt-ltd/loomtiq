@@ -1,0 +1,330 @@
+{
+  "id": "3a420401-2be6-4d4c-9a06-86ae1933b9a1",
+  "prevId": "fc9ae4c4-de16-427f-86cf-627676a7fb12",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "entitlement.allocation": {
+      "name": "allocation",
+      "schema": "entitlement",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "product": {
+          "name": "product",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "allocated_at": {
+          "name": "allocated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "released_at": {
+          "name": "released_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "allocation_open_subject": {
+          "name": "allocation_open_subject",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "product",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "subject",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"entitlement\".\"allocation\".\"released_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "allocation_open_kind": {
+          "name": "allocation_open_kind",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "product",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"entitlement\".\"allocation\".\"released_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "allocation_released_after_allocated": {
+          "name": "allocation_released_after_allocated",
+          "value": "\"entitlement\".\"allocation\".\"released_at\" is null or \"entitlement\".\"allocation\".\"released_at\" >= \"entitlement\".\"allocation\".\"allocated_at\""
+        },
+        "allocation_kind_not_blank": {
+          "name": "allocation_kind_not_blank",
+          "value": "char_length(btrim(\"entitlement\".\"allocation\".\"kind\")) > 0"
+        },
+        "allocation_subject_not_blank": {
+          "name": "allocation_subject_not_blank",
+          "value": "char_length(btrim(\"entitlement\".\"allocation\".\"subject\")) > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "entitlement.entitlement": {
+      "name": "entitlement",
+      "schema": "entitlement",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "product": {
+          "name": "product",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "plan_code": {
+          "name": "plan_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "features": {
+          "name": "features",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "limits": {
+          "name": "limits",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "is_default": {
+          "name": "is_default",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "valid_from": {
+          "name": "valid_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "valid_to": {
+          "name": "valid_to",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "entitlement_tenant_product": {
+          "name": "entitlement_tenant_product",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "product"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "entitlement_state": {
+          "name": "entitlement_state",
+          "value": "\"entitlement\".\"entitlement\".\"state\" in ('active', 'suspended', 'expired')"
+        },
+        "entitlement_limits_object": {
+          "name": "entitlement_limits_object",
+          "value": "jsonb_typeof(\"entitlement\".\"entitlement\".\"limits\") = 'object'"
+        },
+        "entitlement_valid_range": {
+          "name": "entitlement_valid_range",
+          "value": "\"entitlement\".\"entitlement\".\"valid_to\" is null or \"entitlement\".\"entitlement\".\"valid_to\" >= \"entitlement\".\"entitlement\".\"valid_from\""
+        },
+        "entitlement_default_or_dated": {
+          "name": "entitlement_default_or_dated",
+          "value": "\"entitlement\".\"entitlement\".\"is_default\" or \"entitlement\".\"entitlement\".\"valid_from\" is not null"
+        },
+        "entitlement_product_not_blank": {
+          "name": "entitlement_product_not_blank",
+          "value": "char_length(btrim(\"entitlement\".\"entitlement\".\"product\")) > 0"
+        },
+        "entitlement_plan_not_blank": {
+          "name": "entitlement_plan_not_blank",
+          "value": "char_length(btrim(\"entitlement\".\"entitlement\".\"plan_code\")) > 0"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {
+    "entitlement": "entitlement"
+  },
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

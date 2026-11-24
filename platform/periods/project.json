@@ -1,0 +1,33 @@
+{
+  "name": "platform-periods",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "platform/periods/src",
+  "tags": ["tier:platform", "product:platform", "module:periods", "type:application", "type:infra", "runtime:server"],
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "dependsOn": [{ "projects": ["platform-db", "platform-tenancy"], "target": "build" }],
+      "cache": true,
+      "options": {
+        "cwd": "platform/periods"
+      },
+      "outputs": ["{projectRoot}/dist"]
+    },
+    "db:generate": {
+      "command": "drizzle-kit generate --config drizzle.config.ts",
+      "cache": false,
+      "options": {
+        "cwd": "platform/periods/infra"
+      }
+    },
+    "integration-test": {
+      "command": "vitest run --config vitest.integration.config.ts",
+      "dependsOn": ["build"],
+      "cache": false,
+      "options": {
+        "cwd": "platform/periods"
+      }
+    }
+  }
+}

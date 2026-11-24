@@ -1,0 +1,96 @@
+import { PASSWORD_POLICY } from './password-policy.js';
+import {
+  applyPolicyPatch,
+  checkPolicyPatch,
+  layerPolicy,
+  policyValuesOf,
+  POLICY_FIELD_NAMES,
+  POLICY_FIELDS,
+} from './policy-values.js';
+
+describe('policy defaults', () => {
+  it('match the plan and the current password code', () => {
+    const values = policyValuesOf(layerPolicy({}, null));
+    expect(values.idleMinutes).toBe(5);
+    expect(values.absoluteHours).toBe(12);
+    expect(values.warnSeconds).toBe(60);
+    expect(values.password.temporaryHours).toBe(24);
+    expect(values.password.minLength).toBe(PASSWORD_POLICY.minLength);
+    expect(values.password.temporaryHours * 3_600_000).toBe(PASSWORD_POLICY.temporaryPasswordTtlMs);
+    expect(values.singleSessionPerChannel).toBe(true);
+  });
+
+  it('sit inside their own allowed range', () => {
+    for (const field of POLICY_FIELD_NAMES) {
+      expect(checkPolicyPatch({ [field]: POLICY_FIELDS[field].default })).toEqual([]);
+    }
+  });
+});
+
+describe('layerPolicy', () => {
+  it('uses the default when no level sets a value', () => {
+    const resolved = layerPolicy({}, {});
+    expect(resolved.idleMinutes).toEqual({ value: 5, source: 'default' });
+  });
+
+  it('lets the customer level override the default', () => {
+    const resolved = layerPolicy({ idleMinutes: 15 }, null);
+    expect(resolved.idleMinutes).toEqual({ value: 15, source: 'customer' });
+    expect(resolved.absoluteHours).toEqual({ value: 12, source: 'default' });
+  });
+
+  it('lets the application level override the customer level, and falls through per field', () => {
+    const resolved = layerPolicy(
+      { idleMinutes: 15, 'password.minLength': 12 },
+      { idleMinutes: 30, warnSeconds: 90 },
+    );
+    expect(resolved.idleMinutes).toEqual({ value: 30, source: 'application' });
+    expect(resolved['password.minLength']).toEqual({ value: 12, source: 'customer' });
+    expect(resolved.warnSeconds).toEqual({ value: 90, source: 'application' });
+    expect(resolved.absoluteHours).toEqual({ value: 12, source: 'default' });
+  });
+
+  it('keeps a false override: only an absent field falls through', () => {
+    const resolved = layerPolicy({ keepSignedInAllowed: true }, { keepSignedInAllowed: false });
+    expect(resolved.keepSignedInAllowed).toEqual({ value: false, source: 'application' });
+  });
+
+  it('ignores a stored value that is no longer allowed', () => {
+    const resolved = layerPolicy({ idleMinutes: 9999 }, null);
+    expect(resolved.idleMinutes).toEqual({ value: 5, source: 'default' });
+  });
+});
+
+describe('applyPolicyPatch', () => {
+  it('sets, removes with null, and leaves the rest alone', () => {
+    const next = applyPolicyPatch(
+      { idleMinutes: 15, warnSeconds: 90 },
+      { idleMinutes: null, absoluteHours: 8 },
+    );
+    expect(next).toEqual({ warnSeconds: 90, absoluteHours: 8 });
+  });
+});
+
+describe('checkPolicyPatch', () => {
+  it('reports one issue per field out of range, and none for null', () => {
+    const issues = checkPolicyPatch({
+      idleMinutes: 0,
+      absoluteHours: 25,
+      warnSeconds: 14.5,
+      'password.minLength': 7,
+      'throttle.attempts': null,
+      'mfa.requiredForPrivileged': 'yes',
+    });
+    expect(issues.map((issue) => issue.field)).toEqual([
+      'idleMinutes',
+      'absoluteHours',
+      'warnSeconds',
+      'password.minLength',
+      'mfa.requiredForPrivileged',
+    ]);
+  });
+
+  it('refuses a name that is not a policy value', () => {
+    expect(checkPolicyPatch({ nope: 1 })).toHaveLength(1);
+  });
+});

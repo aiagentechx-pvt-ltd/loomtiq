@@ -1,0 +1,33 @@
+{
+  "name": "platform-money",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "platform/money/src",
+  "tags": [
+    "tier:platform", "product:platform",
+    "module:money",
+    "type:application",
+    "runtime:universal"
+  ],
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "dependsOn": [
+        {
+          "projects": [
+            "platform-decimal",
+            "platform-quantity"
+          ],
+          "target": "build"
+        }
+      ],
+      "cache": true,
+      "options": {
+        "cwd": "platform/money"
+      },
+      "outputs": [
+        "{projectRoot}/dist"
+      ]
+    }
+  }
+}

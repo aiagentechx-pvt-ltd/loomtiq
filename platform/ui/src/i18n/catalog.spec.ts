@@ -1,0 +1,84 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { en, type MessageKey } from './en';
+
+const srcRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+function files(dir: string): string[] {
+  return readdirSync(dir).flatMap((entry) => {
+    const path = join(dir, entry);
+    if (statSync(path).isDirectory()) {
+      return files(path);
+    }
+    if (path.endsWith('.spec.ts') || path.endsWith('.spec.tsx')) {
+      return [];
+    }
+    if (path.endsWith('.ts') || path.endsWith('.tsx')) {
+      return [path];
+    }
+    return [];
+  });
+}
+
+describe('message catalog', () => {
+  it('resolves every key the source asks for', () => {
+    const keys = new Set<string>();
+    for (const file of files(srcRoot)) {
+      const text = readFileSync(file, 'utf8');
+      for (const match of text.matchAll(/['"]([a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9]+){1,})['"]/g)) {
+        const key = match[1];
+        if (
+          key &&
+          (key.startsWith('shell.') ||
+            key.startsWith('nav.') ||
+            key.startsWith('list.') ||
+            key.startsWith('form.') ||
+            key.startsWith('conflict.') ||
+            key.startsWith('audit.') ||
+            key.startsWith('theme.') ||
+            key.startsWith('grid.') ||
+            key.startsWith('page.') ||
+            key.startsWith('status.') ||
+            key.startsWith('action.'))
+        ) {
+          keys.add(key);
+        }
+      }
+    }
+    const missing = [...keys].filter((key) => !(key in en));
+    expect(missing).toEqual([]);
+  });
+
+  it('keeps user-visible copy out of component and story literals', () => {
+    const offenders: string[] = [];
+    const attribute =
+      /(?:aria-label|aria-placeholder|placeholder|title|alt)=["']([^"']*[A-Za-z][^"']*)["']/;
+    const jsxText = />([^<{=}]*[A-Za-z][^<{=}]*)<\//;
+    for (const file of files(srcRoot)) {
+      if (!file.endsWith('.tsx')) {
+        continue;
+      }
+      const lines = readFileSync(file, 'utf8').split('\n');
+      lines.forEach((line, index) => {
+        if (
+          line.trim().startsWith('//') ||
+          line.trim().startsWith('*') ||
+          line.includes('import ')
+        ) {
+          return;
+        }
+        if (attribute.test(line) || jsxText.test(line)) {
+          offenders.push(`${file}:${index + 1}:${line.trim()}`);
+        }
+      });
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('types the english catalog as the only layer', () => {
+    const key: MessageKey = 'shell.skip';
+    expect(en[key]).toBe('Skip to content');
+  });
+});

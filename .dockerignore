@@ -1,0 +1,8 @@
+.git
+.nx
+node_modules
+**/dist
+tmp
+coverage
+storybook-static
+*.log

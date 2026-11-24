@@ -1,0 +1,8 @@
+{
+  "name": "core-access-ui",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "core/access/ui",
+  "tags": ["tier:core", "module:access", "type:ui", "runtime:web"],
+  "targets": {}
+}

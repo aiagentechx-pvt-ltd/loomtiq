@@ -1,0 +1,97 @@
+name: Promote image (reusable)
+
+# Shared logic for promote-to-alpha / rc / production.
+# 1. Checks the person running the workflow is in one of the allowed teams (needs ORG_READ_TOKEN with read:org).
+# 2. Checks the source image exists.
+# 3. Retags it on GHCR (no rebuild).
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Commit image tag (sha- plus 7 hex) or semver (e.g. 1.23.0)
+        type: string
+        required: true
+      from_suffix:
+        type: string
+        required: true
+      to_suffix:
+        type: string
+        required: true
+      allowed_teams:
+        description: Space-separated team slugs
+        type: string
+        required: true
+      tag_latest:
+        type: boolean
+        default: false
+    secrets:
+      ORG_READ_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate version format
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if ! [[ "$VERSION" =~ ^(sha-[0-9a-f]{7}|[0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::Version must look like sha-abc1234 or 1.23.0 (got '$VERSION')."
+            exit 1
+          fi
+
+      - name: Check the actor is in an allowed team
+        env:
+          GH_TOKEN: ${{ secrets.ORG_READ_TOKEN }}
+          ORG: ${{ github.repository_owner }}
+          ACTOR: ${{ github.triggering_actor }}
+          ALLOWED_TEAMS: ${{ inputs.allowed_teams }}
+        run: |
+          allowed=0
+          for team in $ALLOWED_TEAMS; do
+            state=$(gh api "orgs/$ORG/teams/$team/memberships/$ACTOR" --jq .state 2>/dev/null || true)
+            if [ "$state" = "active" ]; then
+              echo "$ACTOR is a member of $team"
+              allowed=1
+              break
+            fi
+          done
+          if [ "$allowed" != "1" ]; then
+            echo "::error::$ACTOR is not in any allowed team ($ALLOWED_TEAMS) for this promotion."
+            exit 1
+          fi
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Retag image
+        env:
+          VERSION: ${{ inputs.version }}
+          FROM: ${{ inputs.from_suffix }}
+          TO: ${{ inputs.to_suffix }}
+          TAG_LATEST: ${{ inputs.tag_latest }}
+        run: |
+          if ! docker buildx imagetools inspect "$src" >/dev/null 2>&1; then
+            echo "::error::Source image $src not found. Promote it to -$FROM first."
+            exit 1
+          fi
+          if [ "$TAG_LATEST" = "true" ]; then
+          fi
+          docker buildx imagetools create "${tags[@]}" "$src"
+          if [ "$TAG_LATEST" = "true" ]; then
+          fi

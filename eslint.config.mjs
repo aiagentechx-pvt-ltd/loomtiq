@@ -1,0 +1,352 @@
+import nx from '@nx/eslint-plugin';
+import prettier from 'eslint-config-prettier';
+import tseslint from 'typescript-eslint';
+import noAntdStyling from './tools/workspace-plugin/src/rules/no-antd-styling.mjs';
+import noRawSql from './tools/workspace-plugin/src/rules/no-raw-sql.mjs';
+import {
+  coreImportRegex,
+  designerImportPatterns,
+  formImportRegex,
+  gridImportRegex,
+} from './platform/schema/scripts/import-policy.mjs';
+
+// A module is imported only through its public index.ts.
+const publicEntryOnly = {
+  group: [
+    '@loomtiq/*/*',
+    '!@loomtiq/ui/form',
+    '!@loomtiq/ui/grid',
+    '!@loomtiq/ui/shell',
+    '!@loomtiq/ui/layout-screen',
+    '!@loomtiq/write/envelope',
+    '!@loomtiq/entitlements/testing',
+    '!@loomtiq/money/columns',
+    '!@loomtiq/quantity/columns',
+    '!@loomtiq/schema-core/format-reference',
+    '!@loomtiq/schema-core/tokens.css',
+    '!@loomtiq/schema-grid/grid.css',
+    '!@loomtiq/schema-form/form.css',
+    '!@loomtiq/schema-designer/embed',
+    '!@loomtiq/schema-designer/form',
+    '!@loomtiq/schema-designer/grid',
+    '!@loomtiq/schema-designer/style.css',
+    '!@loomtiq/org/ui',
+    '!@loomtiq/access/ui',
+    '!@loomtiq/workforce/ui',
+  ],
+  message:
+};
+
+// A project's runtime tag describes its main entry (technical plan D24). Two public subpath
+// entries run elsewhere than their project:
+// - @loomtiq/money/columns and @loomtiq/quantity/columns build database columns and are
+//   server-only, inside the universal platform-money and platform-quantity. Universal and web
+//   code may not import them, and the main entries may not use them.
+// - @loomtiq/write/envelope is universal (zod only), inside the server platform-write. It is
+//   allowed from every runtime, and lint keeps the file to zod imports.
+const serverOnlyEntries = {
+  group: ['@loomtiq/money/columns', '@loomtiq/quantity/columns'],
+  message:
+    'The /columns entries are server-only. Universal and web code import @loomtiq/money or @loomtiq/quantity.',
+};
+const universalEntries = ['@loomtiq/write/envelope'];
+
+// Workflows go through @loomtiq/jobs, so the workflow library can be replaced in one place.
+const jobsWrapperOnly = {
+  group: ['@dbos-inc/*'],
+  message: 'Use @loomtiq/jobs. Only platform/jobs may import the workflow library.',
+};
+
+// Test-only entries. Their own rule id, so the per-folder no-restricted-imports lists below
+// cannot drop it; the test-file block at the end switches it off.
+const testOnlyEntries = [
+  {
+    name: '@loomtiq/entitlements/testing',
+    message: 'setEntitlementForTest skips permission checks and audit. Import it only from tests.',
+  },
+];
+
+// Ant Design stays behind @loomtiq/ui (technical plan D21), so the component library can be
+// replaced in one place. Only platform/ui and platform/schema import it.
+const antdThroughUiOnly = {
+  group: ['antd', 'antd/*', '@ant-design/*'],
+  message:
+    'Import components from @loomtiq/ui. Only platform/ui and platform/schema may import antd.',
+};
+
+// The schema packages never inject HTML and never load code at run time.
+const htmlInjection = [
+  {
+    selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+    message: 'Render text. HTML injection is forbidden in the schema packages.',
+  },
+  {
+    selector: "Literal[value='dangerouslySetInnerHTML']",
+    message: 'Render text. HTML injection is forbidden in the schema packages.',
+  },
+  {
+    selector: "Identifier[name='dangerouslySetInnerHTML']",
+    message: 'Render text. HTML injection is forbidden in the schema packages.',
+  },
+];
+
+const noDynamicImport = [
+  { selector: 'ImportExpression', message: 'Dynamic import() is not allowed.' },
+  { selector: "CallExpression[callee.name='require']", message: 'require() is not allowed.' },
+];
+
+const schemaSourceRules = (importPatterns) => ({
+  'no-restricted-imports': ['error', { patterns: [publicEntryOnly, jobsWrapperOnly, ...importPatterns] }],
+});
+
+const coreImportMessage =
+  'Core may import only ajv, ajv-formats, zod, @loomtiq/money, and relative modules inside this package.';
+const gridImportMessage =
+  'Grid may import only react, react-dom, antd, dayjs, @tanstack/react-table, @tanstack/react-virtual, @loomtiq/decimal, @loomtiq/money, @loomtiq/schema-core, and relative modules inside this package.';
+const formImportMessage =
+  'Form may import only react, react-dom, react-hook-form, antd, dayjs, @tanstack/react-virtual, @loomtiq/decimal, @loomtiq/money, the package roots @loomtiq/schema-core and @loomtiq/schema-grid, and relative modules inside this package.';
+
+// Shared by the root block and the schema test block.
+const moduleBoundaries = (allow) => [
+  'error',
+  {
+    enforceBuildableLibDependency: false,
+    // IAM is an application. The api calls createLogin in-process;
+    // there is no provisioning HTTP API. Other projects stay on the port.
+    allow: ['@loomtiq/iam', ...universalEntries, ...allow],
+    depConstraints: [
+      // Tiers (ADR-0002): platform imports only platform; core imports platform and core;
+      // the product imports platform, core and itself.
+      {
+        sourceTag: 'tier:platform',
+        onlyDependOnLibsWithTags: ['tier:platform'],
+      },
+      {
+        sourceTag: 'tier:core',
+        onlyDependOnLibsWithTags: ['tier:platform', 'tier:core'],
+      },
+      {
+        sourceTag: 'product:loomtiq',
+      },
+      // Runtime tags (technical plan D24). Every project has exactly one, so server or browser
+      // code can never reach a build for another runtime.
+      {
+        sourceTag: 'runtime:universal',
+        onlyDependOnLibsWithTags: ['runtime:universal'],
+      },
+      {
+        sourceTag: 'runtime:web',
+        onlyDependOnLibsWithTags: ['runtime:web', 'runtime:universal'],
+      },
+      {
+        sourceTag: 'runtime:server',
+        onlyDependOnLibsWithTags: ['runtime:server', 'runtime:universal'],
+      },
+    ],
+  },
+];
+
+export default tseslint.config(
+  {
+    ignores: [
+      '**/dist/**',
+      '**/storybook-static/**',
+      '**/coverage/**',
+      '**/.nx/**',
+      '**/node_modules/**',
+      'design/**',
+      '**/*.sample.ts',
+    ],
+  },
+  ...tseslint.configs.strict,
+  {
+    files: ['**/*.ts', '**/*.tsx'],
+    plugins: {
+      '@nx': nx,
+      loomtiq: {
+        rules: {
+          'no-antd-styling': noAntdStyling,
+          'no-raw-sql': noRawSql,
+        },
+      },
+    },
+    rules: {
+      '@nx/enforce-module-boundaries': moduleBoundaries([]),
+      'loomtiq/no-antd-styling': 'error',
+      'loomtiq/no-raw-sql': 'error',
+      '@typescript-eslint/no-restricted-imports': ['error', { paths: testOnlyEntries }],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [publicEntryOnly, jobsWrapperOnly, antdThroughUiOnly],
+        },
+      ],
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        {
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+        },
+      ],
+      '@typescript-eslint/no-extraneous-class': [
+        'error',
+        {
+          allowWithDecorator: true,
+        },
+      ],
+    },
+  },
+  {
+    // Universal and web projects whose files have no stricter import list of their own.
+    files: [
+      'core/contracts/**/*.ts',
+      'platform/decimal/**/*.ts',
+      'platform/money/**/*.ts',
+      'platform/quantity/**/*.ts',
+      'products/loomtiq/apps/web/**/*.ts',
+      'products/loomtiq/apps/web/**/*.tsx',
+      'core/*/ui/**/*.ts',
+      'core/*/ui/**/*.tsx',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [publicEntryOnly, jobsWrapperOnly, serverOnlyEntries, antdThroughUiOnly] },
+      ],
+    },
+  },
+  {
+    // The web libraries that wrap Ant Design.
+    files: [
+      'platform/ui/**/*.ts',
+      'platform/ui/**/*.tsx',
+      'platform/schema/**/*.ts',
+      'platform/schema/**/*.tsx',
+    ],
+    rules: {
+      'loomtiq/no-antd-styling': 'off',
+      'no-restricted-imports': ['error', { patterns: [publicEntryOnly, jobsWrapperOnly, serverOnlyEntries] }],
+    },
+  },
+  {
+    // The main entries of platform-decimal, platform-money and platform-quantity stay universal.
+    files: ['platform/decimal/src/**/*.ts', 'platform/money/src/**/*.ts', 'platform/quantity/src/**/*.ts'],
+    ignores: ['platform/money/src/columns.ts', 'platform/quantity/src/columns.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            publicEntryOnly,
+            jobsWrapperOnly,
+            serverOnlyEntries,
+            {
+              regex: String.raw`(^|/)columns(\.ts)?$`,
+              message: 'Only the server-only /columns entries use columns.ts.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The rule's own tests hold the class names it rejects.
+    files: ['tools/workspace-plugin/src/rules/no-antd-styling.*'],
+    rules: {
+      'loomtiq/no-antd-styling': 'off',
+    },
+  },
+  {
+    files: ['platform/write/src/envelope.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ regex: '^(?!zod$).*', message: '@loomtiq/write/envelope is a universal entry: it imports zod only.' }] },
+      ],
+    },
+  },
+  {
+    files: ['platform/jobs/**/*.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [publicEntryOnly] }],
+    },
+  },
+  {
+    files: ['platform/schema/core/src/**/*.ts'],
+    rules: schemaSourceRules([{ regex: coreImportRegex(2), message: coreImportMessage }]),
+  },
+  {
+    files: ['platform/schema/core/src/*.ts'],
+    rules: schemaSourceRules([{ regex: coreImportRegex(1), message: coreImportMessage }]),
+  },
+  {
+    files: ['platform/schema/grid/src/**/*.ts', 'platform/schema/grid/src/**/*.tsx'],
+    rules: schemaSourceRules([{ regex: gridImportRegex(1), message: gridImportMessage }]),
+  },
+  {
+    files: ['platform/schema/grid/src/*.ts', 'platform/schema/grid/src/*.tsx'],
+    rules: schemaSourceRules([{ regex: gridImportRegex(0), message: gridImportMessage }]),
+  },
+  {
+    files: ['platform/schema/form/src/**/*.ts', 'platform/schema/form/src/**/*.tsx'],
+    rules: schemaSourceRules([{ regex: formImportRegex(1), message: formImportMessage }]),
+  },
+  {
+    files: ['platform/schema/form/src/*.ts', 'platform/schema/form/src/*.tsx'],
+    rules: schemaSourceRules([{ regex: formImportRegex(0), message: formImportMessage }]),
+  },
+  {
+    files: ['platform/schema/designer/src/**/*.ts', 'platform/schema/designer/src/**/*.tsx'],
+    rules: schemaSourceRules(designerImportPatterns(1)),
+  },
+  {
+    files: ['platform/schema/designer/src/*.ts', 'platform/schema/designer/src/*.tsx'],
+    rules: schemaSourceRules(designerImportPatterns(0)),
+  },
+  {
+    // Schema tests and end-to-end specs read the shared fixtures and the policy scripts of the
+    // same suite by relative path. Nothing else may cross a project boundary this way.
+    files: [
+      'platform/schema/*/test/**/*.ts',
+      'platform/schema/*/test/**/*.tsx',
+      'platform/schema/*/e2e/**/*.ts',
+      'platform/schema/*/e2e/**/*.tsx',
+      'platform/schema/playground/**/*.ts',
+      'platform/schema/playground/**/*.tsx',
+    ],
+    rules: {
+      // Tests index into fixtures whose shape they have just built.
+      '@typescript-eslint/no-non-null-assertion': 'off',
+      '@nx/enforce-module-boundaries': moduleBoundaries([
+        String.raw`^(\.\./)+scripts/[a-z-]+\.mjs$`,
+        String.raw`^(\.\./)+core/fixtures/[a-z.-]+\.json$`,
+        String.raw`^(\.\./)+core/test/support/parity-sets\.(ts|js)$`,
+      ]),
+    },
+  },
+  {
+    // The conformance suite is white-box by design. It reads the sources and fixtures of the
+    // other schema packages by relative path.
+    files: ['platform/schema/conformance/**/*.ts', 'platform/schema/conformance/**/*.tsx'],
+    rules: {
+      '@nx/enforce-module-boundaries': moduleBoundaries([
+        String.raw`^(\.\./)+scripts/[a-z-]+\.mjs$`,
+        String.raw`^(\.\./)+(core|form|grid|designer)/(src|fixtures)/.+`,
+        String.raw`^(\.\./)+core/test/support/.+`,
+      ]),
+    },
+  },
+  {
+    files: ['**/webpack.config.js'],
+    rules: {
+      '@typescript-eslint/no-require-imports': 'off',
+    },
+  },
+  {
+    // Tests may use the test-only entries.
+    rules: {
+      '@typescript-eslint/no-restricted-imports': 'off',
+    },
+  },
+  prettier,
+);

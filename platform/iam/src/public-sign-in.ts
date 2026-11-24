@@ -1,0 +1,151 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { eq } from 'drizzle-orm';
+import { clientAddress, throttleAddress } from './client-address.js';
+import type { IamDatabase } from './db.js';
+import { findOrganizationIdByHost } from './host.js';
+import { currentNotices } from './notice.js';
+import { organization } from './schema.js';
+
+/** The application whose notices the sign-in page shows. */
+const WEB_APPLICATION = 'web';
+
+/** Matches no organisation, so an unknown host does the same reads as a known one. */
+const NO_ORGANISATION = '00000000-0000-0000-0000-000000000000';
+
+const REQUESTS_PER_WINDOW = 60;
+const WINDOW_MS = 60_000;
+const MAX_ADDRESSES = 10_000;
+
+/**
+ * A fixed-window limit per client address. It lives in this process, so with several IAM
+ * instances each keeps its own count. The map never holds more than `MAX_ADDRESSES` addresses:
+ * when it is full, expired windows go first and then the oldest.
+ */
+export function createRequestLimiter(
+  options: { limit?: number; windowMs?: number; maxKeys?: number } = {},
+): (key: string, now?: number) => boolean {
+  const limit = options.limit ?? REQUESTS_PER_WINDOW;
+  const windowMs = options.windowMs ?? WINDOW_MS;
+  const maxKeys = options.maxKeys ?? MAX_ADDRESSES;
+  const windows = new Map<string, { start: number; count: number }>();
+  return (key, now = Date.now()) => {
+    const current = windows.get(key);
+    if (current && now - current.start < windowMs) {
+      current.count += 1;
+      return current.count <= limit;
+    }
+    windows.delete(key);
+    if (windows.size >= maxKeys) {
+      for (const [other, entry] of windows) {
+        if (now - entry.start >= windowMs) {
+          windows.delete(other);
+        }
+      }
+      while (windows.size >= maxKeys) {
+        const oldest = windows.keys().next().value;
+        if (oldest === undefined) {
+          break;
+        }
+        windows.delete(oldest);
+      }
+    }
+    windows.set(key, { start: now, count: 1 });
+    return true;
+  };
+}
+
+export type SignInInfo = {
+  customerName: string;
+  notices: { when: string; what: string }[];
+  footer: {
+    company: string | null;
+    supportContact: string | null;
+    businessDate: string | null;
+    environment: string | null;
+  };
+};
+
+/**
+ * What anyone may read about a customer before signing in. Only public fields: the customer's
+ * name, the notices for the web application, and footer values. `company` and `supportContact`
+ * are `null` because IAM holds neither today. `businessDate` is `null` because it belongs to a
+ * branch. There is no version and no production label.
+ */
+export async function readSignInInfo(
+  db: IamDatabase,
+  organizationId: string | null,
+  environment: string | null,
+  now: Date = new Date(),
+): Promise<SignInInfo | null> {
+  const id = organizationId ?? NO_ORGANISATION;
+  const [owner] = await db
+    .select({ name: organization.name })
+    .from(organization)
+    .where(eq(organization.id, id))
+    .limit(1);
+  const notices = await currentNotices(db, id, WEB_APPLICATION, now);
+  if (organizationId === null || !owner) {
+    return null;
+  }
+  return {
+    customerName: owner.name,
+    notices: notices.map((item) => ({
+      when: `${item.validFrom.toISOString()}${item.validTo ? `/${item.validTo.toISOString()}` : ''}`,
+      what: item.text,
+    })),
+    footer: { company: null, supportContact: null, businessDate: null, environment },
+  };
+}
+
+/**
+ * `GET /api/public/sign-in-info`. The customer is the one that owns the `Host` header, found the
+ * way sign-in finds it. `X-Forwarded-Host` is never read: whatever a proxy does with it, the answer
+ * holds one customer's data for the host the request names, and the response says `Vary: Host`
+ * so a shared cache keys on it. Every answer, errors included, carries `Vary: Host`; only a
+ * found customer's is cacheable.
+ */
+export function createSignInInfoHandler(options: {
+  db: IamDatabase;
+  trustedProxyHops: number;
+  environment: string | null;
+}): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
+  const allow = createRequestLimiter();
+  const send = (res: ServerResponse, status: number, body: unknown, cache: string): void => {
+    res.writeHead(status, {
+      'content-type': 'application/json; charset=utf-8',
+      vary: 'Host',
+      'cache-control': cache,
+      ...(status === 429 ? { 'retry-after': '60' } : {}),
+    });
+    res.end(JSON.stringify(body));
+  };
+  return async (req, res) => {
+    // The limit comes first, before any database work, and is keyed by the address the way the
+    // sign-in throttle keys it.
+    const address = clientAddress({
+      forwardedFor: header(req.headers['x-forwarded-for']),
+      peer: req.socket.remoteAddress,
+      hops: options.trustedProxyHops,
+    });
+    const key = address === null ? 'unknown' : throttleAddress(address);
+    if (!allow(key)) {
+      send(res, 429, { error: 'rate_limited' }, 'no-store');
+      return;
+    }
+    try {
+      const organizationId = await findOrganizationIdByHost(options.db, header(req.headers.host));
+      const info = await readSignInInfo(options.db, organizationId, options.environment);
+      if (info === null) {
+        send(res, 404, { error: 'not_found' }, 'no-store');
+        return;
+      }
+      send(res, 200, info, 'public, max-age=60');
+    } catch {
+      send(res, 500, { error: 'server_error' }, 'no-store');
+    }
+  };
+}
+
+function header(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}

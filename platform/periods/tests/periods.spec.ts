@@ -1,0 +1,129 @@
+import {
+  assertBusinessDate,
+  assertPostable,
+  assertTransition,
+  buildMonthlyFiscalYear,
+  PeriodError,
+  type PeriodRights,
+} from '../src';
+
+const everything: PeriodRights = { can: () => true };
+const nothing: PeriodRights = { can: () => false };
+const only = (...held: string[]): PeriodRights => ({ can: (right) => held.includes(right) });
+
+function codeOf(run: () => void): string | null {
+  try {
+    run();
+    return null;
+  } catch (error) {
+    return error instanceof PeriodError ? error.code : 'other';
+  }
+}
+
+describe('monthly fiscal year', () => {
+  it('builds a January to December year with a leap February', () => {
+    const year = buildMonthlyFiscalYear(1, 2024);
+    expect(year).toMatchObject({
+      label: 'FY24',
+      endYear: 2024,
+      startsOn: '2024-01-01',
+      endsOn: '2024-12-31',
+    });
+    expect(year.periods).toHaveLength(12);
+    expect(year.periods[1]).toEqual({ periodNo: 2, startsOn: '2024-02-01', endsOn: '2024-02-29' });
+  });
+
+  it('builds an April to March year labelled by the year it ends', () => {
+    const year = buildMonthlyFiscalYear(4, 2026);
+    expect(year).toMatchObject({
+      label: 'FY27',
+      endYear: 2027,
+      startsOn: '2026-04-01',
+      endsOn: '2027-03-31',
+    });
+    expect(year.periods[11]).toEqual({
+      periodNo: 12,
+      startsOn: '2027-03-01',
+      endsOn: '2027-03-31',
+    });
+  });
+
+  it('refuses a bad start month or year', () => {
+    expect(codeOf(() => buildMonthlyFiscalYear(0, 2026))).toBe('invalid_calendar');
+    expect(codeOf(() => buildMonthlyFiscalYear(13, 2026))).toBe('invalid_calendar');
+    expect(codeOf(() => buildMonthlyFiscalYear(4, 2026.5))).toBe('invalid_calendar');
+  });
+});
+
+describe('business date', () => {
+  it('accepts a plain calendar date and refuses anything else', () => {
+    expect(codeOf(() => assertBusinessDate('2026-02-28'))).toBeNull();
+    expect(codeOf(() => assertBusinessDate('2024-02-29'))).toBeNull();
+    expect(codeOf(() => assertBusinessDate('2026-02-30'))).toBe('invalid_date');
+    expect(codeOf(() => assertBusinessDate('2026-13-01'))).toBe('invalid_date');
+    expect(codeOf(() => assertBusinessDate('2026-11-16T10:00:00Z'))).toBe('invalid_date');
+    expect(codeOf(() => assertBusinessDate('16/11/2026'))).toBe('invalid_date');
+  });
+});
+
+describe('transitions', () => {
+  it('allows the ordinary closes with the matching right', () => {
+    expect(codeOf(() => assertTransition('open', 'soft_closed', only('soft_close')))).toBeNull();
+    expect(codeOf(() => assertTransition('soft_closed', 'open', only('soft_close')))).toBeNull();
+    expect(codeOf(() => assertTransition('soft_closed', 'closed', only('close')))).toBeNull();
+  });
+
+  it('refuses a transition the caller may not make', () => {
+    expect(codeOf(() => assertTransition('open', 'soft_closed', nothing))).toBe(
+      'transition_forbidden',
+    );
+    expect(codeOf(() => assertTransition('soft_closed', 'closed', only('soft_close')))).toBe(
+      'transition_forbidden',
+    );
+  });
+
+  it('refuses shortcuts and a no-op', () => {
+    expect(codeOf(() => assertTransition('open', 'closed', everything))).toBe(
+      'transition_not_allowed',
+    );
+    expect(codeOf(() => assertTransition('closed', 'open', everything))).toBe(
+      'transition_not_allowed',
+    );
+    expect(codeOf(() => assertTransition('open', 'open', everything))).toBe(
+      'transition_not_allowed',
+    );
+  });
+
+  it('reopens a closed period only with the right and a reason', () => {
+    expect(codeOf(() => assertTransition('closed', 'soft_closed', only('close'), 'x'))).toBe(
+      'transition_forbidden',
+    );
+    expect(codeOf(() => assertTransition('closed', 'soft_closed', only('reopen')))).toBe(
+      'reason_required',
+    );
+    expect(codeOf(() => assertTransition('closed', 'soft_closed', only('reopen'), '  '))).toBe(
+      'reason_required',
+    );
+    expect(
+      codeOf(() => assertTransition('closed', 'soft_closed', only('reopen'), 'Late invoice')),
+    ).toBeNull();
+  });
+});
+
+describe('assertPostable', () => {
+  it('lets an open period post and refuses a closed one always', () => {
+    expect(codeOf(() => assertPostable({ status: 'open' }, { allowSoftClosed: false }))).toBeNull();
+    expect(codeOf(() => assertPostable({ status: 'closed' }, { allowSoftClosed: true }))).toBe(
+      'period_closed',
+    );
+  });
+
+  it('lets a soft-closed period post only when the caller allows it', () => {
+    expect(
+      codeOf(() => assertPostable({ status: 'soft_closed' }, { allowSoftClosed: false })),
+    ).toBe('period_soft_closed');
+    expect(
+      codeOf(() => assertPostable({ status: 'soft_closed' }, { allowSoftClosed: true })),
+    ).toBeNull();
+  });
+});

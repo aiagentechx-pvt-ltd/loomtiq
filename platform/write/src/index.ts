@@ -1,0 +1,55 @@
+export {
+  WriteError,
+  WriteErrorCode,
+  changedBySchema,
+  conflictBodySchema,
+  fieldErrorSchema,
+  fieldsFromIssues,
+  writeErrorMessage,
+  whereUsedItemSchema,
+  writeFailureSchema,
+  writeSuccessSchema,
+  type ChangedBy,
+  type ConflictBody,
+  type FieldError,
+  type WhereUsedItem,
+  type WriteErrorCode as WriteErrorCodeName,
+  type WriteFailureBody,
+  type WriteSuccessBody,
+} from './envelope';
+export { writeOutcome, type WriteOutcome } from './outcome';
+export { CLIENT_SCOPE_KEYS, stripClientScope } from './scope';
+export { stampInsert, stampUpdate, type WriteStamp } from './stamp';
+export {
+  discoverSchemas,
+  findForeignTableWrites,
+  scanWorkspace,
+  type SchemaTables,
+  type SourceFile,
+  type WriteViolation,
+} from './architecture';
+export {
+  executeWrite,
+  type AuditedRow,
+  type Overwrite,
+  type VersionedRecord,
+  type WriteCaller,
+  type WriteCommand,
+  type WritePermission,
+  type WriteSession,
+} from './pipeline';
+export {
+  WHERE_USED_DEFAULT_SAMPLE,
+  WHERE_USED_MAX_SAMPLE,
+  WhereUsedRegistry,
+  clampSampleLimit,
+  collectWhereUsed,
+  whereUsedItems,
+  type WhereUsedHit,
+  type WhereUsedLookup,
+  type WhereUsedLookupResult,
+  type WhereUsedProvider,
+  type WhereUsedSample,
+  type WhereUsedSubject,
+  type WhereUsedSubjectType,
+} from './where-used';

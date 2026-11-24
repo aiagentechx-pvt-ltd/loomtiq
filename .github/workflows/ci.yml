@@ -1,0 +1,173 @@
+# Pull-request CI.
+#
+# One job, 30-minute timeout. It checks that the Nx workspace files exist, installs
+# with pnpm (store and local Nx cache are cached between runs), starts a
+# PostgreSQL 18 service, and runs lint, typecheck, test, and build with
+# nx affected (base is the PR base SHA, head is the PR head). It then runs
+# db:migrate, db:migrate:check, and db:rls:check, and runs integration-test with
+# nx affected so a pull request that does not touch the database skips it.
+#
+# Docs-only and design/ changes do not start a run. There is no remote Nx cache.
+
+name: CI
+
+on:
+  pull_request:
+    paths-ignore:
+      - 'design/**'
+      - '**/*.md'
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# contents: read lets checkout fetch the repo.
+# actions: read stays. actions/cache uses the runner's own cache token, not
+# GITHUB_TOKEN, so it can restore and save .nx/cache with these permissions.
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  ci:
+    name: Lint, typecheck, test, build and database
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CI: 'true'
+      NX_NO_CLOUD: 'true'
+      NX_DAEMON: 'false'
+      # Nx 24 defaults to ~/.nx/<id>; keep the cache in the checkout so the
+      # Restore Nx cache step below can save and restore it.
+      NX_CACHE_DIRECTORY: .nx/cache
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: loomtiq
+          POSTGRES_PASSWORD: loomtiq
+          POSTGRES_DB: loomtiq
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U loomtiq -d loomtiq"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: tree:0
+
+      - name: Require the Nx workspace
+        run: |
+          set -euo pipefail
+          missing=0
+          for f in nx.json pnpm-lock.yaml package.json .nvmrc; do
+            if [ ! -f "$f" ]; then
+              echo "::error::Missing ${f}. Add it to this branch."
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+          if ! grep -q '"packageManager"' package.json; then
+            echo "::error::package.json is missing packageManager. Pin pnpm there."
+            exit 1
+          fi
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Every production dependency must carry a licence allowed by tools/licenses/policy.json.
+      - name: Dependency licences
+        run: |
+          pnpm licenses:test
+          pnpm licenses:check
+
+      # The antd CLI launcher: the version pin and the Windows argument checks.
+      - name: antd launcher
+        run: pnpm antd:test
+
+      # Keyed per lockfile, PR branch and commit, falling back to the newest
+      # cache from this branch, then from any branch. workspace-data holds
+      # the metadata Nx needs to trust the restored cache.
+      - name: Restore Nx cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            .nx/cache
+            .nx/workspace-data
+          key: nx-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.head_ref }}-${{ github.sha }}
+          restore-keys: |
+            nx-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.head_ref }}-
+            nx-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+
+      # Tests run at most two projects at a time: more starves the UI tests on a 4-CPU runner.
+      # The grid performance budget is skipped here and runs alone in the next step. The scale
+      # also widens the rules sandbox's timing margins on shared runners.
+      - name: Lint, typecheck, test and build
+        env:
+          LMTQ_PERF_BUDGET_SCALE: '3'
+          LMTQ_SKIP_PERF_TESTS: '1'
+          NX_BASE: ${{ github.event.pull_request.base.sha }}
+          NX_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "${NX_BASE}" ] || [ -z "${NX_HEAD}" ]; then
+            echo "::error::Pull request base or head SHA is missing."
+            exit 1
+          fi
+          git cat-file -e "${NX_BASE}^{commit}"
+          git cat-file -e "${NX_HEAD}^{commit}"
+          pnpm exec nx affected -t lint typecheck build --base="${NX_BASE}" --head="${NX_HEAD}"
+          pnpm exec nx affected -t test --parallel=2 --base="${NX_BASE}" --head="${NX_HEAD}"
+
+      # Shared runners are slower than the reference machine the grid budgets are set for, so CI
+      # allows three times the budget and still blocks a large slowdown. It runs alone, so other
+      # tests do not skew the timing. The strict budget is held on the reference machine in the
+      # load test (ADR-0013).
+      - name: Grid performance budget
+        env:
+          LMTQ_PERF_BUDGET_SCALE: '3'
+        run: pnpm exec vitest run --config platform/schema/grid/vitest.config.ts grid-core -t performance --coverage.enabled=false
+
+      # Local defaults from compose.yaml / .env.example, not production secrets.
+      - name: Apply database migrations
+        env:
+          MIGRATION_DATABASE_URL: postgresql://loomtiq:loomtiq@127.0.0.1:5432/loomtiq
+          DATABASE_URL: postgresql://loomtiq_app:loomtiq_app@127.0.0.1:5432/loomtiq
+        run: pnpm db:migrate
+
+      - name: Check migrations are a no-op
+        env:
+          MIGRATION_DATABASE_URL: postgresql://loomtiq:loomtiq@127.0.0.1:5432/loomtiq
+          DATABASE_URL: postgresql://loomtiq_app:loomtiq_app@127.0.0.1:5432/loomtiq
+        run: pnpm db:migrate:check
+
+      - name: Check row-level security
+        env:
+          MIGRATION_DATABASE_URL: postgresql://loomtiq:loomtiq@127.0.0.1:5432/loomtiq
+        run: pnpm db:rls:check
+
+      # Same base and head as lint/typecheck/test/build. A project without
+      # this target is skipped, so an unrelated pull request runs nothing here.
+      - name: Database integration tests
+        env:
+          MIGRATION_DATABASE_URL: postgresql://loomtiq:loomtiq@127.0.0.1:5432/loomtiq
+          DATABASE_URL: postgresql://loomtiq_app:loomtiq_app@127.0.0.1:5432/loomtiq
+          NX_BASE: ${{ github.event.pull_request.base.sha }}
+          NX_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: pnpm exec nx affected -t integration-test --base="${NX_BASE}" --head="${NX_HEAD}"

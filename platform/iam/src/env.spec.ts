@@ -1,0 +1,125 @@
+import { EnvironmentSettingsError, loadEnv } from './env.js';
+
+const secret = 'local-only-iam-secret-change-me-now';
+
+const base = {
+  IAM_DATABASE_URL: 'postgresql://iam:iam@localhost:5432/iam',
+  BETTER_AUTH_SECRET: secret,
+  IAM_BASE_URL: 'http://localhost:3100',
+  IAM_WEB_CLIENT_ID: 'loomtiq-web',
+  IAM_DISPLAY_NAME: 'loomtiq',
+  IAM_WEB_REDIRECT_URIS: 'http://localhost:4200/auth/callback',
+  IAM_WEB_POST_LOGOUT_REDIRECT_URIS: 'http://localhost:4200/',
+  IAM_API_AUDIENCE: 'http://localhost:3000',
+  IAM_TRUSTED_ORIGINS: 'http://localhost:3100,http://localhost:4200',
+  IAM_SEED_LOGIN_ID: 'EMP-0001',
+  IAM_SEED_PASSWORD: 'local-dev-password',
+  IAM_SEED_ORG_SLUG: 'dev',
+};
+
+describe('loadEnv environment label', () => {
+  it('is null unless set, and is trimmed and kept short', () => {
+    expect(loadEnv(base).IAM_ENVIRONMENT_LABEL).toBeNull();
+    expect(loadEnv({ ...base, IAM_ENVIRONMENT_LABEL: '  ' }).IAM_ENVIRONMENT_LABEL).toBeNull();
+    expect(loadEnv({ ...base, IAM_ENVIRONMENT_LABEL: ' Staging ' }).IAM_ENVIRONMENT_LABEL).toBe(
+      'Staging',
+    );
+  });
+});
+
+describe('loadEnv', () => {
+  it('accepts a postgres url and fills defaults', () => {
+    const env = loadEnv(base);
+    expect(env.IAM_DATABASE_URL).toBe(base.IAM_DATABASE_URL);
+    expect(env.IAM_PORT).toBe(3100);
+    expect(env.NODE_ENV).toBe('development');
+    expect(env.IAM_WEB_CLIENT_ID).toBe('loomtiq-web');
+    expect(env.IAM_DISPLAY_NAME).toBe('loomtiq');
+    expect(env.IAM_WEB_REDIRECT_URIS).toEqual(['http://localhost:4200/auth/callback']);
+    expect(env.IAM_TRUSTED_ORIGINS).toEqual(['http://localhost:3100', 'http://localhost:4200']);
+    expect(env.seed).toEqual({
+      loginId: 'EMP-0001',
+      password: 'local-dev-password',
+      orgSlug: 'dev',
+      orgName: 'dev',
+      hosts: ['localhost', '127.0.0.1'],
+    });
+  });
+
+  it('stops when the web client id is missing', () => {
+    const { IAM_WEB_CLIENT_ID: _ignored, ...rest } = base;
+    expect(() => loadEnv(rest)).toThrow(EnvironmentSettingsError);
+    expect(() => loadEnv(rest)).toThrow(/IAM_WEB_CLIENT_ID/);
+  });
+
+  it('stops when the display name is missing', () => {
+    const { IAM_DISPLAY_NAME: _ignored, ...rest } = base;
+    expect(() => loadEnv(rest)).toThrow(EnvironmentSettingsError);
+    expect(() => loadEnv(rest)).toThrow(/IAM_DISPLAY_NAME/);
+  });
+
+  it('trusts no proxy by default and reads the number of hops when set', () => {
+    expect(loadEnv(base).IAM_TRUSTED_PROXY_HOPS).toBe(0);
+    expect(loadEnv({ ...base, IAM_TRUSTED_PROXY_HOPS: '1' }).IAM_TRUSTED_PROXY_HOPS).toBe(1);
+    expect(() => loadEnv({ ...base, IAM_TRUSTED_PROXY_HOPS: '-1' })).toThrow(
+      EnvironmentSettingsError,
+    );
+    expect(() => loadEnv({ ...base, IAM_TRUSTED_PROXY_HOPS: 'many' })).toThrow(
+      EnvironmentSettingsError,
+    );
+  });
+
+  it('refuses to start in production without an explicit proxy hop count, and accepts 0 set on purpose', () => {
+    const production = { ...base, NODE_ENV: 'production', IAM_BASE_URL: 'https://iam.example.com' };
+    expect(() => loadEnv(production)).toThrow(/IAM_TRUSTED_PROXY_HOPS: must be set in production/);
+    expect(() => loadEnv({ ...production, IAM_TRUSTED_PROXY_HOPS: '' })).toThrow(
+      EnvironmentSettingsError,
+    );
+    expect(loadEnv({ ...production, IAM_TRUSTED_PROXY_HOPS: '0' }).IAM_TRUSTED_PROXY_HOPS).toBe(0);
+    expect(loadEnv({ ...production, IAM_TRUSTED_PROXY_HOPS: '1' }).IAM_TRUSTED_PROXY_HOPS).toBe(1);
+  });
+
+  it('reads the seed hosts and refuses a login ID that is not an employee code', () => {
+    expect(
+      loadEnv({ ...base, IAM_SEED_HOSTS: 'a.example.com, b.example.com' }).seed?.hosts,
+    ).toEqual(['a.example.com', 'b.example.com']);
+    expect(() => loadEnv({ ...base, IAM_SEED_LOGIN_ID: 'dev@example.com' })).toThrow(
+      /IAM_SEED_LOGIN_ID/,
+    );
+  });
+
+  it('stops on a bad setting with a clear message', () => {
+    const source = { ...base, IAM_DATABASE_URL: 'not-a-url' };
+    expect(() => loadEnv(source)).toThrow(EnvironmentSettingsError);
+    expect(() => loadEnv(source)).toThrow(/Invalid environment settings/);
+    expect(() => loadEnv(source)).toThrow(/IAM_DATABASE_URL/);
+  });
+
+  it('stops when the database url is missing', () => {
+    const { IAM_DATABASE_URL: _ignored, ...rest } = base;
+    expect(() => loadEnv(rest)).toThrow(/IAM_DATABASE_URL/);
+  });
+
+  it('rejects a secret shorter than 32 characters', () => {
+    expect(() => loadEnv({ ...base, BETTER_AUTH_SECRET: 'too-short' })).toThrow(
+      /BETTER_AUTH_SECRET/,
+    );
+  });
+
+  it('requires the development seed', () => {
+    const { IAM_SEED_LOGIN_ID: _loginId, ...rest } = base;
+    expect(() => loadEnv({ ...rest, NODE_ENV: 'development' })).toThrow(/IAM_SEED_LOGIN_ID/);
+  });
+
+  it('does not require the seed outside development', () => {
+    const {
+      IAM_SEED_LOGIN_ID: _loginId,
+      IAM_SEED_PASSWORD: _password,
+      IAM_SEED_ORG_SLUG: _slug,
+      ...rest
+    } = base;
+    const env = loadEnv({ ...rest, NODE_ENV: 'production', IAM_TRUSTED_PROXY_HOPS: '0' });
+    expect(env.NODE_ENV).toBe('production');
+    expect(env.seed).toBeNull();
+  });
+});

@@ -1,0 +1,50 @@
+import { fileURLToPath } from 'node:url';
+import type { StorybookConfig } from '@storybook/react-vite';
+import { mergeConfig } from 'vite';
+
+function source(path: string): string {
+  return fileURLToPath(new URL(path, import.meta.url));
+}
+
+const config: StorybookConfig = {
+  stories: [
+    '../src/**/*.stories.tsx',
+    '../../../core/org/ui/*.stories.tsx',
+    '../../../core/access/ui/*.stories.tsx',
+  ],
+  addons: ['@storybook/addon-a11y'],
+  framework: '@storybook/react-vite',
+  async viteFinal(config) {
+    return mergeConfig(config, {
+      resolve: {
+        alias: [
+          { find: '@loomtiq/ui/form', replacement: source('../src/form/entry.ts') },
+          { find: '@loomtiq/ui/grid', replacement: source('../src/grid/index.ts') },
+          { find: '@loomtiq/ui/shell', replacement: source('../src/shell/entry.ts') },
+          {
+            find: '@loomtiq/ui/layout-screen',
+            replacement: source('../src/shell/layout/screen/entry.ts'),
+          },
+          {
+            find: '@loomtiq/contracts',
+            replacement: source('../../../core/contracts/src/index.ts'),
+          },
+          {
+            find: '@loomtiq/write/envelope',
+            replacement: source('../../../platform/write/src/envelope.ts'),
+          },
+          {
+            find: '@loomtiq/org/ui',
+            replacement: source('../../../core/org/ui/index.ts'),
+          },
+          {
+            find: '@loomtiq/access/ui',
+            replacement: source('../../../core/access/ui/index.ts'),
+          },
+        ],
+      },
+    });
+  },
+};
+
+export default config;

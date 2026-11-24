@@ -1,0 +1,234 @@
+import type { ComponentType } from 'react';
+import type { Crumb, MessageKey } from '@loomtiq/ui/shell';
+import type { MenuResponse, ScopeAssignment } from '../session/menu';
+
+export interface WebRoute {
+  path: string;
+  /** Browser path for the nav link. Defaults to `path`. */
+  href?: string;
+  permission: string;
+  /**
+   * A landing page over several screens: shown when the user may open any of these, in place of
+   * the `permission` check. `permission` still names a catalogue key, for the parity test.
+   */
+  anyOf?: readonly string[];
+  /** Menu place. Omit for a framed screen that has no link of its own. */
+  nav?: { group: string; link: string };
+  title: { moduleKey: MessageKey; screenKey: MessageKey };
+  /** Company and branch scope do not see this screen. The group stays if another link is allowed. */
+  corporateOnly?: boolean;
+  /** When set, other assignment levels do not see the nav link or the page. */
+  visibleAssignments?: readonly ScopeAssignment['level'][];
+  /** Crumb used when the route splat is `new`. */
+  createCrumbKey?: MessageKey;
+  /** Custom crumb for a record path; return null to stay on the screen crumb only. */
+  crumb?: (splat: string) => Crumb | null;
+  /** Parent route `path` when the URL does not nest under that parent's path. */
+  parent?: string;
+  /**
+   * The screen filters by the tab's financial year. In a closed year it opens
+   * view only, through `useScreenGrants`, and a year change remounts it. Masters leave it out.
+   */
+  yearFiltered?: boolean;
+  /** The page draws its own `PageFrame`, so the shell does not draw a second heading. */
+  ownsFrame?: boolean;
+  lazy: () => Promise<{ default: ComponentType }>;
+}
+
+export function routeHref(route: WebRoute): string {
+  return route.href ?? route.path;
+}
+
+export function assignmentAllows(
+  route: WebRoute,
+  level: ScopeAssignment['level'] | null | undefined,
+): boolean {
+  if (route.corporateOnly && level !== 'corporate') {
+    return false;
+  }
+  if (route.visibleAssignments && (!level || !route.visibleAssignments.includes(level))) {
+    return false;
+  }
+  return true;
+}
+
+export function allows(menu: MenuResponse | null, permission: string): boolean {
+  if (!menu) {
+    return false;
+  }
+  const [moduleName, screen, action] = permission.split('.');
+  if (!moduleName || !screen || !action) {
+    return false;
+  }
+  return menu.menus.some(
+    (grant) =>
+      grant.module === moduleName && grant.menu === screen && grant.actions.includes(action),
+  );
+}
+
+/**
+ * A screen is in the menu when the user holds any action on it, not only view. The route's
+ * permission names the screen; its action part is not checked here.
+ */
+export function allowsScreen(menu: MenuResponse | null, permission: string): boolean {
+  if (!menu) {
+    return false;
+  }
+  const [moduleName, screen] = permission.split('.');
+  if (!moduleName || !screen) {
+    return false;
+  }
+  return menu.menus.some(
+    (grant) => grant.module === moduleName && grant.menu === screen && grant.actions.length > 0,
+  );
+}
+
+/** The route may be opened: its own screen, or for a landing page any screen it gathers. */
+export function routeAllowed(menu: MenuResponse | null, route: WebRoute): boolean {
+  return route.anyOf
+    ? route.anyOf.some((permission) => allowsScreen(menu, permission))
+    : allowsScreen(menu, route.permission);
+}
+
+/** Eager registry. Page modules load only from `lazy`. */
+export const webRoutes: readonly WebRoute[] = [
+  {
+    path: 'master-data/organisation',
+    permission: 'master-data.organisation.view',
+    corporateOnly: true,
+    nav: { group: 'master-data', link: 'organisation' },
+    title: {
+      moduleKey: 'nav.masterData',
+      screenKey: 'nav.masterData.organisation',
+    },
+    lazy: () => import('./master-data/organisation-page'),
+  },
+  {
+    path: 'master-data/organisation/companies/*',
+    href: 'master-data/organisation/companies',
+    permission: 'master-data.company.view',
+    visibleAssignments: ['corporate', 'company'],
+    createCrumbKey: 'company.new',
+    nav: { group: 'master-data', link: 'companies' },
+    title: {
+      moduleKey: 'nav.masterData',
+      screenKey: 'company.title',
+    },
+    lazy: () => import('./master-data/company-page'),
+  },
+  {
+    path: 'master-data/organisation/branches/*',
+    href: 'master-data/organisation/branches',
+    permission: 'master-data.branch.view',
+    createCrumbKey: 'branch.new',
+    nav: { group: 'master-data', link: 'branches' },
+    title: {
+      moduleKey: 'nav.masterData',
+      screenKey: 'branch.title',
+    },
+    lazy: () => import('./master-data/branch-page'),
+  },
+  {
+    path: 'workforce/employees/*',
+    href: 'workforce/employees',
+    permission: 'workforce.employee.view',
+    nav: { group: 'workforce', link: 'employees' },
+    title: {
+      moduleKey: 'nav.workforce',
+      screenKey: 'nav.workforce.employees',
+    },
+    lazy: () => import('./workforce/employee-page'),
+  },
+  {
+    path: 'administration/overview',
+    permission: 'access.users.view',
+    anyOf: ['access.users.view', 'access.roles.view', 'access.policy.view', 'access.plan.view'],
+    corporateOnly: true,
+    nav: { group: 'administration', link: 'overview' },
+    title: {
+      moduleKey: 'nav.administration',
+      screenKey: 'nav.administration.overview',
+    },
+    lazy: () => import('./access/overview-page'),
+  },
+  {
+    path: 'administration/users',
+    permission: 'access.users.view',
+    corporateOnly: true,
+    nav: { group: 'administration', link: 'users' },
+    title: {
+      moduleKey: 'nav.administration',
+      screenKey: 'nav.administration.users',
+    },
+    lazy: () => import('./access/users-page'),
+  },
+  {
+    path: 'administration/roles',
+    permission: 'access.roles.view',
+    corporateOnly: true,
+    nav: { group: 'administration', link: 'roles' },
+    title: {
+      moduleKey: 'nav.administration',
+      screenKey: 'nav.administration.roles',
+    },
+    lazy: () => import('./access/roles-page'),
+  },
+  {
+    path: 'administration/security',
+    permission: 'access.policy.view',
+    corporateOnly: true,
+    nav: { group: 'administration', link: 'security' },
+    title: {
+      moduleKey: 'nav.administration',
+      screenKey: 'nav.administration.security',
+    },
+    lazy: () => import('./access/policy-page'),
+  },
+  {
+    path: 'administration/organisation/hierarchy',
+    permission: 'master-data.org-unit.view',
+    corporateOnly: true,
+    nav: { group: 'administration', link: 'org-hierarchy' },
+    title: {
+      moduleKey: 'nav.administration',
+      screenKey: 'nav.administration.hierarchy',
+    },
+    lazy: () => import('./master-data/hierarchy-page'),
+  },
+  {
+    path: 'administration/organisation/cost-centres',
+    permission: 'master-data.cost-centre.view',
+    corporateOnly: true,
+    nav: { group: 'administration', link: 'cost-centres' },
+    title: {
+      moduleKey: 'nav.administration',
+      screenKey: 'nav.administration.costCentres',
+    },
+    lazy: () => import('./master-data/cost-centre-page'),
+  },
+  {
+    path: 'administration/plan',
+    permission: 'access.plan.view',
+    corporateOnly: true,
+    nav: { group: 'administration', link: 'plan' },
+    title: {
+      moduleKey: 'nav.administration',
+      screenKey: 'nav.administration.plan',
+    },
+    lazy: () => import('./access/plan-page'),
+  },
+  {
+    // The person's own tickets and one ticket (`/helpdesk/tickets/<id>`). Reached from the footer
+    // Helpdesk menu, not the rail. Not under `/support`, which the dev server sends to the API.
+    path: 'helpdesk/tickets/*',
+    href: 'helpdesk/tickets',
+    permission: 'support.tickets.view',
+    nav: { group: 'support', link: 'my-tickets' },
+    title: {
+      moduleKey: 'support.helpdesk',
+      screenKey: 'support.view.mine',
+    },
+    ownsFrame: true,
+    lazy: () => import('./access/my-tickets-page'),
+  },
+];

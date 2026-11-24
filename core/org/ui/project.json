@@ -1,0 +1,8 @@
+{
+  "name": "core-org-ui",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "core/org/ui",
+  "tags": ["tier:core", "module:org", "type:ui", "runtime:web"],
+  "targets": {}
+}

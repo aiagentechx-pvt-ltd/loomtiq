@@ -1,0 +1,53 @@
+{
+  "name": "core-access",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "core/access",
+  "tags": [
+    "tier:core", "module:access",
+    "type:domain",
+    "type:application",
+    "type:infra",
+    "type:api",
+    "runtime:server"
+  ],
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "dependsOn": [
+        {
+          "projects": [
+            "platform-db",
+            "platform-tenancy",
+            "platform-auth",
+            "platform-audit",
+            "platform-write",
+            "platform-entitlements",
+            "core-contracts",
+            "core-workforce"
+          ],
+          "target": "build"
+        }
+      ],
+      "cache": true,
+      "options": {
+        "cwd": "core/access"
+      },
+      "outputs": ["{projectRoot}/dist"]
+    },
+    "db:generate": {
+      "command": "drizzle-kit generate --config drizzle.config.ts",
+      "cache": false,
+      "options": {
+        "cwd": "core/access/infra"
+      }
+    },
+    "integration-test": {
+      "command": "vitest run --config vitest.integration.config.ts",
+      "cache": false,
+      "options": {
+        "cwd": "core/access"
+      }
+    }
+  }
+}

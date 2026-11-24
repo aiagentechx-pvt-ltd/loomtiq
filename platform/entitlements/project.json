@@ -1,0 +1,59 @@
+{
+  "name": "platform-entitlements",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "platform/entitlements/src",
+  "tags": [
+    "tier:platform", "product:platform",
+    "module:entitlements",
+    "type:domain",
+    "type:application",
+    "type:infra",
+    "runtime:server"
+  ],
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "dependsOn": [
+        {
+          "projects": [
+            "platform-db",
+            "platform-tenancy",
+            "platform-auth",
+            "platform-audit",
+            "platform-write"
+          ],
+          "target": "build"
+        }
+      ],
+      "cache": true,
+      "options": {
+        "cwd": "platform/entitlements"
+      },
+      "outputs": ["{projectRoot}/dist"]
+    },
+    "db:generate": {
+      "command": "drizzle-kit generate --config drizzle.config.ts",
+      "cache": false,
+      "options": {
+        "cwd": "platform/entitlements/infra"
+      }
+    },
+    "apply-entitlement": {
+      "command": "node -r ./register-paths.cjs dist/src/cli.js",
+      "dependsOn": ["build"],
+      "cache": false,
+      "options": {
+        "cwd": "platform/entitlements"
+      }
+    },
+    "integration-test": {
+      "command": "vitest run --config vitest.integration.config.ts",
+      "dependsOn": ["build"],
+      "cache": false,
+      "options": {
+        "cwd": "platform/entitlements"
+      }
+    }
+  }
+}

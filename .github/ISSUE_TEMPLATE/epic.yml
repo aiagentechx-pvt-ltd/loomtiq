@@ -1,0 +1,64 @@
+name: Epic
+description: A business capability from the requirements, delivered as several user stories
+title: "[Epic]: "
+labels: ["epic"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        An epic is one capability from the requirements. Add its user stories as **sub-issues** of this epic, and break each story into tasks the same way.
+        Write stories in full only for the current release. Later epics stay at this level until the last month of the release before.
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Outcome
+      description: What a user can do when this epic is done, and why it matters to the business.
+      placeholder: Storekeepers can create and maintain stores per branch, so stock can be received into the right location.
+    validations:
+      required: true
+  - type: input
+    id: requirements
+    attributes:
+      label: Requirements
+      description: The document and section in `design/` of every requirement the epic covers.
+      placeholder: requirements-baseline.md §1, inventory-product-scope.md §4
+    validations:
+      required: true
+  - type: input
+    id: plan
+    attributes:
+      label: Plan tasks
+      description: The tasks under `design/tasks/` this epic delivers.
+      placeholder: INV-T01, INV-T02
+  - type: dropdown
+    id: release
+    attributes:
+      label: Release
+      options:
+        - Phase 1 Foundation
+        - Phase 2 Inventory depth
+        - Phase 3 Floor and field
+        - Phase 4 Finance depth
+    validations:
+      required: true
+  - type: input
+    id: milestone
+    attributes:
+      label: Milestone
+      placeholder: M1 platform and inventory slice
+  - type: textarea
+    id: scope
+    attributes:
+      label: In scope and out of scope
+      placeholder: |
+        In scope:
+        - ...
+        Out of scope (and where it goes instead):
+        - ...
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Dependencies, risks and open questions
+      description: Other epics this waits on, open questions from the technical plan (Q numbers), and risks.

@@ -1,0 +1,1 @@
+ALTER TABLE "iam"."session" ADD COLUMN "keep_signed_in" boolean DEFAULT false NOT NULL;

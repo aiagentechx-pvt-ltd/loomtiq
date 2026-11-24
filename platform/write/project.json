@@ -1,0 +1,22 @@
+{
+  "name": "platform-write",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "platform/write/src",
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "dependsOn": [
+        {
+          "projects": ["platform-db", "platform-tenancy", "platform-auth", "platform-audit"],
+          "target": "build"
+        }
+      ],
+      "cache": true,
+      "options": {
+        "cwd": "platform/write"
+      },
+      "outputs": ["{projectRoot}/dist"]
+    }
+  }
+}

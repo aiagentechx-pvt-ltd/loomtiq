@@ -1,0 +1,3 @@
+export const FINANCE_CORE_DEPS = Symbol('FINANCE_CORE_DEPS');
+export const FINANCE_CORE_POOL = Symbol('FINANCE_CORE_POOL');
+export const FINANCE_CORE_OWNS_POOL = Symbol('FINANCE_CORE_OWNS_POOL');

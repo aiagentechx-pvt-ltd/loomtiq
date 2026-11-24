@@ -1,0 +1,23 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src",
+    "module": "commonjs",
+    "noEmit": false,
+    "declaration": true,
+    "paths": {
+      "@loomtiq/decimal": [
+        "platform/decimal/dist/index.d.ts"
+      ]
+    }
+  },
+  "include": [
+    "src/**/*.ts"
+  ],
+  "exclude": [
+    "**/*.spec.ts",
+    "tests/**/*.ts",
+    "dist"
+  ]
+}

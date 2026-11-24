@@ -1,0 +1,53 @@
+{
+  "cases": [
+    {
+      "name": "small purchase order goes to the branch manager",
+      "input": { "documentType": "purchase-order", "branchCode": "MAIN", "amount": "9999.9900" },
+      "expect": { "approverRole": "branch-manager", "levels": "1", "amount": "9999.9900" }
+    },
+    {
+      "name": "purchase order on the first threshold needs the company manager",
+      "input": { "documentType": "purchase-order", "branchCode": "NORTH", "amount": "10000.0000" },
+      "expect": { "approverRole": "company-manager", "levels": "2", "amount": "10000.0000" }
+    },
+    {
+      "name": "large purchase order needs a director",
+      "input": { "documentType": "purchase-order", "branchCode": "MAIN", "amount": "100000.0000" },
+      "expect": { "approverRole": "director", "levels": "3", "amount": "100000.0000" }
+    },
+    {
+      "name": "a non-float-safe amount comes back character for character",
+      "input": {
+        "documentType": "purchase-order",
+        "branchCode": "MAIN",
+        "amount": "9007199254740.9934"
+      },
+      "expect": { "approverRole": "director", "levels": "3", "amount": "9007199254740.9934" }
+    },
+    {
+      "name": "small expense claim goes to the branch manager",
+      "input": { "documentType": "expense-claim", "branchCode": "MAIN", "amount": "0.1000" },
+      "expect": { "approverRole": "branch-manager", "levels": "1", "amount": "0.1000" }
+    },
+    {
+      "name": "expense claim from the threshold needs the company manager",
+      "input": { "documentType": "expense-claim", "branchCode": "MAIN", "amount": "1000.0000" },
+      "expect": { "approverRole": "company-manager", "levels": "2", "amount": "1000.0000" }
+    },
+    {
+      "name": "stock transfer at the main branch goes to the warehouse supervisor",
+      "input": { "documentType": "stock-transfer", "branchCode": "MAIN", "amount": "500.0000" },
+      "expect": { "approverRole": "warehouse-supervisor", "levels": "1", "amount": "500.0000" }
+    },
+    {
+      "name": "stock transfer at another branch goes to the branch manager",
+      "input": { "documentType": "stock-transfer", "branchCode": "NORTH", "amount": "500.0000" },
+      "expect": { "approverRole": "branch-manager", "levels": "1", "amount": "500.0000" }
+    },
+    {
+      "name": "unknown document type falls back to review",
+      "input": { "documentType": "credit-note", "branchCode": "MAIN", "amount": "50.0000" },
+      "expect": { "approverRole": "review", "levels": "0", "amount": "50.0000" }
+    }
+  ]
+}

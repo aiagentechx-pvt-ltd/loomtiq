@@ -1,0 +1,21 @@
+# gitleaks configuration for .github/workflows/secret-scan.yml.
+# It uses gitleaks' default rules unchanged.
+#
+# When a finding is a real secret: revoke or rotate it first, then remove it from the branch.
+# Deleting the line is not enough once it has been pushed.
+#
+# When a finding is not a secret (for example a local development default in .env.example
+# or a fixed value in a test), allow it by its exact file path and exact value, with a reason.
+# Never allow a whole rule, a whole folder, or a pattern that could match a real secret.
+# Changes to this file need review by the Office of the CTO.
+
+[extend]
+useDefault = true
+
+# Example of an allowed value. Copy it, fill in the path and the value, and say why.
+#
+# [[allowlists]]
+# description = "Local development database password from .env.example, not used anywhere else"
+# condition = "AND"
+# paths = ['''^\.env\.example$''']
+# regexes = ['''loomtiq_app''']

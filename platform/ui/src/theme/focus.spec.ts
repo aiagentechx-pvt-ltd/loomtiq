@@ -1,0 +1,51 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { extraCssVariables } from './extra';
+
+const focusCss = readFileSync(join(__dirname, 'focus.css'), 'utf8');
+const shellCss = readFileSync(join(__dirname, '../shell/shell.css'), 'utf8');
+
+function variablesIn(css: string): string[] {
+  return [...css.matchAll(/var\((--[a-z0-9-]+)/g)].map((match) => match[1] ?? '');
+}
+
+describe('kit stylesheets', () => {
+  it('read only variables the provider sets', () => {
+    const used = [...variablesIn(focusCss), ...variablesIn(shellCss)];
+    expect(used.length).toBeGreaterThan(0);
+    for (const scheme of ['light', 'dark'] as const) {
+      const defined = Object.keys(extraCssVariables(scheme, 'compact'));
+      for (const name of used) {
+        expect(defined, name).toContain(name);
+      }
+    }
+  });
+
+  it('draws an invalid field and a changed-field label in the scheme colours', () => {
+    expect(focusCss).toMatch(
+      /\.lq-field-invalid \.ant-input \{\s*border: 2px solid var\(--lq-negative\);/,
+    );
+    expect(focusCss).toMatch(
+      /\.lq-changed-label \{[^}]*color: var\(--lq-color-changed-border\);/,
+    );
+  });
+
+  it('rings a field with a prefix or suffix once, round the whole field', () => {
+    expect(focusCss).toMatch(
+      /\.lq-root \.ant-input-affix-wrapper:has\(> input:focus-visible\) \{\s*outline: 2px solid var\(--lq-color-focus-ring\);/,
+    );
+    expect(focusCss).toMatch(
+      /\.lq-root \.ant-input-affix-wrapper > input:focus-visible \{\s*outline: none;/,
+    );
+  });
+
+  it('draws the sign-out submit button as a menu item, ringed on its row', () => {
+    expect(shellCss).toMatch(
+      /\.lq-menu-submit \{[^}]*background: none;[^}]*border: 0;[^}]*font: inherit;[^}]*color: inherit;/,
+    );
+    expect(shellCss).toMatch(
+      /\.lq-root \.ant-dropdown-menu-item:has\(\.lq-menu-submit:focus-visible\) \{\s*outline: 2px solid var\(--lq-color-focus-ring\);/,
+    );
+  });
+});

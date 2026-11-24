@@ -1,0 +1,23 @@
+node_modules
+dist
+coverage
+.nx/cache
+.nx/workspace-data
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+tmp
+.data
+*.log
+storybook-static
+
+# Test runners
+test-results
+playwright-report
+blob-report
+.stryker-tmp
+reports/mutation
+
+# Office lock files
+~$*

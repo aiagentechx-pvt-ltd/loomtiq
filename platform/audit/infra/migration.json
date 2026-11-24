@@ -1,0 +1,5 @@
+{
+  "module": "audit",
+  "schema": "audit",
+  "appendOnlyTables": ["audit_entry"]
+}

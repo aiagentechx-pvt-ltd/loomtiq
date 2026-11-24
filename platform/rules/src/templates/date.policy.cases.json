@@ -1,0 +1,49 @@
+{
+  "cases": [
+    {
+      "name": "orders may carry a future date and need no approval to backdate",
+      "input": { "transactionType": "purchase-order" },
+      "expect": {
+        "futureDateAllowed": true,
+        "backdatingAllowed": true,
+        "backdateNeedsApproval": false
+      }
+    },
+    {
+      "name": "invoices cannot be future dated and backdating needs approval",
+      "input": { "transactionType": "sales-invoice" },
+      "expect": {
+        "futureDateAllowed": false,
+        "backdatingAllowed": true,
+        "backdateNeedsApproval": true
+      }
+    },
+    {
+      "name": "stock movements may be backdated without approval",
+      "input": { "transactionType": "stock-transfer" },
+      "expect": {
+        "futureDateAllowed": false,
+        "backdatingAllowed": true,
+        "backdateNeedsApproval": false
+      }
+    },
+    {
+      "name": "journal vouchers cannot be backdated by the table",
+      "input": { "transactionType": "journal-voucher" },
+      "expect": {
+        "futureDateAllowed": false,
+        "backdatingAllowed": false,
+        "backdateNeedsApproval": true
+      }
+    },
+    {
+      "name": "unknown transaction type is the cautious fallback",
+      "input": { "transactionType": "credit-note" },
+      "expect": {
+        "futureDateAllowed": false,
+        "backdatingAllowed": true,
+        "backdateNeedsApproval": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1793035208896,
+      "tag": "0000_schema_comment",
+      "breakpoints": true
+    }
+  ]

@@ -1,0 +1,1 @@
+CREATE INDEX "audit_entry_occurred" ON "audit"."audit_entry" USING btree ("tenant_id","occurred_at" desc,"id" desc);

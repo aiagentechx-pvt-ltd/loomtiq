@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "x-loomtiq": { "version": 1 },
+  "title": "Settings",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name"],
+  "properties": {
+    "name": { "type": "string", "title": "Name", "minLength": 1 },
+    "notify": { "type": "boolean", "title": "Notify", "default": false },
+    "theme": { "type": "string", "title": "Theme", "enum": ["light", "dark"], "default": "light" },
+    "locked": { "type": "string", "title": "Locked", "readOnly": true, "default": "system" }
+  }
+}

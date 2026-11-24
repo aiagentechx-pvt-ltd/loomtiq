@@ -1,0 +1,528 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
+import { vi } from 'vitest';
+import { UiKitProvider } from '@loomtiq/ui/shell';
+import { UserScreen, type UserAdminApi } from '@loomtiq/access/ui';
+import type { RoleData, UserData } from '@loomtiq/contracts';
+import { allows, allowsScreen } from '../registry';
+import type { MenuResponse } from '../../session/menu';
+
+vi.mock('../../../../../../../platform/ui/src/grid/data-grid', () => ({
+  DataGrid: ({
+    rows,
+    onSelectedChange,
+  }: {
+    rows?: Array<{
+      id: string;
+      displayName?: string;
+      email?: string;
+      code?: string;
+      name?: string;
+    }>;
+    onSelectedChange?: (selected: unknown[]) => void;
+  }) => (
+    <div>
+      {(rows ?? []).map((row) => (
+        <div key={row.id}>
+          <span>{row.displayName ?? row.name}</span>
+          <span>{row.email ?? row.code}</span>
+        </div>
+      ))}
+      <button type="button" onClick={() => onSelectedChange?.(rows ?? [])}>
+        Select rows
+      </button>
+    </div>
+  ),
+}));
+
+const LOCK_OUT = 'The tenant must keep an active user who can keep managing users.';
+const ROLE_ID = '11111111-1111-4111-8111-111111111111';
+const OTHER_ROLE_ID = '33333333-3333-4333-8333-333333333333';
+const USER_ID = '22222222-2222-4222-8222-222222222222';
+const INACTIVE_USER_ID = '44444444-4444-4444-8444-444444444444';
+
+const ISSUED = { temporaryPassword: 'ABCD-EFGH-JKLM', expiresAt: '2026-11-22T10:00:00.000Z' };
+
+const viewUsers = [{ module: 'access', menu: 'users', actions: ['view'] }];
+const manageUsers = [{ module: 'access', menu: 'users', actions: ['view', 'save', 'edit'] }];
+
+function role(id: string, name: string): RoleData {
+  return {
+    id,
+    code: name.toLowerCase().replace(/\s+/g, '-'),
+    name,
+    active: true,
+    version: 1,
+    updatedAt: '2026-10-26T03:44:00.000Z',
+    permissionKeys: ['access.users.view'],
+  };
+}
+
+function user(id: string, name: string, active = true): UserData {
+  return {
+    id,
+    employeeCode: `EMP-${id.slice(0, 4)}`,
+    email: `${id.slice(0, 8)}@example.com`,
+    displayName: name,
+    active,
+    version: 2,
+    updatedAt: '2026-10-26T03:44:00.000Z',
+    userClass: 'CO',
+    defaultBranchId: null,
+    accessState: active ? 'active' : 'inactive',
+    lastSignInAt: null,
+    employee: null,
+    assignments: [
+      {
+        id: `assignment-${id}`,
+        level: 'corporate',
+        roleId: ROLE_ID,
+        roleCode: 'planner',
+        roleName: 'Planner',
+        branchId: null,
+        companyId: null,
+        unitId: null,
+        unitLevel: null,
+        unitCode: null,
+        unitName: null,
+      },
+    ],
+  };
+}
+
+function page<T>(rows: T[], counts?: { activeCount: number; inactiveCount: number }) {
+  return {
+    ok: true as const,
+    data: {
+      rows,
+      total: rows.length,
+      activeCount: counts?.activeCount ?? rows.length,
+      inactiveCount: counts?.inactiveCount ?? 0,
+    },
+  };
+}
+
+const RIVERSIDE = '55555555-5555-4555-8555-555555555551';
+const OAKDALE = '55555555-5555-4555-8555-555555555552';
+const NORTH = '66666666-6666-4666-8666-666666666661';
+const METALS = '66666666-6666-4666-8666-666666666662';
+
+const PLACES = [
+  { id: RIVERSIDE, code: 'RIV', name: 'Riverside plant', companyId: NORTH, companyName: 'Northwind' },
+  { id: OAKDALE, code: 'OAK', name: 'Oakdale mill', companyId: NORTH, companyName: 'Northwind' },
+  {
+    id: '55555555-5555-4555-8555-555555555553',
+    code: 'LKS',
+    name: 'Lakeside plant',
+    companyId: METALS,
+    companyName: 'Metals',
+  },
+];
+
+function userApi(options?: {
+  onDeactivate?: UserAdminApi['deactivateUser'];
+  onUpdate?: UserAdminApi['updateUser'];
+  onCreate?: UserAdminApi['createUser'];
+  places?: UserAdminApi['listPlaces'];
+  /** The open user's one assignment, in place of the corporate one. */
+  assignment?: Partial<UserData['assignments'][number]>;
+}): UserAdminApi {
+  const base = user(USER_ID, 'Demo Admin');
+  const first = base.assignments[0];
+  const ada =
+    options?.assignment && first
+      ? { ...base, assignments: [{ ...first, ...options.assignment }] }
+      : base;
+  const grace = user(INACTIVE_USER_ID, 'Demo Reviewer', false);
+  const active = [ada];
+  const inactive = [grace];
+  const roles = [role(ROLE_ID, 'Planner'), role(OTHER_ROLE_ID, 'Auditor')];
+  return {
+    listUsers: vi.fn(async (query) =>
+      page(query.status === 'active' ? active : inactive, {
+        activeCount: active.length,
+        inactiveCount: inactive.length,
+      }),
+    ),
+    getUser: vi.fn(async (id) => {
+      const found = [...active, ...inactive].find((row) => row.id === id);
+      return found
+        ? { ok: true as const, data: found }
+        : { ok: false as const, failure: { code: 'WRITE-002', message: 'Not found.' } };
+    }),
+    listRoles: vi.fn(async () => page(roles)),
+    listPlaces: options?.places ?? vi.fn(async () => ({ ok: true as const, data: PLACES })),
+    createUser:
+      options?.onCreate ??
+      vi.fn(async () => ({ ok: true as const, data: { user: ada, issued: ISSUED } })),
+    resetPassword: vi.fn(async () => ({ ok: true as const, data: ISSUED })),
+    updateUser: options?.onUpdate ?? vi.fn(async () => ({ ok: true as const, data: ada })),
+    deactivateUser:
+      options?.onDeactivate ??
+      vi.fn(async () => ({ ok: true as const, data: { ...ada, active: false } })),
+    reactivateUser: vi.fn(async () => ({ ok: true as const, data: { ...grace, active: true } })),
+  };
+}
+
+function renderUsers(api: UserAdminApi, grants: typeof manageUsers, edit: string | null = null) {
+  function Harness() {
+    const [current, setCurrent] = useState(edit);
+    return (
+      <UiKitProvider timeZone="Asia/Kolkata">
+        <UserScreen api={api} grants={grants} edit={current} onEdit={setCurrent} />
+      </UiKitProvider>
+    );
+  }
+  return render(<Harness />);
+}
+
+function menu(grants: MenuResponse['menus']): MenuResponse {
+  return {
+    user: { id: 'user-1', loginId: 'EMP-0001', tenantId: 'tenant-1' },
+    activeBranchId: null,
+    assignment: { level: 'corporate' },
+    branches: [],
+    menus: grants,
+    accessExpiresAt: null,
+  };
+}
+
+async function chooseRole(name: string) {
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Role' }));
+  fireEvent.click(await screen.findByTitle(name));
+}
+
+async function confirmSelection(action: 'Deactivate' | 'Reactivate') {
+  fireEvent.click(screen.getByRole('button', { name: 'Select rows' }));
+  const bulk = await waitFor(() => {
+    const label = screen.getByText(/^\d+ selected$/);
+    const bar = label.closest('.lq-bulk-bar');
+    if (!bar) {
+      throw new Error('bulk bar not ready');
+    }
+    return bar as HTMLElement;
+  });
+  fireEvent.click(within(bulk).getByRole('button', { name: action }));
+  // Title names the action so a closed modal from the other action is not mistaken for this one.
+  const title =
+    action === 'Deactivate'
+      ? await screen.findByText(/^Deactivate user /)
+      : await screen.findByText(/^Reactivate user /);
+  const dialog = title.closest('[role="dialog"]');
+  if (!(dialog instanceof HTMLElement)) {
+    throw new Error(`${action} dialog not found`);
+  }
+  const confirmBtn = within(dialog).getAllByText(action).at(-1);
+  if (!confirmBtn) {
+    throw new Error(`${action} control not found in dialog`);
+  }
+  fireEvent.click(confirmBtn);
+}
+
+describe('user admin screen', () => {
+  it('lists users and sends the debounced search', async () => {
+    const api = userApi();
+    renderUsers(api, manageUsers);
+    expect(await screen.findByText('Demo Admin')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), { target: { value: 'ada' } });
+    await waitFor(() => {
+      expect(api.listUsers).toHaveBeenCalledWith(
+        expect.objectContaining({
+          search: 'ada',
+          page: 1,
+          status: 'active',
+          sortField: 'name',
+          sortDirection: 'asc',
+        }),
+      );
+    });
+  });
+
+  async function fillIdentityCheck() {
+    fireEvent.change(screen.getByRole('textbox', { name: /Checked by/ }), {
+      target: { value: 'Desk Dev' },
+    });
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'How identity was checked' }));
+    fireEvent.click(await screen.findByTitle('ID card seen'));
+  }
+
+  it('creates a user with a role assignment and an identity check, with no password to type', async () => {
+    const api = userApi();
+    renderUsers(api, manageUsers);
+    fireEvent.click(await screen.findByRole('button', { name: 'New user' }));
+    fireEvent.change(screen.getByRole('textbox', { name: /Employee code/ }), {
+      target: { value: 'EMP-0042' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: /Email/ }), {
+      target: { value: 'new.user@example.com' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: /Name/ }), {
+      target: { value: 'New User' },
+    });
+    expect(screen.queryByLabelText(/Password/)).toBeNull();
+    await fillIdentityCheck();
+    await chooseRole('Planner');
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await waitFor(() => {
+      expect(api.createUser).toHaveBeenCalledWith(
+        expect.objectContaining({
+          employeeCode: 'EMP-0042',
+          email: 'new.user@example.com',
+          displayName: 'New User',
+          identityCheck: expect.objectContaining({ checkedBy: 'Desk Dev', method: 'id-card-seen' }),
+          assignments: [
+            expect.objectContaining({
+              level: 'corporate',
+              roleId: ROLE_ID,
+              branchId: null,
+              companyId: null,
+            }),
+          ],
+        }),
+      );
+    });
+    expect(api.createUser).not.toHaveBeenCalledWith(
+      expect.objectContaining({ password: expect.anything() }),
+    );
+  });
+
+  it('shows the temporary password once, with a copy button and a warning', async () => {
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const api = userApi();
+    renderUsers(api, manageUsers);
+    fireEvent.click(await screen.findByRole('button', { name: 'New user' }));
+    fireEvent.change(screen.getByRole('textbox', { name: /Employee code/ }), {
+      target: { value: 'EMP-0042' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: /Name/ }), {
+      target: { value: 'New User' },
+    });
+    await fillIdentityCheck();
+    await chooseRole('Planner');
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    expect(await screen.findByText('ABCD-EFGH-JKLM')).toBeInTheDocument();
+    expect(screen.getByText('Copy it now. It will not be shown again.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy password' }));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith('ABCD-EFGH-JKLM');
+    });
+    expect(await screen.findByText('Copied')).toBeInTheDocument();
+    // The drawer has a header close and a footer close; either one clears the password.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1) as HTMLElement);
+    await waitFor(() => {
+      expect(screen.queryByText('ABCD-EFGH-JKLM')).toBeNull();
+    });
+  });
+
+  it('does not create a user without an identity check', async () => {
+    const api = userApi();
+    renderUsers(api, manageUsers);
+    fireEvent.click(await screen.findByRole('button', { name: 'New user' }));
+    fireEvent.change(screen.getByRole('textbox', { name: /Employee code/ }), {
+      target: { value: 'EMP-0042' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: /Name/ }), {
+      target: { value: 'New User' },
+    });
+    await chooseRole('Planner');
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+    });
+    expect(api.createUser).not.toHaveBeenCalled();
+  });
+
+  it('resets a password with an identity check and shows the new password once', async () => {
+    const api = userApi();
+    renderUsers(api, manageUsers, USER_ID);
+    await screen.findByRole('textbox', { name: 'Name' });
+    await fillIdentityCheck();
+    fireEvent.click(screen.getByRole('button', { name: 'Issue temporary password' }));
+    await waitFor(() => {
+      expect(api.resetPassword).toHaveBeenCalledWith(USER_ID, {
+        identityCheck: expect.objectContaining({ checkedBy: 'Desk Dev', method: 'id-card-seen' }),
+      });
+    });
+    expect(await screen.findByText('ABCD-EFGH-JKLM')).toBeInTheDocument();
+  });
+
+  it('saves an edited user and a changed role assignment', async () => {
+    const api = userApi();
+    renderUsers(api, manageUsers, USER_ID);
+    const name = await screen.findByRole('textbox', { name: 'Name' });
+    expect(name).toHaveValue('Demo Admin');
+    await chooseRole('Auditor');
+    fireEvent.change(name, { target: { value: 'Demo Editor' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(api.updateUser).toHaveBeenCalledWith(
+        USER_ID,
+        expect.objectContaining({
+          email: '22222222@example.com',
+          displayName: 'Demo Editor',
+          version: 2,
+          assignments: [expect.objectContaining({ roleId: OTHER_ROLE_ID, level: 'corporate' })],
+        }),
+      );
+    });
+  });
+
+  it('picks a branch by name and saves its id', async () => {
+    const api = userApi();
+    renderUsers(api, manageUsers, USER_ID);
+    await screen.findByRole('textbox', { name: 'Name' });
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Scope 1' }));
+    fireEvent.click(await screen.findByTitle('Branch'));
+    fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Branch 1' }));
+    fireEvent.click(await screen.findByTitle('Riverside plant · RIV'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(api.updateUser).toHaveBeenCalledWith(
+        USER_ID,
+        expect.objectContaining({
+          assignments: [
+            expect.objectContaining({ level: 'branch', branchId: RIVERSIDE, companyId: null }),
+          ],
+        }),
+      );
+    });
+  });
+
+  it('offers each company once, by name', async () => {
+    renderUsers(userApi(), manageUsers, USER_ID);
+    await screen.findByRole('textbox', { name: 'Name' });
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Scope 1' }));
+    fireEvent.click(await screen.findByTitle('Company'));
+    fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Company 1' }));
+    expect(await screen.findAllByTitle('Northwind')).toHaveLength(1);
+    expect(screen.getAllByTitle('Metals')).toHaveLength(1);
+  });
+
+  it('shows a saved branch the list does not hold by its id', async () => {
+    const old = '77777777-7777-4777-8777-777777777777';
+    renderUsers(userApi({ assignment: { level: 'branch', branchId: old } }), manageUsers, USER_ID);
+    expect(await screen.findByRole('combobox', { name: 'Branch 1' })).toBeInTheDocument();
+    expect(screen.getByTitle(old)).toBeInTheDocument();
+  });
+
+  it('takes a typed branch id when the branches do not load', async () => {
+    renderUsers(
+      userApi({
+        places: vi.fn(async () => ({
+          ok: false as const,
+          failure: { code: 'AUTH-005', message: 'No access.' },
+        })),
+        assignment: { level: 'branch', branchId: RIVERSIDE },
+      }),
+      manageUsers,
+      USER_ID,
+    );
+    expect(await screen.findByRole('textbox', { name: 'Branch 1' })).toHaveValue(RIVERSIDE);
+  });
+
+  it('deactivates and reactivates a user', async () => {
+    const api = userApi();
+    renderUsers(api, manageUsers);
+    expect(await screen.findByText('Demo Admin')).toBeInTheDocument();
+    await confirmSelection('Deactivate');
+    await waitFor(() => {
+      expect(api.deactivateUser).toHaveBeenCalledWith(USER_ID, { version: 2 });
+    });
+
+    fireEvent.click(screen.getByRole('tab', { name: /Inactive/ }));
+    expect(await screen.findByText('Demo Reviewer')).toBeInTheDocument();
+    await confirmSelection('Reactivate');
+    await waitFor(() => {
+      expect(api.reactivateUser).toHaveBeenCalledWith(INACTIVE_USER_ID, { version: 2 });
+    });
+  });
+
+  it('shows the lock-out WRITE-001 message when deactivation would remove the last manager', async () => {
+    const api = userApi({
+      onDeactivate: vi.fn(async () => ({
+        ok: false as const,
+        failure: {
+          code: 'WRITE-001',
+          message: 'The request is not valid.',
+          fields: [{ field: 'active', message: LOCK_OUT }],
+        },
+      })),
+    });
+    renderUsers(api, manageUsers);
+    expect(await screen.findByText('Demo Admin')).toBeInTheDocument();
+    await confirmSelection('Deactivate');
+    expect(await screen.findByRole('alert')).toHaveTextContent(LOCK_OUT);
+  });
+
+  it('shows AUTH-010 when the directory rejects an inactive user', async () => {
+    const api = userApi({
+      onUpdate: vi.fn(async () => ({
+        ok: false as const,
+        failure: { code: 'AUTH-010', message: 'This user is inactive.' },
+      })),
+    });
+    renderUsers(api, manageUsers, USER_ID);
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    const notices = await screen.findAllByText('This user is inactive. Code AUTH-010');
+    expect(notices.length).toBeGreaterThan(0);
+  });
+
+  it('titles the edit drawer with the person and their employee code', async () => {
+    renderUsers(userApi(), manageUsers, USER_ID);
+    expect(
+      await screen.findByRole('dialog', { name: 'Demo Admin Employee code EMP-2222' }),
+    ).toBeInTheDocument();
+    // Initials sit beside the name in the list and the title, hidden from screen readers.
+    const initials = screen.getAllByText('DA');
+    expect(initials.length).toBeGreaterThan(0);
+    for (const mark of initials) {
+      expect(mark).toHaveAttribute('aria-hidden', 'true');
+    }
+    expect(screen.queryByText('Edit record')).not.toBeInTheDocument();
+  });
+
+  it('titles the create drawer New user', async () => {
+    renderUsers(userApi(), manageUsers, 'new');
+    expect(await screen.findByRole('dialog', { name: 'New user' })).toBeInTheDocument();
+    expect(screen.queryByText('New record')).not.toBeInTheDocument();
+  });
+
+  it('keeps a view-only grant from creating, saving, or deactivating', async () => {
+    const api = userApi();
+    renderUsers(api, viewUsers, USER_ID);
+    expect(await screen.findByText('You can view this record.')).toBeInTheDocument();
+    // The name shows in the list row and, with the employee code, as the drawer's title.
+    expect(await screen.findAllByText('Demo Admin')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'New user' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Select rows' }));
+    expect(screen.queryByRole('button', { name: 'Deactivate' })).not.toBeInTheDocument();
+  });
+});
+
+describe('administration permission gating', () => {
+  it('opens the user and role nav for any action, and each action only for its own key', () => {
+    const viewers = menu([
+      { module: 'access', menu: 'users', actions: ['view'] },
+      { module: 'access', menu: 'roles', actions: ['view'] },
+    ]);
+    const editors = menu([
+      { module: 'access', menu: 'users', actions: ['view', 'save', 'edit'] },
+      { module: 'access', menu: 'roles', actions: ['view', 'save', 'edit'] },
+    ]);
+    const saveOnly = menu([{ module: 'access', menu: 'users', actions: ['save'] }]);
+    expect(allows(null, 'access.users.view')).toBe(false);
+    expect(allows(viewers, 'access.users.view')).toBe(true);
+    expect(allows(viewers, 'access.roles.view')).toBe(true);
+    for (const key of ['save', 'edit']) {
+      expect(allows(viewers, `access.users.${key}`)).toBe(false);
+      expect(allows(viewers, `access.roles.${key}`)).toBe(false);
+      expect(allows(editors, `access.users.${key}`)).toBe(true);
+      expect(allows(editors, `access.roles.${key}`)).toBe(true);
+    }
+    expect(allows(saveOnly, 'access.users.view')).toBe(false);
+    expect(allowsScreen(saveOnly, 'access.users.view')).toBe(true);
+    expect(allowsScreen(saveOnly, 'access.roles.view')).toBe(false);
+  });
+});

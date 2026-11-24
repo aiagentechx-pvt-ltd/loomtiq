@@ -1,0 +1,2 @@
+ALTER TABLE "audit"."audit_entry" DROP CONSTRAINT "audit_entry_actor_type";--> statement-breakpoint
+ALTER TABLE "audit"."audit_entry" ADD CONSTRAINT "audit_entry_actor_type" CHECK ("audit"."audit_entry"."actor_type" in ('user', 'integrator', 'system', 'operator'));

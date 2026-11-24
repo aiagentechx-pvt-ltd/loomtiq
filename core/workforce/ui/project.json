@@ -1,0 +1,14 @@
+{
+  "name": "core-workforce-ui",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "core/workforce/ui",
+  "tags": [
+    "tier:core",
+    "module:workforce",
+    "type:ui",
+    "runtime:web"
+  ],
+  "// targets": "to see all targets run: nx show project core-workforce-ui --web",
+  "targets": {}
+}

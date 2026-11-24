@@ -1,0 +1,45 @@
+import type { WorkingContext } from '@loomtiq/contracts';
+import type { BusinessDateCaller } from './business-date';
+
+/** What the host reads for the branch: names from org, and the year from the company's calendar. */
+export type BranchContext = Pick<
+  WorkingContext,
+  'company' | 'division' | 'branch' | 'financialYear'
+>;
+
+/**
+ * Reads the organisation names and the financial year for the branch the request works in.
+ * The caller carries the request's own scope. Access does not import org or periods: the api host
+ * builds this port, like `BusinessToday`.
+ */
+export type BranchContextReader = (
+  caller: BusinessDateCaller,
+  branchId: string,
+) => Promise<BranchContext>;
+
+/** A branch's code and name, read for the signed-in caller. */
+export type BranchName = {
+  id: string;
+  code: string;
+  name: string;
+  active: boolean;
+  /** The visible division above the branch today, or null when there is none. */
+  division: { id: string; name: string } | null;
+};
+
+/**
+ * Reads one branch's code and name with the caller's scope (the caller's assignment must reach
+ * the branch). The api host builds it from org, like `BranchContextReader`.
+ */
+export type BranchNameReader = (
+  caller: BusinessDateCaller,
+  branchId: string,
+) => Promise<BranchName>;
+
+/** Used when the host gives no reader: no names are known, so the home page shows none. */
+export const emptyBranchContext: BranchContext = {
+  company: null,
+  division: null,
+  branch: null,
+  financialYear: null,
+};

@@ -1,0 +1,33 @@
+{
+  "name": "core-master-data",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "core/master-data",
+  "tags": [
+    "tier:core", "module:master-data",
+    "type:domain",
+    "type:application",
+    "type:infra",
+    "type:api",
+    "runtime:server"
+  ],
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "dependsOn": [
+      ],
+      "cache": true,
+      "options": {
+        "cwd": "core/master-data"
+      },
+      "outputs": ["{projectRoot}/dist"]
+    },
+    "db:generate": {
+      "command": "drizzle-kit generate --config drizzle.config.ts",
+      "cache": false,
+      "options": {
+        "cwd": "core/master-data/infra"
+      }
+    }
+  }
+}

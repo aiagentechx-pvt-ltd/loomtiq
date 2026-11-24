@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "x-loomtiq": { "version": 1 },
+  "title": "Lookup form",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["supplierId"],
+  "properties": {
+    "supplierId": {
+      "type": "string",
+      "title": "Supplier",
+      "minLength": 1,
+      "x-loomtiq": { "lookup": { "source": "suppliers", "valueColumn": "id" } }
+    },
+    "code": { "type": "string", "title": "Code" }
+  }
+}

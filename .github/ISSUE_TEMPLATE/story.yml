@@ -1,0 +1,135 @@
+name: User Story
+description: A new feature or capability, written from the user's point of view
+title: "[Story]: "
+labels: ["story"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Add this story as a **sub-issue of its epic**, and its tasks (API, UI, database, tests) as sub-issues of this story.
+        A story enters a sprint only when every item under **Ready to start** is ticked.
+  - type: input
+    id: epic
+    attributes:
+      label: Parent epic
+      placeholder: "#12"
+    validations:
+      required: true
+  - type: input
+    id: requirements
+    attributes:
+      label: Requirements
+      description: The document and section in `design/` of each requirement the story covers.
+      placeholder: requirements-baseline.md §1
+    validations:
+      required: true
+  - type: dropdown
+    id: persona
+    attributes:
+      label: Persona
+      description: The personas in the product plan.
+      options:
+        - Power user (the few)
+        - Occasional user (the many)
+        - Field user (mobile)
+        - Customer (portal)
+        - Supplier (portal)
+        - Administrator
+    validations:
+      required: true
+  - type: textarea
+    id: story
+    attributes:
+      label: User story
+      description: As a <type of user>, I want <goal> so that <benefit>.
+      placeholder: As a ..., I want ... so that ...
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Conditions that must be true for this story to be done. Number them, so test cases can name them.
+      placeholder: |
+        - [ ] AC1. Given ..., when ..., then ...
+        - [ ] AC2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: flow
+    attributes:
+      label: UI/UX flow
+      description: |
+        The user's path as a Mermaid flowchart, then each screen with its states. Write "N/A, API only" when there is no screen.
+        Screens use `@loomtiq/ui` or a schema-driven form; name the pattern you reuse.
+      value: |
+        ```mermaid
+        flowchart LR
+          A[List] --> B[Create form]
+          B -->|Save| C[Saved: back to list]
+          B -->|Validation error| B
+        ```
+
+        | Screen | Pattern reused | Empty | Loading | Error | No permission |
+        | --- | --- | --- | --- | --- | --- |
+        |  |  |  |  |  |  |
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: Test cases
+      description: |
+        At least one per acceptance criterion. Automated tests name the story number and the case, for example `#123 TC1`. A manual case says how to run it.
+      placeholder: |
+        | Case | Covers | Type | Steps and expected result |
+        | --- | --- | --- | --- |
+        | TC1 | AC1 | integration | ... |
+        | TC2 | AC2 | e2e | ... |
+        | TC3 | AC1 | manual | ... |
+    validations:
+      required: true
+  - type: checkboxes
+    id: crosscutting
+    attributes:
+      label: Cross-cutting checks
+      description: Tick each one that applies, and cover it in the acceptance criteria. The rules are in `AGENTS.md`.
+      options:
+        - label: "Differs by country: the behaviour goes in a country pack, not module code"
+        - label: "Money or quantities: decimal strings, money with its currency, quantities with their unit"
+        - label: "Dates or times: business dates at the branch, instants in UTC"
+        - label: "Permissions and scope: tenant, company and branch"
+        - label: "Audit: changes go through the write path and are audited"
+        - label: "Offline or mobile use"
+        - label: "User-facing text: through the translation catalogue"
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - P0 - Critical
+        - P1 - High
+        - P2 - Medium
+        - P3 - Low
+    validations:
+      required: true
+  - type: input
+    id: estimate
+    attributes:
+      label: Estimate (story points)
+      placeholder: e.g. 3
+  - type: checkboxes
+    id: ready
+    attributes:
+      label: Ready to start
+      description: Ticked by the squad lead before the story enters a sprint, not when the issue is created.
+      options:
+        - label: Linked to its epic and requirements
+        - label: Acceptance criteria agreed with the product owner
+        - label: UI/UX flow signed off by the product owner (or N/A)
+        - label: Test cases reviewed by QA
+        - label: Estimated, and its dependencies are done or scheduled
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes / designs / dependencies

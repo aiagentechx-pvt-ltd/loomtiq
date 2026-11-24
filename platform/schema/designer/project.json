@@ -1,0 +1,48 @@
+{
+  "name": "schema-designer",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "platform/schema/designer/src",
+  "tags": [
+    "tier:platform", "product:platform",
+    "module:schema",
+    "type:library",
+    "runtime:web"
+  ],
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "dependsOn": [
+        {
+          "projects": [
+            "schema-core",
+            "schema-form",
+            "schema-grid"
+          ],
+          "target": "build"
+        }
+      ],
+      "cache": true,
+      "options": {
+        "cwd": "platform/schema/designer"
+      },
+      "outputs": [
+        "{projectRoot}/dist"
+      ]
+    },
+    "bundle-budget": {
+      "command": "node ../scripts/bundle-budget.mjs",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/src/**/*",
+        "{projectRoot}/../form/src/**/*",
+        "{projectRoot}/../grid/src/**/*",
+        "{projectRoot}/../core/src/**/*",
+        "{projectRoot}/../scripts/bundle-budget.mjs"
+      ],
+      "options": {
+        "cwd": "platform/schema/designer"
+      }
+    }
+  }
+}

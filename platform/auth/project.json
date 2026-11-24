@@ -1,0 +1,18 @@
+{
+  "name": "platform-auth",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "platform/auth/src",
+  "tags": ["tier:platform", "product:platform", "module:auth", "type:domain", "runtime:server"],
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "dependsOn": [{ "projects": ["platform-tenancy"], "target": "build" }],
+      "cache": true,
+      "options": {
+        "cwd": "platform/auth"
+      },
+      "outputs": ["{projectRoot}/dist"]
+    }
+  }
+}

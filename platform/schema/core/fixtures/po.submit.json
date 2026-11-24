@@ -1,0 +1,14 @@
+{
+  "poNumber": "PO-10482",
+  "supplier": "",
+  "status": "open",
+  "orderDate": "2026-10-28",
+  "currency": "USD",
+  "extractConfidence": 0.82,
+  "deliveryMethod": "courier",
+  "lines": [
+    { "sku": "GL-220", "qty": 4, "unitPrice": "112.50" },
+    { "sku": "GL-221", "qty": 0, "unitPrice": "19.99", "discount": 5 }
+  ],
+  "total": "469.99"
+}

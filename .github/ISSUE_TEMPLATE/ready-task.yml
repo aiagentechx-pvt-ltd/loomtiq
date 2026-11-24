@@ -1,0 +1,91 @@
+name: Ready task
+description: One implementable task whose issue is the plan (AI coding tools §3)
+title: "[Ready]: "
+labels: ["ready-task"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A ready task is what an implementer builds from the issue alone. Fill every field. Extend the story shape; do not invent a different structure.
+  - type: input
+    id: module
+    attributes:
+      label: Module
+      description: Exactly one module path, for example `core/inventory`.
+      placeholder: core/inventory
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: One sentence in the module's domain words.
+    validations:
+      required: true
+  - type: input
+    id: contract
+    attributes:
+      label: Contract
+      description: Link to the zod contract section. The contract is merged first, in its own pull request.
+      placeholder: core/contracts/src/inventory-commands.ts, or the pull request that adds it
+    validations:
+      required: true
+  - type: input
+    id: generator
+    attributes:
+      label: Generator
+      description: Which generator to run (`command`, `query`, `screen`, `migration`) and for what. Write "None" when there is no generator.
+      placeholder: None
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Files
+      description: The files to create or change.
+    validations:
+      required: true
+  - type: textarea
+    id: copy_this
+    attributes:
+      label: Copy this
+      description: The existing file or reference-module file to follow.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria and tests
+      description: >
+        AC1… in Given/When/Then form, and test cases TC1… that tests name as
+        "#123 TC1".
+      placeholder: |
+        - [ ] AC1. Given ..., when ..., then ...
+        | Case | Covers | Type | Steps and expected result |
+        | --- | --- | --- | --- |
+        | TC1 | AC1 | unit | ... |
+    validations:
+      required: true
+  - type: textarea
+    id: out_of_scope
+    attributes:
+      label: Out of scope
+      description: What this task must not touch.
+    validations:
+      required: true
+  - type: input
+    id: depends_on
+    attributes:
+      label: Depends on
+      description: Issue numbers that must be merged first. Write "None" when there are none.
+      placeholder: None
+    validations:
+      required: true
+  - type: input
+    id: size
+    attributes:
+      label: Size
+      description: About a day and about 400 changed lines at most; otherwise split it.
+      placeholder: About a day
+    validations:
+      required: true

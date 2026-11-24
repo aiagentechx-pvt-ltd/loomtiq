@@ -1,0 +1,63 @@
+import { createTreeWithEmptyWorkspace } from '@nx/devkit/testing';
+import moduleGenerator, { resolveModuleLocation } from './generator';
+
+describe('resolveModuleLocation', () => {
+  it('places supporting modules under modules/supporting', () => {
+    const location = resolveModuleLocation('loomtiq', 'master-data');
+    expect(location.directory).toBe('products/loomtiq/modules/supporting/master-data');
+    expect(location.placement).toBe('supporting');
+    expect(location.schemaName).toBe('master_data');
+    expect(location.projectName).toBe('loomtiq-master-data');
+    expect(location.importPath).toBe('@loomtiq/master-data');
+    expect(location.className).toBe('MasterData');
+  });
+
+  it('places operational modules directly under modules', () => {
+    const location = resolveModuleLocation('loomtiq', 'inventory');
+    expect(location.directory).toBe('products/loomtiq/modules/inventory');
+    expect(location.placement).toBe('operational');
+    expect(location.schemaName).toBe('inventory');
+  });
+
+  it('places a name outside the listed names beside the operational modules', () => {
+    const location = resolveModuleLocation('loomtiq', 'future-module');
+    expect(location.directory).toBe('products/loomtiq/modules/future-module');
+    expect(location.placement).toBe('unlisted');
+  });
+
+  it('rejects names that are not kebab-case', () => {
+    expect(() => resolveModuleLocation('loomtiq', 'MasterData')).toThrow(/kebab-case/);
+  });
+});
+
+describe('moduleGenerator', () => {
+  it('writes the drizzle schema and an empty migration journal', async () => {
+    const tree = createTreeWithEmptyWorkspace();
+    await moduleGenerator(tree, { product: 'loomtiq', name: 'inventory' });
+    const registration = JSON.parse(
+      tree.read('products/loomtiq/modules/inventory/infra/migration.json', 'utf-8') ?? '{}',
+    ) as { module: string; schema: string };
+    expect(registration).toEqual({ module: 'inventory', schema: 'inventory' });
+    expect(tree.exists('products/loomtiq/modules/inventory/infra/schema.ts')).toBe(true);
+    expect(tree.exists('products/loomtiq/modules/inventory/infra/drizzle.config.ts')).toBe(true);
+    expect(
+      tree.exists('products/loomtiq/modules/inventory/infra/migrations/meta/_journal.json'),
+    ).toBe(true);
+    expect(tree.read('products/loomtiq/modules/inventory/infra/schema.ts', 'utf-8')).toContain(
+      "moduleSchema('inventory')",
+    );
+    const build = JSON.parse(
+      tree.read('products/loomtiq/modules/inventory/tsconfig.build.json', 'utf-8') ?? '{}',
+    ) as { compilerOptions?: { paths?: Record<string, string[]> } };
+    expect(build.compilerOptions?.paths?.['@loomtiq/db']).toEqual(['platform/db/dist/index.d.ts']);
+  });
+
+  it('tags a new module with exactly one runtime, server', async () => {
+    const tree = createTreeWithEmptyWorkspace();
+    await moduleGenerator(tree, { product: 'loomtiq', name: 'inventory' });
+    const project = JSON.parse(
+      tree.read('products/loomtiq/modules/inventory/project.json', 'utf-8') ?? '{}',
+    ) as { tags?: string[] };
+    expect(project.tags?.filter((tag) => tag.startsWith('runtime:'))).toEqual(['runtime:server']);
+  });
+});

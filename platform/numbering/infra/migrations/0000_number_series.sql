@@ -1,0 +1,21 @@
+CREATE TABLE "numbering"."number_series" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"created_by" uuid NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_by" uuid NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"version" integer DEFAULT 1 NOT NULL,
+	"company_id" uuid NOT NULL,
+	"branch_id" uuid,
+	"document_type" text NOT NULL,
+	"fiscal_year_label" text,
+	"prefix" text DEFAULT '' NOT NULL,
+	"template" text NOT NULL,
+	"max_length" integer,
+	"next_value" bigint DEFAULT 1 NOT NULL,
+	CONSTRAINT "number_series_key" UNIQUE NULLS NOT DISTINCT("tenant_id","company_id","branch_id","document_type","fiscal_year_label"),
+	CONSTRAINT "number_series_next_value" CHECK ("numbering"."number_series"."next_value" >= 1),
+	CONSTRAINT "number_series_max_length" CHECK ("numbering"."number_series"."max_length" is null or "numbering"."number_series"."max_length" > 0),
+	CONSTRAINT "number_series_type_not_blank" CHECK (char_length(btrim("numbering"."number_series"."document_type")) > 0)
+);

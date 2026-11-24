@@ -1,0 +1,9 @@
+@layer lmtq {
+  /* Colour comes from the antd ConfigProvider theme. This sheet holds layout only. */
+  .lmtq-antd {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+}

@@ -1,0 +1,99 @@
+{
+  "ui:order": [
+    "poNumber",
+    "supplier",
+    "status",
+    "orderDate",
+    "currency",
+    "extractConfidence",
+    "deliveryMethod",
+    "deliveryAddress",
+    "lines",
+    "total"
+  ],
+  "ui:loomtiq": {
+    "version": 1,
+    "id": "po-entry",
+    "sections": [
+      {
+        "id": "s_header",
+        "title": "Header",
+        "columns": 3,
+        "fields": [
+          "/poNumber",
+          "/supplier",
+          "/status",
+          "/orderDate",
+          "/currency",
+          "/extractConfidence"
+        ]
+      },
+      {
+        "id": "s_delivery",
+        "title": "Delivery",
+        "columns": 2,
+        "fields": ["/deliveryMethod", "/deliveryAddress"]
+      },
+      {
+        "id": "s_lines",
+        "title": "Line items",
+        "columns": 1,
+        "fields": ["/lines", "/total"]
+      }
+    ]
+  },
+  "status": {
+    "ui:loomtiq": {
+      "display": "tag",
+      "tagFallback": "neutral",
+      "tagRules": [
+        { "match": "exception", "tone": "red", "label": "Exception" },
+        { "match": "matched", "tone": "green" }
+      ]
+    }
+  },
+  "orderDate": { "ui:widget": "date" },
+  "currency": {
+    "ui:widget": "select",
+    "ui:enumNames": { "USD": "US dollar", "EUR": "Euro", "INR": "Indian rupee" }
+  },
+  "extractConfidence": { "ui:loomtiq": { "display": "confidence" } },
+  "deliveryMethod": {
+    "ui:title": "Method",
+    "ui:widget": "radio",
+    "ui:enumNames": { "pickup": "Pickup", "courier": "Courier" }
+  },
+  "deliveryAddress": {
+    "ui:widget": "textarea",
+    "ui:options": { "rows": 3 },
+    "ui:loomtiq": {
+      "span": 2,
+      "visibleWhen": { "pointer": "/deliveryMethod", "op": "eq", "value": "courier" }
+    }
+  },
+  "lines": {
+    "ui:options": { "addable": true, "removable": true, "orderable": false },
+    "ui:loomtiq": {
+      "grid": {
+        "columns": [
+          { "field": "sku", "width": 120 },
+          { "field": "description" },
+          { "field": "qty", "width": 80 },
+          { "field": "unitPrice", "display": "currency" }
+        ],
+        "computed": [
+          {
+            "id": "amount",
+            "label": "Amount",
+            "op": "multiply",
+            "of": ["qty", "unitPrice"],
+            "display": "currency"
+          }
+        ],
+        "totals": [{ "column": "amount", "op": "sum", "label": "Lines total" }]
+      }
+    },
+    "items": { "ui:order": ["sku", "description", "qty", "unitPrice"] }
+  },
+  "total": { "ui:loomtiq": { "widget": "money" } }
+}

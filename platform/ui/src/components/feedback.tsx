@@ -1,0 +1,73 @@
+import { Alert, Button } from 'antd';
+import type { ReactNode } from 'react';
+import { useUiKit } from '../provider/use-ui';
+import { loomtiqTheme } from '../theme/palette';
+
+/** A key cap: in menus, buttons, tooltips and the key rail. */
+export function Kbd({ children }: { children: ReactNode }) {
+  // From context, not `--lq-*` variables: menus and tooltips are portalled outside the provider.
+  const c = loomtiqTheme[useUiKit().colorScheme];
+  return (
+    <kbd
+      style={{
+        display: 'inline-block',
+        minWidth: 18,
+        padding: '0 5px',
+        borderRadius: 4,
+        border: `1px solid ${c.border}`,
+        background: c.inset,
+        color: c.secondary,
+        font: 'inherit',
+        fontSize: 11,
+        lineHeight: '16px',
+        textAlign: 'center',
+        fontVariantNumeric: 'tabular-nums',
+      }}
+    >
+      {children}
+    </kbd>
+  );
+}
+
+export type InlineAlertTone = 'info' | 'success' | 'warning' | 'error';
+
+export interface InlineAlertProps {
+  tone: InlineAlertTone;
+  title: ReactNode;
+  /** One supporting line at most. */
+  description?: ReactNode;
+  /** A link-style action before the dismiss control, or a bordered button when `button` is set. */
+  action?: { label: ReactNode; onClick: () => void; button?: boolean };
+  /** Omit to keep the alert until the problem is dealt with. */
+  onDismiss?: () => void;
+}
+
+/**
+ * An alert inside a page or panel that stays until dealt with (C1 "Inline alert"). A problem is
+ * announced at once (`role="alert"`); the other tones are a polite status.
+ */
+export function InlineAlert({ tone, title, description, action, onDismiss }: InlineAlertProps) {
+  return (
+    <Alert
+      type={tone}
+      showIcon
+      role={tone === 'error' ? 'alert' : 'status'}
+      title={title}
+      description={description}
+      styles={{ title: { fontWeight: 600 } }}
+      action={
+        action ? (
+          <Button
+            size="small"
+            type={action.button ? 'default' : 'link'}
+            onClick={action.onClick}
+            style={{ fontWeight: 600 }}
+          >
+            {action.label}
+          </Button>
+        ) : undefined
+      }
+      closable={onDismiss ? { onClose: onDismiss } : false}
+    />
+  );
+}

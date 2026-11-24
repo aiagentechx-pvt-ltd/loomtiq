@@ -1,0 +1,34 @@
+{
+  "name": "platform-tenancy",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "platform/tenancy/src",
+  "tags": ["tier:platform", "product:platform", "module:tenancy", "type:infra", "runtime:server"],
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "dependsOn": [{ "projects": ["platform-db"], "target": "build" }],
+      "cache": true,
+      "options": {
+        "cwd": "platform/tenancy"
+      },
+      "outputs": ["{projectRoot}/dist"]
+    },
+    "rls-check": {
+      "command": "node -r ./register-db.cjs dist/rls-check-cli.js",
+      "dependsOn": ["build"],
+      "cache": false,
+      "options": {
+        "cwd": "platform/tenancy"
+      }
+    },
+    "integration-test": {
+      "command": "vitest run --config vitest.integration.config.ts",
+      "dependsOn": ["build"],
+      "cache": false,
+      "options": {
+        "cwd": "platform/tenancy"
+      }
+    }
+  }
+}
