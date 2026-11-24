@@ -1,0 +1,210 @@
+import { z } from 'zod';
+
+/** Rule 3: quantities are decimal strings with their unit, never JavaScript numbers. */
+export const inventoryReadLimits = {
+  integerDigits: 20,
+  decimalDigits: 6,
+  unitCodeLength: 10,
+  pageSizeMax: 500,
+  pageSizeDefault: 50,
+} as const;
+
+/** One place for the endpoint paths, so the screens and the API cannot drift apart. */
+export const inventoryReadPaths = {
+  stockStateLabels: '/v1/inventory/stock-state-labels',
+  stockSummary: '/v1/inventory/stock-summary',
+  stock: '/v1/inventory/stock',
+  stockLine: '/v1/inventory/stock/{stockKeyId}',
+  ledger: '/v1/inventory/ledger',
+} as const;
+
+export const ledgerQueryNeedsOneTarget =
+  'Ask about a stock key or an item, not both and not neither.';
+
+export const ledgerQueryDatesReversed = 'The "from" date must not be after the "to" date.';
+
+/** Same set as `ToneName` in `platform/ui`; core must not import the UI kit. */
+export const stockStateTones = [
+  'cyan',
+  'orange',
+  'violet',
+  'amber',
+  'teal',
+  'blue',
+  'rose',
+  'indigo',
+] as const;
+
+export const stockStatuses = ['available', 'quality_hold', 'blocked', 'damaged'] as const;
+
+export const stockAttributeSources = ['supplier', 'measured'] as const;
+
+/** No leading zeros: "0", "0.5" and "12" are valid, "007" is not. */
+const decimalDigits = `(0|[1-9][0-9]{0,${inventoryReadLimits.integerDigits - 1}})(\\.[0-9]{1,${inventoryReadLimits.decimalDigits}})?`;
+
+const decimalMessage = `Enter a number with up to ${inventoryReadLimits.integerDigits} digits and ${inventoryReadLimits.decimalDigits} decimals.`;
+
+const unsignedDecimal = z.string().regex(new RegExp(`^${decimalDigits}$`), decimalMessage);
+
+const signedDecimal = z.string().regex(new RegExp(`^-?${decimalDigits}$`), decimalMessage);
+
+const unitCode = z
+  .string()
+  .regex(
+    new RegExp(`^[A-Za-z0-9]{1,${inventoryReadLimits.unitCodeLength}}$`),
+    `A unit code is 1 to ${inventoryReadLimits.unitCodeLength} letters or digits.`,
+  );
+
+export const quantitySchema = z.object({ value: unsignedDecimal, unit: unitCode });
+
+export type Quantity = z.infer<typeof quantitySchema>;
+
+/** For ledger lines, where stock can leave. */
+export const signedQuantitySchema = z.object({ value: signedDecimal, unit: unitCode });
+
+export type SignedQuantity = z.infer<typeof signedQuantitySchema>;
+
+const id = z.uuid();
+const instant = z.iso.datetime();
+const businessDate = z.iso.date();
+
+export const stockAttributeSchema = z.object({
+  code: z.string().min(1),
+  /** Decimals as decimal strings, dates as `YYYY-MM-DD`, booleans as "true" or "false". */
+  value: z.string(),
+  unit: unitCode.optional(),
+  source: z.enum(stockAttributeSources),
+});
+
+export type StockAttribute = z.infer<typeof stockAttributeSchema>;
+
+export const stockLineSchema = z.object({
+  stockKeyId: id,
+  item: z.object({ id, code: z.string(), name: z.string() }),
+  variant: z.object({ id, code: z.string(), label: z.string() }).nullable(),
+  location: z.object({ id, code: z.string(), type: z.string(), path: z.string() }),
+  status: z.enum(stockStatuses),
+  statusReason: z.string().nullable(),
+  /** A label key from the pack, see `stockStateLabelSchema`. */
+  stateKey: z.string(),
+  segment: z.object({ id, code: z.string(), kind: z.string() }).nullable(),
+  onHand: quantitySchema,
+  reserved: quantitySchema.nullable(),
+  availableToPromise: quantitySchema.nullable(),
+  lot: z.object({ id, code: z.string(), attributes: z.array(stockAttributeSchema) }).nullable(),
+  handlingUnit: z
+    .object({
+      id,
+      code: z.string(),
+      typeKey: z.string(),
+      attributes: z.array(stockAttributeSchema),
+    })
+    .nullable(),
+  lastMovementAt: instant,
+});
+
+export type StockLine = z.infer<typeof stockLineSchema>;
+
+const ledgerPlace = z.object({ locationId: id, code: z.string(), status: z.enum(stockStatuses) });
+
+export const ledgerRowSchema = z.object({
+  movementId: id,
+  lineId: id,
+  movementType: z.string(),
+  postedAt: instant,
+  businessDate,
+  from: ledgerPlace,
+  to: ledgerPlace,
+  /** As entered. */
+  quantity: signedQuantitySchema,
+  baseQuantity: signedQuantitySchema,
+  reasonCode: z.string().nullable(),
+  postedBy: z.object({ id, name: z.string() }),
+  reversalOf: id.nullable(),
+});
+
+export type LedgerRow = z.infer<typeof ledgerRowSchema>;
+
+export const stockStateLabelSchema = z.object({
+  key: z.string().min(1),
+  label: z.string().min(1),
+  tone: z.enum(stockStateTones),
+  order: z.number().int().min(0),
+});
+
+export type StockStateLabel = z.infer<typeof stockStateLabelSchema>;
+
+/** One row per state and unit: quantities in different units are never added together. */
+export const stockSummaryRowSchema = z.object({
+  stateKey: z.string(),
+  quantity: quantitySchema,
+  stockLineCount: z.number().int().min(0),
+});
+
+export type StockSummaryRow = z.infer<typeof stockSummaryRowSchema>;
+
+  .number()
+  .int()
+  .min(1)
+  .max(inventoryReadLimits.pageSizeMax, `Page size is at most ${inventoryReadLimits.pageSizeMax}.`)
+  .default(inventoryReadLimits.pageSizeDefault);
+
+export const stockSummaryQuerySchema = z.object({ locationId: id.optional() });
+
+export type StockSummaryQuery = z.infer<typeof stockSummaryQuerySchema>;
+
+export const stockQuerySchema = z.object({
+  search: z.string().optional(),
+  itemId: id.optional(),
+  variantId: id.optional(),
+  locationId: id.optional(),
+  status: z.enum(stockStatuses).optional(),
+  stateKey: z.string().optional(),
+  pageSize,
+  pageToken: pageToken.optional(),
+});
+
+export type StockQuery = z.infer<typeof stockQuerySchema>;
+
+export const ledgerQuerySchema = z
+  .object({
+    stockKeyId: id.optional(),
+    itemId: id.optional(),
+    from: businessDate.optional(),
+    to: businessDate.optional(),
+    movementType: z.string().optional(),
+    pageSize,
+    pageToken: pageToken.optional(),
+  })
+  .refine((query) => (query.stockKeyId === undefined) !== (query.itemId === undefined), {
+    message: ledgerQueryNeedsOneTarget,
+    path: ['stockKeyId'],
+  })
+  .refine((query) => query.from === undefined || query.to === undefined || query.from <= query.to, {
+    message: ledgerQueryDatesReversed,
+    path: ['from'],
+  });
+
+export type LedgerQuery = z.infer<typeof ledgerQuerySchema>;
+
+export const stockPageSchema = z.object({
+  rows: z.array(stockLineSchema),
+  nextPageToken: z.string().nullable(),
+});
+
+export type StockPage = z.infer<typeof stockPageSchema>;
+
+export const ledgerPageSchema = z.object({
+  rows: z.array(ledgerRowSchema),
+  nextPageToken: z.string().nullable(),
+});
+
+export type LedgerPage = z.infer<typeof ledgerPageSchema>;
+
+export const stockSummarySchema = z.object({ rows: z.array(stockSummaryRowSchema) });
+
+export type StockSummary = z.infer<typeof stockSummarySchema>;
+
+export const stockStateLabelsSchema = z.object({ states: z.array(stockStateLabelSchema) });
+
+export type StockStateLabels = z.infer<typeof stockStateLabelsSchema>;
