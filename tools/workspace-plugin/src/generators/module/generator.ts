@@ -6,6 +6,14 @@ import {
   type Tree,
   updateJson,
 } from '@nx/devkit';
+import {
+  MODULE_PATTERN,
+  resolveCoreModuleLocation,
+  write,
+  writeCoreUiProject,
+} from './core-module';
+
+export { resolveCoreModuleLocation, writeCoreUiProject };
 
 const OPERATIONAL_MODULES = [
   'inventory',

@@ -1,0 +1,53 @@
+import { joinPathFragments, names, offsetFromRoot, type Tree } from '@nx/devkit';
+import type { ModuleLocation } from './generator';
+
+export const MODULE_PATTERN = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+
+export function resolveCoreModuleLocation(name: string): ModuleLocation {
+  if (!MODULE_PATTERN.test(name)) {
+    throw new Error(
+      `Module "${name}" must be kebab-case (lowercase letters, digits, and single hyphens).`,
+    );
+  }
+
+  const named = names(name);
+  return {
+    product: '',
+    name,
+    directory: joinPathFragments('core', name),
+    placement: 'core',
+    tierTag: 'tier:core',
+    ownerLabel: 'Tier `core`',
+    projectName: `core-${named.fileName}`,
+    className: named.className,
+    propertyName: named.propertyName,
+    fileName: named.fileName,
+    schemaName: named.fileName.replaceAll('-', '_'),
+    importPath: `@loomtiq/${named.fileName}`,
+  };
+}
+
+export function write(tree: Tree, path: string, contents: string): void {
+  tree.write(path, contents.endsWith('\n') ? contents : `${contents}\n`);
+}
+
+export function writeCoreUiProject(tree: Tree, location: ModuleLocation): void {
+  const uiDirectory = joinPathFragments(location.directory, 'ui');
+  write(tree, joinPathFragments(uiDirectory, 'index.ts'), 'export {};');
+  write(
+    tree,
+    joinPathFragments(uiDirectory, 'project.json'),
+    JSON.stringify(
+      {
+        name: `${location.projectName}-ui`,
+        $schema: `${offsetFromRoot(uiDirectory)}node_modules/nx/schemas/project-schema.json`,
+        projectType: 'library',
+        sourceRoot: uiDirectory,
+        tags: [location.tierTag, `module:${location.fileName}`, 'type:ui', 'runtime:web'],
+        targets: {},
+      },
+      null,
+      2,
+    ),
+  );
+}
