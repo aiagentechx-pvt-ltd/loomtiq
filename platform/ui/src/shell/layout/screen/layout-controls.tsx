@@ -150,6 +150,7 @@ function Choice<T extends string>({
 
 export const colourNameKeys: Record<ChromeColour, MessageKey> = {
   ink: 'shell.layout.colour.ink',
+  teal: 'shell.layout.colour.teal',
   cloud: 'shell.layout.colour.cloud',
   mist: 'shell.layout.colour.mist',
   deep: 'shell.layout.colour.deep',

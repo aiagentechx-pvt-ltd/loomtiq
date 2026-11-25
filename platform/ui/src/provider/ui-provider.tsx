@@ -3,6 +3,7 @@ import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { buildTheme } from '../theme/themes';
 import { loomtiqTheme, type ColorScheme, type Density } from '../theme/palette';
 import { extraCssVariables } from '../theme/extra';
+import '@fontsource-variable/nunito/wght.css';
 import '../theme/focus.css';
 import 'antd/dist/reset.css';
 import { UiKitContext } from './ui-context';

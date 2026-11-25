@@ -4,7 +4,12 @@ describe('sign-in page', () => {
   const html = renderSignInPage({ product: 'loomtiq' });
 
   it('uses the lq tokens, light and dark, and the signed oauth query', () => {
+    expect(html).toContain('--lq-color-primary: #1B6688');
+    expect(html).toContain('--lq-color-text-base: #1F2A33');
+    expect(html).toContain('--lq-page: #F3F5F7');
+    expect(html).toContain('--lq-color-error: #A3262A');
     expect(html).toContain('prefers-color-scheme: dark');
+    expect(html).toContain('--lq-page: #0F1C22');
     expect(html).toContain('oauth_query');
   });
 

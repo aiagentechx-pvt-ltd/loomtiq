@@ -84,6 +84,8 @@ describe('layout config', () => {
       tabs: true,
       rail: 'labels',
       navSide: 'start',
+      topColour: 'cloud',
+      railColour: 'stone',
       density: 'compact',
     });
     expect(presetPatch('classic')).toEqual({
@@ -91,6 +93,8 @@ describe('layout config', () => {
       tabs: false,
       rail: 'labels',
       navSide: 'start',
+      topColour: 'teal',
+      railColour: 'teal',
       density: 'comfortable',
     });
     expect(presetPatch('compact')).toEqual({
@@ -98,6 +102,8 @@ describe('layout config', () => {
       tabs: false,
       rail: 'icons',
       navSide: 'start',
+      topColour: 'teal',
+      railColour: 'teal',
       density: 'compact',
     });
     expect(presetPatch('light')).toEqual({
@@ -122,11 +128,14 @@ describe('layout config', () => {
 
   it('names the layout and the rail colour', () => {
     expect(defaultLayout.nav).toBe('C');
+    expect(defaultLayout.railColour).toBe('stone');
     expect(layoutSchema.safeParse({ ...defaultLayout, nav: 'K' }).success).toBe(true);
     expect(layoutSchema.safeParse({ ...defaultLayout, nav: 'Z' }).success).toBe(false);
     expect(layoutSchema.safeParse({ ...defaultLayout, railColour: 'neon' }).success).toBe(false);
   });
 
+  it('has a top bar colour and a rail colour, each from the chrome sets', () => {
+    expect(defaultLayout.topColour).toBe('cloud');
     for (const colour of chromeColourIds) {
       expect(
         layoutSchema.safeParse({ ...defaultLayout, topColour: colour, railColour: colour }).success,

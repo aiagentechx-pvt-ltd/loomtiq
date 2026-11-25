@@ -1537,6 +1537,7 @@ export const en = {
   'shell.layout.density.comfortable': 'Comfortable',
   'shell.layout.density.spacious': 'Spacious',
   'shell.layout.colour.ink': 'Ink',
+  'shell.layout.colour.teal': 'Teal',
   'shell.layout.colour.cloud': 'Cloud',
   'shell.layout.colour.mist': 'Mist teal',
   'shell.layout.colour.deep': 'Deep teal',

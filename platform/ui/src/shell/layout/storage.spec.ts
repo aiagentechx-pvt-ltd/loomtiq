@@ -138,6 +138,11 @@ describe('layout storage', () => {
     const storage = fake({
       [LAYOUT_STORAGE_KEY]: JSON.stringify({ config: { railColour: 'cloud' }, preset: null }),
     });
+    // Missing topColour is filled from the pre-ADR-0015 frame (savedOn), not the live default.
+    expect(loadLayout(storage).config).toMatchObject({
+      topColour: savedOn.topColour,
+      railColour: 'cloud',
+    });
   });
 
   it('fills in the tabs bar for a v4 layout stored before it existed', () => {

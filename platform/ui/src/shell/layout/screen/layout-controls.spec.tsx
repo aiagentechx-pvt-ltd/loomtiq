@@ -31,6 +31,7 @@ function memoryStorage() {
 }
 
 // The controls were tested from the rail-and-screen-list frame: the default until ADR-0015.
+const classicPatch: LayoutPatch = { nav: 'A', tabs: false, topColour: 'ink', railColour: 'ink' };
 
 function setup(initialLayout?: LayoutPatch) {
   const storage = memoryStorage();
@@ -144,6 +145,7 @@ describe('LayoutControls', () => {
   it('picks a top bar colour by name and shows the chosen name beside that group', async () => {
     const { draft, user } = setup();
     const top = group(groupNames.topColour);
+    expect(top.getAllByRole('radio')).toHaveLength(chromeColourIds.length);
     await pick(user, top.getByRole('radio', { name: 'Mist teal' }));
     expect(draft().topColour).toBe('mist');
     expect(top.getByRole('radio', { name: 'Mist teal' })).toBeChecked();
@@ -312,6 +314,7 @@ describe('LayoutControls', () => {
           </LayoutProvider>,
         );
         const token = seen.token as GlobalToken;
+        const selected = swatchLabel(groupNames.topColour, en['shell.layout.colour.teal']);
         const other = swatchLabel(groupNames.topColour, en['shell.layout.colour.cloud']);
         expect(normal(selected.style.borderTopColor)).toBe(normal(token.colorText));
         expect(normal(other.style.borderTopColor)).toBe(normal(token.colorBorder));

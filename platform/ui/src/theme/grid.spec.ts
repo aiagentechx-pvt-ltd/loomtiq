@@ -8,6 +8,7 @@ describe('gridParams', () => {
     expect(p.headerHeight).toBe(40);
     expect(p.cellHorizontalPadding).toBe(16);
     expect(p.backgroundColor).toBe('#FFFFFF');
+    expect(p.accentColor).toBe('#146F7E');
     expect(p.browserColorScheme).toBe('light');
   });
 
@@ -17,6 +18,10 @@ describe('gridParams', () => {
     expect(p.rowHeight).toBe(44);
     expect(p.headerHeight).toBe(36);
     expect(p.fontSize).toBe(14);
+    expect(p.headerBackgroundColor).toBe('#111F22');
+    expect(p.rowHoverColor).toBe('#334B50');
+    expect(p.backgroundColor).toBe('#192C30');
+    expect(p.foregroundColor).toBe('#EAF2F3');
     expect(p.browserColorScheme).toBe('dark');
   });
 

@@ -101,6 +101,8 @@ describe('UiKitProvider', () => {
     mockMedia({ dark: true });
     const { root, probe } = renderProvider();
     expect(root.getAttribute('data-color-scheme')).toBe('dark');
+    expect(root.style.getPropertyValue('--lq-surface')).toBe('#192C30');
+    expect(probe.getAttribute('data-bg')).toBe('#192C30');
   });
 
   it('updates when the operating system setting changes', () => {
@@ -167,6 +169,8 @@ describe('UiKitProvider', () => {
     );
     expect(documentLook()).toEqual({
       colorScheme: 'dark',
+      background: 'rgb(17, 31, 34)',
+      color: 'rgb(234, 242, 243)',
     });
     view.rerender(
       <UiKitProvider colorScheme="light">
@@ -175,6 +179,8 @@ describe('UiKitProvider', () => {
     );
     expect(documentLook()).toEqual({
       colorScheme: 'light',
+      background: 'rgb(250, 250, 250)',
+      color: 'rgb(40, 55, 57)',
     });
     view.unmount();
     expect(documentLook()).toEqual({ colorScheme: '', background: '', color: '' });
@@ -195,6 +201,7 @@ describe('UiKitProvider', () => {
     expect(inner.getAttribute('data-scheme')).toBe('dark');
     expect(inner.getAttribute('data-density')).toBe('comfortable');
     const probe = view.getByTestId('probe');
+    expect(probe.getAttribute('data-bg')).toBe('#192C30');
     expect(probe.getAttribute('data-control-height')).toBe('36');
     const roots = view.container.querySelectorAll('.lq-root');
     expect(roots).toHaveLength(2);

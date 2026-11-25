@@ -206,6 +206,7 @@ describe('unsaved-changes guard', () => {
       .filter((name) => ['Discard', 'Stay here', 'Save'].includes(name));
     expect(names).toEqual(['Discard', 'Stay here', 'Save']);
     expect(within(dialog).getByRole('button', { name: 'Stay here' })).toHaveFocus();
+    expect(within(dialog).getByText('Northwind')).toHaveStyle({ fontWeight: '600' });
   });
 
   it('treats Escape as staying', () => {

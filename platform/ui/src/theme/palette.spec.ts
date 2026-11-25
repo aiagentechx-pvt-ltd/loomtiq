@@ -42,23 +42,35 @@ describe('chrome colour sets', () => {
     }
   });
 
+  it('keeps Ink as the shipped chrome', () => {
     expect(chromeSet('ink', 'light')).toMatchObject({
+      bg: '#15272B',
+      text: '#B0C0C2',
       textActive: '#FFFFFF',
+      marker: '#E4BD73',
       onDark: true,
     });
     expect(chromeSet('ink', 'dark')).toMatchObject({
+      bg: '#0B1618',
+      border: '#21373B',
       onDark: true,
     });
   });
 
   it('pins the board values that do not depend on contrast', () => {
     expect(chromeSet('cloud', 'light')).toMatchObject({ bg: '#FFFFFF', onDark: false });
+    expect(chromeSet('cloud', 'dark')).toMatchObject({ bg: '#192C30', onDark: true });
+    expect(chromeSet('mist', 'light').bg).toBe('#E6F6F8');
     expect(chromeSet('mist', 'dark').bg).toBe('#12302F');
     expect(chromeSet('deep', 'light').bg).toBe('#146F7E');
     expect(chromeSet('bright', 'dark')).toMatchObject({ bg: '#35B3C7', onDark: false });
     expect(chromeSet('dark-teal', 'light').bg).toBe('#0B3A42');
     expect(chromeSet('graphite', 'dark').bg).toBe('#1D2425');
+    expect(chromeSet('stone', 'light')).toMatchObject({ bg: '#F4F7F7', onDark: false });
+    expect(chromeSet('stone', 'dark')).toMatchObject({ bg: '#0B1618', onDark: true });
     for (const colour of ['cloud', 'mist', 'stone'] as const) {
+      expect(chromeSet(colour, 'light').current).toBe('#146F7E');
+      expect(chromeSet(colour, 'dark').current).toBe('#7DD5E1');
     }
   });
 

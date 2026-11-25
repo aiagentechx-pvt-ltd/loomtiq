@@ -52,7 +52,9 @@ export const layoutSchema: z.ZodMiniType<LayoutConfig> = z.object({
 
 /** One frame (ADR-0015): every module and screen as a tree in a neutral side menu, with tabs. */
 export const defaultLayout: LayoutConfig = {
+  topColour: 'cloud',
   rail: 'labels',
+  railColour: 'stone',
   nav: 'C',
   tabs: true,
   navSide: 'start',
@@ -112,6 +114,8 @@ export const layoutPresets: readonly {
       tabs: true,
       rail: 'labels',
       navSide: 'start',
+      topColour: 'cloud',
+      railColour: 'stone',
       density: 'compact',
     },
   },
@@ -123,6 +127,8 @@ export const layoutPresets: readonly {
       tabs: false,
       rail: 'labels',
       navSide: 'start',
+      topColour: 'teal',
+      railColour: 'teal',
       density: 'comfortable',
     },
   },
@@ -134,6 +140,8 @@ export const layoutPresets: readonly {
       tabs: false,
       rail: 'icons',
       navSide: 'start',
+      topColour: 'teal',
+      railColour: 'teal',
       density: 'compact',
     },
   },

@@ -1,12 +1,16 @@
 import { theme, type ThemeConfig } from 'antd';
 import { describe, expect, it } from 'vitest';
 import { chromeVars, extraCssVariables } from './extra';
+import { chromeColourIds, chromeSet, loomtiqTheme, type ColorScheme, type Density } from './palette';
+import { motion } from './motion';
 import { shellMetrics } from './shell-metrics';
 import { buildChromeTheme, buildTheme } from './themes';
 
 /** `buildChromeTheme` as it was before colour sets, frozen so Ink is held to it. */
 function inkChromeBeforeColourSets(
+  scheme: ColorScheme,
   density: Density,
+  options: { motion?: boolean },
 ): ThemeConfig {
   const c = loomtiqTheme[scheme];
   const field = loomtiqTheme.dark;
@@ -26,6 +30,7 @@ function inkChromeBeforeColourSets(
       colorTextHeading: c.chromeTextActive,
       colorTextSecondary: c.chromeText,
       colorTextTertiary: c.chromeText,
+      colorTextDescription: c.chromeText,
       colorTextPlaceholder: c.chromeText,
       controlItemBgHover: c.chromeHover,
       controlItemBgActive: c.chromeHover,
@@ -35,7 +40,9 @@ function inkChromeBeforeColourSets(
       colorPrimaryBorder: c.chromeTextActive,
     },
     components: {
+      ...dark.components,
       Layout: {
+        ...dark.components?.Layout,
         headerBg: c.chromeBg,
         siderBg: c.chromeBg,
         triggerBg: c.chromeBg,
@@ -54,6 +61,7 @@ function inkChromeBeforeColourSets(
         onlyIconSize: shellMetrics.glyphSize,
         defaultBg: field.muted,
         defaultColor: c.chromeTextActive,
+        textHoverBg: c.chromeHover,
       },
       Input: {
         ...dark.components?.Input,
@@ -72,6 +80,7 @@ function inkChromeBeforeColourSets(
         darkSubMenuItemBg: c.chromeBg,
         darkPopupBg: c.chromeBg,
         darkItemColor: c.chromeText,
+        darkGroupTitleColor: c.chromeText,
         darkItemHoverColor: c.chromeTextActive,
         darkItemSelectedColor: c.chromeTextActive,
         darkItemHoverBg: c.chromeHover,
@@ -92,7 +101,24 @@ function same(actual: unknown, expected: string | number | boolean) {
 }
 
 function lockLightColours(token: ReturnType<typeof theme.getDesignToken>) {
+  same(token.colorPrimary, '#146F7E');
+  same(token.colorPrimaryHover, '#2C808A');
+  same(token.colorPrimaryActive, '#0A4A57');
+  same(token.colorLink, '#146F7E');
+  same(token.colorPrimaryBorder, '#146F7E');
+  same(token.colorText, '#283739');
+  same(token.colorTextSecondary, '#58696C');
+  same(token.colorTextDisabled, '#5F6F72');
+  same(token.colorBorder, '#7C8E90');
+  same(token.colorBorderSecondary, '#E4E4E4');
+  same(token.colorBgLayout, '#FAFAFA');
   same(token.colorBgContainer, '#FFFFFF');
+  same(token.colorError, '#98343F');
+  same(token.colorErrorText, '#98343F');
+  same(token.colorSuccess, '#16634F');
+  same(token.colorWarning, '#854416');
+  same(token.colorInfo, '#2C6090');
+  same(token.colorBgSpotlight, '#15272B');
 }
 
 describe('design token contract', () => {
@@ -104,6 +130,10 @@ describe('design token contract', () => {
     same(token.controlHeightLG, 40);
     same(token.fontSize, 14);
     same(token.fontSizeSM, 12);
+    same(token.fontSizeHeading1, 20);
+    same(token.borderRadius, 8);
+    same(token.borderRadiusLG, 16);
+    expect(token.fontFamily.startsWith('"Nunito')).toBe(true);
   });
 
   it('locks light comfortable at the C1–C3 canvas sizes', () => {
@@ -141,9 +171,15 @@ describe('design token contract', () => {
     const light = theme.getDesignToken(buildTheme('light', 'compact'));
     same(
       light.boxShadow,
+      '0 8px 24px -4px rgba(34,58,79,0.16), 0 2px 6px -2px rgba(34,58,79,0.10)',
     );
     same(light.colorBgElevated, '#FFFFFF');
     const dark = buildTheme('dark', 'compact');
+    same(theme.getDesignToken(dark).colorBgElevated, '#21373B');
+    same(dark.components?.Modal?.borderRadiusLG, 12);
+    same(dark.components?.Dropdown?.borderRadiusLG, 8);
+    same(dark.components?.Tooltip?.colorBgSpotlight, '#EAF2F3');
+    same(dark.components?.Tooltip?.colorTextLightSolid, '#111F22');
   });
 
   it('keeps the page colour layer out of the chrome', () => {
@@ -172,23 +208,45 @@ describe('design token contract', () => {
 
   it('locks dark compact with antd-derived seeds', () => {
     const token = theme.getDesignToken(buildTheme('dark', 'compact'));
+    same(token.colorText, '#EAF2F3');
+    same(token.colorBgContainer, '#192C30');
+    same(token.colorBgLayout, '#111F22');
+    same(token.colorBorder, '#7F989D');
+    same(token.colorPrimaryText, '#7DD5E1');
+    same(token.colorTextDisabled, '#9DB0B3');
+    same(token.colorErrorText, '#FFB2B5');
+    same(token.colorBgSpotlight, '#0B1618');
+    same(token.colorPrimary, '#6DB8C2');
+    same(token.colorLink, '#6DB8C2');
+    same(token.colorError, '#DC9A9D');
+    same(token.colorSuccess, '#79C1AD');
+    same(token.colorWarning, '#D69F74');
+    same(token.colorInfo, '#91AECC');
   });
 
   it('keeps light button fills in dark', () => {
     for (const density of ['compact', 'comfortable'] as const) {
       const button = buildTheme('dark', density).components?.Button;
+      same(button?.colorPrimary, '#146F7E');
+      same(button?.colorError, '#98343F');
       same(button?.primaryColor, '#FFFFFF');
     }
   });
 
   it('keeps dark default-button hover and pressed states in the dark primary', () => {
     const button = buildTheme('dark', 'compact').components?.Button;
+    same(button?.defaultHoverColor, '#7DD5E1');
+    same(button?.defaultHoverBorderColor, '#7DD5E1');
+    same(button?.defaultActiveColor, '#7DD5E1');
+    same(button?.defaultActiveBorderColor, '#7DD5E1');
     expect(buildTheme('light', 'compact').components?.Button?.defaultHoverColor).toBeUndefined();
   });
 
   it('pins the notification badge to the danger fill in both schemes', () => {
     for (const scheme of ['light', 'dark'] as const) {
       const badge = buildTheme(scheme, 'compact').components?.Badge;
+      same(badge?.colorError, '#98343F');
+      same(badge?.colorErrorHover, '#A6535A');
     }
   });
 
@@ -251,6 +309,8 @@ describe('design token contract', () => {
 
   it('builds the chrome from the dark theme and inherits nothing from the page', () => {
     for (const [scheme, chromeBg] of [
+      ['light', '#15272B'],
+      ['dark', '#0B1618'],
     ] as const) {
       const config = buildChromeTheme(scheme, 'compact');
       expect(config.inherit).toBe(false);
@@ -259,17 +319,27 @@ describe('design token contract', () => {
       same(token.colorBgElevated, chromeBg);
       same(token.colorText, '#FFFFFF');
       same(token.colorTextHeading, '#FFFFFF');
+      same(token.colorTextSecondary, '#B0C0C2');
+      same(token.colorTextDescription, '#B0C0C2');
       same(token.controlItemBgHover, 'rgba(255,255,255,0.08)');
       same(token.controlItemBgActive, 'rgba(255,255,255,0.08)');
       same(token.colorPrimaryBorder, '#FFFFFF');
+      same(token.colorTextDisabled, '#9DB0B3');
       same(token.controlHeight, 32);
+      expect(token.fontFamily.startsWith('"Nunito')).toBe(true);
+      same(config.components?.Button?.colorPrimary, '#146F7E');
       same(config.components?.Button?.primaryColor, '#FFFFFF');
       same(config.components?.Menu?.darkItemBg, chromeBg);
     }
   });
 
+  it('builds the ink chrome exactly as before colour sets, css key aside', () => {
+    const withoutKey = (config: ThemeConfig) => ({ ...config, cssVar: undefined });
     for (const scheme of ['light', 'dark'] as const) {
       for (const density of ['compact', 'comfortable', 'spacious'] as const) {
+        for (const options of [{}, { motion: false }]) {
+          expect(withoutKey(buildChromeTheme(scheme, density, options))).toEqual(
+            withoutKey(inkChromeBeforeColourSets(scheme, density, options)),
           );
         }
       }
@@ -368,6 +438,17 @@ describe('design token contract', () => {
         expect(ink[`--lq-chrome-${name}`]).toBe(root[`--lq-chrome-${name}`]);
       }
     }
+    expect(chromeVars(chromeSet('mist', 'light'))).toEqual({
+      '--lq-chrome-bg': '#E6F6F8',
+      '--lq-chrome-text': chromeSet('mist', 'light').text,
+      '--lq-chrome-text-active': chromeSet('mist', 'light').textActive,
+      '--lq-chrome-marker': chromeSet('mist', 'light').marker,
+      '--lq-chrome-hover': chromeSet('mist', 'light').hover,
+      '--lq-chrome-on-marker': chromeSet('mist', 'light').onMarker,
+      '--lq-chrome-current': chromeSet('mist', 'light').current,
+      '--lq-chrome-border': chromeSet('mist', 'light').border,
+      '--lq-chrome-field': chromeSet('mist', 'light').field,
+      '--lq-chrome-field-border': chromeSet('mist', 'light').fieldBorder,
     });
   });
 

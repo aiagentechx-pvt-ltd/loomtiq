@@ -214,6 +214,7 @@ function coreTheme(
       colorSuccess: c.positive,
       colorWarning: c.warning,
       colorInfo: c.info,
+      colorLink: c.primary,
       colorTextBase: c.text,
       colorBgBase: c.surface,
 
@@ -232,6 +233,7 @@ function coreTheme(
       colorBorderSecondary: c.border,
       colorSplit: c.border,
       colorBorder: c.controlBorder,
+      colorPrimaryText: c.primary,
       colorPrimaryBg: c.primarySoft,
       controlItemBgActive: c.primarySoft,
       colorPrimaryBorder: c.primary,
@@ -252,8 +254,11 @@ function coreTheme(
       fontFamily,
       fontFamilyCode,
       fontSize: 14,
+      fontSizeHeading1: 20,
       fontSizeHeading2: 16,
       fontSizeHeading3: 14,
+      borderRadius: 8,
+      borderRadiusLG: 16,
       sizeUnit: 4,
       sizeStep: 4,
       controlHeight: metrics.controlHeight,
@@ -304,11 +309,14 @@ function coreTheme(
       DatePicker: {
         inputFontSize: data,
         inputFontSizeSM: data,
+        borderRadiusSM: 8,
+        borderRadiusLG: 8,
       },
       Select: {
         fontSize: data,
         optionFontSize: data,
         optionSelectedFontWeight: 400,
+        borderRadiusLG: 8,
       },
       Menu: { fontSize: 13, collapsedWidth: siderCollapsedWidth },
       Table: {
@@ -325,8 +333,14 @@ function coreTheme(
         // A string on purpose: antd drops a component token equal (===) to the global one, but
         // the Alert style still reads its variable, so a number 8 renders square corners. The
         // Alert token accepts a string; ThemeConfig merges it with the numeric global token.
+        borderRadius: '8px' as unknown as number,
       },
+      Message: { contentPadding: '10px 16px', borderRadiusLG: 8, fontSize: 13 },
+      Modal: { borderRadiusLG: 12, titleFontSize: 16, titleLineHeight: 22 / 16 },
       Drawer: { footerPaddingBlock: 14, footerPaddingInline: 20 },
+      Dropdown: { borderRadiusLG: 8, borderRadiusSM: 8 },
+      Popover: { borderRadiusLG: 8 },
+      Tooltip: { borderRadius: 8, fontSize: 12 },
       Form: { labelFontSize: 13, verticalLabelPadding: '0 0 6px' },
       Checkbox: { borderRadiusSM: 4 },
       Breadcrumb: { fontSize: 13, separatorMargin: 6 },

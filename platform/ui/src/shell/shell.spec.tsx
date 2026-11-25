@@ -351,6 +351,9 @@ describe('shell presentation', () => {
         <AppShell {...shell} />
       </UiKitProvider>,
     );
+    expect(screen.getByRole('banner').classList).toContain(
+      `chrome-${defaultLayout.topColour}-dark-comfortable`,
+    );
   });
 
   it('opens the unsaved-changes dialog from the header on the page theme', () => {
