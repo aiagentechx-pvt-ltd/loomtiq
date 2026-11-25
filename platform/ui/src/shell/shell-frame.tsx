@@ -23,10 +23,12 @@ import { hasPart, resolveNavLayout, showsScreens, type NavRegion } from './layou
 import { deriveNav } from './layout/nav-model';
 import { navParts } from './layout/parts';
 import { MenuButton } from './layout/parts/menu-button';
+import type { NavPartProps } from './layout/parts/types';
 import { Resizer } from './layout/resizer';
 import { TabsBar, type OpenScreen } from './layout/tabs-bar';
 import { SidePanelRegion, SidePanelSheet } from './layout/side-panel';
 import { ShellSlotsProvider } from './layout/slots';
+import { chromeForViewport, flyWidthFromChrome, useFlyPin } from './layout/use-fly-pin';
 import './shell.css';
 
 const { Header, Sider, Footer } = Layout;
@@ -152,10 +154,22 @@ export function ShellFrame({
   const row = resolveNavLayout(config.nav, navParts);
   const rowChrome = row.chrome;
   const flyPin = rowChrome?.flyPin === true;
+  const flyWidth = flyWidthFromChrome(rowChrome);
+  const { fly, flyRegion, flyPushes, clearFlyOnNavigate } = useFlyPin({
+    flyEnabled: Boolean(row.regions.fly) && !narrow,
+    flyPin,
+    navPinned: config.navPinned,
+    preview,
+    autoFold,
+    narrow,
+    currentModuleKey: nav.module?.key,
+    onConfigChange,
+  });
 
   const go = (key: string | undefined) => {
     if (key) {
       setDrawerOpen(false);
+      clearFlyOnNavigate();
       onNavigate(key);
     }
   };
@@ -171,6 +185,7 @@ export function ShellFrame({
     railKeys,
     onMore,
     fly,
+    chrome: chromeForViewport(rowChrome, autoFold),
   };
   // The header's parts take the header's colour; the others the rail's.
   const part = (region: NavRegion, props: NavPartProps = partProps) => {
