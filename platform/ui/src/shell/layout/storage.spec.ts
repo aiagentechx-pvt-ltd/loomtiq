@@ -154,6 +154,23 @@ describe('layout storage', () => {
     expect(loadLayout(partial).config).toMatchObject({ rail: 'icons', tabs: false });
   });
 
+  it('T02 TC7 fills in navPinned for a layout stored before it existed', () => {
+    const storage = fake({
+      [LAYOUT_STORAGE_KEY]: JSON.stringify({
+        config: { rail: 'icons', nav: 'B', siderWidth: 300 },
+        preset: null,
+      }),
+    });
+    expect(loadLayout(storage).config).toMatchObject({
+      rail: 'icons',
+      nav: 'B',
+      siderWidth: 300,
+      navPinned: false,
+    });
+    expect(defaultLayout.nav).toBe('C');
+    expect(defaultLayout.navPinned).toBe(false);
+  });
+
   it('keeps a stored tabs bar and rejects one that is not a boolean', () => {
     expect(loadLayout(fake({ [LAYOUT_STORAGE_KEY]: '{"config":{"tabs":true}}' })).config.tabs).toBe(
       true,

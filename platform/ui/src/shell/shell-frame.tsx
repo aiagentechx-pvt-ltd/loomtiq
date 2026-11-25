@@ -145,6 +145,13 @@ export function ShellFrame({
       setDrawerOpen(false);
     }
   }, [narrow]);
+  const nav = deriveNav(navigation, flags, selectedKey);
+  const siderWidth = draftSider ?? config.siderWidth;
+  const { navSide } = config;
+  const collapsed = config.collapsed || autoFold;
+  const row = resolveNavLayout(config.nav, navParts);
+  const rowChrome = row.chrome;
+  const flyPin = rowChrome?.flyPin === true;
 
   const go = (key: string | undefined) => {
     if (key) {
@@ -331,6 +338,17 @@ export function ShellFrame({
   const screens =
     narrow || !screenList ? [work] : navSide === 'start' ? [screenList, work] : [work, screenList];
   const column = (
+    <Layout
+      key="column"
+      className="lq-frame-column"
+      style={
+        flyPushes
+          ? {
+              [navSide === 'start' ? 'paddingInlineStart' : 'paddingInlineEnd']: flyWidth,
+            }
+          : undefined
+      }
+    >
       {fly ? (
         <div ref={flyRegion} style={{ display: 'contents' }}>
           {part('fly')}

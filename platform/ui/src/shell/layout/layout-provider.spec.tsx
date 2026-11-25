@@ -272,11 +272,14 @@ describe('LayoutProvider', () => {
     expect(api().config.siderWidth).toBe(300);
   });
 
+  it('update of collapsed, navPinned, width or the side panel alone never makes the draft dirty', () => {
     const { api, draft } = setup();
     act(() => {
       api().update({ collapsed: true });
+      api().update({ navPinned: true });
     });
     expect(draft().dirty).toBe(false);
+    expect(api().config.navPinned).toBe(true);
     act(() => {
       draft().set({ rail: 'icons' });
     });

@@ -240,6 +240,24 @@ export const LayoutD: Story = layoutStory('D');
 export const LayoutE: Story = layoutStory('E');
 export const LayoutF: Story = layoutStory('F');
 export const LayoutG: Story = layoutStory('G');
+/** Design shell: icon rail only (layout G), at desktop width. */
+export const LayoutGRail: Story = {
+  args: { ...base, children: page },
+  parameters: { shellLayout: { nav: 'G', rail: 'icons' } },
+  globals: { viewport: { value: 'desktop', isRotated: false } },
+};
+/** Design shell: fly-out kept open and pushing the page. */
+export const LayoutGPinned: Story = {
+  args: { ...base, children: page },
+  parameters: { shellLayout: { nav: 'G', rail: 'icons', navPinned: true } },
+  globals: { viewport: { value: 'desktop', isRotated: false } },
+};
+/** Design shell: fly-out open as an overlay below 1280 px. */
+export const LayoutGPinnedTablet: Story = {
+  args: { ...base, children: page },
+  parameters: { shellLayout: { nav: 'G', rail: 'icons', navPinned: true } },
+  globals: { viewport: { value: 'tablet', isRotated: false } },
+};
 export const LayoutH: Story = layoutStory('H');
 export const LayoutJ: Story = layoutStory('J');
 export const LayoutK: Story = layoutStory('K');

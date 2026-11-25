@@ -42,6 +42,18 @@ describe('the layout table', () => {
       side: 'side-group',
     });
   });
+
+  it('gives the design shell row its chrome measures and fly pin', () => {
+    expect(navLayouts.find((r) => r.id === 'G')?.chrome).toEqual({
+      railIconsWidth: 68,
+      flyWidth: 244,
+      railItemMinHeight: 48,
+      railItemMinHeightFolded: 52,
+      railMarkerWidth: 4,
+      railHomeMark: true,
+      flyPin: true,
+    });
+  });
   it('is available only when every part is registered', () => {
     const a = navLayouts.find((r) => r.id === 'A');
     if (!a) throw new Error('no row A');

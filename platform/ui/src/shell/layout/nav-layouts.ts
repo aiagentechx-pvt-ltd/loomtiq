@@ -19,10 +19,31 @@ export type NavPartId =
   | 'fly-mega'
   | 'title-menu';
 
+/**
+ * Measures and behaviour a row carries so parts and the frame never compare a layout id
+ * (ADR-0018 §5). Absent fields mean the shared `shellMetrics` defaults and click-toggle fly.
+ */
+export interface NavLayoutChrome {
+  railIconsWidth?: number;
+  flyWidth?: number;
+  railItemMinHeight?: number;
+  /** Item height when the viewport is below 1280 px. */
+  railItemMinHeightFolded?: number;
+  railMarkerWidth?: number;
+  /** Product mark at the top of the rail as the home link; fixed modules leave the rail. */
+  railHomeMark?: boolean;
+  /**
+   * Hover and focus open the fly after a short delay; Escape closes an unpinned panel; Keep open
+   * / Collapse; a pinned panel pushes the page on a wide screen.
+   */
+  flyPin?: boolean;
+}
+
 export interface NavLayout {
   id: NavLayoutId;
   nameKey: MessageKey;
   regions: Partial<Record<NavRegion, NavPartId>>;
+  chrome?: NavLayoutChrome;
 }
 
 export const navLayouts: readonly NavLayout[] = [
@@ -37,6 +58,20 @@ export const navLayouts: readonly NavLayout[] = [
   { id: 'D', nameKey: 'shell.layout.nav.D', regions: { top: 'top-row', side: 'side-group' } },
   { id: 'E', nameKey: 'shell.layout.nav.E', regions: { top: 'top-row', fly: 'fly-mega' } },
   { id: 'F', nameKey: 'shell.layout.nav.F', regions: { top: 'top-switcher', strip: 'strip-tabs' } },
+  {
+    id: 'G',
+    nameKey: 'shell.layout.nav.G',
+    regions: { rail: 'rail', fly: 'fly-side' },
+    chrome: {
+      railIconsWidth: 68,
+      flyWidth: 244,
+      railItemMinHeight: 48,
+      railItemMinHeightFolded: 52,
+      railMarkerWidth: 4,
+      railHomeMark: true,
+      flyPin: true,
+    },
+  },
   { id: 'H', nameKey: 'shell.layout.nav.H', regions: { strip: 'strip-crumb' } },
   { id: 'J', nameKey: 'shell.layout.nav.J', regions: { title: 'title-menu' } },
   { id: 'K', nameKey: 'shell.layout.nav.K', regions: { top: 'menu-button' } },

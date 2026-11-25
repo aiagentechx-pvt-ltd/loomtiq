@@ -3,10 +3,21 @@ import { chromeVars } from '../../../theme/extra';
 import { chromeSet } from '../../../theme/palette';
 import { shellMetrics } from '../../../theme/shell-metrics';
 import { buildChromeTheme } from '../../../theme/themes';
+
+  onPage: boolean;
+}): CSSProperties {
+  return {
+  };
+}
+
 /** The module switcher: one button per module, labelled or icons only. */
   const t = useMessages();
   const { token } = theme.useToken();
   const { colorScheme } = useUiKit();
+  const iconsWidth = chrome?.railIconsWidth ?? shellMetrics.railIconsWidth;
+  const itemMinHeight = chrome?.railItemMinHeight ?? shellMetrics.railItemMinHeight;
+  const markerWidth = chrome?.railMarkerWidth ?? shellMetrics.railMarkerWidth;
+
   return (
     <Flex
       component="nav"

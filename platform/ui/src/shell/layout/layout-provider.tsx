@@ -27,11 +27,13 @@ export interface LayoutApi {
 export interface LayoutDraftApi {
   /** The saved config when no draft is open. */
   draft: LayoutConfig;
+  /** The draft differs from the saved config, ignoring collapsed, navPinned, siderWidth, aside.open and aside.width. */
   dirty: boolean;
   preset: PresetKey | null;
   set(patch: LayoutPatch): void;
   choose(key: PresetKey): void;
   save(): void;
+  /** Saves the default layout, every field including aside mode, page chrome, status bar and resizable, but keeps the current collapsed, navPinned, siderWidth, aside.open and aside.width. The theme is dark when the operating system prefers dark at that moment, else light. */
   reset(): void;
   discard(): void;
   /** Restores the saved config and the draft as they were before the last save or reset. */
@@ -64,12 +66,21 @@ export interface LayoutProviderProps {
 function viewFields(patch: LayoutPatch): LayoutPatch {
   return {
     collapsed: patch.collapsed,
+    navPinned: patch.navPinned,
     siderWidth: patch.siderWidth,
     aside: { open: patch.aside?.open, width: patch.aside?.width },
   };
 }
 
 function differs(a: LayoutConfig, b: LayoutConfig): boolean {
+  const {
+    collapsed: _collapsed,
+    navPinned: _navPinned,
+    siderWidth: _siderWidth,
+    aside,
+    ...rest
+  } = a;
+  const { collapsed: _c, navPinned: _p, siderWidth: _s, aside: other, ...otherRest } = b;
   return (
     aside.mode !== other.mode ||
     (Object.keys(rest) as (keyof typeof rest)[]).some((key) => rest[key] !== otherRest[key])

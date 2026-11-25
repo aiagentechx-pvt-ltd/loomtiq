@@ -1,3 +1,4 @@
+import { Button, ConfigProvider, Flex, Menu, theme, Typography } from 'antd';
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { useMessages, useUiKit } from '../../../provider/use-ui';
 import { shellMetrics } from '../../../theme/shell-metrics';
@@ -13,15 +14,62 @@ function navFor(nav: DerivedNav, module: NavGroup): DerivedNav {
   return { ...nav, module, sections: sections ?? [], screens: sections ? [] : module.links };
 }
 
+function FlyHeading({
+  fly,
+  module,
+  pinControls,
+}: {
   fly: NavFly;
   module: NavGroup;
+  pinControls: boolean;
+}) {
+  const t = useMessages();
+  const { token } = theme.useToken();
+  return (
+    <Flex
+      align="center"
+      justify="space-between"
+      gap={token.sizeXXS}
+      style={{ marginBottom: token.sizeXXS }}
+    >
+      <Typography.Text
+        strong
+        style={{ display: 'block', padding: `${token.sizeXXS}px ${token.sizeSM}px` }}
+      >
+        {t(module.labelKey)}
+      </Typography.Text>
+      {pinControls ? (
+        <Button
+          type="link"
+          size="small"
+          onClick={() => (fly.pinned ? fly.unpin() : fly.pin(module.key))}
+        >
+          {fly.pinned ? t('shell.nav.collapseFly') : t('shell.nav.keepOpen')}
+        </Button>
+      ) : null}
+    </Flex>
+  );
 }
 
 /** The floating layer: a named navigation landmark that takes focus when it opens and closes on Escape. */
+function FlyPanel({
+  fly,
+  module,
+  style,
+  pinControls = false,
+  children,
+}: {
+  fly: NavFly;
+  module: NavGroup;
+  style: CSSProperties;
+  pinControls?: boolean;
+  children: ReactNode;
+}) {
   const t = useMessages();
   const { token } = theme.useToken();
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
+    // Still picture or pointer preview: leave focus where the person is working.
     if (fly.still || fly.byPointer) {
       return;
     }
@@ -37,8 +85,14 @@ function navFor(nav: DerivedNav, module: NavGroup): DerivedNav {
       aria-label={t('shell.nav.screens')}
       className="lq-frame-fly"
       onKeyDown={(event) => {
+        if (event.key !== 'Escape' || fly.pinned) {
+          return;
         }
+        event.stopPropagation();
+        fly.close(true);
       }}
+      onPointerEnter={() => fly.holdPreview()}
+      onPointerLeave={() => fly.clearPreview()}
       style={{
         position: 'absolute',
         zIndex: token.zIndexPopupBase,
@@ -46,9 +100,14 @@ function navFor(nav: DerivedNav, module: NavGroup): DerivedNav {
         overflow: 'auto',
         padding: `${token.sizeSM}px ${token.sizeXS}px`,
         background: token.colorBgElevated,
+        boxShadow: fly.pushes ? undefined : token.boxShadowSecondary,
+        borderInlineEnd: fly.pushes
+          ? `${token.lineWidth}px solid ${token.colorBorderSecondary}`
+          : undefined,
         ...style,
       }}
     >
+      <FlyHeading fly={fly} module={module} pinControls={pinControls} />
       {children}
     </nav>
   );
@@ -58,18 +117,23 @@ function useFlyModule({ nav, fly }: NavPartProps): NavGroup | undefined {
   return fly?.module ? nav.modules.find((module) => module.key === fly.module) : undefined;
 }
 
+/** Beside the rail: the module's sections and screens, over the page or pushing it when pinned. */
 export function FlySide(props: NavPartProps) {
+  const { fly, side, selectedKey, onPick, chrome } = props;
   const module = useFlyModule(props);
   if (!fly || !module) {
     return null;
   }
+  const width = chrome?.flyWidth ?? shellMetrics.flyWidth;
   return (
     <FlyPanel
       fly={fly}
       module={module}
+      pinControls={chrome?.flyPin === true}
       style={{
         top: 0,
         bottom: 0,
+        width,
         [side === 'start' ? 'insetInlineStart' : 'insetInlineEnd']: 0,
       }}
     >

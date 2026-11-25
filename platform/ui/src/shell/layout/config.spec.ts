@@ -57,6 +57,13 @@ describe('layout config', () => {
     expect(defaultLayout.density).toBe('compact');
   });
 
+  it('defaults the fly pin to off and accepts only booleans', () => {
+    expect(defaultLayout.navPinned).toBe(false);
+    expect(layoutSchema.safeParse({ ...defaultLayout, navPinned: true }).success).toBe(true);
+    expect(layoutSchema.safeParse({ ...defaultLayout, navPinned: 'yes' }).success).toBe(false);
+    expect(mergeLayout(defaultLayout, { navPinned: true }).navPinned).toBe(true);
+  });
+
   it('defines the five presets, valid and named in the catalogue', () => {
     expect(layoutPresets.map((preset) => preset.key)).toEqual([
       'default',

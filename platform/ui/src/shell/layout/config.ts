@@ -7,6 +7,7 @@ export const navLayoutIds = ['L', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J', '
 export type NavLayoutId = (typeof navLayoutIds)[number];
 export type { ChromeColour };
 
+/** The whole shell layout as one serialisable object (ADR-0015, ADR-0018). */
 export type LayoutConfig = {
   topColour: ChromeColour;
   rail: 'labels' | 'icons' | 'hidden';
@@ -16,6 +17,11 @@ export type LayoutConfig = {
   tabs: boolean;
   navSide: 'start' | 'end';
   collapsed: boolean;
+  /**
+   * Whether the fly-out panel stays open (Keep open). Default false. A layout saved without this
+   * field still loads: merge fills it from the default (ADR-0015).
+   */
+  navPinned: boolean;
   resizable: boolean;
   siderWidth: number;
   aside: { mode: 'push' | 'overlay'; width: number; open: boolean };
@@ -37,6 +43,7 @@ export const layoutSchema: z.ZodMiniType<LayoutConfig> = z.object({
   tabs: z.boolean(),
   navSide: z.enum(['start', 'end']),
   collapsed: z.boolean(),
+  navPinned: z.boolean(),
   resizable: z.boolean(),
   siderWidth: z.number().check(z.gte(siderWidthRange.min), z.lte(siderWidthRange.max)),
   aside: z.object({
@@ -59,6 +66,7 @@ export const defaultLayout: LayoutConfig = {
   tabs: true,
   navSide: 'start',
   collapsed: false,
+  navPinned: false,
   resizable: true,
   siderWidth: 240,
   aside: { mode: 'push', width: 360, open: false },

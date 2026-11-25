@@ -18,6 +18,13 @@ const controlsWidth = 360;
 const toastSeconds = 10;
 const toastKey = 'layout-screen';
 /** What the screen edits: not the view fields the shell changes as it is used. */
+const editable = ({
+  collapsed: _collapsed,
+  navPinned: _navPinned,
+  siderWidth: _width,
+  aside,
+  ...rest
+}: LayoutConfig) => JSON.stringify([rest, aside.mode]);
 const previewScreens: readonly PreviewScreen[] = ['home', 'list', 'form'];
 
 /** Edits a draft of the shell's layout against a live preview, then saves, resets or undoes. */
