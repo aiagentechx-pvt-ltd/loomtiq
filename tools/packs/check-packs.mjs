@@ -1,0 +1,220 @@
+/**
+ * Fails if a pack is not valid (ADR-0024): `pack.json`, every `<module>/<topic>.json` against the
+ * schema its core module exports, and every message key against the pack's `i18n/en.json`.
+ *
+ * Usage: node tools/packs/check-packs.mjs
+ */
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
+import { z } from 'zod';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
+
+const packManifestSchema = z.object({
+  id: z.string().min(1),
+  kind: z.enum(['industry', 'country']),
+  version: z.string().regex(/^\d+\.\d+\.\d+$/, 'Version is semver, for example "0.1.0".'),
+  description: z.string().min(1),
+});
+
+const catalogueSchema = z.record(z.string(), z.string());
+
+const packFolderWithoutTopics = new Set(['i18n']);
+
+/** Each core module's topic list, read from its public entry, by the module's folder name. */
+const moduleEntries = { inventory: 'core/inventory/index.ts' };
+
+const messageKeyField = 'messageKey';
+
+function shownPath(repoRoot, path) {
+  return relative(repoRoot, path).split(sep).join('/');
+}
+
+function formatIssue(issue) {
+  const key = issue.path.join('.');
+  return key === '' ? issue.message : `${key}: ${issue.message}`;
+}
+
+function readJson(path, problems, repoRoot) {
+  const shown = shownPath(repoRoot, path);
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch (error) {
+    problems.push(`${shown}: not valid JSON (${error.message})`);
+    return undefined;
+  }
+}
+
+function collectMessageKeys(value, found) {
+  if (Array.isArray(value)) {
+    value.forEach((item) => collectMessageKeys(item, found));
+    return;
+  }
+  if (typeof value !== 'object' || value === null) {
+    return;
+  }
+  for (const [field, child] of Object.entries(value)) {
+    if (field === messageKeyField && typeof child === 'string') {
+      found.add(child);
+    } else {
+      collectMessageKeys(child, found);
+    }
+  }
+}
+
+function subfolders(folder) {
+  return readdirSync(folder, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+}
+
+function checkTopicFile({ path, moduleName, topicName, topics, repoRoot, problems, usedKeys }) {
+  const shown = shownPath(repoRoot, path);
+  if (topics === undefined) {
+    problems.push(`${shown}: module "${moduleName}" does not declare pack topics`);
+    return;
+  }
+  const schema = topics[topicName];
+  if (schema === undefined) {
+    problems.push(`${shown}: module "${moduleName}" has no topic "${topicName}"`);
+    return;
+  }
+  const content = readJson(path, problems, repoRoot);
+  if (content === undefined) {
+    return;
+  }
+  const result = schema.safeParse(content);
+  if (!result.success) {
+    result.error.issues.forEach((issue) => problems.push(`${shown}: ${formatIssue(issue)}`));
+    return;
+  }
+  collectMessageKeys(result.data, usedKeys);
+}
+
+function checkMessageKeys({ packFolder, repoRoot, problems, usedKeys }) {
+  const cataloguePath = join(packFolder, 'i18n', 'en.json');
+  const shown = shownPath(repoRoot, cataloguePath);
+  if (!existsSync(cataloguePath)) {
+    usedKeys.forEach((key) => problems.push(`${shown}: missing file, needed for "${key}"`));
+    return;
+  }
+  const content = readJson(cataloguePath, problems, repoRoot);
+  if (content === undefined) {
+    return;
+  }
+  const parsed = catalogueSchema.safeParse(content);
+  if (!parsed.success) {
+    parsed.error.issues.forEach((issue) => problems.push(`${shown}: ${formatIssue(issue)}`));
+    return;
+  }
+  const words = Object.keys(parsed.data);
+  usedKeys.forEach((key) => {
+    if (!words.includes(key)) {
+      problems.push(`${shown}: "${key}" is used by a pack file but missing here`);
+    }
+  });
+  words.forEach((key) => {
+    if (!usedKeys.has(key)) {
+      problems.push(`${shown}: "${key}" is not used by any pack file`);
+    }
+  });
+}
+
+function checkPack({ packFolder, topicsByModule, repoRoot, problems }) {
+  const manifestPath = join(packFolder, 'pack.json');
+  const manifestShown = shownPath(repoRoot, manifestPath);
+  if (!existsSync(manifestPath)) {
+    problems.push(`${manifestShown}: missing file`);
+    return;
+  }
+  const manifest = readJson(manifestPath, problems, repoRoot);
+  if (manifest !== undefined) {
+    const parsed = packManifestSchema.safeParse(manifest);
+    if (!parsed.success) {
+      parsed.error.issues.forEach((issue) =>
+        problems.push(`${manifestShown}: ${formatIssue(issue)}`),
+      );
+    }
+  }
+
+  const usedKeys = new Set();
+  for (const moduleName of subfolders(packFolder)) {
+    if (packFolderWithoutTopics.has(moduleName)) {
+      continue;
+    }
+    const moduleFolder = join(packFolder, moduleName);
+    for (const fileName of readdirSync(moduleFolder)) {
+      checkTopicFile({
+        path: join(moduleFolder, fileName),
+        moduleName,
+        topicName: fileName.replace(/\.json$/, ''),
+        topics: topicsByModule[moduleName],
+        repoRoot,
+        problems,
+        usedKeys,
+      });
+    }
+  }
+  checkMessageKeys({ packFolder, repoRoot, problems, usedKeys });
+}
+
+/**
+ * Every problem found in the packs under `packsRoot` (`<kind>/<name>/`), each naming the file and
+ * the key. `topicsByModule` maps a module's folder name to its topic schemas.
+ */
+export function checkPacks({ packsRoot, topicsByModule, repoRoot = dirname(packsRoot) }) {
+  const problems = [];
+  for (const kind of subfolders(packsRoot)) {
+    for (const name of subfolders(join(packsRoot, kind))) {
+      checkPack({
+        packFolder: join(packsRoot, kind, name),
+        topicsByModule,
+        repoRoot,
+        problems,
+      });
+    }
+  }
+  return problems;
+}
+
+/**
+ * Loads each core module's topic list through Vite, the way its own tests load it, so the check
+ * reads the same TypeScript source and path aliases and needs no build.
+ */
+export async function loadTopicsByModule() {
+  const server = await createServer({
+    root,
+    configFile: false,
+    appType: 'custom',
+    logLevel: 'silent',
+    server: { middlewareMode: true, hmr: false, watch: null },
+    resolve: { tsconfigPaths: true },
+    optimizeDeps: { noDiscovery: true },
+  });
+  try {
+    const topicsByModule = {};
+    for (const [moduleName, entry] of Object.entries(moduleEntries)) {
+      const loaded = await server.ssrLoadModule(`/${entry}`);
+      topicsByModule[moduleName] = loaded.inventoryPackTopics;
+    }
+    return topicsByModule;
+  } finally {
+    await server.close();
+  }
+}
+
+async function main() {
+  const topicsByModule = await loadTopicsByModule();
+  const problems = checkPacks({ packsRoot: join(root, 'packs'), topicsByModule, repoRoot: root });
+  if (problems.length > 0) {
+    console.error(`Pack check failed:\n${problems.map((problem) => `- ${problem}`).join('\n')}`);
+    process.exit(1);
+  }
+  console.log('Pack check passed.');
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  await main();
+}

@@ -174,6 +174,17 @@ const moduleBoundaries = (allow) => [
       },
       {
         sourceTag: 'product:loomtiq',
+        onlyDependOnLibsWithTags: [
+          'product:loomtiq',
+          'tier:core',
+          'tier:platform',
+          'tier:pack',
+        ],
+      },
+      // A pack is data (ADR-0024): it depends on nothing.
+      {
+        sourceTag: 'tier:pack',
+        onlyDependOnLibsWithTags: [],
       },
       // Runtime tags (technical plan D24). Every project has exactly one, so server or browser
       // code can never reach a build for another runtime.

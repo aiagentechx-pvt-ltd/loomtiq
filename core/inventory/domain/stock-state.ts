@@ -12,6 +12,8 @@ const code = z
   .max(stockStateKeyLength, `Key must be at most ${stockStateKeyLength} characters.`)
   .regex(/^[a-z0-9_]+$/, 'Key uses lowercase letters, digits and underscores.');
 
+export const stockStateKeySchema = code;
+
 function nonEmptyList<T extends z.ZodType>(item: T, field: string) {
   return z.array(item).min(1, `${field} must list at least one value, or be left out.`).optional();
 }

@@ -28,6 +28,8 @@
     "serve:iam": "nx serve iam",
     "storybook": "nx storybook ui",
     "build-storybook": "nx build-storybook ui",
+    "packs:check": "node tools/packs/check-packs.mjs",
+    "packs:test": "node --test tools/packs/check-packs.test.mjs",
     "licenses:check": "node tools/licenses/check-licenses.mjs",
     "licenses:test": "node --test tools/licenses/check-licenses.test.mjs",
     "antd": "node tools/antd/run.mjs",

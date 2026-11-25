@@ -1,0 +1,8 @@
+{
+  "pack.apparel.stockState.received": "Received",
+  "pack.apparel.stockState.qc_pending": "QC pending",
+  "pack.apparel.stockState.qc_hold": "QC hold",
+  "pack.apparel.stockState.rejected": "Rejected",
+  "pack.apparel.stockState.quarantine": "Quarantine",
+  "pack.apparel.stockState.available": "Available"
+}

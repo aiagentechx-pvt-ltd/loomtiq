@@ -6,3 +6,4 @@ export {
   type StockStateInput,
   type StockStateRule,
 } from './stock-state';
+export { inventoryPackTopics, stockStatesPackSchema } from './stock-states-pack';

@@ -1,0 +1,7 @@
+{
+  "name": "pack-apparel",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "packs/industry/apparel",
+  "tags": ["tier:pack", "runtime:universal"]
+}
