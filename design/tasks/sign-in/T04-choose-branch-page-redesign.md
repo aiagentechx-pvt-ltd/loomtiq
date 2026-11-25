@@ -66,3 +66,4 @@ Name each test after its case (`T04 TC1`).
 
 ## Out of scope
 
+Two-step sign-in (AUTH-02). The floor device badge sign-in (AUTH-04): the floor app doesn't exist yet, and badge and PIN sign-in need [ADR-0023](../../decisions/0023-shared-device-sign-in.md) ([floor plan](../floor/README.md)). The top bar's branch switcher (T02). Roles per branch, the client group's name, the signal numbers, the group card, "Needs you" and "Pick up where you left off".
