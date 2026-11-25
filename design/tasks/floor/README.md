@@ -43,6 +43,7 @@ F00 spike (scratch branch, never merged)   F02 generator: runtime:mobile, mobile
 | F01 | Move the translation catalogue (`platform/ui/src/i18n`) and the design tokens into `runtime:universal` packages; `platform/ui` re-exports them, so web code doesn't change | `platform/i18n`, `platform/tokens` (new) | M | A9 (T03) |
 | F02 | Generator and lint: a `runtime:mobile` tag (may depend on `runtime:mobile` and `runtime:universal`) and the project shapes for a mobile app and a mobile library | `tools/workspace-plugin`, `eslint.config.mjs` | S | F00 |
 | F03 | Scaffold `products/loomtiq/apps/mobile` (Expo development build, Android) and `platform/mobile-kit` (empty), with lint, typecheck and a unit-test target; CI builds the app | `apps/mobile`, `platform/mobile-kit` | M | F02, F-D2, F-D3 |
+| F03b | The app's UI kit: `platform/mobile-ui` (`runtime:mobile`), from F01's tokens and catalogue; the `AGENTS.md` rule 9 wording for the app | `platform/mobile-ui` | M | F01, F03 |
 | F04 | IAM: a native public OIDC client beside the web client (custom-scheme redirect, PKCE, refresh rotation), configured by settings like `IAM_WEB_CLIENT_ID` | `platform/iam` | M | — (can follow F00) |
 | F05 | App sign-in with employee code and password through F04's client; tokens in secure storage; sign-out; the minimum-version gate | `platform/mobile-kit`, `apps/mobile` | M | F03, F04 |
 | F06 | Device enrolment and revocation: admin endpoints and screen, the device credential, device id on sessions and audit | `platform/iam`, `core/access` (admin screen) | M | ADR-0023 |
@@ -53,6 +54,20 @@ F00 spike (scratch branch, never merged)   F02 generator: runtime:mobile, mobile
 
 Not in this slice: NFC card tap (needs the NFC library and devices to test on), Zebra DataWedge set-up (built in `platform/mobile-kit` with the first scanning screen), badge printing (with label printing), offline sign-in (ADR-0023 §6), SSO for office users on the app (ADR-0010).
 
+## 3a. What F00 found (25 Nov 2026)
+
+Spike on the throw-away branch `spike/F00` (never merged).
+
+- **The stack works in this workspace without changing pnpm's `node-linker`:** Expo SDK 58, React Native 0.88.1, the repository's React 19.3.1 (Expo's set names 19.3.0; `expo-doctor` warns, the peer ranges accept it, runtime not yet tested), `@nx/expo` 24.0.1 matching Nx 24.0.1. `expo export --platform android` bundles, including `@loomtiq/contracts` through the `tsconfig.base.json` aliases; `expo prebuild` works.
+- **Two set-up rules for F03:** the app's own `tsconfig.json` sets `baseUrl` to the repository root (Expo's resolver reads an inherited `baseUrl` from the wrong folder); and the app has its own `package.json` listing its native packages, at the same versions as the root, or autolinking misses them.
+- **Lint:** a `runtime:mobile` tag that may depend on `runtime:mobile` and `runtime:universal`; the module-boundary rule works on the app (it refuses `@loomtiq/db` and `@loomtiq/ui`).
+- **The app needs its own UI kit.** `@loomtiq/ui` is `runtime:web` (Ant Design), so rule 9 ("screens use `@loomtiq/ui` only") can't hold for the app as written. New task **F03b**: `platform/mobile-ui` (`runtime:mobile`), built on F01's universal tokens and catalogue; and an `AGENTS.md` rule 9 wording for the app, decided with the owner.
+- **Camera:** `expo-camera` (in Expo's set) first, instead of the library ADR-0005 names, which needs two more native packages outside Expo's set. Needs a one-line ADR-0005 amendment (F-D7).
+- **Hand-held scanners:** no maintained library for their scan-intent set-up; it is built in `platform/mobile-kit`, as ADR-0005 says, with the first scanning screen.
+- **Android on this machine:** Android Studio, an SDK, an emulator and JDK 17 and 21 are installed. React Native 0.88's template asks for more (F-D8).
+- **Size:** about 2,000 packages added to the lockfile. Two Babel majors in the tree. Expo releases about two SDKs a year: plan upgrades.
+- **Not proven:** a Gradle build, an emulator or device run, `expo start`, Jest for the app.
+
 ## 4. Decisions for the owner
 
 **Answered 25 Nov 2026:**
@@ -61,6 +76,16 @@ Not in this slice: NFC card tap (needs the NFC library and devices to test on), 
 - **F-D2:** the product targets Android and iOS. **The first version is Android only.** iOS comes later with its own design pass, so it follows the platform's conventions instead of copying the Android screens. Until then, shared code stays platform-neutral (no Android-only API outside `platform/mobile-kit`'s device adapters).
 - **F-D3:** builds run on this machine. **Owner action before F03:** install Android Studio (with the Android SDK and an emulator image); F00 lists the exact components. No Expo cloud account.
 - **F-D4:** ADR-0010 stays proposed until its own spike.
+- **F-D5:** the floor lane (F01 onward) starts after the platform clean-up. The F00 spike runs earlier, on a throw-away branch.
+
+**From F00, answered 25 Nov 2026 (D22): F-D6 to F-D9 all approved as recommended.** F03 adds the two named licence exceptions with their reason; ADR-0005's camera line is amended to `expo-camera` first; the owner installs the Android items in F-D8; the dependency list is approved, and F03 re-reads the versions from the registry: a newer patch or minor in the same Expo SDK is fine, a new SDK or major goes back to the owner.
+
+The questions as asked:
+
+- **F-D6 Licences.** The repository's licence check fails once Expo is a dependency, on two packages used only by Expo's command-line tools, never shipped in the app: `argparse` 2.0.1 (Python-2.0) and `caniuse-lite` (CC-BY-4.0). Recommended: named exceptions for exactly those two, with the reason, rather than allowing the licences everywhere or moving app packages to dev dependencies.
+- **F-D7 Camera.** `expo-camera` first, and amend ADR-0005's camera line. Recommended.
+- **F-D8 Android installs (owner action, any time before F03):** in Android Studio's SDK Manager, add SDK Platform 37, Build-Tools 37.0.0, NDK 27.1.12297006 and the latest command-line tools; set `JAVA_HOME` to the JDK 17 folder; run `sdkmanager --licenses`. About 5 GB; the D: drive has 17 GB free.
+- **F-D9 Dependencies.** Approve the list when F03 is ready (versions are re-read then): Expo SDK 58 packages (`expo`, `expo-dev-client`, `expo-status-bar`, `expo-build-properties`, `expo-constants`, `expo-linking`, `expo-application`), `react-native`, `@nx/expo` (dev); for F05 `expo-secure-store`, `expo-auth-session`, `expo-web-browser`, `expo-crypto`; F09 `expo-camera`; F10 `expo-sqlite`; for tests `jest-expo` and `@testing-library/react-native`. All MIT.
 
 The original questions:
 

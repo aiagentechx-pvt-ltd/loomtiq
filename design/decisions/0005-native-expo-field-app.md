@@ -15,6 +15,7 @@ The floor uses Zebra handhelds. They need DataWedge set-up, a scanner input buff
 1. The product has **`products/loomtiq/apps/mobile`**, an Expo **development build** (not Expo Go), in the same workspace and CI.
 2. **`platform/mobile-kit`** (`runtime:mobile`) holds what every industry needs:
    - Zebra DataWedge profile set-up and the scanner input buffer;
+   - the camera fallback (`expo-camera`, from Expo's own package set; amended 25 Nov 2026, D22: the library first named here needs native packages outside that set);
    - validators per barcode type;
    - an **offline command queue on SQLite**, where every command carries a UUIDv7 `commandId`, the `deviceId` and a per-device `sequence`. The queue is sent strictly in order ([ADR-0008](0008-idempotent-commands.md));
    - **leased identifier ranges** for labels printed offline (bundle, carton and handling-unit codes), from a new leased-range template type in `platform/numbering`. Leased ranges are explicitly not gapless: an unused range is released or written off. Legal document numbers stay gapless and are issued only by the server;
