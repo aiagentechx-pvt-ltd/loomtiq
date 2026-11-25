@@ -91,6 +91,7 @@ export {
   type InlineAlertTone,
   Kbd,
 } from '../components/feedback';
+export { KpiTile, KpiTiles } from '../components/kpi-tile';
 export { branchCalendarDateToUtc, branchPlainDate, formatBranchDateTime } from '../datetime/format';
 export { zodResolver } from '../patterns/zod-resolver';
 export { diffConflict, type ConflictFieldView } from '../patterns/conflict-diff';

@@ -38,6 +38,8 @@ const p0 = [
 
 const patterns = ['EntityForm', 'ListPage', 'SaveConflict'] as const;
 
+/** Kit controls with their own looks (gradient/AI Button stories stay out: branding). */
+const controls = ['KpiTile'] as const;
 
 /** Shell screens outside the P0 list. */
 const screens = [
@@ -52,6 +54,7 @@ const screens = [
 ] as const;
 
 describe('P0 catalogue', () => {
+  it('documents the 29 P0 components, the screen patterns and the shell screens', () => {
     const dir = dirname(fileURLToPath(import.meta.url));
     const files = readdirSync(dir).filter((name) => name.endsWith('.stories.tsx'));
     const titles = files.flatMap((name) => {
@@ -59,6 +62,7 @@ describe('P0 catalogue', () => {
       const match = source.match(/title:\s*'([^']+)'/);
       return match?.[1] ? [match[1]] : [];
     });
+    expect(titles.sort()).toEqual([...p0, ...patterns, ...controls, ...screens].sort());
     expect(p0).toHaveLength(29);
   });
 });

@@ -5,10 +5,15 @@ import type {
   StockPage,
   StockQuery,
   StockStateLabels,
+  StockSummary,
+  StockSummaryQuery,
 } from '@loomtiq/contracts';
 
+/** The stock explorer and the storekeeper home talk to this port. The HTTP client and the sample store both fit. */
 export interface InventoryReadApi {
   stockStateLabels(): Promise<StockStateLabels>;
+  /** One row per state and unit. */
+  stockSummary(query: StockSummaryQuery): Promise<StockSummary>;
   stock(query: StockQuery): Promise<StockPage>;
   /** Resolves to null when no line has this key. */
   stockLine(stockKeyId: string): Promise<StockLine | null>;

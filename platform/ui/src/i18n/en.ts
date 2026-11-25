@@ -1733,6 +1733,7 @@ export const en = {
 
 
   'inventory.title': 'Stock',
+  'inventory.home.empty': 'No stock on hand.',
   'inventory.filter.search': 'Search item code or name',
   'inventory.filter.location': 'Location',
   'inventory.filter.status': 'Status',
