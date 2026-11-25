@@ -61,6 +61,14 @@ describe('moduleGenerator', () => {
     ) as { tags?: string[] };
     expect(project.tags?.filter((tag) => tag.startsWith('runtime:'))).toEqual(['runtime:server']);
   });
+
+  it("a product module's tests keep the plain vitest config", async () => {
+    const tree = createTreeWithEmptyWorkspace();
+    await moduleGenerator(tree, { product: 'loomtiq', name: 'inventory' });
+    expect(tree.read('products/loomtiq/modules/inventory/vitest.config.ts', 'utf-8')).not.toContain(
+      'tsconfigPaths',
+    );
+  });
 });
 
 describe('moduleGenerator with tier core', () => {
@@ -99,6 +107,14 @@ describe('moduleGenerator with tier core', () => {
     const config = JSON.parse(tree.read('core/inventory/tsconfig.json', 'utf-8') ?? '{}') as {
       exclude?: string[];
     };
+  });
+
+  it("a core module's tests resolve workspace packages", async () => {
+    const tree = createTreeWithEmptyWorkspace();
+    await moduleGenerator(tree, { tier: 'core', name: 'inventory' });
+    expect(tree.read('core/inventory/vitest.config.ts', 'utf-8')).toContain(
+      'resolve: {\n    tsconfigPaths: true,\n  },',
+    );
   });
 
   it('writes no source file that its index.ts cannot reach', async () => {

@@ -55,6 +55,22 @@ export function writeCoreUiProject(tree: Tree, location: ModuleLocation): void {
 export function typecheckExcludes(location: ModuleLocation): string[] {
 }
 
+/** A core module imports workspace packages such as `@loomtiq/contracts`, so its tests read the tsconfig paths. */
+export function vitestConfig(location: ModuleLocation): string {
+  const resolve =
+    location.placement === 'core' ? '  resolve: {\n    tsconfigPaths: true,\n  },\n' : '';
+  return `import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+${resolve}  test: {
+    globals: true,
+    environment: 'node',
+    include: ['tests/**/*.spec.ts', '**/*.spec.ts'],
+  },
+});
+`;
+}
+
 /** Every file a core module starts with is reachable from its `index.ts`; a layer with nothing real yet gets no barrel. */
 export function writeCoreBarrels(tree: Tree, location: ModuleLocation): void {
   const { directory, propertyName } = location;

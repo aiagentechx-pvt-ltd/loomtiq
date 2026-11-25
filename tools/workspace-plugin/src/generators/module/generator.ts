@@ -10,6 +10,7 @@ import {
   MODULE_PATTERN,
   resolveCoreModuleLocation,
   typecheckExcludes,
+  vitestConfig,
   write,
   writeCoreBarrels,
   writeCoreUiProject,
@@ -332,6 +333,7 @@ Work only in this module. Domain code does not import Nest, Drizzle, or another 
       2,
     ),
   );
+  write(tree, joinPathFragments(directory, 'vitest.config.ts'), vitestConfig(location));
 
   if (isCore) {
     writeCoreBarrels(tree, location);
