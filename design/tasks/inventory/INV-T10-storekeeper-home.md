@@ -41,6 +41,7 @@ Name each test after its case (`INV-T10 TC1`) and the behaviour.
   - **TC5** Choosing a tile calls `onOpenState` with its key.
 - **AC3** Failures are visible.
   - **TC6** A summary read that throws shows the error state.
+- **AC4** Core stays neutral: the INV-T09 word check (`git grep -n -i -w -E "apparel|fabric|garment|shade|dye|four.point|yarn|erp" -- core/inventory`) prints nothing.
 - **AC5** Light checks: `ui` and `core-inventory` lint and typecheck; `loomtiq-web` typecheck; the new `ui` spec and `catalogue.spec.ts`; the new web spec alone; `node tools/readability/check-baselines.mjs`; `pnpm readability:knip-jscpd` once at the end.
 
 ## Out of scope

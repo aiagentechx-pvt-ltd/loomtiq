@@ -45,6 +45,7 @@ An architecture change needs an ADR here and CTO office approval. Files are `dec
 | [0021](decisions/0021-file-storage-adapters.md) | File storage adapters: local files by default, Azure Blob or S3 by configuration | Accepted (25 Nov 2026) |
 | [0022](decisions/0022-branch-step-in-the-product.md) | The branch step after sign-in lives in the product, not in the identity service | Accepted (25 Nov 2026) |
 | [0023](decisions/0023-shared-device-sign-in.md) | Shared-device sign-in: enrolled devices, badge and PIN | Accepted (CTO office, 25 Nov 2026) |
+| [0024](decisions/0024-pack-format-and-loading.md) | Packs, version 0: JSON data, validated by core schemas, loaded by the host | Accepted (CTO office, 25 Nov 2026) |
 
 ## The technical plan
 

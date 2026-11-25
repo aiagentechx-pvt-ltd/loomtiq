@@ -65,6 +65,7 @@ Name each test after its case (`INV-T09 TC1`).
 - **AC5** Failures are visible.
   - **TC7** (spec) An API whose `stock()` throws shows the error state.
 - **AC6** Core stays neutral.
+  - **TC8** `git grep -n -i -w -E "apparel|fabric|garment|shade|dye|four.point|yarn|erp" -- core/inventory` prints nothing (`-w`: whole words, so names such as `LedgerPage` don't match).
 - **AC7** Checks pass, run light (another agent may be running integration tests on this machine):
   - lint and typecheck of the new projects and `ui`'s `en.ts` change (`nx run <project>:lint`, `:typecheck` where the target exists);
   - the one spec file only: `pnpm exec vitest run src/modules/inventory/stock-explorer.spec.tsx` in `products/loomtiq/apps/web` (not the whole `loomtiq-web` suite, and no build);
