@@ -4,6 +4,9 @@
 | --- | --- |
 | Area | `platform/ui/src/shell` (the layout config, the rail, the header) and the loomtiq web app's shell settings |
 | Goal | loomtiq's default shell looks and works like the approved design: a narrow icon rail of modules whose page list slides out and can be pinned, and a top bar with the product name, the plant switcher, search, notifications and the account |
+| Contract | None. The shell's layout object (`LayoutConfig`, [ADR-0015](../../decisions/0015-shell-layout-config.md), [ADR-0018](../../decisions/0018-navigation-layouts.md)) gains one optional field, `navPinned` (default `false`); older saved layouts still load |
+
+**Updated 25 Nov 2026:** the shell already has layout **G** (an icon rail with a fly-out panel, click to open). This task adds what G lacks, on G only: open on hover and focus (short delay; Escape closes), Keep open and Collapse, a kept-open panel that pushes the page instead of covering it, the pin remembered in `navPinned`, the design's rail and fly widths (68 and 244 px), item size and marker through G's row in the layout table, and a modules-only rail with the product mark as the home link. The header keeps its contents in every layout; Settings and Help stay in the account menu. **The default layout doesn't change in this task** until the owner amends ADR-0015. Where the text below says otherwise, this paragraph wins.
 | Generator | None |
 | Copy this | The existing navigation layouts in `platform/ui/src/shell/layout/` and `parts/rail.tsx`. Add to them; don't build a second shell |
 | Depends on | The shell as it is (all navigation layouts, the modules launcher and pins, Ctrl K search, the account menu, the plant step), the web app's menu, and T03 (the theme) |
