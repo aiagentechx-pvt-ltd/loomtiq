@@ -121,6 +121,7 @@
     "core/support/application/download.ts": 1,
     "platform/auth/src/jwt.ts": 1,
     "platform/entitlements/src/cli.ts": 1,
+    "platform/iam/src/env.ts": 1,
     "platform/iam/src/migrate.ts": 1,
     "platform/iam/src/schema.ts": 8,
     "platform/iam/src/server.ts": 2,

@@ -131,6 +131,7 @@ const trustedProxyHops = z
   });
 
 /** Icons the sign-in brand panel can draw as inline SVG. */
+const SIGN_IN_BRAND_ICONS = [
   'truck',
   'gate',
   'box',

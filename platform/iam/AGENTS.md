@@ -1,5 +1,6 @@
 # IAM
 
+Identity only. Do not import `products/`. Do not import `@loomtiq/ui`. The sign-in page stays server-rendered. Theme colour tokens and the AUTH-01 brand panel live in `sign-in-brand-panel.ts` (copied `--lq-*` values; no product ui import); `sign-in-page.ts` owns the form shell.
 
 Do not add a provisioning API, an HTTP revoke route, or `IAM_ADMIN_SECRET`. One organisation per user is the unique index on `member.user_id`. `createLogin`, `updateLogin`, `revokeUser`, `disableLogin`, `enableLogin`, and `findLoginUserId` are in-process calls. A disabled login (`login.disabled_at`) is refused only after its password is verified, with 403 `ACCESS_NOT_ACTIVE`; a wrong password stays the generic 401. The integration test covers them.
 

@@ -14,10 +14,17 @@ import {
 import { buildTheme } from './themes';
 
 const here = dirname(fileURLToPath(import.meta.url));
+const signInBrandPanel = readFileSync(
+  join(here, '../../../iam/src/sign-in-brand-panel.ts'),
+  'utf8',
+);
 
+/** Pulls a `--lq-*` assignment from the sign-in brand panel's light `:root` block. */
 function signInVar(name: string): string {
+  const root = signInBrandPanel.match(/:root \{([\s\S]*?)\n    \}/)?.[1] ?? '';
   const match = root.match(new RegExp(`${name}:\\s*([^;]+);`));
   if (!match?.[1]) {
+    throw new Error(`Sign-in brand panel is missing ${name}`);
   }
   return match[1].trim();
 }

@@ -1,8 +1,14 @@
+import type { SignInBrand } from './env.js';
 import { PASSWORD_POLICY } from './password-policy.js';
+import { brandPanelCss, renderBrandPanel } from './sign-in-brand-panel.js';
 
 /**
  * The page people reach from "Sign in" in any app this IAM serves. Plain HTML, CSS and a small
  * script because IAM does not import `@loomtiq/ui`. Layout follows the approved AUTH-01 design:
+ * a brand panel on the left (see `sign-in-brand-panel.ts`) and the form on the right. Theme
+ * colour tokens live with the brand panel so loomtiq's growth is not hidden behind this file's
+ * seeded length baseline. Visible words live in `text` or in `IAM_SIGN_IN_BRAND` (passed as
+ * `brand`). The product name comes from `IAM_DISPLAY_NAME` (passed as `product`).
  *
  * States: first visit, returning (remembered person, password only), wrong code or password, access
  * not active, timed out and signed in elsewhere (`?reason=timed-out|elsewhere`), signing in, and the
@@ -106,6 +112,7 @@ const alertIcon = `<svg class="banner-icon" width="18" height="18" viewBox="0 0 
 const infoIcon = `<svg class="banner-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`;
 const spinner = `<svg class="spin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></svg>`;
 
+const formCss = `
     * { box-sizing: border-box; }
     body {
       margin: 0;
@@ -317,6 +324,8 @@ const spinner = `<svg class="spin" width="18" height="18" viewBox="0 0 24 24" fi
       @keyframes turn { to { transform: rotate(360deg); } }
     }
 `;
+
+const css = `${brandPanelCss}${formCss}`;
 
 const script = `
     const t = JSON.parse(document.querySelector('#text').textContent);
