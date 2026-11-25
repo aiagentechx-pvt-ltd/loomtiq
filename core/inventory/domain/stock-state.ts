@@ -1,5 +1,6 @@
 import { stockStatuses } from '@loomtiq/contracts';
 import { z } from 'zod';
+import { locationTypeSchema } from './location-type';
 
 const stockStateKeyLength = 40;
 
@@ -20,6 +21,7 @@ function nonEmptyList<T extends z.ZodType>(item: T, field: string) {
 
 const stockStateRuleSchema = z.object({
   stateKey: code,
+  locationTypes: nonEmptyList(locationTypeSchema, 'Location types'),
   statuses: nonEmptyList(z.enum(stockStatuses), 'Statuses'),
   statusReasons: nonEmptyList(code, 'Status reasons'),
 });
