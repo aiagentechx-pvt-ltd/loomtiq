@@ -11,6 +11,7 @@ import {
   resolveCoreModuleLocation,
   typecheckExcludes,
   write,
+  writeCoreBarrels,
   writeCoreUiProject,
 } from './core-module';
 
@@ -333,7 +334,10 @@ Work only in this module. Domain code does not import Nest, Drizzle, or another 
   );
 
   if (isCore) {
+    writeCoreBarrels(tree, location);
     writeCoreUiProject(tree, location);
+  } else {
+    writeProductBarrels(tree, location);
   }
 
   updateJson(
@@ -356,6 +360,33 @@ Work only in this module. Domain code does not import Nest, Drizzle, or another 
   );
 
   await formatFiles(tree);
+}
+
+function writeProductBarrels(tree: Tree, location: ModuleLocation): void {
+  const { directory, className, fileName, propertyName, schemaName } = location;
+  write(
+    tree,
+    joinPathFragments(directory, 'application/index.ts'),
+    `/** Use cases for this module. Domain stays free of framework code. */
+export const applicationLayer = 'application' as const;
+`,
+  );
+  write(
+    tree,
+    joinPathFragments(directory, 'infra/index.ts'),
+    `export { ${propertyName} } from './schema';
+
+/** Drizzle tables, repositories, RLS, and migrations for ${schemaName}.* land here. */
+export const infraLayer = 'infra' as const;
+`,
+  );
+  write(
+    tree,
+    joinPathFragments(directory, 'index.ts'),
+    `export { ${className}Module } from './api/${fileName}.module';
+export { moduleName, postgresSchema } from './domain/name';
+`,
+  );
 }
 
 export default moduleGenerator;

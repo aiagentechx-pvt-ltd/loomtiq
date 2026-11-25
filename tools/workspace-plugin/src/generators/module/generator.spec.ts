@@ -1,3 +1,4 @@
+import { joinPathFragments, type Tree } from '@nx/devkit';
 import { createTreeWithEmptyWorkspace } from '@nx/devkit/testing';
 import moduleGenerator, { resolveModuleLocation } from './generator';
 
@@ -98,5 +99,43 @@ describe('moduleGenerator with tier core', () => {
     const config = JSON.parse(tree.read('core/inventory/tsconfig.json', 'utf-8') ?? '{}') as {
       exclude?: string[];
     };
+  });
+
+  it('writes no source file that its index.ts cannot reach', async () => {
+    const tree = createTreeWithEmptyWorkspace();
+    await moduleGenerator(tree, { tier: 'core', name: 'inventory' });
+    const root = 'core/inventory';
+    const configFiles = ['infra/drizzle.config.ts', 'vitest.config.ts'];
+    const isSourceFile = (path: string): boolean =>
+      path.endsWith('.ts') &&
+      !path.startsWith('ui/') &&
+      !path.startsWith('tests/') &&
+      !configFiles.includes(path);
+    const written = tree
+      .listChanges()
+      .map((change) => change.path.slice(root.length + 1))
+      .filter(isSourceFile);
+
+    function resolveImport(from: string, specifier: string): string | undefined {
+      const target = joinPathFragments(from.split('/').slice(0, -1).join('/'), specifier);
+      return [`${target}.ts`, `${target}/index.ts`].find((candidate) =>
+        tree.exists(joinPathFragments(root, candidate)),
+      );
+    }
+
+    const reached = new Set<string>(['index.ts']);
+    const queue = ['index.ts'];
+    for (const file of queue) {
+      const source = tree.read(joinPathFragments(root, file), 'utf-8') ?? '';
+      for (const [, specifier] of source.matchAll(/from '(.[^']*)'/g)) {
+        const imported = resolveImport(file, specifier ?? '');
+        if (imported && !reached.has(imported)) {
+          reached.add(imported);
+          queue.push(imported);
+        }
+      }
+    }
+
+    expect(written.filter((path) => !reached.has(path))).toEqual([]);
   });
 });

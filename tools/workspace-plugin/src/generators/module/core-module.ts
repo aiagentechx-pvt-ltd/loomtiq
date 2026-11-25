@@ -54,3 +54,20 @@ export function writeCoreUiProject(tree: Tree, location: ModuleLocation): void {
 
 export function typecheckExcludes(location: ModuleLocation): string[] {
 }
+
+/** Every file a core module starts with is reachable from its `index.ts`; a layer with nothing real yet gets no barrel. */
+export function writeCoreBarrels(tree: Tree, location: ModuleLocation): void {
+  const { directory, propertyName } = location;
+  write(
+    tree,
+    joinPathFragments(directory, 'infra/index.ts'),
+    `export { ${propertyName} } from './schema';`,
+  );
+  write(
+    tree,
+    joinPathFragments(directory, 'index.ts'),
+    `export { ${location.className}Module } from './api';
+export { moduleName, postgresSchema } from './domain';
+export { ${propertyName} } from './infra';`,
+  );
+}
