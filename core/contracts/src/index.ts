@@ -601,3 +601,22 @@ export {
   type StockSummaryQuery,
   type StockSummaryRow,
 } from './inventory-read';
+
+export {
+  adjustCommandSchema,
+  changeStatusCommandSchema,
+  inventoryCommandErrors,
+  inventoryCommandLimits,
+  inventoryCommandMessages,
+  inventoryMovementPaths,
+  movementResultSchema,
+  putAwayCommandSchema,
+  receiveCommandSchema,
+  transferCommandSchema,
+  type AdjustCommand,
+  type ChangeStatusCommand,
+  type MovementResult,
+  type PutAwayCommand,
+  type ReceiveCommand,
+  type TransferCommand,
+} from './inventory-commands';
