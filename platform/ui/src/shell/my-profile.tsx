@@ -50,6 +50,9 @@ export interface MyProfileProps {
 }
 
 const homeValue = '__home__';
+// Segmented picks its first option when the value is undefined; a value that
+// matches no option keeps both table row choices unchosen for a spacious layout.
+const noTableRowChoice = '';
 
 function initials(name: string): string {
   const [first = '', second] = name.split(/[^\p{L}\p{N}]+/u).filter((part) => part !== '');
@@ -483,6 +486,7 @@ function Ready({
               <Segmented
                 aria-labelledby="lq-profile-rows"
                 role="radiogroup"
+                value={density === 'spacious' ? noTableRowChoice : density}
                 onChange={(value) => onDensity(value as 'compact' | 'comfortable')}
                 options={[
                   { value: 'comfortable', label: t('profile.comfortable') },

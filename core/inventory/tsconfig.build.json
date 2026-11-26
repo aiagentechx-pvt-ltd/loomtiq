@@ -5,6 +5,10 @@
     "noEmit": false,
     "declaration": true,
     "paths": {
+      "@loomtiq/db": ["platform/db/dist/index.d.ts"],
+      "@loomtiq/decimal": ["platform/decimal/dist/index.d.ts"],
+      "@loomtiq/quantity": ["platform/quantity/dist/index.d.ts"],
+      "@loomtiq/contracts": ["core/contracts/dist/index.d.ts"]
     }
   },
   "include": ["domain/**/*.ts", "application/**/*.ts", "infra/**/*.ts", "api/**/*.ts", "index.ts"],
