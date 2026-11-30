@@ -5,6 +5,7 @@ import {
   foreignKey,
   index,
   integer,
+  primaryKey,
   text,
   unique,
   uniqueIndex,
@@ -12,6 +13,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { itemMasterLimits, itemRoundModes, stockStatuses } from '@loomtiq/contracts';
 import { moduleSchema, standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
+import { quantityColumn } from '@loomtiq/quantity/columns';
 import { branchScopeColumns } from '@loomtiq/tenancy';
 import {
   locationTypes,
@@ -205,5 +207,34 @@ export const stockKey = inventory.table(
       'stock_key_owner_party_chk',
       sql`(${table.ownerKind} = 'own' and ${table.ownerPartyId} is null) or (${table.ownerKind} <> 'own' and ${table.ownerPartyId} is not null)`,
     ),
+  ],
+);
+
+/**
+ * Stored on-hand and reserved quantities at a stock key, in the item's base unit.
+ * Only the posting writes rows; stripes default to 0 until INV-T04.
+ */
+export const balance = inventory.table(
+  'balance',
+  {
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    stockKeyId: uuid('stock_key_id').notNull(),
+    stripe: integer('stripe').notNull().default(0),
+    qtyBase: quantityColumn('qty_base').notNull().default('0'),
+    reservedBase: quantityColumn('reserved_base').notNull().default('0'),
+  },
+  (table) => [
+    primaryKey({
+      name: 'balance_pk',
+      columns: [table.tenantId, table.stockKeyId, table.stripe],
+    }),
+    foreignKey({
+      name: 'balance_stock_key_fk',
+      columns: [table.tenantId, table.stockKeyId, table.branchId],
+      foreignColumns: [stockKey.tenantId, stockKey.id, stockKey.branchId],
+    }).onDelete('restrict'),
+    check('balance_stripe_chk', sql`${table.stripe} >= 0`),
+    check('balance_reserved_base_chk', sql`${table.reservedBase} >= 0`),
   ],
 );

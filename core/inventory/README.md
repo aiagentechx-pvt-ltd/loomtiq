@@ -18,6 +18,10 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | stock key | One stored combination of item, variant, location, status, status reason, owner and optional lot, serial, handling unit and segment |
 | status reason | Optional machine token on a stock key (lowercase letters, digits, `_`); different reasons are different keys |
 | owner | Who the stock belongs to: `own`, or consigned/supplied with an `owner_party_id` |
+| balance | Stored on-hand and reserved quantity at a stock key, in the item's base unit; a stored sum of the ledger |
+| stripe | Integer slice of a busy key's balance (default 0); `readBalances` sums stripes |
+| base unit | The item copy's `base_unit_id`; balances store no unit column |
+| ledger versus balance | The ledger is the truth; balances are written only with ledger lines in the same posting transaction |
 | checked id | A UUID naming another module's row; confirmed by the write path, not an FK |
 
 ## Troubleshooting

@@ -9,12 +9,20 @@ import {
   type SeededUser,
   type TenantIsolationSubject,
 } from '@loomtiq/testing';
+import { stampInsert } from '@loomtiq/write';
 import { upsertItemCopies, upsertItemVariantCopies } from '../../infra/item-copy-repository';
 import { findStockKey, internStockKey } from '../../infra/stock-key-repository';
 import { itemCopy, itemVariantCopy, location, stockKey } from '../../infra/schema';
 import type { StockKeyDimensions } from '../../domain/stock-key';
 import { homeTenant, tenantBranchId, tenantBranchUser } from './branch-fixture';
 import { sampleItem, sampleVariant } from './item-copy-fixtures';
+import {
+  availableOwnKey,
+  placeStorageBin,
+  seedBin,
+  seedItem,
+  writeStamp,
+} from './stock-seed';
 
 const database = useTestDatabase();
 const home = () => homeTenant(database);
@@ -41,8 +49,12 @@ function stockKeySubject(): TenantIsolationSubject {
       }
       const item = sampleItem({ code: 'ISO-SK' });
       await upsertItemCopies(tx, tenant.id, [item]);
+      await upsertItemVariantCopies(tx, tenant.id, [sampleVariant(item.id)]);
       const locationId = uuidv7();
+      await placeStorageBin(tx, {
         id: locationId,
+        tenantId: tenant.id,
+        actorId: tenant.users.corporate.id,
         branchId: branch.id,
         code: 'ISO',
         name: 'Isolation',
@@ -50,6 +62,7 @@ function stockKeySubject(): TenantIsolationSubject {
       const result = await internStockKey(
         tx,
         { tenantId: tenant.id, actorId: tenant.users.corporate.id, at: new Date(), version: 1 },
+        availableOwnKey({ branchId: branch.id, itemId: item.id, locationId }),
       );
       return result.id;
     },
@@ -70,7 +83,10 @@ function stockKeySubject(): TenantIsolationSubject {
       const item = sampleItem({ code: 'FOR-SK' });
       await upsertItemCopies(tx, victim.id, [item]);
       const locationId = uuidv7();
+      await placeStorageBin(tx, {
         id: locationId,
+        tenantId: victim.id,
+        actorId: victim.users.corporate.id,
         branchId: branch.id,
         code: 'FOR',
         name: 'Foreign',
@@ -78,6 +94,7 @@ function stockKeySubject(): TenantIsolationSubject {
       await internStockKey(
         tx,
         { tenantId: victim.id, actorId: victim.users.corporate.id, at: new Date(), version: 1 },
+        availableOwnKey({ branchId: branch.id, itemId: item.id, locationId }),
       );
     },
   };
@@ -94,6 +111,11 @@ describe('inventory stock key', () => {
     const tenant = home();
     const user = tenant.users.corporate;
     const branch = branchId(tenant, 0);
+    const { itemId } = await seedItem(database, user, 'BOLT');
+    const locationId = await seedBin(database, user, { branchId: branch, code: 'bin_a' });
+    const dims = availableOwnKey({ branchId: branch, itemId, locationId });
+    const first = await asUser(database, user, (tx) => internStockKey(tx, writeStamp(user), dims));
+    const second = await asUser(database, user, (tx) => internStockKey(tx, writeStamp(user), dims));
     expect(first.created).toBe(true);
     expect(second.created).toBe(false);
     expect(second.id).toBe(first.id);
@@ -107,10 +129,15 @@ describe('inventory stock key', () => {
     const tenant = home();
     const user = tenant.users.corporate;
     const branch = branchId(tenant, 0);
+    const { itemId } = await seedItem(database, user, 'BOLT');
+    const locationId = await seedBin(database, user, { branchId: branch, code: 'bin_a' });
+    const dims = availableOwnKey({ branchId: branch, itemId, locationId });
+    await asUser(database, user, (tx) => internStockKey(tx, writeStamp(user), dims));
     await expectPostgres('23505', () =>
       asUser(database, user, (tx) =>
         tx.insert(stockKey).values({
           id: uuidv7(),
+          ...stampInsert(writeStamp(user)),
           branchId: dims.branchId,
           itemId: dims.itemId,
           variantId: dims.variantId,
@@ -132,28 +159,40 @@ describe('inventory stock key', () => {
     const tenant = home();
     const user = tenant.users.corporate;
     const branch = branchId(tenant, 0);
+    const { itemId } = await seedItem(database, user, 'BOLT');
+    const firstBin = await seedBin(database, user, { branchId: branch, code: 'bin_a' });
+    const secondBin = await seedBin(database, user, { branchId: branch, code: 'bin_b' });
     const partyId = uuidv7();
     const segmentId = uuidv7();
     const variants: StockKeyDimensions[] = [
+      availableOwnKey({
         branchId: branch,
         itemId,
         locationId: firstBin,
         statusReason: 'awaiting_check',
       }),
+      availableOwnKey({
         branchId: branch,
         itemId,
         locationId: firstBin,
         statusReason: 'held_after_check',
       }),
+      availableOwnKey({ branchId: branch, itemId, locationId: firstBin, status: 'quality_hold' }),
+      availableOwnKey({ branchId: branch, itemId, locationId: secondBin }),
+      availableOwnKey({
         branchId: branch,
         itemId,
         locationId: firstBin,
         ownerKind: 'vendor_consigned',
         ownerPartyId: partyId,
       }),
+      availableOwnKey({ branchId: branch, itemId, locationId: firstBin, segmentId }),
     ];
     const ids = new Set<string>();
     for (const dims of variants) {
+      const result = await asUser(database, user, (tx) =>
+        internStockKey(tx, writeStamp(user), dims),
+      );
       ids.add(result.id);
     }
     expect(ids.size).toBe(variants.length);
@@ -164,7 +203,12 @@ describe('inventory stock key', () => {
     const tenant = home();
     const user = tenant.users.corporate;
     const branch = branchId(tenant, 0);
+    const { itemId } = await seedItem(database, user, 'BOLT');
+    const locationId = await seedBin(database, user, { branchId: branch, code: 'bin_a' });
+    const dims = availableOwnKey({ branchId: branch, itemId, locationId });
     const [left, right] = await Promise.all([
+      asUser(database, user, (tx) => internStockKey(tx, writeStamp(user), dims)),
+      asUser(database, user, (tx) => internStockKey(tx, writeStamp(user), dims)),
     ]);
     expect(left.id).toBe(right.id);
     expect(await countKeys(user, itemId)).toBe(1);
@@ -179,10 +223,17 @@ describe('inventory stock key', () => {
     const user = tenant.users.corporate;
     const branch = branchId(tenant, 0);
     const otherBranch = branchId(tenant, 1);
+    const first = await seedItem(database, user, 'ITEM_A');
+    const second = await seedItem(database, user, 'ITEM_B');
+    const locationHere = await seedBin(database, user, { branchId: branch, code: 'bin_a' });
+    const locationThere = await seedBin(database, user, { branchId: otherBranch, code: 'bin_b' });
+    const otherItem = await seedItem(database, other.users.corporate, 'OTHER');
     await expectPostgres('23503', () =>
       asUser(database, user, (tx) =>
         internStockKey(
           tx,
+          writeStamp(user),
+          availableOwnKey({
             branchId: branch,
             itemId: first.itemId,
             locationId: locationHere,
@@ -195,6 +246,8 @@ describe('inventory stock key', () => {
       asUser(database, user, (tx) =>
         internStockKey(
           tx,
+          writeStamp(user),
+          availableOwnKey({
             branchId: branch,
             itemId: otherItem.itemId,
             locationId: locationHere,
@@ -206,6 +259,8 @@ describe('inventory stock key', () => {
       asUser(database, user, (tx) =>
         internStockKey(
           tx,
+          writeStamp(user),
+          availableOwnKey({
             branchId: branch,
             itemId: first.itemId,
             locationId: locationThere,
@@ -217,6 +272,8 @@ describe('inventory stock key', () => {
       asUser(database, user, (tx) =>
         internStockKey(
           tx,
+          writeStamp(user),
+          availableOwnKey({ branchId: branch, itemId: uuidv7(), locationId: locationHere }),
         ),
       ),
     );
@@ -226,18 +283,24 @@ describe('inventory stock key', () => {
     const tenant = home();
     const user = tenant.users.corporate;
     const branch = branchId(tenant, 0);
+    const { itemId } = await seedItem(database, user, 'BOLT');
+    const locationId = await seedBin(database, user, { branchId: branch, code: 'bin_a' });
     const badRows: StockKeyDimensions[] = [
+      availableOwnKey({ branchId: branch, itemId, locationId, status: 'sold' }),
+      availableOwnKey({
         branchId: branch,
         itemId,
         locationId,
         statusReason: 'Bad Reason',
       }),
+      availableOwnKey({
         branchId: branch,
         itemId,
         locationId,
         ownerKind: 'own',
         ownerPartyId: uuidv7(),
       }),
+      availableOwnKey({
         branchId: branch,
         itemId,
         locationId,
@@ -247,6 +310,7 @@ describe('inventory stock key', () => {
     ];
     for (const dims of badRows) {
       await expectPostgres('23514', () =>
+        asUser(database, user, (tx) => internStockKey(tx, writeStamp(user), dims)),
       );
     }
   });
@@ -257,10 +321,15 @@ describe('inventory stock key', () => {
     const secondUser = branchActor(tenant, 1);
     const secondBranch = branchId(tenant, 1);
     const corporate = tenant.users.corporate;
+    const { itemId } = await seedItem(database, corporate, 'BOLT');
+    const locationId = await seedBin(database, corporate, { branchId: secondBranch, code: 'bin_b' });
+    const dims = availableOwnKey({ branchId: secondBranch, itemId, locationId });
     const created = await asUser(database, corporate, (tx) =>
+      internStockKey(tx, writeStamp(corporate), dims),
     );
     await expectHidden(database, firstUser, (tx) => findStockKey(tx, created.id));
     await expectCheckViolation(() =>
+      asUser(database, firstUser, (tx) => internStockKey(tx, writeStamp(firstUser), dims)),
     );
     const seen = await asUser(database, secondUser, (tx) => findStockKey(tx, created.id));
     expect(seen?.id).toBe(created.id);
@@ -270,9 +339,13 @@ describe('inventory stock key', () => {
     const tenant = home();
     const user = tenant.users.corporate;
     const branch = branchId(tenant, 0);
+    const { itemId, variantId } = await seedItem(database, user, 'BOLT');
+    const locationId = await seedBin(database, user, { branchId: branch, code: 'bin_a' });
     await asUser(database, user, (tx) =>
       internStockKey(
         tx,
+        writeStamp(user),
+        availableOwnKey({ branchId: branch, itemId, locationId, variantId }),
       ),
     );
     await expectPostgres('23001', () =>
