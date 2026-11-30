@@ -1,4 +1,5 @@
 import type { AppDatabase } from '@loomtiq/db';
+import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import { item, itemVariant } from './schema';
 
 export interface ItemRecord {
@@ -92,6 +93,22 @@ export async function insertItem(
     roundMode: input.roundMode,
     active: true,
   });
+}
+
+export async function updateItem(
+  tx: AppDatabase,
+  options: {
+    current: { id: string; version: number };
+    input: { name: string; active: boolean };
+    stamp: WriteStamp;
+  },
+): Promise<'conflict' | 'ok'> {
+  const updated = await tx
+    .update(item)
+    .set({ ...options.input, ...stampUpdate(options.stamp) })
+    .where(and(eq(item.id, options.current.id), eq(item.version, options.current.version)))
+    .returning({ id: item.id });
+  return updated.length === 0 ? 'conflict' : 'ok';
 }
 
 export async function findVariant(tx: AppDatabase, id: string): Promise<ItemVariantRecord | null> {

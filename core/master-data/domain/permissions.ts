@@ -152,6 +152,37 @@ export const costCentreEdit = {
   moduleLabel: 'Master data',
 } as const satisfies PermissionDefinition;
 
+export const itemView = {
+  module: 'master-data',
+  menu: 'item',
+  action: 'view',
+  label: 'View items',
+  group: 'master',
+  menuLabel: 'Items',
+  moduleLabel: 'Master data',
+} as const satisfies PermissionDefinition;
+
+export const itemSave = {
+  module: 'master-data',
+  menu: 'item',
+  action: 'save',
+  label: 'Create items',
+  group: 'master',
+  menuLabel: 'Items',
+  moduleLabel: 'Master data',
+} as const satisfies PermissionDefinition;
+
+export const itemEdit = {
+  module: 'master-data',
+  menu: 'item',
+  action: 'edit',
+  label: 'Rename and deactivate items',
+  group: 'master',
+  menuLabel: 'Items',
+  moduleLabel: 'Master data',
+} as const satisfies PermissionDefinition;
+
+/** Registered from this module's index.ts. The organisation, company, branch and item screens use these keys. */
 export const permissions = [
   organisationView,
   organisationSave,
@@ -168,4 +199,7 @@ export const permissions = [
   costCentreView,
   costCentreSave,
   costCentreEdit,
+  itemView,
+  itemSave,
+  itemEdit,
 ];
