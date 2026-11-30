@@ -12,8 +12,12 @@ import {
 import { locationPath, locationTypes } from '../../index';
 import { findLocation, insertLocation } from '../../infra/location-repository';
 import { location } from '../../infra/schema';
+import { homeTenant, tenantBranchId, tenantBranchUser } from './branch-fixture';
 
 const database = useTestDatabase();
+const home = () => homeTenant(database);
+const branchId = tenantBranchId;
+const branchActor = tenantBranchUser;
 
 async function putLocation(
   user: SeededUser,

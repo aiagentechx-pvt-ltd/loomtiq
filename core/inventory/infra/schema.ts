@@ -10,12 +10,14 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { itemMasterLimits, itemRoundModes, stockStatuses } from '@loomtiq/contracts';
 import { moduleSchema, standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
 import { branchScopeColumns } from '@loomtiq/tenancy';
 import {
   locationTypes,
   virtualLocationTypes,
 } from '../domain/location-type';
+import { ownerKinds } from '../domain/stock-key';
 
 
 /** Postgres schema inventory. Stock and the master-data copies stock joins. */
@@ -126,5 +128,82 @@ export const location = inventory.table(
     ),
     check('location_name_chk', sql`char_length(btrim(${table.name})) between 1 and 200`),
     check('location_path_len_chk', sql`char_length(${table.path}) between 1 and 400`),
+  ],
+);
+
+/**
+ * One stored combination where stock is held. Lot, serial, handling unit and
+ * segment columns are nullable for now; their foreign keys arrive with those tables.
+ */
+export const stockKey = inventory.table(
+  'stock_key',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    itemId: uuid('item_id').notNull(),
+    variantId: uuid('variant_id'),
+    locationId: uuid('location_id').notNull(),
+    /** FK arrives with the lot table (M2). */
+    lotId: uuid('lot_id'),
+    /** FK arrives with the serial table (M2). */
+    serialId: uuid('serial_id'),
+    /** FK arrives with the handling-unit table (M2). */
+    handlingUnitId: uuid('handling_unit_id'),
+    /** FK arrives with the segment table. */
+    segmentId: uuid('segment_id'),
+    status: text('status').notNull(),
+    statusReason: text('status_reason'),
+    ownerKind: text('owner_kind').notNull().default('own'),
+    /** Checked id to the party master; present when owner_kind is not own. */
+    ownerPartyId: uuid('owner_party_id'),
+  },
+  (table) => [
+    unique('stock_key_tenant_id_uk').on(table.tenantId, table.id),
+    unique('stock_key_tenant_id_branch_id_uk').on(table.tenantId, table.id, table.branchId),
+    unique('stock_key_identity_uk')
+      .on(
+        table.tenantId,
+        table.branchId,
+        table.itemId,
+        table.variantId,
+        table.locationId,
+        table.lotId,
+        table.serialId,
+        table.handlingUnitId,
+        table.status,
+        table.statusReason,
+        table.ownerKind,
+        table.ownerPartyId,
+        table.segmentId,
+      )
+      .nullsNotDistinct(),
+    index('stock_key_item_variant_idx').on(table.tenantId, table.itemId, table.variantId),
+    index('stock_key_location_idx').on(table.tenantId, table.locationId),
+    foreignKey({
+      name: 'stock_key_item_fk',
+      columns: [table.tenantId, table.itemId],
+      foreignColumns: [itemCopy.tenantId, itemCopy.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'stock_key_variant_fk',
+      columns: [table.tenantId, table.itemId, table.variantId],
+      foreignColumns: [itemVariantCopy.tenantId, itemVariantCopy.itemId, itemVariantCopy.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'stock_key_location_fk',
+      columns: [table.tenantId, table.branchId, table.locationId],
+      foreignColumns: [location.tenantId, location.branchId, location.id],
+    }).onDelete('restrict'),
+    check('stock_key_status_chk', checkInList(sql`${table.status}`, stockStatuses)),
+    check(
+      'stock_key_status_reason_chk',
+      sql`${table.statusReason} is null or ${table.statusReason} ~ '^[a-z0-9_]{1,40}$'`,
+    ),
+    check('stock_key_owner_kind_chk', checkInList(sql`${table.ownerKind}`, ownerKinds)),
+    check(
+      'stock_key_owner_party_chk',
+      sql`(${table.ownerKind} = 'own' and ${table.ownerPartyId} is null) or (${table.ownerKind} <> 'own' and ${table.ownerPartyId} is not null)`,
+    ),
   ],
 );

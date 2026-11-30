@@ -27,4 +27,14 @@ describe('inventory row level security', () => {
       rowLevelSecuritySql({ schema: 'inventory', table: 'location', ownership: 'branch' }),
     );
   });
+
+  it('INV-T12 TC10 embeds the branch policy for stock_key', () => {
+    const sql = readdirSync(folder)
+      .filter((name) => name.endsWith('.sql'))
+      .map((name) => readFileSync(join(folder, name), 'utf8'))
+      .join('\n');
+    expect(sql).toContain(
+      rowLevelSecuritySql({ schema: 'inventory', table: 'stock_key', ownership: 'branch' }),
+    );
+  });
 });

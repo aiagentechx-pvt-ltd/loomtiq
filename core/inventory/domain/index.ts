@@ -23,4 +23,10 @@ export {
   type StockStateInput,
   type StockStateRule,
 } from './stock-state';
+export {
+  ownerKindSchema,
+  ownerKinds,
+  type OwnerKind,
+  type StockKeyDimensions,
+} from './stock-key';
 export { inventoryPackTopics, stockStatesPackSchema } from './stock-states-pack';

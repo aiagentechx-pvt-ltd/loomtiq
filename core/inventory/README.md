@@ -15,6 +15,9 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | backfill | Later job (INV-T11c) that pages master-data's feed into the copies |
 | location | A branch-owned place where stock sits; `path` is codes from the root joined by `/` |
 | location type | One of `locationTypes` (physical or virtual). At most one of each virtual type and `in_transit` per branch |
+| stock key | One stored combination of item, variant, location, status, status reason, owner and optional lot, serial, handling unit and segment |
+| status reason | Optional machine token on a stock key (lowercase letters, digits, `_`); different reasons are different keys |
+| owner | Who the stock belongs to: `own`, or consigned/supplied with an `owner_party_id` |
 | checked id | A UUID naming another module's row; confirmed by the write path, not an FK |
 
 ## Troubleshooting
@@ -22,3 +25,5 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | Symptom | Likely cause |
 | --- | --- |
 | An item is missing in inventory | The listener was not registered for the tenant, or the backfill has not run |
+| Two stock keys for the same stock | A dimension differed (status reason, owner, segment, or null vs value under NULLS NOT DISTINCT) |
+| Stock key refused: item not in inventory yet | No `item_copy` for that id; register the listener or run the backfill first |
