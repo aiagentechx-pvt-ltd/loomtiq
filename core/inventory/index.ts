@@ -1,6 +1,8 @@
 export {
   checkMovementLine,
   coreMovementTypes,
+  LOCATION_CODE_PATTERN,
+  locationPath,
   locationTypes,
   movementTypeSchema,
   movementTypesSchema,

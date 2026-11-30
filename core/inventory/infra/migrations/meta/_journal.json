@@ -15,5 +15,19 @@
       "when": 1796073512336,
       "tag": "0001_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796074125752,
+      "tag": "0002_location",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796074151893,
+      "tag": "0003_row_level_security",
+      "breakpoints": true
     }
   ]

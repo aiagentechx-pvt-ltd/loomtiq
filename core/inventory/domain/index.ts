@@ -1,4 +1,5 @@
 export { toBaseQuantity, type BaseQuantity, type ItemUnits } from './base-quantity';
+export { LOCATION_CODE_PATTERN, locationPath } from './location-path';
 export {
   locationTypes,
   physicalLocationTypes,
