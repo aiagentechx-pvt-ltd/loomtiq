@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { StockLine } from '@loomtiq/contracts';
+import type { PagedState } from '@loomtiq/ui/form';
 
 /**
  * The read contract has no location list, so the location filter offers every location seen in

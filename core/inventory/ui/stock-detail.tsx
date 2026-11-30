@@ -1,5 +1,12 @@
 import { useCallback } from 'react';
 import type { StockLine } from '@loomtiq/contracts';
+import {
+  ErrorState,
+  LoadingState,
+  quantityText,
+  textOrDash,
+  useLoaded,
+} from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { AttributeSection } from './attribute-section';
 import type { InventoryReadApi } from './inventory-read-api';

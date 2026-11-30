@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+interface Page<Row> {
   rows: readonly Row[];
   nextPageToken: string | null;
 }

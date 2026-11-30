@@ -1,4 +1,5 @@
 import type { StockAttribute } from '@loomtiq/contracts';
+import { textOrDash } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 
 export interface AttributeSectionProps {

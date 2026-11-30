@@ -1,4 +1,5 @@
 import { addDecimal } from '@loomtiq/decimal';
+import { memoryPage } from '@loomtiq/ui/form';
 import type {
   LedgerPage,
   LedgerQuery,
@@ -62,6 +63,7 @@ export class MemoryInventoryReadApi implements InventoryReadApi {
 
   stock(query: StockQuery): Promise<StockPage> {
     const found = this.sample.lines.filter((line) => matches(line, query));
+    return Promise.resolve(memoryPage(found, query.pageToken, query.pageSize));
   }
 
   stockLine(stockKeyId: string): Promise<StockLine | null> {
@@ -74,5 +76,6 @@ export class MemoryInventoryReadApi implements InventoryReadApi {
       return Promise.reject(new Error('The sample ledger answers only queries by stockKeyId.'));
     }
     const rows = this.sample.ledger[query.stockKeyId] ?? [];
+    return Promise.resolve(memoryPage(rows, query.pageToken, query.pageSize));
   }
 }

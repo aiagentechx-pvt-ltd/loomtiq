@@ -1,3 +1,5 @@
+import { useMessages } from '../provider/use-ui';
+import { Button } from '../components/controls';
 
 /** Hidden once the API has no next page. */
 export function LoadMore({
@@ -15,6 +17,7 @@ export function LoadMore({
   }
   return (
     <Button disabled={isLoadingMore} onClick={onLoadMore}>
+      {t('list.loadMore')}
     </Button>
   );
 }

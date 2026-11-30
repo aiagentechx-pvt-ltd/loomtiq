@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+type LoadedState<Value> =
   | { kind: 'loading' }
   | { kind: 'failed' }
   | { kind: 'ready'; value: Value };

@@ -436,6 +436,7 @@ export const en = {
   'list.search.placeholder': 'Search code, name',
   'list.columns': 'Columns',
   'list.clearFilters': 'Clear filters',
+  'list.loadMore': 'Load more',
   'list.empty.title': 'No {entity} yet',
   'list.empty.action': 'New {entity}',
   'list.empty.filtered': 'No {entity} match these filters',

@@ -92,6 +92,10 @@ export {
   Kbd,
 } from '../components/feedback';
 export { KpiTile, KpiTiles } from '../components/kpi-tile';
+export { LoadMore } from './load-more';
+export { memoryPage } from './memory-page';
+export { useLoaded } from './use-loaded';
+export { usePagedLoad, type PagedState } from './use-paged-load';
 export { branchCalendarDateToUtc, branchPlainDate, formatBranchDateTime } from '../datetime/format';
 export { zodResolver } from '../patterns/zod-resolver';
 export { diffConflict, type ConflictFieldView } from '../patterns/conflict-diff';

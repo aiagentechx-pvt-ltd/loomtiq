@@ -1,5 +1,6 @@
 import type { StockLine } from '@loomtiq/contracts';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
+import { quantityText, textOrDash } from '@loomtiq/ui/form';
 import { StateChip, type StateLabels } from './state-chip';
 
 export interface StockTableProps {
