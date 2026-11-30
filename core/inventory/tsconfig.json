@@ -3,7 +3,9 @@
   "compilerOptions": {
     "module": "commonjs",
     "moduleResolution": "bundler",
+    "types": ["node", "vitest/globals"],
     "noEmit": true
   },
   "include": ["**/*.ts"],
+  "exclude": ["dist", "ui/**"]
 }

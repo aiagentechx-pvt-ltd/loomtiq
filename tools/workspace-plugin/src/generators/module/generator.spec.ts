@@ -107,6 +107,31 @@ describe('moduleGenerator with tier core', () => {
     const config = JSON.parse(tree.read('core/inventory/tsconfig.json', 'utf-8') ?? '{}') as {
       exclude?: string[];
     };
+    expect(config.exclude).toEqual(['dist', 'ui/**']);
+  });
+
+  it("G02 TC1 a core module's web ui typechecks with browser and JSX settings in its own tsconfig", async () => {
+    const tree = createTreeWithEmptyWorkspace();
+    await moduleGenerator(tree, { tier: 'core', name: 'inventory' });
+    const config = JSON.parse(tree.read('core/inventory/ui/tsconfig.json', 'utf-8') ?? '{}') as {
+      extends?: string;
+      compilerOptions?: Record<string, unknown>;
+      include?: string[];
+    };
+    expect(config.extends).toBe('../../../tsconfig.base.json');
+    expect(config.compilerOptions).toEqual({
+      jsx: 'react-jsx',
+      lib: ['es2022', 'dom', 'dom.iterable'],
+      types: ['vite/client', 'vitest/globals'],
+      noEmit: true,
+    });
+    expect(config.include).toEqual(['**/*.ts', '**/*.tsx']);
+  });
+
+  it('G02 TC1 an edition module keeps one tsconfig and no ui folder', async () => {
+    const tree = createTreeWithEmptyWorkspace();
+    await moduleGenerator(tree, { product: 'loomtiq', name: 'inventory' });
+    expect(tree.exists('products/loomtiq/modules/inventory/ui/tsconfig.json')).toBe(false);
   });
 
   it("a core module's tests resolve workspace packages", async () => {

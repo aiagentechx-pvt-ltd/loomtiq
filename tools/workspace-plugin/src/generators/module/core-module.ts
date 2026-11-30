@@ -50,9 +50,29 @@ export function writeCoreUiProject(tree: Tree, location: ModuleLocation): void {
       2,
     ),
   );
+  write(
+    tree,
+    joinPathFragments(uiDirectory, 'tsconfig.json'),
+    JSON.stringify(
+      {
+        extends: `${offsetFromRoot(uiDirectory)}tsconfig.base.json`,
+        compilerOptions: {
+          jsx: 'react-jsx',
+          lib: ['es2022', 'dom', 'dom.iterable'],
+          types: ['vite/client', 'vitest/globals'],
+          noEmit: true,
+        },
+        include: ['**/*.ts', '**/*.tsx'],
+      },
+      null,
+      2,
+    ),
+  );
 }
 
+/** A core module's web UI has its own `ui/tsconfig.json`, so the server project leaves all of `ui/` out. */
 export function typecheckExcludes(location: ModuleLocation): string[] {
+  return location.placement === 'core' ? ['dist', 'ui/**'] : ['dist'];
 }
 
 /** A core module imports workspace packages such as `@loomtiq/contracts`, so its tests read the tsconfig paths. */
