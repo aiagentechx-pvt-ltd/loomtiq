@@ -8,5 +8,6 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: ['tests/**/*.spec.ts'],
+    exclude: ['dist/**', 'node_modules/**', 'tests/integration/**'],
   },
 });

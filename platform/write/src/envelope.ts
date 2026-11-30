@@ -6,6 +6,8 @@ export const WriteErrorCode = {
   notFound: 'WRITE-002',
   conflict: 'WRITE-003',
   inUse: 'WRITE-004',
+  /** Same commandId with different content (ADR-0008). */
+  idempotencyConflict: 'idempotency_conflict',
 } as const;
 
 export type WriteErrorCode = (typeof WriteErrorCode)[keyof typeof WriteErrorCode];
@@ -15,6 +17,7 @@ const STATUS: Record<WriteErrorCode, number> = {
   'WRITE-002': 404,
   'WRITE-003': 409,
   'WRITE-004': 409,
+  idempotency_conflict: 409,
 };
 
 /** One dialog row. `key` is not shown. `label` is the only column. */
@@ -71,6 +74,7 @@ const MESSAGES: Record<WriteErrorCode, string> = {
   'WRITE-002': 'The record was not found.',
   'WRITE-003': 'Your save was not applied.',
   'WRITE-004': 'This record is still in use.',
+  idempotency_conflict: 'This command id was already used with different content.',
 };
 
 export function writeErrorMessage(code: WriteErrorCode): string {

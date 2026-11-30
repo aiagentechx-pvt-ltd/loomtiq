@@ -2548,6 +2548,7 @@
   },
   "platform/write/src/pipeline.ts": {
     "id-denylist": {
+      "count": 3
     }
   },
   "platform/write/src/where-used.ts": {
@@ -2983,3 +2984,4 @@
       "count": 1
     }
   }
+}

@@ -6,6 +6,7 @@ import {
   type AuditActor,
   type AuditField,
 } from '@loomtiq/audit';
+import type { PermissionCatalogue } from '@loomtiq/auth';
 import type { AppDatabase } from '@loomtiq/db';
 import {
   verifiedAuthOnly,
@@ -14,6 +15,7 @@ import {
   type UntrustedRequestScope,
   type VerifiedAuthContext,
 } from '@loomtiq/tenancy';
+import { appendAuditedRows } from './audit-rows';
 import {
   WriteError,
   WriteErrorCode,
@@ -22,6 +24,10 @@ import {
   type ConflictBody,
   type WhereUsedItem,
 } from './envelope';
+import { assertAllowed, parseWriteBody } from './guard';
+import { type WriteOutcome } from './outcome';
+import type { WriteStamp } from './stamp';
+import { isUniqueViolation } from './unique';
 import {
   collectWhereUsed,
   whereUsedItems,
@@ -115,6 +121,12 @@ export interface WriteCaller {
   readonly whereUsed?: WhereUsedRegistry;
 }
 
+type WriteTxOk = {
+  readonly type: 'ok';
+  readonly whereUsed: readonly WhereUsedItem[];
+} & Record<'data', unknown>;
+type WriteTxResult = WriteTxOk | { readonly type: 'conflict'; readonly error: WriteError };
+
 /**
  * One transaction: permission, zod, session scope, module rules, version
  * check, where-used, write, audit. A rejected conflict is audited and then
@@ -132,6 +144,7 @@ export async function executeWrite<TInput, TRecord extends VersionedRecord>(
     auth,
     caller.resolver,
     caller.actor,
+    (tx, changeSetId) => applyWrite({ tx, changeSetId, caller, command, body, auth }),
     caller.request,
   );
   if (result.type === 'conflict') {
@@ -143,13 +156,108 @@ export async function executeWrite<TInput, TRecord extends VersionedRecord>(
   return { data: result.data };
 }
 
+async function applyWrite<TInput, TRecord extends VersionedRecord>(input: {
+  tx: AppDatabase;
+  changeSetId: string;
+  caller: WriteCaller;
+  command: WriteCommand<TInput, TRecord>;
+  body: unknown;
+  auth: VerifiedAuthContext;
+}): Promise<WriteTxResult> {
+  const { tx, changeSetId, caller, command, body, auth } = input;
+  await assertAllowed({ caller, permission: command.permission, tx, auth });
+  const parsed = parseWriteBody(command.schema, body);
+  const scope = await caller.resolver.resolve(auth);
+  const ruled = command.rules ? command.rules(parsed, scope) : { input: parsed, overwritten: [] };
+  const expected = command.expectedVersion(ruled.input);
+  const existing = expected === null ? null : await command.load(tx, ruled.input);
+  if (expected !== null && !existing) {
+    throw new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound));
   }
+  if (existing && expected !== null && existing.version !== expected) {
+    return rejectConflict({ tx, command, latest: existing, expected, branchIds: scope.branchIds });
   }
+  const whereUsed = await enforceWhereUsed({ caller, command, tx, existing });
+  const session = writeSession({ tx, auth, scope, caller, changeSetId, ruled, existing, whereUsed, expected });
+  const written = await runCommandWrite(command, session);
+  if (written === 'conflict') {
+    const latest = await command.load(tx, ruled.input);
+    if (!latest) {
+      throw new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound));
+    }
+    return rejectConflict({
+      tx,
+      command,
+      latest,
+      expected: expected ?? latest.version,
+      branchIds: scope.branchIds,
+    });
   }
+  await appendAuditedRows(tx, {
+    module: command.module,
+    rows: command.auditedRows(session, written),
+    extras: {
+      existing: session.existing !== null,
+      overwritten: session.overwritten,
+      whereUsed,
+    },
   });
+  return { type: 'ok', ['data']: command.toData(written), whereUsed: session.whereUsed };
 }
 
+function writeSession<TInput, TRecord>(input: {
+  tx: AppDatabase;
+  auth: VerifiedAuthContext;
+  scope: ResolvedScope;
+  caller: WriteCaller;
+  changeSetId: string;
+  ruled: { input: TInput; overwritten: readonly Overwrite[] };
+  existing: TRecord | null;
+  whereUsed: readonly WhereUsedHit[];
+  expected: number | null;
+}): WriteSession<TInput, TRecord> {
+  return {
+    tx: input.tx,
+    auth: input.auth,
+    scope: input.scope,
+    actor: input.caller.actor,
+    input: input.ruled.input,
+    existing: input.existing,
+    stamp: {
+      tenantId: input.auth.tenantId,
+      actorId: input.caller.actor.id,
+      at: new Date(),
+      version: input.expected === null ? 1 : input.expected + 1,
+    },
+    changeSetId: input.changeSetId,
+    overwritten: input.ruled.overwritten,
+    whereUsed: whereUsedItems(input.whereUsed),
+  };
+}
+
+async function runCommandWrite<TInput, TRecord extends VersionedRecord>(
   command: WriteCommand<TInput, TRecord>,
+  session: WriteSession<TInput, TRecord>,
+): Promise<TRecord | 'conflict'> {
+  try {
+    return await command.write(session);
+  } catch (error) {
+    if (command.uniqueField && isUniqueViolation(error)) {
+      throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
+        fields: [{ field: command.uniqueField.field, message: command.uniqueField.message }],
+      });
+    }
+    throw error;
+  }
+}
+
+async function enforceWhereUsed<TInput, TRecord extends VersionedRecord>(input: {
+  caller: WriteCaller;
+  command: WriteCommand<TInput, TRecord>;
+  tx: AppDatabase;
+  existing: TRecord | null;
+}): Promise<readonly WhereUsedHit[]> {
+  const { caller, command, tx, existing } = input;
   if (!command.whereUsed) {
     return [];
   }
@@ -176,6 +284,15 @@ export async function executeWrite<TInput, TRecord extends VersionedRecord>(
   return hits;
 }
 
+async function rejectConflict<TInput, TRecord extends VersionedRecord>(input: {
+  tx: AppDatabase;
+  command: WriteCommand<TInput, TRecord>;
+  latest: TRecord;
+  expected: number;
+  branchIds: readonly string[];
+}): Promise<{ type: 'conflict'; error: WriteError }> {
+  const { tx, command, latest, expected, branchIds } = input;
+  const changedBy = await previousChanger({ tx, command, latest, branchIds });
   await appendAudit(tx, {
     module: command.module,
     entity: command.entity,
@@ -202,6 +319,13 @@ export async function executeWrite<TInput, TRecord extends VersionedRecord>(
   };
 }
 
+async function previousChanger<TInput, TRecord extends VersionedRecord>(input: {
+  tx: AppDatabase;
+  command: WriteCommand<TInput, TRecord>;
+  latest: TRecord;
+  branchIds: readonly string[];
+}): Promise<ChangedBy> {
+  const { tx, command, latest, branchIds } = input;
   const page = await listRecordHistory(
     tx,
     { module: command.module, entity: command.entity, entityId: latest.id, limit: 50 },

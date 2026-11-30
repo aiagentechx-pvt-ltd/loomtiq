@@ -3,6 +3,14 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "library",
   "sourceRoot": "platform/write/src",
+  "tags": [
+    "tier:platform",
+    "product:platform",
+    "module:write",
+    "type:application",
+    "type:infra",
+    "runtime:server"
+  ],
   "targets": {
     "build": {
       "command": "tsc -p tsconfig.build.json",
@@ -17,6 +25,21 @@
         "cwd": "platform/write"
       },
       "outputs": ["{projectRoot}/dist"]
+    },
+    "db:generate": {
+      "command": "drizzle-kit generate --config drizzle.config.ts",
+      "cache": false,
+      "options": {
+        "cwd": "platform/write/infra"
+      }
+    },
+    "integration-test": {
+      "command": "vitest run --config vitest.integration.config.ts",
+      "dependsOn": ["build"],
+      "cache": false,
+      "options": {
+        "cwd": "platform/write"
+      }
     }
   }
 }

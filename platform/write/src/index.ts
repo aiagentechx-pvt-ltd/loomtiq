@@ -39,6 +39,12 @@ export {
   type WriteSession,
 } from './pipeline';
 export {
+  executeCommand,
+  type CommandDefinition,
+  type CommandSession,
+} from './command';
+export { payloadHash } from './payload-hash';
+export {
   WHERE_USED_DEFAULT_SAMPLE,
   WHERE_USED_MAX_SAMPLE,
   WhereUsedRegistry,

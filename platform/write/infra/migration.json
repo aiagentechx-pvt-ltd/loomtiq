@@ -1,0 +1,5 @@
+{
+  "module": "write",
+  "schema": "write",
+  "appendOnlyTables": ["command_receipt"]
+}
