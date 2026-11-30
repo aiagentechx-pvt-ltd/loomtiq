@@ -1,0 +1,150 @@
+import { z } from 'zod';
+
+export const itemMasterLimits = {
+  codeLength: 40,
+  nameLength: 200,
+  skuLength: 40,
+  /** The scale of `NUMERIC(20,6)` quantities (`QUANTITY_SCALE` in `@loomtiq/quantity`). */
+  baseDecimalsMax: 6,
+  feedPageSizeDefault: 200,
+  feedPageSizeMax: 500,
+} as const;
+
+/** Same two modes as `RoundMode` in `@loomtiq/decimal`; core/contracts does not import platform. */
+export const itemRoundModes = ['half-up', 'half-even'] as const;
+
+export const itemMasterMessages = {
+  codeRequired: 'Code is required.',
+  codeTooLong: `Code must be at most ${itemMasterLimits.codeLength} characters.`,
+  codeShape: 'Code uses letters, digits, dots, underscores and hyphens.',
+  nameRequired: 'Name is required.',
+  nameTooLong: `Name must be at most ${itemMasterLimits.nameLength} characters.`,
+  skuTooLong: `SKU must be at most ${itemMasterLimits.skuLength} characters.`,
+  gtin: 'A GTIN has 8, or 12 to 14, digits.',
+  baseDecimals: `Base decimals is a whole number from 0 to ${itemMasterLimits.baseDecimalsMax}.`,
+  version: 'Version must be a whole number of at least 1.',
+  itemCodeTaken: 'Another item already has this code.',
+  itemNotFound: 'The item was not found.',
+  itemInactive: 'The item is inactive. Choose an active one.',
+  unitNotFound: 'The unit was not found or is inactive.',
+  variantCodeTaken: 'Another variant of this item already has this code.',
+  variantGtinTaken: 'Another variant already has this GTIN.',
+} as const;
+
+const codePattern = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const gtinPattern = /^([0-9]{8}|[0-9]{12,14})$/;
+
+const code = z
+  .string()
+  .min(1, itemMasterMessages.codeRequired)
+  .max(itemMasterLimits.codeLength, itemMasterMessages.codeTooLong)
+  .regex(codePattern, itemMasterMessages.codeShape);
+
+const name = z
+  .string()
+  .max(itemMasterLimits.nameLength, itemMasterMessages.nameTooLong)
+  .refine((value) => value.trim().length > 0, itemMasterMessages.nameRequired);
+
+const sku = z.string().min(1).max(itemMasterLimits.skuLength, itemMasterMessages.skuTooLong);
+const gtin = z.string().regex(gtinPattern, itemMasterMessages.gtin);
+const version = z.number().int().positive(itemMasterMessages.version);
+
+export const createItemSchema = z.object({
+  code,
+  name,
+  /** A checked id: `reference.unit_of_measure`. The write path confirms it is an active unit. */
+  baseUnitId: z.uuid(),
+  baseDecimals: z
+    .number()
+    .int(itemMasterMessages.baseDecimals)
+    .min(0, itemMasterMessages.baseDecimals)
+    .max(itemMasterLimits.baseDecimalsMax, itemMasterMessages.baseDecimals),
+  roundMode: z.enum(itemRoundModes).default('half-up'),
+});
+
+/** The code, base unit, decimals and rounding rule never change: quantities already stored would change meaning. */
+export const updateItemSchema = z.object({ name, active: z.boolean(), version });
+
+export const createItemVariantSchema = z.object({
+  itemId: z.uuid(),
+  code,
+  label: name,
+  sku: sku.nullable().default(null),
+  gtin: gtin.nullable().default(null),
+});
+
+export const updateItemVariantSchema = z.object({
+  label: name,
+  sku: sku.nullable(),
+  gtin: gtin.nullable(),
+  active: z.boolean(),
+  version,
+});
+
+const audit = {
+  version: z.number().int().positive(),
+  createdAt: z.iso.datetime(),
+  createdBy: z.uuid(),
+  updatedAt: z.iso.datetime(),
+  updatedBy: z.uuid(),
+};
+
+export const itemSchema = z.object({
+  id: z.uuid(),
+  code: z.string(),
+  name: z.string(),
+  baseUnitId: z.uuid(),
+  baseDecimals: z.number().int().min(0).max(itemMasterLimits.baseDecimalsMax),
+  roundMode: z.enum(itemRoundModes),
+  active: z.boolean(),
+  ...audit,
+});
+
+export const itemVariantSchema = z.object({
+  id: z.uuid(),
+  itemId: z.uuid(),
+  code: z.string(),
+  label: z.string(),
+  sku: z.string().nullable(),
+  gtin: z.string().nullable(),
+  active: z.boolean(),
+  ...audit,
+});
+
+/**
+ * What master-data tells a module after an item or a variant changed, in the same transaction.
+ * A variant change carries its item too, so a module's copy can repair itself.
+ */
+export const itemChangeSchema = z.object({ item: itemSchema, variant: itemVariantSchema.nullable() });
+
+/** The feed a module reads to fill its copy: items, then variants, each in id order. */
+export const itemFeedQuerySchema = z.object({
+  afterId: z.uuid().optional(),
+  pageSize: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(itemMasterLimits.feedPageSizeMax)
+    .default(itemMasterLimits.feedPageSizeDefault),
+});
+
+export const itemFeedPageSchema = z.object({
+  rows: z.array(itemSchema),
+  nextAfterId: z.uuid().nullable(),
+});
+
+export const itemVariantFeedPageSchema = z.object({
+  rows: z.array(itemVariantSchema),
+  nextAfterId: z.uuid().nullable(),
+});
+
+export type CreateItemInput = z.infer<typeof createItemSchema>;
+export type UpdateItemInput = z.infer<typeof updateItemSchema>;
+export type CreateItemVariantInput = z.infer<typeof createItemVariantSchema>;
+export type UpdateItemVariantInput = z.infer<typeof updateItemVariantSchema>;
+export type ItemData = z.infer<typeof itemSchema>;
+export type ItemVariantData = z.infer<typeof itemVariantSchema>;
+export type ItemChange = z.infer<typeof itemChangeSchema>;
+export type ItemFeedQuery = z.infer<typeof itemFeedQuerySchema>;
+export type ItemFeedPage = z.infer<typeof itemFeedPageSchema>;
+export type ItemVariantFeedPage = z.infer<typeof itemVariantFeedPageSchema>;
