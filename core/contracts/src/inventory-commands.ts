@@ -61,6 +61,13 @@ export const reference = z.string().min(1).max(inventoryCommandLimits.referenceL
 /** A decimal string with no digit from 1 to 9 is zero ("0", "0.0", "-0"). */
 const hasNonZeroDigit = (value: string) => /[1-9]/.test(value);
 
+export const positiveQuantity = quantitySchema.refine(
+  (quantity) => hasNonZeroDigit(quantity.value),
+  {
+    message: inventoryCommandMessages.quantityPositive,
+    path: ['value'],
+  },
+);
 
 const nonZeroQuantity = signedQuantitySchema.refine((quantity) => hasNonZeroDigit(quantity.value), {
   message: inventoryCommandMessages.quantityNotZero,
@@ -71,6 +78,7 @@ const nonZeroQuantity = signedQuantitySchema.refine((quantity) => hasNonZeroDigi
 export const commandId = z.uuidv7(inventoryCommandMessages.commandId);
 
 /** The branch comes from the session, never from the body. */
+export const commandEnvelope = {
   commandId,
   businessDate: z.iso.date(inventoryCommandMessages.businessDate),
   device: z

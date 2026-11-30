@@ -706,3 +706,33 @@ export {
   type SubmitExpectedReceiptInput,
   type VoidExpectedReceiptInput,
 } from './purchasing-commands';
+
+export {
+  discrepancyDispositions,
+  discrepancyKinds,
+  goodsReceiptDetailSchema,
+  goodsReceiptLineSchema,
+  goodsReceiptStatuses,
+  toleranceResults,
+  unpostedDiscrepancyKinds,
+  type GoodsReceiptDetail,
+  type GoodsReceiptLine,
+} from './purchasing-read';
+
+export {
+  confirmGoodsReceiptSchema,
+  discardGoodsReceiptDraftSchema,
+  goodsReceiptResultSchema,
+  overReceiptDetailSchema,
+  saveGoodsReceiptDraftSchema,
+  type ConfirmGoodsReceiptInput,
+  type DiscardGoodsReceiptDraftInput,
+  type GoodsReceiptResult,
+  type SaveGoodsReceiptDraftInput,
+} from './purchasing-commands';
+
+export {
+  goodsReceiptConfirmedEventSchema,
+  purchasingEventNames,
+  type GoodsReceiptConfirmedEvent,
+} from './purchasing-events';
