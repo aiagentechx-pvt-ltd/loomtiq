@@ -1,0 +1,8 @@
+{
+  "name": "core-purchasing-ui",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "core/purchasing/ui",
+  "tags": ["tier:core", "module:purchasing", "type:ui", "runtime:web"],
+  "targets": {}
+}

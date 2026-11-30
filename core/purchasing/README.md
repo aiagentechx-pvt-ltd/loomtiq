@@ -1,0 +1,18 @@
+# purchasing
+
+Tier `core`. Postgres schema `purchasing.*`. Nx tags: `tier:core`, `module:purchasing`, `type:domain`, `type:application`, `type:infra`, `type:api`, `runtime:server`. Screens for this module go in a `ui/` folder with its own `project.json` tagged `runtime:web`.
+
+Other modules import only `index.ts` (`@loomtiq/purchasing`).
+
+Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
+
+## Glossary
+
+- **Purchase order (PO):** what we ordered from one supplier, with lines.
+- **Expected receipt** (also a packing list or advance shipping notice, ASN): what the supplier says it is sending against PO lines. It may list declared handling units. It is optional.
+- **Goods receipt note (GRN):** the record of what was counted at the dock.
+- **Handling unit:** one physical pack that moves as a whole, such as a pallet, a box or a drum.
+- **Stage:** where an inbound document is: expected, unloading, in review or confirmed. The inbound board shows one row per expected receipt, or per goods receipt made without one.
+
+## Troubleshooting
+
