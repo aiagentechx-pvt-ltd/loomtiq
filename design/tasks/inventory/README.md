@@ -102,6 +102,22 @@ All under `/v1/inventory`. The branch comes from the session. A quantity is `{ v
 ## 6. Settled by the planner
 
 - ~~**The item master** lives in `core/inventory`.~~ **Changed by [ADR-0027](../../decisions/0027-item-master-in-master-data.md) (D33, 30 Nov 2026):** items and variants live in `core/master-data` (task MD-T01). Inventory keeps read-only copies (INV-T11).
+- **Task files after D33 (30 Nov):**
+  - master data: [MD-T00](../master-data/MD-T00-item-master-contract.md), [MD-T01](../master-data/MD-T01-item-tables.md), [MD-T01b](../master-data/MD-T01b-item-write-path-and-listener.md), [MD-T01c](../master-data/MD-T01c-variant-write-path-and-feed.md);
+  - inventory: [INV-T03d](INV-T03d-nested-commands.md), [INV-T11](INV-T11-item-copies.md) (the item copies), [INV-T11b](INV-T11b-location.md), [INV-T12](INV-T12-stock-key.md), [INV-T12b](INV-T12b-balance.md).
+  - In §3's table, INV-T11 and INV-T12 now mean these files.
+- **The planner's answers to the round-2 questions (30 Nov):**
+  - **Q-A.** Master data checks the base unit through an injected `isActiveUnit` port. A small REF-T01 adds `isActiveUnit(tx, unitId)` to `core/reference`'s `index.ts` before the host wiring.
+  - **Q-C.** The inventory listener skips any tenant without inventory in its plan. The backfill covers switching inventory on. Both go in the host wiring task, HOST-T01.
+  - **Q-D.** The feed needs a corporate caller with `master-data.item.view`. HOST-T01 sets who the backfill runs as.
+  - **Q-E and Q-K.** If jscpd flags a copied helper, or knip flags a repository used only by specs, stop and tell the planner. Never add a baseline or ignore entry.
+  - **Q-H.** Confirmed: a variant of an inactive item can't be created or activated.
+  - **Planned later:**
+    - HOST-T01: wire the listener, `isActiveUnit` and the feed;
+    - REF-T01;
+    - MD-T02: item reads, screens and import;
+    - a command to create locations;
+    - the check that `reference.unit_conversion.item_id` names a real item.
 - **The backend chain after D33:**
   - INV-T03p (done) → INV-T03a → INV-T03d (a command inside a caller's transaction, D32);
   - MD-T01 → INV-T11 (copies and plumbing) → INV-T11b (location) → INV-T12 (stock key) → INV-T12b (balance) → INV-T04 spike → INV-T13 …
