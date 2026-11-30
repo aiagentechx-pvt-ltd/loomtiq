@@ -101,6 +101,10 @@ All under `/v1/inventory`. The branch comes from the session. A quantity is `{ v
 
 ## 6. Settled by the planner
 
+- ~~**The item master** lives in `core/inventory`.~~ **Changed by [ADR-0027](../../decisions/0027-item-master-in-master-data.md) (D33, 30 Nov 2026):** items and variants live in `core/master-data` (task MD-T01). Inventory keeps read-only copies (INV-T11).
+- **The backend chain after D33:**
+  - INV-T03p (done) → INV-T03a → INV-T03d (a command inside a caller's transaction, D32);
+  - MD-T01 → INV-T11 (copies and plumbing) → INV-T11b (location) → INV-T12 (stock key) → INV-T12b (balance) → INV-T04 spike → INV-T13 …
 - **Packs.** No `packs/` folder or loader exists yet. INV-T08 creates `packs/industry/apparel` as data only (no code), and the host app reads it and passes the labels to the module through a port. If the tier rules don't allow that import, INV-T08 stops and asks.
 - **Decimal strings in contracts.** `core/contracts` keeps its own decimal-string schema, as `reference.ts` does today, rather than importing one.
 - **Shared hand-edited files** (`app.module.ts`, `permissions.ts`, the web route registry): tasks that edit them run alone, never in parallel worktrees.

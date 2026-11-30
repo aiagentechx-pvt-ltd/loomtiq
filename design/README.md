@@ -38,6 +38,7 @@ An architecture change needs an ADR here and CTO office approval. Files are `dec
 | [0012](decisions/0012-integration-framework.md) | Integration framework: one ERP-neutral connector core, one adapter per ERP | Accepted (CTO office, 25 Nov 2026) |
 | [0013](decisions/0013-schema-driven-screens.md) | Schema-driven forms, grids and designer (`platform/schema`) | Accepted (25 Nov 2026) |
 | [0014](decisions/0014-quantity-and-money.md) | Quantities carry their unit; decimal, quantity and money are separate packages | Accepted (25 Nov 2026) |
+| [0016](decisions/0016-foreign-keys-and-module-boundaries.md) | Foreign keys inside a module and to shared masters; checked references between peer modules | Accepted (25 Nov 2026); amended 30 Nov 2026: checked IDs for every cross-module reference |
 | [0017](decisions/0017-effective-dated-org-hierarchy.md) | Effective-dated organisational hierarchy | Accepted (25 Nov 2026) |
 | [0018](decisions/0018-navigation-layouts.md) | Navigation layouts are rows in one table | Accepted (25 Nov 2026) |
 | [0019](decisions/0019-plan-entitlements.md) | Plan entitlements in `platform/entitlements` | Accepted (25 Nov 2026) |
@@ -46,6 +47,9 @@ An architecture change needs an ADR here and CTO office approval. Files are `dec
 | [0022](decisions/0022-branch-step-in-the-product.md) | The branch step after sign-in lives in the product, not in the identity service | Accepted (25 Nov 2026) |
 | [0023](decisions/0023-shared-device-sign-in.md) | Shared-device sign-in: enrolled devices, badge and PIN | Accepted (CTO office, 25 Nov 2026) |
 | [0024](decisions/0024-pack-format-and-loading.md) | Packs, version 0: JSON data, validated by core schemas, loaded by the host | Accepted (CTO office, 25 Nov 2026) |
+| [0025](decisions/0025-purchasing-and-goods-receipt.md) | Purchasing and goods receipt: `core/purchasing`, parties in master data, gate in its own module | Accepted (CTO office, 30 Nov 2026) |
+| [0026](decisions/0026-quality-and-inspection.md) | Quality and incoming inspection: core decides, editions register scoring methods; sold on its own | Accepted (CTO office, 30 Nov 2026) |
+| [0027](decisions/0027-item-master-in-master-data.md) | The item master lives in `core/master-data`; modules keep read-only copies | Accepted (CTO office, 30 Nov 2026) |
 
 ## The technical plan
 

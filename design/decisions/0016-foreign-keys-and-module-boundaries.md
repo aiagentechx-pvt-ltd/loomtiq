@@ -2,6 +2,7 @@
 
 | | |
 | --- | --- |
+| Status | Accepted, 25 Nov 2026. **Amended 30 Nov 2026 by the CTO office (D30): decision 2 no longer applies across modules (see Amendment)** |
 | Amends | [Technical plan](../technical-plan.md) D4 (database access), D6 (tenancy), D10 (write path) and D16 (master lifecycle) |
 
 ## Context
@@ -42,6 +43,16 @@ Three facts about loomtiq decide between them:
    - Tests run inside a transaction that is rolled back, or on a copy of a template database.
    - A platform tenant-purge job deletes one tenant's data in dependency order, taken from the foreign keys and the registry. It needs approval.
 10. **Every reference column is accounted for.** A CI check fails when a column named `*_id` has neither a foreign key nor a registry entry (decision 4 or 5).
+
+## Amendment, 30 Nov 2026 (D30)
+
+**A reference to a shared master owned by another module is a checked ID, like a reference between peer modules (decision 4).** Decision 2 now holds only when the master's table is in the same module.
+
+- **Why.** Each module migrates with its own role. That role has no `REFERENCES` grant on another module's schema, so a cross-schema foreign key can't be created. The code already follows this: `core/workforce/infra/schema.ts` stores the branch as a checked ID, and `platform/db/README.md` says "No cross-schema foreign keys". Building the grants, the migration ordering between modules and the registry first would delay every module. It would also couple their migrations, which is what decision 4 avoids between peers.
+- **How a column is written.** The column holds the ID. The write path checks it through the owning module's `index.ts`, under row-level security. A doc comment on the schema column names the owning module and table, as `core/workforce` does.
+- **Still required.** Foreign keys inside a module, composite with `tenant_id` (decisions 1 and 3), and the delete rules (decision 6).
+- **Still to be built, as platform work.** The relation registry, the orphan-row consistency check and the `*_id` CI check (decisions 4, 5 and 10). Until they exist, the doc comment and the write-path check are the controls.
+- **The consequence about migration order** (first bullet below) no longer applies.
 
 ## Consequences
 

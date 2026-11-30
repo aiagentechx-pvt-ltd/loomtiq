@@ -1,11 +1,13 @@
 # INV-T03: `executeCommand`: multi-line commands with permission, validation, audit and the ADR-0008 receipt
 
+Drafted by the task-planner agent and reviewed by Claude Code (planner), 25 Nov 2026. **Ready: the CTO office accepted every recommended answer on 30 Nov 2026 (D25, § Open questions).**
 
 **The README's INV-T03 is split:**
 
 - **INV-T03p** (prep, small, runs alone): the build-layout move T03a needs (Q1, below).
 - **INV-T03a** (this file): the receipts table, `executeCommand`, replay and conflict.
 - **INV-T03b**: the per-device last sequence and `sequence_gap` (ADR-0008 §6). Waits for device enrolment in `platform/iam` (ADR-0023), in the floor lane.
+- **INV-T03c**: retention, 90 days (ADR-0008 §4): one plain table and a scheduled delete of rows older than 90 days, run as the schema owner from `platform/jobs` (Q5 (a) and Q9, accepted).
 
 | Field | Value |
 | --- | --- |
@@ -101,6 +103,7 @@ INV-T03b (device sequence, `sequence_gap`, revoked devices) and the captured-by 
 
 ## INV-T03p (prep): `platform/write` to the infra build layout
 
+`rootDir` becomes `.` and `include` adds `infra/**`, so the output moves from `dist/index.d.ts` to `dist/src/index.d.ts`. In the same change, the nine `"@loomtiq/write"` aliases in the `tsconfig.build.json` of `core/access`, `core/finance-core`, `core/workforce`, `core/org`, `core/reference`, `core/support`, `platform/entitlements`, `platform/files` and `platform/settings` change with it. Every project build passes. Size S. Runs alone.
 
 ## Open questions
 
@@ -111,6 +114,7 @@ INV-T03b (device sequence, `sequence_gap`, revoked devices) and the captured-by 
 - **Q7** No "replayed" flag: the contract has none, and nothing needs it.
 - **Q8** The branch isn't hashed: it isn't content the client sent. Accepted.
 
+**For the CTO office (the owner).** All accepted as recommended, 30 Nov 2026 (D25): Q2 yes, Q3 `idempotency_conflict`, Q4 yes, Q5 option (a), Q9 yes, Q10 not raw SQL.
 
 - **Q2 (blocks T03a)** Approve the deviation from rule 1's wording: an append-only table without `version` and `updated_*`, proved isolated by TC14–TC16 instead of the shared suite (as `audit.audit_entry`).
 - **Q3 (blocks T03a)** Confirm the code `idempotency_conflict`, not `WRITE-005` (rule 11 and the merged contract already use it).

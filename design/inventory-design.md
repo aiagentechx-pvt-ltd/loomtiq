@@ -408,8 +408,11 @@ Supporting rules:
 - **Raw SQL.** The conditional updates in step 5 need SQL that Drizzle's builder cannot express cleanly. They live in one reviewed file, `posting.sql-escape.ts`, under the platform's raw-SQL rule.
 - **Database guarantees.** The ledger table has no `UPDATE` or `DELETE` grant for the application role, and a trigger rejects both, following the pattern of the audit table.
 
+## 9. Physical schema (PostgreSQL 18, schema `inventory`)
 
 Every table has `tenant_id` and forced row-level security (`platform/tenancy`). It also has the standard columns from `platform/db` and passes the two-tenant isolation suite.
+
+**Amended by [ADR-0027](decisions/0027-item-master-in-master-data.md) (30 Nov 2026).** `item` and `item_variant` are owned by `core/master-data`. Inventory keeps the read-only copies `item_copy` and `item_variant_copy`, refreshed in master data's write transaction, and its stock key's foreign keys point at them. Variant axes and the item class go to master data as well. The tracking policy stays here, keyed by the item's ID. A reference to another module's row is a checked ID ([ADR-0016](decisions/0016-foreign-keys-and-module-boundaries.md) as amended), not a foreign key.
 
 | Table | Key columns | Notes |
 | --- | --- | --- |
@@ -483,6 +486,7 @@ Checked by tests and by a nightly production job:
 
 1. **Unit and property tests.** fast-check covers conversions, rounding, the allocation strategies and the state machines (lot status, HU state, reservation lifecycle).
 2. **Deterministic simulation.** A seeded model factory runs concurrent receivers, pickers, counters and offline scanners that replay late, duplicate and out-of-order commands. It injects faults: a connection dropped mid-commit, duplicate delivery, clock skew. Invariants I1–I6 are checked after every step. CI runs a fixed seed set; a nightly job runs thousands of seeds. A failing seed reproduces exactly.
+3. **Integration tests** on PostgreSQL 18 (the native database), including RLS and the two-tenant suite.
 4. **Industry acceptance suites.** These are golden datasets loaded through the import toolkit: an apparel factory (rolls, bundles, cartons, subcontracted embroidery), a paint plant (density, drums, FEFO, QC release) and a food processor (catch weight). Each runs end-to-end scenarios.
 5. **Load tests.** k6 scripts against the API, checked against §4.2 before every release.
 6. **Mutation testing** on the posting engine, with Stryker, at milestone M3.

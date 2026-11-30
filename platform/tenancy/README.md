@@ -2,6 +2,7 @@
 
 Session context and row-level security. The platform owns the transaction wrapper, the policy helpers, the scope-resolver port, and the CI check. The org module owns the org tables and the resolver implementation. This package does not create those tables.
 
+PostgreSQL 18. Local credentials in `.env.example` are development defaults.
 
 ## Session
 
