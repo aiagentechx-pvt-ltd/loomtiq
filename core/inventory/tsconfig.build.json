@@ -12,4 +12,5 @@
     }
   },
   "include": ["domain/**/*.ts", "application/**/*.ts", "infra/**/*.ts", "api/**/*.ts", "index.ts"],
+  "exclude": ["**/*.spec.ts", "tests/**/*.ts", "dist", "infra/drizzle.config.ts"]
 }

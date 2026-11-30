@@ -1,3 +1,19 @@
 {
   "version": "7",
   "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796073488776,
+      "tag": "0000_item_copy",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796073512336,
+      "tag": "0001_row_level_security",
+      "breakpoints": true
+    }
+  ]

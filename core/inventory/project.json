@@ -32,6 +32,13 @@
       "options": {
         "cwd": "core/inventory/infra"
       }
+    },
+    "integration-test": {
+      "command": "vitest run --config vitest.integration.config.ts",
+      "cache": false,
+      "options": {
+        "cwd": "core/inventory"
+      }
     }
   }
 }
