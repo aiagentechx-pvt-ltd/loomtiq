@@ -1,0 +1,418 @@
+import { UNIT_PRICE_SCALE, unitPrice } from '@loomtiq/money';
+import { currencyCode, unitPriceSchema } from '../src/money';
+import {
+  amendPurchaseOrderSchema,
+  cancelPurchaseOrderSchema,
+  closePurchaseOrderSchema,
+  confirmPurchaseOrderSchema,
+  purchasingCommandErrors,
+  saveExpectedReceiptSchema,
+  savePurchaseOrderSchema,
+} from '../src/purchasing-commands';
+import {
+  expectedReceiptDetailSchema,
+  inboundBoardQuerySchema,
+  inboundBoardRowSchema,
+  inboundStages,
+  purchaseOrderDetailSchema,
+  purchaseOrderLineStatuses,
+  purchaseOrderListQuerySchema,
+} from '../src/purchasing-read';
+import { inventoryCommandErrors, inventoryCommandLimits } from '../src/inventory-commands';
+
+const id = '0199b2a0-7c31-7abc-8def-000000000010';
+const otherId = '0199b2a0-7c31-7abc-8def-000000000011';
+const versionFourId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
+const meters = { value: '120', unit: 'MTR' };
+const price = { amount: '4.25', currency: 'EUR', unit: 'MTR' };
+
+const orderLine = {
+  lineId: null,
+  itemId: id,
+  variantId: null,
+  orderedQuantity: meters,
+  expectedDate: '2026-12-10',
+};
+const newOrder = {
+  commandId: id,
+  purchaseOrderId: null,
+  expectedVersion: null,
+  supplierId: id,
+  orderDate: '2026-11-30',
+  lines: [orderLine],
+};
+
+const lifecycle = { commandId: id, purchaseOrderId: id, expectedVersion: 3 };
+
+const declaredUnit = {
+  typeKey: 'pallet',
+  label: 'P-01',
+  quantity: { value: '60', unit: 'MTR' },
+  attributes: [{ code: 'batch', value: 'B7', source: 'supplier' }],
+};
+const newExpectedReceipt = {
+  commandId: id,
+  expectedReceiptId: null,
+  expectedVersion: null,
+  supplierId: id,
+  expectedArrivalDate: '2026-12-10',
+  supplierDocumentRef: 'DN-100',
+  vehicleRef: null,
+  replaces: null,
+  lines: [
+    { purchaseOrderLineId: id, quantity: meters, supplierLotCode: 'L-9', units: [declaredUnit] },
+  ],
+};
+
+const namedRef = { id, code: 'S1', name: 'Supplier one' };
+const detail = {
+  id,
+  number: null,
+  revision: 1,
+  version: 1,
+  supplier: namedRef,
+  orderDate: '2026-11-30',
+  status: 'draft',
+  receiptProgress: 'not_received',
+  lineCount: 1,
+  branch: { id, code: 'B1' },
+  currency: 'EUR',
+  note: null,
+  source: null,
+  lines: [
+    {
+      lineId: id,
+      lineNumber: 1,
+      item: namedRef,
+      variant: null,
+      orderedQuantity: meters,
+      receivedQuantity: { value: '0', unit: 'MTR' },
+      openQuantity: { value: '120', unit: 'MTR' },
+      expectedDate: null,
+      unitPrice: price,
+      status: 'open',
+      note: null,
+    },
+  ],
+  events: [],
+};
+
+function issuePaths(result: { success: boolean; error?: { issues: { path: PropertyKey[] }[] } }) {
+  return result.error?.issues.map((issue) => issue.path.join('.')) ?? [];
+}
+
+describe('purchase order commands', () => {
+  it('PUR-T00 TC1 accepts a new draft and defaults note, source and prices to null', () => {
+    const parsed = savePurchaseOrderSchema.parse(newOrder);
+    expect(parsed.note).toBeNull();
+    expect(parsed.source).toBeNull();
+    expect(parsed.currency).toBeNull();
+    expect(parsed.lines[0]?.unitPrice).toBeNull();
+  });
+
+  it.each([
+    ['no lines', { lines: [] }, 'lines'],
+    [
+      '501 lines',
+      { lines: Array.from({ length: inventoryCommandLimits.linesMax + 1 }, () => orderLine) },
+      'lines',
+    ],
+    [
+      'a zero ordered quantity',
+      { lines: [{ ...orderLine, orderedQuantity: { value: '0', unit: 'MTR' } }] },
+      'lines.0.orderedQuantity.value',
+    ],
+    [
+      'a repeated lineId',
+      {
+        purchaseOrderId: id,
+        expectedVersion: 2,
+        lines: [
+          { ...orderLine, lineId: id },
+          { ...orderLine, lineId: id },
+        ],
+      },
+      'lines',
+    ],
+    ['a new draft that carries a version', { expectedVersion: 2 }, 'expectedVersion'],
+    ['a change with no version', { purchaseOrderId: id }, 'expectedVersion'],
+  ])('PUR-T00 TC1 rejects %s, naming the field', (_name, change, path) => {
+    const result = savePurchaseOrderSchema.safeParse({ ...newOrder, ...change });
+    expect(issuePaths(result)).toContain(path);
+  });
+
+  it('PUR-T00 TC1 accepts a priced line in the order currency and ordered unit', () => {
+    const result = savePurchaseOrderSchema.safeParse({
+      ...newOrder,
+      currency: 'EUR',
+      lines: [{ ...orderLine, unitPrice: price }],
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('PUR-T00 TC1 rejects a line price in another currency, naming the line', () => {
+    const result = savePurchaseOrderSchema.safeParse({
+      ...newOrder,
+      currency: 'USD',
+      lines: [orderLine, { ...orderLine, unitPrice: price }],
+    });
+    expect(issuePaths(result)).toEqual(['lines.1.unitPrice.currency']);
+  });
+
+  it('PUR-T00 TC1 rejects a line price when the order has no currency', () => {
+    const result = savePurchaseOrderSchema.safeParse({
+      ...newOrder,
+      lines: [{ ...orderLine, unitPrice: price }],
+    });
+    expect(issuePaths(result)).toEqual(['lines.0.unitPrice.currency']);
+  });
+
+  it('PUR-T00 TC1 rejects a line price per a different unit than the line is ordered in', () => {
+    const result = savePurchaseOrderSchema.safeParse({
+      ...newOrder,
+      currency: 'EUR',
+      lines: [{ ...orderLine, unitPrice: { ...price, unit: 'KGM' } }],
+    });
+    expect(issuePaths(result)).toEqual(['lines.0.unitPrice.unit']);
+  });
+
+  it('PUR-T00 TC1 rejects a price with seven decimal places', () => {
+    const result = savePurchaseOrderSchema.safeParse({
+      ...newOrder,
+      currency: 'EUR',
+      lines: [{ ...orderLine, unitPrice: { ...price, amount: '4.1234567' } }],
+    });
+    expect(issuePaths(result)).toEqual(['lines.0.unitPrice.amount']);
+  });
+
+  it('PUR-T00 TC2 needs a reason of at most 200 characters to cancel or close', () => {
+    for (const schema of [cancelPurchaseOrderSchema, closePurchaseOrderSchema]) {
+      expect(schema.safeParse({ ...lifecycle, reason: 'Supplier closed' }).success).toBe(true);
+      expect(schema.safeParse({ ...lifecycle, reason: '   ' }).success).toBe(false);
+      expect(schema.safeParse({ ...lifecycle, reason: 'x'.repeat(201) }).success).toBe(false);
+    }
+  });
+
+  it('PUR-T00 TC2 needs the version to confirm', () => {
+    expect(confirmPurchaseOrderSchema.safeParse(lifecycle).success).toBe(true);
+    const { expectedVersion: _version, ...withoutVersion } = lifecycle;
+    expect(confirmPurchaseOrderSchema.safeParse(withoutVersion).success).toBe(false);
+  });
+
+  it('PUR-T00 TC2 amends with a revision of at least 1 and accepts a cancelled line', () => {
+    const amendment = {
+      commandId: id,
+      purchaseOrderId: id,
+      expectedRevision: 1,
+      reason: 'Quantity changed',
+      lines: [{ ...orderLine, lineId: id, cancelled: true }],
+    };
+    expect(amendPurchaseOrderSchema.safeParse(amendment).success).toBe(true);
+    expect(amendPurchaseOrderSchema.safeParse({ ...amendment, expectedRevision: 0 }).success).toBe(
+      false,
+    );
+    const repeated = amendPurchaseOrderSchema.safeParse({
+      ...amendment,
+      lines: [
+        { ...orderLine, lineId: id },
+        { ...orderLine, lineId: id },
+      ],
+    });
+    expect(issuePaths(repeated)).toContain('lines');
+  });
+
+  it('PUR-T00 TC2 checks line prices on an amendment too', () => {
+    const result = amendPurchaseOrderSchema.safeParse({
+      commandId: id,
+      purchaseOrderId: id,
+      expectedRevision: 1,
+      reason: 'Price changed',
+      currency: 'USD',
+      lines: [{ ...orderLine, lineId: id, unitPrice: price }],
+    });
+    expect(issuePaths(result)).toEqual(['lines.0.unitPrice.currency']);
+  });
+});
+
+describe('expected receipt commands', () => {
+  it('PUR-T00 TC3 accepts a good body and a null replaces', () => {
+    expect(saveExpectedReceiptSchema.safeParse(newExpectedReceipt).success).toBe(true);
+    expect(
+      saveExpectedReceiptSchema.safeParse({ ...newExpectedReceipt, replaces: otherId }).success,
+    ).toBe(true);
+  });
+
+  it('PUR-T00 TC3 rejects a line with no purchase order line', () => {
+    const [line] = newExpectedReceipt.lines;
+    const { purchaseOrderLineId: _removed, ...withoutOrderLine } = line ?? {};
+    const result = saveExpectedReceiptSchema.safeParse({
+      ...newExpectedReceipt,
+      lines: [withoutOrderLine],
+    });
+    expect(issuePaths(result)).toContain('lines.0.purchaseOrderLineId');
+  });
+
+  it('PUR-T00 TC3 rejects a declared unit with a measured attribute', () => {
+    const measured = {
+      ...declaredUnit,
+      attributes: [{ code: 'batch', value: 'B7', source: 'measured' }],
+    };
+    const [line] = newExpectedReceipt.lines;
+    const result = saveExpectedReceiptSchema.safeParse({
+      ...newExpectedReceipt,
+      lines: [{ ...line, units: [measured] }],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('PUR-T00 TC3 rejects 501 declared units on one line', () => {
+    const [line] = newExpectedReceipt.lines;
+    const result = saveExpectedReceiptSchema.safeParse({
+      ...newExpectedReceipt,
+      lines: [{ ...line, units: Array.from({ length: 501 }, () => declaredUnit) }],
+    });
+    expect(issuePaths(result)).toContain('lines.0.units');
+  });
+});
+
+describe('purchasing reads', () => {
+  it('PUR-T00 TC4 defaults the list page size to 50 and rejects 501', () => {
+    expect(purchaseOrderListQuerySchema.parse({}).pageSize).toBe(50);
+    expect(purchaseOrderListQuerySchema.safeParse({ pageSize: 501 }).success).toBe(false);
+  });
+
+  it('PUR-T00 TC4 rejects an unknown status', () => {
+    expect(purchaseOrderListQuerySchema.safeParse({ status: 'lost' }).success).toBe(false);
+  });
+
+  it('PUR-T00 TC4 accepts open, closed and cancelled lines only', () => {
+    expect(purchaseOrderLineStatuses).toEqual(['open', 'closed', 'cancelled']);
+  });
+
+  it('PUR-T00 TC4 accepts a detail with quantities as value and unit', () => {
+    expect(purchaseOrderDetailSchema.safeParse(detail).success).toBe(true);
+  });
+
+  it('PUR-T00 TC4 rejects a JavaScript number as a quantity', () => {
+    const [line] = detail.lines;
+    const result = purchaseOrderDetailSchema.safeParse({
+      ...detail,
+      lines: [{ ...line, openQuantity: 120 }],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  const boardRow = {
+    expectedReceiptId: id,
+    expectedReceiptNumber: 'ER-1',
+    goodsReceiptId: null,
+    goodsReceiptNumber: null,
+    supplier: namedRef,
+    expectedArrivalDate: '2026-12-10',
+    supplierDocumentRef: null,
+    vehicleRef: null,
+    lineCount: 2,
+    declaredUnitCount: 0,
+    stage: 'expected',
+  };
+
+  it('PUR-T00 TC5 needs an inbound row to name at least one document', () => {
+    const neither = { ...boardRow, expectedReceiptId: null };
+    expect(issuePaths(inboundBoardRowSchema.safeParse(neither))).toContain('expectedReceiptId');
+    expect(inboundBoardRowSchema.safeParse(boardRow).success).toBe(true);
+    expect(inboundBoardRowSchema.safeParse({ ...neither, goodsReceiptId: otherId }).success).toBe(
+      true,
+    );
+  });
+
+  it('PUR-T00 TC5 rejects an arrival range that is reversed', () => {
+    const result = inboundBoardQuerySchema.safeParse({
+      arrivalFrom: '2026-12-10',
+      arrivalTo: '2026-12-01',
+    });
+    expect(issuePaths(result)).toContain('arrivalFrom');
+  });
+
+  it('PUR-T00 TC5 accepts each v1 stage and rejects an unknown one', () => {
+    for (const stage of inboundStages) {
+      expect(inboundBoardQuerySchema.safeParse({ stage }).success).toBe(true);
+    }
+    expect(inboundStages).toEqual(['expected', 'unloading', 'in_review', 'confirmed']);
+    expect(inboundBoardQuerySchema.safeParse({ stage: 'at_gate' }).success).toBe(false);
+  });
+
+  it('PUR-T00 TC4 parses an expected receipt detail', () => {
+    const result = expectedReceiptDetailSchema.safeParse({
+      id,
+      number: null,
+      version: 1,
+      status: 'draft',
+      submittedBy: 'buyer',
+      supplier: namedRef,
+      expectedArrivalDate: '2026-12-10',
+      supplierDocumentRef: null,
+      vehicleRef: null,
+      replaces: null,
+      lines: [],
+    });
+    expect(result.success).toBe(true);
+  });
+});
+
+describe('purchasing error codes', () => {
+  const codes = Object.values(purchasingCommandErrors).map((error) => error.code);
+
+  it('PUR-T00 TC6 has unique codes of lowercase words with underscores', () => {
+    expect(new Set(codes).size).toBe(codes.length);
+    for (const errorCode of codes) {
+      expect(errorCode).toMatch(/^[a-z]+(_[a-z]+)*$/);
+    }
+  });
+
+  it('PUR-T00 TC6 reuses the idempotency conflict inventory exports', () => {
+    expect(purchasingCommandErrors.idempotencyConflict).toBe(
+      inventoryCommandErrors.idempotencyConflict,
+    );
+  });
+
+  it('PUR-T00 TC6 a version 4 command id is refused', () => {
+    expect(
+      confirmPurchaseOrderSchema.safeParse({ ...lifecycle, commandId: versionFourId }).success,
+    ).toBe(false);
+  });
+});
+
+describe('money shapes agree with the platform', () => {
+  it('PUR-T00 TC8 accepts the amounts the platform accepts and rejects the ones it refuses', () => {
+    const amounts = [
+      '0',
+      '4.25',
+      '112.500000',
+      '1.1234567',
+      '99999999999999.999999',
+      '123456789012345',
+    ];
+    for (const amount of amounts) {
+      const accepted = unitPriceSchema.safeParse({ amount, currency: 'EUR', unit: 'MTR' }).success;
+      const platformAccepts = (() => {
+        try {
+          unitPrice(amount, 'EUR', 'MTR');
+          return true;
+        } catch {
+          return false;
+        }
+      })();
+      expect(accepted, amount).toBe(platformAccepts);
+    }
+  });
+
+  it('PUR-T00 TC8 uses the platform scale of 6 decimals', () => {
+    expect(UNIT_PRICE_SCALE).toBe(6);
+  });
+
+  it('PUR-T00 TC8 takes three capital letters as a currency', () => {
+    expect(currencyCode.safeParse('EUR').success).toBe(true);
+    expect(currencyCode.safeParse('eur').success).toBe(false);
+    expect(currencyCode.safeParse('EURO').success).toBe(false);
+  });
+});

@@ -67,6 +67,7 @@ export type SignedQuantity = z.infer<typeof signedQuantitySchema>;
 const id = z.uuid();
 const instant = z.iso.datetime();
 const businessDate = z.iso.date();
+export const pageToken = z.string().min(1);
 
 export const stockAttributeSchema = z.object({
   code: z.string().min(1),
@@ -143,6 +144,7 @@ export const stockSummaryRowSchema = z.object({
 
 export type StockSummaryRow = z.infer<typeof stockSummaryRowSchema>;
 
+export const pageSize = z.coerce
   .number()
   .int()
   .min(1)

@@ -49,12 +49,14 @@ export const inventoryCommandMessages = {
 const id = z.uuid();
 
 /** Reason codes, movement sub-types and status reasons come from packs; the contract holds only codes. */
+export const code = z
   .string()
   .regex(
     new RegExp(`^[a-z0-9_]{1,${inventoryCommandLimits.codeLength}}$`),
     inventoryCommandMessages.code,
   );
 
+export const reference = z.string().min(1).max(inventoryCommandLimits.referenceLength);
 
 /** A decimal string with no digit from 1 to 9 is zero ("0", "0.0", "-0"). */
 const hasNonZeroDigit = (value: string) => /[1-9]/.test(value);
@@ -66,6 +68,7 @@ const nonZeroQuantity = signedQuantitySchema.refine((quantity) => hasNonZeroDigi
 });
 
 /** Rule 11: made once per user intent and reused on every retry (ADR-0008 §1). */
+export const commandId = z.uuidv7(inventoryCommandMessages.commandId);
 
 /** The branch comes from the session, never from the body. */
   commandId,
@@ -85,6 +88,7 @@ const nonZeroQuantity = signedQuantitySchema.refine((quantity) => hasNonZeroDigi
     .optional(),
 };
 
+export const linesOf = <Line extends z.ZodType>(line: Line) =>
   z
     .array(line)
     .min(1, inventoryCommandMessages.linesRequired)
