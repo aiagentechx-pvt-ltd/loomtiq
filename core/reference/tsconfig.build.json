@@ -11,6 +11,7 @@
       "@loomtiq/quantity": ["platform/quantity/dist/index.d.ts"],
       "@loomtiq/quantity/columns": ["platform/quantity/dist/columns.d.ts"],
       "@loomtiq/tenancy": ["platform/tenancy/dist/index.d.ts"],
+      "@loomtiq/write": ["platform/write/dist/src/index.d.ts"],
       "@loomtiq/contracts": ["core/contracts/dist/index.d.ts"]
     }
   },

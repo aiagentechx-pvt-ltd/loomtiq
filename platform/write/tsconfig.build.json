@@ -2,6 +2,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "outDir": "dist",
+    "rootDir": ".",
     "module": "commonjs",
     "noEmit": false,
     "declaration": true,
@@ -12,4 +13,6 @@
       "@loomtiq/audit": ["platform/audit/dist/src/index.d.ts"]
     }
   },
+  "include": ["src/**/*.ts", "infra/**/*.ts"],
+  "exclude": ["**/*.spec.ts", "tests/**/*.ts", "dist", "infra/drizzle.config.ts"]
 }

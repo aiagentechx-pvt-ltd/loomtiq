@@ -10,6 +10,7 @@
       "@loomtiq/db": ["platform/db/dist/index.d.ts"],
       "@loomtiq/entitlements": ["platform/entitlements/dist/src/index.d.ts"],
       "@loomtiq/tenancy": ["platform/tenancy/dist/index.d.ts"],
+      "@loomtiq/write": ["platform/write/dist/src/index.d.ts"],
       "@loomtiq/contracts": ["core/contracts/dist/index.d.ts"],
       "@loomtiq/workforce": ["core/workforce/dist/index.d.ts"],
       "@loomtiq/org": ["core/org/dist/index.d.ts"]
