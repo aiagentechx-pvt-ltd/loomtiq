@@ -24,6 +24,11 @@ export interface CommandSession<TInput> {
   readonly input: TInput;
   readonly stamp: WriteStamp;
   readonly changeSetId: string;
+  /** Another command in this transaction and change set (ADR-0025 / D32). */
+  readonly executeNested: <NestedInput, NestedResult>(
+    command: CommandDefinition<NestedInput, NestedResult>,
+    body: unknown,
+  ) => Promise<NestedResult>;
 }
 
 export interface CommandDefinition<TInput, TResult> {
@@ -58,9 +63,13 @@ export async function executeCommand<TInput, TResult>(
       auth,
       caller.resolver,
       caller.actor,
+      async (tx, changeSetId) =>
+        success(await runCommandSteps({ tx, changeSetId, caller, command, body, auth })),
       caller.request,
     );
   } catch (error) {
+    // Auth only: never leak a replayed result. WriteError still recovers (INV-T03d decision 9).
+    if (error instanceof AuthError) {
       throw error;
     }
     const recovered = await peerReceipt({ caller, command, body, auth, type });
@@ -71,18 +80,23 @@ export async function executeCommand<TInput, TResult>(
   }
 }
 
+async function runCommandSteps<TInput, TResult>(input: {
   tx: AppDatabase;
   changeSetId: string;
   caller: WriteCaller;
   command: CommandDefinition<TInput, TResult>;
   body: unknown;
   auth: VerifiedAuthContext;
+}): Promise<TResult> {
+  const { tx, changeSetId, caller, command, body, auth } = input;
+  const type = `${command.module}.${command.name}`;
   await assertAllowed({ caller, permission: command.permission, tx, auth });
   const parsed = parseWriteBody(command.schema, body);
   const hash = payloadHash(parsed);
   const commandId = command.commandId(parsed);
   const existing = await findReceipt(tx, commandId);
   if (existing) {
+    return replayOrConflict({ command, existing, hash, type }).data;
   }
   const scope = await caller.resolver.resolve(auth);
   const stamp: WriteStamp = {
@@ -91,6 +105,10 @@ export async function executeCommand<TInput, TResult>(
     at: new Date(),
     version: 1,
   };
+  const executeNested = <NestedInput, NestedResult>(
+    nested: CommandDefinition<NestedInput, NestedResult>,
+    nestedBody: unknown,
+  ) => runCommandSteps({ tx, changeSetId, caller, command: nested, body: nestedBody, auth });
   const handled = await command.handle({
     tx,
     auth,
@@ -99,6 +117,7 @@ export async function executeCommand<TInput, TResult>(
     input: parsed,
     stamp,
     changeSetId,
+    executeNested,
   });
   await appendAuditedRows(tx, { module: command.module, rows: handled.auditedRows });
   await insertReceipt(tx, {
@@ -108,6 +127,7 @@ export async function executeCommand<TInput, TResult>(
     payloadHash: hash,
     result: handled.result,
   });
+  return handled.result;
 }
 
 async function peerReceipt<TInput, TResult>(input: {

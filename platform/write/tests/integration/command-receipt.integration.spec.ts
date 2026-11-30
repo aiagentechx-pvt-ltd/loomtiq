@@ -1,8 +1,25 @@
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
+import { AuthError, AuthErrorCode } from '@loomtiq/auth';
+import { uuidv7 } from '@loomtiq/db';
 import { findReceipt } from '../../infra/receipt-repository';
 import { commandReceipt } from '../../infra/schema';
+import { executeCommand, WriteErrorCode } from '../../src';
 import {
+  asTenant,
+  body,
+  callerOf,
+  corporateUser,
+  counts,
+  database,
+  fixtureCommand,
+  gatedHandle,
+  okRow,
+  resultSchema,
+  waitForReceipt,
+  type FixtureResult,
+  type TrackedFixture,
+} from './command-fixture';
 
 describe('INV-T03 command receipt', () => {
   beforeEach(async () => {
@@ -69,6 +86,7 @@ describe('INV-T03 command receipt', () => {
     const caller = await callerOf(user);
     await executeCommand(caller, fixtureCommand(), body(commandId));
     const strict = fixtureCommand({
+      resultSchema: resultSchema.extend({ extra: z.string() }) as unknown as z.ZodType<FixtureResult>,
     });
     await expect(executeCommand(caller, strict, body(commandId))).rejects.toThrow(
       new RegExp(`${commandId}[\\s\\S]*write\\.fixture|write\\.fixture[\\s\\S]*${commandId}`),
@@ -152,6 +170,11 @@ describe('INV-T03 command receipt', () => {
     expect(await counts(user)).toMatchObject({ receipts: 1 });
   });
 
+  async function bothConcurrent(
+    user: ReturnType<typeof corporateUser>,
+    command: TrackedFixture,
+    commandId: string,
+  ) {
     const caller = await callerOf(user);
     const [left, right] = await Promise.all([
       executeCommand(caller, command, body(commandId)),
@@ -170,6 +193,7 @@ describe('INV-T03 command receipt', () => {
     const user = corporateUser(0);
     const commandId = uuidv7();
     const command = gatedHandle(async () => {
+      await waitForReceipt(user, commandId);
       throw new Error('second failed after first');
     });
     await bothConcurrent(user, command, commandId);
