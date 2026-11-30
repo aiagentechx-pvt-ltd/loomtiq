@@ -1,0 +1,28 @@
+import type { ItemRecord, ItemVariantRecord } from '../infra/item-repository';
+import { timestamps } from './deps';
+
+export function toItemData(record: ItemRecord): ItemData {
+  return itemSchema.parse({
+    id: record.id,
+    code: record.code,
+    name: record.name,
+    baseUnitId: record.baseUnitId,
+    baseDecimals: record.baseDecimals,
+    roundMode: record.roundMode,
+    active: record.active,
+    ...timestamps(record),
+  });
+}
+
+export function toVariantData(record: ItemVariantRecord): ItemVariantData {
+  return itemVariantSchema.parse({
+    id: record.id,
+    itemId: record.itemId,
+    code: record.code,
+    label: record.label,
+    sku: record.sku,
+    gtin: record.gtin,
+    active: record.active,
+    ...timestamps(record),
+  });
+}

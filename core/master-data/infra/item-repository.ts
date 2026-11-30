@@ -139,3 +139,80 @@ export async function insertVariant(
     active: true,
   });
 }
+
+export async function updateVariant(
+  tx: AppDatabase,
+  options: {
+    current: { id: string; version: number };
+    input: { label: string; sku: string | null; gtin: string | null; active: boolean };
+    stamp: WriteStamp;
+  },
+): Promise<'conflict' | 'ok'> {
+  const updated = await tx
+    .update(itemVariant)
+    .set({ ...options.input, ...stampUpdate(options.stamp) })
+    .where(
+      and(eq(itemVariant.id, options.current.id), eq(itemVariant.version, options.current.version)),
+    )
+    .returning({ id: itemVariant.id });
+  return updated.length === 0 ? 'conflict' : 'ok';
+}
+
+export async function findVariantByCode(
+  tx: AppDatabase,
+  itemId: string,
+  code: string,
+): Promise<ItemVariantRecord | null> {
+  const rows = await tx
+    .select()
+    .from(itemVariant)
+    .where(
+      and(eq(itemVariant.itemId, itemId), sql`lower(${itemVariant.code}) = lower(${code})`),
+    )
+    .limit(1);
+  return rows[0] ? variantRecord(rows[0]) : null;
+}
+
+export async function findVariantByGtin(
+  tx: AppDatabase,
+  gtin: string,
+  exceptId?: string,
+): Promise<ItemVariantRecord | null> {
+  const rows = await tx
+    .select()
+    .from(itemVariant)
+    .where(
+      and(
+        eq(itemVariant.gtin, gtin),
+        exceptId === undefined ? undefined : ne(itemVariant.id, exceptId),
+      ),
+    )
+    .limit(1);
+  return rows[0] ? variantRecord(rows[0]) : null;
+}
+
+export async function pageItems(
+  tx: AppDatabase,
+  filter: { afterId?: string; pageSize: number },
+): Promise<ItemRecord[]> {
+  const rows = await tx
+    .select()
+    .from(item)
+    .where(filter.afterId === undefined ? undefined : gt(item.id, filter.afterId))
+    .orderBy(asc(item.id))
+    .limit(filter.pageSize);
+  return rows.map(itemRecord);
+}
+
+export async function pageVariants(
+  tx: AppDatabase,
+  filter: { afterId?: string; pageSize: number },
+): Promise<ItemVariantRecord[]> {
+  const rows = await tx
+    .select()
+    .from(itemVariant)
+    .where(filter.afterId === undefined ? undefined : gt(itemVariant.id, filter.afterId))
+    .orderBy(asc(itemVariant.id))
+    .limit(filter.pageSize);
+  return rows.map(variantRecord);
+}

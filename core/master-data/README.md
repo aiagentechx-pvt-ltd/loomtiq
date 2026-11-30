@@ -22,3 +22,4 @@ Other modules import only `index.ts` (`@loomtiq/master-data`). The module regist
 | --- | --- |
 | Migration fails on a foreign key to another module's schema | Cross-module ids are checked ids, not FKs. Point at a table in `master_data` only, or drop the FK and check in the write path |
 | An item write fails with a listener error | A registered copy listener threw; the whole write rolled back. Fix the listener or unregister it |
+| A variant write is refused for an inactive item | Create needs an active item; activating a variant also needs the item active. Deactivate the variant, or reactivate the item first |

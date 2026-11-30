@@ -1,3 +1,5 @@
+import { itemMasterMessages, itemSchema, type ItemChange } from '@loomtiq/contracts';
+import { uuidv7 } from '@loomtiq/db';
 import {
   createItem,
   ItemChangeListeners,
@@ -5,6 +7,19 @@ import {
   type ItemChangeListener,
 } from '../../index';
 import { findItem } from '../../infra/item-repository';
+import {
+  admin,
+  ALL,
+  branchUser,
+  countItems,
+  database,
+  historyFor,
+  otherAdmin,
+  scoped,
+  UNIT_BAD,
+  UNIT_OK,
+  write,
+} from './helpers';
 
 describe('master-data item commands', () => {
   beforeEach(async () => {
@@ -27,6 +42,8 @@ describe('master-data item commands', () => {
       active: true,
       version: 1,
     });
+    const history = await historyFor(admin(), 'item', created.data.id);
+    expect(history.map((entry) => entry.fieldName)).toEqual(
       expect.arrayContaining([
         'code',
         'name',
@@ -57,6 +74,7 @@ describe('master-data item commands', () => {
       code: 'WRITE-001',
       fields: [{ field: 'code', message: itemMasterMessages.itemCodeTaken }],
     });
+    await createItem(write(otherAdmin()), {
       code: 'Bolt',
       name: 'Other tenant bolt',
       baseUnitId: UNIT_OK,
@@ -116,12 +134,16 @@ describe('master-data item commands', () => {
       code: 'BOLT',
       baseUnitId: UNIT_OK,
     });
+    const history = await historyFor(admin(), 'item', created.data.id);
     expect(
       history.some(
+        (entry) =>
+          entry.fieldName === 'name' && entry.before === 'Bolt' && entry.after === 'Hex bolt',
       ),
     ).toBe(true);
     expect(
       history.some(
+        (entry) => entry.fieldName === 'active' && entry.before === true && entry.after === false,
       ),
     ).toBe(true);
   });
@@ -196,6 +218,7 @@ describe('master-data item commands', () => {
       }),
     ).rejects.toMatchObject({ code: 'AUTH-005' });
     await expect(
+      createItem(write(branchUser()), {
         code: 'BOLT',
         name: 'Bolt',
         baseUnitId: UNIT_OK,
@@ -262,6 +285,7 @@ describe('master-data item commands', () => {
       baseUnitId: UNIT_OK,
       baseDecimals: 0,
     });
+    const historyBefore = await historyFor(admin(), 'item', created.data.id);
     await expect(
       updateItem(write(admin(), ALL, listeners), created.data.id, {
         name: 'Hex bolt',
@@ -271,5 +295,6 @@ describe('master-data item commands', () => {
     ).rejects.toThrow('copy failed');
     const stored = await scoped(admin(), (tx) => findItem(tx, created.data.id));
     expect(stored).toMatchObject({ name: 'Bolt', active: true, version: 1 });
+    expect(await historyFor(admin(), 'item', created.data.id)).toEqual(historyBefore);
   });
 });

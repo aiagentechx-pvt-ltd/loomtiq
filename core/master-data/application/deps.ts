@@ -1,7 +1,10 @@
+import type { z } from 'zod';
 import type { AuditActor } from '@loomtiq/audit';
 import { AuthError, AuthErrorCode, type PermissionCatalogue } from '@loomtiq/auth';
+import { withTenantTransaction, type AppDatabase } from '@loomtiq/db';
 import type { ScopeResolver, VerifiedAuthContext } from '@loomtiq/tenancy';
 import {
+  fieldsFromIssues,
   WriteError,
   WriteErrorCode,
   writeErrorMessage,
@@ -9,10 +12,17 @@ import {
 } from '@loomtiq/write';
 import type { ItemChangeListeners } from './item-listeners';
 
+/** Who is reading items or the feed. */
+export interface MasterDataCaller {
   readonly db: AppDatabase;
   readonly auth: VerifiedAuthContext;
   readonly resolver: ScopeResolver;
   readonly granted: ReadonlySet<string>;
+}
+
+/** What an item write needs beyond the caller's session. */
+export interface MasterDataWriteDeps extends MasterDataCaller {
+  readonly catalogue: PermissionCatalogue;
   readonly actor: AuditActor;
   /** Active unit check; the host wires this to `@loomtiq/reference`. */
   readonly isActiveUnit: (tx: AppDatabase, unitId: string) => Promise<boolean>;
@@ -25,6 +35,12 @@ export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}
 /** Item administration is corporate only. */
 export function assertCorporate(auth: VerifiedAuthContext, key: string): void {
   if (auth.assignment.level !== 'corporate') {
+    throw new AuthError(AuthErrorCode.missingPermission, `Missing permission ${key}.`);
+  }
+}
+
+export function assertGranted(granted: ReadonlySet<string>, key: string): void {
+  if (!granted.has(key)) {
     throw new AuthError(AuthErrorCode.missingPermission, `Missing permission ${key}.`);
   }
 }
@@ -46,6 +62,28 @@ export async function writeCaller(deps: MasterDataWriteDeps): Promise<WriteCalle
     scope,
     actor: deps.actor,
   };
+}
+
+export function readInTenant<T>(
+  caller: MasterDataCaller,
+  run: (tx: AppDatabase) => Promise<T>,
+): Promise<T> {
+  return withTenantTransaction(
+    caller.db,
+    { tenantId: caller.auth.tenantId, userId: caller.auth.userId, branchIds: [], companyIds: [] },
+    run,
+  );
+}
+
+/** A bad query is `WRITE-001` with the field, never a server error. */
+export function parseQuery<S extends z.ZodType>(schema: S, query: unknown): z.output<S> {
+  const parsed = schema.safeParse(query);
+  if (!parsed.success) {
+    throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
+      fields: fieldsFromIssues(parsed.error.issues),
+    });
+  }
+  return parsed['data'];
 }
 
 export function timestamps(row: {

@@ -25,6 +25,7 @@ import {
   type MasterDataWriteDeps,
 } from './deps';
 import { ItemChangeListeners } from './item-listeners';
+import { toItemData } from './map';
 
 const SAVE = permissionKey(itemSave);
 const EDIT = permissionKey(itemEdit);
@@ -93,6 +94,7 @@ function createItemCommand(
         ],
       },
     ],
+    toData: (record) => toItemData(record),
   };
 }
 
@@ -135,6 +137,7 @@ function updateItemCommand(
         ],
       },
     ],
+    toData: (record) => toItemData(record),
   };
 }
 
@@ -156,5 +159,6 @@ async function notifyItemChange(options: {
   await listeners.notify({
     tx: options.tx,
     tenantId: options.tenantId,
+    change: { item: toItemData(options.record), variant: null },
   });
 }

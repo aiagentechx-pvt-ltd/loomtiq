@@ -1,9 +1,12 @@
 export { MasterDataModule } from './api/master-data.module';
 export { createItem, updateItem } from './application/item';
+export { createItemVariant, updateItemVariant } from './application/item-variant';
+export { readItemFeed, readItemVariantFeed } from './application/item-feed';
 export {
   ItemChangeListeners,
   type ItemChangeListener,
 } from './application/item-listeners';
+export type { MasterDataCaller, MasterDataWriteDeps } from './application/deps';
 export { moduleName, postgresSchema } from './domain/name';
 export {
   itemEdit,
