@@ -59,6 +59,9 @@
       "@loomtiq/workforce/ui": ["core/workforce/ui/index.ts"],
       "@loomtiq/workforce": ["core/workforce/index.ts"],
       "@loomtiq/purchasing": ["core/purchasing/index.ts"],
+      "@loomtiq/purchasing/ui": ["core/purchasing/ui/index.ts"],
+      "@loomtiq/quality": ["core/quality/index.ts"],
+      "@loomtiq/quality/ui": ["core/quality/ui/index.ts"]
     },
     "target": "es2022",
     "lib": ["es2022"],

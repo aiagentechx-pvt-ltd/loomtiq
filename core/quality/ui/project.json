@@ -1,0 +1,8 @@
+{
+  "name": "core-quality-ui",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "core/quality/ui",
+  "tags": ["tier:core", "module:quality", "type:ui", "runtime:web"],
+  "targets": {}
+}
