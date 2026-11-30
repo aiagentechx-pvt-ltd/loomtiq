@@ -8,5 +8,20 @@
       "when": 1793035208896,
       "tag": "0000_schema_comment",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796056010940,
+      "tag": "0001_item_and_variant",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796056069116,
+      "tag": "0002_row_level_security",
+      "breakpoints": true
     }
   ]
+}
