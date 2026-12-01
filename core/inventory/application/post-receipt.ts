@@ -1,3 +1,4 @@
+import { type CommandSession } from '@loomtiq/write';
 import { locationTypeSchema } from '../domain/location-type';
 import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
 import { findInspectionRequired } from '../infra/tracking-policy-repository';

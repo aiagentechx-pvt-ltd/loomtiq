@@ -1,4 +1,8 @@
+import { eq } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
+import { asUser, useTestDatabase } from '@loomtiq/testing';
+import { executeCommand } from '@loomtiq/write';
+import { receiveStockCommand } from '../../index';
 import {
   balance,
   location,
@@ -7,6 +11,18 @@ import {
   stockKey,
   trackingPolicy,
 } from '../../infra/schema';
+import {
+  balanceOf,
+  branchId,
+  callerOf,
+  clerk,
+  countRows,
+  ports,
+  seedItem,
+  seedLocation,
+  unitCodeOf,
+  useFixtureDatabase,
+} from './inventory-fixtures';
 
 async function setInspectionRequired(itemId: string, required: boolean) {
   await asUser(database, clerk(), (tx) =>
@@ -49,6 +65,8 @@ function supplierLocations() {
   );
 }
 
+const database = useTestDatabase();
+useFixtureDatabase(database);
 
 describe('receive stock', () => {
   beforeEach(async () => {

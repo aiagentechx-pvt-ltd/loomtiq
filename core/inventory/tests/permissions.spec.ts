@@ -1,8 +1,38 @@
 import { permissionKey } from '@loomtiq/auth';
 import { coreMovementTypes } from '../domain/movement-type';
+import {
+  ledgerView,
+  permissions,
+  receiptSave,
+  statusChangeSave,
+  stockView,
+} from '../domain/permissions';
+
+function movementKey(type: string): string | undefined {
+  return coreMovementTypes.find((candidate) => candidate.key === type)?.permissionKey;
+}
 
 describe('inventory permissions', () => {
   it('INV-T14 TC12 keys the receipt like the receipt movement type', () => {
+    expect(permissionKey(receiptSave)).toBe(movementKey('receipt'));
     expect(receiptSave.group).toBe('transaction');
+  });
+
+  it('INV-T15 TC11 keys the status change like its movement type and lists every key once', () => {
+    expect(permissionKey(statusChangeSave)).toBe(movementKey('status_change'));
+    const keys = permissions.map(permissionKey);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        'inventory.receipt.save',
+        'inventory.status-change.save',
+        'inventory.location.save',
+        'inventory.tracking-policy.save',
+        'inventory.stock.view',
+        'inventory.ledger.view',
+      ]),
+    );
+    expect(stockView.group).toBe('report');
+    expect(ledgerView.group).toBe('report');
   });
 });

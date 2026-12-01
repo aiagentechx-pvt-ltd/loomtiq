@@ -29,6 +29,10 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | receipt | A posted movement of type `receipt`: stock arrives from the supplier location into a physical location (`receiveStockCommand`) |
 | supplier location | The branch's one virtual `supplier` location, made on the first receipt; it holds stock keys but never a balance |
 | status from policy | A receipt is `quality_hold` / `awaiting_qc` when the item's tracking policy requires inspection, otherwise `available` |
+| status change | A movement of type `status_change`: stock moves between statuses in the same location (`changeStatusCommand`) |
+| disposition id | Quality's decision id on a status change; stock leaves `awaiting_qc` only with one (inventory checks that it is present, not that it exists) |
+| tracking policy | (above) set by `setInspectionRequiredCommand`; it affects only later receipts |
+| conditional decrement | `decreaseBalanceUnreserved`: one statement that takes stock only if the unreserved quantity covers it |
 | checked id | A UUID naming another module's row; confirmed by the write path, not an FK |
 
 ## Troubleshooting
@@ -41,4 +45,6 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | An update on the ledger is refused | `movement` and `movement_line` are append-only; only insert is allowed |
 | A receipt is refused: `unit_not_convertible` | The entered unit has no fixed relation to the item's base unit; item-specific conversions are not in the slice |
 | No stock shows after a receipt | The receipt was refused or rolled back (read the failure fields), or the stock is on hold: look in the stock explorer by status |
+| `insufficient_stock` although stock exists | The stock is reserved, or it sits on another stock key (another status or location) |
+| `disposition_required` | The stock is on hold for inspection (`awaiting_qc`); a quality decision must release or reject it |
 | A balance differs from the ledger | A write bypassed the posting, or stripes were only partly updated |

@@ -6,9 +6,14 @@ import type { AppDatabase } from '@loomtiq/db';
  * table and column names are fixed text. Callers run it inside the command's transaction as the
  * application role, so the row-level policies apply.
  *
+ * Two statements are raw, and only these two.
+ *
  * `increaseBalance` is raw because the atomic `qty_base = qty_base + excluded.qty_base` upsert,
  * with its version bump, cannot be written cleanly with the query builder (design 6.13 and 8,
  * step 5). Stripe is always 0 until INV-T04.
+ *
+ * `decreaseBalanceUnreserved` is raw because the condition and the update must be one atomic
+ * statement, so two callers cannot both take the last stock, with no explicit lock (design 6.13).
  */
 export interface BalanceIncrease {
   readonly tenantId: string;
@@ -40,4 +45,38 @@ export async function increaseBalance(tx: AppDatabase, input: BalanceIncrease): 
     throw new Error(`The balance of stock key ${input.stockKeyId} was not written.`);
   }
   return row.qty_base;
+}
+
+export interface BalanceDecrease {
+  readonly tenantId: string;
+  readonly branchId: string;
+  readonly stockKeyId: string;
+  /** A decimal string in the item's base unit. */
+  readonly qtyBase: string;
+  readonly actorId: string;
+  readonly at: Date;
+}
+
+/**
+ * Takes from the unreserved part of a balance. Null when the condition fails (not enough unreserved
+ * stock, or no row), so the caller refuses with `insufficient_stock`.
+ */
+export async function decreaseBalanceUnreserved(
+  tx: AppDatabase,
+  input: BalanceDecrease,
+): Promise<string | null> {
+  const result = await tx.execute<{ qty_base: string }>(sql`
+    update inventory.balance
+       set qty_base   = qty_base - ${input.qtyBase}::numeric,
+           version    = version + 1,
+           updated_at = ${input.at},
+           updated_by = ${input.actorId}
+     where tenant_id    = ${input.tenantId}
+       and stock_key_id = ${input.stockKeyId}
+       and branch_id    = ${input.branchId}
+       and stripe       = 0
+       and qty_base - reserved_base - ${input.qtyBase}::numeric >= 0
+    returning qty_base
+  `);
+  return result.rows[0]?.qty_base ?? null;
 }

@@ -1,0 +1,84 @@
+import {
+  inventoryCommandErrors,
+  stockStatuses,
+  type ChangeStatusCommand,
+  type MovementResult,
+} from '@loomtiq/contracts';
+import { type CommandSession } from '@loomtiq/write';
+import { z } from 'zod';
+import { locationTypeSchema } from '../domain/location-type';
+import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
+import { ownerKindSchema } from '../domain/stock-key';
+import type { InventoryPorts } from './ports';
+
+type StatusLine = ChangeStatusCommand['lines'][number];
+
+const STATUS_CHANGE_KEY = 'status_change';
+const AWAITING_QC = 'awaiting_qc';
+
+export interface StatusChangeContext {
+  readonly branchId: string;
+  readonly ports: InventoryPorts;
+}
+
+function statusChangeType(): MovementType {
+  const found = coreMovementTypes.find((type) => type.key === STATUS_CHANGE_KEY);
+  if (!found) {
+    throw new Error(`The core movement types have no "${STATUS_CHANGE_KEY}" type.`);
+  }
+  return found;
+}
+
+/** The dimensions that identify a stock key, with the new status in place of the old. */
+function dimensionsWith(key: StockKeyRecord, line: StatusLine) {
+  return {
+    branchId: key.branchId,
+    itemId: key.itemId,
+    variantId: key.variantId,
+    locationId: key.locationId,
+    lotId: key.lotId,
+    serialId: key.serialId,
+    handlingUnitId: key.handlingUnitId,
+    segmentId: key.segmentId,
+    status: line.toStatus,
+    statusReason: line.toStatusReason,
+    ownerKind: ownerKindSchema.parse(key.ownerKind),
+    ownerPartyId: key.ownerPartyId,
+  };
+}
+
+async function prepareChange(
+  session: CommandSession<ChangeStatusCommand>,
+  context: StatusChangeContext,
+  placed: { line: StatusLine; index: number },
+  const { line, index } = placed;
+  const field = `lines.${index}`;
+  const placed_at = {
+    locationId: place.id,
+    locationType: locationTypeSchema.parse(place.locationType),
+  };
+  const [problem] = checkMovementLine(statusChangeType(), {
+    from: { ...placed_at, status: z.enum(stockStatuses).parse(key.status) },
+    to: { ...placed_at, status: line.toStatus },
+    reasonCode: input.reasonCode,
+    sourceDocumentType: null,
+  });
+  if (problem) {
+    return refuse(`${field}.toStatus`, problem.problem, problem.value);
+  }
+  if (key.statusReason === AWAITING_QC && input.dispositionId === null) {
+      `${field}.stockKeyId`,
+      line.stockKeyId,
+    );
+  }
+  });
+}
+
+/** Changes the status of stock in place: keys, then balances, then the ledger, in one transaction. */
+export async function postStatusChange(
+  session: CommandSession<ChangeStatusCommand>,
+  context: StatusChangeContext,
+): Promise<MovementResult> {
+  for (const [index, line] of session.input.lines.entries()) {
+  }
+}

@@ -1,3 +1,4 @@
+export { applyItemChange, type ApplyItemChangeInput } from './application/apply-item-change';
 export {
   checkMovementLine,
   coreMovementTypes,
@@ -33,6 +34,12 @@ export {
   type ReceiptStatus,
   type StockStateRule,
 } from './domain';
+export { changeStatusCommand, type ChangeStatusFactoryInput } from './application/change-status';
+export {
+  createLocationCommand,
+  type CreateLocationFactoryInput,
+} from './application/create-location';
 export type { InventoryPorts } from './application/ports';
+export { setInspectionRequiredCommand } from './application/set-inspection-required';
 export { receiveStockCommand, type ReceiveStockFactoryInput } from './application/receive-stock';
 export { inventory } from './infra';
