@@ -1,0 +1,200 @@
+import { useState } from 'react';
+import {
+  discrepancyDispositions,
+  discrepancyKinds,
+  purchasingMessages,
+  unpostedDiscrepancyKinds,
+  type Quantity,
+} from '@loomtiq/contracts';
+import { FormDialog, Select, TextField } from '@loomtiq/ui/form';
+import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+
+type DiscrepancyKind = (typeof discrepancyKinds)[number];
+type DiscrepancyDisposition = (typeof discrepancyDispositions)[number];
+
+export interface DiscrepancyDraft {
+  kind: DiscrepancyKind;
+  quantity: Quantity;
+  reasonCode: string;
+  disposition: DiscrepancyDisposition;
+  note: string | null;
+  photoFileIds: string[];
+}
+
+export interface DiscrepancyFormProps {
+  open: boolean;
+  unit: string;
+  reasonOptions: readonly { code: string; label: string }[];
+  onAdd: (discrepancy: DiscrepancyDraft) => void;
+  onCancel: () => void;
+}
+
+const kinds = discrepancyKinds.map((kind) => kind);
+const dispositions = discrepancyDispositions.map((disposition) => disposition);
+
+function KindAndQuantity(props: {
+  kind: DiscrepancyKind;
+  quantityValue: string;
+  onKind: (kind: DiscrepancyKind) => void;
+  onQuantity: (quantityValue: string) => void;
+}) {
+  const t = useMessages();
+  return (
+    <>
+      <Select
+        aria-label={t('purchasing.receiving.discrepancy.kind')}
+        value={props.kind}
+        options={kinds.map((value) => ({
+          value,
+          label: t(`purchasing.receiving.kind.${value}` as MessageKey),
+        }))}
+        onChange={props.onKind}
+      />
+      <TextField
+        name="discrepancyQuantity"
+        labelKey="purchasing.receiving.discrepancy.quantity"
+        value={props.quantityValue}
+        onChange={props.onQuantity}
+        required
+      />
+    </>
+  );
+}
+
+function ReasonDispositionNote(props: {
+  reasonCode: string;
+  disposition: DiscrepancyDisposition;
+  note: string;
+  reasonOptions: readonly { code: string; label: string }[];
+  onReason: (reasonCode: string) => void;
+  onDisposition: (disposition: DiscrepancyDisposition) => void;
+  onNote: (note: string) => void;
+}) {
+  const t = useMessages();
+  return (
+    <>
+      <Select
+        aria-label={t('purchasing.receiving.discrepancy.reason')}
+        value={props.reasonCode}
+        options={props.reasonOptions.map((reason) => ({
+          value: reason.code,
+          label: reason.label,
+        }))}
+        onChange={props.onReason}
+      />
+      <Select
+        aria-label={t('purchasing.receiving.discrepancy.disposition')}
+        value={props.disposition}
+        options={dispositions.map((value) => ({
+          value,
+          label: t(`purchasing.receiving.disposition.${value}` as MessageKey),
+        }))}
+        onChange={props.onDisposition}
+      />
+      <TextField
+        name="discrepancyNote"
+        labelKey="purchasing.receiving.discrepancy.note"
+        value={props.note}
+        onChange={props.onNote}
+        optional
+        multiline
+      />
+    </>
+  );
+}
+
+function validateDiscrepancy(args: {
+  kind: DiscrepancyKind;
+  disposition: DiscrepancyDisposition;
+  quantityValue: string;
+  reasonCode: string;
+  note: string;
+  unit: string;
+}): DiscrepancyDraft | { error: string } {
+  if (
+    args.disposition === 'accept' &&
+    unpostedDiscrepancyKinds.some((unposted) => unposted === args.kind)
+  ) {
+    return { error: purchasingMessages.unpostedCannotBeAccepted };
+  }
+  if (args.quantityValue.trim() === '' || args.reasonCode === '') {
+    return { error: purchasingMessages.reasonRequired };
+  }
+  return {
+    kind: args.kind,
+    quantity: { value: args.quantityValue.trim(), unit: args.unit },
+    reasonCode: args.reasonCode,
+    disposition: args.disposition,
+    note: args.note.trim() === '' ? null : args.note.trim(),
+    photoFileIds: [],
+  };
+}
+
+function useDiscrepancyDraft(reasonOptions: readonly { code: string; label: string }[]) {
+  const [kind, setKind] = useState<DiscrepancyKind>('short');
+  const [disposition, setDisposition] = useState<DiscrepancyDisposition>('claim');
+  const [reasonCode, setReasonCode] = useState(reasonOptions[0]?.code ?? '');
+  const [quantityValue, setQuantityValue] = useState('');
+  const [note, setNote] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  return {
+    kind,
+    setKind,
+    disposition,
+    setDisposition,
+    reasonCode,
+    setReasonCode,
+    quantityValue,
+    setQuantityValue,
+    note,
+    setNote,
+    error,
+    setError,
+  };
+}
+
+/** Small form to record one discrepancy against a receiving line. */
+export function DiscrepancyForm({
+  open,
+  unit,
+  reasonOptions,
+  onAdd,
+  onCancel,
+}: DiscrepancyFormProps) {
+  const t = useMessages();
+  const draft = useDiscrepancyDraft(reasonOptions);
+  return (
+    <FormDialog
+      open={open}
+      title={t('purchasing.receiving.discrepancy.title')}
+      confirmLabel={t('purchasing.receiving.discrepancy.add')}
+      onConfirm={() => {
+        const result = validateDiscrepancy({ ...draft, unit });
+        if ('error' in result) {
+          draft.setError(result.error);
+          return;
+        }
+        draft.setError(null);
+        onAdd(result);
+      }}
+      onCancel={onCancel}
+    >
+      {draft.error ? <p role="alert">{draft.error}</p> : null}
+      <KindAndQuantity
+        kind={draft.kind}
+        quantityValue={draft.quantityValue}
+        onKind={draft.setKind}
+        onQuantity={draft.setQuantityValue}
+      />
+      <ReasonDispositionNote
+        reasonCode={draft.reasonCode}
+        disposition={draft.disposition}
+        note={draft.note}
+        reasonOptions={reasonOptions}
+        onReason={draft.setReasonCode}
+        onDisposition={draft.setDisposition}
+        onNote={draft.setNote}
+      />
+    </FormDialog>
+  );
+}

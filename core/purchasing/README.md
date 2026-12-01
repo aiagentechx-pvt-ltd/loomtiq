@@ -13,6 +13,9 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Goods receipt note (GRN):** the record of what was counted at the dock.
 - **Handling unit:** one physical pack that moves as a whole, such as a pallet, a box or a drum.
 - **Stage:** where an inbound document is: expected, unloading, in review or confirmed. The inbound board shows one row per expected receipt, or per goods receipt made without one.
+- **Receiving:** counting what arrived against a purchase-order line, often seeded by an expected receipt.
+- **Discrepancy:** a counted difference with a reason and a disposition (accept, return, claim, inspect). Damaged and wrong-item lines cannot be accepted.
+- **Tolerance / needs approval:** a count beyond the over or under percent needs a second person with the approve permission (D31).
 
 ## Troubleshooting
 

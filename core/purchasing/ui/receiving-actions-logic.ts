@@ -1,0 +1,144 @@
+import type { ExpectedReceiptDetail } from '@loomtiq/contracts';
+import { branchPlainDate } from '@loomtiq/ui/form';
+import { newCommandId } from './command-id';
+import type { PurchasingReceivingApi } from './purchasing-read-api';
+import { applyDraft, buildDraftCommand } from './receiving-draft';
+import type { ReceivingLineState } from './receiving-line';
+
+export interface DraftHandles {
+  api: PurchasingReceivingApi;
+  lines: ReceivingLineState[];
+  expected: ExpectedReceiptDetail;
+  goodsReceiptId: string | null;
+  version: number | null;
+  timeZone: string;
+  invalidQuantity: string;
+  setBusy: (busy: boolean) => void;
+  setActionError: (message: string | null) => void;
+  setGoodsReceiptId: (id: string | null) => void;
+  setVersion: (version: number | null) => void;
+  setLines: (update: (current: ReceivingLineState[]) => ReceivingLineState[]) => void;
+  setConfirmedNumber: (number: string | null) => void;
+}
+
+async function reloadDraft(handles: DraftHandles, id: string) {
+  const draft = await handles.api.goodsReceipt(id);
+  if (!draft) return draft;
+  handles.setGoodsReceiptId(draft.id);
+  handles.setVersion(draft.version);
+  handles.setLines((current) => applyDraft(current, draft));
+  if (draft.status === 'confirmed' && draft.number) {
+    handles.setConfirmedNumber(draft.number);
+  }
+  return draft;
+}
+
+export async function saveDraft(handles: DraftHandles): Promise<boolean> {
+  const command = buildDraftCommand({
+    lines: handles.lines,
+    expected: handles.expected,
+    goodsReceiptId: handles.goodsReceiptId,
+    version: handles.version,
+    commandId: newCommandId(),
+    timeZone: handles.timeZone,
+    invalidQuantity: handles.invalidQuantity,
+  });
+  if ('error' in command) {
+    handles.setActionError(command.error);
+    return false;
+  }
+  handles.setBusy(true);
+  handles.setActionError(null);
+  const result = await handles.api.saveGoodsReceiptDraft(command);
+  handles.setBusy(false);
+  if (!result.ok) {
+    handles.setActionError(result.failure.message);
+    return false;
+  }
+  await reloadDraft(handles, result.receipt.goodsReceiptId);
+  return true;
+}
+
+export async function confirmReceipt(args: {
+  handles: DraftHandles;
+  confirmCommandId: string;
+  confirmLock: { current: boolean };
+  confirmedOnce: boolean;
+  onConfirmed: (goodsReceiptId: string) => void;
+  setConfirmedOnce: (value: boolean) => void;
+}): Promise<void> {
+  const { handles, confirmLock } = args;
+  if (confirmLock.current || args.confirmedOnce) return;
+  confirmLock.current = true;
+  const command = buildDraftCommand({
+    lines: handles.lines,
+    expected: handles.expected,
+    goodsReceiptId: handles.goodsReceiptId,
+    version: handles.version,
+    commandId: newCommandId(),
+    timeZone: handles.timeZone,
+    invalidQuantity: handles.invalidQuantity,
+  });
+  if ('error' in command) {
+    handles.setActionError(command.error);
+    confirmLock.current = false;
+    return;
+  }
+  handles.setBusy(true);
+  handles.setActionError(null);
+  const saved = await handles.api.saveGoodsReceiptDraft(command);
+  if (!saved.ok) {
+    handles.setBusy(false);
+    confirmLock.current = false;
+    handles.setActionError(saved.failure.message);
+    return;
+  }
+  handles.setGoodsReceiptId(saved.receipt.goodsReceiptId);
+  handles.setVersion(saved.receipt.version);
+  const confirmResult = await handles.api.confirmGoodsReceipt({
+    commandId: args.confirmCommandId,
+    businessDate: command.businessDate,
+    goodsReceiptId: saved.receipt.goodsReceiptId,
+    expectedVersion: saved.receipt.version,
+  });
+  if (!confirmResult.ok) {
+    handles.setBusy(false);
+    confirmLock.current = false;
+    handles.setActionError(confirmResult.failure.message);
+    await reloadDraft(handles, saved.receipt.goodsReceiptId);
+    return;
+  }
+  const confirmed = await reloadDraft(handles, confirmResult.receipt.goodsReceiptId);
+  handles.setBusy(false);
+  if (confirmed?.number) handles.setConfirmedNumber(confirmed.number);
+  args.setConfirmedOnce(true);
+  args.onConfirmed(confirmResult.receipt.goodsReceiptId);
+}
+
+export async function discardDraft(args: {
+  handles: DraftHandles;
+  discardReason: string;
+  setDiscardOpen: (open: boolean) => void;
+}): Promise<void> {
+  const { handles } = args;
+  if (!handles.goodsReceiptId || handles.version === null) {
+    args.setDiscardOpen(false);
+    return;
+  }
+  handles.setBusy(true);
+  handles.setActionError(null);
+  const result = await handles.api.discardGoodsReceiptDraft({
+    commandId: newCommandId(),
+    businessDate: branchPlainDate(new Date(), handles.timeZone),
+    goodsReceiptId: handles.goodsReceiptId,
+    expectedVersion: handles.version,
+    reason: args.discardReason,
+  });
+  handles.setBusy(false);
+  args.setDiscardOpen(false);
+  if (!result.ok) {
+    handles.setActionError(result.failure.message);
+    return;
+  }
+  handles.setVersion(result.receipt.version);
+}
