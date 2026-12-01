@@ -182,6 +182,16 @@ export const itemEdit = {
   moduleLabel: 'Master data',
 } as const satisfies PermissionDefinition;
 
+export const partySave = {
+  module: 'master-data',
+  menu: 'party',
+  action: 'save',
+  label: 'Create parties',
+  group: 'master',
+  menuLabel: 'Parties',
+  moduleLabel: 'Master data',
+} as const satisfies PermissionDefinition;
+
 /** Registered from this module's index.ts. The organisation, company, branch and item screens use these keys. */
 export const permissions = [
   organisationView,
@@ -202,4 +212,5 @@ export const permissions = [
   itemView,
   itemSave,
   itemEdit,
+  partySave,
 ];

@@ -1,5 +1,7 @@
 export { MasterDataModule } from './api/master-data.module';
 export { createItem, updateItem } from './application/item';
+export { createParty } from './application/party';
+export { readItemsByIds, readPartiesByIds } from './application/lookups';
 export { createItemVariant, updateItemVariant } from './application/item-variant';
 export { readItemFeed, readItemVariantFeed } from './application/item-feed';
 export {
@@ -12,5 +14,6 @@ export {
   itemEdit,
   itemSave,
   itemView,
+  partySave,
   permissions,
 } from './domain/permissions';

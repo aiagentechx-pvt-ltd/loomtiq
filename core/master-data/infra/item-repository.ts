@@ -1,3 +1,4 @@
+import { and, asc, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import { item, itemVariant } from './schema';
@@ -215,4 +216,15 @@ export async function pageVariants(
     .orderBy(asc(itemVariant.id))
     .limit(filter.pageSize);
   return rows.map(variantRecord);
+}
+
+export async function findItemsByIds(
+  tx: AppDatabase,
+  ids: readonly string[],
+): Promise<ItemRecord[]> {
+  const rows = await tx
+    .select()
+    .from(item)
+    .where(inArray(item.id, [...ids]));
+  return rows.map(itemRecord);
 }

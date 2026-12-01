@@ -1,6 +1,7 @@
 import { StringChunk, type SQL } from 'drizzle-orm';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import { itemMasterLimits, itemRoundModes } from '@loomtiq/contracts';
+import { masterData, item, party } from '../infra/schema';
 import { postgresSchema } from '../domain/name';
 
 /** Flatten drizzle SQL string chunks so a unit test can read CHECK literals. */
@@ -43,3 +44,8 @@ describe('master-data schema', () => {
     expect(sqlLiterals(baseDecimals.value)).toContain(String(itemMasterLimits.baseDecimalsMax));
   });
 
+  it('MD-T03 names the party table in master_data', () => {
+    expect(getTableConfig(party).name).toBe('party');
+    expect(getTableConfig(party).schema).toBe('master_data');
+  });
+});

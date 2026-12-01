@@ -4,6 +4,7 @@ import {
   itemSave,
   itemView,
   organisationView,
+  partySave,
   permissions,
 } from '../domain/permissions';
 
@@ -28,5 +29,12 @@ describe('master-data permissions', () => {
       expect(definition.moduleLabel).toBe('Master data');
       expect(allowedActions.has(definition.action)).toBe(true);
     }
+  });
+
+  it('MD-T03 TC3 registers the party save key in the master group', () => {
+    expect(permissions.map(permissionKey)).toContain('master-data.party.save');
+    expect(permissionKey(partySave)).toBe('master-data.party.save');
+    expect(partySave.group).toBe('master');
+    expect(allowedActions.has(partySave.action)).toBe(true);
   });
 });

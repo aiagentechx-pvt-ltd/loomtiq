@@ -1,4 +1,11 @@
+import {
+  itemSchema,
+  itemVariantSchema,
+  type ItemData,
+  type ItemVariantData,
+} from '@loomtiq/contracts';
 import type { ItemRecord, ItemVariantRecord } from '../infra/item-repository';
+import type { PartyRecord } from '../infra/party-repository';
 import { timestamps } from './deps';
 
 export function toItemData(record: ItemRecord): ItemData {
@@ -22,6 +29,15 @@ export function toVariantData(record: ItemVariantRecord): ItemVariantData {
     label: record.label,
     sku: record.sku,
     gtin: record.gtin,
+    active: record.active,
+    ...timestamps(record),
+  });
+}
+
+    id: record.id,
+    code: record.code,
+    name: record.name,
+    role: record.role,
     active: record.active,
     ...timestamps(record),
   });

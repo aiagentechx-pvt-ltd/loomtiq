@@ -12,6 +12,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { moduleSchema, standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
 
+/** Postgres schema master_data. Items, their variants and parties. */
 export const masterData = moduleSchema('master_data');
 
 /** CHECK `column in ('a', 'b')` from a contract list (our values, never user input). */
@@ -103,6 +104,32 @@ export const itemVariant = masterData.table(
     check(
       'item_variant_gtin_chk',
       sql`${table.gtin} is null or ${table.gtin} ~ '^([0-9]{8}|[0-9]{12,14})$'`,
+    ),
+  ],
+);
+
+/**
+ * A business partner shared by every branch. One role per party for now
+ * (`supplier`); ADR-0025 plans separate role rows.
+ */
+export const party = masterData.table(
+  'party',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    code: text('code').notNull(),
+    name: text('name').notNull(),
+    role: text('role').notNull(),
+    active: boolean('active').notNull().default(true),
+  },
+  (table) => [
+    unique('party_tenant_id_uk').on(table.tenantId, table.id),
+    uniqueIndex('party_tenant_code_lower_uidx').on(table.tenantId, sql`lower(${table.code})`),
+    check(
+      'party_code_len_chk',
+    ),
+    check(
+      'party_name_len_chk',
     ),
   ],
 );
