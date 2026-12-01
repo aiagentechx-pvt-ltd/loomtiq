@@ -1,5 +1,6 @@
 {
   "id": "apparel",
   "kind": "industry",
+  "version": "0.1.1",
   "description": "Apparel edition: the stock states a storekeeper sees, mapped onto the core stock model."
 }

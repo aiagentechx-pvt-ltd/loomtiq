@@ -20,6 +20,19 @@ describe('apparel pack stock states', () => {
     expect(stateOf({ locationType: 'receiving' })).toBe('received');
   });
 
+  it('PACK-T01 TC1 shows a hold or a rejection in a receiving location by its status', () => {
+    const receiving = { locationType: 'receiving' } as const;
+    expect(stateOf({ ...receiving, status: 'quality_hold', statusReason: 'awaiting_qc' })).toBe(
+      'qc_pending',
+    );
+    expect(stateOf({ ...receiving, status: 'blocked', statusReason: 'rejected' })).toBe('rejected');
+  });
+
+  it('PACK-T01 TC2 keeps available stock received in receiving and available in storage', () => {
+    expect(stateOf({ locationType: 'receiving', status: 'available' })).toBe('received');
+    expect(stateOf({ locationType: 'storage', status: 'available' })).toBe('available');
+  });
+
   it('INV-T08 TC2 splits quality hold by whether the reason is awaiting QC', () => {
     expect(stateOf({ status: 'quality_hold', statusReason: 'awaiting_qc' })).toBe('qc_pending');
     expect(stateOf({ status: 'quality_hold', statusReason: 'dye_check' })).toBe('qc_hold');

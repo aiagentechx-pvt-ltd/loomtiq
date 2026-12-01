@@ -12,6 +12,7 @@
     { "stateKey": "qc_hold", "statuses": ["quality_hold"] },
     { "stateKey": "rejected", "statuses": ["damaged"] },
     { "stateKey": "rejected", "statuses": ["blocked"], "statusReasons": ["rejected"] },
+    { "stateKey": "received", "locationTypes": ["receiving"] },
     { "stateKey": "quarantine", "locationTypes": ["quality"] },
     { "stateKey": "quarantine", "statuses": ["blocked"] },
     { "stateKey": "available", "statuses": ["available"] }
