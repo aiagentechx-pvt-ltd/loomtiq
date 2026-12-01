@@ -55,3 +55,21 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | A balance differs from the ledger | A write bypassed the posting, or stripes were only partly updated |
 
 The `stateKey` stock filter classifies candidate keys in TypeScript after one query, then loads the page. That is fine for the demo; a stored state per line is a later task.
+
+## HTTP routes
+
+Host prefix `/v1`. The controller is `@Controller('inventory')`. Commands use the principal's `activeBranchId` (AUTH-006 when none).
+
+| Method | Path | Permission |
+| --- | --- | --- |
+| POST | `/movements/receipt` | `inventory.receipt.save` |
+| POST | `/movements/status-change` | `inventory.status-change.save` |
+| POST | `/locations` | `inventory.location.save` |
+| POST | `/tracking-policy` | `inventory.tracking-policy.save` |
+| GET | `/stock-state-labels` | `inventory.stock.view` |
+| GET | `/stock-summary` | `inventory.stock.view` |
+| GET | `/stock` | `inventory.stock.view` |
+| GET | `/stock/:stockKeyId` | `inventory.stock.view` |
+| GET | `/ledger` | `inventory.ledger.view` |
+| GET | `/locations` | `inventory.stock.view` |
+

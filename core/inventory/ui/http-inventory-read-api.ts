@@ -1,0 +1,104 @@
+import { z } from 'zod';
+import {
+  inventoryReadPaths,
+  ledgerPageSchema,
+  locationListSchema,
+  stockLineSchema,
+  stockPageSchema,
+  stockStateLabelsSchema,
+  stockSummarySchema,
+  type LedgerQuery,
+  type LocationList,
+  type StockQuery,
+  type StockSummaryQuery,
+} from '@loomtiq/contracts';
+import type { InventoryReadApi } from './inventory-read-api';
+
+const envelopeSchema = z.object({ ['data']: z.unknown() });
+
+function withStockKey(path: string, stockKeyId: string): string {
+  return path.replace('{stockKeyId}', encodeURIComponent(stockKeyId));
+}
+
+function queryString(query: object): string {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(query)) {
+    if (value !== undefined) {
+      params.set(name, String(value));
+    }
+  }
+  return params.toString();
+}
+
+async function readData(response: Response): Promise<unknown> {
+  return envelopeSchema.parse(await response.json()).data;
+}
+
+function send(fetchImpl: typeof fetch, path: string) {
+  return fetchImpl(path, {
+    credentials: 'same-origin',
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+/** Browser client for the inventory read routes. The shell proxies `/v1` to the api. */
+export function httpInventoryReadApi(fetchImpl: typeof fetch = fetch): InventoryReadApi {
+  return {
+    async stockStateLabels() {
+      const response = await send(fetchImpl, inventoryReadPaths.stockStateLabels);
+      if (!response.ok) {
+        throw new Error('Stock state labels could not be loaded.');
+      }
+      return stockStateLabelsSchema.parse(await readData(response));
+    },
+    async stockSummary(query: StockSummaryQuery) {
+      const response = await send(
+        fetchImpl,
+        `${inventoryReadPaths.stockSummary}?${queryString(query)}`,
+      );
+      if (!response.ok) {
+        throw new Error('The stock summary could not be loaded.');
+      }
+      return stockSummarySchema.parse(await readData(response));
+    },
+    async stock(query: StockQuery) {
+      const response = await send(fetchImpl, `${inventoryReadPaths.stock}?${queryString(query)}`);
+      if (!response.ok) {
+        throw new Error('Stock could not be loaded.');
+      }
+      return stockPageSchema.parse(await readData(response));
+    },
+    async stockLine(stockKeyId: string) {
+      const response = await send(
+        fetchImpl,
+        withStockKey(inventoryReadPaths.stockLine, stockKeyId),
+      );
+      if (response.status === 404) {
+        return null;
+      }
+      if (!response.ok) {
+        throw new Error('The stock line could not be loaded.');
+      }
+      return stockLineSchema.parse(await readData(response));
+    },
+    async ledger(query: LedgerQuery) {
+      const response = await send(fetchImpl, `${inventoryReadPaths.ledger}?${queryString(query)}`);
+      if (!response.ok) {
+        throw new Error('The ledger could not be loaded.');
+      }
+      return ledgerPageSchema.parse(await readData(response));
+    },
+  };
+}
+
+/** Locations for the receiving screen and the stock explorer filters. */
+export async function listLocations(
+  fetchImpl: typeof fetch = fetch,
+  query: { type?: string } = {},
+): Promise<LocationList> {
+  const response = await send(fetchImpl, `${inventoryReadPaths.locations}?${queryString(query)}`);
+  if (!response.ok) {
+    throw new Error('Locations could not be loaded.');
+  }
+  return locationListSchema.parse(await readData(response));
+}

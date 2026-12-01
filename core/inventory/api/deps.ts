@@ -1,0 +1,15 @@
+import type { PermissionCatalogue } from '@loomtiq/auth';
+import type { AppDatabase } from '@loomtiq/db';
+import type { ScopeResolver } from '@loomtiq/tenancy';
+import type { InventoryPorts } from '../application/ports';
+import type { InventoryReadPorts } from '../application/read-deps';
+
+/** Write and read ports share unitCodes; the host wires both in one object. */
+export type InventoryHttpPorts = InventoryPorts & InventoryReadPorts;
+
+export interface InventoryDeps {
+  readonly db: AppDatabase;
+  readonly catalogue: PermissionCatalogue;
+  readonly resolver: ScopeResolver;
+  readonly ports: InventoryHttpPorts;
+}

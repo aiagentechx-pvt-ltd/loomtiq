@@ -1,0 +1,107 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  inventoryReadPaths,
+  type LedgerPage,
+  type StockLine,
+  type StockPage,
+  type StockStateLabels,
+  type StockSummary,
+} from '@loomtiq/contracts';
+import { httpInventoryReadApi, listLocations } from './http-inventory-read-api';
+
+const sampleId = '0199b2a0-7c31-7abc-8def-000000000001';
+
+const labels: StockStateLabels = {
+  states: [{ key: 'available', label: 'Available', tone: 'teal', order: 0 }],
+};
+
+const summary: StockSummary = {
+  rows: [{ stateKey: 'available', quantity: { value: '1', unit: 'NAR' }, stockLineCount: 1 }],
+};
+
+const line: StockLine = {
+  stockKeyId: sampleId,
+  item: { id: sampleId, code: 'ITEM-1', name: 'Sample item' },
+  variant: null,
+  location: { id: sampleId, code: 'BIN-1', type: 'storage', path: 'BIN-1' },
+  status: 'available',
+  statusReason: null,
+  stateKey: 'available',
+  segment: null,
+  onHand: { value: '1', unit: 'NAR' },
+  reserved: null,
+  availableToPromise: { value: '1', unit: 'NAR' },
+  lot: null,
+  handlingUnit: null,
+  lastMovementAt: '2026-12-02T10:00:00.000Z',
+};
+
+const page: StockPage = { rows: [line], nextPageToken: null };
+
+const ledger: LedgerPage = {
+  rows: [
+    {
+      movementId: sampleId,
+      lineId: sampleId,
+      movementType: 'receipt',
+      postedAt: '2026-12-02T10:00:00.000Z',
+      businessDate: '2026-12-02',
+      from: { locationId: sampleId, code: 'SUP', status: 'available' },
+      to: { locationId: sampleId, code: 'BIN-1', status: 'available' },
+      quantity: { value: '1', unit: 'NAR' },
+      baseQuantity: { value: '1', unit: 'NAR' },
+      reasonCode: null,
+      sourceDocument: null,
+      postedBy: { id: sampleId, name: 'clerk@example.com' },
+      reversalOf: null,
+    },
+  ],
+  nextPageToken: null,
+};
+
+function reply(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status });
+}
+
+function envelope(payload: unknown) {
+  return { ['data']: payload };
+}
+
+describe('http inventory read api', () => {
+  it('INV-T17 TC6 calls the contract paths and returns parsed data', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl
+      .mockResolvedValueOnce(reply(envelope(labels)))
+      .mockResolvedValueOnce(reply(envelope(summary)))
+      .mockResolvedValueOnce(reply(envelope(page)))
+      .mockResolvedValueOnce(reply(envelope(line)))
+      .mockResolvedValueOnce(reply(envelope(ledger)))
+      .mockResolvedValueOnce(reply(envelope({ rows: [] })));
+    const api = httpInventoryReadApi(fetchImpl);
+    expect(await api.stockStateLabels()).toEqual(labels);
+    expect(await api.stockSummary({})).toEqual(summary);
+    expect(await api.stock({ pageSize: 2 })).toEqual(page);
+    expect(await api.stockLine(line.stockKeyId)).toEqual(line);
+    expect(await api.ledger({ stockKeyId: line.stockKeyId, pageSize: 2 })).toEqual(ledger);
+    expect(await listLocations(fetchImpl, { type: 'storage' })).toEqual({ rows: [] });
+    expect(fetchImpl.mock.calls.map((call) => call[0])).toEqual([
+      inventoryReadPaths.stockStateLabels,
+      `${inventoryReadPaths.stockSummary}?`,
+      `${inventoryReadPaths.stock}?pageSize=2`,
+      inventoryReadPaths.stockLine.replace('{stockKeyId}', line.stockKeyId),
+      `${inventoryReadPaths.ledger}?stockKeyId=${line.stockKeyId}&pageSize=2`,
+      `${inventoryReadPaths.locations}?type=storage`,
+    ]);
+  });
+
+  it('INV-T17 TC6 returns null for an unknown stock line and rejects bad replies', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({}, 404));
+    fetchImpl.mockResolvedValueOnce(reply({}, 500));
+    fetchImpl.mockResolvedValueOnce(reply(envelope({ rows: 'no' })));
+    const api = httpInventoryReadApi(fetchImpl);
+    expect(await api.stockLine('missing')).toBeNull();
+    await expect(api.stock({ pageSize: 1 })).rejects.toThrow();
+    await expect(api.stock({ pageSize: 1 })).rejects.toThrow();
+  });
+});

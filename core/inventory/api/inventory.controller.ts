@@ -1,4 +1,107 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  NotFoundException,
+  Param,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
+import { permissionKey, RequirePermission } from '@loomtiq/auth';
+import { createLocationCommand } from '../application/create-location';
+import type { InventoryReadPorts, InventoryReader } from '../application/read-deps';
+import { readLedger } from '../application/read-ledger';
+import { readStockStateLabels } from '../application/read-labels';
+import { readLocations } from '../application/read-locations';
+import { readStock, readStockLine } from '../application/read-stock';
+import { readStockSummary } from '../application/read-summary';
+import { setInspectionRequiredCommand } from '../application/set-inspection-required';
+import {
+  ledgerView,
+  locationSave,
+  stockView,
+  trackingPolicySave,
+} from '../domain/permissions';
+import type { InventoryDeps } from './deps';
+import { INVENTORY_DEPS } from './tokens';
 
 @Controller('inventory')
 export class InventoryController {
+  constructor(@Inject(INVENTORY_DEPS) private readonly deps: InventoryDeps) {}
+
+  @Post('locations')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(locationSave))
+  async createLocation(@Req() request: InventoryRequest, @Body() body: unknown) {
+    const principal = signedInWithBranch(request);
+    return executeCommand(
+      await writeCaller(principal, this.deps),
+      createLocationCommand({ branchId: principal.branchId }),
+      body,
+    );
   }
+
+  @Post('tracking-policy')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(trackingPolicySave))
+  async setTrackingPolicy(@Req() request: InventoryRequest, @Body() body: unknown) {
+    const principal = signedInWithBranch(request);
+    return executeCommand(await writeCaller(principal, this.deps), setInspectionRequiredCommand, body);
+  }
+
+  @Get('stock-state-labels')
+  @RequirePermission(permissionKey(stockView))
+  stockStateLabels(@Req() request: InventoryRequest) {
+    signedInWithBranch(request);
+    return { ['data']: readStockStateLabels(readPorts(this.deps)) };
+  }
+
+  @Get('stock-summary')
+  @RequirePermission(permissionKey(stockView))
+  async stockSummary(@Req() request: InventoryRequest, @Query() query: unknown) {
+    return {
+      ['data']: await readStockSummary(reader(request, this.deps), readPorts(this.deps), query),
+    };
+  }
+
+  @Get('stock')
+  @RequirePermission(permissionKey(stockView))
+  async stock(@Req() request: InventoryRequest, @Query() query: unknown) {
+    return { ['data']: await readStock(reader(request, this.deps), readPorts(this.deps), query) };
+  }
+
+  @Get('stock/:stockKeyId')
+  @RequirePermission(permissionKey(stockView))
+  async stockLine(@Req() request: InventoryRequest, @Param('stockKeyId') stockKeyId: string) {
+    const line = await readStockLine(reader(request, this.deps), readPorts(this.deps), stockKeyId);
+    if (line === null) {
+      throw new NotFoundException();
+    }
+    return { ['data']: line };
+  }
+
+  @Get('ledger')
+  @RequirePermission(permissionKey(ledgerView))
+  async ledger(@Req() request: InventoryRequest, @Query() query: unknown) {
+    return { ['data']: await readLedger(reader(request, this.deps), readPorts(this.deps), query) };
+  }
+
+  @Get('locations')
+  @RequirePermission(permissionKey(stockView))
+  async locations(@Req() request: InventoryRequest, @Query() query: unknown) {
+    return { ['data']: await readLocations(reader(request, this.deps), query) };
+  }
+}
+
+function reader(request: InventoryRequest, deps: InventoryDeps): InventoryReader {
+  const principal = signedInWithBranch(request);
+  return { db: deps.db, auth: principal.auth, resolver: deps.resolver };
+}
+
+function readPorts(deps: InventoryDeps): InventoryReadPorts {
+  return { unitCodes: deps.ports.unitCodes, stockStates: deps.ports.stockStates };
+}
