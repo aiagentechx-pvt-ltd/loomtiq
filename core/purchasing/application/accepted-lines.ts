@@ -1,0 +1,47 @@
+import { subtractDecimal } from '@loomtiq/decimal';
+import type { AppDatabase } from '@loomtiq/db';
+import { acceptedQuantity } from '../domain/accepted-quantity';
+import type { DiscrepancyRecord, GoodsReceiptLineRecord } from '../infra/goods-receipt-repository';
+import { sumReceivedByOrderLine } from '../infra/goods-receipt-repository';
+import type { OrderLineRecord } from '../infra/purchase-order-repository';
+
+const ZERO = '0';
+
+/** Ordered minus what confirmed receipts accepted, never below zero, by order line. */
+export async function openQuantities(
+  tx: AppDatabase,
+  orderLines: readonly OrderLineRecord[],
+): Promise<Map<string, string>> {
+  const received = await sumReceivedByOrderLine(
+    tx,
+    orderLines.map((line) => line.id),
+  );
+  return new Map(
+    orderLines.map((line) => {
+      const open = subtractDecimal(line.orderedValue, received.get(line.id) ?? ZERO);
+      return [line.id, open.startsWith('-') ? ZERO : open];
+    }),
+  );
+}
+
+export interface AcceptedLine {
+  readonly line: GoodsReceiptLineRecord;
+  readonly discrepancies: readonly DiscrepancyRecord[];
+  readonly accepted: string;
+}
+
+/** Each stored line with its discrepancies and the quantity that gets posted. */
+export function acceptedLines(
+  lines: readonly GoodsReceiptLineRecord[],
+  discrepancies: readonly DiscrepancyRecord[],
+): AcceptedLine[] {
+  return lines.map((line) => {
+    const own = discrepancies.filter((entry) => entry.goodsReceiptLineId === line.id);
+    const parts = own.map((entry) => ({
+      kind: entry.kind,
+      quantity: entry.quantityValue,
+      disposition: entry.disposition,
+    }));
+    return { line, discrepancies: own, accepted: acceptedQuantity(line.countedValue, parts) };
+  });
+}

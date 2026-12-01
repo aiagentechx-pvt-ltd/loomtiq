@@ -26,6 +26,7 @@ import type { PurchasingCommandOptions } from './options';
 const EXPECTED_RECEIPT_NUMBER = 'expected_receipt';
 
 /** The first reason a line cannot be received against, or null. */
+export function orderLineRefusal(
   line: OrderLineRecord | undefined,
   supplierId: string,
   unit: string,

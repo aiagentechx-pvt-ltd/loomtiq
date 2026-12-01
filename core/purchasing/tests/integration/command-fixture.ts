@@ -1,3 +1,4 @@
+import { pgSchema, text, uuid } from 'drizzle-orm/pg-core';
 import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { saveSeries } from '@loomtiq/numbering';
@@ -13,11 +14,13 @@ import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenanc
 import type { WriteCaller } from '@loomtiq/write';
 import type { NamedRecord, PurchasingCommandOptions } from '../../index';
 import { permissions } from '../../index';
+import { FakeInventory } from './fake-inventory';
 
 export const database = useTestDatabase();
 
 const catalogue = new PermissionCatalogue();
 catalogue.register(permissions);
+export const ALL_KEYS = permissions.map(permissionKey);
 
 export interface Home {
   tenant: SeededTenant;
@@ -81,10 +84,18 @@ export class Directory {
 export function optionsFor(
   at: Home,
   directory: Directory,
+  extras: { granted?: readonly string[]; inventory?: FakeInventory } = {},
 ): PurchasingCommandOptions {
+  const { granted = ALL_KEYS, inventory = new FakeInventory() } = extras;
   return {
     branchId: at.branch.id,
     companyId: at.company.id,
+    ports: {
+      lookupItems: directory.lookup,
+      lookupSuppliers: directory.lookup,
+      lookupLocations: directory.lookup,
+      ...inventory.ports(),
+    },
     granted: new Set(granted),
   };
 }
@@ -95,6 +106,7 @@ export async function createSeries(at: Home): Promise<void> {
     for (const [documentType, prefix] of [
       ['purchase_order', 'PO'],
       ['expected_receipt', 'ER'],
+      ['goods_receipt', 'GRN'],
     ] as const) {
       await saveSeries(tx, {
         tenantId: at.tenant.id,
@@ -111,12 +123,21 @@ export function readAs<T>(user: SeededUser, run: (tx: AppDatabase) => Promise<T>
   return withScopedTransaction(database.app, authOf(user), database.resolver, run);
 }
 
+/** One order line body for an item. */
+export function orderLineOf(itemId: string, value: string, unit: string) {
+  return {
     lineId: null,
+    itemId,
     variantId: null,
     orderedQuantity: { value, unit },
     expectedDate: null,
     unitPrice: null,
     note: null,
+  };
+}
+
+/** A two-line order body: 0.1 EA and 0.2 KG of one item, unless the lines are overridden. */
+export function orderBody(parties: { supplierId: string; itemId: string }, overrides = {}) {
   return {
     commandId: uuidv7(),
     purchaseOrderId: null,
@@ -126,6 +147,22 @@ export function readAs<T>(user: SeededUser, run: (tx: AppDatabase) => Promise<T>
     currency: null,
     note: null,
     source: null,
+    lines: [orderLineOf(parties.itemId, '0.1', 'EA'), orderLineOf(parties.itemId, '0.2', 'KG')],
     ...overrides,
   };
+}
+
+/** Read-only probes of what a nested command leaves behind. */
+const receiptProbe = pgSchema('write').table('command_receipt', {
+  commandId: uuid('command_id').notNull(),
+  commandType: text('command_type').notNull(),
+});
+const auditProbe = pgSchema('audit').table('audit_entry', { id: uuid('id').notNull() });
+
+/** Receipts and audit rows now in the database: what a rolled-back command must not leave. */
+export function leftBehind(user: SeededUser): Promise<{ receipts: number; audits: number }> {
+  return readAs(user, async (tx) => ({
+    receipts: (await tx.select().from(receiptProbe)).length,
+    audits: (await tx.select().from(auditProbe)).length,
+  }));
 }

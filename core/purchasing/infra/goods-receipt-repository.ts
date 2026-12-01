@@ -1,0 +1,228 @@
+import { and, eq, inArray, sum } from 'drizzle-orm';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
+import { goodsReceipt, goodsReceiptDiscrepancy, goodsReceiptLine } from './schema';
+
+export interface GoodsReceiptRecord {
+  id: string;
+  branchId: string;
+  status: string;
+  number: string | null;
+  supplierId: string;
+  businessDate: string;
+  version: number;
+  updatedAt: Date;
+  updatedBy: string;
+  lastSavedBy: string;
+  lastSavedByName: string;
+}
+
+export interface GoodsReceiptLineRecord {
+  id: string;
+  lineNumber: number;
+  purchaseOrderLineId: string;
+  expectedValue: string;
+  openValue: string;
+  countedValue: string;
+  acceptedValue: string;
+  unit: string;
+  toLocationId: string;
+  lotCode: string | null;
+}
+
+export interface DiscrepancyRecord {
+  goodsReceiptLineId: string;
+  kind: string;
+  quantityValue: string;
+  reasonCode: string;
+  disposition: string;
+  note: string | null;
+}
+
+export interface NewGoodsReceipt {
+  id: string;
+  branchId: string;
+  supplierId: string;
+  expectedReceiptId: string | null;
+  businessDate: string;
+  deliveryNoteRef: string | null;
+  vehicleRef: string | null;
+  saverName: string;
+  saverId: string;
+}
+
+export interface NewGoodsReceiptLine extends GoodsReceiptLineRecord {
+}
+
+/** Writes lines and their discrepancies, two statements however many rows. */
+async function insertLines(
+  tx: AppDatabase,
+  input: { receipt: { id: string; branchId: string }; lines: readonly NewGoodsReceiptLine[] },
+  stamp: ReturnType<typeof stampInsert>,
+): Promise<void> {
+  const scope = { ...stamp, branchId: input.receipt.branchId };
+  await tx.insert(goodsReceiptLine).values(
+    input.lines.map(({ discrepancies: _discrepancies, ...line }) => ({
+      ...scope,
+      ...line,
+      goodsReceiptId: input.receipt.id,
+    })),
+  );
+  const discrepancyRows = input.lines.flatMap((line) =>
+    line.discrepancies.map((discrepancy) => ({
+      ...scope,
+      ...discrepancy,
+      id: uuidv7(),
+      goodsReceiptLineId: line.id,
+    })),
+  );
+  if (discrepancyRows.length > 0) {
+    await tx.insert(goodsReceiptDiscrepancy).values(discrepancyRows);
+  }
+}
+
+export async function insertGoodsReceipt(
+  tx: AppDatabase,
+  input: { receipt: NewGoodsReceipt; lines: readonly NewGoodsReceiptLine[]; stamp: WriteStamp },
+): Promise<void> {
+  const { receipt } = input;
+  const stamp = stampInsert({ ...input.stamp, version: 1 });
+  await tx.insert(goodsReceipt).values({
+    ...stamp,
+    id: receipt.id,
+    branchId: receipt.branchId,
+    status: 'draft',
+    businessDate: receipt.businessDate,
+    supplierId: receipt.supplierId,
+    expectedReceiptId: receipt.expectedReceiptId,
+    deliveryNoteRef: receipt.deliveryNoteRef,
+    vehicleRef: receipt.vehicleRef,
+    startedAt: input.stamp.at,
+    createdByName: receipt.saverName,
+    lastSavedByName: receipt.saverName,
+    lastSavedBy: receipt.saverId,
+  });
+  await insertLines(tx, { receipt, lines: input.lines }, stamp);
+}
+
+/** Replaces a draft's header values and all its lines (children first), only if the version is current. */
+export async function replaceGoodsReceiptDraft(
+  tx: AppDatabase,
+  input: {
+    current: { id: string; branchId: string; version: number };
+    header: Omit<NewGoodsReceipt, 'id' | 'branchId'>;
+    lines: readonly NewGoodsReceiptLine[];
+    stamp: WriteStamp;
+  },
+): Promise<'conflict' | 'ok'> {
+  const { current, header } = input;
+  const updated = await tx
+    .update(goodsReceipt)
+    .set({
+      supplierId: header.supplierId,
+      expectedReceiptId: header.expectedReceiptId,
+      businessDate: header.businessDate,
+      deliveryNoteRef: header.deliveryNoteRef,
+      vehicleRef: header.vehicleRef,
+      lastSavedByName: header.saverName,
+      lastSavedBy: header.saverId,
+      ...stampUpdate({ ...input.stamp, version: current.version + 1 }),
+    })
+    .where(and(eq(goodsReceipt.id, current.id), eq(goodsReceipt.version, current.version)))
+    .returning({ id: goodsReceipt.id });
+  if (updated.length === 0) {
+    return 'conflict';
+  }
+  const lineIds = tx
+    .select({ id: goodsReceiptLine.id })
+    .from(goodsReceiptLine)
+    .where(eq(goodsReceiptLine.goodsReceiptId, current.id));
+  await tx
+    .delete(goodsReceiptDiscrepancy)
+    .where(inArray(goodsReceiptDiscrepancy.goodsReceiptLineId, lineIds));
+  await tx.delete(goodsReceiptLine).where(eq(goodsReceiptLine.goodsReceiptId, current.id));
+  await insertLines(
+    tx,
+    { receipt: current, lines: input.lines },
+    stampInsert({ ...input.stamp, version: 1 }),
+  );
+  return 'ok';
+}
+
+export async function findGoodsReceipt(
+  tx: AppDatabase,
+  id: string,
+): Promise<GoodsReceiptRecord | null> {
+  const rows = await tx.select().from(goodsReceipt).where(eq(goodsReceipt.id, id)).limit(1);
+  return rows[0] ?? null;
+}
+
+export function findGoodsReceiptLines(
+  tx: AppDatabase,
+  goodsReceiptId: string,
+): Promise<GoodsReceiptLineRecord[]> {
+  return tx
+    .select()
+    .from(goodsReceiptLine)
+    .where(eq(goodsReceiptLine.goodsReceiptId, goodsReceiptId))
+    .orderBy(goodsReceiptLine.lineNumber);
+}
+
+export function findDiscrepancies(
+  tx: AppDatabase,
+  lineIds: readonly string[],
+): Promise<DiscrepancyRecord[]> {
+  return tx
+    .select()
+    .from(goodsReceiptDiscrepancy)
+    .where(inArray(goodsReceiptDiscrepancy.goodsReceiptLineId, [...lineIds]));
+}
+
+/** Accepted quantity already received on each order line, from confirmed receipts only. */
+export async function sumReceivedByOrderLine(
+  tx: AppDatabase,
+  orderLineIds: readonly string[],
+): Promise<Map<string, string>> {
+  const rows = await tx
+    .select({
+      orderLineId: goodsReceiptLine.purchaseOrderLineId,
+      received: sum(goodsReceiptLine.acceptedValue),
+    })
+    .from(goodsReceiptLine)
+    .innerJoin(goodsReceipt, eq(goodsReceipt.id, goodsReceiptLine.goodsReceiptId))
+    .where(
+      and(
+        inArray(goodsReceiptLine.purchaseOrderLineId, [...orderLineIds]),
+        eq(goodsReceipt.status, 'confirmed'),
+      ),
+    )
+    .groupBy(goodsReceiptLine.purchaseOrderLineId);
+  return new Map(rows.map((row) => [row.orderLineId, row.received ?? '0']));
+}
+
+/** Moves a draft to its next status, only if the stored version is still the one read. */
+export async function moveGoodsReceipt(
+  tx: AppDatabase,
+  input: {
+    current: { id: string; version: number };
+    change: { status: 'confirmed' | 'discarded'; number?: string; movementId?: string | null };
+    stamp: WriteStamp;
+  },
+): Promise<'conflict' | 'ok'> {
+  const { change } = input;
+  const confirming = change.status === 'confirmed';
+  const updated = await tx
+    .update(goodsReceipt)
+    .set({
+      status: change.status,
+      ...(confirming
+        ? { number: change.number, confirmedAt: input.stamp.at, movementId: change.movementId }
+        : {}),
+      ...stampUpdate({ ...input.stamp, version: input.current.version + 1 }),
+    })
+    .where(
+      and(eq(goodsReceipt.id, input.current.id), eq(goodsReceipt.version, input.current.version)),
+    )
+    .returning({ id: goodsReceipt.id });
+  return updated.length === 0 ? 'conflict' : 'ok';
+}

@@ -6,7 +6,11 @@ export {
   saveExpectedReceiptCommand,
   submitExpectedReceiptCommand,
 } from './application/expected-receipt';
+export { confirmGoodsReceiptCommand } from './application/goods-receipt-confirm';
+export { discardGoodsReceiptDraftCommand } from './application/goods-receipt-discard';
+export { saveGoodsReceiptDraftCommand } from './application/goods-receipt-draft';
 export type { PurchasingCommandOptions } from './application/options';
+export type { CrossModuleCall, NamedRecord, PurchasingPorts } from './application/ports';
 export {
   acceptedQuantity,
   checkTolerance,
@@ -20,6 +24,9 @@ export {
 export {
   expectedReceiptEdit,
   expectedReceiptSave,
+  goodsReceiptApprove,
+  goodsReceiptCancel,
+  goodsReceiptSave,
   permissions,
   purchaseOrderApprove,
   purchaseOrderSave,

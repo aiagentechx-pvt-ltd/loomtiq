@@ -9,6 +9,9 @@ describe('purchasing permissions', () => {
       'purchasing.purchase-order.approve',
       'purchasing.expected-receipt.save',
       'purchasing.expected-receipt.edit',
+      'purchasing.goods-receipt.save',
+      'purchasing.goods-receipt.approve',
+      'purchasing.goods-receipt.cancel',
     ]);
     expect(new Set(keys).size).toBe(keys.length);
     for (const definition of permissions) {

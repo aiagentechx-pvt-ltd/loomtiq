@@ -1,0 +1,273 @@
+import { permissionKey } from '@loomtiq/auth';
+import {
+  confirmGoodsReceiptSchema,
+  goodsReceiptResultSchema,
+  purchasingCommandErrors,
+  type ConfirmGoodsReceiptInput,
+  type CreateInspectionRequestInput,
+  type GoodsReceiptResult,
+  type ReceiveCommand,
+  type ReceiveResult,
+} from '@loomtiq/contracts';
+import { compareDecimal } from '@loomtiq/decimal';
+import { allocate } from '@loomtiq/numbering';
+import type { AppDatabase } from '@loomtiq/db';
+import {
+  deriveCommandId,
+  type AuditedRow,
+  type CommandDefinition,
+  type CommandSession,
+} from '@loomtiq/write';
+import { checkTolerance } from '../domain/receipt-tolerance';
+import { differenceNeedsDiscrepancy } from '../domain/line-difference';
+import { goodsReceiptApprove, goodsReceiptSave } from '../domain/permissions';
+import {
+  findDiscrepancies,
+  findGoodsReceiptLines,
+  moveGoodsReceipt,
+  type GoodsReceiptRecord,
+} from '../infra/goods-receipt-repository';
+import { findOrderLines, type OrderLineRecord } from '../infra/purchase-order-repository';
+import { acceptedLines, type AcceptedLine } from './accepted-lines';
+import { assertBranchInScope, invalid } from './errors';
+import { loadDraft, staleDraft } from './goods-receipt-load';
+import type { PurchasingCommandOptions } from './options';
+
+const GOODS_RECEIPT_NUMBER = 'goods_receipt';
+const APPROVE = permissionKey(goodsReceiptApprove);
+const needsDiscrepancy = 'A difference from the expected quantity needs a discrepancy.';
+
+interface Approval {
+  readonly granted: ReadonlySet<string>;
+  readonly actorId: string;
+  readonly lastSavedBy: string;
+}
+
+/** Everything that can stop a confirm, checked before a number is taken or stock is posted. */
+function assertConfirmable(
+  lines: readonly AcceptedLine[],
+  orderLines: readonly OrderLineRecord[],
+  approval: Approval,
+): void {
+  lines.forEach(({ line, discrepancies }, index) => {
+    const field = `lines.${index}`;
+    const orderLine = orderLines.find((candidate) => candidate.id === line.purchaseOrderLineId);
+    if (orderLine?.orderStatus !== 'confirmed') {
+      throw invalid(field, purchasingCommandErrors.purchaseOrderNotOpen.message);
+    }
+    if (orderLine.status !== 'open') {
+      throw invalid(field, purchasingCommandErrors.purchaseOrderLineClosed.message);
+    }
+    const parts = discrepancies.map((entry) => ({
+      kind: entry.kind,
+      quantity: entry.quantityValue,
+      disposition: entry.disposition,
+    }));
+    if (differenceNeedsDiscrepancy(line.expectedValue, line.countedValue, parts)) {
+      throw invalid(`${field}.discrepancies`, needsDiscrepancy);
+    }
+    if (checkTolerance(line.openValue, line.countedValue).needsApproval) {
+      assertApproved(field, approval);
+    }
+  });
+}
+
+function assertApproved(field: string, approval: Approval): void {
+  if (!approval.granted.has(APPROVE)) {
+    throw invalid(field, purchasingCommandErrors.approvalRequired.message);
+  }
+  if (approval.actorId === approval.lastSavedBy) {
+    throw invalid(field, purchasingCommandErrors.samePersonApproval.message);
+  }
+}
+
+function itemOf(items: ReadonlyMap<string, string>, orderLineId: string): string {
+  const itemId = items.get(orderLineId);
+  if (!itemId) {
+    throw new Error('Order line ' + orderLineId + ' has no item.');
+  }
+  return itemId;
+}
+
+function receiveCommandOf(
+  input: ConfirmGoodsReceiptInput,
+  receipt: { id: string; businessDate: string },
+  sent: { number: string; lines: readonly AcceptedLine[]; items: Map<string, string> },
+): ReceiveCommand {
+  return {
+    commandId: deriveCommandId(input.commandId, 'receive-stock'),
+    businessDate: receipt.businessDate,
+    sourceDocument: { type: 'goods_receipt', id: receipt.id, code: sent.number },
+    lines: sent.lines.map(({ line, accepted }) => ({
+      itemId: itemOf(sent.items, line.purchaseOrderLineId),
+      variantId: null,
+      quantity: { value: accepted, unit: line.unit },
+      toLocationId: line.toLocationId,
+    })),
+  };
+}
+
+function inspectionRequestOf(
+  input: ConfirmGoodsReceiptInput,
+  context: { receipt: GoodsReceiptRecord; number: string; itemId: string },
+  entry: { sent: AcceptedLine; stockKeyId: string },
+): CreateInspectionRequestInput {
+  const { line, accepted } = entry.sent;
+  return {
+    commandId: deriveCommandId(input.commandId, `inspection-request:${line.id}`),
+    kind: 'incoming',
+    source: 'goods_receipt',
+    sourceDocument: {
+      module: 'purchasing',
+      type: 'goods_receipt',
+      id: context.receipt.id,
+      lineId: line.id,
+    },
+    itemId: context.itemId,
+    variantId: null,
+    supplierId: context.receipt.supplierId,
+    stockKeyId: entry.stockKeyId,
+    lot: {
+      lotCode: line.lotCode ?? `${context.number}-${line.lineNumber}`,
+      quantity: { value: accepted, unit: line.unit },
+      units: [],
+    },
+    dueDate: null,
+    priority: 'normal',
+    previousRequestId: null,
+    note: null,
+  };
+}
+
+/** A line that landed on hold awaiting a quality decision needs an inspection request. */
+function awaitsQuality(result: ReceiveResult['lines'][number]): boolean {
+  return result.status === 'quality_hold' && result.statusReason === 'awaiting_qc';
+}
+
+/** Loads the draft the client read and refuses it unless every line may be confirmed. */
+async function confirmableDraft(
+  tx: AppDatabase,
+  input: ConfirmGoodsReceiptInput,
+  who: { granted: ReadonlySet<string>; actorId: string },
+) {
+  const receipt = await loadDraft(tx, input.goodsReceiptId, input.expectedVersion);
+  const storedLines = await findGoodsReceiptLines(tx, receipt.id);
+  const discrepancies = await findDiscrepancies(
+    tx,
+    storedLines.map((line) => line.id),
+  );
+  const lines = acceptedLines(storedLines, discrepancies);
+  const orderLines = await findOrderLines(
+    tx,
+    storedLines.map((line) => line.purchaseOrderLineId),
+  );
+  assertConfirmable(lines, orderLines, { ...who, lastSavedBy: receipt.lastSavedBy });
+  return { receipt, lines, orderLines };
+}
+
+/** Posts the accepted lines through the inventory port and opens a request for each that landed on hold. */
+async function postStock(
+  options: PurchasingCommandOptions,
+  posting: {
+    executeNested: CommandSession<unknown>['executeNested'];
+    input: ConfirmGoodsReceiptInput;
+    receipt: GoodsReceiptRecord;
+    number: string;
+    lines: readonly AcceptedLine[];
+    items: Map<string, string>;
+  },
+): Promise<string | null> {
+  const { executeNested, input, receipt, number, items } = posting;
+  const sent = posting.lines.filter(({ accepted }) => compareDecimal(accepted, '0') > 0);
+  if (sent.length === 0) {
+    return null;
+  }
+  const received = await options.ports.receiveStock({
+    executeNested,
+    branchId: options.branchId,
+    command: receiveCommandOf(input, receipt, { number, lines: sent, items }),
+  });
+  for (const [index, result] of received.lines.entries()) {
+    const entry = sent[index];
+    if (entry && awaitsQuality(result)) {
+      await options.ports.createInspectionRequest({
+        executeNested,
+        branchId: options.branchId,
+        command: inspectionRequestOf(
+          input,
+          { receipt, number, itemId: result.itemId },
+          { sent: entry, stockKeyId: result.toStockKeyId },
+        ),
+      });
+    }
+  }
+  return received.movementId;
+}
+
+function confirmedAudit(
+  receipt: GoodsReceiptRecord,
+  number: string,
+  movementId: string | null,
+): AuditedRow {
+  return {
+    entity: 'goods_receipt',
+    entityId: receipt.id,
+    action: 'update',
+    branchId: receipt.branchId,
+    fields: [
+      { field: 'status', before: receipt.status, after: 'confirmed' },
+      { field: 'number', before: null, after: number },
+      { field: 'movement_id', before: null, after: movementId },
+    ],
+  };
+}
+
+export function confirmGoodsReceiptCommand(
+  options: PurchasingCommandOptions,
+): CommandDefinition<ConfirmGoodsReceiptInput, GoodsReceiptResult> {
+  return {
+    module: 'purchasing',
+    name: 'confirm_goods_receipt',
+    permission: { kind: 'catalogue', key: permissionKey(goodsReceiptSave) },
+    schema: confirmGoodsReceiptSchema,
+    commandId: (input) => input.commandId,
+    resultSchema: goodsReceiptResultSchema,
+    handle: async ({ tx, input, scope, stamp, actor, executeNested }) => {
+      assertBranchInScope(scope, options.branchId);
+      const { receipt, lines, orderLines } = await confirmableDraft(tx, input, {
+        granted: options.granted,
+        actorId: actor.id,
+      });
+      const { number } = await allocate(tx, {
+        companyId: options.companyId,
+        documentType: GOODS_RECEIPT_NUMBER,
+      });
+      const movementId = await postStock(options, {
+        executeNested,
+        input,
+        receipt,
+        number,
+        lines,
+        items: new Map(orderLines.map((line) => [line.id, line.itemId])),
+      });
+      const written = await moveGoodsReceipt(tx, {
+        current: receipt,
+        change: { status: 'confirmed', number, movementId },
+        stamp,
+      });
+      if (written === 'conflict') {
+        throw staleDraft(receipt);
+      }
+      return {
+        result: {
+          commandId: input.commandId,
+          goodsReceiptId: receipt.id,
+          version: receipt.version + 1,
+          status: 'confirmed',
+          movementId,
+        },
+        auditedRows: [confirmedAudit(receipt, number, movementId)],
+      };
+    },
+  };
+}

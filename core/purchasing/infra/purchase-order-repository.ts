@@ -18,6 +18,8 @@ export interface PurchaseOrderRecord {
 /** A line with the order facts that decide whether it can be received against. */
 export interface OrderLineRecord {
   id: string;
+  itemId: string;
+  orderedValue: string;
   unit: string;
   status: string;
   orderStatus: string;
@@ -84,6 +86,8 @@ export async function findOrderLines(
   const rows = await tx
     .select({
       id: purchaseOrderLine.id,
+      itemId: purchaseOrderLine.itemId,
+      orderedValue: purchaseOrderLine.orderedValue,
       unit: purchaseOrderLine.orderedUnit,
       status: purchaseOrderLine.status,
       orderStatus: purchaseOrder.status,

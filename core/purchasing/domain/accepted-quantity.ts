@@ -1,9 +1,13 @@
+import { unpostedDiscrepancyKinds } from '@loomtiq/contracts';
 import { ExactDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
 
 export interface DiscrepancyLine {
+  kind: string;
   quantity: string;
+  disposition: string;
 }
 
+const removedDispositions: readonly string[] = ['return', 'claim'];
 
 function isRemoved(discrepancy: DiscrepancyLine): boolean {
   return (

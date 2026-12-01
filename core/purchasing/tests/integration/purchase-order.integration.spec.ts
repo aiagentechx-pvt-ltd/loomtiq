@@ -97,6 +97,7 @@ describe('purchasing purchase order commands', () => {
       ...real,
       handle: async (session: Parameters<typeof real.handle>[0]) => {
         await real.handle(session);
+        throw new Error('the confirm fails after taking a number');
       },
     };
     await expect(
@@ -105,6 +106,7 @@ describe('purchasing purchase order commands', () => {
         purchaseOrderId: second.data.purchaseOrderId,
         expectedVersion: 1,
       }),
+    ).rejects.toThrow('fails after');
     await confirmOrder(third.data.purchaseOrderId, 1);
     expect((await storedOrder(second.data.purchaseOrderId)).order?.number).toBeNull();
     expect((await storedOrder(third.data.purchaseOrderId)).order?.number).toBe('PO-00002');

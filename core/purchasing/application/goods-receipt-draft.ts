@@ -1,0 +1,181 @@
+import { permissionKey } from '@loomtiq/auth';
+import {
+  goodsReceiptResultSchema,
+  inventoryCommandErrors,
+  purchasingCommandErrors,
+  saveGoodsReceiptDraftSchema,
+  type GoodsReceiptResult,
+  type SaveGoodsReceiptDraftInput,
+} from '@loomtiq/contracts';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import type { CommandDefinition, WriteStamp } from '@loomtiq/write';
+import { acceptedQuantity } from '../domain/accepted-quantity';
+import { goodsReceiptSave } from '../domain/permissions';
+import { findExpectedQuantities } from '../infra/expected-receipt-repository';
+import {
+  insertGoodsReceipt,
+  replaceGoodsReceiptDraft,
+  type NewGoodsReceiptLine,
+} from '../infra/goods-receipt-repository';
+import { findOrderLines } from '../infra/purchase-order-repository';
+import { openQuantities } from './accepted-lines';
+import { assertBranchInScope, invalid } from './errors';
+import { loadDraft, staleDraft } from './goods-receipt-load';
+import { orderLineRefusal } from './expected-receipt';
+import type { PurchasingCommandOptions } from './options';
+
+type DraftInput = SaveGoodsReceiptDraftInput;
+
+const locationMissing = 'The location was not found.';
+
+/** Refuses what the demo slice does not keep: received units and photos. */
+function assertSupportedLine(line: DraftInput['lines'][number], index: number): void {
+  const unsupported = inventoryCommandErrors.notSupportedYet.message;
+  if (line.units.length > 0) {
+    throw invalid(`lines.${index}.units`, unsupported);
+  }
+  line.discrepancies.forEach((discrepancy, position) => {
+    if (discrepancy.photoFileIds.length > 0) {
+      throw invalid(`lines.${index}.discrepancies.${position}.photoFileIds`, unsupported);
+    }
+  });
+}
+
+/** Checks the supplier, locations and order lines; returns the lines ready to store. */
+async function checkedLines(
+  options: PurchasingCommandOptions,
+  tx: AppDatabase,
+  input: DraftInput,
+): Promise<NewGoodsReceiptLine[]> {
+  const { ports } = options;
+  const suppliers = await ports.lookupSuppliers(tx, [input.supplierId]);
+  if (suppliers.get(input.supplierId)?.active !== true) {
+    throw invalid('supplierId', purchasingCommandErrors.supplierInactive.message);
+  }
+  const locations = await ports.lookupLocations(
+    tx,
+    input.lines.map((line) => line.toLocationId),
+  );
+  const orderLines = await findOrderLines(
+    tx,
+    input.lines.map((line) => line.purchaseOrderLineId),
+  );
+  const open = await openQuantities(tx, orderLines);
+  const declared = input.expectedReceiptId
+    ? await findExpectedQuantities(tx, input.expectedReceiptId)
+    : new Map<string, string>();
+  return input.lines.map((line, index) => {
+    assertSupportedLine(line, index);
+    const orderLine = orderLines.find((candidate) => candidate.id === line.purchaseOrderLineId);
+    const refusal = orderLineRefusal(orderLine, input.supplierId, line.countedQuantity.unit);
+    if (!orderLine || refusal !== null) {
+      const message = refusal ?? purchasingCommandErrors.purchaseOrderNotOpen.message;
+      throw invalid(`lines.${index}.purchaseOrderLineId`, message);
+    }
+    if (!locations.has(line.toLocationId)) {
+      throw invalid(`lines.${index}.toLocationId`, locationMissing);
+    }
+    const openValue = open.get(orderLine.id) ?? '0';
+    const discrepancies = line.discrepancies.map((entry) => ({
+      kind: entry.kind,
+      quantityValue: entry.quantity.value,
+      reasonCode: entry.reasonCode,
+      disposition: entry.disposition,
+      note: entry.note,
+    }));
+    return {
+      id: line.lineId ?? uuidv7(),
+      lineNumber: index + 1,
+      purchaseOrderLineId: orderLine.id,
+      expectedValue: declared.get(orderLine.id) ?? openValue,
+      openValue,
+      countedValue: line.countedQuantity.value,
+      acceptedValue: acceptedQuantity(
+        line.countedQuantity.value,
+        discrepancies.map((entry) => ({ ...entry, quantity: entry.quantityValue })),
+      ),
+      unit: orderLine.unit,
+      toLocationId: line.toLocationId,
+      lotCode: line.lot?.code ?? null,
+      discrepancies,
+    };
+  });
+}
+
+/** Inserts a new draft or replaces the one the client read; returns the stored version. */
+async function persistDraft(
+  tx: AppDatabase,
+  target: { id: string; branchId: string },
+  draft: {
+    input: DraftInput;
+    header: Parameters<typeof replaceGoodsReceiptDraft>[1]['header'];
+    lines: NewGoodsReceiptLine[];
+    stamp: WriteStamp;
+  },
+): Promise<number> {
+  const { input, header, lines, stamp } = draft;
+  if (input.goodsReceiptId === null) {
+    await insertGoodsReceipt(tx, { receipt: { ...header, ...target }, lines, stamp });
+    return 1;
+  }
+  const current = await loadDraft(tx, target.id, input.expectedVersion);
+  const written = await replaceGoodsReceiptDraft(tx, { current, header, lines, stamp });
+  if (written === 'conflict') {
+    throw staleDraft(current);
+  }
+  return current.version + 1;
+}
+
+export function saveGoodsReceiptDraftCommand(
+  options: PurchasingCommandOptions,
+): CommandDefinition<DraftInput, GoodsReceiptResult> {
+  return {
+    module: 'purchasing',
+    name: 'save_goods_receipt_draft',
+    permission: { kind: 'catalogue', key: permissionKey(goodsReceiptSave) },
+    schema: saveGoodsReceiptDraftSchema,
+    commandId: (input) => input.commandId,
+    resultSchema: goodsReceiptResultSchema,
+    handle: async ({ tx, input, scope, stamp, actor }) => {
+      assertBranchInScope(scope, options.branchId);
+      const lines = await checkedLines(options, tx, input);
+      const header = {
+        supplierId: input.supplierId,
+        expectedReceiptId: input.expectedReceiptId,
+        businessDate: input.businessDate,
+        deliveryNoteRef: input.deliveryNoteRef,
+        vehicleRef: input.vehicleRef,
+        saverName: actor.label,
+        saverId: actor.id,
+      };
+      const id = input.goodsReceiptId ?? uuidv7();
+      const version = await persistDraft(
+        tx,
+        { id, branchId: options.branchId },
+        { input, header, lines, stamp },
+      );
+      return {
+        result: {
+          commandId: input.commandId,
+          goodsReceiptId: id,
+          version,
+          status: 'draft',
+          movementId: null,
+        },
+        auditedRows: [
+          {
+            entity: 'goods_receipt',
+            entityId: id,
+            action: input.goodsReceiptId === null ? 'insert' : 'update',
+            branchId: options.branchId,
+            fields: [
+              { field: 'supplier_id', after: input.supplierId },
+              { field: 'business_date', after: input.businessDate },
+              { field: 'line_count', after: lines.length },
+            ],
+          },
+        ],
+      };
+    },
+  };
+}

@@ -1,0 +1,179 @@
+import { eq } from 'drizzle-orm';
+import { inventoryCommandErrors, purchasingCommandErrors } from '@loomtiq/contracts';
+import { uuidv7 } from '@loomtiq/db';
+import { executeCommand } from '@loomtiq/write';
+import { confirmGoodsReceiptCommand, saveGoodsReceiptDraftCommand } from '../../index';
+import { goodsReceipt, goodsReceiptDiscrepancy, goodsReceiptLine } from '../../infra/schema';
+import {
+  callerWith,
+  createSeries,
+  database,
+  Directory,
+  home,
+  optionsFor,
+  readAs,
+} from './command-fixture';
+import { draftBody, placeOrder, type Parties } from './receiving-fixture';
+
+const directory = new Directory();
+const parties: Parties = {
+  supplierId: directory.add('SUP-1'),
+  itemId: directory.add('ITEM-1'),
+  locationId: directory.add('RECV-1'),
+};
+
+async function saveDraft(body: object) {
+  const at = home();
+  return executeCommand(
+    await callerWith(at.user),
+    saveGoodsReceiptDraftCommand(optionsFor(at, directory)),
+    body,
+  );
+}
+
+function stored(id: string) {
+  return readAs(home().user, async (tx) => ({
+    receipt: (await tx.select().from(goodsReceipt).where(eq(goodsReceipt.id, id)))[0],
+    lines: await tx
+      .select()
+      .from(goodsReceiptLine)
+      .where(eq(goodsReceiptLine.goodsReceiptId, id))
+      .orderBy(goodsReceiptLine.lineNumber),
+    discrepancies: await tx.select().from(goodsReceiptDiscrepancy),
+  }));
+}
+
+describe('purchasing goods receipt draft', () => {
+  beforeEach(async () => {
+    await database.reset();
+    await createSeries(home());
+  });
+
+  it('PUR-T04 TC1 stores a draft with exact values, the order units and the last saver', async () => {
+    const lineIds = await placeOrder(directory, parties);
+    const saved = await saveDraft(draftBody(parties, lineIds));
+    const { receipt, lines } = await stored(saved.data.goodsReceiptId);
+    expect(receipt).toMatchObject({
+      status: 'draft',
+      number: null,
+      version: 1,
+      lastSavedBy: home().user.id,
+      createdByName: home().user.email,
+    });
+    expect(
+      lines.map((line) => [line.countedValue, line.expectedValue, line.openValue, line.unit]),
+    ).toEqual([
+      ['10.000000', '10.000000', '10.000000', 'EA'],
+      ['5.000000', '5.000000', '5.000000', 'KG'],
+    ]);
+  });
+
+  it('PUR-T04 TC2 replaces lines on a change, names the last saver on a stale version', async () => {
+    const lineIds = await placeOrder(directory, parties);
+    const first = await saveDraft(draftBody(parties, lineIds));
+    const id = first.data.goodsReceiptId;
+    const damaged = {
+      kind: 'damaged',
+      quantity: { value: '2', unit: 'EA' },
+      reasonCode: 'broken',
+      disposition: 'return',
+      note: null,
+      photoFileIds: [],
+    };
+    const base = draftBody(parties, lineIds);
+    const change = {
+      ...base,
+      goodsReceiptId: id,
+      expectedVersion: 1,
+      lines: [{ ...base.lines[0], discrepancies: [damaged] }],
+    };
+    expect((await saveDraft(change)).data.version).toBe(2);
+    const after = await stored(id);
+    expect(after.lines).toHaveLength(1);
+    expect(after.lines[0]?.acceptedValue).toBe('8.000000');
+    expect(after.discrepancies).toHaveLength(1);
+    await expect(
+      saveDraft({ ...change, commandId: uuidv7(), expectedVersion: 1 }),
+    ).rejects.toMatchObject({
+      code: 'WRITE-003',
+      conflict: { changedBy: { displayName: home().user.email } },
+    });
+  });
+
+  it('PUR-T04 TC2 refuses a change to a confirmed receipt', async () => {
+    const lineIds = await placeOrder(directory, parties);
+    const saved = await saveDraft(draftBody(parties, lineIds));
+    const at = home();
+    await executeCommand(
+      await callerWith(at.user),
+      confirmGoodsReceiptCommand(optionsFor(at, directory)),
+      {
+        commandId: uuidv7(),
+        businessDate: '2026-12-02',
+        goodsReceiptId: saved.data.goodsReceiptId,
+        expectedVersion: 1,
+      },
+    );
+    const change = {
+      ...draftBody(parties, lineIds),
+      goodsReceiptId: saved.data.goodsReceiptId,
+      expectedVersion: 2,
+    };
+    await expect(saveDraft(change)).rejects.toMatchObject({
+      code: 'WRITE-001',
+      fields: [{ field: 'goodsReceiptId' }],
+    });
+  });
+
+  it('PUR-T04 TC3 refuses lines that cannot be kept', async () => {
+    const lineIds = await placeOrder(directory, parties);
+    const draftOrderLines = await placeOrder(directory, parties, false);
+    const base = draftBody(parties, lineIds);
+    const first = base.lines[0];
+    const oneLine = (override: object) => ({ lines: [{ ...first, ...override }] });
+    const unsupported = inventoryCommandErrors.notSupportedYet.message;
+    const photo = {
+      kind: 'short',
+      quantity: { value: '1', unit: 'EA' },
+      reasonCode: 'count',
+      disposition: 'accept',
+      note: null,
+      photoFileIds: [uuidv7()],
+    };
+    const unit = {
+      typeKey: 'box',
+      quantity: { value: '1', unit: 'EA' },
+      code: null,
+      attributes: [],
+      matchesDeclaredUnitId: null,
+    };
+    const refusals: Array<[object, string, string]> = [
+      [
+        oneLine({ countedQuantity: { value: '10', unit: 'KG' } }),
+        'lines.0.purchaseOrderLineId',
+        purchasingCommandErrors.unitNotAllowed.message,
+      ],
+      [
+        draftBody(parties, draftOrderLines),
+        'lines.0.purchaseOrderLineId',
+        purchasingCommandErrors.purchaseOrderNotOpen.message,
+      ],
+      [
+        draftBody({ ...parties, supplierId: directory.add('SUP-2') }, lineIds),
+        'lines.0.purchaseOrderLineId',
+        purchasingCommandErrors.purchaseOrderNotOpen.message,
+      ],
+      [oneLine({ units: [unit] }), 'lines.0.units', unsupported],
+      [oneLine({ discrepancies: [photo] }), 'lines.0.discrepancies.0.photoFileIds', unsupported],
+      [oneLine({ toLocationId: uuidv7() }), 'lines.0.toLocationId', 'The location was not found.'],
+    ];
+    for (const [overrides, field, message] of refusals) {
+      await expect(saveDraft({ ...base, ...overrides, commandId: uuidv7() })).rejects.toMatchObject(
+        {
+          code: 'WRITE-001',
+          fields: [{ field, message }],
+        },
+      );
+    }
+  });
+});

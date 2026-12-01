@@ -14,6 +14,9 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Handling unit:** one physical pack that moves as a whole, such as a pallet, a box or a drum.
 - **Tolerance:** the percent a counted quantity may differ from the open quantity before approval is needed (`domain/receipt-tolerance.ts`).
 - **Accepted quantity:** the counted quantity less goods that are damaged, wrong, returned or claimed. It is what gets posted.
+- **Draft (goods receipt):** the clerk's saved counts. It has no number and can be changed or discarded.
+- **Confirm:** one transaction that checks the lines, issues the number, posts the accepted quantities through the inventory port, opens an inspection request for each line that landed on hold, and marks the receipt confirmed.
+- **Derived id:** the command id of a nested command, made from the outer command id and a purpose, so a retry sends the same ids.
 - **Stage:** where an inbound document is: expected, unloading, in review or confirmed. The inbound board shows one row per expected receipt, or per goods receipt made without one.
 - **Receiving:** counting what arrived against a purchase-order line, often seeded by an expected receipt.
 - **Discrepancy:** a counted difference with a reason and a disposition (accept, return, claim, inspect). Damaged and wrong-item lines cannot be accepted.
@@ -23,5 +26,18 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 
 A purchase order is saved (draft, no number), then confirmed (number, version 2). An expected receipt is saved against lines of a confirmed order of the same supplier, then submitted (number). The number series (`purchase_order`, `expected_receipt`) must exist; a missing one shows as `series_not_found`.
 
+## Goods receipt
+
+`saveGoodsReceiptDraftCommand` keeps a draft (new, or a change with the version read). `confirmGoodsReceiptCommand` posts through `ports.receiveStock` and `ports.createInspectionRequest`; `discardGoodsReceiptDraftCommand` keeps a draft as discarded. A count beyond tolerance also needs `purchasing.goods-receipt.approve` in `granted` and a confirmer who is not the last saver.
+
 ## Troubleshooting
 
+| Symptom                                                                                             | Likely cause                                                                                                                               |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| A stage shows its key (such as `put_away`) instead of a word                                        | The stage is new in the contract. Add its `purchasing.stage.*` word to `platform/ui/src/i18n/en.ts` and its tone to `ui/stage-chip.tsx`    |
+| Confirm shows "The person who entered this cannot approve it."                                      | The same user saved the draft and tried to confirm a beyond-tolerance receipt. Another user with approve must confirm.                     |
+| Confirm shows "Someone with the approve permission must do this."                                   | The receipt needs approval and the caller has no approve right.                                                                            |
+| A command fails with `series_not_found`                                                             | The number series for that document type was not created. The seed creates them with `saveSeries`                                          |
+| A save is refused with "Lots, handling units and variants are not supported yet."                   | The demo slice saves new orders and receipts only, with no variant or declared units                                                       |
+| A confirm is refused with "Someone with the approve permission must do this." (`approval_required`) | A line is beyond tolerance. Someone with `purchasing.goods-receipt.approve`, other than the last saver, confirms it                        |
+| A goods receipt stays a draft after an inventory error                                              | The confirm is one transaction: the number, the posting and every row were rolled back. Fix the cause and confirm again with the same body |

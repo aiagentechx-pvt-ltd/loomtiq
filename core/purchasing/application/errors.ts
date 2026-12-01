@@ -14,9 +14,14 @@ export function notFound(what: string, id: string): WriteError {
 }
 
 /** The version the client read is not the stored one. */
+export function versionConflict(
+  current: { version: number; updatedAt: Date; updatedBy: string },
+  changedByName = current.updatedBy,
+): WriteError {
   return new WriteError(WriteErrorCode.conflict, writeErrorMessage(WriteErrorCode.conflict), {
     conflict: {
       version: current.version,
+      changedBy: { type: 'user', displayName: changedByName },
       changedAt: current.updatedAt.toISOString(),
       server: null,
     },
