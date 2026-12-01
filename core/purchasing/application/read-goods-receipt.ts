@@ -1,0 +1,117 @@
+import { goodsReceiptDetailSchema, type GoodsReceiptDetail } from '@loomtiq/contracts';
+import { checkTolerance, receiptTolerance } from '../domain/receipt-tolerance';
+import { findDiscrepancies, findGoodsReceiptLines } from '../infra/goods-receipt-repository';
+import { findOrderLineHeads, findReceiptHeader } from '../infra/read-queries';
+import { acceptedLines, type AcceptedLine } from './accepted-lines';
+import type { NamedRecord } from './ports';
+import { notFound } from './errors';
+import { named, quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
+
+type Check = ReturnType<typeof checkTolerance>;
+
+function toleranceView(entry: AcceptedLine, check: Check) {
+  const { line } = entry;
+  return {
+    openQuantity: quantityOf(line.openValue, line.unit),
+    overPercent: check.overPercent,
+    underPercent: check.underPercent,
+    approvalBeyond: receiptTolerance.approvalBeyond,
+    result: check.result,
+  };
+}
+
+function discrepancyViews(entry: AcceptedLine) {
+  return entry.discrepancies.map((discrepancy) => ({
+    discrepancyId: discrepancy.id,
+    kind: discrepancy.kind,
+    quantity: quantityOf(discrepancy.quantityValue, entry.line.unit),
+    reasonCode: discrepancy.reasonCode,
+    disposition: discrepancy.disposition,
+    note: discrepancy.note,
+    photoFileIds: [],
+  }));
+}
+
+interface Lookups {
+  readonly heads: Awaited<ReturnType<typeof findOrderLineHeads>>;
+  readonly items: ReadonlyMap<string, NamedRecord>;
+  readonly locations: ReadonlyMap<string, { readonly id: string; readonly code: string }>;
+}
+
+function lineView(entry: AcceptedLine, check: Check | undefined, lookups: Lookups) {
+  const { line } = entry;
+  const head = lookups.heads.find((candidate) => candidate.id === line.purchaseOrderLineId);
+  const location = lookups.locations.get(line.toLocationId);
+  if (!head || !location || !check) {
+    throw new Error(`Line ${line.id} refers to a record that is not visible.`);
+  }
+  return {
+    lineId: line.id,
+    lineNumber: line.lineNumber,
+    purchaseOrder: { id: head.orderId, number: head.orderNumber },
+    purchaseOrderLineId: line.purchaseOrderLineId,
+    item: named(lookups.items, head.itemId),
+    variant: null,
+    expectedQuantity: quantityOf(line.expectedValue, line.unit),
+    countedQuantity: quantityOf(line.countedValue, line.unit),
+    acceptedQuantity: quantityOf(entry.accepted, line.unit),
+    toLocation: { id: location.id, code: location.code },
+    lot: line.lotCode ? { code: line.lotCode, attributes: [] } : null,
+    units: [],
+    discrepancies: discrepancyViews(entry),
+    toleranceCheck: toleranceView(entry, check),
+    needsApproval: check.needsApproval,
+  };
+}
+
+export async function readGoodsReceipt(
+  caller: PurchasingReadCaller,
+  id: string,
+): Promise<GoodsReceiptDetail> {
+  return readInScope(caller, async (tx) => {
+    const receipt = await findReceiptHeader(tx, id);
+    if (!receipt) {
+      throw notFound('Goods receipt', id);
+    }
+    const stored = await findGoodsReceiptLines(tx, id);
+    const discrepancies = await findDiscrepancies(
+      tx,
+      stored.map((line) => line.id),
+    );
+    const entries = acceptedLines(stored, discrepancies);
+    const heads = await findOrderLineHeads(
+      tx,
+      stored.map((line) => line.purchaseOrderLineId),
+    );
+    const { ports } = caller;
+    const items = await ports.lookupItems(
+      tx,
+      heads.map((head) => head.itemId),
+    );
+    const locations = await ports.lookupLocations(
+      tx,
+      stored.map((line) => line.toLocationId),
+    );
+    const suppliers = await ports.lookupSuppliers(tx, [receipt.supplierId]);
+    const lookups = { heads, items, locations };
+    const checks = entries.map(({ line }) => checkTolerance(line.openValue, line.countedValue));
+    return goodsReceiptDetailSchema.parse({
+      id: receipt.id,
+      number: receipt.number,
+      version: receipt.version,
+      status: receipt.status,
+      businessDate: receipt.businessDate,
+      supplier: named(suppliers, receipt.supplierId),
+      expectedReceiptId: receipt.expectedReceiptId,
+      deliveryNoteRef: receipt.deliveryNoteRef,
+      vehicleRef: receipt.vehicleRef,
+      startedAt: receipt.startedAt.toISOString(),
+      confirmedAt: receipt.confirmedAt?.toISOString() ?? null,
+      createdBy: { id: receipt.createdBy, name: receipt.createdByName },
+      lastSavedBy: { id: receipt.lastSavedBy, name: receipt.lastSavedByName },
+      needsApproval: checks.some((check) => check.needsApproval),
+      movementId: receipt.movementId,
+      lines: entries.map((entry, index) => lineView(entry, checks[index], lookups)),
+    });
+  });
+}

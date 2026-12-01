@@ -31,6 +31,7 @@ export interface GoodsReceiptLineRecord {
 }
 
 export interface DiscrepancyRecord {
+  id: string;
   goodsReceiptLineId: string;
   kind: string;
   quantityValue: string;
@@ -52,6 +53,7 @@ export interface NewGoodsReceipt {
 }
 
 export interface NewGoodsReceiptLine extends GoodsReceiptLineRecord {
+  discrepancies: readonly Omit<DiscrepancyRecord, 'goodsReceiptLineId' | 'id'>[];
 }
 
 /** Writes lines and their discrepancies, two statements however many rows. */

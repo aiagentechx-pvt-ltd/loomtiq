@@ -1,0 +1,24 @@
+import 'reflect-metadata';
+import { REQUIRED_PERMISSION, permissionKey } from '@loomtiq/auth';
+import { permissions } from '../domain/permissions';
+import { PurchasingController } from '../api/purchasing.controller';
+
+function requiredKey(method: string): unknown {
+  const handler = (PurchasingController.prototype as unknown as Record<string, unknown>)[method];
+  return Reflect.getMetadata(REQUIRED_PERMISSION, handler as object);
+}
+
+describe('purchasing routes check their own action', () => {
+  it.each([
+    ['inboundBoard', 'purchasing.expected-receipt.view'],
+    ['purchaseOrder', 'purchasing.purchase-order.view'],
+    ['expectedReceipt', 'purchasing.expected-receipt.view'],
+    ['goodsReceipt', 'purchasing.goods-receipt.view'],
+    ['saveDraft', 'purchasing.goods-receipt.save'],
+    ['confirm', 'purchasing.goods-receipt.save'],
+    ['discard', 'purchasing.goods-receipt.cancel'],
+  ])('PUR-T05 TC6 %s requires %s, a registered key', (method, key) => {
+    expect(requiredKey(method)).toBe(key);
+    expect(permissions.map(permissionKey)).toContain(key);
+  });
+});

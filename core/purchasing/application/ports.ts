@@ -5,6 +5,7 @@ import type {
   ReceiveResult,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
+import type { VerifiedAuthContext } from '@loomtiq/tenancy';
 import type { CommandSession } from '@loomtiq/write';
 
 /** What another module's lookup returns for one id. */
@@ -32,6 +33,8 @@ export interface PurchasingPorts {
   readonly lookupItems: Lookup<NamedRecord>;
   readonly lookupSuppliers: Lookup<NamedRecord>;
   readonly lookupLocations: Lookup<{ readonly id: string; readonly code: string }>;
+  /** The company a branch belongs to, for number allocation. */
+  readonly companyOfBranch: (auth: VerifiedAuthContext, branchId: string) => Promise<string>;
   readonly receiveStock: (call: CrossModuleCall<ReceiveCommand>) => Promise<ReceiveResult>;
   readonly createInspectionRequest: (
     call: CrossModuleCall<CreateInspectionRequestInput>,

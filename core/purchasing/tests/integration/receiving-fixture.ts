@@ -3,7 +3,9 @@ import { uuidv7 } from '@loomtiq/db';
 import { executeCommand } from '@loomtiq/write';
 import {
   confirmPurchaseOrderCommand,
+  saveExpectedReceiptCommand,
   savePurchaseOrderCommand,
+  submitExpectedReceiptCommand,
   type PurchasingCommandOptions,
 } from '../../index';
 import { purchaseOrderLine } from '../../infra/schema';
@@ -75,4 +77,43 @@ export function draftBody(parties: Parties, lineIds: string[], overrides = {}) {
     lines: [line(lineIds[0] ?? '', '10', 'EA'), line(lineIds[1] ?? '', '5', 'KG')],
     ...overrides,
   };
+}
+
+/** Saves and submits an expected receipt for every order line, arriving on the given date. */
+export async function submitExpected(
+  directory: Directory,
+  parties: Parties,
+  plan: { lineIds: string[]; arrival: string },
+): Promise<string> {
+  const at = home();
+  const caller = await callerWith(at.user);
+  const options = optionsFor(at, directory);
+  const quantities = [
+    { value: '10', unit: 'EA' },
+    { value: '5', unit: 'KG' },
+  ];
+  const saved = await executeCommand(caller, saveExpectedReceiptCommand(options), {
+    commandId: uuidv7(),
+    expectedReceiptId: null,
+    expectedVersion: null,
+    supplierId: parties.supplierId,
+    expectedArrivalDate: plan.arrival,
+    supplierDocumentRef: null,
+    vehicleRef: null,
+    replaces: null,
+    source: null,
+    lines: plan.lineIds.map((purchaseOrderLineId, index) => ({
+      purchaseOrderLineId,
+      quantity: quantities[index],
+      supplierLotCode: null,
+      units: [],
+    })),
+  });
+  const id = saved.data.expectedReceiptId;
+  await executeCommand(caller, submitExpectedReceiptCommand(options), {
+    commandId: uuidv7(),
+    expectedReceiptId: id,
+    expectedVersion: 1,
+  });
+  return id;
 }

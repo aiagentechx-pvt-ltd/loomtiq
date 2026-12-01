@@ -70,6 +70,36 @@ export const goodsReceiptCancel = {
   moduleLabel: 'Purchasing',
 } as const satisfies PermissionDefinition;
 
+export const purchaseOrderView = {
+  module: 'purchasing',
+  menu: 'purchase-order',
+  action: 'view',
+  label: 'View purchase orders',
+  group: 'transaction',
+  menuLabel: 'Purchase orders',
+  moduleLabel: 'Purchasing',
+} as const satisfies PermissionDefinition;
+
+export const expectedReceiptView = {
+  module: 'purchasing',
+  menu: 'expected-receipt',
+  action: 'view',
+  label: 'View expected receipts and the inbound board',
+  group: 'transaction',
+  menuLabel: 'Expected receipts',
+  moduleLabel: 'Purchasing',
+} as const satisfies PermissionDefinition;
+
+export const goodsReceiptView = {
+  module: 'purchasing',
+  menu: 'goods-receipt',
+  action: 'view',
+  label: 'View goods receipts',
+  group: 'transaction',
+  menuLabel: 'Goods receipts',
+  moduleLabel: 'Purchasing',
+} as const satisfies PermissionDefinition;
+
 /** Registered from this module's index.ts. */
 export const permissions = [
   purchaseOrderSave,
@@ -79,4 +109,7 @@ export const permissions = [
   goodsReceiptSave,
   goodsReceiptApprove,
   goodsReceiptCancel,
+  purchaseOrderView,
+  expectedReceiptView,
+  goodsReceiptView,
 ];

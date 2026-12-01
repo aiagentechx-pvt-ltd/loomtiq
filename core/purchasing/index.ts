@@ -1,3 +1,4 @@
+export { PurchasingModule, type PurchasingModuleOptions } from './api';
 export {
   confirmPurchaseOrderCommand,
   savePurchaseOrderCommand,

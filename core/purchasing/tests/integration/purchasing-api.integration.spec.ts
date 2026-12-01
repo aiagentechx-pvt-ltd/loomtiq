@@ -1,0 +1,89 @@
+import { PermissionCatalogue } from '@loomtiq/auth';
+import { uuidv7 } from '@loomtiq/db';
+import { PurchasingController } from '../../api/purchasing.controller';
+import type { PurchasingRequest } from '../../api/request';
+import { permissions } from '../../index';
+import { ALL_KEYS, createSeries, database, Directory, home, optionsFor } from './command-fixture';
+import { FakeInventory } from './fake-inventory';
+import { draftBody, placeOrder, type Parties } from './receiving-fixture';
+
+const directory = new Directory();
+const parties: Parties = {
+  supplierId: directory.add('SUP-1'),
+  itemId: directory.add('ITEM-1'),
+  locationId: directory.add('RECV-1'),
+};
+
+const catalogue = new PermissionCatalogue();
+catalogue.register(permissions);
+
+function controllerWith(inventory: FakeInventory): PurchasingController {
+  const at = home();
+  return new PurchasingController({
+    db: database.app,
+    catalogue,
+    resolver: database.resolver,
+    ports: optionsFor(at, directory, { inventory }).ports,
+  });
+}
+
+function requestAt(branchId: string | null): PurchasingRequest {
+  const { user } = home();
+  return {
+    accessPrincipal: {
+      loginId: user.email,
+      permissions: new Set(ALL_KEYS),
+      auth: { tenantId: user.tenantId, userId: user.id, assignment: user.assignment },
+      activeBranchId: branchId,
+    },
+  };
+}
+
+describe('purchasing routes through the controller', () => {
+  beforeEach(async () => {
+    await database.reset();
+    await createSeries(home());
+  });
+
+  it('PUR-T05 TC7 saves a draft and confirms it at the active branch', async () => {
+    const controller = controllerWith(new FakeInventory());
+    const request = requestAt(home().branch.id);
+    const lineIds = await placeOrder(directory, parties);
+    const saved = await controller.saveDraft(request, draftBody(parties, lineIds));
+    const id = saved.data.goodsReceiptId;
+    const confirmed = await controller.confirm(request, id, {
+      commandId: uuidv7(),
+      businessDate: '2026-12-02',
+      goodsReceiptId: id,
+      expectedVersion: 1,
+    });
+    expect(confirmed.data).toMatchObject({ status: 'confirmed', goodsReceiptId: id });
+    const detail = await controller.goodsReceipt(request, id);
+    expect(detail.data).toMatchObject({ number: 'GRN-00001', status: 'confirmed' });
+  });
+
+  it('PUR-T05 TC7 refuses a body id that differs from the address', async () => {
+    const controller = controllerWith(new FakeInventory());
+    const request = requestAt(home().branch.id);
+    const body = {
+      commandId: uuidv7(),
+      businessDate: '2026-12-02',
+      goodsReceiptId: uuidv7(),
+      expectedVersion: 1,
+    };
+    await expect(controller.confirm(request, uuidv7(), body)).rejects.toMatchObject({
+      code: 'WRITE-001',
+    });
+    await expect(controller.discard(request, uuidv7(), body)).rejects.toMatchObject({
+      code: 'WRITE-001',
+    });
+  });
+
+  it('PUR-T05 TC7 refuses a command when no branch is active', async () => {
+    const controller = controllerWith(new FakeInventory());
+    const lineIds = await placeOrder(directory, parties);
+    await expect(
+      controller.saveDraft(requestAt(null), draftBody(parties, lineIds)),
+    ).rejects.toMatchObject({ code: 'AUTH-006' });
+  });
+});

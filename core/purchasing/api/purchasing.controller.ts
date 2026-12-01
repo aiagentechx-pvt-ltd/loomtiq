@@ -1,5 +1,150 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Param,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
+import { permissionKey, RequirePermission } from '@loomtiq/auth';
+import { executeCommand, type WriteCaller } from '@loomtiq/write';
+import { confirmGoodsReceiptCommand } from '../application/goods-receipt-confirm';
+import { discardGoodsReceiptDraftCommand } from '../application/goods-receipt-discard';
+import { saveGoodsReceiptDraftCommand } from '../application/goods-receipt-draft';
+import { invalid } from '../application/errors';
+import type { PurchasingCommandOptions } from '../application/options';
+import { readInboundBoard } from '../application/read-board';
+import { readExpectedReceipt } from '../application/read-expected-receipt';
+import { readGoodsReceipt } from '../application/read-goods-receipt';
+import { readPurchaseOrder } from '../application/read-purchase-order';
+import type { PurchasingReadCaller } from '../application/read-support';
+import {
+  expectedReceiptView,
+  goodsReceiptCancel,
+  goodsReceiptSave,
+  goodsReceiptView,
+  purchaseOrderView,
+} from '../domain/permissions';
+import type { PurchasingDeps } from './deps';
+import { activeBranch, signedIn, type PurchasingRequest, type SignedIn } from './request';
+import { PURCHASING_DEPS } from './tokens';
 
+/** Purchasing routes. Each holds a `purchasing.<screen>.<action>` key; commands run at the active branch. */
 @Controller('purchasing')
 export class PurchasingController {
+  constructor(@Inject(PURCHASING_DEPS) private readonly deps: PurchasingDeps) {}
+
+  @Get('inbound-board')
+  @RequirePermission(permissionKey(expectedReceiptView))
+  async inboundBoard(@Req() request: PurchasingRequest, @Query() query: unknown) {
+    return { ['data']: await readInboundBoard(reader(request, this.deps), query) };
+  }
+
+  @Get('purchase-orders/:id')
+  @RequirePermission(permissionKey(purchaseOrderView))
+  async purchaseOrder(@Req() request: PurchasingRequest, @Param('id') id: string) {
+    return { ['data']: await readPurchaseOrder(reader(request, this.deps), id) };
+  }
+
+  @Get('expected-receipts/:id')
+  @RequirePermission(permissionKey(expectedReceiptView))
+  async expectedReceipt(@Req() request: PurchasingRequest, @Param('id') id: string) {
+    return { ['data']: await readExpectedReceipt(reader(request, this.deps), id) };
+  }
+
+  @Get('goods-receipts/:id')
+  @RequirePermission(permissionKey(goodsReceiptView))
+  async goodsReceipt(@Req() request: PurchasingRequest, @Param('id') id: string) {
+    return { ['data']: await readGoodsReceipt(reader(request, this.deps), id) };
+  }
+
+  @Post('goods-receipts')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(goodsReceiptSave))
+  async saveDraft(@Req() request: PurchasingRequest, @Body() body: unknown) {
+    const principal = signedIn(request);
+    const options = await commandOptions(principal, this.deps);
+    return executeCommand(
+      await writeCaller(principal, this.deps),
+      saveGoodsReceiptDraftCommand(options),
+      body,
+    );
+  }
+
+  @Post('goods-receipts/:id/confirm')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(goodsReceiptSave))
+  async confirm(@Req() request: PurchasingRequest, @Param('id') id: string, @Body() body: unknown) {
+    assertSameReceipt(id, body);
+    const principal = signedIn(request);
+    const options = await commandOptions(principal, this.deps);
+    return executeCommand(
+      await writeCaller(principal, this.deps),
+      confirmGoodsReceiptCommand(options),
+      body,
+    );
+  }
+
+  @Post('goods-receipts/:id/discard')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(goodsReceiptCancel))
+  async discard(@Req() request: PurchasingRequest, @Param('id') id: string, @Body() body: unknown) {
+    assertSameReceipt(id, body);
+    const principal = signedIn(request);
+    const options = await commandOptions(principal, this.deps);
+    return executeCommand(
+      await writeCaller(principal, this.deps),
+      discardGoodsReceiptDraftCommand(options),
+      body,
+    );
+  }
+}
+
+function reader(request: PurchasingRequest, deps: PurchasingDeps): PurchasingReadCaller {
+  return {
+    db: deps.db,
+    auth: signedIn(request).auth,
+    resolver: deps.resolver,
+    ports: deps.ports,
+  };
+}
+
+async function writeCaller(principal: SignedIn, deps: PurchasingDeps): Promise<WriteCaller> {
+  return {
+    db: deps.db,
+    catalogue: deps.catalogue,
+    resolver: deps.resolver,
+    auth: principal.auth,
+    granted: principal.permissions,
+    scope: await deps.resolver.resolve(principal.auth),
+    actor: { type: 'user', id: principal.auth.userId, label: principal.loginId },
+  };
+}
+
+async function commandOptions(
+  principal: SignedIn,
+  deps: PurchasingDeps,
+): Promise<PurchasingCommandOptions> {
+  const branchId = activeBranch(principal);
+  return {
+    branchId,
+    companyId: await deps.ports.companyOfBranch(principal.auth, branchId),
+    ports: deps.ports,
+    granted: principal.permissions,
+  };
+}
+
+/** The id in the URL is the document; a body that names another one is refused. */
+function assertSameReceipt(urlId: string, body: unknown): void {
+  const bodyId =
+    typeof body === 'object' && body !== null && 'goodsReceiptId' in body
+      ? body.goodsReceiptId
+      : undefined;
+  if (bodyId !== urlId) {
+    throw invalid('goodsReceiptId', 'The id in the address and in the body must be the same.');
   }
 }

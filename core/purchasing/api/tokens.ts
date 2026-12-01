@@ -1,0 +1,3 @@
+export const PURCHASING_DEPS = Symbol('PURCHASING_DEPS');
+export const PURCHASING_POOL = Symbol('PURCHASING_POOL');
+export const PURCHASING_OWNS_POOL = Symbol('PURCHASING_OWNS_POOL');

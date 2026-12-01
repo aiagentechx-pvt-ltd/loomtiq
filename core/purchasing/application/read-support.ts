@@ -1,0 +1,67 @@
+import type { z } from 'zod';
+import type { AppDatabase } from '@loomtiq/db';
+import { parseDecimal, plainString } from '@loomtiq/decimal';
+import {
+  withScopedTransaction,
+  type ScopeResolver,
+  type VerifiedAuthContext,
+} from '@loomtiq/tenancy';
+import { fieldsFromIssues, WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
+import { invalid } from './errors';
+import type { NamedRecord, PurchasingPorts } from './ports';
+
+/** Who is reading: reads see the branches of the caller's scope. */
+export interface PurchasingReadCaller {
+  readonly db: AppDatabase;
+  readonly auth: VerifiedAuthContext;
+  readonly resolver: ScopeResolver;
+  readonly ports: PurchasingPorts;
+}
+
+export function readInScope<T>(
+  caller: PurchasingReadCaller,
+  run: (tx: AppDatabase) => Promise<T>,
+): Promise<T> {
+  return withScopedTransaction(caller.db, caller.auth, caller.resolver, run);
+}
+
+/** A query that does not fit its schema is  with the fields, never a server error. */
+export function parseQuery<S extends z.ZodType>(schema: S, query: unknown): z.output<S> {
+  const result = schema.safeParse(query);
+  if (result.success) {
+    return result.data;
+  }
+  const message = writeErrorMessage(WriteErrorCode.invalid);
+  throw new WriteError(WriteErrorCode.invalid, message, {
+    fields: fieldsFromIssues(result.error.issues),
+  });
+}
+
+/** The `{ id, code, name }` a screen shows for another module's record. */
+export function named(records: ReadonlyMap<string, NamedRecord>, id: string) {
+  const record = records.get(id);
+  if (!record) {
+    throw new Error(`Record ${id} is not known to its module.`);
+  }
+  return { id: record.id, code: record.code, name: record.name };
+}
+
+/** A stored quantity as an exact decimal string without trailing zeros. */
+export function quantityOf(value: string, unit: string) {
+  return { value: plainString(parseDecimal(value)), unit };
+}
+
+export function encodeCursor(id: string): string {
+  return Buffer.from(id).toString('base64url');
+}
+
+export function decodeCursor(token: string | undefined): string | undefined {
+  if (token === undefined) {
+    return undefined;
+  }
+  const id = Buffer.from(token, 'base64url').toString();
+  if (!/^[0-9a-f-]{36}$/i.test(id)) {
+    throw invalid('pageToken', 'The page token is not valid.');
+  }
+  return id;
+}

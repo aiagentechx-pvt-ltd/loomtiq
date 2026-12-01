@@ -13,6 +13,7 @@ import {
 import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenancy';
 import type { WriteCaller } from '@loomtiq/write';
 import type { NamedRecord, PurchasingCommandOptions } from '../../index';
+import type { PurchasingReadCaller } from '../../application/read-support';
 import { permissions } from '../../index';
 import { FakeInventory } from './fake-inventory';
 
@@ -94,6 +95,7 @@ export function optionsFor(
       lookupItems: directory.lookup,
       lookupSuppliers: directory.lookup,
       lookupLocations: directory.lookup,
+      companyOfBranch: () => Promise.resolve(at.company.id),
       ...inventory.ports(),
     },
     granted: new Set(granted),
@@ -117,6 +119,16 @@ export async function createSeries(at: Home): Promise<void> {
       });
     }
   });
+}
+
+/** A read caller for this user, with the same fake ports the commands use. */
+export function readerFor(user: SeededUser, directory: Directory): PurchasingReadCaller {
+  return {
+    db: database.app,
+    auth: authOf(user),
+    resolver: database.resolver,
+    ports: optionsFor(home(), directory).ports,
+  };
 }
 
 export function readAs<T>(user: SeededUser, run: (tx: AppDatabase) => Promise<T>): Promise<T> {

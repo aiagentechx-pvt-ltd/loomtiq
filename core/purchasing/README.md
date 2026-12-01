@@ -30,6 +30,18 @@ A purchase order is saved (draft, no number), then confirmed (number, version 2)
 
 `saveGoodsReceiptDraftCommand` keeps a draft (new, or a change with the version read). `confirmGoodsReceiptCommand` posts through `ports.receiveStock` and `ports.createInspectionRequest`; `discardGoodsReceiptDraftCommand` keeps a draft as discarded. A count beyond tolerance also needs `purchasing.goods-receipt.approve` in `granted` and a confirmer who is not the last saver.
 
+## Routes
+
+| Route                                                    | Key                                |
+| -------------------------------------------------------- | ---------------------------------- |
+| `GET inbound-board`, `GET expected-receipts/:id`         | `purchasing.expected-receipt.view` |
+| `GET purchase-orders/:id`                                | `purchasing.purchase-order.view`   |
+| `GET goods-receipts/:id`                                 | `purchasing.goods-receipt.view`    |
+| `POST goods-receipts`, `POST goods-receipts/:id/confirm` | `purchasing.goods-receipt.save`    |
+| `POST goods-receipts/:id/discard`                        | `purchasing.goods-receipt.cancel`  |
+
+The board lists submitted expected receipts. A stage is `expected` with no goods receipt, `unloading` with a draft and `confirmed` with a confirmed one.
+
 ## Troubleshooting
 
 | Symptom                                                                                             | Likely cause                                                                                                                               |

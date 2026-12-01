@@ -1,2 +1,64 @@
+import {
+  Inject,
+  Injectable,
+  Module,
+  type DynamicModule,
+  type OnModuleDestroy,
+} from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
+import type { PermissionCatalogue } from '@loomtiq/auth';
+import { createDatabase, createPool, type AppDatabase } from '@loomtiq/db';
+import type { ScopeResolver } from '@loomtiq/tenancy';
+import type { Pool } from 'pg';
+import type { PurchasingPorts } from '../application/ports';
+import type { PurchasingDeps } from './deps';
 import { PurchasingController } from './purchasing.controller';
+import { PURCHASING_DEPS, PURCHASING_OWNS_POOL, PURCHASING_POOL } from './tokens';
+import { WriteErrorFilter } from './write-error.filter';
 
+export interface PurchasingModuleOptions {
+  databaseUrl: string;
+  catalogue: PermissionCatalogue;
+  resolver: ScopeResolver;
+  /** The host wires each port to the module that owns the data. */
+  ports: PurchasingPorts;
+  db?: AppDatabase;
+  pool?: Pool;
+}
+
+@Module({})
+export class PurchasingModule {
+  static register(options: PurchasingModuleOptions): DynamicModule {
+    const ownsPool = options.pool === undefined;
+    const pool = options.pool ?? createPool(options.databaseUrl);
+    const deps: PurchasingDeps = {
+      db: options.db ?? createDatabase(pool),
+      catalogue: options.catalogue,
+      resolver: options.resolver,
+      ports: options.ports,
+    };
+    return {
+      module: PurchasingModule,
+      controllers: [PurchasingController],
+      providers: [
+        { provide: PURCHASING_DEPS, useValue: deps },
+        { provide: PURCHASING_POOL, useValue: pool },
+        { provide: PURCHASING_OWNS_POOL, useValue: ownsPool },
+        { provide: APP_FILTER, useClass: WriteErrorFilter },
+        PurchasingPoolShutdown,
+      ],
+    };
+  }
+}
+
+@Injectable()
+class PurchasingPoolShutdown implements OnModuleDestroy {
+  constructor(
+    @Inject(PURCHASING_POOL) private readonly pool: Pool,
+    @Inject(PURCHASING_OWNS_POOL) private readonly ownsPool: boolean,
+  ) {}
+
+  onModuleDestroy(): Promise<void> {
+    return this.ownsPool ? this.pool.end() : Promise.resolve();
+  }
+}
