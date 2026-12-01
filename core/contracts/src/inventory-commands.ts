@@ -32,6 +32,26 @@ export const inventoryCommandErrors = {
     code: 'sequence_gap',
     message: 'A command from this device is missing before this one. Resend from the gap.',
   },
+  insufficientStock: {
+    code: 'insufficient_stock',
+    message: 'There is not enough unreserved stock at this stock key.',
+  },
+  dispositionRequired: {
+    code: 'disposition_required',
+    message: 'Stock leaves "awaiting_qc" only through a quality disposition.',
+  },
+  unitNotConvertible: {
+    code: 'unit_not_convertible',
+    message: 'This unit has no conversion to the item base unit.',
+  },
+  notSupportedYet: {
+    code: 'not_supported_yet',
+    message: 'Lots, handling units and variants are not supported yet.',
+  },
+  routeNotAllowed: {
+    code: 'route_not_allowed',
+    message: 'A movement of this type cannot go between these locations.',
+  },
 } as const;
 
 export const inventoryCommandMessages = {
@@ -44,6 +64,7 @@ export const inventoryCommandMessages = {
   quantityPositive: 'The quantity must be more than zero.',
   quantityNotZero: 'The change must not be zero.',
   sequence: 'The sequence is a whole number from 1.',
+  locationCode: 'A location code uses letters, digits, dots, underscores and hyphens.',
 } as const;
 
 const id = z.uuid();
@@ -160,6 +181,8 @@ export const adjustCommandSchema = z.object({
 export const changeStatusCommandSchema = z.object({
   ...commandEnvelope,
   reasonCode: code,
+  /** Quality's disposition. Stock leaves "awaiting_qc" only with one; the server checks that (ADR-0026 Q1). */
+  dispositionId: id.nullable().default(null),
   lines: linesOf(changeStatusLineSchema),
 });
 
@@ -170,9 +193,63 @@ export const movementResultSchema = z.object({
   lineIds: z.array(id),
 });
 
+/** After movementResultSchema. One entry per command line, in the command's order. */
+export const receiveResultSchema = movementResultSchema.extend({
+  lines: z.array(
+    z.object({
+      lineId: id,
+      itemId: id,
+      variantId: id.nullable(),
+      toStockKeyId: id,
+      status: z.enum(stockStatuses),
+      statusReason: code.nullable(),
+    }),
+  ),
+});
+
+/** Version 0 of the tracking policy (inventory design 6.1): only the inspection flag. */
+export const setInspectionRequiredSchema = z.object({
+  commandId,
+  itemId: id,
+  inspectionRequired: z.boolean(),
+});
+export const trackingPolicyResultSchema = z.object({
+  commandId,
+  itemId: id,
+  inspectionRequired: z.boolean(),
+});
+
+export const physicalLocationTypes = [
+  'storage',
+  'receiving',
+  'staging',
+  'quality',
+  'production',
+] as const;
+export const createLocationSchema = z.object({
+  commandId,
+  parentId: id.nullable(),
+  locationType: z.enum(physicalLocationTypes),
+  code: z
+    .string()
+    .min(1)
+    .max(inventoryCommandLimits.codeLength)
+    .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, inventoryCommandMessages.locationCode),
+  name: z.string().trim().min(1).max(200),
+});
+export const locationResultSchema = z.object({ commandId, locationId: id, path: z.string() });
+
+export const inventoryCommandPaths = {
+  trackingPolicy: '/v1/inventory/tracking-policy',
+  location: '/v1/inventory/locations',
+} as const;
+
 export type ReceiveCommand = z.infer<typeof receiveCommandSchema>;
 export type PutAwayCommand = z.infer<typeof putAwayCommandSchema>;
 export type TransferCommand = z.infer<typeof transferCommandSchema>;
 export type AdjustCommand = z.infer<typeof adjustCommandSchema>;
 export type ChangeStatusCommand = z.infer<typeof changeStatusCommandSchema>;
 export type MovementResult = z.infer<typeof movementResultSchema>;
+export type ReceiveResult = z.infer<typeof receiveResultSchema>;
+export type SetInspectionRequiredInput = z.infer<typeof setInspectionRequiredSchema>;
+export type CreateLocationInput = z.infer<typeof createLocationSchema>;

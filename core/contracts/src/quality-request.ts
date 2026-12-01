@@ -11,6 +11,10 @@ import { pageSize, pageToken, quantitySchema } from './inventory-read';
 
 export const qualityLimits = { reasonLength: 200 } as const;
 
+export const qualityReadPaths = {
+  worklist: '/v1/quality/worklist',
+  request: '/v1/quality/requests/{requestId}',
+} as const;
 
 export const qualityMessages = {
   reasonRequired: 'Give a reason.',
@@ -67,6 +71,8 @@ export const createInspectionRequestSchema = z
     itemId: id,
     variantId: id.nullable(),
     supplierId: id.nullable(),
+    /** Inventory's stock key of the lot, as text, so quality works with inventory switched off. Null when there is none. */
+    stockKeyId: reference.nullable().default(null),
     lot: inspectionLotSchema,
     /** A business date. Null: the turnaround of the standard decides. */
     dueDate: z.iso.date().nullable(),

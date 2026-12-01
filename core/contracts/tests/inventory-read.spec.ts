@@ -1,6 +1,8 @@
+import { inventoryCommandPaths } from '../src/inventory-commands';
 import {
   inventoryReadPaths,
   ledgerQuerySchema,
+  locationListSchema,
   quantitySchema,
   signedQuantitySchema,
   stockAttributeSchema,
@@ -72,5 +74,12 @@ describe('inventory read contract', () => {
 
   it('shares the endpoint paths between the screens and the API', () => {
     expect(inventoryReadPaths.stock).toBe('/v1/inventory/stock');
+  });
+});
+
+describe('location list', () => {
+  it('DEMO-C1 TC8 reads from the path the location command writes to, and accepts an empty list', () => {
+    expect(inventoryReadPaths.locations).toBe(inventoryCommandPaths.location);
+    expect(locationListSchema.parse({ rows: [] }).rows).toEqual([]);
   });
 });

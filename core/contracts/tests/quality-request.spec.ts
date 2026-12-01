@@ -4,6 +4,7 @@ import {
   inspectionRequestStates,
   inspectionSources,
   markRequestReadySchema,
+  qualityReadPaths,
   worklistPageSchema,
   worklistQuerySchema,
 } from '../src/quality-request';
@@ -153,5 +154,15 @@ describe('constants', () => {
       'cancelled',
     ]);
     expect(inspectionSources).toEqual(['goods_receipt', 'manual', 'import']);
+  });
+});
+
+describe('stock key on a request', () => {
+  it('DEMO-C1 TC4 defaults the stock key to null and keeps a text one', () => {
+    expect(createInspectionRequestSchema.parse(request).stockKeyId).toBeNull();
+    expect(
+      createInspectionRequestSchema.parse({ ...request, stockKeyId: 'key-1' }).stockKeyId,
+    ).toBe('key-1');
+    expect(qualityReadPaths.request).toBe('/v1/quality/requests/{requestId}');
   });
 });

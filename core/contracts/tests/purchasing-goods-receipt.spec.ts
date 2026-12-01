@@ -3,6 +3,7 @@ import {
   discardGoodsReceiptDraftSchema,
   overReceiptDetailSchema,
   purchasingCommandErrors,
+  purchasingCommandPaths,
   saveGoodsReceiptDraftSchema,
 } from '../src/purchasing-commands';
 import { goodsReceiptConfirmedEventSchema, purchasingEventNames } from '../src/purchasing-events';
@@ -287,5 +288,13 @@ describe('over-receipt error', () => {
     const body = { openQuantity: meters, countedQuantity: meters, overPercent: '5' };
     expect(overReceiptDetailSchema.safeParse(body).success).toBe(false);
     expect(overReceiptDetailSchema.safeParse({ ...body, lineId: id }).success).toBe(true);
+  });
+});
+
+describe('goods receipt paths', () => {
+  it('DEMO-C1 TC8 puts the three paths under goods-receipts', () => {
+    for (const path of Object.values(purchasingCommandPaths)) {
+      expect(path.startsWith('/v1/purchasing/goods-receipts')).toBe(true);
+    }
   });
 });

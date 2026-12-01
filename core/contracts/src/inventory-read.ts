@@ -16,6 +16,7 @@ export const inventoryReadPaths = {
   stock: '/v1/inventory/stock',
   stockLine: '/v1/inventory/stock/{stockKeyId}',
   ledger: '/v1/inventory/ledger',
+  locations: '/v1/inventory/locations',
 } as const;
 
 export const ledgerQueryNeedsOneTarget =
@@ -210,3 +211,15 @@ export type StockSummary = z.infer<typeof stockSummarySchema>;
 export const stockStateLabelsSchema = z.object({ states: z.array(stockStateLabelSchema) });
 
 export type StockStateLabels = z.infer<typeof stockStateLabelsSchema>;
+
+export const locationRowSchema = z.object({
+  id,
+  code: z.string(),
+  name: z.string(),
+  type: z.string(),
+  path: z.string(),
+});
+export const locationListQuerySchema = z.object({ type: z.string().optional() });
+export const locationListSchema = z.object({ rows: z.array(locationRowSchema) });
+export type LocationRow = z.infer<typeof locationRowSchema>;
+export type LocationList = z.infer<typeof locationListSchema>;

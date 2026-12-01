@@ -1,10 +1,14 @@
 import {
   adjustCommandSchema,
   changeStatusCommandSchema,
+  createLocationSchema,
   inventoryCommandLimits,
+  inventoryCommandPaths,
   inventoryMovementPaths,
   putAwayCommandSchema,
   receiveCommandSchema,
+  receiveResultSchema,
+  setInspectionRequiredSchema,
   transferCommandSchema,
 } from '../src/inventory-commands';
 
@@ -155,5 +159,77 @@ describe('inventory movement commands', () => {
     ).toBe(false);
     expect(receiveCommandSchema.parse(commands.receive.body).sourceDocument).toBeNull();
     expect(inventoryMovementPaths.statusChange).toBe('/v1/inventory/movements/status-change');
+  });
+});
+
+describe('slice contracts', () => {
+  const receiveLineResult = {
+    lineId: id,
+    itemId: id,
+    variantId: null,
+    toStockKeyId: id,
+    status: 'quality_hold',
+    statusReason: 'awaiting_qc',
+  };
+  const secondLineId = '0199b2a0-7c31-7abc-8def-000000000011';
+
+  it('DEMO-C1 TC1 gives each receive result line its stock key and status, in order', () => {
+    const result = receiveResultSchema.parse({
+      commandId: id,
+      movementId: id,
+      lineIds: [id, secondLineId],
+      lines: [
+        receiveLineResult,
+        { ...receiveLineResult, lineId: secondLineId, status: 'available', statusReason: null },
+      ],
+    });
+    expect(result.lines.map((line) => line.lineId)).toEqual([id, secondLineId]);
+    const base = { commandId: id, movementId: id, lineIds: [id] };
+    const { toStockKeyId: _omitted, ...withoutKey } = receiveLineResult;
+    expect(receiveResultSchema.safeParse({ ...base, lines: [withoutKey] }).success).toBe(false);
+    expect(
+      receiveResultSchema.safeParse({ ...base, lines: [{ ...receiveLineResult, status: 'lost' }] })
+        .success,
+    ).toBe(false);
+  });
+
+  it('DEMO-C1 TC2 defaults the disposition id to null and keeps a given one', () => {
+    const body = {
+      ...envelope,
+      reasonCode: 'released',
+      lines: [{ stockKeyId: id, quantity: kilograms, toStatus: 'available', toStatusReason: null }],
+    };
+    expect(changeStatusCommandSchema.parse(body).dispositionId).toBeNull();
+    expect(changeStatusCommandSchema.parse({ ...body, dispositionId: id }).dispositionId).toBe(id);
+  });
+
+  it('DEMO-C1 TC3 refuses a bad tracking policy and a bad location', () => {
+    expect(
+      setInspectionRequiredSchema.safeParse({
+        commandId: id,
+        itemId: id,
+        inspectionRequired: 'yes',
+      }).success,
+    ).toBe(false);
+    const location = {
+      commandId: id,
+      parentId: null,
+      locationType: 'storage',
+      code: 'A-1',
+      name: 'Rack A',
+    };
+    expect(createLocationSchema.safeParse(location).success).toBe(true);
+    expect(createLocationSchema.safeParse({ ...location, locationType: 'supplier' }).success).toBe(
+      false,
+    );
+    expect(createLocationSchema.safeParse({ ...location, code: 'x'.repeat(41) }).success).toBe(
+      false,
+    );
+    expect(createLocationSchema.safeParse({ ...location, code: '-x' }).success).toBe(false);
+    expect(createLocationSchema.safeParse({ ...location, name: '   ' }).success).toBe(false);
+  });
+
+  it('DEMO-C1 TC8 shares the location path', () => {
+    expect(inventoryCommandPaths.location).toBe('/v1/inventory/locations');
   });
 });

@@ -336,3 +336,9 @@ export type SaveGoodsReceiptDraftInput = z.infer<typeof saveGoodsReceiptDraftSch
 export type ConfirmGoodsReceiptInput = z.infer<typeof confirmGoodsReceiptSchema>;
 export type DiscardGoodsReceiptDraftInput = z.infer<typeof discardGoodsReceiptDraftSchema>;
 export type GoodsReceiptResult = z.infer<typeof goodsReceiptResultSchema>;
+
+export const purchasingCommandPaths = {
+  goodsReceiptDraft: '/v1/purchasing/goods-receipts',
+  confirmGoodsReceipt: '/v1/purchasing/goods-receipts/{goodsReceiptId}/confirm',
+  discardGoodsReceiptDraft: '/v1/purchasing/goods-receipts/{goodsReceiptId}/discard',
+} as const;
