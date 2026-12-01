@@ -1,0 +1,132 @@
+import {
+  inspectionRequestStates,
+  worklistQuerySchema,
+  worklistRowSchema,
+  type WorklistPage,
+  type WorklistRow,
+} from '@loomtiq/contracts';
+import type { AppDatabase } from '@loomtiq/db';
+import {
+  withScopedTransaction,
+  type ScopeResolver,
+  type VerifiedAuthContext,
+} from '@loomtiq/tenancy';
+import { fieldsFromIssues, WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
+import {
+  countRequestsByState,
+  selectRequests,
+  type RequestRecord,
+} from '../infra/worklist-queries';
+import type { QualityPorts } from './ports';
+
+/** Who reads, in which branch, and how master records are looked up. */
+export interface QualityReader {
+  readonly db: AppDatabase;
+  readonly auth: VerifiedAuthContext;
+  readonly resolver: ScopeResolver;
+  readonly branchId: string;
+  readonly ports: Pick<QualityPorts, 'lookupItems' | 'lookupSuppliers'>;
+}
+
+export function inTenantScope<Result>(
+  reader: QualityReader,
+  run: (tx: AppDatabase) => Promise<Result>,
+): Promise<Result> {
+  return withScopedTransaction(reader.db, reader.auth, reader.resolver, run);
+}
+
+/** One row of the worklist. The slice has no due date, standard, inspector or concession. */
+function worklistRowOf(
+  record: RequestRecord,
+  names: {
+    items: ReadonlyMap<string, { code: string; name: string }>;
+    suppliers: ReadonlyMap<string, { code: string; name: string }>;
+  },
+): WorklistRow {
+  const item = names.items.get(record.itemId);
+  const supplier = record.supplierId === null ? undefined : names.suppliers.get(record.supplierId);
+  return worklistRowSchema.parse({
+    requestId: record.id,
+    number: record.number,
+    version: record.version,
+    kind: record.kind,
+    source: record.source,
+    state: record.state,
+    priority: record.priority,
+    item: {
+      id: record.itemId,
+      code: item?.code ?? record.itemId,
+      name: item?.name ?? record.itemId,
+    },
+    variant: null,
+    supplier:
+      record.supplierId === null
+        ? null
+        : {
+            id: record.supplierId,
+            code: supplier?.code ?? record.supplierId,
+            name: supplier?.name ?? record.supplierId,
+          },
+    lot: { code: record.lotCode, quantity: { value: record.lotValue, unit: record.lotUnit } },
+    dueDate: record.dueDate,
+    isOverdue: false,
+    concessionAsked: false,
+    standard: null,
+    inspector: null,
+  });
+}
+
+export async function worklistRows(
+  tx: AppDatabase,
+  reader: QualityReader,
+  records: readonly RequestRecord[],
+): Promise<WorklistRow[]> {
+  const itemIds = [...new Set(records.map((record) => record.itemId))];
+  const supplierIds = [
+    ...new Set(
+      records.flatMap((record) => (record.supplierId === null ? [] : [record.supplierId])),
+    ),
+  ];
+  const items = await reader.ports.lookupItems(tx, itemIds);
+  const suppliers = await reader.ports.lookupSuppliers(tx, supplierIds);
+  return records.map((record) => worklistRowOf(record, { items, suppliers }));
+}
+
+export async function readWorklist(
+  reader: QualityReader,
+  rawQuery: unknown,
+): Promise<WorklistPage> {
+  const parsed = worklistQuerySchema.safeParse(rawQuery);
+  if (!parsed.success) {
+    throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
+      fields: fieldsFromIssues(parsed.error.issues),
+    });
+  }
+  const query = parsed.data;
+  const filter = {
+    branchId: reader.branchId,
+    ...(query.kind === undefined ? {} : { kind: query.kind }),
+    ...(query.search === undefined ? {} : { search: query.search }),
+    ...(query.dueTo === undefined ? {} : { dueTo: query.dueTo }),
+    byInspector: query.inspectorId !== undefined,
+  };
+  return inTenantScope(reader, async (tx) => {
+    const found = await selectRequests(tx, {
+      ...filter,
+      ...(query.state === undefined ? {} : { state: query.state }),
+      ...(query.pageToken === undefined ? {} : { afterId: query.pageToken }),
+      limit: query.pageSize + 1,
+    });
+    const page = found.slice(0, query.pageSize);
+    const counts = await countRequestsByState(tx, filter);
+    const last = page.at(-1);
+    return {
+      rows: await worklistRows(tx, reader, page),
+      nextPageToken: found.length > query.pageSize && last ? last.id : null,
+      countsByState: inspectionRequestStates.map((state) => ({
+        state,
+        count: counts.get(state) ?? 0,
+      })),
+    };
+  });
+}

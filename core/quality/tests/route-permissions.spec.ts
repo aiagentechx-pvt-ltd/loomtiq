@@ -1,0 +1,26 @@
+import 'reflect-metadata';
+import { permissionKey, REQUIRED_PERMISSION } from '@loomtiq/auth';
+import { QualityController } from '../api/quality.controller';
+import { permissions } from '../domain/permissions';
+
+function permissionOf(method: string): unknown {
+  return Reflect.getMetadata(REQUIRED_PERMISSION, Reflect.get(QualityController.prototype, method));
+}
+
+describe('quality routes check their own action', () => {
+  it.each([
+    ['worklist', 'quality.request.view'],
+    ['request', 'quality.request.view'],
+    ['decide', 'quality.disposition.save'],
+  ])('QA-T03 TC9 %s requires %s', (method, key) => {
+    expect(permissionOf(method)).toBe(key);
+    expect(permissions.map(permissionKey)).toContain(key);
+  });
+
+  it('QA-T03 TC9 every handler has a permission', () => {
+    const handlers = Object.getOwnPropertyNames(QualityController.prototype).filter(
+      (name) => name !== 'constructor' && name !== 'reader',
+    );
+    expect(handlers.sort()).toEqual(['decide', 'request', 'worklist']);
+  });
+});

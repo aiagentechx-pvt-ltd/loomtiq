@@ -22,5 +22,16 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 
 `createInspectionRequestCommand({ branchId, companyId, ports })` is a command factory: the host builds it per request with the principal's active branch. It needs `quality.request.save`, checks the item and the supplier through `QualityPorts`, refuses a variant, and numbers the request from the `inspection_request` series after validation. One goods receipt line makes one request. The host wires the ports in one file (quality imports no peer module).
 
+## Deciding a request
+
+`decideDispositionCommand({ branchId, companyId, businessDate, ports })` releases or rejects a request that is `ready` or `awaiting_decision`. Release moves the held stock to `available`; reject moves it to `blocked` with reason `rejected`. The stock change runs through `ports.changeStockStatus` as a nested command (id from `deriveCommandId`), so the decision and the stock move commit or fail together. A lot with no stock key is only recorded. Needs `quality.disposition.save`.
+
+The routes are `GET quality/worklist`, `GET quality/requests/:requestId` (`quality.request.view`) and `POST quality/requests/:requestId/disposition`. The branch is the signed-in user's active branch. The worklist has no due date, standard, inspector or concession in the slice, so those columns are fixed and an inspector filter matches nothing.
+
 ## Troubleshooting
 
+| Symptom                                                              | Likely cause                                                                                     |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| A decision fails with `insufficient_stock` or `disposition_required` | Inventory refused the status change; nothing was stored, so decide again once the stock is right |
+| A second request for one goods receipt line is refused               | One line makes one request (unique index on the source line); read the first one                 |
+| A tab count differs from the rows below it                           | Counts ignore the tab but follow search, kind and due-by. Clear those filters                    |

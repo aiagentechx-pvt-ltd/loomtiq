@@ -20,4 +20,15 @@ export const requestSave = {
   moduleLabel: 'Quality',
 } as const satisfies PermissionDefinition;
 
+export const dispositionSave = {
+  module: 'quality',
+  menu: 'disposition',
+  action: 'save',
+  label: 'Release or reject inspected lots',
+  group: 'transaction',
+  menuLabel: 'Dispositions',
+  moduleLabel: 'Quality',
+} as const satisfies PermissionDefinition;
+
 /** Registered from this module's index.ts. */
+export const permissions = [requestView, requestSave, dispositionSave];

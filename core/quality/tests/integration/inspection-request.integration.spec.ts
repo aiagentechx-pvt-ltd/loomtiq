@@ -8,6 +8,18 @@ import {
 } from '@loomtiq/testing';
 import { insertInspectionRequest } from '../../infra/request-repository';
 import { disposition, inspectionRequest } from '../../infra/schema';
+import {
+  branchOf,
+  create,
+  createSeries,
+  database,
+  home,
+  inactiveItemId,
+  inactiveSupplierId,
+  itemId,
+  requestBody,
+  stampFor,
+} from './request-fixtures';
 
 /** The tenant and the branch a row is written for. */
 interface Placement {

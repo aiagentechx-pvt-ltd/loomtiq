@@ -1,0 +1,176 @@
+import { PermissionCatalogue } from '@loomtiq/auth';
+import {
+  changeStatusCommandSchema,
+  movementResultSchema,
+  type ChangeStatusCommand,
+  type CreateInspectionRequestInput,
+  type MovementResult,
+} from '@loomtiq/contracts';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import { saveSeries } from '@loomtiq/numbering';
+import { asUser, useTestDatabase, type SeededTenant, type SeededUser } from '@loomtiq/testing';
+import type { VerifiedAuthContext } from '@loomtiq/tenancy';
+import { executeCommand, type CommandDefinition, type WriteCaller } from '@loomtiq/write';
+import {
+  createInspectionRequestCommand,
+  INSPECTION_REQUEST_NUMBER_TYPE,
+  permissions,
+  type NamedRecord,
+  type QualityPorts,
+} from '../../index';
+
+export const database = useTestDatabase();
+export const catalogue = new PermissionCatalogue();
+catalogue.register(permissions);
+/** The permission of inventory's status change, which a decision runs as a nested command. */
+export const STATUS_CHANGE_KEY = 'inventory.status-change.save';
+catalogue.register([
+  { module: 'inventory', menu: 'status-change', action: 'save', label: 'Change stock status' },
+]);
+export const GRANTED = new Set([
+  'quality.request.save',
+  'quality.disposition.save',
+  'quality.request.view',
+  STATUS_CHANGE_KEY,
+]);
+
+export const itemId = uuidv7();
+export const inactiveItemId = uuidv7();
+const supplierId = uuidv7();
+export const inactiveSupplierId = uuidv7();
+
+function record(id: string, active: boolean): NamedRecord {
+  return { id, code: id.slice(0, 8), name: 'Sample', active };
+}
+
+function lookupIn(records: readonly NamedRecord[]) {
+  const byId = new Map(records.map((found) => [found.id, found]));
+  return async (_tx: AppDatabase, ids: readonly string[]) =>
+    new Map(
+      ids.flatMap((id) => {
+        const found = byId.get(id);
+        return found ? [[id, found] as const] : [];
+      }),
+    );
+}
+
+export const ports: Pick<QualityPorts, 'lookupItems' | 'lookupSuppliers'> = {
+  lookupItems: lookupIn([record(itemId, true), record(inactiveItemId, false)]),
+  lookupSuppliers: lookupIn([record(supplierId, true), record(inactiveSupplierId, false)]),
+};
+
+export function home(): SeededTenant {
+  const tenant = database.fixture.tenants[0];
+  if (!tenant) {
+    throw new Error('the fixture needs a tenant');
+  }
+  return tenant;
+}
+
+export function branchOf(tenant: SeededTenant, index: 0 | 1) {
+  const branch = tenant.branches[index];
+  if (!branch) {
+    throw new Error(`the fixture needs branch ${index}`);
+  }
+  return branch;
+}
+
+export function stampFor(tenant: SeededTenant) {
+  return { tenantId: tenant.id, actorId: tenant.users.corporate.id, at: new Date(), version: 1 };
+}
+
+export async function callerOf(
+  user: SeededUser,
+  granted: ReadonlySet<string> = GRANTED,
+): Promise<WriteCaller> {
+  const auth: VerifiedAuthContext = {
+    tenantId: user.tenantId,
+    userId: user.id,
+    assignment: user.assignment,
+  };
+  return {
+    db: database.app,
+    catalogue,
+    resolver: database.resolver,
+    auth,
+    granted,
+    scope: await database.resolver.resolve(auth),
+    actor: { type: 'user', id: user.id, label: user.email },
+  };
+}
+
+export async function createSeries(user: SeededUser, companyId: string): Promise<void> {
+  await asUser(database, user, (tx) =>
+    saveSeries(tx, {
+      tenantId: user.tenantId,
+      actorId: user.id,
+      companyId,
+      documentType: INSPECTION_REQUEST_NUMBER_TYPE,
+      prefix: 'INSP',
+      template: 'INSP-{seq:5}',
+    }),
+  );
+}
+
+export function requestBody(overrides: Partial<CreateInspectionRequestInput> = {}) {
+  return {
+    commandId: uuidv7(),
+    kind: 'incoming',
+    source: 'goods_receipt',
+    sourceDocument: { module: 'purchasing', type: 'goods_receipt', id: 'GR-1', lineId: 'L-1' },
+    itemId,
+    variantId: null,
+    supplierId,
+    stockKeyId: 'stock-key-1',
+    lot: { lotCode: 'LOT-1', quantity: { value: '120.5', unit: 'MTR' }, units: [] },
+    dueDate: null,
+    previousRequestId: null,
+    ...overrides,
+  };
+}
+
+export async function create(user: SeededUser, body: unknown) {
+  const branch = branchOf(home(), 0);
+  const command = createInspectionRequestCommand({
+    branchId: branch.id,
+    companyId: branch.companyId,
+    ports,
+  });
+  return executeCommand(await callerOf(user), command, body);
+}
+
+/** Stands in for inventory's status change: records each command and can be told to refuse. */
+export function fakeStatusPort() {
+  const calls: ChangeStatusCommand[] = [];
+  const behaviour = { refuse: false };
+  const inner: CommandDefinition<ChangeStatusCommand, MovementResult> = {
+    module: 'inventory',
+    name: 'change_status',
+    permission: { kind: 'catalogue', key: STATUS_CHANGE_KEY },
+    schema: changeStatusCommandSchema,
+    commandId: (input) => input.commandId,
+    resultSchema: movementResultSchema,
+    handle: async (session) => {
+      calls.push(session.input);
+      if (behaviour.refuse) {
+        throw new Error('insufficient_stock');
+      }
+      const movementId = uuidv7();
+      return {
+        result: { commandId: session.input.commandId, movementId, lineIds: [uuidv7()] },
+        auditedRows: [
+          {
+            entity: 'fixture_movement',
+            entityId: movementId,
+            action: 'insert',
+            branchId: null,
+            fields: [{ field: 'reason_code', after: session.input.reasonCode }],
+          },
+        ],
+      };
+    },
+  };
+  const changeStockStatus: QualityPorts['changeStockStatus'] = (call) =>
+    call.executeNested(inner, call.command);
+  return { calls, behaviour, changeStockStatus };
+}
