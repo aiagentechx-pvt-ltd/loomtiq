@@ -1,0 +1,313 @@
+import {
+  confirmGoodsReceiptSchema,
+  discardGoodsReceiptDraftSchema,
+  purchasingCommandErrors,
+  purchasingMessages,
+  saveGoodsReceiptDraftSchema,
+  type ConfirmGoodsReceiptInput,
+  type DiscardGoodsReceiptDraftInput,
+  type ExpectedReceiptDetail,
+  type GoodsReceiptDetail,
+  type GoodsReceiptLine,
+  type GoodsReceiptResult,
+  type InboundBoardPage,
+  type InboundBoardQuery,
+  type PurchaseOrderDetail,
+  type SaveGoodsReceiptDraftInput,
+} from '@loomtiq/contracts';
+import type { WriteFailureBody } from '@loomtiq/write/envelope';
+import { MemoryPurchasingReadApi } from './memory-purchasing-read-api';
+import {
+  applyReceivedProgress,
+  approvalFailure,
+  confirmDiscrepancyError,
+  draftLineFromInput,
+  fail,
+  nextId,
+  personFor,
+  type OpenLine,
+  type Person,
+} from './memory-receiving-helpers';
+import type { PurchasingApi, PurchasingWriteResult } from './purchasing-read-api';
+import {
+  createPurchasingReceivingSample,
+  type PurchasingReceivingSample,
+} from './purchasing-receiving-sample';
+
+type ConfirmReceipt = { payloadKey: string; result: GoodsReceiptResult };
+
+interface ReceivingState {
+  expectedReceipts: Map<string, ExpectedReceiptDetail>;
+  purchaseOrders: Map<string, PurchaseOrderDetail>;
+  goodsReceipts: Map<string, GoodsReceiptDetail>;
+  confirms: Map<string, ConfirmReceipt>;
+  seq: { goods: number; line: number; discrepancy: number; movement: number };
+}
+
+export interface MemoryPurchasingApiOptions {
+  currentUserId: string;
+  canApprove?: boolean;
+  sample?: PurchasingReceivingSample;
+}
+
+/**
+ * In-memory purchasing API for receiving: tolerance, progress, D31 approval,
+ * idempotent confirm, and the Q7 save and discrepancy rules.
+ */
+export class MemoryPurchasingApi implements PurchasingApi {
+  private readonly board = new MemoryPurchasingReadApi();
+  private readonly state: ReceivingState;
+  private readonly actor: Person;
+  private readonly canApprove: boolean;
+
+  constructor(options: MemoryPurchasingApiOptions, state?: ReceivingState) {
+    const sample = options.sample ?? createPurchasingReceivingSample();
+    this.state = state ?? {
+      expectedReceipts: new Map([
+        [sample.expectedReceipt.id, structuredClone(sample.expectedReceipt)],
+      ]),
+      purchaseOrders: new Map([[sample.purchaseOrder.id, structuredClone(sample.purchaseOrder)]]),
+      goodsReceipts: new Map(),
+      confirms: new Map(),
+      seq: { goods: 1, line: 1, discrepancy: 1, movement: 1 },
+    };
+    this.canApprove = options.canApprove ?? false;
+    this.actor = personFor(options.currentUserId);
+  }
+
+  withActor(currentUserId: string, canApprove = false): MemoryPurchasingApi {
+    return new MemoryPurchasingApi({ currentUserId, canApprove }, this.state);
+  }
+
+  inboundBoard(query: InboundBoardQuery): Promise<InboundBoardPage> {
+    return this.board.inboundBoard(query);
+  }
+
+  expectedReceipt(id: string): Promise<ExpectedReceiptDetail | null> {
+    const row = this.state.expectedReceipts.get(id);
+    return Promise.resolve(row ? structuredClone(row) : null);
+  }
+
+  purchaseOrder(id: string): Promise<PurchaseOrderDetail | null> {
+    const row = this.state.purchaseOrders.get(id);
+    return Promise.resolve(row ? structuredClone(row) : null);
+  }
+
+  goodsReceipt(id: string): Promise<GoodsReceiptDetail | null> {
+    const row = this.state.goodsReceipts.get(id);
+    return Promise.resolve(row ? structuredClone(row) : null);
+  }
+
+  async saveGoodsReceiptDraft(command: SaveGoodsReceiptDraftInput): Promise<PurchasingWriteResult> {
+    const parsed = saveGoodsReceiptDraftSchema.safeParse(command);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      return fail(
+        { code: 'WRITE-001', message: issue?.message ?? purchasingMessages.reasonRequired },
+        issue?.path.join('.'),
+      );
+    }
+    const input = parsed.data;
+    const guard = this.saveGuard(input);
+    if (guard) return guard;
+    const built = this.buildDraft(input);
+    if (!built.ok) return built;
+    this.state.goodsReceipts.set(built.receipt.id, built.receipt);
+    return {
+      ok: true,
+      receipt: {
+        commandId: input.commandId,
+        goodsReceiptId: built.receipt.id,
+        version: built.receipt.version,
+        status: built.receipt.status,
+        movementId: null,
+      },
+    };
+  }
+
+  async confirmGoodsReceipt(command: ConfirmGoodsReceiptInput): Promise<PurchasingWriteResult> {
+    const parsed = confirmGoodsReceiptSchema.safeParse(command);
+    if (!parsed.success) {
+      return fail({ code: 'WRITE-001', message: parsed.error.issues[0]?.message ?? 'Invalid.' });
+    }
+    const input = parsed.data;
+    const key = `${input.commandId}:${input.goodsReceiptId}:${input.expectedVersion}:${input.businessDate}`;
+    const replay = this.state.confirms.get(input.commandId);
+    if (replay) {
+      return replay.payloadKey === key
+        ? { ok: true, receipt: replay.result }
+        : fail(purchasingCommandErrors.idempotencyConflict);
+    }
+    const receipt = this.state.goodsReceipts.get(input.goodsReceiptId);
+    const ready = this.confirmReady(receipt, input.expectedVersion);
+    if (ready) return ready;
+    if (!receipt) return fail({ code: 'WRITE-002', message: 'The record was not found.' });
+    for (const line of receipt.lines) {
+      const found = this.findOpenLine(line.purchaseOrderLineId);
+      if (!found) return fail(purchasingCommandErrors.purchaseOrderLineClosed);
+      applyReceivedProgress(found, line.acceptedQuantity);
+    }
+    return this.storeConfirmed(receipt, input.commandId, key);
+  }
+
+  async discardGoodsReceiptDraft(
+    command: DiscardGoodsReceiptDraftInput,
+  ): Promise<PurchasingWriteResult> {
+    const parsed = discardGoodsReceiptDraftSchema.safeParse(command);
+    if (!parsed.success) {
+      return fail({ code: 'WRITE-001', message: parsed.error.issues[0]?.message ?? 'Invalid.' });
+    }
+    const input = parsed.data;
+    const receipt = this.state.goodsReceipts.get(input.goodsReceiptId);
+    if (!receipt) return fail({ code: 'WRITE-002', message: 'The record was not found.' });
+    if (receipt.version !== input.expectedVersion || receipt.status !== 'draft') {
+      return fail({ code: 'WRITE-001', message: 'Only a draft goods receipt can be discarded.' });
+    }
+    const discarded = { ...receipt, version: receipt.version + 1, status: 'discarded' as const };
+    this.state.goodsReceipts.set(discarded.id, discarded);
+    return {
+      ok: true,
+      receipt: {
+        commandId: input.commandId,
+        goodsReceiptId: discarded.id,
+        version: discarded.version,
+        status: discarded.status,
+        movementId: null,
+      },
+    };
+  }
+
+  private buildDraft(
+    input: SaveGoodsReceiptDraftInput,
+  ): { ok: false; failure: WriteFailureBody } | { ok: true; receipt: GoodsReceiptDetail } {
+    const expected =
+      input.expectedReceiptId === null
+        ? undefined
+        : this.state.expectedReceipts.get(input.expectedReceiptId);
+    const existing = input.goodsReceiptId
+      ? this.state.goodsReceipts.get(input.goodsReceiptId)
+      : undefined;
+    const lines: GoodsReceiptLine[] = [];
+    for (const [index, lineInput] of input.lines.entries()) {
+      const found = this.findOpenLine(lineInput.purchaseOrderLineId);
+      if (!found) return fail(purchasingCommandErrors.purchaseOrderLineClosed, `lines.${index}`);
+      lines.push(
+        draftLineFromInput({
+          lineInput,
+          index,
+          found,
+          expected,
+          nextDiscrepancy: () => this.state.seq.discrepancy++,
+          nextLine: () => this.state.seq.line++,
+        }),
+      );
+    }
+    return {
+      ok: true,
+      receipt: {
+        id: existing?.id ?? nextId(20, this.state.seq.goods++),
+        number: null,
+        version: (existing?.version ?? 0) + 1,
+        status: 'draft',
+        businessDate: input.businessDate,
+        supplier: expected?.supplier ?? this.supplierOf(input.supplierId),
+        expectedReceiptId: input.expectedReceiptId,
+        deliveryNoteRef: input.deliveryNoteRef,
+        vehicleRef: input.vehicleRef,
+        startedAt: existing?.startedAt ?? '2026-12-01T08:00:00.000Z',
+        confirmedAt: null,
+        createdBy: existing?.createdBy ?? this.actor,
+        lastSavedBy: this.actor,
+        needsApproval: lines.some((line) => line.needsApproval),
+        movementId: null,
+        lines,
+      },
+    };
+  }
+
+  private storeConfirmed(
+    receipt: GoodsReceiptDetail,
+    commandId: string,
+    key: string,
+  ): PurchasingWriteResult {
+    const movementId = nextId(60, this.state.seq.movement++);
+    const confirmed: GoodsReceiptDetail = {
+      ...receipt,
+      number: `GRN-${String(this.state.seq.goods).padStart(4, '0')}`,
+      version: receipt.version + 1,
+      status: 'confirmed',
+      confirmedAt: '2026-12-01T09:00:00.000Z',
+      movementId,
+      needsApproval: false,
+    };
+    this.state.goodsReceipts.set(confirmed.id, confirmed);
+    const result: GoodsReceiptResult = {
+      commandId,
+      goodsReceiptId: confirmed.id,
+      version: confirmed.version,
+      status: confirmed.status,
+      movementId,
+    };
+    this.state.confirms.set(commandId, { payloadKey: key, result });
+    return { ok: true, receipt: result };
+  }
+
+  private saveGuard(input: SaveGoodsReceiptDraftInput): PurchasingWriteResult | null {
+    const expected =
+      input.expectedReceiptId === null
+        ? undefined
+        : this.state.expectedReceipts.get(input.expectedReceiptId);
+    if (input.expectedReceiptId !== null && !expected) {
+      return fail({ code: 'WRITE-002', message: 'The record was not found.' });
+    }
+    if (expected?.status === 'voided') return fail(purchasingCommandErrors.expectedReceiptVoided);
+    const existing = input.goodsReceiptId
+      ? this.state.goodsReceipts.get(input.goodsReceiptId)
+      : undefined;
+    if (input.goodsReceiptId && !existing) {
+      return fail({ code: 'WRITE-002', message: 'The record was not found.' });
+    }
+    if (existing && existing.version !== input.expectedVersion) {
+      return fail({ code: 'WRITE-003', message: 'The record changed. Reload and try again.' });
+    }
+    if (existing && existing.status !== 'draft') {
+      return fail({ code: 'WRITE-001', message: 'Only a draft goods receipt can be saved.' });
+    }
+    return null;
+  }
+
+  private confirmReady(
+    receipt: GoodsReceiptDetail | undefined,
+    expectedVersion: number,
+  ): PurchasingWriteResult | null {
+    if (!receipt) return fail({ code: 'WRITE-002', message: 'The record was not found.' });
+    if (receipt.version !== expectedVersion) {
+      return fail({ code: 'WRITE-003', message: 'The record changed. Reload and try again.' });
+    }
+    if (receipt.status !== 'draft') {
+      return fail({ code: 'WRITE-001', message: 'Only a draft goods receipt can be confirmed.' });
+    }
+    const discrepancyError = confirmDiscrepancyError(receipt);
+    if (discrepancyError) return fail(discrepancyError);
+    return approvalFailure(receipt, this.actor.id, this.canApprove);
+  }
+
+  private findOpenLine(purchaseOrderLineId: string): OpenLine | null {
+    for (const order of this.state.purchaseOrders.values()) {
+      if (order.status !== 'confirmed') continue;
+      const line = order.lines.find((row) => row.lineId === purchaseOrderLineId);
+      if (line?.status === 'open') return { order, line };
+    }
+    return null;
+  }
+
+  private supplierOf(supplierId: string): ExpectedReceiptDetail['supplier'] {
+    for (const expected of this.state.expectedReceipts.values()) {
+      if (expected.supplier.id === supplierId) return expected.supplier;
+    }
+    for (const order of this.state.purchaseOrders.values()) {
+      if (order.supplier.id === supplierId) return order.supplier;
+    }
+    return { id: supplierId, code: 'SUP', name: 'Supplier' };
+  }
+}

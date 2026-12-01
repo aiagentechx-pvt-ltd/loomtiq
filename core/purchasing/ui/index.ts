@@ -1,2 +1,17 @@
 export { InboundBoard, type InboundBoardProps } from './inbound-board';
+export type {
+  PurchasingApi,
+  PurchasingReadApi,
+  PurchasingReceivingApi,
+  PurchasingWriteResult,
+} from './purchasing-read-api';
 export { MemoryPurchasingReadApi } from './memory-purchasing-read-api';
+export { MemoryPurchasingApi } from './memory-purchasing-api';
+export {
+  createPurchasingReceivingSample,
+  purchasingReceivingSample,
+  receivingSampleIds,
+  receivingSampleLocations,
+  receivingSamplePeople,
+  receivingSampleReasons,
+} from './purchasing-receiving-sample';

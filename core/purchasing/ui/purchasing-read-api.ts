@@ -1,5 +1,34 @@
+import type {
+  ConfirmGoodsReceiptInput,
+  DiscardGoodsReceiptDraftInput,
+  ExpectedReceiptDetail,
+  GoodsReceiptDetail,
+  GoodsReceiptResult,
+  InboundBoardPage,
+  InboundBoardQuery,
+  PurchaseOrderDetail,
+  SaveGoodsReceiptDraftInput,
+} from '@loomtiq/contracts';
+import type { WriteFailureBody } from '@loomtiq/write/envelope';
 
 /** The inbound board talks to this port. The HTTP client and the sample store both fit. */
 export interface PurchasingReadApi {
   inboundBoard(query: InboundBoardQuery): Promise<InboundBoardPage>;
 }
+
+export type PurchasingWriteResult =
+  | { ok: true; receipt: GoodsReceiptResult }
+  | { ok: false; failure: WriteFailureBody };
+
+/** Receiving loads documents and posts goods-receipt commands through this port. */
+export interface PurchasingReceivingApi {
+  expectedReceipt(id: string): Promise<ExpectedReceiptDetail | null>;
+  purchaseOrder(id: string): Promise<PurchaseOrderDetail | null>;
+  goodsReceipt(id: string): Promise<GoodsReceiptDetail | null>;
+  saveGoodsReceiptDraft(command: SaveGoodsReceiptDraftInput): Promise<PurchasingWriteResult>;
+  confirmGoodsReceipt(command: ConfirmGoodsReceiptInput): Promise<PurchasingWriteResult>;
+  discardGoodsReceiptDraft(command: DiscardGoodsReceiptDraftInput): Promise<PurchasingWriteResult>;
+}
+
+/** Board reads plus receiving reads and commands. */
+export type PurchasingApi = PurchasingReadApi & PurchasingReceivingApi;

@@ -1,0 +1,189 @@
+import { compareDecimal, parseDecimal, subtractDecimal, toFixedString } from '@loomtiq/decimal';
+import {
+  purchasingCommandErrors,
+  unpostedDiscrepancyKinds,
+  type ExpectedReceiptDetail,
+  type GoodsReceiptDetail,
+  type GoodsReceiptLine,
+  type PurchaseOrderDetail,
+  type Quantity,
+  type SaveGoodsReceiptDraftInput,
+} from '@loomtiq/contracts';
+import type { WriteFailureBody } from '@loomtiq/write/envelope';
+import {
+  receivingSampleLocations,
+  receivingSamplePeople,
+} from './purchasing-receiving-sample';
+import type { PurchasingWriteResult } from './purchasing-read-api';
+import {
+  SAMPLE_OVER_PERCENT,
+  SAMPLE_UNDER_PERCENT,
+  toleranceResult,
+} from './receiving-tolerance';
+
+export type Person = { id: string; name: string };
+export type OpenLine = { order: PurchaseOrderDetail; line: PurchaseOrderDetail['lines'][number] };
+
+export function nextId(prefix: number, sequence: number): string {
+  return `0199b2a0-7c31-7abc-8def-${String(prefix).padStart(2, '0')}${String(sequence).padStart(10, '0')}`;
+}
+
+export function fail(
+  error: { code: string; message: string },
+  field?: string,
+): { ok: false; failure: WriteFailureBody } {
+  return {
+    ok: false,
+    failure: {
+      code: error.code,
+      message: error.message,
+      ...(field ? { fields: [{ field, message: error.message }] } : {}),
+    } satisfies WriteFailureBody,
+  };
+}
+
+function acceptedFrom(
+  counted: Quantity,
+  discrepancies: readonly { kind: string; quantity: Quantity }[],
+): Quantity {
+  let accepted = counted.value;
+  for (const discrepancy of discrepancies) {
+    if (unpostedDiscrepancyKinds.some((kind) => kind === discrepancy.kind)) {
+      accepted = subtractDecimal(accepted, discrepancy.quantity.value);
+    }
+  }
+  return {
+    value: compareDecimal(accepted, '0') < 0 ? '0' : accepted,
+    unit: counted.unit,
+  };
+}
+
+export function personFor(userId: string): Person {
+  if (userId === receivingSamplePeople.approver.id) return receivingSamplePeople.approver;
+  if (userId === receivingSamplePeople.counter.id) return receivingSamplePeople.counter;
+  return { id: userId, name: 'Receiver' };
+}
+
+function locationCode(locationId: string): string {
+  return receivingSampleLocations.find((row) => row.id === locationId)?.code ?? 'DOCK';
+}
+
+export function draftLineFromInput(args: {
+  lineInput: SaveGoodsReceiptDraftInput['lines'][number];
+  index: number;
+  found: OpenLine;
+  expected: ExpectedReceiptDetail | undefined;
+  nextDiscrepancy: () => number;
+  nextLine: () => number;
+}): GoodsReceiptLine {
+  const { lineInput, index, found, expected } = args;
+  const openQuantity = found.line.openQuantity;
+  const result = toleranceResult(openQuantity, lineInput.countedQuantity.value);
+  const discrepancies = lineInput.discrepancies.map((discrepancy) => ({
+    discrepancyId: nextId(40, args.nextDiscrepancy()),
+    ...discrepancy,
+  }));
+  const expectedQuantity =
+    expected?.lines.find((row) => row.purchaseOrderLineId === lineInput.purchaseOrderLineId)
+      ?.quantity ?? openQuantity;
+  return {
+    lineId: lineInput.lineId ?? nextId(30, args.nextLine()),
+    lineNumber: index + 1,
+    purchaseOrder: { id: found.order.id, number: found.order.number },
+    purchaseOrderLineId: lineInput.purchaseOrderLineId,
+    item: found.line.item,
+    variant: found.line.variant,
+    expectedQuantity,
+    countedQuantity: lineInput.countedQuantity,
+    acceptedQuantity: acceptedFrom(lineInput.countedQuantity, discrepancies),
+    toLocation: { id: lineInput.toLocationId, code: locationCode(lineInput.toLocationId) },
+    lot: lineInput.lot,
+    units: lineInput.units.map((unit, unitIndex) => ({
+      unitId: nextId(50, unitIndex + 1),
+      ...unit,
+    })),
+    discrepancies,
+    toleranceCheck: {
+      openQuantity,
+      overPercent: SAMPLE_OVER_PERCENT,
+      underPercent: SAMPLE_UNDER_PERCENT,
+      approvalBeyond: true,
+      result,
+    },
+    needsApproval: result !== 'within',
+  };
+}
+
+function scaleOf(value: string): number {
+  const dot = value.indexOf('.');
+  return dot < 0 ? 0 : value.length - dot - 1;
+}
+
+export function applyReceivedProgress(found: OpenLine, accepted: Quantity): void {
+  const places = Math.max(
+    scaleOf(found.line.receivedQuantity.value),
+    scaleOf(accepted.value),
+    scaleOf(found.line.orderedQuantity.value),
+  );
+  const receivedValue = toFixedString(
+    parseDecimal(found.line.receivedQuantity.value).plus(parseDecimal(accepted.value)),
+    places,
+  );
+  const openRaw = parseDecimal(found.line.orderedQuantity.value).minus(
+    parseDecimal(receivedValue),
+  );
+  const openValue =
+    openRaw.isNegative()
+      ? toFixedString(parseDecimal('0'), places)
+      : toFixedString(openRaw, places);
+  found.line.receivedQuantity = {
+    value: receivedValue,
+    unit: found.line.receivedQuantity.unit,
+  };
+  found.line.openQuantity = {
+    value: openValue,
+    unit: found.line.openQuantity.unit,
+  };
+  found.order.receiptProgress = progressOf(found.order);
+}
+
+export function approvalFailure(
+  receipt: GoodsReceiptDetail,
+  actorId: string,
+  canApprove: boolean,
+): PurchasingWriteResult | null {
+  if (!receipt.needsApproval) return null;
+  if (receipt.lastSavedBy.id === actorId) return fail(purchasingCommandErrors.samePersonApproval);
+  if (!canApprove) return fail(purchasingCommandErrors.approvalRequired);
+  return null;
+}
+
+export function confirmDiscrepancyError(receipt: GoodsReceiptDetail) {
+  for (const line of receipt.lines) {
+    if (compareDecimal(line.countedQuantity.value, line.expectedQuantity.value) === 0) continue;
+    if (line.discrepancies.length === 0) {
+      return {
+        code: 'WRITE-001',
+        message: 'Record a discrepancy before confirming a difference.',
+      };
+    }
+    if (
+      line.toleranceCheck.result === 'under' &&
+      !line.discrepancies.some((row) => row.kind === 'short')
+    ) {
+      return { code: 'WRITE-001', message: 'A short count needs a short discrepancy.' };
+    }
+  }
+  return null;
+}
+
+function progressOf(order: PurchaseOrderDetail): PurchaseOrderDetail['receiptProgress'] {
+  const open = order.lines.filter((line) => line.status === 'open');
+  if (open.every((line) => compareDecimal(line.receivedQuantity.value, '0') === 0)) {
+    return 'not_received';
+  }
+  if (open.every((line) => compareDecimal(line.openQuantity.value, '0') === 0)) {
+    return 'fully_received';
+  }
+  return 'partly_received';
+}
