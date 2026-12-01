@@ -25,6 +25,7 @@ describe('grantedKeysOf and bootstrapOwnersOf', () => {
     const userId = uuidv7();
     const roleId = uuidv7();
     const keys = ['master-data.item.save', 'inventory.location.save'] as const;
+    await insertOwnerRole({ tenantId: home.id, userId, roleId, keys });
 
     const granted = await readAs(home.users.corporate, (tx) => grantedKeysOf(tx, userId));
     expect([...granted].sort()).toEqual([...keys].sort());
@@ -37,6 +38,17 @@ describe('grantedKeysOf and bootstrapOwnersOf', () => {
   });
 });
 
+async function insertOwnerRole({
+  tenantId,
+  userId,
+  roleId,
+  keys,
+}: {
+  readonly tenantId: string;
+  readonly userId: string;
+  readonly roleId: string;
+  readonly keys: readonly string[];
+}): Promise<void> {
   await adminSql(
     `insert into access.app_user (id, tenant_id, employee_code, employee_code_key, display_name,
        created_by, updated_by)

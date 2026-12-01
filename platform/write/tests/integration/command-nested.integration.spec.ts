@@ -285,9 +285,15 @@ describe('INV-T03d nested commands', () => {
     const commandId = uuidv7();
     const caller = await callerOf(user);
     const racing = writeErrorAfterPeerReceipt(user, commandId);
+    // Either call may commit first; exactly one wins and the other conflicts.
+    const settled = await Promise.allSettled([
       executeCommand(caller, racing, body(commandId, '10')),
       executeCommand(caller, racing, body(commandId, '11')),
     ]);
+    expect(settled.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    const conflicted = settled.filter((result) => result.status === 'rejected');
+    expect(conflicted).toHaveLength(1);
+    expect(conflicted[0]?.reason).toMatchObject({ code: WriteErrorCode.idempotencyConflict });
 
     const knownId = uuidv7();
     await executeCommand(await callerOf(user), fixtureCommand(), body(knownId));
