@@ -1,0 +1,115 @@
+import { and, eq, inArray } from 'drizzle-orm';
+import type { AppDatabase } from '@loomtiq/db';
+import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
+import { purchaseOrder, purchaseOrderLine } from './schema';
+
+export interface PurchaseOrderRecord {
+  id: string;
+  branchId: string;
+  supplierId: string;
+  number: string | null;
+  revision: number;
+  status: string;
+  version: number;
+  updatedAt: Date;
+  updatedBy: string;
+}
+
+/** A line with the order facts that decide whether it can be received against. */
+export interface OrderLineRecord {
+  id: string;
+  unit: string;
+  status: string;
+  orderStatus: string;
+  supplierId: string;
+}
+
+export interface NewPurchaseOrder {
+  id: string;
+  branchId: string;
+  supplierId: string;
+  orderDate: string;
+  currency: string | null;
+  note: string | null;
+  sourceSystemKey: string;
+  sourceExternalId: string | null;
+}
+
+export interface NewPurchaseOrderLine {
+  id: string;
+  lineNumber: number;
+  itemId: string;
+  orderedValue: string;
+  orderedUnit: string;
+  expectedDate: string | null;
+  unitPriceAmount: string | null;
+  unitPriceCurrency: string | null;
+  note: string | null;
+}
+
+export async function insertPurchaseOrder(
+  tx: AppDatabase,
+  input: { order: NewPurchaseOrder; lines: readonly NewPurchaseOrderLine[]; stamp: WriteStamp },
+): Promise<void> {
+  const stamp = stampInsert({ ...input.stamp, version: 1 });
+  await tx.insert(purchaseOrder).values({
+    ...stamp,
+    ...input.order,
+    status: 'draft',
+  });
+  await tx.insert(purchaseOrderLine).values(
+    input.lines.map((line) => ({
+      ...stamp,
+      ...line,
+      branchId: input.order.branchId,
+      purchaseOrderId: input.order.id,
+      status: 'open',
+    })),
+  );
+}
+
+export async function findPurchaseOrder(
+  tx: AppDatabase,
+  id: string,
+): Promise<PurchaseOrderRecord | null> {
+  const rows = await tx.select().from(purchaseOrder).where(eq(purchaseOrder.id, id)).limit(1);
+  return rows[0] ?? null;
+}
+
+/** One query for the lines and the facts of their orders. Unknown ids are left out. */
+export async function findOrderLines(
+  tx: AppDatabase,
+  ids: readonly string[],
+): Promise<OrderLineRecord[]> {
+  const rows = await tx
+    .select({
+      id: purchaseOrderLine.id,
+      unit: purchaseOrderLine.orderedUnit,
+      status: purchaseOrderLine.status,
+      orderStatus: purchaseOrder.status,
+      supplierId: purchaseOrder.supplierId,
+    })
+    .from(purchaseOrderLine)
+    .innerJoin(purchaseOrder, eq(purchaseOrder.id, purchaseOrderLine.purchaseOrderId))
+    .where(inArray(purchaseOrderLine.id, [...ids]));
+  return rows;
+}
+
+/** Sets the number and confirms the order, only if the stored version is still the one read. */
+export async function confirmPurchaseOrderRow(
+  tx: AppDatabase,
+  input: { current: { id: string; version: number }; number: string; stamp: WriteStamp },
+): Promise<'conflict' | 'ok'> {
+  const updated = await tx
+    .update(purchaseOrder)
+    .set({
+      number: input.number,
+      status: 'confirmed',
+      ...stampUpdate({ ...input.stamp, version: input.current.version + 1 }),
+    })
+    .where(
+      and(eq(purchaseOrder.id, input.current.id), eq(purchaseOrder.version, input.current.version)),
+    )
+    .returning({ id: purchaseOrder.id });
+  return updated.length === 0 ? 'conflict' : 'ok';
+}

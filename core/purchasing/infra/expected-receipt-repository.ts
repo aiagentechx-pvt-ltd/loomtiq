@@ -1,0 +1,85 @@
+import { and, eq } from 'drizzle-orm';
+import type { AppDatabase } from '@loomtiq/db';
+import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
+import { expectedReceipt, expectedReceiptLine } from './schema';
+
+export interface ExpectedReceiptRecord {
+  id: string;
+  status: string;
+  version: number;
+  updatedAt: Date;
+  updatedBy: string;
+}
+
+export interface NewExpectedReceipt {
+  id: string;
+  branchId: string;
+  supplierId: string;
+  expectedArrivalDate: string;
+  supplierDocumentRef: string | null;
+  vehicleRef: string | null;
+  replaces: string | null;
+}
+
+export interface NewExpectedReceiptLine {
+  id: string;
+  purchaseOrderLineId: string;
+  quantityValue: string;
+  quantityUnit: string;
+  supplierLotCode: string | null;
+}
+
+export async function insertExpectedReceipt(
+  tx: AppDatabase,
+  input: {
+    receipt: NewExpectedReceipt;
+    lines: readonly NewExpectedReceiptLine[];
+    stamp: WriteStamp;
+  },
+): Promise<void> {
+  const stamp = stampInsert({ ...input.stamp, version: 1 });
+  await tx.insert(expectedReceipt).values({
+    ...stamp,
+    ...input.receipt,
+    status: 'draft',
+    submittedBy: 'buyer',
+  });
+  await tx.insert(expectedReceiptLine).values(
+    input.lines.map((line) => ({
+      ...stamp,
+      ...line,
+      branchId: input.receipt.branchId,
+      expectedReceiptId: input.receipt.id,
+    })),
+  );
+}
+
+export async function findExpectedReceipt(
+  tx: AppDatabase,
+  id: string,
+): Promise<ExpectedReceiptRecord | null> {
+  const rows = await tx.select().from(expectedReceipt).where(eq(expectedReceipt.id, id)).limit(1);
+  return rows[0] ?? null;
+}
+
+/** Sets the number and submits the receipt, only if the stored version is still the one read. */
+export async function submitExpectedReceiptRow(
+  tx: AppDatabase,
+  input: { current: { id: string; version: number }; number: string; stamp: WriteStamp },
+): Promise<'conflict' | 'ok'> {
+  const updated = await tx
+    .update(expectedReceipt)
+    .set({
+      number: input.number,
+      status: 'submitted',
+      ...stampUpdate({ ...input.stamp, version: input.current.version + 1 }),
+    })
+    .where(
+      and(
+        eq(expectedReceipt.id, input.current.id),
+        eq(expectedReceipt.version, input.current.version),
+      ),
+    )
+    .returning({ id: expectedReceipt.id });
+  return updated.length === 0 ? 'conflict' : 'ok';
+}

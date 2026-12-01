@@ -19,5 +19,9 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Discrepancy:** a counted difference with a reason and a disposition (accept, return, claim, inspect). Damaged and wrong-item lines cannot be accepted.
 - **Tolerance / needs approval:** a count beyond the over or under percent needs a second person with the approve permission (D31).
 
+## Commands
+
+A purchase order is saved (draft, no number), then confirmed (number, version 2). An expected receipt is saved against lines of a confirmed order of the same supplier, then submitted (number). The number series (`purchase_order`, `expected_receipt`) must exist; a missing one shows as `series_not_found`.
+
 ## Troubleshooting
 
