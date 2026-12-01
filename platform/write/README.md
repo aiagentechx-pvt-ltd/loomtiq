@@ -6,6 +6,7 @@ One command pipeline for every table write.
 
 `executeCommand` is for multi-line commands that carry a `commandId` (ADR-0008). It runs permission, validation, then looks up `write.command_receipt`. The same id and payload hash return the stored result with no handler run and no new audit. A different hash or command type fails with `idempotency_conflict` (409). A new id runs the handler, audits its rows, inserts the receipt, and commits. A failure before the receipt leaves nothing, so a corrected retry runs normally. Two callers with the same new id race on the primary key; the loser re-reads the receipt and returns the winner's result.
 
+`session.executeNested` runs another command inside the same open transaction and change set (when purchasing and inventory must commit or fail together). Each command keeps its own receipt and permission check. Use it only for that shared-transaction case; do not open a second transaction. Give the nested command `deriveCommandId(outerCommandId, purpose)` as its id, so a retry replays it.
 
 Where-used providers are read-only and run in that same transaction, after the version check and before the write. They take no extra locks. A block rolls the transaction back. A warning commits with the write. The version predicate stays in each repository `UPDATE`. The using side must reject a link to an inactive record in its own write.
 
@@ -20,6 +21,7 @@ The envelope schemas are also exported from `@loomtiq/write/envelope` so a web a
 | Replay | Same `commandId` and hash: return the stored result |
 | Idempotency conflict | Same `commandId`, different hash or command type |
 | Nested command | A command run through `executeNested` inside another command's transaction |
+| Derived command id | `deriveCommandId(outerCommandId, purpose)`: a UUIDv7-shaped id that is the same on every retry, for a nested command |
 
 ## Troubleshooting
 

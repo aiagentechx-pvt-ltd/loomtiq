@@ -43,6 +43,7 @@ export {
   type CommandDefinition,
   type CommandSession,
 } from './command';
+export { deriveCommandId } from './derive-command-id';
 export { payloadHash } from './payload-hash';
 export {
   WHERE_USED_DEFAULT_SAMPLE,
