@@ -5,3 +5,15 @@ Postgres schema `reference`: the global master (named lists of values such as th
 Migrations `0000_note` and `0001_drop_note` create and then remove a sample table that exercised the write pipeline. `0002_reference_masters` adds the six tables. Add new migrations after them; never edit them.
 
 Integration tests run against a private cluster: `pnpm exec nx run core-reference:integration-test`.
+
+## Glossary
+
+| Term | Meaning |
+| --- | --- |
+| Unit lookup | `isActiveUnit` and `readUnitCodes`: reads the host gives to master data and inventory, inside the caller's transaction |
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| A unit is missing from `readUnitCodes` | The unit belongs to another tenant (row-level security hides it), or the id is wrong |

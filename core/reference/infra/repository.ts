@@ -491,6 +491,17 @@ export async function findUnit(tx: AppDatabase, id: string): Promise<UnitRecord 
   return rows[0] ? unitRecord(rows[0]) : null;
 }
 
+export async function findUnitCodes(
+  tx: AppDatabase,
+  unitIds: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  const rows = await tx
+    .select({ id: unitOfMeasure.id, code: unitOfMeasure.code })
+    .from(unitOfMeasure)
+    .where(inArray(unitOfMeasure.id, [...unitIds]));
+  return new Map(rows.map((row) => [row.id, row.code]));
+}
+
 export async function findUnitByCode(tx: AppDatabase, code: string): Promise<UnitRecord | null> {
   const rows = await tx
     .select()
