@@ -1201,6 +1201,17 @@ describe('giving access from the employee record', () => {
       const menu = await call('GET', '/auth/menu', bearer);
       const modules = new Set((menu.body.menus as { module: string }[]).map((item) => item.module));
       expect(modules).toEqual(
+        new Set([
+          'access',
+          'audit',
+          'finance-core',
+          'inventory',
+          'workforce',
+          'master-data',
+          'purchasing',
+          'quality',
+          'support',
+        ]),
       );
       expect((await call('GET', '/v1/workforce/employees', bearer)).status).toBe(200);
     });
@@ -1208,11 +1219,13 @@ describe('giving access from the employee record', () => {
     it('hides a module outside the plan from the menu and refuses it at the guard', async () => {
       const bearer = await makeAdmin();
       // Core is missing: workforce and master-data go, administration stays so the plan can be fixed.
+      // Operations modules stay: the plan still includes food-ops.
       await plan({}, { features: ['food-ops'] });
 
       const menu = await call('GET', '/auth/menu', bearer);
       expect(menu.status).toBe(200);
       const modules = new Set((menu.body.menus as { module: string }[]).map((item) => item.module));
+      expect(modules).toEqual(new Set(['access', 'inventory', 'purchasing', 'quality']));
 
       const refused = await call('GET', '/v1/workforce/employees', bearer);
       expect(refused.status).toBe(403);

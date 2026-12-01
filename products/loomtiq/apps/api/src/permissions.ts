@@ -1,7 +1,10 @@
 import { permissions as accessPermissions } from '@loomtiq/access';
 import { permissions as financeCorePermissions } from '@loomtiq/finance-core';
+import { permissions as inventoryPermissions } from '@loomtiq/inventory';
 import { permissions as workforcePermissions } from '@loomtiq/workforce';
 import { permissions as masterDataPermissions } from '@loomtiq/master-data';
+import { permissions as purchasingPermissions } from '@loomtiq/purchasing';
+import { permissions as qualityPermissions } from '@loomtiq/quality';
 import { permissions as referencePermissions } from '@loomtiq/reference';
 import { permissions as supportPermissions } from '@loomtiq/support';
 import { settingsPermissions } from './settings/permissions';
@@ -15,4 +18,7 @@ export const registeredPermissions = [
   ...referencePermissions,
   ...financeCorePermissions,
   ...settingsPermissions,
+  ...inventoryPermissions,
+  ...purchasingPermissions,
+  ...qualityPermissions,
 ];

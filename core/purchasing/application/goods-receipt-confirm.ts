@@ -185,6 +185,7 @@ async function postStock(
   const received = await options.ports.receiveStock({
     executeNested,
     branchId: options.branchId,
+    companyId: options.companyId,
     command: receiveCommandOf(input, receipt, { number, lines: sent, items }),
   });
   for (const [index, result] of received.lines.entries()) {
@@ -193,6 +194,7 @@ async function postStock(
       await options.ports.createInspectionRequest({
         executeNested,
         branchId: options.branchId,
+        companyId: options.companyId,
         command: inspectionRequestOf(
           input,
           { receipt, number, itemId: result.itemId },

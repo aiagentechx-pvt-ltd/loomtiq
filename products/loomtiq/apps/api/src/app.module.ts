@@ -5,6 +5,7 @@ import {
   Module,
   type DynamicModule,
   type OnApplicationShutdown,
+  type OnModuleDestroy,
   type Provider,
 } from '@nestjs/common';
 import type { Pool } from 'pg';
@@ -23,8 +24,11 @@ import {
   type UserDeactivatedHook,
 } from '@loomtiq/access';
 import { financeCoreWhereUsedProviders, FinanceCoreModule } from '@loomtiq/finance-core';
+import { InventoryModule } from '@loomtiq/inventory';
 import { WorkforceModule } from '@loomtiq/workforce';
 import { MasterDataModule } from '@loomtiq/master-data';
+import { PurchasingModule } from '@loomtiq/purchasing';
+import { QualityModule } from '@loomtiq/quality';
 import { SupportModule } from '@loomtiq/support';
 import { ReferenceModule } from '@loomtiq/reference';
 import {
@@ -36,9 +40,11 @@ import {
 } from '@loomtiq/org';
 import { PRODUCT_KEY, SITE_RESOURCE } from './plan-resources';
 import { registeredPermissions } from './permissions';
+import { orgBusinessToday, plainDateIn } from './business-date';
 import { orgBranchContext, orgBranchName } from './branch-context';
 import { FilesModule } from './files/files.module';
 import { storageFromEnv, type FileStorage } from './files/storage';
+import { buildModulePorts } from './modules/ports';
 import { SettingsModule } from './settings/settings.module';
 import { HealthController } from './health/health.controller';
 import { APP_ENV, HealthService } from './health/health.service';
@@ -55,6 +61,8 @@ import {
 } from './system/sign-in-events';
 
 export const IAM_POOL = Symbol('IAM_POOL');
+const OPS_POOL = Symbol('OPS_POOL');
+const OPS_OWNS_POOL = Symbol('OPS_OWNS_POOL');
 
 export const EMPLOYMENT_EXIT_WORKER = Symbol('EMPLOYMENT_EXIT_WORKER');
 export const EMPLOYMENT_EXIT_CONSUMER = Symbol('EMPLOYMENT_EXIT_CONSUMER');
@@ -122,6 +130,8 @@ export class AppModule {
     const whereUsed = new WhereUsedRegistry();
     whereUsed.register(financeCoreWhereUsedProviders);
     const scope = scopeFor(env, options.access?.resolver);
+    const ops = opsDatabase(env, scope);
+    const modulePorts = buildModulePorts({ db: ops.db, resolver: scope.resolver });
     const iam = options.access?.identity
       ? { directory: options.access.identity, pool: null, tenantIds: undefined }
       : openIamDirectory(env);
@@ -217,6 +227,33 @@ export class AppModule {
           whereUsed,
           ...(scope.pool && scope.db ? { pool: scope.pool, db: scope.db } : {}),
         }),
+        InventoryModule.register({
+          databaseUrl: env.DATABASE_URL,
+          catalogue,
+          resolver: scope.resolver,
+          ports: modulePorts.inventory,
+          pool: ops.pool,
+          db: ops.db,
+        }),
+        PurchasingModule.register({
+          databaseUrl: env.DATABASE_URL,
+          catalogue,
+          resolver: scope.resolver,
+          ports: modulePorts.purchasing,
+          pool: ops.pool,
+          db: ops.db,
+        }),
+        QualityModule.register({
+          databaseUrl: env.DATABASE_URL,
+          catalogue,
+          resolver: scope.resolver,
+          ports: modulePorts.quality,
+          // Quality only passes branchId; without request auth the host uses the UTC calendar
+          // date, the same fallback orgBusinessToday uses when no branch zone is known.
+          businessDateOf: async () => plainDateIn(null, new Date()),
+          pool: ops.pool,
+          db: ops.db,
+        }),
       ],
       controllers: [HealthController],
       providers: [
@@ -246,8 +283,11 @@ export class AppModule {
           : []),
         { provide: APP_ENV, useValue: env },
         { provide: IAM_POOL, useValue: iam.pool },
+        { provide: OPS_POOL, useValue: ops.pool },
+        { provide: OPS_OWNS_POOL, useValue: ops.ownsPool },
         HealthService,
         IamPoolShutdown,
+        OpsPoolShutdown,
       ],
     };
   }
@@ -268,6 +308,21 @@ function scopeFor(
   const pool = createPool(env.DATABASE_URL);
   const db = createDatabase(pool);
   return { resolver: orgScopeResolver(db), pool, db };
+}
+
+/**
+ * Inventory, purchasing and quality share one pool with the host ports. When the
+ * caller injects a resolver (tests), the product scope has no pool, so one is opened here.
+ */
+function opsDatabase(
+  env: AppEnv,
+  scope: { resolver: ScopeResolver; pool?: Pool; db?: AppDatabase },
+): { resolver: ScopeResolver; pool: Pool; db: AppDatabase; ownsPool: boolean } {
+  if (scope.pool && scope.db) {
+    return { resolver: scope.resolver, pool: scope.pool, db: scope.db, ownsPool: false };
+  }
+  const pool = createPool(env.DATABASE_URL);
+  return { resolver: scope.resolver, pool, db: createDatabase(pool), ownsPool: true };
 }
 
 /**
@@ -358,5 +413,17 @@ class IamPoolShutdown implements OnApplicationShutdown {
 
   onApplicationShutdown(): Promise<void> {
     return this.pool?.end() ?? Promise.resolve();
+  }
+}
+
+@Injectable()
+class OpsPoolShutdown implements OnModuleDestroy {
+  constructor(
+    @Inject(OPS_POOL) private readonly pool: Pool,
+    @Inject(OPS_OWNS_POOL) private readonly ownsPool: boolean,
+  ) {}
+
+  onModuleDestroy(): Promise<void> {
+    return this.ownsPool ? this.pool.end() : Promise.resolve();
   }
 }

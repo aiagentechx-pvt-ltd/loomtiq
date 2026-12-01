@@ -25,6 +25,8 @@ type Lookup<TRecord> = (
 export interface CrossModuleCall<TCommand> {
   readonly executeNested: CommandSession<unknown>['executeNested'];
   readonly branchId: string;
+  /** The branch's company; the host's nested quality adapter needs it for numbering. */
+  readonly companyId: string;
   readonly command: TCommand;
 }
 

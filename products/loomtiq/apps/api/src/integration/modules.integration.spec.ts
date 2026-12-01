@@ -1,0 +1,249 @@
+import 'reflect-metadata';
+import type { INestApplication } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { createLocalJWKSet } from 'jose';
+import { Client } from 'pg';
+import { PermissionCatalogue, createAccessTokenVerifier, permissionKey } from '@loomtiq/auth';
+import { uuidv7 } from '@loomtiq/db';
+import { ItemChangeListeners, createItem, permissions as masterDataPermissions } from '@loomtiq/master-data';
+import { orgScopeResolver } from '@loomtiq/org';
+import {
+  createUnitOfMeasure,
+  permissions as referencePermissions,
+  type ReferenceWriteDeps,
+} from '@loomtiq/reference';
+import {
+  applyOrgSeed,
+  createTestIssuer,
+  useTestDatabase,
+  type SeededTenant,
+  type TestIssuer,
+} from '@loomtiq/testing';
+import type { IdentityDirectory } from '@loomtiq/access';
+import { BRANCH_HEADER } from '@loomtiq/contracts';
+import type { ScopeResolver } from '@loomtiq/tenancy';
+import { applyItemChange } from '@loomtiq/inventory';
+import { AppModule } from '../app.module';
+import { applyApiVersionPrefix } from '../api-prefix';
+import type { AppEnv } from '../env';
+import { buildModulePorts } from '../modules/ports';
+
+const database = useTestDatabase();
+const clientId = 'loomtiq-web';
+const webOrigin = 'http://127.0.0.1:4200';
+
+interface Reply {
+  status: number;
+}
+
+
+describe('HOST-1 registered inventory, purchasing and quality modules', () => {
+  let issuer: TestIssuer;
+  let app: INestApplication;
+  let baseUrl: string;
+  let resolver: ScopeResolver;
+
+  function home(): SeededTenant {
+    const tenant = database.fixture.tenants[0];
+    if (!tenant) {
+      throw new Error('the fixture needs a tenant');
+    }
+    return tenant;
+  }
+
+  async function sql<T extends Record<string, unknown> = Record<string, unknown>>(
+    text: string,
+    values: unknown[] = [],
+  ): Promise<T[]> {
+    const client = new Client({ connectionString: database.adminUrl });
+    await client.connect();
+    try {
+      return (await client.query(text, values)).rows as T[];
+    } finally {
+      await client.end();
+    }
+  }
+
+  async function makeUser(
+    code: string,
+    keys: readonly string[],
+  ): Promise<{ id: string; token: () => Promise<string>; branchId: string }> {
+    const tenant = home();
+    const branch = tenant.branches[0];
+    if (!branch) {
+      throw new Error('the fixture needs a branch');
+    }
+    const id = uuidv7();
+    const roleId = uuidv7();
+    await sql(
+      `insert into access.app_user (id, tenant_id, employee_code, employee_code_key, display_name,
+         created_by, updated_by)
+       values ($1, $2, $3, lower($3), $4, $1, $1)`,
+      [id, tenant.id, code, `Name of ${code}`],
+    );
+    await sql(
+      `insert into access.role (id, tenant_id, code, name, created_by, updated_by)
+       values ($1, $2, $3, $3, $4, $4)`,
+      [roleId, tenant.id, `role-${code}`, id],
+    );
+    for (const key of keys) {
+      await sql(
+        `insert into access.role_permission (id, tenant_id, role_id, permission_key, created_by, updated_by)
+         values ($1, $2, $3, $4, $5, $5)`,
+        [uuidv7(), tenant.id, roleId, key, id],
+      );
+    }
+    await sql(
+      `insert into access.scope_assignment
+         (id, tenant_id, user_id, role_id, level, branch_id, created_by, updated_by)
+       values ($1, $2, $3, $4, 'branch', $5, $3, $3)`,
+      [uuidv7(), tenant.id, id, roleId, branch.id],
+    );
+    return {
+      id,
+      branchId: branch.id,
+      token: () => issuer.issueAccessToken({ id, tenantId: tenant.id, loginId: code }),
+    };
+  }
+
+      headers: {
+      },
+    });
+    const text = await response.text();
+  }
+
+  beforeAll(async () => {
+    resolver = orgScopeResolver(database.app);
+    issuer = await createTestIssuer();
+    const verifier = createAccessTokenVerifier({
+      issuer: issuer.issuer,
+      accessAudience: issuer.audience,
+      idTokenAudience: clientId,
+      jwks: createLocalJWKSet(issuer.jwks()),
+    });
+    const env: AppEnv = {
+      NODE_ENV: 'development',
+      PORT: 0,
+      DATABASE_URL: database.appUrl,
+      IAM_BASE_URL: new URL(issuer.issuer).origin,
+      iamIssuer: issuer.issuer,
+      IAM_API_AUDIENCE: issuer.audience,
+      IAM_WEB_CLIENT_ID: clientId,
+      IAM_DISPLAY_NAME: 'loomtiq',
+      AUTH_REDIRECT_URI: `${webOrigin}/auth/callback`,
+      AUTH_POST_LOGOUT_REDIRECT_URI: `${webOrigin}/`,
+      AUTH_WEB_ORIGIN: webOrigin,
+      IAM_DATABASE_URL: 'postgresql://iam:iam@localhost:5432/iam',
+      BETTER_AUTH_SECRET: 'local-only-iam-secret-change-me-now',
+      sessionKey: Buffer.from('local-only-session-key-32-bytes!'),
+    };
+    app = await NestFactory.create(
+      { logger: false },
+    );
+    applyApiVersionPrefix(app);
+    await app.listen(0, '127.0.0.1');
+    const address = app.getHttpServer().address();
+    if (address === null || typeof address === 'string') {
+      throw new Error('The api did not bind a TCP port.');
+    }
+    baseUrl = `http://127.0.0.1:${address.port}`;
+  });
+
+  beforeEach(async () => {
+    await database.reset();
+    await applyOrgSeed(database.adminUrl, database.fixture);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('HOST-1 TC1 boots and serves inventory stock-state labels and locations', async () => {
+    const user = await makeUser('INV-HOST', ['inventory.stock.view']);
+    });
+    expect(labels.status).toBe(200);
+    expect(states.some((state) => state.label === 'QC pending')).toBe(true);
+
+    });
+    expect(locations.status).toBe(200);
+  });
+
+  it('HOST-1 TC5 item create copies into inventory and rolls both back on listener failure', async () => {
+    const head = home().users.corporate;
+    const ports = buildModulePorts({ db: database.app, resolver });
+    const catalogue = new PermissionCatalogue();
+    catalogue.register([...referencePermissions, ...masterDataPermissions]);
+    const referenceWrite: ReferenceWriteDeps = {
+      db: database.app,
+      auth: { tenantId: head.tenantId, userId: head.id, assignment: head.assignment },
+      resolver,
+      catalogue,
+      granted: new Set(referencePermissions.map(permissionKey)),
+      actor: { type: 'user', id: head.id, label: head.email },
+    };
+    const unit = await createUnitOfMeasure(referenceWrite, {
+      code: 'PCS',
+      name: 'Piece',
+      standardCode: 'H87',
+    });
+
+    const created = await createItem(
+      {
+        db: database.app,
+        auth: { tenantId: head.tenantId, userId: head.id, assignment: head.assignment },
+        resolver,
+        catalogue,
+        granted: new Set(masterDataPermissions.map(permissionKey)),
+        actor: { type: 'user', id: head.id, label: head.email },
+        isActiveUnit: ports.isActiveUnit,
+        listeners: ports.itemListeners,
+      },
+      {
+        code: 'BTN-01',
+        name: 'Button',
+        baseUnitId: unit.data.id,
+        baseDecimals: 0,
+      },
+    );
+    const copies = await sql<{ id: string }>(
+      'select id from inventory.item_copy where id = $1',
+      [created.data.id],
+    );
+    expect(copies).toHaveLength(1);
+
+    const failing = new ItemChangeListeners();
+    failing.register(applyItemChange);
+    failing.register(async () => {
+      throw new Error('listener failed after the copy');
+    });
+    await expect(
+      createItem(
+        {
+          db: database.app,
+          auth: { tenantId: head.tenantId, userId: head.id, assignment: head.assignment },
+          resolver,
+          catalogue,
+          granted: new Set(masterDataPermissions.map(permissionKey)),
+          actor: { type: 'user', id: head.id, label: head.email },
+          isActiveUnit: ports.isActiveUnit,
+          listeners: failing,
+        },
+        {
+          code: 'ZIP-01',
+          name: 'Zip',
+          baseUnitId: unit.data.id,
+          baseDecimals: 0,
+        },
+      ),
+    ).rejects.toThrow('listener failed after the copy');
+    const items = await sql<{ code: string }>(
+      `select code from master_data.item where code = 'ZIP-01'`,
+    );
+    const rolled = await sql<{ id: string }>(
+      `select id from inventory.item_copy where id not in ($1)`,
+      [created.data.id],
+    );
+    expect(items).toHaveLength(0);
+    expect(rolled).toHaveLength(0);
+  });
+});
