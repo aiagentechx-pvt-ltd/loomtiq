@@ -1,5 +1,7 @@
 # QA-T01b: The lot result and disposition screen, against an in-memory API
 
+**Replaced for the demo slice by [the trimmed QA-T01b](../demo-slice/QA-T01b.md) (1 Dec 2026). This full version waits for QA-T00c and QA-T00d.**
+
 Drafted by the task-planner agent (30 Nov 2026). **Status: draft; ready when QA-T01 and QA-T00d are merged. Q11 settles which dispositions need approval.** **Planner (30 Nov): the answers in [PUR-T00](../purchasing/PUR-T00-purchase-order-and-expected-receipt-contract.md#planners-answers-30-nov-2026-binding-for-every-pur-and-qa-task) settle every open question and bind this task. "Draft" here means only "wait for the tasks named".**
 
 Plain words: the **lot result** is the verdict and grade of a whole lot, with its units. The **disposition** is the decision (release, hold, reject, rework, use as is). A **concession** (use as is, or release of a failed lot) needs approval from someone with the approve permission who did not capture or submit it. When inventory is on, an approved decision posts to it; otherwise it is **recorded**.
