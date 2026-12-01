@@ -50,6 +50,11 @@ export {
   userExitEdit,
 } from './domain/permissions';
 export { countUsers, listActiveUserIds } from './infra/repository';
+export {
+  bootstrapOwnersOf,
+  grantedKeysOf,
+  type BootstrapOwner,
+} from './application/granted-keys';
 export { pendingOrgScopeResolver } from './domain/resolver';
 export {
   pendingWriters,

@@ -11,4 +11,6 @@ The browser session cookie is a sealed `{ sessionId, tenantId, userId }`. Refres
 
 `NODE_ENV=development` grants the first user in a tenant the corporate role `owner` and the catalogue as it was at that moment. Later users are not granted it. Production does not.
 
+`grantedKeysOf(tx, userId)` and `bootstrapOwnersOf(tx)` are small host-facing readers (HOST-2): the demo seed builds its write context from the signed-in owner's real grants, and finds that owner after the first development sign-in.
+
 Integration tests use `@loomtiq/testing` and `createTestIssuer()`. Tokens are checked with `createLocalJWKSet(issuer.jwks())`.

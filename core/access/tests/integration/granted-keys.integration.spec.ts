@@ -1,0 +1,92 @@
+import { withAuditedTransaction } from '@loomtiq/audit';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import { applyOrgSeed, useTestDatabase } from '@loomtiq/testing';
+import type { VerifiedAuthContext } from '@loomtiq/tenancy';
+import { Client } from 'pg';
+import { bootstrapOwnersOf, grantedKeysOf } from '../../index';
+
+const database = useTestDatabase();
+
+describe('grantedKeysOf and bootstrapOwnersOf', () => {
+  beforeEach(async () => {
+    await database.reset();
+    await applyOrgSeed(database.adminUrl, database.fixture);
+  });
+
+  it('returns the keys of an active role and finds the corporate owner', async () => {
+    const home = database.fixture.tenants[0];
+    if (!home) {
+      throw new Error('the fixture needs a tenant');
+    }
+    const away = database.fixture.tenants[1];
+    if (!away) {
+      throw new Error('the fixture needs a second tenant');
+    }
+    const userId = uuidv7();
+    const roleId = uuidv7();
+    const keys = ['master-data.item.save', 'inventory.location.save'] as const;
+
+    const granted = await readAs(home.users.corporate, (tx) => grantedKeysOf(tx, userId));
+    expect([...granted].sort()).toEqual([...keys].sort());
+
+    const owners = await readAs(home.users.corporate, (tx) => bootstrapOwnersOf(tx));
+    expect(owners).toEqual([{ tenantId: home.id, userId }]);
+
+    const hidden = await readAs(away.users.corporate, (tx) => grantedKeysOf(tx, userId));
+    expect([...hidden]).toEqual([]);
+  });
+});
+
+  await adminSql(
+    `insert into access.app_user (id, tenant_id, employee_code, employee_code_key, display_name,
+       created_by, updated_by)
+     values ($1, $2, $3, lower($3), $4, $1, $1)`,
+    [userId, tenantId, 'OWN-1', 'Owner one'],
+  );
+  await adminSql(
+    `insert into access.role (id, tenant_id, code, name, created_by, updated_by)
+     values ($1, $2, 'owner', 'Owner', $3, $3)`,
+    [roleId, tenantId, userId],
+  );
+  for (const key of keys) {
+    await adminSql(
+      `insert into access.role_permission (id, tenant_id, role_id, permission_key, created_by, updated_by)
+       values ($1, $2, $3, $4, $5, $5)`,
+      [uuidv7(), tenantId, roleId, key, userId],
+    );
+  }
+  await adminSql(
+    `insert into access.scope_assignment
+       (id, tenant_id, user_id, role_id, level, created_by, updated_by)
+     values ($1, $2, $3, $4, 'corporate', $3, $3)`,
+    [uuidv7(), tenantId, userId, roleId],
+  );
+}
+
+function readAs<T>(
+  user: { tenantId: string; id: string; assignment: VerifiedAuthContext['assignment']; email: string },
+  run: (tx: AppDatabase) => Promise<T>,
+): Promise<T> {
+  const auth: VerifiedAuthContext = {
+    tenantId: user.tenantId,
+    userId: user.id,
+    assignment: user.assignment,
+  };
+  return withAuditedTransaction(
+    database.app,
+    auth,
+    database.resolver,
+    { type: 'user', id: user.id, label: user.email },
+    run,
+  );
+}
+
+async function adminSql(text: string, values: unknown[]): Promise<void> {
+  const client = new Client({ connectionString: database.adminUrl });
+  await client.connect();
+  try {
+    await client.query(text, values);
+  } finally {
+    await client.end();
+  }
+}

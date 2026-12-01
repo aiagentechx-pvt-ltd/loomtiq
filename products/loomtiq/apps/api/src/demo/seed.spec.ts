@@ -1,0 +1,110 @@
+import {
+  createItemSchema,
+  createMasterPartySchema,
+  saveExpectedReceiptSchema,
+  savePurchaseOrderSchema,
+} from '@loomtiq/contracts';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import { assertNeededGrants, NEEDED_SEED_KEYS } from './grants';
+import { demoItems, demoPurchaseOrders, demoSupplier } from './seed-data';
+import { parseSeedArgs } from './seed-cli';
+import { seedDemo } from './seed';
+
+describe('HOST-2 demo seed contracts and grants', () => {
+  it('HOST-2 TC2: sample data passes the contracts and PO lines use each item base unit', () => {
+    const unitByCode = new Map(demoItems.map((item) => [item.code, item.unitCode]));
+    for (const item of demoItems) {
+      expect(
+        createItemSchema.safeParse({
+          code: item.code,
+          name: item.name,
+          baseUnitId: uuidv7(),
+          baseDecimals: item.baseDecimals,
+        }).success,
+      ).toBe(true);
+    }
+    expect(createMasterPartySchema.safeParse(demoSupplier).success).toBe(true);
+
+    for (const order of demoPurchaseOrders) {
+      const lines = order.lines.map((line) => {
+        const unit = unitByCode.get(line.itemCode);
+        expect(unit).toBeDefined();
+        return {
+          lineId: null,
+          itemId: uuidv7(),
+          variantId: null,
+          orderedQuantity: { value: line.value, unit },
+          expectedDate: '2026-12-05',
+          unitPrice: { amount: line.unitPrice, currency: 'BDT', unit },
+          note: null,
+        };
+      });
+      const parsedOrder = savePurchaseOrderSchema.safeParse({
+        commandId: uuidv7(),
+        purchaseOrderId: null,
+        expectedVersion: null,
+        supplierId: uuidv7(),
+        orderDate: '2026-12-01',
+        currency: 'BDT',
+        note: order.note,
+        source: null,
+        lines,
+      });
+      expect(parsedOrder.success).toBe(true);
+
+      expect(
+        saveExpectedReceiptSchema.safeParse({
+          commandId: uuidv7(),
+          expectedReceiptId: null,
+          expectedVersion: null,
+          supplierId: uuidv7(),
+          expectedArrivalDate: '2026-12-05',
+          supplierDocumentRef: null,
+          vehicleRef: null,
+          replaces: null,
+          source: null,
+          lines: lines.map((line) => ({
+            purchaseOrderLineId: uuidv7(),
+            quantity: line.orderedQuantity,
+            supplierLotCode: null,
+            units: [],
+          })),
+        }).success,
+      ).toBe(true);
+
+      for (const line of order.lines) {
+        expect(line.value.length).toBeGreaterThan(0);
+        expect(unitByCode.get(line.itemCode)).toBe(
+          demoItems.find((item) => item.code === line.itemCode)?.unitCode,
+        );
+      }
+    }
+  });
+
+  it('HOST-2 TC3: a grant set missing one needed key is refused by name and writes nothing', async () => {
+    const almost = new Set<string>(NEEDED_SEED_KEYS);
+    almost.delete('purchasing.expected-receipt.edit');
+    expect(() => assertNeededGrants(almost)).toThrow(/purchasing\.expected-receipt\.edit/);
+    await expect(
+      seedDemo({
+        db: null as unknown as AppDatabase,
+        tenantId: uuidv7(),
+        userId: uuidv7(),
+        granted: almost,
+      }),
+    ).rejects.toThrow(/purchasing\.expected-receipt\.edit/);
+    expect(() => assertNeededGrants(new Set(NEEDED_SEED_KEYS))).not.toThrow();
+  });
+
+  it('parses --tenant-id / --user-id / --yes and refuses a lone id', () => {
+    const tenant = '019e0000-0000-7000-8000-000000000001';
+    const user = '019e0000-0000-7000-8000-000000000002';
+    expect(parseSeedArgs(['--tenant-id', tenant, '--user-id', user, '--yes'])).toEqual({
+      tenantId: tenant,
+      userId: user,
+      yes: true,
+    });
+    expect(parseSeedArgs([])).toEqual({ tenantId: null, userId: null, yes: false });
+    expect(() => parseSeedArgs(['--org-slug', 'dev'])).toThrow(/Unknown argument/);
+  });
+});

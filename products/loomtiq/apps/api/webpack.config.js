@@ -20,6 +20,10 @@ module.exports = {
           entryName: 'backfill-plan-allocations',
           entryPath: './src/system/backfill-plan-allocations.ts',
         },
+        {
+          entryName: 'demo-seed',
+          entryPath: './src/demo/seed-cli.ts',
+        },
       ],
       tsConfig: './tsconfig.app.json',
       assets: [],

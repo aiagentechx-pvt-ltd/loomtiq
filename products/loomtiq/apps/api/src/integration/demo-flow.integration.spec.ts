@@ -1,0 +1,644 @@
+import 'reflect-metadata';
+import type { INestApplication } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { createLocalJWKSet } from 'jose';
+import { Client } from 'pg';
+import { createAccessTokenVerifier, permissionKey } from '@loomtiq/auth';
+import { BRANCH_HEADER } from '@loomtiq/contracts';
+import { uuidv7 } from '@loomtiq/db';
+import {
+  createTestIssuer,
+  useTestDatabase,
+  type SeededTenant,
+  type TestIssuer,
+} from '@loomtiq/testing';
+import type { ScopeResolver } from '@loomtiq/tenancy';
+import type { IdentityDirectory } from '@loomtiq/access';
+import { orgScopeResolver } from '@loomtiq/org';
+import { AppModule } from '../app.module';
+import { applyApiVersionPrefix } from '../api-prefix';
+import type { AppEnv } from '../env';
+import { NEEDED_SEED_KEYS } from '../demo/grants';
+import { seedDemo } from '../demo/seed';
+import { registeredPermissions } from '../permissions';
+
+const database = useTestDatabase();
+const clientId = 'loomtiq-web';
+const webOrigin = 'http://127.0.0.1:4200';
+
+interface Reply {
+  status: number;
+  body: Record<string, unknown> & { payload?: unknown; code?: string };
+}
+
+const identity: IdentityDirectory = {
+  createLogin: () => Promise.reject(new Error('not used')),
+  issueTemporaryPassword: () => Promise.reject(new Error('not used')),
+  updateLogin: () => Promise.resolve(),
+  discardLogin: () => Promise.resolve(),
+  revokeSessions: () => Promise.resolve(),
+  disableLogin: () => Promise.resolve(),
+  enableLogin: () => Promise.resolve(),
+  findLoginUserId: () => Promise.resolve(null),
+  readPolicy: () => Promise.reject(new Error('not used')),
+  savePolicy: () => Promise.reject(new Error('not used')),
+  listNotices: () => Promise.reject(new Error('not used')),
+  readNotice: () => Promise.reject(new Error('not used')),
+  createNotice: () => Promise.reject(new Error('not used')),
+  saveNotice: () => Promise.reject(new Error('not used')),
+  changePassword: () => Promise.reject(new Error('not used')),
+  takeSignInEvents: () => Promise.resolve([]),
+  acknowledgeSignInEvents: () => Promise.resolve(),
+  readPasswordChangedAt: () => Promise.resolve(null),
+  countOtherSessions: () => Promise.resolve(0),
+  endOtherSessions: () => Promise.resolve({ endedRefreshTokenIds: [] }),
+  checkUnlockPassword: () => Promise.reject(new Error('not used')),
+};
+
+describe('HOST-2 demo seed and end-to-end flow', () => {
+  let app: INestApplication;
+  let baseUrl: string;
+  let issuer: TestIssuer;
+  let scope: ScopeResolver;
+
+  function demoTenant(): SeededTenant {
+    const [tenant] = database.fixture.tenants;
+    if (!tenant) {
+      throw new Error('HOST-2 needs a fixture tenant');
+    }
+    return tenant;
+  }
+
+  async function adminRows<T extends Record<string, unknown>>(
+    statement: string,
+    params: unknown[] = [],
+  ): Promise<T[]> {
+    const connection = new Client({ connectionString: database.adminUrl });
+    await connection.connect();
+    try {
+      const result = await connection.query(statement, params);
+      return result.rows as T[];
+    } finally {
+      await connection.end();
+    }
+  }
+
+  async function makeOwner(): Promise<{ id: string; tenantId: string }> {
+    const tenant = demoTenant();
+    const id = uuidv7();
+    const roleId = uuidv7();
+    await adminRows(
+      `insert into access.app_user (id, tenant_id, employee_code, employee_code_key, display_name,
+         created_by, updated_by)
+       values ($1, $2, $3, lower($3), $4, $1, $1)`,
+      [id, tenant.id, 'DEMO-OWN', 'Demo owner'],
+    );
+    await adminRows(
+      `insert into access.role (id, tenant_id, code, name, created_by, updated_by)
+       values ($1, $2, 'owner', 'Owner', $3, $3)`,
+      [roleId, tenant.id, id],
+    );
+    for (const key of registeredPermissions.map(permissionKey)) {
+      await adminRows(
+        `insert into access.role_permission (id, tenant_id, role_id, permission_key, created_by, updated_by)
+         values ($1, $2, $3, $4, $5, $5)`,
+        [uuidv7(), tenant.id, roleId, key, id],
+      );
+    }
+    await adminRows(
+      `insert into access.scope_assignment
+         (id, tenant_id, user_id, role_id, level, created_by, updated_by)
+       values ($1, $2, $3, $4, 'corporate', $3, $3)`,
+      [uuidv7(), tenant.id, id, roleId],
+    );
+    return { id, tenantId: tenant.id };
+  }
+
+  async function makeUser(
+    code: string,
+    keys: readonly string[],
+    branchId: string,
+  ): Promise<{ id: string; token: () => Promise<string> }> {
+    const tenant = demoTenant();
+    const id = uuidv7();
+    const roleId = uuidv7();
+    await adminRows(
+      `insert into access.app_user (id, tenant_id, employee_code, employee_code_key, display_name,
+         created_by, updated_by)
+       values ($1, $2, $3, lower($3), $4, $1, $1)`,
+      [id, tenant.id, code, `Name of ${code}`],
+    );
+    await adminRows(
+      `insert into access.role (id, tenant_id, code, name, created_by, updated_by)
+       values ($1, $2, $3, $3, $4, $4)`,
+      [roleId, tenant.id, `role-${code}`, id],
+    );
+    for (const key of keys) {
+      await adminRows(
+        `insert into access.role_permission (id, tenant_id, role_id, permission_key, created_by, updated_by)
+         values ($1, $2, $3, $4, $5, $5)`,
+        [uuidv7(), tenant.id, roleId, key, id],
+      );
+    }
+    await adminRows(
+      `insert into access.scope_assignment
+         (id, tenant_id, user_id, role_id, level, branch_id, created_by, updated_by)
+       values ($1, $2, $3, $4, 'branch', $5, $3, $3)`,
+      [uuidv7(), tenant.id, id, roleId, branchId],
+    );
+    return {
+      id,
+      token: () => issuer.issueAccessToken({ id, tenantId: tenant.id, loginId: code }),
+    };
+  }
+
+  async function call(input: {
+    method: string;
+    path: string;
+    bearer: string;
+    branch?: string;
+    body?: unknown;
+  }): Promise<Reply> {
+    const response = await fetch(`${baseUrl}${input.path}`, {
+      method: input.method,
+      headers: {
+        authorization: `Bearer ${input.bearer}`,
+        ...(input.branch === undefined ? {} : { [BRANCH_HEADER]: input.branch }),
+        ...(input.body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      ...(input.body === undefined ? {} : { body: JSON.stringify(input.body) }),
+    });
+    const text = await response.text();
+    if (!text) {
+      return { status: response.status, body: {} };
+    }
+    const parsed = JSON.parse(text) as Record<string, unknown>;
+    const payload = parsed['data'];
+    const rest = { ...parsed };
+    delete rest['data'];
+    return {
+      status: response.status,
+      body: {
+        ...rest,
+        ...(payload === undefined ? {} : { payload }),
+        ...(typeof parsed.code === 'string' ? { code: parsed.code } : {}),
+      },
+    };
+  }
+
+  beforeAll(async () => {
+    scope = orgScopeResolver(database.app);
+    issuer = await createTestIssuer();
+    const verifier = createAccessTokenVerifier({
+      issuer: issuer.issuer,
+      accessAudience: issuer.audience,
+      idTokenAudience: clientId,
+      jwks: createLocalJWKSet(issuer.jwks()),
+    });
+    const env: AppEnv = {
+      PORT: 0,
+      NODE_ENV: 'development',
+      DATABASE_URL: database.appUrl,
+      iamIssuer: issuer.issuer,
+      IAM_BASE_URL: new URL(issuer.issuer).origin,
+      IAM_WEB_CLIENT_ID: clientId,
+      IAM_API_AUDIENCE: issuer.audience,
+      IAM_DISPLAY_NAME: 'loomtiq',
+      AUTH_WEB_ORIGIN: webOrigin,
+      AUTH_REDIRECT_URI: `${webOrigin}/auth/callback`,
+      AUTH_POST_LOGOUT_REDIRECT_URI: `${webOrigin}/`,
+      sessionKey: Buffer.from('local-only-session-key-32-bytes!'),
+      IAM_DATABASE_URL: 'postgresql://iam:iam@localhost:5432/iam',
+      BETTER_AUTH_SECRET: 'local-only-iam-secret-change-me-now',
+    };
+    app = await NestFactory.create(
+      AppModule.register(env, {
+        access: { verifier, resolver: scope, identity },
+      }),
+      { logger: false },
+    );
+    applyApiVersionPrefix(app);
+    await app.listen(0, '127.0.0.1');
+    const address = app.getHttpServer().address();
+    if (address === null || typeof address === 'string') {
+      throw new Error('The api did not bind a TCP port.');
+    }
+    baseUrl = `http://127.0.0.1:${address.port}`;
+  });
+
+  beforeEach(async () => {
+    await database.reset();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('HOST-2 TC1 and TC4: seedDemo creates the demo and refuses a second run', async () => {
+    const owner = await makeOwner();
+    const seeded = await seedDemo({
+      db: database.app,
+      resolver: scope,
+      tenantId: owner.tenantId,
+      userId: owner.id,
+      granted: new Set(registeredPermissions.map(permissionKey)),
+    });
+
+    const branches = await adminRows<{ code: string }>('select code from org.branch where tenant_id = $1', [
+      owner.tenantId,
+    ]);
+    expect(branches.map((row) => row.code)).toEqual(['SAVAR-1']);
+
+    const items = await adminRows<{ code: string; inspection: boolean | null }>(
+      `select i.code, p.inspection_required as inspection
+         from master_data.item i
+         left join inventory.tracking_policy p on p.item_id = i.id
+        where i.tenant_id = $1
+        order by i.code`,
+      [owner.tenantId],
+    );
+    expect(items).toHaveLength(5);
+    expect(items.filter((row) => row.inspection === true).map((row) => row.code).sort()).toEqual([
+      'FAB-WOV-01',
+      'THR-POLY-01',
+    ]);
+
+    const locations = await adminRows<{ code: string }>(
+      'select code from inventory.location where tenant_id = $1 order by code',
+      [owner.tenantId],
+    );
+    expect(locations.map((row) => row.code)).toEqual(['RCV-01', 'STO-A1']);
+
+    const parties = await adminRows<{ code: string }>(
+      'select code from master_data.party where tenant_id = $1',
+      [owner.tenantId],
+    );
+    expect(parties).toEqual([{ code: 'SUP-BG-01' }]);
+
+    const orders = await adminRows<{ status: string }>(
+      'select status from purchasing.purchase_order where tenant_id = $1',
+      [owner.tenantId],
+    );
+    expect(orders).toHaveLength(2);
+    expect(orders.every((row) => row.status === 'confirmed')).toBe(true);
+
+    const receipts = await adminRows<{ status: string }>(
+      'select status from purchasing.expected_receipt where tenant_id = $1',
+      [owner.tenantId],
+    );
+    expect(receipts).toHaveLength(2);
+    expect(receipts.every((row) => row.status === 'submitted')).toBe(true);
+
+    const copies = await adminRows<{ id: string }>(
+      'select id from inventory.item_copy where tenant_id = $1',
+      [owner.tenantId],
+    );
+    expect(copies).toHaveLength(5);
+
+    await expect(
+      seedDemo({
+        db: database.app,
+        resolver: scope,
+        tenantId: owner.tenantId,
+        userId: owner.id,
+        granted: new Set([...NEEDED_SEED_KEYS, ...registeredPermissions.map(permissionKey)]),
+      }),
+    ).rejects.toThrow(/already has items/);
+
+    const itemsAgain = await adminRows<{ n: string }>(
+      'select count(*)::text as n from master_data.item where tenant_id = $1',
+      [owner.tenantId],
+    );
+    expect(itemsAgain[0]?.n).toBe('5');
+    expect(seeded.expectedReceiptIds).toHaveLength(2);
+  });
+
+  it('HOST-2 TC5–TC8: HTTP demo flow posts to the real ledger', async () => {
+    const owner = await makeOwner();
+    const seeded = await seedDemo({
+      db: database.app,
+      resolver: scope,
+      tenantId: owner.tenantId,
+      userId: owner.id,
+      granted: new Set(registeredPermissions.map(permissionKey)),
+    });
+
+    const clerkKeys = [
+      'purchasing.expected-receipt.view',
+      'purchasing.purchase-order.view',
+      'purchasing.goods-receipt.save',
+      'purchasing.goods-receipt.view',
+      'inventory.receipt.save',
+      'inventory.stock.view',
+      'inventory.ledger.view',
+      'quality.request.view',
+      'quality.request.save',
+      'quality.disposition.save',
+    ];
+    const inspectorKeys = [...clerkKeys, 'inventory.status-change.save'];
+    const clerk = await makeUser('CLERK-1', clerkKeys, seeded.branchId);
+    const inspector = await makeUser('INSP-1', inspectorKeys, seeded.branchId);
+    const clerkToken = await clerk.token();
+    const inspectorToken = await inspector.token();
+    const branch = seeded.branchId;
+    const receivingId = seeded.locationIds['RCV-01'];
+    if (!receivingId) {
+      throw new Error('Receiving location is missing.');
+    }
+
+    const board = await call({ method: 'GET', path: '/v1/purchasing/inbound-board', bearer: clerkToken,  branch });
+    expect(board.status).toBe(200);
+    const boardRows = (board.body.payload as { rows: { expectedReceiptId: string; stage: string }[] })
+      .rows;
+    expect(boardRows).toHaveLength(2);
+    expect(boardRows.every((row) => row.stage === 'expected')).toBe(true);
+
+    const firstReceiptId = seeded.expectedReceiptIds[0];
+    if (!firstReceiptId) {
+      throw new Error('Expected receipt is missing.');
+    }
+    const receipt = await call({
+      method: 'GET',
+      path: `/v1/purchasing/expected-receipts/${firstReceiptId}`,
+      bearer: clerkToken,
+      branch,
+    });
+    expect(receipt.status).toBe(200);
+    const receiptData = receipt.body.payload as {
+      supplier: { id: string };
+      lines: {
+        purchaseOrderLineId: string;
+        quantity: { value: string; unit: string };
+      }[];
+    };
+    const purchaseOrderId = seeded.purchaseOrderIds[0];
+    if (!purchaseOrderId) {
+      throw new Error('Purchase order is missing.');
+    }
+    const order = await call({
+      method: 'GET',
+      path: `/v1/purchasing/purchase-orders/${purchaseOrderId}`,
+      bearer: clerkToken,
+      branch,
+    });
+    expect(order.status).toBe(200);
+
+    const confirmCommandId = uuidv7();
+    const draft = await call({ method: 'POST', path: '/v1/purchasing/goods-receipts', bearer: clerkToken, 
+      branch,
+      body: {
+        commandId: uuidv7(),
+        businessDate: '2026-12-05',
+        supplierId: receiptData.supplier.id,
+        expectedReceiptId: firstReceiptId,
+        deliveryNoteRef: 'DN-DEMO-1',
+        vehicleRef: null,
+        goodsReceiptId: null,
+        expectedVersion: null,
+        lines: receiptData.lines.map((line) => ({
+          lineId: null,
+          purchaseOrderLineId: line.purchaseOrderLineId,
+          countedQuantity: line.quantity,
+          toLocationId: receivingId,
+          lot: null,
+          units: [],
+          discrepancies: [],
+        })),
+      },
+    });
+    expect(draft.status).toBe(200);
+    const draftData = draft.body.payload as { goodsReceiptId: string; version: number };
+    const confirmed = await call({
+      method: 'POST',
+      path: `/v1/purchasing/goods-receipts/${draftData.goodsReceiptId}/confirm`,
+      bearer: clerkToken,
+      branch,
+      body: {
+        commandId: confirmCommandId,
+        businessDate: '2026-12-05',
+        goodsReceiptId: draftData.goodsReceiptId,
+        expectedVersion: draftData.version,
+      },
+    });
+    expect(confirmed.status).toBe(200);
+    const confirmedData = confirmed.body.payload as {
+      status: string;
+      movementId: string | null;
+      goodsReceiptId: string;
+    };
+    expect(confirmedData.status).toBe('confirmed');
+    expect(confirmedData.movementId).toBeTruthy();
+
+    const stock = await call({ method: 'GET', path: '/v1/inventory/stock', bearer: clerkToken,  branch });
+    expect(stock.status).toBe(200);
+    const stockRows = (
+      stock.body.payload as {
+        rows: {
+          stockKeyId: string;
+          item: { code: string };
+          status: string;
+          statusReason: string | null;
+          stateKey: string;
+          onHand: { value: string; unit: string };
+          location: { type: string };
+        }[];
+      }
+    ).rows;
+    const fabric = stockRows.find((row) => row.item.code === 'FAB-WOV-01');
+    const buttons = stockRows.find((row) => row.item.code === 'BTN-SHELL-01');
+    expect(fabric).toMatchObject({
+      status: 'quality_hold',
+      stateKey: 'qc_pending',
+      onHand: { value: '100', unit: 'MTR' },
+    });
+    expect(buttons).toMatchObject({
+      status: 'available',
+      stateKey: 'received',
+    });
+    expect(stockRows.every((row) => row.location.type !== 'supplier')).toBe(true);
+
+    const worklist = await call({ method: 'GET', path: '/v1/quality/worklist', bearer: clerkToken,  branch });
+    expect(worklist.status).toBe(200);
+    const requests = (
+      worklist.body.payload as {
+        rows: {
+          requestId: string;
+          state: string;
+          item: { code: string };
+          lot: { code: string; quantity: { value: string; unit: string } };
+          version: number;
+        }[];
+      }
+    ).rows;
+    expect(requests.length).toBeGreaterThanOrEqual(1);
+    const fabricRequest = requests.find((row) => row.item.code === 'FAB-WOV-01');
+    expect(fabricRequest).toMatchObject({ state: 'ready' });
+    if (!fabricRequest || !fabric) {
+      throw new Error('Fabric inspection request or stock is missing.');
+    }
+
+    const releaseCommandId = uuidv7();
+    const released = await call({ method: 'POST', path: `/v1/quality/requests/${fabricRequest.requestId}/disposition`, bearer: inspectorToken, 
+        branch,
+        body: {
+          commandId: releaseCommandId,
+          requestId: fabricRequest.requestId,
+          expectedRequestVersion: fabricRequest.version,
+          action: 'release',
+          reason: null,
+        },
+      });
+    expect(released.status).toBe(200);
+
+    const stockAfter = await call({ method: 'GET', path: '/v1/inventory/stock', bearer: clerkToken,  branch });
+    const fabricAfter = (
+      stockAfter.body.payload as { rows: { item: { code: string }; status: string }[] }
+    ).rows.find((row) => row.item.code === 'FAB-WOV-01');
+    expect(fabricAfter?.status).toBe('available');
+
+    const ledger = await call({ method: 'GET', path: `/v1/inventory/ledger?stockKeyId=${fabric.stockKeyId}`, bearer: clerkToken,  branch });
+    expect(ledger.status).toBe(200);
+    const ledgerRows = (ledger.body.payload as { rows: { movementType: string }[] }).rows;
+    expect(ledgerRows.some((row) => row.movementType === 'receipt')).toBe(true);
+    expect(ledgerRows.some((row) => row.movementType === 'status_change')).toBe(true);
+
+    // TC6: ledger in − out equals balance per stock key.
+    const allStock = (
+      (await call({ method: 'GET', path: '/v1/inventory/stock', bearer: clerkToken,  branch })).body.payload as {
+        rows: {
+          stockKeyId: string;
+          item: { id: string };
+          onHand: { value: string };
+        }[];
+      }
+    ).rows;
+    for (const row of allStock) {
+      const page = await call({ method: 'GET', path: `/v1/inventory/ledger?stockKeyId=${row.stockKeyId}`, bearer: clerkToken,  branch });
+      const lines = (page.body.payload as { rows: { quantity: { value: string } }[] }).rows;
+      const balance = lines.reduce((sum, line) => sum + Number(line.quantity.value), 0);
+      expect(balance.toFixed(6)).toBe(Number(row.onHand.value).toFixed(6));
+    }
+
+    // TC7: replaying confirm and release with the same command ids is idempotent.
+    const confirmAgain = await call({ method: 'POST', path: `/v1/purchasing/goods-receipts/${draftData.goodsReceiptId}/confirm`, bearer: clerkToken, 
+        branch,
+        body: {
+          commandId: confirmCommandId,
+          businessDate: '2026-12-05',
+          goodsReceiptId: draftData.goodsReceiptId,
+          expectedVersion: draftData.version,
+        },
+      });
+    expect(confirmAgain.status).toBe(200);
+    expect(confirmAgain.body.payload).toEqual(confirmed.body.payload);
+
+    const releaseAgain = await call({ method: 'POST', path: `/v1/quality/requests/${fabricRequest.requestId}/disposition`, bearer: inspectorToken, 
+        branch,
+        body: {
+          commandId: releaseCommandId,
+          requestId: fabricRequest.requestId,
+          expectedRequestVersion: fabricRequest.version,
+          action: 'release',
+          reason: null,
+        },
+      });
+    expect(releaseAgain.status).toBe(200);
+    expect(releaseAgain.body.payload).toEqual(released.body.payload);
+
+    // TC8 + TC5.7: clerk confirms the second GRN, cannot release; inspector rejects.
+    const secondReceiptId = seeded.expectedReceiptIds[1];
+    if (!secondReceiptId) {
+      throw new Error('Second expected receipt is missing.');
+    }
+    const second = await call({ method: 'GET', path: `/v1/purchasing/expected-receipts/${secondReceiptId}`, bearer: clerkToken,  branch });
+    const secondData = second.body.payload as {
+      supplier: { id: string };
+      lines: { purchaseOrderLineId: string; quantity: { value: string; unit: string } }[];
+    };
+    const secondDraft = await call({ method: 'POST', path: '/v1/purchasing/goods-receipts', bearer: clerkToken, 
+      branch,
+      body: {
+        commandId: uuidv7(),
+        businessDate: '2026-12-05',
+        supplierId: secondData.supplier.id,
+        expectedReceiptId: secondReceiptId,
+        deliveryNoteRef: 'DN-DEMO-2',
+        vehicleRef: null,
+        goodsReceiptId: null,
+        expectedVersion: null,
+        lines: secondData.lines.map((line) => ({
+          lineId: null,
+          purchaseOrderLineId: line.purchaseOrderLineId,
+          countedQuantity: line.quantity,
+          toLocationId: receivingId,
+          lot: null,
+          units: [],
+          discrepancies: [],
+        })),
+      },
+    });
+    expect(secondDraft.status).toBe(200);
+    const secondDraftData = secondDraft.body.payload as { goodsReceiptId: string; version: number };
+    const secondConfirm = await call({ method: 'POST', path: `/v1/purchasing/goods-receipts/${secondDraftData.goodsReceiptId}/confirm`, bearer: clerkToken, 
+        branch,
+        body: {
+          commandId: uuidv7(),
+          businessDate: '2026-12-05',
+          goodsReceiptId: secondDraftData.goodsReceiptId,
+          expectedVersion: secondDraftData.version,
+        },
+      });
+    expect(secondConfirm.status).toBe(200);
+
+    const openWork = await call({ method: 'GET', path: '/v1/quality/worklist', bearer: clerkToken,  branch });
+    const threadRequest = (
+      openWork.body.payload as {
+        rows: { requestId: string; state: string; version: number; item: { code: string } }[];
+      }
+    ).rows.find((row) => row.item.code === 'THR-POLY-01' && row.state === 'ready');
+    expect(threadRequest).toBeDefined();
+    if (!threadRequest) {
+      throw new Error('No open thread inspection request.');
+    }
+    const refused = await call({ method: 'POST', path: `/v1/quality/requests/${threadRequest.requestId}/disposition`, bearer: clerkToken, 
+        branch,
+        body: {
+          commandId: uuidv7(),
+          requestId: threadRequest.requestId,
+          expectedRequestVersion: threadRequest.version,
+          action: 'release',
+          reason: null,
+        },
+      });
+    expect(refused.status).toBe(403);
+    expect(refused.body.code).toBe('AUTH-005');
+
+    const rejected = await call({ method: 'POST', path: `/v1/quality/requests/${threadRequest.requestId}/disposition`, bearer: inspectorToken, 
+        branch,
+        body: {
+          commandId: uuidv7(),
+          requestId: threadRequest.requestId,
+          expectedRequestVersion: threadRequest.version,
+          action: 'reject',
+          reason: 'Broken filaments',
+        },
+      });
+    expect(rejected.status).toBe(200);
+    const stockRejected = await call({ method: 'GET', path: '/v1/inventory/stock', bearer: clerkToken,  branch });
+    const thread = (
+      stockRejected.body.payload as {
+        rows: {
+          item: { code: string };
+          status: string;
+          statusReason: string | null;
+          stateKey: string;
+        }[];
+      }
+    ).rows.find((row) => row.item.code === 'THR-POLY-01');
+    expect(thread).toMatchObject({
+      status: 'blocked',
+      statusReason: 'rejected',
+      stateKey: 'rejected',
+    });
+  });
+});

@@ -1,0 +1,174 @@
+import { bootstrapOwnersOf, grantedKeysOf } from '@loomtiq/access';
+import { withTenantTransaction, type AppDatabase } from '@loomtiq/db';
+import { reserve, release } from '@loomtiq/entitlements';
+import {
+  createBranch,
+  createCompany,
+  createOrganisation,
+  orgScopeResolver,
+  type SiteLedger,
+} from '@loomtiq/org';
+import {
+  withScopedTransaction,
+  type ScopeResolver,
+  type VerifiedAuthContext,
+} from '@loomtiq/tenancy';
+import { assertNeededGrants } from './grants';
+import { demoBranch, demoCompany, demoOrganisation, RESET_MESSAGE } from './seed-data';
+import { buildModulePorts, type ModulePorts } from '../modules/ports';
+import { PRODUCT_KEY, SITE_RESOURCE } from '../plan-resources';
+import {
+  commandCaller,
+  freshCatalogue,
+  orgDeps,
+  type SeedActor,
+} from './seed-context';
+import { seedNumberSeries, seedOrdersAndReceipts } from './seed-documents';
+import { seedUnitsAndItems } from './seed-masters';
+
+/** Same site ledger the api host wires for OrgModule (HOST-2). */
+const demoSiteLedger: SiteLedger = {
+  reserve: async (tx, branchId, today) => {
+    await reserve(tx, { product: PRODUCT_KEY, kind: SITE_RESOURCE, subject: branchId, today });
+  },
+  release: async (tx, branchId) => {
+    await release(tx, { product: PRODUCT_KEY, kind: SITE_RESOURCE, subject: branchId });
+  },
+};
+
+export interface SeedDemoInput {
+  readonly db: AppDatabase;
+  readonly catalogue?: ReturnType<typeof freshCatalogue>;
+  readonly resolver?: ScopeResolver;
+  readonly sites?: SiteLedger;
+  readonly ports?: ModulePorts;
+  readonly tenantId: string;
+  readonly userId: string;
+  /** When set, skips reading grants from access (unit tests). */
+  readonly granted?: ReadonlySet<string>;
+  readonly actorLabel?: string;
+}
+
+export interface SeedDemoResult {
+  readonly tenantId: string;
+  readonly userId: string;
+  readonly organisationId: string;
+  readonly companyId: string;
+  readonly branchId: string;
+  readonly locationIds: Readonly<Record<string, string>>;
+  readonly itemIds: Readonly<Record<string, string>>;
+  readonly supplierId: string;
+  readonly purchaseOrderIds: readonly string[];
+  readonly expectedReceiptIds: readonly string[];
+}
+
+/** Builds the write context from the signed-in demo user's real grants and seeds the demo. */
+export async function seedDemo(input: SeedDemoInput): Promise<SeedDemoResult> {
+  const actor = await openSeedActor(input);
+  const ports = input.ports ?? buildModulePorts({ db: input.db, resolver: actor.resolver });
+  const sites = input.sites ?? demoSiteLedger;
+
+  const org = orgDeps(actor, sites);
+  const organisation = await createOrganisation(org, { ...demoOrganisation });
+  const company = await createCompany(org, { ...demoCompany });
+  const branch = await createBranch(org, { ...demoBranch, companyId: company.data.id });
+
+  await seedNumberSeries({ actor, companyId: company.data.id });
+  const caller = await commandCaller(actor);
+  const masters = await seedUnitsAndItems({
+    actor,
+    ports,
+    caller,
+    branchId: branch.data.id,
+  });
+  const documents = await seedOrdersAndReceipts({
+    actor,
+    ports,
+    caller,
+    branchId: branch.data.id,
+    companyId: company.data.id,
+    itemIds: masters.itemIds,
+    supplierId: masters.supplierId,
+  });
+
+  return {
+    tenantId: input.tenantId,
+    userId: input.userId,
+    organisationId: organisation.data.id,
+    companyId: company.data.id,
+    branchId: branch.data.id,
+    locationIds: masters.locationIds,
+    itemIds: masters.itemIds,
+    supplierId: masters.supplierId,
+    purchaseOrderIds: documents.purchaseOrderIds,
+    expectedReceiptIds: documents.expectedReceiptIds,
+  };
+}
+
+/**
+ * Resolves the single development bootstrap owner across IAM organisations, or
+ * uses `--tenant-id` / `--user-id` when both are set.
+ */
+export async function resolveSeedActor(input: {
+  readonly db: AppDatabase;
+  readonly organisationIds: () => Promise<readonly string[]>;
+  readonly tenantId?: string;
+  readonly userId?: string;
+}): Promise<{ tenantId: string; userId: string }> {
+  if (input.tenantId && input.userId) {
+    return { tenantId: input.tenantId, userId: input.userId };
+  }
+  if (input.tenantId || input.userId) {
+    throw new Error('Pass both --tenant-id and --user-id, or neither.');
+  }
+
+  const found: { tenantId: string; userId: string }[] = [];
+  for (const tenantId of await input.organisationIds()) {
+    const owners = await withTenantTransaction(
+      input.db,
+      { tenantId, userId: tenantId, branchIds: [], companyIds: [] },
+      (tx) => bootstrapOwnersOf(tx),
+    );
+    for (const owner of owners) {
+      found.push({ tenantId: owner.tenantId, userId: owner.userId });
+    }
+  }
+  if (found.length === 0) {
+    throw new Error(
+      'No development owner was found. Sign in once as the demo user, or pass --tenant-id and --user-id.',
+    );
+  }
+  if (found.length > 1) {
+    throw new Error(
+      `Expected one development owner, found ${found.length}. Pass --tenant-id and --user-id.`,
+    );
+  }
+  const only = found[0];
+  if (!only) {
+    throw new Error('No development owner was found.');
+  }
+  return only;
+}
+
+async function openSeedActor(input: SeedDemoInput): Promise<SeedActor> {
+  const catalogue = input.catalogue ?? freshCatalogue();
+  const resolver = input.resolver ?? orgScopeResolver(input.db);
+  const auth: VerifiedAuthContext = {
+    tenantId: input.tenantId,
+    userId: input.userId,
+    assignment: { level: 'corporate' },
+  };
+  const granted =
+    input.granted ??
+    (await withScopedTransaction(input.db, auth, resolver, (tx) =>
+      grantedKeysOf(tx, input.userId),
+    ));
+  assertNeededGrants(granted);
+
+  );
+    throw new Error(RESET_MESSAGE);
+  }
+
+
+  return { db: input.db, catalogue, resolver, auth, granted, actorLabel };
+}

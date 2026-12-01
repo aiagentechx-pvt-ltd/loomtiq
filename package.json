@@ -26,6 +26,8 @@
     "db:rls:check": "nx run platform-tenancy:rls-check",
     "integration-test": "nx run-many -t integration-test",
     "serve:iam": "nx serve iam",
+    "demo:seed": "nx run loomtiq-api:demo-seed --",
+    "demo:reset": "pnpm db:reset:native && pnpm db:migrate && node -e \"console.log('Next: pnpm serve:iam, then pnpm serve:api, sign in once as the demo user, pnpm demo:seed -- --yes, sign in again.')\"",
     "storybook": "nx storybook ui",
     "build-storybook": "nx build-storybook ui",
     "packs:check": "node tools/packs/check-packs.mjs",

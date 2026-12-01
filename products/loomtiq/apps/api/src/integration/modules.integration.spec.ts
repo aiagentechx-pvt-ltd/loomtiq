@@ -34,8 +34,41 @@ const webOrigin = 'http://127.0.0.1:4200';
 
 interface Reply {
   status: number;
+  body: Record<string, unknown>;
 }
 
+/** HOST-1 tests never call IAM; every method refuses. */
+function unusedIdentity(): IdentityDirectory {
+  const refuse = () => Promise.reject(new Error('not used'));
+  return new Proxy({} as IdentityDirectory, {
+    get: (_target, property) => {
+      if (property === 'takeSignInEvents') {
+        return () => Promise.resolve([]);
+      }
+      if (property === 'acknowledgeSignInEvents' || property === 'updateLogin') {
+        return () => Promise.resolve();
+      }
+      if (property === 'findLoginUserId' || property === 'readPasswordChangedAt') {
+        return () => Promise.resolve(null);
+      }
+      if (property === 'countOtherSessions') {
+        return () => Promise.resolve(0);
+      }
+      if (property === 'endOtherSessions') {
+        return () => Promise.resolve({ endedRefreshTokenIds: [] });
+      }
+      if (
+        property === 'discardLogin' ||
+        property === 'revokeSessions' ||
+        property === 'disableLogin' ||
+        property === 'enableLogin'
+      ) {
+        return () => Promise.resolve();
+      }
+      return refuse;
+    },
+  });
+}
 
 describe('HOST-1 registered inventory, purchasing and quality modules', () => {
   let issuer: TestIssuer;
@@ -106,10 +139,27 @@ describe('HOST-1 registered inventory, purchasing and quality modules', () => {
     };
   }
 
+  async function fetchJson(request: {
+    verb: string;
+    route: string;
+    token: string;
+    branchId?: string;
+    jsonBody?: unknown;
+  }): Promise<Reply> {
+    const response = await fetch(`${baseUrl}${request.route}`, {
+      method: request.verb,
       headers: {
+        authorization: `Bearer ${request.token}`,
+        ...(request.branchId === undefined ? {} : { [BRANCH_HEADER]: request.branchId }),
+        ...(request.jsonBody === undefined ? {} : { 'content-type': 'application/json' }),
       },
+      ...(request.jsonBody === undefined ? {} : { body: JSON.stringify(request.jsonBody) }),
     });
     const text = await response.text();
+    return {
+      status: response.status,
+      body: text ? (JSON.parse(text) as Record<string, unknown>) : {},
+    };
   }
 
   beforeAll(async () => {
@@ -138,6 +188,7 @@ describe('HOST-1 registered inventory, purchasing and quality modules', () => {
       sessionKey: Buffer.from('local-only-session-key-32-bytes!'),
     };
     app = await NestFactory.create(
+      AppModule.register(env, { access: { verifier, resolver, identity: unusedIdentity() } }),
       { logger: false },
     );
     applyApiVersionPrefix(app);
@@ -160,10 +211,23 @@ describe('HOST-1 registered inventory, purchasing and quality modules', () => {
 
   it('HOST-1 TC1 boots and serves inventory stock-state labels and locations', async () => {
     const user = await makeUser('INV-HOST', ['inventory.stock.view']);
+    const labels = await fetchJson({
+      verb: 'GET',
+      route: '/v1/inventory/stock-state-labels',
+      token: await user.token(),
+      branchId: user.branchId,
     });
     expect(labels.status).toBe(200);
+    const states = (
+      labels.body['data'] as { states: { key: string; label: string }[] }
+    ).states;
     expect(states.some((state) => state.label === 'QC pending')).toBe(true);
 
+    const locations = await fetchJson({
+      verb: 'GET',
+      route: '/v1/inventory/locations',
+      token: await user.token(),
+      branchId: user.branchId,
     });
     expect(locations.status).toBe(200);
   });

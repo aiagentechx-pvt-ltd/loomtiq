@@ -1,0 +1,25 @@
+/** Keys the demo seed needs. Stops naming each missing one (HOST-2). */
+export const NEEDED_SEED_KEYS = [
+  'master-data.organisation.save',
+  'master-data.company.save',
+  'master-data.branch.save',
+  'master-data.item.save',
+  'master-data.party.save',
+  'inventory.location.save',
+  'inventory.tracking-policy.save',
+  'purchasing.purchase-order.save',
+  'purchasing.purchase-order.approve',
+  'purchasing.expected-receipt.save',
+  'purchasing.expected-receipt.edit',
+] as const;
+
+/** Throws naming every missing key when the grant set is short of the seed's needs. */
+export function assertNeededGrants(granted: ReadonlySet<string>): void {
+  const missing = NEEDED_SEED_KEYS.filter((key) => !granted.has(key));
+  if (missing.length === 0) {
+    return;
+  }
+  throw new Error(
+    `The demo seed needs these grants first: ${missing.join(', ')}. Sign in once as the development owner, or pass a user that holds them.`,
+  );
+}
