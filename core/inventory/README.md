@@ -34,12 +34,17 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | tracking policy | (above) set by `setInspectionRequiredCommand`; it affects only later receipts |
 | conditional decrement | `decreaseBalanceUnreserved`: one statement that takes stock only if the unreserved quantity covers it |
 | checked id | A UUID naming another module's row; confirmed by the write path, not an FK |
+| stock line | A stock key in a physical location with on-hand above zero, shown with its pack state |
+| state | A pack label key from `classifyStockState` (location type, status and status reason) |
+| ledger row | One movement line as history: from and to places, entered and base quantities, who posted |
 
 ## Troubleshooting
 
 | Symptom | Likely cause |
 | --- | --- |
 | An item is missing in inventory | The listener was not registered for the tenant, or the backfill has not run |
+| A stock line is missing | On-hand is zero, the key is on a virtual location, or it sits on another branch |
+| A state shows as unclassified | No pack rule matched the location type, status and status reason; check the host's `stockStates` port |
 | Two stock keys for the same stock | A dimension differed (status reason, owner, segment, or null vs value under NULLS NOT DISTINCT) |
 | Stock key refused: item not in inventory yet | No `item_copy` for that id; register the listener or run the backfill first |
 | An update on the ledger is refused | `movement` and `movement_line` are append-only; only insert is allowed |
@@ -48,3 +53,5 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | `insufficient_stock` although stock exists | The stock is reserved, or it sits on another stock key (another status or location) |
 | `disposition_required` | The stock is on hold for inspection (`awaiting_qc`); a quality decision must release or reject it |
 | A balance differs from the ledger | A write bypassed the posting, or stripes were only partly updated |
+
+The `stateKey` stock filter classifies candidate keys in TypeScript after one query, then loads the page. That is fine for the demo; a stored state per line is a later task.

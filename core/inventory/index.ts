@@ -34,12 +34,25 @@ export {
   type ReceiptStatus,
   type StockStateRule,
 } from './domain';
+export {
+  decodeLedgerCursor,
+  decodeStockCursor,
+  encodeLedgerCursor,
+  encodeStockCursor,
+  type LedgerCursor,
+} from './domain/page-cursor';
 export { changeStatusCommand, type ChangeStatusFactoryInput } from './application/change-status';
 export {
   createLocationCommand,
   type CreateLocationFactoryInput,
 } from './application/create-location';
 export type { InventoryPorts } from './application/ports';
+export type { InventoryReadPorts, InventoryReader } from './application/read-deps';
+export { readLedger } from './application/read-ledger';
+export { readStockStateLabels } from './application/read-labels';
+export { readLocations, readLocationsByIds } from './application/read-locations';
+export { readStock, readStockLine } from './application/read-stock';
+export { readStockSummary } from './application/read-summary';
 export { setInspectionRequiredCommand } from './application/set-inspection-required';
 export { receiveStockCommand, type ReceiveStockFactoryInput } from './application/receive-stock';
 export { inventory } from './infra';

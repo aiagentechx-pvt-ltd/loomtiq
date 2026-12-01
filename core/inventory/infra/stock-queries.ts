@@ -1,0 +1,281 @@
+import { and, asc, eq, gt, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
+import type { AppDatabase } from '@loomtiq/db';
+import { physicalLocationTypes } from '../domain/location-type';
+import {
+  balance,
+  itemCopy,
+  location,
+  movement,
+  movementLine,
+  stockKey,
+} from './schema';
+
+const physicalTypes = [...physicalLocationTypes];
+
+export interface StockCandidate {
+  id: string;
+  locationType: string;
+  status: string;
+  statusReason: string | null;
+}
+
+export interface StockLineRow {
+  stockKeyId: string;
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  baseUnitId: string;
+  variantId: string | null;
+  locationId: string;
+  locationCode: string;
+  locationType: string;
+  locationPath: string;
+  status: string;
+  statusReason: string | null;
+  onHand: string;
+}
+
+export interface StockSummaryGroup {
+  locationType: string;
+  status: string;
+  statusReason: string | null;
+  baseUnitId: string;
+  quantity: string;
+  stockLineCount: number;
+}
+
+function onHandAboveZero(): SQL {
+  return sql`coalesce(sum(${balance.qtyBase}), 0) > 0`;
+}
+
+interface StockListFilter {
+  search?: string | undefined;
+  itemId?: string | undefined;
+  variantId?: string | undefined;
+  locationId?: string | undefined;
+  status?: string | undefined;
+  afterId?: string | undefined;
+}
+
+function stockFilter(filter: StockListFilter): SQL | undefined {
+  const search = filter.search?.trim();
+  return and(
+    inArray(location.locationType, physicalTypes),
+    filter.itemId ? eq(stockKey.itemId, filter.itemId) : undefined,
+    filter.variantId ? eq(stockKey.variantId, filter.variantId) : undefined,
+    filter.locationId ? eq(stockKey.locationId, filter.locationId) : undefined,
+    filter.status ? eq(stockKey.status, filter.status) : undefined,
+    filter.afterId ? gt(stockKey.id, filter.afterId) : undefined,
+    search ? or(ilike(itemCopy.code, `%${search}%`), ilike(itemCopy.name, `%${search}%`)) : undefined,
+  );
+}
+
+/** Keys in physical locations with on-hand above zero, oldest id first. */
+async function listPhysicalStockKeys(
+  tx: AppDatabase,
+  filter: StockListFilter,
+  limit: number | undefined,
+): Promise<StockCandidate[]> {
+  const query = tx
+    .select({
+      id: stockKey.id,
+      locationType: location.locationType,
+      status: stockKey.status,
+      statusReason: stockKey.statusReason,
+    })
+    .from(stockKey)
+    .innerJoin(
+      location,
+      and(eq(location.tenantId, stockKey.tenantId), eq(location.id, stockKey.locationId)),
+    )
+    .innerJoin(
+      balance,
+      and(eq(balance.tenantId, stockKey.tenantId), eq(balance.stockKeyId, stockKey.id)),
+    )
+    .innerJoin(
+      itemCopy,
+      and(eq(itemCopy.tenantId, stockKey.tenantId), eq(itemCopy.id, stockKey.itemId)),
+    )
+    .where(stockFilter(filter))
+    .groupBy(stockKey.id, location.locationType, stockKey.status, stockKey.statusReason)
+    .having(onHandAboveZero())
+    .orderBy(asc(stockKey.id))
+    .$dynamic();
+  if (limit === undefined) {
+    return query;
+  }
+  return query.limit(limit);
+}
+
+/** Stock keys in physical locations with on-hand above zero (for stateKey filtering). */
+export function listStockCandidates(
+  tx: AppDatabase,
+  filter: {
+    search?: string | undefined;
+    itemId?: string | undefined;
+    variantId?: string | undefined;
+    locationId?: string | undefined;
+    status?: string | undefined;
+  },
+): Promise<StockCandidate[]> {
+  return listPhysicalStockKeys(tx, filter, undefined);
+}
+
+/** Paged stock keys with on-hand above zero (no stateKey filter). */
+export async function pageStockKeyIds(
+  tx: AppDatabase,
+  filter: {
+    search?: string | undefined;
+    itemId?: string | undefined;
+    variantId?: string | undefined;
+    locationId?: string | undefined;
+    status?: string | undefined;
+    afterId?: string | undefined;
+    limit: number;
+  },
+): Promise<string[]> {
+  const { limit, ...rest } = filter;
+  const rows = await listPhysicalStockKeys(tx, rest, limit);
+  return rows.map((row) => row.id);
+}
+
+/** Full stock line fields for the page's ids, ordered by stock key id. */
+export async function loadStockLines(
+  tx: AppDatabase,
+  stockKeyIds: readonly string[],
+): Promise<StockLineRow[]> {
+  if (stockKeyIds.length === 0) {
+    return [];
+  }
+  return tx
+    .select({
+      stockKeyId: stockKey.id,
+      itemId: itemCopy.id,
+      itemCode: itemCopy.code,
+      itemName: itemCopy.name,
+      baseUnitId: itemCopy.baseUnitId,
+      variantId: stockKey.variantId,
+      locationId: location.id,
+      locationCode: location.code,
+      locationType: location.locationType,
+      locationPath: location.path,
+      status: stockKey.status,
+      statusReason: stockKey.statusReason,
+      onHand: sql<string>`coalesce(sum(${balance.qtyBase}), 0)::text`.mapWith(String),
+    })
+    .from(stockKey)
+    .innerJoin(
+      location,
+      and(eq(location.tenantId, stockKey.tenantId), eq(location.id, stockKey.locationId)),
+    )
+    .innerJoin(
+      itemCopy,
+      and(eq(itemCopy.tenantId, stockKey.tenantId), eq(itemCopy.id, stockKey.itemId)),
+    )
+    .innerJoin(
+      balance,
+      and(eq(balance.tenantId, stockKey.tenantId), eq(balance.stockKeyId, stockKey.id)),
+    )
+    .where(
+      and(inArray(stockKey.id, [...stockKeyIds]), inArray(location.locationType, physicalTypes)),
+    )
+    .groupBy(
+      stockKey.id,
+      itemCopy.id,
+      itemCopy.code,
+      itemCopy.name,
+      itemCopy.baseUnitId,
+      stockKey.variantId,
+      location.id,
+      location.code,
+      location.locationType,
+      location.path,
+      stockKey.status,
+      stockKey.statusReason,
+    )
+    .having(onHandAboveZero())
+    .orderBy(asc(stockKey.id));
+}
+
+async function latestPostedAt(
+  tx: AppDatabase,
+  column: typeof movementLine.fromStockKeyId | typeof movementLine.toStockKeyId,
+  ids: string[],
+) {
+  return tx
+    .select({
+      stockKeyId: column,
+      postedAt: sql<Date>`max(${movement.postedAt})`.mapWith((value) =>
+        value instanceof Date ? value : new Date(String(value)),
+      ),
+    })
+    .from(movementLine)
+    .innerJoin(
+      movement,
+      and(eq(movement.tenantId, movementLine.tenantId), eq(movement.id, movementLine.movementId)),
+    )
+    .where(inArray(column, ids))
+    .groupBy(column);
+}
+
+/**
+ * Latest posted_at per stock key. A line that touches two page keys contributes
+ * to both, so we aggregate from and to separately and take the max.
+ */
+export async function lastMovementsForKeys(
+  tx: AppDatabase,
+  stockKeyIds: readonly string[],
+): Promise<Map<string, Date>> {
+  if (stockKeyIds.length === 0) {
+    return new Map();
+  }
+  const ids = [...stockKeyIds];
+  const fromRows = await latestPostedAt(tx, movementLine.fromStockKeyId, ids);
+  const toRows = await latestPostedAt(tx, movementLine.toStockKeyId, ids);
+  const latest = new Map<string, Date>();
+  for (const row of [...fromRows, ...toRows]) {
+    const previous = latest.get(row.stockKeyId);
+    if (previous === undefined || row.postedAt > previous) {
+      latest.set(row.stockKeyId, row.postedAt);
+    }
+  }
+  return latest;
+}
+
+/** Groups on-hand stock by location type, status, reason and base unit. */
+export async function summarizeStock(
+  tx: AppDatabase,
+  locationId: string | undefined,
+): Promise<StockSummaryGroup[]> {
+  // Start from balance so this query does not clone the stock_key join chain.
+  return tx
+    .select({
+      locationType: location.locationType,
+      status: stockKey.status,
+      statusReason: stockKey.statusReason,
+      baseUnitId: itemCopy.baseUnitId,
+      quantity: sql<string>`coalesce(sum(${balance.qtyBase}), 0)::text`.mapWith(String),
+      stockLineCount: sql<number>`count(distinct ${stockKey.id})::int`.mapWith(Number),
+    })
+    .from(balance)
+    .innerJoin(
+      stockKey,
+      and(eq(stockKey.tenantId, balance.tenantId), eq(stockKey.id, balance.stockKeyId)),
+    )
+    .innerJoin(
+      location,
+      and(eq(location.tenantId, stockKey.tenantId), eq(location.id, stockKey.locationId)),
+    )
+    .innerJoin(
+      itemCopy,
+      and(eq(itemCopy.tenantId, stockKey.tenantId), eq(itemCopy.id, stockKey.itemId)),
+    )
+    .where(
+      and(
+        inArray(location.locationType, physicalTypes),
+        locationId ? eq(stockKey.locationId, locationId) : undefined,
+      ),
+    )
+    .groupBy(location.locationType, stockKey.status, stockKey.statusReason, itemCopy.baseUnitId)
+    .having(onHandAboveZero());
+}

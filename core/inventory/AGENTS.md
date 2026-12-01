@@ -9,3 +9,4 @@ Only the posting writes balances; do not add a balance write helper outside the 
 
 Only the posting writes movements and movement lines. Those tables are append-only: the application role may insert, never update or delete.
 
+Ports are wired by the host (`InventoryPorts` for writes, `InventoryReadPorts` for reads); inventory imports no peer module. Only the posting path (`infra/posting.sql-escape.ts` and the commands that call it) writes balances and movements. Reads live in `application/read-*.ts` and `infra/*-queries.ts`; they run in the caller's scope and never open pack files (the host resolves labels).

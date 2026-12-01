@@ -1,0 +1,55 @@
+import type { z } from 'zod';
+import type { AppDatabase } from '@loomtiq/db';
+import type { StockStateLabel } from '@loomtiq/contracts';
+import {
+  withScopedTransaction,
+  type ScopeResolver,
+  type VerifiedAuthContext,
+} from '@loomtiq/tenancy';
+import { fieldsFromIssues, WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
+import type { StockStateRule } from '../domain/stock-state';
+
+/** Who is reading: reads see the branches of the caller's scope. */
+export interface InventoryReader {
+  readonly db: AppDatabase;
+  readonly auth: VerifiedAuthContext;
+  readonly resolver: ScopeResolver;
+}
+
+/** What inventory reads need from the host and from unit codes. */
+export interface InventoryReadPorts {
+  /** Unit id to unit code, for the ids asked. An unknown id is absent. */
+  readonly unitCodes: (
+    tx: AppDatabase,
+    unitIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, string>>;
+  /**
+   * Pack labels (already resolved to text) and rules. The host reads the pack;
+   * inventory never opens pack files.
+   */
+  readonly stockStates: () => {
+    readonly labels: readonly StockStateLabel[];
+    readonly rules: readonly StockStateRule[];
+  };
+}
+
+export function readInScope<Result>(
+  reader: InventoryReader,
+  run: (tx: AppDatabase) => Promise<Result>,
+): Promise<Result> {
+  return withScopedTransaction(reader.db, reader.auth, reader.resolver, run);
+}
+
+/** A query that does not fit its schema is WRITE-001 with the fields, never a server error. */
+export function parseQuery<Schema extends z.ZodType>(
+  schema: Schema,
+  query: unknown,
+): z.output<Schema> {
+  const parsed = schema.safeParse(query);
+  if (parsed.success) {
+    return parsed.data;
+  }
+  throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
+    fields: fieldsFromIssues(parsed.error.issues),
+  });
+}
