@@ -1,3 +1,7 @@
+import { and, eq } from 'drizzle-orm';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import { stampInsert, type WriteStamp } from '@loomtiq/write';
+import type { VirtualLocationType } from '../domain/location-type';
 import { location } from './schema';
 
 export interface LocationRecord {
@@ -85,4 +89,40 @@ export async function insertLocation(
     updatedAt: input.at,
     updatedBy: input.actorId,
   });
+}
+
+/**
+ * The branch's one location of a virtual type, made on first use. The partial unique index
+ * `location_one_per_branch_type_uidx` keeps it to one even when two commands race.
+ */
+export async function ensureVirtualLocation(
+  tx: AppDatabase,
+  stamp: WriteStamp,
+  placement: { branchId: string; type: VirtualLocationType },
+): Promise<string> {
+  const { branchId, type } = placement;
+  await tx
+    .insert(location)
+    .values({
+      id: uuidv7(),
+      ...stampInsert(stamp),
+      branchId,
+      parentId: null,
+      locationType: type,
+      code: type,
+      name: type.charAt(0).toUpperCase() + type.slice(1),
+      path: type,
+      active: true,
+    })
+    .onConflictDoNothing();
+  const rows = await tx
+    .select({ id: location.id })
+    .from(location)
+    .where(and(eq(location.branchId, branchId), eq(location.locationType, type)))
+    .limit(1);
+  const found = rows[0];
+  if (!found) {
+    throw new Error(`The ${type} location of branch ${branchId} was not visible after the insert.`);
+  }
+  return found.id;
 }

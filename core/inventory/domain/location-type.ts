@@ -27,3 +27,5 @@ export const locationTypes = [...physicalLocationTypes, ...virtualLocationTypes]
 export const locationTypeSchema = z.enum(locationTypes);
 
 export type LocationType = z.infer<typeof locationTypeSchema>;
+
+export type VirtualLocationType = (typeof virtualLocationTypes)[number];

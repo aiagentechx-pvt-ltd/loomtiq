@@ -16,6 +16,8 @@ export {
   type MovementType,
 } from './movement-type';
 export { moduleName, postgresSchema } from './name';
+export { permissions, receiptSave } from './permissions';
+export { receiptStatus, type ReceiptStatus } from './receipt-status';
 export {
   classifyStockState,
   stockStateRulesSchema,

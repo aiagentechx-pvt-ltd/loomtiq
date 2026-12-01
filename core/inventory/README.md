@@ -26,6 +26,9 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | ledger | The append-only movements and lines; the truth that balances must match |
 | tracking policy | Per-item inventory rules; version 0 is only `inspection_required` |
 | ledger versus balance | The ledger is the truth; balances are written only with ledger lines in the same posting transaction |
+| receipt | A posted movement of type `receipt`: stock arrives from the supplier location into a physical location (`receiveStockCommand`) |
+| supplier location | The branch's one virtual `supplier` location, made on the first receipt; it holds stock keys but never a balance |
+| status from policy | A receipt is `quality_hold` / `awaiting_qc` when the item's tracking policy requires inspection, otherwise `available` |
 | checked id | A UUID naming another module's row; confirmed by the write path, not an FK |
 
 ## Troubleshooting
@@ -36,4 +39,6 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | Two stock keys for the same stock | A dimension differed (status reason, owner, segment, or null vs value under NULLS NOT DISTINCT) |
 | Stock key refused: item not in inventory yet | No `item_copy` for that id; register the listener or run the backfill first |
 | An update on the ledger is refused | `movement` and `movement_line` are append-only; only insert is allowed |
+| A receipt is refused: `unit_not_convertible` | The entered unit has no fixed relation to the item's base unit; item-specific conversions are not in the slice |
+| No stock shows after a receipt | The receipt was refused or rolled back (read the failure fields), or the stock is on hold: look in the stock explorer by status |
 | A balance differs from the ledger | A write bypassed the posting, or stripes were only partly updated |

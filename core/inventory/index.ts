@@ -22,11 +22,17 @@ export {
   classifyStockState,
   inventoryPackTopics,
   moduleName,
+  permissions,
   postgresSchema,
+  receiptSave,
+  receiptStatus,
   stockStatesPackSchema,
   stockStateRulesSchema,
   unclassifiedStateKey,
   type StockStateInput,
+  type ReceiptStatus,
   type StockStateRule,
 } from './domain';
+export type { InventoryPorts } from './application/ports';
+export { receiveStockCommand, type ReceiveStockFactoryInput } from './application/receive-stock';
 export { inventory } from './infra';
