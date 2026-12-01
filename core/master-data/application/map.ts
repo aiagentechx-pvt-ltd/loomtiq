@@ -1,8 +1,10 @@
 import {
   itemSchema,
   itemVariantSchema,
+  masterPartySchema,
   type ItemData,
   type ItemVariantData,
+  type MasterPartyData,
 } from '@loomtiq/contracts';
 import type { ItemRecord, ItemVariantRecord } from '../infra/item-repository';
 import type { PartyRecord } from '../infra/party-repository';
@@ -34,6 +36,8 @@ export function toVariantData(record: ItemVariantRecord): ItemVariantData {
   });
 }
 
+export function toPartyData(record: PartyRecord): MasterPartyData {
+  return masterPartySchema.parse({
     id: record.id,
     code: record.code,
     name: record.name,

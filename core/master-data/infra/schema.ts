@@ -10,6 +10,12 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import {
+  itemMasterLimits,
+  itemRoundModes,
+  masterPartyLimits,
+  masterPartyRoles,
+} from '@loomtiq/contracts';
 import { moduleSchema, standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
 
 /** Postgres schema master_data. Items, their variants and parties. */
@@ -127,9 +133,12 @@ export const party = masterData.table(
     uniqueIndex('party_tenant_code_lower_uidx').on(table.tenantId, sql`lower(${table.code})`),
     check(
       'party_code_len_chk',
+      sql`char_length(${table.code}) between 1 and ${sql.raw(String(masterPartyLimits.codeLength))}`,
     ),
     check(
       'party_name_len_chk',
+      sql`char_length(btrim(${table.name})) between 1 and ${sql.raw(String(masterPartyLimits.nameLength))}`,
     ),
+    check('party_role_chk', checkInList(sql`${table.role}`, masterPartyRoles)),
   ],
 );

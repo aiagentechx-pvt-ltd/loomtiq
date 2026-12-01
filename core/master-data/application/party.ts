@@ -1,6 +1,11 @@
 import { permissionKey } from '@loomtiq/auth';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
+  createMasterPartySchema,
+  masterPartyMessages,
+  masterPartySchema,
+  type CreateMasterPartyInput,
+  type MasterPartyData,
 } from '@loomtiq/contracts';
 import { executeWrite, type WriteCommand } from '@loomtiq/write';
 import { partySave } from '../domain/permissions';
@@ -13,8 +18,10 @@ const SAVE = permissionKey(partySave);
 export async function createParty(
   deps: MasterDataWriteDeps,
   body: unknown,
+): Promise<Record<'data', MasterPartyData>> {
   assertCorporate(deps.auth, SAVE);
   const result = await executeWrite(await writeCaller(deps), createPartyCommand(), body);
+  return { ['data']: masterPartySchema.parse(result['data']) };
 }
 
 async function rereadParty(tx: AppDatabase, id: string): Promise<PartyRecord> {
@@ -25,12 +32,15 @@ async function rereadParty(tx: AppDatabase, id: string): Promise<PartyRecord> {
   return saved;
 }
 
+function createPartyCommand(): WriteCommand<CreateMasterPartyInput, PartyRecord> {
   return {
     module: 'master-data',
     entity: 'party',
     permission: { kind: 'catalogue', key: SAVE },
+    schema: createMasterPartySchema,
     expectedVersion: () => null,
     load: () => Promise.resolve(null),
+    uniqueField: { field: 'code', message: masterPartyMessages.codeTaken },
     write: async ({ tx, input, stamp }) => {
       const id = uuidv7();
       await insertParty(tx, { id, code: input.code, name: input.name, role: input.role, stamp });

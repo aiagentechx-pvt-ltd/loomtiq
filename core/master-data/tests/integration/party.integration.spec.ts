@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { masterPartyLimits, masterPartyMessages } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { defineTenantIsolation, type TenantIsolationSubject } from '@loomtiq/testing';
 import { stampInsert } from '@loomtiq/write';
@@ -80,6 +81,7 @@ describe('master-data party', () => {
     await createParty(write(), supplier);
     await expect(createParty(write(), { code: 'sup-001', name: 'Again' })).rejects.toMatchObject({
       code: 'WRITE-001',
+      fields: [{ field: 'code', message: masterPartyMessages.codeTaken }],
     });
     await createParty(write(otherAdmin()), supplier);
   });
@@ -87,8 +89,10 @@ describe('master-data party', () => {
   it('MD-T03 TC2 refuses a blank name and a 41-character code', async () => {
     await expect(createParty(write(), { code: 'BLANK', name: '   ' })).rejects.toMatchObject({
       code: 'WRITE-001',
+      fields: [{ field: 'name', message: masterPartyMessages.nameRequired }],
     });
     await expect(
+      createParty(write(), { code: 'x'.repeat(masterPartyLimits.codeLength + 1), name: 'Long' }),
     ).rejects.toMatchObject({ code: 'WRITE-001' });
   });
 
@@ -120,6 +124,7 @@ describe('master-data party', () => {
   });
 
   it('MD-T03 TC4 refuses more ids than the limit', async () => {
+    const ids = Array.from({ length: masterPartyLimits.lookupIdsMax + 1 }, () => uuidv7());
     await expect(scoped(admin(), (tx) => readPartiesByIds(tx, ids))).rejects.toMatchObject({
       code: 'WRITE-001',
     });
