@@ -892,6 +892,7 @@ export const en = {
   'access.branchRequests.saved.declined': 'Request declined',
   'access.branchRequests.error.branch': 'Choose an active branch.',
   'access.branchRequests.error.role': 'Choose an active role.',
+  'access.branchRequests.error.answered': 'This request is already answered.',
   'access.branchRequests.error.userInactive': 'This user is inactive. Reactivate them first.',
   'access.branchRequests.error.alreadyAssigned': 'This user already works in this branch.',
   'access.branchRequests.error.noteRequired': 'Enter a note for the employee.',
@@ -1351,6 +1352,7 @@ export const en = {
   'support.reopen.required': 'Say why the ticket needs reopening.',
   'support.reopen.tooLong': 'Write at most {max} characters.',
   'support.reopen.submit': 'Reopen ticket',
+  'support.reopen.cancel': 'Cancel',
   'support.reopened': 'The ticket is open again.',
   'support.changed':
     '{name} changed this ticket on {when}. It now shows as it is; your text is still here.',
@@ -1879,6 +1881,19 @@ export const en = {
   'quality.column.inspector': 'Inspector',
   'quality.empty': 'No inspection requests match.',
   'quality.error.load': 'Inspection requests could not be loaded.',
+  'quality.disposition.title': 'Inspection decision',
+  'quality.disposition.summary': 'Request summary',
+  'quality.disposition.release': 'Release',
+  'quality.disposition.reject': 'Reject',
+  'quality.disposition.reason': 'Reason for rejecting',
+  'quality.disposition.confirmReject': 'Confirm reject',
+  'quality.disposition.cancel': 'Cancel',
+  'quality.disposition.released': 'Released',
+  'quality.disposition.rejected': 'Rejected',
+  'quality.disposition.alreadyDecided': 'This request has already been decided.',
+  'quality.disposition.notFound': 'This inspection request was not found.',
+  'quality.disposition.error.load': 'The inspection request could not be loaded.',
+  'quality.disposition.error.send': 'The decision could not be sent. Try again.',
 
 } as const;
 
