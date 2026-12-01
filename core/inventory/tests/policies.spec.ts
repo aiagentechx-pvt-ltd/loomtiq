@@ -47,4 +47,24 @@ describe('inventory row level security', () => {
       rowLevelSecuritySql({ schema: 'inventory', table: 'balance', ownership: 'branch' }),
     );
   });
+
+  it('INV-T13 TC10 embeds policies for movement, movement_line and tracking_policy', () => {
+    const sql = readdirSync(folder)
+      .filter((name) => name.endsWith('.sql'))
+      .map((name) => readFileSync(join(folder, name), 'utf8'))
+      .join('\n');
+    expect(sql).toContain(
+      rowLevelSecuritySql({ schema: 'inventory', table: 'movement', ownership: 'branch' }),
+    );
+    expect(sql).toContain(
+      rowLevelSecuritySql({ schema: 'inventory', table: 'movement_line', ownership: 'branch' }),
+    );
+    expect(sql).toContain(
+      rowLevelSecuritySql({
+        schema: 'inventory',
+        table: 'tracking_policy',
+        ownership: 'tenant',
+      }),
+    );
+  });
 });

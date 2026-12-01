@@ -57,5 +57,27 @@
       "when": 1796076231667,
       "tag": "0007_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796116460243,
+      "tag": "0008_ledger_and_policy",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796116813546,
+      "tag": "0009_row_level_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796117000394,
+      "tag": "0010_append_only_guard",
+      "breakpoints": true
     }
   ]
+}

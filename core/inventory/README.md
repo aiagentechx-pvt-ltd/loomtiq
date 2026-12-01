@@ -21,6 +21,10 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | balance | Stored on-hand and reserved quantity at a stock key, in the item's base unit; a stored sum of the ledger |
 | stripe | Integer slice of a busy key's balance (default 0); `readBalances` sums stripes |
 | base unit | The item copy's `base_unit_id`; balances store no unit column |
+| movement | One posted stock change (type, command id, business date, posted instant); append-only |
+| movement line | One positive quantity from a from key to a to key, with entered unit, base quantity and conversion |
+| ledger | The append-only movements and lines; the truth that balances must match |
+| tracking policy | Per-item inventory rules; version 0 is only `inspection_required` |
 | ledger versus balance | The ledger is the truth; balances are written only with ledger lines in the same posting transaction |
 | checked id | A UUID naming another module's row; confirmed by the write path, not an FK |
 
@@ -31,3 +35,5 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | An item is missing in inventory | The listener was not registered for the tenant, or the backfill has not run |
 | Two stock keys for the same stock | A dimension differed (status reason, owner, segment, or null vs value under NULLS NOT DISTINCT) |
 | Stock key refused: item not in inventory yet | No `item_copy` for that id; register the listener or run the backfill first |
+| An update on the ledger is refused | `movement` and `movement_line` are append-only; only insert is allowed |
+| A balance differs from the ledger | A write bypassed the posting, or stripes were only partly updated |

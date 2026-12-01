@@ -1,3 +1,5 @@
 {
   "module": "inventory",
+  "schema": "inventory",
+  "appendOnlyTables": ["movement", "movement_line"]
 }

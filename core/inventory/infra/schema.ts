@@ -2,11 +2,14 @@ import { sql, type SQL } from 'drizzle-orm';
 import {
   boolean,
   check,
+  date,
   foreignKey,
   index,
   integer,
+  numeric,
   primaryKey,
   text,
+  timestamp,
   unique,
   uniqueIndex,
   uuid,
@@ -19,7 +22,19 @@ import {
   locationTypes,
   virtualLocationTypes,
 } from '../domain/location-type';
+import { coreMovementTypes } from '../domain/movement-type';
 import { ownerKinds } from '../domain/stock-key';
+
+const conversionTiers = ['same', 'standard', 'item'] as const;
+const movementTypeKeys = coreMovementTypes.map((type) => type.key);
+
+/**
+ * NUMERIC(28,12) conversion factor as an exact decimal string.
+ * `@loomtiq/quantity/columns` has no factor helper yet.
+ */
+function conversionFactorColumn(name: string) {
+  return numeric(name, { precision: 28, scale: 12, mode: 'string' });
+}
 
 
 /** Postgres schema inventory. Stock and the master-data copies stock joins. */
@@ -236,5 +251,127 @@ export const balance = inventory.table(
     }).onDelete('restrict'),
     check('balance_stripe_chk', sql`${table.stripe} >= 0`),
     check('balance_reserved_base_chk', sql`${table.reservedBase} >= 0`),
+  ],
+);
+
+/**
+ * One posted stock change. Append-only: the application role inserts, never
+ */
+export const movement = inventory.table(
+  'movement',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    movementType: text('movement_type').notNull(),
+    commandId: uuid('command_id').notNull(),
+    businessDate: date('business_date', { mode: 'string' }).notNull(),
+    postedAt: timestamp('posted_at', { withTimezone: true, mode: 'date' }).notNull(),
+    sourceDocumentType: text('source_document_type'),
+    sourceDocumentId: uuid('source_document_id'),
+    sourceDocumentCode: text('source_document_code'),
+    reasonCode: text('reason_code'),
+    note: text('note'),
+    /** Owner: quality.disposition.id. Checked by the posting path. */
+    dispositionId: uuid('disposition_id'),
+    postedByName: text('posted_by_name').notNull(),
+    reversalOf: uuid('reversal_of'),
+  },
+  (table) => [
+    unique('movement_tenant_id_uk').on(table.tenantId, table.id),
+    unique('movement_tenant_branch_id_uk').on(table.tenantId, table.branchId, table.id),
+    unique('movement_tenant_command_id_uk').on(table.tenantId, table.commandId),
+    index('movement_tenant_branch_posted_at_idx').on(
+      table.tenantId,
+      table.branchId,
+      table.postedAt,
+    ),
+    foreignKey({
+      name: 'movement_reversal_of_fk',
+      columns: [table.tenantId, table.branchId, table.reversalOf],
+      foreignColumns: [table.tenantId, table.branchId, table.id],
+    }).onDelete('restrict'),
+    check('movement_type_chk', checkInList(sql`${table.movementType}`, movementTypeKeys)),
+  ],
+);
+
+/**
+ * One positive quantity moving from a from key to a to key. Append-only with
+ * its movement. A virtual location may hold a stock key but never a balance.
+ */
+export const movementLine = inventory.table(
+  'movement_line',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    movementId: uuid('movement_id').notNull(),
+    lineNumber: integer('line_number').notNull(),
+    fromStockKeyId: uuid('from_stock_key_id').notNull(),
+    toStockKeyId: uuid('to_stock_key_id').notNull(),
+    quantityValue: quantityColumn('quantity_value').notNull(),
+    quantityUnit: text('quantity_unit').notNull(),
+    baseQuantity: quantityColumn('base_quantity').notNull(),
+    conversionTier: text('conversion_tier').notNull(),
+    conversionFactor: conversionFactorColumn('conversion_factor').notNull(),
+  },
+  (table) => [
+    unique('movement_line_tenant_id_uk').on(table.tenantId, table.id),
+    unique('movement_line_tenant_branch_id_uk').on(table.tenantId, table.branchId, table.id),
+    unique('movement_line_number_uk').on(
+      table.tenantId,
+      table.branchId,
+      table.movementId,
+      table.lineNumber,
+    ),
+    index('movement_line_to_stock_key_idx').on(table.tenantId, table.toStockKeyId),
+    index('movement_line_from_stock_key_idx').on(table.tenantId, table.fromStockKeyId),
+    foreignKey({
+      name: 'movement_line_movement_fk',
+      columns: [table.tenantId, table.branchId, table.movementId],
+      foreignColumns: [movement.tenantId, movement.branchId, movement.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'movement_line_from_stock_key_fk',
+      columns: [table.tenantId, table.fromStockKeyId, table.branchId],
+      foreignColumns: [stockKey.tenantId, stockKey.id, stockKey.branchId],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'movement_line_to_stock_key_fk',
+      columns: [table.tenantId, table.toStockKeyId, table.branchId],
+      foreignColumns: [stockKey.tenantId, stockKey.id, stockKey.branchId],
+    }).onDelete('restrict'),
+    check('movement_line_number_chk', sql`${table.lineNumber} >= 1`),
+    check('movement_line_keys_differ_chk', sql`${table.fromStockKeyId} <> ${table.toStockKeyId}`),
+    check('movement_line_quantity_value_chk', sql`${table.quantityValue} > 0`),
+    check('movement_line_base_quantity_chk', sql`${table.baseQuantity} > 0`),
+    check(
+      'movement_line_conversion_tier_chk',
+      checkInList(sql`${table.conversionTier}`, conversionTiers),
+    ),
+    check('movement_line_conversion_factor_chk', sql`${table.conversionFactor} > 0`),
+  ],
+);
+
+/**
+ * Tracking policy, version 0 (inventory design 6.1): only the inspection flag.
+ * The standard `version` is the row version.
+ */
+export const trackingPolicy = inventory.table(
+  'tracking_policy',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    itemId: uuid('item_id').notNull(),
+    inspectionRequired: boolean('inspection_required').notNull().default(false),
+  },
+  (table) => [
+    unique('tracking_policy_tenant_id_uk').on(table.tenantId, table.id),
+    unique('tracking_policy_tenant_item_id_uk').on(table.tenantId, table.itemId),
+    foreignKey({
+      name: 'tracking_policy_item_fk',
+      columns: [table.tenantId, table.itemId],
+      foreignColumns: [itemCopy.tenantId, itemCopy.id],
+    }).onDelete('restrict'),
   ],
 );

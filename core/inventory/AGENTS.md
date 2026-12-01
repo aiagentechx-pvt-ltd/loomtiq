@@ -6,3 +6,5 @@ Work only in this module. Domain code does not import Nest, Drizzle, or another 
 
 
 Only the posting writes balances; do not add a balance write helper outside the reviewed posting path.
+
+Only the posting writes movements and movement lines. Those tables are append-only: the application role may insert, never update or delete.

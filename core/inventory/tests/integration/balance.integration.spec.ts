@@ -18,6 +18,7 @@ import { homeTenant, tenantBranchId, tenantBranchUser } from './branch-fixture';
 import { sampleItem } from './item-copy-fixtures';
 import {
   availableOwnKey,
+  openKey as openStockKey,
   placeStorageBin,
   seedBin,
   seedItem,
@@ -28,9 +29,11 @@ const home = () => homeTenant(database);
 const branchOf = tenantBranchId;
 const actorAt = tenantBranchUser;
 
+function openKey(
   user: SeededUser,
   input: { branchId: string; itemId: string; locationId: string },
 ): Promise<string> {
+  return openStockKey(database, user, input);
 }
 
 async function insertBalanceRow(

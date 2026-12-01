@@ -4,10 +4,22 @@ import type { WriteStamp } from '@loomtiq/write';
 import { applyItemChange, locationPath } from '../../index';
 import type { StockKeyDimensions } from '../../domain/stock-key';
 import { insertLocation } from '../../infra/location-repository';
+import { internStockKey } from '../../infra/stock-key-repository';
 import { sampleItem, sampleVariant } from './item-copy-fixtures';
 
 export function writeStamp(user: SeededUser): WriteStamp {
   return { tenantId: user.tenantId, actorId: user.id, at: new Date(), version: 1 };
+}
+
+export async function openKey(
+  database: TestDatabase,
+  user: SeededUser,
+  input: { branchId: string; itemId: string; locationId: string },
+): Promise<string> {
+  const result = await asUser(database, user, (tx) =>
+    internStockKey(tx, writeStamp(user), availableOwnKey(input)),
+  );
+  return result.id;
 }
 
 export async function seedItem(
