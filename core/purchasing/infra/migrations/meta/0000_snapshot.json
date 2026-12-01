@@ -1,0 +1,1205 @@
+{
+  "id": "5277c08d-a403-448b-bf0b-ae9fba2dec04",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "purchasing.expected_receipt": {
+      "name": "expected_receipt",
+      "schema": "purchasing",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "number": {
+          "name": "number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "submitted_by": {
+          "name": "submitted_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "supplier_id": {
+          "name": "supplier_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expected_arrival_date": {
+          "name": "expected_arrival_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "supplier_document_ref": {
+          "name": "supplier_document_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vehicle_ref": {
+          "name": "vehicle_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "replaces": {
+          "name": "replaces",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "expected_receipt_tenant_branch_id_uk": {
+          "name": "expected_receipt_tenant_branch_id_uk",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "expected_receipt_status_chk": {
+          "name": "expected_receipt_status_chk",
+          "value": "\"purchasing\".\"expected_receipt\".\"status\" in ('draft', 'submitted', 'voided', 'received')"
+        },
+        "expected_receipt_submitted_by_chk": {
+          "name": "expected_receipt_submitted_by_chk",
+          "value": "\"purchasing\".\"expected_receipt\".\"submitted_by\" in ('buyer', 'supplier')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "purchasing.expected_receipt_line": {
+      "name": "expected_receipt_line",
+      "schema": "purchasing",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expected_receipt_id": {
+          "name": "expected_receipt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "purchase_order_line_id": {
+          "name": "purchase_order_line_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quantity_value": {
+          "name": "quantity_value",
+          "type": "numeric(20, 6)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quantity_unit": {
+          "name": "quantity_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "supplier_lot_code": {
+          "name": "supplier_lot_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "expected_receipt_line_receipt_fk": {
+          "name": "expected_receipt_line_receipt_fk",
+          "tableFrom": "expected_receipt_line",
+          "tableTo": "expected_receipt",
+          "schemaTo": "purchasing",
+          "columnsFrom": [
+            "tenant_id",
+            "branch_id",
+            "expected_receipt_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "expected_receipt_line_po_line_fk": {
+          "name": "expected_receipt_line_po_line_fk",
+          "tableFrom": "expected_receipt_line",
+          "tableTo": "purchase_order_line",
+          "schemaTo": "purchasing",
+          "columnsFrom": [
+            "tenant_id",
+            "branch_id",
+            "purchase_order_line_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "expected_receipt_line_po_line_uk": {
+          "name": "expected_receipt_line_po_line_uk",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "expected_receipt_id",
+            "purchase_order_line_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "expected_receipt_line_quantity_chk": {
+          "name": "expected_receipt_line_quantity_chk",
+          "value": "\"purchasing\".\"expected_receipt_line\".\"quantity_value\" > 0"
+        },
+        "expected_receipt_line_unit_chk": {
+          "name": "expected_receipt_line_unit_chk",
+          "value": "\"purchasing\".\"expected_receipt_line\".\"quantity_unit\" ~ '^[A-Za-z0-9]{1,10}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "purchasing.goods_receipt": {
+      "name": "goods_receipt",
+      "schema": "purchasing",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "number": {
+          "name": "number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "business_date": {
+          "name": "business_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "supplier_id": {
+          "name": "supplier_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expected_receipt_id": {
+          "name": "expected_receipt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "delivery_note_ref": {
+          "name": "delivery_note_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vehicle_ref": {
+          "name": "vehicle_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confirmed_at": {
+          "name": "confirmed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by_name": {
+          "name": "created_by_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_saved_by_name": {
+          "name": "last_saved_by_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_saved_by": {
+          "name": "last_saved_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "movement_id": {
+          "name": "movement_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "goods_receipt_tenant_number_uidx": {
+          "name": "goods_receipt_tenant_number_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"purchasing\".\"goods_receipt\".\"number\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "goods_receipt_expected_receipt_fk": {
+          "name": "goods_receipt_expected_receipt_fk",
+          "tableFrom": "goods_receipt",
+          "tableTo": "expected_receipt",
+          "schemaTo": "purchasing",
+          "columnsFrom": [
+            "tenant_id",
+            "branch_id",
+            "expected_receipt_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "goods_receipt_tenant_branch_id_uk": {
+          "name": "goods_receipt_tenant_branch_id_uk",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "goods_receipt_status_chk": {
+          "name": "goods_receipt_status_chk",
+          "value": "\"purchasing\".\"goods_receipt\".\"status\" in ('draft', 'confirmed', 'discarded')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "purchasing.goods_receipt_discrepancy": {
+      "name": "goods_receipt_discrepancy",
+      "schema": "purchasing",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "goods_receipt_line_id": {
+          "name": "goods_receipt_line_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quantity_value": {
+          "name": "quantity_value",
+          "type": "numeric(20, 6)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason_code": {
+          "name": "reason_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "disposition": {
+          "name": "disposition",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "goods_receipt_discrepancy_line_fk": {
+          "name": "goods_receipt_discrepancy_line_fk",
+          "tableFrom": "goods_receipt_discrepancy",
+          "tableTo": "goods_receipt_line",
+          "schemaTo": "purchasing",
+          "columnsFrom": [
+            "tenant_id",
+            "branch_id",
+            "goods_receipt_line_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "goods_receipt_discrepancy_kind_chk": {
+          "name": "goods_receipt_discrepancy_kind_chk",
+          "value": "\"purchasing\".\"goods_receipt_discrepancy\".\"kind\" in ('short', 'excess', 'damaged', 'wrong_item')"
+        },
+        "goods_receipt_discrepancy_quantity_chk": {
+          "name": "goods_receipt_discrepancy_quantity_chk",
+          "value": "\"purchasing\".\"goods_receipt_discrepancy\".\"quantity_value\" > 0"
+        },
+        "goods_receipt_discrepancy_reason_chk": {
+          "name": "goods_receipt_discrepancy_reason_chk",
+          "value": "char_length(\"purchasing\".\"goods_receipt_discrepancy\".\"reason_code\") between 1 and 40"
+        },
+        "goods_receipt_discrepancy_disposition_chk": {
+          "name": "goods_receipt_discrepancy_disposition_chk",
+          "value": "\"purchasing\".\"goods_receipt_discrepancy\".\"disposition\" in ('accept', 'return', 'claim', 'inspect')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "purchasing.goods_receipt_line": {
+      "name": "goods_receipt_line",
+      "schema": "purchasing",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "goods_receipt_id": {
+          "name": "goods_receipt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "line_number": {
+          "name": "line_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "purchase_order_line_id": {
+          "name": "purchase_order_line_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expected_value": {
+          "name": "expected_value",
+          "type": "numeric(20, 6)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "open_value": {
+          "name": "open_value",
+          "type": "numeric(20, 6)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "counted_value": {
+          "name": "counted_value",
+          "type": "numeric(20, 6)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "accepted_value": {
+          "name": "accepted_value",
+          "type": "numeric(20, 6)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unit": {
+          "name": "unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "to_location_id": {
+          "name": "to_location_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lot_code": {
+          "name": "lot_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "goods_receipt_line_receipt_fk": {
+          "name": "goods_receipt_line_receipt_fk",
+          "tableFrom": "goods_receipt_line",
+          "tableTo": "goods_receipt",
+          "schemaTo": "purchasing",
+          "columnsFrom": [
+            "tenant_id",
+            "branch_id",
+            "goods_receipt_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "goods_receipt_line_po_line_fk": {
+          "name": "goods_receipt_line_po_line_fk",
+          "tableFrom": "goods_receipt_line",
+          "tableTo": "purchase_order_line",
+          "schemaTo": "purchasing",
+          "columnsFrom": [
+            "tenant_id",
+            "branch_id",
+            "purchase_order_line_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "goods_receipt_line_tenant_branch_id_uk": {
+          "name": "goods_receipt_line_tenant_branch_id_uk",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ]
+        },
+        "goods_receipt_line_number_uk": {
+          "name": "goods_receipt_line_number_uk",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "goods_receipt_id",
+            "line_number"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "goods_receipt_line_number_chk": {
+          "name": "goods_receipt_line_number_chk",
+          "value": "\"purchasing\".\"goods_receipt_line\".\"line_number\" >= 1"
+        },
+        "goods_receipt_line_quantities_chk": {
+          "name": "goods_receipt_line_quantities_chk",
+          "value": "\"purchasing\".\"goods_receipt_line\".\"expected_value\" >= 0 and \"purchasing\".\"goods_receipt_line\".\"open_value\" >= 0 and \"purchasing\".\"goods_receipt_line\".\"counted_value\" >= 0 and \"purchasing\".\"goods_receipt_line\".\"accepted_value\" >= 0"
+        },
+        "goods_receipt_line_unit_chk": {
+          "name": "goods_receipt_line_unit_chk",
+          "value": "\"purchasing\".\"goods_receipt_line\".\"unit\" ~ '^[A-Za-z0-9]{1,10}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "purchasing.purchase_order": {
+      "name": "purchase_order",
+      "schema": "purchasing",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "number": {
+          "name": "number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "supplier_id": {
+          "name": "supplier_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "order_date": {
+          "name": "order_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source_system_key": {
+          "name": "source_system_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'loomtiq'"
+        },
+        "source_external_id": {
+          "name": "source_external_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "purchase_order_tenant_number_uidx": {
+          "name": "purchase_order_tenant_number_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"purchasing\".\"purchase_order\".\"number\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "purchase_order_tenant_source_uidx": {
+          "name": "purchase_order_tenant_source_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_system_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_external_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"purchasing\".\"purchase_order\".\"source_external_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "purchase_order_tenant_branch_id_uk": {
+          "name": "purchase_order_tenant_branch_id_uk",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "purchase_order_status_chk": {
+          "name": "purchase_order_status_chk",
+          "value": "\"purchasing\".\"purchase_order\".\"status\" in ('draft', 'confirmed', 'cancelled', 'closed')"
+        },
+        "purchase_order_revision_chk": {
+          "name": "purchase_order_revision_chk",
+          "value": "\"purchasing\".\"purchase_order\".\"revision\" >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "purchasing.purchase_order_line": {
+      "name": "purchase_order_line",
+      "schema": "purchasing",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "purchase_order_id": {
+          "name": "purchase_order_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "line_number": {
+          "name": "line_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "variant_id": {
+          "name": "variant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ordered_value": {
+          "name": "ordered_value",
+          "type": "numeric(20, 6)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ordered_unit": {
+          "name": "ordered_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expected_date": {
+          "name": "expected_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unit_price_amount": {
+          "name": "unit_price_amount",
+          "type": "numeric(20, 6)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unit_price_currency": {
+          "name": "unit_price_currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "purchase_order_line_order_fk": {
+          "name": "purchase_order_line_order_fk",
+          "tableFrom": "purchase_order_line",
+          "tableTo": "purchase_order",
+          "schemaTo": "purchasing",
+          "columnsFrom": [
+            "tenant_id",
+            "branch_id",
+            "purchase_order_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "purchase_order_line_tenant_branch_id_uk": {
+          "name": "purchase_order_line_tenant_branch_id_uk",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ]
+        },
+        "purchase_order_line_number_uk": {
+          "name": "purchase_order_line_number_uk",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "purchase_order_id",
+            "line_number"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "purchase_order_line_number_chk": {
+          "name": "purchase_order_line_number_chk",
+          "value": "\"purchasing\".\"purchase_order_line\".\"line_number\" >= 1"
+        },
+        "purchase_order_line_ordered_chk": {
+          "name": "purchase_order_line_ordered_chk",
+          "value": "\"purchasing\".\"purchase_order_line\".\"ordered_value\" > 0"
+        },
+        "purchase_order_line_unit_chk": {
+          "name": "purchase_order_line_unit_chk",
+          "value": "\"purchasing\".\"purchase_order_line\".\"ordered_unit\" ~ '^[A-Za-z0-9]{1,10}$'"
+        },
+        "purchase_order_line_status_chk": {
+          "name": "purchase_order_line_status_chk",
+          "value": "\"purchasing\".\"purchase_order_line\".\"status\" in ('open', 'closed', 'cancelled')"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {
+    "purchasing": "purchasing"
+  },
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

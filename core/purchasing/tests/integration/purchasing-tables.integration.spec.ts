@@ -1,0 +1,214 @@
+import { eq } from 'drizzle-orm';
+import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
+import type { AppDatabase } from '@loomtiq/db';
+import {
+  asUser,
+  defineTenantIsolation,
+  useTestDatabase,
+  type SeededTenant,
+  type TenantIsolationSubject,
+} from '@loomtiq/testing';
+import {
+  expectedReceipt,
+  expectedReceiptLine,
+  goodsReceipt,
+  goodsReceiptDiscrepancy,
+  goodsReceiptLine,
+  purchaseOrder,
+  purchaseOrderLine,
+} from '../../infra/schema';
+import {
+  insertDiscrepancy,
+  insertDocumentChain,
+  insertGoodsReceipt,
+  insertGoodsReceiptLine,
+  insertOrder,
+  insertOrderLine,
+  writerAt,
+  type DocumentChain,
+} from './purchasing-fixtures';
+
+const database = useTestDatabase();
+
+function homeTenant(): SeededTenant {
+  const tenant = database.fixture.tenants[0];
+  if (!tenant) {
+    throw new Error('the fixture needs a tenant');
+  }
+  return tenant;
+}
+
+function inTenant<T>(tenant: SeededTenant, run: (tx: AppDatabase) => Promise<T>): Promise<T> {
+  return asUser(database, tenant.users.corporate, run);
+}
+
+type IdentifiedTable = PgTable & { id: PgColumn; updatedBy: PgColumn };
+
+function isolationSubject(
+  table: IdentifiedTable,
+  name: string,
+  pickId: (chain: DocumentChain) => string,
+): TenantIsolationSubject {
+  return {
+    name: `purchasing.${name}`,
+    schema: 'purchasing',
+    table: name,
+    ownership: 'branch',
+    insertOwn: async (tx, tenant) => pickId(await insertDocumentChain(tx, writerAt(tenant, 0))),
+    readById: async (tx, id) => (await tx.select().from(table).where(eq(table.id, id)))[0] ?? null,
+    updateById: async (tx, id) =>
+      (
+        await tx
+          .update(table)
+          .set({ updatedBy: homeTenant().users.corporate.id })
+          .where(eq(table.id, id))
+          .returning({ id: table.id })
+      ).length,
+    insertForeign: async (tx, _actor, victim) => {
+      await insertDocumentChain(tx, writerAt(victim, 0));
+    },
+  };
+}
+
+defineTenantIsolation(isolationSubject(purchaseOrder, 'purchase_order', (chain) => chain.orderId));
+defineTenantIsolation(
+  isolationSubject(purchaseOrderLine, 'purchase_order_line', (chain) => chain.orderLineId),
+);
+defineTenantIsolation(
+  isolationSubject(expectedReceipt, 'expected_receipt', (chain) => chain.expectedReceiptId),
+);
+defineTenantIsolation(
+  isolationSubject(expectedReceiptLine, 'expected_receipt_line', (chain) => chain.expectedLineId),
+);
+defineTenantIsolation(isolationSubject(goodsReceipt, 'goods_receipt', (chain) => chain.receiptId));
+defineTenantIsolation(
+  isolationSubject(goodsReceiptLine, 'goods_receipt_line', (chain) => chain.receiptLineId),
+);
+defineTenantIsolation(
+  isolationSubject(
+    goodsReceiptDiscrepancy,
+    'goods_receipt_discrepancy',
+    (chain) => chain.discrepancyId,
+  ),
+);
+
+describe('purchasing tables', () => {
+  beforeEach(async () => {
+    await database.reset();
+  });
+
+  it('PUR-T02 TC5 stores exact quantities and units on two lines', async () => {
+    const tenant = homeTenant();
+    const writer = writerAt(tenant, 0);
+    const orderId = await inTenant(tenant, async (tx) => {
+      const id = await insertOrder(tx, writer);
+      await insertOrderLine(tx, writer, { purchaseOrderId: id, lineNumber: 1 });
+      await insertOrderLine(tx, writer, {
+        purchaseOrderId: id,
+        lineNumber: 2,
+        orderedValue: '0.2',
+        orderedUnit: 'KG',
+      });
+      return id;
+    });
+    const lines = await inTenant(tenant, (tx) =>
+      tx.select().from(purchaseOrderLine).where(eq(purchaseOrderLine.purchaseOrderId, orderId)),
+    );
+    const stored = lines
+      .map((line) => [line.lineNumber, line.orderedValue, line.orderedUnit])
+      .sort();
+    expect(stored).toEqual([
+      [1, '0.100000', 'EA'],
+      [2, '0.200000', 'KG'],
+    ]);
+  });
+
+  it('PUR-T02 TC5 refuses a repeated line number, a bad status, a zero quantity and a blank unit', async () => {
+    const tenant = homeTenant();
+    const writer = writerAt(tenant, 0);
+    const orderId = await inTenant(tenant, async (tx) => {
+      const id = await insertOrder(tx, writer);
+      await insertOrderLine(tx, writer, { purchaseOrderId: id });
+      return id;
+    });
+    const addLine = (overrides: Partial<typeof purchaseOrderLine.$inferInsert>) =>
+      inTenant(tenant, (tx) =>
+        insertOrderLine(tx, writer, { purchaseOrderId: orderId, lineNumber: 2, ...overrides }),
+      );
+    await expectPostgres('23505', () => addLine({ lineNumber: 1 }));
+    await expectPostgres('23514', () => addLine({ status: 'done' }));
+    await expectPostgres('23514', () => addLine({ orderedValue: '0' }));
+    await expectPostgres('23514', () => addLine({ orderedUnit: ' ' }));
+    await expectPostgres('23514', () =>
+      inTenant(tenant, (tx) => insertOrder(tx, writer, { status: 'done' })),
+    );
+  });
+
+  it('PUR-T02 TC5 keeps an order number unique within a tenant only', async () => {
+    const tenant = homeTenant();
+    const other = database.fixture.tenants[1];
+    if (!other) {
+      throw new Error('the fixture needs a second tenant');
+    }
+    await inTenant(tenant, (tx) => insertOrder(tx, writerAt(tenant, 0), { number: 'PO-1' }));
+    await expectPostgres('23505', () =>
+      inTenant(tenant, (tx) => insertOrder(tx, writerAt(tenant, 1), { number: 'PO-1' })),
+    );
+    await inTenant(other, (tx) => insertOrder(tx, writerAt(other, 0), { number: 'PO-1' }));
+  });
+
+  it('PUR-T02 TC6 refuses a line that names an order of another branch', async () => {
+    const tenant = homeTenant();
+    const orderId = await inTenant(tenant, (tx) => insertOrder(tx, writerAt(tenant, 0)));
+    await expectPostgres('23503', () =>
+      inTenant(tenant, (tx) =>
+        insertOrderLine(tx, writerAt(tenant, 1), { purchaseOrderId: orderId }),
+      ),
+    );
+  });
+
+  it('PUR-T02 TC6 refuses deleting an order that has lines', async () => {
+    const tenant = homeTenant();
+    const writer = writerAt(tenant, 0);
+    const orderId = await inTenant(tenant, async (tx) => {
+      const id = await insertOrder(tx, writer);
+      await insertOrderLine(tx, writer, { purchaseOrderId: id });
+      return id;
+    });
+    await expectPostgres('23001', () =>
+      inTenant(tenant, (tx) => tx.delete(purchaseOrder).where(eq(purchaseOrder.id, orderId))),
+    );
+  });
+
+  it('PUR-T02 TC7 refuses a discrepancy kind outside the contract list', async () => {
+    const tenant = homeTenant();
+    const writer = writerAt(tenant, 0);
+    const lineId = await inTenant(tenant, async (tx) => {
+      const orderId = await insertOrder(tx, writer);
+      const orderLineId = await insertOrderLine(tx, writer, { purchaseOrderId: orderId });
+      const receiptId = await insertGoodsReceipt(tx, writer);
+      return insertGoodsReceiptLine(tx, writer, {
+        goodsReceiptId: receiptId,
+        purchaseOrderLineId: orderLineId,
+      });
+    });
+    await expectPostgres('23514', () =>
+      inTenant(tenant, (tx) =>
+        insertDiscrepancy(tx, writer, { goodsReceiptLineId: lineId, kind: 'lost' }),
+      ),
+    );
+    await inTenant(tenant, (tx) => insertDiscrepancy(tx, writer, { goodsReceiptLineId: lineId }));
+  });
+
+  it('PUR-T02 TC7 allows a draft receipt and a confirmed one without a number', async () => {
+    const tenant = homeTenant();
+    const writer = writerAt(tenant, 0);
+    await inTenant(tenant, async (tx) => {
+      await insertGoodsReceipt(tx, writer, { status: 'draft', number: null });
+      await insertGoodsReceipt(tx, writer, { status: 'confirmed', number: null });
+    });
+    await expectPostgres('23514', () =>
+      inTenant(tenant, (tx) => insertGoodsReceipt(tx, writer, { status: 'posted' })),
+    );
+  });
+});

@@ -1,3 +1,20 @@
 {
   "version": "7",
   "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796116407047,
+      "tag": "0000_purchasing_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796116422235,
+      "tag": "0001_row_level_security",
+      "breakpoints": true
+    }
+  ]
+}

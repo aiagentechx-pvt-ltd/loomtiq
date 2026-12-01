@@ -7,5 +7,6 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
+    exclude: ['tests/integration/**', 'dist/**', 'node_modules/**'],
   },
 });

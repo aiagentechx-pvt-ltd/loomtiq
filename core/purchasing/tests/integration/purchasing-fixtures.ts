@@ -1,0 +1,195 @@
+import type { AppDatabase } from '@loomtiq/db';
+import { uuidv7 } from '@loomtiq/db';
+import type { SeededTenant } from '@loomtiq/testing';
+import {
+  expectedReceipt,
+  expectedReceiptLine,
+  goodsReceipt,
+  goodsReceiptDiscrepancy,
+  goodsReceiptLine,
+  purchaseOrder,
+  purchaseOrderLine,
+} from '../../infra/schema';
+
+/** Who writes and where: the tenant's corporate user at one of its branches. */
+export interface Writer {
+  tenant: SeededTenant;
+  branchId: string;
+}
+
+export interface DocumentChain {
+  orderId: string;
+  orderLineId: string;
+  expectedReceiptId: string;
+  expectedLineId: string;
+  receiptId: string;
+  receiptLineId: string;
+  discrepancyId: string;
+}
+
+export function writerAt(tenant: SeededTenant, branchIndex: 0 | 1): Writer {
+  const branch = tenant.branches[branchIndex];
+  if (!branch) {
+    throw new Error(`the fixture needs branch ${branchIndex}`);
+  }
+  return { tenant, branchId: branch.id };
+}
+
+function stamp({ tenant, branchId }: Writer) {
+  const actor = tenant.users.corporate.id;
+  return { tenantId: tenant.id, branchId, createdBy: actor, updatedBy: actor };
+}
+
+export async function insertOrder(
+  tx: AppDatabase,
+  writer: Writer,
+  overrides: Partial<typeof purchaseOrder.$inferInsert> = {},
+): Promise<string> {
+  const id = uuidv7();
+  await tx.insert(purchaseOrder).values({
+    ...stamp(writer),
+    id,
+    supplierId: uuidv7(),
+    orderDate: '2026-12-01',
+    status: 'confirmed',
+    ...overrides,
+  });
+  return id;
+}
+
+export async function insertOrderLine(
+  tx: AppDatabase,
+  writer: Writer,
+  overrides: Partial<typeof purchaseOrderLine.$inferInsert> & { purchaseOrderId: string },
+): Promise<string> {
+  const id = uuidv7();
+  await tx.insert(purchaseOrderLine).values({
+    ...stamp(writer),
+    id,
+    lineNumber: 1,
+    itemId: uuidv7(),
+    orderedValue: '0.1',
+    orderedUnit: 'EA',
+    status: 'open',
+    ...overrides,
+  });
+  return id;
+}
+
+export async function insertGoodsReceipt(
+  tx: AppDatabase,
+  writer: Writer,
+  overrides: Partial<typeof goodsReceipt.$inferInsert> = {},
+): Promise<string> {
+  const id = uuidv7();
+  await tx.insert(goodsReceipt).values({
+    ...stamp(writer),
+    id,
+    status: 'draft',
+    businessDate: '2026-12-01',
+    supplierId: uuidv7(),
+    startedAt: new Date(),
+    createdByName: 'Sample Clerk',
+    lastSavedByName: 'Sample Clerk',
+    lastSavedBy: writer.tenant.users.corporate.id,
+    ...overrides,
+  });
+  return id;
+}
+
+export async function insertGoodsReceiptLine(
+  tx: AppDatabase,
+  writer: Writer,
+  overrides: Partial<typeof goodsReceiptLine.$inferInsert> & {
+    goodsReceiptId: string;
+    purchaseOrderLineId: string;
+  },
+): Promise<string> {
+  const id = uuidv7();
+  await tx.insert(goodsReceiptLine).values({
+    ...stamp(writer),
+    id,
+    lineNumber: 1,
+    expectedValue: '1',
+    openValue: '1',
+    countedValue: '1',
+    acceptedValue: '1',
+    unit: 'EA',
+    toLocationId: uuidv7(),
+    ...overrides,
+  });
+  return id;
+}
+
+export async function insertDiscrepancy(
+  tx: AppDatabase,
+  writer: Writer,
+  overrides: Partial<typeof goodsReceiptDiscrepancy.$inferInsert> & { goodsReceiptLineId: string },
+): Promise<string> {
+  const id = uuidv7();
+  await tx.insert(goodsReceiptDiscrepancy).values({
+    ...stamp(writer),
+    id,
+    kind: 'short',
+    quantityValue: '1',
+    reasonCode: 'count_short',
+    disposition: 'accept',
+    ...overrides,
+  });
+  return id;
+}
+
+async function insertExpectedReceipt(tx: AppDatabase, writer: Writer): Promise<string> {
+  const id = uuidv7();
+  await tx.insert(expectedReceipt).values({
+    ...stamp(writer),
+    id,
+    status: 'submitted',
+    submittedBy: 'buyer',
+    supplierId: uuidv7(),
+    expectedArrivalDate: '2026-12-02',
+  });
+  return id;
+}
+
+async function insertExpectedLine(
+  tx: AppDatabase,
+  writer: Writer,
+  parents: { expectedReceiptId: string; purchaseOrderLineId: string },
+): Promise<string> {
+  const id = uuidv7();
+  await tx.insert(expectedReceiptLine).values({
+    ...stamp(writer),
+    id,
+    ...parents,
+    quantityValue: '1',
+    quantityUnit: 'EA',
+  });
+  return id;
+}
+
+/** One row in each of the seven tables, parents first. */
+export async function insertDocumentChain(tx: AppDatabase, writer: Writer): Promise<DocumentChain> {
+  const orderId = await insertOrder(tx, writer);
+  const orderLineId = await insertOrderLine(tx, writer, { purchaseOrderId: orderId });
+  const expectedReceiptId = await insertExpectedReceipt(tx, writer);
+  const expectedLineId = await insertExpectedLine(tx, writer, {
+    expectedReceiptId,
+    purchaseOrderLineId: orderLineId,
+  });
+  const receiptId = await insertGoodsReceipt(tx, writer, { expectedReceiptId });
+  const receiptLineId = await insertGoodsReceiptLine(tx, writer, {
+    goodsReceiptId: receiptId,
+    purchaseOrderLineId: orderLineId,
+  });
+  const discrepancyId = await insertDiscrepancy(tx, writer, { goodsReceiptLineId: receiptLineId });
+  return {
+    orderId,
+    orderLineId,
+    expectedReceiptId,
+    expectedLineId,
+    receiptId,
+    receiptLineId,
+    discrepancyId,
+  };
+}

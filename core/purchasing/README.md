@@ -12,6 +12,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Expected receipt** (also a packing list or advance shipping notice, ASN): what the supplier says it is sending against PO lines. It may list declared handling units. It is optional.
 - **Goods receipt note (GRN):** the record of what was counted at the dock.
 - **Handling unit:** one physical pack that moves as a whole, such as a pallet, a box or a drum.
+- **Tolerance:** the percent a counted quantity may differ from the open quantity before approval is needed (`domain/receipt-tolerance.ts`).
+- **Accepted quantity:** the counted quantity less goods that are damaged, wrong, returned or claimed. It is what gets posted.
 - **Stage:** where an inbound document is: expected, unloading, in review or confirmed. The inbound board shows one row per expected receipt, or per goods receipt made without one.
 - **Receiving:** counting what arrived against a purchase-order line, often seeded by an expected receipt.
 - **Discrepancy:** a counted difference with a reason and a disposition (accept, return, claim, inspect). Damaged and wrong-item lines cannot be accepted.
