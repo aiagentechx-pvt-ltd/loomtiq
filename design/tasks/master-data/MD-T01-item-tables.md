@@ -76,6 +76,7 @@ Name each test `MD-T01 TC<n>` plus the behaviour. Integration tests use `useTest
   - **TC11** (unit) The `.sql` files in `infra/migrations` contain `rowLevelSecuritySql` output for both tables, ownership `tenant` (copy `core/org/tests/policies.spec.ts`).
   - **TC12** (manual) `pnpm db:reset:native && pnpm db:migrate && pnpm db:migrate:check && pnpm db:rls:check`. Both tables are listed as forced and tenant-restricted. A second `db:migrate` applies nothing.
 - **AC6** *Given* an item with a variant, *when* someone tries to delete the item, *then* it is refused (rule 7).
+  - **TC13** (integration) Deleting an item that has a variant fails with `23001` (`restrict_violation`: the key is `ON DELETE RESTRICT`). The repository has no delete function (check in review).
 - **AC7** Checks
   - **TC14** `pnpm exec nx run core-master-data:integration-test --skip-nx-cache`, and lint, typecheck and unit tests of `core-master-data`, pass. The existing `name.spec.ts` and `schema.spec.ts` cases are unchanged.
   - **TC15** `node tools/readability/check-baselines.mjs` and `pnpm readability:knip-jscpd` pass. **Knip note:** the repository's first callers are MD-T01b and MD-T01c. If knip reports the repository or table exports as unused here, stop and tell the planner. The fallback is to land MD-T01 and MD-T01b in one pull request, as two commits. Don't add a baseline or a `knip.json` entry.

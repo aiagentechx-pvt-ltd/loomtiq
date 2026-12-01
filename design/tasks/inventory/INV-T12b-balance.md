@@ -64,6 +64,7 @@ Name each test `INV-T12b TC<n>` plus the behaviour. Neutral sample values (rule 
   - **TC8** (unit) `tests/policies.spec.ts` finds the `balance` block with ownership `branch`.
   - **TC9** (manual) `pnpm db:reset:native && pnpm db:migrate && pnpm db:migrate:check && pnpm db:rls:check`. `inventory.balance` is listed as forced and restricted by tenant and branch. A second `db:migrate` applies nothing.
 - **AC6** *Given* history, *when* someone tries to delete a stock key that has a balance, *then* it is refused (rule 7).
+  - **TC10** (integration) Deleting a stock key that has a balance fails with `23001` (`restrict_violation`).
 - **AC7** Checks
   - **TC11** `pnpm exec nx run core-inventory:integration-test --skip-nx-cache`, lint, typecheck and unit tests of `core-inventory`; `node tools/readability/check-baselines.mjs`; `pnpm readability:knip-jscpd`. All earlier INV-T11 to T12 specs are unchanged. If knip reports `readBalances` as unused (its first caller is INV-T16), stop and ask.
 

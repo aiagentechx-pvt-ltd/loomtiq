@@ -67,6 +67,7 @@ Name each test `INV-T11b TC<n>` plus the behaviour. Use neutral sample places (`
   - **TC9** (unit) `tests/policies.spec.ts` finds the location block with ownership `branch`.
   - **TC10** (manual) `pnpm db:reset:native && pnpm db:migrate && pnpm db:migrate:check && pnpm db:rls:check`. `inventory.location` is listed as forced and restricted by tenant and branch. A second `db:migrate` applies nothing.
 - **AC5** *Given* a location with a child, *when* someone tries to delete it, *then* it is refused (rule 7).
+  - **TC11** (integration) Deleting a parent that has a child fails with `23001` (`restrict_violation`).
 - **AC6** Checks
   - **TC12** `core-inventory:build` from clean `dist` folders (the list in INV-T11 TC1 plus `platform-tenancy`); `pnpm exec nx run core-inventory:integration-test --skip-nx-cache`; lint, typecheck and unit tests; `node tools/readability/check-baselines.mjs`; `pnpm readability:knip-jscpd`. The INV-T11 specs are unchanged.
 

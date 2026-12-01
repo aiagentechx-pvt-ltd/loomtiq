@@ -67,6 +67,7 @@ Name each test `INV-T12 TC<n>` plus the behaviour. Use neutral sample reasons (`
   - **TC10** (unit) `tests/policies.spec.ts` finds the `stock_key` block with ownership `branch`.
   - **TC11** (manual) `pnpm db:reset:native && pnpm db:migrate && pnpm db:migrate:check && pnpm db:rls:check`. `inventory.stock_key` is listed as forced and restricted by tenant and branch. A second `db:migrate` applies nothing.
 - **AC6** *Given* history, *when* someone tries to delete a record a key uses, *then* it is refused (rule 7).
+  - **TC12** (integration) Deleting an item copy, a variant copy or a location that a stock key uses fails with `23001` (`restrict_violation`).
 - **AC7** *Given* the domain, *then* owner kinds are exact.
   - **TC13** (unit) `ownerKinds` lists exactly the three kinds; the zod enum rejects any other.
 - **AC8** Checks

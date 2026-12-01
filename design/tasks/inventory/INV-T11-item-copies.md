@@ -59,6 +59,7 @@ Name each test `INV-T11 TC<n>` plus the behaviour. Integration tests use `useTes
   - **TC4** (integration) A variant change whose item has no copy yet creates the item copy and the variant copy (no foreign-key error).
   - **TC5** (integration) An error from the database (for example a `round_mode` of `floor`, written by building a bad change by hand) surfaces. Nothing is caught.
 - **AC3** *Given* copy tables, *when* values break a rule, *then* the database refuses.
+  - **TC6** (integration) Direct inserts: `round_mode` `floor` and `base_decimals` 7 are refused (`23514`); a variant copy naming a missing item copy is refused (`23503`); deleting an item copy that has a variant copy is refused with `23001` (`restrict_violation`).
 - **AC4** *Given* two tenants, *when* one reads or writes the other's copies, *then* the database stops it (rule 1).
   - **TC7** (integration) `defineTenantIsolation` for `inventory.item_copy`; **TC8** the same for `inventory.item_variant_copy` (its subject inserts its own item copy first; each update is a typed update of `name` or `label` with `returning`; keep helpers under 10 lines, jscpd).
   - **TC9** (integration) `applyItemChange` called with the other tenant's `tenantId` inside a session of tenant A is refused (`expectCheckViolation`).
