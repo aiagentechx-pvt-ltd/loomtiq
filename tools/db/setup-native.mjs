@@ -261,6 +261,14 @@ async function main(argv) {
   loadDotEnv();
   const resetMode = argv.includes('--reset');
   const example = readExampleEnv();
+  const app = parseTarget(
+    'MIGRATION_DATABASE_URL',
+    process.env.MIGRATION_DATABASE_URL || example.get('MIGRATION_DATABASE_URL'),
+  );
+  const iam = parseTarget(
+    'IAM_DATABASE_URL',
+    process.env.IAM_DATABASE_URL || example.get('IAM_DATABASE_URL'),
+  );
   const adminUrl = requireAdminUrl();
   if (resetMode) {
     await reset(adminUrl, app, iam);

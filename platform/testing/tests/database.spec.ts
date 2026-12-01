@@ -39,6 +39,7 @@ describe('worker database name', () => {
       VITEST_POOL_ID: '12',
     });
     expect(longName.length).toBeLessThanOrEqual(63);
+    expect(longName.startsWith('lq_test_')).toBe(true);
     expect(longName).toMatch(/_w12$/);
     expect(longName).not.toBe(TEMPLATE_DATABASE);
   });
@@ -63,6 +64,7 @@ describe('test database lane', () => {
       NX_TASK_TARGET_PROJECT: 'platform-testing-with-a-very-long-project-name-that-overflows',
     });
     expect(longName.length).toBeLessThanOrEqual(63);
+    expect(longName).toMatch(/^lq_test_a_[a-z0-9_]+_w12$/);
   });
 
   it.each(['A', 'a-b', 'abcdefghi', ''])('TST-T01 TC3 refuses the lane "%s"', (lane) => {

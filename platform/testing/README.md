@@ -10,6 +10,7 @@ Migrations run once into `loomtiq_testing_template`. Each worker gets a clone na
 
 ## Lanes
 
+Worktrees that run integration tests at the same time on one server each need their own databases, or one tree's unmerged migrations break the others. Set an optional `LOOMTIQ_DB_LANE` (1 to 8 lowercase letters or digits) in the worktree's `.env`, for example `LOOMTIQ_DB_LANE=a`, and point `DATABASE_URL`, `MIGRATION_DATABASE_URL` and `IAM_DATABASE_URL` at lane databases such as `loomtiq_a` and `iam_a`. `pnpm db:setup:native` takes the database names from `MIGRATION_DATABASE_URL` and `IAM_DATABASE_URL` in the environment or `.env`, and falls back to `.env.example` only when they are unset, so a lane's `.env` alone selects its databases. Never run `pnpm db:reset:native` against the shared `loomtiq` and `iam` names. Without `LOOMTIQ_DB_LANE`, nothing changes.
 
 | Symptom | Check |
 | --- | --- |

@@ -70,6 +70,7 @@ export function workerDatabaseName(env: NodeJS.ProcessEnv = process.env): string
   const lanePart = lane === null ? '' : `${lane}_`;
   let name = `loomtiq_testing_${lanePart}${project}${suffix}`;
   if (name.length > 63) {
+    const prefix = `lq_test_${lanePart}`;
     const room = 63 - prefix.length - suffix.length;
     if (room < 1) {
       throw new Error(`Invalid test database name for pool ${pool}.`);
