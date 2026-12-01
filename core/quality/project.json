@@ -17,6 +17,17 @@
       "command": "tsc -p tsconfig.build.json",
       "dependsOn": [
         {
+          "projects": [
+            "platform-db",
+            "platform-decimal",
+            "platform-quantity",
+            "platform-tenancy",
+            "platform-auth",
+            "platform-audit",
+            "platform-write",
+            "platform-numbering",
+            "core-contracts"
+          ],
           "target": "build"
         }
       ],
@@ -31,6 +42,13 @@
       "cache": false,
       "options": {
         "cwd": "core/quality/infra"
+      }
+    },
+    "integration-test": {
+      "command": "vitest run --config vitest.integration.config.ts",
+      "cache": false,
+      "options": {
+        "cwd": "core/quality"
       }
     }
   }

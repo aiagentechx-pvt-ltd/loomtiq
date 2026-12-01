@@ -5,7 +5,18 @@
     "noEmit": false,
     "declaration": true,
     "paths": {
+      "@loomtiq/audit": ["platform/audit/dist/src/index.d.ts"],
+      "@loomtiq/auth": ["platform/auth/dist/index.d.ts"],
+      "@loomtiq/db": ["platform/db/dist/index.d.ts"],
+      "@loomtiq/decimal": ["platform/decimal/dist/index.d.ts"],
+      "@loomtiq/numbering": ["platform/numbering/dist/src/index.d.ts"],
+      "@loomtiq/quantity": ["platform/quantity/dist/index.d.ts"],
+      "@loomtiq/quantity/columns": ["platform/quantity/dist/columns.d.ts"],
+      "@loomtiq/tenancy": ["platform/tenancy/dist/index.d.ts"],
+      "@loomtiq/write": ["platform/write/dist/src/index.d.ts"],
+      "@loomtiq/contracts": ["core/contracts/dist/index.d.ts"]
     }
   },
   "include": ["domain/**/*.ts", "application/**/*.ts", "infra/**/*.ts", "api/**/*.ts", "index.ts"],
+  "exclude": ["**/*.spec.ts", "tests/**/*.ts", "dist", "infra/drizzle.config.ts"]
 }
