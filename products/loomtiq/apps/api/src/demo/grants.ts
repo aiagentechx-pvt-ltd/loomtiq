@@ -3,6 +3,7 @@ export const NEEDED_SEED_KEYS = [
   'master-data.organisation.save',
   'master-data.company.save',
   'master-data.branch.save',
+  'master-data.item.view',
   'master-data.item.save',
   'master-data.party.save',
   'inventory.location.save',

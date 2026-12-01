@@ -1,6 +1,7 @@
 import { bootstrapOwnersOf, grantedKeysOf } from '@loomtiq/access';
 import { withTenantTransaction, type AppDatabase } from '@loomtiq/db';
 import { reserve, release } from '@loomtiq/entitlements';
+import { readItemFeed } from '@loomtiq/master-data';
 import {
   createBranch,
   createCompany,
@@ -165,10 +166,15 @@ async function openSeedActor(input: SeedDemoInput): Promise<SeedActor> {
     ));
   assertNeededGrants(granted);
 
+  const alreadySeeded = await readItemFeed(
+    { db: input.db, auth, resolver, granted },
+    { pageSize: 1 },
   );
+  if (alreadySeeded.rows.length > 0) {
     throw new Error(RESET_MESSAGE);
   }
 
+  const actorLabel = input.actorLabel ?? input.userId;
 
   return { db: input.db, catalogue, resolver, auth, granted, actorLabel };
 }
