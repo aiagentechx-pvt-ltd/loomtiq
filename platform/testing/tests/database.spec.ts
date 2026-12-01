@@ -1,4 +1,10 @@
 import { configuredAdminUrl } from '../src/admin-url';
+import {
+  isProtectedDatabase,
+  TEMPLATE_DATABASE,
+  templateDatabaseName,
+  workerDatabaseName,
+} from '../src/database.sql-escape';
 
 describe('configured admin url', () => {
   it('prefers TEST_DATABASE_URL over MIGRATION_DATABASE_URL', () => {
@@ -35,5 +41,39 @@ describe('worker database name', () => {
     expect(longName.length).toBeLessThanOrEqual(63);
     expect(longName).toMatch(/_w12$/);
     expect(longName).not.toBe(TEMPLATE_DATABASE);
+  });
+});
+
+describe('test database lane', () => {
+  it('TST-T01 TC1 keeps the current names when no lane is set', () => {
+    expect(templateDatabaseName({})).toBe('loomtiq_testing_template');
+    expect(
+      workerDatabaseName({ NX_TASK_TARGET_PROJECT: 'platform-testing', VITEST_POOL_ID: '4' }),
+    ).toBe('loomtiq_testing_platform_testing_w4');
+  });
+
+  it('TST-T01 TC2 puts the lane in the template and worker names and keeps long names short', () => {
+    const env = { LOOMTIQ_DB_LANE: 'a', VITEST_POOL_ID: '12' };
+    expect(templateDatabaseName(env)).toBe('loomtiq_testing_template_a');
+    expect(workerDatabaseName({ ...env, NX_TASK_TARGET_PROJECT: 'platform-testing' })).toBe(
+      'loomtiq_testing_a_platform_testing_w12',
+    );
+    const longName = workerDatabaseName({
+      ...env,
+      NX_TASK_TARGET_PROJECT: 'platform-testing-with-a-very-long-project-name-that-overflows',
+    });
+    expect(longName.length).toBeLessThanOrEqual(63);
+  });
+
+  it.each(['A', 'a-b', 'abcdefghi', ''])('TST-T01 TC3 refuses the lane "%s"', (lane) => {
+    expect(() => templateDatabaseName({ LOOMTIQ_DB_LANE: lane })).toThrow(/LOOMTIQ_DB_LANE/);
+    expect(() => workerDatabaseName({ LOOMTIQ_DB_LANE: lane })).toThrow(/LOOMTIQ_DB_LANE/);
+  });
+
+  it('TST-T01 TC4 protects every lane template, the CI database and the default template', () => {
+    expect(isProtectedDatabase('loomtiq_testing_template_a')).toBe(true);
+    expect(isProtectedDatabase('loomtiq_testing_template')).toBe(true);
+    expect(isProtectedDatabase('loomtiq')).toBe(true);
+    expect(isProtectedDatabase('loomtiq_testing_a_platform_testing_w1')).toBe(false);
   });
 });

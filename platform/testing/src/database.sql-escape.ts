@@ -7,10 +7,38 @@ import { escapeIdentifier, Pool, type PoolClient } from 'pg';
  */
 export const TESTING_LOCK_KEY = 872_133;
 
+/** The template without a lane. A lane adds `_<lane>`; read the name through `templateDatabaseName`. */
 export const TEMPLATE_DATABASE = 'loomtiq_testing_template';
 
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
+const LANE = /^[a-z0-9]{1,8}$/;
+const LANE_VARIABLE = 'LOOMTIQ_DB_LANE';
+const LANE_TEMPLATE = new RegExp(`^${TEMPLATE_DATABASE}(_[a-z0-9]{1,8})?$`);
 
+/** `loomtiq` is the CI service database. */
+const PROTECTED_NAMES = new Set(['loomtiq', 'postgres']);
+
+/** Databases this harness must never drop or truncate: `loomtiq` and every lane's template. */
+export function isProtectedDatabase(name: string): boolean {
+  return PROTECTED_NAMES.has(name) || LANE_TEMPLATE.test(name);
+}
+
+/** The optional lane that gives one worktree its own databases. Unset: no lane. */
+function laneOf(env: NodeJS.ProcessEnv): string | null {
+  const lane = env[LANE_VARIABLE];
+  if (lane === undefined) {
+    return null;
+  }
+  if (!LANE.test(lane)) {
+    throw new Error(`${LANE_VARIABLE} is 1 to 8 lowercase letters or digits, got "${lane}".`);
+  }
+  return lane;
+}
+
+export function templateDatabaseName(env: NodeJS.ProcessEnv = process.env): string {
+  const lane = laneOf(env);
+  return lane === null ? TEMPLATE_DATABASE : `${TEMPLATE_DATABASE}_${lane}`;
+}
 
 export function databaseUrl(
   base: string,
@@ -38,6 +66,9 @@ export function workerDatabaseName(env: NodeJS.ProcessEnv = process.env): string
   const poolDigits = (env.VITEST_POOL_ID ?? '1').replace(/\D/g, '');
   const pool = poolDigits.length > 0 ? poolDigits : '1';
   const suffix = `_w${pool}`;
+  const lane = laneOf(env);
+  const lanePart = lane === null ? '' : `${lane}_`;
+  let name = `loomtiq_testing_${lanePart}${project}${suffix}`;
   if (name.length > 63) {
     const room = 63 - prefix.length - suffix.length;
     if (room < 1) {
@@ -45,6 +76,7 @@ export function workerDatabaseName(env: NodeJS.ProcessEnv = process.env): string
     }
     name = `${prefix}${project.slice(0, room).replace(/_+$/g, '')}${suffix}`;
   }
+  if (!IDENTIFIER.test(name) || isProtectedDatabase(name)) {
     throw new Error(`Invalid test database name ${name}.`);
   }
   return name;
@@ -81,20 +113,27 @@ export async function withTestingLock<T>(
 }
 
 export async function ensureTemplateDatabase(client: PoolClient): Promise<void> {
+  const template = templateDatabaseName();
   const existing = await client.query<{ exists: boolean }>(
     'select exists(select 1 from pg_database where datname = $1) as exists',
+    [template],
   );
   if (existing.rows[0]?.exists === true) {
     return;
   }
+  await client.query(`create database ${escapeIdentifier(template)}`);
 }
 
 export async function recreateWorkerDatabase(client: PoolClient, worker: string): Promise<void> {
+  if (!IDENTIFIER.test(worker) || isProtectedDatabase(worker)) {
     throw new Error(`Invalid worker database ${worker}.`);
   }
+  const template = templateDatabaseName();
+  await terminateConnections(client, template);
   await terminateConnections(client, worker);
   const workerIdent = escapeIdentifier(worker);
   await client.query(`drop database if exists ${workerIdent} with (force)`);
+  await client.query(`create database ${workerIdent} template ${escapeIdentifier(template)}`);
 }
 
 /**
@@ -109,6 +148,7 @@ export async function truncateApplicationData(adminUrl: string): Promise<void> {
   try {
     const current = await client.query<{ name: string }>('select current_database() as name');
     const database = current.rows[0]?.name;
+    if (!database || isProtectedDatabase(database)) {
       throw new Error(`Refusing to truncate database ${database ?? '(unknown)'}.`);
     }
     const tables = await client.query<{ schema: string; name: string }>(

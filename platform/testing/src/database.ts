@@ -13,6 +13,7 @@ import { afterAll, beforeAll } from 'vitest';
 import {
   databaseUrl,
   recreateWorkerDatabase,
+  templateDatabaseName,
   truncateApplicationData,
   withTestingLock,
   workerDatabaseName,
@@ -146,6 +147,8 @@ async function openReady(server: TestServer): Promise<ReadyDatabase> {
   await withTestingLock(server.adminUrl, async (client) => {
     await ensureTemplateDatabase(client);
     await migrate({
+      migrationUrl: databaseUrl(server.adminUrl, templateDatabaseName()),
+      appUrl: databaseUrl(server.adminUrl, templateDatabaseName(), app.username, app.password),
       modules: discoverModules(findWorkspaceRoot()),
       check: false,
     });
