@@ -21,6 +21,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Receiving:** counting what arrived against a purchase-order line, often seeded by an expected receipt.
 - **Discrepancy:** a counted difference with a reason and a disposition (accept, return, claim, inspect). Damaged and wrong-item lines cannot be accepted.
 - **Tolerance / needs approval:** a count beyond the over or under percent needs a second person with the approve permission (D31).
+- **HTTP client:** `httpPurchasingApi` talks to the purchasing routes for the inbound board and receiving; `MemoryPurchasingApi` is for tests and building.
 
 ## Commands
 
