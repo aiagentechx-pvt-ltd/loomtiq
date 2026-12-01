@@ -231,4 +231,66 @@ export const webRoutes: readonly WebRoute[] = [
     ownsFrame: true,
     lazy: () => import('./access/my-tickets-page'),
   },
+  {
+    path: 'inventory/stock',
+    permission: 'inventory.stock.view',
+    nav: { group: 'inventory', link: 'stock' },
+    title: {
+      moduleKey: 'nav.inventory',
+      screenKey: 'nav.inventory.stock',
+    },
+    lazy: () => import('./inventory/stock-page'),
+  },
+  {
+    path: 'inventory/home',
+    permission: 'inventory.stock.view',
+    nav: { group: 'inventory', link: 'home' },
+    title: {
+      moduleKey: 'nav.inventory',
+      screenKey: 'nav.inventory.home',
+    },
+    lazy: () => import('./inventory/home-page'),
+  },
+  {
+    path: 'purchasing/inbound',
+    permission: 'purchasing.expected-receipt.view',
+    nav: { group: 'purchasing', link: 'inbound' },
+    title: {
+      moduleKey: 'nav.purchasing',
+      screenKey: 'nav.purchasing.inbound',
+    },
+    lazy: () => import('./purchasing/inbound-page'),
+  },
+  {
+    path: 'purchasing/receiving/*',
+    href: 'purchasing/receiving',
+    permission: 'purchasing.goods-receipt.save',
+    nav: { group: 'purchasing', link: 'receiving' },
+    title: {
+      moduleKey: 'nav.purchasing',
+      screenKey: 'nav.purchasing.receipt',
+    },
+    lazy: () => import('./purchasing/receiving-page'),
+  },
+  {
+    path: 'quality/worklist',
+    permission: 'quality.request.view',
+    nav: { group: 'quality', link: 'worklist' },
+    title: {
+      moduleKey: 'nav.quality',
+      screenKey: 'nav.quality.inspections',
+    },
+    lazy: () => import('./quality/worklist-page'),
+  },
+  {
+    path: 'quality/requests/*',
+    href: 'quality/requests',
+    permission: 'quality.disposition.save',
+    nav: { group: 'quality', link: 'disposition' },
+    title: {
+      moduleKey: 'nav.quality',
+      screenKey: 'nav.quality.disposition',
+    },
+    lazy: () => import('./quality/disposition-page'),
+  },
 ];

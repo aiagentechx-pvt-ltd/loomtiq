@@ -74,8 +74,11 @@ const publicEntryOnly = {
     '!@loomtiq/access/ui',
     '!@loomtiq/workforce/ui',
     '!@loomtiq/inventory/ui',
+    '!@loomtiq/purchasing/ui',
+    '!@loomtiq/quality/ui',
   ],
   message:
+    'Import a module only through its public index.ts. @loomtiq/ui/form, @loomtiq/ui/grid, @loomtiq/ui/shell, @loomtiq/ui/layout-screen, @loomtiq/write/envelope, @loomtiq/money/columns, @loomtiq/quantity/columns, the @loomtiq/schema-* entries listed in this file, @loomtiq/org/ui, @loomtiq/inventory/ui, @loomtiq/purchasing/ui, @loomtiq/quality/ui, and @loomtiq/access/ui are public entries, not deep imports.',
 };
 
 // A project's runtime tag describes its main entry (technical plan D24). Two public subpath

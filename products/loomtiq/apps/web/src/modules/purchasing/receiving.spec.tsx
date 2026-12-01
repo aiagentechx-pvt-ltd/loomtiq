@@ -56,6 +56,11 @@ function countedInput() {
 async function choose(selectName: string, optionLabel: string) {
   fireEvent.mouseDown(screen.getByRole('combobox', { name: selectName }));
   const matches = await screen.findAllByTitle(optionLabel);
+  const option = matches.at(-1);
+  if (!option) {
+    throw new Error(`No option titled ${optionLabel}.`);
+  }
+  fireEvent.click(option);
 }
 
 describe('receiving screen', () => {

@@ -18,6 +18,8 @@ describe('http quality api', () => {
   it('QA-T01b TC6 reads the worklist and one request from the contract paths', async () => {
     const page = await new MemoryQualityReadApi().worklist({ pageSize: 2 });
     const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: page }));
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: readyRequestSample }));
     const api = httpQualityApi(fetchImpl);
     expect((await api.worklist({ pageSize: 2, state: 'ready' })).rows).toHaveLength(2);
     expect((await api.request(readyRequestSample.requestId))?.number).toBe('INSP-00001');
@@ -45,6 +47,7 @@ describe('http quality api', () => {
       movementId: '0199b2a0-7c31-7abc-8def-000000000012',
     };
     const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: result }));
     fetchImpl.mockResolvedValueOnce(
       reply(
         { code: 'request_not_ready', message: 'The request is not waiting for a decision.' },
@@ -65,6 +68,7 @@ describe('http quality api', () => {
 
   it('QA-T01b TC6 rejects a reply that fails the schema', async () => {
     const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: { commandId } }));
     await expect(httpQualityApi(fetchImpl).decide(decision)).rejects.toThrow();
   });
 });

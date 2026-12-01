@@ -29,6 +29,9 @@ const permissionsSource = [
     'utf8',
   ),
   readFileSync(resolve(here, '../../../../../../core/support/domain/permissions.ts'), 'utf8'),
+  readFileSync(resolve(here, '../../../../../../core/inventory/domain/permissions.ts'), 'utf8'),
+  readFileSync(resolve(here, '../../../../../../core/purchasing/domain/permissions.ts'), 'utf8'),
+  readFileSync(resolve(here, '../../../../../../core/quality/domain/permissions.ts'), 'utf8'),
 ].join('\n');
 
 function catalogueKeys(source: string): string[] {
@@ -38,6 +41,7 @@ function catalogueKeys(source: string): string[] {
 }
 
 describe('route catalogue', () => {
+  it('registers permissions that the catalogues publish', async () => {
     const keys = new Set(catalogueKeys(permissionsSource));
     expect(webRoutes.map((route) => route.permission)).toEqual([
       'master-data.organisation.view',
@@ -52,9 +56,29 @@ describe('route catalogue', () => {
       'master-data.cost-centre.view',
       'access.plan.view',
       'support.tickets.view',
+      'inventory.stock.view',
+      'inventory.stock.view',
+      'purchasing.expected-receipt.view',
+      'purchasing.goods-receipt.save',
+      'quality.request.view',
+      'quality.disposition.save',
     ]);
     for (const route of webRoutes) {
       expect(keys.has(route.permission)).toBe(true);
+    }
+    for (const route of webRoutes.filter((item) =>
+      [
+        'inventory/stock',
+        'inventory/home',
+        'purchasing/inbound',
+        'purchasing/receiving/*',
+        'quality/worklist',
+        'quality/requests/*',
+      ].includes(item.path),
+    )) {
+      await expect(route.lazy()).resolves.toMatchObject({
+        default: expect.any(Function),
+      });
     }
     for (const screen of ['organisation', 'company', 'branch']) {
       expect(keys.has(`master-data.${screen}.save`)).toBe(true);
@@ -77,6 +101,10 @@ describe('route catalogue', () => {
       'workforce.separation.approve',
     ]) {
       expect(keys.has(key)).toBe(true);
+    }
+    // Org still publishes the shared organisation screens; master-data may hold more.
+    for (const key of catalogueKeys(orgSource)) {
+      expect(catalogueKeys(masterDataSource)).toContain(key);
     }
     expect(
       webRoutes.find((route) => route.path === 'master-data/organisation')?.corporateOnly,
