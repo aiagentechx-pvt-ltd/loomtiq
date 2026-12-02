@@ -9,6 +9,12 @@ import { z } from 'zod';
 import { locationTypeSchema } from '../domain/location-type';
 import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
 import { ownerKindSchema } from '../domain/stock-key';
+import { type StockKeyRecord } from '../infra/stock-key-repository';
+import {
+  baseQuantityForMove,
+  moveBalances,
+  storeMoveLedger,
+} from './move-stock';
 import type { InventoryPorts } from './ports';
 
 type StatusLine = ChangeStatusCommand['lines'][number];
@@ -71,7 +77,17 @@ async function prepareChange(
       line.stockKeyId,
     );
   }
+  const base = await baseQuantityForMove(tx, context.ports, {
+    quantity: line.quantity,
+    item,
+    field,
   });
+  return {
+    index,
+    quantity: line.quantity,
+    base,
+    fromStockKeyId: key.id,
+  };
 }
 
 /** Changes the status of stock in place: keys, then balances, then the ledger, in one transaction. */
@@ -81,4 +97,11 @@ export async function postStatusChange(
 ): Promise<MovementResult> {
   for (const [index, line] of session.input.lines.entries()) {
   }
+  await moveBalances(session, context.branchId, prepared);
+  });
+  return {
+    commandId: session.input.commandId,
+    movementId: stored.movementId,
+    lineIds: stored.lineIds,
+  };
 }

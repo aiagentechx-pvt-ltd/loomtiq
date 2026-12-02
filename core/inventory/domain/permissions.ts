@@ -10,6 +10,7 @@ export const receiptSave = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
+export const putAwaySave = {
   module: 'inventory',
   menu: 'put-away',
   action: 'save',
@@ -19,6 +20,7 @@ export const receiptSave = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
+export const transferSave = {
   module: 'inventory',
   menu: 'transfer',
   action: 'save',
@@ -47,6 +49,7 @@ export const statusChangeSave = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
+export const issueProductionSave = {
   module: 'inventory',
   menu: 'issue-production',
   action: 'save',
@@ -56,6 +59,7 @@ export const statusChangeSave = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
+export const returnProductionSave = {
   module: 'inventory',
   menu: 'return-production',
   action: 'save',

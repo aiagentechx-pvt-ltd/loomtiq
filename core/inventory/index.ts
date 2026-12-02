@@ -48,6 +48,13 @@ export {
   createLocationCommand,
   type CreateLocationFactoryInput,
 } from './application/create-location';
+export {
+  issueToProductionCommand,
+  putAwayCommand,
+  returnFromProductionCommand,
+  transferCommand,
+  type PlaceStockFactoryInput,
+} from './application/place-stock';
 export type { InventoryPorts } from './application/ports';
 export type { InventoryReadPorts, InventoryReader } from './application/read-deps';
 export { readLedger } from './application/read-ledger';

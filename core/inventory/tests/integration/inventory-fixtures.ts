@@ -25,7 +25,11 @@ const catalogue = new PermissionCatalogue();
 catalogue.register(permissions);
 const GRANTED = new Set([
   'inventory.receipt.save',
+  'inventory.put-away.save',
+  'inventory.transfer.save',
   'inventory.status-change.save',
+  'inventory.issue-production.save',
+  'inventory.return-production.save',
   'inventory.location.save',
   'inventory.tracking-policy.save',
 ]);
