@@ -24,6 +24,9 @@ function LedgerTable({ rows }: { rows: readonly LedgerRow[] }) {
           <th scope="col">{t('inventory.ledger.businessDate')}</th>
           <th scope="col">{t('inventory.ledger.movementType')}</th>
           <th scope="col">{t('inventory.ledger.route')}</th>
+          <th scope="col" className="lq-qty">
+            {t('inventory.ledger.quantity')}
+          </th>
           <th scope="col">{t('inventory.ledger.reason')}</th>
           <th scope="col">{t('inventory.ledger.document')}</th>
           <th scope="col">{t('inventory.ledger.postedBy')}</th>
@@ -44,6 +47,7 @@ function LedgerTable({ rows }: { rows: readonly LedgerRow[] }) {
               )}
             </td>
             <td>{`${row.from.code} → ${row.to.code}`}</td>
+            <td className="lq-qty">{quantityText(row.quantity)}</td>
             <td>{textOrDash(row.reasonCode)}</td>
             <td>{textOrDash(row.sourceDocument?.code)}</td>
             <td>{row.postedBy.name}</td>

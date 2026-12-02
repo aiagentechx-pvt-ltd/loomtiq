@@ -25,6 +25,12 @@ export function InboundTable({ rows, onOpenRow }: InboundTableProps) {
           <th scope="col">{t('purchasing.column.expectedArrival')}</th>
           <th scope="col">{t('purchasing.column.supplierDocument')}</th>
           <th scope="col">{t('purchasing.column.vehicle')}</th>
+          <th scope="col" className="lq-qty">
+            {t('purchasing.column.lines')}
+          </th>
+          <th scope="col" className="lq-qty">
+            {t('purchasing.column.declaredUnits')}
+          </th>
           <th scope="col">{t('purchasing.column.stage')}</th>
         </tr>
       </thead>
@@ -55,6 +61,8 @@ export function InboundTable({ rows, onOpenRow }: InboundTableProps) {
             </td>
             <td>{textOrDash(row.supplierDocumentRef)}</td>
             <td>{textOrDash(row.vehicleRef)}</td>
+            <td className="lq-qty">{row.lineCount}</td>
+            <td className="lq-qty">{row.declaredUnitCount}</td>
             <td>
               <StageChip stage={row.stage} />
             </td>

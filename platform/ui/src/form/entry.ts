@@ -94,6 +94,7 @@ export {
 export { KpiTile, KpiTiles } from '../components/kpi-tile';
 export { LoadMore } from './load-more';
 export { memoryPage } from './memory-page';
+export { quantityText, textOrDash, unitSymbol } from './quantity-text';
 export { useLoaded } from './use-loaded';
 export { usePagedLoad, type PagedState } from './use-paged-load';
 export { branchCalendarDateToUtc, branchPlainDate, formatBranchDateTime } from '../datetime/format';

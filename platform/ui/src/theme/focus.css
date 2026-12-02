@@ -1007,6 +1007,7 @@
 }
 
 /* A drawer's Cancel and primary button, apart by the same gap as a record page's bar. */
+.lq-drawer-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -1030,6 +1031,7 @@
   animation: lq-loading-in 160ms ease-out 200ms both;
 }
 
+@keyframes lq-loading-in {
   from {
     opacity: 0;
   }
@@ -1314,7 +1316,29 @@
   font-variant-numeric: tabular-nums;
 }
 
+.lq-plan-table thead th {
+  height: 36px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lq-text-secondary);
   background: var(--lq-muted);
+}
+
+.lq-plan-table tbody th {
+  font-weight: normal;
+}
+
+/* Branch requests: a person, then short cells. Below 640px each row is a short stack. */
+.lq-request-table td,
+.lq-request-table tbody th {
+  padding-block: 8px;
+  vertical-align: middle;
+}
+
+.lq-request-table .lq-row-actions {
+  height: auto;
+}
+
 .lq-request-capped {
   margin: 0;
   padding: 12px 16px;
@@ -1332,6 +1356,8 @@
   }
 
   .lq-request-table,
+  .lq-request-table tbody,
+  .lq-request-table tr,
   .lq-request-table th,
   .lq-request-table td {
     display: block;
@@ -1343,6 +1369,7 @@
     border-bottom: 1px solid var(--lq-border);
   }
 
+  .lq-request-table td,
   .lq-request-table tbody th {
     padding: 4px 16px;
     border-bottom: 0;
@@ -2365,6 +2392,7 @@
 }
 
 /* A short list of dated events, oldest first, each on a dot (Users exit page). */
+.lq-timeline {
   display: grid;
   gap: 12px;
   margin: 0;
@@ -2392,6 +2420,7 @@
   background: var(--lq-negative);
 }
 
+.lq-timeline time {
   color: var(--lq-text-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -2735,6 +2764,7 @@
 }
 
 .lq-posting-action {
+  text-align: end;
 }
 
 .lq-posting-action small,
@@ -3069,6 +3099,9 @@
     clip-path: inset(50%);
   }
 
+  .lq-branch-table,
+  .lq-branch-table tbody,
+  .lq-branch-table tr,
   .lq-branch-table th,
   .lq-branch-table td {
     display: block;
@@ -3090,6 +3123,7 @@
     border-top: 0;
   }
 
+  .lq-branch-table tbody th.lq-branch-nature,
   .lq-branch-table tbody td {
     border-top: 0;
     padding: 4px 12px;
@@ -3155,6 +3189,7 @@
 
 .lq-movements thead th.lq-vendor-num,
 .lq-movements tbody td.lq-vendor-num {
+  text-align: end;
 }
 
 .lq-vendor-pager {

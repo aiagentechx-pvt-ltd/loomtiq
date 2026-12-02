@@ -31,12 +31,16 @@ export function ReceivingActions({
 }: ReceivingActionsProps) {
   const t = useMessages();
   return (
+    <div className="lq-sticky-actions">
       {confirmedNumber ? (
         <p role="status">{t('purchasing.receiving.confirmed', { number: confirmedNumber })}</p>
       ) : null}
       {actionError ? <InlineAlert tone="error" title={actionError} /> : null}
       <Button onClick={onSave} disabled={busy}>
         {t('purchasing.receiving.saveDraft')}
+      </Button>
+      <Button kind="text" onClick={onAskDiscard} disabled={busy || confirmedNumber !== null}>
+        {t('purchasing.receiving.discard')}
       </Button>
       <Button primary onClick={onConfirm} disabled={busy || confirmedNumber !== null}>
         {t('purchasing.receiving.confirm')}

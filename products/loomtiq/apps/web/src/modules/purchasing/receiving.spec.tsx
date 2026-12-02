@@ -47,6 +47,9 @@ function renderReceiving(
 }
 
 async function waitReady() {
+  expect(
+    await screen.findByRole('heading', { name: /Goods receipt · ER-/ }),
+  ).toBeInTheDocument();
 }
 
 function countedInput() {

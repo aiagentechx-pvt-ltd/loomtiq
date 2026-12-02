@@ -76,6 +76,7 @@ export function DecisionForm(props: DecisionFormProps) {
     );
   }
   return (
+    <div className="lq-sticky-actions">
       {decision.failure ? <InlineAlert tone="error" title={decision.failure} /> : null}
       {isRejecting ? (
         <>
@@ -87,12 +88,18 @@ export function DecisionForm(props: DecisionFormProps) {
             {...(decision.reasonError === undefined ? {} : { error: decision.reasonError })}
             required
           />
+          <Button kind="text" onClick={() => setIsRejecting(false)} disabled={isBusy}>
+            {t('quality.disposition.cancel')}
+          </Button>
           <Button primary onClick={() => void decision.submit('reject')} disabled={isBusy}>
             {t('quality.disposition.confirmReject')}
           </Button>
         </>
       ) : (
         <>
+          <Button kind="text" onClick={() => setIsRejecting(true)} disabled={isBusy}>
+            {t('quality.disposition.reject')}
+          </Button>
           <Button primary onClick={() => void decision.submit('release')} disabled={isBusy}>
             {t('quality.disposition.release')}
           </Button>

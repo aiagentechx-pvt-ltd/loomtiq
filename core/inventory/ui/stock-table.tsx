@@ -20,6 +20,9 @@ export function StockTable({ rows, labels, onOpen }: StockTableProps) {
           <th scope="col">{t('inventory.column.variant')}</th>
           <th scope="col">{t('inventory.column.location')}</th>
           <th scope="col">{t('inventory.column.state')}</th>
+          <th scope="col" className="lq-qty">
+            {t('inventory.column.onHand')}
+          </th>
           <th scope="col">{t('inventory.column.lot')}</th>
           <th scope="col">{t('inventory.column.handlingUnit')}</th>
           <th scope="col">{t('inventory.column.lastMovement')}</th>
@@ -45,6 +48,7 @@ export function StockTable({ rows, labels, onOpen }: StockTableProps) {
             <td>
               <StateChip stateKey={line.stateKey} labels={labels} />
             </td>
+            <td className="lq-qty">{quantityText(line.onHand)}</td>
             <td>{textOrDash(line.lot?.code)}</td>
             <td>{textOrDash(line.handlingUnit?.code)}</td>
             <td>{formatDateTime(line.lastMovementAt)}</td>

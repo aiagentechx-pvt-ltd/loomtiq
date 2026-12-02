@@ -35,8 +35,11 @@ function LineFields({ line, labels }: { line: StockLine; labels: StateLabels }) 
       <dt>{t('inventory.detail.segment')}</dt>
       <dd>{textOrDash(line.segment?.code)}</dd>
       <dt>{t('inventory.column.onHand')}</dt>
+      <dd className="lq-qty">{quantityText(line.onHand)}</dd>
       <dt>{t('inventory.detail.reserved')}</dt>
+      <dd className="lq-qty">{quantityText(line.reserved)}</dd>
       <dt>{t('inventory.detail.availableToPromise')}</dt>
+      <dd className="lq-qty">{quantityText(line.availableToPromise)}</dd>
       <dt>{t('inventory.column.lastMovement')}</dt>
       <dd>{formatDateTime(line.lastMovementAt)}</dd>
     </dl>

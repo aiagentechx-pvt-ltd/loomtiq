@@ -1,4 +1,12 @@
 import type { ExpectedReceiptDetail, Quantity } from '@loomtiq/contracts';
+import {
+  Button,
+  LookupSelect,
+  quantityText,
+  StatusChip,
+  TextField,
+  type ChipTone,
+} from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import type { DiscrepancyDraft } from './discrepancy-form';
 import { quantityDifference } from './receiving-tolerance';
@@ -51,6 +59,14 @@ function LineInputs({
         onChange={(countedValue) => onChange({ ...line, countedValue })}
         required
       />
+      <LookupSelect
+        name={`location-${line.purchaseOrderLineId}`}
+        labelKey="purchasing.receiving.location"
+        value={line.toLocationId}
+        options={locations.map((location) => ({ value: location.id, label: location.code }))}
+        onChange={(toLocationId) => onChange({ ...line, toLocationId })}
+        required
+      />
       <TextField
         name={`lot-${line.purchaseOrderLineId}`}
         labelKey="purchasing.receiving.lot"
@@ -67,6 +83,7 @@ function LineStatus({ line }: { line: ReceivingLineState }) {
   const difference = quantityDifference(line.expectedQuantity, line.countedValue);
   return (
     <div>
+      <p className="lq-qty">
         {t('purchasing.receiving.difference')}: {quantityText(difference)}
       </p>
       <StatusChip tone={tones[line.toleranceResult]} dot>
@@ -90,17 +107,28 @@ export function ReceivingLine({
 }: ReceivingLineProps) {
   const t = useMessages();
   return (
+    <article className="lq-receiving-line">
+      <div className="lq-form-grid">
         <div>
           <strong>{`${line.item.code} ${line.item.name}`}</strong>
+          <p className="lq-qty">
             {t('purchasing.receiving.expected')}: {quantityText(line.expectedQuantity)}
           </p>
+          <p className="lq-qty">
             {t('purchasing.receiving.open')}: {quantityText(line.openQuantity)}
           </p>
         </div>
         <LineInputs line={line} locations={locations} onChange={onChange} />
         <LineStatus line={line} />
+      </div>
+      <div className="lq-receiving-line-actions">
+        <Button kind="link" onClick={onExpand}>
           {expanded ? t('purchasing.receiving.hideUnits') : t('purchasing.receiving.showUnits')}
         </Button>
+        <Button kind="link" onClick={onAddDiscrepancy}>
+          {t('purchasing.receiving.addDiscrepancy')}
+        </Button>
+      </div>
       {expanded ? (
         <ul>
           {line.declaredUnits.map((unit) => (
@@ -108,6 +136,17 @@ export function ReceivingLine({
           ))}
         </ul>
       ) : null}
+      {line.discrepancies.length === 0 ? null : (
+        <section aria-label={t('purchasing.receiving.discrepancies')}>
+          <ul>
+            {line.discrepancies.map((discrepancy, index) => (
+              <li key={`${discrepancy.kind}-${index}`}>
+                {`${t(`purchasing.receiving.kind.${discrepancy.kind}` as MessageKey)} · ${quantityText(discrepancy.quantity)} · ${t(`purchasing.receiving.disposition.${discrepancy.disposition}` as MessageKey)}`}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </article>
   );
 }

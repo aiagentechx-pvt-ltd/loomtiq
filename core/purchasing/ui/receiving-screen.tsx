@@ -1,3 +1,13 @@
+import type { ExpectedReceiptDetail } from '@loomtiq/contracts';
+import {
+  ErrorState,
+  FormSection,
+  formatPlainDate,
+  LoadingState,
+  ReadOnlyField,
+  textOrDash,
+} from '@loomtiq/ui/form';
+import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { DiscrepancyForm, type DiscrepancyDraft } from './discrepancy-form';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
 import { ReceivingActions } from './receiving-actions';
@@ -14,11 +24,68 @@ export interface ReceivingScreenProps {
   onConfirmed: (goodsReceiptId: string) => void;
 }
 
+const receivingCrumbs: Crumb[] = [
+  { labelKey: 'nav.purchasing' },
+  { labelKey: 'nav.purchasing.inbound' },
+  { labelKey: 'nav.purchasing.receipt' },
+];
+
+function purchaseOrderLabel(expected: ExpectedReceiptDetail): string {
+  const numbers = [
+    ...new Set(
+      expected.lines
+        .map((line) => line.purchaseOrder.number)
+        .filter((number): number is string => number !== null && number !== ''),
+    ),
+  ];
+  return textOrDash(numbers.join(', '));
+}
+
+function ReceivingSummary({ expected }: { expected: ExpectedReceiptDetail }) {
+  return (
+    <FormSection titleKey="purchasing.receiving.summary">
+      <ReadOnlyField
+        labelKey="purchasing.receiving.purchaseOrder"
+        value={purchaseOrderLabel(expected)}
+      />
+      <ReadOnlyField
+        labelKey="purchasing.receiving.supplier"
+        value={`${expected.supplier.code} ${expected.supplier.name}`}
+      />
+      <ReadOnlyField
+        labelKey="purchasing.receiving.expectedDate"
+        value={formatPlainDate(expected.expectedArrivalDate)}
+      />
+    </FormSection>
+  );
+}
+
 function ReceivingLines(props: {
   session: ReceivingSession;
   locations: readonly { id: string; code: string }[];
 }) {
   return (
+    <FormSection titleKey="purchasing.receiving.lines">
+      <div className="lq-receiving-lines lq-field-wide">
+        {props.session.lines.map((line) => (
+          <ReceivingLine
+            key={line.purchaseOrderLineId}
+            line={line}
+            locations={props.locations}
+            expanded={props.session.expandedLine === line.purchaseOrderLineId}
+            onExpand={() =>
+              props.session.setExpandedLine((current) =>
+                current === line.purchaseOrderLineId ? null : line.purchaseOrderLineId,
+              )
+            }
+            onChange={props.session.updateLine}
+            onAddDiscrepancy={() =>
+              props.session.setDiscrepancyLineId(line.purchaseOrderLineId)
+            }
+          />
+        ))}
+      </div>
+    </FormSection>
   );
 }
 
@@ -27,12 +94,42 @@ function ReceivingWorkspace(props: {
   locations: readonly { id: string; code: string }[];
   reasonOptions: readonly { code: string; label: string }[];
   canApprove: boolean;
+  expected: ExpectedReceiptDetail;
 }) {
   const t = useMessages();
+  const { session, expected } = props;
+  const expectedNumber = expected.number ?? t('purchasing.row.unnumbered');
   const discrepancyLine = session.lines.find(
     (line) => line.purchaseOrderLineId === session.discrepancyLineId,
   );
   return (
+    <PageFrame
+      crumbs={[...receivingCrumbs, { label: expectedNumber }]}
+      titleKey="purchasing.receiving.heading"
+      titleVars={{ number: expectedNumber }}
+    >
+      <div className="lq-entity-page">
+        <div className="lq-entity-card">
+          {session.lines.some((line) => line.needsApproval) && !props.canApprove ? (
+            <p>{t('purchasing.receiving.approvalHint')}</p>
+          ) : null}
+          <ReceivingSummary expected={expected} />
+          <ReceivingLines session={session} locations={props.locations} />
+        </div>
+        <ReceivingActions
+          busy={session.busy}
+          confirmedNumber={session.confirmedNumber}
+          actionError={session.actionError}
+          discardOpen={session.discardOpen}
+          discardReason={session.discardReason}
+          onDiscardReason={session.setDiscardReason}
+          onSave={() => void session.saveDraft()}
+          onConfirm={() => void session.confirmReceipt()}
+          onAskDiscard={() => session.setDiscardOpen(true)}
+          onCancelDiscard={() => session.setDiscardOpen(false)}
+          onDiscard={() => void session.discardDraft()}
+        />
+      </div>
       {discrepancyLine ? (
         <DiscrepancyForm
           open
@@ -44,6 +141,7 @@ function ReceivingWorkspace(props: {
           }}
         />
       ) : null}
+    </PageFrame>
   );
 }
 
@@ -63,9 +161,26 @@ export function ReceivingScreen({
     defaultLocationId,
     onConfirmed,
   });
+  if (session.loadState.kind === 'loading') {
+    return (
+      <PageFrame crumbs={receivingCrumbs} titleKey="nav.purchasing.receipt">
+        <LoadingState />
+      </PageFrame>
+    );
+  }
   if (session.loadState.kind === 'failed') {
+    return (
+      <PageFrame crumbs={receivingCrumbs} titleKey="nav.purchasing.receipt">
+        <ErrorState titleKey="purchasing.receiving.error" />
+      </PageFrame>
+    );
   }
   if (session.loadState.kind === 'missing') {
+    return (
+      <PageFrame crumbs={receivingCrumbs} titleKey="nav.purchasing.receipt">
+        <ErrorState titleKey="purchasing.receiving.notFound" />
+      </PageFrame>
+    );
   }
   return (
     <ReceivingWorkspace
@@ -73,6 +188,7 @@ export function ReceivingScreen({
       locations={locations}
       reasonOptions={reasonOptions}
       canApprove={canApprove}
+      expected={session.loadState.value.expected}
     />
   );
 }

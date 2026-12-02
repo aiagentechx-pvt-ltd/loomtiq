@@ -270,6 +270,7 @@ export const webRoutes: readonly WebRoute[] = [
       moduleKey: 'nav.purchasing',
       screenKey: 'nav.purchasing.receipt',
     },
+    ownsFrame: true,
     lazy: () => import('./purchasing/receiving-page'),
   },
   {
@@ -291,6 +292,7 @@ export const webRoutes: readonly WebRoute[] = [
       moduleKey: 'nav.quality',
       screenKey: 'nav.quality.disposition',
     },
+    ownsFrame: true,
     lazy: () => import('./quality/disposition-page'),
   },
 ];
