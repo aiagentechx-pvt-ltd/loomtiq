@@ -45,6 +45,9 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | opening balance | Cutover stock posted once from the virtual `opening` location (`openingBalanceCommand`); never an adjustment |
 | cutover | The go-live business date when opening stock is counted in; who may post is the permission until a stored date exists |
 | opening_balance | Creates opening stock from the virtual opening location into a physical place |
+| production report | One `production` movement that records what a floor step consumed from WIP and what it made (`productionReportCommand`); needs a source document (job or cut-order). Genealogy of which consumed lines made which output arrives in M2; until then the shared source document links them |
+| consumption | A production-report line that takes stock from a `production` location into the branch's virtual `consumption` sink |
+| output | A production-report line that creates (or adds to) stock from the virtual `production_output` source into a physical place |
 | production | Consumes from production and/or places output from production_output; needs a source document |
 | disposition id | Quality's decision id on a status change; stock leaves `awaiting_qc` only with one (inventory checks that it is present, not that it exists) |
 | tracking policy | (above) set by `setInspectionRequiredCommand`; it affects only later receipts |
@@ -72,6 +75,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | ship refused for held stock | `ship` and `issue_general` allow only `available`; scrap accepts any status |
 | a count correction added stock | A positive adjustment line posts from the `adjustment` location onto the named key |
 | opening stock shows in the adjustment report | Opening must use `opening_balance`, not adjustment; filter the ledger by movement type |
+| production report refused from storage | Consumption lines must start on a `production` location (WIP); issue to production first |
+| `insufficient_stock` on a production report | A consumed line asked for more than the WIP balance; the whole report rolls back, including any output |
 | A balance differs from the ledger | A write bypassed the posting, or stripes were only partly updated |
 
 The `stateKey` stock filter classifies candidate keys in TypeScript after one query, then loads the page. That is fine for the demo; a stored state per line is a later task.

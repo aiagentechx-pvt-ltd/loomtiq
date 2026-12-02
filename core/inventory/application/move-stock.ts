@@ -20,6 +20,8 @@ export interface PreparedMove {
   readonly base: BaseQuantity;
   readonly fromStockKeyId: string;
   readonly toStockKeyId: string;
+  /** Field named on insufficient_stock; defaults to `lines.${index}.quantity`. */
+  readonly quantityField?: string;
 }
 
 export interface MoveSession {
@@ -69,6 +71,7 @@ export async function refuseInsufficientStock(
   const unreserved = read
     ? plainString(parseDecimal(read.onHand).minus(parseDecimal(read.reserved)))
     : '0';
+    move.quantityField ?? `lines.${move.index}.quantity`,
     `stock key ${move.fromStockKeyId} has ${unreserved} unreserved`,
   );
 }

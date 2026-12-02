@@ -75,4 +75,8 @@ export {
   openingBalanceCommand,
   type OpeningBalanceFactoryInput,
 } from './application/opening-balance';
+export {
+  productionReportCommand,
+  type ProductionReportFactoryInput,
+} from './application/production-report';
 export { inventory } from './infra';

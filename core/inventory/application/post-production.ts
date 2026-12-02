@@ -1,0 +1,330 @@
+import {
+  stockStatuses,
+  type ProductionReportCommand,
+  type ProductionResult,
+} from '@loomtiq/contracts';
+import { type CommandSession } from '@loomtiq/write';
+import { z } from 'zod';
+import { locationTypeSchema } from '../domain/location-type';
+import {
+  checkMovementLine,
+  coreMovementTypes,
+  type MovementType,
+} from '../domain/movement-type';
+import { ensureVirtualLocation } from '../infra/location-repository';
+import { decreaseBalanceUnreserved, increaseBalance } from '../infra/posting.sql-escape';
+import {
+  asStockStatus,
+  loadActiveItemCopy,
+  loadBranchTargetLocation,
+  prepareInboundLineBody,
+  refuseMovementLineProblem,
+  type PreparedInboundLine,
+} from './create-stock';
+import {
+  baseQuantityForMove,
+  dimensionsWithLocation,
+  loadStockKeyWithPlace,
+  refuseInsufficientStock,
+  storeMoveLedger,
+  type PreparedMove,
+} from './move-stock';
+import type { InventoryPorts } from './ports';
+
+const PRODUCTION_KEY = 'production';
+
+type ConsumedLine = ProductionReportCommand['consumed'][number];
+type ProducedLine = ProductionReportCommand['produced'][number];
+type ProductionSession = CommandSession<ProductionReportCommand>;
+
+export interface ProductionContext {
+  readonly branchId: string;
+  readonly ports: InventoryPorts;
+}
+
+interface PreparedConsumed extends PreparedMove {
+  readonly kind: 'consumed';
+}
+
+interface PreparedProduced extends PreparedInboundLine {
+  readonly kind: 'produced';
+  readonly index: number;
+}
+
+function productionMovementType(): MovementType {
+  const found = coreMovementTypes.find((type) => type.key === PRODUCTION_KEY);
+  if (!found) {
+    throw new Error(`The core movement types have no "${PRODUCTION_KEY}" type.`);
+  }
+  return found;
+}
+
+/** WIP at a production location → the branch's consumption sink (INV-T24 shape). */
+async function prepareConsumedLine(
+  session: ProductionSession,
+  context: ProductionContext,
+  placed: {
+    line: ConsumedLine;
+    index: number;
+    consumptionLocationId: string;
+    type: MovementType;
+  },
+  const { line, index, consumptionLocationId, type } = placed;
+  const field = `consumed.${index}`;
+  const { key, item, place } = await loadStockKeyWithPlace(session.tx, {
+    branchId: context.branchId,
+    stockKeyId: line.stockKeyId,
+    field,
+  });
+  const status = z.enum(stockStatuses).parse(key.status);
+  const [problem] = checkMovementLine(type, {
+    from: {
+      locationId: place.id,
+      locationType: locationTypeSchema.parse(place.locationType),
+      status,
+    },
+    to: { locationId: consumptionLocationId, locationType: 'consumption', status },
+    reasonCode: null,
+    sourceDocumentType: session.input.sourceDocument.type,
+  });
+  if (problem) {
+  }
+  const base = await baseQuantityForMove(session.tx, context.ports, {
+    quantity: line.quantity,
+    item,
+    field,
+  });
+  return {
+    kind: 'consumed',
+    index,
+    quantity: line.quantity,
+    base,
+    fromStockKeyId: key.id,
+    quantityField: `${field}.quantity`,
+  };
+}
+
+/** Production output virtual source → a physical key (INV-T25 shape). */
+async function prepareProducedLine(
+  session: ProductionSession,
+  context: ProductionContext,
+  placed: {
+    line: ProducedLine;
+    /** Index in the command's produced array (for field names). */
+    commandIndex: number;
+    /** Line number index across the whole movement (consumed first). */
+    ledgerIndex: number;
+    outputLocationId: string;
+    type: MovementType;
+  },
+  const { line, commandIndex, ledgerIndex, outputLocationId, type } = placed;
+  const field = `produced.${commandIndex}`;
+  const item = await loadActiveItemCopy(session.tx, line.itemId, field);
+  const target = await loadBranchTargetLocation(session.tx, {
+    branchId: context.branchId,
+    locationId: line.toLocationId,
+  });
+  const status = asStockStatus(line.status);
+  const [problem] = checkMovementLine(type, {
+    from: { locationId: outputLocationId, locationType: 'production_output', status },
+    to: {
+      locationId: target.id,
+      locationType: locationTypeSchema.parse(target.locationType),
+      status,
+    },
+    reasonCode: null,
+    sourceDocumentType: session.input.sourceDocument.type,
+  });
+  if (problem) {
+  }
+  const body = await prepareInboundLineBody({
+    tx: session.tx,
+    ports: context.ports,
+    field,
+    item,
+    quantity: line.quantity,
+    variantId: line.variantId,
+    branchId: context.branchId,
+    status,
+    statusReason: null,
+    fromLocationId: outputLocationId,
+    toLocationId: target.id,
+  });
+  return { kind: 'produced', index: ledgerIndex, ...body };
+}
+
+async function prepareProductionLines(
+  session: ProductionSession,
+  context: ProductionContext,
+  places: { consumptionLocationId: string; outputLocationId: string; type: MovementType },
+  for (const [index, line] of session.input.consumed.entries()) {
+    consumed.push(
+      await prepareConsumedLine(session, context, {
+        line,
+        index,
+        consumptionLocationId: places.consumptionLocationId,
+        type: places.type,
+      }),
+    );
+  }
+  for (const [commandIndex, line] of session.input.produced.entries()) {
+    produced.push(
+      await prepareProducedLine(session, context, {
+        line,
+        commandIndex,
+        ledgerIndex: consumed.length + commandIndex,
+        outputLocationId: places.outputLocationId,
+        type: places.type,
+      }),
+    );
+  }
+  return { consumed, produced };
+}
+
+/**
+ * Changes only physical keys: decreases consumed WIP, increases produced stock.
+ * Virtual consumption and production_output hold keys but never balances.
+ */
+async function applyProductionBalances(
+  session: ProductionSession,
+  branchId: string,
+  prepared: {
+    consumed: readonly PreparedConsumed[];
+    produced: readonly PreparedProduced[];
+  },
+): Promise<void> {
+  const common = {
+    tenantId: session.stamp.tenantId,
+    branchId,
+    actorId: session.stamp.actorId,
+    at: session.stamp.at,
+  };
+  const steps = [
+    ...prepared.consumed.map((move) => ({
+      move,
+      stockKeyId: move.fromStockKeyId,
+      direction: 'decrease' as const,
+    })),
+    ...prepared.produced.map((move) => ({
+      move: {
+        index: move.index,
+        quantity: move.quantity,
+        base: move.base,
+        fromStockKeyId: move.fromStockKeyId,
+        toStockKeyId: move.toStockKeyId,
+      },
+      stockKeyId: move.toStockKeyId,
+      direction: 'increase' as const,
+    })),
+  ];
+  steps.sort((left, right) => {
+    const byKey = left.stockKeyId.localeCompare(right.stockKeyId);
+    return byKey !== 0 ? byKey : left.move.index - right.move.index;
+  });
+  for (const step of steps) {
+    const qtyBase = step.move.base.baseQuantity.value;
+    if (step.direction === 'increase') {
+      await increaseBalance(session.tx, { ...common, stockKeyId: step.stockKeyId, qtyBase });
+    } else if (
+      (await decreaseBalanceUnreserved(session.tx, {
+        ...common,
+        stockKeyId: step.stockKeyId,
+        qtyBase,
+      })) === null
+    ) {
+      await refuseInsufficientStock(session.tx, step.move);
+    }
+  }
+}
+
+async function storeProductionLedger(
+  session: ProductionSession,
+  written: {
+    branchId: string;
+    consumed: readonly PreparedConsumed[];
+    produced: readonly PreparedProduced[];
+  },
+): Promise<PostedProduction> {
+  const ledgerMoves: PreparedMove[] = [
+    ...written.consumed,
+    ...written.produced.map((entry) => ({
+      index: entry.index,
+      quantity: entry.quantity,
+      base: entry.base,
+      fromStockKeyId: entry.fromStockKeyId,
+      toStockKeyId: entry.toStockKeyId,
+    })),
+  ];
+  const source = session.input.sourceDocument;
+  const stored = await storeMoveLedger(
+    { tx: session.tx, stamp: session.stamp, actor: session.actor },
+    {
+      branchId: written.branchId,
+      prepared: ledgerMoves,
+      fields: {
+        movementType: PRODUCTION_KEY,
+        commandId: session.input.commandId,
+        businessDate: session.input.businessDate,
+        reasonCode: null,
+        note: session.input.note ?? null,
+        dispositionId: null,
+        sourceDocumentType: source.type,
+        sourceDocumentId: source.id,
+        sourceDocumentCode: source.code,
+      },
+    },
+  );
+  const consumedCount = written.consumed.length;
+  return {
+    movementId: stored.movementId,
+    lineIds: stored.lineIds,
+    consumed: stored.lines.slice(0, consumedCount).map((entry) => ({
+      lineId: entry.lineId,
+      fromStockKeyId: entry.fromStockKeyId,
+    })),
+    produced: written.produced.map((entry, index) => {
+      const storedLine = stored.lines[consumedCount + index];
+      if (!storedLine) {
+        throw new Error(`Production ledger missing produced line ${index}.`);
+      }
+      return {
+        lineId: storedLine.lineId,
+        itemId: entry.itemId,
+        toStockKeyId: storedLine.toStockKeyId,
+      };
+    }),
+  };
+}
+
+export interface PostedProduction {
+  readonly movementId: string;
+  readonly lineIds: string[];
+  readonly consumed: ProductionResult['consumed'];
+  readonly produced: ProductionResult['produced'];
+}
+
+/** Posts consumption and output as one production movement in the command's transaction. */
+export async function postProduction(
+  session: ProductionSession,
+  context: ProductionContext,
+): Promise<PostedProduction> {
+  const type = productionMovementType();
+  const consumptionLocationId = await ensureVirtualLocation(session.tx, session.stamp, {
+    branchId: context.branchId,
+    type: 'consumption',
+  });
+  const outputLocationId = await ensureVirtualLocation(session.tx, session.stamp, {
+    branchId: context.branchId,
+    type: 'production_output',
+  });
+    consumptionLocationId,
+    outputLocationId,
+    type,
+  });
+  await applyProductionBalances(session, context.branchId, prepared);
+  return storeProductionLedger(session, {
+    branchId: context.branchId,
+    consumed: prepared.consumed,
+    produced: prepared.produced,
+  });
+}

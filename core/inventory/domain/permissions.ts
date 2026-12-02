@@ -110,6 +110,7 @@ export const openingBalanceSave = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
+export const productionSave = {
   module: 'inventory',
   menu: 'production',
   action: 'save',
