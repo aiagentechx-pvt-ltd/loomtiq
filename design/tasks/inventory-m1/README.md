@@ -66,6 +66,7 @@ Posting tasks are grouped by **shape**, not by movement type. Each shape is one 
 - **Every line is checked** with `checkMovementLine` against its type. A route the type doesn't allow is `route_not_allowed`, and a status it doesn't allow is refused, both naming the line.
 - **Lots, handling units and variants** are still refused with `not_supported_yet` (M2).
 - **The branch** comes from the session, never the body.
+- **The registry is also a database check.** `movement_type_chk` in `infra/schema.ts` is built from `coreMovementTypes`. Any change to the list needs `pnpm exec nx run core-inventory:db:generate`, with the migration renamed to say what it does. `db:migrate:check` does **not** catch this drift. INV-T22 missed it; the fix is migration `0011_m1_movement_types`.
 - **Lock order:** each posting command keeps the existing order. Results return one entry per command line, in the command's order.
 
 **Tests every posting task adds:**

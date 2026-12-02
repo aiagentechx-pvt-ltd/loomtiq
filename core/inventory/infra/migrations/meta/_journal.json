@@ -78,6 +78,13 @@
       "when": 1796117000394,
       "tag": "0010_append_only_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796223477803,
+      "tag": "0011_m1_movement_types",
+      "breakpoints": true
     }
   ]
 }
