@@ -16,5 +16,7 @@ ENV FILE_STORAGE_PATH=/var/lib/loomtiq/files
 EXPOSE 3000
 
 # The migration runner discovers each module's migrations from the source tree,
+# and the API reads packs/industry/apparel at start, so the image keeps the
+# whole workspace (including packs/). Run migrations before each rollout with:
 #   node platform/db/dist/migrate-cli.js
 CMD ["node", "products/loomtiq/apps/api/dist/main.js"]

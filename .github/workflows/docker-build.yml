@@ -1,5 +1,8 @@
 name: Docker build (dev)
 
+# Builds the three images once on every push to main and pushes
+# ghcr.io/aiagentechx-pvt-ltd/loomtiq-{api,web,iam}:sha-<7>-dev
+# (first 7 characters of github.sha).
 #
 # Software bill of materials (SBOM):
 # - Image: BuildKit stores an SPDX SBOM and build provenance in the image index on GHCR.
@@ -18,10 +21,21 @@ permissions:
   packages: write
 
 env:
+  IMAGE_PREFIX: ghcr.io/aiagentechx-pvt-ltd/loomtiq
 
 jobs:
   build:
+    name: Build and push ${{ matrix.image }} -dev image
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - image: api
+            dockerfile: products/loomtiq/apps/api/Dockerfile
+          - image: web
+            dockerfile: products/loomtiq/apps/web/Dockerfile
+          - image: iam
+            dockerfile: platform/iam/Dockerfile
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -44,7 +58,9 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
+          file: ${{ matrix.dockerfile }}
           push: true
+          tags: ${{ env.IMAGE_PREFIX }}-${{ matrix.image }}:sha-${{ steps.sha.outputs.short }}-dev
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -57,12 +73,16 @@ jobs:
         with:
           path: .
           format: spdx-json
+          artifact-name: loomtiq-${{ matrix.image }}-sha-${{ steps.sha.outputs.short }}-source.spdx.json
           upload-release-assets: false
 
       - name: Summary
         env:
           SHORT_SHA: ${{ steps.sha.outputs.short }}
+          IMAGE: ${{ matrix.image }}
         run: |
           {
+            echo "### Pushed \`${IMAGE_PREFIX}-${IMAGE}:sha-${SHORT_SHA}-dev\`"
             echo "- Image SBOM and provenance are attached to the image on GHCR."
+            echo "- Source SBOM: workflow artifact \`loomtiq-${IMAGE}-sha-${SHORT_SHA}-source.spdx.json\` (kept 90 days)."
           } >> "$GITHUB_STEP_SUMMARY"

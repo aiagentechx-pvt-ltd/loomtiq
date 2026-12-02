@@ -6,3 +6,12 @@ tmp
 coverage
 storybook-static
 *.log
+.env
+.env.*
+!.env.example
+.private
+**/.env
+*.pem
+*.key
+.claude
+.cursor

@@ -1,0 +1,23 @@
+# loomtiq web
+
+The Vite React office app. Locally: `pnpm serve:web` (port 4200). Production image: nginx on port 8080; Traefik on the host routes `/v1` and `/auth` to the API — this image has no API proxy.
+
+## Docker images
+
+Build from the repository root (context is always `.`):
+
+```bash
+docker build -f products/loomtiq/apps/api/Dockerfile -t loomtiq-api .
+docker build -f products/loomtiq/apps/web/Dockerfile -t loomtiq-web .
+docker build -f platform/iam/Dockerfile -t loomtiq-iam .
+```
+
+Run (set the env each service needs from `.env.example`):
+
+```bash
+docker run --rm -p 3000:3000 --env-file .env loomtiq-api
+docker run --rm -p 8080:8080 loomtiq-web
+docker run --rm -p 3100:3100 --env-file .env loomtiq-iam
+```
+
+CI pushes `ghcr.io/aiagentechx-pvt-ltd/loomtiq-{api,web,iam}:sha-<7>-dev` from `main`.
