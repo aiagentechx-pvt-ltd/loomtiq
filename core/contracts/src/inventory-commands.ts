@@ -5,6 +5,7 @@ import {
   stockAttributeSchema,
   stockStatuses,
 } from './inventory-read';
+import { unitPriceSchema } from './money';
 
 export const inventoryCommandLimits = {
   linesMax: 500,
@@ -20,6 +21,14 @@ export const inventoryMovementPaths = {
   transfer: '/v1/inventory/movements/transfer',
   adjustment: '/v1/inventory/movements/adjustment',
   statusChange: '/v1/inventory/movements/status-change',
+  issueToProduction: '/v1/inventory/movements/issue-to-production',
+  returnFromProduction: '/v1/inventory/movements/return-from-production',
+  generalIssue: '/v1/inventory/movements/general-issue',
+  ship: '/v1/inventory/movements/ship',
+  scrap: '/v1/inventory/movements/scrap',
+  openingBalance: '/v1/inventory/movements/opening-balance',
+  productionReport: '/v1/inventory/movements/production-report',
+  reversal: '/v1/inventory/movements/reversal',
 } as const;
 
 /** The two codes these commands add to the write envelope (ADR-0008 §3 and §6). */
@@ -52,6 +61,10 @@ export const inventoryCommandErrors = {
     code: 'route_not_allowed',
     message: 'A movement of this type cannot go between these locations.',
   },
+  reversalNotAllowed: {
+    code: 'reversal_not_allowed',
+    message: 'This movement cannot be reversed here.',
+  },
 } as const;
 
 export const inventoryCommandMessages = {
@@ -60,6 +73,8 @@ export const inventoryCommandMessages = {
   noteTooLong: `A note is at most ${inventoryCommandLimits.noteLength} characters.`,
   linesRequired: 'Add at least one line.',
   linesTooMany: `A command has at most ${inventoryCommandLimits.linesMax} lines.`,
+  productionLinesRequired: 'Add at least one consumed or produced line.',
+  productionLinesTooMany: `Consumed and produced lines together are at most ${inventoryCommandLimits.linesMax}.`,
   code: `A code is 1 to ${inventoryCommandLimits.codeLength} lowercase letters, digits or underscores.`,
   quantityPositive: 'The quantity must be more than zero.',
   quantityNotZero: 'The change must not be zero.',
@@ -123,6 +138,11 @@ export const linesOf = <Line extends z.ZodType>(line: Line) =>
     .min(1, inventoryCommandMessages.linesRequired)
     .max(inventoryCommandLimits.linesMax, inventoryCommandMessages.linesTooMany);
 
+const openingOrHoldStatus = z.enum(['available', 'quality_hold']);
+
+/** The purchase order, packing list, job or dispatch the movement comes from. */
+export const sourceDocumentSchema = z.object({ type: code, id: id.nullable(), code: reference });
+
 const receiveLineSchema = z.object({
   itemId: id,
   variantId: id.nullable(),
@@ -137,6 +157,12 @@ const receiveLineSchema = z.object({
       attributes: z.array(stockAttributeSchema),
     })
     .optional(),
+});
+
+/** Existing stock that leaves its place (issue, ship, scrap). Not the on-hand read row. */
+const commandStockLineSchema = z.object({
+  stockKeyId: id,
+  quantity: positiveQuantity,
 });
 
 const placeStockLineSchema = z.object({
@@ -154,9 +180,27 @@ const changeStatusLineSchema = z.object({
   toStatusReason: code.nullable(),
 });
 
+const openingBalanceLineSchema = z.object({
+  itemId: id,
+  variantId: id.nullable(),
+  quantity: positiveQuantity,
+  toLocationId: id,
+  status: openingOrHoldStatus.default('available'),
+  unitCost: unitPriceSchema.optional(),
+});
+
+const producedLineSchema = z.object({
+  itemId: id,
+  variantId: id.nullable(),
+  quantity: positiveQuantity,
+  toLocationId: id,
+  status: openingOrHoldStatus,
+});
+
 export const receiveCommandSchema = z.object({
   ...commandEnvelope,
   /** The purchase order, packing list or ASN the goods come from. */
+  sourceDocument: sourceDocumentSchema.nullable().default(null),
   lines: linesOf(receiveLineSchema),
 });
 
@@ -186,6 +230,62 @@ export const changeStatusCommandSchema = z.object({
   lines: linesOf(changeStatusLineSchema),
 });
 
+export const issueToProductionCommandSchema = z.object({
+  ...commandEnvelope,
+  sourceDocument: sourceDocumentSchema.nullable().default(null),
+  lines: linesOf(placeStockLineSchema),
+});
+
+export const returnFromProductionCommandSchema = z.object({
+  ...commandEnvelope,
+  sourceDocument: sourceDocumentSchema.nullable().default(null),
+  lines: linesOf(placeStockLineSchema),
+});
+
+export const generalIssueCommandSchema = z.object({
+  ...commandEnvelope,
+  reasonCode: code,
+  lines: linesOf(commandStockLineSchema),
+});
+
+export const shipCommandSchema = z.object({
+  ...commandEnvelope,
+  sourceDocument: sourceDocumentSchema,
+  lines: linesOf(commandStockLineSchema),
+});
+
+export const scrapCommandSchema = z.object({
+  ...commandEnvelope,
+  reasonCode: code,
+  lines: linesOf(commandStockLineSchema),
+});
+
+export const openingBalanceCommandSchema = z.object({
+  ...commandEnvelope,
+  lines: linesOf(openingBalanceLineSchema),
+});
+
+export const productionReportCommandSchema = z
+  .object({
+    ...commandEnvelope,
+    sourceDocument: sourceDocumentSchema,
+    consumed: z.array(commandStockLineSchema),
+    produced: z.array(producedLineSchema),
+  })
+  .refine((command) => command.consumed.length + command.produced.length > 0, {
+    message: inventoryCommandMessages.productionLinesRequired,
+  })
+  .refine(
+    (command) => command.consumed.length + command.produced.length <= inventoryCommandLimits.linesMax,
+    { message: inventoryCommandMessages.productionLinesTooMany },
+  );
+
+export const reverseCommandSchema = z.object({
+  ...commandEnvelope,
+  movementId: id,
+  reasonCode: code,
+});
+
 /** A replay of the same command returns the same result (ADR-0008 §3). */
 export const movementResultSchema = z.object({
   commandId,
@@ -205,6 +305,23 @@ export const receiveResultSchema = movementResultSchema.extend({
       statusReason: code.nullable(),
     }),
   ),
+});
+
+/** Put-away, transfer, issue to production and return from production. */
+export const placeResultSchema = movementResultSchema.extend({
+  lines: z.array(
+    z.object({
+      lineId: id,
+      fromStockKeyId: id,
+      toStockKeyId: id,
+    }),
+  ),
+});
+
+/** Production report: consumed keys and the new output keys, in command order. */
+export const productionResultSchema = movementResultSchema.extend({
+  consumed: z.array(z.object({ lineId: id, fromStockKeyId: id })),
+  produced: z.array(z.object({ lineId: id, itemId: id, toStockKeyId: id })),
 });
 
 /** Version 0 of the tracking policy (inventory design 6.1): only the inspection flag. */
@@ -244,12 +361,23 @@ export const inventoryCommandPaths = {
   location: '/v1/inventory/locations',
 } as const;
 
+export type SourceDocument = z.infer<typeof sourceDocumentSchema>;
 export type ReceiveCommand = z.infer<typeof receiveCommandSchema>;
 export type PutAwayCommand = z.infer<typeof putAwayCommandSchema>;
 export type TransferCommand = z.infer<typeof transferCommandSchema>;
 export type AdjustCommand = z.infer<typeof adjustCommandSchema>;
 export type ChangeStatusCommand = z.infer<typeof changeStatusCommandSchema>;
+export type IssueToProductionCommand = z.infer<typeof issueToProductionCommandSchema>;
+export type ReturnFromProductionCommand = z.infer<typeof returnFromProductionCommandSchema>;
+export type GeneralIssueCommand = z.infer<typeof generalIssueCommandSchema>;
+export type ShipCommand = z.infer<typeof shipCommandSchema>;
+export type ScrapCommand = z.infer<typeof scrapCommandSchema>;
+export type OpeningBalanceCommand = z.infer<typeof openingBalanceCommandSchema>;
+export type ProductionReportCommand = z.infer<typeof productionReportCommandSchema>;
+export type ReverseCommand = z.infer<typeof reverseCommandSchema>;
 export type MovementResult = z.infer<typeof movementResultSchema>;
 export type ReceiveResult = z.infer<typeof receiveResultSchema>;
+export type PlaceResult = z.infer<typeof placeResultSchema>;
+export type ProductionResult = z.infer<typeof productionResultSchema>;
 export type SetInspectionRequiredInput = z.infer<typeof setInspectionRequiredSchema>;
 export type CreateLocationInput = z.infer<typeof createLocationSchema>;
