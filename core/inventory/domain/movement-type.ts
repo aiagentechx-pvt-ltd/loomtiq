@@ -1,5 +1,6 @@
 import { stockStatuses } from '@loomtiq/contracts';
 import { z } from 'zod';
+import { locationTypes, locationTypeSchema, type LocationType } from './location-type';
 
 const movementTypeKeyLength = 40;
 
@@ -74,6 +75,7 @@ function savePermission(menu: string): string {
   return `inventory.${menu}.save`;
 }
 
+/** Core movement types: receipt through M1 issue, ship, scrap, opening, production and reversal. */
 export const coreMovementTypes: readonly MovementType[] = [
   {
     key: 'receipt',
@@ -137,6 +139,105 @@ export const coreMovementTypes: readonly MovementType[] = [
     affectsValuation: false,
     reversible: true,
     permissionKey: savePermission('status-change'),
+  },
+  {
+    key: 'issue_production',
+    routes: [{ from: ['storage', 'staging'], to: ['production'] }],
+    statuses: ['available'],
+    status: 'kept',
+    location: 'changed',
+    reason: 'none',
+    sourceDocument: 'optional',
+    affectsValuation: false,
+    reversible: true,
+    permissionKey: savePermission('issue-production'),
+  },
+  {
+    key: 'return_production',
+    routes: [{ from: ['production'], to: ['storage', 'staging', 'quality'] }],
+    statuses: ['available', 'quality_hold'],
+    status: 'kept',
+    location: 'changed',
+    reason: 'none',
+    sourceDocument: 'optional',
+    affectsValuation: false,
+    reversible: true,
+    permissionKey: savePermission('return-production'),
+  },
+  {
+    key: 'issue_general',
+    routes: [{ from: ['storage', 'staging'], to: ['consumption'] }],
+    statuses: ['available'],
+    status: 'kept',
+    location: 'changed',
+    reason: 'required',
+    sourceDocument: 'none',
+    affectsValuation: true,
+    reversible: true,
+    permissionKey: savePermission('issue-general'),
+  },
+  {
+    key: 'ship',
+    routes: [{ from: ['storage', 'staging'], to: ['customer'] }],
+    statuses: ['available'],
+    status: 'kept',
+    location: 'changed',
+    reason: 'none',
+    sourceDocument: 'required',
+    affectsValuation: true,
+    reversible: true,
+    permissionKey: savePermission('ship'),
+  },
+  {
+    key: 'scrap',
+    routes: [{ from: ['storage', 'quality', 'staging', 'production'], to: ['scrap'] }],
+    statuses: [...stockStatuses],
+    status: 'kept',
+    location: 'changed',
+    reason: 'required',
+    sourceDocument: 'none',
+    affectsValuation: true,
+    reversible: true,
+    permissionKey: savePermission('scrap'),
+  },
+  {
+    key: 'opening_balance',
+    routes: [{ from: ['opening'], to: ['storage', 'quality', 'staging', 'production'] }],
+    statuses: ['available', 'quality_hold'],
+    status: 'kept',
+    location: 'changed',
+    reason: 'none',
+    sourceDocument: 'none',
+    affectsValuation: true,
+    reversible: true,
+    permissionKey: savePermission('opening-balance'),
+  },
+  {
+    key: 'production',
+    routes: [
+      { from: ['production'], to: ['consumption'] },
+      { from: ['production_output'], to: ['storage', 'staging', 'quality', 'production'] },
+    ],
+    statuses: ['available', 'quality_hold'],
+    status: 'kept',
+    location: 'changed',
+    reason: 'none',
+    sourceDocument: 'required',
+    affectsValuation: true,
+    reversible: true,
+    permissionKey: savePermission('production'),
+  },
+  {
+    key: 'reversal',
+    routes: [{ from: [...locationTypes], to: [...locationTypes] }],
+    statuses: [...stockStatuses],
+    status: 'kept',
+    location: 'changed',
+    reason: 'required',
+    sourceDocument: 'none',
+    affectsValuation: true,
+    reversible: false,
+    permissionKey: savePermission('reversal'),
   },
 ];
 

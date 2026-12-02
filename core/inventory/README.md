@@ -30,6 +30,16 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | supplier location | The branch's one virtual `supplier` location, made on the first receipt; it holds stock keys but never a balance |
 | status from policy | A receipt is `quality_hold` / `awaiting_qc` when the item's tracking policy requires inspection, otherwise `available` |
 | status change | A movement of type `status_change`: stock moves between statuses in the same location (`changeStatusCommand`) |
+| put_away | Moves stock from receiving, quality or staging into storage or staging |
+| transfer | Moves stock between physical places in the same branch, status unchanged |
+| adjustment | Moves stock into or out of the virtual adjustment location; needs a reason |
+| issue_production | Issues available stock from storage or staging onto a production location |
+| return_production | Returns available or held stock from production to storage, staging or quality |
+| issue_general | Issues available stock from storage or staging to consumption; needs a reason |
+| ship | Ships available stock from storage or staging to the customer; needs a source document |
+| scrap | Scraps stock of any status to the scrap location; needs a reason |
+| opening_balance | Creates opening stock from the virtual opening location into a physical place |
+| production | Consumes from production and/or places output from production_output; needs a source document |
 | disposition id | Quality's decision id on a status change; stock leaves `awaiting_qc` only with one (inventory checks that it is present, not that it exists) |
 | tracking policy | (above) set by `setInspectionRequiredCommand`; it affects only later receipts |
 | conditional decrement | `decreaseBalanceUnreserved`: one statement that takes stock only if the unreserved quantity covers it |

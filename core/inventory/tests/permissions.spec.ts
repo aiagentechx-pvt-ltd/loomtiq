@@ -35,4 +35,12 @@ describe('inventory permissions', () => {
     expect(stockView.group).toBe('report');
     expect(ledgerView.group).toBe('report');
   });
+
+  it('INV-T22 TC4 gives every core movement type a unique permission key in the catalogue', () => {
+    const catalogueKeys = new Set(permissions.map(permissionKey));
+    expect(catalogueKeys.size).toBe(permissions.length);
+    for (const type of coreMovementTypes) {
+      expect(catalogueKeys.has(type.permissionKey), type.key).toBe(true);
+    }
+  });
 });

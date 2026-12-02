@@ -142,3 +142,238 @@ describe('movement type rules', () => {
     ]);
   });
 });
+
+describe('inventory M1 movement types', () => {
+  const issueProduction = typeNamed('issue_production');
+  const returnProduction = typeNamed('return_production');
+  const issueGeneral = typeNamed('issue_general');
+  const ship = typeNamed('ship');
+  const scrap = typeNamed('scrap');
+  const openingBalance = typeNamed('opening_balance');
+  const production = typeNamed('production');
+  const reversal = typeNamed('reversal');
+
+  const available = 'available' as const;
+
+  it('INV-T22 TC1 allows each type on its routes and refuses one route outside them', () => {
+    const cases: Array<{
+      type: MovementType;
+      allowed: MovementLine;
+      refused: MovementLine;
+      refusedValue: string;
+    }> = [
+      {
+        type: issueProduction,
+        allowed: {
+          from: { locationId: 'bin-1', locationType: 'storage', status: available },
+          to: { locationId: 'line-1', locationType: 'production', status: available },
+          reasonCode: null,
+          sourceDocumentType: null,
+        },
+        refused: {
+          from: { locationId: 'bin-1', locationType: 'quality', status: available },
+          to: { locationId: 'line-1', locationType: 'production', status: available },
+          reasonCode: null,
+          sourceDocumentType: null,
+        },
+        refusedValue: 'quality to production',
+      },
+      {
+        type: returnProduction,
+        allowed: {
+          from: { locationId: 'line-1', locationType: 'production', status: available },
+          to: { locationId: 'bin-1', locationType: 'storage', status: available },
+          reasonCode: null,
+          sourceDocumentType: null,
+        },
+        refused: {
+          from: { locationId: 'line-1', locationType: 'production', status: available },
+          to: { locationId: 'cust-1', locationType: 'customer', status: available },
+          reasonCode: null,
+          sourceDocumentType: null,
+        },
+        refusedValue: 'production to customer',
+      },
+      {
+        type: issueGeneral,
+        allowed: {
+          from: { locationId: 'bin-1', locationType: 'storage', status: available },
+          to: { locationId: 'cost-1', locationType: 'consumption', status: available },
+          reasonCode: 'sample',
+          sourceDocumentType: null,
+        },
+        refused: {
+          from: { locationId: 'bin-1', locationType: 'quality', status: available },
+          to: { locationId: 'cost-1', locationType: 'consumption', status: available },
+          reasonCode: 'sample',
+          sourceDocumentType: null,
+        },
+        refusedValue: 'quality to consumption',
+      },
+      {
+        type: ship,
+        allowed: {
+          from: { locationId: 'bin-1', locationType: 'storage', status: available },
+          to: { locationId: 'cust-1', locationType: 'customer', status: available },
+          reasonCode: null,
+          sourceDocumentType: 'dispatch',
+        },
+        refused: {
+          from: { locationId: 'bin-1', locationType: 'production', status: available },
+          to: { locationId: 'cust-1', locationType: 'customer', status: available },
+          reasonCode: null,
+          sourceDocumentType: 'dispatch',
+        },
+        refusedValue: 'production to customer',
+      },
+      {
+        type: scrap,
+        allowed: {
+          from: { locationId: 'bin-1', locationType: 'storage', status: 'damaged' },
+          to: { locationId: 'scrap-1', locationType: 'scrap', status: 'damaged' },
+          reasonCode: 'write_off',
+          sourceDocumentType: null,
+        },
+        refused: {
+          from: { locationId: 'supp-1', locationType: 'supplier', status: available },
+          to: { locationId: 'scrap-1', locationType: 'scrap', status: available },
+          reasonCode: 'write_off',
+          sourceDocumentType: null,
+        },
+        refusedValue: 'supplier to scrap',
+      },
+      {
+        type: openingBalance,
+        allowed: {
+          from: { locationId: 'open-1', locationType: 'opening', status: available },
+          to: { locationId: 'bin-1', locationType: 'storage', status: available },
+          reasonCode: null,
+          sourceDocumentType: null,
+        },
+        refused: {
+          from: { locationId: 'open-1', locationType: 'opening', status: available },
+          to: { locationId: 'cust-1', locationType: 'customer', status: available },
+          reasonCode: null,
+          sourceDocumentType: null,
+        },
+        refusedValue: 'opening to customer',
+      },
+      {
+        type: production,
+        allowed: {
+          from: { locationId: 'line-1', locationType: 'production', status: available },
+          to: { locationId: 'cost-1', locationType: 'consumption', status: available },
+          reasonCode: null,
+          sourceDocumentType: 'job',
+        },
+        refused: {
+          from: { locationId: 'bin-1', locationType: 'storage', status: available },
+          to: { locationId: 'cost-1', locationType: 'consumption', status: available },
+          reasonCode: null,
+          sourceDocumentType: 'job',
+        },
+        refusedValue: 'storage to consumption',
+      },
+      {
+        type: reversal,
+        allowed: {
+          from: { locationId: 'cust-1', locationType: 'customer', status: available },
+          to: { locationId: 'bin-1', locationType: 'storage', status: available },
+          reasonCode: 'posted_in_error',
+          sourceDocumentType: null,
+        },
+        // Reversal lists every real location type; a made-up type is the only outside route.
+        refused: {
+          from: {
+            locationId: 'bin-1',
+            locationType: 'moon' as MovementLine['from']['locationType'],
+            status: available,
+          },
+          to: { locationId: 'bin-2', locationType: 'storage', status: available },
+          reasonCode: 'posted_in_error',
+          sourceDocumentType: null,
+        },
+        refusedValue: 'moon to storage',
+      },
+    ];
+
+    for (const { type, allowed, refused, refusedValue } of cases) {
+      expect(problemNames(type, allowed), `${type.key} allowed`).toEqual([]);
+      expect(checkMovementLine(type, refused), `${type.key} refused`).toEqual([
+        { problem: 'route_not_allowed', value: refusedValue },
+      ]);
+    }
+  });
+
+  it('INV-T22 TC2 refuses held or damaged stock on issue and ship, and lets scrap take every status', () => {
+    const base = {
+      from: { locationId: 'bin-1', locationType: 'storage' as const, status: available },
+      to: { locationId: 'sink-1', locationType: 'production' as const, status: available },
+      reasonCode: null,
+      sourceDocumentType: null,
+    };
+    for (const status of ['quality_hold', 'blocked', 'damaged'] as const) {
+      expect(
+        problemNames(issueProduction, {
+          ...base,
+          from: { ...base.from, status },
+          to: { ...base.to, status },
+        }),
+      ).toContain('status_not_allowed');
+      expect(
+        problemNames(issueGeneral, {
+          ...base,
+          from: { ...base.from, status },
+          to: { locationId: 'cost-1', locationType: 'consumption', status },
+          reasonCode: 'sample',
+        }),
+      ).toContain('status_not_allowed');
+      expect(
+        problemNames(ship, {
+          ...base,
+          from: { ...base.from, status },
+          to: { locationId: 'cust-1', locationType: 'customer', status },
+          sourceDocumentType: 'dispatch',
+        }),
+      ).toContain('status_not_allowed');
+    }
+
+    for (const status of ['available', 'quality_hold', 'blocked', 'damaged'] as const) {
+      expect(
+        problemNames(scrap, {
+          from: { locationId: 'bin-1', locationType: 'storage', status },
+          to: { locationId: 'scrap-1', locationType: 'scrap', status },
+          reasonCode: 'write_off',
+          sourceDocumentType: null,
+        }),
+      ).toEqual([]);
+    }
+  });
+
+  it('INV-T22 TC3 lets production consume and output, and refuses storage to consumption', () => {
+    expect(
+      problemNames(production, {
+        from: { locationId: 'line-1', locationType: 'production', status: available },
+        to: { locationId: 'cost-1', locationType: 'consumption', status: available },
+        reasonCode: null,
+        sourceDocumentType: 'job',
+      }),
+    ).toEqual([]);
+    expect(
+      problemNames(production, {
+        from: { locationId: 'out-1', locationType: 'production_output', status: available },
+        to: { locationId: 'bin-1', locationType: 'storage', status: available },
+        reasonCode: null,
+        sourceDocumentType: 'job',
+      }),
+    ).toEqual([]);
+    expect(
+      checkMovementLine(production, {
+        from: { locationId: 'bin-1', locationType: 'storage', status: available },
+        to: { locationId: 'cost-1', locationType: 'consumption', status: available },
+        reasonCode: null,
+        sourceDocumentType: 'job',
+      }),
+    ).toEqual([{ problem: 'route_not_allowed', value: 'storage to consumption' }]);
+  });
+});

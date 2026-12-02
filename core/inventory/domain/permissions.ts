@@ -10,6 +10,33 @@ export const receiptSave = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
+  module: 'inventory',
+  menu: 'put-away',
+  action: 'save',
+  label: 'Put stock away',
+  group: 'transaction',
+  menuLabel: 'Put-away',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
+  module: 'inventory',
+  menu: 'transfer',
+  action: 'save',
+  label: 'Transfer stock',
+  group: 'transaction',
+  menuLabel: 'Transfers',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
+  module: 'inventory',
+  menu: 'adjustment',
+  action: 'save',
+  label: 'Adjust stock',
+  group: 'transaction',
+  menuLabel: 'Adjustments',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
 export const statusChangeSave = {
   module: 'inventory',
   menu: 'status-change',
@@ -17,6 +44,78 @@ export const statusChangeSave = {
   label: 'Change stock status',
   group: 'transaction',
   menuLabel: 'Status changes',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
+  module: 'inventory',
+  menu: 'issue-production',
+  action: 'save',
+  label: 'Issue stock to production',
+  group: 'transaction',
+  menuLabel: 'Issue to production',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
+  module: 'inventory',
+  menu: 'return-production',
+  action: 'save',
+  label: 'Return stock from production',
+  group: 'transaction',
+  menuLabel: 'Return from production',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
+  module: 'inventory',
+  menu: 'issue-general',
+  action: 'save',
+  label: 'Issue stock generally',
+  group: 'transaction',
+  menuLabel: 'General issue',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
+  module: 'inventory',
+  menu: 'ship',
+  action: 'save',
+  label: 'Ship stock',
+  group: 'transaction',
+  menuLabel: 'Shipments',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
+  module: 'inventory',
+  menu: 'scrap',
+  action: 'save',
+  label: 'Scrap stock',
+  group: 'transaction',
+  menuLabel: 'Scrap',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
+  module: 'inventory',
+  menu: 'opening-balance',
+  action: 'save',
+  label: 'Post an opening balance',
+  group: 'transaction',
+  menuLabel: 'Opening balance',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
+  module: 'inventory',
+  menu: 'production',
+  action: 'save',
+  label: 'Report production',
+  group: 'transaction',
+  menuLabel: 'Production',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
+  module: 'inventory',
+  menu: 'reversal',
+  action: 'save',
+  label: 'Reverse a movement',
+  group: 'transaction',
+  menuLabel: 'Reversals',
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
@@ -63,7 +162,18 @@ export const ledgerView = {
 /** Registered from this module's index.ts. */
 export const permissions = [
   receiptSave,
+  putAwaySave,
+  transferSave,
+  adjustmentSave,
   statusChangeSave,
+  issueProductionSave,
+  returnProductionSave,
+  issueGeneralSave,
+  shipSave,
+  scrapSave,
+  openingBalanceSave,
+  productionSave,
+  reversalSave,
   locationSave,
   trackingPolicySave,
   stockView,
