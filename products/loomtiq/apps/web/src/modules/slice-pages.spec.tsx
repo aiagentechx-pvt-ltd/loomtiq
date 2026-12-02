@@ -297,6 +297,27 @@ describe('HOST-3 slice pages', () => {
     ).toBe(true);
   });
 
+  it('the receiving menu link with no receipt chosen goes to the inbound list', async () => {
+    sessionState.menu = menuWith(sliceGrants);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => json({ code: 'missing' }, 404)),
+    );
+
+    render(
+      <UiKitProvider timeZone="UTC">
+        <MemoryRouter initialEntries={['/purchasing/receiving']}>
+          <Routes>
+            <Route path="/purchasing/inbound" element={<p>inbound-list</p>} />
+            <Route path="/purchasing/receiving/*" element={<ReceivingPage />} />
+          </Routes>
+        </MemoryRouter>
+      </UiKitProvider>,
+    );
+
+    expect(await screen.findByText('inbound-list')).toBeInTheDocument();
+  });
+
   it('HOST-3 TC3 opens receiving from an inbound board row', async () => {
     sessionState.menu = menuWith(sliceGrants);
     const sample = await new MemoryPurchasingApi({
@@ -359,6 +380,9 @@ describe('HOST-3 slice pages', () => {
       `/purchasing/receiving/${receivingSampleIds.expectedReceipt}`,
       <ReceivingPage />,
     );
+    expect(
+      await screen.findByRole('heading', { name: /Goods receipt · ER-/ }),
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => {

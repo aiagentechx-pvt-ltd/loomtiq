@@ -22,6 +22,10 @@ export function parseSeedArgs(argv: readonly string[]): SeedCliArgs {
   let yes = false;
   for (let at = 0; at < argv.length; at += 1) {
     const arg = argv[at] ?? '';
+    // `pnpm demo:seed -- --yes` passes the end-of-options marker through.
+    if (arg === '--') {
+      continue;
+    }
     if (arg === '--yes') {
       yes = true;
     } else if (arg === '--tenant-id' || arg === '--user-id') {

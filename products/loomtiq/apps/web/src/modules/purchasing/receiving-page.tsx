@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Navigate, useNavigate, useParams } from 'react-router';
 import { AccessDenied, Button, translate } from '@loomtiq/ui/shell';
 import { listLocations } from '@loomtiq/inventory/ui';
 import { httpPurchasingApi, ReceivingScreen } from '@loomtiq/purchasing/ui';
@@ -54,7 +55,12 @@ export default function ReceivingPage() {
   const menu = session.menu;
   const expectedReceiptId = (params['*'] ?? '').split('/').find((part) => part !== '');
 
+  if (!menu || !allowsScreen(menu, 'purchasing.goods-receipt.save')) {
     return <AccessDenied code="AUTH-005" />;
+  }
+  // The menu link carries no receipt; the user picks one from the inbound list.
+  if (!expectedReceiptId) {
+    return <Navigate to="/purchasing/inbound" replace />;
   }
   if (!ready) {
     return <p>{translate('shell.loading')}</p>;

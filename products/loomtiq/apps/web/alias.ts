@@ -39,8 +39,24 @@ export const webAliases = [
     replacement: source('../../../../core/access/ui/index.ts'),
   },
   {
+    find: /^@loomtiq\/inventory\/ui$/,
+    replacement: source('../../../../core/inventory/ui/index.ts'),
+  },
+  {
+    find: /^@loomtiq\/purchasing\/ui$/,
+    replacement: source('../../../../core/purchasing/ui/index.ts'),
+  },
+  {
+    find: /^@loomtiq\/quality\/ui$/,
+    replacement: source('../../../../core/quality/ui/index.ts'),
+  },
+  {
     find: /^@loomtiq\/contracts$/,
     replacement: source('../../../../core/contracts/src/index.ts'),
+  },
+  {
+    find: /^@loomtiq\/decimal$/,
+    replacement: source('../../../../platform/decimal/src/index.ts'),
   },
   {
     find: /^@loomtiq\/write\/envelope$/,

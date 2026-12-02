@@ -105,6 +105,7 @@ describe('HOST-2 demo seed contracts and grants', () => {
       yes: true,
     });
     expect(parseSeedArgs([])).toEqual({ tenantId: null, userId: null, yes: false });
+    expect(parseSeedArgs(['--', '--yes'])).toEqual({ tenantId: null, userId: null, yes: true });
     expect(() => parseSeedArgs(['--org-slug', 'dev'])).toThrow(/Unknown argument/);
   });
 });

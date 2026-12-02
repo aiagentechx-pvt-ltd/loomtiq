@@ -1,7 +1,32 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import type { StockStateLabel } from '@loomtiq/contracts';
 import { stockStatesPackSchema, type StockStateRule } from '@loomtiq/inventory';
 
+const APPAREL_PACK_PATH = join('packs', 'industry', 'apparel');
+
+/**
+ * Walks up from `start` to the first folder holding `packs/industry/apparel`.
+ * The source (`src/modules`) and the bundle (`dist`) sit at different depths,
+ * so a fixed number of `..` finds the pack in only one of them.
+ */
+function findApparelPackRoot(start: string): string {
+  let dir = start;
+  for (;;) {
+    const candidate = join(dir, APPAREL_PACK_PATH);
+    if (existsSync(candidate)) {
+      return candidate;
+    }
+    const parent = dirname(dir);
+    if (parent === dir) {
+      throw new Error(`No ${APPAREL_PACK_PATH} folder above ${start}.`);
+    }
+    dir = parent;
+  }
+}
+
 /** Default apparel pack root (repo `packs/industry/apparel`). Tests may override. */
+export const DEFAULT_APPAREL_PACK_ROOT = findApparelPackRoot(__dirname);
 
 export interface ResolvedStockStates {
   readonly labels: readonly StockStateLabel[];
