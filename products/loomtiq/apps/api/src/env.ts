@@ -108,6 +108,11 @@ const envSchema = z
     AUTH_SESSION_KEY: sessionKey,
     /** Reverse proxies in front of the api that add to X-Forwarded-For. 0 (the default): none, the socket's address is the client's. */
     TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+    /**
+     * When `true`, the first user who signs in becomes the owner (same one-user-no-role rule as
+     * development). Set for the first production sign-in, then remove it.
+     */
+    ACCESS_BOOTSTRAP_OWNER: z.enum(['true', 'false']).default('false'),
     ...fileStorageShape,
   })
   .superRefine(checkFileStorage);
@@ -116,9 +121,15 @@ type ParsedEnv = z.infer<typeof envSchema>;
 
 export interface AppEnv extends Omit<
   ParsedEnv,
+  'AUTH_SESSION_KEY' | 'TRUSTED_PROXY_HOPS' | 'ACCESS_BOOTSTRAP_OWNER' | keyof RawFileStorage
 > {
   /** See `TRUSTED_PROXY_HOPS`. A test that builds an `AppEnv` by hand may leave it out: no proxy is trusted. */
   TRUSTED_PROXY_HOPS?: number;
+  /**
+   * See `ACCESS_BOOTSTRAP_OWNER`. A test that builds an `AppEnv` by hand may leave it out: bootstrap
+   * stays off unless `NODE_ENV` is development.
+   */
+  ACCESS_BOOTSTRAP_OWNER?: 'true' | 'false';
   iamIssuer: string;
   sessionKey: Buffer;
   /**
@@ -134,6 +145,13 @@ export class EnvironmentSettingsError extends Error {
     super(`Invalid environment settings:\n${details}`);
     this.name = 'EnvironmentSettingsError';
   }
+}
+
+/** Whether Access may grant the first user the owner role at sign-in. */
+export function bootstrapOwnerEnabled(
+  env: Pick<AppEnv, 'NODE_ENV'> & { ACCESS_BOOTSTRAP_OWNER?: 'true' | 'false' },
+): boolean {
+  return env.NODE_ENV === 'development' || env.ACCESS_BOOTSTRAP_OWNER === 'true';
 }
 
 export function loadDotEnv(start: string = process.cwd()): void {
@@ -172,6 +190,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     AUTH_WEB_ORIGIN: source.AUTH_WEB_ORIGIN,
     AUTH_SESSION_KEY: source.AUTH_SESSION_KEY,
     TRUSTED_PROXY_HOPS: blankToUndefined(source.TRUSTED_PROXY_HOPS),
+    ACCESS_BOOTSTRAP_OWNER: blankToUndefined(source.ACCESS_BOOTSTRAP_OWNER),
     ...Object.fromEntries(FILE_STORAGE_KEYS.map((name) => [name, blankToUndefined(source[name])])),
   });
   if (!parsed.success) {

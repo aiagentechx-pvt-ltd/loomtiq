@@ -230,7 +230,47 @@ const baseSchema = z.object({
   }),
 });
 
+/** Shared rules for a one-customer identity (dev seed and first-owner provision). */
+const identityLoginId = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, 'must be an employee code');
+
+const identityPassword = z.string().min(8, 'must be at least 8 characters');
+
+const identityOrgSlug = z
+  .string()
+  .min(1)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'must be a lowercase slug');
+
+const identityOrgName = z.string().min(1).optional();
+
+/** Host names a customer answers on. Empty becomes localhost and 127.0.0.1. */
+const identityHosts = z
+  .string()
+  .optional()
+  .transform((value) =>
+    (value ?? '')
+      .split(',')
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0),
+  )
+  .transform((hosts) => (hosts.length === 0 ? ['localhost', '127.0.0.1'] : hosts));
+
 const seedSchema = z.object({
+  IAM_SEED_LOGIN_ID: identityLoginId,
+  IAM_SEED_PASSWORD: identityPassword,
+  IAM_SEED_ORG_SLUG: identityOrgSlug,
+  IAM_SEED_ORG_NAME: identityOrgName,
+  IAM_SEED_HOSTS: identityHosts,
+});
+
+const firstOwnerSchema = z.object({
+  IAM_FIRST_OWNER_LOGIN_ID: identityLoginId,
+  IAM_FIRST_OWNER_PASSWORD: identityPassword,
+  IAM_FIRST_OWNER_ORG_SLUG: identityOrgSlug,
+  IAM_FIRST_OWNER_ORG_NAME: identityOrgName,
+  IAM_FIRST_OWNER_HOSTS: identityHosts,
 });
 
 export type IamSeed = {
@@ -272,6 +312,30 @@ export function loadDotEnv(start: string = process.cwd()): void {
     }
     dir = parent;
   }
+}
+
+/** How long the first owner's temporary password lasts (72 hours). */
+export const FIRST_OWNER_TEMPORARY_TTL_MS = 72 * 60 * 60 * 1000;
+
+/** Reads the one-shot first-owner settings. Reuses the same field rules as the development seed. */
+export function loadFirstOwner(source: NodeJS.ProcessEnv = process.env): IamSeed {
+  const parsed = firstOwnerSchema.safeParse({
+    IAM_FIRST_OWNER_LOGIN_ID: source.IAM_FIRST_OWNER_LOGIN_ID,
+    IAM_FIRST_OWNER_PASSWORD: source.IAM_FIRST_OWNER_PASSWORD,
+    IAM_FIRST_OWNER_ORG_SLUG: source.IAM_FIRST_OWNER_ORG_SLUG,
+    IAM_FIRST_OWNER_ORG_NAME: source.IAM_FIRST_OWNER_ORG_NAME,
+    IAM_FIRST_OWNER_HOSTS: source.IAM_FIRST_OWNER_HOSTS,
+  });
+  if (!parsed.success) {
+    throw new EnvironmentSettingsError(formatIssues(parsed.error.issues));
+  }
+  return {
+    loginId: parsed.data.IAM_FIRST_OWNER_LOGIN_ID,
+    password: parsed.data.IAM_FIRST_OWNER_PASSWORD,
+    orgSlug: parsed.data.IAM_FIRST_OWNER_ORG_SLUG,
+    orgName: parsed.data.IAM_FIRST_OWNER_ORG_NAME ?? parsed.data.IAM_FIRST_OWNER_ORG_SLUG,
+    hosts: parsed.data.IAM_FIRST_OWNER_HOSTS,
+  };
 }
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): IamEnv {

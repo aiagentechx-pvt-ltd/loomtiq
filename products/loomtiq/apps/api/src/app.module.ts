@@ -42,6 +42,7 @@ import { PRODUCT_KEY, SITE_RESOURCE } from './plan-resources';
 import { registeredPermissions } from './permissions';
 import { orgBusinessToday, plainDateIn } from './business-date';
 import { orgBranchContext, orgBranchName } from './branch-context';
+import { bootstrapOwnerEnabled, type AppEnv } from './env';
 import { FilesModule } from './files/files.module';
 import { storageFromEnv, type FileStorage } from './files/storage';
 import { buildModulePorts } from './modules/ports';
@@ -153,6 +154,7 @@ export class AppModule {
             webOrigin: env.AUTH_WEB_ORIGIN,
             sessionKey: env.sessionKey,
             secureCookies: env.NODE_ENV === 'production',
+            bootstrapOwner: bootstrapOwnerEnabled(env),
           },
           catalogue,
           businessToday: orgBusinessToday(),

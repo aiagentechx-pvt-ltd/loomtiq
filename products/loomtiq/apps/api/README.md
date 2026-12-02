@@ -2,6 +2,14 @@
 
 NestJS host that wires the product modules.
 
+## First install
+
+After IAM's `provision-first-owner` has created the first login (see the IAM README):
+
+1. Set `ACCESS_BOOTSTRAP_OWNER=true` on the API for one sign-in. Development always bootstraps; production needs this flag.
+2. Sign in as that first login and complete the temporary-password change. Access grants the owner role only while the tenant has exactly one user and that user has no role.
+3. Remove `ACCESS_BOOTSTRAP_OWNER` (or set it to `false`). Leave it on and a mistaken second bootstrap is still refused by the one-user-no-role rule, but the flag should not stay in production.
+
 ## Demo seed and reset
 
 Prepares one demo tenant for the receiving → inspection flow.

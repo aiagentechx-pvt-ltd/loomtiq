@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { bootstrapOwnerEnabled, EnvironmentSettingsError, loadEnv } from './env';
 
 const databaseUrl = 'postgresql://loomtiq:loomtiq@localhost:5432/loomtiq';
 const sessionKey = 'bG9jYWwtb25seS1zZXNzaW9uLWtleS0zMi1ieXRlcyE=';
@@ -51,6 +52,40 @@ describe('loadEnv', () => {
       /TRUSTED_PROXY_HOPS: must be set in production/,
     );
     expect(loadEnv({ ...production, TRUSTED_PROXY_HOPS: '0' }).TRUSTED_PROXY_HOPS).toBe(0);
+  });
+
+  it('DEP-T02 TC5 bootstrapOwner is off in production unless ACCESS_BOOTSTRAP_OWNER is true', () => {
+    const production = loadEnv(
+      validSource({
+        NODE_ENV: 'production',
+        IAM_BASE_URL: 'https://iam.example.com',
+        TRUSTED_PROXY_HOPS: '0',
+      }),
+    );
+    expect(production.ACCESS_BOOTSTRAP_OWNER).toBe('false');
+    expect(bootstrapOwnerEnabled(production)).toBe(false);
+    expect(
+      bootstrapOwnerEnabled(
+        loadEnv(
+          validSource({
+            NODE_ENV: 'production',
+            IAM_BASE_URL: 'https://iam.example.com',
+            TRUSTED_PROXY_HOPS: '0',
+            ACCESS_BOOTSTRAP_OWNER: 'true',
+          }),
+        ),
+      ),
+    ).toBe(true);
+    expect(() =>
+      loadEnv(
+        validSource({
+          NODE_ENV: 'production',
+          IAM_BASE_URL: 'https://iam.example.com',
+          TRUSTED_PROXY_HOPS: '0',
+          ACCESS_BOOTSTRAP_OWNER: 'yes',
+        }),
+      ),
+    ).toThrow(/ACCESS_BOOTSTRAP_OWNER/);
   });
 
   it('stops on a bad setting with a clear message', () => {

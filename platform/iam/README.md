@@ -27,6 +27,14 @@ The web client id (`IAM_WEB_CLIENT_ID`) and the product name on the sign-in page
 
 Development only: `IAM_SEED_LOGIN_ID` (an employee code), `IAM_SEED_PASSWORD`, `IAM_SEED_ORG_SLUG`, and optional `IAM_SEED_ORG_NAME` and `IAM_SEED_HOSTS` (default `localhost,127.0.0.1`) create one customer, its host names, and one login. The seeded password is a normal one, not a temporary password. Changing it does not update a user that already exists. There is no provisioning API.
 
+## First install
+
+On a new production database, create the first customer and login once, then let that person become the Access owner at first sign-in:
+
+1. Set `IAM_FIRST_OWNER_LOGIN_ID`, `IAM_FIRST_OWNER_PASSWORD`, `IAM_FIRST_OWNER_ORG_SLUG`, and optional `IAM_FIRST_OWNER_ORG_NAME` / `IAM_FIRST_OWNER_HOSTS`, then run `node platform/iam/dist/provision-first-owner.js` (after `pnpm exec nx run iam:build`). The password is temporary (`mustChange`, 72 hours). The command prints the organisation slug and login id only; a second run refuses if that organisation already has any login.
+2. On the API, set `ACCESS_BOOTSTRAP_OWNER=true` for the first sign-in only (see the API README).
+3. Sign in as that login, set a new password, then remove `ACCESS_BOOTSTRAP_OWNER` and the first-owner settings.
+
 A development IAM database made before sign-in by employee code has users with no `iam.login` row. Token issuance fails for them with a message that names the user. There is no backfill: drop the IAM database (or its `iam` schema) and start IAM again, so the seed re-creates the login.
 
 ## Sign-in by employee code
