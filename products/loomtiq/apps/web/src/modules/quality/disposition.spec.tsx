@@ -1,3 +1,4 @@
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -36,6 +37,15 @@ function renderScreen(options: {
 describe('disposition screen', () => {
   it('QA-T01b TC1 shows the request summary with the lot quantity and unit as received', async () => {
     renderScreen({});
+    expect(
+      await screen.findByRole('heading', { name: 'Inspection · INSP-00001' }),
+    ).toBeInTheDocument();
+    const summary = screen.getByRole('region', { name: 'Request summary' });
+    expect(within(summary).getByText('INSP-00001')).toBeInTheDocument();
+    expect(within(summary).getByText('ITEM-100 Steel bolt M8')).toBeInTheDocument();
+    expect(within(summary).getByText('SUP-001 First Supplier')).toBeInTheDocument();
+    expect(within(summary).getByText('LOT-7, 12.500 KG')).toBeInTheDocument();
+    expect(within(summary).getByText('Ready')).toBeInTheDocument();
   });
 
   it('QA-T01b TC1 shows loading, an error and not found', async () => {
@@ -86,6 +96,11 @@ describe('disposition screen', () => {
     expect(screen.queryByRole('button', { name: 'Release' })).not.toBeInTheDocument();
     decided.unmount();
     renderScreen({ canDecide: false });
+    expect(
+      await screen.findByRole('heading', { name: 'Inspection · INSP-00001' }),
+    ).toBeInTheDocument();
+    const summary = screen.getByRole('region', { name: 'Request summary' });
+    expect(within(summary).getByText('INSP-00001')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Release' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument();
   });

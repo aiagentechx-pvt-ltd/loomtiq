@@ -129,6 +129,7 @@ describe('inspector worklist', () => {
     expect(within(row).getByText('No standard')).toBeInTheDocument();
     expect(within(row).getByText('Overdue')).toBeInTheDocument();
     expect(cells[3]).toBe('—');
+    expect(cells[4]).toBe('LOT-9 12.500 kg');
     expect(cells[7]).toBe('—');
     expect(cells[8]).toBe('—');
   });

@@ -56,6 +56,7 @@ describe('storekeeper home', () => {
 
     const tile = await screen.findByRole('button', { name: /Available/ });
 
+    expect(within(tile).getByText('3.75 m')).toBeInTheDocument();
     expect(within(tile).getByText('1,200 PCS')).toBeInTheDocument();
   });
 
