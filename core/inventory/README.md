@@ -42,6 +42,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | issue_general | Issues available stock from storage or staging to consumption; needs a reason |
 | ship | Ships available stock from storage or staging to the customer; needs a source document |
 | scrap | Scraps stock of any status to the scrap location; needs a reason |
+| opening balance | Cutover stock posted once from the virtual `opening` location (`openingBalanceCommand`); never an adjustment |
+| cutover | The go-live business date when opening stock is counted in; who may post is the permission until a stored date exists |
 | opening_balance | Creates opening stock from the virtual opening location into a physical place |
 | production | Consumes from production and/or places output from production_output; needs a source document |
 | disposition id | Quality's decision id on a status change; stock leaves `awaiting_qc` only with one (inventory checks that it is present, not that it exists) |
@@ -69,6 +71,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | issue refused for held stock | `issue_production` allows only `available`; held stock must be released (or scrap/return) first |
 | ship refused for held stock | `ship` and `issue_general` allow only `available`; scrap accepts any status |
 | a count correction added stock | A positive adjustment line posts from the `adjustment` location onto the named key |
+| opening stock shows in the adjustment report | Opening must use `opening_balance`, not adjustment; filter the ledger by movement type |
 | A balance differs from the ledger | A write bypassed the posting, or stripes were only partly updated |
 
 The `stateKey` stock filter classifies candidate keys in TypeScript after one query, then loads the page. That is fine for the demo; a stored state per line is a later task.

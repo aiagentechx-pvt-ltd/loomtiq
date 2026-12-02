@@ -100,6 +100,7 @@ export const scrapSave = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
+export const openingBalanceSave = {
   module: 'inventory',
   menu: 'opening-balance',
   action: 'save',

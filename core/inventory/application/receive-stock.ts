@@ -5,7 +5,9 @@ import {
   type ReceiveCommand,
   type ReceiveResult,
 } from '@loomtiq/contracts';
+import { type CommandDefinition } from '@loomtiq/write';
 import { receiptSave } from '../domain/permissions';
+import { assertBranchInScope, inboundCommandOutcome } from './create-stock';
 import type { InventoryPorts } from './ports';
 import { postReceipt } from './post-receipt';
 
@@ -27,9 +29,17 @@ export function receiveStockCommand(
     commandId: (input) => input.commandId,
     resultSchema: receiveResultSchema,
     handle: async (session) => {
+      assertBranchInScope(session.scope, factory.branchId);
       const posted = await postReceipt(session, factory);
+      return inboundCommandOutcome({
         commandId: session.input.commandId,
+        branchId: factory.branchId,
+        movementType: 'receipt',
+        posted,
+        auditFields: [
+          { field: 'source_document_code', after: session.input.sourceDocument?.code ?? null },
         ],
+      });
     },
   };
 }

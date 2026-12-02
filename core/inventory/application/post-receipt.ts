@@ -1,7 +1,20 @@
+import { inventoryCommandErrors, type ReceiveCommand } from '@loomtiq/contracts';
 import { type CommandSession } from '@loomtiq/write';
 import { locationTypeSchema } from '../domain/location-type';
 import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
+import { receiptStatus } from '../domain/receipt-status';
+import { ensureVirtualLocation } from '../infra/location-repository';
 import { findInspectionRequired } from '../infra/tracking-policy-repository';
+import {
+  asStockStatus,
+  increaseInboundBalances,
+  loadActiveItemCopy,
+  loadBranchTargetLocation,
+  prepareInboundLineBody,
+  refuseMovementLineProblem,
+  storeInboundLedger,
+  type PostedInbound,
+} from './create-stock';
 import type { InventoryPorts } from './ports';
 
 type ReceiveLine = ReceiveCommand['lines'][number];
@@ -29,19 +42,41 @@ async function prepareLine(
   const field = `lines.${index}`;
   if (line.lot !== undefined || line.handlingUnit !== undefined) {
   }
+  const item = await loadActiveItemCopy(tx, line.itemId, field);
+  const target = await loadBranchTargetLocation(tx, {
+    branchId: context.branchId,
+    locationId: line.toLocationId,
+  });
+  const receipt = receiptStatus(await findInspectionRequired(tx, item.id));
+  const status = asStockStatus(receipt.status);
+  const [problem] = checkMovementLine(receiptMovementType(), {
+    from: { locationId: supplierLocationId, locationType: 'supplier', status },
     to: {
       locationId: target.id,
       locationType: locationTypeSchema.parse(target.locationType),
+      status,
     },
     reasonCode: null,
     sourceDocumentType: input.sourceDocument?.type ?? null,
   });
   if (problem) {
   }
+  return prepareInboundLineBody({
+    tx,
+    ports: context.ports,
+    field,
+    item,
+    quantity: line.quantity,
     variantId: line.variantId,
     branchId: context.branchId,
+    status,
+    statusReason: receipt.statusReason,
+    fromLocationId: supplierLocationId,
+    toLocationId: target.id,
   });
 }
+
+export type PostedReceipt = PostedInbound;
 
 /** Posts the whole receipt in the command's transaction: keys, ledger, then balances. */
 export async function postReceipt(
@@ -54,5 +89,15 @@ export async function postReceipt(
   });
   for (const [index, line] of session.input.lines.entries()) {
   }
+  const posted = await storeInboundLedger(session, {
+    branchId: context.branchId,
+    movementType: RECEIPT_KEY,
+    commandId: session.input.commandId,
+    businessDate: session.input.businessDate,
+    note: session.input.note ?? null,
+    sourceDocument: session.input.sourceDocument ?? null,
+    prepared,
+  });
+  await increaseInboundBalances(session, context.branchId, prepared);
   return posted;
 }

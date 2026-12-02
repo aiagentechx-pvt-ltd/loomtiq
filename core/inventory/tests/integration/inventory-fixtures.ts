@@ -41,6 +41,7 @@ const GRANTED = new Set([
   'inventory.ship.save',
   'inventory.scrap.save',
   'inventory.adjustment.save',
+  'inventory.opening-balance.save',
   'inventory.location.save',
   'inventory.tracking-policy.save',
 ]);

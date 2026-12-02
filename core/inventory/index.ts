@@ -71,4 +71,8 @@ export { readStock, readStockLine } from './application/read-stock';
 export { readStockSummary } from './application/read-summary';
 export { setInspectionRequiredCommand } from './application/set-inspection-required';
 export { receiveStockCommand, type ReceiveStockFactoryInput } from './application/receive-stock';
+export {
+  openingBalanceCommand,
+  type OpeningBalanceFactoryInput,
+} from './application/opening-balance';
 export { inventory } from './infra';
