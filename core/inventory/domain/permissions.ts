@@ -30,6 +30,7 @@ export const transferSave = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
+export const adjustmentSave = {
   module: 'inventory',
   menu: 'adjustment',
   action: 'save',
@@ -69,6 +70,7 @@ export const returnProductionSave = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
+export const issueGeneralSave = {
   module: 'inventory',
   menu: 'issue-general',
   action: 'save',
@@ -78,6 +80,7 @@ export const returnProductionSave = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
+export const shipSave = {
   module: 'inventory',
   menu: 'ship',
   action: 'save',
@@ -87,6 +90,7 @@ export const returnProductionSave = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
+export const scrapSave = {
   module: 'inventory',
   menu: 'scrap',
   action: 'save',

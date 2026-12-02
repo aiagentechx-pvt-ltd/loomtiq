@@ -31,6 +31,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | status from policy | A receipt is `quality_hold` / `awaiting_qc` when the item's tracking policy requires inspection, otherwise `available` |
 | status change | A movement of type `status_change`: stock moves between statuses in the same location (`changeStatusCommand`) |
 | placement | A stock move between physical places that keeps status: put-away, transfer, issue to production, return from production (`postPlacement`) |
+| sink | A branch virtual location that stock leaves to (`scrap`, `consumption`, `customer`, `adjustment`); `ensureVirtualLocation` makes one per type; it holds keys but never a balance |
+| adjustment direction | A negative adjust line takes stock from the named key to `adjustment`; a positive line adds stock from `adjustment` to the key; the posted line quantity is always positive |
 | WIP | Stock sitting on a `production` location after an issue to production, before a production report or a return |
 | put_away | Moves stock from receiving, quality or staging into storage or staging |
 | transfer | Moves stock between physical places in the same branch, status unchanged |
@@ -65,6 +67,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | `insufficient_stock` although stock exists | The stock is reserved, or it sits on another stock key (another status or location) |
 | `disposition_required` | The stock is on hold for inspection (`awaiting_qc`); a quality decision must release or reject it |
 | issue refused for held stock | `issue_production` allows only `available`; held stock must be released (or scrap/return) first |
+| ship refused for held stock | `ship` and `issue_general` allow only `available`; scrap accepts any status |
+| a count correction added stock | A positive adjustment line posts from the `adjustment` location onto the named key |
 | A balance differs from the ledger | A write bypassed the posting, or stripes were only partly updated |
 
 The `stateKey` stock filter classifies candidate keys in TypeScript after one query, then loads the page. That is fine for the demo; a stored state per line is a later task.

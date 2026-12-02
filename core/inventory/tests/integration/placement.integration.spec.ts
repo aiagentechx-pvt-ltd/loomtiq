@@ -55,11 +55,14 @@ function placeBody(
 async function receiveAt(
   itemId: string,
   toLocationId: string,
+  quantity: { value: string; unit: string; onBranch?: 0 | 1 },
 ) {
+  const { onBranch = 0, ...entered } = quantity;
   return run(receiveStockCommand({ branchId: branchId(onBranch), ports }), {
     commandId: uuidv7(),
     businessDate: '2026-12-01',
     sourceDocument: null,
+    lines: [{ itemId, variantId: null, quantity: entered, toLocationId }],
   });
 }
 
@@ -283,6 +286,7 @@ describe('placement', () => {
     const homeRack = await seedLocation('storage');
     const elsewhere = await seedLocation('storage', 1);
     const home = await receiveAt(itemId, homeStorage, qty('6', 'NAR'));
+    const other = await receiveAt(itemId, elsewhere, { ...qty('4', 'NAR'), onBranch: 1 });
     const homeKeyId = home.data.lines[0]?.toStockKeyId ?? '';
     const otherKeyId = other.data.lines[0]?.toStockKeyId ?? '';
     await expect(

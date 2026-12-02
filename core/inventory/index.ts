@@ -55,6 +55,13 @@ export {
   transferCommand,
   type PlaceStockFactoryInput,
 } from './application/place-stock';
+export {
+  adjustCommand,
+  generalIssueCommand,
+  scrapCommand,
+  shipCommand,
+  type SinkStockFactoryInput,
+} from './application/sink-stock';
 export type { InventoryPorts } from './application/ports';
 export type { InventoryReadPorts, InventoryReader } from './application/read-deps';
 export { readLedger } from './application/read-ledger';

@@ -12,6 +12,7 @@ import { ownerKindSchema } from '../domain/stock-key';
 import { type StockKeyRecord } from '../infra/stock-key-repository';
 import {
   baseQuantityForMove,
+  loadStockKeyWithPlace,
   moveBalances,
   storeMoveLedger,
 } from './move-stock';
@@ -59,6 +60,11 @@ async function prepareChange(
   placed: { line: StatusLine; index: number },
   const { line, index } = placed;
   const field = `lines.${index}`;
+  const { key, item, place } = await loadStockKeyWithPlace(tx, {
+    branchId: context.branchId,
+    stockKeyId: line.stockKeyId,
+    field,
+  });
   const placed_at = {
     locationId: place.id,
     locationType: locationTypeSchema.parse(place.locationType),
@@ -98,6 +104,20 @@ export async function postStatusChange(
   for (const [index, line] of session.input.lines.entries()) {
   }
   await moveBalances(session, context.branchId, prepared);
+  const stored = await storeMoveLedger(session, {
+    branchId: context.branchId,
+    prepared,
+    fields: {
+      movementType: STATUS_CHANGE_KEY,
+      commandId: session.input.commandId,
+      businessDate: session.input.businessDate,
+      reasonCode: session.input.reasonCode,
+      note: session.input.note ?? null,
+      dispositionId: session.input.dispositionId,
+      sourceDocumentType: null,
+      sourceDocumentId: null,
+      sourceDocumentCode: null,
+    },
   });
   return {
     commandId: session.input.commandId,

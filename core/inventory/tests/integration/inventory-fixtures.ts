@@ -2,6 +2,13 @@ import { count } from 'drizzle-orm';
 import { PermissionCatalogue } from '@loomtiq/auth';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, type SeededTenant, type SeededUser, type TestDatabase } from '@loomtiq/testing';
+import { executeCommand, type CommandDefinition, type WriteCaller } from '@loomtiq/write';
+import {
+  applyItemChange,
+  locationPath,
+  permissions,
+  receiveStockCommand,
+} from '../../index';
 import { readBalances } from '../../infra/balance-repository';
 import { insertLocation } from '../../infra/location-repository';
 import type { balance, movement, movementLine, stockKey } from '../../infra/schema';
@@ -30,6 +37,10 @@ const GRANTED = new Set([
   'inventory.status-change.save',
   'inventory.issue-production.save',
   'inventory.return-production.save',
+  'inventory.issue-general.save',
+  'inventory.ship.save',
+  'inventory.scrap.save',
+  'inventory.adjustment.save',
   'inventory.location.save',
   'inventory.tracking-policy.save',
 ]);
@@ -109,4 +120,30 @@ export async function countRows(
 export async function balanceOf(stockKeyId: string) {
   const [row] = await asUser(db(), clerk(), (tx) => readBalances(tx, [stockKeyId]));
   return row?.onHand;
+}
+
+export function qty(value: string, unit: string) {
+  return { value, unit };
+}
+
+export async function runCommand<Input, Result>(
+  command: CommandDefinition<Input, Result>,
+  body: unknown,
+  granted?: ReadonlySet<string>,
+) {
+  return executeCommand(await callerOf(clerk(), granted), command, body);
+}
+
+export async function receiveStockAt(
+  itemId: string,
+  toLocationId: string,
+  quantity: { value: string; unit: string; onBranch?: 0 | 1 },
+) {
+  const { onBranch = 0, ...entered } = quantity;
+  return runCommand(receiveStockCommand({ branchId: branchId(onBranch), ports }), {
+    commandId: uuidv7(),
+    businessDate: '2026-12-01',
+    sourceDocument: null,
+    lines: [{ itemId, variantId: null, quantity: entered, toLocationId }],
+  });
 }

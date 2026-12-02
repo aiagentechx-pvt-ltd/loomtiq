@@ -3,10 +3,12 @@ import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { parseDecimal, plainString } from '@loomtiq/decimal';
 import { type WriteStamp } from '@loomtiq/write';
 import { type BaseQuantity } from '../domain/base-quantity';
+import { ownerKindSchema, type StockKeyDimensions } from '../domain/stock-key';
 import { readBalances } from '../infra/balance-repository';
 import { findItemCopy, type ItemCopyRecord } from '../infra/item-copy-repository';
 import { insertMovement, insertMovementLines } from '../infra/ledger-repository';
 import { decreaseBalanceUnreserved, increaseBalance } from '../infra/posting.sql-escape';
+import { findLocation, type LocationRecord } from '../infra/location-repository';
 import type { InventoryPorts } from './ports';
 
 const KEY_NOT_FOUND = 'The stock key was not found in this branch.';
@@ -27,8 +29,11 @@ export interface MoveSession {
 }
 
 /** The from key in this branch and its item copy, or a refusal. */
+async function loadFromStockKey(
   tx: AppDatabase,
+  lookup: { branchId: string; stockKeyId: string; field: string },
 ): Promise<{ key: StockKeyRecord; item: ItemCopyRecord }> {
+  const { branchId, stockKeyId, field } = lookup;
   const key = await findStockKey(tx, stockKeyId);
   if (!key || key.branchId !== branchId) {
     return refuse(`${field}.stockKeyId`, KEY_NOT_FOUND, stockKeyId);
@@ -56,12 +61,47 @@ export async function baseQuantityForMove(
 }
 
 /** Names the key and what is free to take, so the caller can see why the stock was refused. */
+export async function refuseInsufficientStock(
+  tx: AppDatabase,
+  move: PreparedMove,
+): Promise<never> {
   const [read] = await readBalances(tx, [move.fromStockKeyId]);
   const unreserved = read
     ? plainString(parseDecimal(read.onHand).minus(parseDecimal(read.reserved)))
     : '0';
     `stock key ${move.fromStockKeyId} has ${unreserved} unreserved`,
   );
+}
+
+/** The named key's dimensions with another location (status and owner unchanged). */
+export function dimensionsWithLocation(key: StockKeyRecord, locationId: string): StockKeyDimensions {
+  return {
+    branchId: key.branchId,
+    itemId: key.itemId,
+    variantId: key.variantId,
+    locationId,
+    lotId: key.lotId,
+    serialId: key.serialId,
+    handlingUnitId: key.handlingUnitId,
+    segmentId: key.segmentId,
+    status: key.status,
+    statusReason: key.statusReason,
+    ownerKind: ownerKindSchema.parse(key.ownerKind),
+    ownerPartyId: key.ownerPartyId,
+  };
+}
+
+/** The from key in this branch, its item copy, and the location it sits on. */
+export async function loadStockKeyWithPlace(
+  tx: AppDatabase,
+  lookup: { branchId: string; stockKeyId: string; field: string },
+): Promise<{ key: StockKeyRecord; item: ItemCopyRecord; place: LocationRecord }> {
+  const { key, item } = await loadFromStockKey(tx, lookup);
+  const place = await findLocation(tx, key.locationId);
+  if (!place) {
+    throw new Error(`Stock key ${key.id} names a location that is not visible.`);
+  }
+  return { key, item, place };
 }
 
 /** Takes from the from keys and adds to the to keys, each in stock key order. */
@@ -88,6 +128,7 @@ export async function moveBalances(
     } else if (
       (await decreaseBalanceUnreserved(session.tx, { ...common, stockKeyId, qtyBase })) === null
     ) {
+      await refuseInsufficientStock(session.tx, move);
     }
   }
 }
@@ -107,11 +148,17 @@ export interface LedgerMovementFields {
 /** Writes the movement and its lines; returns ids in command line order. */
 export async function storeMoveLedger(
   session: MoveSession,
+  posted: {
+    branchId: string;
+    prepared: readonly PreparedMove[];
+    fields: LedgerMovementFields;
+  },
 ): Promise<{
   movementId: string;
   lineIds: string[];
   lines: { lineId: string; fromStockKeyId: string; toStockKeyId: string }[];
 }> {
+  const { branchId, prepared, fields } = posted;
   const { tx, stamp, actor } = session;
   const movementId = uuidv7();
   await insertMovement(tx, stamp, {

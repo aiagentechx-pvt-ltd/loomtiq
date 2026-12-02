@@ -11,6 +11,8 @@ import {
 import { findLocation } from '../infra/location-repository';
 import {
   baseQuantityForMove,
+  dimensionsWithLocation,
+  loadStockKeyWithPlace,
   moveBalances,
   storeMoveLedger,
 } from './move-stock';
@@ -46,15 +48,56 @@ function movementTypeOf(key: string): MovementType {
   return found;
 }
 
+function refusePlacementProblem(
   field: string,
   problem: { problem: string; value: string },
 ): never {
+  if (problem.problem === 'route_not_allowed') {
+  }
+  return refuse(field, problem.problem, problem.value);
 }
 
+async function loadActiveToPlace(options: {
+  tx: CommandSession<PlacementCommand>['tx'];
+  branchId: string;
+  fromLocationId: string;
+  toLocationId: string;
+  field: string;
+}) {
+  const { tx, branchId, fromLocationId, toLocationId, field } = options;
+  const toPlace = await findLocation(tx, toLocationId);
+  if (!toPlace || toPlace.branchId !== branchId) {
+    return refuse(`${field}.toLocationId`, LOCATION_NOT_FOUND, toLocationId);
   }
   if (!toPlace.active) {
+    return refuse(`${field}.toLocationId`, LOCATION_INACTIVE, toLocationId);
   }
+  if (fromLocationId === toPlace.id) {
+    return refuse(`${field}.toLocationId`, SAME_LOCATION, toLocationId);
   }
+  return toPlace;
+}
+
+async function preparePlacement(options: {
+  session: CommandSession<PlacementCommand>;
+  context: PlacementContext;
+  type: MovementType;
+  placed: { line: PlacementCommand['lines'][number]; index: number };
+  const { session, context, type, placed } = options;
+  const { line, index } = placed;
+  const field = `lines.${index}`;
+  const { key, item, place: fromPlace } = await loadStockKeyWithPlace(tx, {
+    branchId: context.branchId,
+    stockKeyId: line.stockKeyId,
+    field,
+  });
+  const toPlace = await loadActiveToPlace({
+    tx,
+    branchId: context.branchId,
+    fromLocationId: key.locationId,
+    toLocationId: line.toLocationId,
+    field,
+  });
   const fromStatus = z.enum(stockStatuses).parse(key.status);
   const [problem] = checkMovementLine(type, {
     from: {
@@ -73,6 +116,7 @@ function movementTypeOf(key: string): MovementType {
   if (problem) {
     const problemField =
       problem.problem === 'status_not_allowed' ? `${field}.stockKeyId` : `${field}.toLocationId`;
+    return refusePlacementProblem(problemField, problem);
   }
   const base = await baseQuantityForMove(tx, context.ports, {
     quantity: line.quantity,
@@ -98,6 +142,20 @@ export async function postPlacement(
   }
   await moveBalances(session, context.branchId, prepared);
   const source = session.input.sourceDocument ?? null;
+  const stored = await storeMoveLedger(session, {
+    branchId: context.branchId,
+    prepared,
+    fields: {
+      movementType: movementTypeKey,
+      commandId: session.input.commandId,
+      businessDate: session.input.businessDate,
+      reasonCode: null,
+      note: session.input.note ?? null,
+      dispositionId: null,
+      sourceDocumentType: source?.type ?? null,
+      sourceDocumentId: source?.id ?? null,
+      sourceDocumentCode: source?.code ?? null,
+    },
   });
   return {
     commandId: session.input.commandId,
