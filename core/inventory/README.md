@@ -58,6 +58,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | state | A pack label key from `classifyStockState` (location type, status and status reason) |
 | ledger row | One movement line as history: from and to places, entered and base quantities, who posted |
 | refusal code | The `inventoryCommandErrors` code on an `InventoryRefusal` (`insufficient_stock`, `route_not_allowed`, …); the HTTP filter maps the three 422 codes by this, never by English text |
+| simulation | A seeded, random sequence of real movement commands against the test database; after every step it checks invariants I1, I2, I3 and I5 |
+| seed | The fast-check seed that rebuilds the same step list; a failing run prints it so the case can be replayed |
 
 ## Troubleshooting
 
@@ -83,6 +85,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | a reversal doesn't show in the ledger | Fixed: the ledger returns `reversalOf` from `movement.reversal_of` (it used to hard-code null) |
 | a cut order sent by code is missing from the ledger | Fixed: a source document with a type and code shows even when `id` is null |
 | A balance differs from the ledger | A write bypassed the posting, or stripes were only partly updated |
+| a simulation seed fails | Rerun the failing seed and path from the error (fast-check prints both), then reduce the step list until the first bad step; never weaken an invariant |
 
 The `stateKey` stock filter classifies candidate keys in TypeScript after one query, then loads the page. That is fine for the demo; a stored state per line is a later task.
 
