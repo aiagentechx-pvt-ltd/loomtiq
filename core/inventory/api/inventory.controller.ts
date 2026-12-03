@@ -12,6 +12,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
+import { executeCommand } from '@loomtiq/write';
 import { createLocationCommand } from '../application/create-location';
 import type { InventoryReadPorts, InventoryReader } from '../application/read-deps';
 import { readLedger } from '../application/read-ledger';
@@ -27,8 +28,11 @@ import {
   trackingPolicySave,
 } from '../domain/permissions';
 import type { InventoryDeps } from './deps';
+import { signedInWithBranch, type InventoryRequest } from './request';
 import { INVENTORY_DEPS } from './tokens';
+import { writeCaller } from './write-session';
 
+/** Inventory non-movement routes. Movement commands live on MovementController. */
 @Controller('inventory')
 export class InventoryController {
   constructor(@Inject(INVENTORY_DEPS) private readonly deps: InventoryDeps) {}

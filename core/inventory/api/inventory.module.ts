@@ -12,6 +12,7 @@ import type { ScopeResolver } from '@loomtiq/tenancy';
 import type { Pool } from 'pg';
 import type { InventoryDeps, InventoryHttpPorts } from './deps';
 import { InventoryController } from './inventory.controller';
+import { MovementController } from './movement.controller';
 import { INVENTORY_DEPS, INVENTORY_OWNS_POOL, INVENTORY_POOL } from './tokens';
 import { WriteErrorFilter } from './write-error.filter';
 
@@ -38,6 +39,7 @@ export class InventoryModule {
     };
     return {
       module: InventoryModule,
+      controllers: [InventoryController, MovementController],
       providers: [
         { provide: INVENTORY_DEPS, useValue: deps },
         { provide: INVENTORY_POOL, useValue: pool },

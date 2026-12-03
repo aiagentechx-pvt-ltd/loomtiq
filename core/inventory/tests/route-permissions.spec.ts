@@ -1,14 +1,52 @@
 import 'reflect-metadata';
 import { permissionKey, REQUIRED_PERMISSION } from '@loomtiq/auth';
 import { InventoryController } from '../api/inventory.controller';
+import { MovementController } from '../api/movement.controller';
+import { coreMovementTypes } from '../domain/movement-type';
 import { permissions } from '../domain/permissions';
 
+function requiredKey(controller: object, method: string): unknown {
+  const handler = (controller as Record<string, unknown>)[method];
   return Reflect.getMetadata(REQUIRED_PERMISSION, handler as object);
 }
 
 const byKey = new Map(permissions.map((definition) => [permissionKey(definition), definition]));
 
+const movementRoutes: ReadonlyArray<{ method: string; typeKey: string }> = [
+  { method: 'receiveStock', typeKey: 'receipt' },
+  { method: 'putAway', typeKey: 'put_away' },
+  { method: 'transfer', typeKey: 'transfer' },
+  { method: 'adjust', typeKey: 'adjustment' },
+  { method: 'changeStatus', typeKey: 'status_change' },
+  { method: 'issueToProduction', typeKey: 'issue_production' },
+  { method: 'returnFromProduction', typeKey: 'return_production' },
+  { method: 'generalIssue', typeKey: 'issue_general' },
+  { method: 'ship', typeKey: 'ship' },
+  { method: 'scrap', typeKey: 'scrap' },
+  { method: 'openingBalance', typeKey: 'opening_balance' },
+  { method: 'productionReport', typeKey: 'production' },
+  { method: 'reverseMovement', typeKey: 'reversal' },
+];
+
 describe('inventory routes check their own action', () => {
+  it.each(
+    movementRoutes.map(({ method, typeKey }) => {
+      const type = coreMovementTypes.find((candidate) => candidate.key === typeKey);
+      if (type === undefined) {
+        throw new Error(`missing movement type ${typeKey}`);
+      }
+      return [method, type.permissionKey] as const;
+    }),
+  )('INV-T28 TC1 %s requires %s', (method, key) => {
+    expect(requiredKey(MovementController.prototype, method)).toBe(key);
+    expect(permissions.map(permissionKey)).toContain(key);
+    const definition = byKey.get(key);
+    if (definition === undefined) {
+      throw new Error(`missing permission ${key}`);
+    }
+    expect(definition.group).toBe('transaction');
+  });
+
   it.each([
     ['createLocation', 'inventory.location.save'],
     ['setTrackingPolicy', 'inventory.tracking-policy.save'],
@@ -18,6 +56,8 @@ describe('inventory routes check their own action', () => {
     ['stockLine', 'inventory.stock.view'],
     ['ledger', 'inventory.ledger.view'],
     ['locations', 'inventory.stock.view'],
+  ] as const)('INV-T28 TC1 %s requires %s', (method, key) => {
+    expect(requiredKey(InventoryController.prototype, method)).toBe(key);
     expect(permissions.map(permissionKey)).toContain(key);
     const definition = byKey.get(key);
     if (definition === undefined) {
@@ -28,5 +68,19 @@ describe('inventory routes check their own action', () => {
     } else {
       expect(definition.group).toBe('transaction');
     }
+  });
+
+  it('INV-T28 TC1 each movement route uses its own type permission key', () => {
+    const used = new Set<string>();
+    for (const { method, typeKey } of movementRoutes) {
+      const type = coreMovementTypes.find((candidate) => candidate.key === typeKey);
+      if (type === undefined) {
+        throw new Error(`missing movement type ${typeKey}`);
+      }
+      expect(requiredKey(MovementController.prototype, method)).toBe(type.permissionKey);
+      expect(used.has(type.permissionKey)).toBe(false);
+      used.add(type.permissionKey);
+    }
+    expect(used.size).toBe(movementRoutes.length);
   });
 });

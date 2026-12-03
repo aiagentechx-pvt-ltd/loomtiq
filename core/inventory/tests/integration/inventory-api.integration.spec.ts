@@ -10,11 +10,17 @@ import { useTestDatabase } from '@loomtiq/testing';
 import { WriteError, WriteErrorCode } from '@loomtiq/write';
 import {
   branchId,
+  qty,
   seedItem,
   seedLocation,
   unitCodeOf,
   useFixtureDatabase,
 } from './inventory-fixtures';
+import {
+  inventoryHttpController,
+  inventoryHttpRequest,
+  inventoryMovementController,
+} from './inventory-http-fixture';
 
 const database = useTestDatabase();
 useFixtureDatabase(database);
@@ -28,39 +34,57 @@ describe('inventory http', () => {
   it('INV-T17 TC2 posts a receipt into the active branch', async () => {
     const itemId = await seedItem({ unit: 'NAR' });
     const bin = await seedLocation('receiving');
+    const movements = inventoryMovementController(database);
+    const result = await movements.receiveStock(inventoryHttpRequest(branchId()), {
       commandId: uuidv7(),
       businessDate: '2026-12-02',
       sourceDocument: null,
+      lines: [{ itemId, variantId: null, quantity: qty('3', 'NAR'), toLocationId: bin }],
       branchId: branchId(1),
     });
     expect(result.data.lines[0]?.status).toBe('available');
+    const page = await inventoryHttpController(database).stock(inventoryHttpRequest(branchId()), {
+      pageSize: 50,
+    });
     expect(stockPageSchema.parse(page.data).rows).toHaveLength(1);
   });
 
   it('INV-T17 TC3 refuses a command with no active branch', async () => {
     const itemId = await seedItem({ unit: 'NAR' });
     const bin = await seedLocation('receiving');
+    const movements = inventoryMovementController(database);
     await expect(
+      movements.receiveStock(inventoryHttpRequest(null), {
         commandId: uuidv7(),
         businessDate: '2026-12-02',
         sourceDocument: null,
+        lines: [{ itemId, variantId: null, quantity: qty('1', 'NAR'), toLocationId: bin }],
       }),
     ).rejects.toMatchObject({ code: 'AUTH-006' });
+    const page = await inventoryHttpController(database).stock(inventoryHttpRequest(branchId()), {
+      pageSize: 50,
+    });
     expect(stockPageSchema.parse(page.data).rows).toHaveLength(0);
   });
 
   it('INV-T17 TC4 replays the same receipt and refuses a changed body', async () => {
     const itemId = await seedItem({ unit: 'NAR' });
     const bin = await seedLocation('receiving');
+    const movements = inventoryMovementController(database);
     const commandId = uuidv7();
     const body = {
       commandId,
       businessDate: '2026-12-02',
       sourceDocument: null,
+      lines: [{ itemId, variantId: null, quantity: qty('2', 'NAR'), toLocationId: bin }],
     };
+    const first = await movements.receiveStock(inventoryHttpRequest(branchId()), body);
+    const second = await movements.receiveStock(inventoryHttpRequest(branchId()), body);
     expect(second.data).toEqual(first.data);
     await expect(
+      movements.receiveStock(inventoryHttpRequest(branchId()), {
         ...body,
+        lines: [{ itemId, variantId: null, quantity: qty('9', 'NAR'), toLocationId: bin }],
       }),
     ).rejects.toMatchObject({ code: 'idempotency_conflict' });
   });
@@ -68,16 +92,22 @@ describe('inventory http', () => {
   it('INV-T17 TC5 returns contract shapes for the reads', async () => {
     const itemId = await seedItem({ unit: 'NAR' });
     const bin = await seedLocation('storage');
+    const controller = inventoryHttpController(database);
+    const movements = inventoryMovementController(database);
+    const request = inventoryHttpRequest(branchId());
     await controller.setTrackingPolicy(request, {
       commandId: uuidv7(),
       itemId,
       inspectionRequired: true,
     });
+    const received = await movements.receiveStock(request, {
       commandId: uuidv7(),
       businessDate: '2026-12-02',
       sourceDocument: { type: 'goods_receipt', id: uuidv7(), code: 'GR-API' },
+      lines: [{ itemId, variantId: null, quantity: qty('5', 'NAR'), toLocationId: bin }],
     });
     const holdKeyId = received.data.lines[0]?.toStockKeyId ?? '';
+    await movements.changeStatus(request, {
       commandId: uuidv7(),
       businessDate: '2026-12-03',
       reasonCode: 'quality_release',
@@ -85,6 +115,7 @@ describe('inventory http', () => {
       lines: [
         {
           stockKeyId: holdKeyId,
+          quantity: qty('5', 'NAR'),
           toStatus: 'available',
           toStatusReason: null,
         },

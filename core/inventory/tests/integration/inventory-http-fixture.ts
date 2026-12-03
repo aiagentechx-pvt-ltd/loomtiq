@@ -1,0 +1,44 @@
+import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
+import type { TestDatabase } from '@loomtiq/testing';
+import type { InventoryDeps } from '../../api/deps';
+import { InventoryController } from '../../api/inventory.controller';
+import { MovementController } from '../../api/movement.controller';
+import type { InventoryRequest } from '../../api/request';
+import { permissions } from '../../domain/permissions';
+import { clerk, ports } from './inventory-fixtures';
+import { stockReadPorts } from './stock-read-fixture';
+
+const catalogue = new PermissionCatalogue();
+catalogue.register(permissions);
+
+const inventoryHttpKeys = new Set(permissions.map(permissionKey));
+
+function inventoryHttpDeps(database: TestDatabase): InventoryDeps {
+  return {
+    db: database.app,
+    catalogue,
+    resolver: database.resolver,
+    ports: { ...ports, ...stockReadPorts() },
+  };
+}
+
+export function inventoryHttpController(database: TestDatabase): InventoryController {
+  return new InventoryController(inventoryHttpDeps(database));
+}
+
+export function inventoryMovementController(database: TestDatabase): MovementController {
+  return new MovementController(inventoryHttpDeps(database));
+}
+
+/** Fake Nest request for controller tests: principal with an optional active branch. */
+export function inventoryHttpRequest(activeBranchId: string | null): InventoryRequest {
+  const user = clerk();
+  return {
+    accessPrincipal: {
+      loginId: user.email,
+      permissions: inventoryHttpKeys,
+      auth: { tenantId: user.tenantId, userId: user.id, assignment: user.assignment },
+      activeBranchId,
+    },
+  };
+}

@@ -90,7 +90,18 @@ Host prefix `/v1`. The controller is `@Controller('inventory')`. Commands use th
 | Method | Path | Permission |
 | --- | --- | --- |
 | POST | `/movements/receipt` | `inventory.receipt.save` |
+| POST | `/movements/put-away` | `inventory.put-away.save` |
+| POST | `/movements/transfer` | `inventory.transfer.save` |
+| POST | `/movements/adjustment` | `inventory.adjustment.save` |
 | POST | `/movements/status-change` | `inventory.status-change.save` |
+| POST | `/movements/issue-to-production` | `inventory.issue-production.save` |
+| POST | `/movements/return-from-production` | `inventory.return-production.save` |
+| POST | `/movements/general-issue` | `inventory.issue-general.save` |
+| POST | `/movements/ship` | `inventory.ship.save` |
+| POST | `/movements/scrap` | `inventory.scrap.save` |
+| POST | `/movements/opening-balance` | `inventory.opening-balance.save` |
+| POST | `/movements/production-report` | `inventory.production.save` |
+| POST | `/movements/reversal` | `inventory.reversal.save` |
 | POST | `/locations` | `inventory.location.save` |
 | POST | `/tracking-policy` | `inventory.tracking-policy.save` |
 | GET | `/stock-state-labels` | `inventory.stock.view` |
@@ -100,3 +111,4 @@ Host prefix `/v1`. The controller is `@Controller('inventory')`. Commands use th
 | GET | `/ledger` | `inventory.ledger.view` |
 | GET | `/locations` | `inventory.stock.view` |
 
+Register with `InventoryModule.register({ databaseUrl, catalogue, resolver, ports })`. Screens use `httpInventoryReadApi` / `listLocations` / `httpInventoryCommandApi` from `@loomtiq/inventory/ui`. A posting refusal of `insufficient_stock`, `route_not_allowed` or `reversal_not_allowed` is HTTP 422 with the field; `idempotency_conflict` is 409.
