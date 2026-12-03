@@ -1,4 +1,5 @@
 import { uuidv7 } from '@loomtiq/db';
+import { postgresCode, useTestDatabase } from '@loomtiq/testing';
 import {
   withScopedTransaction,
   type ScopeResolver,
@@ -126,6 +127,7 @@ describe('fiscal periods', () => {
     const raw = await failure(
       inTenant(tenantA, [companyA], (tx) => tx.insert(fiscalPeriod).values(row('regular', 99))),
     );
+    expect(postgresCode(raw)).toBe('23P01');
 
     // An adjustment period is outside the constraint, so it may overlap the last regular period.
     await inTenant(tenantA, [companyA], (tx) =>
@@ -264,6 +266,7 @@ describe('fiscal periods', () => {
         }),
       ),
     );
+    expect(postgresCode(forged)).toBe('42501');
 
     expect(await database.app.select().from(fiscalPeriod)).toEqual([]);
   });
