@@ -26,6 +26,13 @@ export interface ProbeMaterial {
   name: string;
 }
 
+/** Append-only probe: app role may select and insert, not update or delete. */
+export interface ProbeLedger {
+  id: string;
+  tenantId: string;
+  name: string;
+}
+
 export interface AuditProbeRow {
   id: string;
   tenantId: string;
@@ -45,8 +52,55 @@ export async function installProbeTables(adminUrl: string): Promise<void> {
       const existing = await client.query<{ present: string | null }>(
         `select to_regclass('testing_probe.lot')::text as present`,
       );
+      if (!existing.rows[0]?.present) {
+        await client.query('create schema testing_probe');
+        await client.query(
+          `create table testing_probe.lot (
+             id uuid primary key,
+             tenant_id uuid not null,
+             branch_id uuid not null,
+             name text not null
+           )`,
+        );
+        await applyRls(client, 'testing_probe', 'lot', 'branch');
+        await client.query(
+          `create table testing_probe.warehouse (
+             id uuid primary key,
+             tenant_id uuid not null,
+             company_id uuid not null,
+             name text not null
+           )`,
+        );
+        await applyRls(client, 'testing_probe', 'warehouse', 'company');
+        await client.query(
+          `create table testing_probe.material (
+             id uuid primary key,
+             tenant_id uuid not null,
+             name text not null
+           )`,
+        );
+        await applyRls(client, 'testing_probe', 'material', 'tenant');
+        await client.query('grant usage on schema testing_probe to loomtiq_app');
+        await client.query(
+          `grant select, insert, update, delete on all tables in schema testing_probe to loomtiq_app`,
+        );
       }
+      const ledger = await client.query<{ present: string | null }>(
+        `select to_regclass('testing_probe.ledger')::text as present`,
       );
+      if (!ledger.rows[0]?.present) {
+        await client.query(
+          `create table testing_probe.ledger (
+             id uuid primary key,
+             tenant_id uuid not null,
+             name text not null
+           )`,
+        );
+        await applyRls(client, 'testing_probe', 'ledger', 'tenant');
+        await client.query(
+          'grant select, insert on table testing_probe.ledger to loomtiq_app',
+        );
+      }
       await client.query('commit');
     } catch (error) {
       await rollback(client);
@@ -307,6 +361,30 @@ export async function updateMaterial(db: AppDatabase, id: string): Promise<numbe
     sql`update testing_probe.material set name = name || ' updated' where id = ${id}::uuid returning id`,
   );
   return result.rows.length;
+}
+
+export async function readLedger(
+  db: AppDatabase,
+  id: string,
+): Promise<{ id: string; name: string } | undefined> {
+  const result = await db.execute<{ id: string; name: string }>(
+    sql`select id, name from testing_probe.ledger where id = ${id}::uuid`,
+  );
+  return result.rows[0];
+}
+
+export async function insertLedger(db: AppDatabase, row: ProbeLedger): Promise<void> {
+  await db.execute(sql`
+    insert into testing_probe.ledger (id, tenant_id, name)
+    values (${row.id}::uuid, ${row.tenantId}::uuid, ${row.name})
+  `);
+}
+
+/** App role has no UPDATE on this table; the call must raise 42501. */
+export async function attemptUpdateLedger(db: AppDatabase, id: string): Promise<unknown> {
+  return db.execute(
+    sql`update testing_probe.ledger set name = name || ' updated' where id = ${id}::uuid`,
+  );
 }
 
 export async function branchNames(db: AppDatabase): Promise<string[]> {

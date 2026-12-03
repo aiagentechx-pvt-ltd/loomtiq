@@ -24,5 +24,12 @@ Worktrees that run integration tests at the same time on one server each need th
 
 `createTestIssuer()` signs EdDSA access tokens in memory: `iss`, `aud`, `sub`, `tenant_id`, a 15-minute `exp`, `azp`, `scope`, and `login_id`. The header has `alg` and `kid` only. `jwks()` returns the public key. `issueIdToken` signs an id token with that key. Access tests verify with `createLocalJWKSet(issuer.jwks())`.
 
+`asUser` opens `withScopedTransaction`. `asEndpoint` checks the bearer token, then does the same. `defineTenantIsolation(subject)` registers the two-tenant suite. Call it from the product test. For an append-only table (ledger, outbox, audit), use `defineAppendOnlyTenantIsolation` instead: it proves the other tenant stays hidden, foreign inserts and all updates fail with 42501, and a refused foreign update leaves the owner row unchanged.
+
+## Glossary
+
+| Term | Meaning |
+| --- | --- |
+| Append-only subject | An `AppendOnlyTenantIsolationSubject`: same fields as a normal isolation subject, except `attemptUpdateById` must be refused (no UPDATE grant). Use it for tables the application may only insert into. |
 
 Playwright and the signed-in web smoke test wait for a real sign-in flow.

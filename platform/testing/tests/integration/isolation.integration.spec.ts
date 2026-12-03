@@ -1,19 +1,25 @@
 import { uuidv7 } from '@loomtiq/db';
 import {
+  defineAppendOnlyTenantIsolation,
   defineTenantIsolation,
+  exerciseAppendOnlyTenantIsolation,
   exerciseTenantIsolation,
   TenantIsolationError,
   useTestDatabase,
+  type AppendOnlyTenantIsolationSubject,
   type TenantIsolationSubject,
 } from '../../src';
 import {
+  attemptUpdateLedger,
   insertLot,
   insertMaterial,
+  insertLedger,
   insertWarehouse,
   installProbeTables,
   readLot,
   readLotAdmin,
   readMaterial,
+  readLedger,
   readWarehouse,
   updateLot,
   updateMaterial,
@@ -29,6 +35,7 @@ beforeAll(async () => {
 defineTenantIsolation(lotSubject());
 defineTenantIsolation(warehouseSubject());
 defineTenantIsolation(materialSubject());
+defineAppendOnlyTenantIsolation(ledgerSubject());
 
 describe('leaking read', () => {
   it('fails when the read uses the admin connection', async () => {
@@ -47,6 +54,32 @@ describe('leaking read', () => {
         throw error;
       }
       expect(error.message).toContain('expected the row to be invisible');
+    }
+  });
+});
+
+describe('append-only suite on an updatable table', () => {
+  it('fails when the table allows updates #TST-T02 TC2', async () => {
+    await database.reset();
+    const lot = lotSubject();
+    const subject: AppendOnlyTenantIsolationSubject = {
+      name: lot.name,
+      schema: lot.schema,
+      table: lot.table,
+      ownership: lot.ownership,
+      insertOwn: lot.insertOwn,
+      readById: lot.readById,
+      attemptUpdateById: lot.updateById,
+      insertForeign: lot.insertForeign,
+    };
+    try {
+      await exerciseAppendOnlyTenantIsolation(database, subject);
+      expect.fail('an updatable table should fail the append-only suite');
+    } catch (error) {
+      if (!(error instanceof TenantIsolationError)) {
+        throw error;
+      }
+      expect(error.message).toContain(subject.name);
     }
   });
 });
@@ -130,6 +163,25 @@ function materialSubject(): TenantIsolationSubject {
     updateById: (tx, id) => updateMaterial(tx, id),
     async insertForeign(tx, _actor, victim) {
       await insertMaterial(tx, { id: uuidv7(), tenantId: victim.id, name: 'foreign' });
+    },
+  };
+}
+
+function ledgerSubject(): AppendOnlyTenantIsolationSubject {
+  return {
+    name: 'testing_probe.ledger',
+    schema: 'testing_probe',
+    table: 'ledger',
+    ownership: 'tenant',
+    async insertOwn(tx, tenant) {
+      const id = uuidv7();
+      await insertLedger(tx, { id, tenantId: tenant.id, name: tenant.code });
+      return id;
+    },
+    readById: (tx, id) => readLedger(tx, id),
+    attemptUpdateById: (tx, id) => attemptUpdateLedger(tx, id),
+    async insertForeign(tx, _actor, victim) {
+      await insertLedger(tx, { id: uuidv7(), tenantId: victim.id, name: 'foreign' });
     },
   };
 }

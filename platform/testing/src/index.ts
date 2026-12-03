@@ -1,8 +1,11 @@
 export { useTestDatabase, type TestDatabase } from './database';
 export { OrgSchemaMissingError, RejectedTestTokenError, TenantIsolationError } from './errors';
 export {
+  defineAppendOnlyTenantIsolation,
   defineTenantIsolation,
+  exerciseAppendOnlyTenantIsolation,
   exerciseTenantIsolation,
+  type AppendOnlyTenantIsolationSubject,
   type TenantIsolationSubject,
 } from './isolation';
 export {
