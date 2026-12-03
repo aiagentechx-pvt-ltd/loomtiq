@@ -12,3 +12,4 @@ Only the posting writes movements and movement lines. Those tables are append-on
 
 Ports are wired by the host (`InventoryPorts` for writes, `InventoryReadPorts` for reads); inventory imports no peer module. Only the posting path (`infra/posting.sql-escape.ts` and the commands that call it) writes balances and movements. Reads live in `application/read-*.ts` and `infra/*-queries.ts`; they run in the caller's scope and never open pack files (the host resolves labels).
 
+Routes are in `api/inventory.controller.ts` (locations, tracking policy, reads) and `api/movement.controller.ts` (every M1 movement under `/movements/…`). The host registers with `InventoryModule.register` and the combined ports. Commands run at the principal's active branch; a missing branch is AUTH-006. Screens post through `httpInventoryCommandApi` from `@loomtiq/inventory/ui`; `WriteErrorFilter` maps by refusal code (`insufficient_stock`, `route_not_allowed`, `reversal_not_allowed`) to HTTP 422.

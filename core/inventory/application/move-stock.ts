@@ -9,6 +9,7 @@ import { findItemCopy, type ItemCopyRecord } from '../infra/item-copy-repository
 import { insertMovement, insertMovementLines } from '../infra/ledger-repository';
 import { decreaseBalanceUnreserved, increaseBalance } from '../infra/posting.sql-escape';
 import { findLocation, type LocationRecord } from '../infra/location-repository';
+import { baseQuantityOf, refuse, refuseWith } from './line-support';
 import type { InventoryPorts } from './ports';
 
 const KEY_NOT_FOUND = 'The stock key was not found in this branch.';
@@ -71,6 +72,8 @@ export async function refuseInsufficientStock(
   const unreserved = read
     ? plainString(parseDecimal(read.onHand).minus(parseDecimal(read.reserved)))
     : '0';
+  return refuseWith(
+    inventoryCommandErrors.insufficientStock,
     move.quantityField ?? `lines.${move.index}.quantity`,
     `stock key ${move.fromStockKeyId} has ${unreserved} unreserved`,
   );

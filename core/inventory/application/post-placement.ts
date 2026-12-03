@@ -9,6 +9,7 @@ import {
   type MovementType,
 } from '../domain/movement-type';
 import { findLocation } from '../infra/location-repository';
+import { refuse, refuseWith } from './line-support';
 import {
   baseQuantityForMove,
   dimensionsWithLocation,
@@ -53,6 +54,7 @@ function refusePlacementProblem(
   problem: { problem: string; value: string },
 ): never {
   if (problem.problem === 'route_not_allowed') {
+    return refuseWith(inventoryCommandErrors.routeNotAllowed, field, problem.value);
   }
   return refuse(field, problem.problem, problem.value);
 }

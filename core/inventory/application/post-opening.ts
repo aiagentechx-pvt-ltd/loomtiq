@@ -13,6 +13,7 @@ import {
   storeInboundLedger,
   type PostedInbound,
 } from './create-stock';
+import { refuseWith } from './line-support';
 import type { InventoryPorts } from './ports';
 
 type OpeningLine = OpeningBalanceCommand['lines'][number];
@@ -39,6 +40,7 @@ async function prepareLine(
   const { line, index, openingLocationId } = placed;
   const field = `lines.${index}`;
   if (line.unitCost !== undefined) {
+    refuseWith(inventoryCommandErrors.notSupportedYet, `${field}.unitCost`, 'unitCost');
   }
   const item = await loadActiveItemCopy(tx, line.itemId, field);
   const target = await loadBranchTargetLocation(tx, {

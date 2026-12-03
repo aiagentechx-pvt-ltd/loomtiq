@@ -10,6 +10,7 @@ import { locationTypeSchema } from '../domain/location-type';
 import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
 import { ownerKindSchema } from '../domain/stock-key';
 import { type StockKeyRecord } from '../infra/stock-key-repository';
+import { refuse, refuseWith } from './line-support';
 import {
   baseQuantityForMove,
   loadStockKeyWithPlace,
@@ -79,6 +80,8 @@ async function prepareChange(
     return refuse(`${field}.toStatus`, problem.problem, problem.value);
   }
   if (key.statusReason === AWAITING_QC && input.dispositionId === null) {
+    return refuseWith(
+      inventoryCommandErrors.dispositionRequired,
       `${field}.stockKeyId`,
       line.stockKeyId,
     );

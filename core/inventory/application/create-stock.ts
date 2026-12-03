@@ -20,6 +20,7 @@ import type { StockKeyDimensions } from '../domain/stock-key';
 import { insertMovement, insertMovementLines } from '../infra/ledger-repository';
 import { findLocation } from '../infra/location-repository';
 import { increaseBalance } from '../infra/posting.sql-escape';
+import { baseQuantityOf, refuse, refuseWith } from './line-support';
 import type { InventoryPorts } from './ports';
 
 const LOCATION_NOT_FOUND = 'The location was not found in this branch.';
@@ -78,6 +79,10 @@ export async function loadBranchTargetLocation(
 
 /** Turns a movement-line check failure into a write refusal on the named field. */
 export function refuseMovementLineProblem(field: string, problem: MovementLineProblem): never {
+  if (problem.problem === 'route_not_allowed') {
+    return refuseWith(inventoryCommandErrors.routeNotAllowed, field, problem.value);
+  }
+  return refuse(field, problem.problem, problem.value);
 }
 
 /** Own-stock dimensions for a new inbound key (receipt or opening). */

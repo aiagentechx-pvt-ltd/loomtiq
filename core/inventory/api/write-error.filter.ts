@@ -1,6 +1,7 @@
 import { type ArgumentsHost, Catch, type ExceptionFilter } from '@nestjs/common';
 import { inventoryCommandErrors } from '@loomtiq/contracts';
 import { WriteError, type WriteFailureBody } from '@loomtiq/write';
+import { InventoryRefusal } from '../application/line-support';
 
 /** Inventory command codes that need a fixed HTTP status (design §7 / INV-T28). */
 const COMMAND_HTTP_STATUS: Record<string, number> = {
@@ -10,9 +11,18 @@ const COMMAND_HTTP_STATUS: Record<string, number> = {
   [inventoryCommandErrors.idempotencyConflict.code]: 409,
 };
 
+const REFUSAL_HTTP_MESSAGE: Record<string, string> = {
+  [inventoryCommandErrors.insufficientStock.code]:
+    inventoryCommandErrors.insufficientStock.message,
+  [inventoryCommandErrors.routeNotAllowed.code]: inventoryCommandErrors.routeNotAllowed.message,
+  [inventoryCommandErrors.reversalNotAllowed.code]:
+    inventoryCommandErrors.reversalNotAllowed.message,
+};
 
 /**
  * Maps a WriteError to the HTTP status and body the client sees.
+ * Coded inventory refusals carry `refusalCode`; the filter maps the three 422
+ * codes by that code alone (never by English text).
  */
 export function httpWriteFailure(failure: WriteError): {
   status: number;
@@ -21,6 +31,15 @@ export function httpWriteFailure(failure: WriteError): {
   if (failure.code in COMMAND_HTTP_STATUS) {
     return { status: COMMAND_HTTP_STATUS[failure.code] ?? failure.status, body: failure.toBody() };
   }
+  if (failure instanceof InventoryRefusal) {
+    const status = COMMAND_HTTP_STATUS[failure.refusalCode];
+    const message = REFUSAL_HTTP_MESSAGE[failure.refusalCode];
+    if (status !== undefined && message !== undefined) {
+      return {
+        status,
+        body: { ...failure.toBody(), code: failure.refusalCode, message },
+      };
+    }
   }
   return { status: failure.status, body: failure.toBody() };
 }

@@ -15,6 +15,7 @@ import {
   storeInboundLedger,
   type PostedInbound,
 } from './create-stock';
+import { refuseWith } from './line-support';
 import type { InventoryPorts } from './ports';
 
 type ReceiveLine = ReceiveCommand['lines'][number];
@@ -41,6 +42,7 @@ async function prepareLine(
   const { line, index, supplierLocationId } = placed;
   const field = `lines.${index}`;
   if (line.lot !== undefined || line.handlingUnit !== undefined) {
+    refuseWith(inventoryCommandErrors.notSupportedYet, `${field}.lot`, 'lot or handling unit');
   }
   const item = await loadActiveItemCopy(tx, line.itemId, field);
   const target = await loadBranchTargetLocation(tx, {

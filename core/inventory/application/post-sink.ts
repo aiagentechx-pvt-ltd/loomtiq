@@ -10,6 +10,7 @@ import {
 } from '../domain/movement-type';
 import { ensureVirtualLocation } from '../infra/location-repository';
 import { decreaseBalanceUnreserved, increaseBalance } from '../infra/posting.sql-escape';
+import { refuse, refuseWith } from './line-support';
 import type { PreparedMove } from './move-stock';
 import {
   baseQuantityForMove,
@@ -107,6 +108,14 @@ async function prepareSinkLine(options: {
     sourceDocumentType: input.sourceDocument?.type ?? null,
   });
   if (problem) {
+    if (problem.problem === 'route_not_allowed') {
+      return refuseWith(
+        inventoryCommandErrors.routeNotAllowed,
+        `${field}.stockKeyId`,
+        problem.value,
+      );
+    }
+    return refuse(`${field}.stockKeyId`, problem.problem, problem.value);
   }
   const quantity = absoluteQuantity(line.quantity);
   const base = await baseQuantityForMove(tx, context.ports, { quantity, item, field });

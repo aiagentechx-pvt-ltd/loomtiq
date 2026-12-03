@@ -57,6 +57,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | stock line | A stock key in a physical location with on-hand above zero, shown with its pack state |
 | state | A pack label key from `classifyStockState` (location type, status and status reason) |
 | ledger row | One movement line as history: from and to places, entered and base quantities, who posted |
+| refusal code | The `inventoryCommandErrors` code on an `InventoryRefusal` (`insufficient_stock`, `route_not_allowed`, …); the HTTP filter maps the three 422 codes by this, never by English text |
 
 ## Troubleshooting
 

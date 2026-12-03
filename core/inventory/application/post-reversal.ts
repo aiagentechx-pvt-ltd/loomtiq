@@ -5,6 +5,7 @@ import {
   type ReverseCommand,
 } from '@loomtiq/contracts';
 import {
+  isUniqueViolationOn,
   WriteError,
   WriteErrorCode,
   writeErrorMessage,
@@ -26,6 +27,7 @@ import { findLocation } from '../infra/location-repository';
 import { decreaseBalanceUnreserved, increaseBalance } from '../infra/posting.sql-escape';
 import { findStockKey } from '../infra/stock-key-repository';
 import { refuseMovementLineProblem } from './create-stock';
+import { refuseWith } from './line-support';
 import {
   refuseInsufficientStock,
   storeMoveLedger,
@@ -66,6 +68,7 @@ function movementTypeOf(key: string): MovementType {
 }
 
 function refuseReversal(movementId: string): never {
+  return refuseWith(inventoryCommandErrors.reversalNotAllowed, 'movementId', movementId);
 }
 
 function assertReversible(original: MovementRecord): MovementType {
@@ -256,6 +259,7 @@ export async function postReversal(
       },
     );
   } catch (error) {
+    if (isUniqueViolationOn(error, REVERSAL_ONCE_INDEX)) {
       return refuseReversal(loaded.movement.id);
     }
     throw error;
