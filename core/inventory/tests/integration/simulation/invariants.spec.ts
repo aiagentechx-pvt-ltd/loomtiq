@@ -3,6 +3,7 @@ import {
   assertI2,
   assertI3,
   assertI5,
+  InvariantBreach,
   type KeyRow,
   type LineRow,
   type MovementRow,
@@ -45,8 +46,10 @@ describe('simulation invariant breaches', () => {
         baseQuantity: '2',
       }),
     ];
+    expect(() => assertI1(keys, lines)).toThrow(InvariantBreach);
     expect(() => assertI1(keys, lines)).toThrow(
       expect.objectContaining({
+        invariant: 'I1',
         message: expect.stringMatching(new RegExp(`${itemA}[\\s\\S]*${itemB}`)),
       }),
     );

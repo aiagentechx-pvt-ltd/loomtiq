@@ -5,10 +5,15 @@ import { parseDecimal, plainString } from '@loomtiq/decimal';
 import {
   adjustCommand,
   changeStatusCommand,
+  generalIssueCommand,
+  issueToProductionCommand,
   openingBalanceCommand,
+  productionReportCommand,
   putAwayCommand,
   receiveStockCommand,
   reverseMovementCommand,
+  scrapCommand,
+  shipCommand,
   transferCommand,
 } from '../../../index';
 import { InventoryRefusal } from '../../../application/line-support';
@@ -26,6 +31,17 @@ import {
 
 export type AllowedRefusal = 'insufficient_stock' | 'route_not_allowed' | 'reversal_not_allowed';
 
+/** INV-T33b step kinds that must post at least once across seeds (TC2). */
+export const ISSUE_PRODUCTION_KINDS = [
+  'scrap',
+  'generalIssue',
+  'ship',
+  'issueProduction',
+  'productionReport',
+] as const;
+
+export type IssueProductionKind = (typeof ISSUE_PRODUCTION_KINDS)[number];
+
 const ALLOWED_REFUSALS: ReadonlySet<string> = new Set([
   'insufficient_stock',
   'route_not_allowed',
@@ -42,6 +58,20 @@ interface SimItem {
   readonly decimals: 0 | 3;
 }
 
+  | 'receive'
+  | 'opening'
+  | 'putAway'
+  | 'transfer'
+  | 'statusHold'
+  | 'statusRelease'
+  | 'adjustDown'
+  | 'adjustUp'
+  | 'reverse'
+  | 'overdraw'
+  | 'badPutAway'
+  | 'badReverse'
+  | IssueProductionKind;
+
 export interface SimWorld {
   readonly items: readonly [SimItem, SimItem];
   readonly places: {
@@ -56,6 +86,7 @@ export interface SimWorld {
   reversible: string[];
   reversalPosted: boolean;
   refusals: Set<AllowedRefusal>;
+  postedKinds: Set<StepKind>;
 }
 
 export interface SimStep {
@@ -88,6 +119,7 @@ export async function seedSimulationWorld(): Promise<SimWorld> {
     reversible: [],
     reversalPosted: false,
     refusals: new Set(),
+    postedKinds: new Set(),
   };
 }
 
@@ -161,6 +193,13 @@ function overOf(key: LiveKey, world: SimWorld): Quantity {
   return qty(plainString(over), item.unit);
 }
 
+/** INV-T33 decision 4: some draws exceed the balance so refusals happen. */
+function drawnQuantity(context: StepContext, key: LiveKey): Quantity {
+    return overOf(key, context.world);
+  }
+  return halfOf(key, context.world);
+}
+
 function atIndex<T>(rows: readonly T[], index: number): T | undefined {
   if (rows.length === 0) {
     return undefined;
@@ -170,6 +209,10 @@ function atIndex<T>(rows: readonly T[], index: number): T | undefined {
 
 function byType(keys: readonly LiveKey[], ...types: string[]): LiveKey | undefined {
   return keys.find((row) => types.includes(row.locationType));
+}
+
+function availableAt(keys: readonly LiveKey[], ...types: string[]): LiveKey | undefined {
+  return keys.find((row) => row.status === 'available' && types.includes(row.locationType));
 }
 
 async function liveKeys(database: TestDatabase): Promise<LiveKey[]> {
@@ -256,11 +299,15 @@ function assertUnchanged(
   readonly world: SimWorld;
   readonly command: CommandDefinition<I, R>;
   readonly reversible: boolean;
+  readonly kind?: StepKind;
 }): Promise<void> {
   await runGuardedCommand({
     database: args.database,
     world: args.world,
       if (args.reversible) {
+      }
+      if (args.kind !== undefined) {
+        args.world.postedKinds.add(args.kind);
       }
     },
   });
@@ -275,6 +322,7 @@ function assertUnchanged(
     command,
     body,
     reversible: true,
+    kind: context.step.kind,
   });
 }
 
@@ -449,10 +497,115 @@ async function runAdjustUp(context: StepContext): Promise<void> {
 }
 
 async function runReverse(context: StepContext): Promise<void> {
+  // INV-T33b decision 3: may pick any posted movement, including non-reversible ones.
+  const movementId = atIndex(context.world.movements, context.step.movementIndex);
   if (movementId === undefined) {
     return;
   }
   await reverseOne(context, movementId, { markPosted: true });
+}
+
+async function runScrap(context: StepContext): Promise<void> {
+  const key = byType(context.keys, 'storage', 'quality', 'staging', 'production');
+  if (key === undefined) {
+    return;
+  }
+  await postReversible(context, scrapCommand(context.factory), {
+    ...context.envelope,
+    reasonCode: 'write_off',
+    lines: [{ stockKeyId: key.id, quantity: drawnQuantity(context, key) }],
+  });
+}
+
+async function runGeneralIssue(context: StepContext): Promise<void> {
+  const key = availableAt(context.keys, 'storage', 'staging');
+  if (key === undefined) {
+    return;
+  }
+  await postReversible(context, generalIssueCommand(context.factory), {
+    ...context.envelope,
+    reasonCode: 'sample',
+    lines: [{ stockKeyId: key.id, quantity: drawnQuantity(context, key) }],
+  });
+}
+
+async function runShip(context: StepContext): Promise<void> {
+  const key = availableAt(context.keys, 'storage', 'staging');
+  if (key === undefined) {
+    return;
+  }
+  // Source document required → assertReversible refuses; keep out of reversible.
+  await tryCommand({
+    database: context.database,
+    world: context.world,
+    command: shipCommand(context.factory),
+    body: {
+      ...context.envelope,
+      sourceDocument: { type: 'dispatch', id: null, code: `DN-${context.step.whole}` },
+      lines: [{ stockKeyId: key.id, quantity: drawnQuantity(context, key) }],
+    },
+    reversible: false,
+    kind: context.step.kind,
+  });
+}
+
+async function runIssueProduction(context: StepContext): Promise<void> {
+  const key = availableAt(context.keys, 'storage', 'staging');
+  if (key === undefined) {
+    return;
+  }
+  await moveKey({
+    context,
+    command: issueToProductionCommand(context.factory),
+    key,
+    toLocationId: context.world.places.production,
+    quantity: drawnQuantity(context, key),
+  });
+}
+
+async function runProductionReport(context: StepContext): Promise<void> {
+  const wip = context.keys.find(
+    (row) =>
+      row.locationType === 'production' &&
+      (row.status === 'available' || row.status === 'quality_hold'),
+  );
+  if (wip === undefined) {
+    return;
+  }
+  const producedItem = context.world.items[1 - context.step.itemIndex] ?? context.item;
+  const destinations = [
+    context.world.places.storageA,
+    context.world.places.storageB,
+    context.world.places.staging,
+    context.world.places.quality,
+    context.world.places.production,
+  ];
+  const toLocationId = destinations[context.step.placeIndex % destinations.length];
+  if (toLocationId === undefined) {
+    return;
+  }
+  // Source document required → not reversible.
+  await tryCommand({
+    database: context.database,
+    world: context.world,
+    command: productionReportCommand(context.factory),
+    body: {
+      ...context.envelope,
+      sourceDocument: { type: 'cut_order', id: null, code: `CO-${context.step.whole}` },
+      consumed: [{ stockKeyId: wip.id, quantity: drawnQuantity(context, wip) }],
+      produced: [
+        {
+          itemId: producedItem.id,
+          variantId: null,
+          quantity: enteredQuantity(producedItem, context.step.whole, context.step.fraction),
+          toLocationId,
+          status: 'available',
+        },
+      ],
+    },
+    reversible: false,
+    kind: context.step.kind,
+  });
 }
 
 async function runOverdraw(context: StepContext): Promise<void> {
@@ -507,8 +660,17 @@ const stepRunners: Record<StepKind, StepRunner> = {
   overdraw: runOverdraw,
   badPutAway: runBadPutAway,
   badReverse: runBadReverse,
+  scrap: runScrap,
+  generalIssue: runGeneralIssue,
+  ship: runShip,
+  issueProduction: runIssueProduction,
+  productionReport: runProductionReport,
 };
 
+/**
+ * Heavier on stock-in, reverse and refusal kinds so TC4/TC5 are not vacuous.
+ * INV-T33b kinds stay low-weight to keep the file near the ~90 s budget.
+ */
   { weight: 4, arbitrary: fc.constant<StepKind>('receive') },
   { weight: 2, arbitrary: fc.constant<StepKind>('putAway') },
   { weight: 1, arbitrary: fc.constant<StepKind>('adjustDown') },

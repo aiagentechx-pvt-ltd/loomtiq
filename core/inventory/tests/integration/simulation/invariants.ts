@@ -7,6 +7,7 @@ import { balance, location, movement, movementLine, stockKey } from '../../../in
 const virtualTypes = new Set<string>(virtualLocationTypes);
 type Dec = ReturnType<typeof parseDecimal>;
 
+type InvariantId = 'I1' | 'I2' | 'I3' | 'I5';
 
 /** Names the invariant and the key or item that broke it (R16). */
 export class InvariantBreach extends Error {

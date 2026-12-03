@@ -3,11 +3,13 @@ import { useTestDatabase } from '@loomtiq/testing';
 import { clerk, unitCodeOf, useFixtureDatabase } from '../inventory-fixtures';
 import { checkAllInvariants } from './invariants';
 import {
+  ISSUE_PRODUCTION_KINDS,
   runSimSequence,
   runSimStep,
   seedSimulationWorld,
   stepArbitrary,
   type AllowedRefusal,
+  type IssueProductionKind,
   type SimStep,
 } from './simulation-steps';
 
@@ -19,6 +21,7 @@ const database = useTestDatabase();
 useFixtureDatabase(database);
 
 const combinedRefusals = new Set<AllowedRefusal>();
+const combinedPostedKinds = new Set<IssueProductionKind>();
 
 function coverageSteps(): SimStep[] {
   const base = {
@@ -66,6 +69,11 @@ describe('inventory simulation I1 I2 I3 I5', () => {
               for (const code of world.refusals) {
                 combinedRefusals.add(code);
               }
+              for (const kind of ISSUE_PRODUCTION_KINDS) {
+                if (world.postedKinds.has(kind)) {
+                  combinedPostedKinds.add(kind);
+                }
+              }
               return true;
             },
           ),
@@ -88,6 +96,12 @@ describe('inventory simulation I1 I2 I3 I5', () => {
     expect(combinedRefusals.has('insufficient_stock')).toBe(true);
     expect(combinedRefusals.has('route_not_allowed')).toBe(true);
     expect(combinedRefusals.has('reversal_not_allowed')).toBe(true);
+  });
+
+  it('INV-T33b TC2 across seeds each issue and production step kind posts at least once', () => {
+    for (const kind of ISSUE_PRODUCTION_KINDS) {
+      expect(combinedPostedKinds.has(kind), `random runs never posted ${kind}`).toBe(true);
+    }
   });
 
   it(
