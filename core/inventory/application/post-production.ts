@@ -15,6 +15,7 @@ import { ensureVirtualLocation } from '../infra/location-repository';
 import { decreaseBalanceUnreserved, increaseBalance } from '../infra/posting.sql-escape';
 import {
   asStockStatus,
+  assertInboundVariantsBelong,
   loadActiveItemCopy,
   loadBranchTargetLocation,
   prepareInboundLineBody,
@@ -319,6 +320,14 @@ export async function postProduction(
     branchId: context.branchId,
     type: 'production_output',
   });
+  await assertInboundVariantsBelong(
+    session.tx,
+    session.input.produced.map((line, index) => ({
+      itemId: line.itemId,
+      variantId: line.variantId,
+      field: `produced.${index}`,
+    })),
+  );
     consumptionLocationId,
     outputLocationId,
     type,

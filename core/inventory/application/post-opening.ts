@@ -5,6 +5,7 @@ import { checkMovementLine, coreMovementTypes, type MovementType } from '../doma
 import { ensureVirtualLocation } from '../infra/location-repository';
 import {
   asStockStatus,
+  assertInboundVariantsBelong,
   increaseInboundBalances,
   loadActiveItemCopy,
   loadBranchTargetLocation,
@@ -87,6 +88,12 @@ export async function postOpening(
     branchId: context.branchId,
     type: 'opening',
   });
+  const openingVariantLines = session.input.lines.map((line, index) => ({
+    itemId: line.itemId,
+    variantId: line.variantId,
+    field: `lines.${index}`,
+  }));
+  await assertInboundVariantsBelong(session.tx, openingVariantLines);
   for (const [index, line] of session.input.lines.entries()) {
   }
   const posted = await storeInboundLedger(session, {

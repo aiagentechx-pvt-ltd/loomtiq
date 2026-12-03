@@ -6,6 +6,14 @@ import {
   productionReportCommand,
 } from '../../index';
 import {
+  balance,
+  itemVariantCopy,
+  location,
+  movement,
+  movementLine,
+  stockKey,
+} from '../../infra/schema';
+import {
   balanceOf,
   branchId,
   clerk,
@@ -265,6 +273,43 @@ describe('production report', () => {
       tx.select().from(stockKey).where(eq(stockKey.id, keyId)),
     );
     expect(key).toMatchObject({ status: 'quality_hold', locationId: quality });
+  });
+
+  it('INV-T35 TC4c refuses a variant of another item on production output and stores nothing', async () => {
+    const panelId = await seedItem({ unit: 'NAR' });
+    const otherItemId = await seedItem({ unit: 'NAR' });
+    const [otherVariant] = await asUser(database, clerk(), (tx) =>
+      tx.select().from(itemVariantCopy).where(eq(itemVariantCopy.itemId, otherItemId)),
+    );
+    expect(otherVariant?.id).toBeTruthy();
+    const foreignVariantId = otherVariant?.id ?? '';
+    const sewing = await seedLocation('production');
+    const movementsBefore = await countRows(movement);
+    const balancesBefore = await countRows(balance);
+    const keysBefore = await countRows(stockKey);
+    await expect(
+      postReport(
+        reportBody({
+          produced: [
+            {
+              ...asProduced({
+                itemId: panelId,
+                toLocationId: sewing,
+                quantity: qty('1', 'NAR'),
+              }),
+              variantId: foreignVariantId,
+            },
+          ],
+        }),
+      ),
+    ).rejects.toMatchObject({
+      fields: [
+        { field: 'produced.0.variantId', message: expect.stringContaining(foreignVariantId) },
+      ],
+    });
+    expect(await countRows(movement)).toBe(movementsBefore);
+    expect(await countRows(balance)).toBe(balancesBefore);
+    expect(await countRows(stockKey)).toBe(keysBefore);
   });
 
   it('INV-T26 TC5 refuses another branch and replays the same command id', async () => {

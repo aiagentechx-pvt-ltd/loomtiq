@@ -3,6 +3,14 @@ import { uuidv7 } from '@loomtiq/db';
 import { asUser, useTestDatabase } from '@loomtiq/testing';
 import { openingBalanceCommand } from '../../index';
 import {
+  balance,
+  itemVariantCopy,
+  location,
+  movement,
+  movementLine,
+  stockKey,
+} from '../../infra/schema';
+import {
   balanceOf,
   branchId,
   clerk,
@@ -191,6 +199,32 @@ describe('opening balance', () => {
       openingBody([openingLine({ itemId, toLocationId: rack, quantity: qty('3', 'NAR') })]),
     );
     expect(await balanceOf(posted.lines[0]?.toStockKeyId ?? '')).toBe('3.000000');
+  });
+
+  it('INV-T35 TC4b refuses a variant of another item on opening and stores nothing', async () => {
+    const itemId = await seedItem({ unit: 'NAR' });
+    const otherItemId = await seedItem({ unit: 'NAR' });
+    const [otherVariant] = await asUser(database, clerk(), (tx) =>
+      tx.select().from(itemVariantCopy).where(eq(itemVariantCopy.itemId, otherItemId)),
+    );
+    expect(otherVariant?.id).toBeTruthy();
+    const foreignVariantId = otherVariant?.id ?? '';
+    const rack = await seedLocation('storage');
+    const movementsBefore = await countRows(movement);
+    const balancesBefore = await countRows(balance);
+    const keysBefore = await countRows(stockKey);
+    const foreignOpening = openingBody([
+      {
+        ...openingLine({ itemId, toLocationId: rack, quantity: qty('1', 'NAR') }),
+        variantId: foreignVariantId,
+      },
+    ]);
+    await expect(postOpening(foreignOpening)).rejects.toMatchObject({
+      fields: [{ field: 'lines.0.variantId', message: expect.stringContaining(foreignVariantId) }],
+    });
+    expect(await countRows(movement)).toBe(movementsBefore);
+    expect(await countRows(balance)).toBe(balancesBefore);
+    expect(await countRows(stockKey)).toBe(keysBefore);
   });
 
   it('INV-T25 TC6 refuses another branch and replays the same command id', async () => {
