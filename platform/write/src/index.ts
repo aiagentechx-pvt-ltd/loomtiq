@@ -20,6 +20,8 @@ export {
 export { writeOutcome, type WriteOutcome } from './outcome';
 export { CLIENT_SCOPE_KEYS, stripClientScope } from './scope';
 export { stampInsert, stampUpdate, type WriteStamp } from './stamp';
+export { isUniqueViolation, isUniqueViolationOn } from './unique';
+
 export {
   discoverSchemas,
   findForeignTableWrites,
