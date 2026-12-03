@@ -57,6 +57,7 @@ async function prepareLine(
     sourceDocumentType: null,
   });
   if (problem) {
+    refuseMovementLineProblem(`${field}.toLocationId`, problem);
   }
   return prepareInboundLineBody({
     tx,

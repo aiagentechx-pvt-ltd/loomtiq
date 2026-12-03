@@ -76,6 +76,7 @@ export async function loadBranchTargetLocation(
   return target;
 }
 
+/** Turns a movement-line check failure into a write refusal on the named field. */
 export function refuseMovementLineProblem(field: string, problem: MovementLineProblem): never {
 }
 
@@ -238,6 +239,7 @@ export async function storeInboundLedger(
     reasonCode: null,
     note: written.note,
     dispositionId: null,
+    reversalOf: null,
   });
   const numbered = numberedInboundLines(written.prepared);
   await appendInboundLines(session, { branchId: written.branchId, movementId, numbered });

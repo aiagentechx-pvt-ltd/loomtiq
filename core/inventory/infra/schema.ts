@@ -256,6 +256,7 @@ export const balance = inventory.table(
 
 /**
  * One posted stock change. Append-only: the application role inserts, never
+ * updates or deletes. At most one reversal points at a given movement.
  */
 export const movement = inventory.table(
   'movement',
@@ -286,6 +287,9 @@ export const movement = inventory.table(
       table.branchId,
       table.postedAt,
     ),
+    uniqueIndex('movement_reversal_once_uidx')
+      .on(table.tenantId, table.branchId, table.reversalOf)
+      .where(sql`${table.reversalOf} is not null`),
     foreignKey({
       name: 'movement_reversal_of_fk',
       columns: [table.tenantId, table.branchId, table.reversalOf],

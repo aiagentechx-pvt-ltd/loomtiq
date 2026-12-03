@@ -49,6 +49,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | consumption | A production-report line that takes stock from a `production` location into the branch's virtual `consumption` sink |
 | output | A production-report line that creates (or adds to) stock from the virtual `production_output` source into a physical place |
 | production | Consumes from production and/or places output from production_output; needs a source document |
+| reversal | A posted movement that mirrors another (`reversal_of`), netting it to zero per key; never an edit (rule 7). Checked against the original type; permission `inventory.reversal.save` |
 | disposition id | Quality's decision id on a status change; stock leaves `awaiting_qc` only with one (inventory checks that it is present, not that it exists) |
 | tracking policy | (above) set by `setInspectionRequiredCommand`; it affects only later receipts |
 | conditional decrement | `decreaseBalanceUnreserved`: one statement that takes stock only if the unreserved quantity covers it |
@@ -77,6 +78,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | opening stock shows in the adjustment report | Opening must use `opening_balance`, not adjustment; filter the ledger by movement type |
 | production report refused from storage | Consumption lines must start on a `production` location (WIP); issue to production first |
 | `insufficient_stock` on a production report | A consumed line asked for more than the WIP balance; the whole report rolls back, including any output |
+| reversal refused | The original has a source document or disposition, is itself a reversal, is not reversible, was already reversed, or the stock has moved on (`insufficient_stock`) |
 | A balance differs from the ledger | A write bypassed the posting, or stripes were only partly updated |
 
 The `stateKey` stock filter classifies candidate keys in TypeScript after one query, then loads the page. That is fine for the demo; a stored state per line is a later task.

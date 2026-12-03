@@ -146,6 +146,7 @@ export interface LedgerMovementFields {
   readonly sourceDocumentType: string | null;
   readonly sourceDocumentId: string | null;
   readonly sourceDocumentCode: string | null;
+  readonly reversalOf?: string | null;
 }
 
 /** Writes the movement and its lines; returns ids in command line order. */
@@ -178,6 +179,7 @@ export async function storeMoveLedger(
     reasonCode: fields.reasonCode,
     note: fields.note,
     dispositionId: fields.dispositionId,
+    reversalOf: fields.reversalOf ?? null,
   });
   const numbered = prepared.map((move) => ({ move, lineId: uuidv7() }));
   await insertMovementLines(

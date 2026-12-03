@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "movement_reversal_once_uidx" ON "inventory"."movement" USING btree ("tenant_id","branch_id","reversal_of") WHERE "inventory"."movement"."reversal_of" is not null;

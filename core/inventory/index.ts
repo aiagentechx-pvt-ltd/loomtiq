@@ -79,4 +79,8 @@ export {
   productionReportCommand,
   type ProductionReportFactoryInput,
 } from './application/production-report';
+export {
+  reverseMovementCommand,
+  type ReverseMovementFactoryInput,
+} from './application/reverse-movement';
 export { inventory } from './infra';

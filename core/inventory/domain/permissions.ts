@@ -120,6 +120,7 @@ export const productionSave = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
+export const reversalSave = {
   module: 'inventory',
   menu: 'reversal',
   action: 'save',

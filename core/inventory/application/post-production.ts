@@ -88,6 +88,7 @@ async function prepareConsumedLine(
     sourceDocumentType: session.input.sourceDocument.type,
   });
   if (problem) {
+    refuseMovementLineProblem(`${field}.stockKeyId`, problem);
   }
   const base = await baseQuantityForMove(session.tx, context.ports, {
     quantity: line.quantity,
@@ -136,6 +137,7 @@ async function prepareProducedLine(
     sourceDocumentType: session.input.sourceDocument.type,
   });
   if (problem) {
+    refuseMovementLineProblem(`${field}.toLocationId`, problem);
   }
   const body = await prepareInboundLineBody({
     tx: session.tx,
