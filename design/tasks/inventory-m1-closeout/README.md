@@ -25,6 +25,8 @@ Written by Claude Code (planner), 3 Dec 2026. [Inventory design §14](../../inve
 | [INV-T30](INV-T30-refusal-codes.md) | Refusals carry their code; the filter maps by code; reversal uses WRT-T05 | `core/inventory` (application, api) | S | WRT-T05 |
 | [INV-T31](INV-T31-outbox-table.md) | `inventory.outbox_event` table, forced RLS, append-only | `core/inventory` (infra, schema) | S–M | INV-T29, TST-T02, CO-Q1, CO-Q2 |
 | [INV-T32](INV-T32-write-events.md) | Write the events in the posting transaction | `core/inventory` (application, infra, api) | M | INV-T29, INV-T30, INV-T31, INV-T35; owner brings events in |
+| [INV-T33](INV-T33-simulation-i1-i5.md) | Simulation suite: I1, I2, I3, I5; part 1, the stock-keeping steps (split 3 Dec) | `core/inventory` (tests only) | M | INV-T30, CO-Q5 |
+| [INV-T33b](INV-T33b-simulation-issue-and-production-steps.md) | Simulation suite, part 2: the issue and production steps | `core/inventory` (tests only) | S | INV-T33 |
 | [INV-T34](INV-T34-simulation-i6-i7.md) | Simulation: I6, I7, concurrent pairs; ledger tables in the two-tenant suite | `core/inventory` (tests only) | M | INV-T33, TST-T02 (outbox checks only if INV-T32 merged) |
 | [INV-T35a](INV-T35a-ledger-source-document-contract.md) | Contract: a ledger row's source document may have no id | `core/contracts` | XS | Owner approves |
 | [INV-T35](INV-T35-ledger-read-and-reversal-fixes.md) | Ledger shows reversals and code-only documents; reversal's base unit; variant of another item refused | `core/inventory` | S | INV-T30, INV-T35a |
@@ -41,6 +43,7 @@ Written by Claude Code (planner), 3 Dec 2026. [Inventory design §14](../../inve
 - **The event list is a database check.** `outbox_event_name_chk` is built from `inventoryEventNames`, as `movement_type_chk` is from `coreMovementTypes`. Changing the list needs `pnpm exec nx run core-inventory:db:generate`; `db:migrate:check` does not catch the drift.
 - **No new SQL function.** The append-only triggers reuse `inventory.reject_ledger_mutation()` (migration `0010_append_only_guard.sql`). Any new raw SQL, in a migration or in a `*.sql-escape.ts` file, needs review by the CTO office (rule 5).
 - **No personal data in events** (design §13.1): no user id, no user name, no note.
+- **Size:** source only, tests excluded, except INV-T33, INV-T33b and INV-T34, whose size is test code. Each task states its stop rule: **past it, stop and tell the planner.**
 
 **Checks (every `core/inventory` task):**
 - `pnpm exec nx run core-inventory:lint`, `:typecheck` and `:test`;

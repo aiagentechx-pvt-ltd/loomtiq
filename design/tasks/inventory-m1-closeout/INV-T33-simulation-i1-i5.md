@@ -1,3 +1,10 @@
+# INV-T33: Simulation suite for I1, I2, I3 and I5 (part 1: the stock-keeping steps)
+
+> **Re-planned by the planner, 3 Dec 2026.** The first attempt stopped at the 500-line limit with about 1,017 lines of test code. The estimate of 380 was wrong: `invariants.ts` and the two specs alone are about 470 lines. The task is now split **by step kind**, so each part runs the full seeded suite over its own steps:
+> - **INV-T33 (this file):** the invariants, the harness, and the steps receive, opening balance, put-away, transfer, status change, adjustment and reversal.
+> - **[INV-T33b](INV-T33b-simulation-issue-and-production-steps.md):** adds scrap, general issue, ship, issue to production and production report as new entries in the step table.
+>
+> **Continue from the uncommitted draft** in `core/inventory/tests/integration/simulation/`: trim it to this scope and reshape it per decisions 3 and 9. Don't start again.
 
 | Field | Value |
 | --- | --- |
@@ -7,6 +14,7 @@
 | Generator | None |
 | Copy this | `tests/integration/inventory-fixtures.ts` (`runCommand`, `seedItem`, `seedLocation`, `ports`, `callerOf`); the command bodies in `tests/integration/placement.integration.spec.ts`, `sink.integration.spec.ts`, `opening-balance.integration.spec.ts`, `production-report.integration.spec.ts` and `reversal.integration.spec.ts`; `platform/write/tests/derive-command-id.spec.ts` for fast-check (`import fc from 'fast-check'`); `platform/schema/core/test/hostile-properties.test.ts` for `fc.asyncProperty` |
 | Depends on | INV-T30 merged; CO-Q5 answered |
+| Size | Medium–large: about 950 lines of **test** code. **Revised again 3 Dec** from the measured draft (939 lines, already shaped as decision 9 asks), with room for fixes the first check run finds. **Stop rule: past 1,100, stop and tell the planner.** Don't compress code to meet it (R7) |
 
 **Design decisions**
 1. **fast-check** is already a root devDependency (`4.10.2`); no new dependency.
@@ -16,7 +24,9 @@
    - run a generated list of **1 to 25 steps**.
 3. **Steps** (one fast-check arbitrary each):
    - receive, opening balance, put-away, transfer, status change (to `quality_hold` and back);
+   - adjustment (both directions);
    - reversal of an earlier movement.
+   - Scrap, general issue, ship, issue to production and production report are **INV-T33b**, not this task.
 
    A step picks keys, locations and earlier movements by index into what the run has posted so far.
 4. **Quantities are decimal strings, never floats** (rule 3). Build them from integer arbitraries, for example a whole part and up to 3 decimals joined as a string. Some draws must exceed the balance, so refusals happen.
@@ -30,6 +40,15 @@
    - **I2:** for every key on a **physical** location, the balance (stripes summed) equals (in − out) over its ledger lines. A key on a **virtual** location has no balance row.
    - **I3:** M1 stores no negative-stock policy, so every item blocks. Per key, on-hand ≥ 0, reserved ≥ 0, and reserved ≤ on-hand.
    - **I5:** for every reversal, per key, the net of the original plus the net of the reversal is zero.
+8. **Refusal steps.** Each allowed code is reachable with this task's steps; make each one a step kind of its own so TC5 can't pass by luck:
+   - `insufficient_stock`: a transfer of more than the key holds;
+   - `route_not_allowed`: a put-away **from** a storage location (put-away only leaves receiving, quality or staging);
+   - `reversal_not_allowed`: a second reversal of a movement already reversed, or a reversal of a reversal.
+9. **One small function per step kind, picked from a table** (R5): `const stepRunners: Record<StepKind, StepRunner>`. No `switch` over all kinds in one function. INV-T33b adds entries to this table and nothing else in the harness. In the draft, also fix these:
+   - no `!` (R14);
+   - no boolean positional parameter, such as the last argument of `tryCommand` (R6);
+   - no one-letter or empty names, such as `p` (R2, R3).
+10. **Determinism:** fixed seeds in a constant list (CO-Q5 default: 3 seeds, `numRuns` sized so the file runs in about 90 s). Set an explicit test timeout. A failure prints the seed and path; README troubleshooting says how to rerun one seed.
 
 **Files:**
 - Create `tests/integration/simulation/simulation-steps.ts` (arbitraries and the step runner), `tests/integration/simulation/invariants.ts` and `tests/integration/simulation/invariants.integration.spec.ts`.
@@ -52,3 +71,4 @@
 - **AC7** Checks.
   - **TC7** (manual) The checks in README §3; record the suite's run time in the pull request.
 
+**Out of scope:** the issue and production steps (INV-T33b); I6 and I7 (INV-T34); concurrency; fault injection; the nightly seed job; lots, handling units and variants (M2); I4 and I8.
