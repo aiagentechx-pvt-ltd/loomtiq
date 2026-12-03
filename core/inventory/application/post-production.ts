@@ -11,8 +11,13 @@ import {
   coreMovementTypes,
   type MovementType,
 } from '../domain/movement-type';
+import type { StockKeyDimensions } from '../domain/stock-key';
 import { ensureVirtualLocation } from '../infra/location-repository';
 import { decreaseBalanceUnreserved, increaseBalance } from '../infra/posting.sql-escape';
+import {
+  internStockKeysInOrder,
+  requireInternedKeyId,
+} from '../infra/stock-key-repository';
 import {
   asStockStatus,
   assertInboundVariantsBelong,
@@ -20,6 +25,7 @@ import {
   loadBranchTargetLocation,
   prepareInboundLineBody,
   refuseMovementLineProblem,
+  type InboundLineDraft,
   type PreparedInboundLine,
 } from './create-stock';
 import {
@@ -43,8 +49,23 @@ export interface ProductionContext {
   readonly ports: InventoryPorts;
 }
 
+interface ConsumedDraft {
+  readonly kind: 'consumed';
+  readonly index: number;
+  readonly quantity: { readonly value: string; readonly unit: string };
+  readonly base: PreparedMove['base'];
+  readonly fromStockKeyId: string;
+  readonly sinkDimensions: StockKeyDimensions;
+  readonly quantityField: string;
+}
+
 interface PreparedConsumed extends PreparedMove {
   readonly kind: 'consumed';
+}
+
+interface ProducedDraft extends InboundLineDraft {
+  readonly kind: 'produced';
+  readonly index: number;
 }
 
 interface PreparedProduced extends PreparedInboundLine {
@@ -70,6 +91,7 @@ async function prepareConsumedLine(
     consumptionLocationId: string;
     type: MovementType;
   },
+): Promise<ConsumedDraft> {
   const { line, index, consumptionLocationId, type } = placed;
   const field = `consumed.${index}`;
   const { key, item, place } = await loadStockKeyWithPlace(session.tx, {
@@ -102,6 +124,7 @@ async function prepareConsumedLine(
     quantity: line.quantity,
     base,
     fromStockKeyId: key.id,
+    sinkDimensions: dimensionsWithLocation(key, consumptionLocationId),
     quantityField: `${field}.quantity`,
   };
 }
@@ -119,6 +142,7 @@ async function prepareProducedLine(
     outputLocationId: string;
     type: MovementType;
   },
+): Promise<ProducedDraft> {
   const { line, commandIndex, ledgerIndex, outputLocationId, type } = placed;
   const field = `produced.${commandIndex}`;
   const item = await loadActiveItemCopy(session.tx, line.itemId, field);
@@ -160,6 +184,8 @@ async function prepareProductionLines(
   session: ProductionSession,
   context: ProductionContext,
   places: { consumptionLocationId: string; outputLocationId: string; type: MovementType },
+): Promise<{ consumed: ConsumedDraft[]; produced: ProducedDraft[] }> {
+  const consumed: ConsumedDraft[] = [];
   for (const [index, line] of session.input.consumed.entries()) {
     consumed.push(
       await prepareConsumedLine(session, context, {
@@ -170,6 +196,7 @@ async function prepareProductionLines(
       }),
     );
   }
+  const produced: ProducedDraft[] = [];
   for (const [commandIndex, line] of session.input.produced.entries()) {
     produced.push(
       await prepareProducedLine(session, context, {
@@ -182,6 +209,33 @@ async function prepareProductionLines(
     );
   }
   return { consumed, produced };
+}
+
+async function finishProductionLines(
+  session: ProductionSession,
+  drafts: { consumed: readonly ConsumedDraft[]; produced: readonly ProducedDraft[] },
+): Promise<{ consumed: PreparedConsumed[]; produced: PreparedProduced[] }> {
+  const wanted = [
+    ...drafts.consumed.map((draft) => draft.sinkDimensions),
+    ...drafts.produced.flatMap((draft) => [draft.fromDimensions, draft.toDimensions]),
+  ];
+  const idsByIdentity = await internStockKeysInOrder(session.tx, session.stamp, wanted);
+  return {
+    consumed: drafts.consumed.map((draft) => ({
+      kind: 'consumed' as const,
+      index: draft.index,
+      quantity: draft.quantity,
+      base: draft.base,
+      fromStockKeyId: draft.fromStockKeyId,
+      toStockKeyId: requireInternedKeyId(idsByIdentity, draft.sinkDimensions),
+      quantityField: draft.quantityField,
+    })),
+    produced: drafts.produced.map((draft) => ({
+      ...draft,
+      fromStockKeyId: requireInternedKeyId(idsByIdentity, draft.fromDimensions),
+      toStockKeyId: requireInternedKeyId(idsByIdentity, draft.toDimensions),
+    })),
+  };
 }
 
 /**
@@ -328,10 +382,12 @@ export async function postProduction(
       field: `produced.${index}`,
     })),
   );
+  const drafts = await prepareProductionLines(session, context, {
     consumptionLocationId,
     outputLocationId,
     type,
   });
+  const prepared = await finishProductionLines(session, drafts);
   await applyProductionBalances(session, context.branchId, prepared);
   return storeProductionLedger(session, {
     branchId: context.branchId,

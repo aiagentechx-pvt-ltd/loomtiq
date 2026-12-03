@@ -21,3 +21,24 @@ export interface StockKeyDimensions {
   ownerKind: OwnerKind;
   ownerPartyId: string | null;
 }
+
+/**
+ * Stable identity text for a stock key. Equal text means the same key.
+ * Compare with `<` / `>` (code unit), never `localeCompare`.
+ */
+export function stockKeyIdentityText(dimensions: StockKeyDimensions): string {
+  return JSON.stringify([
+    dimensions.branchId,
+    dimensions.itemId,
+    dimensions.variantId,
+    dimensions.locationId,
+    dimensions.lotId,
+    dimensions.serialId,
+    dimensions.handlingUnitId,
+    dimensions.segmentId,
+    dimensions.status,
+    dimensions.statusReason,
+    dimensions.ownerKind,
+    dimensions.ownerPartyId,
+  ]);
+}

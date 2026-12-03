@@ -9,10 +9,25 @@ import { findItemCopy, type ItemCopyRecord } from '../infra/item-copy-repository
 import { insertMovement, insertMovementLines } from '../infra/ledger-repository';
 import { decreaseBalanceUnreserved, increaseBalance } from '../infra/posting.sql-escape';
 import { findLocation, type LocationRecord } from '../infra/location-repository';
+import {
+  findStockKey,
+  internStockKeysInOrder,
+  requireInternedKeyId,
+  type StockKeyRecord,
+} from '../infra/stock-key-repository';
 import { baseQuantityOf, refuse, refuseWith } from './line-support';
 import type { InventoryPorts } from './ports';
 
 const KEY_NOT_FOUND = 'The stock key was not found in this branch.';
+
+/** Move line after checks, before the destination key is interned. */
+export interface MoveLineDraft {
+  readonly index: number;
+  readonly quantity: { readonly value: string; readonly unit: string };
+  readonly base: BaseQuantity;
+  readonly fromStockKeyId: string;
+  readonly toDimensions: StockKeyDimensions;
+}
 
 /** One line ready to take stock from a key and add it to another. */
 export interface PreparedMove {
@@ -61,6 +76,23 @@ export async function baseQuantityForMove(
   return baseQuantityOf(tx, ports, entered);
 }
 
+/** Interns every draft's destination once in identity order, then fills the ids. */
+export async function finishMoveLines(
+  session: { tx: AppDatabase; stamp: WriteStamp },
+  drafts: readonly MoveLineDraft[],
+): Promise<PreparedMove[]> {
+  const idsByIdentity = await internStockKeysInOrder(
+    session.tx,
+    session.stamp,
+    drafts.map((draft) => draft.toDimensions),
+  );
+  return drafts.map((draft) => ({
+    index: draft.index,
+    quantity: draft.quantity,
+    base: draft.base,
+    fromStockKeyId: draft.fromStockKeyId,
+    toStockKeyId: requireInternedKeyId(idsByIdentity, draft.toDimensions),
+  }));
 }
 
 /** Names the key and what is free to take, so the caller can see why the stock was refused. */

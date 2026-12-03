@@ -8,12 +8,14 @@ import { findInspectionRequired } from '../infra/tracking-policy-repository';
 import {
   asStockStatus,
   assertInboundVariantsBelong,
+  finishInboundLines,
   increaseInboundBalances,
   loadActiveItemCopy,
   loadBranchTargetLocation,
   prepareInboundLineBody,
   refuseMovementLineProblem,
   storeInboundLedger,
+  type InboundLineDraft,
   type PostedInbound,
 } from './create-stock';
 import { refuseWith } from './line-support';
@@ -40,8 +42,10 @@ async function prepareLine(
   session: CommandSession<ReceiveCommand>,
   context: ReceiptContext,
   placed: { line: ReceiveLine; index: number; supplierLocationId: string },
+): Promise<InboundLineDraft> {
   const { line, index, supplierLocationId } = placed;
   const field = `lines.${index}`;
+  const { tx, input } = session;
   if (line.lot !== undefined || line.handlingUnit !== undefined) {
     refuseWith(inventoryCommandErrors.notSupportedYet, `${field}.lot`, 'lot or handling unit');
   }
@@ -99,8 +103,11 @@ export async function postReceipt(
       field: `lines.${index}`,
     })),
   );
+  const drafts: InboundLineDraft[] = [];
   for (const [index, line] of session.input.lines.entries()) {
+    drafts.push(await prepareLine(session, context, { line, index, supplierLocationId }));
   }
+  const prepared = await finishInboundLines(session, drafts);
   const posted = await storeInboundLedger(session, {
     branchId: context.branchId,
     movementType: RECEIPT_KEY,

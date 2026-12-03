@@ -18,6 +18,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | stock key | One stored combination of item, variant, location, status, status reason, owner and optional lot, serial, handling unit and segment |
 | status reason | Optional machine token on a stock key (lowercase letters, digits, `_`); different reasons are different keys |
 | owner | Who the stock belongs to: `own`, or consigned/supplied with an `owner_party_id` |
+| interning | A posting creates its stock keys with one `internStockKeysInOrder` call (dedupe, sort by identity text, then `internStockKey`); equal identity text is the same key |
 | balance | Stored on-hand and reserved quantity at a stock key, in the item's base unit; a stored sum of the ledger |
 | stripe | Integer slice of a busy key's balance (default 0); `readBalances` sums stripes |
 | base unit | The item copy's `base_unit_id`; balances store no unit column |
@@ -87,6 +88,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | A balance differs from the ledger | A write bypassed the posting, or stripes were only partly updated |
 | a simulation seed fails | Rerun the failing seed and path from the error (fast-check prints both), then reduce the step list until the first bad step; never weaken an invariant |
 | a concurrent simulation step deadlocks | Balances were not changed in stock key order; report the seed and path (rule 10), never loosen the check |
+| concurrent postings deadlock with `40P01` on `stock_key` | Keys were created one line at a time in different orders; a posting must create every key with one `internStockKeysInOrder` call after checks. Balances stay sorted by key id |
 
 The `stateKey` stock filter classifies candidate keys in TypeScript after one query, then loads the page. That is fine for the demo; a stored state per line is a later task.
 

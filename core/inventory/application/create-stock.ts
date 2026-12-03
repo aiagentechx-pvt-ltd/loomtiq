@@ -25,6 +25,10 @@ import {
 import { insertMovement, insertMovementLines } from '../infra/ledger-repository';
 import { findLocation } from '../infra/location-repository';
 import { increaseBalance } from '../infra/posting.sql-escape';
+import {
+  internStockKeysInOrder,
+  requireInternedKeyId,
+} from '../infra/stock-key-repository';
 import { baseQuantityOf, refuse, refuseWith } from './line-support';
 import type { InventoryPorts } from './ports';
 
@@ -38,12 +42,21 @@ export function asStockStatus(status: string): StockStatus {
   return z.enum(stockStatuses).parse(status);
 }
 
+/** Inbound line after checks, before stock keys are interned. */
+export interface InboundLineDraft {
   readonly quantity: { readonly value: string; readonly unit: string };
   readonly base: BaseQuantity;
+  readonly fromDimensions: StockKeyDimensions;
+  readonly toDimensions: StockKeyDimensions;
   readonly itemId: string;
   readonly variantId: string | null;
   readonly status: StockStatus;
   readonly statusReason: string | null;
+}
+
+export interface PreparedInboundLine extends InboundLineDraft {
+  readonly fromStockKeyId: string;
+  readonly toStockKeyId: string;
 }
 
 export interface PostedInbound {
@@ -140,6 +153,7 @@ export async function assertInboundVariantsBelong(
   }
 }
 
+/** Converts quantity and returns dimensions for both keys (no insert yet). */
 export async function prepareInboundLineBody(options: {
   tx: AppDatabase;
   ports: InventoryPorts;
@@ -152,6 +166,7 @@ export async function prepareInboundLineBody(options: {
   statusReason: string | null;
   fromLocationId: string;
   toLocationId: string;
+}): Promise<InboundLineDraft> {
   const base = await baseQuantityOf(options.tx, options.ports, {
     quantity: options.quantity,
     item: options.item,
@@ -167,11 +182,30 @@ export async function prepareInboundLineBody(options: {
   return {
     quantity: options.quantity,
     base,
+    fromDimensions: { ...dimensions, locationId: options.fromLocationId },
+    toDimensions: { ...dimensions, locationId: options.toLocationId },
     itemId: options.item.id,
     variantId: options.variantId,
     status: options.status,
     statusReason: options.statusReason,
   };
+}
+
+/** Interns every draft's keys once in identity order, then fills the ids. */
+export async function finishInboundLines(
+  session: { tx: AppDatabase; stamp: WriteStamp },
+  drafts: readonly InboundLineDraft[],
+): Promise<PreparedInboundLine[]> {
+  const idsByIdentity = await internStockKeysInOrder(
+    session.tx,
+    session.stamp,
+    drafts.flatMap((draft) => [draft.fromDimensions, draft.toDimensions]),
+  );
+  return drafts.map((draft) => ({
+    ...draft,
+    fromStockKeyId: requireInternedKeyId(idsByIdentity, draft.fromDimensions),
+    toStockKeyId: requireInternedKeyId(idsByIdentity, draft.toDimensions),
+  }));
 }
 
 /** Raises on-hand at each to-key, sorted by key id so two posts cannot deadlock. */

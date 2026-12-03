@@ -1,6 +1,7 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
+import { stockKeyIdentityText, type StockKeyDimensions } from '../domain/stock-key';
 import { stockKey } from './schema';
 
 export interface StockKeyRecord {
@@ -67,6 +68,56 @@ export async function internStockKey(
     throw new Error('The stock key was not visible after the insert race.');
   }
   return { id: again.id, created: false };
+}
+
+function compareIdentityText(left: string, right: string): number {
+  if (left < right) {
+    return -1;
+  }
+  if (left > right) {
+    return 1;
+  }
+  return 0;
+}
+
+/**
+ * Creates every needed stock key once, in identity-text order, so two postings
+ * that name the same new keys cannot deadlock on insert.
+ */
+export async function internStockKeysInOrder(
+  tx: AppDatabase,
+  stamp: WriteStamp,
+  wanted: readonly StockKeyDimensions[],
+): Promise<Map<string, string>> {
+  const unique = new Map<string, StockKeyDimensions>();
+  for (const dimensions of wanted) {
+    const identity = stockKeyIdentityText(dimensions);
+    if (!unique.has(identity)) {
+      unique.set(identity, dimensions);
+    }
+  }
+  const ordered = [...unique.entries()].sort(([left], [right]) =>
+    compareIdentityText(left, right),
+  );
+  const idsByIdentity = new Map<string, string>();
+  for (const [identity, dimensions] of ordered) {
+    const { id } = await internStockKey(tx, stamp, dimensions);
+    idsByIdentity.set(identity, id);
+  }
+  return idsByIdentity;
+}
+
+/** The id for dimensions that were passed to `internStockKeysInOrder`. */
+export function requireInternedKeyId(
+  idsByIdentity: Map<string, string>,
+  dimensions: StockKeyDimensions,
+): string {
+  const identity = stockKeyIdentityText(dimensions);
+  const id = idsByIdentity.get(identity);
+  if (id === undefined) {
+    throw new Error(`Stock key was not interned for identity ${identity}.`);
+  }
+  return id;
 }
 
 async function findByDimensions(

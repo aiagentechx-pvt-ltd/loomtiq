@@ -4,6 +4,7 @@ Work only in this module. Domain code does not import Nest, Drizzle, or another 
 
 `item_copy` and `item_variant_copy` are written only by `applyItemChange` (and the later backfill), never by hand. The master item tables live in `core/master-data`; do not import `@loomtiq/master-data` here.
 
+Only the posting path creates stock keys. A posting creates its stock keys with one `internStockKeysInOrder` call, after every line is checked; never one line at a time. Lot, serial, handling-unit, segment and party ids on a key are checked ids until their tables and foreign keys arrive. An inbound variant must belong to the line's item (`assertInboundVariantsBelong`); otherwise the write would hit `stock_key_variant_fk`.
 
 Only the posting writes balances; do not add a balance write helper outside the reviewed posting path.
 

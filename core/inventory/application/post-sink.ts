@@ -8,8 +8,13 @@ import {
   coreMovementTypes,
   type MovementType,
 } from '../domain/movement-type';
+import type { StockKeyDimensions } from '../domain/stock-key';
 import { ensureVirtualLocation } from '../infra/location-repository';
 import { decreaseBalanceUnreserved, increaseBalance } from '../infra/posting.sql-escape';
+import {
+  internStockKeysInOrder,
+  requireInternedKeyId,
+} from '../infra/stock-key-repository';
 import { refuse, refuseWith } from './line-support';
 import type { PreparedMove } from './move-stock';
 import {
@@ -48,6 +53,15 @@ const sinkOfType: Record<string, VirtualLocationType> = {
   adjustment: 'adjustment',
 };
 
+interface SinkLineDraft {
+  readonly index: number;
+  readonly quantity: { readonly value: string; readonly unit: string };
+  readonly base: PreparedMove['base'];
+  readonly physicalKeyId: string;
+  readonly sinkDimensions: StockKeyDimensions;
+  readonly outbound: boolean;
+}
+
 interface PreparedSinkMove extends PreparedMove {
   /** Only the physical key changes balance; the virtual side holds none. */
   readonly balance: 'decrease_from' | 'increase_to';
@@ -85,9 +99,11 @@ async function prepareSinkLine(options: {
     sinkLocationId: string;
     sinkLocationType: VirtualLocationType;
   };
+}): Promise<SinkLineDraft> {
   const { session, context, type, placed } = options;
   const { line, index, sinkLocationId, sinkLocationType } = placed;
   const field = `lines.${index}`;
+  const { tx, input } = session;
   const { key, item, place } = await loadStockKeyWithPlace(tx, {
     branchId: context.branchId,
     stockKeyId: line.stockKeyId,
@@ -123,7 +139,32 @@ async function prepareSinkLine(options: {
     index,
     quantity,
     base,
+    physicalKeyId: key.id,
+    sinkDimensions: dimensionsWithLocation(key, sinkLocationId),
+    outbound,
   };
+}
+
+async function finishSinkLines(
+  session: MoveSession,
+  drafts: readonly SinkLineDraft[],
+): Promise<PreparedSinkMove[]> {
+  const idsByIdentity = await internStockKeysInOrder(
+    session.tx,
+    session.stamp,
+    drafts.map((draft) => draft.sinkDimensions),
+  );
+  return drafts.map((draft) => {
+    const sinkStockKeyId = requireInternedKeyId(idsByIdentity, draft.sinkDimensions);
+    return {
+      index: draft.index,
+      quantity: draft.quantity,
+      base: draft.base,
+      fromStockKeyId: draft.outbound ? draft.physicalKeyId : sinkStockKeyId,
+      toStockKeyId: draft.outbound ? sinkStockKeyId : draft.physicalKeyId,
+      balance: draft.outbound ? ('decrease_from' as const) : ('increase_to' as const),
+    };
+  });
 }
 
 /** Changes only the physical key's balance; the virtual sink never holds stock. */
@@ -175,7 +216,9 @@ export async function postSinkMovement(
     branchId: context.branchId,
     type: sinkLocationType,
   });
+  const drafts: SinkLineDraft[] = [];
   for (const [index, line] of options.command.lines.entries()) {
+    drafts.push(
       await prepareSinkLine({
         session,
         context,
@@ -184,6 +227,7 @@ export async function postSinkMovement(
       }),
     );
   }
+  const prepared = await finishSinkLines(session, drafts);
   await applySinkBalances(session, context.branchId, prepared);
   const source = options.command.sourceDocument ?? null;
   const stored = await storeMoveLedger(session, {

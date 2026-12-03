@@ -13,9 +13,11 @@ import { type StockKeyRecord } from '../infra/stock-key-repository';
 import { refuse, refuseWith } from './line-support';
 import {
   baseQuantityForMove,
+  finishMoveLines,
   loadStockKeyWithPlace,
   moveBalances,
   storeMoveLedger,
+  type MoveLineDraft,
 } from './move-stock';
 import type { InventoryPorts } from './ports';
 
@@ -59,8 +61,10 @@ async function prepareChange(
   session: CommandSession<ChangeStatusCommand>,
   context: StatusChangeContext,
   placed: { line: StatusLine; index: number },
+): Promise<MoveLineDraft> {
   const { line, index } = placed;
   const field = `lines.${index}`;
+  const { tx, input } = session;
   const { key, item, place } = await loadStockKeyWithPlace(tx, {
     branchId: context.branchId,
     stockKeyId: line.stockKeyId,
@@ -96,6 +100,7 @@ async function prepareChange(
     quantity: line.quantity,
     base,
     fromStockKeyId: key.id,
+    toDimensions: dimensionsWith(key, line),
   };
 }
 
@@ -104,8 +109,11 @@ export async function postStatusChange(
   session: CommandSession<ChangeStatusCommand>,
   context: StatusChangeContext,
 ): Promise<MovementResult> {
+  const drafts: MoveLineDraft[] = [];
   for (const [index, line] of session.input.lines.entries()) {
+    drafts.push(await prepareChange(session, context, { line, index }));
   }
+  const prepared = await finishMoveLines(session, drafts);
   await moveBalances(session, context.branchId, prepared);
   const stored = await storeMoveLedger(session, {
     branchId: context.branchId,

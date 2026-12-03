@@ -10,9 +10,11 @@ import {
 } from '../domain/movement-type';
 import { findLocation } from '../infra/location-repository';
 import { refuse, refuseWith } from './line-support';
+import type { MoveLineDraft } from './move-stock';
 import {
   baseQuantityForMove,
   dimensionsWithLocation,
+  finishMoveLines,
   loadStockKeyWithPlace,
   moveBalances,
   storeMoveLedger,
@@ -85,9 +87,11 @@ async function preparePlacement(options: {
   context: PlacementContext;
   type: MovementType;
   placed: { line: PlacementCommand['lines'][number]; index: number };
+}): Promise<MoveLineDraft> {
   const { session, context, type, placed } = options;
   const { line, index } = placed;
   const field = `lines.${index}`;
+  const { tx, input } = session;
   const { key, item, place: fromPlace } = await loadStockKeyWithPlace(tx, {
     branchId: context.branchId,
     stockKeyId: line.stockKeyId,
@@ -130,6 +134,7 @@ async function preparePlacement(options: {
     quantity: line.quantity,
     base,
     fromStockKeyId: key.id,
+    toDimensions: dimensionsWithLocation(key, toPlace.id),
   };
 }
 
@@ -140,8 +145,11 @@ export async function postPlacement(
   movementTypeKey: string,
 ): Promise<PlaceResult> {
   const type = movementTypeOf(movementTypeKey);
+  const drafts: MoveLineDraft[] = [];
   for (const [index, line] of session.input.lines.entries()) {
+    drafts.push(await preparePlacement({ session, context, type, placed: { line, index } }));
   }
+  const prepared = await finishMoveLines(session, drafts);
   await moveBalances(session, context.branchId, prepared);
   const source = session.input.sourceDocument ?? null;
   const stored = await storeMoveLedger(session, {

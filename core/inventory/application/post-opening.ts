@@ -6,12 +6,14 @@ import { ensureVirtualLocation } from '../infra/location-repository';
 import {
   asStockStatus,
   assertInboundVariantsBelong,
+  finishInboundLines,
   increaseInboundBalances,
   loadActiveItemCopy,
   loadBranchTargetLocation,
   prepareInboundLineBody,
   refuseMovementLineProblem,
   storeInboundLedger,
+  type InboundLineDraft,
   type PostedInbound,
 } from './create-stock';
 import { refuseWith } from './line-support';
@@ -38,8 +40,10 @@ async function prepareLine(
   session: CommandSession<OpeningBalanceCommand>,
   context: OpeningContext,
   placed: { line: OpeningLine; index: number; openingLocationId: string },
+): Promise<InboundLineDraft> {
   const { line, index, openingLocationId } = placed;
   const field = `lines.${index}`;
+  const { tx } = session;
   if (line.unitCost !== undefined) {
     refuseWith(inventoryCommandErrors.notSupportedYet, `${field}.unitCost`, 'unitCost');
   }
@@ -94,8 +98,11 @@ export async function postOpening(
     field: `lines.${index}`,
   }));
   await assertInboundVariantsBelong(session.tx, openingVariantLines);
+  const drafts: InboundLineDraft[] = [];
   for (const [index, line] of session.input.lines.entries()) {
+    drafts.push(await prepareLine(session, context, { line, index, openingLocationId }));
   }
+  const prepared = await finishInboundLines(session, drafts);
   const posted = await storeInboundLedger(session, {
     branchId: context.branchId,
     movementType: OPENING_BALANCE_KEY,
