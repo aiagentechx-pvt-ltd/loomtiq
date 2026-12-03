@@ -3,6 +3,7 @@ import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
   asUser,
   defineTenantIsolation,
+  expectPostgres,
   type SeededTenant,
   type TenantIsolationSubject,
 } from '@loomtiq/testing';
@@ -220,10 +221,15 @@ describe('inspection request', () => {
       asUser(database, clerk(), (tx) =>
         insertDisposition(tx, { tenant, branchId: onBranch }, { id: uuidv7(), requestId }),
       );
+    await expectPostgres('23514', () => put({ id: uuidv7(), number: 'X-1', state: 'done' }));
+    await expectPostgres('23514', () => put({ id: uuidv7(), number: 'X-2', kind: 'rush' }));
+    await expectPostgres('23514', () => put({ id: uuidv7(), number: 'X-3', lotValue: '0' }));
     const requestId = uuidv7();
     await put({ id: requestId, number: 'X-4' });
     await decide(branchId, requestId);
+    await expectPostgres('23505', () => decide(branchId, requestId));
     const undecidedId = uuidv7();
     await put({ id: undecidedId, number: 'X-5' });
+    await expectPostgres('23503', () => decide(branchOf(tenant, 1).id, undecidedId));
   });
 });
