@@ -20,6 +20,7 @@ import {
   unitCodeOf,
   useFixtureDatabase,
 } from './inventory-fixtures';
+import { availableOwnKey, writeStamp } from './stock-seed';
 
 const database = useTestDatabase();
 useFixtureDatabase(database);
@@ -80,15 +81,27 @@ async function transfer(body: unknown) {
   return runCommand(transferCommand({ branchId: branchId(), ports }), body);
 }
 
+/** Returns a settled command's result, or throws that rejection's own reason. */
+function postedOf<
+  TCommand extends
+    | Awaited<ReturnType<typeof receive>>
+    | Awaited<ReturnType<typeof transfer>>
+    | Awaited<ReturnType<typeof openBalance>>,
+>(outcome: PromiseSettledResult<TCommand> | undefined): TCommand['data'] {
+  if (outcome === undefined) {
+    throw new Error('Expected a settled command outcome.');
   }
   if (outcome.status === 'rejected') {
+    throw outcome.reason;
   }
   return outcome.value.data;
 }
 
+function toKeyByItem(result: ReceiveResult) {
   return new Map(result.lines.map((line) => [line.itemId, line.toStockKeyId]));
 }
 
+function destinationByFrom(result: PlaceResult) {
   return new Map(result.lines.map((line) => [line.fromStockKeyId, line.toStockKeyId]));
 }
 
@@ -118,6 +131,10 @@ describe('key creation order', () => {
           receiptBody([receiptLine(secondItemId, bin), receiptLine(firstItemId, bin)]),
         ),
       ]);
+      const first = postedOf(settled[0]);
+      const second = postedOf(settled[1]);
+      expect(first.lines.map((line) => line.itemId)).toEqual([firstItemId, secondItemId]);
+      expect(second.lines.map((line) => line.itemId)).toEqual([secondItemId, firstItemId]);
       const firstKeys = toKeyByItem(first);
       const secondKeys = toKeyByItem(second);
       expect(firstKeys.get(firstItemId)).toBe(secondKeys.get(firstItemId));
@@ -166,6 +183,16 @@ describe('key creation order', () => {
           ]),
         ),
       ]);
+      const first = postedOf(settled[0]);
+      const second = postedOf(settled[1]);
+      expect(first.lines.map((line) => line.fromStockKeyId)).toEqual([
+        firstAtFirst,
+        secondAtFirst,
+      ]);
+      expect(second.lines.map((line) => line.fromStockKeyId)).toEqual([
+        secondAtSecond,
+        firstAtSecond,
+      ]);
       const firstDest = destinationByFrom(first);
       const secondDest = destinationByFrom(second);
       expect(firstDest.get(firstAtFirst)).toBe(secondDest.get(firstAtSecond));
@@ -186,6 +213,8 @@ describe('key creation order', () => {
           openingBody([openingLine(secondItemId, bin), openingLine(firstItemId, bin)]),
         ),
       ]);
+      const received = postedOf(receiptOutcome);
+      const opened = postedOf(openingOutcome);
       const receiptKeys = toKeyByItem(received);
       const openingKeys = toKeyByItem(opened);
       expect(receiptKeys.get(firstItemId)).toBe(openingKeys.get(firstItemId));
@@ -196,6 +225,11 @@ describe('key creation order', () => {
   it('INV-T36 TC5 internStockKeysInOrder dedupes and reuses existing keys', async () => {
     const itemId = await seedItem({ unit: 'NAR' });
     const bin = await seedLocation('receiving');
+    const dimensions = availableOwnKey({
+      branchId: branchId(),
+      itemId,
+      locationId: bin,
+    });
     const stamp = writeStamp(clerk());
     const first = await asUser(database, clerk(), (tx) =>
       internStockKeysInOrder(tx, stamp, [dimensions, dimensions]),
