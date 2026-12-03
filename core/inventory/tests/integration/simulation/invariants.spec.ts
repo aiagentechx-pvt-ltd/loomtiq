@@ -45,6 +45,11 @@ describe('simulation invariant breaches', () => {
         baseQuantity: '2',
       }),
     ];
+    expect(() => assertI1(keys, lines)).toThrow(
+      expect.objectContaining({
+        message: expect.stringMatching(new RegExp(`${itemA}[\\s\\S]*${itemB}`)),
+      }),
+    );
   });
 
   it('INV-T33 TC6 I2 names the key when balance drifts or a virtual key has a row', () => {

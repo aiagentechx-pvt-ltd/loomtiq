@@ -509,6 +509,11 @@ const stepRunners: Record<StepKind, StepRunner> = {
   badReverse: runBadReverse,
 };
 
+  { weight: 4, arbitrary: fc.constant<StepKind>('receive') },
+  { weight: 2, arbitrary: fc.constant<StepKind>('putAway') },
+  { weight: 1, arbitrary: fc.constant<StepKind>('adjustDown') },
+);
+
 
 export async function runSimStep(
   database: TestDatabase,
