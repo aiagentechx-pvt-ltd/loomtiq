@@ -3,6 +3,7 @@ import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
   asUser,
   defineTenantIsolation,
+  expectPostgres,
   useTestDatabase,
   type SeededTenant,
   type SeededUser,
