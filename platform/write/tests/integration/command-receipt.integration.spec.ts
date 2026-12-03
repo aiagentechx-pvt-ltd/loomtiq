@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { AuthError, AuthErrorCode } from '@loomtiq/auth';
 import { uuidv7 } from '@loomtiq/db';
+import { expectCheckViolation, postgresCode } from '@loomtiq/testing';
 import { findReceipt } from '../../infra/receipt-repository';
 import { commandReceipt } from '../../infra/schema';
 import { executeCommand, WriteErrorCode } from '../../src';
@@ -246,7 +247,9 @@ describe('INV-T03 command receipt', () => {
           .set({ payloadHash: 'b'.repeat(64) })
           .where(eq(commandReceipt.commandId, commandId)),
       ),
+    ).rejects.toSatisfy((error: unknown) => postgresCode(error) === '42501');
     await expect(
       asTenant(user, (tx) => tx.delete(commandReceipt).where(eq(commandReceipt.commandId, commandId))),
+    ).rejects.toSatisfy((error: unknown) => postgresCode(error) === '42501');
   });
 });
