@@ -22,6 +22,10 @@ const RUNS_PER_SEED = 4;
 const database = useTestDatabase();
 useFixtureDatabase(database);
 
+/**
+ * Fixed prefix so every seed hits an opposing concurrent pair and a foreign attempt.
+ * Two openings of one item in two storage places make a counterpart certain.
+ */
 function replayCoveragePrefix(): SimStep[] {
   return [
     {
@@ -34,12 +38,18 @@ function replayCoveragePrefix(): SimStep[] {
       fraction: 0,
     },
     {
+      kind: 'opening',
+      itemIndex: 0,
+      placeIndex: 1,
       keyIndex: 0,
       movementIndex: 0,
+      whole: 12,
+      fraction: 0,
     },
     {
       kind: 'concurrentPair',
       itemIndex: 0,
+      placeIndex: 0,
       keyIndex: 0,
       movementIndex: 0,
       whole: 3,
@@ -70,6 +80,10 @@ function assertTenantASeesNoneOfB(
   if (leakedMovement !== undefined) {
     throw new Error(`I7 tenant A saw foreign movement ${leakedMovement}`);
   }
+  const leakedLineMovement = idsOverlap(visible.movementLineMovementIds, seed.movementIds);
+  if (leakedLineMovement !== undefined) {
+    throw new Error(`I7 tenant A saw foreign movement ${leakedLineMovement} on a movement line`);
+  }
   const leakedKey = idsOverlap(visible.stockKeys, seed.stockKeyIds);
   if (leakedKey !== undefined) {
     throw new Error(`I7 tenant A saw foreign stock key ${leakedKey}`);
@@ -88,9 +102,11 @@ describe('inventory simulation I6 I7 concurrent', () => {
 
   for (const seed of REPLAY_SEEDS) {
     it(
+      `INV-T34 TC1–TC5b seed ${seed} replays, hides tenant B and keeps opposing pairs safe`,
       async () => {
         let foreignRefused = false;
         let concurrentPosted = false;
+        let opposingPairPosted = false;
 
         await fc.assert(
           fc.asyncProperty(
@@ -119,6 +135,9 @@ describe('inventory simulation I6 I7 concurrent', () => {
               if (world.concurrentPosted) {
                 concurrentPosted = true;
               }
+              if (world.opposingPairPosted) {
+                opposingPairPosted = true;
+              }
               return true;
             },
           ),
@@ -133,6 +152,9 @@ describe('inventory simulation I6 I7 concurrent', () => {
 
         expect(foreignRefused, `seed ${seed} never refused a foreign id`).toBe(true);
         expect(concurrentPosted, `seed ${seed} never posted a concurrent pair`).toBe(true);
+        expect(opposingPairPosted, `seed ${seed} never posted an opposing concurrent pair`).toBe(
+          true,
+        );
       },
       120_000,
     );

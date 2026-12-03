@@ -263,3 +263,40 @@ export function assertBalanceMapUnchanged(
     }
   }
 }
+
+const LOCK_FAILURE_SQL_STATES = new Set(['40P01', '55P03']);
+/** Named depth for walking `cause` (R8). */
+const LOCK_FAILURE_CAUSE_DEPTH = 8;
+
+function lockFailureSqlState(error: unknown): string | null {
+  let probe: unknown = error;
+  for (let depth = 0; depth < LOCK_FAILURE_CAUSE_DEPTH; depth += 1) {
+    if (!probe || typeof probe !== 'object') {
+      return null;
+    }
+    if (
+      'code' in probe &&
+      typeof probe.code === 'string' &&
+      LOCK_FAILURE_SQL_STATES.has(probe.code)
+    ) {
+      return probe.code;
+    }
+    probe = 'cause' in probe ? probe.cause : undefined;
+  }
+  return null;
+}
+
+/** INV-T34 TC5c: report both command ids and the SQLSTATE, or return. */
+export function throwIfDeadlockOrLockTimeout(
+  error: unknown,
+  commandIds: readonly [string, string],
+): void {
+  const sqlState = lockFailureSqlState(error);
+  if (sqlState === null) {
+    return;
+  }
+  throw new Error(
+    `Concurrent transfer pair deadlocked (SQLSTATE ${sqlState}) for commandIds ${commandIds[0]} and ${commandIds[1]}`,
+    { cause: error },
+  );
+}

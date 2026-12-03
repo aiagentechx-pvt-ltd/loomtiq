@@ -1,9 +1,11 @@
+import { InventoryRefusal } from '../../../application/line-support';
 import {
   assertI1,
   assertI2,
   assertI3,
   assertI5,
   InvariantBreach,
+  throwIfDeadlockOrLockTimeout,
   type KeyRow,
   type LineRow,
   type MovementRow,
@@ -110,5 +112,34 @@ describe('simulation invariant breaches', () => {
       }),
     ];
     expect(() => assertI5(movements, lines)).toThrow(/I5:.*reversal .*c2.*key/);
+  });
+});
+
+describe('INV-T34 TC5c concurrent lock-failure report', () => {
+  const firstCommandId = '01990000-0000-7000-8000-0000000000d1';
+  const secondCommandId = '01990000-0000-7000-8000-0000000000d2';
+  const commandIds = [firstCommandId, secondCommandId] as const;
+
+  function twoDeep(code: string): unknown {
+    return { cause: { cause: { code } } };
+  }
+
+  it('reports 40P01 and 55P03 two causes deep with both command ids and the state', () => {
+    for (const state of ['40P01', '55P03'] as const) {
+      expect(() => throwIfDeadlockOrLockTimeout(twoDeep(state), commandIds)).toThrow(
+        new RegExp(`SQLSTATE ${state}[\\s\\S]*${firstCommandId}[\\s\\S]*${secondCommandId}`),
+      );
+    }
+  });
+
+  it('does not report a 23505 or an InventoryRefusal', () => {
+    expect(() => throwIfDeadlockOrLockTimeout(twoDeep('23505'), commandIds)).not.toThrow();
+    const refusal = new InventoryRefusal(
+      'insufficient_stock',
+      'lines.0.quantity',
+      'insufficient stock',
+      '1',
+    );
+    expect(() => throwIfDeadlockOrLockTimeout(refusal, commandIds)).not.toThrow();
   });
 });

@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { eq } from 'drizzle-orm';
+import { expect } from 'vitest';
 import { uuidv7 } from '@loomtiq/db';
 import { parseDecimal, plainString } from '@loomtiq/decimal';
 import { asUser, type SeededUser, type TestDatabase } from '@loomtiq/testing';
@@ -41,6 +42,7 @@ import {
   seedLocation,
   unitCodeOf,
 } from '../inventory-fixtures';
+import { checkAllInvariants, throwIfDeadlockOrLockTimeout } from './invariants';
 
 /** INV-T33 decision 4 / INV-T34 R8: whole at or above this draws an over-balance quantity. */
 const OVERDRAW_WHOLE_THRESHOLD = 16;
@@ -122,6 +124,8 @@ export interface SimWorld {
   foreignMovementIds: string[];
   foreignRefused: boolean;
   concurrentPosted: boolean;
+  /** True when an opposing concurrent pair both posted (INV-T34 TC5b). */
+  opposingPairPosted: boolean;
 }
 
 export interface SimStep {
@@ -168,15 +172,18 @@ export async function seedSimulationWorld(): Promise<SimWorld> {
     foreignMovementIds: [],
     foreignRefused: false,
     concurrentPosted: false,
+    opposingPairPosted: false,
   };
 }
 
 interface LiveKey {
   readonly id: string;
   readonly itemId: string;
+  readonly variantId: string | null;
   readonly locationId: string;
   readonly locationType: string;
   readonly status: string;
+  readonly statusReason: string | null;
   readonly onHand: string;
 }
 
@@ -270,9 +277,11 @@ async function liveKeys(database: TestDatabase): Promise<LiveKey[]> {
       .select({
         id: stockKey.id,
         itemId: stockKey.itemId,
+        variantId: stockKey.variantId,
         locationId: stockKey.locationId,
         locationType: location.locationType,
         status: stockKey.status,
+        statusReason: stockKey.statusReason,
         onHand: balance.qtyBase,
       })
       .from(stockKey)
@@ -280,6 +289,19 @@ async function liveKeys(database: TestDatabase): Promise<LiveKey[]> {
       .innerJoin(balance, eq(balance.stockKeyId, stockKey.id)),
   );
   return rows.filter((row) => parseDecimal(row.onHand).greaterThan(0));
+}
+
+/** Same item, variant, status and status reason in a different place (opposing pair). */
+function counterpartOf(key: LiveKey, keys: readonly LiveKey[]): LiveKey | undefined {
+  return keys.find(
+    (row) =>
+      row.id !== key.id &&
+      row.itemId === key.itemId &&
+      row.variantId === key.variantId &&
+      row.status === key.status &&
+      row.statusReason === key.statusReason &&
+      row.locationId !== key.locationId,
+  );
 }
 
 async function snapshot(database: TestDatabase): Promise<BalanceSnapshot> {
@@ -328,29 +350,55 @@ function assertUnchanged(
   }
 }
 
+/** Runs an async action and returns what it threw, or undefined (R7). */
+async function thrownBy(action: () => Promise<void>): Promise<unknown> {
+  try {
+    await action();
+    return undefined;
+  } catch (error) {
+    return error;
   }
 }
 
 /** I6: same body replays; a changed businessDate is idempotency_conflict; neither writes. */
+async function verifyIdempotentReplay<I, R, B extends ReplayableBody>(args: {
   readonly database: TestDatabase;
+  readonly command: CommandDefinition<I, R>;
+  readonly body: B;
   readonly firstResult: R;
 }): Promise<void> {
   const before = await snapshot(args.database);
   const replay = await runCommand(args.command, args.body);
+  expect(replay.data, 'I6 same-body replay returned a different result').toEqual(args.firstResult);
   assertUnchanged(before, await snapshot(args.database), 'idempotent_replay');
 
   const afterSame = await snapshot(args.database);
+  const changedBody = {
     ...args.body,
     businessDate: CHANGED_BUSINESS_DATE,
   };
+  const conflictError = await thrownBy(async () => {
     await runCommand(args.command, changedBody);
+  });
+  if (conflictError === undefined) {
     throw new Error('I6 changed-body replay did not raise idempotency_conflict');
   }
+  if (
+    conflictError instanceof WriteError &&
+    conflictError.code === WriteErrorCode.idempotencyConflict
+  ) {
+    assertUnchanged(afterSame, await snapshot(args.database), 'idempotency_conflict');
+    return;
+  }
+  throw conflictError;
 }
 
 /** Shared success / allowed-refusal path for tryCommand and reverseOne (R10). */
+async function runGuardedCommand<I, R extends { movementId: string }, B extends ReplayableBody>(args: {
   readonly database: TestDatabase;
   readonly world: SimWorld;
+  readonly command: CommandDefinition<I, R>;
+  readonly body: B;
   readonly onSuccess: (result: R) => void;
 }): Promise<void> {
   const before = await snapshot(args.database);
@@ -375,15 +423,18 @@ function assertUnchanged(
   await checkAllInvariants(args.database, clerk());
 }
 
+async function tryCommand<I, R extends { movementId: string }, B extends ReplayableBody>(args: {
   readonly database: TestDatabase;
   readonly world: SimWorld;
   readonly command: CommandDefinition<I, R>;
+  readonly body: B;
   readonly reversible: boolean;
   readonly kind?: StepKind;
 }): Promise<void> {
   await runGuardedCommand({
     database: args.database,
     world: args.world,
+    command: args.command,
     body: args.body,
     onSuccess: (result) => {
       args.world.movements.push(result.movementId);
@@ -397,8 +448,10 @@ function assertUnchanged(
   });
 }
 
+async function postReversible<I, B extends ReplayableBody>(
   context: StepContext,
   command: CommandDefinition<I, { movementId: string }>,
+  body: B,
 ): Promise<void> {
   await tryCommand({
     database: context.database,
@@ -423,6 +476,7 @@ async function reverseOne(
   await runGuardedCommand({
     database: context.database,
     world: context.world,
+    command: reverseMovementCommand(context.factory),
     body,
     onSuccess: (result) => {
       context.world.movements.push(result.movementId);
@@ -440,9 +494,11 @@ async function moveKey<I>(args: {
   readonly key: LiveKey;
   readonly toLocationId: string;
   readonly quantity: Quantity;
+  readonly sourceDocument?: null;
 }): Promise<void> {
   await postReversible(args.context, args.command, {
     ...args.context.envelope,
+    ...(args.sourceDocument === null ? { sourceDocument: null } : {}),
     lines: [
       {
         stockKeyId: args.key.id,
@@ -652,6 +708,7 @@ async function runIssueProduction(context: StepContext): Promise<void> {
     key,
     toLocationId: context.world.places.production,
     quantity: drawnQuantity(context, key),
+    sourceDocument: null,
   });
 }
 
@@ -783,20 +840,52 @@ async function attemptForeignMovement(
   });
 }
 
+interface ForeignAttempt {
+  readonly run: () => Promise<void>;
+  readonly assertRefusal: (error: unknown) => void;
+}
+
+function foreignAttemptOf(context: StepContext): ForeignAttempt | undefined {
   const foreignKeyId = atIndex(context.world.foreignStockKeyIds, context.step.keyIndex);
   const foreignMovementId = atIndex(context.world.foreignMovementIds, context.step.movementIndex);
+  const preferKey = context.step.whole % 2 === 0 || foreignMovementId === undefined;
+  if (preferKey && foreignKeyId !== undefined) {
+    return {
+      run: () => attemptForeignStockKey(context, foreignKeyId),
+      assertRefusal: assertForeignKeyRefusal,
+    };
+  }
+  if (foreignMovementId !== undefined) {
+    return {
+      run: () => attemptForeignMovement(context, foreignMovementId),
+      assertRefusal: assertForeignMovementRefusal,
+    };
+  }
+  return undefined;
+}
+
+/** I7: tenant A names a tenant B key or movement; must be refused as not found. */
+async function runForeignKey(context: StepContext): Promise<void> {
+  const attempt = foreignAttemptOf(context);
+  if (attempt === undefined) {
     return;
   }
   const before = await snapshot(context.database);
+  const error = await thrownBy(attempt.run);
+  if (error === undefined) {
     throw new Error('I7 foreign id was accepted');
   }
+  attempt.assertRefusal(error);
   assertUnchanged(before, await snapshot(context.database), 'foreign_not_found');
   context.world.foreignRefused = true;
   context.world.postedKinds.add(context.step.kind);
   await checkAllInvariants(context.database, clerk());
 }
 
+async function recordConcurrentSuccess<I, R extends { movementId: string }, B extends ReplayableBody>(args: {
   readonly context: StepContext;
+  readonly command: CommandDefinition<I, R>;
+  readonly body: B;
   readonly result: R;
 }): Promise<void> {
   args.context.world.movements.push(args.result.movementId);
@@ -819,11 +908,51 @@ function refuseOrRethrowConcurrent(
   reason: unknown,
   commandIds: readonly [string, string],
 ): void {
+  throwIfDeadlockOrLockTimeout(reason, commandIds);
   if (reason instanceof InventoryRefusal && reason.refusalCode === 'insufficient_stock') {
     world.refusals.add('insufficient_stock');
     return;
   }
   throw reason;
+}
+
+/** Two transfer legs: opposing when a counterpart exists, else two moves off one key. */
+function concurrentLegs(
+  context: StepContext,
+  key: LiveKey,
+): { opposing: boolean; legs: { stockKeyId: string; toLocationId: string; quantity: Quantity }[] } | undefined {
+  const counterpart = counterpartOf(key, context.keys);
+  if (counterpart !== undefined) {
+    return {
+      opposing: true,
+      legs: [
+        {
+          stockKeyId: key.id,
+          toLocationId: counterpart.locationId,
+          quantity: halfOf(key, context.world),
+        },
+        {
+          stockKeyId: counterpart.id,
+          toLocationId: key.locationId,
+          quantity: halfOf(counterpart, context.world),
+        },
+      ],
+    };
+  }
+  const destinations = Object.values(context.world.places).filter((id) => id !== key.locationId);
+  const firstTo = atIndex(destinations, context.step.placeIndex);
+  const secondTo = atIndex(destinations, context.step.placeIndex + 1);
+  if (firstTo === undefined || secondTo === undefined) {
+    return undefined;
+  }
+  const quantity = halfOf(key, context.world);
+  return {
+    opposing: false,
+    legs: [
+      { stockKeyId: key.id, toLocationId: firstTo, quantity },
+      { stockKeyId: key.id, toLocationId: secondTo, quantity },
+    ],
+  };
 }
 
 /** Concurrent overlapping transfers; deadlock fails the run (rule 10). */
@@ -832,10 +961,21 @@ async function runConcurrentPair(context: StepContext): Promise<void> {
   if (key === undefined) {
     return;
   }
+  const plan = concurrentLegs(context, key);
+  if (plan === undefined) {
     return;
   }
+  const command = transferCommand(context.factory);
+  const bodies = plan.legs.map((leg) => ({
     commandId: uuidv7(),
     businessDate: BUSINESS_DATE,
+    lines: [
+      {
+        stockKeyId: leg.stockKeyId,
+        quantity: leg.quantity,
+        toLocationId: leg.toLocationId,
+      },
+    ],
   }));
   const firstId = bodies[0]?.commandId;
   const secondId = bodies[1]?.commandId;
@@ -844,12 +984,14 @@ async function runConcurrentPair(context: StepContext): Promise<void> {
   }
   const commandIds = [firstId, secondId] as const;
   const settled = await Promise.allSettled(bodies.map((body) => runCommand(command, body)));
+  let successes = 0;
   for (const [index, outcome] of settled.entries()) {
     const body = bodies[index];
     if (body === undefined) {
       continue;
     }
     if (outcome.status === 'fulfilled') {
+      successes += 1;
       await recordConcurrentSuccess({
         context,
         command,
@@ -859,6 +1001,9 @@ async function runConcurrentPair(context: StepContext): Promise<void> {
       continue;
     }
     refuseOrRethrowConcurrent(context.world, outcome.reason, commandIds);
+  }
+  if (plan.opposing && successes === 2) {
+    context.world.opposingPairPosted = true;
   }
   await checkAllInvariants(context.database, clerk());
 }
@@ -1075,15 +1220,21 @@ export async function tenantVisibleIds(
   user: SeededUser,
 ): Promise<{
   movements: string[];
+  /** Each visible line's movement id (INV-T34 follow-up: TC4 must check these). */
+  movementLineMovementIds: string[];
   stockKeys: string[];
   balances: string[];
 }> {
   return asUser(database, user, async (tx) => {
     const movements = await tx.select({ id: movement.id }).from(movement);
+    const movementLines = await tx
+      .select({ movementId: movementLine.movementId })
+      .from(movementLine);
     const stockKeys = await tx.select({ id: stockKey.id }).from(stockKey);
     const balances = await tx.select({ stockKeyId: balance.stockKeyId }).from(balance);
     return {
       movements: movements.map((row) => row.id),
+      movementLineMovementIds: movementLines.map((row) => row.movementId),
       stockKeys: stockKeys.map((row) => row.id),
       balances: balances.map((row) => row.stockKeyId),
     };
