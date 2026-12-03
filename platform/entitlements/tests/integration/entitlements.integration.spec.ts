@@ -3,6 +3,7 @@ import { AuditSessionError, listRecordHistory, withAuditedTransaction } from '@l
 import { createDatabase, createPool, uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
   defineTenantIsolation,
+  postgresCode,
   useTestDatabase,
   type SeededTenant,
   type TenantIsolationSubject,
@@ -554,6 +555,7 @@ describe('entitlements', () => {
       const failure = await failureOf(
         inTenant((tx) => tx.delete(allocation).where(eq(allocation.subject, 'user-1'))),
       );
+      expect(postgresCode(failure)).toBe('55000');
       expect(await openCount()).toBe(1);
     });
   });
