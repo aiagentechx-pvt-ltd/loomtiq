@@ -5,6 +5,7 @@ import {
   defineTenantIsolation,
   expectCheckViolation,
   expectHidden,
+  expectPostgres,
   useTestDatabase,
   type SeededUser,
   type TenantIsolationSubject,
