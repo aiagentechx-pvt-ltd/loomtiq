@@ -9,6 +9,7 @@ import {
   role,
   rolePermission,
   scopeAssignment,
+  userPreference,
 } from '../infra/schema';
 
 describe('access schema', () => {
@@ -21,6 +22,7 @@ describe('access schema', () => {
       browserSession,
       passwordIssue,
       branchAccessRequest,
+      userPreference,
     ]) {
       expect(getTableConfig(table).schema).toBe(postgresSchema);
     }
@@ -30,5 +32,6 @@ describe('access schema', () => {
     expect(getTableName(browserSession)).toBe('browser_session');
     expect(getTableName(passwordIssue)).toBe('password_issue');
     expect(getTableName(branchAccessRequest)).toBe('branch_access_request');
+    expect(getTableName(userPreference)).toBe('user_preference');
   });
 });

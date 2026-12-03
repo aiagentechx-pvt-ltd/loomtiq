@@ -18,6 +18,7 @@ import type { AppDatabase } from '@loomtiq/db';
 import { uuidv7 } from '@loomtiq/db';
 import { permissionKey, type PermissionCatalogue } from '@loomtiq/auth';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
+import type { UpdatePreferencesInput } from '@loomtiq/contracts';
 import type { ActiveFocus, AssignmentRow } from '../domain/selection';
 import {
   appUser,
@@ -27,6 +28,7 @@ import {
   role,
   rolePermission,
   scopeAssignment,
+  userPreference,
 } from './schema';
 
 export interface UserRecord {
@@ -1465,4 +1467,99 @@ export async function insertBranchAccessRequest(
     throw new Error('The branch access request row was not returned after insert.');
   }
   return toBranchAccessRequest(row);
+}
+
+/** The signed-in user's preference row. */
+export interface UserPreferenceRecord {
+  id: string;
+  tenantId: string;
+  userId: string;
+  preferences: Record<string, unknown>;
+  version: number;
+  updatedAt: Date;
+  updatedBy: string;
+}
+
+export async function findUserPreferences(
+  tx: AppDatabase,
+  userId: string,
+): Promise<UserPreferenceRecord | null> {
+  const rows = await tx
+    .select()
+    .from(userPreference)
+    .where(eq(userPreference.userId, userId))
+    .limit(1);
+  const row = rows[0];
+  return row ? toUserPreference(row) : null;
+}
+
+/**
+ * Ensures the user's preference row exists, locks it, merges `patch` and returns the saved row.
+ * Two concurrent PATCHes of different keys take turns on the lock, so neither loses the other.
+ */
+export async function saveUserPreferencesLocked(
+  tx: AppDatabase,
+  input: { userId: string; patch: UpdatePreferencesInput; stamp: WriteStamp },
+): Promise<UserPreferenceRecord & { changedKeys: readonly string[] }> {
+  await tx
+    .insert(userPreference)
+    .values({
+      id: uuidv7(),
+      userId: input.userId,
+      preferences: {},
+      ...stampInsert({ ...input.stamp, version: 1 }),
+    })
+    .onConflictDoNothing({ target: [userPreference.tenantId, userPreference.userId] });
+  const lockedRows = await tx
+    .select()
+    .from(userPreference)
+    .where(eq(userPreference.userId, input.userId))
+    .limit(1)
+    .for('update');
+  const locked = lockedRows[0];
+  if (!locked) {
+    throw new Error('The user preference row was not visible after insert.');
+  }
+  const changedKeys = Object.keys(input.patch);
+  const cleared = new Set(
+    Object.entries(input.patch)
+      .filter(([, value]) => value === null)
+      .map(([key]) => key),
+  );
+  const next: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(locked.preferences as Record<string, unknown>)) {
+    if (!cleared.has(key)) {
+      next[key] = value;
+    }
+  }
+  for (const [key, value] of Object.entries(input.patch)) {
+    if (value !== null && value !== undefined) {
+      next[key] = value;
+    }
+  }
+  const savedRows = await tx
+    .update(userPreference)
+    .set({
+      preferences: next,
+      ...stampUpdate({ ...input.stamp, version: locked.version + 1 }),
+    })
+    .where(eq(userPreference.id, locked.id))
+    .returning();
+  const saved = savedRows[0];
+  if (!saved) {
+    throw new Error('The user preference row was not returned after update.');
+  }
+  return { ...toUserPreference(saved), changedKeys };
+}
+
+function toUserPreference(row: typeof userPreference.$inferSelect): UserPreferenceRecord {
+  return {
+    id: row.id,
+    tenantId: row.tenantId,
+    userId: row.userId,
+    preferences: (row.preferences ?? {}) as Record<string, unknown>,
+    version: row.version,
+    updatedAt: row.updatedAt,
+    updatedBy: row.updatedBy,
+  };
 }

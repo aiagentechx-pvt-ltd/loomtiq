@@ -6,6 +6,12 @@ import {
   type TenantIsolationSubject,
 } from '@loomtiq/testing';
 import type { WriteStamp } from '@loomtiq/write';
+import {
+  insertBranchAccessRequest,
+  insertPasswordIssue,
+  insertUser,
+} from '../../infra/repository';
+import { appUser, branchAccessRequest, passwordIssue, userPreference } from '../../infra/schema';
 
 function stampOf(tenant: SeededTenant): WriteStamp {
   return {
@@ -121,6 +127,48 @@ defineTenantIsolation({
       userId: uuidv7(),
       branchText: 'Riverside plant',
       sentAt: new Date(),
+      tenantId: victim.id,
+      createdBy: victim.users.corporate.id,
+      updatedBy: victim.users.corporate.id,
+    });
+  },
+} satisfies TenantIsolationSubject);
+
+defineTenantIsolation({
+  name: 'access.user_preference',
+  schema: 'access',
+  table: 'user_preference',
+  ownership: 'tenant',
+  async insertOwn(tx, tenant) {
+    const userId = uuidv7();
+    await insertUser(tx, { tenantId: tenant.id, userId, loginId: `E-${userId}` });
+    const id = uuidv7();
+    await tx.insert(userPreference).values({
+      id,
+      userId,
+      preferences: { startOn: 'home' },
+      tenantId: tenant.id,
+      createdBy: tenant.users.corporate.id,
+      updatedBy: tenant.users.corporate.id,
+    });
+    return id;
+  },
+  async readById(tx, id) {
+    const rows = await tx.select().from(userPreference).where(eq(userPreference.id, id));
+    return rows[0];
+  },
+  async updateById(tx, id) {
+    const rows = await tx
+      .update(userPreference)
+      .set({ preferences: { startOn: 'changed' } })
+      .where(eq(userPreference.id, id))
+      .returning({ id: userPreference.id });
+    return rows.length;
+  },
+  async insertForeign(tx, _actor, victim) {
+    await tx.insert(userPreference).values({
+      userId: uuidv7(),
+      preferences: {},
       tenantId: victim.id,
       createdBy: victim.users.corporate.id,
       updatedBy: victim.users.corporate.id,

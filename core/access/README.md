@@ -2,6 +2,7 @@
 
 Sign-in, browser sessions, and permission grants for loomtiq. Postgres schema `access`.
 
+Tables: `app_user` (id is the IAM subject), `role`, `role_permission`, `scope_assignment`, `browser_session`, `password_issue`, `branch_access_request`, `user_preference`. They are tenant-owned. Each migration that adds a table appends `rowLevelSecuritySql({ ownership: 'tenant' })` from `@loomtiq/tenancy`. Add a new migration for later changes. Do not regenerate `0000` without putting that policy back.
 
 Queries use `withScopedTransaction`. The client cannot set tenant, company, or branch. Before a grant is loaded, the server passes a corporate assignment so the wrapper can set `app.tenant_id`. Each stored assignment is resolved on its own, outside that read. The api passes `orgScopeResolver` from `@loomtiq/org`, which reads `org.branch.company_id`. `pendingOrgScopeResolver` remains the default only when a caller does not pass a resolver. It returns the branch id for a branch grant and does not expand company or corporate.
 
@@ -14,3 +15,15 @@ The browser session cookie is a sealed `{ sessionId, tenantId, userId }`. Refres
 `grantedKeysOf(tx, userId)` and `bootstrapOwnersOf(tx)` are small host-facing readers (HOST-2): the demo seed builds its write context from the signed-in owner's real grants, and finds that owner after the first development sign-in.
 
 Integration tests use `@loomtiq/testing` and `createTestIssuer()`. Tokens are checked with `createLocalJWKSet(issuer.jwks())`.
+
+## Glossary
+
+| Term | Meaning |
+| --- | --- |
+| preferences | The signed-in user's My Home arrangement, Quick access, pinned modules and start page (`GET`/`PATCH /auth/preferences`). One `user_preference` row per user; `shellLayout` is refused until ADR-0015 |
+
+## Troubleshooting
+
+| Symptom | Likely cause |
+| --- | --- |
+| My Home layout not saved | `PATCH /auth/preferences` failed (network or WRITE-001), or the API was still answering 404 before this table existed |

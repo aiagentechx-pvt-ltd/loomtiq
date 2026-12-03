@@ -96,6 +96,15 @@ A cookie session is `active`, `locked` or `expired`, judged from the clock and t
 - **Default branch.** The same `default_branch_id` the administrator sets. The id must be one `GET /auth/branches` lists (active and in scope); anything else is `WRITE-001` on `branchId`. Parsed before `executeWrite`, because the pipeline strips `branchId`; audited as an `app_user` update of `default_branch_id`, which is not a security event.
 - **Other sessions.** `liveOtherSessions` (domain/session-state.ts) decides which other browser sessions count: active or locked, never one time has already ended. `otherSessionsOf` feeds both the profile count and the end, so `otherSessions` is what `ended` reports. IAM counts and ends the other refresh tokens (`IdentityDirectory.countOtherSessions`, `endOtherSessions`) and leaves out those the product's browser sessions hold, so one sign-in counts once. Ending removes the browser rows, as a password change does (their next call is `AUTH-007`), and audits each as `session_termination` with reason `ended-by-user`. IAM is last in the write; it commits on its own connection, as for policy.
 
+## User preferences
+
+`GET` and `PATCH /auth/preferences` (`application/preferences.ts`, `AccessService`) are signed in with no key. The row is `access.user_preference` (one per user), not a column on `app_user`.
+
+- **Whose row.** Always the session's user id. No user id in the path or body.
+- **Read.** No row, or a key that no longer parses, reads as `null` for that key; other keys still load. Unknown stored keys are dropped.
+- **Write.** Through `executeWrite`, permission `authenticated`, as `setOwnDefaultBranch`. `shellLayout` is refused (`WRITE-001`). A key in the body replaces the stored one; `null` clears it. The row is locked with `for('update')` after an insert-on-conflict-do-nothing, so two tabs patching different keys do not lose one. Audited as `user_preference` with the snake-case **names** of the changed keys only (`home`, `quick_access`, …), not their values.
+- **Idempotency.** Like `default-branch`, this is a set-to-value write with no `commandId`: a replay sets the same values.
+
 ## Branch access for a user with no branch
 
 `GET /auth/branch-access` and `POST /auth/branch-access/requests` (`application/branch-access.ts`). Both are signed in with no key: a user with no branch holds no grant. The write follows the session-event precedent: the server writes for the person, on their own row, with an `internal` permission and a corporate assignment that only opens the tenant's access tables. It grants nothing.

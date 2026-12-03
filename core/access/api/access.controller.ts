@@ -26,6 +26,7 @@ import {
   type BranchAccess,
   type EndOtherSessionsResult,
   type Profile,
+  type UserPreferences,
   type WorkingContext,
 } from '@loomtiq/contracts';
 import type { AccessPrincipal, MenuResponse } from '../application/principal';
@@ -156,6 +157,26 @@ export class AccessController {
   @Authenticated()
   setDefaultBranch(@Req() request: AccessHttpRequest, @Body() body: unknown): Promise<void> {
     return this.sessions.setDefaultBranch(signedIn(request), body);
+  }
+
+  /** The signed-in user's own preferences. */
+  @Get('preferences')
+  @Authenticated()
+  async preferences(
+    @Req() request: AccessHttpRequest,
+  ): Promise<{ ['data']: UserPreferences }> {
+    return { ['data']: await this.sessions.preferences(signedIn(request)) };
+  }
+
+  /** Partial update of the signed-in user's own preferences. */
+  @Patch('preferences')
+  @HttpCode(HttpStatus.OK)
+  @Authenticated()
+  async updatePreferences(
+    @Req() request: AccessHttpRequest,
+    @Body() body: unknown,
+  ): Promise<{ ['data']: UserPreferences }> {
+    return { ['data']: await this.sessions.updatePreferences(signedIn(request), body) };
   }
 
   /** Ends the user's other sessions; the one that asks stays signed in. */

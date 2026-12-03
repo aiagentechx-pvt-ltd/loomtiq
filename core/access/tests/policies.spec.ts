@@ -11,6 +11,7 @@ const tables = [
   'browser_session',
   'password_issue',
   'branch_access_request',
+  'user_preference',
 ];
 
 describe('access row level security', () => {

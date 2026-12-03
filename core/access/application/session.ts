@@ -38,6 +38,7 @@ import {
   type BranchAccess,
   type Profile,
   type SessionView,
+  type UserPreferences,
   type WorkingContext,
 } from '@loomtiq/contracts';
 import type { BusinessToday } from './business-date';
@@ -98,6 +99,7 @@ import type { OidcGateway } from './oidc-gateway';
 import type { IdentityDirectory } from './identity';
 import { changeOwnPassword, currentPasswordKey, readPasswordRules } from './password';
 import { setOwnDefaultBranch } from './profile';
+import { readOwnPreferences, updateOwnPreferences } from './preferences';
 import {
   endOtherSessions,
   HEARTBEAT_MIN_GAP_MS,
@@ -625,6 +627,16 @@ export class AccessService {
     }
     const offered = (await this.branches(principal)).map((branch) => branch.id);
     await setOwnDefaultBranch(this.deps, principal, user, offered, body);
+  }
+
+  /** `GET /auth/preferences`: My Home, Quick access, pinned modules and start page. */
+  preferences(principal: AccessPrincipal): Promise<UserPreferences> {
+    return readOwnPreferences(this.deps, principal);
+  }
+
+  /** `PATCH /auth/preferences`: partial write of the signed-in user's preferences. */
+  updatePreferences(principal: AccessPrincipal, body: unknown): Promise<UserPreferences> {
+    return updateOwnPreferences(this.deps, principal, body);
   }
 
   /**

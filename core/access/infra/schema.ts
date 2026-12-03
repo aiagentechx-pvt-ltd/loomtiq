@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import { boolean, check, index, jsonb, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { moduleSchema, standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
 
 /** Postgres schema access. Grants stay in the product, not in IAM. */
@@ -222,5 +223,25 @@ export const browserSession = access.table(
       sql`(${table.endedAt} is null) = (${table.endedReason} is null)
         and (${table.endedReason} is null or ${table.endedReason} in ('replaced', 'idle', 'absolute'))`,
     ),
+  ],
+);
+
+/**
+ * The signed-in user's own shell preferences. One row per user: My Home,
+ * Quick access, pinned modules and the start page. Layouts stay out until ADR-0015.
+ */
+export const userPreference = access.table(
+  'user_preference',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => appUser.id),
+    /** Partial `UserPreferences` object. Unknown or invalid keys are dropped on read. */
+    preferences: jsonb('preferences').$type<Record<string, unknown>>().notNull().default({}),
+  },
+  (table) => [
+    uniqueIndex('user_preference_tenant_user_uidx').on(table.tenantId, table.userId),
   ],
 );

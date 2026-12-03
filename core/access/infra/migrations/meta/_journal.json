@@ -64,6 +64,13 @@
       "when": 1795507372507,
       "tag": "0008_branch_access_request",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796282421198,
+      "tag": "0009_user_preference",
+      "breakpoints": true
     }
   ]
 }
