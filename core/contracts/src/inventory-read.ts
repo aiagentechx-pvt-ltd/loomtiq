@@ -121,6 +121,7 @@ export const ledgerRowSchema = z.object({
   quantity: signedQuantitySchema,
   baseQuantity: signedQuantitySchema,
   reasonCode: z.string().nullable(),
+  sourceDocument: z.object({ type: z.string(), id: id.nullable(), code: z.string() }).nullable(),
   postedBy: z.object({ id, name: z.string() }),
   reversalOf: id.nullable(),
 });
