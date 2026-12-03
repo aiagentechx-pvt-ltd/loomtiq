@@ -8,6 +8,7 @@ export {
   type AppendOnlyTenantIsolationSubject,
   type TenantIsolationSubject,
 } from './isolation';
+export { expectPostgres, postgresCode } from './postgres-error';
 export {
   asEndpoint,
   asUser,
