@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { createDatabase, createPool, migrate, uuidv7, withTenantTransaction } from '@loomtiq/db';
 import type { AppDatabase, ModuleRegistration } from '@loomtiq/db';
+import { postgresCode, useTestDatabase, type SeededTenant } from '@loomtiq/testing';
 import type { WriteStamp } from '@loomtiq/write';
 import type { UnitLevel } from '@loomtiq/contracts';
 import { branchesUnderAsOfTx, unitPathAsOfTx } from '../../application/unit-tree';
@@ -132,10 +133,13 @@ async function link(
   );
 }
 
+async function rejection(run: () => Promise<unknown>): Promise<string | null> {
   try {
     await run();
   } catch (error) {
+    return postgresCode(error);
   }
+  return null;
 }
 
 const EXCLUSION_VIOLATION = '23P01';
@@ -172,6 +176,7 @@ describe('ADR-0017 spike item 1: one parent per child on any date', () => {
   it('accepts adjacent ranges: the old parent ends on the day the new one starts', async () => {
     const { owner, child, first, second } = await pair();
     await link(owner, child, 'branch', first, 'zone', '2026-01-01', '2026-06-01');
+    await link(owner, child, 'branch', second, 'zone', '2026-06-01', null);
     const before = await inTenant(owner, (tx) => unitPathAsOfTx(tx, child, '2026-05-31'));
     const after = await inTenant(owner, (tx) => unitPathAsOfTx(tx, child, '2026-06-01'));
     expect(before[1]?.id).toBe(first);
@@ -200,15 +205,18 @@ describe('ADR-0017 spike item 1: one parent per child on any date', () => {
         link(owner, child, 'branch', second, 'zone', '2025-01-01', '2026-01-02'),
       ),
     ).toBe(EXCLUSION_VIOLATION);
+    await link(owner, child, 'branch', second, 'zone', '2025-01-01', '2026-01-01');
   });
 
   it('allows the same dates for a different child and for a different tenant', async () => {
     const { owner, child, first } = await pair();
     await link(owner, child, 'branch', first, 'zone', '2026-01-01', null);
     const sibling = await unitOf(owner, 'branch');
+    await link(owner, sibling, 'branch', first, 'zone', '2026-01-01', null);
     const stranger = otherTenant();
     const strangerChild = await unitOf(stranger, 'branch');
     const strangerParent = await unitOf(stranger, 'zone');
+    await link(stranger, strangerChild, 'branch', strangerParent, 'zone', '2026-01-01', null);
   });
 
   it('refuses a parent that is not exactly one level above, and a backwards range', async () => {
@@ -233,6 +241,7 @@ describe('ADR-0017 spike item 1: one parent per child on any date', () => {
     const foreign = await unitOf(stranger, 'zone');
     expect(
       await rejection(() => link(owner, child, 'branch', foreign, 'zone', '2026-01-01', null)),
+    ).not.toBeNull();
   });
 });
 
