@@ -239,3 +239,27 @@ export async function checkAllInvariants(
   assertI5(rows.movements, rows.lines);
   return rows;
 }
+
+/** I7: tenant B's balances must match the snapshot taken before tenant A's run. */
+export function assertBalanceMapUnchanged(
+  before: ReadonlyMap<string, string>,
+  after: ReadonlyMap<string, string>,
+  label: string,
+): void {
+  if (before.size !== after.size) {
+    throw new Error(
+      `I7 ${label} balance key count changed from ${before.size} to ${after.size}`,
+    );
+  }
+  for (const [stockKeyId, beforeQty] of before) {
+    const afterQty = after.get(stockKeyId);
+    if (afterQty === undefined) {
+      throw new Error(`I7 ${label} lost balance for key ${stockKeyId} (was ${beforeQty})`);
+    }
+    if (afterQty !== beforeQty) {
+      throw new Error(
+        `I7 ${label} key ${stockKeyId} balance changed from ${beforeQty} to ${afterQty}`,
+      );
+    }
+  }
+}

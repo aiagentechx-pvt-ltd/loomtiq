@@ -2,11 +2,20 @@ import fc from 'fast-check';
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
 import { parseDecimal, plainString } from '@loomtiq/decimal';
+import { asUser, type SeededUser, type TestDatabase } from '@loomtiq/testing';
+import {
+  executeCommand,
+  WriteError,
+  WriteErrorCode,
+  type CommandDefinition,
+} from '@loomtiq/write';
 import {
   adjustCommand,
+  applyItemChange,
   changeStatusCommand,
   generalIssueCommand,
   issueToProductionCommand,
+  locationPath,
   openingBalanceCommand,
   productionReportCommand,
   putAwayCommand,
@@ -17,9 +26,12 @@ import {
   transferCommand,
 } from '../../../index';
 import { InventoryRefusal } from '../../../application/line-support';
+import { insertLocation } from '../../../infra/location-repository';
 import { balance, location, movement, movementLine, stockKey } from '../../../infra/schema';
+import { sampleItem, sampleVariant } from '../item-copy-fixtures';
 import {
   branchId,
+  callerOf,
   clerk,
   countRows,
   ports,
@@ -27,7 +39,11 @@ import {
   runCommand,
   seedItem,
   seedLocation,
+  unitCodeOf,
 } from '../inventory-fixtures';
+
+/** INV-T33 decision 4 / INV-T34 R8: whole at or above this draws an over-balance quantity. */
+const OVERDRAW_WHOLE_THRESHOLD = 16;
 
 export type AllowedRefusal = 'insufficient_stock' | 'route_not_allowed' | 'reversal_not_allowed';
 
@@ -58,6 +74,7 @@ interface SimItem {
   readonly decimals: 0 | 3;
 }
 
+type CoreStepKind =
   | 'receive'
   | 'opening'
   | 'putAway'
@@ -71,6 +88,18 @@ interface SimItem {
   | 'badPutAway'
   | 'badReverse'
   | IssueProductionKind;
+
+/** INV-T34 kinds: only the replay-tenancy suite draws these. */
+type ReplayStepKind = 'foreignKey' | 'concurrentPair';
+
+type StepKind = CoreStepKind | ReplayStepKind;
+
+export interface ForeignTenantSeed {
+  readonly clerk: SeededUser;
+  readonly stockKeyIds: readonly string[];
+  readonly movementIds: readonly string[];
+  readonly balances: ReadonlyMap<string, string>;
+}
 
 export interface SimWorld {
   readonly items: readonly [SimItem, SimItem];
@@ -87,6 +116,12 @@ export interface SimWorld {
   reversalPosted: boolean;
   refusals: Set<AllowedRefusal>;
   postedKinds: Set<StepKind>;
+  /** When true, every successful command is replayed (I6). */
+  replayEnabled: boolean;
+  foreignStockKeyIds: string[];
+  foreignMovementIds: string[];
+  foreignRefused: boolean;
+  concurrentPosted: boolean;
 }
 
 export interface SimStep {
@@ -100,6 +135,14 @@ export interface SimStep {
 }
 
 const BUSINESS_DATE = '2026-12-05';
+/** Different valid date used only to force idempotency_conflict on I6 replay. */
+const CHANGED_BUSINESS_DATE = '2026-12-06';
+
+/** Every inventory command body carries these; I6 changes the date only. */
+type ReplayableBody = {
+  readonly commandId: string;
+  readonly businessDate: string;
+};
 
 export async function seedSimulationWorld(): Promise<SimWorld> {
   return {
@@ -120,6 +163,11 @@ export async function seedSimulationWorld(): Promise<SimWorld> {
     reversalPosted: false,
     refusals: new Set(),
     postedKinds: new Set(),
+    replayEnabled: false,
+    foreignStockKeyIds: [],
+    foreignMovementIds: [],
+    foreignRefused: false,
+    concurrentPosted: false,
   };
 }
 
@@ -195,6 +243,7 @@ function overOf(key: LiveKey, world: SimWorld): Quantity {
 
 /** INV-T33 decision 4: some draws exceed the balance so refusals happen. */
 function drawnQuantity(context: StepContext, key: LiveKey): Quantity {
+  if (context.step.whole >= OVERDRAW_WHOLE_THRESHOLD) {
     return overOf(key, context.world);
   }
   return halfOf(key, context.world);
@@ -279,12 +328,43 @@ function assertUnchanged(
   }
 }
 
+  }
+}
+
+/** I6: same body replays; a changed businessDate is idempotency_conflict; neither writes. */
+  readonly database: TestDatabase;
+  readonly firstResult: R;
+}): Promise<void> {
+  const before = await snapshot(args.database);
+  const replay = await runCommand(args.command, args.body);
+  assertUnchanged(before, await snapshot(args.database), 'idempotent_replay');
+
+  const afterSame = await snapshot(args.database);
+    ...args.body,
+    businessDate: CHANGED_BUSINESS_DATE,
+  };
+    await runCommand(args.command, changedBody);
+    throw new Error('I6 changed-body replay did not raise idempotency_conflict');
+  }
+}
+
 /** Shared success / allowed-refusal path for tryCommand and reverseOne (R10). */
   readonly database: TestDatabase;
   readonly world: SimWorld;
+  readonly onSuccess: (result: R) => void;
 }): Promise<void> {
   const before = await snapshot(args.database);
   try {
+    const outcome = await runCommand(args.command, args.body);
+    args.onSuccess(outcome.data);
+    if (args.world.replayEnabled) {
+      await verifyIdempotentReplay({
+        database: args.database,
+        command: args.command,
+        body: args.body,
+        firstResult: outcome.data,
+      });
+    }
   } catch (error) {
     if (!(error instanceof InventoryRefusal) || !isAllowedRefusal(error.refusalCode)) {
       throw error;
@@ -304,7 +384,11 @@ function assertUnchanged(
   await runGuardedCommand({
     database: args.database,
     world: args.world,
+    body: args.body,
+    onSuccess: (result) => {
+      args.world.movements.push(result.movementId);
       if (args.reversible) {
+        args.world.reversible.push(result.movementId);
       }
       if (args.kind !== undefined) {
         args.world.postedKinds.add(args.kind);
@@ -331,9 +415,17 @@ async function reverseOne(
   movementId: string,
   options: { readonly markPosted: boolean },
 ): Promise<void> {
+  const body = {
+    ...context.envelope,
+    reasonCode: 'correction',
+    movementId,
+  };
   await runGuardedCommand({
     database: context.database,
     world: context.world,
+    body,
+    onSuccess: (result) => {
+      context.world.movements.push(result.movementId);
       if (options.markPosted) {
         context.world.reversalPosted = true;
       }
@@ -647,6 +739,131 @@ async function runBadReverse(context: StepContext): Promise<void> {
   await reverseOne(context, movementId, { markPosted: false });
 }
 
+function fieldsNameStockKeyId(error: WriteError): boolean {
+  return (error.fields ?? []).some((field) => field.field === 'lines.0.stockKeyId');
+}
+
+function assertForeignKeyRefusal(error: unknown): void {
+  if (!(error instanceof WriteError) || !fieldsNameStockKeyId(error)) {
+    throw error;
+  }
+}
+
+function assertForeignMovementRefusal(error: unknown): void {
+  if (!(error instanceof WriteError) || error.code !== WriteErrorCode.notFound) {
+    throw error;
+  }
+}
+
+async function attemptForeignStockKey(context: StepContext, foreignKeyId: string): Promise<void> {
+  const toLocationId =
+    context.world.places.storageA === foreignKeyId
+      ? context.world.places.storageB
+      : context.world.places.storageA;
+  await runCommand(transferCommand(context.factory), {
+    ...context.envelope,
+    lines: [
+      {
+        stockKeyId: foreignKeyId,
+        quantity: qty('1', context.item.unit),
+        toLocationId,
+      },
+    ],
+  });
+}
+
+async function attemptForeignMovement(
+  context: StepContext,
+  foreignMovementId: string,
+): Promise<void> {
+  await runCommand(reverseMovementCommand(context.factory), {
+    ...context.envelope,
+    reasonCode: 'correction',
+    movementId: foreignMovementId,
+  });
+}
+
+  const foreignKeyId = atIndex(context.world.foreignStockKeyIds, context.step.keyIndex);
+  const foreignMovementId = atIndex(context.world.foreignMovementIds, context.step.movementIndex);
+    return;
+  }
+  const before = await snapshot(context.database);
+    throw new Error('I7 foreign id was accepted');
+  }
+  assertUnchanged(before, await snapshot(context.database), 'foreign_not_found');
+  context.world.foreignRefused = true;
+  context.world.postedKinds.add(context.step.kind);
+  await checkAllInvariants(context.database, clerk());
+}
+
+  readonly context: StepContext;
+  readonly result: R;
+}): Promise<void> {
+  args.context.world.movements.push(args.result.movementId);
+  args.context.world.reversible.push(args.result.movementId);
+  args.context.world.concurrentPosted = true;
+  args.context.world.postedKinds.add(args.context.step.kind);
+  if (!args.context.world.replayEnabled) {
+    return;
+  }
+  await verifyIdempotentReplay({
+    database: args.context.database,
+    command: args.command,
+    body: args.body,
+    firstResult: args.result,
+  });
+}
+
+function refuseOrRethrowConcurrent(
+  world: SimWorld,
+  reason: unknown,
+  commandIds: readonly [string, string],
+): void {
+  if (reason instanceof InventoryRefusal && reason.refusalCode === 'insufficient_stock') {
+    world.refusals.add('insufficient_stock');
+    return;
+  }
+  throw reason;
+}
+
+/** Concurrent overlapping transfers; deadlock fails the run (rule 10). */
+async function runConcurrentPair(context: StepContext): Promise<void> {
+  const key = atIndex(context.keys, context.step.keyIndex);
+  if (key === undefined) {
+    return;
+  }
+    return;
+  }
+    commandId: uuidv7(),
+    businessDate: BUSINESS_DATE,
+  }));
+  const firstId = bodies[0]?.commandId;
+  const secondId = bodies[1]?.commandId;
+  if (firstId === undefined || secondId === undefined) {
+    return;
+  }
+  const commandIds = [firstId, secondId] as const;
+  const settled = await Promise.allSettled(bodies.map((body) => runCommand(command, body)));
+  for (const [index, outcome] of settled.entries()) {
+    const body = bodies[index];
+    if (body === undefined) {
+      continue;
+    }
+    if (outcome.status === 'fulfilled') {
+      await recordConcurrentSuccess({
+        context,
+        command,
+        body,
+        result: outcome.value.data,
+      });
+      continue;
+    }
+    refuseOrRethrowConcurrent(context.world, outcome.reason, commandIds);
+  }
+  await checkAllInvariants(context.database, clerk());
+}
+
+/** One small function per step kind (decision 9); INV-T33b / INV-T34 add entries here. */
 const stepRunners: Record<StepKind, StepRunner> = {
   receive: runReceive,
   opening: runOpening,
@@ -665,17 +882,65 @@ const stepRunners: Record<StepKind, StepRunner> = {
   ship: runShip,
   issueProduction: runIssueProduction,
   productionReport: runProductionReport,
+  foreignKey: runForeignKey,
+  concurrentPair: runConcurrentPair,
 };
 
 /**
  * Heavier on stock-in, reverse and refusal kinds so TC4/TC5 are not vacuous.
  * INV-T33b kinds stay low-weight to keep the file near the ~90 s budget.
+ * INV-T34 kinds are not in this draw (replay-tenancy suite has its own).
  */
-  { weight: 4, arbitrary: fc.constant<StepKind>('receive') },
-  { weight: 2, arbitrary: fc.constant<StepKind>('putAway') },
-  { weight: 1, arbitrary: fc.constant<StepKind>('adjustDown') },
+const kindArbitrary: fc.Arbitrary<CoreStepKind> = fc.oneof(
+  { weight: 4, arbitrary: fc.constant<CoreStepKind>('receive') },
+  { weight: 3, arbitrary: fc.constant<CoreStepKind>('opening') },
+  { weight: 2, arbitrary: fc.constant<CoreStepKind>('putAway') },
+  { weight: 2, arbitrary: fc.constant<CoreStepKind>('transfer') },
+  { weight: 1, arbitrary: fc.constant<CoreStepKind>('statusHold') },
+  { weight: 1, arbitrary: fc.constant<CoreStepKind>('statusRelease') },
+  { weight: 1, arbitrary: fc.constant<CoreStepKind>('adjustDown') },
+  { weight: 1, arbitrary: fc.constant<CoreStepKind>('adjustUp') },
+  { weight: 6, arbitrary: fc.constant<CoreStepKind>('reverse') },
+  { weight: 3, arbitrary: fc.constant<CoreStepKind>('overdraw') },
+  { weight: 3, arbitrary: fc.constant<CoreStepKind>('badPutAway') },
+  { weight: 3, arbitrary: fc.constant<CoreStepKind>('badReverse') },
+  { weight: 2, arbitrary: fc.constant<CoreStepKind>('scrap') },
+  { weight: 2, arbitrary: fc.constant<CoreStepKind>('generalIssue') },
+  { weight: 2, arbitrary: fc.constant<CoreStepKind>('ship') },
+  { weight: 3, arbitrary: fc.constant<CoreStepKind>('issueProduction') },
+  { weight: 2, arbitrary: fc.constant<CoreStepKind>('productionReport') },
 );
 
+/** INV-T34: core kinds plus foreign and concurrent, weighted for coverage under ~90 s. */
+const replayKindArbitrary: fc.Arbitrary<StepKind> = fc.oneof(
+  { weight: 4, arbitrary: fc.constant<StepKind>('receive') },
+  { weight: 2, arbitrary: fc.constant<StepKind>('opening') },
+  { weight: 2, arbitrary: fc.constant<StepKind>('putAway') },
+  { weight: 3, arbitrary: fc.constant<StepKind>('transfer') },
+  { weight: 1, arbitrary: fc.constant<StepKind>('adjustDown') },
+  { weight: 2, arbitrary: fc.constant<StepKind>('reverse') },
+  { weight: 2, arbitrary: fc.constant<StepKind>('overdraw') },
+  { weight: 3, arbitrary: fc.constant<StepKind>('foreignKey') },
+  { weight: 4, arbitrary: fc.constant<StepKind>('concurrentPair') },
+  { weight: 1, arbitrary: fc.constant<StepKind>('scrap') },
+);
+
+function stepRecord(kind: fc.Arbitrary<StepKind>): fc.Arbitrary<SimStep> {
+  return fc.record({
+    kind,
+    itemIndex: fc.constantFrom<0 | 1>(0, 1),
+    placeIndex: fc.nat({ max: 5 }),
+    keyIndex: fc.nat({ max: 31 }),
+    movementIndex: fc.nat({ max: 31 }),
+    whole: fc.integer({ min: 1, max: 20 }),
+    fraction: fc.nat({ max: 999 }),
+  });
+}
+
+export const stepArbitrary: fc.Arbitrary<SimStep> = stepRecord(kindArbitrary);
+
+/** Own draw for the I6/I7/concurrent suite (INV-T34). */
+export const replayStepArbitrary: fc.Arbitrary<SimStep> = stepRecord(replayKindArbitrary);
 
 export async function runSimStep(
   database: TestDatabase,
@@ -701,4 +966,136 @@ export async function runSimSequence(
   for (const step of steps) {
     await runSimStep(database, world, step);
   }
+}
+
+/** Tenant B posts a receipt and a transfer; returns ids A must never see (I7). */
+export async function seedForeignTenantStock(database: TestDatabase): Promise<ForeignTenantSeed> {
+  const tenantB = database.fixture.tenants[1];
+  if (!tenantB) {
+    throw new Error('the fixture needs a second tenant');
+  }
+  const clerkB = tenantB.users.corporate;
+  const branch = tenantB.branches[0];
+  if (!branch) {
+    throw new Error('tenant B needs a branch');
+  }
+  const item = sampleItem({
+    code: `B-${uuidv7().slice(-6)}`,
+    baseDecimals: 0,
+  });
+  unitCodeOf.set(item.baseUnitId, 'NAR');
+  await asUser(database, clerkB, (tx) =>
+    applyItemChange({
+      tx,
+      tenantId: clerkB.tenantId,
+      change: { item, variant: sampleVariant(item.id) },
+    }),
+  );
+  const receivingId = uuidv7();
+  const storageId = uuidv7();
+  const storageBId = uuidv7();
+  for (const place of [
+    { id: receivingId, type: 'receiving', code: 'BR' },
+    { id: storageId, type: 'storage', code: 'BS' },
+    { id: storageBId, type: 'storage', code: 'BT' },
+  ]) {
+    await asUser(database, clerkB, (tx) =>
+      insertLocation(tx, {
+        id: place.id,
+        branchId: branch.id,
+        parentId: null,
+        locationType: place.type,
+        code: `${place.code}-${place.id.slice(-4)}`,
+        name: place.type,
+        path: locationPath(null, `${place.code}-${place.id.slice(-4)}`),
+        tenantId: clerkB.tenantId,
+        actorId: clerkB.id,
+        at: new Date(),
+      }),
+    );
+  }
+  const caller = await callerOf(clerkB);
+  const factory = { branchId: branch.id, ports };
+  const receipt = await executeCommand(caller, receiveStockCommand(factory), {
+    commandId: uuidv7(),
+    businessDate: BUSINESS_DATE,
+    sourceDocument: null,
+    lines: [
+      {
+        itemId: item.id,
+        variantId: null,
+        quantity: qty('20', 'NAR'),
+        toLocationId: receivingId,
+      },
+    ],
+  });
+  const keysAfterReceipt = await asUser(database, clerkB, (tx) =>
+    tx
+      .select({ id: stockKey.id, locationId: stockKey.locationId, onHand: balance.qtyBase })
+      .from(stockKey)
+      .innerJoin(balance, eq(balance.stockKeyId, stockKey.id)),
+  );
+  const fromKey = keysAfterReceipt.find((row) => row.locationId === receivingId);
+  if (fromKey === undefined) {
+    throw new Error('tenant B receipt left no receiving key');
+  }
+  const transfer = await executeCommand(caller, transferCommand(factory), {
+    commandId: uuidv7(),
+    businessDate: BUSINESS_DATE,
+    lines: [
+      {
+        stockKeyId: fromKey.id,
+        quantity: qty('8', 'NAR'),
+        toLocationId: storageId,
+      },
+    ],
+  });
+  const keyRows = await asUser(database, clerkB, (tx) =>
+    tx.select({ id: stockKey.id }).from(stockKey),
+  );
+  const balanceRows = await asUser(database, clerkB, (tx) =>
+    tx.select({ stockKeyId: balance.stockKeyId, qtyBase: balance.qtyBase }).from(balance),
+  );
+  return {
+    clerk: clerkB,
+    stockKeyIds: keyRows.map((row) => row.id),
+    movementIds: [receipt.data.movementId, transfer.data.movementId],
+    balances: new Map(balanceRows.map((row) => [row.stockKeyId, row.qtyBase])),
+  };
+}
+
+export function attachForeignSeed(world: SimWorld, seed: ForeignTenantSeed): void {
+  world.foreignStockKeyIds = [...seed.stockKeyIds];
+  world.foreignMovementIds = [...seed.movementIds];
+}
+
+/** Tenant A's visible ids from the four ledger tables used by I7 (no outbox). */
+export async function tenantVisibleIds(
+  database: TestDatabase,
+  user: SeededUser,
+): Promise<{
+  movements: string[];
+  stockKeys: string[];
+  balances: string[];
+}> {
+  return asUser(database, user, async (tx) => {
+    const movements = await tx.select({ id: movement.id }).from(movement);
+    const stockKeys = await tx.select({ id: stockKey.id }).from(stockKey);
+    const balances = await tx.select({ stockKeyId: balance.stockKeyId }).from(balance);
+    return {
+      movements: movements.map((row) => row.id),
+      stockKeys: stockKeys.map((row) => row.id),
+      balances: balances.map((row) => row.stockKeyId),
+    };
+  });
+}
+
+export async function balancesOfUser(
+  database: TestDatabase,
+  user: SeededUser,
+): Promise<Map<string, string>> {
+  const rows = await asUser(database, user, (tx) =>
+    tx.select({ stockKeyId: balance.stockKeyId, qtyBase: balance.qtyBase }).from(balance),
+  );
+  return new Map(rows.map((row) => [row.stockKeyId, row.qtyBase]));
 }

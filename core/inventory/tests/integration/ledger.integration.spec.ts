@@ -2,10 +2,12 @@ import { and, eq } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
   asUser,
+  defineAppendOnlyTenantIsolation,
   defineTenantIsolation,
   expectCheckViolation,
   expectHidden,
   useTestDatabase,
+  type AppendOnlyTenantIsolationSubject,
   type SeededTenant,
   type SeededUser,
   type TenantIsolationSubject,
@@ -281,6 +283,65 @@ function trackingPolicySubject(): TenantIsolationSubject {
 }
 
 defineTenantIsolation(trackingPolicySubject());
+
+function movementSubject(): AppendOnlyTenantIsolationSubject {
+  return {
+    name: 'inventory.movement',
+    schema: 'inventory',
+    table: 'movement',
+    ownership: 'branch',
+    insertOwn: async (tx, tenant) => {
+      const seeded = await seedLedgerForTenant(tx, tenant, 'ISO-MV');
+      return seeded.movementId;
+    },
+    readById: async (tx, id) => {
+      const rows = await tx.select().from(movement).where(eq(movement.id, id)).limit(1);
+      return rows[0] ?? null;
+    },
+    attemptUpdateById: async (tx, id) =>
+      (
+        await tx
+          .update(movement)
+          .set({ note: 'append-only-probe' })
+          .where(eq(movement.id, id))
+          .returning({ id: movement.id })
+      ).length,
+    insertForeign: async (tx, _actor, victim) => {
+      await seedLedgerForTenant(tx, victim, 'FOR-MV');
+    },
+  };
+}
+
+function movementLineSubject(): AppendOnlyTenantIsolationSubject {
+  return {
+    name: 'inventory.movement_line',
+    schema: 'inventory',
+    table: 'movement_line',
+    ownership: 'branch',
+    insertOwn: async (tx, tenant) => {
+      const seeded = await seedLedgerForTenant(tx, tenant, 'ISO-ML');
+      return seeded.lineId;
+    },
+    readById: async (tx, id) => {
+      const rows = await tx.select().from(movementLine).where(eq(movementLine.id, id)).limit(1);
+      return rows[0] ?? null;
+    },
+    attemptUpdateById: async (tx, id) =>
+      (
+        await tx
+          .update(movementLine)
+          .set({ quantityUnit: 'zz' })
+          .where(eq(movementLine.id, id))
+          .returning({ id: movementLine.id })
+      ).length,
+    insertForeign: async (tx, _actor, victim) => {
+      await seedLedgerForTenant(tx, victim, 'FOR-ML');
+    },
+  };
+}
+
+defineAppendOnlyTenantIsolation(movementSubject());
+defineAppendOnlyTenantIsolation(movementLineSubject());
 
 describe('inventory ledger', () => {
   beforeEach(async () => {
