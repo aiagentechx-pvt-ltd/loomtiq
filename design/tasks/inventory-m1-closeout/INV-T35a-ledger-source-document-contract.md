@@ -4,6 +4,7 @@
 | --- | --- |
 | Module | `core/contracts` only |
 | Goal | A movement posted against a document known only by its code (a production report's cut order, sent as `{ type, id: null, code }`) shows that document in the ledger. The command contract already allows `id: null` (`sourceDocumentSchema` in `core/contracts/src/inventory-commands.ts`); the ledger read contract doesn't |
+| Contract | This is the contract change. **Approved by the owner on 3 Dec 2026** |
 | Generator | None |
 | Copy this | `sourceDocumentSchema` in `core/contracts/src/inventory-commands.ts` (`id: id.nullable()`) |
 | Depends on | Nothing |
