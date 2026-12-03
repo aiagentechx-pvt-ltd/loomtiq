@@ -6,6 +6,7 @@ loomtiq is an industry-neutral manufacturing platform. Apparel is its first edit
 
 1. [Platform plan](platform-plan.md): what we are building, what is decided, the architecture, what we build on, the module map, mobile, versioning and the roadmap.
 2. [Inventory design](inventory-design.md): the from-scratch, multi-industry inventory core.
+   - [Inventory product scope](inventory-product-scope.md): the industries and operating models every inventory decision is tested against, the gaps they open, and the sources.
 3. [Operating model](operating-model.md): how we decide, build, ship, run, secure and measure. These are product-company practices sized for our team, with what we deliberately leave out.
 4. [AI-assisted development](ai-assisted-development.md): how sloppy code is stopped while it is written, and the supportability rules that keep AMS costs down and SLAs met.
 5. [AI coding tools](ai-coding-tools.md): Claude Code plans and reviews, Cursor and Antigravity build. One set of rules and checks for all three, and the issue as the handoff.
@@ -50,6 +51,7 @@ An architecture change needs an ADR here and CTO office approval. Files are `dec
 | [0025](decisions/0025-purchasing-and-goods-receipt.md) | Purchasing and goods receipt: `core/purchasing`, parties in master data, gate in its own module | Accepted (CTO office, 30 Nov 2026) |
 | [0026](decisions/0026-quality-and-inspection.md) | Quality and incoming inspection: core decides, editions register scoring methods; sold on its own | Accepted (CTO office, 30 Nov 2026) |
 | [0027](decisions/0027-item-master-in-master-data.md) | The item master lives in `core/master-data`; modules keep read-only copies | Accepted (CTO office, 30 Nov 2026) |
+| [0028](decisions/0028-inventory-tracking-m2.md) | Inventory tracking for M2: lots, one typed attribute table, containers inside containers from pack data, genealogy exact or derived, serials and GS1 scanning | Proposed (product owner, 3 Dec 2026) |
 
 ## The technical plan
 

@@ -1,5 +1,6 @@
 # Inventory M2: tracking (lots, attributes, handling units, genealogy, serials, scanning)
 
+Drafted by Claude Code (planner), 3 Dec 2026, for tech-lead review. **Status: draft.** Nothing is ready until the CTO office accepts ADR-0028. **The questions in §5 were decided by the product owner on 3 Dec 2026** ([inventory product scope §6](../../inventory-product-scope.md#6-decisions-taken-by-the-product-owner-3-dec-2026)): loomtiq is a product, and no client answers them. ADR-0028 was revised the same day, so the tasks named in §5a must be updated before they become issues.
 
 [Inventory design §14](../../inventory-design.md#14-delivery-milestones) sets M2's scope: "Lots and typed attributes, serials, handling units, genealogy, barcode resolver; mobile receive, put-away, transfer and move-HU flows." The exit criterion: "Apparel roll and bundle scenarios and paint drum scenarios pass."
 
@@ -30,6 +31,7 @@
 - where the GS1 parser lives.
 
 **1b. Found while checking, outside M2.** Items 1 (posting check) and 2 are planned in the M1 close-out as [INV-T35a and INV-T35](../inventory-m1-closeout/README.md); item 3 stays open:
+1. ~~**Variants are not checked by inventory.**~~ **Fixed on 3 Dec 2026** by INV-T35 and its fix-up: receipt, opening balance and production output refuse a variant of another item with a field error. The reads part stays in INV-M2-T18.
 2. **The ledger read drops source documents that have no id.** `read-ledger.ts` `sourceDocumentOf` returns `null` when `source_document_id` is null, so a cut order sent as a code only (`id: null`) disappears from the ledger. `ledgerRowSchema.sourceDocument.id` is not nullable either. The same function hard-codes `reversalOf: null`.
 3. **Item-tier conversions are not wired.** `baseQuantityOf` passes `conversions: []`.
 
@@ -121,6 +123,39 @@ What M2 adds:
 - **No industry words in core code (rule 8).** Attribute codes and handling-unit types come only through the port (HOST-4). Core tests use neutral sample codes (`attr_a`, `type_box`). Industry words appear only in `packs/` and in INV-M2-ACPT.
 - **Handling units never split across places** (ADR-0028 D5, from INV-M2-T11 on).
 
+## 5. Questions, decided on 3 Dec 2026
+
+The product owner decided each question as the "Recommendation" column says, with three additions:
+
+- **M2-Q2:** also a distribution scenario in INV-M2-ACPT. No brewing pack in M2: the next client is in paints, and brewing has none yet.
+- **M2-Q3:** the lists stand. The units they need are missing from the unit table (product scope, gap G10): a `platform/quantity` task comes before PACK-T02.
+- **M2-Q6:** serials are out of M2 altogether: no table, no policy flag, no contract field, and INV-M2-T17 is not built. ADR-0028 D10 (revised on 3 Dec) says why: serial tracking will be a mode, decided when an edition needs it. Apparel and paints, the first two clients' industries, don't.
+
+**After the industry pass (later on 3 Dec).** The owner added seven industries to the [product scope](../../inventory-product-scope.md#2-industries). Testing ADR-0028 against them changed D3 (a lot is identified by its item and code; the origin party is a field), D9 and D10 (serials, above) and D11 (the `00` day). §5a lists the tasks.
+
+Only M2-Q1 is still open: the CTO office accepts ADR-0028, or not.
+
+### 5a. Tasks to update once ADR-0028 is accepted
+
+| Task | Change |
+| --- | --- |
+| INV-M2-T02 | A new handling unit may name its parent (D6). A new lot may name its origin party and the origin's own lot code; "supplier" leaves the lot (D3). No serial field (D10). Add a refusal for a receipt that disagrees with the lot it joins, naming the field |
+| INV-M2-T03 | No `nestingDepthMax`. Add the refusal `handling_unit_full`. `handling_unit_too_large` stays only for several units in one command |
+| INV-M2-T05 | `mayContain` (a list of type keys) replaces `mayContainHandlingUnits`. The pack check refuses a cycle and a chain longer than 5 |
+| INV-M2-T06 | The parser reads any well-formed label and uses (00), (01), (02) with (37), (10), (11), (15), (17), (21) (D11). Put the GS1 fixed-length table in the task, from the standard. In (15) and (17), a day of `00` is the last day of that month; take the rule for (11) from the standard |
+| INV-M2-T07 | No serial flag on the policy: `lot_tracked`, `expiry_required` and `handling_unit_tracked` only (D9, D10) |
+| INV-M2-T08, T09 | A lot's code is unique per tenant and item. The origin party and the origin's lot code are fields. A receipt that names an existing lot joins it; an origin or a date it states must agree with the lot's, or it is refused (D3) |
+| INV-M2-T17 | Out of M2. Its design is reopened as a serial mode, in its own ADR, when an edition needs serials (D10; product scope, gap G13) |
+| INV-M2-T20 | A scanned batch is matched against the lot's code and the origin's code, so it may find more than one lot |
+| INV-M2-T11, T13, T14 | The 500-line check in every posting that adds a stock line to a unit (a status change of part of a line and a reversal included), and when a unit is nested. A unit and everything nested in it stay in one place; an empty unit may be nested anywhere. Moving a nested unit alone takes it out of its parent (D6) |
+| INV-M2-T16, T19 | Links are stored only for `madeFrom`. A trace reads report-level genealogy from the movement, and starts from a unit's current contents (D8) |
+| INV-M2-ACPT | Add a distribution scenario (a labelled pallet of mixed cartons received in one posting, moved, one carton carried off, shipped) |
+| New | A `platform/quantity` task for the missing units: carry the UN/ECE unit and package lists trade uses, so a pack only chooses from them (product scope, gap G10) |
+| New | The receiving flow needs a rule for the lot code it sends: the code on the label, or a code of its own for each delivery. Inventory can't tell a reused code from a second delivery (ADR-0028 D3; product scope, gap G22). Decide it, as pack data, in the task that first passes lots from purchasing's goods receipt to inventory |
+| New | The simulation's `counterpartOf` compares item, variant, status and status reason only. When M2 seeds lots, handling units, segments or owners, it must compare them too, or an "opposing" pair may not share its balance rows (INV-T34 review, 3 Dec) |
+| New | A key's identity takes its ids from rows the posting has read, never from the command's own text. The contracts accept an id in upper case and keep it as sent, and a posting creates its keys in identity-text order (INV-T36). M1 keeps to this: item, place and source key come from loaded rows, and a variant that isn't found is refused. The task that first puts a lot, handling unit, segment or owner party on a key must keep to it, and adds the rule to `core/inventory/AGENTS.md` (INV-T36 review, 3 Dec) |
+
+### 5b. The questions
 
 | # | Question | Blocks | Recommendation |
 | --- | --- | --- | --- |
@@ -134,6 +169,7 @@ What M2 adds:
 | M2-Q8 | Paint drums are bought or made in litres while stock is kept in kilograms. Lot-tier (density) conversion is not built (`conversionTiers` = same, standard, item). Can the M2 drum scenario enter quantities in the base unit? | INV-M2-ACPT | Yes; lot-tier conversion is its own task after M2 |
 | M2-Q9 | Are required lot attributes per edition (on the definition) or per item class? Item class lives in master data, and `item_copy` has no class | INV-M2-T05, INV-M2-T09 | Per edition in M2. Per item class later, with master data |
 | M2-Q10 | A scanned location label: is it the location's `path` (unique per branch) or its `code` (not unique)? | INV-M2-T20 | `path`, matched case-insensitively |
+| M2-Q11 | ~~Plan the variant check (finding 1b.1) as a small inventory task now?~~ | — | **Closed:** done in the M1 close-out (INV-T35 and its fix-up) |
 | M2-Q12 | Design §11 runs the acceptance suites as golden datasets through the import toolkit, which doesn't exist yet. Run them as host integration specs for M2? | INV-M2-ACPT | Yes |
 | M2-Q13 | Quality's "lot" is an inspection lot (`lot_code` text plus a quantity); inventory's lot is a batch of one item. Should quality later name inventory's `lotId`? | Glossary in INV-M2-T08 | Later, in a quality task. INV-M2-T08's glossary says how the two differ |
 
@@ -178,6 +214,7 @@ What M2 adds:
 - **M2-Q8:** Base-unit quantities for drums (no density tier) → blocks INV-M2-ACPT.
 - **M2-Q9:** Required lot attributes per edition, not per item class → shapes INV-M2-T05 and INV-M2-T09.
 - **M2-Q10:** A location scan matches `path` → blocks INV-M2-T20.
+- **M2-Q11:** closed; the variant check was done in the M1 close-out (INV-T35).
 - **M2-Q12:** Acceptance as host integration specs, not the import toolkit → blocks INV-M2-ACPT.
 - **M2-Q13:** Quality's inspection lot versus inventory's lot → glossary in INV-M2-T08, a later quality task.
 - **Tech lead:** INV-M2-T17 decision 2 (which refusal for a serial number on an untracked item); INV-M2-T14's bounded per-level query versus a `.sql-escape.ts` file; INV-M2-T19's raw-SQL file needs CTO office review.

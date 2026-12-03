@@ -10,6 +10,8 @@
 | Depends on | Nothing |
 | Size | Small: about 150 lines of prose. **Stop rule: past 250, stop and tell the planner** |
 
+> **Done on 3 Dec 2026, and then revised.** The ADR is written: [0028](../../decisions/0028-inventory-tracking-m2.md). The product owner revised D3, D4, D6, D7, D8, D11 and D12 the same day after research across the industries in the [inventory product scope](../../inventory-product-scope.md), and D3, D9, D10 and D11 again when the owner added seven industries. **Read the ADR, not the table below,** which is the first draft kept for the record.
+
 **What the ADR decides.** Each decision lists its options and the planner's recommendation. The owner picks one.
 
 | # | Decision | Recommended | Alternative |
