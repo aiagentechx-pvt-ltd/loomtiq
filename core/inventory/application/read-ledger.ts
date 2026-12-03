@@ -27,9 +27,11 @@ function quantityOf(value: string, unit: string) {
 }
 
 function sourceDocumentOf(row: LedgerLineRow) {
+  if (row.sourceDocumentType === null) {
     return null;
   }
   return {
+    type: row.sourceDocumentType,
     id: row.sourceDocumentId,
     code: row.sourceDocumentCode ?? '',
   };
@@ -57,6 +59,7 @@ function toLedgerRow(row: LedgerLineRow, baseUnit: string): LedgerRow {
     reasonCode: row.reasonCode,
     sourceDocument: sourceDocumentOf(row),
     postedBy: { id: row.postedById, name: row.postedByName },
+    reversalOf: row.reversalOf,
   };
 }
 

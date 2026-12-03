@@ -33,6 +33,7 @@ import {
   storeMoveLedger,
   type PreparedMove,
 } from './move-stock';
+import type { InventoryPorts } from './ports';
 
 const REVERSAL_KEY = 'reversal';
 const REVERSAL_ONCE_INDEX = 'movement_reversal_once_uidx';
@@ -45,6 +46,7 @@ type PlaceType = ReturnType<typeof locationTypeSchema.parse>;
 
 export interface ReverseContext {
   readonly branchId: string;
+  readonly ports: InventoryPorts;
 }
 
 interface LineEnd {
@@ -145,8 +147,10 @@ async function prepareMirrorLine(
     original: MovementRecord;
     type: MovementType;
     line: MovementLineRecord;
+    baseUnit: string;
   },
 ): Promise<PreparedReversalMove> {
+  const { original, type, line, baseUnit } = prepared;
   const index = line.lineNumber - 1;
   const fromEnd = await loadKeyEnd(session, line.toStockKeyId, original.id);
   const toEnd = await loadKeyEnd(session, line.fromStockKeyId, original.id);
@@ -166,6 +170,7 @@ async function prepareMirrorLine(
     index,
     quantity: { value: line.quantityValue, unit: line.quantityUnit },
     base: {
+      baseQuantity: { value: line.baseQuantity, unit: baseUnit },
       tier: z.enum(conversionTiers).parse(line.conversionTier),
       factor: line.conversionFactor,
     },
@@ -231,9 +236,21 @@ export async function postReversal(
     throw new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound));
   }
   const type = assertReversible(loaded.movement);
+  const unitIds = [...new Set(loaded.lines.map((line) => line.baseUnitId))];
+  const codes = await context.ports.unitCodes(session.tx, unitIds);
   const prepared: PreparedReversalMove[] = [];
   for (const line of loaded.lines) {
+    const baseUnit = codes.get(line.baseUnitId);
+    if (baseUnit === undefined) {
+      throw new Error(`Base unit ${line.baseUnitId} has no unit code.`);
+    }
     prepared.push(
+      await prepareMirrorLine(session, {
+        original: loaded.movement,
+        type,
+        line,
+        baseUnit,
+      }),
     );
   }
   // Ledger first so a second reversal hits the unique index before balances move.

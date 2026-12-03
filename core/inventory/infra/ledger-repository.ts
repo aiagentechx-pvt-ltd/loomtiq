@@ -1,5 +1,10 @@
+import { and, asc, eq } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
+import { itemCopy, movement, movementLine, stockKey } from './schema';
+
+const fromKey = alias(stockKey, 'reversal_from_key');
 
 export interface NewMovement {
   readonly id: string;
@@ -57,6 +62,8 @@ export interface MovementLineRecord {
   readonly baseQuantity: string;
   readonly conversionTier: string;
   readonly conversionFactor: string;
+  /** Base unit of the from-key's item; used to label the prepared base quantity. */
+  readonly baseUnitId: string;
 }
 
 type JoinedMovementRow = {
@@ -81,6 +88,7 @@ type JoinedMovementRow = {
   readonly baseQuantity: string | null;
   readonly conversionTier: string | null;
   readonly conversionFactor: string | null;
+  readonly baseUnitId: string | null;
 };
 
 export async function insertMovement(
@@ -129,6 +137,8 @@ function asLineRecord(row: JoinedMovementRow): MovementLineRecord | null {
     row.quantityUnit === null ||
     row.baseQuantity === null ||
     row.conversionTier === null ||
+    row.conversionFactor === null ||
+    row.baseUnitId === null
   ) {
     return null;
   }
@@ -142,6 +152,7 @@ function asLineRecord(row: JoinedMovementRow): MovementLineRecord | null {
     baseQuantity: row.baseQuantity,
     conversionTier: row.conversionTier,
     conversionFactor: row.conversionFactor,
+    baseUnitId: row.baseUnitId,
   };
 }
 
@@ -173,9 +184,18 @@ export async function findMovementWithLines(
       baseQuantity: movementLine.baseQuantity,
       conversionTier: movementLine.conversionTier,
       conversionFactor: movementLine.conversionFactor,
+      baseUnitId: itemCopy.baseUnitId,
     })
     .from(movement)
     .leftJoin(movementLine, eq(movementLine.movementId, movement.id))
+    .leftJoin(
+      fromKey,
+      and(eq(fromKey.tenantId, movementLine.tenantId), eq(fromKey.id, movementLine.fromStockKeyId)),
+    )
+    .leftJoin(
+      itemCopy,
+      and(eq(itemCopy.tenantId, fromKey.tenantId), eq(itemCopy.id, fromKey.itemId)),
+    )
     .where(eq(movement.id, movementId))
     .orderBy(asc(movementLine.lineNumber));
   const header = rows[0];

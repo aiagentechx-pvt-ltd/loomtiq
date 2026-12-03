@@ -17,6 +17,11 @@ import { z } from 'zod';
 import { type BaseQuantity } from '../domain/base-quantity';
 import type { MovementLineProblem } from '../domain/movement-type';
 import type { StockKeyDimensions } from '../domain/stock-key';
+import {
+  findItemCopy,
+  findItemVariantCopies,
+  type ItemCopyRecord,
+} from '../infra/item-copy-repository';
 import { insertMovement, insertMovementLines } from '../infra/ledger-repository';
 import { findLocation } from '../infra/location-repository';
 import { increaseBalance } from '../infra/posting.sql-escape';
@@ -25,6 +30,7 @@ import type { InventoryPorts } from './ports';
 
 const LOCATION_NOT_FOUND = 'The location was not found in this branch.';
 const LOCATION_INACTIVE = 'The location is inactive. Choose an active one.';
+const VARIANT_NOT_OF_ITEM = 'The variant does not belong to this item.';
 
 export type StockStatus = (typeof stockStatuses)[number];
 
@@ -106,6 +112,32 @@ function inboundOwnDimensions(input: {
     ownerKind: 'own',
     ownerPartyId: null,
   };
+}
+
+/**
+ * Each named variant must belong to its line's item. One read for every line
+ * (R23); a missing or foreign variant is refused on `lines.<n>.variantId`.
+ */
+export async function assertInboundVariantsBelong(
+  tx: AppDatabase,
+  lines: readonly { itemId: string; variantId: string | null; field: string }[],
+): Promise<void> {
+  const withVariant = lines.flatMap((line) =>
+    line.variantId === null ? [] : [{ ...line, variantId: line.variantId }],
+  );
+  if (withVariant.length === 0) {
+    return;
+  }
+  const copies = await findItemVariantCopies(
+    tx,
+    withVariant.map((line) => line.variantId),
+  );
+  for (const line of withVariant) {
+    const variant = copies.get(line.variantId);
+    if (!variant || variant.itemId !== line.itemId) {
+      return refuse(`${line.field}.variantId`, VARIANT_NOT_OF_ITEM, line.variantId);
+    }
+  }
 }
 
 export async function prepareInboundLineBody(options: {

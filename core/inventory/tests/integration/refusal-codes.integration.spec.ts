@@ -73,12 +73,14 @@ describe('refusal codes', () => {
         ],
       },
     );
+    await runCommand(reverseMovementCommand({ branchId: branchId(), ports }), {
       commandId: uuidv7(),
       businessDate: '2026-12-04',
       reasonCode: 'correction',
       movementId: transferred.movementId,
     });
     try {
+      await runCommand(reverseMovementCommand({ branchId: branchId(), ports }), {
         commandId: uuidv7(),
         businessDate: '2026-12-04',
         reasonCode: 'correction',

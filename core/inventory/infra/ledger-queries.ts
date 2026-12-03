@@ -19,6 +19,7 @@ export interface LedgerLineRow {
   sourceDocumentType: string | null;
   sourceDocumentId: string | null;
   sourceDocumentCode: string | null;
+  reversalOf: string | null;
   postedById: string;
   postedByName: string;
   quantityValue: string;
@@ -83,6 +84,7 @@ function ledgerSelect() {
     sourceDocumentType: movement.sourceDocumentType,
     sourceDocumentId: movement.sourceDocumentId,
     sourceDocumentCode: movement.sourceDocumentCode,
+    reversalOf: movement.reversalOf,
     postedById: movement.createdBy,
     postedByName: movement.postedByName,
     quantityValue: movementLine.quantityValue,

@@ -1,3 +1,4 @@
+import { eq, inArray, sql } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import type { ItemData, ItemVariantData } from '@loomtiq/contracts';
 import { itemCopy, itemVariantCopy } from './schema';
@@ -43,6 +44,18 @@ export async function findItemVariantCopy(
 ): Promise<ItemVariantCopyRecord | null> {
   const rows = await tx.select().from(itemVariantCopy).where(eq(itemVariantCopy.id, id)).limit(1);
   return rows[0] ? variantCopyRecord(rows[0]) : null;
+}
+
+/** Variant copies for the given ids; missing ids are absent from the map. */
+export async function findItemVariantCopies(
+  tx: AppDatabase,
+  ids: readonly string[],
+): Promise<ReadonlyMap<string, ItemVariantCopyRecord>> {
+  if (ids.length === 0) {
+    return new Map();
+  }
+  const rows = await tx.select().from(itemVariantCopy).where(inArray(itemVariantCopy.id, [...ids]));
+  return new Map(rows.map((row) => [row.id, variantCopyRecord(row)]));
 }
 
 export async function upsertItemCopies(

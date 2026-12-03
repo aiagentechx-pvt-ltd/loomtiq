@@ -7,6 +7,7 @@ import { ensureVirtualLocation } from '../infra/location-repository';
 import { findInspectionRequired } from '../infra/tracking-policy-repository';
 import {
   asStockStatus,
+  assertInboundVariantsBelong,
   increaseInboundBalances,
   loadActiveItemCopy,
   loadBranchTargetLocation,
@@ -90,6 +91,14 @@ export async function postReceipt(
     branchId: context.branchId,
     type: 'supplier',
   });
+  await assertInboundVariantsBelong(
+    session.tx,
+    session.input.lines.map((line, index) => ({
+      itemId: line.itemId,
+      variantId: line.variantId,
+      field: `lines.${index}`,
+    })),
+  );
   for (const [index, line] of session.input.lines.entries()) {
   }
   const posted = await storeInboundLedger(session, {

@@ -194,6 +194,7 @@ export class MovementController {
     const principal = signedInWithBranch(request);
     return executeCommand(
       await writeCaller(principal, this.deps),
+      reverseMovementCommand({ branchId: principal.branchId, ports: writePorts(this.deps) }),
       body,
     );
   }

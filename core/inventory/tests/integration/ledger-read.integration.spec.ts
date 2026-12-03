@@ -4,9 +4,13 @@ import { asUser, useTestDatabase } from '@loomtiq/testing';
 import { executeCommand, WriteError, WriteErrorCode } from '@loomtiq/write';
 import {
   changeStatusCommand,
+  issueToProductionCommand,
+  productionReportCommand,
   readLedger,
   receiveStockCommand,
+  reverseMovementCommand,
   setInspectionRequiredCommand,
+  transferCommand,
 } from '../../index';
 import { movementLine } from '../../infra/schema';
 import { homeTenant, tenantBranchUser } from './branch-fixture';
@@ -15,6 +19,9 @@ import {
   callerOf,
   clerk,
   ports,
+  qty,
+  receiveStockAt,
+  runCommand,
   seedItem,
   seedLocation,
   unitCodeOf,
@@ -199,5 +206,113 @@ describe('ledger reads', () => {
       pageSize: 50,
     });
     expect(foreign.rows).toHaveLength(0);
+  });
+
+  it('INV-T35 TC1 shows reversalOf on the reversal and null on the original', async () => {
+    const itemId = await seedItem({ unit: 'NAR' });
+    const rackA = await seedLocation('storage');
+    const rackB = await seedLocation('storage');
+    const received = await receiveStockAt(itemId, rackA, qty('5', 'NAR'));
+    const keyA = received.data.lines[0]?.toStockKeyId ?? '';
+    const { data: transferred } = await runCommand(
+      transferCommand({ branchId: branchId(), ports }),
+      {
+        commandId: uuidv7(),
+        businessDate: '2026-12-02',
+        lines: [{ stockKeyId: keyA, quantity: qty('3', 'NAR'), toLocationId: rackB }],
+      },
+    );
+    const { data: reversed } = await runCommand(
+      reverseMovementCommand({ branchId: branchId(), ports }),
+      {
+        commandId: uuidv7(),
+        businessDate: '2026-12-04',
+        reasonCode: 'correction',
+        movementId: transferred.movementId,
+      },
+    );
+    const page = await readLedger(readerOf(), readPorts, {
+      stockKeyId: keyA,
+      pageSize: 50,
+    });
+    const reversalRows = page.rows.filter((row) => row.movementId === reversed.movementId);
+    const originalRows = page.rows.filter((row) => row.movementId === transferred.movementId);
+    expect(reversalRows.length).toBeGreaterThan(0);
+    expect(originalRows.length).toBeGreaterThan(0);
+    for (const row of reversalRows) {
+      expect(row.reversalOf).toBe(transferred.movementId);
+    }
+    for (const row of originalRows) {
+      expect(row.reversalOf).toBeNull();
+    }
+  });
+
+  it('INV-T35 TC2 shows a code-only cut order and one with an id in the ledger', async () => {
+    const clothId = await seedItem({ unit: 'MTR' });
+    const panelId = await seedItem({ unit: 'NAR' });
+    const storage = await seedLocation('storage');
+    const floor = await seedLocation('production');
+    const received = await receiveStockAt(clothId, storage, qty('10', 'MTR'));
+    const storageKey = received.data.lines[0]?.toStockKeyId ?? '';
+    const issued = await runCommand(issueToProductionCommand({ branchId: branchId(), ports }), {
+      commandId: uuidv7(),
+      businessDate: '2026-12-02',
+      sourceDocument: null,
+      lines: [{ stockKeyId: storageKey, quantity: qty('10', 'MTR'), toLocationId: floor }],
+    });
+    const wipKey = issued.data.lines[0]?.toStockKeyId ?? '';
+
+    const { data: byCode } = await runCommand(
+      productionReportCommand({ branchId: branchId(), ports }),
+      {
+        commandId: uuidv7(),
+        businessDate: '2026-12-03',
+        sourceDocument: { type: 'cut_order', id: null, code: 'CO-17' },
+        consumed: [{ stockKeyId: wipKey, quantity: qty('4', 'MTR') }],
+        produced: [
+          {
+            itemId: panelId,
+            variantId: null,
+            quantity: qty('4', 'NAR'),
+            toLocationId: floor,
+            status: 'available',
+          },
+        ],
+      },
+    );
+    const byCodePage = await readLedger(readerOf(), readPorts, {
+      stockKeyId: wipKey,
+      movementType: 'production',
+      pageSize: 50,
+    });
+    const codeRow = byCodePage.rows.find((row) => row.movementId === byCode.movementId);
+    expect(codeRow?.sourceDocument).toEqual({ type: 'cut_order', id: null, code: 'CO-17' });
+
+    const cutId = uuidv7();
+    const { data: byId } = await runCommand(
+      productionReportCommand({ branchId: branchId(), ports }),
+      {
+        commandId: uuidv7(),
+        businessDate: '2026-12-03',
+        sourceDocument: { type: 'cut_order', id: cutId, code: 'CO-18' },
+        consumed: [{ stockKeyId: wipKey, quantity: qty('3', 'MTR') }],
+        produced: [
+          {
+            itemId: panelId,
+            variantId: null,
+            quantity: qty('3', 'NAR'),
+            toLocationId: floor,
+            status: 'available',
+          },
+        ],
+      },
+    );
+    const byIdPage = await readLedger(readerOf(), readPorts, {
+      stockKeyId: wipKey,
+      movementType: 'production',
+      pageSize: 50,
+    });
+    const idRow = byIdPage.rows.find((row) => row.movementId === byId.movementId);
+    expect(idRow?.sourceDocument).toEqual({ type: 'cut_order', id: cutId, code: 'CO-18' });
   });
 });

@@ -43,6 +43,7 @@ function reverseBody(movementId: string, overrides: Record<string, unknown> = {}
 
 async function reverse(movementId: string, overrides: Record<string, unknown> = {}) {
   return runCommand(
+    reverseMovementCommand({ branchId: branchId(), ports }),
     reverseBody(movementId, overrides),
   );
 }
@@ -419,11 +420,61 @@ describe('reversal', () => {
     expect(await countRows(movement)).toBe(before);
 
     const body = reverseBody(homeTransfer.movementId);
+    const first = await runCommand(reverseMovementCommand({ branchId: branchId(), ports }), body);
+    const replay = await runCommand(reverseMovementCommand({ branchId: branchId(), ports }), body);
     expect(replay.data).toEqual(first.data);
     await expect(
+      runCommand(reverseMovementCommand({ branchId: branchId(), ports }), {
         ...body,
         reasonCode: 'other_reason',
       }),
     ).rejects.toMatchObject({ code: 'idempotency_conflict' });
+  });
+
+  it('INV-T35 TC3 labels the reversal base quantity with the item base unit', async () => {
+    const itemId = await seedItem({ unit: 'KGM', decimals: 3 });
+    const rackA = await seedLocation('storage');
+    const rackB = await seedLocation('storage');
+    const received = await receiveStockAt(itemId, rackA, qty('2', 'KGM'));
+    const keyA = received.data.lines[0]?.toStockKeyId ?? '';
+    const resolvedUnits: string[] = [];
+    const trackingPorts = {
+      unitCodes: async (tx: unknown, ids: readonly string[]) => {
+        const codes = await ports.unitCodes(tx as never, ids);
+        for (const id of ids) {
+          const code = codes.get(id);
+          if (code !== undefined) {
+            resolvedUnits.push(code);
+          }
+        }
+        return codes;
+      },
+    };
+    const { data: transferred } = await runCommand(
+      transferCommand({ branchId: branchId(), ports }),
+      {
+        commandId: uuidv7(),
+        businessDate: '2026-12-02',
+        lines: [{ stockKeyId: keyA, quantity: qty('1500', 'GRM'), toLocationId: rackB }],
+      },
+    );
+    const transferLine = (await linesOf(transferred.movementId))[0];
+    expect(transferLine).toMatchObject({
+      quantityValue: '1500.000000',
+      quantityUnit: 'GRM',
+      baseQuantity: '1.500000',
+    });
+
+    const { data: reversed } = await runCommand(
+      reverseMovementCommand({ branchId: branchId(), ports: trackingPorts }),
+      reverseBody(transferred.movementId),
+    );
+    const reverseLine = (await linesOf(reversed.movementId))[0];
+    expect(reverseLine).toMatchObject({
+      quantityValue: '1500.000000',
+      quantityUnit: 'GRM',
+      baseQuantity: '1.500000',
+    });
+    expect(resolvedUnits).toContain('KGM');
   });
 });

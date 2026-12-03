@@ -8,11 +8,13 @@ import {
 import { type CommandDefinition } from '@loomtiq/write';
 import { reversalSave } from '../domain/permissions';
 import { assertBranchInScope } from './create-stock';
+import type { InventoryPorts } from './ports';
 import { postReversal } from './post-reversal';
 
 export interface ReverseMovementFactoryInput {
   /** The principal's active branch, never a body field. */
   readonly branchId: string;
+  readonly ports: InventoryPorts;
 }
 
 /** Corrects a posted movement by a mirror that nets it to zero (rule 7). */

@@ -80,6 +80,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | production report refused from storage | Consumption lines must start on a `production` location (WIP); issue to production first |
 | `insufficient_stock` on a production report | A consumed line asked for more than the WIP balance; the whole report rolls back, including any output |
 | reversal refused | The original has a source document or disposition, is itself a reversal, is not reversible, was already reversed, or the stock has moved on (`insufficient_stock`) |
+| a reversal doesn't show in the ledger | Fixed: the ledger returns `reversalOf` from `movement.reversal_of` (it used to hard-code null) |
+| a cut order sent by code is missing from the ledger | Fixed: a source document with a type and code shows even when `id` is null |
 | A balance differs from the ledger | A write bypassed the posting, or stripes were only partly updated |
 
 The `stateKey` stock filter classifies candidate keys in TypeScript after one query, then loads the page. That is fine for the demo; a stored state per line is a later task.

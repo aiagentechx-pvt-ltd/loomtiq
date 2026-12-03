@@ -5,6 +5,7 @@ import { executeCommand } from '@loomtiq/write';
 import { receiveStockCommand } from '../../index';
 import {
   balance,
+  itemVariantCopy,
   location,
   movement,
   movementLine,
@@ -238,5 +239,27 @@ describe('receive stock', () => {
       receive(receiptBody([line(itemId, bin)]), { granted: new Set() }),
     ).rejects.toMatchObject({ code: 'AUTH-005' });
     expect(await countRows(movement)).toBe(0);
+  });
+
+  it('INV-T35 TC4 refuses a variant of another item and stores nothing', async () => {
+    const itemId = await seedItem({ unit: 'NAR' });
+    const otherItemId = await seedItem({ unit: 'NAR' });
+    const [otherVariant] = await asUser(database, clerk(), (tx) =>
+      tx.select().from(itemVariantCopy).where(eq(itemVariantCopy.itemId, otherItemId)),
+    );
+    const foreignVariantId = otherVariant?.id ?? '';
+    const bin = await seedLocation('receiving');
+    await expect(
+      receive(
+        receiptBody([
+          { itemId, variantId: foreignVariantId, quantity: { value: '1', unit: 'NAR' }, toLocationId: bin },
+        ]),
+      ),
+    ).rejects.toMatchObject({
+      fields: [{ field: 'lines.0.variantId', message: expect.stringContaining(foreignVariantId) }],
+    });
+    expect(await countRows(movement)).toBe(0);
+    expect(await countRows(balance)).toBe(0);
+    expect(await countRows(stockKey)).toBe(0);
   });
 });
