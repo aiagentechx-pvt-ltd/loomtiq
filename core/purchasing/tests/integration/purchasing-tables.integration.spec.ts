@@ -4,6 +4,7 @@ import type { AppDatabase } from '@loomtiq/db';
 import {
   asUser,
   defineTenantIsolation,
+  expectPostgres,
   useTestDatabase,
   type SeededTenant,
   type TenantIsolationSubject,
