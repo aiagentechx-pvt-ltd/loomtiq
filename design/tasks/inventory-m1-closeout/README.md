@@ -17,6 +17,7 @@ Written by Claude Code (planner), 3 Dec 2026. [Inventory design §14](../../inve
 | Review fixes | Refusals matched by message text; reversal parses error messages | WRT-T05, INV-T30 |
 | Defects in shipped M1 code | The ledger hard-codes `reversalOf: null` and drops a source document with no id; reversal labels the base quantity with the entered unit; a receipt with another item's variant may reach a foreign key instead of a field refusal | INV-T35a, INV-T35 |
 | A defect found by the INV-T34 review | Two postings that create the same new stock keys in a different line order deadlock, and one fails with `40P01` (reproduced on 3 Dec) | INV-T36 |
+| A fault in test code, found by the same review | The test kit's `postgresCode` accepts a five-digit code only, so `40P01` reads as no code. The kit doesn't export it, and nine modules' tests carry their own reader (six found by the review, three more by a wider search) | TST-T03, TST-T04 |
 
 ## 2. The tasks
 
@@ -35,6 +36,7 @@ Written by Claude Code (planner), 3 Dec 2026. [Inventory design §14](../../inve
 | [INV-T35](INV-T35-ledger-read-and-reversal-fixes.md) | Ledger shows reversals and code-only documents; reversal's base unit; variant of another item refused | `core/inventory` | S | INV-T30, INV-T35a |
 | [INV-T36](INV-T36-key-creation-order.md) | A posting creates its stock keys in one fixed order, so two postings can't deadlock | `core/inventory` | M | INV-T34 and its follow-up |
 | [TST-T03](TST-T03-sqlstate-letters.md) | The test kit reads a SQLSTATE that has a letter, and exports `postgresCode` and a new `expectPostgres` | `platform/testing` | S | — |
+| [TST-T04](TST-T04-modules-use-kit-sqlstate.md) | Each module's tests read a database error code through the kit and drop their own reader, one module per commit: `core/inventory`, `core/purchasing`, `core/master-data`, `core/quality`, `core/org`, `platform/write`, `platform/entitlements`, `platform/periods`. `platform/tenancy` keeps its copy and gets the corrected pattern (CTO-office review) | Each module's tests | XS each | TST-T03 |
 
 **Order.** Nothing here needs the outbox decision except INV-T29, INV-T31 and INV-T32.
 
@@ -57,6 +59,7 @@ Written by Claude Code (planner), 3 Dec 2026. [Inventory design §14](../../inve
 - `pnpm exec nx run core-inventory:lint`, `:typecheck` and `:test`;
 - `pnpm exec nx run core-inventory:integration-test --skip-nx-cache`;
 - a clean build of `core-inventory`;
+- `node tools/readability/check-baselines.mjs` and `pnpm readability:knip-jscpd`;
 - the inventory word check.
 
 `platform-write` and `platform-testing` tasks run their own project's lint, typecheck, test (alone: `test:local` skips `platform-write`) and integration test.
