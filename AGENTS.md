@@ -106,10 +106,10 @@ Every line meets [design/readability-guide.md](design/readability-guide.md), who
 
 Read `platform/ui/DESIGN.md` before building or reviewing a screen. It names the tokens and `--lq-*` variables a screen uses.
 
-- Before using an antd component, query the installed version: `pnpm antd info|doc|demo|token|semantic <Component> --version 6.6.8 --format json`, or use the `antd` MCP tools.
+- Before using an antd component, query the installed version: `pnpm antd info|doc|demo|token|semantic <Component> --version 6.7.2 --format json`, or use the `antd` MCP tools.
 - `node_modules/antd/es/<component>/index.d.ts` is the final word on props.
 - `https://ant.design/llms.txt` and `https://ant.design/components/<name>.md` may describe a newer antd.
-- The source for this version is at `https://github.com/ant-design/ant-design/tree/6.6.8`.
+- The source for this version is at `https://github.com/ant-design/ant-design/tree/6.7.2`.
 - When `antd` is bumped in `package.json`, the CLI follows on its own. Update the version in this paragraph and in `.claude/skills/antd/SKILL.md`.
 
 ## Before you hand work over

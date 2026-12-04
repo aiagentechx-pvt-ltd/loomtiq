@@ -23,14 +23,14 @@ allowed-tools:
 
 Adapted from the `antd` skill in `ant-design/ant-design-cli` at tag `v6.6.8` (MIT).
 
-`pnpm antd` runs `@ant-design/cli` at the antd version in the root `package.json` (6.6.8). It carries bundled antd metadata. The first run downloads the CLI and needs the network; after that, queries work offline. The version is pinned on purpose: ignore any "Update available" notice.
+`pnpm antd` runs `@ant-design/cli` at the antd version in the root `package.json` (6.7.2). It carries bundled antd metadata. The first run downloads the CLI and needs the network; after that, queries work offline. The version is pinned on purpose: ignore any "Update available" notice.
 
-Every command below passes `--version 6.6.8`. Use the version in the root `package.json` if it has changed. Always pass `--format json` for output you can parse.
+Every command below passes `--version 6.7.2`. Use the version in the root `package.json` if it has changed. Always pass `--format json` for output you can parse.
 
 ## This repo
 
 - Product code imports `@loomtiq/ui`, never `antd`.
-- Theme through the tokens in `platform/ui/src/theme/` and the `classNames` and `styles` semantic props (`pnpm antd semantic <Component> --version 6.6.8 --format json`). Never write `.ant-*` CSS.
+- Theme through the tokens in `platform/ui/src/theme/` and the `classNames` and `styles` semantic props (`pnpm antd semantic <Component> --version 6.7.2 --format json`). Never write `.ant-*` CSS.
 - Read `platform/ui/DESIGN.md` before building a screen.
 
 ## Scenarios
@@ -41,19 +41,19 @@ Look up the API before writing any antd component code. Don't rely on memory.
 
 ```bash
 # Props available
-pnpm antd info Button --version 6.6.8 --format json
+pnpm antd info Button --version 6.7.2 --format json
 
 # A working demo as a starting point
-pnpm antd demo Button basic --version 6.6.8 --format json
+pnpm antd demo Button basic --version 6.7.2 --format json
 
 # Semantic classNames and styles for custom styling
-pnpm antd semantic Button --version 6.6.8 --format json
+pnpm antd semantic Button --version 6.7.2 --format json
 
 # Component-level design tokens for theming
-pnpm antd token Button --version 6.6.8 --format json
+pnpm antd token Button --version 6.7.2 --format json
 
 # Overall design language (design.md): colours, typography, spacing, radius, principles
-pnpm antd design.md --version 6.6.8 --format json
+pnpm antd design.md --version 6.7.2 --format json
 ```
 
 **Workflow:** `info` → understand props → `demo` → grab a working example → write code.
@@ -61,23 +61,23 @@ pnpm antd design.md --version 6.6.8 --format json
 ### 2. Looking up full documentation
 
 ```bash
-pnpm antd doc Table --version 6.6.8 --format json
+pnpm antd doc Table --version 6.7.2 --format json
 ```
 
 ### 3. Debugging antd issues
 
 ```bash
 # Environment snapshot (system, deps, browsers, build tools)
-pnpm antd env --version 6.6.8 --format json
+pnpm antd env --version 6.7.2 --format json
 
 # Diagnose project-level configuration issues
-pnpm antd doctor --version 6.6.8 --format json
+pnpm antd doctor --version 6.7.2 --format json
 
 # Check that a prop exists in the installed version
-pnpm antd info Select --version 6.6.8 --format json
+pnpm antd info Select --version 6.7.2 --format json
 
 # Find deprecated or incorrect usage
-pnpm antd lint ./platform/ui/src --version 6.6.8 --format json
+pnpm antd lint ./platform/ui/src --version 6.7.2 --format json
 ```
 
 **Workflow:** `env` → `doctor` → `info --version` to verify the API against the installed version → `lint`.
@@ -85,29 +85,29 @@ pnpm antd lint ./platform/ui/src --version 6.6.8 --format json
 ### 4. Analysing antd usage
 
 ```bash
-pnpm antd usage ./platform/ui/src --version 6.6.8 --format json
-pnpm antd usage ./platform/ui/src --filter Form --version 6.6.8 --format json
+pnpm antd usage ./platform/ui/src --version 6.7.2 --format json
+pnpm antd usage ./platform/ui/src --filter Form --version 6.7.2 --format json
 
 # Specific rule categories
-pnpm antd lint ./platform/ui/src --only deprecated --version 6.6.8 --format json
-pnpm antd lint ./platform/ui/src --only a11y --version 6.6.8 --format json
-pnpm antd lint ./platform/ui/src --only performance --version 6.6.8 --format json
+pnpm antd lint ./platform/ui/src --only deprecated --version 6.7.2 --format json
+pnpm antd lint ./platform/ui/src --only a11y --version 6.7.2 --format json
+pnpm antd lint ./platform/ui/src --only performance --version 6.7.2 --format json
 ```
 
 ### 5. Checking changelogs
 
 ```bash
 # One version
-pnpm antd changelog 6.6.0 --version 6.6.8 --format json
+pnpm antd changelog 6.6.0 --version 6.7.2 --format json
 
 # A range (both ends inclusive)
-pnpm antd changelog 6.5.0..6.6.8 --version 6.6.8 --format json
+pnpm antd changelog 6.5.0..6.7.2 --version 6.7.2 --format json
 ```
 
 ### 6. Exploring available components
 
 ```bash
-pnpm antd list --version 6.6.8 --format json
+pnpm antd list --version 6.7.2 --format json
 ```
 
 ## Global flags
@@ -122,7 +122,7 @@ pnpm antd list --version 6.6.8 --format json
 ## Key rules
 
 1. **Always query before writing.** Don't guess antd APIs from memory. Run `pnpm antd info` first.
-2. **Match the installed version.** Always pass `--version 6.6.8`, or the version in the root `package.json`.
+2. **Match the installed version.** Always pass `--version 6.7.2`, or the version in the root `package.json`.
 3. **Use `--format json`.** Parse the output rather than matching text.
 4. **Check before suggesting a version change.** Run `pnpm antd changelog <v1>..<v2>` before advising on an upgrade.
 5. **Lint after changes.** After writing or changing antd code, run `pnpm antd lint` on the changed files.
