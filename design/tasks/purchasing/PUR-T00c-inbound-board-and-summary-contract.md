@@ -1,5 +1,6 @@
 # PUR-T00c: The inbound board contract grows: stages, search, an arrival window, more row fields and the tile counts
 
+Drafted by the planner's assistant (4 Dec 2026). **Status: ready. The owner (CTO office) approved the contract on 4 Dec 2026.** **Same pull request as PUR-T07: this is the first commit, [PUR-T07](PUR-T07-inbound-board-backend.md) the second.** A contract change needs the owner's approval before anyone builds against it. Once it is approved and merged, PUR-T07 (backend) and PUR-T01d (screen) can start.
 
 Plain words: the inbound board built in PUR-T01 shows what is coming in. The mockup (`design/screens/GRN-Inbound.dc.html`) also shows tiles with counts ("Expected today 14, 2 overdue"), tabs ("Active", "Next 7 days", "History"), a search box, the purchase order number, the package count with its word ("120 rolls"), the time receiving started, and a "late" flag. The current contract cannot carry any of that. This task changes the contract only: the zod schemas and their tests, in the style of the file that is already there.
 
@@ -10,6 +11,7 @@ Plain words: the inbound board built in PUR-T01 shows what is coming in. The moc
 | Contract | This task is the contract. It changes `inboundBoardQuerySchema` and `inboundBoardRowSchema`, and adds `inboundSummarySchema`. It does not change `inboundStages` (still four values), `inboundBoardPageSchema`'s shape, or any command contract |
 | Generator | None |
 | Copy this | `inboundBoardQuerySchema` and `inboundBoardRowSchema` in the same file, and the tests `PUR-T00 TC5` in `core/contracts/tests/purchasing.spec.ts` (line 309 onward). Worklist counts in `core/contracts/src/quality-request.ts` (`worklistPageSchema.countsByState`) for how counts are shaped |
+| Depends on | PUR-T00 (merged). The owner approved this contract on 4 Dec 2026 |
 | Size | Small to medium: about 130 lines of schema and 150 lines of tests, plus the keep-green edits. **Stop rule: if the diff passes 350 lines, stop and tell the planner.** |
 
 Read `platform/ui/DESIGN.md` first, as every task asks, although this task writes no screen. Rule 3 (exact numbers) and rule 4 (dates) decide most of the choices below.

@@ -1,5 +1,6 @@
 # PUR-T07: The inbound board backend serves stages, search, arrival windows, the new row fields and the tile counts
 
+Drafted by the planner's assistant (4 Dec 2026). **Status: ready; the owner approved the contract (PUR-T00c) on 4 Dec 2026. Same pull request as [PUR-T00c](PUR-T00c-inbound-board-and-summary-contract.md): this is the second commit, so no placeholder value ever ships. Never fake a value.**
 
 Plain words: PUR-T00c (the contract, first commit) says what the inbound board read returns and what the new tile read returns. This task makes the server really compute it: the several-stage filter, the search, the arrival windows ("today", "next 7 days", "overdue") from the branch's business date, the purchase order numbers, the package counts, the time receiving started, the late flag, and the tile counts. Until this commit the server's board read fails its own contract, which is why the two commits merge together.
 
@@ -10,6 +11,7 @@ Plain words: PUR-T00c (the contract, first commit) says what the inbound board r
 | Contract | PUR-T00c (first commit of this pull request): `inboundBoardQuerySchema`, `inboundBoardRowSchema`, `inboundSummarySchema`, `purchasingReadPaths.inboundSummary`. Don't change it; if it is wrong, stop and comment on the issue |
 | Generator | None. Look for one for the new endpoint (`pnpm exec nx g @loomtiq/workspace-plugin:query --help`) and say if it exists; if it does, use it for the summary read's skeleton |
 | Copy this | `core/purchasing/application/read-board.ts` and `infra/read-queries.ts` (extend them); `core/quality/api/deps.ts` and `quality.controller.ts` lines 56-65 for how a host-supplied `businessDateOf(branchId)` reaches a read |
+| Depends on | PUR-T00c (same pull request, first commit; approved by the owner 4 Dec 2026) |
 | Size | Large: about 450 changed lines including tests. **Stop rule: if the diff passes 600 lines (not counting the contract commit), stop and tell the planner; the natural split is the summary read as its own commit or task.** |
 
 Read `platform/ui/DESIGN.md` first only if you touch a screen (this task touches none). Read `core/purchasing/AGENTS.md` and `core/purchasing/README.md`. Rules 1 to 4 and 6 apply: no raw SQL (use the query builder in `infra/`), only `infra/` reads this module's tables, other modules' data comes through `ports`, and a business date is a plain date.

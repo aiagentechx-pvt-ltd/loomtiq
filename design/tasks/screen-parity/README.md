@@ -78,6 +78,7 @@ The owner compared the built inbound control tower with its mockup (`design/scre
 | 1 | [SP-T01](SP-T01-default-shell-layout.md) default shell layout | `platform/ui` | nothing | 250 lines |
 | 1 | [SP-T02](SP-T02-table-header-and-list-card.md) table header and the plan-table card | `platform/ui` | nothing | 350 lines |
 | 1 | [SP-T03](SP-T03-page-subtitles.md) page subtitles from the route registry | `products/loomtiq/apps/web` | nothing. **Runs alone** (edits `registry.ts` and `layout.tsx`) | 150 lines |
+| 1 | [PUR-T00c](../purchasing/PUR-T00c-inbound-board-and-summary-contract.md) board and summary contract, **commit 1 of the pull request** | `core/contracts` | Ready: the owner approved the contract on 4 Dec 2026 | 350 lines |
 | 1 | [PUR-T07](../purchasing/PUR-T07-inbound-board-backend.md) inbound board backend, **commit 2 of the same pull request** as PUR-T00c, so no placeholder value ever ships | `core/purchasing` | waits for PUR-T00c (same pull request) and the owner's approval | 600 lines |
 | 1 | [QA-T09](../inspection/QA-T09-inspector-worklist-kanban.md) inspector worklist kanban | `core/quality/ui` | waits for SP-T03 merged | 500 lines |
 | 2 | [PUR-T01c](../purchasing/PUR-T01c-inbound-board-matches-design.md) inbound board matches the design | `core/purchasing/ui` | waits for SP-T02 merged and SP-T03 merged | 400 lines |
