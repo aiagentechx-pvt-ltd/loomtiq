@@ -1057,7 +1057,7 @@ Tier C keywords are rejected for rendering and designing (`UNSUPPORTED_KEYWORD`)
 - tier B `minProperties`
 - tier B `maxProperties`
 
-## rjsf 6.11.0 keys
+## rjsf 6.11.1 keys
 
 - `ui:ArrayFieldDescriptionTemplate`
 - `ui:ArrayFieldItemTemplate`
