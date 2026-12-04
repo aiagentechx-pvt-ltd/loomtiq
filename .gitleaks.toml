@@ -19,3 +19,21 @@ useDefault = true
 # condition = "AND"
 # paths = ['''^\.env\.example$''']
 # regexes = ['''loomtiq_app''']
+
+[[allowlists]]
+description = "Local development session key from .env.example; its comment gives the plaintext, local-only-session-key-32-bytes!"
+condition = "AND"
+paths = ['''^\.env\.example$''']
+regexes = ['''^bG9jYWwtb25seS1zZXNzaW9uLWtleS0zMi1ieXRlcyE=$''']
+
+[[allowlists]]
+description = "The same local-only session key as a fixed value in the API's environment test"
+condition = "AND"
+paths = ['''^products/loomtiq/apps/api/src/env\.spec\.ts$''']
+regexes = ['''^bG9jYWwtb25seS1zZXNzaW9uLWtleS0zMi1ieXRlcyE=$''']
+
+[[allowlists]]
+description = "A made-up key in the shape of an AWS access key id, which the redaction test checks is masked"
+condition = "AND"
+paths = ['''^platform/ai/tests/redaction\.spec\.ts$''']
+regexes = ['''^AKIAABCDEFGHIJKLMNOP$''']
