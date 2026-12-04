@@ -41,6 +41,7 @@ An architecture change needs an ADR here and CTO office approval. Files are `dec
 | [0012](decisions/0012-integration-framework.md) | Integration framework: one ERP-neutral connector core, one adapter per ERP | Accepted (CTO office, 25 Nov 2026) |
 | [0013](decisions/0013-schema-driven-screens.md) | Schema-driven forms, grids and designer (`platform/schema`) | Accepted (25 Nov 2026) |
 | [0014](decisions/0014-quantity-and-money.md) | Quantities carry their unit; decimal, quantity and money are separate packages | Accepted (25 Nov 2026) |
+| [0015](decisions/0015-shell-layout-config.md) | The shell layout is one serialisable object | Accepted (25 Nov 2026); amended 4 Dec 2026: the default is the design's shell (layout G, teal) |
 | [0016](decisions/0016-foreign-keys-and-module-boundaries.md) | Foreign keys inside a module and to shared masters; checked references between peer modules | Accepted (25 Nov 2026); amended 30 Nov 2026: checked IDs for every cross-module reference |
 | [0017](decisions/0017-effective-dated-org-hierarchy.md) | Effective-dated organisational hierarchy | Accepted (25 Nov 2026) |
 | [0018](decisions/0018-navigation-layouts.md) | Navigation layouts are rows in one table | Accepted (25 Nov 2026) |
