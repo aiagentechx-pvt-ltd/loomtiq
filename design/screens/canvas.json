@@ -1,0 +1,1624 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 2480,
+      "title": "Flow map & personas",
+      "expand": "fill",
+      "page": "overview",
+      "is_interactive": true
+    },
+    {
+      "file": "MIS-Executive.dc.html",
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 980,
+      "title": "MIS-00 Executive supply-chain dashboard",
+      "expand": "fill",
+      "page": "overview",
+      "is_interactive": true
+    },
+    {
+      "file": "Status-System.dc.html",
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 3200,
+      "title": "Unified status & UI system",
+      "expand": "fill",
+      "page": "overview",
+      "is_interactive": true
+    },
+    {
+      "file": "Main.tl.dc.html",
+      "x": 0,
+      "y": 3720,
+      "w": 1194,
+      "h": 2560,
+      "title": "Flow map & personas · Tablet landscape",
+      "page": "overview",
+      "is_interactive": true
+    },
+    {
+      "file": "MIS-Executive.tl.dc.html",
+      "x": 1274,
+      "y": 3720,
+      "w": 1194,
+      "h": 950,
+      "title": "MIS-00 Executive supply-chain dashboard · Tablet landscape",
+      "page": "overview",
+      "is_interactive": true
+    },
+    {
+      "file": "Status-System.tl.dc.html",
+      "x": 2548,
+      "y": 3720,
+      "w": 1194,
+      "h": 3500,
+      "title": "Unified status & UI system · Tablet landscape",
+      "page": "overview",
+      "is_interactive": true
+    },
+    {
+      "file": "Main.tp.dc.html",
+      "x": 0,
+      "y": 7740,
+      "w": 834,
+      "h": 3120,
+      "title": "Flow map & personas · Tablet portrait",
+      "page": "overview",
+      "is_interactive": true
+    },
+    {
+      "file": "MIS-Executive.tp.dc.html",
+      "x": 914,
+      "y": 7740,
+      "w": 834,
+      "h": 1640,
+      "title": "MIS-00 Executive supply-chain dashboard · Tablet portrait",
+      "page": "overview",
+      "is_interactive": true
+    },
+    {
+      "file": "Status-System.tp.dc.html",
+      "x": 1828,
+      "y": 7740,
+      "w": 834,
+      "h": 4800,
+      "title": "Unified status & UI system · Tablet portrait",
+      "page": "overview",
+      "is_interactive": true
+    },
+    {
+      "file": "SUP-Home.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 2280,
+      "title": "SUP-01 Supplier home + RMPO approval",
+      "expand": "fill",
+      "page": "sup",
+      "is_interactive": true
+    },
+    {
+      "file": "SUP-PackingList.dc.html",
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 2180,
+      "title": "SUP-02 Packing list by PO line & item (template, clone)",
+      "expand": "fill",
+      "page": "sup",
+      "is_interactive": true
+    },
+    {
+      "file": "SUP-Loading.dc.html",
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 2160,
+      "title": "SUP-03 Vehicle loading (roll or lot, drag or scan)",
+      "expand": "fill",
+      "page": "sup",
+      "is_interactive": true
+    },
+    {
+      "file": "SUP-GatePass.dc.html",
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 680,
+      "title": "SUP-04 Dispatch gate pass",
+      "expand": "fill",
+      "page": "sup",
+      "is_interactive": true
+    },
+    {
+      "file": "GP-Hub.dc.html",
+      "x": 6080,
+      "y": 0,
+      "w": 1440,
+      "h": 1070,
+      "title": "GP-01 Factory gate pass register",
+      "expand": "fill",
+      "page": "sup",
+      "is_interactive": true
+    },
+    {
+      "file": "SUP-Home.tl.dc.html",
+      "x": 0,
+      "y": 2800,
+      "w": 1194,
+      "h": 2400,
+      "title": "SUP-01 Supplier home + RMPO approval · Tablet landscape",
+      "page": "sup",
+      "is_interactive": true
+    },
+    {
+      "file": "SUP-PackingList.tl.dc.html",
+      "x": 1274,
+      "y": 2800,
+      "w": 1194,
+      "h": 2450,
+      "title": "SUP-02 Packing list by PO line & item (template, clone) · Tablet landscape",
+      "page": "sup",
+      "is_interactive": true
+    },
+    {
+      "file": "SUP-Loading.tl.dc.html",
+      "x": 2548,
+      "y": 2800,
+      "w": 1194,
+      "h": 2250,
+      "title": "SUP-03 Vehicle loading (roll or lot, drag or scan) · Tablet landscape",
+      "page": "sup",
+      "is_interactive": true
+    },
+    {
+      "file": "SUP-GatePass.tl.dc.html",
+      "x": 3822,
+      "y": 2800,
+      "w": 1194,
+      "h": 710,
+      "title": "SUP-04 Dispatch gate pass · Tablet landscape",
+      "page": "sup",
+      "is_interactive": true
+    },
+    {
+      "file": "GP-Hub.tl.dc.html",
+      "x": 5096,
+      "y": 2800,
+      "w": 1194,
+      "h": 1120,
+      "title": "GP-01 Factory gate pass register · Tablet landscape",
+      "page": "sup",
+      "is_interactive": true
+    },
+    {
+      "file": "SUP-Home.tp.dc.html",
+      "x": 0,
+      "y": 5770,
+      "w": 834,
+      "h": 2990,
+      "title": "SUP-01 Supplier home + RMPO approval · Tablet portrait",
+      "page": "sup",
+      "is_interactive": true
+    },
+    {
+      "file": "SUP-PackingList.tp.dc.html",
+      "x": 914,
+      "y": 5770,
+      "w": 834,
+      "h": 2810,
+      "title": "SUP-02 Packing list by PO line & item (template, clone) · Tablet portrait",
+      "page": "sup",
+      "is_interactive": true
+    },
+    {
+      "file": "SUP-Loading.tp.dc.html",
+      "x": 1828,
+      "y": 5770,
+      "w": 834,
+      "h": 3350,
+      "title": "SUP-03 Vehicle loading (roll or lot, drag or scan) · Tablet portrait",
+      "page": "sup",
+      "is_interactive": true
+    },
+    {
+      "file": "SUP-Loading.ph.dc.html",
+      "x": 1828,
+      "y": 9340,
+      "w": 390,
+      "h": 4350,
+      "title": "SUP-03 Vehicle loading (roll or lot, drag or scan) · Phone",
+      "page": "sup",
+      "is_interactive": true
+    },
+    {
+      "file": "SUP-GatePass.tp.dc.html",
+      "x": 2742,
+      "y": 5770,
+      "w": 834,
+      "h": 1100,
+      "title": "SUP-04 Dispatch gate pass · Tablet portrait",
+      "page": "sup",
+      "is_interactive": true
+    },
+    {
+      "file": "GP-Hub.tp.dc.html",
+      "x": 3656,
+      "y": 5770,
+      "w": 834,
+      "h": 1420,
+      "title": "GP-01 Factory gate pass register · Tablet portrait",
+      "page": "sup",
+      "is_interactive": true
+    },
+    {
+      "file": "GRN-Inbound.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1000,
+      "title": "GRN-01 Inbound control tower",
+      "expand": "fill",
+      "page": "grn",
+      "is_interactive": true
+    },
+    {
+      "file": "GRN-Gate.dc.html",
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 1460,
+      "title": "GRN-02 Gate entry (gate pass QR)",
+      "expand": "fill",
+      "page": "grn",
+      "is_interactive": true
+    },
+    {
+      "file": "GRN-Receiving.dc.html",
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 1110,
+      "title": "GRN-03 Receiving workspace",
+      "expand": "fill",
+      "page": "grn",
+      "is_interactive": true
+    },
+    {
+      "file": "GRN-Confirm.dc.html",
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 1250,
+      "title": "GRN-04 Discrepancy & GRN confirm",
+      "expand": "fill",
+      "page": "grn",
+      "is_interactive": true
+    },
+    {
+      "file": "GRN-Putaway.dc.html",
+      "x": 6080,
+      "y": 0,
+      "w": 1440,
+      "h": 720,
+      "title": "GRN-05 Putaway with suggestions",
+      "expand": "fill",
+      "page": "grn",
+      "is_interactive": true
+    },
+    {
+      "file": "GRN-MIS.dc.html",
+      "x": 7600,
+      "y": 0,
+      "w": 1440,
+      "h": 960,
+      "title": "GRN-MIS Inbound & supplier delivery MIS",
+      "expand": "fill",
+      "page": "grn",
+      "is_interactive": true
+    },
+    {
+      "file": "GRN-Inbound.tl.dc.html",
+      "x": 0,
+      "y": 1980,
+      "w": 1194,
+      "h": 1040,
+      "title": "GRN-01 Inbound control tower · Tablet landscape",
+      "page": "grn",
+      "is_interactive": true
+    },
+    {
+      "file": "GRN-Gate.tl.dc.html",
+      "x": 1274,
+      "y": 1980,
+      "w": 1194,
+      "h": 1680,
+      "title": "GRN-02 Gate entry (gate pass QR) · Tablet landscape",
+      "page": "grn",
+      "is_interactive": true
+    },
+    {
+      "file": "GRN-Receiving.tl.dc.html",
+      "x": 2548,
+      "y": 1980,
+      "w": 1194,
+      "h": 1170,
+      "title": "GRN-03 Receiving workspace · Tablet landscape",
+      "page": "grn",
+      "is_interactive": true
+    },
+    {
+      "file": "GRN-Confirm.tl.dc.html",
+      "x": 3822,
+      "y": 1980,
+      "w": 1194,
+      "h": 1370,
+      "title": "GRN-04 Discrepancy & GRN confirm · Tablet landscape",
+      "page": "grn",
+      "is_interactive": true
+    },
+    {
+      "file": "GRN-Putaway.tl.dc.html",
+      "x": 5096,
+      "y": 1980,
+      "w": 1194,
+      "h": 790,
+      "title": "GRN-05 Putaway with suggestions · Tablet landscape",
+      "page": "grn",
+      "is_interactive": true
+    },
+    {
+      "file": "GRN-MIS.tl.dc.html",
+      "x": 6370,
+      "y": 1980,
+      "w": 1194,
+      "h": 1000,
+      "title": "GRN-MIS Inbound & supplier delivery MIS · Tablet landscape",
+      "page": "grn",
+      "is_interactive": true
+    },
+    {
+      "file": "GRN-Inbound.tp.dc.html",
+      "x": 0,
+      "y": 4180,
+      "w": 834,
+      "h": 1280,
+      "title": "GRN-01 Inbound control tower · Tablet portrait",
+      "page": "grn",
+      "is_interactive": true
+    },
+    {
+      "file": "GRN-Gate.tp.dc.html",
+      "x": 914,
+      "y": 4180,
+      "w": 834,
+      "h": 2100,
+      "title": "GRN-02 Gate entry (gate pass QR) · Tablet portrait",
+      "page": "grn",
+      "is_interactive": true
+    },
+    {
+      "file": "GRN-Receiving.tp.dc.html",
+      "x": 1828,
+      "y": 4180,
+      "w": 834,
+      "h": 1970,
+      "title": "GRN-03 Receiving workspace · Tablet portrait",
+      "page": "grn",
+      "is_interactive": true
+    },
+    {
+      "file": "GRN-Confirm.tp.dc.html",
+      "x": 2742,
+      "y": 4180,
+      "w": 834,
+      "h": 1760,
+      "title": "GRN-04 Discrepancy & GRN confirm · Tablet portrait",
+      "page": "grn",
+      "is_interactive": true
+    },
+    {
+      "file": "GRN-Putaway.tp.dc.html",
+      "x": 3656,
+      "y": 4180,
+      "w": 834,
+      "h": 1200,
+      "title": "GRN-05 Putaway with suggestions · Tablet portrait",
+      "page": "grn",
+      "is_interactive": true
+    },
+    {
+      "file": "GRN-MIS.tp.dc.html",
+      "x": 4570,
+      "y": 4180,
+      "w": 834,
+      "h": 1700,
+      "title": "GRN-MIS Inbound & supplier delivery MIS · Tablet portrait",
+      "page": "grn",
+      "is_interactive": true
+    },
+    {
+      "file": "INS-Worklist.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 760,
+      "title": "INS-01 Inspector worklist",
+      "expand": "fill",
+      "page": "ins",
+      "is_interactive": true
+    },
+    {
+      "file": "INS-FourPoint.dc.html",
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 1110,
+      "title": "INS-02 Four-point capture",
+      "expand": "fill",
+      "page": "ins",
+      "is_interactive": true
+    },
+    {
+      "file": "INS-Decision.dc.html",
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 1380,
+      "title": "INS-03 Lot result & disposition",
+      "expand": "fill",
+      "page": "ins",
+      "is_interactive": true
+    },
+    {
+      "file": "INS-Standards.dc.html",
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 1270,
+      "title": "INS-04 Standards & sampling plans",
+      "expand": "fill",
+      "page": "ins",
+      "is_interactive": true
+    },
+    {
+      "file": "INS-MIS.dc.html",
+      "x": 6080,
+      "y": 0,
+      "w": 1440,
+      "h": 950,
+      "title": "INS-MIS Supplier quality scorecard",
+      "expand": "fill",
+      "page": "ins",
+      "is_interactive": true
+    },
+    {
+      "file": "INS-Worklist.tl.dc.html",
+      "x": 0,
+      "y": 1900,
+      "w": 1194,
+      "h": 770,
+      "title": "INS-01 Inspector worklist · Tablet landscape",
+      "page": "ins",
+      "is_interactive": true
+    },
+    {
+      "file": "INS-FourPoint.tl.dc.html",
+      "x": 1274,
+      "y": 1900,
+      "w": 1194,
+      "h": 1300,
+      "title": "INS-02 Four-point capture · Tablet landscape",
+      "page": "ins",
+      "is_interactive": true
+    },
+    {
+      "file": "INS-Decision.tl.dc.html",
+      "x": 2548,
+      "y": 1900,
+      "w": 1194,
+      "h": 1480,
+      "title": "INS-03 Lot result & disposition · Tablet landscape",
+      "page": "ins",
+      "is_interactive": true
+    },
+    {
+      "file": "INS-Standards.tl.dc.html",
+      "x": 3822,
+      "y": 1900,
+      "w": 1194,
+      "h": 1400,
+      "title": "INS-04 Standards & sampling plans · Tablet landscape",
+      "page": "ins",
+      "is_interactive": true
+    },
+    {
+      "file": "INS-MIS.tl.dc.html",
+      "x": 5096,
+      "y": 1900,
+      "w": 1194,
+      "h": 940,
+      "title": "INS-MIS Supplier quality scorecard · Tablet landscape",
+      "page": "ins",
+      "is_interactive": true
+    },
+    {
+      "file": "INS-Worklist.tp.dc.html",
+      "x": 0,
+      "y": 3900,
+      "w": 834,
+      "h": 1230,
+      "title": "INS-01 Inspector worklist · Tablet portrait",
+      "page": "ins",
+      "is_interactive": true
+    },
+    {
+      "file": "INS-FourPoint.tp.dc.html",
+      "x": 914,
+      "y": 3900,
+      "w": 834,
+      "h": 1910,
+      "title": "INS-02 Four-point capture · Tablet portrait",
+      "page": "ins",
+      "is_interactive": true
+    },
+    {
+      "file": "INS-Decision.tp.dc.html",
+      "x": 1828,
+      "y": 3900,
+      "w": 834,
+      "h": 1790,
+      "title": "INS-03 Lot result & disposition · Tablet portrait",
+      "page": "ins",
+      "is_interactive": true
+    },
+    {
+      "file": "INS-Standards.tp.dc.html",
+      "x": 2742,
+      "y": 3900,
+      "w": 834,
+      "h": 1770,
+      "title": "INS-04 Standards & sampling plans · Tablet portrait",
+      "page": "ins",
+      "is_interactive": true
+    },
+    {
+      "file": "INS-MIS.tp.dc.html",
+      "x": 3656,
+      "y": 3900,
+      "w": 834,
+      "h": 1440,
+      "title": "INS-MIS Supplier quality scorecard · Tablet portrait",
+      "page": "ins",
+      "is_interactive": true
+    },
+    {
+      "file": "INV-Overview.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 870,
+      "title": "INV-01 Storekeeper home",
+      "expand": "fill",
+      "page": "inv",
+      "is_interactive": true
+    },
+    {
+      "file": "INV-Stock.dc.html",
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 1150,
+      "title": "INV-02 Stock explorer + item 360",
+      "expand": "fill",
+      "page": "inv",
+      "is_interactive": true
+    },
+    {
+      "file": "INV-Movements.dc.html",
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 1150,
+      "title": "INV-03 Movement hub",
+      "expand": "fill",
+      "page": "inv",
+      "is_interactive": true
+    },
+    {
+      "file": "INV-Allocation.dc.html",
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 970,
+      "title": "INV-04 Allocation board",
+      "expand": "fill",
+      "page": "inv",
+      "is_interactive": true
+    },
+    {
+      "file": "INV-MIS.dc.html",
+      "x": 6080,
+      "y": 0,
+      "w": 1440,
+      "h": 930,
+      "title": "INV-MIS Stock health, aging & utilization",
+      "expand": "fill",
+      "page": "inv",
+      "is_interactive": true
+    },
+    {
+      "file": "INV-Overview.tl.dc.html",
+      "x": 0,
+      "y": 1670,
+      "w": 1194,
+      "h": 860,
+      "title": "INV-01 Storekeeper home · Tablet landscape",
+      "page": "inv",
+      "is_interactive": true
+    },
+    {
+      "file": "INV-Stock.tl.dc.html",
+      "x": 1274,
+      "y": 1670,
+      "w": 1194,
+      "h": 1180,
+      "title": "INV-02 Stock explorer + item 360 · Tablet landscape",
+      "page": "inv",
+      "is_interactive": true
+    },
+    {
+      "file": "INV-Movements.tl.dc.html",
+      "x": 2548,
+      "y": 1670,
+      "w": 1194,
+      "h": 1210,
+      "title": "INV-03 Movement hub · Tablet landscape",
+      "page": "inv",
+      "is_interactive": true
+    },
+    {
+      "file": "INV-Allocation.tl.dc.html",
+      "x": 3822,
+      "y": 1670,
+      "w": 1194,
+      "h": 1020,
+      "title": "INV-04 Allocation board · Tablet landscape",
+      "page": "inv",
+      "is_interactive": true
+    },
+    {
+      "file": "INV-MIS.tl.dc.html",
+      "x": 5096,
+      "y": 1670,
+      "w": 1194,
+      "h": 1000,
+      "title": "INV-MIS Stock health, aging & utilization · Tablet landscape",
+      "page": "inv",
+      "is_interactive": true
+    },
+    {
+      "file": "INV-Overview.tp.dc.html",
+      "x": 0,
+      "y": 3400,
+      "w": 834,
+      "h": 1260,
+      "title": "INV-01 Storekeeper home · Tablet portrait",
+      "page": "inv",
+      "is_interactive": true
+    },
+    {
+      "file": "INV-Stock.tp.dc.html",
+      "x": 914,
+      "y": 3400,
+      "w": 834,
+      "h": 1220,
+      "title": "INV-02 Stock explorer + item 360 · Tablet portrait",
+      "page": "inv",
+      "is_interactive": true
+    },
+    {
+      "file": "INV-Movements.tp.dc.html",
+      "x": 1828,
+      "y": 3400,
+      "w": 834,
+      "h": 1290,
+      "title": "INV-03 Movement hub · Tablet portrait",
+      "page": "inv",
+      "is_interactive": true
+    },
+    {
+      "file": "INV-Allocation.tp.dc.html",
+      "x": 2742,
+      "y": 3400,
+      "w": 834,
+      "h": 1090,
+      "title": "INV-04 Allocation board · Tablet portrait",
+      "page": "inv",
+      "is_interactive": true
+    },
+    {
+      "file": "INV-MIS.tp.dc.html",
+      "x": 3656,
+      "y": 3400,
+      "w": 834,
+      "h": 1610,
+      "title": "INV-MIS Stock health, aging & utilization · Tablet portrait",
+      "page": "inv",
+      "is_interactive": true
+    },
+    {
+      "file": "CON-Hub.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1900,
+      "title": "CON-01 Connector hub & health",
+      "expand": "fill",
+      "page": "con",
+      "is_interactive": true
+    },
+    {
+      "file": "CON-Setup.dc.html",
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 2010,
+      "title": "CON-02 Connection setup",
+      "expand": "fill",
+      "page": "con",
+      "is_interactive": true
+    },
+    {
+      "file": "CON-Mapping.dc.html",
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 1520,
+      "title": "CON-03 Field & master mapping",
+      "expand": "fill",
+      "page": "con",
+      "is_interactive": true
+    },
+    {
+      "file": "CON-Runs.dc.html",
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 1440,
+      "title": "CON-04 Sync runs & error queue",
+      "expand": "fill",
+      "page": "con",
+      "is_interactive": true
+    },
+    {
+      "file": "CON-Reconcile.dc.html",
+      "x": 6080,
+      "y": 0,
+      "w": 1440,
+      "h": 1280,
+      "title": "CON-05 Reconciliation",
+      "expand": "fill",
+      "page": "con",
+      "is_interactive": true
+    },
+    {
+      "file": "CON-Tracking.dc.html",
+      "x": 7600,
+      "y": 0,
+      "w": 1440,
+      "h": 930,
+      "title": "CON-06 Inbound shipment tracking",
+      "expand": "fill",
+      "page": "con",
+      "is_interactive": true
+    },
+    {
+      "file": "CON-Hub.tl.dc.html",
+      "x": 0,
+      "y": 2530,
+      "w": 1194,
+      "h": 2140,
+      "title": "CON-01 Connector hub & health · Tablet landscape",
+      "page": "con",
+      "is_interactive": true
+    },
+    {
+      "file": "CON-Setup.tl.dc.html",
+      "x": 1274,
+      "y": 2530,
+      "w": 1194,
+      "h": 2390,
+      "title": "CON-02 Connection setup · Tablet landscape",
+      "page": "con",
+      "is_interactive": true
+    },
+    {
+      "file": "CON-Mapping.tl.dc.html",
+      "x": 2548,
+      "y": 2530,
+      "w": 1194,
+      "h": 1580,
+      "title": "CON-03 Field & master mapping · Tablet landscape",
+      "page": "con",
+      "is_interactive": true
+    },
+    {
+      "file": "CON-Runs.tl.dc.html",
+      "x": 3822,
+      "y": 2530,
+      "w": 1194,
+      "h": 1610,
+      "title": "CON-04 Sync runs & error queue · Tablet landscape",
+      "page": "con",
+      "is_interactive": true
+    },
+    {
+      "file": "CON-Reconcile.tl.dc.html",
+      "x": 5096,
+      "y": 2530,
+      "w": 1194,
+      "h": 1320,
+      "title": "CON-05 Reconciliation · Tablet landscape",
+      "page": "con",
+      "is_interactive": true
+    },
+    {
+      "file": "CON-Tracking.tl.dc.html",
+      "x": 6370,
+      "y": 2530,
+      "w": 1194,
+      "h": 950,
+      "title": "CON-06 Inbound shipment tracking · Tablet landscape",
+      "page": "con",
+      "is_interactive": true
+    },
+    {
+      "file": "CON-Hub.tp.dc.html",
+      "x": 0,
+      "y": 5440,
+      "w": 834,
+      "h": 2460,
+      "title": "CON-01 Connector hub & health · Tablet portrait",
+      "page": "con",
+      "is_interactive": true
+    },
+    {
+      "file": "CON-Setup.tp.dc.html",
+      "x": 914,
+      "y": 5440,
+      "w": 834,
+      "h": 3930,
+      "title": "CON-02 Connection setup · Tablet portrait",
+      "page": "con",
+      "is_interactive": true
+    },
+    {
+      "file": "CON-Mapping.tp.dc.html",
+      "x": 1828,
+      "y": 5440,
+      "w": 834,
+      "h": 2090,
+      "title": "CON-03 Field & master mapping · Tablet portrait",
+      "page": "con",
+      "is_interactive": true
+    },
+    {
+      "file": "CON-Runs.tp.dc.html",
+      "x": 2742,
+      "y": 5440,
+      "w": 834,
+      "h": 1810,
+      "title": "CON-04 Sync runs & error queue · Tablet portrait",
+      "page": "con",
+      "is_interactive": true
+    },
+    {
+      "file": "CON-Reconcile.tp.dc.html",
+      "x": 3656,
+      "y": 5440,
+      "w": 834,
+      "h": 1700,
+      "title": "CON-05 Reconciliation · Tablet portrait",
+      "page": "con",
+      "is_interactive": true
+    },
+    {
+      "file": "CON-Tracking.tp.dc.html",
+      "x": 4570,
+      "y": 5440,
+      "w": 834,
+      "h": 1000,
+      "title": "CON-06 Inbound shipment tracking · Tablet portrait",
+      "page": "con",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-Home.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "M-00 Home (Field theme)",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-GatePassList.dc.html",
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "M-04 Gate pass inbox",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-GatePass.dc.html",
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "M-05 Gate pass approval",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-Camera.dc.html",
+      "x": 1410,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "M-06 Camera batch scan",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-RFID.dc.html",
+      "x": 1880,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "M-07 RFID sweep",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-Loading.dc.html",
+      "x": 2350,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "M-09 Supplier loading (phone)",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-Receive.dc.html",
+      "x": 2820,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "M-01 Scan package → container",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-Putaway.dc.html",
+      "x": 3290,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "M-02 Guided putaway",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-Lookup.dc.html",
+      "x": 3760,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "M-03 Stock lookup",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "TAB-FourPoint.dc.html",
+      "x": 4230,
+      "y": 0,
+      "w": 1194,
+      "h": 834,
+      "title": "T-01 Tablet four-point · landscape",
+      "page": "mobile"
+    },
+    {
+      "file": "MOB-Home.tl.dc.html",
+      "x": 0,
+      "y": 1364,
+      "w": 1194,
+      "h": 834,
+      "title": "M-00 Home (Field theme) · Tablet landscape",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-GatePassList.tl.dc.html",
+      "x": 1274,
+      "y": 1364,
+      "w": 1194,
+      "h": 834,
+      "title": "M-04 Gate pass inbox · Tablet landscape",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-GatePass.tl.dc.html",
+      "x": 2548,
+      "y": 1364,
+      "w": 1194,
+      "h": 834,
+      "title": "M-05 Gate pass approval · Tablet landscape",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-Camera.tl.dc.html",
+      "x": 3822,
+      "y": 1364,
+      "w": 1194,
+      "h": 834,
+      "title": "M-06 Camera batch scan · Tablet landscape",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-RFID.tl.dc.html",
+      "x": 5096,
+      "y": 1364,
+      "w": 1194,
+      "h": 834,
+      "title": "M-07 RFID sweep · Tablet landscape",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-Loading.tl.dc.html",
+      "x": 6370,
+      "y": 1364,
+      "w": 1194,
+      "h": 834,
+      "title": "M-09 Supplier loading (phone) · Tablet landscape",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-Receive.tl.dc.html",
+      "x": 7644,
+      "y": 1364,
+      "w": 1194,
+      "h": 834,
+      "title": "M-01 Scan package → container · Tablet landscape",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-Putaway.tl.dc.html",
+      "x": 8918,
+      "y": 1364,
+      "w": 1194,
+      "h": 834,
+      "title": "M-02 Guided putaway · Tablet landscape",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-Lookup.tl.dc.html",
+      "x": 10192,
+      "y": 1364,
+      "w": 1194,
+      "h": 834,
+      "title": "M-03 Stock lookup · Tablet landscape",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-Home.tp.dc.html",
+      "x": 0,
+      "y": 2718,
+      "w": 834,
+      "h": 1194,
+      "title": "M-00 Home (Field theme) · Tablet portrait",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-GatePassList.tp.dc.html",
+      "x": 914,
+      "y": 2718,
+      "w": 834,
+      "h": 1194,
+      "title": "M-04 Gate pass inbox · Tablet portrait",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-GatePass.tp.dc.html",
+      "x": 1828,
+      "y": 2718,
+      "w": 834,
+      "h": 1194,
+      "title": "M-05 Gate pass approval · Tablet portrait",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-Camera.tp.dc.html",
+      "x": 2742,
+      "y": 2718,
+      "w": 834,
+      "h": 1194,
+      "title": "M-06 Camera batch scan · Tablet portrait",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-RFID.tp.dc.html",
+      "x": 3656,
+      "y": 2718,
+      "w": 834,
+      "h": 1194,
+      "title": "M-07 RFID sweep · Tablet portrait",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-Loading.tp.dc.html",
+      "x": 4570,
+      "y": 2718,
+      "w": 834,
+      "h": 1194,
+      "title": "M-09 Supplier loading (phone) · Tablet portrait",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-Receive.tp.dc.html",
+      "x": 5484,
+      "y": 2718,
+      "w": 834,
+      "h": 1194,
+      "title": "M-01 Scan package → container · Tablet portrait",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-Putaway.tp.dc.html",
+      "x": 6398,
+      "y": 2718,
+      "w": 834,
+      "h": 1194,
+      "title": "M-02 Guided putaway · Tablet portrait",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "MOB-Lookup.tp.dc.html",
+      "x": 7312,
+      "y": 2718,
+      "w": 834,
+      "h": 1194,
+      "title": "M-03 Stock lookup · Tablet portrait",
+      "page": "mobile",
+      "is_interactive": true
+    },
+    {
+      "file": "TAB-FourPoint.tp.dc.html",
+      "x": 8226,
+      "y": 2718,
+      "w": 834,
+      "h": 1194,
+      "title": "T-01 Tablet four-point · Tablet portrait",
+      "page": "mobile"
+    },
+    {
+      "file": "AUTH-SignIn.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "AUTH-01 Sign in",
+      "expand": "fill",
+      "page": "auth",
+      "is_interactive": true
+    },
+    {
+      "file": "AUTH-Verify.dc.html",
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "AUTH-02 Two-step check",
+      "expand": "fill",
+      "page": "auth",
+      "is_interactive": true
+    },
+    {
+      "file": "AUTH-Workspace.dc.html",
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "AUTH-03 Choose plant",
+      "expand": "fill",
+      "page": "auth",
+      "is_interactive": true
+    },
+    {
+      "file": "AUTH-Floor.dc.html",
+      "x": 4560,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "AUTH-04 Floor device sign-in (badge)",
+      "page": "auth",
+      "is_interactive": true
+    },
+    {
+      "file": "AUTH-SignIn.tl.dc.html",
+      "x": 0,
+      "y": 1420,
+      "w": 1194,
+      "h": 834,
+      "title": "AUTH-01 Sign in · Tablet landscape",
+      "page": "auth",
+      "is_interactive": true
+    },
+    {
+      "file": "AUTH-Verify.tl.dc.html",
+      "x": 1274,
+      "y": 1420,
+      "w": 1194,
+      "h": 834,
+      "title": "AUTH-02 Two-step check · Tablet landscape",
+      "page": "auth",
+      "is_interactive": true
+    },
+    {
+      "file": "AUTH-Workspace.tl.dc.html",
+      "x": 2548,
+      "y": 1420,
+      "w": 1194,
+      "h": 890,
+      "title": "AUTH-03 Choose plant · Tablet landscape",
+      "page": "auth",
+      "is_interactive": true
+    },
+    {
+      "file": "AUTH-SignIn.tp.dc.html",
+      "x": 0,
+      "y": 2830,
+      "w": 834,
+      "h": 1194,
+      "title": "AUTH-01 Sign in · Tablet portrait",
+      "page": "auth",
+      "is_interactive": true
+    },
+    {
+      "file": "AUTH-Verify.tp.dc.html",
+      "x": 914,
+      "y": 2830,
+      "w": 834,
+      "h": 1194,
+      "title": "AUTH-02 Two-step check · Tablet portrait",
+      "page": "auth",
+      "is_interactive": true
+    },
+    {
+      "file": "AUTH-Workspace.tp.dc.html",
+      "x": 1828,
+      "y": 2830,
+      "w": 834,
+      "h": 1400,
+      "title": "AUTH-03 Choose plant · Tablet portrait",
+      "page": "auth",
+      "is_interactive": true
+    }
+  ],
+  "annotations": [
+    {
+      "id": "t-overview",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 4480,
+      "text": "Overview — flow map, executive MIS and the unified status system",
+      "kind": "title1",
+      "page": "overview"
+    },
+    {
+      "id": "tl-overview",
+      "x": 0,
+      "y": 3420,
+      "w": 240,
+      "maxW": 3742,
+      "text": "Tablet · landscape 1194 × 834 — nav becomes a top bar, 44 px touch targets",
+      "kind": "title1",
+      "page": "overview"
+    },
+    {
+      "id": "tp-overview",
+      "x": 0,
+      "y": 7440,
+      "w": 240,
+      "maxW": 2662,
+      "text": "Tablet · portrait 834 × 1194 — side panels stack under the main work",
+      "kind": "title1",
+      "page": "overview"
+    },
+    {
+      "id": "t-sup",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 7520,
+      "text": "Supplier portal & gate passes — pack, load, dispatch gate pass, factory gate register",
+      "kind": "title1",
+      "page": "sup"
+    },
+    {
+      "id": "tl-sup",
+      "x": 0,
+      "y": 2500,
+      "w": 240,
+      "maxW": 6290,
+      "text": "Tablet · landscape 1194 × 834 — nav becomes a top bar, 44 px touch targets",
+      "kind": "title1",
+      "page": "sup"
+    },
+    {
+      "id": "tp-sup",
+      "x": 0,
+      "y": 5470,
+      "w": 240,
+      "maxW": 4490,
+      "text": "Tablet · portrait 834 × 1194 — side panels stack under the main work",
+      "kind": "title1",
+      "page": "sup"
+    },
+    {
+      "id": "t-grn",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 8000,
+      "text": "Warehouse · GRN — ASN → gate → receive → discrepancy → confirm → putaway → MIS",
+      "kind": "title1",
+      "page": "grn"
+    },
+    {
+      "id": "tl-grn",
+      "x": 0,
+      "y": 1680,
+      "w": 240,
+      "maxW": 7564,
+      "text": "Tablet · landscape 1194 × 834 — nav becomes a top bar, 44 px touch targets",
+      "kind": "title1",
+      "page": "grn"
+    },
+    {
+      "id": "tp-grn",
+      "x": 0,
+      "y": 3880,
+      "w": 240,
+      "maxW": 5404,
+      "text": "Tablet · portrait 834 × 1194 — side panels stack under the main work",
+      "kind": "title1",
+      "page": "grn"
+    },
+    {
+      "id": "t-ins",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 7520,
+      "text": "Warehouse · Inspection — one worklist, real dispositions, configurable standards, supplier scorecard",
+      "kind": "title1",
+      "page": "ins"
+    },
+    {
+      "id": "tl-ins",
+      "x": 0,
+      "y": 1600,
+      "w": 240,
+      "maxW": 6290,
+      "text": "Tablet · landscape 1194 × 834 — nav becomes a top bar, 44 px touch targets",
+      "kind": "title1",
+      "page": "ins"
+    },
+    {
+      "id": "tp-ins",
+      "x": 0,
+      "y": 3600,
+      "w": 240,
+      "maxW": 4490,
+      "text": "Tablet · portrait 834 × 1194 — side panels stack under the main work",
+      "kind": "title1",
+      "page": "ins"
+    },
+    {
+      "id": "t-inv",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 7520,
+      "text": "Inventory — explicit stock states, one ledger, one movement hub, stock-health MIS",
+      "kind": "title1",
+      "page": "inv"
+    },
+    {
+      "id": "tl-inv",
+      "x": 0,
+      "y": 1370,
+      "w": 240,
+      "maxW": 6290,
+      "text": "Tablet · landscape 1194 × 834 — nav becomes a top bar, 44 px touch targets",
+      "kind": "title1",
+      "page": "inv"
+    },
+    {
+      "id": "tp-inv",
+      "x": 0,
+      "y": 3100,
+      "w": 240,
+      "maxW": 4490,
+      "text": "Tablet · portrait 834 × 1194 — side panels stack under the main work",
+      "kind": "title1",
+      "page": "inv"
+    },
+    {
+      "id": "t-con",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 8000,
+      "text": "Connectors — any ERP (SAP, Infor, Dynamics…) synced both ways, plus tracking feeds, mapping, retries and reconciliation",
+      "kind": "title1",
+      "page": "con"
+    },
+    {
+      "id": "tl-con",
+      "x": 0,
+      "y": 2230,
+      "w": 240,
+      "maxW": 7564,
+      "text": "Tablet · landscape 1194 × 834 — nav becomes a top bar, 44 px touch targets",
+      "kind": "title1",
+      "page": "con"
+    },
+    {
+      "id": "tp-con",
+      "x": 0,
+      "y": 5140,
+      "w": 240,
+      "maxW": 5404,
+      "text": "Tablet · portrait 834 × 1194 — side panels stack under the main work",
+      "kind": "title1",
+      "page": "con"
+    },
+    {
+      "id": "t-mobile",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 5424,
+      "text": "Floor app — Field theme, one scan dock: camera · Zebra / BT scanner · typed · RFID",
+      "kind": "title1",
+      "page": "mobile"
+    },
+    {
+      "id": "tl-mobile",
+      "x": 0,
+      "y": 1064,
+      "w": 240,
+      "maxW": 8000,
+      "text": "Floor app on tablet · landscape — task left, context right, scan dock across the bottom",
+      "kind": "title1",
+      "page": "mobile"
+    },
+    {
+      "id": "tp-mobile",
+      "x": 0,
+      "y": 2418,
+      "w": 240,
+      "maxW": 8000,
+      "text": "Floor app on tablet · portrait — one wide column, larger scan zone",
+      "kind": "title1",
+      "page": "mobile"
+    },
+    {
+      "id": "t-auth",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 4950,
+      "text": "Sign in & access — SSO or password, two-step check, plant picker, badge sign-in on shared floor devices",
+      "kind": "title1",
+      "page": "auth"
+    },
+    {
+      "id": "tl-auth",
+      "x": 0,
+      "y": 1120,
+      "w": 240,
+      "maxW": 3742,
+      "text": "Tablet · landscape 1194 × 834 — brand panel narrows, captions drop, form keeps 48 px targets",
+      "kind": "title1",
+      "page": "auth"
+    },
+    {
+      "id": "tp-auth",
+      "x": 0,
+      "y": 2530,
+      "w": 240,
+      "maxW": 2662,
+      "text": "Tablet · portrait 834 × 1194 — brand panel becomes a band above the form",
+      "kind": "title1",
+      "page": "auth"
+    },
+    {
+      "id": "s-auth",
+      "x": 5030,
+      "y": 0,
+      "w": 320,
+      "text": "AUTH-01 has a Tweak for the preview state: Default · Wrong password · Locked. In Play, Show / Hide on the password works and every button moves to the next screen: Sign in → Two-step check → Choose plant → the app.",
+      "fill": "teal",
+      "page": "auth"
+    }
+  ],
+  "launch": {
+    "view": "canvas",
+    "page": "overview"
+  },
+  "pages": [
+    {
+      "id": "auth",
+      "name": "Sign in & access"
+    },
+    {
+      "id": "overview",
+      "name": "0 · Overview, MIS & system"
+    },
+    {
+      "id": "sup",
+      "name": "1 · Supplier portal & gate passes"
+    },
+    {
+      "id": "grn",
+      "name": "2 · Warehouse — GRN"
+    },
+    {
+      "id": "ins",
+      "name": "3 · Warehouse — Inspection"
+    },
+    {
+      "id": "inv",
+      "name": "4 · Inventory"
+    },
+    {
+      "id": "con",
+      "name": "5 · Connectors (ERP & tracking)"
+    },
+    {
+      "id": "mobile",
+      "name": "6 · Mobile & tablet (Field theme)"
+    }
+  ]
+}

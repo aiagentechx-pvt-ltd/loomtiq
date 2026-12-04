@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Choose plant — tablet portrait</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f6f8fa;font-family:'Nunito','Segoe UI',Roboto,sans-serif;color:#1f2a33;font-size:14px}
+*{box-sizing:border-box}
+a{color:#1b6688}a:hover{color:#0e4a64}
+:focus-visible{outline:3px solid #2580a5;outline-offset:2px}
+.cq{container-type:inline-size;width:100%}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.sm{font-size:12px}.muted{color:#5b6873}.center{text-align:center}
+h1{font-size:30px;line-height:1.15;margin:0;font-weight:900;letter-spacing:-.01em}
+h2{font-size:16px;margin:0;font-weight:900}
+p{margin:0;line-height:1.5}
+.lb{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#5b6873;margin:0}
+.btn{font:inherit;font-weight:800;font-size:15px;border-radius:10px;min-height:48px;padding:0 18px;border:1px solid #c9d3db;background:#fff;color:#1f2a33;display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;cursor:pointer;width:100%}
+.btn:hover{border-color:#2580a5;color:#1f2a33}
+.btn.p{background:#034f63;border-color:#034f63;color:#fff}.btn.p:hover{background:#023b4a;color:#fff}
+.btn[disabled]{background:#dfe5ea;border-color:#dfe5ea;color:#44515c;cursor:not-allowed}
+.btn svg{width:20px;height:20px;flex:none}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:13px;font-weight:600;color:#2b3a45;line-height:1.4}
+.chk input{width:18px;height:18px;margin:1px 0 0;flex:none;accent-color:#034f63}
+.alert{border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.45}
+.a-red{background:#fbe7e7;color:#7d1c1f}.a-amber{background:#fdf1dc;color:#5e3a00}
+.tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:800;white-space:nowrap}
+.t-gray{background:#eef1f4;color:#44515c}.t-blue{background:#e3f1f8;color:#1b6688}.t-amber{background:#fdf1dc;color:#8a5300}.t-green{background:#e5f4ea;color:#1d6b3a}.t-red{background:#fbe7e7;color:#a3262a}.t-indigo{background:#e7ebfb;color:#3949a1}
+.weave{background-color:#04404f;background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.045) 0 1px,transparent 1px 9px),repeating-linear-gradient(90deg,rgba(255,255,255,.045) 0 1px,transparent 1px 9px)}
+.wsp{min-height:100vh;background:#f3f5f7;display:flex;flex-direction:column}
+.wtop{background:#fff;border-bottom:1px solid #dfe5ea;padding:12px 32px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px}
+.wm{font-size:20px;font-weight:900;color:#034f63;letter-spacing:-.01em}
+.vsep{width:1px;height:24px;background:#dfe5ea}
+.wsn{font-weight:800;font-size:14px}
+.spacer{flex:1}
+.user{display:flex;align-items:center;gap:10px}
+.av{width:36px;height:36px;border-radius:50%;background:#034f63;color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+.user b{display:block;font-size:13px}
+.wtop .btn{width:auto;min-height:40px;font-size:13px;padding:0 14px}
+.wbody{width:100%;max-width:1160px;margin:0 auto;padding:40px 32px 48px;display:flex;flex-direction:column;gap:24px}
+.hi{display:flex;flex-direction:column;gap:6px}
+.dots{display:flex;gap:6px;align-items:center}
+.dots i{width:28px;height:6px;border-radius:3px;background:#dfe5ea;display:block}.dots i.done{background:#2f8f55}.dots i.cur{background:#034f63}
+.units{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.unit{background:#fff;border:1px solid #dfe5ea;border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:12px;text-decoration:none;color:#1f2a33;min-height:236px}
+.unit:hover{border-color:#2580a5;box-shadow:0 6px 18px rgba(3,79,99,.08);color:#1f2a33}
+.uh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.uname{font-size:22px;font-weight:900;line-height:1.1}
+.sig{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;border-top:1px solid #e8edf1;padding-top:12px}
+.sig div{display:flex;flex-direction:column;gap:2px}
+.sig b{font-size:24px;font-weight:900;font-variant-numeric:tabular-nums}
+.sig span{font-size:12px;color:#5b6873;font-weight:700;line-height:1.3}
+.dn{color:#a3262a}
+.go{margin-top:auto;font-weight:900;color:#1b6688}
+.unit.grp{border-color:#04404f;color:#e6f4f8;background-color:#04404f;background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.045) 0 1px,transparent 1px 9px),repeating-linear-gradient(90deg,rgba(255,255,255,.045) 0 1px,transparent 1px 9px)}
+.unit.grp:hover{color:#e6f4f8;border-color:#7fd8f0}
+.unit.grp .muted,.unit.grp .sig span{color:#a9cfdb}
+.unit.grp .sig{border-top-color:rgba(255,255,255,.16)}
+.unit.grp .go{color:#7fd8f0}
+.unit.grp .uname{color:#fff}
+.cards2{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.card{background:#fff;border:1px solid #dfe5ea;border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.item{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #e8edf1;text-decoration:none;color:#1f2a33;min-height:56px}
+.item:hover{color:#1f2a33}.item:hover b{color:#1b6688}
+.item b{display:block;font-size:14px}
+.item .tag{margin-left:auto}
+.item .when{margin-left:auto;font-size:12px;color:#5b6873;white-space:nowrap}
+.secline{display:flex;gap:8px;align-items:center;font-size:13px;color:#5b6873;flex-wrap:wrap}
+.secline svg{width:16px;height:16px;color:#1d6b3a;flex:none}
+@container (max-width: 900px){
+.wtop{padding:10px 20px}
+.user span{display:none}
+.wbody{padding:28px 20px 32px}
+}
+</style>
+</helmet>
+<div class="cq" style="width:834px">
+<div class="wsp">
+<header class="wtop">
+<div class="logo"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#034f63"></rect><g fill="none" stroke-linecap="round"><path d="M7 11.5h18M7 20.5h18" stroke="#ffffff" stroke-width="3"></path><path d="M11.5 7v18M20.5 7v18" stroke="#034f63" stroke-width="6.5"></path><path d="M11.5 7v18M20.5 7v18" stroke="#ffffff" stroke-width="3"></path><path d="M17.5 11.5h6M8.5 20.5h6" stroke="#034f63" stroke-width="6.5"></path><path d="M17 11.5h8M7 20.5h8" stroke="#ffffff" stroke-width="3"></path></g></svg><span class="wm">Loomtiq</span></div>
+<span class="vsep" aria-hidden="true"></span>
+<span class="wsn">Northwind Apparel</span>
+<span class="spacer"></span>
+<div class="user"><span class="av" aria-hidden="true">AK</span><span><b>Arun K</b><span class="sm muted">Integration admin</span></span></div>
+<a class="btn" href="AUTH-SignIn.tp.dc.html">Sign out</a>
+</header>
+<main class="wbody">
+<div class="hi">
+<div class="dots" aria-label="Step 3 of 3"><i class="done"></i><i class="done"></i><i class="cur"></i><span class="sm muted" style="margin-left: 6px">Step 3 of 3 · signed in</span></div>
+<h1>Good morning, Arun</h1>
+<p class="muted">Pick where to work today. You can switch plant any time from the top bar.</p>
+</div>
+<div class="units">
+<a class="unit" href="CON-Hub.tp.dc.html">
+<div class="uh"><span><span class="uname">Unit P03</span><br><span class="sm muted">Integration admin · Storekeeper</span></span><span class="tag t-blue">ERP · Apparel ERP</span></div>
+<div class="sig"><div><b class="dn">14</b><span>sync errors</span></div><div><b>3</b><span>vehicles at gate</span></div><div><b>9</b><span>GRNs today</span></div></div>
+<span class="go">Open Unit P03 →</span>
+</a>
+<a class="unit" href="CON-Hub.tp.dc.html">
+<div class="uh"><span><span class="uname">Unit P05</span><br><span class="sm muted">Integration admin</span></span><span class="tag t-indigo">ERP · SAP S/4HANA</span></div>
+<div class="sig"><div><b class="dn">2</b><span>sync errors</span></div><div><b>1</b><span>vehicle at gate</span></div><div><b>14</b><span>GRNs today</span></div></div>
+<span class="go">Open Unit P05 →</span>
+</a>
+<a class="unit grp weave" href="MIS-Executive.tp.dc.html">
+<div class="uh"><span><span class="uname">All units</span><br><span class="sm muted">Group view · read only</span></span><svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#7fd8f0"></rect><g fill="none" stroke-linecap="round"><path d="M7 11.5h18M7 20.5h18" stroke="#04404f" stroke-width="3"></path><path d="M11.5 7v18M20.5 7v18" stroke="#7fd8f0" stroke-width="6.5"></path><path d="M11.5 7v18M20.5 7v18" stroke="#04404f" stroke-width="3"></path><path d="M17.5 11.5h6M8.5 20.5h6" stroke="#7fd8f0" stroke-width="6.5"></path><path d="M17 11.5h8M7 20.5h8" stroke="#04404f" stroke-width="3"></path></g></svg></div>
+<div class="sig"><div><b>97.1%</b><span>matched with ERP</span></div><div><b>16</b><span>open sync errors</span></div><div><b>2</b><span>ERPs connected</span></div></div>
+<span class="go">Open executive MIS →</span>
+</a>
+</div>
+<label class="chk"><input type="checkbox"><span>Always open Unit P03 after I sign in</span></label>
+<div class="cards2">
+<section class="card" aria-labelledby="nd">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 10px"><h2 id="nd">Needs you</h2><span class="tag t-red">3</span></div>
+<a class="item" href="CON-Runs.tp.dc.html"><span><b>GRN-P03-0907 stopped after 3 tries</b><span class="sm muted">ERP moved “Invoice date” · 4 GRNs waiting</span></span><span class="tag t-red">Blocking</span></a>
+<a class="item" href="CON-Runs.tp.dc.html"><span><b>ADJ-P05-0212 rejected by SAP</b><span class="sm muted">Posting period not open for this company code</span></span><span class="tag t-amber">Waiting</span></a>
+<a class="item" href="CON-Mapping.tp.dc.html"><span><b>7 new ERP units to map</b><span class="sm muted">23 items held back until mapped</span></span><span class="tag t-amber">To do</span></a>
+</section>
+<section class="card" aria-labelledby="lo">
+<h2 id="lo">Pick up where you left off</h2>
+<a class="item" href="CON-Runs.tp.dc.html"><span><b>Sync runs &amp; errors</b><span class="sm muted">Unit P03</span></span><span class="when">12 min ago</span></a>
+<a class="item" href="CON-Setup.tp.dc.html"><span><b>ERP connection setup</b><span class="sm muted">Unit P05 · SAP S/4HANA</span></span><span class="when">Yesterday</span></a>
+<a class="item" href="CON-Reconcile.tp.dc.html"><span><b>Reconciliation · November</b><span class="sm muted">All units</span></span><span class="when">Mon</span></a>
+</section>
+</div>
+<p class="secline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.2 7.5 9.5 4.4-1.3 7.5-4.9 7.5-9.5V6z"></path><path d="m8.8 12 2.2 2.2 4.2-4.2"></path></svg><span>Last sign-in yesterday at 18:42 from this browser. Not you?</span><a href="#">Review your sessions</a></p>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":834,"height":1400}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

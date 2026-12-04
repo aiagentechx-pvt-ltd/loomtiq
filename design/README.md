@@ -15,6 +15,8 @@ loomtiq is an industry-neutral manufacturing platform. Apparel is its first edit
 8. [Engineering standards](engineering-standards.md): the rules every pull request meets, including API design.
 9. [Requirements baseline](requirements-baseline.md): the capabilities an apparel manufacturer needs and where each part lands in loomtiq.
 
+Screen mockups for the warehouse, inspection, inventory and connector screens are in [screens/](screens/README.md).
+
 Templates: [design doc](templates/design-doc.md), [postmortem](templates/postmortem.md).
 
 Tasks ready for an implementer are under [tasks/](tasks/), one folder per area. The [sign-in page redesign](tasks/sign-in/T01-sign-in-page-redesign.md) is one example.

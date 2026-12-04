@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dispatch gate pass — tablet portrait</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f3f5f7;font-family:'Nunito','Segoe UI',Roboto,sans-serif;color:#1f2a33;font-size:14px}
+*{box-sizing:border-box}
+a{color:#1b6688}a:hover{color:#0e4a64}
+/* App shell — icon rail; a module's panel slides out on hover or keyboard focus, click pins it open */
+.shell{display:flex;align-items:stretch;min-height:100%;position:relative}
+.rail{flex:0 0 68px;width:68px;background:#034f63;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 0 14px;position:relative;z-index:20}
+.rlogo{width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:12px;margin-bottom:10px}
+.ri{display:flex;justify-content:center;width:100%}
+.rb{width:48px;height:48px;border-radius:12px;border:0;background:transparent;color:#cfe6ee;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;padding:0}
+.rb svg{width:22px;height:22px}
+.rb:hover,.ri:hover .rb{background:#04627a;color:#fff}
+.ri.on .rb{background:#0a7ea4;color:#fff}
+.ri.on .rb::before{content:"";position:absolute;left:-10px;top:12px;bottom:12px;width:4px;border-radius:0 4px 4px 0;background:#7fd8f0}
+.rbadge{position:absolute;top:3px;right:1px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#c23b3e;color:#fff;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center;line-height:1}
+.rsp{flex:1}
+.fly{display:none;position:absolute;left:68px;top:0;bottom:0;width:244px;background:#fff;border-right:1px solid #dfe5ea;box-shadow:10px 0 28px rgba(3,40,52,.14);flex-direction:column;gap:2px;padding:14px 12px;z-index:30;overflow-y:auto}
+.ri:hover .fly,.ri:has(:focus-visible) .fly{display:flex;z-index:32}
+.fh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px 12px;margin-bottom:6px;border-bottom:1px solid #e8edf1}
+.fh b{font-size:15px;font-weight:900;color:#1f2a33}
+.fpin{font:inherit;font-size:12px;font-weight:800;color:#1b6688;background:#fff;border:1px solid #c9d3db;border-radius:8px;min-height:32px;padding:0 10px;cursor:pointer;white-space:nowrap}
+.fpin:hover{border-color:#2580a5}
+.fi{display:flex;align-items:center;gap:8px;min-height:40px;padding:8px 10px;border-radius:8px;color:#1f2a33;text-decoration:none;font-size:14px;font-weight:600}
+.fi:hover{background:#f0f5f8;color:#1f2a33}
+.fi.on{background:#e3f1f8;color:#0e4a64;font-weight:800}
+.fc{margin-left:auto;font-size:11px;font-weight:900;color:#a3262a;background:#fbe7e7;border-radius:999px;padding:1px 8px}
+.shell.pinned .main{margin-left:244px}
+.shell.pin-ov .ri[data-m="ov"] .fly,.shell.pin-sup .ri[data-m="sup"] .fly,.shell.pin-grn .ri[data-m="grn"] .fly,.shell.pin-ins .ri[data-m="ins"] .fly,.shell.pin-inv .ri[data-m="inv"] .fly,.shell.pin-con .ri[data-m="con"] .fly,.shell.pin-sh .ri[data-m="sh"] .fly,.shell.pin-ac .ri[data-m="ac"] .fly{display:flex;box-shadow:none;z-index:31}
+.gbar{background:#034f63;color:#fff;display:flex;align-items:center;gap:12px;padding:10px 20px;min-height:64px;flex-wrap:wrap}
+.gwm{font-size:18px;font-weight:900;color:#fff;text-decoration:none;letter-spacing:-.01em;white-space:nowrap}
+.gwm:hover{color:#fff}
+.gctx{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid rgba(207,230,238,.35);color:#fff;text-decoration:none;font-size:13px;font-weight:800;white-space:nowrap}
+.gctx:hover{background:rgba(255,255,255,.08);color:#fff}
+.gdot{width:8px;height:8px;border-radius:50%;background:#5fd38a;display:inline-block}
+.gsearch{flex:1 1 260px;max-width:560px;display:flex;align-items:center;gap:10px;min-height:40px;padding:0 8px 0 12px;border-radius:10px;background:rgba(255,255,255,.1);border:1px solid rgba(207,230,238,.3);color:#cfe6ee}
+.gsearch svg{width:18px;height:18px;flex:none}
+.gsearch input{flex:1;min-width:0;border:0;background:transparent;color:#fff;font:inherit;font-size:13px;min-height:36px;padding:0;outline:none}
+.gsearch input::placeholder{color:#bfdbe5}
+.gsearch:focus-within{border-color:#7fd8f0;background:rgba(255,255,255,.14)}
+.gsearch kbd{font:inherit;font-size:11px;font-weight:800;color:#cfe6ee;border:1px solid rgba(207,230,238,.4);border-radius:6px;padding:2px 6px;white-space:nowrap}
+.gvh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.gsp{flex:1}
+.gib{width:44px;height:44px;border-radius:10px;border:0;background:transparent;color:#e4f2f7;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;padding:0}
+.gib:hover{background:rgba(255,255,255,.1)}
+.gib svg{width:22px;height:22px}
+.gcount{position:absolute;top:2px;right:0;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#c23b3e;color:#fff;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center;line-height:1}
+.gav{width:40px;height:40px;border-radius:50%;background:#e3f1f8;color:#034f63;font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center;text-decoration:none;flex:none}
+.gav:hover{color:#034f63;box-shadow:0 0 0 3px rgba(127,216,240,.5)}
+.main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+.top{background:#fff;border-bottom:1px solid #dfe5ea;padding:12px 24px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.crumb{font-size:12px;color:#5b6873}
+.body{padding:24px;display:flex;flex-direction:column;gap:20px;width:100%;max-width:1400px}
+h1{font-size:24px;margin:0;font-weight:800}h2{font-size:16px;margin:0;font-weight:800}h3{font-size:14px;margin:0;font-weight:800}p{margin:0;line-height:1.5}
+.muted{color:#5b6873}.sm{font-size:12px}
+.card{background:#fff;border:1px solid #dfe5ea;border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.mini{border:1px solid #dfe5ea;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:6px;background:#fff;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.sp{justify-content:space-between}
+.col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.g2,.g3,.g4,.split{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.split{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.kpi{background:#fff;border:1px solid #dfe5ea;border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:4px;text-decoration:none;color:#1f2a33}
+.kpi:hover{border-color:#2580a5;color:#1f2a33}
+.kpi .l{font-size:12px;color:#5b6873;font-weight:700}.kpi .v{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}.kpi .d{font-size:12px;font-weight:700}
+.up{color:#1d6b3a}.dn{color:#a3262a}
+.tw{overflow-x:auto;border:1px solid #dfe5ea;border-radius:8px;background:#fff}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{background:#00789b;color:#fff;text-align:left;padding:8px 10px;font-weight:700;white-space:nowrap}
+td{padding:8px 10px;border-top:1px solid #e8edf1;white-space:nowrap}
+tr.sel td{background:#eef7fb}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:800;white-space:nowrap}
+.t-gray{background:#eef1f4;color:#44515c}.t-blue{background:#e3f1f8;color:#1b6688}.t-amber{background:#fdf1dc;color:#8a5300}.t-green{background:#e5f4ea;color:#1d6b3a}.t-red{background:#fbe7e7;color:#a3262a}.t-purple{background:#efe8fa;color:#5d3a9b}.t-indigo{background:#e7ebfb;color:#3949a1}.t-teal{background:#e0f3f1;color:#0f6b63}
+.btn{font:inherit;font-weight:800;font-size:13px;border-radius:6px;padding:8px 14px;border:1px solid #c9d3db;background:#fff;color:#1f2a33;min-height:38px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn.p{background:#2580a5;border-color:#2580a5;color:#fff}.btn.g{background:#2f8f55;border-color:#2f8f55;color:#fff}.btn.d{color:#a3262a;border-color:#e8b4b6}
+input,select,textarea{font:inherit;font-size:13px;padding:8px 10px;border:1px solid #c9d3db;border-radius:6px;background:#fff;color:#1f2a33;min-height:38px;min-width:0}
+.fl{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:800;color:#44515c}
+.scan{border:2px solid #2580a5;font-size:16px;padding:12px 14px;min-height:48px;width:100%}
+.tabs{display:flex;gap:4px;border-bottom:1px solid #dfe5ea;flex-wrap:wrap}
+.tab{padding:9px 14px;font-weight:800;font-size:13px;color:#5b6873;border:0;border-bottom:3px solid transparent;background:none;font-family:inherit;cursor:pointer}
+.tab.on{color:#1b6688;border-bottom-color:#2580a5}
+.steps{display:flex;flex-wrap:wrap;gap:6px}
+.stp{flex:1 1 110px;padding:8px 10px;border-radius:6px;background:#eef1f4;font-size:12px;font-weight:800;color:#44515c}
+.stp.done{background:#e5f4ea;color:#1d6b3a}.stp.cur{background:#2580a5;color:#fff}
+.bar{height:8px;background:#e8edf1;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:#2580a5}
+.hb{display:grid;grid-template-columns:minmax(110px,170px) 1fr 70px;gap:10px;align-items:center;font-size:13px}
+.track{height:18px;background:#eef2f5;border-radius:4px;overflow:hidden}
+.track i{display:block;height:100%;background:#2580a5;border-radius:0 4px 4px 0}
+.stack{display:flex;height:24px;gap:2px;border-radius:4px;overflow:hidden}.stack i{display:block;height:100%}
+.lg{display:flex;flex-wrap:wrap;gap:14px;font-size:12px}
+.lg span{display:inline-flex;gap:6px;align-items:center}.lg b{width:10px;height:10px;border-radius:2px;display:inline-block}
+.alert{border-radius:8px;padding:12px 14px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.a-amber{background:#fdf1dc;color:#5e3a00}.a-red{background:#fbe7e7;color:#7d1c1f}.a-blue{background:#e3f1f8;color:#124d68}.a-green{background:#e5f4ea;color:#164f2b}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.kv div{display:flex;flex-direction:column;gap:2px}.kv span{font-size:11px;color:#5b6873;font-weight:800;text-transform:uppercase;letter-spacing:.04em}.kv b{font-size:14px}
+.seg{display:inline-flex;border:1px solid #c9d3db;border-radius:6px;overflow:hidden;flex-wrap:wrap}
+.seg button{font:inherit;font-size:13px;font-weight:800;padding:7px 12px;border:0;background:#fff;color:#44515c;min-height:36px;cursor:pointer}
+.seg button.on{background:#e3f1f8;color:#1b6688}
+.kan{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.kcol{background:#eef2f5;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.two{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.two>:first-child{flex:999 1 560px;min-width:0}.two>:last-child{flex:1 1 280px;min-width:0}
+.chk{display:flex;gap:8px;align-items:center;font-size:13px}
+.chk input{min-height:auto;width:18px;height:18px}
+.lane{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;padding:12px;border-radius:8px;background:#f7f9fb;border:1px solid #e3e9ee}
+.lname{flex:0 0 150px;font-weight:800;font-size:13px;display:flex;flex-direction:column;gap:4px;justify-content:center}
+.step{flex:1 1 140px;background:#fff;border:1px solid #cfdbe3;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:4px;text-decoration:none;color:#1f2a33;min-width:130px}
+.step:hover{border-color:#2580a5;color:#1f2a33}.step b{font-size:13px}.step span{font-size:12px;color:#5b6873}
+.arr{align-self:center;color:#7a8893;font-weight:800}
+.ptile{flex:1 1 180px;border:1px solid #dfe5ea;border-radius:8px;padding:12px;background:#fff;display:flex;flex-direction:column;gap:4px}
+.cq{container-type:inline-size;width:100%}
+/* Tablet (both orientations): nav becomes a top bar, touch-size controls */
+@container (max-width: 1279px){
+.btn,input,select,.seg button{min-height:44px}
+.tab{min-height:44px;padding:10px 16px}
+.chk{min-height:44px;font-size:14px}.chk input{width:22px;height:22px}
+td{padding:10px 10px}
+.body{padding:20px}
+}
+/* Tablet portrait */
+@container (max-width: 900px){
+.body{padding:16px;gap:16px}
+.top{padding:10px 16px}
+h1{font-size:21px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.lname{flex:1 1 100%;flex-direction:row;align-items:center}
+.arr{display:none}
+}
+/* Shell on tablet and phone: rail stays, a pinned panel overlays the work instead of pushing it */
+@container (max-width: 1279px){
+.shell.pinned .main{margin-left:0}
+.shell.pinned .fly{box-shadow:10px 0 28px rgba(3,40,52,.18)}
+.rb{width:52px;height:52px}
+.fi{min-height:44px}
+.fpin{min-height:40px}
+.gbar{padding:10px 16px}
+}
+@container (max-width: 900px){
+.gwm{display:none}
+.gsearch kbd{display:none}
+}
+@container (max-width: 600px){
+.shell{flex-direction:column}
+.rail{flex:none;width:100%;flex-direction:row;padding:6px 8px;gap:2px;overflow:visible}
+.rlogo{margin:0 4px 0 0}
+.ri{width:auto}
+.ri.on .rb::before{left:12px;right:12px;top:auto;bottom:-6px;width:auto;height:4px;border-radius:4px 4px 0 0}
+.fly{left:0;right:0;top:64px;bottom:auto;width:auto;max-height:520px}
+.gsearch{order:5;flex-basis:100%;max-width:none}
+.gctx{max-width:200px;overflow:hidden;text-overflow:ellipsis}
+}
+</style>
+</helmet>
+<div class="cq" style="width:834px">
+<div class="{{ shellClass }}">
+<nav class="rail" aria-label="Supplier portal" style="background: #123a5a">
+<a class="rlogo" href="AUTH-Workspace.tp.dc.html" aria-label="Loomtiq home"><svg viewBox="0 0 32 32" width="36" height="36" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#7fd8f0"></rect><g fill="none" stroke-linecap="round"><path d="M7 11.5h18M7 20.5h18" stroke="#034f63" stroke-width="3"></path><path d="M11.5 7v18M20.5 7v18" stroke="#7fd8f0" stroke-width="6.5"></path><path d="M11.5 7v18M20.5 7v18" stroke="#034f63" stroke-width="3"></path><path d="M17.5 11.5h6M8.5 20.5h6" stroke="#7fd8f0" stroke-width="6.5"></path><path d="M17 11.5h8M7 20.5h8" stroke="#034f63" stroke-width="3"></path></g></svg></a>
+<div class="ri on" data-m="sh">
+<button class="rb" type="button" aria-label="Shipments" aria-expanded="{{ exSh }}" onClick="{{ pinSh }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"></path><path d="m3 7.5 9 4.5 9-4.5M12 12v9"></path></svg></button>
+<div class="fly" role="group" aria-label="Shipments pages">
+<div class="fh"><b>Shipments</b><button class="fpin" type="button" onClick="{{ pinSh }}">{{ lblSh }}</button></div>
+<a class="fi" href="SUP-Home.tp.dc.html">Home</a>
+<a class="fi" href="SUP-PackingList.tp.dc.html">Packing lists</a>
+<a class="fi" href="SUP-Loading.tp.dc.html">Vehicle loading</a>
+<a class="fi on" href="SUP-GatePass.tp.dc.html" aria-current="page">Dispatch gate pass</a>
+</div>
+</div>
+<div class="ri" data-m="ac">
+<button class="rb" type="button" aria-label="Account" aria-expanded="{{ exAc }}" onClick="{{ pinAc }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"></path></svg></button>
+<div class="fly" role="group" aria-label="Account pages">
+<div class="fh"><b>Account</b><button class="fpin" type="button" onClick="{{ pinAc }}">{{ lblAc }}</button></div>
+<a class="fi" href="#po">Purchase orders</a>
+<a class="fi" href="#claims">Claims</a>
+<a class="fi" href="#score">My scorecard</a>
+</div>
+</div>
+<span class="rsp" aria-hidden="true"></span>
+<a class="rb rlink" href="GP-Hub.tp.dc.html" aria-label="Back to Loomtiq (factory)" title="Back to Loomtiq (factory)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6 4 12l6 6M4 12h16"></path></svg></a>
+<button class="rb" type="button" aria-label="Help" title="Help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6M12 17.2h.01"></path></svg></button>
+</nav>
+<main class="main">
+<header class="gbar" style="background: #123a5a">
+<a class="gwm" href="AUTH-Workspace.tp.dc.html">Loomtiq Supplier Portal</a>
+<a class="gctx" href="AUTH-Workspace.tp.dc.html" aria-label="Supplier account Meridian Fabrics"><span class="gdot" aria-hidden="true"></span>Meridian Fabrics · SUP-0142<span aria-hidden="true">▾</span></a>
+<label class="gsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4.5 4.5"></path></svg><span class="gvh">Search</span><input type="search" placeholder="Search POs, packing lists and gate passes…"><kbd>Ctrl K</kbd></label>
+<span class="gsp" aria-hidden="true"></span>
+<button class="gib" type="button" aria-label="Notifications, 3 new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2.2 2.2 0 0 0 4 0"></path></svg><span class="gcount">3</span></button>
+<a class="gav" href="AUTH-SignIn.tp.dc.html" aria-label="Meridian Fabrics, account and sign out">MF</a>
+</header>
+<div class="top">
+<div class="crumb">Supplier portal / Dispatch gate pass / GP-S-24118</div>
+<div class="row"><span class="tag t-teal">Supplier · Dispatch executive, dispatch manager</span></div>
+</div>
+<div class="body">
+<div class="row sp">
+<div><h1>Dispatch gate pass GP-S-24118</h1><p class="muted sm">PL-77134 · TRK-4471 · generated 07:02 today</p></div>
+<div class="row"><button class="btn" type="button">Share with driver (SMS)</button><button class="btn" type="button">Download PDF</button><button class="btn p" type="button">Print</button></div>
+</div>
+
+<div class="two">
+<section class="card" aria-labelledby="doc" style="border:2px solid #1f2a33">
+<div class="row sp"><div><h2 id="doc">GATE PASS — MATERIAL DISPATCH</h2><span class="sm muted">Meridian Fabrics → Unit P03 · RM fabric store</span></div>
+<div role="img" aria-label="Signed QR code for gate pass GP-S-24118" style="width:120px;height:120px;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;padding:6px;border:1px solid #1f2a33">
+<i style="background:#1f2a33"></i><i style="background:#1f2a33"></i><i></i><i style="background:#1f2a33"></i><i></i><i style="background:#1f2a33"></i><i style="background:#1f2a33"></i><i style="background:#1f2a33"></i>
+<i style="background:#1f2a33"></i><i></i><i style="background:#1f2a33"></i><i></i><i style="background:#1f2a33"></i><i></i><i></i><i style="background:#1f2a33"></i>
+<i></i><i style="background:#1f2a33"></i><i style="background:#1f2a33"></i><i></i><i style="background:#1f2a33"></i><i style="background:#1f2a33"></i><i></i><i></i>
+<i style="background:#1f2a33"></i><i></i><i></i><i style="background:#1f2a33"></i><i></i><i style="background:#1f2a33"></i><i style="background:#1f2a33"></i><i style="background:#1f2a33"></i>
+<i></i><i style="background:#1f2a33"></i><i style="background:#1f2a33"></i><i style="background:#1f2a33"></i><i></i><i></i><i style="background:#1f2a33"></i><i></i>
+<i style="background:#1f2a33"></i><i></i><i style="background:#1f2a33"></i><i></i><i style="background:#1f2a33"></i><i style="background:#1f2a33"></i><i></i><i style="background:#1f2a33"></i>
+<i style="background:#1f2a33"></i><i style="background:#1f2a33"></i><i></i><i style="background:#1f2a33"></i><i></i><i style="background:#1f2a33"></i><i></i><i style="background:#1f2a33"></i>
+<i style="background:#1f2a33"></i><i></i><i style="background:#1f2a33"></i><i style="background:#1f2a33"></i><i style="background:#1f2a33"></i><i></i><i style="background:#1f2a33"></i><i style="background:#1f2a33"></i>
+</div></div>
+<div class="kv"><div><span>Vehicle</span><b>TRK-4471 · Truck</b></div><div><span>Driver</span><b>Rahul K · 555 0142</b></div><div><span>Seal no.</span><b>SL-220931</b></div><div><span>Invoice / transport document</span><b>INV-88213 · TD-3412-7781-0921</b></div><div><span>Gross / tare</span><b>14,760 / 6,040 kg</b></div><div><span>Dispatched</span><b>23 Nov 07:10</b></div></div>
+<div class="tw"><table>
+<thead><tr><th>PO · line</th><th>Item</th><th>Lot</th><th class="num">Rolls</th><th class="num">Qty</th></tr></thead>
+<tbody>
+<tr><td>PO-55120 · 10</td><td>TW-2/1-140 Navy</td><td>L-2291</td><td class="num">60</td><td class="num">5,520 m</td></tr>
+<tr><td>PO-55120 · 20</td><td>TW-2/1-140 Khaki</td><td>L-2292</td><td class="num">40</td><td class="num">3,700 m</td></tr>
+<tr><td>PO-55120 · 30</td><td>PL-60 Poplin White</td><td>L-2301</td><td class="num">20</td><td class="num">2,000 m</td></tr>
+</tbody></table></div>
+<div class="row sp sm"><span>Prepared by: Asha (dispatch) · Approved by: Kumar (dispatch manager)</span><span>Received at gate: ________</span></div>
+</section>
+
+<div class="col">
+<section class="card" aria-labelledby="st">
+<h2 id="st">Status</h2>
+<div class="row sp"><span>Loaded &amp; sealed</span><span class="tag t-green">06:55</span></div>
+<div class="row sp"><span>Approved by dispatch manager</span><span class="tag t-green">07:01</span></div>
+<div class="row sp"><span>ASN sent to factory WMS</span><span class="tag t-green">07:02</span></div>
+<div class="row sp"><span>In transit · GPS tracked</span><span class="tag t-green">07:10</span></div>
+<div class="row sp"><span>Verified at factory gate</span><span class="tag t-green">08:12</span></div>
+<div class="row sp"><span>GRN at factory</span><span class="tag t-blue">Unloading</span></div>
+</section>
+<section class="card" aria-labelledby="qr">
+<h2 id="qr">What the QR holds</h2>
+<p class="sm">Gate pass no., ASN, vehicle no., seal no., package count and a digital signature. Security scans it on the mobile app; a tampered or copied pass fails the check.</p>
+</section>
+</div>
+</div>
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"nav":{"editor":"enum","options":["Mini rail","Panel open"],"default":"Mini rail","section":"Navigation"},"$preview":{"width":834,"height":1100}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const open = (this.props.nav ?? 'Mini rail') === 'Panel open' ? 'sh' : '';
+const pin = st.pin !== undefined ? st.pin : open;
+const t = (id) => () => this.setState({ pin: pin === id ? '' : id });
+const ex = (id) => (pin === id ? 'true' : 'false');
+const lb = (id) => (pin === id ? 'Collapse' : 'Keep open');
+return {
+shellClass: pin ? 'shell pinned pin-' + pin : 'shell',
+pinSh: t('sh'), exSh: ex('sh'), lblSh: lb('sh'),
+pinAc: t('ac'), exAc: ex('ac'), lblAc: lb('ac')
+};
+}
+}
+</script>
+</body>
+</html>

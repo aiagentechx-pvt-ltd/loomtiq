@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vehicle loading (roll or lot, drag or scan) — phone</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f3f5f7;font-family:'Nunito','Segoe UI',Roboto,sans-serif;color:#1f2a33;font-size:14px}
+*{box-sizing:border-box}
+a{color:#1b6688}a:hover{color:#0e4a64}
+/* App shell — icon rail; a module's panel slides out on hover or keyboard focus, click pins it open */
+.shell{display:flex;align-items:stretch;min-height:100%;position:relative}
+.rail{flex:0 0 68px;width:68px;background:#034f63;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 0 14px;position:relative;z-index:20}
+.rlogo{width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:12px;margin-bottom:10px}
+.ri{display:flex;justify-content:center;width:100%}
+.rb{width:48px;height:48px;border-radius:12px;border:0;background:transparent;color:#cfe6ee;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;padding:0}
+.rb svg{width:22px;height:22px}
+.rb:hover,.ri:hover .rb{background:#04627a;color:#fff}
+.ri.on .rb{background:#0a7ea4;color:#fff}
+.ri.on .rb::before{content:"";position:absolute;left:-10px;top:12px;bottom:12px;width:4px;border-radius:0 4px 4px 0;background:#7fd8f0}
+.rbadge{position:absolute;top:3px;right:1px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#c23b3e;color:#fff;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center;line-height:1}
+.rsp{flex:1}
+.fly{display:none;position:absolute;left:68px;top:0;bottom:0;width:244px;background:#fff;border-right:1px solid #dfe5ea;box-shadow:10px 0 28px rgba(3,40,52,.14);flex-direction:column;gap:2px;padding:14px 12px;z-index:30;overflow-y:auto}
+.ri:hover .fly,.ri:has(:focus-visible) .fly{display:flex;z-index:32}
+.fh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px 12px;margin-bottom:6px;border-bottom:1px solid #e8edf1}
+.fh b{font-size:15px;font-weight:900;color:#1f2a33}
+.fpin{font:inherit;font-size:12px;font-weight:800;color:#1b6688;background:#fff;border:1px solid #c9d3db;border-radius:8px;min-height:32px;padding:0 10px;cursor:pointer;white-space:nowrap}
+.fpin:hover{border-color:#2580a5}
+.fi{display:flex;align-items:center;gap:8px;min-height:40px;padding:8px 10px;border-radius:8px;color:#1f2a33;text-decoration:none;font-size:14px;font-weight:600}
+.fi:hover{background:#f0f5f8;color:#1f2a33}
+.fi.on{background:#e3f1f8;color:#0e4a64;font-weight:800}
+.fc{margin-left:auto;font-size:11px;font-weight:900;color:#a3262a;background:#fbe7e7;border-radius:999px;padding:1px 8px}
+.shell.pinned .main{margin-left:244px}
+.shell.pin-ov .ri[data-m="ov"] .fly,.shell.pin-sup .ri[data-m="sup"] .fly,.shell.pin-grn .ri[data-m="grn"] .fly,.shell.pin-ins .ri[data-m="ins"] .fly,.shell.pin-inv .ri[data-m="inv"] .fly,.shell.pin-con .ri[data-m="con"] .fly,.shell.pin-sh .ri[data-m="sh"] .fly,.shell.pin-ac .ri[data-m="ac"] .fly{display:flex;box-shadow:none;z-index:31}
+.gbar{background:#034f63;color:#fff;display:flex;align-items:center;gap:12px;padding:10px 20px;min-height:64px;flex-wrap:wrap}
+.gwm{font-size:18px;font-weight:900;color:#fff;text-decoration:none;letter-spacing:-.01em;white-space:nowrap}
+.gwm:hover{color:#fff}
+.gctx{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid rgba(207,230,238,.35);color:#fff;text-decoration:none;font-size:13px;font-weight:800;white-space:nowrap}
+.gctx:hover{background:rgba(255,255,255,.08);color:#fff}
+.gdot{width:8px;height:8px;border-radius:50%;background:#5fd38a;display:inline-block}
+.gsearch{flex:1 1 260px;max-width:560px;display:flex;align-items:center;gap:10px;min-height:40px;padding:0 8px 0 12px;border-radius:10px;background:rgba(255,255,255,.1);border:1px solid rgba(207,230,238,.3);color:#cfe6ee}
+.gsearch svg{width:18px;height:18px;flex:none}
+.gsearch input{flex:1;min-width:0;border:0;background:transparent;color:#fff;font:inherit;font-size:13px;min-height:36px;padding:0;outline:none}
+.gsearch input::placeholder{color:#bfdbe5}
+.gsearch:focus-within{border-color:#7fd8f0;background:rgba(255,255,255,.14)}
+.gsearch kbd{font:inherit;font-size:11px;font-weight:800;color:#cfe6ee;border:1px solid rgba(207,230,238,.4);border-radius:6px;padding:2px 6px;white-space:nowrap}
+.gvh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.gsp{flex:1}
+.gib{width:44px;height:44px;border-radius:10px;border:0;background:transparent;color:#e4f2f7;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;padding:0}
+.gib:hover{background:rgba(255,255,255,.1)}
+.gib svg{width:22px;height:22px}
+.gcount{position:absolute;top:2px;right:0;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#c23b3e;color:#fff;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center;line-height:1}
+.gav{width:40px;height:40px;border-radius:50%;background:#e3f1f8;color:#034f63;font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center;text-decoration:none;flex:none}
+.gav:hover{color:#034f63;box-shadow:0 0 0 3px rgba(127,216,240,.5)}
+.main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+.top{background:#fff;border-bottom:1px solid #dfe5ea;padding:12px 24px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.crumb{font-size:12px;color:#5b6873}
+.body{padding:24px;display:flex;flex-direction:column;gap:20px;width:100%;max-width:1400px}
+h1{font-size:24px;margin:0;font-weight:800}h2{font-size:16px;margin:0;font-weight:800}h3{font-size:14px;margin:0;font-weight:800}p{margin:0;line-height:1.5}
+.muted{color:#5b6873}.sm{font-size:12px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.card{background:#fff;border:1px solid #dfe5ea;border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.mini{border:1px solid #dfe5ea;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px;background:#fff;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.sp{justify-content:space-between}
+.col{display:flex;flex-direction:column;gap:8px;min-width:0}
+.g3{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.g2i{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+.tw{overflow-x:auto;border:1px solid #dfe5ea;border-radius:8px;background:#fff}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{background:#00789b;color:#fff;text-align:left;padding:8px 10px;font-weight:700;white-space:nowrap}
+td{padding:8px 10px;border-top:1px solid #e8edf1;white-space:nowrap}
+tr.tot td{font-weight:800;background:#f7f9fb}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.tag{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:800;white-space:nowrap}
+.t-gray{background:#eef1f4;color:#44515c}.t-blue{background:#e3f1f8;color:#1b6688}.t-amber{background:#fdf1dc;color:#8a5300}.t-green{background:#e5f4ea;color:#1d6b3a}.t-red{background:#fbe7e7;color:#a3262a}.t-purple{background:#efe8fa;color:#5d3a9b}.t-indigo{background:#e7ebfb;color:#3949a1}.t-teal{background:#e0f3f1;color:#0f6b63}
+.btn{font:inherit;font-weight:800;font-size:13px;border-radius:6px;padding:8px 14px;border:1px solid #c9d3db;background:#fff;color:#1f2a33;min-height:38px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn.p{background:#2580a5;border-color:#2580a5;color:#fff}.btn.g{background:#2f8f55;border-color:#2f8f55;color:#fff}.btn.d{color:#a3262a;border-color:#e8b4b6}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+input,select,textarea{font:inherit;font-size:13px;padding:8px 10px;border:1px solid #c9d3db;border-radius:6px;background:#fff;color:#1f2a33;min-height:38px;min-width:0}
+.fl{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:800;color:#44515c}
+.steps{display:flex;flex-wrap:wrap;gap:6px}
+.stp{flex:1 1 110px;padding:8px 10px;border-radius:6px;background:#eef1f4;font-size:12px;font-weight:800;color:#44515c;display:flex;align-items:center;gap:6px}
+.stp.done{background:#e5f4ea;color:#1d6b3a}.stp.cur{background:#2580a5;color:#fff}
+.bar{display:block;height:8px;background:#e8edf1;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:#2580a5}
+.alert{border-radius:8px;padding:12px 14px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.a-amber{background:#fdf1dc;color:#5e3a00}.a-red{background:#fbe7e7;color:#7d1c1f}.a-blue{background:#e3f1f8;color:#124d68}.a-green{background:#e5f4ea;color:#164f2b}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.kv div{display:flex;flex-direction:column;gap:2px}.kv span{font-size:11px;color:#5b6873;font-weight:800;text-transform:uppercase;letter-spacing:.04em;display:inline-flex;align-items:center;gap:4px}.kv b{font-size:14px}
+.chk{display:flex;gap:8px;align-items:center;font-size:13px}
+.chk input{min-height:auto;width:18px;height:18px}
+.cq{container-type:inline-size;width:100%}
+/* Icons: one stroke set, so loaders can read the screen by pictures */
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tag .ic,.kv .ic{width:14px;height:14px}
+.stp .ic,.btn .ic{width:18px;height:18px}
+.h2i{display:flex;align-items:center;gap:8px}.h2i .ic{width:22px;height:22px;color:#1b6688}
+/* At a glance: supervisors and managers */
+.glk{display:grid;gap:12px;grid-template-columns:repeat(6,minmax(0,1fr))}
+.kpi{background:#fff;border:1px solid #dfe5ea;border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:6px;text-decoration:none;color:#1f2a33;min-width:0}
+.kpi:hover{border-color:#2580a5;color:#1f2a33}
+.kh{display:flex;align-items:center;gap:8px;font-size:12px;color:#44515c;font-weight:800;line-height:1.25}
+.kic{width:32px;height:32px;border-radius:8px;background:#e3f1f8;color:#1b6688;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.kic.g{background:#e5f4ea;color:#1d6b3a}.kic.a{background:#fdf1dc;color:#8a5300}
+.kpi .v{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.kpi .v small{font-size:14px;color:#5b6873;font-weight:700}
+.kpi .d{font-size:12px;color:#5b6873;font-weight:700}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#1d6b3a}
+.live i{width:8px;height:8px;border-radius:50%;background:#2f8f55;display:inline-block}
+.gsplit{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.gsplit>:first-child{flex:3 1 520px;min-width:0}.gsplit>:last-child{flex:2 1 320px;min-width:0}
+.acts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.act{display:flex;gap:10px;align-items:flex-start;border-radius:8px;padding:10px 12px;font-size:13px}
+.act div{display:flex;flex-direction:column;gap:2px}.act span{font-size:12px}
+/* Load: picture tiles for loaders */
+.pick{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:flex-start}
+.pgrp{display:flex;flex-direction:column;gap:8px}
+.q{font-size:12px;font-weight:800;color:#44515c;text-transform:uppercase;letter-spacing:.06em}
+.tiles{display:flex;gap:8px}
+.tile{font:inherit;font-size:14px;font-weight:800;width:112px;min-height:88px;border-radius:10px;border:2px solid #c9d3db;background:#fff;color:#44515c;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px}
+.tile .ic{width:32px;height:32px}
+.tile.on{border-color:#2580a5;background:#e3f1f8;color:#1b6688}
+.scanbox{display:flex;align-items:center;gap:10px;border:2px solid #2580a5;border-radius:8px;padding:0 12px;background:#fff;color:#1b6688}
+.scanbox .ic{width:24px;height:24px}
+.scanbox input{border:0;flex:1;font-size:16px;padding:12px 0;min-height:48px;background:transparent}
+/* To load + trucks */
+.work{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start}
+.vcol{display:flex;flex-direction:column;gap:16px;min-width:0}
+.lot{display:flex;flex-wrap:wrap;align-items:center;gap:12px;border:1px solid #dfe5ea;border-radius:8px;padding:12px;background:#fff}
+.lot.drag{border:2px dashed #2580a5;background:#f4fafc}
+.grip{color:#7a8893;display:inline-flex}
+.lic{width:44px;height:44px;border-radius:10px;background:#eef1f4;color:#44515c;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.lic .ic{width:28px;height:28px}
+.mini .lic{width:36px;height:36px}.mini .lic .ic{width:22px;height:22px}
+.lmeta{display:flex;flex-direction:column;gap:2px;flex:1 1 110px;min-width:0}
+.lnum{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}
+.lnum b{font-size:20px;font-variant-numeric:tabular-nums}.lnum span{font-size:12px;color:#5b6873;font-weight:700}
+.dest{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#1b6688;background:#e3f1f8;border-radius:999px;padding:4px 10px}
+.dest .ic{width:16px;height:16px}
+.trk{width:100%;max-width:360px;height:auto;display:block}
+.chips{display:grid;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.chipc{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;border-radius:8px;padding:10px 6px;font-size:12px;font-weight:700;border:1px solid}
+.chipc .ic{width:24px;height:24px}.chipc b{font-size:13px}
+.c-wait{background:#fdf1dc;border-color:#f0d29a;color:#5e3a00}.c-ok{background:#e5f4ea;border-color:#a9d8b9;color:#164f2b}.c-gray{background:#eef1f4;border-color:#d5dde3;color:#44515c}
+/* Tablet (both orientations): nav becomes a top bar, touch-size controls */
+@container (max-width: 1279px){
+.btn,input,select{min-height:44px}
+.tile{min-height:92px}
+.chk{min-height:44px;font-size:14px}.chk input{width:22px;height:22px}
+td{padding:10px 10px}
+.body{padding:20px}
+}
+/* Tablet portrait */
+@container (max-width: 900px){
+.body{padding:16px;gap:16px}
+.top{padding:10px 16px}
+h1{font-size:21px}
+.glk{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+/* Phone: supervisors check in from anywhere, loaders get full-width tiles */
+@container (max-width: 600px){
+.top{padding:8px 12px}
+.top .note{display:none}
+.body{padding:12px;gap:14px}
+h1{font-size:19px}
+.card{padding:12px}
+.glk{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.kpi{padding:10px}.kpi .v{font-size:22px}
+.pgrp{flex:1 1 100%}
+.tile{flex:1 1 0;width:auto;min-width:0}
+.hact{width:100%}.hact .btn{flex:1 1 0;justify-content:center}
+.chips{grid-template-columns:repeat(2,minmax(0,1fr))}
+.lnum b{font-size:18px}
+}
+/* Shell on tablet and phone: rail stays, a pinned panel overlays the work instead of pushing it */
+@container (max-width: 1279px){
+.shell.pinned .main{margin-left:0}
+.shell.pinned .fly{box-shadow:10px 0 28px rgba(3,40,52,.18)}
+.rb{width:52px;height:52px}
+.fi{min-height:44px}
+.fpin{min-height:40px}
+.gbar{padding:10px 16px}
+}
+@container (max-width: 900px){
+.gwm{display:none}
+.gsearch kbd{display:none}
+}
+@container (max-width: 600px){
+.shell{flex-direction:column}
+.rail{flex:none;width:100%;flex-direction:row;padding:6px 8px;gap:2px;overflow:visible}
+.rlogo{margin:0 4px 0 0}
+.ri{width:auto}
+.ri.on .rb::before{left:12px;right:12px;top:auto;bottom:-6px;width:auto;height:4px;border-radius:4px 4px 0 0}
+.fly{left:0;right:0;top:64px;bottom:auto;width:auto;max-height:520px}
+.gsearch{order:5;flex-basis:100%;max-width:none}
+.gctx{max-width:200px;overflow:hidden;text-overflow:ellipsis}
+}
+</style>
+</helmet>
+<div class="cq" style="width:390px">
+<div class="{{ shellClass }}">
+<nav class="rail" aria-label="Supplier portal" style="background: #123a5a">
+<a class="rlogo" href="AUTH-Workspace.dc.html" aria-label="Loomtiq home"><svg viewBox="0 0 32 32" width="36" height="36" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#7fd8f0"></rect><g fill="none" stroke-linecap="round"><path d="M7 11.5h18M7 20.5h18" stroke="#034f63" stroke-width="3"></path><path d="M11.5 7v18M20.5 7v18" stroke="#7fd8f0" stroke-width="6.5"></path><path d="M11.5 7v18M20.5 7v18" stroke="#034f63" stroke-width="3"></path><path d="M17.5 11.5h6M8.5 20.5h6" stroke="#7fd8f0" stroke-width="6.5"></path><path d="M17 11.5h8M7 20.5h8" stroke="#034f63" stroke-width="3"></path></g></svg></a>
+<div class="ri on" data-m="sh">
+<button class="rb" type="button" aria-label="Shipments" aria-expanded="{{ exSh }}" onClick="{{ pinSh }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"></path><path d="m3 7.5 9 4.5 9-4.5M12 12v9"></path></svg></button>
+<div class="fly" role="group" aria-label="Shipments pages">
+<div class="fh"><b>Shipments</b><button class="fpin" type="button" onClick="{{ pinSh }}">{{ lblSh }}</button></div>
+<a class="fi" href="SUP-Home.dc.html">Home</a>
+<a class="fi" href="SUP-PackingList.dc.html">Packing lists</a>
+<a class="fi on" href="SUP-Loading.dc.html" aria-current="page">Vehicle loading</a>
+<a class="fi" href="SUP-GatePass.dc.html">Dispatch gate pass</a>
+</div>
+</div>
+<div class="ri" data-m="ac">
+<button class="rb" type="button" aria-label="Account" aria-expanded="{{ exAc }}" onClick="{{ pinAc }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"></path></svg></button>
+<div class="fly" role="group" aria-label="Account pages">
+<div class="fh"><b>Account</b><button class="fpin" type="button" onClick="{{ pinAc }}">{{ lblAc }}</button></div>
+<a class="fi" href="#po">Purchase orders</a>
+<a class="fi" href="#claims">Claims</a>
+<a class="fi" href="#score">My scorecard</a>
+</div>
+</div>
+<span class="rsp" aria-hidden="true"></span>
+<a class="rb rlink" href="GP-Hub.dc.html" aria-label="Back to Loomtiq (factory)" title="Back to Loomtiq (factory)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6 4 12l6 6M4 12h16"></path></svg></a>
+<button class="rb" type="button" aria-label="Help" title="Help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6M12 17.2h.01"></path></svg></button>
+</nav>
+<main class="main">
+<header class="gbar" style="background: #123a5a">
+<a class="gwm" href="AUTH-Workspace.dc.html">Loomtiq Supplier Portal</a>
+<a class="gctx" href="AUTH-Workspace.dc.html" aria-label="Supplier account Meridian Fabrics"><span class="gdot" aria-hidden="true"></span>Meridian Fabrics · SUP-0142<span aria-hidden="true">▾</span></a>
+<label class="gsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4.5 4.5"></path></svg><span class="gvh">Search</span><input type="search" placeholder="Search POs, packing lists and gate passes…"><kbd>Ctrl K</kbd></label>
+<span class="gsp" aria-hidden="true"></span>
+<button class="gib" type="button" aria-label="Notifications, 3 new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2.2 2.2 0 0 0 4 0"></path></svg><span class="gcount">3</span></button>
+<a class="gav" href="AUTH-SignIn.dc.html" aria-label="Meridian Fabrics, account and sign out">MF</a>
+</header>
+<div class="top">
+<div class="crumb">Supplier portal / Vehicle loading / PL-77142</div>
+<div class="row"><span class="tag t-teal">Loaders</span><span class="tag t-indigo">Supervisors · managers</span></div>
+</div>
+<div class="body">
+<div class="row sp">
+<div><h1>Load PL-77142 — 120 rolls, 3 lots, 2 trucks</h1><p class="muted sm">Load roll by roll or a whole lot. Drag onto a truck, or scan. Loaders can do the same in the phone app.</p></div>
+<div class="row hact"><button class="btn" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add truck</button><a class="btn" href="MOB-Loading.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"></rect><path d="M11 18h2"></path></svg>Loader phone app</a></div>
+</div>
+<div class="steps" aria-label="Loading progress">
+<div class="stp done"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12.5l2.8 2.8L16 9.5"></path></svg>Planned</div>
+<div class="stp cur"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h12v10H2z"></path><path d="M14 9h4l4 4v3h-8"></path><circle cx="6" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg>Loading</div>
+<div class="stp"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="7" cy="12" rx="3.5" ry="7"></ellipse><path d="M7 5h10c1.9 0 3.5 3.1 3.5 7s-1.6 7-3.5 7H7"></path><ellipse cx="7" cy="12" rx="1" ry="2"></ellipse></svg>Loaded</div>
+<div class="stp"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Sealed</div>
+<div class="stp"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6z"></path><path d="M14 3v5h5M9 13h7M9 17h5"></path></svg>Gate pass</div>
+</div>
+
+<section class="card" aria-labelledby="glance">
+<div class="row sp">
+<div class="row"><h2 id="glance" class="h2i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M7 17v-6M12 17V6M17 17v-9"></path></svg>At a glance</h2><span class="tag t-indigo">For supervisors · managers</span></div>
+<span class="live"><i></i>Live · updates with every scan</span>
+</div>
+<div class="glk">
+<a class="kpi" href="#lots"><span class="kh"><span class="kic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="7" cy="12" rx="3.5" ry="7"></ellipse><path d="M7 5h10c1.9 0 3.5 3.1 3.5 7s-1.6 7-3.5 7H7"></path><ellipse cx="7" cy="12" rx="1" ry="2"></ellipse></svg></span>Rolls loaded</span><span class="v">40 <small>/ 120</small></span><span class="bar"><i style="width:33%"></i></span><span class="d">33% · 80 to go</span></a>
+<a class="kpi" href="#lots"><span class="kh"><span class="kic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="16.5" r="4"></circle><circle cx="17" cy="16.5" r="4"></circle><circle cx="12" cy="8" r="4"></circle><circle cx="7" cy="16.5" r="1"></circle><circle cx="17" cy="16.5" r="1"></circle><circle cx="12" cy="8" r="1"></circle></svg></span>Lots loaded</span><span class="v">1 <small>/ 3</small></span><span class="bar"><i style="width:33%"></i></span><span class="d">L-2305 done</span></a>
+<a class="kpi" href="#lots"><span class="kh"><span class="kic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9h11L20 21H4z"></path><circle cx="12" cy="5.5" r="2.5"></circle></svg></span>Weight loaded</span><span class="v">1,240 <small>kg</small></span><span class="bar"><i style="width:33%"></i></span><span class="d">of 3,728 kg planned</span></a>
+<a class="kpi" href="#trucks"><span class="kh"><span class="kic a"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h12v10H2z"></path><path d="M14 9h4l4 4v3h-8"></path><circle cx="6" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg></span>Trucks ready to leave</span><span class="v">0 <small>/ 2</small></span><span class="bar"><i style="width:0%"></i></span><span class="d">Seal, weight, photos due</span></a>
+<a class="kpi" href="#tags"><span class="kh"><span class="kic a"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8l10 10-8 8L3 11z"></path><circle cx="7.5" cy="7.5" r="1.5"></circle></svg></span>Rolls with a roll tag</span><span class="v">80 <small>/ 120</small></span><span class="bar"><i style="width:67%"></i></span><span class="d">L-2307 tagged at factory</span></a>
+<a class="kpi" href="#lots"><span class="kh"><span class="kic g"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 0 1 7-7M8 12a4 4 0 0 1 4-4M19 12a7 7 0 0 1-7 7M16 12a4 4 0 0 1-4 4"></path><circle cx="12" cy="12" r="1.5"></circle></svg></span>RFID check</span><span class="v">40 <small>/ 40</small></span><span class="bar"><i style="width:100%;background:#2f8f55"></i></span><span class="d">0 wrong or missing</span></a>
+</div>
+<div class="gsplit">
+<div class="col">
+<h3 id="lots">Lot plan</h3>
+<div class="tw"><table>
+<thead><tr><th>Lot</th><th class="num">Rolls</th><th class="num">Gross kg</th><th>Truck</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td><b>L-2305</b> · TW Khaki</td><td class="num">40</td><td class="num">1,240</td><td>TRK-7720</td><td><span class="tag t-green"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12.5l2.8 2.8L16 9.5"></path></svg>Loaded · RFID 40/40</span></td></tr>
+<tr><td><b>L-2306</b> · TW Khaki</td><td class="num">40</td><td class="num">1,248</td><td>TRK-7720</td><td><span class="tag t-gray">To load</span></td></tr>
+<tr><td><b>L-2307</b> · TW Khaki</td><td class="num">40</td><td class="num">1,240</td><td>TRK-1182</td><td><span class="tag t-amber"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8l10 10-8 8L3 11z"></path><circle cx="7.5" cy="7.5" r="1.5"></circle></svg>To load · lot tag only</span></td></tr>
+<tr class="tot"><td>Total</td><td class="num">120</td><td class="num">3,728</td><td>2 trucks</td><td>40 loaded · 80 to load</td></tr>
+</tbody></table></div>
+</div>
+<div class="col">
+<h3>Needs action</h3>
+<ul class="acts">
+<li class="act a-amber"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5L22 20H2z"></path><path d="M12 10v4.5M12 17.2v.3"></path></svg><div><b>TRK-7720 can't leave yet</b><span>Load L-2306 (40 rolls), then seal, weigh and take 2 photos.</span></div></li>
+<li class="act a-blue"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h12v10H2z"></path><path d="M14 9h4l4 4v3h-8"></path><circle cx="6" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg><div><b>TRK-1182 not started</b><span>L-2307 waiting · 40 rolls · 1,240 kg.</span></div></li>
+<li class="act a-amber"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8l10 10-8 8L3 11z"></path><circle cx="7.5" cy="7.5" r="1.5"></circle></svg><div><b>L-2307 has no roll tags</b><span>It loads by lot tag. The factory tags each roll at receiving.</span></div></li>
+</ul>
+</div>
+</div>
+</section>
+
+<section class="card" aria-labelledby="how">
+<div class="row sp">
+<div class="row"><h2 id="how" class="h2i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h12v10H2z"></path><path d="M14 9h4l4 4v3h-8"></path><circle cx="6" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg>Load</h2><span class="tag t-teal">For loaders</span></div>
+<label class="chk"><input type="checkbox"> Check each roll after a lot load</label>
+</div>
+<div class="pick">
+<div class="pgrp" role="group" aria-labelledby="q1"><span class="q" id="q1">1 · What are you loading?</span>
+<div class="tiles">
+<button class="tile" type="button" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="7" cy="12" rx="3.5" ry="7"></ellipse><path d="M7 5h10c1.9 0 3.5 3.1 3.5 7s-1.6 7-3.5 7H7"></path><ellipse cx="7" cy="12" rx="1" ry="2"></ellipse></svg><span>One roll</span></button>
+<button class="tile on" type="button" aria-pressed="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="16.5" r="4"></circle><circle cx="17" cy="16.5" r="4"></circle><circle cx="12" cy="8" r="4"></circle><circle cx="7" cy="16.5" r="1"></circle><circle cx="17" cy="16.5" r="1"></circle><circle cx="12" cy="8" r="1"></circle></svg><span>Whole lot</span></button>
+</div>
+</div>
+<div class="pgrp" role="group" aria-labelledby="q2"><span class="q" id="q2">2 · How?</span>
+<div class="tiles">
+<button class="tile on" type="button" aria-pressed="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"></path></svg><span>Drag</span></button>
+<button class="tile" type="button" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 8v8M10.5 8v8M14 8v8M17 8v8"></path></svg><span>Scan</span></button>
+<button class="tile" type="button" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 0 1 7-7M8 12a4 4 0 0 1 4-4M19 12a7 7 0 0 1-7 7M16 12a4 4 0 0 1-4 4"></path><circle cx="12" cy="12" r="1.5"></circle></svg><span>RFID</span></button>
+</div>
+</div>
+</div>
+<div class="scanbox"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 8v8M10.5 8v8M14 8v8M17 8v8"></path></svg><input type="text" placeholder="Or scan a roll label, a lot tag or the packing-list tag" aria-label="Scan roll, lot or packing-list tag"></div>
+<div class="alert a-green"><span class="row" style="gap:8px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12.5l2.8 2.8L16 9.5"></path></svg><span><b>Lot L-2305 is on TRK-7720</b> — 40 rolls · 1,240 kg · RFID 40 / 40</span></span><button class="btn" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"></path><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path></svg>Undo</button></div>
+</section>
+
+<div class="work">
+<section class="card" aria-labelledby="todo">
+<div class="row sp"><h2 id="todo" class="h2i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="16.5" r="4"></circle><circle cx="17" cy="16.5" r="4"></circle><circle cx="12" cy="8" r="4"></circle><circle cx="7" cy="16.5" r="1"></circle><circle cx="17" cy="16.5" r="1"></circle><circle cx="12" cy="8" r="1"></circle></svg>To load</h2><span><b>80 rolls</b> <span class="muted sm">· 2 lots · 2,488 kg</span></span></div>
+<p class="sm muted">Drag a lot, or one roll, onto a truck.</p>
+<div class="lot drag">
+<span class="grip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3.5"></path></svg></span>
+<span class="lic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="16.5" r="4"></circle><circle cx="17" cy="16.5" r="4"></circle><circle cx="12" cy="8" r="4"></circle><circle cx="7" cy="16.5" r="1"></circle><circle cx="17" cy="16.5" r="1"></circle><circle cx="12" cy="8" r="1"></circle></svg></span>
+<div class="lmeta"><b>Lot L-2306</b><span class="sm muted">TW Khaki</span></div>
+<div class="lnum"><b>40</b><span>rolls</span></div>
+<div class="lnum"><b>1,248</b><span>kg</span></div>
+<span class="dest"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h12v10H2z"></path><path d="M14 9h4l4 4v3h-8"></path><circle cx="6" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg>TRK-7720</span>
+</div>
+<p class="sm" style="color:#1b6688;font-weight:800">Dragging… drop on truck TRK-7720</p>
+<div class="lot">
+<span class="grip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3.5"></path></svg></span>
+<span class="lic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="16.5" r="4"></circle><circle cx="17" cy="16.5" r="4"></circle><circle cx="12" cy="8" r="4"></circle><circle cx="7" cy="16.5" r="1"></circle><circle cx="17" cy="16.5" r="1"></circle><circle cx="12" cy="8" r="1"></circle></svg></span>
+<div class="lmeta"><b>Lot L-2307</b><span class="sm muted">TW Khaki · lot tag only</span></div>
+<div class="lnum"><b>40</b><span>rolls</span></div>
+<div class="lnum"><b>1,240</b><span>kg</span></div>
+<span class="dest"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h12v10H2z"></path><path d="M14 9h4l4 4v3h-8"></path><circle cx="6" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg>TRK-1182</span>
+</div>
+<div class="tw"><table>
+<thead><tr><th><span class="sr">Drag</span></th><th>Roll · L-2307</th><th class="num">Qty</th><th class="num">Gross kg</th><th>Label</th></tr></thead>
+<tbody>
+<tr><td><span class="grip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3.5"></path></svg></span></td><td><span class="row" style="gap:6px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="7" cy="12" rx="3.5" ry="7"></ellipse><path d="M7 5h10c1.9 0 3.5 3.1 3.5 7s-1.6 7-3.5 7H7"></path><ellipse cx="7" cy="12" rx="1" ry="2"></ellipse></svg>R-081</span></td><td class="num">91.5 m</td><td class="num">31.1</td><td><span class="tag t-amber">Lot tag only</span></td></tr>
+<tr><td><span class="grip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3.5"></path></svg></span></td><td><span class="row" style="gap:6px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="7" cy="12" rx="3.5" ry="7"></ellipse><path d="M7 5h10c1.9 0 3.5 3.1 3.5 7s-1.6 7-3.5 7H7"></path><ellipse cx="7" cy="12" rx="1" ry="2"></ellipse></svg>R-082</span></td><td class="num">92.0 m</td><td class="num">31.2</td><td><span class="tag t-amber">Lot tag only</span></td></tr>
+<tr><td><span class="grip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3.5"></path></svg></span></td><td><span class="row" style="gap:6px"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="7" cy="12" rx="3.5" ry="7"></ellipse><path d="M7 5h10c1.9 0 3.5 3.1 3.5 7s-1.6 7-3.5 7H7"></path><ellipse cx="7" cy="12" rx="1" ry="2"></ellipse></svg>R-083</span></td><td class="num">90.8 m</td><td class="num">30.9</td><td><span class="tag t-amber">Lot tag only</span></td></tr>
+<tr><td></td><td colspan="4" class="muted sm">+ 37 more rolls in L-2307</td></tr>
+</tbody></table></div>
+</section>
+
+<div class="vcol" id="trucks">
+<section class="card" aria-labelledby="v1" style="border:2px solid #2580a5">
+<div class="row sp"><h2 id="v1" class="h2i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h12v10H2z"></path><path d="M14 9h4l4 4v3h-8"></path><circle cx="6" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg>TRK-7720</h2><span class="tag t-blue">40 / 80 rolls · drop here</span></div>
+<svg class="trk" viewBox="0 0 260 96" role="img" aria-label="Truck TRK-7720: lot L-2305 loaded, lot L-2306 still to load">
+<rect x="4" y="8" width="176" height="62" rx="4" fill="#ffffff" stroke="#44515c" stroke-width="2"></rect>
+<rect x="10" y="14" width="80" height="50" rx="3" fill="#e5f4ea" stroke="#2f8f55" stroke-width="2"></rect>
+<text x="50" y="36" text-anchor="middle" font-size="13" font-weight="800" fill="#1d6b3a">L-2305</text>
+<text x="50" y="53" text-anchor="middle" font-size="11" font-weight="700" fill="#1d6b3a">40 loaded</text>
+<rect x="94" y="14" width="80" height="50" rx="3" fill="#f4fafc" stroke="#7a8893" stroke-width="2" stroke-dasharray="5 4"></rect>
+<text x="134" y="36" text-anchor="middle" font-size="13" font-weight="800" fill="#44515c">L-2306</text>
+<text x="134" y="53" text-anchor="middle" font-size="11" font-weight="700" fill="#44515c">40 to load</text>
+<path d="M184 28h40l30 26v16h-70z" fill="#ffffff" stroke="#44515c" stroke-width="2" stroke-linejoin="round"></path>
+<path d="M192 35h29l20 18h-49z" fill="#e3f1f8" stroke="#44515c" stroke-width="2" stroke-linejoin="round"></path>
+<circle cx="42" cy="78" r="11" fill="#ffffff" stroke="#44515c" stroke-width="3"></circle>
+<circle cx="146" cy="78" r="11" fill="#ffffff" stroke="#44515c" stroke-width="3"></circle>
+<circle cx="222" cy="78" r="11" fill="#ffffff" stroke="#44515c" stroke-width="3"></circle>
+</svg>
+<div class="kv"><div><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>Driver</span><b>Mohan S</b></div><div><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9h11L20 21H4z"></path><circle cx="12" cy="5.5" r="2.5"></circle></svg>Empty truck</span><b>6,120 kg</b></div><div><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="16.5" r="4"></circle><circle cx="17" cy="16.5" r="4"></circle><circle cx="12" cy="8" r="4"></circle></svg>Load planned</span><b>2,488 kg</b></div></div>
+<h3>Before it can leave</h3>
+<div class="chips">
+<div class="chipc c-wait"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="7" cy="12" rx="3.5" ry="7"></ellipse><path d="M7 5h10c1.9 0 3.5 3.1 3.5 7s-1.6 7-3.5 7H7"></path><ellipse cx="7" cy="12" rx="1" ry="2"></ellipse></svg><span>Rolls</span><b>40 / 80</b></div>
+<div class="chipc c-gray"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg><span>Seal</span><b>Not yet</b></div>
+<div class="chipc c-gray"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9h11L20 21H4z"></path><circle cx="12" cy="5.5" r="2.5"></circle></svg><span>Weighbridge</span><b>Not yet</b></div>
+<div class="chipc c-gray"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg><span>Photos</span><b>0 / 2</b></div>
+</div>
+<div class="g2i">
+<label class="fl">Seal no.<input type="text" placeholder="Scan seal after loading"></label>
+<label class="fl">Weighbridge gross<input type="text" placeholder="Expect about 8,608 kg"></label>
+</div>
+<p class="sm muted">Expected gross: 6,120 kg truck + 2,488 kg load = 8,608 kg.</p>
+<div class="row"><button class="btn" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>Take photos (0 of 2)</button><button class="btn p" type="button" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12.5l2.8 2.8L16 9.5"></path></svg>Mark loaded</button></div>
+<p class="sm muted">Mark loaded unlocks when all four checks are done.</p>
+</section>
+<section class="card" aria-labelledby="v2">
+<div class="row sp"><h2 id="v2" class="h2i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h12v10H2z"></path><path d="M14 9h4l4 4v3h-8"></path><circle cx="6" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg>TRK-1182</h2><span class="tag t-gray">0 / 40 rolls · not started</span></div>
+<svg class="trk" viewBox="0 0 260 96" role="img" aria-label="Truck TRK-1182: empty, lot L-2307 planned">
+<rect x="4" y="8" width="176" height="62" rx="4" fill="#ffffff" stroke="#44515c" stroke-width="2"></rect>
+<rect x="10" y="14" width="164" height="50" rx="3" fill="#f4fafc" stroke="#7a8893" stroke-width="2" stroke-dasharray="5 4"></rect>
+<text x="92" y="36" text-anchor="middle" font-size="13" font-weight="800" fill="#44515c">L-2307</text>
+<text x="92" y="53" text-anchor="middle" font-size="11" font-weight="700" fill="#44515c">40 to load</text>
+<path d="M184 28h40l30 26v16h-70z" fill="#ffffff" stroke="#44515c" stroke-width="2" stroke-linejoin="round"></path>
+<path d="M192 35h29l20 18h-49z" fill="#e3f1f8" stroke="#44515c" stroke-width="2" stroke-linejoin="round"></path>
+<circle cx="42" cy="78" r="11" fill="#ffffff" stroke="#44515c" stroke-width="3"></circle>
+<circle cx="146" cy="78" r="11" fill="#ffffff" stroke="#44515c" stroke-width="3"></circle>
+<circle cx="222" cy="78" r="11" fill="#ffffff" stroke="#44515c" stroke-width="3"></circle>
+</svg>
+<div class="kv"><div><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>Driver</span><b>Ravi P</b></div><div><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="16.5" r="4"></circle><circle cx="17" cy="16.5" r="4"></circle><circle cx="12" cy="8" r="4"></circle></svg>Load planned</span><b>1,240 kg</b></div></div>
+</section>
+</div>
+</div>
+
+<section class="card" aria-labelledby="tags">
+<div class="row sp"><h2 id="tags" class="h2i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8l10 10-8 8L3 11z"></path><circle cx="7.5" cy="7.5" r="1.5"></circle></svg>Tags for this packing list</h2><span class="tag t-amber">40 rolls without a roll tag · L-2307</span></div>
+<div class="g3">
+<div class="mini"><div class="row" style="gap:8px"><span class="lic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"></path><rect x="3" y="9" width="18" height="8" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg></span><h3>Supplier prints roll tags</h3></div><p class="sm">One barcode / RFID label per roll. Best: scanning starts at loading.</p><button class="btn" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"></path><rect x="3" y="9" width="18" height="8" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg>Print 40 missing roll tags</button></div>
+<div class="mini"><div class="row" style="gap:8px"><span class="lic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="16.5" r="4"></circle><circle cx="17" cy="16.5" r="4"></circle><circle cx="12" cy="8" r="4"></circle><circle cx="7" cy="16.5" r="1"></circle><circle cx="17" cy="16.5" r="1"></circle><circle cx="12" cy="8" r="1"></circle></svg></span><h3>Lot + packing-list tags</h3></div><p class="sm">One tag per lot, or one for the whole packing list. Scanning it loads or receives every roll inside.</p><button class="btn p" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"></path><rect x="3" y="9" width="18" height="8" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg>Print 3 lot tags + 1 PL tag</button></div>
+<div class="mini"><div class="row" style="gap:8px"><span class="lic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V10l6 4v-4l6 4V5h6v16z"></path></svg></span><h3>Factory tags in-house</h3></div><p class="sm">Ship with the PL tag only. The factory prints roll tags at receiving, and roll-level scanning starts from WMS onwards.</p><label class="chk"><input type="checkbox" checked> Factory tags rolls of lot L-2307</label></div>
+</div>
+</section>
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"nav":{"editor":"enum","options":["Mini rail","Panel open"],"default":"Mini rail","section":"Navigation"},"$preview":{"width":390,"height":4350}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const open = (this.props.nav ?? 'Mini rail') === 'Panel open' ? 'sh' : '';
+const pin = st.pin !== undefined ? st.pin : open;
+const t = (id) => () => this.setState({ pin: pin === id ? '' : id });
+const ex = (id) => (pin === id ? 'true' : 'false');
+const lb = (id) => (pin === id ? 'Collapse' : 'Keep open');
+return {
+shellClass: pin ? 'shell pinned pin-' + pin : 'shell',
+pinSh: t('sh'), exSh: ex('sh'), lblSh: lb('sh'),
+pinAc: t('ac'), exAc: ex('ac'), lblAc: lb('ac')
+};
+}
+}
+</script>
+</body>
+</html>

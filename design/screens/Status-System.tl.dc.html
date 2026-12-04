@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Unified status & UI system — tablet landscape</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=Noto+Sans+Sinhala:wght@400;600&amp;family=Noto+Sans+Tamil:wght@400;600&amp;family=Noto+Sans+Bengali:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3F2EF;font-family:'IBM Plex Sans','Noto Sans Sinhala','Noto Sans Tamil','Noto Sans Bengali',system-ui,sans-serif;color:#1C1917}
+*{box-sizing:border-box}
+a{color:#1C1917;text-underline-offset:2px}a:hover{color:#000}
+:focus-visible{outline:3px solid #1C1917;outline-offset:2px;box-shadow:0 0 0 2px #fff}
+/* Density = theme. Office: paper, compact. Floor: white, black text, 48 px targets */
+.d-office{--bg:#F3F2EF;--surface:#FFFFFF;--text:#1C1917;--muted:#57534E;--line:#D6D3CE;--ctl-line:#78716C;--ctl:36px;--fs:14px;--fs-sm:12px;--fs-h1:26px;--fs-h2:16px;--pad:16px;--gap:16px;--shp:12px}
+.d-floor{--bg:#FFFFFF;--surface:#FFFFFF;--text:#000000;--muted:#3A3A3A;--line:#A8A29E;--ctl-line:#1C1917;--ctl:48px;--fs:18px;--fs-sm:15px;--fs-h1:32px;--fs-h2:20px;--pad:20px;--gap:20px;--shp:16px}
+.app{background:var(--bg);color:var(--text);font-size:var(--fs);line-height:1.45;min-height:100%}
+.num,td.num,.kpi .v{font-variant-numeric:tabular-nums}
+/* Shell: calm chrome. White rail, ink active state, borders not shadows */
+.shell{display:flex;align-items:stretch;min-height:100%;position:relative}
+.rail{flex:0 0 68px;width:68px;background:#FFFFFF;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 0 14px;position:relative;z-index:20}
+.rlogo{width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:10px;margin-bottom:10px}
+.ri{display:flex;justify-content:center;width:100%}
+.rb{width:48px;height:48px;border-radius:10px;border:0;background:transparent;color:#1C1917;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;padding:0}
+.rb svg{width:22px;height:22px}
+.rb:hover,.ri:hover .rb{background:#EDEBE7}
+.ri.on .rb{background:#1C1917;color:#fff}
+.rbadge{position:absolute;top:2px;right:0;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#fff;color:#1C1917;border:2px solid #1C1917;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;line-height:1}
+.rsp{flex:1}
+.fly{display:none;position:absolute;left:68px;top:0;bottom:0;width:248px;background:#fff;border-right:1px solid var(--line);box-shadow:8px 0 24px rgba(28,25,23,.12);flex-direction:column;gap:2px;padding:14px 12px;z-index:30;overflow-y:auto}
+.ri:hover .fly,.ri:has(:focus-visible) .fly{display:flex;z-index:32}
+.fh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px 12px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+.fh b{font-size:15px;font-weight:700}
+.fpin{font:inherit;font-size:13px;font-weight:600;color:#1C1917;background:#fff;border:1px solid #78716C;border-radius:6px;min-height:32px;padding:0 10px;cursor:pointer}
+.fi{display:flex;align-items:center;gap:8px;min-height:40px;padding:8px 10px;border-radius:6px;color:#1C1917;text-decoration:none;font-size:14px;font-weight:500}
+.fi:hover{background:#F3F2EF;color:#1C1917}
+.fi.on{background:#EDEBE7;font-weight:700;box-shadow:inset 3px 0 0 #1C1917}
+.fc{margin-left:auto;font-size:12px;font-weight:700;color:#8E1B14;background:#FBEAE8;border-radius:6px;padding:1px 8px}
+.shell.pinned .main{margin-left:248px}
+.shell.pin-ov .ri[data-m="ov"] .fly,.shell.pin-sup .ri[data-m="sup"] .fly,.shell.pin-grn .ri[data-m="grn"] .fly,.shell.pin-ins .ri[data-m="ins"] .fly,.shell.pin-inv .ri[data-m="inv"] .fly,.shell.pin-con .ri[data-m="con"] .fly{display:flex;box-shadow:none;z-index:31}
+.main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+/* Header: density, sound, offline simulation, connection state */
+.gbar{background:#FFFFFF;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:10px 20px;min-height:64px;flex-wrap:wrap}
+.gwm{font-size:18px;font-weight:700;color:#1C1917;text-decoration:none;white-space:nowrap}
+.gctx{display:inline-flex;align-items:center;gap:8px;min-height:var(--ctl);padding:0 12px;border-radius:6px;border:1px solid #78716C;color:#1C1917;text-decoration:none;font-size:var(--fs-sm);font-weight:600}
+.gsp{flex:1}
+.hctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid #1C1917;border-radius:6px;overflow:hidden}
+.seg button{font:inherit;font-size:var(--fs-sm);font-weight:600;padding:0 14px;border:0;background:#fff;color:#1C1917;min-height:var(--ctl);cursor:pointer}
+.seg button[aria-pressed="true"]{background:#1C1917;color:#fff}
+.hbtn{font:inherit;font-size:var(--fs-sm);font-weight:600;display:inline-flex;align-items:center;gap:8px;min-height:var(--ctl);padding:0 12px;border-radius:6px;border:1px solid #78716C;background:#fff;color:#1C1917;cursor:pointer}
+.hbtn svg{width:18px;height:18px;flex:none}
+.hbtn[aria-pressed="true"]{border-color:#1C1917;box-shadow:inset 0 0 0 1px #1C1917}
+.gav{width:40px;height:40px;border-radius:50%;background:#1C1917;color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;text-decoration:none;flex:none}
+.gav:hover{color:#fff}
+.top{background:var(--surface);border-bottom:1px solid var(--line);padding:12px 24px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.crumb{font-size:var(--fs-sm);color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border:1px solid #78716C;border-radius:6px;font-size:var(--fs-sm);font-weight:600}
+.body{padding:24px;display:flex;flex-direction:column;gap:var(--gap);width:100%;max-width:1400px}
+h1{font-size:var(--fs-h1);margin:0;font-weight:700;line-height:1.2}h2{font-size:var(--fs-h2);margin:0;font-weight:700}h3{font-size:var(--fs);margin:0;font-weight:700}p{margin:0}
+.muted{color:var(--muted)}.sm{font-size:var(--fs-sm)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:var(--pad);display:flex;flex-direction:column;gap:12px;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.col{display:flex;flex-direction:column;gap:10px;min-width:0}
+.g2,.g3,.g4{display:grid;gap:var(--gap)}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:var(--fs-sm)}
+th{background:#FFFFFF;color:var(--text);text-align:left;padding:10px;font-weight:700;border-bottom:2px solid #1C1917;vertical-align:bottom}
+td{padding:10px;border-top:1px solid var(--line);vertical-align:top}
+.num{text-align:right}
+/* Status: shape + word + colour. Words wrap, never truncate */
+.st{display:inline-flex;align-items:center;gap:7px;padding:3px 10px 3px 8px;border-radius:6px;border:1px solid currentColor;font-size:var(--fs-sm);font-weight:600;line-height:1.3;max-width:100%}
+.st span{white-space:normal;overflow-wrap:anywhere}
+.st-ok{color:#084A8A;background:#E8EFF7}
+.st-warn{color:#6B4100;background:#FBF1DE}
+.st-def{color:#8E1B14;background:#FBEAE8}
+.st-stop{color:#6A215F;background:#F6EAF4}
+.st-prog{color:#0C4F5C;background:#E4F1F3}
+.st-idle{color:#3A3A3A;background:#EEEDEB}
+.shp{display:inline-block;flex:none;width:var(--shp);height:var(--shp);background:currentColor}
+.shp.ok{border-radius:50%}
+.shp.warn{clip-path:polygon(50% 0,100% 100%,0 100%)}
+.shp.def{clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.shp.stop{clip-path:polygon(29% 0,71% 0,100% 29%,100% 71%,71% 100%,29% 100%,0 71%,0 29%)}
+.shp.prog{border-radius:1px;transform:scale(.88)}
+.shp.idle{width:calc(var(--shp) * 1.5);height:calc(var(--shp) * .85);background:transparent;border:2px dashed currentColor;border-radius:999px}
+.swatch{display:flex;align-items:center;gap:10px}
+.swatch i{width:28px;height:28px;border-radius:6px;border:1px solid var(--line);flex:none}
+/* Buttons: ink is the only action colour */
+.btn{font:inherit;font-weight:600;font-size:var(--fs);border-radius:6px;padding:0 16px;border:1px solid #1C1917;background:#fff;color:#1C1917;min-height:var(--ctl);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+.btn.p{background:#1C1917;color:#fff}
+.btn.p:hover{background:#000}
+.btn:not(.p):hover{background:#F3F2EF}
+.btn[disabled]{border-style:dashed;color:#57534E;background:#fff;cursor:not-allowed}
+.btn svg{width:18px;height:18px}
+.btn.sm{font-size:var(--fs-sm);min-height:32px;padding:0 10px}
+input,select{font:inherit;font-size:var(--fs);padding:0 12px;border:1px solid var(--ctl-line);border-radius:6px;background:#fff;color:var(--text);min-height:var(--ctl);min-width:0}
+.fl{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-sm);font-weight:600}
+/* Scan pattern */
+.scanwrap{display:flex;flex-direction:column;gap:12px}
+.scan{border:2px solid #1C1917;font-size:calc(var(--fs) + 4px);padding:0 16px;min-height:calc(var(--ctl) + 12px);width:100%;font-variant-numeric:tabular-nums}
+.res{border:2px solid currentColor;border-radius:8px;padding:16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.res .bigshp{width:56px;height:56px}
+.res .bigshp.idle{width:72px;height:40px;border-width:4px}
+.res .rt{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:4px;color:var(--text)}
+.res .rw{font-size:calc(var(--fs-h1) + 4px);font-weight:700;line-height:1.1}
+.res .rw.c-ok{color:#084A8A}.res .rw.c-warn{color:#6B4100}.res .rw.c-def{color:#8E1B14}.res .rw.c-stop{color:#6A215F}.res .rw.c-prog{color:#0C4F5C}.res .rw.c-idle{color:#3A3A3A}
+.shkA{animation:shkA .32s ease-in-out}.shkB{animation:shkB .32s ease-in-out}
+@keyframes shkA{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+@keyframes shkB{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+@media (prefers-reduced-motion: reduce){.shkA,.shkB{animation:none}}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:2px;background:var(--surface)}
+.kpi .l{font-size:var(--fs-sm);color:var(--muted);font-weight:600}.kpi .v{font-size:calc(var(--fs-h1) + 2px);font-weight:700}
+.bar{height:10px;background:#EEEDEB;border:1px solid var(--line);border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:#1C1917}
+.hist{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.hrow{display:flex;gap:12px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);flex-wrap:wrap;background:var(--surface)}
+.hrow:first-child{border-top:0}
+.code{font-family:'IBM Plex Mono',ui-monospace,monospace;font-weight:600}
+.banner{border:2px solid #6B4100;background:#FBF1DE;color:#1C1917;border-radius:8px;padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.banner .shp{color:#6B4100}
+.dens{border:1px solid var(--line);border-radius:8px;padding:var(--pad);display:flex;flex-direction:column;gap:12px;background:var(--bg);color:var(--text);font-size:var(--fs)}
+.pop{background:#fff;border:1px solid #D6D3CE;border-radius:8px;box-shadow:0 8px 24px rgba(28,25,23,.16);padding:6px;display:flex;flex-direction:column;min-width:200px}
+.pop button{font:inherit;font-size:var(--fs-sm);text-align:left;background:none;border:0;padding:0 10px;min-height:36px;border-radius:4px;color:#1C1917;cursor:pointer}
+.pop button:hover{background:#F3F2EF}
+.skel{height:14px;border-radius:4px;background:#EEEDEB}
+.script{display:grid;grid-template-columns:minmax(90px,140px) 1fr;gap:8px 16px;align-items:center}
+.spec{font-size:calc(var(--fs) + 14px);font-weight:600;letter-spacing:.01em}
+.cq{container-type:inline-size;width:100%}
+@container (max-width: 1279px){
+.rb{width:52px;height:52px}
+.fi{min-height:44px}
+.shell.pinned .main{margin-left:0}
+.shell.pinned .fly{box-shadow:8px 0 24px rgba(28,25,23,.16)}
+.body{padding:20px}
+.gbar{padding:10px 16px}
+}
+@container (max-width: 900px){
+.body{padding:16px}
+.top{padding:10px 16px}
+.gwm{display:none}
+.script{grid-template-columns:1fr}
+}
+@container (max-width: 600px){
+.shell{flex-direction:column}
+.rail{flex:none;width:100%;flex-direction:row;padding:6px 8px;gap:2px;border-right:0;border-bottom:1px solid var(--line)}
+.rlogo{margin:0 4px 0 0}
+.ri{width:auto}
+.fly{left:0;right:0;top:64px;bottom:auto;width:auto;max-height:520px}
+}
+</style>
+</helmet>
+<div class="cq" style="width:1194px">
+<div class="{{ rootClass }}">
+<div class="{{ shellClass }}">
+<nav class="rail" aria-label="Modules">
+<a class="rlogo" href="AUTH-Workspace.tl.dc.html" aria-label="Loomtiq home"><svg viewBox="0 0 32 32" width="36" height="36" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1C1917"></rect><g fill="none" stroke-linecap="round"><path d="M7 11.5h18M7 20.5h18" stroke="#fff" stroke-width="3"></path><path d="M11.5 7v18M20.5 7v18" stroke="#1C1917" stroke-width="6.5"></path><path d="M11.5 7v18M20.5 7v18" stroke="#fff" stroke-width="3"></path><path d="M17.5 11.5h6M8.5 20.5h6" stroke="#1C1917" stroke-width="6.5"></path><path d="M17 11.5h8M7 20.5h8" stroke="#fff" stroke-width="3"></path></g></svg></a>
+<div class="ri on" data-m="ov">
+<button class="rb" type="button" aria-label="Overview" aria-expanded="{{ exOv }}" onClick="{{ pinOv }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"></rect></svg></button>
+<div class="fly" role="group" aria-label="Overview pages">
+<div class="fh"><b>Overview</b><button class="fpin" type="button" onClick="{{ pinOv }}">{{ lblOv }}</button></div>
+<a class="fi" href="Main.tl.dc.html">Flow map &amp; personas</a>
+<a class="fi" href="MIS-Executive.tl.dc.html">Executive MIS</a>
+<a class="fi on" href="Status-System.tl.dc.html" aria-current="page">Status &amp; UI system</a>
+</div>
+</div>
+<div class="ri" data-m="sup">
+<button class="rb" type="button" aria-label="Supplier &amp; gate" aria-expanded="{{ exSup }}" onClick="{{ pinSup }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.5h11v9.5h-11zM13.5 10h4.5l3 3.2V16h-7.5"></path><circle cx="6.5" cy="17.5" r="1.9"></circle><circle cx="17" cy="17.5" r="1.9"></circle></svg></button>
+<div class="fly" role="group" aria-label="Supplier &amp; gate pages">
+<div class="fh"><b>Supplier &amp; gate</b><button class="fpin" type="button" onClick="{{ pinSup }}">{{ lblSup }}</button></div>
+<a class="fi" href="SUP-Home.tl.dc.html">Supplier portal</a>
+<a class="fi" href="GRN-Gate.tl.dc.html">Gate entry</a>
+<a class="fi" href="GP-Hub.tl.dc.html">Gate passes</a>
+</div>
+</div>
+<div class="ri" data-m="grn">
+<button class="rb" type="button" aria-label="Warehouse · GRN" aria-expanded="{{ exGrn }}" onClick="{{ pinGrn }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"></path><path d="m3 7.5 9 4.5 9-4.5M12 12v9"></path></svg></button>
+<div class="fly" role="group" aria-label="Warehouse · GRN pages">
+<div class="fh"><b>Warehouse · GRN</b><button class="fpin" type="button" onClick="{{ pinGrn }}">{{ lblGrn }}</button></div>
+<a class="fi" href="GRN-Inbound.tl.dc.html">Inbound control tower</a>
+<a class="fi" href="GRN-Receiving.tl.dc.html">Receiving</a>
+<a class="fi" href="GRN-Confirm.tl.dc.html">Discrepancy &amp; confirm</a>
+<a class="fi" href="GRN-Putaway.tl.dc.html">Putaway</a>
+<a class="fi" href="GRN-MIS.tl.dc.html">Inbound MIS</a>
+</div>
+</div>
+<div class="ri" data-m="ins">
+<button class="rb" type="button" aria-label="Inspection" aria-expanded="{{ exIns }}" onClick="{{ pinIns }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m15.5 15.5 5 5M7.8 10.6l2 2 3.6-3.6"></path></svg></button>
+<div class="fly" role="group" aria-label="Inspection pages">
+<div class="fh"><b>Inspection</b><button class="fpin" type="button" onClick="{{ pinIns }}">{{ lblIns }}</button></div>
+<a class="fi" href="INS-Worklist.tl.dc.html">Worklist</a>
+<a class="fi" href="INS-FourPoint.tl.dc.html">Four-point capture</a>
+<a class="fi" href="INS-Decision.tl.dc.html">Result &amp; disposition</a>
+<a class="fi" href="INS-Standards.tl.dc.html">Standards &amp; sampling</a>
+<a class="fi" href="INS-MIS.tl.dc.html">Supplier quality MIS</a>
+</div>
+</div>
+<div class="ri" data-m="inv">
+<button class="rb" type="button" aria-label="Inventory" aria-expanded="{{ exInv }}" onClick="{{ pinInv }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3.5" width="18" height="17" rx="1.5"></rect><path d="M3 9.2h18M3 14.8h18M9 3.5v17"></path></svg></button>
+<div class="fly" role="group" aria-label="Inventory pages">
+<div class="fh"><b>Inventory</b><button class="fpin" type="button" onClick="{{ pinInv }}">{{ lblInv }}</button></div>
+<a class="fi" href="INV-Overview.tl.dc.html">Storekeeper home</a>
+<a class="fi" href="INV-Stock.tl.dc.html">Stock explorer</a>
+<a class="fi" href="INV-Movements.tl.dc.html">Movement hub</a>
+<a class="fi" href="INV-Allocation.tl.dc.html">Allocation board</a>
+<a class="fi" href="INV-MIS.tl.dc.html">Stock health MIS</a>
+</div>
+</div>
+<div class="ri" data-m="con">
+<button class="rb" type="button" aria-label="Connectors, 16 errors" aria-expanded="{{ exCon }}" onClick="{{ pinCon }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v4M15 3v4M6.5 7h11v3.5a5.5 5.5 0 0 1-11 0zM12 16v5"></path></svg><span class="rbadge" aria-hidden="true">16</span></button>
+<div class="fly" role="group" aria-label="Connectors pages">
+<div class="fh"><b>Connectors</b><button class="fpin" type="button" onClick="{{ pinCon }}">{{ lblCon }}</button></div>
+<a class="fi" href="CON-Hub.tl.dc.html">Connector hub</a>
+<a class="fi" href="CON-Setup.tl.dc.html">ERP connection setup</a>
+<a class="fi" href="CON-Mapping.tl.dc.html">Mappings</a>
+<a class="fi" href="CON-Runs.tl.dc.html">Sync runs &amp; errors<span class="fc">16 failed</span></a>
+<a class="fi" href="CON-Reconcile.tl.dc.html">Reconciliation</a>
+<a class="fi" href="CON-Tracking.tl.dc.html">Shipment tracking</a>
+</div>
+</div>
+<span class="rsp" aria-hidden="true"></span>
+<a class="rb" href="MOB-Home.tl.dc.html" aria-label="Floor app" title="Floor app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"></rect><path d="M10.5 18.5h3"></path></svg></a>
+<button class="rb" type="button" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"></path></svg></button>
+</nav>
+<main class="main">
+<header class="gbar">
+<a class="gwm" href="AUTH-Workspace.tl.dc.html">Loomtiq</a>
+<a class="gctx" href="AUTH-Workspace.tl.dc.html" aria-label="Switch plant, current Unit P03">Unit P03 · Apparel ERP <span aria-hidden="true">▾</span></a>
+<span class="gsp" aria-hidden="true"></span>
+<div class="hctl">
+<div class="seg" role="group" aria-label="Density">
+<button type="button" aria-pressed="{{ isOffice }}" onClick="{{ setOffice }}">Office</button>
+<button type="button" aria-pressed="{{ isFloor }}" onClick="{{ setFloor }}">Floor</button>
+</div>
+<button class="hbtn" type="button" aria-pressed="{{ mutedStr }}" onClick="{{ toggleMute }}">
+<sc-if value="{{ muted }}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h4L13 5v14l-5-4.5H4z"></path><path d="m17 9.5 5 5M22 9.5l-5 5"></path></svg></sc-if>
+<sc-if value="{{ soundOn }}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h4L13 5v14l-5-4.5H4z"></path><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"></path></svg></sc-if>
+{{ muteLabel }}</button>
+<button class="hbtn" type="button" aria-pressed="{{ offlineStr }}" onClick="{{ toggleOffline }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8.5a14 14 0 0 1 19 0M5.5 12a9.5 9.5 0 0 1 13 0M8.5 15.5a5 5 0 0 1 7 0M12 19h.01"></path><path d="m3 3 18 18"></path></svg>Simulate offline</button>
+<span class="{{ connClass }}" role="status"><i class="{{ connShape }}" aria-hidden="true"></i><span>{{ connLabel }}</span></span>
+</div>
+<a class="gav" href="AUTH-SignIn.tl.dc.html" aria-label="Arun K, account and sign out">AK</a>
+</header>
+<div class="top">
+<div class="crumb">Loomtiq / UI system</div>
+<div class="row"><span class="chip">For: designers and front-end engineers</span></div>
+</div>
+<div class="body">
+<sc-if value="{{ offline }}" hint-placeholder-val="{{ false }}">
+<div class="banner" role="status"><i class="shp warn" aria-hidden="true"></i><div class="col" style="gap: 2px; flex: 1 1 300px"><b>Offline. Scans are saved on this device.</b><span class="sm">They send by themselves when the connection is back. Keep working; nothing else to do.</span></div><span class="chip">{{ queued }} waiting</span></div>
+</sc-if>
+
+<div class="col" style="gap: 6px">
+<h1>Unified status &amp; UI system</h1>
+<p class="muted" style="max-width: 860px">Two contexts drive it. The factory floor glances at shared tablets and scanners under bright light, in gloves, in four scripts. Head office reads compact tables for hours. Same components, two densities. Calm chrome, loud status.</p>
+</div>
+
+<section class="card" aria-labelledby="h-scan">
+<div class="row" style="justify-content: space-between"><h2 id="h-scan">Scan pattern: try it</h2><span class="sm muted">Scanner wedge or typing. Both commit on Enter. The field keeps focus.</span></div>
+<div class="g2">
+<div class="scanwrap">
+<label class="fl" for="scan-in">Scan roll label or type roll number, then Enter</label>
+<input id="scan-in" class="scan" type="text" autocomplete="off" spellcheck="false" placeholder="ROLL-1042" ref="{{ inRef }}" onKeyDown="{{ onKey }}">
+<div class="row sm"><span class="muted">Try:</span>
+<sc-for list="{{ samples }}" as="s" hint-placeholder-count="5"><button class="btn sm" type="button" onClick="{{ s.pick }}"><span class="code">{{ s.code }}</span></button></sc-for>
+</div>
+<div class="{{ resClass }}" role="status" aria-live="assertive">
+<i class="{{ resShape }}" aria-hidden="true"></i>
+<div class="rt">
+<div class="{{ resWordClass }}">{{ res.word }}</div>
+<b>{{ res.title }}</b>
+<span class="sm">{{ res.detail }}</span>
+<sc-if value="{{ res.code }}" hint-placeholder-val="{{ false }}"><span class="sm muted"><span class="code">{{ res.code }}</span> · {{ res.time }}{{ res.qtxt }}</span></sc-if>
+</div>
+<sc-if value="{{ canUndo }}" hint-placeholder-val="{{ false }}"><button class="btn" type="button" onClick="{{ undo }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10a6 6 0 0 1 0 12h-3"></path></svg>Undo</button></sc-if>
+</div>
+</div>
+<div class="col">
+<div class="kpis">
+<div class="kpi"><span class="l">Accepted today</span><span class="v">{{ accepted }} <span class="sm muted">/ 120</span></span><div class="bar" aria-hidden="true"><i style="width: {{ pct }}%"></i></div></div>
+<div class="kpi"><span class="l">Defects today</span><span class="v">{{ defects }}</span></div>
+<div class="kpi"><span class="l">Waiting to send</span><span class="v">{{ queued }}</span></div>
+</div>
+<h3>Last scans</h3>
+<div class="hist">
+<sc-if value="{{ noHist }}" hint-placeholder-val="{{ true }}"><div class="hrow"><span class="st st-idle"><i class="shp idle" aria-hidden="true"></i><span>Idle</span></span><span class="sm muted">No scans yet this session. The newest appears at the top.</span></div></sc-if>
+<sc-for list="{{ histShow }}" as="h" hint-placeholder-count="3">
+<div class="hrow"><span class="{{ h.cls }}"><i class="{{ h.shp }}" aria-hidden="true"></i><span>{{ h.word }}</span></span><span class="code">{{ h.code }}</span><span class="sm muted">{{ h.title }}</span><span class="sm muted" style="margin-left: auto">{{ h.time }}{{ h.qtxt }}</span></div>
+</sc-for>
+</div>
+<p class="sm muted">Sound is a second channel, never the only one. Defect and warning shake the result once; reduced-motion settings turn the shake off.</p>
+</div>
+</div>
+</section>
+
+<section class="card" aria-labelledby="h-st">
+<h2 id="h-st">Six statuses: shape, word and colour</h2>
+<p class="sm muted">Not red versus green. Every colour is 7:1 or better on white and on its own tint (WCAG AAA). The shape alone still tells them apart in greyscale or with colour-blindness.</p>
+<div class="tw"><table>
+<thead><tr><th>Status</th><th>Shape</th><th>Colour</th><th class="num">On white</th><th class="num">On tint</th><th>Sound</th><th>Means</th><th>GRN</th><th>Inspection</th><th>Inventory</th><th>Connectors</th></tr></thead>
+<tbody>
+<tr><td><span class="st st-ok"><i class="shp ok" aria-hidden="true"></i><span>OK</span></span></td><td>Circle</td><td><span class="code">#084A8A</span></td><td class="num">8.9:1</td><td class="num">7.7:1</td><td><button class="btn sm" type="button" onClick="{{ playOk }}" aria-label="Play OK sound">880 Hz</button></td><td>Done and correct</td><td>GRN confirmed, put away</td><td>Pass, released</td><td>Available, issued</td><td>Synced</td></tr>
+<tr><td><span class="st st-warn"><i class="shp warn" aria-hidden="true"></i><span>Warning</span></span></td><td>Triangle</td><td><span class="code">#6B4100</span></td><td class="num">8.8:1</td><td class="num">7.9:1</td><td><button class="btn sm" type="button" onClick="{{ playWarn }}" aria-label="Play warning sound">520 Hz</button></td><td>A person should look</td><td>Short, late, discrepancy</td><td>Awaiting decision, concession</td><td>Variance, QC hold</td><td>Partial, unmapped</td></tr>
+<tr><td><span class="st st-def"><i class="shp def" aria-hidden="true"></i><span>Defect</span></span></td><td>Diamond</td><td><span class="code">#8E1B14</span></td><td class="num">9.1:1</td><td class="num">7.8:1</td><td><button class="btn sm" type="button" onClick="{{ playDef }}" aria-label="Play defect sound">2 low beeps</button></td><td>The material or record is wrong</td><td>Damaged, package missing</td><td>Fail (over points limit)</td><td>Rejected</td><td>Rejected by ERP</td></tr>
+<tr><td><span class="st st-stop"><i class="shp stop" aria-hidden="true"></i><span>Stopped</span></span></td><td>Octagon</td><td><span class="code">#6A215F</span></td><td class="num">10.5:1</td><td class="num">9.0:1</td><td><button class="btn sm" type="button" onClick="{{ playDef }}" aria-label="Play stopped sound">2 low beeps</button></td><td>Cannot continue until someone acts</td><td>Gate blocked</td><td>Line or table stopped</td><td>Quarantine</td><td>Connection down</td></tr>
+<tr><td><span class="st st-prog"><i class="shp prog" aria-hidden="true"></i><span>In progress</span></span></td><td>Square</td><td><span class="code">#0C4F5C</span></td><td class="num">9.2:1</td><td class="num">7.9:1</td><td class="muted">Silent</td><td>Someone or something is on it</td><td>In transit, unloading</td><td>Inspecting</td><td>Transfer, allocated</td><td>Sync running</td></tr>
+<tr><td><span class="st st-idle"><i class="shp idle" aria-hidden="true"></i><span>Idle</span></span></td><td>Dashed pill</td><td><span class="code">#3A3A3A</span></td><td class="num">11.4:1</td><td class="num">9.7:1</td><td class="muted">Silent</td><td>Waiting, nothing started</td><td>Expected, GRN open</td><td>Requested</td><td>Received, QC pending</td><td>Not set up</td></tr>
+</tbody></table></div>
+<div class="col" style="gap: 8px">
+<h3>Stock states use the same six shapes (backend: one explicit stock_state per roll or box)</h3>
+<div class="row" style="gap: 6px"><span class="st st-idle"><i class="shp idle" aria-hidden="true"></i><span>Received</span></span><span aria-hidden="true">→</span><span class="st st-idle"><i class="shp idle" aria-hidden="true"></i><span>QC pending</span></span><span aria-hidden="true">→</span><span class="st st-ok"><i class="shp ok" aria-hidden="true"></i><span>Available</span></span><span aria-hidden="true">→</span><span class="st st-prog"><i class="shp prog" aria-hidden="true"></i><span>Allocated</span></span><span aria-hidden="true">→</span><span class="st st-ok"><i class="shp ok" aria-hidden="true"></i><span>Issued</span></span></div>
+<div class="row" style="gap: 6px"><span class="st st-idle"><i class="shp idle" aria-hidden="true"></i><span>QC pending</span></span><span aria-hidden="true">→</span><span class="st st-warn"><i class="shp warn" aria-hidden="true"></i><span>QC hold</span></span><span aria-hidden="true">→</span><span class="st st-stop"><i class="shp stop" aria-hidden="true"></i><span>Quarantine</span></span><span aria-hidden="true">→</span><span class="st st-def"><i class="shp def" aria-hidden="true"></i><span>Rejected</span></span><span aria-hidden="true">→</span><span class="st st-idle"><i class="shp idle" aria-hidden="true"></i><span>Returned or disposed</span></span></div>
+<p class="sm muted">Loomtiq sets stock_state from inspection disposition and movements, with history in one ledger.</p>
+</div>
+</section>
+
+<div class="g2">
+<section class="card" aria-labelledby="h-col">
+<h2 id="h-col">Surfaces and ink</h2>
+<div class="g2" style="gap: 10px">
+<div class="swatch"><i style="background: #1C1917"></i><div class="col" style="gap: 0"><b>Ink #1C1917</b><span class="sm muted">The only action colour. White on ink 17.5:1</span></div></div>
+<div class="swatch"><i style="background: #F3F2EF"></i><div class="col" style="gap: 0"><b>Office paper #F3F2EF</b><span class="sm muted">Ink on paper 15.6:1</span></div></div>
+<div class="swatch"><i style="background: #FFFFFF"></i><div class="col" style="gap: 0"><b>Floor white #FFFFFF</b><span class="sm muted">Black text, 21:1</span></div></div>
+<div class="swatch"><i style="background: #57534E"></i><div class="col" style="gap: 0"><b>Muted #57534E</b><span class="sm muted">6.8:1 on paper, 7.6:1 on white</span></div></div>
+<div class="swatch"><i style="background: #D6D3CE"></i><div class="col" style="gap: 0"><b>Line #D6D3CE</b><span class="sm muted">Separates surfaces</span></div></div>
+<div class="swatch"><i style="background: #78716C"></i><div class="col" style="gap: 0"><b>Control edge #78716C</b><span class="sm muted">Inputs, 4.8:1 on white</span></div></div>
+</div>
+<p class="sm">Borders separate surfaces. Shadows only on popovers, which float above the work.</p>
+<div class="row" style="align-items: flex-start; gap: 16px">
+<div class="card" style="flex: 1 1 180px; padding: 12px"><b class="sm">Card</b><span class="sm muted">1 px line, no shadow</span></div>
+<div class="pop" role="menu" aria-label="Popover example"><button type="button" role="menuitem">Print roll label</button><button type="button" role="menuitem">Move to bay…</button><button type="button" role="menuitem">Open GRN</button></div>
+</div>
+<p class="sm muted">Floor theme is high-contrast light: overhead factory light lifts the black level of a dark screen. Dark mode for night shift is an open question.</p>
+</section>
+
+<section class="card" aria-labelledby="h-btn">
+<h2 id="h-btn">Actions</h2>
+<p class="sm">One primary action per floor screen. A blue, green or amber button would sit in the status set and be misread as OK, done or warning.</p>
+<div class="row"><button class="btn p" type="button">Confirm GRN</button><button class="btn" type="button">Save draft</button><button class="btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg>Reject roll…</button><button class="btn" type="button" disabled aria-describedby="why-post">Post to ERP</button><span id="why-post" class="sm muted">Post to ERP needs a confirmed GRN.</span></div>
+<ul class="sm" style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px">
+<li><b>Primary</b>: ink fill, white text.</li>
+<li><b>Secondary</b>: ink outline.</li>
+<li><b>Destructive</b>: ink outline, an icon, a word, and a reason step. The result, not the button, shows the defect colour.</li>
+<li><b>Disabled</b>: dashed edge plus a line saying why (here: “Post to ERP needs a confirmed GRN”).</li>
+<li><b>Focus</b>: 3 px ink ring with a white gap on every control. Tab through this page to see it.</li>
+</ul>
+</section>
+</div>
+
+<section class="card" aria-labelledby="h-type">
+<h2 id="h-type">Type and scripts</h2>
+<div class="g2">
+<div class="col">
+<div class="spec">1 I l 0 O · 4,180.50 m</div>
+<p class="sm">IBM Plex Sans for Latin: distinct 1, I and l, tabular figures so counts line up, built for signage legibility. Sizes: Office 26 / 16 / 14 / 12. Floor 32 / 20 / 18 / 15. Weights 400, 600, 700.</p>
+<div class="tw"><table><thead><tr><th>Roll</th><th class="num">Length (m)</th><th class="num">Points</th></tr></thead><tbody><tr><td class="code">ROLL-1042</td><td class="num">62.40</td><td class="num">18</td></tr><tr><td class="code">ROLL-1111</td><td class="num">108.05</td><td class="num">7</td></tr></tbody></table></div>
+</div>
+<div class="col">
+<div class="script">
+<span class="sm muted">Sinhala · Noto Sans Sinhala</span><div class="row"><span class="st st-def" lang="si"><i class="shp def" aria-hidden="true"></i><span>දෝෂය</span></span><span class="st st-stop" lang="si"><i class="shp stop" aria-hidden="true"></i><span>නවතා ඇත</span></span></div>
+<span class="sm muted">Tamil · Noto Sans Tamil</span><div class="row"><span class="st st-def" lang="ta"><i class="shp def" aria-hidden="true"></i><span>குறைபாடு</span></span><span class="st st-stop" lang="ta"><i class="shp stop" aria-hidden="true"></i><span>நிறுத்தப்பட்டது</span></span></div>
+<span class="sm muted">Bangla · Noto Sans Bengali</span><div class="row"><span class="st st-def" lang="bn"><i class="shp def" aria-hidden="true"></i><span>ত্রুটি</span></span><span class="st st-stop" lang="bn"><i class="shp stop" aria-hidden="true"></i><span>বন্ধ</span></span></div>
+<span class="sm muted">Narrow column</span><div style="width: 150px"><span class="st st-stop" lang="ta"><i class="shp stop" aria-hidden="true"></i><span>நிறுத்தப்பட்டது — QA அழைக்கவும்</span></span></div>
+</div>
+<p class="sm muted">Labels and status words wrap; they are never cut off with an ellipsis. Line height 1.45 leaves room for Tamil and Sinhala marks. Sample words need sign-off from plant leads.</p>
+</div>
+</div>
+</section>
+
+<section class="card" aria-labelledby="h-den">
+<div class="row" style="justify-content: space-between"><h2 id="h-den">Same components, two densities</h2><span class="sm muted">The header switches the whole page. Each screen opens in the density it was designed for.</span></div>
+<div class="g2">
+<div class="dens d-office">
+<div class="row" style="justify-content: space-between"><b>Office</b><span class="sm muted">Paper · 36 px controls · 14 px text · compact tables</span></div>
+<div class="tw"><table><thead><tr><th>PO</th><th>Supplier</th><th class="num">Rolls</th><th>Status</th></tr></thead><tbody>
+<tr><td class="code">PO-4471</td><td>Harbor Weaves</td><td class="num">42</td><td><span class="st st-warn"><i class="shp warn" aria-hidden="true"></i><span>Short by 3</span></span></td></tr>
+<tr><td class="code">PO-4480</td><td>Delta Knit Co</td><td class="num">18</td><td><span class="st st-ok"><i class="shp ok" aria-hidden="true"></i><span>Confirmed</span></span></td></tr>
+</tbody></table></div>
+<div class="row"><button class="btn p" type="button">Approve PO</button><button class="btn" type="button">Compare</button></div>
+</div>
+<div class="dens d-floor">
+<div class="row" style="justify-content: space-between"><b>Floor</b><span class="sm muted">White · 48 px targets · 18 px text</span></div>
+<div class="res st-def" style="padding: 12px"><i class="shp def bigshp" aria-hidden="true" style="width: 40px; height: 40px"></i><div class="rt"><div class="rw c-def" style="font-size: 28px">Defect</div><span class="sm">46 points per 100 m² · limit 40</span></div></div>
+<div class="row"><button class="btn p" type="button" style="flex: 1 1 200px">Move to quarantine</button><button class="btn" type="button">Undo</button></div>
+</div>
+</div>
+</section>
+
+<section class="card" aria-labelledby="h-sys">
+<h2 id="h-sys">Empty, loading, error, offline</h2>
+<p class="sm muted">Each says what happened and what to do next.</p>
+<div class="g4">
+<div class="card" style="padding: 14px"><span class="st st-idle"><i class="shp idle" aria-hidden="true"></i><span>Empty</span></span><b>No rolls waiting for inspection</b><span class="sm">New rolls appear here when a GRN is confirmed. Scan a roll to start one now.</span><div><button class="btn" type="button">Scan a roll</button></div></div>
+<div class="card" style="padding: 14px" aria-busy="true"><span class="st st-prog"><i class="shp prog" aria-hidden="true"></i><span>Loading</span></span><b>Loading today’s worklist</b><div class="col" style="gap: 6px"><div class="skel" style="width: 90%"></div><div class="skel" style="width: 70%"></div><div class="skel" style="width: 80%"></div></div><span class="sm">Still loading after 10 seconds? Check the connection status in the header.</span></div>
+<div class="card" style="padding: 14px"><span class="st st-stop"><i class="shp stop" aria-hidden="true"></i><span>Could not save</span></span><b>The GRN did not save</b><span class="sm">The server did not answer. Your entries are kept on this screen. Try again; if it keeps failing, call IT on [IT EXTENSION].</span><div><button class="btn p" type="button">Try again</button></div></div>
+<div class="card" style="padding: 14px"><span class="st st-warn"><i class="shp warn" aria-hidden="true"></i><span>Offline</span></span><b>Offline: 3 scans waiting</b><span class="sm">Keep scanning. Scans are saved on this device and send by themselves when the connection is back.</span><div><button class="btn" type="button">See waiting scans</button></div></div>
+</div>
+</section>
+
+<section class="card" aria-labelledby="h-dev">
+<h2 id="h-dev">Devices</h2>
+<div class="tw"><table>
+<thead><tr><th>Device</th><th>Size</th><th>Opens in</th><th>Navigation</th><th>Layout</th><th>Input</th></tr></thead>
+<tbody>
+<tr><td><b>Desktop web</b></td><td class="num">1280 px +</td><td>Office</td><td>Icon rail; panel pins open and pushes the work</td><td>Work and side panel side by side</td><td>Mouse, keyboard, wedge scanner</td></tr>
+<tr><td><b>Tablet landscape</b></td><td class="num">1194 × 834</td><td>Floor</td><td>Icon rail; panel overlays the work</td><td>Side by side when it fits; tables scroll in their box</td><td>Touch, BT scanner</td></tr>
+<tr><td><b>Tablet portrait</b></td><td class="num">834 × 1194</td><td>Floor</td><td>Icon rail; panel overlays the work</td><td>Side panel stacks under the work</td><td>Touch, BT scanner</td></tr>
+<tr><td><b>Handheld (Zebra)</b></td><td class="num">390 × 844</td><td>Floor</td><td>Back, title, bottom action bar</td><td>One column, scan zone first</td><td>Hardware trigger, 52 px buttons</td></tr>
+</tbody></table></div>
+<p class="sm muted">Web screens switch layout on their own width (container queries), so a page works in a browser window, on a tablet or in split screen. Density is chosen by context, not width: a tablet on the floor opens in Floor.</p>
+</section>
+
+<section class="card" aria-labelledby="h-open">
+<h2 id="h-open">Open questions</h2>
+<div class="row" style="align-items: flex-start"><span class="st st-warn"><i class="shp warn" aria-hidden="true"></i><span>Open</span></span><span class="sm" style="flex: 1 1 300px">Dark mode for night shift: overhead light still lifts blacks; test a dim-floor theme on the night line before committing.</span></div>
+<div class="row" style="align-items: flex-start"><span class="st st-warn"><i class="shp warn" aria-hidden="true"></i><span>Open</span></span><span class="sm" style="flex: 1 1 300px">Status words in Sinhala, Tamil and Bangla need sign-off from each plant.</span></div>
+</section>
+</div>
+</main>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"density":{"editor":"enum","options":["Office","Floor"],"default":"Floor","section":"Preview"},"nav":{"editor":"enum","options":["Mini rail","Panel open"],"default":"Mini rail","section":"Navigation"},"$preview":{"width":1194,"height":3500}}'>
+class Component extends DCLogic {
+now() {
+const d = new Date();
+return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+beep(k) {
+try {
+const AC = window.AudioContext || window.webkitAudioContext;
+if (!AC) return;
+this.ac = this.ac || new AC();
+const ac = this.ac;
+if (ac.state === 'suspended') ac.resume();
+const seq = k === 'ok' ? [[880, 0.12]] : k === 'warn' ? [[520, 0.22]] : (k === 'def' || k === 'stop') ? [[220, 0.14], [220, 0.14]] : [];
+let t = ac.currentTime + 0.01;
+seq.forEach(([f, d]) => {
+const o = ac.createOscillator();
+const g = ac.createGain();
+o.type = 'sine';
+o.frequency.value = f;
+g.gain.setValueAtTime(0.0001, t);
+g.gain.exponentialRampToValueAtTime(0.3, t + 0.01);
+g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+o.connect(g);
+g.connect(ac.destination);
+o.start(t);
+o.stop(t + d + 0.02);
+t += d + 0.09;
+});
+} catch (e) {}
+}
+commit(raw) {
+const code = String(raw || '').trim().toUpperCase();
+if (!code) return;
+const st = this.state || {};
+const hist = st.hist || [];
+const offline = !!st.offline;
+const db = {
+'ROLL-1042': { k: 'ok', word: 'OK', title: 'Roll accepted', detail: '62.4 m · Navy twill · PO-4471 line 2. Take it to inspection zone B.' },
+'ROLL-1043': { k: 'ok', word: 'OK', title: 'Roll accepted', detail: '58.0 m · Navy twill · PO-4471 line 2. Take it to inspection zone B.' },
+'ROLL-0999': { k: 'def', word: 'Defect', title: 'Over the points limit', detail: '46 points per 100 m², limit is 40. Move the roll to quarantine bay Q2.' },
+'ROLL-2210': { k: 'warn', word: 'Warning', title: 'Not on this job', detail: 'Belongs to GRN-3318 at Unit P05. Put it aside and tell the supervisor.' },
+'ROLL-0501': { k: 'stop', word: 'Stopped', title: 'On QC hold', detail: 'This roll cannot move until QA releases it. Call QA.' }
+};
+const prev = hist.find((h) => h.code === code && h.k === 'ok');
+let r;
+if (prev) r = { k: 'warn', word: 'Warning', title: 'Already scanned', detail: 'Accepted at ' + prev.time + '. Nothing changed.' };
+else r = db[code] || { k: 'warn', word: 'Warning', title: 'Code not recognised', detail: 'Check the label, or type the roll number and press Enter.' };
+const q = offline && !prev && !!db[code];
+const item = Object.assign({}, r, { code: code, time: this.now(), q: q });
+if (!st.muted) this.beep(r.k);
+const shake = r.k === 'ok' ? '' : (st.sh === 'shkA' ? 'shkB' : 'shkA');
+this.setState({ hist: [item].concat(hist).slice(0, 30), last: item, undone: false, sh: shake, queued: (st.queued || 0) + (q ? 1 : 0) });
+}
+renderVals() {
+const st = this.state || {};
+const density = st.density || (this.props.density ?? 'Office');
+const floor = density === 'Floor';
+const muted = !!st.muted;
+const offline = !!st.offline;
+const hist = st.hist || [];
+const queued = st.queued || 0;
+const openNav = (this.props.nav ?? 'Mini rail') === 'Panel open' ? 'ov' : '';
+const pin = st.pin !== undefined ? st.pin : openNav;
+const t = (id) => () => this.setState({ pin: pin === id ? '' : id });
+const ex = (id) => (pin === id ? 'true' : 'false');
+const lb = (id) => (pin === id ? 'Collapse' : 'Keep open');
+const okN = hist.filter((h) => h.k === 'ok').length;
+const defN = hist.filter((h) => h.k === 'def').length;
+const accepted = 86 + okN;
+const last = st.last;
+const ready = { k: 'idle', word: 'Ready', title: 'Waiting for a scan', detail: 'Scan a roll label, or type the roll number and press Enter.', code: '', time: '', qtxt: '' };
+const res = last ? Object.assign({}, last, { qtxt: last.q ? ' · saved on device, will send when online' : '' }) : ready;
+const focusIn = () => { if (this.inEl) this.inEl.focus(); };
+return {
+rootClass: 'app ' + (floor ? 'd-floor' : 'd-office'),
+shellClass: pin ? 'shell pinned pin-' + pin : 'shell',
+isOffice: floor ? 'false' : 'true',
+isFloor: floor ? 'true' : 'false',
+setOffice: () => this.setState({ density: 'Office' }),
+setFloor: () => this.setState({ density: 'Floor' }),
+muted: muted,
+soundOn: !muted,
+mutedStr: muted ? 'true' : 'false',
+muteLabel: muted ? 'Sound off' : 'Sound on',
+toggleMute: () => this.setState({ muted: !muted }),
+offline: offline,
+offlineStr: offline ? 'true' : 'false',
+toggleOffline: () => this.setState(offline ? { offline: false, queued: 0, hist: hist.map((h) => Object.assign({}, h, { q: false })), last: st.last ? Object.assign({}, st.last, { q: false }) : st.last } : { offline: true }),
+connClass: offline ? 'st st-warn' : 'st st-ok',
+connShape: offline ? 'shp warn' : 'shp ok',
+connLabel: offline ? 'Offline · ' + queued + ' waiting' : 'Online',
+queued: queued,
+inRef: (el) => { this.inEl = el; },
+onKey: (e) => { if (e.key === 'Enter') { e.preventDefault(); const v = e.target.value; e.target.value = ''; this.commit(v); } },
+samples: ['ROLL-1042', 'ROLL-1043', 'ROLL-0999', 'ROLL-2210', 'ROLL-0501'].map((c) => ({ code: c, pick: () => { this.commit(c); focusIn(); } })),
+res: res,
+resClass: 'res st-' + res.k + (last && st.sh ? ' ' + st.sh : ''),
+resShape: 'shp bigshp ' + res.k,
+resWordClass: 'rw c-' + res.k,
+canUndo: !!last && !st.undone && hist.length > 0,
+undo: () => {
+const h = hist.slice();
+const u = h.shift();
+if (!u) return;
+this.setState({ hist: h, undone: true, sh: '', queued: Math.max(0, queued - (u.q ? 1 : 0)), last: { k: 'idle', word: 'Undone', title: 'Last scan removed', detail: 'Counts are back to what they were before.', code: u.code, time: this.now(), q: false } });
+focusIn();
+},
+accepted: accepted,
+pct: Math.min(100, Math.round(accepted / 120 * 100)),
+defects: 3 + defN,
+noHist: hist.length === 0,
+histShow: hist.slice(0, 5).map((h) => ({ cls: 'st st-' + h.k, shp: 'shp ' + h.k, word: h.word, code: h.code, title: h.title, time: h.time, qtxt: h.q ? ' · waiting' : '' })),
+playOk: () => this.beep('ok'),
+playWarn: () => this.beep('warn'),
+playDef: () => this.beep('def'),
+pinOv: t('ov'), exOv: ex('ov'), lblOv: lb('ov'),
+pinSup: t('sup'), exSup: ex('sup'), lblSup: lb('sup'),
+pinGrn: t('grn'), exGrn: ex('grn'), lblGrn: lb('grn'),
+pinIns: t('ins'), exIns: ex('ins'), lblIns: lb('ins'),
+pinInv: t('inv'), exInv: ex('inv'), lblInv: lb('inv'),
+pinCon: t('con'), exCon: ex('con'), lblCon: lb('con')
+};
+}
+}
+</script>
+</body>
+</html>

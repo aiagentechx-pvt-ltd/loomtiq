@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Floor device sign-in</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&amp;family=Noto+Sans+Bengali:wght@700&amp;family=Noto+Sans+Devanagari:wght@700&amp;family=Noto+Sans+Tamil:wght@700&amp;family=Noto+Sans+Sinhala:wght@700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Nunito','Noto Sans Bengali','Noto Sans Devanagari','Noto Sans Tamil','Noto Sans Sinhala','Segoe UI',Roboto,sans-serif}
+*{box-sizing:border-box}
+a{color:#0b5c78}a:hover{color:#063e52}
+:focus-visible{outline:3px solid #0a7ea4;outline-offset:2px}
+/* Loomtiq Field theme — light, high contrast, glove-friendly */
+.ph{width:390px;height:844px;background:#eef2f5;color:#10212b;display:flex;flex-direction:column;overflow:hidden;font-size:15px;position:relative}
+.sb{height:28px;background:#023b4a;color:#cfe8f0;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
+.hd{background:#034f63;color:#fff;padding:10px 16px 14px;display:flex;align-items:center;gap:12px}
+.hd h1{font-size:18px;margin:0;font-weight:900;color:#fff;line-height:1.2}.hd p{margin:2px 0 0;font-size:12px;color:#bfe3ee}
+.ct{flex:1;padding:14px 16px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.cd{background:#fff;border:1px solid #dde5ea;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.lb{font-size:11px;font-weight:900;letter-spacing:.07em;text-transform:uppercase;color:#4f5d68;margin:0}
+.big{font-size:24px;font-weight:900;line-height:1.15;margin:0}
+.sm{font-size:12px;color:#4f5d68;margin:0}
+.btn{font:inherit;font-weight:900;font-size:16px;min-height:56px;border-radius:14px;border:1.5px solid #b9c7d0;background:#fff;color:#10212b;flex:1;cursor:pointer;padding:0 14px;display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none}
+.btn svg{width:22px;height:22px}
+.ft{padding:10px 16px 14px;display:flex;flex-direction:column;gap:8px;background:#fff;border-top:1px solid #dde5ea}
+.langs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.langs button{font:inherit;font-size:13px;font-weight:800;min-height:44px;border-radius:12px;border:1.5px solid #d3dde3;background:#fff;color:#3d4a55;cursor:pointer;padding:0 2px}
+.langs button.on{background:#0a7ea4;border-color:#0a7ea4;color:#fff}
+.vf{position:relative;background:#0d1a20;border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#cfe8f0;height:150px}
+.vf .frame{position:absolute;inset:16% 20%;border:3px solid #5fd0f5;border-radius:14px;display:flex;align-items:center;justify-content:center}
+.vf .line{position:absolute;left:20%;right:20%;top:50%;height:2px;background:#5fd0f5;animation:scan 2.4s ease-in-out infinite alternate}
+@keyframes scan{from{top:24%}to{top:76%}}
+@media (prefers-reduced-motion: reduce){.vf .line{animation:none}}
+.vf .qr{width:62px;height:62px;border-radius:6px;background-color:#cfe8f0;background-image:linear-gradient(90deg,#0d1a20 25%,transparent 25% 50%,#0d1a20 50% 62%,transparent 62%),linear-gradient(#0d1a20 30%,transparent 30% 55%,#0d1a20 55% 70%,transparent 70%);background-size:16px 16px;opacity:.9}
+.cd.tap{flex-direction:row;gap:12px;align-items:center;padding:12px 14px}
+.tap svg{width:30px;height:30px;color:#0a7ea4;flex:none}
+.tap b{display:block;font-size:15px}
+.recent{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rt{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;background:#fff;border:1.5px solid #dde5ea;border-radius:14px;text-decoration:none;color:#10212b;min-height:84px;justify-content:center;text-align:center}
+.rt:hover{border-color:#0a7ea4;color:#10212b}
+.av{width:38px;height:38px;border-radius:50%;background:#034f63;color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:14px}
+.rt b{font-size:14px}.rt span{font-size:11px;color:#4f5d68;font-weight:800}
+.rt .av{color:#fff;font-size:14px}
+.note{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:#4f5d68;font-weight:700;line-height:1.4}
+.note svg{width:16px;height:16px;flex:none;color:#18603a;margin-top:1px}
+</style>
+</helmet>
+<div class="ph">
+<div class="sb"><span>09:41 · Unit P03</span><span>Online</span></div>
+<div class="hd"><svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#7fd8f0"></rect><g fill="none" stroke-linecap="round"><path d="M7 11.5h18M7 20.5h18" stroke="#04404f" stroke-width="3"></path><path d="M11.5 7v18M20.5 7v18" stroke="#7fd8f0" stroke-width="6.5"></path><path d="M11.5 7v18M20.5 7v18" stroke="#04404f" stroke-width="3"></path><path d="M17.5 11.5h6M8.5 20.5h6" stroke="#7fd8f0" stroke-width="6.5"></path><path d="M17 11.5h8M7 20.5h8" stroke="#04404f" stroke-width="3"></path></g></svg><div style="flex: 1"><h1>Loomtiq Floor</h1><p>Unit P03 · Main gate · Shared device</p></div></div>
+<div class="ct">
+<div class="langs" role="group" aria-label="Language"><button class="on" type="button" lang="en">English</button><button type="button" lang="bn">বাংলা</button><button type="button" lang="hi">हिन्दी</button><button type="button" lang="ta">தமிழ்</button><button type="button" lang="si">සිංහල</button></div>
+<div class="cd">
+<p class="lb">Sign in</p>
+<p class="big">Scan your ID badge</p>
+<div class="vf" role="img" aria-label="Camera view, waiting for a badge QR code"><div class="frame"><span class="qr"></span></div><div class="line"></div></div>
+<p class="sm">Hold the QR on your badge inside the frame. No password needed.</p>
+</div>
+<div class="cd tap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12a7 7 0 0 1 7-7M8 12a4 4 0 0 1 4-4M19 12a7 7 0 0 1-7 7M16 12a4 4 0 0 1-4 4"></path><circle cx="12" cy="12" r="1.5"></circle></svg><span><b>Or tap your ID card</b><span class="sm">Hold it to the back of the phone</span></span></div>
+<p class="lb">Recent on this device · tap, then PIN</p>
+<div class="recent">
+<a class="rt" href="MOB-Home.dc.html"><span class="av" aria-hidden="true">RV</span><b>Ravi</b><span>Security</span></a>
+<a class="rt" href="MOB-Home.dc.html"><span class="av" aria-hidden="true" style="background: #1f7a45">ME</span><b>Meena</b><span>Stores</span></a>
+<a class="rt" href="MOB-Home.dc.html"><span class="av" aria-hidden="true" style="background: #55358f">SL</span><b>Selvi</b><span>Inspection</span></a>
+</div>
+</div>
+<div class="ft">
+<button class="btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="14" r="4.5"></circle><path d="m11.2 10.8 8.3-8.3M16.5 5.5l2.5 2.5M14 8l2 2"></path></svg>Type employee ID and PIN</button>
+<p class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.2 7.5 9.5 4.4-1.3 7.5-4.9 7.5-9.5V6z"></path><path d="m8.8 12 2.2 2.2 4.2-4.2"></path></svg><span>Shared device: signs you out after 10 min idle. Your scans stay saved if the network drops.</span></p>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

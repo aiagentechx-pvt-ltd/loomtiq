@@ -5,6 +5,7 @@ node_modules
 tmp
 coverage
 storybook-static
+design/screens
 *.log
 .env
 .env.*
