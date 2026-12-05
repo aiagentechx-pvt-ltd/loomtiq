@@ -293,7 +293,8 @@ describe('over-receipt error', () => {
 
 describe('goods receipt paths', () => {
   it('DEMO-C1 TC8 puts the three paths under goods-receipts', () => {
-    for (const path of Object.values(purchasingCommandPaths)) {
+    const { goodsReceiptDraft, confirmGoodsReceipt, discardGoodsReceiptDraft } = purchasingCommandPaths;
+    for (const path of [goodsReceiptDraft, confirmGoodsReceipt, discardGoodsReceiptDraft]) {
       expect(path.startsWith('/v1/purchasing/goods-receipts')).toBe(true);
     }
   });

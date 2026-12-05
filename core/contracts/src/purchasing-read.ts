@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { code, positiveQuantity, reference } from './inventory-commands';
-import { pageSize, pageToken, quantitySchema, stockAttributeSchema } from './inventory-read';
+import {
+  inventoryReadLimits,
+  pageSize,
+  pageToken,
+  quantitySchema,
+  stockAttributeSchema,
+} from './inventory-read';
 import { currencyCode, unitPriceSchema } from './money';
 
 export const purchasingLimits = {
@@ -18,6 +24,8 @@ export const purchasingReadPaths = {
   inboundSummary: '/v1/purchasing/inbound-board/summary',
   expectedReceipt: '/v1/purchasing/expected-receipts/{expectedReceiptId}',
   goodsReceipt: '/v1/purchasing/goods-receipts/{goodsReceiptId}',
+  openOrderSuppliers: '/v1/purchasing/open-order-lines/suppliers',
+  openOrderLines: '/v1/purchasing/open-order-lines',
 } as const;
 
 export const purchasingMessages = {
@@ -232,6 +240,41 @@ export const inboundSummarySchema = z.object({
   overdue: count,
   unloading: count,
 });
+
+/** Decimal places a quantity in a unit may carry, from the unit list. A screen never hard-codes one. */
+export const unitDecimalsSchema = z.number().int().min(0).max(inventoryReadLimits.decimalDigits);
+
+export const openOrderLinesQuerySchema = z.object({
+  supplierId: id,
+  pageSize,
+  pageToken: pageToken.optional(),
+});
+
+export const openOrderLineSchema = z.object({
+  purchaseOrder: z.object({ id, number: z.string() }),
+  purchaseOrderLineId: id,
+  lineNumber: z.number().int().min(1),
+  item: namedRef,
+  /** Ordered less accepted on confirmed goods receipts. A line with nothing open is not listed. */
+  openQuantity: positiveQuantity,
+  /** Declared on other live expected receipts: draft or submitted, not voided, not named by a confirmed goods receipt. */
+  declaredOnOtherExpectedReceipts: quantitySchema,
+  unitDecimals: unitDecimalsSchema,
+  expectedDate: date.nullable(),
+});
+
+export const openOrderLinePageSchema = z.object({
+  rows: z.array(openOrderLineSchema),
+  ...documentPage,
+});
+
+/** Active suppliers with at least one open line at the caller's active branch, by name. */
+export const openOrderSuppliersSchema = z.object({ rows: z.array(namedRef) });
+
+export type OpenOrderLinesQuery = z.infer<typeof openOrderLinesQuerySchema>;
+export type OpenOrderLine = z.infer<typeof openOrderLineSchema>;
+export type OpenOrderLinePage = z.infer<typeof openOrderLinePageSchema>;
+export type OpenOrderSuppliers = z.infer<typeof openOrderSuppliersSchema>;
 
 export const expectedReceiptLineSchema = z.object({
   lineId: id,

@@ -7,6 +7,7 @@ import {
   closePurchaseOrderSchema,
   confirmPurchaseOrderSchema,
   purchasingCommandErrors,
+  purchasingCommandPaths,
   saveExpectedReceiptSchema,
   savePurchaseOrderSchema,
 } from '../src/purchasing-commands';
@@ -17,6 +18,9 @@ import {
   inboundBoardRowSchema,
   inboundStages,
   inboundSummarySchema,
+  openOrderLinePageSchema,
+  openOrderLineSchema,
+  openOrderLinesQuerySchema,
   purchaseOrderDetailSchema,
   purchaseOrderLineStatuses,
   purchaseOrderListQuerySchema,
@@ -483,6 +487,108 @@ describe('purchasing reads', () => {
       lines: [],
     });
     expect(result.success).toBe(true);
+  });
+});
+
+describe('PUR-T00d command paths and open order lines', () => {
+  const openLine = {
+    purchaseOrder: { id, number: 'PO-1' },
+    purchaseOrderLineId: otherId,
+    lineNumber: 1,
+    item: namedRef,
+    openQuantity: meters,
+    declaredOnOtherExpectedReceipts: { value: '0', unit: 'MTR' },
+    unitDecimals: 3,
+    expectedDate: null,
+  };
+
+  it('PUR-T00d TC1 names the five new paths after their body id and keeps the goods receipt paths', () => {
+    const { purchaseOrder, confirmPurchaseOrder, expectedReceipt, submitExpectedReceipt, voidExpectedReceipt } =
+      purchasingCommandPaths;
+    expect(purchaseOrder).toBe('/v1/purchasing/purchase-orders');
+    expect(confirmPurchaseOrder).toBe('/v1/purchasing/purchase-orders/{purchaseOrderId}/confirm');
+    expect(expectedReceipt).toBe('/v1/purchasing/expected-receipts');
+    expect(submitExpectedReceipt).toBe('/v1/purchasing/expected-receipts/{expectedReceiptId}/submit');
+    expect(voidExpectedReceipt).toBe('/v1/purchasing/expected-receipts/{expectedReceiptId}/void');
+    expect(purchasingCommandPaths.goodsReceiptDraft).toBe('/v1/purchasing/goods-receipts');
+    expect(purchasingCommandPaths.confirmGoodsReceipt).toBe(
+      '/v1/purchasing/goods-receipts/{goodsReceiptId}/confirm',
+    );
+    expect(purchasingCommandPaths.discardGoodsReceiptDraft).toBe(
+      '/v1/purchasing/goods-receipts/{goodsReceiptId}/discard',
+    );
+    expect(purchasingReadPaths.openOrderSuppliers).toBe('/v1/purchasing/open-order-lines/suppliers');
+    expect(purchasingReadPaths.openOrderLines).toBe('/v1/purchasing/open-order-lines');
+  });
+
+  it('PUR-T00d TC2 refuses a save that names one order line twice and accepts two different lines', () => {
+    const [line] = newExpectedReceipt.lines;
+    const twice = saveExpectedReceiptSchema.safeParse({
+      ...newExpectedReceipt,
+      lines: [line, line],
+    });
+    expect(issuePaths(twice)).toContain('lines');
+    expect(twice.error?.issues.map((issue) => issue.message)).toContain('A line appears twice.');
+    expect(
+      saveExpectedReceiptSchema.safeParse({
+        ...newExpectedReceipt,
+        lines: [line, { ...line, purchaseOrderLineId: otherId }],
+      }).success,
+    ).toBe(true);
+  });
+
+  it('PUR-T00d TC3 reads unit decimals from 0 to 6 and refuses anything else', () => {
+    for (const good of [0, 6]) {
+      expect(openOrderLineSchema.safeParse({ ...openLine, unitDecimals: good }).success).toBe(true);
+    }
+    for (const bad of [7, -1, 1.5]) {
+      expect(openOrderLineSchema.safeParse({ ...openLine, unitDecimals: bad }).success).toBe(false);
+    }
+    const { unitDecimals: _left, ...missing } = openLine;
+    expect(openOrderLineSchema.safeParse(missing).success).toBe(false);
+  });
+
+  it('PUR-T00d TC3 refuses a JavaScript number as an open or declared quantity, and nothing open', () => {
+    expect(
+      openOrderLineSchema.safeParse({ ...openLine, openQuantity: { value: '0', unit: 'MTR' } }).success,
+    ).toBe(false);
+    expect(
+      openOrderLineSchema.safeParse({ ...openLine, openQuantity: { value: 120, unit: 'MTR' } }).success,
+    ).toBe(false);
+    expect(
+      openOrderLineSchema.safeParse({
+        ...openLine,
+        declaredOnOtherExpectedReceipts: { value: 5, unit: 'MTR' },
+      }).success,
+    ).toBe(false);
+    expect(openOrderLinePageSchema.safeParse({ rows: [openLine], nextPageToken: null }).success).toBe(
+      true,
+    );
+  });
+
+  it('PUR-T00d TC4 needs a UUID supplier and bounds the page size like the other queries', () => {
+    expect(openOrderLinesQuerySchema.safeParse({ supplierId: id, pageSize: 50 }).success).toBe(true);
+    expect(openOrderLinesQuerySchema.safeParse({ pageSize: 50 }).success).toBe(false);
+    expect(openOrderLinesQuerySchema.safeParse({ supplierId: 'S1', pageSize: 50 }).success).toBe(false);
+    expect(openOrderLinesQuerySchema.safeParse({ supplierId: id, pageSize: 0 }).success).toBe(false);
+  });
+
+  it('PUR-T00d TC5 gives every refusal a lowercase code and a sentence, including the five new ones', () => {
+    const errors = Object.values(purchasingCommandErrors);
+    for (const error of errors) {
+      expect(error.code).toMatch(/^[a-z]+(_[a-z]+)*$/);
+      expect(error.message).toMatch(/^[A-Z].*\.$/);
+    }
+    const codes = errors.map((error) => error.code);
+    expect(codes).toEqual(
+      expect.arrayContaining([
+        'too_many_decimals',
+        'unit_unknown',
+        'expected_receipt_in_use',
+        'declared_beyond_tolerance',
+        'supplier_document_in_use',
+      ]),
+    );
   });
 });
 

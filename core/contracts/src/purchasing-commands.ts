@@ -59,6 +59,27 @@ export const purchasingCommandErrors = {
     code: 'same_person_approval',
     message: 'The person who entered this cannot approve it.',
   },
+  tooManyDecimals: {
+    code: 'too_many_decimals',
+    message: 'The quantity has more decimals than its unit allows.',
+  },
+  unitUnknown: {
+    code: 'unit_unknown',
+    message: 'The unit is not in the unit list, so its decimals are not known.',
+  },
+  expectedReceiptInUse: {
+    code: 'expected_receipt_in_use',
+    message: 'Receiving has started on this expected receipt, so it cannot be voided.',
+  },
+  declaredBeyondTolerance: {
+    code: 'declared_beyond_tolerance',
+    message:
+      'With what other expected receipts already declare, this line is beyond the open quantity and its tolerance.',
+  },
+  supplierDocumentInUse: {
+    code: 'supplier_document_in_use',
+    message: 'Another live expected receipt from this supplier already has this supplier document number.',
+  },
 } as const;
 
 const id = z.uuid();
@@ -221,6 +242,11 @@ export const saveExpectedReceiptSchema = z
         expectedVersion: command.expectedVersion,
       }),
     { message: purchasingMessages.newOrChange, path: ['expectedVersion'] },
+  )
+  .refine(
+    (command) =>
+      new Set(command.lines.map((line) => line.purchaseOrderLineId)).size === command.lines.length,
+    { message: purchasingMessages.duplicateLine, path: ['lines'] },
   );
 
 export const submitExpectedReceiptSchema = z.object({
@@ -341,4 +367,9 @@ export const purchasingCommandPaths = {
   goodsReceiptDraft: '/v1/purchasing/goods-receipts',
   confirmGoodsReceipt: '/v1/purchasing/goods-receipts/{goodsReceiptId}/confirm',
   discardGoodsReceiptDraft: '/v1/purchasing/goods-receipts/{goodsReceiptId}/discard',
+  purchaseOrder: '/v1/purchasing/purchase-orders',
+  confirmPurchaseOrder: '/v1/purchasing/purchase-orders/{purchaseOrderId}/confirm',
+  expectedReceipt: '/v1/purchasing/expected-receipts',
+  submitExpectedReceipt: '/v1/purchasing/expected-receipts/{expectedReceiptId}/submit',
+  voidExpectedReceipt: '/v1/purchasing/expected-receipts/{expectedReceiptId}/void',
 } as const;
