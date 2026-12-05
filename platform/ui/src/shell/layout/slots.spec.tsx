@@ -21,6 +21,8 @@ const navigation: NavGroup[] = [
 ];
 
 const memory = { getItem: () => null, setItem: () => undefined };
+// These specs are about the page and its side panel, which the screen-list tree leaves in view.
+const treeFrame = { nav: 'C', rail: 'labels' } as const;
 
 let layout: LayoutApi;
 
@@ -72,7 +74,7 @@ function Page({ aside = true, footer = true }: { aside?: boolean; footer?: boole
 
 function renderShell(page: ReactNode = <Page />) {
   const view = render(
-    <LayoutProvider storage={memory}>
+    <LayoutProvider storage={memory} initialLayout={treeFrame}>
       <Frame>{page}</Frame>
     </LayoutProvider>,
   );
@@ -127,9 +129,7 @@ describe('PageFrame outside a shell', () => {
       'lq-page-heading',
       'P',
     ]);
-    expect(page?.querySelector('.lq-breadcrumb nav')?.textContent).toBe(
-      'Master data/Organisation',
-    );
+    expect(page?.querySelector('.lq-breadcrumb nav')?.textContent).toBe('Master data/Organisation');
     expect(page?.querySelector('.lq-page-heading')?.innerHTML).toBe(
       '<header><h1>Organisation</h1></header><button type="button">Save</button>',
     );
@@ -299,7 +299,10 @@ describe('PageFrame in the shell', () => {
 
     it('does not take focus when the page loads with the overlay panel already open', () => {
       render(
-        <LayoutProvider storage={memory} initialLayout={{ aside: { mode: 'overlay', open: true } }}>
+        <LayoutProvider
+          storage={memory}
+          initialLayout={{ ...treeFrame, aside: { mode: 'overlay', open: true } }}
+        >
           <Frame>
             <Page />
           </Frame>

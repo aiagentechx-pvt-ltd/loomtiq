@@ -20,6 +20,7 @@ const fallback = (): StoredLayout => ({ config: defaultLayout });
 const storedBase: LayoutConfig = {
   ...defaultLayout,
   nav: 'A',
+  rail: 'labels',
   tabs: false,
   topColour: 'ink',
   railColour: 'ink',

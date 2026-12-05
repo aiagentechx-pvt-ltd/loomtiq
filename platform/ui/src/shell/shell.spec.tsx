@@ -66,6 +66,25 @@ function Classic({ children }: { children: ReactNode }) {
   );
 }
 
+// The screen-list tree that the tests of the tree and of the shell's own behaviour were written for.
+const treePatch: LayoutPatch = {
+  nav: 'C',
+  rail: 'labels',
+  topColour: 'cloud',
+  railColour: 'stone',
+};
+
+function Tree({ children }: { children: ReactNode }) {
+  const [storage] = useState(() => memoryStorage());
+  return (
+    <LayoutProvider storage={storage} initialLayout={treePatch}>
+      {children}
+    </LayoutProvider>
+  );
+}
+
+const renderInTree = (node: ReactNode) => renderIn(<Tree>{node}</Tree>);
+
 const openMenu = (name: string | RegExp) => {
   const button = screen.getByRole('button', { name });
   fireEvent.mouseDown(button);
@@ -82,32 +101,19 @@ const shell = {
 };
 
 describe('the default frame', () => {
-  it('lists every module as a tree in a Stone side menu, under a Cloud header, with tabs', () => {
+  it('#7 TC2 shows the icon rail under a teal top bar, with the folded start the web app seeds', async () => {
     desktop();
-    const { container } = render(
-      <LayoutProvider storage={memoryStorage()}>
+    render(
+      <LayoutProvider storage={memoryStorage()} initialLayout={{ collapsed: true }}>
         <AppShell {...shell} navigation={masterData} selectedKey="organisation" />
       </LayoutProvider>,
     );
-    expect(screen.queryByRole('navigation', { name: 'Modules' })).toBeNull();
-    const tree = within(screen.getByRole('navigation', { name: 'Screens' }));
-    expect(tree.getByRole('menuitem', { name: 'Master data' })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
-    expect(tree.getByRole('menuitem', { name: 'Organisation' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    const rail = await screen.findByRole('navigation', { name: 'Modules' });
+    expect(screen.queryByRole('navigation', { name: 'Screens' })).toBeNull();
     expect(screen.getByRole('navigation', { name: 'Open screens' })).toBeTruthy();
-    expect(screen.getByRole('banner').style.getPropertyValue('--lq-chrome-bg')).toBe(
-      chromeSet('cloud', 'light').bg,
-    );
-    expect(
-      (
-        container.querySelector('.lq-frame-screens') as HTMLElement
-      ).parentElement?.style.getPropertyValue('--lq-chrome-bg'),
-    ).toBe(chromeSet('stone', 'light').bg);
+    const teal = chromeSet('teal', 'light').bg;
+    expect(screen.getByRole('banner').style.getPropertyValue('--lq-chrome-bg')).toBe(teal);
+    expect(rail.style.getPropertyValue('--lq-chrome-bg')).toBe(teal);
   });
 });
 
@@ -176,7 +182,7 @@ describe('shell presentation', () => {
 
   it('shows the search, financial-year chip, create button and status bar only when given', () => {
     desktop();
-    const { unmount } = renderIn(<AppShell {...shell} />);
+    const { unmount } = renderInTree(<AppShell {...shell} />);
     expect(screen.queryByRole('button', { name: 'Search screens' })).toBeNull();
     // Without the search, Ctrl+K is left to the browser.
     expect(fireEvent.keyDown(window, { key: 'k', ctrlKey: true })).toBe(true);
@@ -188,7 +194,7 @@ describe('shell presentation', () => {
 
     const onCreate = vi.fn();
     const onHelp = vi.fn();
-    renderIn(
+    renderInTree(
       <AppShell
         {...shell}
         globalSearch
@@ -528,7 +534,7 @@ describe('AppShell behaviour', () => {
 
   it('leaves out every link of a group whose flag is off, and shows it when on', () => {
     desktop();
-    const { rerender } = renderIn(
+    const { rerender } = renderInTree(
       <AppShell
         {...shell}
         navigation={navigation}
@@ -541,7 +547,9 @@ describe('AppShell behaviour', () => {
     expect(screen.queryByText('Finance')).toBeNull();
     rerender(
       <UiKitProvider>
-        <AppShell {...shell} navigation={navigation} flags={{ finance: true }} />
+        <Tree>
+          <AppShell {...shell} navigation={navigation} flags={{ finance: true }} />
+        </Tree>
       </UiKitProvider>,
     );
     expect(screen.getByRole('button', { name: 'Finance' })).toBeTruthy();
@@ -550,7 +558,7 @@ describe('AppShell behaviour', () => {
   it('navigates by link key', () => {
     desktop();
     const onNavigate = vi.fn();
-    renderIn(
+    renderInTree(
       <AppShell
         {...shell}
         navigation={masterData}
@@ -681,7 +689,10 @@ describe('AppShell behaviour', () => {
   it('returns focus to the toggle, not main, when Escape closes the overlay side panel', () => {
     desktop();
     render(
-      <LayoutProvider storage={memoryStorage()} initialLayout={{ aside: { mode: 'overlay' } }}>
+      <LayoutProvider
+        storage={memoryStorage()}
+        initialLayout={{ ...treePatch, aside: { mode: 'overlay' } }}
+      >
         <AppShell {...shell} navigation={masterData}>
           <PageFrame
             crumbs={[]}
@@ -789,7 +800,7 @@ describe('AppShell with the layout provider', () => {
     desktop();
     const storage = memoryStorage();
     render(
-      <LayoutProvider storage={storage}>
+      <LayoutProvider storage={storage} initialLayout={treePatch}>
         <Probe />
         <AppShell {...shell} navigation={masterData} selectedKey="organisation" />
       </LayoutProvider>,
@@ -808,7 +819,7 @@ describe('AppShell with the layout provider', () => {
     const view = desktop();
     const storage = memoryStorage();
     render(
-      <LayoutProvider storage={storage}>
+      <LayoutProvider storage={storage} initialLayout={treePatch}>
         <Probe />
         <AppShell {...shell} navigation={masterData} selectedKey="organisation" />
       </LayoutProvider>,
@@ -831,7 +842,7 @@ describe('AppShell with the layout provider', () => {
     const view = desktop();
     const storage = memoryStorage();
     render(
-      <LayoutProvider storage={storage}>
+      <LayoutProvider storage={storage} initialLayout={treePatch}>
         <Probe />
         <AppShell {...shell} navigation={masterData} selectedKey="organisation" />
       </LayoutProvider>,

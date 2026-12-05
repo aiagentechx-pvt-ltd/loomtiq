@@ -13,6 +13,7 @@ const fallback: StoredLayout = { config: defaultLayout };
 const savedOn = {
   ...defaultLayout,
   nav: 'A',
+  rail: 'labels',
   tabs: false,
   topColour: 'ink',
   railColour: 'ink',
@@ -29,8 +30,41 @@ function fake(values: Record<string, string>) {
 }
 
 describe('layout storage', () => {
-  it('uses the versioned key', () => {
+  it('#7 TC5 uses the versioned key', () => {
     expect(LAYOUT_STORAGE_KEY).toBe('loomtiq.layout.v4');
+  });
+
+  it('#7 TC1 gives the design shell when nothing is stored', () => {
+    expect(loadLayout(fake({})).config).toEqual({
+      ...defaultLayout,
+      nav: 'G',
+      rail: 'icons',
+      topColour: 'teal',
+      railColour: 'teal',
+      tabs: true,
+      statusBar: true,
+      density: 'compact',
+      theme: 'light',
+    });
+  });
+
+  it('#7 TC3 loads a stored layout as saved, field for field', () => {
+    const saved = {
+      ...defaultLayout,
+      nav: 'C',
+      rail: 'labels',
+      topColour: 'cloud',
+      railColour: 'stone',
+    };
+    const storage = fake({ [LAYOUT_STORAGE_KEY]: JSON.stringify({ config: saved, preset: null }) });
+    expect(loadLayout(storage).config).toEqual(saved);
+  });
+
+  it('#7 TC4 gives labels to a v4 layout with no rail and to a v3 layout', () => {
+    const noRail = fake({ [LAYOUT_STORAGE_KEY]: '{"config":{"nav":"B"},"preset":null}' });
+    expect(loadLayout(noRail).config).toMatchObject({ nav: 'B', rail: 'labels' });
+    const v3 = fake({ [V3]: JSON.stringify({ config: { moduleNav: 'panel' }, preset: null }) });
+    expect(loadLayout(v3).config).toMatchObject({ nav: 'B', rail: 'labels' });
   });
 
   it('migrates a v3 layout', () => {
@@ -167,7 +201,7 @@ describe('layout storage', () => {
       siderWidth: 300,
       navPinned: false,
     });
-    expect(defaultLayout.nav).toBe('C');
+    expect(defaultLayout.nav).toBe('G');
     expect(defaultLayout.navPinned).toBe(false);
   });
 

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UiKitProvider } from '../provider/ui-provider';
 import { installViewport } from '../test/viewport';
 import type { NavGroup } from './nav-types';
+import { LayoutProvider } from './layout/layout-provider';
 import { AppShell } from './shell';
 
 let viewport: ReturnType<typeof installViewport> | undefined;
@@ -31,25 +32,32 @@ const navigation: NavGroup[] = [
   },
 ];
 
-function setup() {
+// The search is the same in every frame; the tree frame it was written for loads no lazy part.
+const treeFrame = { nav: 'C', rail: 'labels' } as const;
+const noStorage = { getItem: () => null, setItem: () => undefined };
+
+/** Renders the shell in the tree frame, or in the default frame when `frame` is `null`. */
+function setup(frame: typeof treeFrame | null = treeFrame) {
   viewport = installViewport(1400);
   const onNavigate = vi.fn();
   render(
     <UiKitProvider>
-      <button type="button">Before</button>
-      <AppShell
-        products={[{ id: 'loomtiq', labelKey: 'shell.product.loomtiq', current: true }]}
-        scope={{ branch: 'Main Branch', branches: [{ id: 'k1', label: 'Main Branch' }] }}
-        notifications={{ unread: 0, rows: [] }}
-        userName="Demo Manager"
-        userRole="Planner"
-        screenKey="nav.masterData.organisation"
-        moduleKey="nav.masterData"
-        navigation={navigation}
-        selectedKey="organisation"
-        onNavigate={onNavigate}
-        globalSearch
-      />
+      <LayoutProvider storage={noStorage} initialLayout={frame ?? undefined}>
+        <button type="button">Before</button>
+        <AppShell
+          products={[{ id: 'loomtiq', labelKey: 'shell.product.loomtiq', current: true }]}
+          scope={{ branch: 'Main Branch', branches: [{ id: 'k1', label: 'Main Branch' }] }}
+          notifications={{ unread: 0, rows: [] }}
+          userName="Demo Manager"
+          userRole="Planner"
+          screenKey="nav.masterData.organisation"
+          moduleKey="nav.masterData"
+          navigation={navigation}
+          selectedKey="organisation"
+          onNavigate={onNavigate}
+          globalSearch
+        />
+      </LayoutProvider>
     </UiKitProvider>,
   );
   const trigger = screen.getByRole('button', { name: 'Search screens' });
@@ -191,5 +199,11 @@ describe('header search', () => {
     await waitFor(() => expect(document.activeElement).toBe(before));
     expect(onNavigate).not.toHaveBeenCalled();
     expect(openSearch()).toHaveValue('');
+  });
+
+  it('opens in the default design shell too, once its lazy parts have loaded', async () => {
+    setup(null);
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    expect(await screen.findByRole('combobox', { name: 'Search screens' })).toBeTruthy();
   });
 });

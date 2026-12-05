@@ -1629,13 +1629,9 @@ describe('Layout and colours', () => {
     });
   }
 
-  /** The settings screen selects no module. In the side tree, a module opens on its screens. */
+  /** The settings screen selects no module. A module with one screen opens it from the rail. */
   const goToOrganisation = async (user: ReturnType<typeof userEvent.setup>) => {
-    const module = screen.getByRole('menuitem', { name: 'Master data' });
-    if (module.getAttribute('aria-expanded') !== 'true') {
-      await user.click(module);
-    }
-    await user.click(await screen.findByRole('menuitem', { name: 'Organisation' }));
+    await user.click(await screen.findByRole('button', { name: 'Master data' }));
   };
 
   const organisation = () => route(async () => ({ default: () => <p>organisation-page</p> }));
@@ -1962,7 +1958,7 @@ describe('All modules and pins', () => {
 
   it('lists the granted modules, and a pin change shows on the rail and is saved', async () => {
     desktop();
-    // Pins choose what the rail lists. The default frame has no rail, so this uses a layout with one.
+    // Pins choose what the rail lists. Layout A keeps every pinned module on the rail.
     localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify({ config: { nav: 'A' } }));
     vi.stubGlobal('fetch', installFetch({ menu: menu() }));
     renderAt('/master-data/organisation', [

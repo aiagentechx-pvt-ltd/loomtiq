@@ -87,12 +87,12 @@ describe('layout config', () => {
 
   it('gives each preset the board values', () => {
     expect(presetPatch('default')).toEqual({
-      nav: 'C',
+      nav: 'G',
       tabs: true,
-      rail: 'labels',
+      rail: 'icons',
       navSide: 'start',
-      topColour: 'cloud',
-      railColour: 'stone',
+      topColour: 'teal',
+      railColour: 'teal',
       density: 'compact',
     });
     expect(presetPatch('classic')).toEqual({
@@ -134,15 +134,15 @@ describe('layout config', () => {
   });
 
   it('names the layout and the rail colour', () => {
-    expect(defaultLayout.nav).toBe('C');
-    expect(defaultLayout.railColour).toBe('stone');
+    expect(defaultLayout.nav).toBe('G');
+    expect(defaultLayout.railColour).toBe('teal');
     expect(layoutSchema.safeParse({ ...defaultLayout, nav: 'K' }).success).toBe(true);
     expect(layoutSchema.safeParse({ ...defaultLayout, nav: 'Z' }).success).toBe(false);
     expect(layoutSchema.safeParse({ ...defaultLayout, railColour: 'neon' }).success).toBe(false);
   });
 
   it('has a top bar colour and a rail colour, each from the chrome sets', () => {
-    expect(defaultLayout.topColour).toBe('cloud');
+    expect(defaultLayout.topColour).toBe('teal');
     for (const colour of chromeColourIds) {
       expect(
         layoutSchema.safeParse({ ...defaultLayout, topColour: colour, railColour: colour }).success,
@@ -161,7 +161,7 @@ describe('layout config', () => {
     );
   });
 
-  it('starts on the Default preset: the tree in a Stone side menu under a Cloud header', () => {
+  it('#7 TC8 starts on the Default preset: the icon rail with fly-out panels under a teal top bar', () => {
     expect(activePreset(defaultLayout)).toBe('default');
     expect(mergeLayout(defaultLayout, presetPatch('default'))).toEqual(defaultLayout);
   });

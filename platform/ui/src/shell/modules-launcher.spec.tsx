@@ -68,7 +68,7 @@ const shell = {
 function renderShell(modules: Partial<ModulesLauncherProps> = {}) {
   const onPinChange = vi.fn();
   const onNavigate = vi.fn();
-  // The rail lists the pins. The default frame has no rail (ADR-0015), so these use the classic one.
+  // The rail lists the pins. These use the classic frame, whose rail names each module.
   const stored = new Map<string, string>();
   render(
     <LayoutProvider
@@ -76,7 +76,7 @@ function renderShell(modules: Partial<ModulesLauncherProps> = {}) {
         getItem: (key) => stored.get(key) ?? null,
         setItem: (key, value) => void stored.set(key, value),
       }}
-      initialLayout={{ nav: 'A', tabs: false, topColour: 'ink', railColour: 'ink' }}
+      initialLayout={{ nav: 'A', rail: 'labels', tabs: false, topColour: 'ink', railColour: 'ink' }}
     >
       <AppShell
         {...shell}

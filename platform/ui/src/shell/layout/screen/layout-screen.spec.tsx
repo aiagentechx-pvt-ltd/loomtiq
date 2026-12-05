@@ -208,7 +208,7 @@ describe('LayoutScreen', () => {
   it('describes the preview from the draft and switches its screen', async () => {
     const { user } = setup();
     expect(screen.getByRole('img', { name: /^Preview: / })).toHaveAccessibleName(
-      'Preview: Tree layout, Cloud top bar, Stone rail, Light theme, Compact density',
+      'Preview: Fly-out layout, Teal top bar, Teal rail, Light theme, Compact density',
     );
     await comfortable(user);
     expect(screen.getByRole('img', { name: /Comfortable density$/ })).toBeInTheDocument();

@@ -163,6 +163,32 @@ describe('LayoutProvider', () => {
     expect(api().config).toEqual(saved);
   });
 
+  it('#7 TC7 resets a layout saved as C to the design shell, keeping only the view fields', () => {
+    const { api, draft } = setup();
+    act(() => {
+      api().update({ siderWidth: 300, collapsed: true, aside: { open: true, width: 400 } });
+    });
+    act(() => {
+      draft().set({ nav: 'C', rail: 'labels', topColour: 'cloud', railColour: 'stone' });
+    });
+    act(() => {
+      draft().save();
+    });
+    act(() => {
+      draft().reset();
+    });
+    expect(api().config).toEqual({
+      ...defaultLayout,
+      nav: 'G',
+      rail: 'icons',
+      topColour: 'teal',
+      railColour: 'teal',
+      siderWidth: 300,
+      collapsed: true,
+      aside: { ...defaultLayout.aside, open: true, width: 400 },
+    });
+  });
+
   describe('reset and the operating system theme', () => {
     const original = window.matchMedia;
     afterEach(() => {

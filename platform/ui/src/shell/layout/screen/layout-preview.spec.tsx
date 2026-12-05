@@ -8,6 +8,7 @@ import { LayoutPreview } from './layout-preview';
 // The rail-and-screen-list frame these tests were written for: the default until ADR-0015.
 const classicLayout = mergeLayout(defaultLayout, {
   nav: 'A',
+  rail: 'labels',
   tabs: false,
   topColour: 'ink',
   railColour: 'ink',

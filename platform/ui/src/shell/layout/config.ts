@@ -57,12 +57,15 @@ export const layoutSchema: z.ZodMiniType<LayoutConfig> = z.object({
   density: z.enum(['compact', 'comfortable', 'spacious']),
 });
 
-/** One frame (ADR-0015): every module and screen as a tree in a neutral side menu, with tabs. */
+/**
+ * One frame (ADR-0015, amendment of 4 Dec 2026): a narrow teal icon rail whose module panels fly
+ * out, under a teal top bar, with tabs.
+ */
 export const defaultLayout: LayoutConfig = {
-  topColour: 'cloud',
-  rail: 'labels',
-  railColour: 'stone',
-  nav: 'C',
+  topColour: 'teal',
+  rail: 'icons',
+  railColour: 'teal',
+  nav: 'G',
   tabs: true,
   navSide: 'start',
   collapsed: false,
@@ -118,12 +121,12 @@ export const layoutPresets: readonly {
     key: 'default',
     nameKey: 'shell.layout.preset.default',
     patch: {
-      nav: 'C',
+      nav: 'G',
       tabs: true,
-      rail: 'labels',
+      rail: 'icons',
       navSide: 'start',
-      topColour: 'cloud',
-      railColour: 'stone',
+      topColour: 'teal',
+      railColour: 'teal',
       density: 'compact',
     },
   },
