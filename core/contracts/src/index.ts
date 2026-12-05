@@ -686,6 +686,7 @@ export {
 export { currencyCode, unitPriceSchema } from './money';
 
 export {
+  declaredUnitSchema,
   declaredUnitShape,
   documentSourceSchema,
   expectedReceiptDetailSchema,
@@ -701,6 +702,9 @@ export {
   openOrderLineSchema,
   openOrderLinesQuerySchema,
   openOrderSuppliersSchema,
+  packageAttributeValueTypes,
+  packageTypeSchema,
+  packageTypesSchema,
   purchaseOrderDetailSchema,
   purchaseOrderEventKinds,
   purchaseOrderEventSchema,

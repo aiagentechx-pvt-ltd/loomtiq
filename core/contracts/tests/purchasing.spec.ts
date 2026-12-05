@@ -12,6 +12,7 @@ import {
   savePurchaseOrderSchema,
 } from '../src/purchasing-commands';
 import {
+  declaredUnitSchema,
   expectedReceiptDetailSchema,
   inboundBoardQuerySchema,
   inboundArrivalWindows,
@@ -21,6 +22,8 @@ import {
   openOrderLinePageSchema,
   openOrderLineSchema,
   openOrderLinesQuerySchema,
+  packageTypeSchema,
+  packageTypesSchema,
   purchaseOrderDetailSchema,
   purchaseOrderLineStatuses,
   purchaseOrderListQuerySchema,
@@ -532,7 +535,7 @@ describe('PUR-T00d command paths and open order lines', () => {
     expect(
       saveExpectedReceiptSchema.safeParse({
         ...newExpectedReceipt,
-        lines: [line, { ...line, purchaseOrderLineId: otherId }],
+        lines: [line, { ...line, purchaseOrderLineId: otherId, units: [] }],
       }).success,
     ).toBe(true);
   });
@@ -589,6 +592,169 @@ describe('PUR-T00d command paths and open order lines', () => {
         'supplier_document_in_use',
       ]),
     );
+  });
+});
+
+describe('PUR-T00f declared packages', () => {
+  const kilos = { value: '12.5', unit: 'KGM' };
+  const fullPackage = {
+    ...declaredUnit,
+    lotCode: 'L-9',
+    netWeight: kilos,
+    grossWeight: { value: '13', unit: 'KGM' },
+  };
+  const withUnits = (units: unknown[]) => {
+    const [line] = newExpectedReceipt.lines;
+    return { ...newExpectedReceipt, lines: [{ ...line, units }] };
+  };
+
+  it('PUR-T00f TC1 reads a full package', () => {
+    expect(declaredUnitSchema.safeParse(fullPackage).success).toBe(true);
+  });
+
+  it('PUR-T00f TC1 reads a package without lot or weights as nulls', () => {
+    const bare = declaredUnitSchema.parse(declaredUnit);
+    expect(bare.lotCode).toBeNull();
+    expect(bare.netWeight).toBeNull();
+    expect(bare.grossWeight).toBeNull();
+  });
+
+  it('PUR-T00f TC1 refuses a package with no number, type or quantity', () => {
+    for (const field of ['label', 'typeKey', 'quantity'] as const) {
+      const { [field]: _left, ...missing } = declaredUnit;
+      expect(issuePaths(declaredUnitSchema.safeParse(missing))).toContain(field);
+    }
+  });
+
+  it('PUR-T00f TC2 refuses net and gross weight in different units, naming the gross unit', () => {
+    const result = declaredUnitSchema.safeParse({
+      ...fullPackage,
+      grossWeight: { value: '13', unit: 'LBR' },
+    });
+    expect(issuePaths(result)).toEqual(['grossWeight.unit']);
+    expect(result.error?.issues[0]?.message).toBe('Give the net and gross weight in the same unit.');
+  });
+
+  it('PUR-T00f TC2 accepts a gross weight with no net weight', () => {
+    expect(declaredUnitSchema.safeParse({ ...fullPackage, netWeight: null }).success).toBe(true);
+  });
+
+  it('PUR-T00f TC2 refuses a measured attribute', () => {
+    const measured = { ...fullPackage, attributes: [{ code: 'batch', value: 'B7', source: 'measured' }] };
+    expect(declaredUnitSchema.safeParse(measured).success).toBe(false);
+  });
+
+  it('PUR-T00f TC2 refuses a thirty-first attribute and accepts thirty', () => {
+    const limit = purchasingLimits.packageAttributesMax;
+    const attributesOf = (count: number) =>
+      Array.from({ length: count }, (_value, index) => ({
+        code: `attr_${index}`,
+        value: 'x',
+        source: 'supplier',
+      }));
+    expect(
+      declaredUnitSchema.safeParse({ ...fullPackage, attributes: attributesOf(limit) }).success,
+    ).toBe(true);
+    const beyond = declaredUnitSchema.safeParse({ ...fullPackage, attributes: attributesOf(limit + 1) });
+    expect(issuePaths(beyond)).toContain('attributes');
+  });
+
+  it('PUR-T00f TC2 refuses the same attribute twice on one package', () => {
+    const attribute = { code: 'attr_a', value: 'x', source: 'supplier' };
+    const result = declaredUnitSchema.safeParse({ ...fullPackage, attributes: [attribute, attribute] });
+    expect(issuePaths(result)).toEqual(['attributes']);
+  });
+
+  it('PUR-T00f TC3 refuses a package number used twice on one line, naming the repeat', () => {
+    const result = saveExpectedReceiptSchema.safeParse(withUnits([declaredUnit, declaredUnit]));
+    expect(issuePaths(result)).toEqual(['lines.0.units.1.label']);
+    expect(result.error?.issues[0]?.message).toBe('A package number appears twice.');
+  });
+
+  it('PUR-T00f TC3 refuses a package number used on two lines, naming the repeat', () => {
+    const [line] = newExpectedReceipt.lines;
+    const result = saveExpectedReceiptSchema.safeParse({
+      ...newExpectedReceipt,
+      lines: [line, { ...line, purchaseOrderLineId: otherId }],
+    });
+    expect(issuePaths(result)).toEqual(['lines.1.units.0.label']);
+  });
+
+  it('PUR-T00f TC3 accepts distinct package numbers', () => {
+    const distinct = withUnits([declaredUnit, { ...declaredUnit, label: 'P-02' }]);
+    expect(saveExpectedReceiptSchema.safeParse(distinct).success).toBe(true);
+  });
+
+  const decimalAttribute = {
+    code: 'attr_a',
+    label: 'Attribute A',
+    valueType: 'decimal',
+    unit: 'MTR',
+    unitDecimals: 2,
+    required: true,
+    allowedValues: null,
+  };
+  const enumeratedAttribute = {
+    ...decimalAttribute,
+    valueType: 'enumerated',
+    unit: null,
+    unitDecimals: null,
+  };
+  const textAttribute = { ...enumeratedAttribute, valueType: 'text' };
+  const allowedValues = [{ value: 'v1', label: 'One' }];
+  const packageType = { typeKey: 'type_box', label: 'Box', attributes: [decimalAttribute] };
+
+  it('PUR-T00f TC4 reads package types with each attribute value type, unit and requirement', () => {
+    const attributes = [decimalAttribute, { ...enumeratedAttribute, allowedValues }];
+    expect(packageTypesSchema.safeParse({ rows: [{ ...packageType, attributes }] }).success).toBe(true);
+    expect(purchasingReadPaths.packageTypes).toBe('/v1/purchasing/package-types');
+  });
+
+  it('PUR-T00f TC4 refuses an unknown attribute value type', () => {
+    const unknown = { ...packageType, attributes: [{ ...decimalAttribute, valueType: 'colour' }] };
+    expect(packageTypeSchema.safeParse(unknown).success).toBe(false);
+  });
+
+  it('PUR-T00f TC4 refuses an enumerated attribute without allowed values', () => {
+    for (const empty of [null, []]) {
+      const attributes = [{ ...enumeratedAttribute, allowedValues: empty }];
+      const result = packageTypeSchema.safeParse({ ...packageType, attributes });
+      expect(issuePaths(result)).toContain('attributes.0.allowedValues');
+    }
+  });
+
+  it('PUR-T00f TC4 refuses a decimal attribute without a unit or decimals', () => {
+    for (const change of [{ unit: null }, { unitDecimals: null }]) {
+      const attributes = [{ ...decimalAttribute, ...change }];
+      const result = packageTypeSchema.safeParse({ ...packageType, attributes });
+      expect(issuePaths(result)).toContain('attributes.0.unit');
+    }
+  });
+
+  it('PUR-T00f TC4 refuses a text attribute with a unit', () => {
+    const attributes = [{ ...textAttribute, unit: 'MTR' }];
+    const result = packageTypeSchema.safeParse({ ...packageType, attributes });
+    expect(issuePaths(result)).toContain('attributes.0.unit');
+  });
+
+  it('PUR-T00f TC4 refuses a text attribute with allowed values', () => {
+    const attributes = [{ ...textAttribute, allowedValues }];
+    const result = packageTypeSchema.safeParse({ ...packageType, attributes });
+    expect(issuePaths(result)).toContain('attributes.0.allowedValues');
+    expect(packageTypeSchema.safeParse({ ...packageType, attributes: [textAttribute] }).success).toBe(true);
+  });
+
+  it('PUR-T00f TC5 gives each new package refusal a sentence', () => {
+    const added = [
+      purchasingCommandErrors.packagesDoNotAddUp,
+      purchasingCommandErrors.packageTypeUnknown,
+      purchasingCommandErrors.packageAttributeInvalid,
+      purchasingCommandErrors.packageAttributeMissing,
+      purchasingCommandErrors.grossBelowNet,
+    ];
+    for (const error of added) {
+      expect(error.message).toMatch(/^[A-Z].*\.$/);
+    }
   });
 });
 

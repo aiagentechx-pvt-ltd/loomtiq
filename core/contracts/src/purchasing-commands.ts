@@ -12,7 +12,7 @@ import {
 import { quantitySchema, stockAttributeSchema } from './inventory-read';
 import { currencyCode, unitPriceSchema } from './money';
 import {
-  declaredUnitShape,
+  declaredUnitSchema,
   discrepancyShape,
   documentSourceSchema,
   goodsReceiptStatuses,
@@ -79,6 +79,26 @@ export const purchasingCommandErrors = {
   supplierDocumentInUse: {
     code: 'supplier_document_in_use',
     message: 'Another live expected receipt from this supplier already has this supplier document number.',
+  },
+  packagesDoNotAddUp: {
+    code: 'packages_do_not_add_up',
+    message: 'When packages are declared, the line quantity is the sum of their quantities.',
+  },
+  packageTypeUnknown: {
+    code: 'package_type_unknown',
+    message: 'This package type is not set up for the edition.',
+  },
+  packageAttributeInvalid: {
+    code: 'package_attribute_invalid',
+    message: 'This attribute is not set up for the package type, or its value does not fit its type.',
+  },
+  packageAttributeMissing: {
+    code: 'package_attribute_missing',
+    message: 'A required attribute of this package type is missing.',
+  },
+  grossBelowNet: {
+    code: 'gross_below_net',
+    message: 'The gross weight is less than the net weight.',
   },
 } as const;
 
@@ -213,12 +233,33 @@ export const purchaseOrderResultSchema = z.object({
   status: z.enum(purchaseOrderStatuses),
 });
 
+interface NumberedPackages {
+  lines: readonly { units: readonly { label: string }[] }[];
+}
+
+/** Each repeat after the first names its own package. Numbers are compared as written: the supplier's number is kept as given. */
+function checkPackageNumbers(command: NumberedPackages, context: z.RefinementCtx) {
+  const seen = new Set<string>();
+  command.lines.forEach((line, lineIndex) => {
+    line.units.forEach((unit, unitIndex) => {
+      if (seen.has(unit.label)) {
+        context.addIssue({
+          code: 'custom',
+          message: purchasingMessages.packageNumberRepeated,
+          path: ['lines', lineIndex, 'units', unitIndex, 'label'],
+        });
+      }
+      seen.add(unit.label);
+    });
+  });
+}
+
 const expectedReceiptLine = z.object({
   /** A line that points to no purchase order line is refused. */
   purchaseOrderLineId: id,
   quantity: positiveQuantity,
   supplierLotCode: reference.nullable(),
-  units: z.array(z.object(declaredUnitShape)).max(purchasingLimits.declaredUnitsPerLineMax),
+  units: z.array(declaredUnitSchema).max(purchasingLimits.declaredUnitsPerLineMax),
 });
 
 export const saveExpectedReceiptSchema = z
@@ -247,7 +288,8 @@ export const saveExpectedReceiptSchema = z
     (command) =>
       new Set(command.lines.map((line) => line.purchaseOrderLineId)).size === command.lines.length,
     { message: purchasingMessages.duplicateLine, path: ['lines'] },
-  );
+  )
+  .superRefine(checkPackageNumbers);
 
 export const submitExpectedReceiptSchema = z.object({
   commandId,

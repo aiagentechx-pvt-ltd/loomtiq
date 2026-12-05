@@ -15,6 +15,7 @@ export const purchasingLimits = {
   photosPerDiscrepancyMax: 10,
   discrepanciesPerLineMax: 20,
   searchLengthMax: 100,
+  packageAttributesMax: 30,
 } as const;
 
 export const purchasingReadPaths = {
@@ -26,6 +27,7 @@ export const purchasingReadPaths = {
   goodsReceipt: '/v1/purchasing/goods-receipts/{goodsReceiptId}',
   openOrderSuppliers: '/v1/purchasing/open-order-lines/suppliers',
   openOrderLines: '/v1/purchasing/open-order-lines',
+  packageTypes: '/v1/purchasing/package-types',
 } as const;
 
 export const purchasingMessages = {
@@ -44,6 +46,11 @@ export const purchasingMessages = {
   oneDocument: 'A row names an expected receipt, a goods receipt, or both.',
   priceCurrency: 'A line price is in the currency of the order. Set the order currency.',
   priceUnit: 'A line price is per the unit the line is ordered in.',
+  packageNumberRepeated: 'A package number appears twice.',
+  weightUnitsDiffer: 'Give the net and gross weight in the same unit.',
+  allowedValuesForEnumerated: 'An enumerated attribute lists its allowed values; no other type does.',
+  unitForDecimalOnly: 'A decimal attribute has a unit and its decimals; no other type has either.',
+  attributeRepeated: 'An attribute appears twice on one package.',
 } as const;
 
 export const purchaseOrderStatuses = ['draft', 'confirmed', 'cancelled', 'closed'] as const;
@@ -80,11 +87,45 @@ const supplierAttribute = stockAttributeSchema.refine(
 );
 
 export const declaredUnitShape = {
-  typeKey: code,
+  /** The supplier's package number; unique within the expected receipt. */
   label: reference,
+  /** From the edition pack's package types. */
+  typeKey: code,
+  lotCode: reference.nullable(),
+  /** In the order line's unit. */
   quantity: positiveQuantity,
-  attributes: z.array(supplierAttribute),
+  netWeight: positiveQuantity.nullable(),
+  grossWeight: positiveQuantity.nullable(),
+  attributes: z.array(supplierAttribute).max(purchasingLimits.packageAttributesMax),
 };
+
+const sameWeightUnit = (unit: {
+  netWeight: { unit: string } | null;
+  grossWeight: { unit: string } | null;
+}) =>
+  unit.netWeight === null ||
+  unit.grossWeight === null ||
+  unit.netWeight.unit === unit.grossWeight.unit;
+
+const hasUniqueAttributeCodes = (unit: { attributes: readonly { code: string }[] }) =>
+  new Set(unit.attributes.map((attribute) => attribute.code)).size === unit.attributes.length;
+
+/** The command side: lot and weights default to null. */
+export const declaredUnitSchema = z
+  .object({
+    ...declaredUnitShape,
+    lotCode: declaredUnitShape.lotCode.default(null),
+    netWeight: declaredUnitShape.netWeight.default(null),
+    grossWeight: declaredUnitShape.grossWeight.default(null),
+  })
+  .refine(sameWeightUnit, {
+    message: purchasingMessages.weightUnitsDiffer,
+    path: ['grossWeight', 'unit'],
+  })
+  .refine(hasUniqueAttributeCodes, {
+    message: purchasingMessages.attributeRepeated,
+    path: ['attributes'],
+  });
 
 const documentPage = { nextPageToken: z.string().nullable() };
 
@@ -243,6 +284,44 @@ export const inboundSummarySchema = z.object({
 
 /** Decimal places a quantity in a unit may carry, from the unit list. A screen never hard-codes one. */
 export const unitDecimalsSchema = z.number().int().min(0).max(inventoryReadLimits.decimalDigits);
+
+export const packageAttributeValueTypes = ['text', 'decimal', 'date', 'boolean', 'enumerated'] as const;
+
+const packageAttributeSchema = z
+  .object({
+    code,
+    label: z.string(),
+    valueType: z.enum(packageAttributeValueTypes),
+    /** A decimal attribute's unit, fixed by the pack; null otherwise. */
+    unit: z.string().nullable(),
+    unitDecimals: unitDecimalsSchema.nullable(),
+    required: z.boolean(),
+    /** Required and non-empty for an enumerated attribute; null for every other type. */
+    allowedValues: z.array(z.object({ value: z.string(), label: z.string() })).nullable(),
+  })
+  .refine(
+    (attribute) =>
+      attribute.valueType === 'enumerated'
+        ? attribute.allowedValues !== null && attribute.allowedValues.length > 0
+        : attribute.allowedValues === null,
+    { message: purchasingMessages.allowedValuesForEnumerated, path: ['allowedValues'] },
+  )
+  .refine(
+    (attribute) =>
+      attribute.valueType === 'decimal'
+        ? attribute.unit !== null && attribute.unitDecimals !== null
+        : attribute.unit === null && attribute.unitDecimals === null,
+    { message: purchasingMessages.unitForDecimalOnly, path: ['unit'] },
+  );
+
+export const packageTypeSchema = z.object({
+  typeKey: code,
+  /** As the pack names it. */
+  label: z.string(),
+  attributes: z.array(packageAttributeSchema),
+});
+
+export const packageTypesSchema = z.object({ rows: z.array(packageTypeSchema) });
 
 export const openOrderLinesQuerySchema = z.object({
   supplierId: id,
