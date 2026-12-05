@@ -1,8 +1,6 @@
-import { inboundStages, type InboundBoardRow } from '@loomtiq/contracts';
+import { inboundStages, type InboundStage } from '@loomtiq/contracts';
 import { PlainDateField, Select, type SelectOption } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-
-type InboundStage = InboundBoardRow['stage'];
 
 export interface InboundFilterValues {
   /** An empty string means every supplier or stage, and no limit for a date. */

@@ -35,6 +35,7 @@ function packageCountsOf(index: number): InboundBoardRow['packageCounts'] {
 }
 
 function inboundRow(index: number): InboundBoardRow {
+  const packageCounts = packageCountsOf(index);
   const supplierIndex = index % suppliers.length;
   const supplier = suppliers[supplierIndex] ?? suppliers[0];
   const stage = inboundStages[index % inboundStages.length] ?? inboundStages[0];
@@ -50,11 +51,11 @@ function inboundRow(index: number): InboundBoardRow {
     supplierDocumentRef: index % 4 === 3 ? null : numberText('DOC', index),
     vehicleRef: index % 5 === 4 ? null : numberText('VEH', index),
     lineCount: 1 + (index % 4),
-    declaredUnitCount: index % 3 === 0 ? 0 : 2 + (index % 6),
+    declaredUnitCount: packageCounts.reduce((total, entry) => total + entry.count, 0),
     purchaseOrderNumbers: hasExpectedReceipt
       ? [numberText('PO', index), numberText('PO', index + 100)].slice(0, 1 + (index % 2))
       : [],
-    packageCounts: packageCountsOf(index),
+    packageCounts,
     receivingStartedAt:
       stage === 'expected'
         ? null

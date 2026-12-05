@@ -1,10 +1,13 @@
 import { eq } from 'drizzle-orm';
+import type { MockInstance } from 'vitest';
 import { inboundBoardPageSchema, inboundSummarySchema } from '@loomtiq/contracts';
+import { AuthErrorCode } from '@loomtiq/auth';
+import type { AppDatabase } from '@loomtiq/db';
 import { executeCommand } from '@loomtiq/write';
 import { saveGoodsReceiptDraftCommand } from '../../index';
 import { readInboundBoard } from '../../application/read-board';
 import { readInboundSummary } from '../../application/read-board-summary';
-import * as readQueries from '../../infra/read-queries';
+import type { PurchasingReadCaller } from '../../application/read-support';
 import { goodsReceipt } from '../../infra/schema';
 import {
   callerWith,
@@ -17,14 +20,6 @@ import {
   readerFor,
 } from './command-fixture';
 import { draftBody, placeOrder, submitExpected, type Parties } from './receiving-fixture';
-
-vi.mock('../../infra/read-queries', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../../infra/read-queries')>();
-  return {
-    ...original,
-    findPurchaseOrderNumbers: vi.fn(original.findPurchaseOrderNumbers),
-  };
-});
 
 const BUSINESS_DATE = '2026-12-10';
 const directory = new Directory();
@@ -61,11 +56,37 @@ const noBusinessDate = {
   fields: [expect.objectContaining({ message: expect.stringMatching(/business date/i) })],
 };
 
+/** AUTH-006: the read needs an active branch for the business date. */
+const outsideScope = { code: AuthErrorCode.outsideScope };
+
+function withoutBranch(caller: PurchasingReadCaller): PurchasingReadCaller {
+  return { ...caller, activeBranchId: null };
+}
+
+/** How many selects the board read runs in its transaction. */
+async function selectsOfBoardRead(query: object): Promise<number> {
+  const selects: MockInstance[] = [];
+  const counting = new Proxy(database.app, {
+    get(target, property) {
+      if (property !== 'transaction') {
+        return Reflect.get(target, property);
+      }
+      return (...[run, config]: Parameters<AppDatabase['transaction']>) =>
+        target.transaction((tx) => {
+          selects.push(vi.spyOn(tx, 'select'));
+          return run(tx);
+        }, config);
+    },
+  });
+  const caller = { ...readerFor(home().user, directory, onBusinessDate), db: counting };
+  await readInboundBoard(caller, query);
+  return selects.reduce((total, spy) => total + spy.mock.calls.length, 0);
+}
+
 describe('purchasing inbound board', () => {
   beforeEach(async () => {
     await database.reset();
     await createSeries(home());
-    vi.mocked(readQueries.findPurchaseOrderNumbers).mockClear();
   });
 
   it('#11 TC1 filters by several stages, still by one stage, and refuses both together', async () => {
@@ -116,16 +137,31 @@ describe('purchasing inbound board', () => {
     expect(await idsOf({ arrivalWindow: 'overdue' })).toEqual([yesterday]);
   });
 
-  it('#11 TC4 refuses a window when the host gives no business date, and works without a window', async () => {
+  it('#11 TC4 refuses a board read when the host gives no business date, with or without a window', async () => {
     await expect(boardAs({ arrivalWindow: 'today' })).rejects.toMatchObject(noBusinessDate);
-    await expect(boardAs({})).resolves.toMatchObject({ rows: [] });
+    await expect(boardAs({})).rejects.toMatchObject(noBusinessDate);
   });
 
-  it('#11 TC5 lists each purchase order once in line order, and none when there are no lines', async () => {
+  it('#11 TC4 refuses the board and the summary as outside scope when no branch is active', async () => {
+    const caller = withoutBranch(readerFor(home().user, directory, onBusinessDate));
+
+    await expect(readInboundBoard(caller, {})).rejects.toMatchObject(outsideScope);
+    await expect(readInboundBoard(caller, { arrivalWindow: 'today' })).rejects.toMatchObject(
+      outsideScope,
+    );
+    await expect(readInboundSummary(caller)).rejects.toMatchObject(outsideScope);
+  });
+
+  it('#11 TC5 lists each purchase order once in line order', async () => {
     const first = await placeOrder(directory, parties);
     const second = await placeOrder(directory, parties);
+    const [firstOrderLine] = first;
+    const [, secondOrderLine] = second;
+    if (!firstOrderLine || !secondOrderLine) {
+      throw new Error('each order needs the lines the test reads');
+    }
     const both = await submitExpected(directory, parties, {
-      lineIds: [first[0] ?? '', second[1] ?? ''],
+      lineIds: [firstOrderLine, secondOrderLine],
       arrival: '2026-12-11',
     });
     const one = await submitExpected(directory, parties, { lineIds: first, arrival: '2026-12-12' });
@@ -167,18 +203,18 @@ describe('purchasing inbound board', () => {
     expect(lateByReceipt.get(started)).toBe(false);
   });
 
-  it('#11 TC8 reads the purchase order numbers of a page in one query, however large the page', async () => {
+  it('#11 TC8 reads a page with as many selects for three rows as for one', async () => {
     const lineIds = await placeOrder(directory, parties);
     for (const arrival of ['2026-12-11', '2026-12-12', '2026-12-13']) {
       await submitExpected(directory, parties, { lineIds, arrival });
     }
-    const numbersQuery = vi.mocked(readQueries.findPurchaseOrderNumbers);
 
-    await boardAs({ pageSize: 1 }, onBusinessDate);
-    expect(numbersQuery).toHaveBeenCalledTimes(1);
-    numbersQuery.mockClear();
-    await boardAs({ pageSize: 3 }, onBusinessDate);
-    expect(numbersQuery).toHaveBeenCalledTimes(1);
+    const onePageOfOne = await selectsOfBoardRead({ pageSize: 1 });
+    const onePageOfThree = await selectsOfBoardRead({ pageSize: 3 });
+
+    expect(onePageOfOne).toBeGreaterThan(0);
+    expect(onePageOfThree).toBe(onePageOfOne);
+    expect((await boardAs({ pageSize: 3 }, onBusinessDate)).rows).toHaveLength(3);
   });
 
   it('#11 TC9 counts expected today, overdue and unloading for the business date', async () => {

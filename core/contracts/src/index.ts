@@ -715,6 +715,7 @@ export {
   type InboundBoardPage,
   type InboundBoardQuery,
   type InboundBoardRow,
+  type InboundStage,
   type InboundSummary,
   type PurchaseOrderDetail,
   type PurchaseOrderLine,

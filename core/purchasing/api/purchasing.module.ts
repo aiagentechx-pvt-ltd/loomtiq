@@ -23,7 +23,7 @@ export interface PurchasingModuleOptions {
   /** The host wires each port to the module that owns the data. */
   ports: PurchasingPorts;
   /** The business date of a branch; the host decides where it comes from. */
-  businessDateOf?: (branchId: string) => Promise<string>;
+  businessDateOf?: PurchasingDeps['businessDateOf'];
   db?: AppDatabase;
   pool?: Pool;
 }

@@ -320,13 +320,13 @@ describe('purchasing reads', () => {
     declaredUnitCount: 0,
     stage: 'expected',
   };
-  const newRowFields = {
+  const listingFields = {
     purchaseOrderNumbers: ['PO-1'],
     packageCounts: [{ typeKey: 'unit_a', count: 3 }],
     receivingStartedAt: '2026-12-10T08:12:00.000Z',
     isLate: false,
   };
-  const fullRow = { ...boardRow, ...newRowFields };
+  const fullRow = { ...boardRow, ...listingFields };
 
   it('PUR-T00 TC5 needs an inbound row to name at least one document', () => {
     const neither = { ...fullRow, expectedReceiptId: null };
@@ -363,6 +363,22 @@ describe('purchasing reads', () => {
     expect(inboundBoardQuerySchema.safeParse({ stages: ['at_gate'] }).success).toBe(false);
   });
 
+  it('PUR-T00c TC1 reads stages from a comma-separated query string as well as an array', () => {
+    expect(inboundBoardQuerySchema.parse({ stages: 'unloading' }).stages).toEqual(['unloading']);
+    expect(inboundBoardQuerySchema.parse({ stages: 'expected,unloading' }).stages).toEqual([
+      'expected',
+      'unloading',
+    ]);
+    expect(inboundBoardQuerySchema.parse({ stages: ' expected , unloading,' }).stages).toEqual([
+      'expected',
+      'unloading',
+    ]);
+    expect(inboundBoardQuerySchema.parse({ stages: ['unloading'] }).stages).toEqual(['unloading']);
+    expect(inboundBoardQuerySchema.safeParse({ stages: 'expected,expected' }).success).toBe(false);
+    expect(inboundBoardQuerySchema.safeParse({ stages: 'at_gate' }).success).toBe(false);
+    expect(inboundBoardQuerySchema.safeParse({ stages: '' }).success).toBe(false);
+  });
+
   it('PUR-T00c TC2 refuses stage and stages together, naming stages', () => {
     const result = inboundBoardQuerySchema.safeParse({ stage: 'expected', stages: ['unloading'] });
     expect(issuePaths(result)).toContain('stages');
@@ -390,12 +406,12 @@ describe('purchasing reads', () => {
     expect(trimmed.search).toBe('ER-1');
     expect(inboundBoardQuerySchema.safeParse({ search: '' }).success).toBe(false);
     expect(inboundBoardQuerySchema.safeParse({ search: '   ' }).success).toBe(false);
-    const longest = 'a'.repeat(purchasingLimits.searchLength);
+    const longest = 'a'.repeat(purchasingLimits.searchLengthMax);
     expect(inboundBoardQuerySchema.safeParse({ search: longest }).success).toBe(true);
     expect(inboundBoardQuerySchema.safeParse({ search: `${longest}a` }).success).toBe(false);
   });
 
-  it('PUR-T00c TC5 parses a row with the new fields and refuses the old shape', () => {
+  it('PUR-T00c TC5 parses a row with its order numbers, package counts, receiving start and lateness, and refuses a row without them', () => {
     expect(inboundBoardRowSchema.safeParse(fullRow).success).toBe(true);
     expect(inboundBoardRowSchema.safeParse(boardRow).success).toBe(false);
   });
@@ -433,11 +449,11 @@ describe('purchasing reads', () => {
 
   it('PUR-T00c TC8 parses a summary and refuses a bad count or date', () => {
     expect(inboundSummarySchema.safeParse(summary).success).toBe(true);
-    for (const field of ['expectedToday', 'overdue', 'unloading']) {
+    for (const field of ['expectedToday', 'overdue', 'unloading'] as const) {
       for (const bad of [-1, 1.5, '3']) {
         expect(inboundSummarySchema.safeParse({ ...summary, [field]: bad }).success).toBe(false);
       }
-      const { [field]: _left, ...missing } = summary as Record<string, unknown>;
+      const { [field]: _left, ...missing } = summary;
       expect(inboundSummarySchema.safeParse(missing).success).toBe(false);
     }
     expect(

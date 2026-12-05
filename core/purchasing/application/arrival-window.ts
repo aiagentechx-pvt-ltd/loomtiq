@@ -1,5 +1,5 @@
+import { AuthError, AuthErrorCode } from '@loomtiq/auth';
 import type { InboundBoardQuery } from '@loomtiq/contracts';
-import { addDays } from '../domain/plain-date';
 import { invalid } from './errors';
 import type { PurchasingReadCaller } from './read-support';
 
@@ -8,24 +8,27 @@ type ArrivalWindow = NonNullable<InboundBoardQuery['arrivalWindow']>;
 /** "Next 7 days" is today and the six days after it. */
 const NEXT_DAYS_AFTER_TODAY = 6;
 
-/** The business date of the caller's active branch, as the host supplies it. */
-export async function businessDateFor(
-  caller: PurchasingReadCaller,
-  field: string,
-): Promise<string> {
-  if (!caller.businessDateOf) {
-    throw invalid(field, 'The host gave no business date, so this cannot be worked out.');
-  }
-  if (!caller.activeBranchId) {
-    throw invalid(field, 'Choose a branch: the business date is the date at the branch.');
-  }
-  return caller.businessDateOf(caller.activeBranchId);
+const ISO_DATE_LENGTH = 10;
+
+/** Calendar arithmetic only: Date.UTC reads neither the clock nor a time zone. */
+export function addDays(date: string, days: number): string {
+  const [year = 0, month = 0, day = 0] = date.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, ISO_DATE_LENGTH);
 }
 
-/** The business date when the host supplies one and a branch is active; otherwise null. */
-export function businessDateIfKnown(caller: PurchasingReadCaller): Promise<string | null> {
-  if (!caller.businessDateOf || !caller.activeBranchId) {
-    return Promise.resolve(null);
+/**
+ * The business date of the caller's active branch, as the host supplies it.
+ * Refused as a field error when the host gave none, and as outside scope when no branch is active.
+ */
+export async function businessDateFor(caller: PurchasingReadCaller): Promise<string> {
+  if (!caller.businessDateOf) {
+    throw invalid('businessDate', 'The host gave no business date, so this cannot be worked out.');
+  }
+  if (!caller.activeBranchId) {
+    throw new AuthError(
+      AuthErrorCode.outsideScope,
+      'Choose a branch before you read the inbound board.',
+    );
   }
   return caller.businessDateOf(caller.activeBranchId);
 }

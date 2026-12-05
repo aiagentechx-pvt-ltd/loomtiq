@@ -8,7 +8,7 @@ export const purchasingLimits = {
   declaredUnitsPerLineMax: 500,
   photosPerDiscrepancyMax: 10,
   discrepanciesPerLineMax: 20,
-  searchLength: 100,
+  searchLengthMax: 100,
 } as const;
 
 export const purchasingReadPaths = {
@@ -141,19 +141,33 @@ export const purchaseOrderDetailSchema = z.object({
   events: z.array(purchaseOrderEventSchema),
 });
 
+/** `expected,unloading` in a query string, or an array. */
+function stagesFromQuery(value: unknown): unknown {
+  if (typeof value !== 'string') {
+    return value;
+  }
+  return value
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+}
+
 export const inboundBoardQuerySchema = z
   .object({
     supplierId: id.optional(),
     stage: z.enum(inboundStages).optional(),
-    stages: z
-      .array(z.enum(inboundStages))
-      .min(1)
-      .max(inboundStages.length)
-      .refine((stages) => new Set(stages).size === stages.length, {
-        message: purchasingMessages.stagesRepeated,
-      })
-      .optional(),
-    search: z.string().trim().min(1).max(purchasingLimits.searchLength).optional(),
+    stages: z.preprocess(
+      stagesFromQuery,
+      z
+        .array(z.enum(inboundStages))
+        .min(1)
+        .max(inboundStages.length)
+        .refine((stages) => new Set(stages).size === stages.length, {
+          message: purchasingMessages.stagesRepeated,
+        })
+        .optional(),
+    ),
+    search: z.string().trim().min(1).max(purchasingLimits.searchLengthMax).optional(),
     arrivalFrom: date.optional(),
     arrivalTo: date.optional(),
     arrivalWindow: z.enum(inboundArrivalWindows).optional(),
@@ -211,7 +225,7 @@ export const inboundBoardPageSchema = z.object({
   ...documentPage,
 });
 
-/** The tile counts for the whole branch. */
+/** The tile counts over the same branches as the board (the caller's scope), dated by the active branch's business date. */
 export const inboundSummarySchema = z.object({
   businessDate: date,
   expectedToday: count,
@@ -335,6 +349,7 @@ export type PurchaseOrderRow = z.infer<typeof purchaseOrderRowSchema>;
 export type PurchaseOrderPage = z.infer<typeof purchaseOrderPageSchema>;
 export type PurchaseOrderLine = z.infer<typeof purchaseOrderLineSchema>;
 export type PurchaseOrderDetail = z.infer<typeof purchaseOrderDetailSchema>;
+export type InboundStage = (typeof inboundStages)[number];
 export type InboundBoardQuery = z.infer<typeof inboundBoardQuerySchema>;
 export type InboundBoardRow = z.infer<typeof inboundBoardRowSchema>;
 export type InboundBoardPage = z.infer<typeof inboundBoardPageSchema>;

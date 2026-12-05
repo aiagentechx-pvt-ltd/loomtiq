@@ -10,13 +10,12 @@ import {
   inArray,
   lt,
   lte,
-  max,
   ne,
   notExists,
   or,
 } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
-import type { inboundStages } from '@loomtiq/contracts';
+import type { InboundStage } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import {
   expectedReceipt,
@@ -25,8 +24,6 @@ import {
   purchaseOrder,
   purchaseOrderLine,
 } from './schema';
-
-type InboundStage = (typeof inboundStages)[number];
 
 export interface BoardFilter {
   supplierId?: string | undefined;
@@ -165,30 +162,6 @@ export async function findPurchaseOrderNumbers(
   return numbers;
 }
 
-/** The start of the newest goods receipt that is not discarded, by expected receipt, in one query. */
-export async function findReceivingStarts(
-  tx: AppDatabase,
-  receiptIds: readonly string[],
-): Promise<Map<string, Date>> {
-  const rows = await tx
-    .select({ receiptId: goodsReceipt.expectedReceiptId, startedAt: max(goodsReceipt.startedAt) })
-    .from(goodsReceipt)
-    .where(
-      and(
-        inArray(goodsReceipt.expectedReceiptId, [...receiptIds]),
-        ne(goodsReceipt.status, 'discarded'),
-      ),
-    )
-    .groupBy(goodsReceipt.expectedReceiptId);
-  const starts = new Map<string, Date>();
-  for (const { receiptId, startedAt } of rows) {
-    if (receiptId !== null && startedAt !== null) {
-      starts.set(receiptId, startedAt);
-    }
-  }
-  return starts;
-}
-
 /** Line counts by expected receipt, in one query. */
 export async function countExpectedLines(
   tx: AppDatabase,
@@ -210,6 +183,7 @@ export function findLiveReceiptsOf(tx: AppDatabase, expectedReceiptIds: readonly
       number: goodsReceipt.number,
       status: goodsReceipt.status,
       expectedReceiptId: goodsReceipt.expectedReceiptId,
+      startedAt: goodsReceipt.startedAt,
     })
     .from(goodsReceipt)
     .where(

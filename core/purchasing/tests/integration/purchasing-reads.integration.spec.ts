@@ -21,6 +21,9 @@ import {
 import { FakeInventory } from './fake-inventory';
 import { draftBody, placeOrder, submitExpected, type Parties } from './receiving-fixture';
 
+/** The board is read at a business date; this spec does not depend on which. */
+const onBusinessDate = () => Promise.resolve('2026-12-10');
+
 const directory = new Directory();
 const parties: Parties = {
   supplierId: directory.add('SUP-1'),
@@ -81,21 +84,21 @@ describe('purchasing reads', () => {
 
   it('PUR-T05 TC1 gives each expected receipt the stage of its goods receipt', async () => {
     const receipts = await threeStages();
-    const board = await readInboundBoard(readerFor(home().user, directory), {});
+    const board = await readInboundBoard(readerFor(home().user, directory, onBusinessDate), {});
     const stages = new Map(board.rows.map((row) => [row.expectedReceiptId, row.stage]));
     expect(stages.get(receipts.waiting)).toBe('expected');
     expect(stages.get(receipts.unloading)).toBe('unloading');
     expect(stages.get(receipts.done)).toBe('confirmed');
-    const byStage = await readInboundBoard(readerFor(home().user, directory), {
+    const byStage = await readInboundBoard(readerFor(home().user, directory, onBusinessDate), {
       stage: 'unloading',
     });
     expect(byStage.rows.map((row) => row.expectedReceiptId)).toEqual([receipts.unloading]);
-    const byDate = await readInboundBoard(readerFor(home().user, directory), {
+    const byDate = await readInboundBoard(readerFor(home().user, directory, onBusinessDate), {
       arrivalFrom: '2026-12-06',
       arrivalTo: '2026-12-06',
     });
     expect(byDate.rows.map((row) => row.expectedReceiptId)).toEqual([receipts.unloading]);
-    const bySupplier = await readInboundBoard(readerFor(home().user, directory), {
+    const bySupplier = await readInboundBoard(readerFor(home().user, directory, onBusinessDate), {
       supplierId: directory.add('SUP-NONE'),
     });
     expect(bySupplier.rows).toEqual([]);
@@ -106,7 +109,7 @@ describe('purchasing reads', () => {
     const seen: string[] = [];
     let token: string | undefined;
     do {
-      const page = await readInboundBoard(readerFor(home().user, directory), {
+      const page = await readInboundBoard(readerFor(home().user, directory, onBusinessDate), {
         pageSize: 1,
         ...(token ? { pageToken: token } : {}),
       });
@@ -119,7 +122,7 @@ describe('purchasing reads', () => {
 
   it('PUR-T05 TC2 names suppliers from the port and hides another branch', async () => {
     await threeStages();
-    const board = await readInboundBoard(readerFor(home().user, directory), {});
+    const board = await readInboundBoard(readerFor(home().user, directory, onBusinessDate), {});
     expect(inboundBoardPageSchema.safeParse(board).success).toBe(true);
     expect(board.rows[0]?.supplier).toMatchObject({ id: parties.supplierId, code: 'SUP-1' });
     expect(board.rows[0]).toMatchObject({ lineCount: 2, declaredUnitCount: 0 });
@@ -127,7 +130,7 @@ describe('purchasing reads', () => {
     if (!elsewhere) {
       throw new Error('the fixture needs a second branch user');
     }
-    const hidden = await readInboundBoard(readerFor(elsewhere, directory), {});
+    const hidden = await readInboundBoard(readerFor(elsewhere, directory, onBusinessDate), {});
     expect(hidden.rows).toEqual([]);
   });
 

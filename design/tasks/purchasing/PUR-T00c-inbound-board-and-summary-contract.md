@@ -4,15 +4,15 @@ Drafted by the planner's assistant (4 Dec 2026). **Status: ready. The owner (CTO
 
 Plain words: the inbound board built in PUR-T01 shows what is coming in. The mockup (`design/screens/GRN-Inbound.dc.html`) also shows tiles with counts ("Expected today 14, 2 overdue"), tabs ("Active", "Next 7 days", "History"), a search box, the purchase order number, the package count with its word ("120 rolls"), the time receiving started, and a "late" flag. The current contract cannot carry any of that. This task changes the contract only: the zod schemas and their tests, in the style of the file that is already there.
 
-| Field | Value |
-| --- | --- |
-| Module | `core/contracts` (`src/purchasing-read.ts`, `src/index.ts`, `tests/purchasing.spec.ts`). Allowed paths outside it, to keep the build green: see "Keeping the rest green" |
-| Goal | One reviewed contract that the backend (PUR-T07) and the screen (PUR-T01d) are both built against |
-| Contract | This task is the contract. It changes `inboundBoardQuerySchema` and `inboundBoardRowSchema`, and adds `inboundSummarySchema`. It does not change `inboundStages` (still four values), `inboundBoardPageSchema`'s shape, or any command contract |
-| Generator | None |
-| Copy this | `inboundBoardQuerySchema` and `inboundBoardRowSchema` in the same file, and the tests `PUR-T00 TC5` in `core/contracts/tests/purchasing.spec.ts` (line 309 onward). Worklist counts in `core/contracts/src/quality-request.ts` (`worklistPageSchema.countsByState`) for how counts are shaped |
-| Depends on | PUR-T00 (merged). The owner approved this contract on 4 Dec 2026 |
-| Size | Small to medium: about 130 lines of schema and 150 lines of tests, plus the keep-green edits. **Stop rule: if the diff passes 350 lines, stop and tell the planner.** |
+| Field      | Value                                                                                                                                                                                                                                                                                         |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module     | `core/contracts` (`src/purchasing-read.ts`, `src/index.ts`, `tests/purchasing.spec.ts`). Allowed paths outside it, to keep the build green: see "Keeping the rest green"                                                                                                                      |
+| Goal       | One reviewed contract that the backend (PUR-T07) and the screen (PUR-T01d) are both built against                                                                                                                                                                                             |
+| Contract   | This task is the contract. It changes `inboundBoardQuerySchema` and `inboundBoardRowSchema`, and adds `inboundSummarySchema`. It does not change `inboundStages` (still four values), `inboundBoardPageSchema`'s shape, or any command contract                                               |
+| Generator  | None                                                                                                                                                                                                                                                                                          |
+| Copy this  | `inboundBoardQuerySchema` and `inboundBoardRowSchema` in the same file, and the tests `PUR-T00 TC5` in `core/contracts/tests/purchasing.spec.ts` (line 309 onward). Worklist counts in `core/contracts/src/quality-request.ts` (`worklistPageSchema.countsByState`) for how counts are shaped |
+| Depends on | PUR-T00 (merged). The owner approved this contract on 4 Dec 2026                                                                                                                                                                                                                              |
+| Size       | Small to medium: about 130 lines of schema and 150 lines of tests, plus the keep-green edits. **Stop rule: if the diff passes 350 lines, stop and tell the planner.**                                                                                                                         |
 
 Read `platform/ui/DESIGN.md` first, as every task asks, although this task writes no screen. Rule 3 (exact numbers) and rule 4 (dates) decide most of the choices below.
 
@@ -24,18 +24,20 @@ All names below are exported from `src/purchasing-read.ts` and re-exported from 
 
 Keep every field it has. Add three, all optional:
 
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `stages` | `z.array(z.enum(inboundStages)).min(1)`, no duplicates, at most as many as there are stages | Several stages at once. "Active" is every stage except `confirmed` |
-| `search` | `z.string().trim().min(1).max(purchasingLimits.searchLength)` | Matches the expected receipt number (ASN, packing list), a purchase order number, the supplier's code or name, or the supplier document (invoice) reference. Add `searchLength: 100` to `purchasingLimits` |
-| `arrivalWindow` | `z.enum(inboundArrivalWindows)` with `inboundArrivalWindows = ['overdue', 'today', 'next_7_days'] as const`, exported | A window **relative to the branch's business date**, resolved on the server |
+| Field           | Type                                                                                                                  | Meaning                                                                                                                                                                                                       |
+| --------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stages`        | `z.array(z.enum(inboundStages)).min(1)`, no duplicates, at most as many as there are stages                           | Several stages at once. "Active" is every stage except `confirmed`                                                                                                                                            |
+| `search`        | `z.string().trim().min(1).max(purchasingLimits.searchLengthMax)`                                                      | Matches the expected receipt number (ASN, packing list), a purchase order number, the supplier's code or name, or the supplier document (invoice) reference. Add `searchLengthMax: 100` to `purchasingLimits` |
+| `arrivalWindow` | `z.enum(inboundArrivalWindows)` with `inboundArrivalWindows = ['overdue', 'today', 'next_7_days'] as const`, exported | A window **relative to the branch's business date**, resolved on the server                                                                                                                                   |
 
 Rules, as `.refine(...)` with messages in `purchasingMessages`, next to the existing `datesReversed`:
+
 - `stage` and `stages` are not both given. `stage` stays as it is, for callers that already use it.
 - `arrivalWindow` is not given together with `arrivalFrom` or `arrivalTo`.
 - The existing reversed-dates rule stays.
 
 **Why a window and not two dates (rule 4).** "Next 7 days" needs today's business date at the branch. The web app has no source for it (`products/loomtiq/apps/web/src/shell/build-info.ts` says "the business date waits for the API"), and it must not come from the browser clock. So the client sends a word and the server turns it into dates using the branch's business date. The meanings, which PUR-T07 implements and tests:
+
 - `overdue`: expected arrival date is before the business date and the stage is `expected`.
 - `today`: expected arrival date equals the business date.
 - `next_7_days`: from the business date through six days after it, inclusive (7 calendar days including today). Decided by the planner (4 Dec): today through today+6.
@@ -44,12 +46,12 @@ Rules, as `.refine(...)` with messages in `purchasingMessages`, next to the exis
 
 Keep every field and the "names at least one document" refine. Add:
 
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `purchaseOrderNumbers` | `z.array(z.string())` | The numbers of the purchase orders the expected receipt's lines come from, each once, in line order. Empty for a goods receipt with no expected receipt |
-| `packageCounts` | `z.array(z.object({ typeKey: code, count }))` | The declared units counted by their type, such as 120 of type `roll`. One entry per type, so a mixed delivery shows each type. `typeKey` is the declared unit's `typeKey` (see `declaredUnitShape`); its word is the catalogue key `purchasing.packageType.<key>`; a key with no word shows the key, as the stage chip does (PUR-T01d; never from code, rule 8). The existing `declaredUnitCount` stays as the total |
-| `receivingStartedAt` | `z.iso.datetime().nullable()` | When receiving started: the start of the newest goods receipt that is not discarded, an instant in UTC. Null when none has started. It is not the vehicle's arrival: a true `arrivedAt` comes later with the gate module. Kept apart from `expectedArrivalDate`, which is a business date (rule 4). Never derive one from the other |
-| `isLate` | `z.boolean()` | Decided by the server from the branch business date: the expected arrival date is before it and no receiving has started (stage `expected`). The screen never computes it |
+| Field                  | Type                                          | Meaning                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `purchaseOrderNumbers` | `z.array(z.string())`                         | The numbers of the purchase orders the expected receipt's lines come from, each once, in line order. Empty for a goods receipt with no expected receipt                                                                                                                                                                                                                                                              |
+| `packageCounts`        | `z.array(z.object({ typeKey: code, count }))` | The declared units counted by their type, such as 120 of type `roll`. One entry per type, so a mixed delivery shows each type. `typeKey` is the declared unit's `typeKey` (see `declaredUnitShape`); its word is the catalogue key `purchasing.packageType.<key>`; a key with no word shows the key, as the stage chip does (PUR-T01d; never from code, rule 8). The existing `declaredUnitCount` stays as the total |
+| `receivingStartedAt`   | `z.iso.datetime().nullable()`                 | When receiving started: the start of the newest goods receipt that is not discarded, an instant in UTC. Null when none has started. It is not the vehicle's arrival: a true `arrivedAt` comes later with the gate module. Kept apart from `expectedArrivalDate`, which is a business date (rule 4). Never derive one from the other                                                                                  |
+| `isLate`               | `z.boolean()`                                 | Decided by the server from the branch business date: the expected arrival date is before it and no receiving has started (stage `expected`). The screen never computes it                                                                                                                                                                                                                                            |
 
 `count` and `code` are the helpers already in the file and in `inventory-commands`.
 
@@ -75,6 +77,7 @@ Not in the summary, because the current stages cannot serve them: "At gate" and 
 ## Keeping the rest green
 
 The row gains four required fields, so every producer and fixture of an `InboundBoardRow` must change in this pull request, or the typecheck and the existing tests fail. Find them with `git grep -n -E "InboundBoardRow|inboundBoardRowSchema|inboundBoardPageSchema|declaredUnitCount" -- core products ':!design'`. Known at drafting time:
+
 - `core/purchasing/ui/purchasing-sample.ts` (sample rows) and the receiving sample;
 - `core/purchasing/ui/memory-purchasing-read-api.ts`, `memory-purchasing-api.ts`;
 - `products/loomtiq/apps/web/src/modules/purchasing/inbound-board.spec.tsx` (lines 108 and 132 build rows) and `products/loomtiq/apps/web/src/modules/slice-pages.spec.tsx` (line 330);

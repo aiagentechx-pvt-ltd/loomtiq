@@ -1,19 +1,18 @@
 import {
   inboundBoardPageSchema,
   inboundBoardQuerySchema,
-  inboundStages,
   type InboundBoardPage,
   type InboundBoardQuery,
+  type InboundStage,
 } from '@loomtiq/contracts';
 import {
   countExpectedLines,
   findLiveReceiptsOf,
   findPurchaseOrderNumbers,
-  findReceivingStarts,
   pageBoardReceipts,
   type BoardFilter,
 } from '../infra/read-queries';
-import { boundsOf, businessDateFor, businessDateIfKnown } from './arrival-window';
+import { boundsOf, businessDateFor } from './arrival-window';
 import {
   decodeCursor,
   encodeCursor,
@@ -28,6 +27,7 @@ interface LiveReceipt {
   number: string | null;
   status: string;
   expectedReceiptId: string | null;
+  startedAt: Date;
 }
 
 /** A confirmed goods receipt wins; otherwise the newest draft. */
@@ -36,14 +36,12 @@ function newestReceipt(receipts: readonly LiveReceipt[]): LiveReceipt | undefine
   return confirmed ?? [...receipts].sort((a, b) => b.id.localeCompare(a.id))[0];
 }
 
-function stageOf(receipt: LiveReceipt | undefined): 'expected' | 'unloading' | 'confirmed' {
+function stageOf(receipt: LiveReceipt | undefined): InboundStage {
   if (!receipt) {
     return 'expected';
   }
   return receipt.status === 'confirmed' ? 'confirmed' : 'unloading';
 }
-
-type InboundStage = (typeof inboundStages)[number];
 
 /** The stages the query asks for: one, several, or undefined for all. */
 function requestedStages(query: InboundBoardQuery): readonly InboundStage[] | undefined {
@@ -51,7 +49,7 @@ function requestedStages(query: InboundBoardQuery): readonly InboundStage[] | un
 }
 
 /** The filter for the query, with an arrival window turned into dates at the branch's business date. */
-function filterOf(query: InboundBoardQuery, businessDate: string | null): BoardFilter {
+function filterOf(query: InboundBoardQuery, businessDate: string): BoardFilter {
   const requested = requestedStages(query);
   const filter: BoardFilter = {
     supplierId: query.supplierId,
@@ -60,20 +58,21 @@ function filterOf(query: InboundBoardQuery, businessDate: string | null): BoardF
     arrivalFrom: query.arrivalFrom,
     arrivalTo: query.arrivalTo,
   };
-  if (!query.arrivalWindow || businessDate === null) {
+  if (!query.arrivalWindow) {
     return filter;
   }
   const bounds = boundsOf(query.arrivalWindow, businessDate);
   if (query.arrivalWindow !== 'overdue') {
     return { ...filter, ...bounds };
   }
+  // Only a receipt still expected can be overdue, so overdue with other stages finds nothing.
   const overdueStages = (requested ?? ['expected']).filter((stage) => stage === 'expected');
   return { ...filter, ...bounds, stages: overdueStages };
 }
 
-/** Late: expected before the business date and receiving has not started. Unknown without a business date. */
-function isLate(expectedArrivalDate: string, stage: string, businessDate: string | null): boolean {
-  return businessDate !== null && stage === 'expected' && expectedArrivalDate < businessDate;
+/** Late: expected before the business date and receiving has not started. */
+function isLate(expectedArrivalDate: string, stage: InboundStage, businessDate: string): boolean {
+  return stage === 'expected' && expectedArrivalDate < businessDate;
 }
 
 /** One row per submitted expected receipt, with the stage its newest goods receipt puts it in. */
@@ -83,9 +82,7 @@ export async function readInboundBoard(
 ): Promise<InboundBoardPage> {
   const parsed = parseQuery(inboundBoardQuerySchema, query);
   const afterId = decodeCursor(parsed.pageToken);
-  const businessDate = parsed.arrivalWindow
-    ? await businessDateFor(caller, 'arrivalWindow')
-    : await businessDateIfKnown(caller);
+  const businessDate = await businessDateFor(caller);
   const filter = filterOf(parsed, businessDate);
   if (filter.stages?.length === 0) {
     return inboundBoardPageSchema.parse({ rows: [], nextPageToken: null });
@@ -96,7 +93,6 @@ export async function readInboundBoard(
     const ids = receipts.map((receipt) => receipt.id);
     const lineCounts = await countExpectedLines(tx, ids);
     const orderNumbers = await findPurchaseOrderNumbers(tx, ids);
-    const receivingStarts = await findReceivingStarts(tx, ids);
     const live = await findLiveReceiptsOf(tx, ids);
     const suppliers = await caller.ports.lookupSuppliers(
       tx,
@@ -120,7 +116,7 @@ export async function readInboundBoard(
           purchaseOrderNumbers: orderNumbers.get(receipt.id) ?? [],
           // Declared units are not stored yet, so none is declared for any row.
           packageCounts: [],
-          receivingStartedAt: receivingStarts.get(receipt.id)?.toISOString() ?? null,
+          receivingStartedAt: goods?.startedAt.toISOString() ?? null,
           isLate: isLate(receipt.expectedArrivalDate, stage, businessDate),
           stage,
         };

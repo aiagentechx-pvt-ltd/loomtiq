@@ -1,4 +1,4 @@
-import { addDays } from '../domain/plain-date';
+import { addDays } from '../application/arrival-window';
 
 describe('plain date arithmetic', () => {
   it('#11 TC3 moves a date by whole days across a month and a year', () => {
