@@ -12,6 +12,11 @@ import {
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { executeCommand, type WriteCaller } from '@loomtiq/write';
+import {
+  saveExpectedReceiptCommand,
+  submitExpectedReceiptCommand,
+} from '../application/expected-receipt';
+import { voidExpectedReceiptCommand } from '../application/expected-receipt-void';
 import { confirmGoodsReceiptCommand } from '../application/goods-receipt-confirm';
 import { discardGoodsReceiptDraftCommand } from '../application/goods-receipt-discard';
 import { saveGoodsReceiptDraftCommand } from '../application/goods-receipt-draft';
@@ -24,6 +29,9 @@ import { readGoodsReceipt } from '../application/read-goods-receipt';
 import { readPurchaseOrder } from '../application/read-purchase-order';
 import type { PurchasingReadCaller } from '../application/read-support';
 import {
+  expectedReceiptCancel,
+  expectedReceiptEdit,
+  expectedReceiptSave,
   expectedReceiptView,
   goodsReceiptCancel,
   goodsReceiptSave,
@@ -69,6 +77,55 @@ export class PurchasingController {
     return { ['data']: await readGoodsReceipt(reader(request, this.deps), id) };
   }
 
+  @Post('expected-receipts')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(expectedReceiptSave))
+  async saveExpectedReceipt(@Req() request: PurchasingRequest, @Body() body: unknown) {
+    const principal = signedIn(request);
+    const options = await commandOptions(principal, this.deps);
+    return executeCommand(
+      await writeCaller(principal, this.deps),
+      saveExpectedReceiptCommand(options),
+      body,
+    );
+  }
+
+  @Post('expected-receipts/:id/submit')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(expectedReceiptEdit))
+  async submitExpectedReceipt(
+    @Req() request: PurchasingRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    assertSameReceipt(id, body, 'expectedReceiptId');
+    const principal = signedIn(request);
+    const options = await commandOptions(principal, this.deps);
+    return executeCommand(
+      await writeCaller(principal, this.deps),
+      submitExpectedReceiptCommand(options),
+      body,
+    );
+  }
+
+  @Post('expected-receipts/:id/void')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(expectedReceiptCancel))
+  async voidExpectedReceipt(
+    @Req() request: PurchasingRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    assertSameReceipt(id, body, 'expectedReceiptId');
+    const principal = signedIn(request);
+    const options = await commandOptions(principal, this.deps);
+    return executeCommand(
+      await writeCaller(principal, this.deps),
+      voidExpectedReceiptCommand(options),
+      body,
+    );
+  }
+
   @Post('goods-receipts')
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(goodsReceiptSave))
@@ -86,7 +143,7 @@ export class PurchasingController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(goodsReceiptSave))
   async confirm(@Req() request: PurchasingRequest, @Param('id') id: string, @Body() body: unknown) {
-    assertSameReceipt(id, body);
+    assertSameReceipt(id, body, 'goodsReceiptId');
     const principal = signedIn(request);
     const options = await commandOptions(principal, this.deps);
     return executeCommand(
@@ -100,7 +157,7 @@ export class PurchasingController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(goodsReceiptCancel))
   async discard(@Req() request: PurchasingRequest, @Param('id') id: string, @Body() body: unknown) {
-    assertSameReceipt(id, body);
+    assertSameReceipt(id, body, 'goodsReceiptId');
     const principal = signedIn(request);
     const options = await commandOptions(principal, this.deps);
     return executeCommand(
@@ -148,12 +205,13 @@ async function commandOptions(
 }
 
 /** The id in the URL is the document; a body that names another one is refused. */
-function assertSameReceipt(urlId: string, body: unknown): void {
-  const bodyId =
-    typeof body === 'object' && body !== null && 'goodsReceiptId' in body
-      ? body.goodsReceiptId
-      : undefined;
+function assertSameReceipt(
+  urlId: string,
+  body: unknown,
+  idField: 'expectedReceiptId' | 'goodsReceiptId',
+): void {
+  const bodyId = typeof body === 'object' && body !== null ? Reflect.get(body, idField) : undefined;
   if (bodyId !== urlId) {
-    throw invalid('goodsReceiptId', 'The id in the address and in the body must be the same.');
+    throw invalid(idField, 'The id in the address and in the body must be the same.');
   }
 }

@@ -7,6 +7,7 @@ export {
   saveExpectedReceiptCommand,
   submitExpectedReceiptCommand,
 } from './application/expected-receipt';
+export { voidExpectedReceiptCommand } from './application/expected-receipt-void';
 export { confirmGoodsReceiptCommand } from './application/goods-receipt-confirm';
 export { discardGoodsReceiptDraftCommand } from './application/goods-receipt-discard';
 export { saveGoodsReceiptDraftCommand } from './application/goods-receipt-draft';
@@ -23,6 +24,7 @@ export {
   type ToleranceCheck,
 } from './domain';
 export {
+  expectedReceiptCancel,
   expectedReceiptEdit,
   expectedReceiptSave,
   goodsReceiptApprove,

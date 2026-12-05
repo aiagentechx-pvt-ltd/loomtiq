@@ -1,7 +1,10 @@
 import { and, eq } from 'drizzle-orm';
+import type { expectedReceiptStatuses } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import { expectedReceipt, expectedReceiptLine } from './schema';
+
+export type ExpectedReceiptStatus = (typeof expectedReceiptStatuses)[number];
 
 export interface ExpectedReceiptRecord {
   id: string;
@@ -62,6 +65,20 @@ export async function findExpectedReceipt(
   return rows[0] ?? null;
 }
 
+/** Reads the receipt and holds its row until the transaction ends, so a void and a goods receipt draft cannot overlap. */
+export async function findExpectedReceiptForUpdate(
+  tx: AppDatabase,
+  id: string,
+): Promise<ExpectedReceiptRecord | null> {
+  const rows = await tx
+    .select()
+    .from(expectedReceipt)
+    .where(eq(expectedReceipt.id, id))
+    .limit(1)
+    .for('update');
+  return rows[0] ?? null;
+}
+
 /** Sets the number and submits the receipt, only if the stored version is still the one read. */
 export async function submitExpectedReceiptRow(
   tx: AppDatabase,
@@ -72,6 +89,27 @@ export async function submitExpectedReceiptRow(
     .set({
       number: input.number,
       status: 'submitted',
+      ...stampUpdate({ ...input.stamp, version: input.current.version + 1 }),
+    })
+    .where(
+      and(
+        eq(expectedReceipt.id, input.current.id),
+        eq(expectedReceipt.version, input.current.version),
+      ),
+    )
+    .returning({ id: expectedReceipt.id });
+  return updated.length === 0 ? 'conflict' : 'ok';
+}
+
+/** Sets the status to voided, only if the stored version is still the one read. */
+export async function voidExpectedReceiptRow(
+  tx: AppDatabase,
+  input: { current: { id: string; version: number }; stamp: WriteStamp },
+): Promise<'conflict' | 'ok'> {
+  const updated = await tx
+    .update(expectedReceipt)
+    .set({
+      status: 'voided' satisfies ExpectedReceiptStatus,
       ...stampUpdate({ ...input.stamp, version: input.current.version + 1 }),
     })
     .where(

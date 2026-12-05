@@ -96,6 +96,10 @@ describe('HOST-2 demo seed contracts and grants', () => {
     expect(() => assertNeededGrants(new Set(NEEDED_SEED_KEYS))).not.toThrow();
   });
 
+  it('PUR-T08a TC10: the needed keys include the one that voids expected receipts', () => {
+    expect(NEEDED_SEED_KEYS).toContain('purchasing.expected-receipt.cancel');
+  });
+
   it('parses --tenant-id / --user-id / --yes and refuses a lone id', () => {
     const tenant = '019e0000-0000-7000-8000-000000000001';
     const user = '019e0000-0000-7000-8000-000000000002';

@@ -11,6 +11,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Purchase order (PO):** what we ordered from one supplier, with lines.
 - **Expected receipt** (also a packing list or advance shipping notice, ASN): what the supplier says it is sending against PO lines. It may list declared handling units. It is optional.
 - **Goods receipt note (GRN):** the record of what was counted at the dock.
+- **Void (expected receipt):** takes a draft or submitted expected receipt out of use, with a reason that is kept in the audit row. It leaves the inbound board. It is refused while a goods receipt that is not discarded names it.
 - **Handling unit:** one physical pack that moves as a whole, such as a pallet, a box or a drum.
 - **Tolerance:** the percent a counted quantity may differ from the open quantity before approval is needed (`domain/receipt-tolerance.ts`).
 - **Accepted quantity:** the counted quantity less goods that are damaged, wrong, returned or claimed. It is what gets posted.
@@ -36,13 +37,16 @@ A purchase order is saved (draft, no number), then confirmed (number, version 2)
 
 ## Routes
 
-| Route                                                                         | Key                                |
-| ----------------------------------------------------------------------------- | ---------------------------------- |
-| `GET inbound-board`, `GET inbound-board/summary`, `GET expected-receipts/:id` | `purchasing.expected-receipt.view` |
-| `GET purchase-orders/:id`                                                     | `purchasing.purchase-order.view`   |
-| `GET goods-receipts/:id`                                                      | `purchasing.goods-receipt.view`    |
-| `POST goods-receipts`, `POST goods-receipts/:id/confirm`                      | `purchasing.goods-receipt.save`    |
-| `POST goods-receipts/:id/discard`                                             | `purchasing.goods-receipt.cancel`  |
+| Route                                                                         | Key                                  |
+| ----------------------------------------------------------------------------- | ------------------------------------ |
+| `GET inbound-board`, `GET inbound-board/summary`, `GET expected-receipts/:id` | `purchasing.expected-receipt.view`   |
+| `GET purchase-orders/:id`                                                     | `purchasing.purchase-order.view`     |
+| `GET goods-receipts/:id`                                                      | `purchasing.goods-receipt.view`      |
+| `POST expected-receipts`                                                      | `purchasing.expected-receipt.save`   |
+| `POST expected-receipts/:id/submit`                                           | `purchasing.expected-receipt.edit`   |
+| `POST expected-receipts/:id/void`                                             | `purchasing.expected-receipt.cancel` |
+| `POST goods-receipts`, `POST goods-receipts/:id/confirm`                      | `purchasing.goods-receipt.save`      |
+| `POST goods-receipts/:id/discard`                                             | `purchasing.goods-receipt.cancel`    |
 
 The board lists submitted expected receipts. A stage is `expected` with no goods receipt, `unloading` with a draft and `confirmed` with a confirmed one.
 
@@ -56,5 +60,6 @@ The board lists submitted expected receipts. A stage is `expected` with no goods
 | A command fails with `series_not_found`                                                             | The number series for that document type was not created. The seed creates them with `saveSeries`                                                                   |
 | A save is refused with "Lots, handling units and variants are not supported yet."                   | The demo slice saves new orders and receipts only, with no variant or declared units                                                                                |
 | A confirm is refused with "Someone with the approve permission must do this." (`approval_required`) | A line is beyond tolerance. Someone with `purchasing.goods-receipt.approve`, other than the last saver, confirms it                                                 |
+| Void refused with `expected_receipt_in_use`                                                         | Receiving has started: discard the goods receipt draft first                                                                                                        |
 | A goods receipt stays a draft after an inventory error                                              | The confirm is one transaction: the number, the posting and every row were rolled back. Fix the cause and confirm again with the same body                          |
 | The board or the summary is refused for a business date, or Next 7 days is empty                    | The host gave no `businessDateOf` or its date is wrong. Check what `PurchasingModule.register` is given. With no active branch the read is refused as outside scope |

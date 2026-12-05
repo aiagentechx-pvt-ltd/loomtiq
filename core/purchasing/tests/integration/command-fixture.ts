@@ -1,4 +1,5 @@
-import { pgSchema, text, uuid } from 'drizzle-orm/pg-core';
+import { and, eq } from 'drizzle-orm';
+import { jsonb, pgSchema, text, uuid } from 'drizzle-orm/pg-core';
 import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { saveSeries } from '@loomtiq/numbering';
@@ -175,7 +176,23 @@ const receiptProbe = pgSchema('write').table('command_receipt', {
   commandId: uuid('command_id').notNull(),
   commandType: text('command_type').notNull(),
 });
-const auditProbe = pgSchema('audit').table('audit_entry', { id: uuid('id').notNull() });
+const auditProbe = pgSchema('audit').table('audit_entry', {
+  id: uuid('id').notNull(),
+  entityId: uuid('entity_id').notNull(),
+  fieldName: text('field_name').notNull(),
+  afterValue: jsonb('after_value'),
+});
+
+/** What the audit rows of one record say a field became, oldest first. */
+export function auditedValues(user: SeededUser, entityId: string, fieldName: string) {
+  return readAs(user, async (tx) => {
+    const rows = await tx
+      .select()
+      .from(auditProbe)
+      .where(and(eq(auditProbe.entityId, entityId), eq(auditProbe.fieldName, fieldName)));
+    return rows.map((row) => row.afterValue);
+  });
+}
 
 /** Receipts and audit rows now in the database: what a rolled-back command must not leave. */
 export function leftBehind(user: SeededUser): Promise<{ receipts: number; audits: number }> {

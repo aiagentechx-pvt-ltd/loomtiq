@@ -9,6 +9,7 @@ describe('purchasing permissions', () => {
       'purchasing.purchase-order.approve',
       'purchasing.expected-receipt.save',
       'purchasing.expected-receipt.edit',
+      'purchasing.expected-receipt.cancel',
       'purchasing.goods-receipt.save',
       'purchasing.goods-receipt.approve',
       'purchasing.goods-receipt.cancel',

@@ -11,7 +11,11 @@ import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import type { CommandDefinition, WriteStamp } from '@loomtiq/write';
 import { acceptedQuantity } from '../domain/accepted-quantity';
 import { goodsReceiptSave } from '../domain/permissions';
-import { findExpectedQuantities } from '../infra/expected-receipt-repository';
+import {
+  findExpectedQuantities,
+  findExpectedReceiptForUpdate,
+  type ExpectedReceiptStatus,
+} from '../infra/expected-receipt-repository';
 import {
   insertGoodsReceipt,
   replaceGoodsReceiptDraft,
@@ -26,6 +30,7 @@ import type { PurchasingCommandOptions } from './options';
 
 type DraftInput = SaveGoodsReceiptDraftInput;
 
+const VOIDED: ExpectedReceiptStatus = 'voided';
 const locationMissing = 'The location was not found.';
 
 /** Refuses what the demo slice does not keep: received units and photos. */
@@ -39,6 +44,17 @@ function assertSupportedLine(line: DraftInput['lines'][number], index: number): 
       throw invalid(`lines.${index}.discrepancies.${position}.photoFileIds`, unsupported);
     }
   });
+}
+
+/** A voided expected receipt cannot be received against. The row is held until the draft is stored. */
+async function assertNotVoided(tx: AppDatabase, expectedReceiptId: string | null): Promise<void> {
+  if (expectedReceiptId === null) {
+    return;
+  }
+  const expected = await findExpectedReceiptForUpdate(tx, expectedReceiptId);
+  if (expected?.status === VOIDED) {
+    throw invalid('expectedReceiptId', purchasingCommandErrors.expectedReceiptVoided.message);
+  }
 }
 
 /** Checks the supplier, locations and order lines; returns the lines ready to store. */
@@ -138,6 +154,7 @@ export function saveGoodsReceiptDraftCommand(
     resultSchema: goodsReceiptResultSchema,
     handle: async ({ tx, input, scope, stamp, actor }) => {
       assertBranchInScope(scope, options.branchId);
+      await assertNotVoided(tx, input.expectedReceiptId);
       const lines = await checkedLines(options, tx, input);
       const header = {
         supplierId: input.supplierId,

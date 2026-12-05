@@ -12,6 +12,7 @@ export const NEEDED_SEED_KEYS = [
   'purchasing.purchase-order.approve',
   'purchasing.expected-receipt.save',
   'purchasing.expected-receipt.edit',
+  'purchasing.expected-receipt.cancel',
 ] as const;
 
 /** Throws naming every missing key when the grant set is short of the seed's needs. */

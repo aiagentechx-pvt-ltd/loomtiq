@@ -40,6 +40,16 @@ export const expectedReceiptEdit = {
   moduleLabel: 'Purchasing',
 } as const satisfies PermissionDefinition;
 
+export const expectedReceiptCancel = {
+  module: 'purchasing',
+  menu: 'expected-receipt',
+  action: 'cancel',
+  label: 'Void expected receipts',
+  group: 'transaction',
+  menuLabel: 'Expected receipts',
+  moduleLabel: 'Purchasing',
+} as const satisfies PermissionDefinition;
+
 export const goodsReceiptSave = {
   module: 'purchasing',
   menu: 'goods-receipt',
@@ -106,6 +116,7 @@ export const permissions = [
   purchaseOrderApprove,
   expectedReceiptSave,
   expectedReceiptEdit,
+  expectedReceiptCancel,
   goodsReceiptSave,
   goodsReceiptApprove,
   goodsReceiptCancel,

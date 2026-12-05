@@ -15,10 +15,13 @@ describe('purchasing routes check their own action', () => {
     ['purchaseOrder', 'purchasing.purchase-order.view'],
     ['expectedReceipt', 'purchasing.expected-receipt.view'],
     ['goodsReceipt', 'purchasing.goods-receipt.view'],
+    ['saveExpectedReceipt', 'purchasing.expected-receipt.save'],
+    ['submitExpectedReceipt', 'purchasing.expected-receipt.edit'],
+    ['voidExpectedReceipt', 'purchasing.expected-receipt.cancel'],
     ['saveDraft', 'purchasing.goods-receipt.save'],
     ['confirm', 'purchasing.goods-receipt.save'],
     ['discard', 'purchasing.goods-receipt.cancel'],
-  ])('PUR-T05 TC6 and #11 TC10 %s requires %s, a registered key', (method, key) => {
+  ])('PUR-T05 TC6, #11 TC10 and PUR-T08a TC9 %s requires %s, a registered key', (method, key) => {
     expect(requiredKey(method)).toBe(key);
     expect(permissions.map(permissionKey)).toContain(key);
   });
