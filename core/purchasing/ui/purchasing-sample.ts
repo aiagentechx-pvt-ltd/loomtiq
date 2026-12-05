@@ -8,6 +8,9 @@ function sampleId(kind: number, index: number): string {
   return `0199b2a0-7c31-7abc-8def-${String(kind).padStart(2, '0')}${String(index).padStart(10, '0')}`;
 }
 
+const LATE_ROW_INDEX = 4;
+const packageTypeKeys = ['unit_a', 'unit_b'] as const;
+
 const suppliers = [
   { code: 'SUP-001', name: 'First Supplier' },
   { code: 'SUP-002', name: 'Second Supplier' },
@@ -16,6 +19,19 @@ const suppliers = [
 
 function numberText(prefix: string, index: number): string {
   return `${prefix}-${String(index).padStart(4, '0')}`;
+}
+
+function packageCountsOf(index: number): InboundBoardRow['packageCounts'] {
+  if (index % 3 === 0) {
+    return [];
+  }
+  if (index % 3 === 1) {
+    return [{ typeKey: 'unit_a', count: 2 + (index % 6) }];
+  }
+  return packageTypeKeys.map((typeKey, position) => ({
+    typeKey,
+    count: 1 + position + (index % 4),
+  }));
 }
 
 function inboundRow(index: number): InboundBoardRow {
@@ -35,6 +51,15 @@ function inboundRow(index: number): InboundBoardRow {
     vehicleRef: index % 5 === 4 ? null : numberText('VEH', index),
     lineCount: 1 + (index % 4),
     declaredUnitCount: index % 3 === 0 ? 0 : 2 + (index % 6),
+    purchaseOrderNumbers: hasExpectedReceipt
+      ? [numberText('PO', index), numberText('PO', index + 100)].slice(0, 1 + (index % 2))
+      : [],
+    packageCounts: packageCountsOf(index),
+    receivingStartedAt:
+      stage === 'expected'
+        ? null
+        : `2026-12-${String(1 + (index % 28)).padStart(2, '0')}T08:12:00.000Z`,
+    isLate: index === LATE_ROW_INDEX && stage === 'expected',
     stage,
   };
 }

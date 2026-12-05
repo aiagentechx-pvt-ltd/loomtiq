@@ -1,4 +1,5 @@
 import { UNIT_PRICE_SCALE, unitPrice } from '@loomtiq/money';
+import * as contractsIndex from '../src/index';
 import { currencyCode, unitPriceSchema } from '../src/money';
 import {
   amendPurchaseOrderSchema,
@@ -12,11 +13,15 @@ import {
 import {
   expectedReceiptDetailSchema,
   inboundBoardQuerySchema,
+  inboundArrivalWindows,
   inboundBoardRowSchema,
   inboundStages,
+  inboundSummarySchema,
   purchaseOrderDetailSchema,
   purchaseOrderLineStatuses,
   purchaseOrderListQuerySchema,
+  purchasingLimits,
+  purchasingReadPaths,
 } from '../src/purchasing-read';
 import { inventoryCommandErrors, inventoryCommandLimits } from '../src/inventory-commands';
 
@@ -315,11 +320,18 @@ describe('purchasing reads', () => {
     declaredUnitCount: 0,
     stage: 'expected',
   };
+  const newRowFields = {
+    purchaseOrderNumbers: ['PO-1'],
+    packageCounts: [{ typeKey: 'unit_a', count: 3 }],
+    receivingStartedAt: '2026-12-10T08:12:00.000Z',
+    isLate: false,
+  };
+  const fullRow = { ...boardRow, ...newRowFields };
 
   it('PUR-T00 TC5 needs an inbound row to name at least one document', () => {
-    const neither = { ...boardRow, expectedReceiptId: null };
+    const neither = { ...fullRow, expectedReceiptId: null };
     expect(issuePaths(inboundBoardRowSchema.safeParse(neither))).toContain('expectedReceiptId');
-    expect(inboundBoardRowSchema.safeParse(boardRow).success).toBe(true);
+    expect(inboundBoardRowSchema.safeParse(fullRow).success).toBe(true);
     expect(inboundBoardRowSchema.safeParse({ ...neither, goodsReceiptId: otherId }).success).toBe(
       true,
     );
@@ -339,6 +351,105 @@ describe('purchasing reads', () => {
     }
     expect(inboundStages).toEqual(['expected', 'unloading', 'in_review', 'confirmed']);
     expect(inboundBoardQuerySchema.safeParse({ stage: 'at_gate' }).success).toBe(false);
+  });
+
+  it('PUR-T00c TC1 accepts one to four stages and refuses an empty, a repeated or an unknown one', () => {
+    expect(inboundBoardQuerySchema.safeParse({ stages: ['expected'] }).success).toBe(true);
+    expect(inboundBoardQuerySchema.safeParse({ stages: [...inboundStages] }).success).toBe(true);
+    expect(inboundBoardQuerySchema.safeParse({ stages: [] }).success).toBe(false);
+    expect(inboundBoardQuerySchema.safeParse({ stages: ['expected', 'expected'] }).success).toBe(
+      false,
+    );
+    expect(inboundBoardQuerySchema.safeParse({ stages: ['at_gate'] }).success).toBe(false);
+  });
+
+  it('PUR-T00c TC2 refuses stage and stages together, naming stages', () => {
+    const result = inboundBoardQuerySchema.safeParse({ stage: 'expected', stages: ['unloading'] });
+    expect(issuePaths(result)).toContain('stages');
+  });
+
+  it('PUR-T00c TC3 accepts each arrival window and refuses it beside dates', () => {
+    expect(inboundArrivalWindows).toEqual(['overdue', 'today', 'next_7_days']);
+    for (const arrivalWindow of inboundArrivalWindows) {
+      expect(inboundBoardQuerySchema.safeParse({ arrivalWindow }).success).toBe(true);
+    }
+    expect(inboundBoardQuerySchema.safeParse({ arrivalWindow: 'tomorrow' }).success).toBe(false);
+    for (const dates of [{ arrivalFrom: '2026-12-01' }, { arrivalTo: '2026-12-01' }]) {
+      const result = inboundBoardQuerySchema.safeParse({ arrivalWindow: 'today', ...dates });
+      expect(issuePaths(result)).toContain('arrivalWindow');
+    }
+    const reversed = inboundBoardQuerySchema.safeParse({
+      arrivalFrom: '2026-12-10',
+      arrivalTo: '2026-12-01',
+    });
+    expect(issuePaths(reversed)).toContain('arrivalFrom');
+  });
+
+  it('PUR-T00c TC4 trims the search and refuses an empty, blank or too long one', () => {
+    const trimmed = inboundBoardQuerySchema.parse({ search: '  ER-1  ' });
+    expect(trimmed.search).toBe('ER-1');
+    expect(inboundBoardQuerySchema.safeParse({ search: '' }).success).toBe(false);
+    expect(inboundBoardQuerySchema.safeParse({ search: '   ' }).success).toBe(false);
+    const longest = 'a'.repeat(purchasingLimits.searchLength);
+    expect(inboundBoardQuerySchema.safeParse({ search: longest }).success).toBe(true);
+    expect(inboundBoardQuerySchema.safeParse({ search: `${longest}a` }).success).toBe(false);
+  });
+
+  it('PUR-T00c TC5 parses a row with the new fields and refuses the old shape', () => {
+    expect(inboundBoardRowSchema.safeParse(fullRow).success).toBe(true);
+    expect(inboundBoardRowSchema.safeParse(boardRow).success).toBe(false);
+  });
+
+  it('PUR-T00c TC6 checks package counts, the receiving start and the arrival date', () => {
+    const withCounts = (packageCounts: unknown) => ({ ...fullRow, packageCounts });
+    expect(inboundBoardRowSchema.safeParse(withCounts([])).success).toBe(true);
+    expect(
+      inboundBoardRowSchema.safeParse(withCounts([{ typeKey: 'unit_a', count: -1 }])).success,
+    ).toBe(false);
+    expect(
+      inboundBoardRowSchema.safeParse(withCounts([{ typeKey: 'unit_a', count: 1.5 }])).success,
+    ).toBe(false);
+    expect(inboundBoardRowSchema.safeParse(withCounts([{ count: 1 }])).success).toBe(false);
+    expect(
+      inboundBoardRowSchema.safeParse({ ...fullRow, receivingStartedAt: '2026-12-10' }).success,
+    ).toBe(false);
+    expect(inboundBoardRowSchema.safeParse({ ...fullRow, receivingStartedAt: null }).success).toBe(
+      true,
+    );
+    expect(
+      inboundBoardRowSchema.safeParse({
+        ...fullRow,
+        expectedArrivalDate: '2026-12-10T08:12:00.000Z',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('PUR-T00c TC7 still needs a row to name a document', () => {
+    const neither = { ...fullRow, expectedReceiptId: null, goodsReceiptId: null };
+    expect(issuePaths(inboundBoardRowSchema.safeParse(neither))).toContain('expectedReceiptId');
+  });
+
+  const summary = { businessDate: '2026-12-10', expectedToday: 14, overdue: 2, unloading: 3 };
+
+  it('PUR-T00c TC8 parses a summary and refuses a bad count or date', () => {
+    expect(inboundSummarySchema.safeParse(summary).success).toBe(true);
+    for (const field of ['expectedToday', 'overdue', 'unloading']) {
+      for (const bad of [-1, 1.5, '3']) {
+        expect(inboundSummarySchema.safeParse({ ...summary, [field]: bad }).success).toBe(false);
+      }
+      const { [field]: _left, ...missing } = summary as Record<string, unknown>;
+      expect(inboundSummarySchema.safeParse(missing).success).toBe(false);
+    }
+    expect(
+      inboundSummarySchema.safeParse({ ...summary, businessDate: '2026-12-10T00:00:00.000Z' })
+        .success,
+    ).toBe(false);
+  });
+
+  it('PUR-T00c TC9 names the summary path and exports the new names from the index', () => {
+    expect(purchasingReadPaths.inboundSummary).toBe('/v1/purchasing/inbound-board/summary');
+    expect(contractsIndex.inboundSummarySchema).toBe(inboundSummarySchema);
+    expect(contractsIndex.inboundArrivalWindows).toBe(inboundArrivalWindows);
   });
 
   it('PUR-T00 TC4 parses an expected receipt detail', () => {

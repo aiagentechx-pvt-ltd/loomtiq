@@ -8,12 +8,14 @@ export const purchasingLimits = {
   declaredUnitsPerLineMax: 500,
   photosPerDiscrepancyMax: 10,
   discrepanciesPerLineMax: 20,
+  searchLength: 100,
 } as const;
 
 export const purchasingReadPaths = {
   purchaseOrders: '/v1/purchasing/purchase-orders',
   purchaseOrder: '/v1/purchasing/purchase-orders/{purchaseOrderId}',
   inboundBoard: '/v1/purchasing/inbound-board',
+  inboundSummary: '/v1/purchasing/inbound-board/summary',
   expectedReceipt: '/v1/purchasing/expected-receipts/{expectedReceiptId}',
   goodsReceipt: '/v1/purchasing/goods-receipts/{goodsReceiptId}',
 } as const;
@@ -28,6 +30,9 @@ export const purchasingMessages = {
   measuredValuesOnly: 'A received unit takes measured values only.',
   unpostedCannotBeAccepted: 'Damaged or wrong goods are not posted, so they cannot be accepted.',
   datesReversed: 'The "from" date must not be after the "to" date.',
+  stageAndStages: 'Give one stage or a list of stages, not both.',
+  stagesRepeated: 'A stage appears twice.',
+  windowAndDates: 'Give an arrival window or arrival dates, not both.',
   oneDocument: 'A row names an expected receipt, a goods receipt, or both.',
   priceCurrency: 'A line price is in the currency of the order. Set the order currency.',
   priceUnit: 'A line price is per the unit the line is ordered in.',
@@ -43,6 +48,8 @@ export const expectedReceiptStatuses = ['draft', 'submitted', 'voided', 'receive
 export const submitterKinds = ['buyer', 'supplier'] as const;
 /** The gate and put-away stages join when the gate module and put-away tracking feed them. */
 export const inboundStages = ['expected', 'unloading', 'in_review', 'confirmed'] as const;
+/** Windows are relative to the branch's business date, which the server resolves. */
+export const inboundArrivalWindows = ['overdue', 'today', 'next_7_days'] as const;
 
 const id = z.uuid();
 const date = z.iso.date();
@@ -138,8 +145,18 @@ export const inboundBoardQuerySchema = z
   .object({
     supplierId: id.optional(),
     stage: z.enum(inboundStages).optional(),
+    stages: z
+      .array(z.enum(inboundStages))
+      .min(1)
+      .max(inboundStages.length)
+      .refine((stages) => new Set(stages).size === stages.length, {
+        message: purchasingMessages.stagesRepeated,
+      })
+      .optional(),
+    search: z.string().trim().min(1).max(purchasingLimits.searchLength).optional(),
     arrivalFrom: date.optional(),
     arrivalTo: date.optional(),
+    arrivalWindow: z.enum(inboundArrivalWindows).optional(),
     pageSize,
     pageToken: pageToken.optional(),
   })
@@ -149,6 +166,16 @@ export const inboundBoardQuerySchema = z
       query.arrivalTo === undefined ||
       query.arrivalFrom <= query.arrivalTo,
     { message: purchasingMessages.datesReversed, path: ['arrivalFrom'] },
+  )
+  .refine((query) => query.stage === undefined || query.stages === undefined, {
+    message: purchasingMessages.stageAndStages,
+    path: ['stages'],
+  })
+  .refine(
+    (query) =>
+      query.arrivalWindow === undefined ||
+      (query.arrivalFrom === undefined && query.arrivalTo === undefined),
+    { message: purchasingMessages.windowAndDates, path: ['arrivalWindow'] },
   );
 
 /** Rows come from expected receipts. A goods receipt made with no expected receipt has a null expectedReceiptId. */
@@ -164,6 +191,14 @@ export const inboundBoardRowSchema = z
     vehicleRef: z.string().nullable(),
     lineCount: count,
     declaredUnitCount: count,
+    /** Each purchase order once, in line order. Empty for a goods receipt with no expected receipt. */
+    purchaseOrderNumbers: z.array(z.string()),
+    /** The declared units counted by type; one entry per type. */
+    packageCounts: z.array(z.object({ typeKey: code, count })),
+    /** An instant in UTC: the start of the newest goods receipt that is not discarded. Not the vehicle's arrival. */
+    receivingStartedAt: z.iso.datetime().nullable(),
+    /** Decided by the server from the branch business date; a screen never computes it. */
+    isLate: z.boolean(),
     stage: z.enum(inboundStages),
   })
   .refine((row) => row.expectedReceiptId !== null || row.goodsReceiptId !== null, {
@@ -174,6 +209,14 @@ export const inboundBoardRowSchema = z
 export const inboundBoardPageSchema = z.object({
   rows: z.array(inboundBoardRowSchema),
   ...documentPage,
+});
+
+/** The tile counts for the whole branch. */
+export const inboundSummarySchema = z.object({
+  businessDate: date,
+  expectedToday: count,
+  overdue: count,
+  unloading: count,
 });
 
 export const expectedReceiptLineSchema = z.object({
@@ -295,6 +338,7 @@ export type PurchaseOrderDetail = z.infer<typeof purchaseOrderDetailSchema>;
 export type InboundBoardQuery = z.infer<typeof inboundBoardQuerySchema>;
 export type InboundBoardRow = z.infer<typeof inboundBoardRowSchema>;
 export type InboundBoardPage = z.infer<typeof inboundBoardPageSchema>;
+export type InboundSummary = z.infer<typeof inboundSummarySchema>;
 export type ExpectedReceiptDetail = z.infer<typeof expectedReceiptDetailSchema>;
 export type GoodsReceiptLine = z.infer<typeof goodsReceiptLineSchema>;
 export type GoodsReceiptDetail = z.infer<typeof goodsReceiptDetailSchema>;
