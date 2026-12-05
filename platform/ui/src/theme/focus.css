@@ -129,6 +129,20 @@
   border-top: 1px solid var(--lq-border);
 }
 
+.lq-list-card > .lq-card-toolbar {
+  padding: 0 16px 12px;
+}
+
+.lq-list-card > .lq-plan-table-scroll {
+  overflow-x: auto;
+  border-top: 1px solid var(--lq-border);
+}
+
+.lq-list-card > .lq-card-footer {
+  padding: 12px 16px;
+  border-top: 1px solid var(--lq-border);
+}
+
 .lq-list-card > [role='alert'],
 .lq-list-card > .lq-bulk-bar {
   margin: 0 16px 12px;
@@ -1320,8 +1334,8 @@
   height: 36px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--lq-text-secondary);
-  background: var(--lq-muted);
+  color: var(--lq-table-header-text);
+  background: var(--lq-table-header);
 }
 
 .lq-plan-table tbody th {

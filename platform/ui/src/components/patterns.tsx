@@ -185,6 +185,33 @@ export function Stack({ as: Tag = 'div', gap = 'medium', children, ...aria }: St
   );
 }
 
+export interface PlanTableCardProps {
+  /** The accessible name of the scroll region; a screen passes its translated title. */
+  label: string;
+  /** Filters, tabs or a search field, above the table. */
+  toolbar?: ReactNode;
+  /** Below the table, such as the screen's Load more. */
+  footer?: ReactNode;
+  /** The plan table. */
+  children?: ReactNode;
+}
+
+/**
+ * One card for a plan table, its filters and its Load more. The table scrolls sideways inside
+ * the card, and the scroll region takes the keyboard focus so a wide table can be reached.
+ */
+export function PlanTableCard({ label, toolbar, footer, children }: PlanTableCardProps) {
+  return (
+    <div className="lq-list-card">
+      {toolbar ? <div className="lq-card-toolbar">{toolbar}</div> : null}
+      <div className="lq-plan-table-scroll" role="region" aria-label={label} tabIndex={0}>
+        {children}
+      </div>
+      {footer ? <div className="lq-card-footer">{footer}</div> : null}
+    </div>
+  );
+}
+
 /** The card a single-record form sits in. */
 export function FormCard({ children }: { children?: ReactNode }) {
   const { token } = theme.useToken();

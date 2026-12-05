@@ -26,9 +26,7 @@ describe('kit stylesheets', () => {
     expect(focusCss).toMatch(
       /\.lq-field-invalid \.ant-input \{\s*border: 2px solid var\(--lq-negative\);/,
     );
-    expect(focusCss).toMatch(
-      /\.lq-changed-label \{[^}]*color: var\(--lq-color-changed-border\);/,
-    );
+    expect(focusCss).toMatch(/\.lq-changed-label \{[^}]*color: var\(--lq-color-changed-border\);/);
   });
 
   it('rings a field with a prefix or suffix once, round the whole field', () => {
@@ -47,5 +45,12 @@ describe('kit stylesheets', () => {
     expect(shellCss).toMatch(
       /\.lq-root \.ant-dropdown-menu-item:has\(\.lq-menu-submit:focus-visible\) \{\s*outline: 2px solid var\(--lq-color-focus-ring\);/,
     );
+  });
+
+  it('SP-T02 TC3 draws a plan table header in the table header colours, bold, with no hex value', () => {
+    expect(focusCss).toMatch(
+      /\.lq-plan-table thead th \{[^}]*font-weight: 600;[^}]*color: var\(--lq-table-header-text\);[^}]*background: var\(--lq-table-header\);/,
+    );
+    expect(focusCss).not.toMatch(/#[0-9A-Fa-f]{3,8}/);
   });
 });

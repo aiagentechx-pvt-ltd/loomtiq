@@ -12,6 +12,8 @@ export {
   EntityPage,
   FormCard,
   FormSection,
+  PlanTableCard,
+  type PlanTableCardProps,
   Stack,
   type StackGap,
   type StackProps,
