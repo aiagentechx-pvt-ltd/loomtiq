@@ -1942,6 +1942,9 @@ export const en = {
   'quality.disposition.notFound': 'This inspection request was not found.',
   'quality.disposition.error.load': 'The inspection request could not be loaded.',
   'quality.disposition.error.send': 'The decision could not be sent. Try again.',
+  'quality.disposition.backToWorklist': 'Back to the worklist',
+  'quality.disposition.openStock': 'Open stock',
+  'quality.disposition.nextSteps': 'Next steps',
 
 } as const;
 

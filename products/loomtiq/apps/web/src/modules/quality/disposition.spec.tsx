@@ -1,6 +1,7 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dispositionMessages, qualityDecisionErrors } from '@loomtiq/contracts';
 import {
@@ -11,6 +12,23 @@ import {
   type QualityDecisionApi,
 } from '@loomtiq/quality/ui';
 import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
+import type { MenuResponse } from '../../session/menu';
+import DispositionPage from './disposition-page';
+
+const pageState = vi.hoisted(() => ({
+  menu: null as MenuResponse | null,
+  api: null as QualityDecisionApi | null,
+}));
+
+// The page reads useSession(); the menu grants are the only input these tests vary.
+vi.mock('../../session/session', () => ({
+  useSession: () => ({ menu: pageState.menu }),
+}));
+
+vi.mock('@loomtiq/quality/ui', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@loomtiq/quality/ui')>();
+  return { ...actual, httpQualityApi: () => pageState.api };
+});
 
 afterEach(cleanup);
 
@@ -127,5 +145,89 @@ describe('disposition screen', () => {
     await screen.findByRole('textbox', { name: /Reason for rejecting/ });
     const results = await axe.run(container, { resultTypes: ['violations'] });
     expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+  });
+});
+
+function menuWith(grants: MenuResponse['menus']): MenuResponse {
+  return {
+    user: { id: 'user-1', loginId: 'EMP-0001', tenantId: 'tenant-1' },
+    activeBranchId: 'branch-a',
+    assignment: { level: 'branch', branchId: 'branch-a' },
+    branches: ['branch-a'],
+    menus: grants,
+    accessExpiresAt: '2099-01-01T00:00:00.000Z',
+  };
+}
+
+const decisionGrant = { module: 'quality', menu: 'disposition', actions: ['save'] };
+const stockGrant = { module: 'inventory', menu: 'stock', actions: ['view'] };
+
+async function releaseOnPage(options: { grants: MenuResponse['menus']; api: QualityDecisionApi }) {
+  pageState.menu = menuWith(options.grants);
+  pageState.api = options.api;
+  render(
+    <UiKitProvider timeZone="UTC">
+      <MemoryRouter initialEntries={[`/quality/requests/${readyRequestSample.requestId}`]}>
+        <Routes>
+          <Route path="/quality/requests/*" element={<DispositionPage />} />
+          <Route path="/quality/worklist" element={<p>worklist-opened</p>} />
+          <Route path="/inventory/stock" element={<p>stock-opened</p>} />
+        </Routes>
+        <Link to="/quality/requests/other-request">Open other request</Link>
+      </MemoryRouter>
+    </UiKitProvider>,
+  );
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Release' }));
+  await screen.findByText('Released');
+  return user;
+}
+
+describe('after a decision', () => {
+  it('QA-T12 TC1 offers the worklist and stock after a release that moved stock', async () => {
+    const user = await releaseOnPage({
+      grants: [decisionGrant, stockGrant],
+      api: new MemoryQualityApi(),
+    });
+    expect(screen.getByRole('button', { name: 'Back to the worklist' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Open stock' }));
+    expect(await screen.findByText('stock-opened')).toBeInTheDocument();
+  });
+
+  it('QA-T12 TC1 leads back to the worklist', async () => {
+    const user = await releaseOnPage({
+      grants: [decisionGrant, stockGrant],
+      api: new MemoryQualityApi(),
+    });
+    await user.click(screen.getByRole('button', { name: 'Back to the worklist' }));
+    expect(await screen.findByText('worklist-opened')).toBeInTheDocument();
+  });
+
+  it('QA-T12 TC2 offers only the worklist when the decision moved no stock', async () => {
+    const api = new MemoryQualityApi();
+    const realDecide = api.decide.bind(api);
+    vi.spyOn(api, 'decide').mockImplementation(async (command) => {
+      const outcome = await realDecide(command);
+      return outcome.ok ? { ok: true, result: { ...outcome.result, movementId: null } } : outcome;
+    });
+    await releaseOnPage({ grants: [decisionGrant, stockGrant], api });
+    expect(screen.getByRole('button', { name: 'Back to the worklist' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open stock' })).not.toBeInTheDocument();
+  });
+
+  it('QA-T12 TC3 offers no stock link to a user without the stock grant', async () => {
+    await releaseOnPage({ grants: [decisionGrant], api: new MemoryQualityApi() });
+    expect(screen.getByRole('button', { name: 'Back to the worklist' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open stock' })).not.toBeInTheDocument();
+  });
+
+  it('QA-T12 TC4 shows no links when another request is opened after a decision', async () => {
+    const user = await releaseOnPage({
+      grants: [decisionGrant, stockGrant],
+      api: new MemoryQualityApi(),
+    });
+    await user.click(screen.getByRole('link', { name: 'Open other request' }));
+    expect(await screen.findByText('This inspection request was not found.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Back to the worklist' })).not.toBeInTheDocument();
   });
 });
