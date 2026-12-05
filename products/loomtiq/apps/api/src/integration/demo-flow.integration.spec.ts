@@ -263,11 +263,12 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       'THR-POLY-01',
     ]);
 
-    const locations = await adminRows<{ code: string }>(
-      'select code from inventory.location where tenant_id = $1 order by code',
+    const locations = await adminRows<{ code: string; location_type: string }>(
+      'select code, location_type from inventory.location where tenant_id = $1 order by code',
       [owner.tenantId],
     );
-    expect(locations.map((row) => row.code)).toEqual(['RCV-01', 'STO-A1']);
+    expect(locations.map((row) => row.code)).toEqual(['QUA-01', 'RCV-01', 'STO-A1']);
+    expect(locations.find((row) => row.code === 'QUA-01')?.location_type).toBe('quality'); // PUR-T11 TC1
 
     const parties = await adminRows<{ code: string }>(
       'select code from master_data.party where tenant_id = $1',
@@ -310,6 +311,11 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       [owner.tenantId],
     );
     expect(itemsAgain[0]?.n).toBe('5');
+    const locationsAgain = await adminRows<{ n: string }>(
+      'select count(*)::text as n from inventory.location where tenant_id = $1 and code = $2',
+      [owner.tenantId, 'QUA-01'],
+    );
+    expect(locationsAgain[0]?.n).toBe('1'); // PUR-T11 TC2
     expect(seeded.expectedReceiptIds).toHaveLength(2);
   });
 

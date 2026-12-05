@@ -34,6 +34,7 @@ export const demoBranch = {
 
 export const demoLocations = [
   { code: 'RCV-01', name: 'Receiving dock', locationType: 'receiving' as const },
+  { code: 'QUA-01', name: 'Quarantine bay', locationType: 'quality' as const },
   { code: 'STO-A1', name: 'Store A1', locationType: 'storage' as const },
 ] as const;
 
