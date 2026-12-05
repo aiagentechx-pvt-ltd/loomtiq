@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | **Proposed**, 3 Dec 2026. Decided by the product owner from the research in the [inventory product scope](../inventory-product-scope.md). D3, D9, D10 and D11 were revised later the same day, when the scope was widened to more industries. Waiting for the CTO office to accept |
+| Status | Accepted by the CTO office, 5 Dec 2026. Proposed 3 Dec 2026, decided by the product owner from the research in the [inventory product scope](../inventory-product-scope.md). D3, D9, D10 and D11 were revised later the same day, when the scope was widened to more industries |
 | Builds on | [ADR-0004](0004-inventory-core.md) (inventory core), [ADR-0011](0011-inventory-allocation-and-stock-segregation.md) §4 (attributes: handling unit first, source, history), [ADR-0016](0016-foreign-keys-and-module-boundaries.md) (checked IDs between modules), [ADR-0024](0024-pack-format-and-loading.md) (packs version 0), [ADR-0027](0027-item-master-in-master-data.md) (item copies in inventory) |
 | Changes | [inventory-design.md](../inventory-design.md) §6.1, §6.5, §6.7, §6.17 and §9, as each decision says. The planner edits the design and the M2 tasks once this is accepted |
 | Unblocks | Every task in [inventory M2](../tasks/inventory-m2/README.md) from INV-M2-T02 on |

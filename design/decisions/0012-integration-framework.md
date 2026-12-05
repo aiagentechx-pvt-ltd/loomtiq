@@ -119,3 +119,48 @@ Real ERPs make this hard:
 - **One module per ERP, with no shared core.** Rejected: every adapter would re-solve ordering, retries, mappings and reconciliation, and the screens would differ per ERP.
 - **An iPaaS or middleware product in front of every ERP.** Not ruled out per client: the generic adapter can talk to a client's existing middleware (an integration suite or message bus). loomtiq still needs its own outbox, idempotency and reconciliation.
 - **Direct database access to the ERP.** Only as a last resort and read-only (the "database views" option in the approved screen design), never for writes.
+
+## Amendment, 5 Dec 2026: an ERP's quantity precision, and transfers an ERP holds as purchase orders
+
+Status: Accepted (CTO office, 5 Dec 2026).
+
+**Context.** Quantities go wrong between a warehouse system and an ERP in a known way:
+- ERPs set the decimal places of a quantity per unit, not per dimension. Pieces take 0, sets 2, lengths 3 and weights 4, and one dimension mixes them.
+- An ERP truncates any quantity with more decimals than its unit takes. A system that stores more decimals than its ERP drifts from it lot by lot.
+- A document whose lots, once truncated, no longer add up to its line is refused.
+- Over-precise quantities arrive through supplier spreadsheets (a supplier's own unit conversion leaves six decimals) and through screens that allow the same number of decimals for every unit.
+- Some ERPs hold a transfer between units as a **transfer purchase order** on the receiving unit, and they refuse a receipt whose lots don't add up to that order's line quantity.
+
+§5 says unit mappings carry "factor and rounding per ERP". Rounding on the way out is exactly the silent cut that causes the drift.
+
+**Decision.** §4, §5 and §7 change as follows.
+
+1. **The unit mapping holds the ERP's decimal places per unit.** It is versioned and owned like every mapping (§5).
+   - Outward quantities are never rounded.
+   - A quantity with more decimals than the mapping allows is a data error (§6) that names the document, the line, the quantity and the allowed decimals.
+2. **The entry limit in a connected branch.** While a branch has an active connection, a stock quantity entered or imported there may carry no more than the smaller of:
+   - loomtiq's decimals for the unit (`platform/quantity`);
+   - the mapped ERP's decimals for the unit.
+
+   How it works:
+   - `core/integration` serves that limit per branch and unit through a port.
+   - Modules check it in their write path and serve it on each line of the read models that feed entry screens. Screens never hard-code a limit.
+   - A unit with no mapping in a connected branch is refused at entry, with the reason. It is not left to fail later in the outbox.
+   - If the limit can't be read, the entry is refused (rule 10). There is no default precision.
+   - A branch with no connection uses loomtiq's unit decimals alone.
+3. **Inward.** A quantity from the ERP with more decimals than loomtiq's unit allows waits in the inbox with the reason (§4). It is never rounded.
+4. **Transfers held as transfer purchase orders.** An adapter declares in its capability list (§7) whether its ERP holds a branch-to-branch transfer as a transfer purchase order.
+   - If it does, the transfer flow sends the receiving branch's lots so that they add up exactly to the order's line quantity. That needs no rounding, because every quantity already fits the ERP's decimals (point 2).
+   - A difference is a data error before anything is sent.
+   - This rule is only for these transfers. A receipt from a supplier follows points 1 and 2 alone.
+5. **Cutover.** The opening-stock cross-check (§9) also lists every balance with more decimals than the ERP's unit takes, so the client fixes them before the first flow is switched on.
+
+**Consequences.**
+- The integration framework design doc defines the precision port and the transfer capability before the first connector task.
+- Until `core/integration` exists, entry screens and imports (PUR-T08 to PUR-T10, inventory entry) apply loomtiq's unit decimals and read the limit from the server. When a connection is switched on, only the port's answer changes, with no change to screens or imports.
+- Every new refusal has an error code with a catalogue message on web and mobile.
+
+**Alternatives considered.**
+- **Round on the way out.** Rejected: it causes the drift described above.
+- **Round silently at entry.** Rejected: the user never sees the change. An import preview may show the rounded value as a warning, but the command still refuses anything over the limit.
+- **Lower loomtiq's unit decimals to the smallest any ERP takes.** Rejected: ERPs differ per branch, and a branch with no ERP would lose precision it needs.

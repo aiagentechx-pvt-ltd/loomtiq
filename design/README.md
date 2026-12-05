@@ -38,7 +38,7 @@ An architecture change needs an ADR here and CTO office approval. Files are `dec
 | [0009](decisions/0009-progressive-delivery.md) | Progressive delivery in a shared multi-tenant deployment: flag rings, safe schema changes, canary by traffic share | Proposed |
 | [0010](decisions/0010-enterprise-identity.md) | Enterprise identity: SSO federation and SCIM provisioning in `platform/iam` | Proposed |
 | [0011](decisions/0011-inventory-allocation-and-stock-segregation.md) | Inventory additions: configurable allocation policy, order-segregated stock, measured attributes, store classes, approvals | Accepted (CTO office, 25 Nov 2026) |
-| [0012](decisions/0012-integration-framework.md) | Integration framework: one ERP-neutral connector core, one adapter per ERP | Accepted (CTO office, 25 Nov 2026) |
+| [0012](decisions/0012-integration-framework.md) | Integration framework: one ERP-neutral connector core, one adapter per ERP | Accepted (CTO office, 25 Nov 2026); amended 5 Dec 2026: an ERP's decimals per unit are the entry limit and are never rounded on the way out; transfers an ERP holds as transfer purchase orders |
 | [0013](decisions/0013-schema-driven-screens.md) | Schema-driven forms, grids and designer (`platform/schema`) | Accepted (25 Nov 2026) |
 | [0014](decisions/0014-quantity-and-money.md) | Quantities carry their unit; decimal, quantity and money are separate packages | Accepted (25 Nov 2026) |
 | [0015](decisions/0015-shell-layout-config.md) | The shell layout is one serialisable object | Accepted (25 Nov 2026); amended 4 Dec 2026: the default is the design's shell (layout G, teal) |
@@ -54,7 +54,7 @@ An architecture change needs an ADR here and CTO office approval. Files are `dec
 | [0025](decisions/0025-purchasing-and-goods-receipt.md) | Purchasing and goods receipt: `core/purchasing`, parties in master data, gate in its own module | Accepted (CTO office, 30 Nov 2026) |
 | [0026](decisions/0026-quality-and-inspection.md) | Quality and incoming inspection: core decides, editions register scoring methods; sold on its own | Accepted (CTO office, 30 Nov 2026) |
 | [0027](decisions/0027-item-master-in-master-data.md) | The item master lives in `core/master-data`; modules keep read-only copies | Accepted (CTO office, 30 Nov 2026) |
-| [0028](decisions/0028-inventory-tracking-m2.md) | Inventory tracking for M2: lots, one typed attribute table, containers inside containers from pack data, genealogy exact or derived, serials and GS1 scanning | Proposed (product owner, 3 Dec 2026) |
+| [0028](decisions/0028-inventory-tracking-m2.md) | Inventory tracking for M2: lots, one typed attribute table, containers inside containers from pack data, genealogy exact or derived, serials and GS1 scanning | Accepted (CTO office, 5 Dec 2026) |
 
 ## The technical plan
 
