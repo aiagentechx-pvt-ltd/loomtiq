@@ -179,6 +179,7 @@ describe('receiving screen', () => {
       vehicleRef: null,
       goodsReceiptId: null,
       expectedVersion: null,
+      photoFileIds: [],
       lines: [
         {
           lineId: null,

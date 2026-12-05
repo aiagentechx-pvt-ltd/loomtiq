@@ -787,6 +787,22 @@ export {
 } from './purchasing-commands';
 
 export {
+  recordUnloadingSchema,
+  unloadingResultSchema,
+  type RecordUnloadingInput,
+  type UnloadingResult,
+} from './purchasing-unloading-commands';
+
+export {
+  unloadingActions,
+  unloadingEventSchema,
+  unloadingSchema,
+  unloadingStates,
+  type Unloading,
+  type UnloadingEvent,
+} from './purchasing-unloading';
+
+export {
   goodsReceiptConfirmedEventSchema,
   purchasingEventNames,
   type GoodsReceiptConfirmedEvent,

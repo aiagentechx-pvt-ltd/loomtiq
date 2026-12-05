@@ -111,6 +111,9 @@ export async function readGoodsReceipt(
       lastSavedBy: { id: receipt.lastSavedBy, name: receipt.lastSavedByName },
       needsApproval: checks.some((check) => check.needsApproval),
       movementId: receipt.movementId,
+      // PUR-T14 (#65) fills unloading and photoFileIds from the stored events.
+      unloading: { state: 'not_started', workedSeconds: 0, runningSince: null, events: [] },
+      photoFileIds: [],
       lines: entries.map((entry, index) => lineView(entry, checks[index], lookups)),
     });
   });

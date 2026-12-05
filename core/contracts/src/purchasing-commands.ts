@@ -96,6 +96,14 @@ export const purchasingCommandErrors = {
     code: 'package_attribute_missing',
     message: 'A required attribute of this package type is missing.',
   },
+  unloadingNotAllowed: {
+    code: 'unloading_not_allowed',
+    message: 'This unloading action does not fit the current unloading state.',
+  },
+  unloadingStillOpen: {
+    code: 'unloading_still_open',
+    message: 'Unloading is still running or paused. Complete it before confirming.',
+  },
   grossBelowNet: {
     code: 'gross_below_net',
     message: 'The gross weight is less than the net weight.',
@@ -103,7 +111,7 @@ export const purchasingCommandErrors = {
 } as const;
 
 const id = z.uuid();
-const reason = z
+export const reason = z
   .string()
   .trim()
   .min(1, purchasingMessages.reasonRequired)
@@ -357,6 +365,7 @@ const goodsReceiptHeader = {
   expectedReceiptId: id.nullable(),
   deliveryNoteRef: reference.nullable(),
   vehicleRef: reference.nullable(),
+  photoFileIds: z.array(id).max(purchasingLimits.photosPerReceiptMax).default([]),
 };
 
 export const saveGoodsReceiptDraftSchema = z
@@ -409,6 +418,8 @@ export const purchasingCommandPaths = {
   goodsReceiptDraft: '/v1/purchasing/goods-receipts',
   confirmGoodsReceipt: '/v1/purchasing/goods-receipts/{goodsReceiptId}/confirm',
   discardGoodsReceiptDraft: '/v1/purchasing/goods-receipts/{goodsReceiptId}/discard',
+  recordUnloading: '/v1/purchasing/goods-receipts/{goodsReceiptId}/unloading',
+  goodsReceiptPhoto: '/v1/purchasing/goods-receipts/{goodsReceiptId}/photos/{fileId}',
   purchaseOrder: '/v1/purchasing/purchase-orders',
   confirmPurchaseOrder: '/v1/purchasing/purchase-orders/{purchaseOrderId}/confirm',
   expectedReceipt: '/v1/purchasing/expected-receipts',

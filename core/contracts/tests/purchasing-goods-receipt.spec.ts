@@ -7,7 +7,9 @@ import {
   saveGoodsReceiptDraftSchema,
 } from '../src/purchasing-commands';
 import { goodsReceiptConfirmedEventSchema, purchasingEventNames } from '../src/purchasing-events';
+import * as contracts from '../src';
 import { goodsReceiptDetailSchema } from '../src/purchasing-read';
+import { recordUnloadingSchema } from '../src/purchasing-unloading-commands';
 
 const id = '0199b2a0-7c31-7abc-8def-000000000010';
 const versionFourId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
@@ -200,6 +202,13 @@ const detail = {
   lastSavedBy: person,
   needsApproval: true,
   movementId: null,
+  unloading: {
+    state: 'running',
+    workedSeconds: 90,
+    runningSince: '2026-11-30T08:05:00.000Z',
+    events: [{ action: 'start', at: '2026-11-30T08:05:00.000Z', reason: null, by: person }],
+  },
+  photoFileIds: [id],
   lines: [detailLine],
 };
 
@@ -297,5 +306,85 @@ describe('goods receipt paths', () => {
     for (const path of [goodsReceiptDraft, confirmGoodsReceipt, discardGoodsReceiptDraft]) {
       expect(path.startsWith('/v1/purchasing/goods-receipts')).toBe(true);
     }
+  });
+});
+
+const unloadingCommand = {
+  commandId: id,
+  businessDate: '2026-11-30',
+  goodsReceiptId: id,
+  action: 'pause',
+  reason: 'Forklift is away',
+};
+
+describe('unloading command', () => {
+  it('PUR-T13 TC1 refuses a pause with no reason and a reason on any other action', () => {
+    const noReason = recordUnloadingSchema.safeParse({ ...unloadingCommand, reason: null });
+    const extraReason = recordUnloadingSchema.safeParse({ ...unloadingCommand, action: 'resume' });
+    expect(issuePaths(noReason)).toEqual(['reason']);
+    expect(issuePaths(extraReason)).toEqual(['reason']);
+  });
+
+  it('PUR-T13 TC1 accepts a pause with a reason and a start with none', () => {
+    expect(recordUnloadingSchema.safeParse(unloadingCommand).success).toBe(true);
+    expect(
+      recordUnloadingSchema.safeParse({ ...unloadingCommand, action: 'start', reason: undefined })
+        .success,
+    ).toBe(true);
+  });
+
+  it.each([
+    ['an unknown action', { action: 'stop' }],
+    ['a missing command id', { commandId: undefined }],
+    ['a goods receipt id that is not a UUID', { goodsReceiptId: 'GRN-1' }],
+  ])('PUR-T13 TC2 refuses %s', (_name, change) => {
+    expect(recordUnloadingSchema.safeParse({ ...unloadingCommand, ...change }).success).toBe(false);
+  });
+});
+
+describe('unloading on the goods receipt detail', () => {
+  it('PUR-T13 TC3 parses a detail with an unloading timer and photos', () => {
+    expect(goodsReceiptDetailSchema.safeParse(detail).success).toBe(true);
+  });
+
+  it.each([
+    ['no unloading', { unloading: undefined }],
+    ['negative worked seconds', { unloading: { ...detail.unloading, workedSeconds: -1 } }],
+    ['fractional worked seconds', { unloading: { ...detail.unloading, workedSeconds: 1.5 } }],
+    [
+      'a plain date as the running start',
+      { unloading: { ...detail.unloading, runningSince: '2026-11-30' } },
+    ],
+  ])('PUR-T13 TC3 refuses a detail with %s', (_name, change) => {
+    expect(goodsReceiptDetailSchema.safeParse({ ...detail, ...change }).success).toBe(false);
+  });
+
+  it('PUR-T13 TC4 refuses a save with 21 photo ids', () => {
+    const photoFileIds = Array.from({ length: 21 }, () => id);
+    expect(saveGoodsReceiptDraftSchema.safeParse({ ...draft, photoFileIds }).success).toBe(false);
+    expect(
+      saveGoodsReceiptDraftSchema.safeParse({ ...draft, photoFileIds: photoFileIds.slice(1) })
+        .success,
+    ).toBe(true);
+  });
+
+  it('PUR-T13 TC4 saves with no photos when the caller sends none', () => {
+    expect(saveGoodsReceiptDraftSchema.parse(draft).photoFileIds).toEqual([]);
+  });
+
+  it('PUR-T13 TC5 exports every new name from the package index', () => {
+    const names = [
+      'unloadingActions',
+      'unloadingStates',
+      'unloadingEventSchema',
+      'unloadingSchema',
+      'recordUnloadingSchema',
+      'unloadingResultSchema',
+    ];
+    for (const name of names) expect(contracts).toHaveProperty(name);
+    expect(contracts.purchasingCommandErrors).toHaveProperty('unloadingNotAllowed');
+    expect(contracts.purchasingCommandErrors).toHaveProperty('unloadingStillOpen');
+    expect(contracts.purchasingCommandPaths).toHaveProperty('recordUnloading');
+    expect(contracts.purchasingCommandPaths).toHaveProperty('goodsReceiptPhoto');
   });
 });

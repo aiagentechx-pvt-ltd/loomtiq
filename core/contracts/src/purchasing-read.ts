@@ -8,11 +8,14 @@ import {
   stockAttributeSchema,
 } from './inventory-read';
 import { currencyCode, unitPriceSchema } from './money';
+import { count, date, id, namedRef, person, variantRef } from './purchasing-refs';
+import { unloadingSchema } from './purchasing-unloading';
 
 export const purchasingLimits = {
   reasonLength: 200,
   declaredUnitsPerLineMax: 500,
   photosPerDiscrepancyMax: 10,
+  photosPerReceiptMax: 20,
   discrepanciesPerLineMax: 20,
   searchLengthMax: 100,
   packageAttributesMax: 30,
@@ -66,13 +69,7 @@ export const inboundStages = ['expected', 'unloading', 'in_review', 'confirmed']
 /** Windows are relative to the branch's business date, which the server resolves. */
 export const inboundArrivalWindows = ['overdue', 'today', 'next_7_days'] as const;
 
-const id = z.uuid();
-const date = z.iso.date();
-const count = z.number().int().min(0);
 export const version = z.number().int().min(1, purchasingMessages.version);
-const person = z.object({ id, name: z.string() });
-const namedRef = z.object({ id, code: z.string(), name: z.string() });
-const variantRef = z.object({ id, code: z.string(), label: z.string() });
 
 /** Where a document came from. A re-sent document with the same system key and external id is the same document. */
 export const documentSourceSchema = z.object({
@@ -463,6 +460,8 @@ export const goodsReceiptDetailSchema = z.object({
   lastSavedBy: person,
   needsApproval: z.boolean(),
   movementId: id.nullable(),
+  unloading: unloadingSchema,
+  photoFileIds: z.array(id).max(purchasingLimits.photosPerReceiptMax),
   lines: z.array(goodsReceiptLineSchema),
 });
 

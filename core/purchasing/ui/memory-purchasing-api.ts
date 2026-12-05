@@ -220,6 +220,13 @@ export class MemoryPurchasingApi implements PurchasingApi {
         lastSavedBy: this.actor,
         needsApproval: lines.some((line) => line.needsApproval),
         movementId: null,
+        unloading: existing?.unloading ?? {
+          state: 'not_started',
+          workedSeconds: 0,
+          runningSince: null,
+          events: [],
+        },
+        photoFileIds: input.photoFileIds,
         lines,
       },
     };

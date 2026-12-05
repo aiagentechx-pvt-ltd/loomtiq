@@ -106,6 +106,8 @@ export function buildDraftCommand(args: {
     vehicleRef: args.expected.vehicleRef,
     goodsReceiptId: args.goodsReceiptId,
     expectedVersion: args.version,
+    // The receiving screen has no photo step yet, so a save carries none.
+    photoFileIds: [],
     lines: parsedLines,
   };
 }
