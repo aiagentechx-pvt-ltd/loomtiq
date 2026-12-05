@@ -1335,6 +1335,41 @@ describe('App shell', () => {
     );
   });
 
+  describe('page subtitle from the route', () => {
+    const subtitle =
+      'Everything arriving at this branch, from expected receipt to put-away, in one place.';
+    const page = async () => ({ default: () => <p>page body</p> });
+
+    it('#9 TC1 shows the route subtitle once, under the one page heading', async () => {
+      vi.stubGlobal('fetch', installFetch({ menu: menu() }));
+      renderAt('/master-data/organisation', [
+        { ...route(page), subtitleKey: 'purchasing.subtitle' },
+      ]);
+      expect(await screen.findByText('page body')).toBeInTheDocument();
+      const heading = screen.getByRole('heading', { level: 1, name: 'Organisation' });
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+      expect(screen.getAllByText(subtitle)).toHaveLength(1);
+      expect(heading.closest('.lq-page-heading-text')).toContainElement(screen.getByText(subtitle));
+    });
+
+    it('#9 TC2 shows no subtitle when the route names none', async () => {
+      vi.stubGlobal('fetch', installFetch({ menu: menu() }));
+      renderAt('/master-data/organisation', [route(page)]);
+      expect(await screen.findByText('page body')).toBeInTheDocument();
+      const heading = screen.getByRole('heading', { level: 1, name: 'Organisation' });
+      expect(heading.closest('.lq-page-heading')?.querySelector('p')).toBeNull();
+    });
+
+    it('#9 TC3 leaves a route that owns its frame without the shell subtitle', async () => {
+      vi.stubGlobal('fetch', installFetch({ menu: menu() }));
+      renderAt('/master-data/organisation', [
+        { ...route(page), ownsFrame: true, subtitleKey: 'purchasing.subtitle' },
+      ]);
+      expect(await screen.findByText('page body')).toBeInTheDocument();
+      expect(screen.queryByText(subtitle)).toBeNull();
+    });
+  });
+
   it('shows SHELL-001 for a render crash and the thrown api code otherwise', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.stubGlobal('fetch', installFetch({ menu: menu() }));

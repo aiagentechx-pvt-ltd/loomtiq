@@ -356,6 +356,7 @@ export function ShellLayout({ routes }: { routes: readonly WebRoute[] }) {
                 crumbs={crumbs}
                 onCrumb={(href) => void navigate(href)}
                 titleKey={pageTitleKey(route, title.screenKey, matched?.params['*'])}
+                subtitle={route?.subtitleKey ? t(route.subtitleKey) : undefined}
                 actions={<div ref={setSlot} className="lq-page-actions" />}
               >
                 <OutletBoundary key={outletKey} resetKey={outletKey}>

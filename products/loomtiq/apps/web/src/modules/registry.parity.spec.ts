@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { en } from '@loomtiq/ui';
 import { webRoutes } from './registry';
 
 /**
@@ -122,5 +123,19 @@ describe('route catalogue', () => {
     expect(webRoutes.find((route) => route.path === 'administration/security')?.corporateOnly).toBe(
       true,
     );
+  });
+
+  it('#9 TC4 gives the inbound board, stock explorer, storekeeper home and inspector worklist a subtitle', () => {
+    const subtitled = {
+      'purchasing/inbound': 'purchasing.subtitle',
+      'inventory/stock': 'inventory.subtitle',
+      'inventory/home': 'inventory.home.subtitle',
+      'quality/worklist': 'quality.subtitle',
+    } as const;
+    for (const [path, subtitleKey] of Object.entries(subtitled)) {
+      const route = webRoutes.find((candidate) => candidate.path === path);
+      expect(route?.subtitleKey).toBe(subtitleKey);
+      expect(en[subtitleKey]).not.toBe('');
+    }
   });
 });

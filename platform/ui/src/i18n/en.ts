@@ -1744,7 +1744,9 @@ export const en = {
 
 
   'inventory.title': 'Stock',
+  'inventory.subtitle': 'Every stock line with one clear state. Select a line to see its history.',
   'inventory.home.empty': 'No stock on hand.',
+  'inventory.home.subtitle': 'Your stock by state. Open a state to see its lines.',
   'inventory.filter.search': 'Search item code or name',
   'inventory.filter.location': 'Location',
   'inventory.filter.status': 'Status',
@@ -1792,6 +1794,8 @@ export const en = {
   'inventory.ledger.postedBy': 'Posted by',
   'inventory.ledger.reversal': 'Reversal',
   'purchasing.title': 'Inbound',
+  'purchasing.subtitle':
+    'Everything arriving at this branch, from expected receipt to put-away, in one place.',
   'purchasing.filter.supplier': 'Supplier',
   'purchasing.filter.stage': 'Stage',
   'purchasing.filter.all': 'All',
@@ -1893,6 +1897,7 @@ export const en = {
   'unit.symbol.XPU': 'tray',
   'unit.symbol.XSA': 'sack',
   'quality.title': 'Inspection requests',
+  'quality.subtitle': 'Every inspection request in one queue, by where it is.',
   'quality.tabs': 'Request state',
   'quality.filter.search': 'Search item, lot code',
   'quality.filter.kind': 'Kind',

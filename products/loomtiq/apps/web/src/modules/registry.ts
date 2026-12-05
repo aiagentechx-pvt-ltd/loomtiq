@@ -32,6 +32,8 @@ export interface WebRoute {
   yearFiltered?: boolean;
   /** The page draws its own `PageFrame`, so the shell does not draw a second heading. */
   ownsFrame?: boolean;
+  /** The line under the page title, in the page frame the shell draws. */
+  subtitleKey?: MessageKey;
   lazy: () => Promise<{ default: ComponentType }>;
 }
 
@@ -239,6 +241,7 @@ export const webRoutes: readonly WebRoute[] = [
       moduleKey: 'nav.inventory',
       screenKey: 'nav.inventory.stock',
     },
+    subtitleKey: 'inventory.subtitle',
     lazy: () => import('./inventory/stock-page'),
   },
   {
@@ -249,6 +252,7 @@ export const webRoutes: readonly WebRoute[] = [
       moduleKey: 'nav.inventory',
       screenKey: 'nav.inventory.home',
     },
+    subtitleKey: 'inventory.home.subtitle',
     lazy: () => import('./inventory/home-page'),
   },
   {
@@ -259,6 +263,7 @@ export const webRoutes: readonly WebRoute[] = [
       moduleKey: 'nav.purchasing',
       screenKey: 'nav.purchasing.inbound',
     },
+    subtitleKey: 'purchasing.subtitle',
     lazy: () => import('./purchasing/inbound-page'),
   },
   {
@@ -281,6 +286,7 @@ export const webRoutes: readonly WebRoute[] = [
       moduleKey: 'nav.quality',
       screenKey: 'nav.quality.inspections',
     },
+    subtitleKey: 'quality.subtitle',
     lazy: () => import('./quality/worklist-page'),
   },
   {
