@@ -21,6 +21,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Receiving:** counting what arrived against a purchase-order line, often seeded by an expected receipt.
 - **Discrepancy:** a counted difference with a reason and a disposition (accept, return, claim, inspect). Damaged and wrong-item lines cannot be accepted.
 - **Tolerance / needs approval:** a count beyond the over or under percent needs a second person with the approve permission (D31).
+- **Business date:** today's date at the branch, a plain `YYYY-MM-DD`. The host supplies it with `businessDateOf`; this module never reads the clock for it.
+- **Arrival window:** `overdue`, `today` or `next_7_days` (today through six days after), worked out from the business date of the caller's active branch. A window uses that branch's date even when the read's scope covers other branches.
 - **HTTP client:** `httpPurchasingApi` talks to the purchasing routes for the inbound board and receiving; `MemoryPurchasingApi` is for tests and building.
 
 ## Commands
@@ -33,13 +35,13 @@ A purchase order is saved (draft, no number), then confirmed (number, version 2)
 
 ## Routes
 
-| Route                                                    | Key                                |
-| -------------------------------------------------------- | ---------------------------------- |
-| `GET inbound-board`, `GET expected-receipts/:id`         | `purchasing.expected-receipt.view` |
-| `GET purchase-orders/:id`                                | `purchasing.purchase-order.view`   |
-| `GET goods-receipts/:id`                                 | `purchasing.goods-receipt.view`    |
-| `POST goods-receipts`, `POST goods-receipts/:id/confirm` | `purchasing.goods-receipt.save`    |
-| `POST goods-receipts/:id/discard`                        | `purchasing.goods-receipt.cancel`  |
+| Route                                                                         | Key                                |
+| ----------------------------------------------------------------------------- | ---------------------------------- |
+| `GET inbound-board`, `GET inbound-board/summary`, `GET expected-receipts/:id` | `purchasing.expected-receipt.view` |
+| `GET purchase-orders/:id`                                                     | `purchasing.purchase-order.view`   |
+| `GET goods-receipts/:id`                                                      | `purchasing.goods-receipt.view`    |
+| `POST goods-receipts`, `POST goods-receipts/:id/confirm`                      | `purchasing.goods-receipt.save`    |
+| `POST goods-receipts/:id/discard`                                             | `purchasing.goods-receipt.cancel`  |
 
 The board lists submitted expected receipts. A stage is `expected` with no goods receipt, `unloading` with a draft and `confirmed` with a confirmed one.
 
@@ -54,3 +56,4 @@ The board lists submitted expected receipts. A stage is `expected` with no goods
 | A save is refused with "Lots, handling units and variants are not supported yet."                   | The demo slice saves new orders and receipts only, with no variant or declared units                                                       |
 | A confirm is refused with "Someone with the approve permission must do this." (`approval_required`) | A line is beyond tolerance. Someone with `purchasing.goods-receipt.approve`, other than the last saver, confirms it                        |
 | A goods receipt stays a draft after an inventory error                                              | The confirm is one transaction: the number, the posting and every row were rolled back. Fix the cause and confirm again with the same body |
+| The board's Next 7 days is empty, or the summary is refused for a business date                     | The host gave no `businessDateOf` or its date is wrong. Check what `PurchasingModule.register` is given                                    |

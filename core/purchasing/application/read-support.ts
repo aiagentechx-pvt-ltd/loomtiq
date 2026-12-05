@@ -16,6 +16,10 @@ export interface PurchasingReadCaller {
   readonly auth: VerifiedAuthContext;
   readonly resolver: ScopeResolver;
   readonly ports: PurchasingPorts;
+  /** The caller's active branch; a window and the summary are worked out at its business date. */
+  readonly activeBranchId: string | null;
+  /** The host's source of a branch's business date. Without it, a window and the summary are refused. */
+  readonly businessDateOf?: (branchId: string) => Promise<string>;
 }
 
 export function readInScope<T>(

@@ -22,6 +22,8 @@ export interface PurchasingModuleOptions {
   resolver: ScopeResolver;
   /** The host wires each port to the module that owns the data. */
   ports: PurchasingPorts;
+  /** The business date of a branch; the host decides where it comes from. */
+  businessDateOf?: (branchId: string) => Promise<string>;
   db?: AppDatabase;
   pool?: Pool;
 }
@@ -36,6 +38,7 @@ export class PurchasingModule {
       catalogue: options.catalogue,
       resolver: options.resolver,
       ports: options.ports,
+      ...(options.businessDateOf ? { businessDateOf: options.businessDateOf } : {}),
     };
     return {
       module: PurchasingModule,

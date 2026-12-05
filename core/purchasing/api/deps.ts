@@ -8,4 +8,6 @@ export interface PurchasingDeps {
   readonly catalogue: PermissionCatalogue;
   readonly resolver: ScopeResolver;
   readonly ports: PurchasingPorts;
+  /** The business date of a branch. Without it, the arrival windows and the summary are refused. */
+  readonly businessDateOf?: (branchId: string) => Promise<string>;
 }

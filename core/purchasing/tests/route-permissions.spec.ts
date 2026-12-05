@@ -11,13 +11,14 @@ function requiredKey(method: string): unknown {
 describe('purchasing routes check their own action', () => {
   it.each([
     ['inboundBoard', 'purchasing.expected-receipt.view'],
+    ['inboundSummary', 'purchasing.expected-receipt.view'],
     ['purchaseOrder', 'purchasing.purchase-order.view'],
     ['expectedReceipt', 'purchasing.expected-receipt.view'],
     ['goodsReceipt', 'purchasing.goods-receipt.view'],
     ['saveDraft', 'purchasing.goods-receipt.save'],
     ['confirm', 'purchasing.goods-receipt.save'],
     ['discard', 'purchasing.goods-receipt.cancel'],
-  ])('PUR-T05 TC6 %s requires %s, a registered key', (method, key) => {
+  ])('PUR-T05 TC6 and #11 TC10 %s requires %s, a registered key', (method, key) => {
     expect(requiredKey(method)).toBe(key);
     expect(permissions.map(permissionKey)).toContain(key);
   });

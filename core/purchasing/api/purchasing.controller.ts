@@ -18,6 +18,7 @@ import { saveGoodsReceiptDraftCommand } from '../application/goods-receipt-draft
 import { invalid } from '../application/errors';
 import type { PurchasingCommandOptions } from '../application/options';
 import { readInboundBoard } from '../application/read-board';
+import { readInboundSummary } from '../application/read-board-summary';
 import { readExpectedReceipt } from '../application/read-expected-receipt';
 import { readGoodsReceipt } from '../application/read-goods-receipt';
 import { readPurchaseOrder } from '../application/read-purchase-order';
@@ -42,6 +43,12 @@ export class PurchasingController {
   @RequirePermission(permissionKey(expectedReceiptView))
   async inboundBoard(@Req() request: PurchasingRequest, @Query() query: unknown) {
     return { ['data']: await readInboundBoard(reader(request, this.deps), query) };
+  }
+
+  @Get('inbound-board/summary')
+  @RequirePermission(permissionKey(expectedReceiptView))
+  async inboundSummary(@Req() request: PurchasingRequest) {
+    return { ['data']: await readInboundSummary(reader(request, this.deps)) };
   }
 
   @Get('purchase-orders/:id')
@@ -110,6 +117,8 @@ function reader(request: PurchasingRequest, deps: PurchasingDeps): PurchasingRea
     auth: signedIn(request).auth,
     resolver: deps.resolver,
     ports: deps.ports,
+    activeBranchId: signedIn(request).activeBranchId,
+    ...(deps.businessDateOf ? { businessDateOf: deps.businessDateOf } : {}),
   };
 }
 

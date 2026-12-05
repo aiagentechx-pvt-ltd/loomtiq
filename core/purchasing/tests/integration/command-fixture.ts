@@ -122,8 +122,14 @@ export async function createSeries(at: Home): Promise<void> {
 }
 
 /** A read caller for this user, with the same fake ports the commands use. */
-export function readerFor(user: SeededUser, directory: Directory): PurchasingReadCaller {
+export function readerFor(
+  user: SeededUser,
+  directory: Directory,
+  businessDateOf?: (branchId: string) => Promise<string>,
+): PurchasingReadCaller {
   return {
+    activeBranchId: home().branch.id,
+    ...(businessDateOf ? { businessDateOf } : {}),
     db: database.app,
     auth: authOf(user),
     resolver: database.resolver,

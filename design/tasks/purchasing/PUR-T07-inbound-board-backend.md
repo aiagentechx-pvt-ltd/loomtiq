@@ -23,7 +23,7 @@ Which branch: the session's current branch. The read's scope can cover other bra
 
 **The query.**
 - `stages` is an `IN` over the stage conditions already in `infra/read-queries.ts` (`stageCondition`); `stage` still works; the schema refuses both together, so the code never sees both.
-- `search` matches, case-insensitively: the expected receipt number, a purchase order number on any of its lines, the supplier document reference, and the supplier code or name. Supplier name and code are another module's data (master-data), so add a port `searchSuppliers(tx, text) => ids` to `PurchasingPorts` (`application/ports.ts`), wired in `app.module.ts` next to `lookupSuppliers`, and use the ids in the query. Purchasing imports no peer module.
+- `search` matches, case-insensitively: the expected receipt number, a purchase order number on any of its lines, and the supplier document reference. **Planner, 4 Dec 2026:** the supplier code or name is not searched in this task. Master-data has no text search (only `readPartiesByIds`), and adding one is another module's change. A follow-up task adds a master-data party search, the `searchSuppliers` port and its wiring in `products/loomtiq/apps/api/src/modules/ports.ts` (where `lookupSuppliers` is wired, not `app.module.ts`).
 - `arrivalWindow`: with business date D, `today` is `expected_arrival_date = D`; `next_7_days` is D through D plus 6 (decided by the planner, 4 Dec); `overdue` is `expected_arrival_date < D` and the stage condition for `expected`. A window is turned into the existing `arrivalFrom` and `arrivalTo` bounds (or the extra condition for `overdue`) in the application layer; `infra/` stays a query.
 
 **The row.**
@@ -44,10 +44,9 @@ Which branch: the session's current branch. The read's scope can cover other bra
 | --- | --- |
 | `core/purchasing/application/read-board.ts` | Build the filter, resolve the window, call the queries, fill the four new fields, parse with the contract schema |
 | `core/purchasing/application/read-board-summary.ts` (new) | The summary read |
-| `core/purchasing/application/ports.ts` | Add `searchSuppliers` |
 | `core/purchasing/infra/read-queries.ts` | `BoardFilter` gains `stages`, `search` terms, the window bounds; a query for purchase order numbers by expected receipt ids; a query for the newest receiving start by expected receipt ids; the summary's counts. If the file nears the limits, a second `read-board-queries.ts` |
 | `core/purchasing/api/purchasing.controller.ts`, `deps.ts`, `purchasing.module.ts` | The summary route and `businessDateOf` |
-| `products/loomtiq/apps/api/src/app.module.ts` | Wire `businessDateOf` and `searchSuppliers` |
+| `products/loomtiq/apps/api/src/app.module.ts` | Wire `businessDateOf` |
 | `core/purchasing/tests/integration/purchasing-reads.integration.spec.ts` (and the module's route-permission spec) | The tests below |
 | `core/purchasing/README.md` | One troubleshooting row: "the board's Next 7 days is empty: check the host's `businessDateOf`", and the glossary words window and business date |
 
@@ -57,7 +56,7 @@ Name each test after its case (`PUR-T07 TC1`). Integration tests use a real data
 
 - **AC1** The filters.
   - **TC1** `stages: ['expected', 'unloading']` returns only those stages; `stage` alone still works; both together is refused with a field error.
-  - **TC2** `search` finds a row by its expected receipt number, by a purchase order number, by the supplier document and by the supplier's name (through the port); a non-matching search returns an empty page, not an error.
+  - **TC2** `search` finds a row by its expected receipt number, by a purchase order number, and by the supplier document; a non-matching search returns an empty page, not an error.
   - **TC3** With business date 2026-12-10: `today` returns receipts expected on 12-10; `next_7_days` returns 12-10 through 12-16 and not 12-17 or 12-09; `overdue` returns only stage `expected` receipts dated before 12-10. The date is the injected one: the test passes a fixed `businessDateOf`.
   - **TC4** A query with `arrivalWindow` and no `businessDateOf` is refused with a clear error; a query without a window works without it.
 - **AC2** The row.

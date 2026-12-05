@@ -242,6 +242,8 @@ export class AppModule {
           catalogue,
           resolver: scope.resolver,
           ports: modulePorts.purchasing,
+          // Same fallback as quality below: the UTC calendar date, until the branch zone is wired.
+          businessDateOf: async () => plainDateIn(null, new Date()),
           pool: ops.pool,
           db: ops.db,
         }),

@@ -83,7 +83,7 @@ export function draftBody(parties: Parties, lineIds: string[], overrides = {}) {
 export async function submitExpected(
   directory: Directory,
   parties: Parties,
-  plan: { lineIds: string[]; arrival: string },
+  plan: { lineIds: string[]; arrival: string; supplierDocumentRef?: string },
 ): Promise<string> {
   const at = home();
   const caller = await callerWith(at.user);
@@ -98,7 +98,7 @@ export async function submitExpected(
     expectedVersion: null,
     supplierId: parties.supplierId,
     expectedArrivalDate: plan.arrival,
-    supplierDocumentRef: null,
+    supplierDocumentRef: plan.supplierDocumentRef ?? null,
     vehicleRef: null,
     replaces: null,
     source: null,
