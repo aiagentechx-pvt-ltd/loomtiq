@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { UiKitProvider } from '../../../provider/ui-provider';
+import { en } from '../../../i18n/en';
 import type { NavGroup } from '../../nav-types';
 import { deriveNav } from '../nav-model';
 import { NavTree } from './nav-tree';
@@ -42,7 +43,7 @@ const open = () =>
   navigation
     .map((group) => group.key)
     .filter((_key, index) => {
-      const names = ['Sales', 'Purchasing', 'Inventory'];
+      const names = ['Sales', en['nav.purchasing'], 'Inventory'];
       return branch(names[index] as string).getAttribute('aria-expanded') === 'true';
     });
 
@@ -62,7 +63,7 @@ describe('NavTree', () => {
 
   it('closes the open module when it is pressed again', () => {
     render(tree('purchase-orders'));
-    fireEvent.click(branch('Purchasing'));
+    fireEvent.click(branch(en['nav.purchasing']));
     expect(open()).toEqual([]);
   });
 

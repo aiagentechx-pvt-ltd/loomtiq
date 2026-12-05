@@ -405,7 +405,7 @@ describe('HOST-3 slice pages', () => {
           String(url).includes('/confirm') && (init?.method ?? 'GET').toUpperCase() === 'POST',
       ),
     ).toBe(true);
-    expect(screen.getByRole('button', { name: 'Inbound' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Inbound control tower' })).toBeInTheDocument();
     expect(screen.queryByText(/Needs approval/i)).toBeNull();
   });
 
@@ -492,5 +492,26 @@ describe('HOST-3 slice pages', () => {
       expect(screen.getByText('Code AUTH-005')).toBeTruthy();
       expect(item.permission.length).toBeGreaterThan(0);
     }
+  });
+
+  it.each([
+    {
+      page: 'receiving',
+      path: `/purchasing/receiving/${receivingSampleIds.expectedReceipt}`,
+      selected: 'Inbound control tower',
+    },
+    {
+      page: 'decision',
+      path: `/quality/requests/${readyRequestSample.requestId}`,
+      selected: 'Worklist',
+    },
+  ])('SP-T04 TC3 keeps $selected selected on the $page page', async ({ path, selected }) => {
+    sessionState.menu = menuWith(sliceGrants);
+    vi.stubGlobal('fetch', installShellFetch(sessionState.menu));
+    renderAt(path, webRoutes);
+    await waitFor(() => {
+      const current = Array.from(document.querySelectorAll('[aria-current="page"]'));
+      expect(current.map((node) => node.textContent?.trim())).toContain(selected);
+    });
   });
 });

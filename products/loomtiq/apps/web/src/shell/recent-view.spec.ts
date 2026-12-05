@@ -123,3 +123,20 @@ describe('recentRows', () => {
     );
   });
 });
+
+describe('SP-T04 step pages', () => {
+  const receiving = webRoutes.find((candidate) => candidate.path === 'purchasing/receiving/*');
+
+  it('SP-T04 TC5 records nothing when a step page opens', () => {
+    expect(receiving).toBeDefined();
+    if (!receiving) {
+      return;
+    }
+    expect(recentFor(receiving, 'ER-1', '/purchasing/receiving/ER-1')).toBeNull();
+  });
+
+  it('SP-T04 TC5 hides a stored link to a step page', () => {
+    const stored: RecentItem = { ...screenItem, link: 'receiving' };
+    expect(recentRows([stored], menu([branchesGrant]), webRoutes)).toEqual([]);
+  });
+});

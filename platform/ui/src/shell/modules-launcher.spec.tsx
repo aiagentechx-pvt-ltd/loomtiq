@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { en } from '../i18n/en';
 import type { NavGroup } from './nav-types';
 import { LayoutProvider } from './layout/layout-provider';
 import { AppShell, type ModulesLauncherProps } from './shell';
@@ -115,7 +116,7 @@ describe('All modules launcher', () => {
       within(standard)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Purchasing', 'Sales']);
+    ).toEqual([en['nav.purchasing'], 'Sales']);
     const operations = within(launcher).getByRole('region', { name: 'Operations' });
     expect(
       within(operations)
@@ -124,7 +125,7 @@ describe('All modules launcher', () => {
     ).toEqual(['Packing', 'Processing']);
     // My Home is always on the rail; it is not a module to pin.
     expect(within(launcher).queryByRole('link', { name: 'My Home' })).toBeNull();
-    expect(within(launcher).getByRole('link', { name: 'Purchasing' })).toHaveAttribute(
+    expect(within(launcher).getByRole('link', { name: en['nav.purchasing'] })).toHaveAttribute(
       'aria-current',
       'page',
     );
@@ -178,7 +179,7 @@ describe('All modules launcher', () => {
     const { onPinChange } = renderShell({ pinned: null });
     expect(railNames()).toEqual([
       'My Home',
-      'Purchasing',
+      en['nav.purchasing'],
       'Sales',
       'Packing',
       'Processing',
@@ -231,12 +232,12 @@ describe('All modules launcher', () => {
 describe('The rail with pins', () => {
   it('shows My Home, the pinned modules in navigation order, then More', () => {
     renderShell({ pinned: ['packing', 'purchasing'] });
-    expect(railNames()).toEqual(['My Home', 'Purchasing', 'Packing', 'More']);
+    expect(railNames()).toEqual(['My Home', en['nav.purchasing'], 'Packing', 'More']);
   });
 
   it('does not draw a pinned module the user no longer holds', () => {
     renderShell({ pinned: ['purchasing', 'gone-module'] });
-    expect(railNames()).toEqual(['My Home', 'Purchasing', 'More']);
+    expect(railNames()).toEqual(['My Home', en['nav.purchasing'], 'More']);
   });
 
   it('More opens the launcher', () => {

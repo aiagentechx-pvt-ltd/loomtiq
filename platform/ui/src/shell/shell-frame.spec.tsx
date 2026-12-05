@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { UiKitProvider } from '../provider/ui-provider';
 import { chromeColourIds, chromeSet } from '../theme/palette';
 import { installViewport } from '../test/viewport';
+import { en } from '../i18n/en';
 import type { NavGroup } from './nav-types';
 import { useAside } from './layout/slots';
 import { availablePresets } from './layout/available-presets';
@@ -156,14 +157,14 @@ describe.each(availablePresets.map((preset) => [preset.key, preset] as const))(
         expect(bar).not.toBeNull();
         const sections = within(bar as HTMLElement);
         expect(sections.getByRole('menuitem', { name: 'Sales orders' })).toBeTruthy();
-        expect(sections.getByRole('menuitem', { name: 'Purchasing' })).toBeTruthy();
+        expect(sections.getByRole('menuitem', { name: en['nav.purchasing'] })).toBeTruthy();
         expect(list.queryByRole('menuitem', { name: 'Sales orders' })).toBeNull();
       } else {
         expect(bar).toBeNull();
         expect(list.getByRole('menuitem', { name: 'Sales orders' })).toBeTruthy();
-        expect(list.getByText('Purchasing')).toBeTruthy();
+        expect(list.getByText(en['nav.purchasing'])).toBeTruthy();
       }
-      expect(list.getByRole('menuitem', { name: 'Stock' })).toBeTruthy();
+      expect(list.getByRole('menuitem', { name: en['nav.inventory.stock'] })).toBeTruthy();
       expect(list.getByRole('menuitem', { name: 'Purchase orders' })).toBeTruthy();
     });
 
@@ -237,8 +238,8 @@ describe('ShellFrame behaviour', () => {
   it('folds the screen list to icons, keeping names, and hides the resizer', () => {
     renderFrame(mergeLayout(classicLayout, { collapsed: true }));
     const list = within(screen.getByRole('navigation', { name: 'Screens' }));
-    const stock = list.getByRole('menuitem', { name: 'Stock' });
-    expect(within(stock).getByText('Stock')).toHaveClass('lq-frame-screen-label');
+    const stock = list.getByRole('menuitem', { name: en['nav.inventory.stock'] });
+    expect(within(stock).getByText(en['nav.inventory.stock'])).toHaveClass('lq-frame-screen-label');
     expect(stock.closest('.lq-frame-screens')).toHaveClass('is-collapsed');
     expect(screen.queryByRole('separator')).toBeNull();
     expect(list.getByRole('button', { name: 'Expand navigation' })).toHaveAttribute(
@@ -251,7 +252,7 @@ describe('ShellFrame behaviour', () => {
     const { onConfigChange } = renderFrame(classicLayout);
     const list = within(screen.getByRole('navigation', { name: 'Screens' }));
     expect(
-      list.getByRole('menuitem', { name: 'Stock' }).closest('.lq-frame-screens'),
+      list.getByRole('menuitem', { name: en['nav.inventory.stock'] }).closest('.lq-frame-screens'),
     ).not.toHaveClass('is-collapsed');
     fireEvent.click(list.getByRole('button', { name: 'Collapse navigation' }));
     expect(onConfigChange).toHaveBeenCalledWith({ collapsed: true });
@@ -667,7 +668,7 @@ describe('ShellFrame behaviour', () => {
     fireEvent.click(open);
     const drawer = within(screen.getByRole('dialog'));
     expect(drawer.getByRole('navigation', { name: 'Modules' })).toBeTruthy();
-    fireEvent.click(drawer.getByRole('menuitem', { name: 'Stock' }));
+    fireEvent.click(drawer.getByRole('menuitem', { name: en['nav.inventory.stock'] }));
     expect(onNavigate).toHaveBeenCalledWith('stock');
     expect(screen.getByRole('main')).toHaveAttribute('id', 'main');
   });

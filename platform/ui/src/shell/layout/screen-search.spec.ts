@@ -68,21 +68,21 @@ describe('searchScreens', () => {
   });
 
   it('puts screens matched by name before screens matched only by their module', () => {
-    // "Purchasing" holds Branches; "Purchase orders" sits in a later module.
+    // "Sales" holds Branches; "Sales orders" sits in a later module.
     const mixed: NavGroup[] = [
       {
-        key: 'purchasing',
-        labelKey: 'nav.purchasing',
+        key: 'sales',
+        labelKey: 'nav.sales',
         links: [{ key: 'branches', labelKey: 'nav.masterData.branches' }],
       },
       {
         key: 'administration',
         labelKey: 'nav.administration',
-        links: [{ key: 'purchase-orders', labelKey: 'nav.purchasing.orders' }],
+        links: [{ key: 'sales-orders', labelKey: 'nav.sales.orders' }],
       },
     ];
-    expect(searchScreens(mixed, {}, 'purchas', label).map((match) => match.key)).toEqual([
-      'purchase-orders',
+    expect(searchScreens(mixed, {}, 'sales', label).map((match) => match.key)).toEqual([
+      'sales-orders',
       'branches',
     ]);
   });

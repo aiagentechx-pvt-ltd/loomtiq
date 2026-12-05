@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { en } from '@loomtiq/ui';
+import { navigationFor } from '../shell/navigation';
+import type { MenuResponse } from '../session/menu';
 import { webRoutes } from './registry';
 
 /**
@@ -45,6 +47,12 @@ describe('route catalogue', () => {
   it('registers permissions that the catalogues publish', async () => {
     const keys = new Set(catalogueKeys(permissionsSource));
     expect(webRoutes.map((route) => route.permission)).toEqual([
+      'purchasing.expected-receipt.view',
+      'purchasing.goods-receipt.save',
+      'quality.request.view',
+      'quality.disposition.save',
+      'inventory.stock.view',
+      'inventory.stock.view',
       'master-data.organisation.view',
       'master-data.company.view',
       'master-data.branch.view',
@@ -57,12 +65,6 @@ describe('route catalogue', () => {
       'master-data.cost-centre.view',
       'access.plan.view',
       'support.tickets.view',
-      'inventory.stock.view',
-      'inventory.stock.view',
-      'purchasing.expected-receipt.view',
-      'purchasing.goods-receipt.save',
-      'quality.request.view',
-      'quality.disposition.save',
     ]);
     for (const route of webRoutes) {
       expect(keys.has(route.permission)).toBe(true);
@@ -137,5 +139,62 @@ describe('route catalogue', () => {
       expect(route?.subtitleKey).toBe(subtitleKey);
       expect(en[subtitleKey]).toMatch(/\S/);
     }
+  });
+
+  it('SP-T04 TC1 lists the mockup groups first, with their item names, and no step page', () => {
+    const grants = [
+      { module: 'purchasing', menu: 'expected-receipt', actions: ['view'] },
+      { module: 'purchasing', menu: 'goods-receipt', actions: ['save'] },
+      { module: 'quality', menu: 'request', actions: ['view'] },
+      { module: 'quality', menu: 'disposition', actions: ['save'] },
+      { module: 'inventory', menu: 'stock', actions: ['view'] },
+      { module: 'master-data', menu: 'organisation', actions: ['view'] },
+      { module: 'workforce', menu: 'employee', actions: ['view'] },
+      { module: 'access', menu: 'users', actions: ['view'] },
+      { module: 'support', menu: 'tickets', actions: ['view'] },
+    ];
+    const menu: MenuResponse = {
+      user: { id: 'user-1', loginId: 'EMP-0001', tenantId: 'tenant-1' },
+      activeBranchId: null,
+      assignment: { level: 'corporate' },
+      branches: [],
+      menus: grants,
+      accessExpiresAt: null,
+    };
+    const groups = navigationFor(menu, webRoutes).map((group) => ({
+      group: en[group.labelKey],
+      links: group.links.map((link) => en[link.labelKey]),
+    }));
+    expect(groups.slice(0, 3)).toEqual([
+      { group: 'Warehouse · GRN', links: ['Inbound control tower'] },
+      { group: 'Inspection', links: ['Worklist'] },
+      { group: 'Inventory', links: ['Storekeeper home', 'Stock explorer'] },
+    ]);
+    expect(groups.slice(3).map((item) => item.group)).toEqual([
+      'Master data',
+      'Workforce',
+      'Administration',
+      'Helpdesk',
+    ]);
+    const names = groups.flatMap((item) => item.links);
+    expect(names).not.toContain('Receiving');
+    expect(names).not.toContain('Result & disposition');
+  });
+
+  it('SP-T04 TC2 gives every menu link and group a catalogue word', () => {
+    for (const route of webRoutes.filter((item) => item.nav)) {
+      expect(en[route.title.screenKey]).toMatch(/\S/);
+      expect(en[route.title.moduleKey]).toMatch(/\S/);
+    }
+  });
+
+  it('SP-T04 the receiving and decision pages have no menu link and name their parent', () => {
+    const steps = webRoutes.filter(
+      (item) => item.path === 'purchasing/receiving/*' || item.path === 'quality/requests/*',
+    );
+    expect(steps.map((item) => [item.nav, item.parent])).toEqual([
+      [undefined, 'purchasing/inbound'],
+      [undefined, 'quality/worklist'],
+    ]);
   });
 });

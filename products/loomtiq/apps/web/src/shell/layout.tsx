@@ -307,7 +307,12 @@ export function ShellLayout({ routes }: { routes: readonly WebRoute[] }) {
         onOpenProfile={() => void navigate('/profile')}
         navigation={[homeGroup, ...navigationFor(menu, routes)]}
         flags={{}}
-        selectedKey={route?.nav?.link ?? (titled?.home ? homeScreenKey : undefined)}
+        // A step page has no menu link of its own, so its parent's link stays highlighted.
+        selectedKey={
+          route?.nav?.link ??
+          routes.find((item) => item.path === route?.parent)?.nav?.link ??
+          (titled?.home ? homeScreenKey : undefined)
+        }
         onNavigate={(key) => {
           if (key === homeScreenKey) {
             void navigate('/');
