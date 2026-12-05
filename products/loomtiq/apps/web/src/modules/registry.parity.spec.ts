@@ -135,7 +135,7 @@ describe('route catalogue', () => {
     for (const [path, subtitleKey] of Object.entries(subtitled)) {
       const route = webRoutes.find((candidate) => candidate.path === path);
       expect(route?.subtitleKey).toBe(subtitleKey);
-      expect(en[subtitleKey]).not.toBe('');
+      expect(en[subtitleKey]).toMatch(/\S/);
     }
   });
 });
