@@ -2,6 +2,7 @@ export * from './types';
 export * from './csv';
 export * from './csv-export';
 export * from './xlsx';
+export * from './xlsx-export';
 export * from './values';
 export * from './mapping';
 export * from './suggest';

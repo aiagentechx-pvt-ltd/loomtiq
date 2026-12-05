@@ -3,7 +3,7 @@ import { ImportParseError, type Cell, type RawTable } from './types';
 
 /** Port: turns an uploaded workbook into a table. The default implementation uses exceljs. */
 export interface SheetParser {
-  parse(bytes: Uint8Array, options?: { sheet?: string }): Promise<RawTable>;
+  parse(bytes: Uint8Array, options?: { sheet?: string; headerRow?: number }): Promise<RawTable>;
 }
 
 function plain(value: unknown): Cell {
@@ -18,10 +18,24 @@ function plain(value: unknown): Cell {
   return String(value);
 }
 
-/** Reads the first (or a named) worksheet of an .xlsx file. exceljs is loaded on first use. */
+function withoutTrailingBlanks(cells: Cell[]): Cell[] {
+  let end = cells.length;
+  while (end > 0 && (cells[end - 1] === null || cells[end - 1] === '')) end -= 1;
+  return cells.slice(0, end);
+}
+
+/**
+ * Reads the first (or a named) worksheet of an .xlsx file. exceljs is loaded on first use.
+ * `headerRow` is the 1-based sheet row of the column headers (default 1); the rows above it
+ * come back as `preamble`.
+ */
 export function createXlsxParser(): SheetParser {
   return {
     async parse(bytes, options = {}) {
+      const headerRow = options.headerRow ?? 1;
+      if (!Number.isInteger(headerRow) || headerRow < 1) {
+        throw new ImportParseError(`The header row must be a whole number from 1, not ${headerRow}.`);
+      }
       const { default: ExcelJS } = await import('exceljs');
       const workbook = new ExcelJS.Workbook();
       try {
@@ -40,7 +54,22 @@ export function createXlsxParser(): SheetParser {
         for (let c = 1; c <= sheet.columnCount; c += 1) cells.push(plain(row.getCell(c).value));
         if (cells.some((c) => c !== null && c !== '')) records.push({ rowNumber, cells });
       });
-      return buildTable(records);
+      // A header row the caller names must exist and hold the headers. Without one, the first
+      // non-empty row is the header, as before, and an empty sheet keeps buildTable's message.
+      if (options.headerRow !== undefined) {
+        if (headerRow > sheet.rowCount) {
+          throw new ImportParseError(`Header row ${headerRow} is past the last row (${sheet.rowCount}).`);
+        }
+        if (!records.some((r) => r.rowNumber === headerRow)) {
+          throw new ImportParseError(`Header row ${headerRow} is empty.`);
+        }
+      }
+      const preamble = records.filter((r) => r.rowNumber < headerRow).map((r) => withoutTrailingBlanks(r.cells));
+      const tableRecords = records.filter((r) => r.rowNumber >= headerRow);
+      // The sheet's column count includes the preamble, which may be wider than the table.
+      const width = Math.max(...tableRecords.map((r) => withoutTrailingBlanks(r.cells).length), 0);
+      const table = buildTable(tableRecords.map((r) => ({ rowNumber: r.rowNumber, cells: r.cells.slice(0, width) })));
+      return headerRow === 1 ? table : { ...table, preamble };
     },
   };
 }

@@ -10,6 +10,8 @@ export interface RawRow {
 export interface RawTable {
   headers: string[];
   rows: RawRow[];
+  /** Cells of the non-empty rows above the header row, when a reader was told where the headers are. */
+  preamble?: Cell[][];
 }
 
 export type DateFormat =
