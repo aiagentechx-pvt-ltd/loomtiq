@@ -10,10 +10,11 @@ Integration tests run against a private cluster: `pnpm exec nx run core-referenc
 
 | Term | Meaning |
 | --- | --- |
-| Unit lookup | `isActiveUnit` and `readUnitCodes`: reads the host gives to master data and inventory, inside the caller's transaction |
+| Unit lookup | `isActiveUnit`, `readUnitCodes` and `readUnitsByCodes` (tenant unit code to standard code, decimals and active flag): reads the host gives to master data and inventory, inside the caller's transaction |
 
 ## Troubleshooting
 
 | Symptom | Check |
 | --- | --- |
 | A unit is missing from `readUnitCodes` | The unit belongs to another tenant (row-level security hides it), or the id is wrong |
+| A code is missing from `readUnitsByCodes` | The code is not in this tenant's unit list (another tenant's units are hidden), or it is misspelt; case does not matter |

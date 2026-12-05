@@ -4,7 +4,7 @@ import { applyOrgSeed, useTestDatabase, type SeededUser } from '@loomtiq/testing
 import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenancy';
 import { orgScopeResolver } from '@loomtiq/org';
 import type { WriteStamp } from '@loomtiq/write';
-import { isActiveUnit, readUnitCodes } from '../../index';
+import { isActiveUnit, readUnitCodes, readUnitsByCodes } from '../../index';
 import { insertUnit } from '../../infra/repository';
 import { unitOfMeasure } from '../../infra/schema';
 
@@ -30,9 +30,43 @@ function inTenant<Result>(user: SeededUser, work: (tx: AppDatabase) => Promise<R
   return withScopedTransaction(database.app, authOf(user), orgScopeResolver(database.app), work);
 }
 
+/** The transaction, counting how many select statements are started through it. */
+function countingSelects(tx: AppDatabase): { db: AppDatabase; selects: () => number } {
+  let selects = 0;
+  const db = new Proxy(tx, {
+    get(target, property, receiver) {
+      if (property === 'select') {
+        selects += 1;
+      }
+      return Reflect.get(target, property, receiver);
+    },
+  });
+  return { db, selects: () => selects };
+}
+
+/** A database stand-in that fails on any use, to show a call runs no query. */
+function databaseThatMustNotBeQueried(): { db: AppDatabase; touched: () => boolean } {
+  let touched = false;
+  const db = new Proxy({} as AppDatabase, {
+    get() {
+      touched = true;
+      throw new Error('no query expected');
+    },
+  });
+  return { db, touched: () => touched };
+}
+
 async function addUnit(tx: AppDatabase, user: SeededUser, code: string): Promise<string> {
+  return addUnitOnStandard(tx, user, { code, standardCode: 'KGM' });
+}
+
+async function addUnitOnStandard(
+  tx: AppDatabase,
+  user: SeededUser,
+  unit: { code: string; standardCode: string },
+): Promise<string> {
   const id = uuidv7();
-  await insertUnit(tx, { id, code, name: code, standardCode: 'KGM', stamp: stampOf(user) });
+  await insertUnit(tx, { id, ...unit, name: unit.code, stamp: stampOf(user) });
   return id;
 }
 
@@ -88,30 +122,80 @@ describe('unit lookup', () => {
       for (let index = 0; index < 10; index += 1) {
         ids.push(await addUnit(tx, user, `U${index}`));
       }
-      let selects = 0;
-      const counting = new Proxy(tx, {
-        get(target, property, receiver) {
-          if (property === 'select') {
-            selects += 1;
-          }
-          return Reflect.get(target, property, receiver);
-        },
-      });
-      const found = await readUnitCodes(counting, ids);
-      return { selects, size: found.size };
+      const counting = countingSelects(tx);
+      const found = await readUnitCodes(counting.db, ids);
+      return { selects: counting.selects(), size: found.size };
     });
     expect(statements).toEqual({ selects: 1, size: 10 });
   });
 
   it('REF-T01 TC5 returns an empty map for no ids and runs no query', async () => {
-    let touched = false;
-    const guarded = new Proxy({} as AppDatabase, {
-      get() {
-        touched = true;
-        throw new Error('no query expected');
-      },
+    const guarded = databaseThatMustNotBeQueried();
+    expect((await readUnitCodes(guarded.db, [])).size).toBe(0);
+    expect(guarded.touched()).toBe(false);
+  });
+
+  it('REF-T02 TC1 gives each unit its standard code and decimals from one query', async () => {
+    const user = userOf(0);
+    const result = await inTenant(user, async (tx) => {
+      await addUnitOnStandard(tx, user, { code: 'PCS', standardCode: 'H87' });
+      await addUnitOnStandard(tx, user, { code: 'MTR', standardCode: 'MTR' });
+      const counting = countingSelects(tx);
+      const found = await readUnitsByCodes(counting.db, ['PCS', 'MTR']);
+      return { selects: counting.selects(), found };
     });
-    expect((await readUnitCodes(guarded, [])).size).toBe(0);
-    expect(touched).toBe(false);
+    expect(result.selects).toBe(1);
+    expect(result.found.get('PCS')).toEqual({
+      code: 'PCS',
+      standardCode: 'H87',
+      decimals: 0,
+      active: true,
+    });
+    expect(result.found.get('MTR')).toEqual({
+      code: 'MTR',
+      standardCode: 'MTR',
+      decimals: 6,
+      active: true,
+    });
+  });
+
+  it('REF-T02 TC2 leaves out an unknown code and returns an empty map for no codes without a query', async () => {
+    const user = userOf(0);
+    const found = await inTenant(user, async (tx) => {
+      await addUnitOnStandard(tx, user, { code: 'PCS', standardCode: 'H87' });
+      return readUnitsByCodes(tx, ['PCS', 'NOPE']);
+    });
+    expect([...found.keys()]).toEqual(['PCS']);
+
+    const guarded = databaseThatMustNotBeQueried();
+    expect((await readUnitsByCodes(guarded.db, [])).size).toBe(0);
+    expect(guarded.touched()).toBe(false);
+  });
+
+  it('REF-T02 TC3 marks a retired unit inactive and finds a unit by a code in another case', async () => {
+    const user = userOf(0);
+    const found = await inTenant(user, async (tx) => {
+      await addUnitOnStandard(tx, user, { code: 'MTR', standardCode: 'MTR' });
+      const retired = await addUnitOnStandard(tx, user, { code: 'OLD', standardCode: 'H87' });
+      await tx.update(unitOfMeasure).set({ active: false }).where(eq(unitOfMeasure.id, retired));
+      return readUnitsByCodes(tx, ['mtr', 'OLD']);
+    });
+    expect(found.get('mtr')).toEqual({
+      code: 'MTR',
+      standardCode: 'MTR',
+      decimals: 6,
+      active: true,
+    });
+    expect(found.has('MTR')).toBe(false);
+    expect(found.get('OLD')?.active).toBe(false);
+  });
+
+  it('REF-T02 TC4 does not return a unit of another tenant', async () => {
+    const theirs = userOf(1);
+    await inTenant(theirs, (tx) =>
+      addUnitOnStandard(tx, theirs, { code: 'PCS', standardCode: 'H87' }),
+    );
+    const found = await inTenant(userOf(0), (tx) => readUnitsByCodes(tx, ['PCS']));
+    expect(found.size).toBe(0);
   });
 });

@@ -28,7 +28,8 @@ export {
   updateConversionRecord,
   updateUnitOfMeasure,
 } from './application/units';
-export { isActiveUnit, readUnitCodes } from './application/unit-lookup';
+export { isActiveUnit, readUnitCodes, readUnitsByCodes } from './application/unit-lookup';
+export type { UnitByCode } from './application/unit-lookup';
 export {
   placeChildrenProvider,
   referenceWhereUsedProviders,

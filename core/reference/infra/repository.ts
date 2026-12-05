@@ -511,6 +511,32 @@ export async function findUnitByCode(tx: AppDatabase, code: string): Promise<Uni
   return rows[0] ? unitRecord(rows[0]) : null;
 }
 
+export interface UnitCodeRow {
+  code: string;
+  standardCode: string;
+  active: boolean;
+}
+
+/** Units whose code matches any of the codes, ignoring case, in one query. */
+export async function findUnitsByCodes(
+  tx: AppDatabase,
+  codes: readonly string[],
+): Promise<UnitCodeRow[]> {
+  return tx
+    .select({
+      code: unitOfMeasure.code,
+      standardCode: unitOfMeasure.standardCode,
+      active: unitOfMeasure.active,
+    })
+    .from(unitOfMeasure)
+    .where(
+      inArray(
+        sql`lower(${unitOfMeasure.code})`,
+        codes.map((code) => code.toLowerCase()),
+      ),
+    );
+}
+
 export async function insertUnit(
   tx: AppDatabase,
   input: { id: string; code: string; name: string; standardCode: string; stamp: WriteStamp },
