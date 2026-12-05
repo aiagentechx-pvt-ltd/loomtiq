@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
+import { InlineAlert } from '@loomtiq/ui/form';
 import { AccessDenied, Button, translate } from '@loomtiq/ui/shell';
 import { listLocations } from '@loomtiq/inventory/ui';
 import { httpPurchasingApi, ReceivingScreen } from '@loomtiq/purchasing/ui';
@@ -21,12 +22,9 @@ function useReceivingLocations() {
         if (cancelled) {
           return;
         }
-        const usable = list.rows.filter(
-          (row) => row.type === 'receiving' || row.type === 'storage',
-        );
-        setLocations(usable.map((row) => ({ id: row.id, code: row.code })));
-        const firstReceiving = usable.find((row) => row.type === 'receiving');
-        setDefaultLocationId(firstReceiving?.id ?? usable[0]?.id ?? null);
+        const quarantine = list.rows.filter((row) => row.type === 'quality');
+        setLocations(quarantine.map((row) => ({ id: row.id, code: row.code })));
+        setDefaultLocationId(quarantine[0]?.id ?? null);
         setReady(true);
       })
       .catch(() => {
@@ -66,7 +64,9 @@ export default function ReceivingPage() {
     return <p>{translate('shell.loading')}</p>;
   }
   if (defaultLocationId === null) {
-    return <AccessDenied code="AUTH-005" />;
+    return (
+      <InlineAlert tone="warning" title={translate('purchasing.receiving.noQuarantineLocation')} />
+    );
   }
 
   return (

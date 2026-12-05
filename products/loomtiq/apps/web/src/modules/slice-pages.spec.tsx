@@ -195,7 +195,7 @@ const locationRows = [
     id: receivingSampleIds.location,
     code: 'DOCK-01',
     name: 'Dock 1',
-    type: 'receiving',
+    type: 'quality',
     path: 'Dock 1',
   },
   {

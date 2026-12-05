@@ -1845,6 +1845,8 @@ export const en = {
   'purchasing.receiving.confirmed': 'Confirmed as {number}',
   'purchasing.receiving.error': 'The expected receipt could not be loaded.',
   'purchasing.receiving.notFound': 'That expected receipt was not found.',
+  'purchasing.receiving.noQuarantineLocation':
+    'No quarantine location is set up. Ask an administrator to add a location of type quality.',
   'purchasing.receiving.invalidQuantity': 'Enter a valid counted quantity.',
   'purchasing.receiving.tolerance.within': 'Within',
   'purchasing.receiving.tolerance.over': 'Over',
