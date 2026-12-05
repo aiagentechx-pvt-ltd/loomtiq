@@ -203,7 +203,7 @@ function buildPairs(scheme: ColorScheme, density: Density): Pair[] {
     extras['--lq-color-changed-border'] ?? '',
     extras['--lq-color-changed-bg'] ?? '',
   );
-  text('Table header text on its fill', c.tableHeader.text, c.tableHeader.fill);
+  text('SP-T02 TC2 table header text on its fill', c.tableHeader.text, c.tableHeader.fill);
   text('Secondary on surface', t.colorTextSecondary, c.surface);
   text('Secondary on canvas', t.colorTextSecondary, c.canvas);
   text('Secondary on muted', t.colorTextSecondary, c.muted);

@@ -130,11 +130,15 @@
 }
 
 .lq-list-card > .lq-card-toolbar {
-  padding: 0 16px 12px;
+  padding: 12px 16px;
 }
 
 .lq-list-card > .lq-plan-table-scroll {
   overflow-x: auto;
+}
+
+/* Only a toolbar above the table needs a rule; the card's own border closes the top otherwise. */
+.lq-list-card > .lq-card-toolbar + .lq-plan-table-scroll {
   border-top: 1px solid var(--lq-border);
 }
 

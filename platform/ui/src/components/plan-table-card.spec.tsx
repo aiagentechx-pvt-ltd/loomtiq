@@ -23,8 +23,8 @@ function renderCard(scheme: 'light' | 'dark', props: { toolbar?: boolean; footer
           </thead>
           <tbody>
             <tr>
-              <th scope="row">Cotton twill</th>
-              <td>12.500 m</td>
+              <th scope="row">Item A</th>
+              <td>12.5 units</td>
             </tr>
           </tbody>
         </table>
