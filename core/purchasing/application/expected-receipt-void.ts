@@ -14,6 +14,7 @@ import {
   type ExpectedReceiptStatus,
 } from '../infra/expected-receipt-repository';
 import { findLiveReceiptsOf } from '../infra/read-queries';
+import { statusChangeOutcome } from './expected-receipt';
 import { assertBranchInScope, invalid, notFound, versionConflict } from './errors';
 import type { PurchasingCommandOptions } from './options';
 
@@ -56,25 +57,14 @@ export function voidExpectedReceiptCommand(
       if (written === 'conflict') {
         throw versionConflict(receipt);
       }
-      return {
-        result: {
-          commandId: input.commandId,
-          expectedReceiptId: receipt.id,
-          version: receipt.version + 1,
-        },
-        auditedRows: [
-          {
-            entity: 'expected_receipt',
-            entityId: receipt.id,
-            action: 'update',
-            branchId: options.branchId,
-            fields: [
-              { field: 'status', before: receipt.status, after: VOIDED },
-              { field: 'reason', after: input.reason },
-            ],
-          },
+      return statusChangeOutcome(
+        { commandId: input.commandId, branchId: options.branchId },
+        receipt,
+        [
+          { field: 'status', before: receipt.status, after: VOIDED },
+          { field: 'reason', after: input.reason },
         ],
-      };
+      );
     },
   };
 }

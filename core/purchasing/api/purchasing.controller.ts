@@ -11,7 +11,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
-import { executeCommand, type WriteCaller } from '@loomtiq/write';
+import { executeCommand, type CommandDefinition, type WriteCaller } from '@loomtiq/write';
 import {
   saveExpectedReceiptCommand,
   submitExpectedReceiptCommand,
@@ -98,14 +98,7 @@ export class PurchasingController {
     @Param('id') id: string,
     @Body() body: unknown,
   ) {
-    assertSameReceipt(id, body, 'expectedReceiptId');
-    const principal = signedIn(request);
-    const options = await commandOptions(principal, this.deps);
-    return executeCommand(
-      await writeCaller(principal, this.deps),
-      submitExpectedReceiptCommand(options),
-      body,
-    );
+    return this.runExpectedReceiptCommand(request, { id, body }, submitExpectedReceiptCommand);
   }
 
   @Post('expected-receipts/:id/void')
@@ -116,14 +109,7 @@ export class PurchasingController {
     @Param('id') id: string,
     @Body() body: unknown,
   ) {
-    assertSameReceipt(id, body, 'expectedReceiptId');
-    const principal = signedIn(request);
-    const options = await commandOptions(principal, this.deps);
-    return executeCommand(
-      await writeCaller(principal, this.deps),
-      voidExpectedReceiptCommand(options),
-      body,
-    );
+    return this.runExpectedReceiptCommand(request, { id, body }, voidExpectedReceiptCommand);
   }
 
   @Post('goods-receipts')
@@ -165,6 +151,18 @@ export class PurchasingController {
       discardGoodsReceiptDraftCommand(options),
       body,
     );
+  }
+
+  /** Runs a command on the expected receipt in the address; a body that names another one is refused. */
+  private async runExpectedReceiptCommand<TInput, TResult>(
+    request: PurchasingRequest,
+    target: { id: string; body: unknown },
+    command: (options: PurchasingCommandOptions) => CommandDefinition<TInput, TResult>,
+  ) {
+    assertSameReceipt(target.id, target.body, 'expectedReceiptId');
+    const principal = signedIn(request);
+    const options = await commandOptions(principal, this.deps);
+    return executeCommand(await writeCaller(principal, this.deps), command(options), target.body);
   }
 }
 

@@ -79,16 +79,19 @@ export async function findExpectedReceiptForUpdate(
   return rows[0] ?? null;
 }
 
-/** Sets the number and submits the receipt, only if the stored version is still the one read. */
-export async function submitExpectedReceiptRow(
+/** Moves the receipt to a status, only if the stored version is still the one read. */
+async function changeExpectedReceiptRow(
   tx: AppDatabase,
-  input: { current: { id: string; version: number }; number: string; stamp: WriteStamp },
+  input: {
+    current: { id: string; version: number };
+    change: { status: ExpectedReceiptStatus; number?: string };
+    stamp: WriteStamp;
+  },
 ): Promise<'conflict' | 'ok'> {
   const updated = await tx
     .update(expectedReceipt)
     .set({
-      number: input.number,
-      status: 'submitted',
+      ...input.change,
       ...stampUpdate({ ...input.stamp, version: input.current.version + 1 }),
     })
     .where(
@@ -101,25 +104,21 @@ export async function submitExpectedReceiptRow(
   return updated.length === 0 ? 'conflict' : 'ok';
 }
 
+/** Sets the number and submits the receipt, only if the stored version is still the one read. */
+export function submitExpectedReceiptRow(
+  tx: AppDatabase,
+  input: { current: { id: string; version: number }; number: string; stamp: WriteStamp },
+): Promise<'conflict' | 'ok'> {
+  const { number, ...rest } = input;
+  return changeExpectedReceiptRow(tx, { ...rest, change: { status: 'submitted', number } });
+}
+
 /** Sets the status to voided, only if the stored version is still the one read. */
-export async function voidExpectedReceiptRow(
+export function voidExpectedReceiptRow(
   tx: AppDatabase,
   input: { current: { id: string; version: number }; stamp: WriteStamp },
 ): Promise<'conflict' | 'ok'> {
-  const updated = await tx
-    .update(expectedReceipt)
-    .set({
-      status: 'voided' satisfies ExpectedReceiptStatus,
-      ...stampUpdate({ ...input.stamp, version: input.current.version + 1 }),
-    })
-    .where(
-      and(
-        eq(expectedReceipt.id, input.current.id),
-        eq(expectedReceipt.version, input.current.version),
-      ),
-    )
-    .returning({ id: expectedReceipt.id });
-  return updated.length === 0 ? 'conflict' : 'ok';
+  return changeExpectedReceiptRow(tx, { ...input, change: { status: 'voided' } });
 }
 
 /** What a submitted expected receipt declared, by purchase order line. */

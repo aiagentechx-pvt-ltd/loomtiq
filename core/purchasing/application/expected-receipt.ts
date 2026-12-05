@@ -11,7 +11,7 @@ import {
 } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { allocate } from '@loomtiq/numbering';
-import type { CommandDefinition } from '@loomtiq/write';
+import type { AuditedRow, CommandDefinition } from '@loomtiq/write';
 import { expectedReceiptEdit, expectedReceiptSave } from '../domain/permissions';
 import {
   findExpectedReceipt,
@@ -75,6 +75,30 @@ function toNewLine(line: SaveExpectedReceiptInput['lines'][number]): NewExpected
     quantityValue: line.quantity.value,
     quantityUnit: line.quantity.unit,
     supplierLotCode: line.supplierLotCode,
+  };
+}
+
+/** The result and audit row of a command that moves a stored expected receipt to the next version. */
+export function statusChangeOutcome(
+  input: { commandId: string; branchId: string },
+  receipt: { id: string; version: number },
+  fields: AuditedRow['fields'],
+): { result: ExpectedReceiptResult; auditedRows: AuditedRow[] } {
+  return {
+    result: {
+      commandId: input.commandId,
+      expectedReceiptId: receipt.id,
+      version: receipt.version + 1,
+    },
+    auditedRows: [
+      {
+        entity: 'expected_receipt',
+        entityId: receipt.id,
+        action: 'update',
+        branchId: input.branchId,
+        fields,
+      },
+    ],
   };
 }
 
@@ -162,25 +186,14 @@ export function submitExpectedReceiptCommand(
       if (written === 'conflict') {
         throw versionConflict(receipt);
       }
-      return {
-        result: {
-          commandId: input.commandId,
-          expectedReceiptId: receipt.id,
-          version: receipt.version + 1,
-        },
-        auditedRows: [
-          {
-            entity: 'expected_receipt',
-            entityId: receipt.id,
-            action: 'update',
-            branchId: options.branchId,
-            fields: [
-              { field: 'status', before: receipt.status, after: 'submitted' },
-              { field: 'number', before: null, after: number },
-            ],
-          },
+      return statusChangeOutcome(
+        { commandId: input.commandId, branchId: options.branchId },
+        receipt,
+        [
+          { field: 'status', before: receipt.status, after: 'submitted' },
+          { field: 'number', before: null, after: number },
         ],
-      };
+      );
     },
   };
 }
