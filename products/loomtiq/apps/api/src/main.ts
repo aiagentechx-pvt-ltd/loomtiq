@@ -17,6 +17,8 @@ async function bootstrap(): Promise<void> {
   }
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule.register(env));
+  // So OnModuleDestroy classes (pool close, the exit worker's in-flight wait, the ops pool) run when the container is stopped.
+  app.enableShutdownHooks();
   applyApiVersionPrefix(app);
   // Express reads X-Forwarded-For only for the hops named here. With 0 the socket's address is `request.ip`.
   app.set('trust proxy', env.TRUSTED_PROXY_HOPS ?? 0);
