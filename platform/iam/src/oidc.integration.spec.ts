@@ -393,6 +393,9 @@ describe('iam oidc', () => {
     expect((await signIn(base, code, 'ada-chosen-password')).status).toBe(401);
   });
 
+  // auth_time has whole-second precision: two values are more than one second apart only after over 2 s.
+  const WHOLE_SECOND_AUTH_TIME_GAP_MS = 2100;
+
   it('asks for the password again with prompt=login, and a code from a held session says so in auth_time', async () => {
     const context = await oidc();
     const before = Math.floor(Date.now() / 1000);
@@ -427,7 +430,7 @@ describe('iam oidc', () => {
     expect(asked.pathname).toBe('/sign-in');
 
     // Without the prompt (a person deleted it from the address) IAM answers from its session at once.
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await new Promise((resolve) => setTimeout(resolve, WHOLE_SECOND_AUTH_TIME_GAP_MS));
     const silentStart = Math.floor(Date.now() / 1000);
     const silent = await followUntil(context.base, new Map(first.jar), start(false), stop);
     expect(silent.href.startsWith(context.redirectUri)).toBe(true);
