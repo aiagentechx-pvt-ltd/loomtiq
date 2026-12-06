@@ -29,6 +29,7 @@ const saveCommand: SaveGoodsReceiptDraftInput = {
   vehicleRef: null,
   goodsReceiptId: null,
   expectedVersion: null,
+  photoFileIds: [],
   lines: [
     {
       lineId: null,
