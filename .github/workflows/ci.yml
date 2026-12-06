@@ -1,6 +1,8 @@
 # Pull-request CI.
 #
-# One job, 30-minute timeout. It checks that the Nx workspace files exist, installs
+# One job, 45-minute timeout: a change to the root package or the lockfile marks
+# every project affected, and that full run takes longer than 30 minutes.
+# It checks that the Nx workspace files exist, installs
 # with pnpm (store and local Nx cache are cached between runs), starts a
 # PostgreSQL 18 service, and runs lint, typecheck, test, and build with
 # nx affected (base is the PR base SHA, head is the PR head). It then runs
@@ -32,7 +34,7 @@ jobs:
   ci:
     name: Lint, typecheck, test, build and database
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       CI: 'true'
       NX_NO_CLOUD: 'true'
