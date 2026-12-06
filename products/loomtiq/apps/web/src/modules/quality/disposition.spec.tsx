@@ -138,6 +138,30 @@ describe('disposition screen', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Release' })).toBeEnabled());
   });
 
+  it('#76 TC1 says the material is awaited for a requested request and shows no form', async () => {
+    const api = new MemoryQualityApi([{ ...readyRequestSample, state: 'requested' }]);
+    renderScreen({ api });
+    expect(
+      await screen.findByText('Waiting for the material to reach a quality location'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('This request has already been decided.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Release' })).not.toBeInTheDocument();
+  });
+
+  it('#76 TC2 still says a decided request has already been decided', async () => {
+    renderScreen({ requestId: decidedRequestSample.requestId });
+    expect(await screen.findByText('This request has already been decided.')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Waiting for the material to reach a quality location'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('#76 TC3 shows the decision form for a ready request', async () => {
+    renderScreen({});
+    expect(await screen.findByRole('button', { name: 'Release' })).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
   it.each(['light', 'dark'] as const)('QA-T01b TC7 has no axe violations in %s', async (scheme) => {
     const { container } = renderScreen({ colorScheme: scheme });
     const user = userEvent.setup();

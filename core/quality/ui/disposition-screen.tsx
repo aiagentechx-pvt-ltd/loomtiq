@@ -35,6 +35,10 @@ function DispositionBody({
 }) {
   const t = useMessages();
   const isDecidable = DECIDABLE_STATES.includes(row.state);
+  const statusKey =
+    row.state === 'requested'
+      ? 'quality.disposition.waitingForMaterial'
+      : 'quality.disposition.alreadyDecided';
   return (
     <PageFrame
       crumbs={[...dispositionCrumbs, { label: row.number }]}
@@ -45,7 +49,7 @@ function DispositionBody({
         <div className="lq-entity-card">
           <RequestSummary row={row} />
           {isDecidable ? null : (
-            <p role="status">{t('quality.disposition.alreadyDecided')}</p>
+            <p role="status">{t(statusKey)}</p>
           )}
         </div>
         {isDecidable && canDecide ? (
