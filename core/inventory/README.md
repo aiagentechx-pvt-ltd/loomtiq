@@ -19,6 +19,9 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | status reason | Optional machine token on a stock key (lowercase letters, digits, `_`); different reasons are different keys |
 | owner | Who the stock belongs to: `own`, or consigned/supplied with an `owner_party_id` |
 | interning | A posting creates its stock keys with one `internStockKeysInOrder` call (dedupe, sort by identity text, then `internStockKey`); equal identity text is the same key |
+| attribute definition | A pack entry (`attribute-definitions`) naming one attribute of a lot or handling unit: its code, value type, unit or allowed values, and who may supply it |
+| handling-unit type | A pack entry (`handling-unit-types`) saying how many content keys a kind of handling unit holds, which types it may contain and which attributes it requires |
+| attribute source | Who supplies an attribute's value; one of `stockAttributeSources` (`supplier`, `measured`) |
 | balance | Stored on-hand and reserved quantity at a stock key, in the item's base unit; a stored sum of the ledger |
 | stripe | Integer slice of a busy key's balance (default 0); `readBalances` sums stripes |
 | base unit | The item copy's `base_unit_id`; balances store no unit column |

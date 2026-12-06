@@ -1,13 +1,8 @@
 import { stockStateTones } from '@loomtiq/contracts';
 import { z } from 'zod';
+import { messageKeySchema } from './message-key';
 import { stockStateKeySchema, stockStateRulesSchema } from './stock-state';
-
-const messageKeySchema = z
-  .string()
-  .regex(
-    /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/,
-    'Message key is dotted words, for example "pack.name.group.key".',
-  );
+import { attributeDefinitionsPackSchema, handlingUnitTypesPackSchema } from './tracking-pack';
 
 const stockStateLabelSchema = z.object({
   key: stockStateKeySchema,
@@ -48,4 +43,6 @@ export const stockStatesPackSchema = z
 /** Every pack topic this module reads, by the topic's file name in a pack. */
 export const inventoryPackTopics = {
   'stock-states': stockStatesPackSchema,
+  'attribute-definitions': attributeDefinitionsPackSchema,
+  'handling-unit-types': handlingUnitTypesPackSchema,
 };
