@@ -20,4 +20,4 @@ docker run --rm -p 8080:8080 loomtiq-web
 docker run --rm -p 3100:3100 --env-file .env loomtiq-iam
 ```
 
-CI pushes `ghcr.io/aiagentechx-pvt-ltd/loomtiq-{api,web,iam}:sha-<7>-dev` from `main`.
+CI pushes `ghcr.io/aiagentechx-pvt-ltd/loomtiq-{api,web,iam}:sha-<7>-dev` and `:sha-<7>` from `main`.

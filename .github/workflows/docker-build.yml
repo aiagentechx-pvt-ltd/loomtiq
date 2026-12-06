@@ -1,7 +1,7 @@
 name: Docker build (dev)
 
 # Builds the three images once on every push to main and pushes
-# ghcr.io/aiagentechx-pvt-ltd/loomtiq-{api,web,iam}:sha-<7>-dev
+# ghcr.io/aiagentechx-pvt-ltd/loomtiq-{api,web,iam}:sha-<7>-dev and :sha-<7>
 # (first 7 characters of github.sha).
 #
 # Software bill of materials (SBOM):
@@ -54,13 +54,24 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE_PREFIX }}-${{ matrix.image }}
+          # Skips the alpha, rc and production rings for the demo (owner decision D3, 7 Dec 2026, issue #135).
+          tags: |
+            type=sha,prefix=sha-,format=short
+
       - name: Build and push
         uses: docker/build-push-action@v7
         with:
           context: .
           file: ${{ matrix.dockerfile }}
           push: true
-          tags: ${{ env.IMAGE_PREFIX }}-${{ matrix.image }}:sha-${{ steps.sha.outputs.short }}-dev
+          tags: |
+            ${{ env.IMAGE_PREFIX }}-${{ matrix.image }}:sha-${{ steps.sha.outputs.short }}-dev
+            ${{ steps.meta.outputs.tags }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -82,7 +93,7 @@ jobs:
           IMAGE: ${{ matrix.image }}
         run: |
           {
-            echo "### Pushed \`${IMAGE_PREFIX}-${IMAGE}:sha-${SHORT_SHA}-dev\`"
+            echo "### Pushed \`${IMAGE_PREFIX}-${IMAGE}:sha-${SHORT_SHA}-dev\` and \`${IMAGE_PREFIX}-${IMAGE}:sha-${SHORT_SHA}\`"
             echo "- Image SBOM and provenance are attached to the image on GHCR."
             echo "- Source SBOM: workflow artifact \`loomtiq-${IMAGE}-sha-${SHORT_SHA}-source.spdx.json\` (kept 90 days)."
           } >> "$GITHUB_STEP_SUMMARY"
