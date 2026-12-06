@@ -347,9 +347,10 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     const clerkToken = await clerk.token();
     const inspectorToken = await inspector.token();
     const branch = seeded.branchId;
-    const receivingId = seeded.locationIds['RCV-01'];
-    if (!receivingId) {
-      throw new Error('Receiving location is missing.');
+    // Every demo receipt goes into quarantine (plan #61 Q1), so its inspection request starts ready (#75).
+    const quarantineId = seeded.locationIds['QUA-01'];
+    if (!quarantineId) {
+      throw new Error('Quarantine location QUA-01 is missing.');
     }
 
     const board = await call({ method: 'GET', path: '/v1/purchasing/inbound-board', bearer: clerkToken,  branch });
@@ -405,7 +406,7 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
           lineId: null,
           purchaseOrderLineId: line.purchaseOrderLineId,
           countedQuantity: line.quantity,
-          toLocationId: receivingId,
+          toLocationId: quarantineId,
           lot: null,
           units: [],
           discrepancies: [],
@@ -576,7 +577,7 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
           lineId: null,
           purchaseOrderLineId: line.purchaseOrderLineId,
           countedQuantity: line.quantity,
-          toLocationId: receivingId,
+          toLocationId: quarantineId,
           lot: null,
           units: [],
           discrepancies: [],
