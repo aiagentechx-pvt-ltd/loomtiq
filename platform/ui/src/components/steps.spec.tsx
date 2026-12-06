@@ -1,0 +1,47 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import axe from 'axe-core';
+import { afterEach, describe, expect, it } from 'vitest';
+import { UiKitProvider } from '../provider/ui-provider';
+import { Steps } from './steps';
+
+afterEach(cleanup);
+
+const receivingSteps = [
+  { key: 'gate', label: 'Gate in', state: 'done' },
+  { key: 'scan', label: 'Unload and scan', state: 'current' },
+  { key: 'putaway', label: 'Putaway', state: 'waiting' },
+] as const;
+
+const draw = (scheme: 'light' | 'dark' = 'light') =>
+  render(
+    <UiKitProvider colorScheme={scheme}>
+      <Steps steps={receivingSteps} />
+    </UiKitProvider>,
+  );
+
+describe('Steps', () => {
+  it('#85 TC1 shows every label and marks only the current one', () => {
+    draw();
+
+    expect(screen.getByText('Gate in')).toBeVisible();
+    expect(screen.getByText('Putaway')).toBeVisible();
+    expect(screen.getByText('Unload and scan')).toHaveAttribute('aria-current', 'step');
+    expect(document.querySelectorAll('[aria-current]')).toHaveLength(1);
+  });
+
+  it('#85 TC2 says Done, Current or Waiting in words', () => {
+    draw();
+
+    expect(screen.getByText('Done')).toBeVisible();
+    expect(screen.getByText('Current')).toBeVisible();
+    expect(screen.getByText('Waiting')).toBeVisible();
+  });
+
+  it.each(['light', 'dark'] as const)('#85 TC3 has no axe violations in %s', async (scheme) => {
+    const { container } = draw(scheme);
+
+    const results = await axe.run(container, { resultTypes: ['violations'] });
+
+    expect(results.violations).toEqual([]);
+  });
+});
