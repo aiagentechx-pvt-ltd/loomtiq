@@ -8,7 +8,7 @@ import {
 } from '@loomtiq/contracts';
 import { en, UiKitProvider } from '@loomtiq/ui/shell';
 import { BranchForm, BranchList, MemoryBranchApi, type BranchApi } from '@loomtiq/org/ui';
-import { settleGrid, stubGridViewport } from '../../test/grid-layout';
+import { settleFile, settleGrid, stubGridViewport } from '../../test/grid-layout';
 
 beforeAll(() => {
   stubGridViewport();
@@ -16,6 +16,10 @@ beforeAll(() => {
 
 afterEach(async () => {
   await settleGrid();
+});
+
+afterAll(async () => {
+  await settleFile();
 });
 
 const legal = {
