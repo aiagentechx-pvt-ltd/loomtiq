@@ -33,7 +33,8 @@ async function reloadDraft(handles: DraftHandles, id: string) {
   return draft;
 }
 
-export async function saveDraft(handles: DraftHandles): Promise<boolean> {
+/** The saved draft's id, or null when the save did not happen. */
+export async function saveDraft(handles: DraftHandles): Promise<string | null> {
   const command = buildDraftCommand({
     lines: handles.lines,
     expected: handles.expected,
@@ -45,7 +46,7 @@ export async function saveDraft(handles: DraftHandles): Promise<boolean> {
   });
   if ('error' in command) {
     handles.setActionError(command.error);
-    return false;
+    return null;
   }
   handles.setBusy(true);
   handles.setActionError(null);
@@ -53,10 +54,10 @@ export async function saveDraft(handles: DraftHandles): Promise<boolean> {
   handles.setBusy(false);
   if (!result.ok) {
     handles.setActionError(result.failure.message);
-    return false;
+    return null;
   }
   await reloadDraft(handles, result.receipt.goodsReceiptId);
-  return true;
+  return result.receipt.goodsReceiptId;
 }
 
 export async function confirmReceipt(args: {

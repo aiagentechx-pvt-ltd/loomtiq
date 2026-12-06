@@ -4,6 +4,7 @@ export type {
   PurchasingReadApi,
   PurchasingReceivingApi,
   PurchasingWriteResult,
+  UnloadingWriteResult,
 } from './purchasing-read-api';
 export { MemoryPurchasingReadApi } from './memory-purchasing-read-api';
 export { MemoryPurchasingApi } from './memory-purchasing-api';

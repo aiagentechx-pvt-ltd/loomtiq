@@ -13,6 +13,8 @@ import type { PurchasingReceivingApi } from './purchasing-read-api';
 import { ReceivingActions } from './receiving-actions';
 import { ReceivingLine } from './receiving-line';
 import { useReceivingSession, type ReceivingSession } from './receiving-session';
+import { UnloadingTimerView } from './unloading-timer';
+import { useUnloadingTimer } from './use-unloading-timer';
 
 export interface ReceivingScreenProps {
   api: PurchasingReceivingApi;
@@ -89,7 +91,22 @@ function ReceivingLines(props: {
   );
 }
 
+function ReceivingUnloading(props: { api: PurchasingReceivingApi; session: ReceivingSession }) {
+  const { session } = props;
+  const timer = useUnloadingTimer({
+    api: props.api,
+    goodsReceiptId: session.goodsReceiptId,
+    saveDraft: session.saveDraft,
+  });
+  return (
+    <FormSection titleKey="purchasing.unloading.title">
+      <UnloadingTimerView timer={timer} confirmed={session.confirmedNumber !== null} />
+    </FormSection>
+  );
+}
+
 function ReceivingWorkspace(props: {
+  api: PurchasingReceivingApi;
   session: ReceivingSession;
   locations: readonly { id: string; code: string }[];
   reasonOptions: readonly { code: string; label: string }[];
@@ -114,6 +131,7 @@ function ReceivingWorkspace(props: {
             <p>{t('purchasing.receiving.approvalHint')}</p>
           ) : null}
           <ReceivingSummary expected={expected} />
+          <ReceivingUnloading api={props.api} session={session} />
           <ReceivingLines session={session} locations={props.locations} />
         </div>
         <ReceivingActions
@@ -184,6 +202,7 @@ export function ReceivingScreen({
   }
   return (
     <ReceivingWorkspace
+      api={api}
       session={session}
       locations={locations}
       reasonOptions={reasonOptions}
