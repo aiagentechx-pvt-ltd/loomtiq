@@ -94,6 +94,7 @@ export {
   Kbd,
 } from '../components/feedback';
 export { KpiTile, KpiTiles } from '../components/kpi-tile';
+export { Steps } from '../components/steps';
 export { LoadMore } from './load-more';
 export { memoryPage } from './memory-page';
 export { quantityText, textOrDash, unitSymbol } from './quantity-text';
