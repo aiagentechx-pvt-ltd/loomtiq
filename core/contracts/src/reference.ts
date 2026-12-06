@@ -314,6 +314,8 @@ export const unitDimensions = [
   'pack',
   'ratio',
   'temperature',
+  'mass_per_area',
+  'energy',
 ] as const;
 
 export const unitOfMeasureCodePattern = /^[A-Za-z0-9%][A-Za-z0-9%./-]*$/;

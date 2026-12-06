@@ -1,3 +1,4 @@
+import { UNITS } from '@loomtiq/quantity';
 import {
   conversionFactor,
   createGlobalValueSchema,
@@ -6,7 +7,10 @@ import {
   createUnitOfMeasureSchema,
   globalValueListQuerySchema,
   placeLookupQuerySchema,
+  unitDimensions,
+  unitListQuerySchema,
   unitLookupQuerySchema,
+  unitOptionSchema,
   updateUnitConversionSchema,
 } from '../src/reference';
 
@@ -83,5 +87,33 @@ describe('reference contracts', () => {
       createUnitConversionSchema.safeParse({ fromUnitId: id, toUnitId: id, factor: '2' }).success,
     ).toBe(false);
     expect(updateUnitConversionSchema.safeParse({ factor: '2', active: true }).success).toBe(false);
+  });
+
+  it('#103 TC1 unit list and lookup queries accept weight per area and energy', () => {
+    for (const dimension of ['mass_per_area', 'energy']) {
+      expect(unitListQuerySchema.safeParse({ dimension }).success, dimension).toBe(true);
+      expect(unitLookupQuerySchema.safeParse({ dimension }).success, dimension).toBe(true);
+    }
+    expect(unitListQuerySchema.safeParse({ dimension: 'colour' }).success).toBe(false);
+    expect(unitLookupQuerySchema.safeParse({ dimension: 'colour' }).success).toBe(false);
+  });
+
+  it('#103 TC2 a unit option accepts a kilowatt hour row in the energy dimension', () => {
+    const kilowattHour = {
+      id,
+      code: 'KWH',
+      name: 'Kilowatt hour',
+      standardCode: 'KWH',
+      dimension: 'energy',
+      decimals: 3,
+    };
+    expect(unitOptionSchema.safeParse(kilowattHour).success).toBe(true);
+  });
+
+  it('#103 TC3 every dimension in the unit table is a contract dimension', () => {
+    const tableDimensions = new Set(Object.values(UNITS).map((unit) => unit.dimension));
+    for (const dimension of tableDimensions) {
+      expect(unitDimensions, dimension).toContain(dimension);
+    }
   });
 });
