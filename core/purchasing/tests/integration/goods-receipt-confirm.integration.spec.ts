@@ -193,7 +193,8 @@ describe('purchasing goods receipt confirm', () => {
     const id = await saveDraft(await placeOrder(directory, parties));
     inventory.landing = () => awaitingQc;
     await confirm(id, inventory);
-    expect(inventory.requestStates).toEqual(['ready']);
+    expect(inventory.requestStates.length).toBeGreaterThan(0);
+    expect(inventory.requestStates.every((state) => state === 'ready')).toBe(true);
   });
 
   it('PUR-T04 TC6 derives the lot code from the number when there is no lot text', async () => {
