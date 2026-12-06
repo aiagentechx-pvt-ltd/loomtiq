@@ -189,6 +189,13 @@ describe('purchasing goods receipt confirm', () => {
     });
   });
 
+  it('#75 TC4 opens a ready request for a line received into a quality location', async () => {
+    const id = await saveDraft(await placeOrder(directory, parties));
+    inventory.landing = () => awaitingQc;
+    await confirm(id, inventory);
+    expect(inventory.requestStates).toEqual(['ready']);
+  });
+
   it('PUR-T04 TC6 derives the lot code from the number when there is no lot text', async () => {
     const id = await saveDraft(await placeOrder(directory, parties));
     inventory.landing = (index) =>

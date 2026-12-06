@@ -26,14 +26,14 @@ import { insertInspectionRequest, type NewInspectionRequest } from '../infra/req
 import type { NamedRecord, QualityPorts } from './ports';
 
 export const INSPECTION_REQUEST_NUMBER_TYPE = 'inspection_request';
-const REQUEST_STATE_AT_CREATION = 'ready';
+const QUALITY_LOCATION_TYPE = 'quality';
 const REQUEST_EXISTS_MESSAGE = 'An inspection request already exists for this document line.';
 
 export interface CreateInspectionRequestFactoryInput {
   /** The principal's active branch, never a body field. */
   readonly branchId: string;
   readonly companyId: string;
-  readonly ports: Pick<QualityPorts, 'lookupItems' | 'lookupSuppliers'>;
+  readonly ports: Pick<QualityPorts, 'lookupItems' | 'lookupSuppliers' | 'lookupStockLocationType'>;
 }
 
 function refuse(fields: readonly FieldError[]): never {
@@ -85,12 +85,27 @@ async function checkReferences(
   }
 }
 
+/** Ready when the stock already sits in a quality location, or when there is no stock to wait for. */
+async function startingState(
+  session: CommandSession<CreateInspectionRequestInput>,
+  ports: CreateInspectionRequestFactoryInput['ports'],
+): Promise<'ready' | 'requested'> {
+  const { input, tx } = session;
+  if (input.stockKeyId === null) {
+    return 'ready';
+  }
+  const locationType = await ports.lookupStockLocationType(tx, input.stockKeyId);
+  return locationType === QUALITY_LOCATION_TYPE ? 'ready' : 'requested';
+}
+
 function requestRow(
   input: CreateInspectionRequestInput,
-  placement: { id: string; branchId: string; number: string },
+  placement: { id: string; branchId: string; number: string; state: string },
 ): NewInspectionRequest {
   return {
-    ...placement,
+    id: placement.id,
+    branchId: placement.branchId,
+    number: placement.number,
     kind: input.kind,
     source: input.source,
     sourceModule: input.sourceDocument?.module ?? null,
@@ -105,7 +120,7 @@ function requestRow(
     lotUnit: input.lot.quantity.unit,
     dueDate: input.dueDate,
     priority: input.priority,
-    state: REQUEST_STATE_AT_CREATION,
+    state: placement.state,
     previousRequestId: input.previousRequestId,
     note: input.note,
   };
@@ -160,14 +175,15 @@ export function createInspectionRequestCommand(
         companyId: factory.companyId,
         documentType: INSPECTION_REQUEST_NUMBER_TYPE,
       });
-      const row = requestRow(input, { id: uuidv7(), branchId: factory.branchId, number });
+      const state = await startingState(session, factory.ports);
+      const row = requestRow(input, { id: uuidv7(), branchId: factory.branchId, number, state });
       await storeRequest(session, row);
       return {
         result: {
           commandId: input.commandId,
           requestId: row.id,
           version: stamp.version,
-          state: REQUEST_STATE_AT_CREATION,
+          state,
         },
         auditedRows: [auditedRequest(row)],
       };

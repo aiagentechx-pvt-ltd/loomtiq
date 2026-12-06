@@ -22,7 +22,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 
 ## Creating a request
 
-`createInspectionRequestCommand({ branchId, companyId, ports })` is a command factory: the host builds it per request with the principal's active branch. It needs `quality.request.save`, checks the item and the supplier through `QualityPorts`, refuses a variant, and numbers the request from the `inspection_request` series after validation. One goods receipt line makes one request. The host wires the ports in one file (quality imports no peer module).
+`createInspectionRequestCommand({ branchId, companyId, ports })` is a command factory: the host builds it per request with the principal's active branch. It needs `quality.request.save`, checks the item and the supplier through `QualityPorts`, refuses a variant, starts the request `ready` when its stock key sits in a `quality` location (or there is no stock key) and `requested` otherwise (`ports.lookupStockLocationType`, run in the command's transaction), and numbers the request from the `inspection_request` series after validation. One goods receipt line makes one request. The host wires the ports in one file (quality imports no peer module).
 
 ## Deciding a request
 

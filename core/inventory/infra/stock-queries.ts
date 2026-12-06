@@ -279,3 +279,19 @@ export async function summarizeStock(
     .groupBy(location.locationType, stockKey.status, stockKey.statusReason, itemCopy.baseUnitId)
     .having(onHandAboveZero());
 }
+
+/** The type of the location a stock key sits in, or null when the key is not visible. */
+export async function queryStockKeyLocationType(
+  tx: AppDatabase,
+  stockKeyId: string,
+): Promise<string | null> {
+  const [row] = await tx
+    .select({ locationType: location.locationType })
+    .from(stockKey)
+    .innerJoin(
+      location,
+      and(eq(location.tenantId, stockKey.tenantId), eq(location.id, stockKey.locationId)),
+    )
+    .where(eq(stockKey.id, stockKeyId));
+  return row?.locationType ?? null;
+}

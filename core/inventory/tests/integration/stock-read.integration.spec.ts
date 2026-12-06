@@ -7,6 +7,7 @@ import {
   readLocations,
   readLocationsByIds,
   readStock,
+  readStockKeyLocationType,
   readStockLine,
   readStockStateLabels,
   readStockSummary,
@@ -367,5 +368,14 @@ describe('stock reads', () => {
       }
       expect(error.code).toBe(WriteErrorCode.invalid);
     }
+  });
+
+  it('#75 TC5 returns the type of the location a stock key sits in', async () => {
+    const seeded = await twoReceiptsAndRelease();
+    const types = await asUser(database, clerk(), async (tx) => ({
+      held: await readStockKeyLocationType(tx, seeded.holdKeyId),
+      unknown: await readStockKeyLocationType(tx, uuidv7()),
+    }));
+    expect(types).toEqual({ held: 'storage', unknown: null });
   });
 });

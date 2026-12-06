@@ -4,6 +4,7 @@ import {
   applyItemChange,
   changeStatusCommand,
   readLocationsByIds,
+  readStockKeyLocationType,
   receiveStockCommand,
   type InventoryHttpPorts,
 } from '@loomtiq/inventory';
@@ -90,6 +91,7 @@ function qualityPorts(inventory: InventoryHttpPorts): QualityPorts {
   return {
     lookupItems: namedItems,
     lookupSuppliers: namedParties,
+    lookupStockLocationType: readStockKeyLocationType,
     changeStockStatus: (call) =>
       call.executeNested(
         changeStatusCommand({ branchId: call.branchId, ports: inventory }),
