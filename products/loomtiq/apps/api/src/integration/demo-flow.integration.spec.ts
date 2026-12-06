@@ -460,7 +460,8 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     });
     expect(buttons).toMatchObject({
       status: 'available',
-      stateKey: 'received',
+      // Received into quarantine (plan #61 Q1): the apparel pack names available stock there `quarantine`.
+      stateKey: 'quarantine',
     });
     expect(stockRows.every((row) => row.location.type !== 'supplier')).toBe(true);
 
