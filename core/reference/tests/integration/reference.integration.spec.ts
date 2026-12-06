@@ -2,7 +2,8 @@ import { eq } from 'drizzle-orm';
 import { listRecordHistory } from '@loomtiq/audit';
 import { PermissionCatalogue } from '@loomtiq/auth';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
-import { convertByFactor, quantity } from '@loomtiq/quantity';
+import { unitDimensions } from '@loomtiq/contracts';
+import { convertByFactor, quantity, UNITS } from '@loomtiq/quantity';
 import {
   applyOrgSeed,
   defineTenantIsolation,
@@ -644,8 +645,12 @@ describe('reference masters', () => {
       expect(await loadStandardUnits(write())).toEqual({
         data: { created: 0, existing: loaded.data.created },
       });
+      const tableCodes = (dimension: string) =>
+        Object.keys(UNITS)
+          .filter((code) => UNITS[code]?.dimension === dimension)
+          .sort();
       const mass = await lookupUnits(read(), { dimension: 'mass', pageSize: 100 });
-      expect(mass.rows.map((row) => row.code).sort()).toEqual(['GRM', 'KGM', 'LBR', 'MGM', 'TNE']);
+      expect(mass.rows.map((row) => row.code).sort()).toEqual(tableCodes('mass'));
       expect(mass.rows.find((row) => row.code === 'KGM')).toMatchObject({
         standardCode: 'KGM',
         dimension: 'mass',
@@ -654,7 +659,11 @@ describe('reference masters', () => {
       const feet = await lookupUnits(read(), { search: 'FTK' });
       expect(feet.rows[0]).toMatchObject({ code: 'FTK', dimension: 'area' });
       const percent = await lookupUnits(read(), { dimension: 'ratio' });
-      expect(percent.rows.map((row) => row.standardCode)).toEqual(['P1']);
+      expect(percent.rows.map((row) => row.standardCode).sort()).toEqual(tableCodes('ratio'));
+      for (const dimension of unitDimensions) {
+        const found = await lookupUnits(read(), { dimension, pageSize: 100 });
+        expect(found.rows.map((row) => row.code).sort()).toEqual(tableCodes(dimension));
+      }
     });
 
     it('adds a tenant unit mapped to a standard code', async () => {
