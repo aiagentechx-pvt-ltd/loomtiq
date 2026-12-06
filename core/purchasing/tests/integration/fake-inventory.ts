@@ -20,6 +20,7 @@ export class FakeInventory {
   readonly receiveCalls: ReceiveCommand[] = [];
   readonly requestCalls: CreateInspectionRequestInput[] = [];
   readonly results: ReceiveResult[] = [];
+  readonly requestStates: string[] = [];
   landing: (index: number) => Landing = () => available;
   failReceive = false;
   failRequest = false;
@@ -102,7 +103,9 @@ export class FakeInventory {
       },
       createInspectionRequest: async (call: CrossModuleCall<CreateInspectionRequestInput>) => {
         this.requestCalls.push(call.command);
-        return call.executeNested(this.request, call.command);
+        const result = await call.executeNested(this.request, call.command);
+        this.requestStates.push(result.state);
+        return result;
       },
     };
   }

@@ -7,19 +7,24 @@ import {
   type SeededTenant,
   type TenantIsolationSubject,
 } from '@loomtiq/testing';
+import { executeCommand } from '@loomtiq/write';
+import { decideDispositionCommand } from '../../application/decide-disposition';
 import { insertInspectionRequest } from '../../infra/request-repository';
 import { disposition, inspectionRequest } from '../../infra/schema';
 import {
   branchOf,
+  callerOf,
   create,
   createSeries,
   database,
+  fakeStatusPort,
   home,
   inactiveItemId,
   inactiveSupplierId,
   itemId,
   requestBody,
   stampFor,
+  storageKeyId,
 } from './request-fixtures';
 
 /** The tenant and the branch a row is written for. */
@@ -208,6 +213,37 @@ describe('inspection request', () => {
   });
 
   it('QA-T02 TC4 accepts a goods receipt request with no stock key', async () => {
+    const { data: created } = await create(clerk(), requestBody({ stockKeyId: null }));
+    expect(created.state).toBe('ready');
+  });
+
+  it('#75 TC1 starts ready when the stock sits in a quality location', async () => {
+    const { data: created } = await create(clerk(), requestBody());
+    expect((await storedRequest(created.requestId))?.state).toBe('ready');
+  });
+
+  it('#75 TC2 starts requested when the stock sits elsewhere, and refuses a decision', async () => {
+    const { data: created } = await create(clerk(), requestBody({ stockKeyId: storageKeyId }));
+    expect(created.state).toBe('requested');
+    expect((await storedRequest(created.requestId))?.state).toBe('requested');
+    const branch = branchOf(home(), 0);
+    const decision = decideDispositionCommand({
+      branchId: branch.id,
+      companyId: branch.companyId,
+      ports: { changeStockStatus: fakeStatusPort().changeStockStatus },
+    });
+    const body = {
+      commandId: uuidv7(),
+      requestId: created.requestId,
+      expectedRequestVersion: 1,
+      action: 'release',
+    };
+    await expect(executeCommand(await callerOf(clerk()), decision, body)).rejects.toMatchObject({
+      fields: [{ field: 'requestId' }],
+    });
+  });
+
+  it('#75 TC3 stays ready when there is no stock key', async () => {
     const { data: created } = await create(clerk(), requestBody({ stockKeyId: null }));
     expect(created.state).toBe('ready');
   });

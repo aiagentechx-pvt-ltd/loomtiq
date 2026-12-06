@@ -25,6 +25,11 @@ export interface QualityPorts {
     tx: AppDatabase,
     supplierIds: readonly string[],
   ) => Promise<ReadonlyMap<string, NamedRecord>>;
+  /** The type of the location a stock key sits in; null when the key is unknown. Runs in the command's transaction. */
+  readonly lookupStockLocationType: (
+    tx: AppDatabase,
+    stockKeyId: string,
+  ) => Promise<string | null>;
   /** Changes a stock status through inventory (QA-T03). */
   readonly changeStockStatus: (call: NestedCall) => Promise<unknown>;
   /** The company a branch belongs to, for numbering (QA-T03's controller). */

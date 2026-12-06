@@ -54,9 +54,17 @@ function lookupIn(records: readonly NamedRecord[]) {
     );
 }
 
-export const ports: Pick<QualityPorts, 'lookupItems' | 'lookupSuppliers'> = {
+/** A stock key that sits in a storage location; every other key sits in quarantine. */
+export const storageKeyId = 'stock-key-in-storage';
+
+export const ports: Pick<
+  QualityPorts,
+  'lookupItems' | 'lookupSuppliers' | 'lookupStockLocationType'
+> = {
   lookupItems: lookupIn([record(itemId, true), record(inactiveItemId, false)]),
   lookupSuppliers: lookupIn([record(supplierId, true), record(inactiveSupplierId, false)]),
+  lookupStockLocationType: async (_tx, stockKeyId) =>
+    stockKeyId === storageKeyId ? 'storage' : 'quality',
 };
 
 export function home(): SeededTenant {
