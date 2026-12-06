@@ -23,6 +23,7 @@ function matches(line: StockLine, query: StockQuery): boolean {
   return (
     searched &&
     (query.locationId === undefined || line.location.id === query.locationId) &&
+    (query.locationType === undefined || line.location.type === query.locationType) &&
     (query.status === undefined || line.status === query.status) &&
     (query.stateKey === undefined || line.stateKey === query.stateKey)
   );

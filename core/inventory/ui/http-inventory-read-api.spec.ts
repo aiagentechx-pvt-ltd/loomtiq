@@ -94,6 +94,15 @@ describe('http inventory read api', () => {
     ]);
   });
 
+  it('#78 TC4 sends the location type with the stock query', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply(envelope(page)));
+    await httpInventoryReadApi(fetchImpl).stock({ locationType: 'quality', pageSize: 2 });
+    expect(fetchImpl.mock.calls.map((call) => call[0])).toEqual([
+      `${inventoryReadPaths.stock}?locationType=quality&pageSize=2`,
+    ]);
+  });
+
   it('INV-T17 TC6 returns null for an unknown stock line and rejects bad replies', async () => {
     const fetchImpl = vi.fn<typeof fetch>();
     fetchImpl.mockResolvedValueOnce(reply({}, 404));
