@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   CURRENCIES,
   currencyDecimals,
@@ -69,4 +69,24 @@ describe('formatMoney', () => {
     expect(formatMoney(money('9007199254740993.01', 'USD'), 'en-US')).toBe('$9,007,199,254,740,993.01');
   });
 
+});
+
+describe('formatMoney formatter cache', () => {
+  it('#158 TC1 builds one formatter for the same locale, currency and display', () => {
+    const construct = vi.spyOn(Intl, 'NumberFormat');
+    formatMoney(money('1.50', 'USD'), 'sv-SE');
+    formatMoney(money('2.50', 'USD'), 'sv-SE');
+    expect(construct).toHaveBeenCalledTimes(1);
+    construct.mockRestore();
+  });
+
+  it('#158 TC2 builds a formatter per locale, currency and display', () => {
+    const construct = vi.spyOn(Intl, 'NumberFormat');
+    formatMoney(money('1.50', 'USD'), 'fi-FI');
+    formatMoney(money('1.50', 'USD'), 'nb-NO');
+    formatMoney(money('1.50', 'EUR'), 'fi-FI');
+    formatMoney(money('1.50', 'USD'), 'fi-FI', { display: 'code' });
+    expect(construct).toHaveBeenCalledTimes(4);
+    construct.mockRestore();
+  });
 });

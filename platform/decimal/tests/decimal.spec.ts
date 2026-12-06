@@ -1,5 +1,5 @@
 import Decimal from 'decimal.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   addDecimal,
   compareDecimal,
@@ -93,5 +93,24 @@ describe('formatDecimal', () => {
   it('groups by locale without passing through a JavaScript number', () => {
     expect(formatDecimal('1234567.125', 'en-IN', 3)).toBe('12,34,567.125');
     expect(formatDecimal('9007199254740993.5', 'en-US', 1)).toBe('9,007,199,254,740,993.5');
+  });
+});
+
+describe('formatDecimal formatter cache', () => {
+  it('#158 TC1 builds one formatter for the same locale and decimals', () => {
+    const construct = vi.spyOn(Intl, 'NumberFormat');
+    formatDecimal('1.5', 'sv-SE', 2);
+    formatDecimal('2.5', 'sv-SE', 2);
+    expect(construct).toHaveBeenCalledTimes(1);
+    construct.mockRestore();
+  });
+
+  it('#158 TC2 builds a formatter per locale and per decimals', () => {
+    const construct = vi.spyOn(Intl, 'NumberFormat');
+    formatDecimal('1.5', 'fi-FI', 2);
+    formatDecimal('1.5', 'fi-FI', 3);
+    formatDecimal('1.5', 'nb-NO', 2);
+    expect(construct).toHaveBeenCalledTimes(3);
+    construct.mockRestore();
   });
 });
