@@ -29,6 +29,27 @@
       "when": 1796570958664,
       "tag": "0003_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796572236083,
+      "tag": "0004_goods_receipt_discrepancy_key",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796572274448,
+      "tag": "0005_goods_receipt_discrepancy_photo",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796572297534,
+      "tag": "0006_row_level_security",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,12 @@
 import { and, eq, inArray, sum } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
-import { goodsReceipt, goodsReceiptDiscrepancy, goodsReceiptLine } from './schema';
+import {
+  goodsReceipt,
+  goodsReceiptDiscrepancy,
+  goodsReceiptDiscrepancyPhoto,
+  goodsReceiptLine,
+} from './schema';
 
 export interface GoodsReceiptRecord {
   id: string;
@@ -52,11 +57,15 @@ export interface NewGoodsReceipt {
   saverId: string;
 }
 
-export interface NewGoodsReceiptLine extends GoodsReceiptLineRecord {
-  discrepancies: readonly Omit<DiscrepancyRecord, 'goodsReceiptLineId' | 'id'>[];
+interface NewDiscrepancy extends Omit<DiscrepancyRecord, 'goodsReceiptLineId' | 'id'> {
+  photoFileIds: readonly string[];
 }
 
-/** Writes lines and their discrepancies, two statements however many rows. */
+export interface NewGoodsReceiptLine extends GoodsReceiptLineRecord {
+  discrepancies: readonly NewDiscrepancy[];
+}
+
+/** Writes lines, their discrepancies and the discrepancies' photo links, three statements however many rows. */
 async function insertLines(
   tx: AppDatabase,
   input: { receipt: { id: string; branchId: string }; lines: readonly NewGoodsReceiptLine[] },
@@ -71,15 +80,30 @@ async function insertLines(
     })),
   );
   const discrepancyRows = input.lines.flatMap((line) =>
-    line.discrepancies.map((discrepancy) => ({
+    line.discrepancies.map(({ photoFileIds, ...discrepancy }) => ({
       ...scope,
       ...discrepancy,
       id: uuidv7(),
       goodsReceiptLineId: line.id,
+      photoFileIds,
     })),
   );
-  if (discrepancyRows.length > 0) {
-    await tx.insert(goodsReceiptDiscrepancy).values(discrepancyRows);
+  if (discrepancyRows.length === 0) {
+    return;
+  }
+  await tx
+    .insert(goodsReceiptDiscrepancy)
+    .values(discrepancyRows.map(({ photoFileIds: _photoFileIds, ...row }) => row));
+  const photoRows = discrepancyRows.flatMap((row) =>
+    row.photoFileIds.map((attachmentId) => ({
+      ...scope,
+      id: uuidv7(),
+      goodsReceiptDiscrepancyId: row.id,
+      attachmentId,
+    })),
+  );
+  if (photoRows.length > 0) {
+    await tx.insert(goodsReceiptDiscrepancyPhoto).values(photoRows);
   }
 }
 
@@ -139,6 +163,13 @@ export async function replaceGoodsReceiptDraft(
     .select({ id: goodsReceiptLine.id })
     .from(goodsReceiptLine)
     .where(eq(goodsReceiptLine.goodsReceiptId, current.id));
+  const discrepancyIds = tx
+    .select({ id: goodsReceiptDiscrepancy.id })
+    .from(goodsReceiptDiscrepancy)
+    .where(inArray(goodsReceiptDiscrepancy.goodsReceiptLineId, lineIds));
+  await tx
+    .delete(goodsReceiptDiscrepancyPhoto)
+    .where(inArray(goodsReceiptDiscrepancyPhoto.goodsReceiptDiscrepancyId, discrepancyIds));
   await tx
     .delete(goodsReceiptDiscrepancy)
     .where(inArray(goodsReceiptDiscrepancy.goodsReceiptLineId, lineIds));
@@ -178,6 +209,29 @@ export function findDiscrepancies(
     .select()
     .from(goodsReceiptDiscrepancy)
     .where(inArray(goodsReceiptDiscrepancy.goodsReceiptLineId, [...lineIds]));
+}
+
+/** The photo file ids of each discrepancy, in the order they were saved. */
+export async function findDiscrepancyPhotos(
+  tx: AppDatabase,
+  discrepancyIds: readonly string[],
+): Promise<Map<string, string[]>> {
+  const rows = await tx
+    .select({
+      discrepancyId: goodsReceiptDiscrepancyPhoto.goodsReceiptDiscrepancyId,
+      attachmentId: goodsReceiptDiscrepancyPhoto.attachmentId,
+    })
+    .from(goodsReceiptDiscrepancyPhoto)
+    .where(inArray(goodsReceiptDiscrepancyPhoto.goodsReceiptDiscrepancyId, [...discrepancyIds]))
+    .orderBy(goodsReceiptDiscrepancyPhoto.createdAt, goodsReceiptDiscrepancyPhoto.id);
+  const byDiscrepancy = new Map<string, string[]>();
+  for (const row of rows) {
+    byDiscrepancy.set(row.discrepancyId, [
+      ...(byDiscrepancy.get(row.discrepancyId) ?? []),
+      row.attachmentId,
+    ]);
+  }
+  return byDiscrepancy;
 }
 
 /** Accepted quantity already received on each order line, from confirmed receipts only. */

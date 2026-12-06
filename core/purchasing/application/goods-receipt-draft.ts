@@ -25,6 +25,7 @@ import { findOrderLines } from '../infra/purchase-order-repository';
 import { openQuantities } from './accepted-lines';
 import { assertBranchInScope, invalid } from './errors';
 import { loadDraft, staleDraft } from './goods-receipt-load';
+import { attachReceiptPhotos } from './goods-receipt-photos';
 import { orderLineRefusal } from './expected-receipt';
 import type { PurchasingCommandOptions } from './options';
 
@@ -33,17 +34,21 @@ type DraftInput = SaveGoodsReceiptDraftInput;
 const VOIDED: ExpectedReceiptStatus = 'voided';
 const locationMissing = 'The location was not found.';
 
-/** Refuses what the demo slice does not keep: received units and photos. */
+/** Refuses what the demo slice does not keep: received units. */
 function assertSupportedLine(line: DraftInput['lines'][number], index: number): void {
-  const unsupported = inventoryCommandErrors.notSupportedYet.message;
   if (line.units.length > 0) {
-    throw invalid(`lines.${index}.units`, unsupported);
+    throw invalid(`lines.${index}.units`, inventoryCommandErrors.notSupportedYet.message);
   }
-  line.discrepancies.forEach((discrepancy, position) => {
-    if (discrepancy.photoFileIds.length > 0) {
-      throw invalid(`lines.${index}.discrepancies.${position}.photoFileIds`, unsupported);
-    }
-  });
+}
+
+/** Every photo the draft names, on the receipt or on a discrepancy. */
+function namedPhotoIds(input: DraftInput): string[] {
+  return [
+    ...input.photoFileIds,
+    ...input.lines.flatMap((line) =>
+      line.discrepancies.flatMap((discrepancy) => discrepancy.photoFileIds),
+    ),
+  ];
 }
 
 /** A voided expected receipt cannot be received against. The row is held until the draft is stored. */
@@ -98,6 +103,7 @@ async function checkedLines(
       reasonCode: entry.reasonCode,
       disposition: entry.disposition,
       note: entry.note,
+      photoFileIds: entry.photoFileIds,
     }));
     return {
       id: line.lineId ?? uuidv7(),
@@ -152,7 +158,7 @@ export function saveGoodsReceiptDraftCommand(
     schema: saveGoodsReceiptDraftSchema,
     commandId: (input) => input.commandId,
     resultSchema: goodsReceiptResultSchema,
-    handle: async ({ tx, input, scope, stamp, actor }) => {
+    handle: async ({ tx, input, scope, stamp, actor, auth }) => {
       assertBranchInScope(scope, options.branchId);
       await assertNotVoided(tx, input.expectedReceiptId);
       const lines = await checkedLines(options, tx, input);
@@ -166,6 +172,11 @@ export function saveGoodsReceiptDraftCommand(
         saverId: actor.id,
       };
       const id = input.goodsReceiptId ?? uuidv7();
+      await attachReceiptPhotos(tx, {
+        auth,
+        goodsReceiptId: id,
+        photoFileIds: namedPhotoIds(input),
+      });
       const version = await persistDraft(
         tx,
         { id, branchId: options.branchId },

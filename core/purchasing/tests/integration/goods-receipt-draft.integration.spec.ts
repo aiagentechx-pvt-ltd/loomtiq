@@ -132,14 +132,6 @@ describe('purchasing goods receipt draft', () => {
     const first = base.lines[0];
     const oneLine = (override: object) => ({ lines: [{ ...first, ...override }] });
     const unsupported = inventoryCommandErrors.notSupportedYet.message;
-    const photo = {
-      kind: 'short',
-      quantity: { value: '1', unit: 'EA' },
-      reasonCode: 'count',
-      disposition: 'accept',
-      note: null,
-      photoFileIds: [uuidv7()],
-    };
     const unit = {
       typeKey: 'box',
       quantity: { value: '1', unit: 'EA' },
@@ -164,7 +156,6 @@ describe('purchasing goods receipt draft', () => {
         purchasingCommandErrors.purchaseOrderNotOpen.message,
       ],
       [oneLine({ units: [unit] }), 'lines.0.units', unsupported],
-      [oneLine({ discrepancies: [photo] }), 'lines.0.discrepancies.0.photoFileIds', unsupported],
       [oneLine({ toLocationId: uuidv7() }), 'lines.0.toLocationId', 'The location was not found.'],
     ];
     for (const [overrides, field, message] of refusals) {

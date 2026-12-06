@@ -286,6 +286,11 @@ export const goodsReceiptDiscrepancy = purchasing.table(
     note: text('note'),
   },
   (table) => [
+    unique('goods_receipt_discrepancy_tenant_branch_id_uk').on(
+      table.tenantId,
+      table.branchId,
+      table.id,
+    ),
     foreignKey({
       name: 'goods_receipt_discrepancy_line_fk',
       columns: [table.tenantId, table.branchId, table.goodsReceiptLineId],
@@ -301,6 +306,35 @@ export const goodsReceiptDiscrepancy = purchasing.table(
       'goods_receipt_discrepancy_disposition_chk',
       checkInList(sql`${table.disposition}`, discrepancyDispositions),
     ),
+  ],
+);
+
+/** One photo on one discrepancy. The file itself is attached to the receipt through `platform/files`. */
+export const goodsReceiptDiscrepancyPhoto = purchasing.table(
+  'goods_receipt_discrepancy_photo',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    goodsReceiptDiscrepancyId: uuid('goods_receipt_discrepancy_id').notNull(),
+    /** Owner: files.attachment.id. */
+    attachmentId: uuid('attachment_id').notNull(),
+  },
+  (table) => [
+    unique('goods_receipt_discrepancy_photo_uk').on(
+      table.tenantId,
+      table.goodsReceiptDiscrepancyId,
+      table.attachmentId,
+    ),
+    foreignKey({
+      name: 'goods_receipt_discrepancy_photo_discrepancy_fk',
+      columns: [table.tenantId, table.branchId, table.goodsReceiptDiscrepancyId],
+      foreignColumns: [
+        goodsReceiptDiscrepancy.tenantId,
+        goodsReceiptDiscrepancy.branchId,
+        goodsReceiptDiscrepancy.id,
+      ],
+    }).onDelete('restrict'),
   ],
 );
 

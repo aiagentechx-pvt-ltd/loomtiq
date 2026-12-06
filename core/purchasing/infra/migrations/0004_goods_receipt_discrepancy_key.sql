@@ -1,0 +1,1 @@
+ALTER TABLE "purchasing"."goods_receipt_discrepancy" ADD CONSTRAINT "goods_receipt_discrepancy_tenant_branch_id_uk" UNIQUE("tenant_id","branch_id","id");

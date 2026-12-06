@@ -1,12 +1,17 @@
 import { goodsReceiptDetailSchema, type GoodsReceiptDetail } from '@loomtiq/contracts';
 import { checkTolerance, receiptTolerance } from '../domain/receipt-tolerance';
 import { deriveUnloading } from '../domain/unloading-state';
-import { findDiscrepancies, findGoodsReceiptLines } from '../infra/goods-receipt-repository';
+import {
+  findDiscrepancies,
+  findDiscrepancyPhotos,
+  findGoodsReceiptLines,
+} from '../infra/goods-receipt-repository';
 import { findUnloadingEvents, type UnloadingEventRecord } from '../infra/unloading-repository';
 import { findOrderLineHeads, findReceiptHeader } from '../infra/read-queries';
 import { acceptedLines, type AcceptedLine } from './accepted-lines';
 import type { NamedRecord } from './ports';
 import { notFound } from './errors';
+import { receiptPhotoIds } from './goods-receipt-photos';
 import { named, quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
 
 type Check = ReturnType<typeof checkTolerance>;
@@ -22,7 +27,7 @@ function toleranceView(entry: AcceptedLine, check: Check) {
   };
 }
 
-function discrepancyViews(entry: AcceptedLine) {
+function discrepancyViews(entry: AcceptedLine, photos: ReadonlyMap<string, readonly string[]>) {
   return entry.discrepancies.map((discrepancy) => ({
     discrepancyId: discrepancy.id,
     kind: discrepancy.kind,
@@ -30,7 +35,7 @@ function discrepancyViews(entry: AcceptedLine) {
     reasonCode: discrepancy.reasonCode,
     disposition: discrepancy.disposition,
     note: discrepancy.note,
-    photoFileIds: [],
+    photoFileIds: photos.get(discrepancy.id) ?? [],
   }));
 }
 
@@ -53,6 +58,7 @@ interface Lookups {
   readonly heads: Awaited<ReturnType<typeof findOrderLineHeads>>;
   readonly items: ReadonlyMap<string, NamedRecord>;
   readonly locations: ReadonlyMap<string, { readonly id: string; readonly code: string }>;
+  readonly discrepancyPhotos: ReadonlyMap<string, readonly string[]>;
 }
 
 function lineView(entry: AcceptedLine, check: Check | undefined, lookups: Lookups) {
@@ -75,7 +81,7 @@ function lineView(entry: AcceptedLine, check: Check | undefined, lookups: Lookup
     toLocation: { id: location.id, code: location.code },
     lot: line.lotCode ? { code: line.lotCode, attributes: [] } : null,
     units: [],
-    discrepancies: discrepancyViews(entry),
+    discrepancies: discrepancyViews(entry, lookups.discrepancyPhotos),
     toleranceCheck: toleranceView(entry, check),
     needsApproval: check.needsApproval,
   };
@@ -96,6 +102,10 @@ export async function readGoodsReceipt(
       stored.map((line) => line.id),
     );
     const entries = acceptedLines(stored, discrepancies);
+    const discrepancyPhotos = await findDiscrepancyPhotos(
+      tx,
+      discrepancies.map((discrepancy) => discrepancy.id),
+    );
     const heads = await findOrderLineHeads(
       tx,
       stored.map((line) => line.purchaseOrderLineId),
@@ -111,7 +121,7 @@ export async function readGoodsReceipt(
     );
     const suppliers = await ports.lookupSuppliers(tx, [receipt.supplierId]);
     const unloadingEvents = await findUnloadingEvents(tx, id);
-    const lookups = { heads, items, locations };
+    const lookups = { heads, items, locations, discrepancyPhotos };
     const checks = entries.map(({ line }) => checkTolerance(line.openValue, line.countedValue));
     return goodsReceiptDetailSchema.parse({
       id: receipt.id,
@@ -130,7 +140,7 @@ export async function readGoodsReceipt(
       needsApproval: checks.some((check) => check.needsApproval),
       movementId: receipt.movementId,
       unloading: unloadingView(unloadingEvents),
-      photoFileIds: [],
+      photoFileIds: await receiptPhotoIds(tx, { goodsReceiptId: id, discrepancyPhotos }),
       lines: entries.map((entry, index) => lineView(entry, checks[index], lookups)),
     });
   });
