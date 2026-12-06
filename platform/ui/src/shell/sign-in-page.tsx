@@ -1,12 +1,13 @@
 import { Alert, Button } from 'antd';
-import { lazy, Suspense, useId } from 'react';
+import { Suspense, useId } from 'react';
 import type { MessageKey } from '../i18n/en';
 import { useMessages } from '../provider/use-ui';
+import { lazyWithReload } from './lazy-reload';
 import type { SignInValues } from './sign-in-form';
 import './shell.css';
 
 // Only the form variant has fields. Loaded on demand so the redirect page never loads antd Input.
-const SignInForm = lazy(() =>
+const SignInForm = lazyWithReload(() =>
   import('./sign-in-form').then((module) => ({ default: module.SignInForm })),
 );
 

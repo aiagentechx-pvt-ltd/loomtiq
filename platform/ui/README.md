@@ -22,6 +22,15 @@ Wrap screens in `UiKitProvider`. `timeZone` is the branch IANA zone. Dates on sc
 
 The design rules are in `DESIGN.md`.
 
+## Stale page code after a deploy
+
+After a deploy the hashed files of the old version are gone. A tab opened before it asks for a file that no longer exists, and the on-demand load fails.
+
+- Load a page on demand with `lazyWithReload(importer)` instead of `lazy`. The first missing-file failure in a tab reloads it once; a second one within 30 seconds, any other error, or unavailable `sessionStorage` reaches the nearest error boundary.
+- Call `installPreloadErrorReload()` once at app start to give Vite's `vite:preloadError` the same guard. It returns a function that removes the listener.
+- Use it only for loads that happen when a person moves to another screen. Pages that hold edits already stop that move with `useBlocker`.
+- Never use it for a dialog or panel that opens over a page. A reload there discards the page underneath.
+
 ## Commands
 
 ```bash
