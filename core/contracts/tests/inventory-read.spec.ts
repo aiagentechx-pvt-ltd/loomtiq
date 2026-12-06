@@ -67,6 +67,15 @@ describe('inventory read contract', () => {
     expect(ledgerQuerySchema.parse({ itemId: id }).pageSize).toBe(50);
   });
 
+  it('#77 TC1 accepts a location type on a stock query and refuses an empty one', () => {
+    expect(stockQuerySchema.parse({ locationType: 'quality' }).locationType).toBe('quality');
+    expect(stockQuerySchema.safeParse({ locationType: '' }).success).toBe(false);
+  });
+
+  it('#77 TC2 still accepts a stock query without a location type', () => {
+    expect(stockQuerySchema.parse({ search: 'cotton' }).locationType).toBeUndefined();
+  });
+
   it('INV-T02 TC3 lets a stock line leave reserved, lot, handling unit, segment and reason empty', () => {
     expect(stockLineSchema.safeParse(stockLineWithMissingData).success).toBe(true);
   });

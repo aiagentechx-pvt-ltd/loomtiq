@@ -162,6 +162,7 @@ export const stockQuerySchema = z.object({
   itemId: id.optional(),
   variantId: id.optional(),
   locationId: id.optional(),
+  locationType: z.string().min(1).optional(),
   status: z.enum(stockStatuses).optional(),
   stateKey: z.string().optional(),
   pageSize,
