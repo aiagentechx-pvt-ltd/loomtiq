@@ -18,7 +18,7 @@ const TAG_LENGTH = 16;
 function seal(key: Uint8Array, plaintext: Uint8Array, aad: string): Uint8Array {
   if (key.length !== KEY_LENGTH) throw new Error(`Expected a ${KEY_LENGTH}-byte key`);
   const iv = randomBytes(IV_LENGTH);
-  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  const cipher = createCipheriv('aes-256-gcm', key, iv, { authTagLength: TAG_LENGTH });
   cipher.setAAD(Buffer.from(aad, 'utf8'));
   const body = Buffer.concat([cipher.update(plaintext), cipher.final()]);
   return Buffer.concat([iv, cipher.getAuthTag(), body]);
@@ -28,7 +28,9 @@ function open(key: Uint8Array, blob: Uint8Array, aad: string): Uint8Array {
   if (key.length !== KEY_LENGTH) throw new Error(`Expected a ${KEY_LENGTH}-byte key`);
   if (blob.length < IV_LENGTH + TAG_LENGTH + 1) throw new Error('Ciphertext is too short');
   const buf = Buffer.from(blob);
-  const decipher = createDecipheriv('aes-256-gcm', key, buf.subarray(0, IV_LENGTH));
+  const decipher = createDecipheriv('aes-256-gcm', key, buf.subarray(0, IV_LENGTH), {
+    authTagLength: TAG_LENGTH,
+  });
   decipher.setAAD(Buffer.from(aad, 'utf8'));
   decipher.setAuthTag(buf.subarray(IV_LENGTH, IV_LENGTH + TAG_LENGTH));
   return Buffer.concat([decipher.update(buf.subarray(IV_LENGTH + TAG_LENGTH)), decipher.final()]);
