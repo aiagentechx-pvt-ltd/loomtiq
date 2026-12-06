@@ -12,7 +12,7 @@ const fullPage = 100;
 
 const stateWords = {
   needs_standard: 'No standard',
-  requested: 'Requested',
+  requested: 'Material requested',
   ready: 'Ready',
   in_progress: 'In progress',
   awaiting_decision: 'Awaiting decision',

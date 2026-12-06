@@ -1924,7 +1924,7 @@ export const en = {
   'quality.kind.retest': 'Retest',
   'quality.kind.ad_hoc': 'Ad hoc',
   'quality.state.needs_standard': 'No standard',
-  'quality.state.requested': 'Requested',
+  'quality.state.requested': 'Material requested',
   'quality.state.ready': 'Ready',
   'quality.state.in_progress': 'In progress',
   'quality.state.awaiting_decision': 'Awaiting decision',
@@ -1956,6 +1956,8 @@ export const en = {
   'quality.disposition.released': 'Released',
   'quality.disposition.rejected': 'Rejected',
   'quality.disposition.alreadyDecided': 'This request has already been decided.',
+  'quality.disposition.waitingForMaterial':
+    'Waiting for the material to reach a quality location',
   'quality.disposition.notFound': 'This inspection request was not found.',
   'quality.disposition.error.load': 'The inspection request could not be loaded.',
   'quality.disposition.error.send': 'The decision could not be sent. Try again.',
