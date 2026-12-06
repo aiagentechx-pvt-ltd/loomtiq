@@ -323,7 +323,11 @@ describe('sign-in page back end (integration)', () => {
         updatedBy: 'test',
       });
       const forged = `${REMEMBERED_COOKIE}=${Buffer.from(JSON.stringify({ c: code, n: 'Eve' })).toString('base64url')}`;
-      for (const cookie of [forged, `${forged}.AAAA`, cookieFor('Ada').replace(/.$/, 'x')]) {
+      // The first signature character carries all six bits; the last one ignores two, so changing it can leave the cookie valid.
+      const tamperedSignature = cookieFor('Ada').replace(/\.(.)/, (_dot, first: string) =>
+        first === 'A' ? '.B' : '.A',
+      );
+      for (const cookie of [forged, `${forged}.AAAA`, tamperedSignature]) {
         const page = await call(port, hostA, 'GET', '/sign-in', { cookie });
         expect(page.text).toContain('"remembered":null');
       }
