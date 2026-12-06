@@ -2,6 +2,7 @@ export { InventoryModule, type InventoryModuleOptions } from './api';
 export type { InventoryDeps, InventoryHttpPorts } from './api';
 export { applyItemChange, type ApplyItemChangeInput } from './application/apply-item-change';
 export {
+  checkAttributeValues,
   checkMovementLine,
   coreMovementTypes,
   LOCATION_CODE_PATTERN,
@@ -36,6 +37,9 @@ export {
   stockStateRulesSchema,
   unclassifiedStateKey,
   type AttributeDefinition,
+  type AttributeTarget,
+  type AttributeValueProblem,
+  type AttributeValuesInput,
   type HandlingUnitType,
   type StockStateInput,
   type TrackingDefinitions,

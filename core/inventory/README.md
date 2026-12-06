@@ -22,6 +22,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | attribute definition | A pack entry (`attribute-definitions`) naming one attribute of a lot or handling unit: its code, value type, unit or allowed values, and who may supply it |
 | handling-unit type | A pack entry (`handling-unit-types`) saying how many content keys a kind of handling unit holds, which types it may contain and which attributes it requires |
 | attribute source | Who supplies an attribute's value; one of `stockAttributeSources` (`supplier`, `measured`) |
+| attribute problem | One attribute value that breaks its definition, named by its place in the sent list and its code: `attribute_not_defined`, `attribute_source_not_allowed` or `attribute_value_invalid` (`checkAttributeValues`) |
 | balance | Stored on-hand and reserved quantity at a stock key, in the item's base unit; a stored sum of the ledger |
 | stripe | Integer slice of a busy key's balance (default 0); `readBalances` sums stripes |
 | base unit | The item copy's `base_unit_id`; balances store no unit column |
@@ -92,6 +93,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | a simulation seed fails | Rerun the failing seed and path from the error (fast-check prints both), then reduce the step list until the first bad step; never weaken an invariant |
 | a concurrent simulation step deadlocks | Balances were not changed in stock key order; report the seed and path (rule 10), never loosen the check |
 | concurrent postings deadlock with `40P01` on `stock_key` | Keys were created one line at a time in different orders; a posting must create every key with one `internStockKeysInOrder` call after checks. Balances stay sorted by key id |
+| `attribute_value_invalid` on a decimal | The value has an exponent or too many decimals for the unit, or the unit differs from the definition's `unitCode` |
 
 The `stateKey` stock filter classifies candidate keys in TypeScript after one query, then loads the page. That is fine for the demo; a stored state per line is a later task.
 
