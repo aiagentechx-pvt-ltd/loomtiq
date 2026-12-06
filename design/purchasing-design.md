@@ -113,7 +113,7 @@ Purchasing imports `core/master-data` and `core/inventory` only through their pu
 
 ### 5.4 Goods receipt note
 
-**Header** (`goods_receipt`): id, number, kind (`receipt` or `reversal`), branch, supplier id, status, received-on business date, `startedAt` and `confirmedAt` instants, supplier's delivery-note reference, expected receipt id (nullable), gate visit id (nullable), `reversalOf` (nullable), note, and after confirmation the inventory `movementId`s.
+**Header** (`goods_receipt`): id, number, kind (`receipt` or `reversal`), branch, supplier id, status, received-on business date, `startedAt` and `confirmedAt` instants, supplier's delivery-note reference, expected receipt id (nullable), `reversalOf` (nullable), note, and after confirmation the inventory `movementId`s.
 
 **Line** (`goods_receipt_line`): PO line id, item id, variant id, **expected quantity** (what the expected receipt declared, else the PO line's open quantity when the line was added; kept on the line so history is stable), **counted quantity**, **accepted quantity** (what is posted), unit, target location id, lot (`code`, attributes), received units (handling-unit code or null, type key, quantity, attributes `source: 'measured'`), and zero or more discrepancies (§5.5).
 
@@ -124,6 +124,7 @@ Purchasing imports `core/master-data` and `core/inventory` only through their pu
 - **Status of new stock.** Purchasing does **not** pass a stock status. Inventory sets it from the item's tracking policy (inventory §6.1: a status-controlled item lands in `quality_hold`, reason `awaiting_qc` from the pack; others land `available`). This is the [warehouse UI mapping](tasks/warehouse-ui/README.md#32-stock-states-decision-d8-approved-25-nov-the-mapping-below): Received is a receipt into a `receiving` location; QC pending is `quality_hold` with `awaiting_qc`.
 - **Target location.** The receiving screen defaults it from branch settings: `purchasing.receiving_location` normally, `purchasing.inspection_location` (a `quality` location, which the `receipt` type allows) when inspection is required.
 - **Inspection trigger (interface only).** Purchasing defines a port `InspectionPolicy.requires(item, supplier, branch) → boolean`. The first implementation reads the item's tracking policy. When `core/quality` exists it supplies the real answer, and consumes `purchasing.goods_receipt_confirmed.v1` to open inspection requests. Release from `quality_hold` is inventory's `ChangeStatus`, done by quality, never by purchasing.
+- **Gate visit.** A goods receipt has no gate visit column. Its visit is found through its expected receipt: purchasing asks gate, through a port, for the newest visit that names the receipt's expected receipt ([ADR-0025](decisions/0025-purchasing-and-goods-receipt.md), amendment of 7 Dec 2026, D4). A goods receipt without an expected receipt has no visit.
 - **Put-away is not a purchasing document.** It is inventory's `PutAway` on stock sitting in a `receiving` location (§6).
 
 ### 5.5 Discrepancies and tolerance
@@ -157,9 +158,10 @@ The warehouse design has a gate entry (a vehicle arrives) and a gate pass regist
 **Decision: a separate `core/gate` module**, built after the first receipt flow ([ADR-0025](decisions/0025-purchasing-and-goods-receipt.md) §4).
 
 - `gate_visit`: id, direction (`in` or `out`), branch, vehicle reference, driver name, seal reference, arrived and left instants, entry weight and exit weight (quantities with units), checklist results, linked documents as a list of `{ type, id }` (an expected receipt, a PO, a delivery order).
+- **First version (ADR-0025 amendment, 7 Dec 2026, D1 to D3).** Only the inbound visit: branch, vehicle reference (text), driver name, one to ten expected receipts (table `gate_visit_expected_receipt`), gate-in and gate-out instants (UTC, set by the server), and who recorded it. A visit changes once, at gate-out. An expected receipt can be on only one visit that has not left (`expected_receipt_on_site`). Everything else in the list above, and the gate pass, stays later.
 - `gate_pass`: id, number, type key (from the pack), visit id, status, approval levels and limits (from a decision table), returnable flag.
 - Neutral fields only. A government transport document is a **pack-defined document type** attached to the visit (type key, number, file), validated by the pack (rule 8).
-- Purchasing stores the gate visit id on a GRN as a checked reference. It does not read gate tables; the control tower and the gate entry screen read both modules through their query contracts.
+- Purchasing does not store a gate visit id on a GRN and does not read gate tables; gate does not read purchasing tables. The host wires two small ports: gate asks purchasing for expected receipts by id, and purchasing asks gate for arrivals by expected receipt id. The control tower and the gate entry screen read both modules through their query contracts.
 - Until `core/gate` exists, a GRN works without a gate visit, and the receiving screen has a free-text vehicle reference.
 
 ## 6. Confirming a goods receipt
@@ -197,6 +199,8 @@ Every command goes through `platform/write` and carries a `commandId` (UUIDv7). 
 | `DiscardGoodsReceiptDraft` | GRN id, reason | none |
 | `ReverseGoodsReceipt` | GRN id, reason | `Reverse` |
 | `ResolveDiscrepancy` | discrepancy id, resolution note | none |
+| `SaveSupplierWaitingTerms` | supplier id, free minutes (0 to 1440), hourly rate with currency, expected version. Changes the row in place; an ERP connector will use the same command | none |
+| `RecordGateIn`, `RecordGateOut` (`core/gate`) | vehicle, driver, expected receipt ids (gate-in); visit id (gate-out). The server sets the instants | none |
 | `PutAway` (inventory's own) | stock key, quantity, target location | `PutAway` |
 
 | Query | Serves |
@@ -205,6 +209,7 @@ Every command goes through `platform/write` and carries a `commandId` (UUIDv7). 
 | `GET /v1/purchasing/expected-receipts`, `…/{id}` | Control tower, receiving |
 | `GET /v1/purchasing/goods-receipts`, `…/{id}` | Receiving, confirm |
 | `GET /v1/purchasing/discrepancies` (supplier, reason, state, period) | Discrepancy view, dashboard |
+| `GET /v1/purchasing/waiting-status` (expected receipt ids) | Gate and receiving screens: phase (`waiting`, `unloading`, `unloaded`), waiting time so far, terms, chargeable minutes and amount so far, as of a server instant. `GoodsReceiptDetail.waitingCharge` holds the recorded charge, or null |
 | `GET /v1/purchasing/inbound-board` | Control tower: expected receipts with their stage (expected, at gate, unloading, in review, confirmed, put away) |
 | `GET /v1/purchasing/inbound-summary` (period) | Inbound dashboard: on-time and in-full rate, unloading time, discrepancy percentage, open claims |
 | `GET /v1/master-data/parties` | Supplier pick lists |
@@ -234,7 +239,11 @@ Keys are `<module>.<menu>.<action>`, with the actions `save`, `view`, `edit`, `c
 | `purchasing.expected-receipt.view`, `.save`, `.edit`, `.cancel` | `save` creates; `edit` submits; `cancel` voids |
 | `purchasing.goods-receipt.view`, `.save`, `.cancel`, `.approve`, `.print`, `.export` | `save` records and confirms within tolerance; `cancel` reverses or discards; `approve` confirms beyond tolerance; `print` prints receiving tags |
 | `purchasing.discrepancy.view`, `.edit`, `.export` | `edit` resolves |
-| `gate.visit.view`, `.save`, `.edit`; `gate.pass.view`, `.save`, `.approve`, `.print` | Later, with `core/gate` |
+| `gate.visit.view`, `.save`, `.edit` | `save` records a gate-in; `edit` records a gate-out (ADR-0025 amendment, 7 Dec 2026) |
+| `purchasing.supplier-terms.save` | Changes a supplier's waiting terms |
+| `gate.pass.view`, `.save`, `.approve`, `.print` | Later, with the gate pass |
+
+`waiting-status` needs `purchasing.expected-receipt.view`; `waitingCharge` on a goods receipt needs `purchasing.goods-receipt.view`.
 
 The person who counted a GRN cannot approve it (separation of duties, checked on the server). Putting stock away uses inventory's keys.
 
@@ -265,8 +274,10 @@ Every table has `tenant_id`, forced row-level security and the standard columns,
 | `purchase_order_line_progress` | Projection of confirmed GRNs; rebuildable |
 | `expected_receipt`, `expected_receipt_line`, `expected_receipt_unit` | Unit attributes are typed rows, not JSON (inventory §6.5) |
 | `goods_receipt`, `goods_receipt_line`, `goods_receipt_unit`, `goods_receipt_discrepancy` | No update after `confirmed` |
+| `supplier_waiting_terms` | One row per supplier and branch: free minutes, hourly rate with currency, version. Changed in place by one command, with the audit trail |
+| `goods_receipt_waiting_charge` | Append-only. One row per gate visit, recorded at the first confirm in the same transaction; copies the terms and instants it used |
 
-In `master_data`: `party`, `party_role`, `party_identifier`. Cross-module references (supplier, item, location, gate visit) are ids checked through the owner's public API, with no cross-schema foreign key. Quantities are `NUMERIC(20,6)` with a unit id; money is an amount with a currency code.
+In `master_data`: `party`, `party_role`, `party_identifier`. In schema `gate` (`core/gate`, its own migration chain): `gate_visit` and `gate_visit_expected_receipt`. Cross-module references (supplier, item, location, gate visit) are ids checked through the owner's public API, with no cross-schema foreign key. Quantities are `NUMERIC(20,6)` with a unit id; money is an amount with a currency code.
 
 ## 11. Correctness and tests
 
@@ -298,7 +309,7 @@ Two lanes, as for inventory: **contract first**, then **screens against an in-me
 | **P5 Goods receipt** | GRN tables; draft, discrepancy, tolerance decision table; `ConfirmGoodsReceipt` through `ReceiveStockPort` (a fake until inventory posting exists); progress projection; reversal | backend | P3, INV-T03 | L, may split |
 | **P6 Real receipt** | Swap the fake port for inventory's `ReceiveStock` (INV-T14); the transaction test; the events | backend | P5, INV-T14 | S |
 | **P7 Put-away and inbound stages** | Put-away screen on inventory stock; the ledger filter by source document; the stage column on the control tower | both | P6, INV-T17 | M |
-| **P8 Gate** | `core/gate` design, gate visit, gate pass with approval levels | both | P6, `core/approvals` design | L, its own plan |
+| **P8 Gate** | `core/gate` design, gate visit, gate pass with approval levels. **Partly pulled forward** (ADR-0025 amendment, 7 Dec 2026): the inbound visit and the waiting charge (GATE-T00 to GATE-T04, PUR-T30 to PUR-T37). The gate pass and its approval levels stay here | both | P6, `core/approvals` design | L, its own plan |
 | **Later** | `core/quality` consumes the GRN event; supplier portal and sign-in (D27); ERP connectors fill the same commands (D26, ADR-0012); supplier return documents; bin suggestions; dock booking; landed cost and invoice match | | | |
 
 Shared hand-edited files (`app.module.ts`, `permissions.ts`, the web route registry) are touched only by single tasks that run alone, as for inventory.

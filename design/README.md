@@ -51,7 +51,7 @@ An architecture change needs an ADR here and CTO office approval. Files are `dec
 | [0022](decisions/0022-branch-step-in-the-product.md) | The branch step after sign-in lives in the product, not in the identity service | Accepted (25 Nov 2026) |
 | [0023](decisions/0023-shared-device-sign-in.md) | Shared-device sign-in: enrolled devices, badge and PIN | Accepted (CTO office, 25 Nov 2026) |
 | [0024](decisions/0024-pack-format-and-loading.md) | Packs, version 0: JSON data, validated by core schemas, loaded by the host | Accepted (CTO office, 25 Nov 2026) |
-| [0025](decisions/0025-purchasing-and-goods-receipt.md) | Purchasing and goods receipt: `core/purchasing`, parties in master data, gate in its own module | Accepted (CTO office, 30 Nov 2026) |
+| [0025](decisions/0025-purchasing-and-goods-receipt.md) | Purchasing and goods receipt: `core/purchasing`, parties in master data, gate in its own module | Accepted (CTO office, 30 Nov 2026); amended 7 Dec 2026: an inbound gate visit in `core/gate` and a waiting charge recorded at confirm |
 | [0026](decisions/0026-quality-and-inspection.md) | Quality and incoming inspection: core decides, editions register scoring methods; sold on its own | Accepted (CTO office, 30 Nov 2026) |
 | [0027](decisions/0027-item-master-in-master-data.md) | The item master lives in `core/master-data`; modules keep read-only copies | Accepted (CTO office, 30 Nov 2026) |
 | [0028](decisions/0028-inventory-tracking-m2.md) | Inventory tracking for M2: lots, one typed attribute table, containers inside containers from pack data, genealogy exact or derived, serials and GS1 scanning | Accepted (CTO office, 5 Dec 2026) |
