@@ -5,9 +5,8 @@ import {
   type DispositionResult,
   type WorklistRow,
 } from '@loomtiq/contracts';
-import { Button, InlineAlert, TextField } from '@loomtiq/ui/form';
+import { Button, InlineAlert, newCommandId, TextField } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import { newCommandId } from './command-id';
 import type { QualityDecisionApi } from './quality-read-api';
 
 export interface DecisionFormProps {

@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RecordUnloadingInput, Unloading } from '@loomtiq/contracts';
-import { branchPlainDate } from '@loomtiq/ui/form';
+import { branchPlainDate, newCommandId } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
-import { newCommandId } from './command-id';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
 
 type UnloadingAction = RecordUnloadingInput['action'];

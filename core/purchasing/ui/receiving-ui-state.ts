@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { newCommandId } from './command-id';
+import { newCommandId } from '@loomtiq/ui/form';
 
 /** Local UI state for the receiving workspace (ids, busy flags, dialogs). */
 export function useReceivingUiState() {

@@ -124,3 +124,4 @@ export {
 export { CheckDialog, type CheckDialogProps, type CheckRow } from '../components/dialogs';
 export { Avatar, avatarTone, type AvatarProps } from '../components/avatar';
 export { Glyph, type GlyphName } from '../components/glyph';
+export { newCommandId } from '../commands/command-id';
