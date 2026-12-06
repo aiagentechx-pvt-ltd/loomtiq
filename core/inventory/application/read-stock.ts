@@ -124,6 +124,7 @@ async function pageIdsForQuery(input: {
       itemId: parsed.itemId,
       variantId: parsed.variantId,
       locationId: parsed.locationId,
+      locationType: parsed.locationType,
       status: parsed.status,
       afterId,
       limit: parsed.pageSize + 1,
@@ -138,6 +139,7 @@ async function pageIdsForQuery(input: {
     itemId: parsed.itemId,
     variantId: parsed.variantId,
     locationId: parsed.locationId,
+    locationType: parsed.locationType,
     status: parsed.status,
   });
   const matching = candidates

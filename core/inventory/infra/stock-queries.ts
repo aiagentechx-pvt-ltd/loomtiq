@@ -53,6 +53,7 @@ interface StockListFilter {
   itemId?: string | undefined;
   variantId?: string | undefined;
   locationId?: string | undefined;
+  locationType?: string | undefined;
   status?: string | undefined;
   afterId?: string | undefined;
 }
@@ -64,6 +65,7 @@ function stockFilter(filter: StockListFilter): SQL | undefined {
     filter.itemId ? eq(stockKey.itemId, filter.itemId) : undefined,
     filter.variantId ? eq(stockKey.variantId, filter.variantId) : undefined,
     filter.locationId ? eq(stockKey.locationId, filter.locationId) : undefined,
+    filter.locationType ? eq(location.locationType, filter.locationType) : undefined,
     filter.status ? eq(stockKey.status, filter.status) : undefined,
     filter.afterId ? gt(stockKey.id, filter.afterId) : undefined,
     search ? or(ilike(itemCopy.code, `%${search}%`), ilike(itemCopy.name, `%${search}%`)) : undefined,
@@ -115,6 +117,7 @@ export function listStockCandidates(
     itemId?: string | undefined;
     variantId?: string | undefined;
     locationId?: string | undefined;
+    locationType?: string | undefined;
     status?: string | undefined;
   },
 ): Promise<StockCandidate[]> {
@@ -129,6 +132,7 @@ export async function pageStockKeyIds(
     itemId?: string | undefined;
     variantId?: string | undefined;
     locationId?: string | undefined;
+    locationType?: string | undefined;
     status?: string | undefined;
     afterId?: string | undefined;
     limit: number;
