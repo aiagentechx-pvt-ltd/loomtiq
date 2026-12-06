@@ -10,24 +10,45 @@ export type AppDatabase = NodePgDatabase;
  */
 const ADMIN_SHUTDOWN = '57P01';
 
+const POOL_ERROR_LOG_PREFIX = '[platform-db] idle pool client error';
+
+/** A request waits at most this long for a connection, so a down database fails fast instead of hanging. */
+const CONNECTION_TIMEOUT_MS = 10_000;
+
+/** A health check gives up sooner than a request, so the probe answers quickly. */
+const PING_CONNECTION_TIMEOUT_MS = 2_000;
+
+/** An idle connection closes after this long, so a database restart does not leave stale clients. */
+const IDLE_TIMEOUT_MS = 30_000;
+
 /**
  * An idle `pg` client emits `error` when an administrator kills its backend.
  * The pool forwards that event. With no listener, Node reports it as an
  * unhandled error after the work that used the pool has already finished.
- * Other idle-client errors stay fatal.
+ * Any other idle-client error (a network blip, a database restart) is logged
+ * with its code and the process stays up; the pool drops that client and
+ * connects again on the next query.
  */
 export function ignoreAdminShutdown(pool: Pool): Pool {
   pool.on('error', (error: Error) => {
     if (isAdminShutdown(error)) {
       return;
     }
-    throw error;
+    process.stderr.write(`${POOL_ERROR_LOG_PREFIX} code=${errorCode(error)} message=${error.message}
+`);
   });
   return pool;
 }
 
 export function createPool(connectionString: string, max = 10): Pool {
-  return ignoreAdminShutdown(new Pool({ connectionString, max }));
+  return ignoreAdminShutdown(
+    new Pool({
+      connectionString,
+      max,
+      connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
+      idleTimeoutMillis: IDLE_TIMEOUT_MS,
+    }),
+  );
 }
 
 export function createDatabase(pool: Pool): AppDatabase {
@@ -39,7 +60,8 @@ export async function pingDatabase(connectionString: string): Promise<boolean> {
     new Pool({
       connectionString,
       max: 1,
-      connectionTimeoutMillis: 2_000,
+      connectionTimeoutMillis: PING_CONNECTION_TIMEOUT_MS,
+      idleTimeoutMillis: IDLE_TIMEOUT_MS,
     }),
   );
   try {
@@ -49,6 +71,13 @@ export async function pingDatabase(connectionString: string): Promise<boolean> {
   } finally {
     await pool.end();
   }
+}
+
+function errorCode(error: unknown): string {
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    return String(error.code);
+  }
+  return 'unknown';
 }
 
 function isAdminShutdown(error: unknown): boolean {
