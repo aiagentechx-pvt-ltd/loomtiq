@@ -7,13 +7,19 @@ import {
   purchaseOrderDetailSchema,
   purchasingCommandPaths,
   purchasingReadPaths,
+  unloadingResultSchema,
   type ConfirmGoodsReceiptInput,
   type DiscardGoodsReceiptDraftInput,
   type InboundBoardQuery,
+  type RecordUnloadingInput,
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
 import { writeFailureSchema } from '@loomtiq/write/envelope';
-import type { PurchasingApi, PurchasingWriteResult } from './purchasing-read-api';
+import type {
+  PurchasingApi,
+  PurchasingWriteResult,
+  UnloadingWriteResult,
+} from './purchasing-read-api';
 
 const FALLBACK_FAILURE = {
   code: 'WRITE-001',
@@ -47,12 +53,29 @@ async function readData(response: Response): Promise<unknown> {
   return envelopeSchema.parse(await response.json()).data;
 }
 
-async function postCommand(send: Send, path: string, command: unknown): Promise<PurchasingWriteResult> {
+async function post(send: Send, path: string, command: unknown) {
   const response = await send(path, { method: 'POST', body: JSON.stringify(command) });
   if (!response.ok) {
-    return { ok: false, failure: await readFailure(response) };
+    return { ok: false, failure: await readFailure(response) } as const;
   }
-  return { ok: true, receipt: goodsReceiptResultSchema.parse(await readData(response)) };
+  return { ok: true, payload: await readData(response) } as const;
+}
+
+async function postCommand(send: Send, path: string, command: unknown): Promise<PurchasingWriteResult> {
+  const posted = await post(send, path, command);
+  return posted.ok
+    ? { ok: true, receipt: goodsReceiptResultSchema.parse(posted.payload) }
+    : posted;
+}
+
+async function postUnloading(send: Send, command: RecordUnloadingInput): Promise<UnloadingWriteResult> {
+  const path = withPathId(
+    purchasingCommandPaths.recordUnloading,
+    '{goodsReceiptId}',
+    command.goodsReceiptId,
+  );
+  const posted = await post(send, path, command);
+  return posted.ok ? { ok: true, unloading: unloadingResultSchema.parse(posted.payload) } : posted;
 }
 
 async function loadDetail<T>(
@@ -126,5 +149,6 @@ export function httpPurchasingApi(fetchImpl: typeof fetch = fetch): PurchasingAp
         ),
         command,
       ),
+    recordUnloading: (command: RecordUnloadingInput) => postUnloading(send, command),
   };
 }

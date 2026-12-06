@@ -27,6 +27,7 @@ export interface ReceivingSession {
   lines: ReceivingLineState[];
   expandedLine: string | null;
   discrepancyLineId: string | null;
+  goodsReceiptId: string | null;
   busy: boolean;
   actionError: string | null;
   confirmedNumber: string | null;
@@ -38,7 +39,7 @@ export interface ReceivingSession {
   setDiscardReason: (value: string) => void;
   updateLine: (next: ReceivingLineState) => void;
   addDiscrepancy: (lineId: string, discrepancy: DiscrepancyDraft) => void;
-  saveDraft: () => Promise<boolean>;
+  saveDraft: () => Promise<string | null>;
   confirmReceipt: () => Promise<void>;
   discardDraft: () => Promise<void>;
 }
@@ -124,7 +125,7 @@ function sessionCommands(args: {
     saveDraft: async () => {
       if (args.loadState.kind !== 'ready') {
         args.ui.setActionError(args.loadError);
-        return false;
+        return null;
       }
       return runSave(args.draftHandles(args.loadState.value.expected));
     },
@@ -207,6 +208,7 @@ export function useReceivingSession(args: {
     lines: loaded.lines,
     expandedLine: ui.expandedLine,
     discrepancyLineId: ui.discrepancyLineId,
+    goodsReceiptId: ui.goodsReceiptId,
     busy: ui.busy,
     actionError: ui.actionError,
     confirmedNumber: ui.confirmedNumber,

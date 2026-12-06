@@ -7,7 +7,9 @@ import type {
   InboundBoardPage,
   InboundBoardQuery,
   PurchaseOrderDetail,
+  RecordUnloadingInput,
   SaveGoodsReceiptDraftInput,
+  UnloadingResult,
 } from '@loomtiq/contracts';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
 
@@ -20,6 +22,10 @@ export type PurchasingWriteResult =
   | { ok: true; receipt: GoodsReceiptResult }
   | { ok: false; failure: WriteFailureBody };
 
+export type UnloadingWriteResult =
+  | { ok: true; unloading: UnloadingResult }
+  | { ok: false; failure: WriteFailureBody };
+
 /** Receiving loads documents and posts goods-receipt commands through this port. */
 export interface PurchasingReceivingApi {
   expectedReceipt(id: string): Promise<ExpectedReceiptDetail | null>;
@@ -28,6 +34,7 @@ export interface PurchasingReceivingApi {
   saveGoodsReceiptDraft(command: SaveGoodsReceiptDraftInput): Promise<PurchasingWriteResult>;
   confirmGoodsReceipt(command: ConfirmGoodsReceiptInput): Promise<PurchasingWriteResult>;
   discardGoodsReceiptDraft(command: DiscardGoodsReceiptDraftInput): Promise<PurchasingWriteResult>;
+  recordUnloading(command: RecordUnloadingInput): Promise<UnloadingWriteResult>;
 }
 
 /** Board reads plus receiving reads and commands. */

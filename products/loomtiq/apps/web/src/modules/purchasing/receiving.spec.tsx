@@ -258,6 +258,7 @@ describe('receiving screen', () => {
       saveGoodsReceiptDraft: () => Promise.reject(new Error('unused')),
       confirmGoodsReceipt: () => Promise.reject(new Error('unused')),
       discardGoodsReceiptDraft: () => Promise.reject(new Error('unused')),
+      recordUnloading: () => Promise.reject(new Error('unused')),
     };
     renderReceiving(throwing);
     expect(

@@ -3,6 +3,7 @@ import {
   discardGoodsReceiptDraftSchema,
   purchasingCommandErrors,
   purchasingMessages,
+  recordUnloadingSchema,
   saveGoodsReceiptDraftSchema,
   type ConfirmGoodsReceiptInput,
   type DiscardGoodsReceiptDraftInput,
@@ -13,10 +14,12 @@ import {
   type InboundBoardPage,
   type InboundBoardQuery,
   type PurchaseOrderDetail,
+  type RecordUnloadingInput,
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
 import { MemoryPurchasingReadApi } from './memory-purchasing-read-api';
+import { recordUnloadingOn } from './memory-unloading';
 import {
   applyReceivedProgress,
   approvalFailure,
@@ -28,7 +31,11 @@ import {
   type OpenLine,
   type Person,
 } from './memory-receiving-helpers';
-import type { PurchasingApi, PurchasingWriteResult } from './purchasing-read-api';
+import type {
+  PurchasingApi,
+  PurchasingWriteResult,
+  UnloadingWriteResult,
+} from './purchasing-read-api';
 import {
   createPurchasingReceivingSample,
   type PurchasingReceivingSample,
@@ -175,6 +182,28 @@ export class MemoryPurchasingApi implements PurchasingApi {
         movementId: null,
       },
     };
+  }
+
+  async recordUnloading(command: RecordUnloadingInput): Promise<UnloadingWriteResult> {
+    const parsed = recordUnloadingSchema.safeParse(command);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      return fail(
+        { code: 'WRITE-001', message: issue?.message ?? purchasingMessages.reasonRequired },
+        issue?.path.join('.'),
+      );
+    }
+    const receipt = this.state.goodsReceipts.get(parsed.data.goodsReceiptId);
+    if (!receipt) return fail({ code: 'WRITE-002', message: 'The record was not found.' });
+    const recorded = recordUnloadingOn({
+      receipt,
+      input: parsed.data,
+      by: this.actor,
+      now: new Date(),
+    });
+    if (!recorded.ok) return recorded;
+    this.state.goodsReceipts.set(receipt.id, recorded.receipt);
+    return { ok: true, unloading: recorded.result };
   }
 
   private buildDraft(
