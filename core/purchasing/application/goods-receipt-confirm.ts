@@ -21,12 +21,14 @@ import {
 import { checkTolerance } from '../domain/receipt-tolerance';
 import { differenceNeedsDiscrepancy } from '../domain/line-difference';
 import { goodsReceiptApprove, goodsReceiptSave } from '../domain/permissions';
+import { deriveUnloading } from '../domain/unloading-state';
 import {
   findDiscrepancies,
   findGoodsReceiptLines,
   moveGoodsReceipt,
   type GoodsReceiptRecord,
 } from '../infra/goods-receipt-repository';
+import { findUnloadingEvents, lockGoodsReceipt } from '../infra/unloading-repository';
 import { findOrderLines, type OrderLineRecord } from '../infra/purchase-order-repository';
 import { acceptedLines, type AcceptedLine } from './accepted-lines';
 import { assertBranchInScope, invalid } from './errors';
@@ -144,6 +146,15 @@ function awaitsQuality(result: ReceiveResult['lines'][number]): boolean {
   return result.status === 'quality_hold' && result.statusReason === 'awaiting_qc';
 }
 
+/** Holds the receipt row first, so a timer action cannot slip in between this read and the confirm. A timer that is running or paused must be completed first; one that never started is fine. */
+async function assertUnloadingClosed(tx: AppDatabase, goodsReceiptId: string): Promise<void> {
+  await lockGoodsReceipt(tx, goodsReceiptId);
+  const { state } = deriveUnloading(await findUnloadingEvents(tx, goodsReceiptId));
+  if (state === 'running' || state === 'paused') {
+    throw invalid('unloading', purchasingCommandErrors.unloadingStillOpen.message);
+  }
+}
+
 /** Loads the draft the client read and refuses it unless every line may be confirmed. */
 async function confirmableDraft(
   tx: AppDatabase,
@@ -151,6 +162,7 @@ async function confirmableDraft(
   who: { granted: ReadonlySet<string>; actorId: string },
 ) {
   const receipt = await loadDraft(tx, input.goodsReceiptId, input.expectedVersion);
+  await assertUnloadingClosed(tx, receipt.id);
   const storedLines = await findGoodsReceiptLines(tx, receipt.id);
   const discrepancies = await findDiscrepancies(
     tx,

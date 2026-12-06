@@ -17,6 +17,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Accepted quantity:** the counted quantity less goods that are damaged, wrong, returned or claimed. It is what gets posted.
 - **Draft (goods receipt):** the clerk's saved counts. It has no number and can be changed or discarded.
 - **Confirm:** one transaction that checks the lines, issues the number, posts the accepted quantities through the inventory port, opens an inspection request for each line that landed on hold, and marks the receipt confirmed.
+- **Unloading timer:** start, pause (with a reason), resume and complete, stored as append-only events on a draft goods receipt (`goods_receipt_unloading_event`). The state is worked out from the events in order (`domain/unloading-state.ts`). `workedSeconds` counts finished running stretches only, so it excludes paused time and nothing beyond the last event; the client adds the live part from `runningSince`.
 - **Derived id:** the command id of a nested command, made from the outer command id and a purpose, so a retry sends the same ids.
 - **Stage:** where an inbound document is: expected, unloading, in review or confirmed. The inbound board shows one row per expected receipt, or per goods receipt made without one.
 - **Receiving:** counting what arrived against a purchase-order line, often seeded by an expected receipt.
@@ -33,7 +34,7 @@ A purchase order is saved (draft, no number), then confirmed (number, version 2)
 
 ## Goods receipt
 
-`saveGoodsReceiptDraftCommand` keeps a draft (new, or a change with the version read). `confirmGoodsReceiptCommand` posts through `ports.receiveStock` and `ports.createInspectionRequest`; `discardGoodsReceiptDraftCommand` keeps a draft as discarded. A count beyond tolerance also needs `purchasing.goods-receipt.approve` in `granted` and a confirmer who is not the last saver.
+`saveGoodsReceiptDraftCommand` keeps a draft (new, or a change with the version read). `confirmGoodsReceiptCommand` posts through `ports.receiveStock` and `ports.createInspectionRequest`; `discardGoodsReceiptDraftCommand` keeps a draft as discarded. `recordUnloadingCommand` appends one timer event; it is refused unless the receipt is a draft and the action fits the state. Confirm is refused with `unloading_still_open` while the timer is running or paused, and allowed if it never started or is completed. A count beyond tolerance also needs `purchasing.goods-receipt.approve` in `granted` and a confirmer who is not the last saver.
 
 ## Routes
 
@@ -46,6 +47,7 @@ A purchase order is saved (draft, no number), then confirmed (number, version 2)
 | `POST expected-receipts/:id/submit`                                           | `purchasing.expected-receipt.edit`   |
 | `POST expected-receipts/:id/void`                                             | `purchasing.expected-receipt.cancel` |
 | `POST goods-receipts`, `POST goods-receipts/:id/confirm`                      | `purchasing.goods-receipt.save`      |
+| `POST goods-receipts/:id/unloading`                                           | `purchasing.goods-receipt.save`      |
 | `POST goods-receipts/:id/discard`                                             | `purchasing.goods-receipt.cancel`    |
 
 The board lists submitted expected receipts. A stage is `expected` with no goods receipt, `unloading` with a draft and `confirmed` with a confirmed one.
@@ -63,3 +65,5 @@ The board lists submitted expected receipts. A stage is `expected` with no goods
 | Void refused with `expected_receipt_in_use`                                                         | Receiving has started: discard the goods receipt draft first                                                                                                        |
 | A goods receipt stays a draft after an inventory error                                              | The confirm is one transaction: the number, the posting and every row were rolled back. Fix the cause and confirm again with the same body                          |
 | The board or the summary is refused for a business date, or Next 7 days is empty                    | The host gave no `businessDateOf` or its date is wrong. Check what `PurchasingModule.register` is given. With no active branch the read is refused as outside scope |
+| An unloading action is refused with `unloading_not_allowed`                                         | The action does not fit the timer state: start first, pause only while running, resume only while paused. A confirmed or discarded receipt takes no action          |
+| Confirm is refused with `unloading_still_open`                                                      | The timer is running or paused. Complete it, then confirm                                                                                                           |

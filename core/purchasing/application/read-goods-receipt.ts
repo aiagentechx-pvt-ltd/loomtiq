@@ -1,6 +1,8 @@
 import { goodsReceiptDetailSchema, type GoodsReceiptDetail } from '@loomtiq/contracts';
 import { checkTolerance, receiptTolerance } from '../domain/receipt-tolerance';
+import { deriveUnloading } from '../domain/unloading-state';
 import { findDiscrepancies, findGoodsReceiptLines } from '../infra/goods-receipt-repository';
+import { findUnloadingEvents, type UnloadingEventRecord } from '../infra/unloading-repository';
 import { findOrderLineHeads, findReceiptHeader } from '../infra/read-queries';
 import { acceptedLines, type AcceptedLine } from './accepted-lines';
 import type { NamedRecord } from './ports';
@@ -30,6 +32,21 @@ function discrepancyViews(entry: AcceptedLine) {
     note: discrepancy.note,
     photoFileIds: [],
   }));
+}
+
+function unloadingView(events: readonly UnloadingEventRecord[]) {
+  const { state, workedSeconds, runningSince } = deriveUnloading(events);
+  return {
+    state,
+    workedSeconds,
+    runningSince: runningSince?.toISOString() ?? null,
+    events: events.map((event) => ({
+      action: event.action,
+      at: event.at.toISOString(),
+      reason: event.reason,
+      by: { id: event.byId, name: event.byName },
+    })),
+  };
 }
 
 interface Lookups {
@@ -93,6 +110,7 @@ export async function readGoodsReceipt(
       stored.map((line) => line.toLocationId),
     );
     const suppliers = await ports.lookupSuppliers(tx, [receipt.supplierId]);
+    const unloadingEvents = await findUnloadingEvents(tx, id);
     const lookups = { heads, items, locations };
     const checks = entries.map(({ line }) => checkTolerance(line.openValue, line.countedValue));
     return goodsReceiptDetailSchema.parse({
@@ -111,8 +129,7 @@ export async function readGoodsReceipt(
       lastSavedBy: { id: receipt.lastSavedBy, name: receipt.lastSavedByName },
       needsApproval: checks.some((check) => check.needsApproval),
       movementId: receipt.movementId,
-      // PUR-T14 (#65) fills unloading and photoFileIds from the stored events.
-      unloading: { state: 'not_started', workedSeconds: 0, runningSince: null, events: [] },
+      unloading: unloadingView(unloadingEvents),
       photoFileIds: [],
       lines: entries.map((entry, index) => lineView(entry, checks[index], lookups)),
     });

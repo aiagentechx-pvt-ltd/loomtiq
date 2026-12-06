@@ -20,6 +20,7 @@ import { voidExpectedReceiptCommand } from '../application/expected-receipt-void
 import { confirmGoodsReceiptCommand } from '../application/goods-receipt-confirm';
 import { discardGoodsReceiptDraftCommand } from '../application/goods-receipt-discard';
 import { saveGoodsReceiptDraftCommand } from '../application/goods-receipt-draft';
+import { recordUnloadingCommand } from '../application/goods-receipt-unloading';
 import { invalid } from '../application/errors';
 import type { PurchasingCommandOptions } from '../application/options';
 import { readInboundBoard } from '../application/read-board';
@@ -149,6 +150,24 @@ export class PurchasingController {
     return executeCommand(
       await writeCaller(principal, this.deps),
       discardGoodsReceiptDraftCommand(options),
+      body,
+    );
+  }
+
+  @Post('goods-receipts/:id/unloading')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(goodsReceiptSave))
+  async recordUnloading(
+    @Req() request: PurchasingRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    assertSameReceipt(id, body, 'goodsReceiptId');
+    const principal = signedIn(request);
+    const options = await commandOptions(principal, this.deps);
+    return executeCommand(
+      await writeCaller(principal, this.deps),
+      recordUnloadingCommand(options),
       body,
     );
   }

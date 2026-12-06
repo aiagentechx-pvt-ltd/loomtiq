@@ -15,6 +15,20 @@
       "when": 1796116422235,
       "tag": "0001_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796570939139,
+      "tag": "0002_goods_receipt_unloading_event",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796570958664,
+      "tag": "0003_row_level_security",
+      "breakpoints": true
     }
   ]
 }

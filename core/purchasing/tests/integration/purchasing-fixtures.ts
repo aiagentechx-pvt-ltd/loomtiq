@@ -7,6 +7,7 @@ import {
   goodsReceipt,
   goodsReceiptDiscrepancy,
   goodsReceiptLine,
+  goodsReceiptUnloadingEvent,
   purchaseOrder,
   purchaseOrderLine,
 } from '../../infra/schema';
@@ -134,6 +135,24 @@ export async function insertDiscrepancy(
     quantityValue: '1',
     reasonCode: 'count_short',
     disposition: 'accept',
+    ...overrides,
+  });
+  return id;
+}
+
+export async function insertUnloadingEvent(
+  tx: AppDatabase,
+  writer: Writer,
+  overrides: Partial<typeof goodsReceiptUnloadingEvent.$inferInsert> & { goodsReceiptId: string },
+): Promise<string> {
+  const id = uuidv7();
+  await tx.insert(goodsReceiptUnloadingEvent).values({
+    ...stamp(writer),
+    id,
+    action: 'start',
+    at: new Date(),
+    byId: writer.tenant.users.corporate.id,
+    byName: 'Sample Clerk',
     ...overrides,
   });
   return id;

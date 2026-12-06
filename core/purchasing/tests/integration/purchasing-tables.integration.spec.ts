@@ -3,9 +3,11 @@ import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { AppDatabase } from '@loomtiq/db';
 import {
   asUser,
+  defineAppendOnlyTenantIsolation,
   defineTenantIsolation,
   expectPostgres,
   useTestDatabase,
+  type AppendOnlyTenantIsolationSubject,
   type SeededTenant,
   type TenantIsolationSubject,
 } from '@loomtiq/testing';
@@ -15,6 +17,7 @@ import {
   goodsReceipt,
   goodsReceiptDiscrepancy,
   goodsReceiptLine,
+  goodsReceiptUnloadingEvent,
   purchaseOrder,
   purchaseOrderLine,
 } from '../../infra/schema';
@@ -25,6 +28,7 @@ import {
   insertGoodsReceiptLine,
   insertOrder,
   insertOrderLine,
+  insertUnloadingEvent,
   writerAt,
   type DocumentChain,
 } from './purchasing-fixtures';
@@ -92,6 +96,37 @@ defineTenantIsolation(
     (chain) => chain.discrepancyId,
   ),
 );
+
+async function insertOwnEvent(tx: AppDatabase, tenant: SeededTenant): Promise<string> {
+  const writer = writerAt(tenant, 0);
+  const chain = await insertDocumentChain(tx, writer);
+  return insertUnloadingEvent(tx, writer, { goodsReceiptId: chain.receiptId });
+}
+
+const unloadingEventSubject: AppendOnlyTenantIsolationSubject = {
+  name: 'purchasing.goods_receipt_unloading_event',
+  schema: 'purchasing',
+  table: 'goods_receipt_unloading_event',
+  ownership: 'branch',
+  insertOwn: insertOwnEvent,
+  readById: async (tx, id) =>
+    (
+      await tx
+        .select()
+        .from(goodsReceiptUnloadingEvent)
+        .where(eq(goodsReceiptUnloadingEvent.id, id))
+    )[0] ?? null,
+  attemptUpdateById: async (tx, id) =>
+    tx
+      .update(goodsReceiptUnloadingEvent)
+      .set({ byName: 'Someone Else' })
+      .where(eq(goodsReceiptUnloadingEvent.id, id)),
+  insertForeign: async (tx, _actor, victim) => {
+    await insertOwnEvent(tx, victim);
+  },
+};
+
+defineAppendOnlyTenantIsolation(unloadingEventSubject);
 
 describe('purchasing tables', () => {
   beforeEach(async () => {
@@ -211,5 +246,26 @@ describe('purchasing tables', () => {
     await expectPostgres('23514', () =>
       inTenant(tenant, (tx) => insertGoodsReceipt(tx, writer, { status: 'posted' })),
     );
+  });
+
+  it('#65 TC6 refuses to delete an unloading event', async () => {
+    const tenant = homeTenant();
+    const eventId = await inTenant(tenant, (tx) => insertOwnEvent(tx, tenant));
+    await expectPostgres('42501', () =>
+      inTenant(tenant, (tx) =>
+        tx.delete(goodsReceiptUnloadingEvent).where(eq(goodsReceiptUnloadingEvent.id, eventId)),
+      ),
+    );
+  });
+
+  it('#65 TC2 refuses a reason on any action but a pause, and a pause without one', async () => {
+    const tenant = homeTenant();
+    const writer = writerAt(tenant, 0);
+    const goodsReceiptId = await inTenant(tenant, (tx) => insertGoodsReceipt(tx, writer));
+    const add = (overrides: Partial<typeof goodsReceiptUnloadingEvent.$inferInsert>) =>
+      inTenant(tenant, (tx) => insertUnloadingEvent(tx, writer, { goodsReceiptId, ...overrides }));
+    await expectPostgres('23514', () => add({ action: 'start', reason: 'tea' }));
+    await expectPostgres('23514', () => add({ action: 'pause', reason: null }));
+    await add({ action: 'pause', reason: 'tea' });
   });
 });

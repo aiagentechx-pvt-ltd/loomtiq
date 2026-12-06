@@ -11,6 +11,7 @@ export { voidExpectedReceiptCommand } from './application/expected-receipt-void'
 export { confirmGoodsReceiptCommand } from './application/goods-receipt-confirm';
 export { discardGoodsReceiptDraftCommand } from './application/goods-receipt-discard';
 export { saveGoodsReceiptDraftCommand } from './application/goods-receipt-draft';
+export { recordUnloadingCommand } from './application/goods-receipt-unloading';
 export type { PurchasingCommandOptions } from './application/options';
 export type { CrossModuleCall, NamedRecord, PurchasingPorts } from './application/ports';
 export {
