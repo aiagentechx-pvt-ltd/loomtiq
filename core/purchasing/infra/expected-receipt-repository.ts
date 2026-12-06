@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { expectedReceiptStatuses } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
@@ -12,6 +12,15 @@ export interface ExpectedReceiptRecord {
   version: number;
   updatedAt: Date;
   updatedBy: string;
+}
+
+export interface ExpectedReceiptSummary {
+  id: string;
+  /** Null while the receipt is a draft. */
+  number: string | null;
+  supplierId: string;
+  status: string;
+  branchId: string;
 }
 
 export interface NewExpectedReceipt {
@@ -134,4 +143,21 @@ export async function findExpectedQuantities(
     .from(expectedReceiptLine)
     .where(eq(expectedReceiptLine.expectedReceiptId, expectedReceiptId));
   return new Map(rows.map((row) => [row.purchaseOrderLineId, row.quantityValue]));
+}
+
+/** The expected receipts with these ids that the caller's scope shows, in one query. */
+export function findExpectedReceiptsByIds(
+  tx: AppDatabase,
+  ids: readonly string[],
+): Promise<ExpectedReceiptSummary[]> {
+  return tx
+    .select({
+      id: expectedReceipt.id,
+      number: expectedReceipt.number,
+      supplierId: expectedReceipt.supplierId,
+      status: expectedReceipt.status,
+      branchId: expectedReceipt.branchId,
+    })
+    .from(expectedReceipt)
+    .where(inArray(expectedReceipt.id, [...ids]));
 }

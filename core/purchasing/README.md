@@ -11,6 +11,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Purchase order (PO):** what we ordered from one supplier, with lines.
 - **Expected receipt** (also a packing list or advance shipping notice, ASN): what the supplier says it is sending against PO lines. It may list declared handling units. It is optional.
 - **Goods receipt note (GRN):** the record of what was counted at the dock.
+- **Expected receipt lookup:** `readExpectedReceiptsByIds(tx, ids)` gives number, supplier id, status and branch id for the ids the caller's scope shows, in one query. An id that does not exist or is out of scope is absent. Gate uses it to check the receipts a guard names.
 - **Void (expected receipt):** takes a draft or submitted expected receipt out of use, with a reason that is kept in the audit row. It leaves the inbound board. It is refused while a goods receipt that is not discarded names it.
 - **Handling unit:** one physical pack that moves as a whole, such as a pallet, a box or a drum.
 - **Tolerance:** the percent a counted quantity may differ from the open quantity before approval is needed (`domain/receipt-tolerance.ts`).

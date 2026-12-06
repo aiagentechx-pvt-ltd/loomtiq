@@ -7,6 +7,10 @@ export {
   saveExpectedReceiptCommand,
   submitExpectedReceiptCommand,
 } from './application/expected-receipt';
+export {
+  readExpectedReceiptsByIds,
+  type ExpectedReceiptLookup,
+} from './application/expected-receipt-lookup';
 export { voidExpectedReceiptCommand } from './application/expected-receipt-void';
 export { confirmGoodsReceiptCommand } from './application/goods-receipt-confirm';
 export { discardGoodsReceiptDraftCommand } from './application/goods-receipt-discard';
