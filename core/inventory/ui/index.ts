@@ -1,4 +1,5 @@
 export { StockExplorer, type StockExplorerProps } from './stock-explorer';
+export { PutAwayScreen, type PutAwayScreenProps } from './put-away-screen';
 export { StorekeeperHome, type StorekeeperHomeProps } from './storekeeper-home';
 export type { InventoryReadApi } from './inventory-read-api';
 export { MemoryInventoryReadApi } from './memory-inventory-read-api';
