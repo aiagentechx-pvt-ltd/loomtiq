@@ -1963,6 +1963,9 @@ export const en = {
   'quality.disposition.openStock': 'Open stock',
   'quality.disposition.nextSteps': 'Next steps',
 
+  'barcode.error.title': 'This value cannot be drawn as a barcode.',
+  'barcode.error.unsupported':
+    'A barcode holds letters, digits and punctuation without accents. Check "{value}".',
 } as const;
 
 export type MessageKey = keyof typeof en;

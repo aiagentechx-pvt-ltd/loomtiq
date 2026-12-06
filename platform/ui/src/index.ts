@@ -34,6 +34,7 @@ export {
   type SelectOption,
   type SelectProps,
 } from './components/controls';
+export { Barcode, type BarcodeProps } from './barcode/barcode';
 export { IconButton, type IconButtonProps } from './components/icon-button';
 export {
   InlineAlert,
