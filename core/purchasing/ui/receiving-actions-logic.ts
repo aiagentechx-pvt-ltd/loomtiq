@@ -1,6 +1,5 @@
 import type { ExpectedReceiptDetail } from '@loomtiq/contracts';
-import { branchPlainDate } from '@loomtiq/ui/form';
-import { newCommandId } from './command-id';
+import { branchPlainDate, newCommandId } from '@loomtiq/ui/form';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
 import { applyDraft, buildDraftCommand } from './receiving-draft';
 import type { ReceivingLineState } from './receiving-line';

@@ -4,7 +4,7 @@ import {
   type DecideDispositionInput,
   type WorklistRow,
 } from '@loomtiq/contracts';
-import { newCommandId } from './command-id';
+import { newCommandId } from '@loomtiq/ui/form';
 import { MemoryQualityReadApi } from './memory-quality-read-api';
 import { decidedRequestSample, readyRequestSample } from './quality-decision-sample';
 import type { DecisionOutcome, QualityDecisionApi } from './quality-read-api';
