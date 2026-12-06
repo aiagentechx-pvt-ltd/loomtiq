@@ -12,4 +12,14 @@ describe('seal', () => {
     expect(safeEqual('state', 'state')).toBe(true);
     expect(safeEqual('state', 'other')).toBe(false);
   });
+
+  it('#145 TC1 refuses a sealed value whose tag is cut to 8 bytes', () => {
+    const bytes = Buffer.from(seal({ sessionId: 'abc' }, key), 'base64url');
+    const cutTag = Buffer.concat([bytes.subarray(0, 20), bytes.subarray(28)]);
+    expect(() => openSeal(cutTag.toString('base64url'), key)).toThrow();
+  });
+
+  it('#145 TC2 still opens a normal sealed value', () => {
+    expect(openSeal(seal({ sessionId: 'abc' }, key), key)).toEqual({ sessionId: 'abc' });
+  });
 });

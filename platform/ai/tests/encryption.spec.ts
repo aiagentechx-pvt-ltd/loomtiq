@@ -54,6 +54,21 @@ describe('envelope encryption of provider keys', () => {
     await expect(openApiKey(newKms(), wrapped, 't1', 'c1', sealed)).rejects.toThrow();
   });
 
+  it('#145 TC3 refuses a ciphertext whose tag is cut to 8 bytes', async () => {
+    const kms = newKms();
+    const wrapped = await createTenantKey(kms);
+    const sealed = await sealApiKey(kms, wrapped, 't1', 'c1', 'secret');
+    const cutTag = Buffer.concat([sealed.subarray(0, 20), sealed.subarray(28)]);
+    await expect(openApiKey(kms, wrapped, 't1', 'c1', cutTag)).rejects.toThrow();
+  });
+
+  it('#145 TC4 still opens a normal ciphertext', async () => {
+    const kms = newKms();
+    const wrapped = await createTenantKey(kms);
+    const sealed = await sealApiKey(kms, wrapped, 't1', 'c1', 'secret');
+    expect(await openApiKey(kms, wrapped, 't1', 'c1', sealed)).toBe('secret');
+  });
+
   it('rejects a key-encryption key of the wrong length', () => {
     expect(() => new LocalKms(Buffer.alloc(16).toString('base64'))).toThrow();
   });
