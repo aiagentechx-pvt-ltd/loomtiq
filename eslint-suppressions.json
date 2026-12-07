@@ -382,9 +382,6 @@
   "core/access/ui/support-api.ts": {
     "id-denylist": {
       "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "core/access/ui/support-screen.tsx": {
