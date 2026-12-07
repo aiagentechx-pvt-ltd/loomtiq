@@ -1,5 +1,7 @@
 import { z } from 'zod';
-import type { AdminResult } from './admin-api';
+import { uploadFile, type UploadFileResult } from '@loomtiq/ui/form';
+import { writeFailureSchema } from '@loomtiq/write/envelope';
+import type { AdminFailure, AdminResult } from './admin-api';
 import { readResult } from './http-admin-api';
 
 /**
@@ -100,12 +102,25 @@ function postJson(
   });
 }
 
-interface UploadStart {
-  uploadId: string;
-  url: string;
-  method: 'PUT';
-  headers: Record<string, string>;
-  expiresAt: string;
+const uploadedAttachmentSchema = z.object({
+  attachmentId: z.string(),
+  name: z.string(),
+  size: z.number(),
+  contentType: z.string(),
+});
+
+const INVALID_REQUEST: AdminFailure = { code: 'WRITE-001', message: 'The request is not valid.' };
+
+function uploadFailure(failed: Extract<UploadFileResult, { ok: false }>): AdminFailure {
+  if (failed.step === 'bytes') {
+    return { code: 'FILE-UPLOAD', message: 'The file was not stored.' };
+  }
+  const parsed = writeFailureSchema.safeParse(failed.body);
+  if (!parsed.success) {
+    return INVALID_REQUEST;
+  }
+  const { code, message, fields, conflict } = parsed.data;
+  return { code, message, fields, conflict };
 }
 
 /**
@@ -150,37 +165,15 @@ export function createHttpSupportApi(): SupportApi {
       return readResult(await postJson(`/support/tickets/${encodeURIComponent(id)}/status`, body));
     },
     async uploadAttachment(file) {
-      const started = await readResult<UploadStart>(
-        await postJson('/files/uploads', {
-          name: file.name,
-          contentType: file.type,
-          size: file.size,
-        }),
-      );
-      if (!started.ok) {
-        return started;
+      const uploaded = await uploadFile(fetch, file);
+      if (!uploaded.ok) {
+        return { ok: false, failure: uploadFailure(uploaded) };
       }
-      // The URL is used as given: our own `/files` route by default, or Azure or S3. A token in the
-      // URL authorises the bytes; `same-origin` sends our cookies only to our own route.
-      const stored = await fetch(started.data.url, {
-        method: started.data.method,
-        headers: started.data.headers,
-        body: file,
-        credentials: 'same-origin',
-      });
-      if (!stored.ok) {
-        return { ok: false, failure: { code: 'FILE-UPLOAD', message: 'The file was not stored.' } };
+      const attachment = uploadedAttachmentSchema.safeParse(uploaded.body);
+      if (!attachment.success) {
+        return { ok: false, failure: INVALID_REQUEST };
       }
-      const completed = await readResult<{
-        attachmentId: string;
-        name: string;
-        size: number;
-        contentType: string;
-      }>(await postJson(`/files/uploads/${encodeURIComponent(started.data.uploadId)}/complete`));
-      if (!completed.ok) {
-        return completed;
-      }
-      const { attachmentId, name, size, contentType } = completed.data;
+      const { attachmentId, name, size, contentType } = attachment.data;
       return { ok: true, data: { id: attachmentId, name, size, contentType } };
     },
   };
