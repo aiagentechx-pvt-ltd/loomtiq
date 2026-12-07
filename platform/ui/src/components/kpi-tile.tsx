@@ -1,12 +1,23 @@
 import { theme } from 'antd';
 import type { CSSProperties, ReactNode } from 'react';
-import { useUiKit } from '../provider/use-ui';
+import { useMessages, useUiKit } from '../provider/use-ui';
 import { loomtiqTheme, type ToneName } from '../theme/palette';
 
 const TILE_MIN_WIDTH = 170;
 const TILE_GAP = 12;
 const TILE_PADDING = 14;
 const DOT_SIZE = 6;
+
+const METRIC_KEY = {
+  used: 'form.metric.used',
+  done: 'form.metric.done',
+} as const;
+
+interface KpiMeter {
+  percent: number;
+  measure: 'used' | 'done';
+  limit?: number;
+}
 
 interface KpiTileContent {
   label: string;
@@ -16,6 +27,8 @@ interface KpiTileContent {
   detail?: string;
   /** A dot beside the label in the tone's category colour. */
   tone?: ToneName;
+  /** How much of the whole is used or done, as a bar under the figure. */
+  meter?: KpiMeter;
 }
 
 /** A tile opens something by a link or by a handler, never both. */
@@ -23,7 +36,26 @@ type KpiTileTarget = { href?: string; onOpen?: never } | { href?: never; onOpen?
 
 type KpiTileProps = KpiTileContent & KpiTileTarget;
 
-function KpiTileText({ label, value, detail, tone }: KpiTileContent) {
+function KpiTileMeter({ percent, measure, limit }: KpiMeter) {
+  const t = useMessages();
+  if (!Number.isFinite(percent)) {
+    return null;
+  }
+  const displayPercent = Math.min(100, Math.max(0, Math.round(percent)));
+  return (
+    <span
+      className="lq-meter"
+      role="img"
+      aria-label={t(METRIC_KEY[measure], { percent: displayPercent })}
+      data-full={limit !== undefined && percent >= limit ? true : undefined}
+      style={{ width: '100%' }}
+    >
+      <span style={{ width: `${displayPercent}%` }} />
+    </span>
+  );
+}
+
+function KpiTileText({ label, value, detail, tone, meter }: KpiTileContent) {
   const { token } = theme.useToken();
   // From context, not `--lq-tone-*`, as `StatusChip` does.
   const tones = loomtiqTheme[useUiKit().colorScheme].tones;
@@ -62,6 +94,7 @@ function KpiTileText({ label, value, detail, tone }: KpiTileContent) {
       >
         {value}
       </span>
+      {meter ? <KpiTileMeter {...meter} /> : null}
       {detail ? (
         <span style={{ fontSize: token.fontSizeSM, color: token.colorTextSecondary }}>
           {detail}
