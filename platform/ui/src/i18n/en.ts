@@ -1771,6 +1771,7 @@ export const en = {
   'inventory.column.handlingUnit': 'Handling unit',
   'inventory.column.lastMovement': 'Last movement',
   'inventory.empty': 'No stock matches.',
+  'inventory.empty.nothingYet': 'No stock yet.',
   'inventory.error.load': 'Stock could not be loaded.',
   'inventory.detail.title': 'Stock line',
   'inventory.detail.error': 'The stock line could not be loaded.',

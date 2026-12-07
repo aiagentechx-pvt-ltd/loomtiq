@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { inventoryReadLimits, type StockLine, type StockQuery } from '@loomtiq/contracts';
 import {
   EmptyState,
@@ -6,14 +6,21 @@ import {
   ErrorState,
   LoadingState,
   LoadMore,
+  PlanTableCard,
   usePagedLoad,
   useLoaded,
   type PagedState,
 } from '@loomtiq/ui/form';
+import { useMessages } from '@loomtiq/ui/shell';
 import type { InventoryReadApi } from './inventory-read-api';
 import type { StateLabels } from './state-chip';
 import { StockDetail } from './stock-detail';
-import { noStockFilters, StockFilters, type StockFilterValues } from './stock-filters';
+import {
+  hasStockFilter,
+  noStockFilters,
+  StockFilters,
+  type StockFilterValues,
+} from './stock-filters';
 import { StockTable } from './stock-table';
 import { useKnownLocations } from './use-known-locations';
 
@@ -36,35 +43,83 @@ function stockQuery(filters: StockFilterValues, pageToken: string | undefined): 
 interface StockResultsProps {
   state: PagedState<StockLine>;
   labels: StateLabels;
+  isFiltered: boolean;
   onOpen: (stockKeyId: string) => void;
-  onLoadMore: () => void;
+  onClearFilters: () => void;
   onRetry: () => void;
 }
 
-function StockResults({ state, labels, onOpen, onLoadMore, onRetry }: StockResultsProps) {
+function StockResults({
+  state,
+  labels,
+  isFiltered,
+  onOpen,
+  onClearFilters,
+  onRetry,
+}: StockResultsProps) {
   if (state.kind === 'loading') {
     return <LoadingState />;
   }
   if (state.kind === 'failed') {
     return <ErrorState titleKey="inventory.error.load" onRetry={onRetry} />;
   }
+  if (state.rows.length === 0 && isFiltered) {
+    return (
+      <EmptyState
+        kind="no-match"
+        titleKey="inventory.empty"
+        actionKey="list.clearFilters"
+        onAction={onClearFilters}
+      />
+    );
+  }
   if (state.rows.length === 0) {
-    return <EmptyState kind="nothing-yet" titleKey="inventory.empty" />;
+    return <EmptyState kind="nothing-yet" titleKey="inventory.empty.nothingYet" />;
+  }
+  return <StockTable rows={state.rows} labels={labels} onOpen={onOpen} />;
+}
+
+function stockFooter(state: PagedState<StockLine>, onLoadMore: () => void): ReactNode {
+  if (state.kind !== 'ready' || state.nextPageToken === null) {
+    return null;
   }
   return (
-    <>
-      <StockTable rows={state.rows} labels={labels} onOpen={onOpen} />
-      <LoadMore
-        nextPageToken={state.nextPageToken}
-        isLoadingMore={state.isLoadingMore}
-        onLoadMore={onLoadMore}
-      />
-    </>
+    <LoadMore
+      nextPageToken={state.nextPageToken}
+      isLoadingMore={state.isLoadingMore}
+      onLoadMore={onLoadMore}
+    />
+  );
+}
+
+interface StockLineDrawerProps {
+  api: InventoryReadApi;
+  /** The line to explain; null keeps the drawer closed. */
+  stockKeyId: string | null;
+  labels: StateLabels;
+  onClose: () => void;
+}
+
+function StockLineDrawer({ api, stockKeyId, labels, onClose }: StockLineDrawerProps) {
+  return (
+    <EntityDrawer
+      open={stockKeyId !== null}
+      mode="edit"
+      readOnly
+      width={640}
+      titleKey="inventory.detail.title"
+      onClose={onClose}
+    >
+      {stockKeyId === null ? null : (
+        <StockDetail api={api} stockKeyId={stockKeyId} labels={labels} />
+      )}
+    </EntityDrawer>
   );
 }
 
 /** Find stock lines, open one for its detail and ledger. Reads only. */
 export function StockExplorer({ api }: StockExplorerProps) {
+  const t = useMessages();
   const [filters, setFilters] = useState<StockFilterValues>(noStockFilters);
   const [openStockKeyId, setOpenStockKeyId] = useState<string | null>(null);
 
@@ -85,30 +140,41 @@ export function StockExplorer({ api }: StockExplorerProps) {
   if (stateLabels.kind === 'failed') {
     return <ErrorState titleKey="inventory.error.load" />;
   }
+  const results: PagedState<StockLine> =
+    stateLabels.kind === 'loading' ? { kind: 'loading' } : state;
   return (
     <>
-      <StockFilters values={filters} locations={locations} states={states} onChange={setFilters} />
-      <StockResults
-        state={stateLabels.kind === 'loading' ? { kind: 'loading' } : state}
+      <PlanTableCard
+        label={t('inventory.title')}
+        toolbar={
+          <StockFilters
+            values={filters}
+            locations={locations}
+            states={states}
+            onChange={setFilters}
+          />
+        }
+        footer={stockFooter(results, loadMore)}
+      >
+        <StockResults
+          state={results}
+          labels={labels}
+          isFiltered={hasStockFilter(filters)}
+          onOpen={setOpenStockKeyId}
+          onClearFilters={() => {
+            setFilters(noStockFilters);
+          }}
+          onRetry={retry}
+        />
+      </PlanTableCard>
+      <StockLineDrawer
+        api={api}
+        stockKeyId={openStockKeyId}
         labels={labels}
-        onOpen={setOpenStockKeyId}
-        onLoadMore={loadMore}
-        onRetry={retry}
-      />
-      <EntityDrawer
-        open={openStockKeyId !== null}
-        mode="edit"
-        readOnly
-        width={640}
-        titleKey="inventory.detail.title"
         onClose={() => {
           setOpenStockKeyId(null);
         }}
-      >
-        {openStockKeyId === null ? null : (
-          <StockDetail api={api} stockKeyId={openStockKeyId} labels={labels} />
-        )}
-      </EntityDrawer>
+      />
     </>
   );
 }
