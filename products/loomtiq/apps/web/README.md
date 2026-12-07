@@ -22,6 +22,8 @@ docker run --rm -p 3100:3100 --env-file .env loomtiq-iam
 
 CI pushes `ghcr.io/aiagentechx-pvt-ltd/loomtiq-{api,web,iam}:sha-<7>-dev` and `:sha-<7>` from `main`.
 
+To run these images on the droplet, follow the [droplet runbook](../../../../design/runbooks/deploy-droplet.md).
+
 ## Troubleshooting
 
 | Symptom                                                                    | Cause and fix                                                                                                                                                                                           |
