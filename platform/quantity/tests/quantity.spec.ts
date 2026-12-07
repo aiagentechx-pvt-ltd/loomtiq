@@ -172,3 +172,64 @@ describe('measurement', () => {
     expect(() => measurement('1', 'ZZZ')).toThrow(/Unknown unit/);
   });
 });
+
+describe('#105 the apparel and paints units', () => {
+  it('#105 TC1 knows the twelve added units with name, dimension, factor and decimals', () => {
+    const rows = [
+      ['YRD', 'yard', 'length', '0.9144', 6],
+      ['FOT', 'foot', 'length', '0.3048', 6],
+      ['INH', 'inch', 'length', '0.0254', 6],
+      ['ONZ', 'ounce', 'mass', '0.028349523125', 6],
+      ['GM', 'gram per square metre', 'mass_per_area', '1', 6],
+      ['FTQ', 'cubic foot', 'volume', '28.316846592', 6],
+      ['GLL', 'gallon (US)', 'volume', '3.785411784', 6],
+      ['ST', 'sheet', 'count', '1', 0],
+      ['SET', 'set', 'count', null, 0],
+      ['RM', 'ream', 'count', null, 0],
+      ['KWH', 'kilowatt hour', 'energy', '1', 6],
+      ['MON', 'month', 'time', null, 6],
+    ] as const;
+    for (const [code, name, dimension, factor, decimals] of rows) {
+      expect(unitInfo(code)).toEqual({ code, name, dimension, factor, decimals });
+    }
+  });
+
+  it('#105 TC2 converts length exactly and rounds once', () => {
+    expect(convertQuantity(quantity('1000', 'YRD'), 'MTR', 'half-up').value).toBe('914.400000');
+    expect(convertQuantity(quantity('12', 'INH'), 'FOT', 'half-up').value).toBe('1.000000');
+    expect(convertQuantity(quantity('3', 'FOT'), 'YRD', 'half-up').value).toBe('1.000000');
+    expect(convertQuantity(quantity('36', 'INH'), 'YRD', 'half-up').value).toBe('1.000000');
+  });
+
+  it('#105 TC3 converts ounces to pounds and kilograms', () => {
+    expect(convertQuantity(quantity('16', 'ONZ'), 'LBR', 'half-up').value).toBe('1.000000');
+    expect(convertQuantity(quantity('1000', 'ONZ'), 'KGM', 'half-up').value).toBe('28.349523');
+  });
+
+  it('#105 TC4 converts gallons and cubic feet to litres and cubic metres', () => {
+    expect(convertQuantity(quantity('1000', 'GLL'), 'LTR', 'half-up').value).toBe('3785.411784');
+    expect(convertQuantity(quantity('1000', 'FTQ'), 'MTQ', 'half-up').value).toBe('28.316847');
+  });
+
+  it('#105 TC5 refuses units with no fixed factor and units of another dimension', () => {
+    expect(() => convertQuantity(quantity('1', 'SET'), 'H87', 'half-up')).toThrow(/no fixed conversion/);
+    expect(() => convertQuantity(quantity('1', 'RM'), 'ST', 'half-up')).toThrow(/no fixed conversion/);
+    expect(() => convertQuantity(quantity('1', 'MON'), 'DAY', 'half-up')).toThrow(/no fixed conversion/);
+    expect(() => convertQuantity(quantity('1', 'GM'), 'KGM', 'half-up')).toThrow(/no fixed conversion/);
+    expect(() => convertQuantity(quantity('1', 'KWH'), 'HUR', 'half-up')).toThrow(/no fixed conversion/);
+  });
+
+  it('#105 TC6 converts sets and reams with the item factor', () => {
+    expect(convertByFactor(quantity('3', 'SET'), 'H87', '4', 'half-up')).toEqual(quantity('12', 'H87'));
+    expect(convertByFactor(quantity('2', 'RM'), 'ST', '500', 'half-up')).toEqual(quantity('1000', 'ST'));
+  });
+
+  it('#105 TC7 holds decimals by unit', () => {
+    expect(() => quantity('2.5', 'SET')).toThrow(/0 decimal/);
+    expect(quantity('180.5', 'GM').value).toBe('180.500000');
+  });
+
+  it('#105 TC8 has a base unit of factor 1 for fabric weight and energy', () => {
+    expect(BASE_UNITS).toMatchObject({ mass_per_area: 'GM', energy: 'KWH' });
+  });
+});
