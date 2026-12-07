@@ -12,6 +12,7 @@ describe('purchasing routes check their own action', () => {
   it.each([
     ['inboundBoard', 'purchasing.expected-receipt.view'],
     ['inboundSummary', 'purchasing.expected-receipt.view'],
+    ['packageTypes', 'purchasing.expected-receipt.view'],
     ['purchaseOrder', 'purchasing.purchase-order.view'],
     ['expectedReceipt', 'purchasing.expected-receipt.view'],
     ['goodsReceipt', 'purchasing.goods-receipt.view'],
@@ -24,7 +25,7 @@ describe('purchasing routes check their own action', () => {
     ['discard', 'purchasing.goods-receipt.cancel'],
     ['recordUnloading', 'purchasing.goods-receipt.save'],
   ])(
-    'PUR-T05 TC6, #11 TC10 and PUR-T08a TC9 and #65 and #69 TC3 %s requires %s, a registered key',
+    'PUR-T05 TC6, #11 TC10 and PUR-T08a TC9 and #65 and #69 TC3 and #110 %s requires %s, a registered key',
     (method, key) => {
       expect(requiredKey(method)).toBe(key);
       expect(permissions.map(permissionKey)).toContain(key);

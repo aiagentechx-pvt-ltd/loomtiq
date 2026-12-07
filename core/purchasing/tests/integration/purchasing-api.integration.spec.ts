@@ -4,6 +4,7 @@ import { uuidv7 } from '@loomtiq/db';
 import { PurchasingController } from '../../api/purchasing.controller';
 import type { PurchasingRequest } from '../../api/request';
 import { permissions } from '../../index';
+import { fakePackageTypes } from '../fake-package-ports';
 import { ALL_KEYS, createSeries, database, Directory, home, optionsFor } from './command-fixture';
 import { FakeInventory } from './fake-inventory';
 import { draftBody, placeOrder, type Parties } from './receiving-fixture';
@@ -79,6 +80,11 @@ describe('purchasing routes through the controller', () => {
     await expect(controller.discard(request, uuidv7(), body)).rejects.toMatchObject({
       code: 'WRITE-001',
     });
+  });
+
+  it('#110 TC1 the package-types read returns the types of the port', () => {
+    const controller = controllerWith(new FakeInventory());
+    expect(controller.packageTypes().data).toEqual({ rows: fakePackageTypes });
   });
 
   it('PUR-T05 TC7 refuses a command when no branch is active', async () => {
