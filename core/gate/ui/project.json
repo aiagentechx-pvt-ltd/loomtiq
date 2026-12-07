@@ -1,0 +1,8 @@
+{
+  "name": "core-gate-ui",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "core/gate/ui",
+  "tags": ["tier:core", "module:gate", "type:ui", "runtime:web"],
+  "targets": {}
+}

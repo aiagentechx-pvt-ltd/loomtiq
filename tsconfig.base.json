@@ -61,7 +61,9 @@
       "@loomtiq/purchasing": ["core/purchasing/index.ts"],
       "@loomtiq/purchasing/ui": ["core/purchasing/ui/index.ts"],
       "@loomtiq/quality": ["core/quality/index.ts"],
-      "@loomtiq/quality/ui": ["core/quality/ui/index.ts"]
+      "@loomtiq/quality/ui": ["core/quality/ui/index.ts"],
+      "@loomtiq/gate": ["core/gate/index.ts"],
+      "@loomtiq/gate/ui": ["core/gate/ui/index.ts"]
     },
     "target": "es2022",
     "lib": ["es2022"],
