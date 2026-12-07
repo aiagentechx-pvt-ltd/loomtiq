@@ -16,6 +16,12 @@ import {
   needsRehash,
   verifyPassword,
 } from './password-hash.js';
+import {
+  isKnownDevice,
+  KNOWN_DEVICE_COOKIE,
+  knownDeviceCookieAttributes,
+  withKnownDevice,
+} from './known-device.js';
 import { inPasswordHistory } from './password-history.js';
 import {
   checkNewPassword,
@@ -27,6 +33,7 @@ import { resolvePolicy } from './policy.js';
 import {
   encodeRemembered,
   REMEMBERED_COOKIE,
+  readCookieValue,
   REMEMBERED_MAX_AGE_SECONDS,
   rememberedCookieAttributes,
   rememberedFrom,
@@ -179,9 +186,19 @@ export function employeeCodeLogin(
           // code and a throttled attempt cannot be told apart by their response or their work.
           const organizationId = await findOrganizationIdByHost(db, hostOf(ctx));
           const loginKey = employeeCode.trim().toLowerCase();
+          const accountKey = attemptKey(ctx.context.secret, organizationId, loginKey);
+          const deviceCookie = readCookieValue(
+            (ctx.request?.headers ?? ctx.headers)?.get('cookie'),
+            KNOWN_DEVICE_COOKIE,
+          );
           const source: AttemptSource = {
             organizationId,
-            accountKey: attemptKey(ctx.context.secret, organizationId, loginKey),
+            accountKey,
+            knownDevice: isKnownDevice({
+              secret: ctx.context.secret,
+              cookieValue: deviceCookie,
+              accountKey,
+            }),
             ...clientOf(ctx, options.trustedProxyHops, organizationId),
           };
           const { values } = await resolvePolicy(db, organizationId ?? NO_ORGANISATION, null);
@@ -308,6 +325,15 @@ export function employeeCodeLogin(
             }
             await setSessionCookie(ctx, { session, user: found.user });
             remember(ctx, values.rememberEmployeeAllowed, found.login.loginId, found.user.name);
+            ctx.setCookie(
+              KNOWN_DEVICE_COOKIE,
+              withKnownDevice({
+                secret: ctx.context.secret,
+                cookieValue: deviceCookie,
+                accountKey,
+              }),
+              knownDeviceCookieAttributes(options.secureCookies === true),
+            );
             return ctx.json({ redirect: false, token: session.token, user: { id: found.user.id } });
           } catch (error) {
             // Whatever went wrong, the attempt is never left as a failure against someone who did not fail.

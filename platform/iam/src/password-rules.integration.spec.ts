@@ -358,6 +358,71 @@ describe('password rules, throttling and sign-in events (integration)', () => {
       );
     });
 
+    it('#148 TC1 does not delay the device where the owner signed in, while others are slowed', async () => {
+      const customer = await makeCustomer();
+      await setPolicy(customer, { 'throttle.attempts': 3, 'throttle.windowMinutes': 15 });
+      const owner = await makeUser(customer, `DEVICE-${stamp}`, 'the-right-password');
+      const first = await signIn(customer, owner.code, 'the-right-password', '10.8.0.1');
+      expect(first.status).toBe(200);
+      const device = (
+        first.setCookie.find((line) => line.startsWith('lq_known_device=')) ?? ''
+      ).split(';')[0];
+      expect(device).toMatch(/^lq_known_device=.+/);
+      for (let i = 0; i < 4; i += 1) {
+        await signIn(customer, owner.code, `guess-${i}`, `10.8.1.${i}`);
+      }
+      const stranger = await signIn(customer, owner.code, 'the-right-password', '10.8.2.1');
+      expect(stranger.status).toBe(401);
+      const owned = await call(connect, customer.host, '/api/auth/sign-in/employee-code', {
+        body: { employeeCode: owner.code, password: 'the-right-password' },
+        ip: '10.8.0.1',
+        headers: { cookie: device ?? '' },
+      });
+      expect(owned.status).toBe(200);
+    });
+
+    it('#148 TC3 still slows a known device by client address and by customer', async () => {
+      const customer = await makeCustomer();
+      await setPolicy(customer, { 'throttle.attempts': 2, 'throttle.windowMinutes': 15 });
+      const owner = await makeUser(customer, `KNOWN-IP-${stamp}`, 'the-right-password');
+      const first = await signIn(customer, owner.code, 'the-right-password', '10.8.3.1');
+      const device = (
+        first.setCookie.find((line) => line.startsWith('lq_known_device=')) ?? ''
+      ).split(';')[0];
+      const limits = { attempts: 2, windowMinutes: 15 };
+      const known = (ip: string) => ({
+        organizationId: customer.id,
+        accountKey: attemptKey(secret, customer.id, owner.code.toLowerCase()),
+        ip: addr(ip),
+        userAgent: null,
+        knownDevice: true,
+      });
+      // Eight failures is the address limit (4 times the account limit), against other accounts.
+      for (let i = 0; i < 8; i += 1) {
+        await signIn(customer, `spray-${i}-${stamp}`, 'guess', '10.8.3.1');
+      }
+      const sprayed = await call(connect, customer.host, '/api/auth/sign-in/employee-code', {
+        body: { employeeCode: owner.code, password: 'the-right-password' },
+        ip: '10.8.3.1',
+        headers: { cookie: device ?? '' },
+      });
+      expect(sprayed.status).toBe(401);
+      // The customer limit is fifty times the account limit, for clients that have already failed.
+      for (let i = 0; i < 100; i += 1) {
+        const bot = { ...known(`10.8.${10 + Math.floor(i / 200)}.${i % 200}`) };
+        bot.accountKey = attemptKey(secret, customer.id, `bot-${i}`);
+        const attempt = await beginAttempt(running.db, bot, limits);
+        await finishAttempt(running.db, attempt.id, bot, {
+          outcome: 'failure',
+          category: 'unknown-code',
+        });
+      }
+      await signIn(customer, `late-${stamp}`, 'guess', '10.8.5.1');
+      const failing = await beginAttempt(running.db, known('10.8.5.1'), limits);
+      expect(failing.throttled).toBe(true);
+      await discardAttempt(running.db, failing.id);
+    });
+
     it("keeps one customer's failures away from another customer with the same code", async () => {
       const one = await makeCustomer();
       const two = await makeCustomer();
