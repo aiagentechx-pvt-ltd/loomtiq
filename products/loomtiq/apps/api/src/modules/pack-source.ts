@@ -6,9 +6,12 @@ import {
   checkTrackingPack,
   handlingUnitTypesPackSchema,
   stockStatesPackSchema,
+  type AttributeDefinition,
   type StockStateRule,
   type TrackingDefinitions,
 } from '@loomtiq/inventory';
+import { unitInfo } from '@loomtiq/quantity';
+import type { PackageType } from '@loomtiq/purchasing';
 import type { z } from 'zod';
 
 const APPAREL_PACK_PATH = join('packs', 'industry', 'apparel');
@@ -41,6 +44,20 @@ export interface ResolvedStockStates {
   readonly rules: readonly StockStateRule[];
 }
 
+type EnglishMessages = Readonly<Record<string, string>>;
+
+function readEnglishMessages(packRoot: string): EnglishMessages {
+  return JSON.parse(readFileSync(join(packRoot, 'i18n', 'en.json'), 'utf8')) as EnglishMessages;
+}
+
+function englishText(messages: EnglishMessages, messageKey: string, subject: string): string {
+  const text = messages[messageKey];
+  if (text === undefined) {
+    throw new Error(`Missing English text for ${subject} key ${messageKey}.`);
+  }
+  return text;
+}
+
 /**
  * Reads the apparel stock-states pack and resolves message keys to English text once.
  * Inventory never opens pack files; the host does (Q10).
@@ -52,23 +69,14 @@ export function loadApparelStockStates(
     readFileSync(join(packRoot, 'inventory', 'stock-states.json'), 'utf8'),
   ) as unknown;
   const pack = stockStatesPackSchema.parse(raw);
-  const messages = JSON.parse(readFileSync(join(packRoot, 'i18n', 'en.json'), 'utf8')) as Record<
-    string,
-    string
-  >;
+  const messages = readEnglishMessages(packRoot);
   return {
-    labels: pack.labels.map((label) => {
-      const text = messages[label.messageKey];
-      if (text === undefined) {
-        throw new Error(`Missing English text for stock-state key ${label.messageKey}.`);
-      }
-      return {
-        key: label.key,
-        label: text,
-        tone: label.tone,
-        order: label.order,
-      };
-    }),
+    labels: pack.labels.map((label) => ({
+      key: label.key,
+      label: englishText(messages, label.messageKey, 'stock-state'),
+      tone: label.tone,
+      order: label.order,
+    })),
     rules: pack.rules,
   };
 }
@@ -124,4 +132,48 @@ export function loadTrackingDefinitions(
     );
   }
   return { attributes, handlingUnitTypes };
+}
+
+function packageAttributeOf(
+  definition: AttributeDefinition,
+  requiredCodes: readonly string[],
+  messages: EnglishMessages,
+): PackageType['attributes'][number] {
+  const { unitCode } = definition;
+  const hasUnit = definition.valueType === 'decimal' && unitCode !== undefined;
+  return {
+    code: definition.code,
+    label: englishText(messages, definition.messageKey, 'attribute'),
+    valueType: definition.valueType,
+    unit: hasUnit ? unitCode : null,
+    unitDecimals: hasUnit ? unitInfo(unitCode).decimals : null,
+    required: requiredCodes.includes(definition.code),
+    allowedValues:
+      definition.allowedValues?.map((allowed) => ({
+        value: allowed.value,
+        label: englishText(messages, allowed.messageKey, 'attribute value'),
+      })) ?? null,
+  };
+}
+
+/**
+ * Turns the pack's handling-unit types into purchasing's package types, with English words.
+ * A package carries the attributes that apply to handling units and that a supplier may state.
+ */
+export function loadApparelPackageTypes(
+  definitions: TrackingDefinitions,
+  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
+): readonly PackageType[] {
+  const messages = readEnglishMessages(packRoot);
+  const supplierAttributes = definitions.attributes.filter(
+    (definition) =>
+      definition.appliesTo.includes('handling_unit') && definition.sources.includes('supplier'),
+  );
+  return definitions.handlingUnitTypes.map((type) => ({
+    typeKey: type.key,
+    label: englishText(messages, type.messageKey, 'handling-unit type'),
+    attributes: supplierAttributes.map((definition) =>
+      packageAttributeOf(definition, type.requiredAttributes, messages),
+    ),
+  }));
 }
