@@ -1131,6 +1131,7 @@ export const en = {
   'access.password.changed': 'Password changed',
   'form.readOnly': 'You can view this record.',
   'form.locked': 'Cannot be changed',
+  'form.notSet': 'Not set',
   'form.notFound': 'The record was not found.',
   'form.drawer.create': 'New record',
   'form.drawer.edit': 'Edit record',
