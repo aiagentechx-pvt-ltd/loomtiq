@@ -159,7 +159,11 @@ export async function insertUnloadingEvent(
   return id;
 }
 
-async function insertExpectedReceipt(tx: AppDatabase, writer: Writer): Promise<string> {
+export async function insertExpectedReceipt(
+  tx: AppDatabase,
+  writer: Writer,
+  overrides: Partial<typeof expectedReceipt.$inferInsert> = {},
+): Promise<string> {
   const id = uuidv7();
   await tx.insert(expectedReceipt).values({
     ...stamp(writer),
@@ -168,11 +172,12 @@ async function insertExpectedReceipt(tx: AppDatabase, writer: Writer): Promise<s
     submittedBy: 'buyer',
     supplierId: uuidv7(),
     expectedArrivalDate: '2026-12-02',
+    ...overrides,
   });
   return id;
 }
 
-async function insertExpectedLine(
+export async function insertExpectedLine(
   tx: AppDatabase,
   writer: Writer,
   parents: { expectedReceiptId: string; purchaseOrderLineId: string },

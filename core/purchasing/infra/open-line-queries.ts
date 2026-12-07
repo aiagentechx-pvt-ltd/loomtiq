@@ -1,0 +1,117 @@
+import { and, asc, eq, gt, inArray, notExists, sql, sum } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
+import type { AppDatabase } from '@loomtiq/db';
+import {
+  expectedReceipt,
+  expectedReceiptLine,
+  goodsReceipt,
+  goodsReceiptLine,
+  purchaseOrder,
+  purchaseOrderLine,
+} from './schema';
+
+export interface OpenLinePage {
+  branchId: string;
+  supplierId: string;
+  afterId?: string | undefined;
+  limit: number;
+}
+
+/** Accepted quantity of confirmed goods receipts on the order line (inside a subquery). */
+function receivedOnLine(tx: AppDatabase) {
+  return tx
+    .select({ received: sum(goodsReceiptLine.acceptedValue) })
+    .from(goodsReceiptLine)
+    .innerJoin(goodsReceipt, eq(goodsReceipt.id, goodsReceiptLine.goodsReceiptId))
+    .where(
+      and(
+        eq(goodsReceiptLine.purchaseOrderLineId, purchaseOrderLine.id),
+        eq(goodsReceipt.status, 'confirmed'),
+      ),
+    );
+}
+
+/** An open line of a confirmed order at the branch, with more ordered than confirmed receipts accepted. */
+function openLineConditions(tx: AppDatabase, branchId: string): SQL | undefined {
+  return and(
+    eq(purchaseOrder.status, 'confirmed'),
+    eq(purchaseOrder.branchId, branchId),
+    eq(purchaseOrderLine.status, 'open'),
+    gt(purchaseOrderLine.orderedValue, sql`coalesce((${receivedOnLine(tx)}), 0)`),
+  );
+}
+
+/** The open lines of one supplier at the branch, in line id order, after the cursor. */
+export function pageOpenLines(tx: AppDatabase, page: OpenLinePage) {
+  return tx
+    .select({
+      id: purchaseOrderLine.id,
+      lineNumber: purchaseOrderLine.lineNumber,
+      itemId: purchaseOrderLine.itemId,
+      orderedValue: purchaseOrderLine.orderedValue,
+      orderedUnit: purchaseOrderLine.orderedUnit,
+      expectedDate: purchaseOrderLine.expectedDate,
+      orderId: purchaseOrder.id,
+      orderNumber: purchaseOrder.number,
+    })
+    .from(purchaseOrderLine)
+    .innerJoin(purchaseOrder, eq(purchaseOrder.id, purchaseOrderLine.purchaseOrderId))
+    .where(
+      and(
+        eq(purchaseOrder.supplierId, page.supplierId),
+        openLineConditions(tx, page.branchId),
+        page.afterId ? gt(purchaseOrderLine.id, page.afterId) : undefined,
+      ),
+    )
+    .orderBy(asc(purchaseOrderLine.id))
+    .limit(page.limit);
+}
+
+/** Ids of the suppliers with at least one open line at the branch. */
+export async function findSuppliersWithOpenLines(
+  tx: AppDatabase,
+  branchId: string,
+): Promise<string[]> {
+  const rows = await tx
+    .selectDistinct({ supplierId: purchaseOrder.supplierId })
+    .from(purchaseOrderLine)
+    .innerJoin(purchaseOrder, eq(purchaseOrder.id, purchaseOrderLine.purchaseOrderId))
+    .where(openLineConditions(tx, branchId));
+  return rows.map((row) => row.supplierId);
+}
+
+/** A confirmed goods receipt names the expected receipt (inside a subquery). */
+function confirmedReceiptsOf(tx: AppDatabase) {
+  return tx
+    .select({ id: goodsReceipt.id })
+    .from(goodsReceipt)
+    .where(
+      and(
+        eq(goodsReceipt.expectedReceiptId, expectedReceipt.id),
+        eq(goodsReceipt.status, 'confirmed'),
+      ),
+    );
+}
+
+/** Quantity on live expected receipts (draft or submitted, none confirmed against) by order line, in one query. */
+export async function sumDeclaredByOrderLine(
+  tx: AppDatabase,
+  orderLineIds: readonly string[],
+): Promise<Map<string, string>> {
+  const rows = await tx
+    .select({
+      orderLineId: expectedReceiptLine.purchaseOrderLineId,
+      declared: sum(expectedReceiptLine.quantityValue),
+    })
+    .from(expectedReceiptLine)
+    .innerJoin(expectedReceipt, eq(expectedReceipt.id, expectedReceiptLine.expectedReceiptId))
+    .where(
+      and(
+        inArray(expectedReceiptLine.purchaseOrderLineId, [...orderLineIds]),
+        inArray(expectedReceipt.status, ['draft', 'submitted']),
+        notExists(confirmedReceiptsOf(tx)),
+      ),
+    )
+    .groupBy(expectedReceiptLine.purchaseOrderLineId);
+  return new Map(rows.map((row) => [row.orderLineId, row.declared ?? '0']));
+}

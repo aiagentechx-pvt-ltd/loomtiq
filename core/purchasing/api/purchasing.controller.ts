@@ -31,6 +31,7 @@ import { readInboundSummary } from '../application/read-board-summary';
 import { readExpectedReceipt } from '../application/read-expected-receipt';
 import { readGoodsReceipt } from '../application/read-goods-receipt';
 import { readGoodsReceiptPhoto } from '../application/read-goods-receipt-photo';
+import { readOpenOrderLines, readOpenOrderSuppliers } from '../application/read-open-order-lines';
 import { readPackageTypes } from '../application/read-package-types';
 import { readPurchaseOrder } from '../application/read-purchase-order';
 import type { PurchasingReadCaller } from '../application/read-support';
@@ -82,6 +83,18 @@ export class PurchasingController {
   @RequirePermission(permissionKey(purchaseOrderView))
   async purchaseOrder(@Req() request: PurchasingRequest, @Param('id') id: string) {
     return { ['data']: await readPurchaseOrder(reader(request, this.deps), id) };
+  }
+
+  @Get('open-order-lines/suppliers')
+  @RequirePermission(permissionKey(expectedReceiptSave))
+  async openOrderSuppliers(@Req() request: PurchasingRequest) {
+    return { ['data']: await readOpenOrderSuppliers(reader(request, this.deps)) };
+  }
+
+  @Get('open-order-lines')
+  @RequirePermission(permissionKey(expectedReceiptSave))
+  async openOrderLines(@Req() request: PurchasingRequest, @Query() query: unknown) {
+    return { ['data']: await readOpenOrderLines(reader(request, this.deps), query) };
   }
 
   @Get('expected-receipts/:id')
