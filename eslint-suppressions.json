@@ -2667,11 +2667,6 @@
       "count": 3
     }
   },
-  "products/loomtiq/apps/api/src/main.ts": {
-    "no-console": {
-      "count": 2
-    }
-  },
   "products/loomtiq/apps/api/src/settings/settings.controller.ts": {
     "id-denylist": {
       "count": 10
