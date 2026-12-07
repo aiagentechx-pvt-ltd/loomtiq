@@ -21,6 +21,8 @@ export interface AttemptSource {
   accountKey: string;
   ip: string;
   userAgent: string | null;
+  /** The browser holds a live known-device entry for this account: the per-account counter does not delay it. */
+  knownDevice?: boolean;
 }
 
 export interface ThrottleLimits {
@@ -144,7 +146,8 @@ async function throttledBy(
       ),
     );
   return (
-    overLimit(accountFailures, limits.attempts, limits.windowMinutes, now) ||
+    (source.knownDevice !== true &&
+      overLimit(accountFailures, limits.attempts, limits.windowMinutes, now)) ||
     overLimit(ipFailures, limits.attempts * IP_FACTOR, limits.windowMinutes, now) ||
     ((ipFailures?.n ?? 0) > 0 &&
       overLimit(customerFailures, limits.attempts * CUSTOMER_FACTOR, limits.windowMinutes, now))
