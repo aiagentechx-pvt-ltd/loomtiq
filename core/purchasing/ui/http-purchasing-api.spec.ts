@@ -274,4 +274,22 @@ describe('http purchasing api', () => {
     expect(typeof api.inboundBoard).toBe('function');
     expect(typeof api.saveGoodsReceiptDraft).toBe('function');
   });
+
+  it('PUR-T01e TC4 joins stages with commas in the query string', async () => {
+    const board = await new MemoryPurchasingReadApi().inboundBoard({ pageSize: 2 });
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: board }));
+
+    const api = httpPurchasingApi(fetchImpl);
+    await api.inboundBoard({
+      pageSize: 50,
+      stages: ['expected', 'unloading', 'in_review'],
+      search: 'PO-1',
+      arrivalWindow: 'next_7_days',
+    });
+
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      '/v1/purchasing/inbound-board?pageSize=50&stages=expected%2Cunloading%2Cin_review&search=PO-1&arrivalWindow=next_7_days',
+    );
+  });
 });

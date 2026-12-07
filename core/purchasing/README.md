@@ -29,6 +29,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Derived id:** the command id of a nested command, made from the outer command id and a purpose, so a retry sends the same ids.
 - **Receipt photo:** an image attached to a goods receipt through `platform/files` (`attachToRecord`, record `purchasing` / `goods_receipt`). A discrepancy keeps its own list of photo ids in `goods_receipt_discrepancy_photo`; the read shows those on the discrepancy and the rest on the receipt.
 - **Stage:** where an inbound document is: expected, unloading, in review or confirmed. The inbound board shows one row per expected receipt, or per goods receipt made without one.
+- **Board tab:** Active (open stages), Next 7 days (open stages arriving from the business date through six days after it), or History (confirmed). Search matches expected receipt, purchase order and supplier document numbers; it does not cover supplier names yet.
 - **Receiving:** counting what arrived against a purchase-order line, often seeded by an expected receipt.
 - **Discrepancy:** a counted difference with a reason and a disposition (accept, return, claim, inspect). Damaged and wrong-item lines cannot be accepted.
 - **Tolerance / needs approval:** a count beyond the over or under percent needs a second person with the approve permission (D31).

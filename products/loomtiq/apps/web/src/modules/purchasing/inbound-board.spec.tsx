@@ -12,8 +12,16 @@ import { StatusChip } from '@loomtiq/ui/form';
 import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
 
 const firstPageSize = 50;
-const sampleRowCount = 55;
 const fullPage = 100;
+
+/** Active tab row count from the memory API with the Active tab's stages. */
+async function sampleRowCount() {
+  const page = await new MemoryPurchasingReadApi().inboundBoard({
+    pageSize: fullPage,
+    stages: ['expected', 'unloading', 'in_review'],
+  });
+  return page.rows.length;
+}
 
 afterEach(() => {
   cleanup();
@@ -95,6 +103,7 @@ function columnHeadersOf(table: HTMLElement): (string | null)[] {
 
 describe('inbound board', () => {
   it('PUR-T01 TC2 pages with a cursor: Load more appends the rest and then disappears', async () => {
+    const activeCount = await sampleRowCount();
     renderBoard(new MemoryPurchasingReadApi());
     const table = await inboundTable();
     expect(bodyRows(table)).toHaveLength(firstPageSize);
@@ -102,7 +111,7 @@ describe('inbound board', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
 
     await waitFor(() => {
-      expect(bodyRows(table)).toHaveLength(sampleRowCount);
+      expect(bodyRows(table)).toHaveLength(activeCount);
     });
     expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
   });
@@ -255,18 +264,19 @@ describe('inbound board', () => {
 
   it('PUR-T01c TC4 says nothing matches when a filter finds none, and Clear filters restores the list', async () => {
     const rows = await sampleRows();
-    const unconfirmed = rows.filter((row) => row.stage !== 'confirmed');
-    renderBoard(apiOf(unconfirmed));
+    const onlyExpected = rows.filter((row) => row.stage === 'expected');
+    renderBoard(apiOf(onlyExpected));
     await inboundTable();
 
-    await choose('Stage', 'Confirmed');
+    // Active no longer offers Confirmed; Unloading on expected-only rows yields no match.
+    await choose('Stage', 'Unloading');
     expect(await screen.findByText('No inbound documents match.')).toBeInTheDocument();
     expect(screen.queryByText('Nothing is expected yet.')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
 
     const table = await inboundTable();
-    expect(bodyRows(table)).toHaveLength(unconfirmed.length);
+    expect(bodyRows(table)).toHaveLength(onlyExpected.length);
   });
 
   it('PUR-T01c TC5 draws Expected as neutral and Unloading as info', async () => {
@@ -483,6 +493,175 @@ describe('inbound board', () => {
       expect(screen.getByText('Late')).toBeInTheDocument();
       const results = await axe.run(container, { resultTypes: ['violations'] });
       expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    },
+  );
+
+  it('PUR-T01e TC5 opens on Active, switches tabs, and hides dates on Next 7 days', async () => {
+    const api = new MemoryPurchasingReadApi();
+    const nextWeekRows = (
+      await api.inboundBoard({
+        pageSize: fullPage,
+        stages: ['expected', 'unloading', 'in_review'],
+        arrivalWindow: 'next_7_days',
+      })
+    ).rows;
+    renderBoard(api);
+    const table = await inboundTable();
+    const tablist = screen.getByRole('tablist', { name: 'View' });
+    expect(within(tablist).getByRole('tab', { name: 'Active' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(within(table).queryByText('Confirmed')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'History' }));
+    const historyTable = await inboundTable();
+    for (const row of bodyRows(historyTable)) {
+      expect(within(row).getByText('Confirmed')).toBeInTheDocument();
+    }
+    expect(screen.queryByRole('combobox', { name: 'Stage' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Next 7 days' }));
+    const nextTable = await inboundTable();
+    expect(within(nextTable).queryByText('Confirmed')).not.toBeInTheDocument();
+    expect(bodyRows(nextTable)).toHaveLength(nextWeekRows.length);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Stage' }));
+    expect(await screen.findByTitle('Expected')).toBeInTheDocument();
+    expect(screen.getByTitle('Unloading')).toBeInTheDocument();
+    expect(screen.getByTitle('In review')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Arrival from/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Arrival to/)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Active' }));
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Active' }), { key: 'ArrowRight' });
+    expect(screen.getByRole('tab', { name: 'Next 7 days' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
+  it('PUR-T01e TC6 clearing the stage when switching tabs keeps the supplier', async () => {
+    const api = new MemoryPurchasingReadApi();
+    const spy = vi.spyOn(api, 'inboundBoard');
+    renderBoard(api);
+    await inboundTable();
+    await choose('Stage', 'Unloading');
+    await choose('Supplier', 'SUP-002 Second Supplier');
+    const supplierId = spy.mock.calls.at(-1)?.[0]?.supplierId;
+    expect(supplierId).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'History' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Active' }));
+
+    await waitFor(() => {
+      const last = spy.mock.calls.at(-1)?.[0];
+      expect(last?.stages).toEqual(['expected', 'unloading', 'in_review']);
+      expect(last?.supplierId).toBe(supplierId);
+    });
+    expect(screen.getByRole('combobox', { name: 'Stage' })).not.toHaveTextContent('Unloading');
+  });
+
+  it('PUR-T01e TC7 search finds by receipt and purchase order, trims blanks, and blocks a long search', async () => {
+    const api = new MemoryPurchasingReadApi();
+    const spy = vi.spyOn(api, 'inboundBoard');
+    const rows = await sampleRows();
+    const withReceipt = rows.find((row) => row.expectedReceiptNumber !== null);
+    const withOrder = rows.find((row) => row.purchaseOrderNumbers.length > 0);
+    if (!withReceipt?.expectedReceiptNumber || !withOrder) {
+      throw new Error('The sample needs a receipt number and a purchase order.');
+    }
+
+    renderBoard(api);
+    await inboundTable();
+    const search = screen.getByRole('textbox', { name: 'Search' });
+    expect(screen.getByText('Search', { selector: 'label' })).toBeVisible();
+    expect(
+      screen.getByText('Expected receipt, purchase order or supplier document number'),
+    ).toBeInTheDocument();
+
+    await userEvent.clear(search);
+    await userEvent.type(search, withReceipt.expectedReceiptNumber);
+    await waitFor(() => {
+      expect(bodyRows(screen.getByRole('table', { name: 'Inbound' }))).toHaveLength(1);
+    });
+
+    await userEvent.clear(search);
+    await userEvent.type(search, withOrder.purchaseOrderNumbers[0] ?? '');
+    await waitFor(() => {
+      expect(bodyRows(screen.getByRole('table', { name: 'Inbound' })).length).toBeGreaterThan(0);
+    });
+
+    await userEvent.clear(search);
+    await userEvent.type(search, '   ');
+    await waitFor(() => {
+      const lastQuery = spy.mock.calls.at(-1)?.[0];
+      expect(lastQuery?.search).toBeUndefined();
+    });
+
+    await userEvent.clear(search);
+    await userEvent.type(search, 'a'.repeat(100));
+    await waitFor(() => {
+      expect(spy.mock.calls.at(-1)?.[0]?.search).toHaveLength(100);
+    });
+    const callsAtHundred = spy.mock.calls.length;
+    await userEvent.type(search, 'a');
+    expect(screen.getByText('A search is at most 100 characters.')).toBeInTheDocument();
+    expect(spy.mock.calls.length).toBe(callsAtHundred);
+  });
+
+  it('PUR-T01e TC8 empty text follows the tab, and Clear filters keeps the tab', async () => {
+    const rows = await sampleRows();
+    const openOnly = rows.filter((row) => row.stage !== 'confirmed');
+    const { unmount } = renderBoard(apiOf(openOnly));
+    await inboundTable();
+    await userEvent.click(screen.getByRole('tab', { name: 'History' }));
+    expect(await screen.findByText('No receipts are confirmed yet.')).toBeInTheDocument();
+    unmount();
+
+    const [sample] = rows;
+    if (!sample) {
+      throw new Error('The sample has no rows.');
+    }
+    const outsideWindow: InboundBoardRow = {
+      ...sample,
+      stage: 'expected',
+      expectedArrivalDate: '2026-11-01',
+      isLate: true,
+      receivingStartedAt: null,
+    };
+    const outside = renderBoard(apiOf([outsideWindow]));
+    await userEvent.click(screen.getByRole('tab', { name: 'Next 7 days' }));
+    expect(await screen.findByText('Nothing is expected in the next 7 days.')).toBeInTheDocument();
+    outside.unmount();
+
+    renderBoard(new MemoryPurchasingReadApi());
+    await inboundTable();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Search' }), 'NO-SUCH-RECEIPT');
+    expect(await screen.findByText('No inbound documents match.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByRole('textbox', { name: 'Search' })).toHaveValue('');
+    expect(screen.getByRole('tab', { name: 'Active' })).toHaveAttribute('aria-selected', 'true');
+    expect(await inboundTable()).toBeInTheDocument();
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'PUR-T01e TC10 has no axe violations in %s on Active and on History',
+    async (scheme) => {
+      const { container } = renderBoard(new MemoryPurchasingReadApi(), vi.fn(), {
+        colorScheme: scheme,
+      });
+      await inboundTable();
+      const activeResults = await axe.run(container, { resultTypes: ['violations'] });
+      expect(activeResults.violations, JSON.stringify(activeResults.violations, null, 2)).toEqual(
+        [],
+      );
+
+      await userEvent.click(screen.getByRole('tab', { name: 'History' }));
+      await inboundTable();
+      const historyResults = await axe.run(container, { resultTypes: ['violations'] });
+      expect(historyResults.violations, JSON.stringify(historyResults.violations, null, 2)).toEqual(
+        [],
+      );
     },
   );
 });

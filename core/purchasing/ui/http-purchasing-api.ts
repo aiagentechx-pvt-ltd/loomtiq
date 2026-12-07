@@ -41,9 +41,11 @@ function withPathId(path: string, placeholder: string, id: string): string {
 function queryString(query: InboundBoardQuery): string {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(query)) {
-    if (value !== undefined) {
-      params.set(name, String(value));
+    if (value === undefined) {
+      continue;
     }
+    // stages is an array; join with "," so the server sees a comma-separated string.
+    params.set(name, Array.isArray(value) ? value.join(',') : String(value));
   }
   return params.toString();
 }
