@@ -49,6 +49,7 @@ describe('route catalogue', () => {
     expect(webRoutes.map((route) => route.permission)).toEqual([
       'purchasing.expected-receipt.view',
       'purchasing.goods-receipt.save',
+      'inventory.put-away.save',
       'quality.request.view',
       'quality.disposition.save',
       'inventory.stock.view',
@@ -73,6 +74,7 @@ describe('route catalogue', () => {
       [
         'inventory/stock',
         'inventory/home',
+        'inventory/put-away',
         'purchasing/inbound',
         'purchasing/receiving/*',
         'quality/worklist',

@@ -398,6 +398,7 @@ export const en = {
   'nav.purchasing.orders': 'Purchase orders',
   'nav.purchasing.inbound': 'Inbound control tower',
   'nav.purchasing.receipt': 'Receiving',
+  'nav.purchasing.putAway': 'Putaway',
   'nav.purchasing.invoice': 'Purchase invoice',
   'nav.purchasing.register': 'Purchase register',
   'nav.purchasing.category': 'Purchase categories',
