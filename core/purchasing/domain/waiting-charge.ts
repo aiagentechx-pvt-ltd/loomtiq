@@ -1,0 +1,48 @@
+import type { WaitingTerms } from '@loomtiq/contracts';
+import { parseDecimal } from '@loomtiq/decimal';
+import { type Money, moneyFromExact } from '@loomtiq/money';
+import type { UnloadingFact } from './unloading-state';
+
+export interface WaitingChargeResult {
+  readonly chargeableMinutes: number;
+  readonly amount: Money;
+}
+
+const MILLISECONDS_PER_SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
+const MINUTES_PER_HOUR = 60;
+
+/** Seconds from gate-in to the first unloading start; a start before gate-in (clock mismatch) gives 0. */
+export function waitingSeconds(gateInAt: Date, firstStartAt: Date): number {
+  const milliseconds = firstStartAt.getTime() - gateInAt.getTime();
+  return Math.max(0, Math.floor(milliseconds / MILLISECONDS_PER_SECOND));
+}
+
+/**
+ * Whole minutes of waiting beyond the free time (seconds are dropped), and the hourly rate for
+ * those minutes, rounded once half-up to the currency's decimals.
+ */
+export function waitingCharge(seconds: number, terms: WaitingTerms): WaitingChargeResult {
+  const waitedMinutes = Math.floor(seconds / SECONDS_PER_MINUTE);
+  const chargeableMinutes = Math.max(0, waitedMinutes - terms.freeMinutes);
+  const exactAmount = parseDecimal(terms.ratePerHour.amount)
+    .times(chargeableMinutes)
+    .dividedBy(MINUTES_PER_HOUR);
+  return {
+    chargeableMinutes,
+    amount: moneyFromExact(exactAmount, terms.ratePerHour.currency, 'half-up'),
+  };
+}
+
+/** The earliest `start` across the receipts' events; pauses and resumes are ignored. Null when none started. */
+export function firstUnloadingStart(
+  eventsByReceipt: readonly (readonly UnloadingFact[])[],
+): Date | null {
+  let earliest: Date | null = null;
+  for (const event of eventsByReceipt.flat()) {
+    if (event.action === 'start' && (!earliest || event.at < earliest)) {
+      earliest = event.at;
+    }
+  }
+  return earliest;
+}

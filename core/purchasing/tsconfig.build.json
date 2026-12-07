@@ -10,6 +10,7 @@
       "@loomtiq/db": ["platform/db/dist/index.d.ts"],
       "@loomtiq/files": ["platform/files/dist/src/index.d.ts"],
       "@loomtiq/decimal": ["platform/decimal/dist/index.d.ts"],
+      "@loomtiq/money": ["platform/money/dist/index.d.ts"],
       "@loomtiq/numbering": ["platform/numbering/dist/src/index.d.ts"],
       "@loomtiq/quantity": ["platform/quantity/dist/index.d.ts"],
       "@loomtiq/quantity/columns": ["platform/quantity/dist/columns.d.ts"],
