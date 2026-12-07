@@ -219,7 +219,14 @@ describe('purchasing reads', () => {
 
   it('PUR-T05 TC5 reads an expected receipt and refuses an unknown id', async () => {
     const lineIds = await placeOrder(directory, parties);
-    const expectedId = await submitExpected(directory, parties, { lineIds, arrival: '2026-12-05' });
+    const expectedId = await submitExpected(directory, parties, {
+      lineIds,
+      arrival: '2026-12-05',
+      quantities: [
+        { value: '10', unit: 'EA' },
+        { value: '5', unit: 'KG' },
+      ],
+    });
     const detail = await readExpectedReceipt(readerFor(home().user, directory), expectedId);
     expect(detail).toMatchObject({ status: 'submitted', number: 'ER-00001', replaces: null });
     expect(detail.lines.map((line) => line.quantity)).toEqual([

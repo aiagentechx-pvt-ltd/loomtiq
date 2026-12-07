@@ -79,19 +79,30 @@ export function draftBody(parties: Parties, lineIds: string[], overrides = {}) {
   };
 }
 
-/** Saves and submits an expected receipt for every order line, arriving on the given date. */
+/** Small enough that dozens of expected receipts fit inside one order line's tolerance. */
+const SMALL_DECLARATION = [
+  { value: '0.1', unit: 'EA' },
+  { value: '0.1', unit: 'KG' },
+];
+
+/**
+ * Saves and submits an expected receipt for every order line, arriving on the given date. It
+ * declares a small quantity unless the plan gives quantities, so many receipts can share a line.
+ */
 export async function submitExpected(
   directory: Directory,
   parties: Parties,
-  plan: { lineIds: string[]; arrival: string; supplierDocumentRef?: string },
+  plan: {
+    lineIds: string[];
+    arrival: string;
+    supplierDocumentRef?: string;
+    quantities?: { value: string; unit: string }[];
+  },
 ): Promise<string> {
   const at = home();
   const caller = await callerWith(at.user);
   const options = optionsFor(at, directory);
-  const quantities = [
-    { value: '10', unit: 'EA' },
-    { value: '5', unit: 'KG' },
-  ];
+  const quantities = plan.quantities ?? SMALL_DECLARATION;
   const saved = await executeCommand(caller, saveExpectedReceiptCommand(options), {
     commandId: uuidv7(),
     expectedReceiptId: null,

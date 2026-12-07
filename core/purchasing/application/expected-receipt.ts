@@ -20,6 +20,7 @@ import {
   type NewExpectedReceiptLine,
 } from '../infra/expected-receipt-repository';
 import { findOrderLines, type OrderLineRecord } from '../infra/purchase-order-repository';
+import { assertDeclaredWithinTolerance } from './declared-quantity-check';
 import { assertBranchInScope, invalid, notFound, refuseWith, versionConflict } from './errors';
 import type { PurchasingCommandOptions } from './options';
 import { assertQuantityDecimals } from './quantity-decimals';
@@ -138,6 +139,7 @@ export function saveExpectedReceiptCommand(
         throw invalid('expectedReceiptId', inventoryCommandErrors.notSupportedYet.message);
       }
       await checkSupplierAndLines(options, tx, input);
+      await assertDeclaredWithinTolerance(tx, input.lines);
       const id = uuidv7();
       await insertExpectedReceipt(tx, {
         receipt: {

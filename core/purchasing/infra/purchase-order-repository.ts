@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import { purchaseOrder, purchaseOrderLine } from './schema';
@@ -97,6 +97,23 @@ export async function findOrderLines(
     .innerJoin(purchaseOrder, eq(purchaseOrder.id, purchaseOrderLine.purchaseOrderId))
     .where(inArray(purchaseOrderLine.id, [...ids]));
   return rows;
+}
+
+/**
+ * Holds these order lines until the transaction ends and returns what each one ordered. Rows are
+ * taken in id order so two saves over the same lines wait for each other instead of deadlocking.
+ */
+export async function lockOrderLines(
+  tx: AppDatabase,
+  ids: readonly string[],
+): Promise<Map<string, string>> {
+  const rows = await tx
+    .select({ id: purchaseOrderLine.id, orderedValue: purchaseOrderLine.orderedValue })
+    .from(purchaseOrderLine)
+    .where(inArray(purchaseOrderLine.id, [...ids]))
+    .orderBy(asc(purchaseOrderLine.id))
+    .for('update');
+  return new Map(rows.map((row) => [row.id, row.orderedValue]));
 }
 
 /** Sets the number and confirms the order, only if the stored version is still the one read. */
