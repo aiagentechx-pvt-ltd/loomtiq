@@ -17,6 +17,7 @@ import type { NamedRecord, PurchasingCommandOptions } from '../../index';
 import type { PurchasingReadCaller } from '../../application/read-support';
 import { permissions } from '../../index';
 import { fakePackagePorts } from '../fake-package-ports';
+import { FakeGate } from './fake-gate';
 import { FakeInventory } from './fake-inventory';
 
 export const database = useTestDatabase();
@@ -87,9 +88,9 @@ export class Directory {
 export function optionsFor(
   at: Home,
   directory: Directory,
-  extras: { granted?: readonly string[]; inventory?: FakeInventory } = {},
+  extras: { granted?: readonly string[]; inventory?: FakeInventory; gate?: FakeGate } = {},
 ): PurchasingCommandOptions {
-  const { granted = ALL_KEYS, inventory = new FakeInventory() } = extras;
+  const { granted = ALL_KEYS, inventory = new FakeInventory(), gate = new FakeGate() } = extras;
   return {
     branchId: at.branch.id,
     companyId: at.company.id,
@@ -99,6 +100,7 @@ export function optionsFor(
       lookupLocations: directory.lookup,
       companyOfBranch: () => Promise.resolve(at.company.id),
       ...fakePackagePorts,
+      ...gate.ports(),
       ...inventory.ports(),
     },
     granted: new Set(granted),

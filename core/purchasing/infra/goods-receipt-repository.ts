@@ -14,6 +14,7 @@ export interface GoodsReceiptRecord {
   status: string;
   number: string | null;
   supplierId: string;
+  expectedReceiptId: string | null;
   businessDate: string;
   version: number;
   updatedAt: Date;
