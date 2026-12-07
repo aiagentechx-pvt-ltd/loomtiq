@@ -21,3 +21,7 @@ Prepares one demo tenant for the receiving → inspection flow.
 5. Sign in again (or reload); the branch is now there.
 
 `pnpm demo:reset` cannot start IAM or sign in for you; it prints the remaining steps.
+
+## Logs
+
+The API writes JSON logs to stdout, one line per response with `request_id`, `tenant_id`, `user_id`, `method`, `path` (no query string), `status` and `duration_ms`. Every response has an `X-Request-Id` header: send one (8 to 128 letters, digits, `.`, `_` or `-`) to follow your own request, otherwise the API makes one. Quote it when reporting a problem and search the logs for `request_id`.

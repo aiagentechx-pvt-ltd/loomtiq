@@ -36,3 +36,11 @@ A new purpose adds its own internal key to the owning module's `permissions`, a 
 ## Scoped settings
 
 `src/settings/` wires `@loomtiq/settings`. `groups.ts` declares the groups, and each module that owns a setting adds its group there. `org-hierarchy.ts` is the `HierarchyPort` over `@loomtiq/org` (`unitPathAsOfTx`, `businessToday`). Keys are `master-data.settings.view` and `master-data.settings.edit`. Scope is checked in the platform package against the caller's assignment, so a route never trusts a client scope.
+
+## Logs and request ids
+
+`src/observability/` holds the logging. `main.ts` builds one `pino` logger, routes Nest's logger through it (`bufferLogs: true`) and mounts `requestLogging`, which gives each request an `X-Request-Id` and writes one `request completed` line per response.
+
+- A client `X-Request-Id` is kept only when it matches `^[A-Za-z0-9._-]{8,128}$`; anything else is replaced by a UUID.
+- Every line carries `request_id`, and `tenant_id` and `user_id` once the access guard has verified the caller. They are read from the guard's verified auth, never from a header.
+- Never log a query string, a token, a password or a request body. The request line has the method, path, status and duration only.
