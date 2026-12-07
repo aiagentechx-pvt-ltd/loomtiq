@@ -15,7 +15,7 @@ docker compose down -v
 pnpm db:up
 ```
 
-The local database password `iam` matches `.env.example`. It is a development default, not a production secret.
+The local database password `iam` matches `.env.example`. It is a development default, not a production secret. `init-iam.sh` reads it from `IAM_DB_PASSWORD` (local default `iam` in `compose.yaml`), stops if it is empty, and runs only on a fresh data volume.
 
 IAM keeps its own database and Drizzle migrator. It is not an `infra/migration.json` module, so `pnpm db:migrate` does not apply these tables to the `loomtiq` database or the `master_data` schema.
 
