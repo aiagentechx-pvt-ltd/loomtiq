@@ -1,7 +1,8 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import type { DispositionResult, WorklistRow } from '@loomtiq/contracts';
 import { EmptyState, ErrorState, LoadingState, useLoaded } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
+import { DecisionEffect } from './decision-effect';
 import { DecisionForm } from './decision-form';
 import type { QualityDecisionApi } from './quality-read-api';
 import { RequestSummary } from './request-summary';
@@ -34,6 +35,8 @@ function DispositionBody({
   onDecided: (result: DispositionResult) => void;
 }) {
   const t = useMessages();
+  // A decision made on this page leaves the row as loaded, so the panel would describe a choice already made.
+  const [decidedHere, setDecidedHere] = useState(false);
   const isDecidable = DECIDABLE_STATES.includes(row.state);
   const statusKey =
     row.state === 'requested'
@@ -48,12 +51,18 @@ function DispositionBody({
       <div className="lq-entity-page">
         <div className="lq-entity-card">
           <RequestSummary row={row} />
-          {isDecidable ? null : (
-            <p role="status">{t(statusKey)}</p>
-          )}
+          {isDecidable ? null : <p role="status">{t(statusKey)}</p>}
+          {isDecidable && !decidedHere ? <DecisionEffect row={row} /> : null}
         </div>
         {isDecidable && canDecide ? (
-          <DecisionForm api={api} row={row} onDecided={onDecided} />
+          <DecisionForm
+            api={api}
+            row={row}
+            onDecided={(result) => {
+              setDecidedHere(true);
+              onDecided(result);
+            }}
+          />
         ) : null}
       </div>
     </PageFrame>

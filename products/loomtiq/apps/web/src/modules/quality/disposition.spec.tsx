@@ -207,6 +207,30 @@ async function releaseOnPage(options: { grants: MenuResponse['menus']; api: Qual
   return user;
 }
 
+describe('decision effect', () => {
+  it('QA-T13 TC1 says what release and reject do to the lot quantity', async () => {
+    renderScreen({});
+    const effect = await screen.findByRole('region', { name: 'What this changes' });
+    expect(
+      within(effect).getByText('If released, 12.500 KG becomes available.'),
+    ).toBeInTheDocument();
+    expect(
+      within(effect).getByText('If rejected, 12.500 KG becomes blocked as rejected.'),
+    ).toBeInTheDocument();
+  });
+
+  it('QA-T13 TC2 shows no panel for a decided request', async () => {
+    renderScreen({ requestId: decidedRequestSample.requestId });
+    await screen.findByText('This request has already been decided.');
+    expect(screen.queryByRole('region', { name: 'What this changes' })).not.toBeInTheDocument();
+  });
+
+  it('QA-T13 TC2 hides the panel once the inspector decides on the page', async () => {
+    await releaseOnPage({ grants: [decisionGrant], api: new MemoryQualityApi() });
+    expect(screen.queryByRole('region', { name: 'What this changes' })).not.toBeInTheDocument();
+  });
+});
+
 describe('after a decision', () => {
   it('QA-T12 TC1 offers the worklist and stock after a release that moved stock', async () => {
     const user = await releaseOnPage({
