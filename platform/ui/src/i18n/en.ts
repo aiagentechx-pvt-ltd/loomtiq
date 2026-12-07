@@ -1993,6 +1993,10 @@ export const en = {
   'quality.disposition.backToWorklist': 'Back to the worklist',
   'quality.disposition.openStock': 'Open stock',
   'quality.disposition.nextSteps': 'Next steps',
+  'quality.effect.heading': 'What this changes',
+  'quality.effect.release': 'If released, {quantity} becomes available.',
+  'quality.effect.reject': 'If rejected, {quantity} becomes blocked as rejected.',
+  'quality.effect.stockNote': 'Stock moves only when the lot has a stock record.',
 
   'barcode.error.title': 'This value cannot be drawn as a barcode.',
   'barcode.error.unsupported':
