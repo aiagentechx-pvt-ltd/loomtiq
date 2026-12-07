@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
-import type { AppDatabase } from '@loomtiq/db';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
   asUser,
   defineAppendOnlyTenantIsolation,
@@ -20,6 +20,7 @@ import {
   goodsReceiptUnloadingEvent,
   purchaseOrder,
   purchaseOrderLine,
+  supplierWaitingTerms,
 } from '../../infra/schema';
 import {
   insertDiscrepancy,
@@ -29,6 +30,7 @@ import {
   insertOrder,
   insertOrderLine,
   insertUnloadingEvent,
+  insertWaitingTerms,
   writerAt,
   type DocumentChain,
 } from './purchasing-fixtures';
@@ -96,6 +98,28 @@ defineTenantIsolation(
     (chain) => chain.discrepancyId,
   ),
 );
+
+defineTenantIsolation({
+  name: 'purchasing.supplier_waiting_terms',
+  schema: 'purchasing',
+  table: 'supplier_waiting_terms',
+  ownership: 'branch',
+  insertOwn: (tx, tenant) => insertWaitingTerms(tx, writerAt(tenant, 0)),
+  readById: async (tx, id) =>
+    (await tx.select().from(supplierWaitingTerms).where(eq(supplierWaitingTerms.id, id)))[0] ??
+    null,
+  updateById: async (tx, id) =>
+    (
+      await tx
+        .update(supplierWaitingTerms)
+        .set({ updatedBy: homeTenant().users.corporate.id })
+        .where(eq(supplierWaitingTerms.id, id))
+        .returning({ id: supplierWaitingTerms.id })
+    ).length,
+  insertForeign: async (tx, _actor, victim) => {
+    await insertWaitingTerms(tx, writerAt(victim, 0));
+  },
+});
 
 async function insertOwnEvent(tx: AppDatabase, tenant: SeededTenant): Promise<string> {
   const writer = writerAt(tenant, 0);
@@ -267,5 +291,24 @@ describe('purchasing tables', () => {
     await expectPostgres('23514', () => add({ action: 'start', reason: 'tea' }));
     await expectPostgres('23514', () => add({ action: 'pause', reason: null }));
     await add({ action: 'pause', reason: 'tea' });
+  });
+
+  it('#118 TC10 keeps one row of terms per supplier and branch, and refuses a bad currency or minutes', async () => {
+    const tenant = homeTenant();
+    const supplierId = uuidv7();
+    const add = (
+      branchIndex: 0 | 1,
+      overrides: Partial<typeof supplierWaitingTerms.$inferInsert>,
+    ) =>
+      inTenant(tenant, (tx) =>
+        insertWaitingTerms(tx, writerAt(tenant, branchIndex), { supplierId, ...overrides }),
+      );
+    await add(0, {});
+    await add(1, {});
+    await expectPostgres('23505', () => add(0, {}));
+    await expectPostgres('23514', () => add(1, { supplierId: uuidv7(), freeMinutes: 1441 }));
+    await expectPostgres('23514', () => add(1, { supplierId: uuidv7(), freeMinutes: -1 }));
+    await expectPostgres('23514', () => add(1, { supplierId: uuidv7(), rateCurrency: 'bdt' }));
+    await expectPostgres('23514', () => add(1, { supplierId: uuidv7(), rateAmount: '-1.00' }));
   });
 });

@@ -10,6 +10,7 @@ import {
   goodsReceiptUnloadingEvent,
   purchaseOrder,
   purchaseOrderLine,
+  supplierWaitingTerms,
 } from '../../infra/schema';
 
 /** Who writes and where: the tenant's corporate user at one of its branches. */
@@ -211,4 +212,22 @@ export async function insertDocumentChain(tx: AppDatabase, writer: Writer): Prom
     receiptLineId,
     discrepancyId,
   };
+}
+
+export async function insertWaitingTerms(
+  tx: AppDatabase,
+  writer: Writer,
+  overrides: Partial<typeof supplierWaitingTerms.$inferInsert> = {},
+): Promise<string> {
+  const id = uuidv7();
+  await tx.insert(supplierWaitingTerms).values({
+    ...stamp(writer),
+    id,
+    supplierId: uuidv7(),
+    freeMinutes: 120,
+    rateAmount: '600.00',
+    rateCurrency: 'BDT',
+    ...overrides,
+  });
+  return id;
 }

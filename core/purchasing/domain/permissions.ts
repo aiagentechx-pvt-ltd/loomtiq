@@ -110,6 +110,16 @@ export const goodsReceiptView = {
   moduleLabel: 'Purchasing',
 } as const satisfies PermissionDefinition;
 
+export const supplierTermsSave = {
+  module: 'purchasing',
+  menu: 'supplier-terms',
+  action: 'save',
+  label: 'Set supplier waiting terms',
+  group: 'transaction',
+  menuLabel: 'Supplier terms',
+  moduleLabel: 'Purchasing',
+} as const satisfies PermissionDefinition;
+
 /** Registered from this module's index.ts. */
 export const permissions = [
   purchaseOrderSave,
@@ -123,4 +133,5 @@ export const permissions = [
   purchaseOrderView,
   expectedReceiptView,
   goodsReceiptView,
+  supplierTermsSave,
 ];

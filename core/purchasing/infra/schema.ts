@@ -21,8 +21,10 @@ import {
   purchaseOrderStatuses,
   submitterKinds,
   unloadingActions,
+  waitingLimits,
 } from '@loomtiq/contracts';
 import { moduleSchema, standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
+import { moneyColumns } from '@loomtiq/money/columns';
 import { quantityColumn } from '@loomtiq/quantity/columns';
 import { branchScopeColumns } from '@loomtiq/tenancy';
 
@@ -368,5 +370,34 @@ export const goodsReceiptUnloadingEvent = purchasing.table(
       'goods_receipt_unloading_event_reason_chk',
       sql`(${table.reason} is not null) = (${table.action} = 'pause')`,
     ),
+  ],
+);
+
+const waitingRate = moneyColumns('rate');
+
+/** How long one supplier's vehicle may wait for free at one branch, and what each extra hour costs. */
+export const supplierWaitingTerms = purchasing.table(
+  'supplier_waiting_terms',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    /** Owner: master_data.party.id. */
+    supplierId: uuid('supplier_id').notNull(),
+    freeMinutes: integer('free_minutes').notNull(),
+    ...waitingRate.columns,
+  },
+  (table) => [
+    unique('supplier_waiting_terms_supplier_uk').on(
+      table.tenantId,
+      table.branchId,
+      table.supplierId,
+    ),
+    check(
+      'supplier_waiting_terms_free_minutes_chk',
+      sql`${table.freeMinutes} between 0 and ${sql.raw(String(waitingLimits.freeMinutesMax))}`,
+    ),
+    check('supplier_waiting_terms_rate_chk', sql`${table.rateAmount} >= 0`),
+    waitingRate.currencyCheck(table.rateCurrency, 'supplier_waiting_terms'),
   ],
 );
