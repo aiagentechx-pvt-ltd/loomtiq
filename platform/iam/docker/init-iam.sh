@@ -2,8 +2,10 @@
 # Fresh volumes only. Recreate with `docker compose down -v` if this role is missing.
 set -euo pipefail
 
-psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<'SQL'
-CREATE ROLE iam LOGIN PASSWORD 'iam';
+: "${IAM_DB_PASSWORD:?IAM_DB_PASSWORD must be set and not empty}"
+
+psql -v ON_ERROR_STOP=1 -v iam_password="$IAM_DB_PASSWORD" --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<'SQL'
+CREATE ROLE iam LOGIN PASSWORD :'iam_password';
 CREATE DATABASE iam OWNER iam;
 SQL
 
