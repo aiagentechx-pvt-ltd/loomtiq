@@ -1,15 +1,19 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import axe from 'axe-core';
 import type { StockLine } from '@loomtiq/contracts';
 import { MemoryInventoryReadApi, StockExplorer, type InventoryReadApi } from '@loomtiq/inventory/ui';
-import { UiKitProvider } from '@loomtiq/ui/shell';
+import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
 
 const firstPageSize = 50;
 const sampleLineCount = 60;
 const headerRowCount = 1;
 
-function renderExplorer(api: InventoryReadApi) {
+function renderExplorer(
+  api: InventoryReadApi,
+  colorScheme: UiKitProviderProps['colorScheme'] = 'light',
+) {
   return render(
-    <UiKitProvider timeZone="UTC">
+    <UiKitProvider timeZone="UTC" colorScheme={colorScheme}>
       <StockExplorer api={api} />
     </UiKitProvider>,
   );
@@ -127,5 +131,56 @@ describe('stock explorer', () => {
     vi.spyOn(api, 'stock').mockRejectedValue(new Error('The stock service is down.'));
     renderExplorer(api);
     expect(await screen.findByText('Stock could not be loaded.')).toBeInTheDocument();
+  });
+
+  it('INV-T37 TC1 holds the table in a region named Stock, with Load more in the same card', async () => {
+    renderExplorer(new MemoryInventoryReadApi());
+    const table = await stockTable();
+
+    const region = screen.getByRole('region', { name: 'Stock' });
+    expect(region).toContainElement(table);
+    const loadMore = screen.getByRole('button', { name: 'Load more' });
+    expect(region.parentElement).toContainElement(loadMore);
+    expect(region).not.toContainElement(loadMore);
+  });
+
+  it.each(['Location', 'Status', 'State'])(
+    'INV-T37 TC2 labels the %s filter with visible text and finds it by that name',
+    async (name) => {
+      renderExplorer(new MemoryInventoryReadApi());
+      await stockTable();
+
+      expect(screen.getByRole('combobox', { name })).toBeInTheDocument();
+      expect(screen.getByText(name, { selector: 'label' })).toBeVisible();
+    },
+  );
+
+  it('INV-T37 TC3 says there is no stock yet when there are no lines and no filter', async () => {
+    renderExplorer(new MemoryInventoryReadApi({ labels: [], lines: [], ledger: {} }));
+
+    expect(await screen.findByText('No stock yet.')).toBeInTheDocument();
+    expect(screen.queryByText('No stock matches.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+  });
+
+  it('INV-T37 TC3 says no stock matches when a filter finds none, and Clear filters restores the list', async () => {
+    renderExplorer(await oneLineApi({ status: 'available' }));
+    await stockTable();
+
+    choose('Status', 'Blocked');
+    expect(await screen.findByText('No stock matches.')).toBeInTheDocument();
+    expect(screen.queryByText('No stock yet.')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+    expect(bodyRows(await stockTable())).toHaveLength(1);
+  });
+
+  it.each(['light', 'dark'] as const)('INV-T37 TC4 has no axe violations in %s', async (scheme) => {
+    const { container } = renderExplorer(new MemoryInventoryReadApi(), scheme);
+    await stockTable();
+
+    const results = await axe.run(container, { resultTypes: ['violations'] });
+    expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
   });
 });
