@@ -1,5 +1,10 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { inventoryReadLimits, type StockLine, type StockQuery } from '@loomtiq/contracts';
+import {
+  inventoryReadLimits,
+  type StockLine,
+  type StockQuery,
+  type StockStateLabels,
+} from '@loomtiq/contracts';
 import {
   EmptyState,
   EntityDrawer,
@@ -117,6 +122,14 @@ function StockLineDrawer({ api, stockKeyId, labels, onClose }: StockLineDrawerPr
   );
 }
 
+/** The state labels by key, rebuilt only when the loaded labels change. */
+function useStateLabelMap(loaded: StockStateLabels | null): StateLabels {
+  return useMemo(
+    () => new Map((loaded?.states ?? []).map((label) => [label.key, label])),
+    [loaded],
+  );
+}
+
 /** Find stock lines, open one for its detail and ledger. Reads only. */
 export function StockExplorer({ api }: StockExplorerProps) {
   const t = useMessages();
@@ -132,10 +145,7 @@ export function StockExplorer({ api }: StockExplorerProps) {
   const { state, loadMore, retry } = usePagedLoad(fetchPage);
   const locations = useKnownLocations(state);
   const states = stateLabels.kind === 'ready' ? stateLabels.value.states : [];
-  const labels: StateLabels = useMemo(
-    () => new Map(states.map((label) => [label.key, label])),
-    [states],
-  );
+  const labels = useStateLabelMap(stateLabels.kind === 'ready' ? stateLabels.value : null);
 
   if (stateLabels.kind === 'failed') {
     return <ErrorState titleKey="inventory.error.load" />;

@@ -2,6 +2,7 @@ import nx from '@nx/eslint-plugin';
 import prettier from 'eslint-config-prettier';
 import noUnsanitized from 'eslint-plugin-no-unsanitized';
 import security from 'eslint-plugin-security';
+import reactHooks from 'eslint-plugin-react-hooks';
 import sonarjs from 'eslint-plugin-sonarjs';
 import tseslint from 'typescript-eslint';
 import noAntdStyling from './tools/workspace-plugin/src/rules/no-antd-styling.mjs';
@@ -290,6 +291,22 @@ export default tseslint.config(
       'security/detect-bidi-characters': 'error',
       'security/detect-no-csrf-before-method-override': 'error',
       'no-unsanitized/property': 'error',
+    },
+  },
+  {
+    // Hooks run only in the web libraries and screens.
+    files: [
+      'products/loomtiq/apps/web/**/*.ts',
+      'products/loomtiq/apps/web/**/*.tsx',
+      'core/*/ui/**/*.ts',
+      'core/*/ui/**/*.tsx',
+      'platform/ui/src/**/*.ts',
+      'platform/ui/src/**/*.tsx',
+    ],
+    plugins: { 'react-hooks': reactHooks },
+    rules: {
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'error',
     },
   },
   {
