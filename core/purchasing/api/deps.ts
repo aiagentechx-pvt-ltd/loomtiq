@@ -1,5 +1,6 @@
 import type { PermissionCatalogue } from '@loomtiq/auth';
 import type { AppDatabase } from '@loomtiq/db';
+import type { ObjectStorage } from '@loomtiq/files';
 import type { ScopeResolver } from '@loomtiq/tenancy';
 import type { PurchasingPorts } from '../application/ports';
 
@@ -8,6 +9,8 @@ export interface PurchasingDeps {
   readonly catalogue: PermissionCatalogue;
   readonly resolver: ScopeResolver;
   readonly ports: PurchasingPorts;
+  /** Where a goods receipt's photos are kept; the API streams their bytes. */
+  readonly storage: ObjectStorage;
   /** The business date of a branch. Without it, the board and the summary are refused. */
   readonly businessDateOf?: (branchId: string) => Promise<string>;
 }

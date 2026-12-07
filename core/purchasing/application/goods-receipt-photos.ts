@@ -4,7 +4,7 @@ import type { AppDatabase } from '@loomtiq/db';
 import type { VerifiedAuthContext } from '@loomtiq/tenancy';
 import { invalid } from './errors';
 
-function receiptRecord(goodsReceiptId: string): RecordRef {
+export function receiptRecord(goodsReceiptId: string): RecordRef {
   return { module: 'purchasing', entity: 'goods_receipt', id: goodsReceiptId };
 }
 

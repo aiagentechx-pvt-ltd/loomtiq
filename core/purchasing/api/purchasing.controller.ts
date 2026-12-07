@@ -9,6 +9,7 @@ import {
   Post,
   Query,
   Req,
+  Res,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { executeCommand, type CommandDefinition, type WriteCaller } from '@loomtiq/write';
@@ -27,8 +28,10 @@ import { readInboundBoard } from '../application/read-board';
 import { readInboundSummary } from '../application/read-board-summary';
 import { readExpectedReceipt } from '../application/read-expected-receipt';
 import { readGoodsReceipt } from '../application/read-goods-receipt';
+import { readGoodsReceiptPhoto } from '../application/read-goods-receipt-photo';
 import { readPurchaseOrder } from '../application/read-purchase-order';
 import type { PurchasingReadCaller } from '../application/read-support';
+import { photoDisposition } from '../domain/photo-headers';
 import {
   expectedReceiptCancel,
   expectedReceiptEdit,
@@ -42,6 +45,12 @@ import {
 import type { PurchasingDeps } from './deps';
 import { activeBranch, signedIn, type PurchasingRequest, type SignedIn } from './request';
 import { PURCHASING_DEPS } from './tokens';
+
+interface PhotoResponse {
+  status: (code: number) => PhotoResponse;
+  setHeader: (name: string, value: string | number) => PhotoResponse;
+  end: (body: Uint8Array) => void;
+}
 
 /** Purchasing routes. Each holds a `purchasing.<screen>.<action>` key; commands run at the active branch. */
 @Controller('purchasing')
@@ -76,6 +85,33 @@ export class PurchasingController {
   @RequirePermission(permissionKey(goodsReceiptView))
   async goodsReceipt(@Req() request: PurchasingRequest, @Param('id') id: string) {
     return { ['data']: await readGoodsReceipt(reader(request, this.deps), id) };
+  }
+
+  /**
+   * Sends the bytes of one file of a goods receipt the caller may see. A photo opens in the page;
+   * any other file downloads. The type is the stored one, with `nosniff` and a sandboxing policy,
+   * because an upload is not trusted.
+   */
+  @Get('goods-receipts/:id/photos/:fileId')
+  @RequirePermission(permissionKey(goodsReceiptView))
+  async goodsReceiptPhoto(
+    @Req() request: PurchasingRequest,
+    @Param() address: { id: string; fileId: string },
+    @Res() response: PhotoResponse,
+  ): Promise<void> {
+    const photo = await readGoodsReceiptPhoto(reader(request, this.deps), this.deps.storage, {
+      goodsReceiptId: address.id,
+      fileId: address.fileId,
+    });
+    response
+      .status(HttpStatus.OK)
+      .setHeader('cache-control', 'private, no-store')
+      .setHeader('content-type', photo.contentType)
+      .setHeader('content-length', photo.body.length)
+      .setHeader('content-disposition', photoDisposition(photo.name, photo.contentType))
+      .setHeader('x-content-type-options', 'nosniff')
+      .setHeader('content-security-policy', "default-src 'none'; sandbox")
+      .end(photo.body);
   }
 
   @Post('expected-receipts')

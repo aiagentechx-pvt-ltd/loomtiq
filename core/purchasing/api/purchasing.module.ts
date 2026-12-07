@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import type { PermissionCatalogue } from '@loomtiq/auth';
+import type { ObjectStorage } from '@loomtiq/files';
 import { createDatabase, createPool, type AppDatabase } from '@loomtiq/db';
 import type { ScopeResolver } from '@loomtiq/tenancy';
 import type { Pool } from 'pg';
@@ -22,6 +23,8 @@ export interface PurchasingModuleOptions {
   resolver: ScopeResolver;
   /** The host wires each port to the module that owns the data. */
   ports: PurchasingPorts;
+  /** The file storage the files module uses, so a receipt's photos can be read back. */
+  storage: ObjectStorage;
   /** The business date of a branch; the host decides where it comes from. */
   businessDateOf?: PurchasingDeps['businessDateOf'];
   db?: AppDatabase;
@@ -38,6 +41,7 @@ export class PurchasingModule {
       catalogue: options.catalogue,
       resolver: options.resolver,
       ports: options.ports,
+      storage: options.storage,
       ...(options.businessDateOf ? { businessDateOf: options.businessDateOf } : {}),
     };
     return {

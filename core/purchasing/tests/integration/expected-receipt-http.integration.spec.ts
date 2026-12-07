@@ -1,3 +1,4 @@
+import { InMemoryObjectStorage } from '@loomtiq/files';
 import { eq } from 'drizzle-orm';
 import { PermissionCatalogue } from '@loomtiq/auth';
 import { uuidv7 } from '@loomtiq/db';
@@ -116,6 +117,7 @@ describe('expected receipt routes through the controller', () => {
       catalogue,
       resolver: database.resolver,
       ports: optionsFor(home(), directory).ports,
+      storage: new InMemoryObjectStorage(),
     });
   });
 

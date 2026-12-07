@@ -1,3 +1,4 @@
+import { InMemoryObjectStorage } from '@loomtiq/files';
 import { PermissionCatalogue } from '@loomtiq/auth';
 import { uuidv7 } from '@loomtiq/db';
 import { PurchasingController } from '../../api/purchasing.controller';
@@ -24,6 +25,7 @@ function controllerWith(inventory: FakeInventory): PurchasingController {
     catalogue,
     resolver: database.resolver,
     ports: optionsFor(at, directory, { inventory }).ports,
+    storage: new InMemoryObjectStorage(),
   });
 }
 
