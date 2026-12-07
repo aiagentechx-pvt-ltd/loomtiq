@@ -2,12 +2,15 @@ import { useState } from 'react';
 import {
   discrepancyDispositions,
   discrepancyKinds,
+  purchasingLimits,
   purchasingMessages,
   unpostedDiscrepancyKinds,
   type Quantity,
 } from '@loomtiq/contracts';
 import { FormDialog, Select, TextField } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import { PhotoPicker, usePhotoList } from './photo-picker';
+import type { PhotoUploadResult } from './purchasing-read-api';
 
 type DiscrepancyKind = (typeof discrepancyKinds)[number];
 type DiscrepancyDisposition = (typeof discrepancyDispositions)[number];
@@ -25,6 +28,9 @@ export interface DiscrepancyFormProps {
   open: boolean;
   unit: string;
   reasonOptions: readonly { code: string; label: string }[];
+  uploadPhoto: (file: File) => Promise<PhotoUploadResult>;
+  /** How many photos this discrepancy may still take, after the receipt's other photos. */
+  photoLimit: number;
   onAdd: (discrepancy: DiscrepancyDraft) => void;
   onCancel: () => void;
 }
@@ -110,6 +116,7 @@ function validateDiscrepancy(args: {
   reasonCode: string;
   note: string;
   unit: string;
+  photoFileIds: string[];
 }): DiscrepancyDraft | { error: string } {
   if (
     args.disposition === 'accept' &&
@@ -126,11 +133,14 @@ function validateDiscrepancy(args: {
     reasonCode: args.reasonCode,
     disposition: args.disposition,
     note: args.note.trim() === '' ? null : args.note.trim(),
-    photoFileIds: [],
+    photoFileIds: args.photoFileIds,
   };
 }
 
-function useDiscrepancyDraft(reasonOptions: readonly { code: string; label: string }[]) {
+function useDiscrepancyDraft(
+  reasonOptions: readonly { code: string; label: string }[],
+  photos: ReturnType<typeof usePhotoList>,
+) {
   const [kind, setKind] = useState<DiscrepancyKind>('short');
   const [disposition, setDisposition] = useState<DiscrepancyDisposition>('claim');
   const [reasonCode, setReasonCode] = useState(reasonOptions[0]?.code ?? '');
@@ -150,6 +160,7 @@ function useDiscrepancyDraft(reasonOptions: readonly { code: string; label: stri
     setNote,
     error,
     setError,
+    photos,
   };
 }
 
@@ -158,18 +169,21 @@ export function DiscrepancyForm({
   open,
   unit,
   reasonOptions,
+  uploadPhoto,
+  photoLimit,
   onAdd,
   onCancel,
 }: DiscrepancyFormProps) {
   const t = useMessages();
-  const draft = useDiscrepancyDraft(reasonOptions);
+  const photos = usePhotoList(uploadPhoto, photoLimit);
+  const draft = useDiscrepancyDraft(reasonOptions, photos);
   return (
     <FormDialog
       open={open}
       title={t('purchasing.receiving.discrepancy.title')}
       confirmLabel={t('purchasing.receiving.discrepancy.add')}
       onConfirm={() => {
-        const result = validateDiscrepancy({ ...draft, unit });
+        const result = validateDiscrepancy({ ...draft, unit, photoFileIds: photos.fileIds });
         if ('error' in result) {
           draft.setError(result.error);
           return;
@@ -177,6 +191,7 @@ export function DiscrepancyForm({
         draft.setError(null);
         onAdd(result);
       }}
+      confirmDisabled={photos.uploading}
       onCancel={onCancel}
     >
       {draft.error ? <p role="alert">{draft.error}</p> : null}
@@ -194,6 +209,14 @@ export function DiscrepancyForm({
         onReason={draft.setReasonCode}
         onDisposition={draft.setDisposition}
         onNote={draft.setNote}
+      />
+      <PhotoPicker
+        label={t('purchasing.receiving.photos.discrepancyLabel')}
+        list={photos}
+        limitMessage={t('purchasing.receiving.photos.discrepancyLimit', {
+          max: purchasingLimits.photosPerDiscrepancyMax,
+          receiptMax: purchasingLimits.photosPerReceiptMax,
+        })}
       />
     </FormDialog>
   );

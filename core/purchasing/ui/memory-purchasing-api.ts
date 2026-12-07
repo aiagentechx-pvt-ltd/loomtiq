@@ -32,6 +32,7 @@ import {
   type Person,
 } from './memory-receiving-helpers';
 import type {
+  PhotoUploadResult,
   PurchasingApi,
   PurchasingWriteResult,
   UnloadingWriteResult,
@@ -182,6 +183,10 @@ export class MemoryPurchasingApi implements PurchasingApi {
         movementId: null,
       },
     };
+  }
+
+  uploadPhoto(file: File): Promise<PhotoUploadResult> {
+    return Promise.resolve({ ok: true, photo: { id: crypto.randomUUID(), name: file.name } });
   }
 
   async recordUnloading(command: RecordUnloadingInput): Promise<UnloadingWriteResult> {

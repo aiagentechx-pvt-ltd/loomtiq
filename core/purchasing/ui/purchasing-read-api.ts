@@ -26,6 +26,10 @@ export type UnloadingWriteResult =
   | { ok: true; unloading: UnloadingResult }
   | { ok: false; failure: WriteFailureBody };
 
+export type PhotoUploadResult =
+  | { ok: true; photo: { id: string; name: string } }
+  | { ok: false; failure: WriteFailureBody };
+
 /** Receiving loads documents and posts goods-receipt commands through this port. */
 export interface PurchasingReceivingApi {
   expectedReceipt(id: string): Promise<ExpectedReceiptDetail | null>;
@@ -35,6 +39,8 @@ export interface PurchasingReceivingApi {
   confirmGoodsReceipt(command: ConfirmGoodsReceiptInput): Promise<PurchasingWriteResult>;
   discardGoodsReceiptDraft(command: DiscardGoodsReceiptDraftInput): Promise<PurchasingWriteResult>;
   recordUnloading(command: RecordUnloadingInput): Promise<UnloadingWriteResult>;
+  /** Stores one photo and returns the file id a draft names in `photoFileIds`. */
+  uploadPhoto(file: File): Promise<PhotoUploadResult>;
 }
 
 /** Board reads plus receiving reads and commands. */

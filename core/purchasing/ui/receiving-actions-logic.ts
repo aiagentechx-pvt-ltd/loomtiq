@@ -12,6 +12,8 @@ export interface DraftHandles {
   version: number | null;
   timeZone: string;
   invalidQuantity: string;
+  photoFileIds: string[];
+  markPhotosSaved: (fileIds: readonly string[]) => void;
   setBusy: (busy: boolean) => void;
   setActionError: (message: string | null) => void;
   setGoodsReceiptId: (id: string | null) => void;
@@ -26,15 +28,15 @@ async function reloadDraft(handles: DraftHandles, id: string) {
   handles.setGoodsReceiptId(draft.id);
   handles.setVersion(draft.version);
   handles.setLines((current) => applyDraft(current, draft));
+  handles.markPhotosSaved(draft.photoFileIds);
   if (draft.status === 'confirmed' && draft.number) {
     handles.setConfirmedNumber(draft.number);
   }
   return draft;
 }
 
-/** The saved draft's id, or null when the save did not happen. */
-export async function saveDraft(handles: DraftHandles): Promise<string | null> {
-  const command = buildDraftCommand({
+function draftCommandOf(handles: DraftHandles) {
+  return buildDraftCommand({
     lines: handles.lines,
     expected: handles.expected,
     goodsReceiptId: handles.goodsReceiptId,
@@ -42,7 +44,13 @@ export async function saveDraft(handles: DraftHandles): Promise<string | null> {
     commandId: newCommandId(),
     timeZone: handles.timeZone,
     invalidQuantity: handles.invalidQuantity,
+    photoFileIds: handles.photoFileIds,
   });
+}
+
+/** The saved draft's id, or null when the save did not happen. */
+export async function saveDraft(handles: DraftHandles): Promise<string | null> {
+  const command = draftCommandOf(handles);
   if ('error' in command) {
     handles.setActionError(command.error);
     return null;
@@ -70,15 +78,7 @@ export async function confirmReceipt(args: {
   const { handles, confirmLock } = args;
   if (confirmLock.current || args.confirmedOnce) return;
   confirmLock.current = true;
-  const command = buildDraftCommand({
-    lines: handles.lines,
-    expected: handles.expected,
-    goodsReceiptId: handles.goodsReceiptId,
-    version: handles.version,
-    commandId: newCommandId(),
-    timeZone: handles.timeZone,
-    invalidQuantity: handles.invalidQuantity,
-  });
+  const command = draftCommandOf(handles);
   if ('error' in command) {
     handles.setActionError(command.error);
     confirmLock.current = false;

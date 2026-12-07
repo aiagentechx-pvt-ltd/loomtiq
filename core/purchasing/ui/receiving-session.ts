@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { ExpectedReceiptDetail, PurchaseOrderDetail } from '@loomtiq/contracts';
+import {
+  purchasingLimits,
+  type ExpectedReceiptDetail,
+  type PurchaseOrderDetail,
+} from '@loomtiq/contracts';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import type { DiscrepancyDraft } from './discrepancy-form';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
@@ -9,7 +13,8 @@ import {
   saveDraft as runSave,
   type DraftHandles,
 } from './receiving-actions-logic';
-import { linesFromExpected, withTolerance } from './receiving-draft';
+import { usePhotoList, type PhotoList } from './photo-picker';
+import { discrepancyPhotoCount, linesFromExpected, withTolerance } from './receiving-draft';
 import type { ReceivingLineState } from './receiving-line';
 import { useReceivingUiState } from './receiving-ui-state';
 
@@ -33,6 +38,9 @@ export interface ReceivingSession {
   confirmedNumber: string | null;
   discardOpen: boolean;
   discardReason: string;
+  receiptPhotos: PhotoList;
+  /** How many photos one new discrepancy may still take. */
+  discrepancyPhotoLimit: number;
   setExpandedLine: (value: string | null | ((current: string | null) => string | null)) => void;
   setDiscrepancyLineId: (value: string | null) => void;
   setDiscardOpen: (value: boolean) => void;
@@ -95,6 +103,7 @@ function draftHandlesFor(args: {
   ui: ReturnType<typeof useReceivingUiState>;
   timeZone: string;
   invalidQuantity: string;
+  photos: PhotoList;
   setLines: (update: (current: ReceivingLineState[]) => ReceivingLineState[]) => void;
 }): DraftHandles {
   return {
@@ -105,6 +114,8 @@ function draftHandlesFor(args: {
     version: args.ui.version,
     timeZone: args.timeZone,
     invalidQuantity: args.invalidQuantity,
+    photoFileIds: args.photos.fileIds,
+    markPhotosSaved: args.photos.markSaved,
     setBusy: args.ui.setBusy,
     setActionError: args.ui.setActionError,
     setGoodsReceiptId: args.ui.setGoodsReceiptId,
@@ -186,6 +197,15 @@ export function useReceivingSession(args: {
   const { timeZone } = useBranchClock();
   const ui = useReceivingUiState();
   const loaded = useLoadedReceiving(args.api, args.expectedReceiptId, args.defaultLocationId);
+  const onDiscrepancies = discrepancyPhotoCount(loaded.lines);
+  const receiptPhotos = usePhotoList(
+    (file) => args.api.uploadPhoto(file),
+    purchasingLimits.photosPerReceiptMax - onDiscrepancies,
+  );
+  const discrepancyPhotoLimit = Math.min(
+    purchasingLimits.photosPerDiscrepancyMax,
+    purchasingLimits.photosPerReceiptMax - onDiscrepancies - receiptPhotos.photos.length,
+  );
   const editors = lineEditors(loaded.lines, loaded.setLines, () => ui.setDiscrepancyLineId(null));
   const commands = sessionCommands({
     loadState: loaded.loadState,
@@ -197,6 +217,7 @@ export function useReceivingSession(args: {
         ui,
         timeZone,
         invalidQuantity: t('purchasing.receiving.invalidQuantity'),
+        photos: receiptPhotos,
         setLines: loaded.setLines,
       }),
     ui,
@@ -214,6 +235,8 @@ export function useReceivingSession(args: {
     confirmedNumber: ui.confirmedNumber,
     discardOpen: ui.discardOpen,
     discardReason: ui.discardReason,
+    receiptPhotos,
+    discrepancyPhotoLimit,
     setExpandedLine: ui.setExpandedLine,
     setDiscrepancyLineId: ui.setDiscrepancyLineId,
     setDiscardOpen: ui.setDiscardOpen,

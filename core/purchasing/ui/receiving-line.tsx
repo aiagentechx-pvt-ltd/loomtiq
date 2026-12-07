@@ -142,6 +142,9 @@ export function ReceivingLine({
             {line.discrepancies.map((discrepancy, index) => (
               <li key={`${discrepancy.kind}-${index}`}>
                 {`${t(`purchasing.receiving.kind.${discrepancy.kind}` as MessageKey)} · ${quantityText(discrepancy.quantity)} · ${t(`purchasing.receiving.disposition.${discrepancy.disposition}` as MessageKey)}`}
+                {discrepancy.photoFileIds.length === 0
+                  ? null
+                  : ` · ${t('purchasing.receiving.photos.count', { count: discrepancy.photoFileIds.length })}`}
               </li>
             ))}
           </ul>

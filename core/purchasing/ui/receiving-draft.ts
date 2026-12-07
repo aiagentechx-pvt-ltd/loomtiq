@@ -65,6 +65,15 @@ export function applyDraft(
   });
 }
 
+/** Photos held by discrepancies; they count against the receipt's limit of photos. */
+export function discrepancyPhotoCount(lines: readonly ReceivingLineState[]): number {
+  return lines.reduce(
+    (total, line) =>
+      total + line.discrepancies.reduce((sum, row) => sum + row.photoFileIds.length, 0),
+    0,
+  );
+}
+
 export function withTolerance(next: ReceivingLineState): ReceivingLineState {
   const counted = next.countedValue.trim() || '0';
   const result = toleranceResult(next.openQuantity, counted);
@@ -79,6 +88,8 @@ export function buildDraftCommand(args: {
   commandId: string;
   timeZone: string;
   invalidQuantity: string;
+  /** The receipt's own photos; each discrepancy carries its own. */
+  photoFileIds: string[];
 }): SaveGoodsReceiptDraftInput | { error: string } {
   const parsedLines = [];
   for (const line of args.lines) {
@@ -106,8 +117,7 @@ export function buildDraftCommand(args: {
     vehicleRef: args.expected.vehicleRef,
     goodsReceiptId: args.goodsReceiptId,
     expectedVersion: args.version,
-    // The receiving screen has no photo step yet, so a save carries none.
-    photoFileIds: [],
+    photoFileIds: args.photoFileIds,
     lines: parsedLines,
   };
 }

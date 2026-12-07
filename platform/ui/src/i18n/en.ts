@@ -1879,6 +1879,18 @@ export const en = {
   'purchasing.receiving.discrepancy.reason': 'Reason',
   'purchasing.receiving.discrepancy.disposition': 'Disposition',
   'purchasing.receiving.discrepancy.note': 'Note',
+  'purchasing.receiving.photos.title': 'Photos',
+  'purchasing.receiving.photos.receiptLabel': 'Receipt photos',
+  'purchasing.receiving.photos.discrepancyLabel': 'Discrepancy photos',
+  'purchasing.receiving.photos.uploading': 'Uploading {name}',
+  'purchasing.receiving.photos.failed': 'Could not upload {name}.',
+  'purchasing.receiving.photos.retry': 'Retry {name}',
+  'purchasing.receiving.photos.remove': 'Remove {name}',
+  'purchasing.receiving.photos.count': 'Photos: {count}',
+  'purchasing.receiving.photos.receiptLimit':
+    'A receipt holds at most {max} photos. No more can be added.',
+  'purchasing.receiving.photos.discrepancyLimit':
+    'A discrepancy holds at most {max} photos and a receipt {receiptMax}. No more can be added.',
   'purchasing.unloading.title': 'Unloading',
   'purchasing.unloading.timerLabel': 'Time worked',
   'purchasing.unloading.start': 'Start unloading',
