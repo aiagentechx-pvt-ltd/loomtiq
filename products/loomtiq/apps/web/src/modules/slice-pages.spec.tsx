@@ -450,8 +450,8 @@ describe('HOST-3 slice pages', () => {
         </MemoryRouter>
       </UiKitProvider>,
     );
-    const table = await screen.findByRole('table', { name: 'Inspection requests' });
-    fireEvent.click(within(table).getByRole('button', { name: readyRequestSample.number }));
+    const ready = await screen.findByRole('region', { name: /^Ready/ });
+    fireEvent.click(within(ready).getByRole('button', { name: readyRequestSample.number }));
     expect(await screen.findByText('opened-request')).toBeInTheDocument();
     cleanup();
 

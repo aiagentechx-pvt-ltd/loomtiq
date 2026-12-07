@@ -1779,6 +1779,32 @@
   font-weight: var(--lq-font-weight-label);
 }
 
+.lq-kanban {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 12px;
+}
+
+.lq-kanban-column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--lq-muted);
+}
+
+.lq-kanban-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--lq-border);
+  border-radius: 8px;
+  background: var(--lq-surface);
+}
+
 .lq-code-link {
   padding: 0;
   font: inherit;
