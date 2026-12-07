@@ -24,7 +24,9 @@ export type UnitDimension =
   | 'time'
   | 'pack'
   | 'ratio'
-  | 'temperature';
+  | 'temperature'
+  | 'mass_per_area'
+  | 'energy';
 
 export interface UnitInfo {
   code: string;
@@ -45,6 +47,8 @@ export const BASE_UNITS: Readonly<Partial<Record<UnitDimension, string>>> = Obje
   area: 'MTK',
   time: 'SEC',
   ratio: 'P1',
+  mass_per_area: 'GM',
+  energy: 'KWH',
 });
 
 const UNIT_ROWS: ReadonlyArray<readonly [string, string, UnitDimension, string | null, number]> = [
@@ -54,21 +58,33 @@ const UNIT_ROWS: ReadonlyArray<readonly [string, string, UnitDimension, string |
   ['MGM', 'milligram', 'mass', '0.000001', 6],
   ['TNE', 'tonne', 'mass', '1000', 6],
   ['LBR', 'pound', 'mass', '0.45359237', 6],
+  ['ONZ', 'ounce', 'mass', '0.028349523125', 6],
+  // Mass per area, for fabric weight
+  ['GM', 'gram per square metre', 'mass_per_area', '1', 6],
   // Count
   ['H87', 'piece', 'count', '1', 0],
   ['NAR', 'number of articles', 'count', '1', 0],
   ['PR', 'pair', 'count', '2', 0],
   ['DZN', 'dozen', 'count', '12', 6],
   ['GRO', 'gross', 'count', '144', 6],
+  ['ST', 'sheet', 'count', '1', 0],
+  // No fixed factor: the item's own factor converts them
+  ['SET', 'set', 'count', null, 0],
+  ['RM', 'ream', 'count', null, 0],
   // Volume
   ['LTR', 'litre', 'volume', '1', 6],
   ['MLT', 'millilitre', 'volume', '0.001', 6],
   ['MTQ', 'cubic metre', 'volume', '1000', 6],
+  ['FTQ', 'cubic foot', 'volume', '28.316846592', 6],
+  ['GLL', 'gallon (US)', 'volume', '3.785411784', 6],
   // Length
   ['MTR', 'metre', 'length', '1', 6],
   ['CMT', 'centimetre', 'length', '0.01', 6],
   ['MMT', 'millimetre', 'length', '0.001', 6],
   ['KMT', 'kilometre', 'length', '1000', 6],
+  ['YRD', 'yard', 'length', '0.9144', 6],
+  ['FOT', 'foot', 'length', '0.3048', 6],
+  ['INH', 'inch', 'length', '0.0254', 6],
   // Area
   ['MTK', 'square metre', 'area', '1', 6],
   ['HAR', 'hectare', 'area', '10000', 6],
@@ -79,6 +95,9 @@ const UNIT_ROWS: ReadonlyArray<readonly [string, string, UnitDimension, string |
   ['MIN', 'minute', 'time', '60', 6],
   ['HUR', 'hour', 'time', '3600', 6],
   ['DAY', 'day', 'time', '86400', 6],
+  ['MON', 'month', 'time', null, 6],
+  // Energy
+  ['KWH', 'kilowatt hour', 'energy', '1', 6],
   // Ratio, for readings such as moisture or yield
   ['P1', 'percent', 'ratio', '1', 6],
   // Temperature, for readings only

@@ -29,6 +29,7 @@ measurement('12.5', 'P1');                                           // a 12.500
 - **Units** are UN/ECE Recommendation 20 codes, the codes e-invoicing uses. Packaging units use the Recommendation 21 codes with the `X` prefix (`XBG` bag, `XBX` box, `XCR` crate, `XPU` tray, `XSA` sack).
   - Each unit has a dimension, an exact factor to the dimension's base unit, and its decimal places.
   - An unknown code throws. Add a row to `src/units.ts` to support another unit.
+  - Pack sizes (a cone, a bag, a roll, a carton, a drum) are handling-unit types in packs, not units. The weight of one metre of one fabric belongs to the item and arrives later through the ERP connectors.
 - **Two kinds of conversion:**
   - `convertQuantity` stays within one dimension and uses the table's factors.
   - `convertByFactor` takes an item's own factor from the tenant's unit master in the reference module. It is refused where the table already fixes the relation.
