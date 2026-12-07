@@ -7,13 +7,18 @@ import {
   readStockKeyLocationType,
   receiveStockCommand,
   type InventoryHttpPorts,
+  type TrackingDefinitions,
 } from '@loomtiq/inventory';
 import { ItemChangeListeners, readItemsByIds, readPartiesByIds } from '@loomtiq/master-data';
 import { companyIdOfBranch, readBranch, type OrgCaller } from '@loomtiq/org';
 import type { PurchasingPorts } from '@loomtiq/purchasing';
 import { createInspectionRequestCommand, type QualityPorts } from '@loomtiq/quality';
 import { isActiveUnit, readUnitCodes } from '@loomtiq/reference';
-import { loadApparelStockStates, type ResolvedStockStates } from './pack-source';
+import {
+  loadApparelStockStates,
+  loadTrackingDefinitions,
+  type ResolvedStockStates,
+} from './pack-source';
 
 export interface ModulePortsInput {
   readonly db: AppDatabase;
@@ -33,7 +38,8 @@ export interface ModulePorts {
 /** Builds the three module port objects and the master-data item listener wiring. */
 export function buildModulePorts(input: ModulePortsInput): ModulePorts {
   const stockStates = loadApparelStockStates(input.apparelPackRoot);
-  const inventory = inventoryPorts(stockStates);
+  const trackingDefinitions = loadTrackingDefinitions(input.apparelPackRoot);
+  const inventory = inventoryPorts(stockStates, trackingDefinitions);
   const quality = qualityPorts(inventory);
   const purchasing = purchasingPorts(input, inventory, quality);
   const itemListeners = new ItemChangeListeners();
@@ -47,10 +53,14 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
   };
 }
 
-function inventoryPorts(stockStates: ResolvedStockStates): InventoryHttpPorts {
+function inventoryPorts(
+  stockStates: ResolvedStockStates,
+  trackingDefinitions: TrackingDefinitions,
+): InventoryHttpPorts {
   return {
     unitCodes: readUnitCodes,
     stockStates: () => stockStates,
+    trackingDefinitions: () => trackingDefinitions,
   };
 }
 

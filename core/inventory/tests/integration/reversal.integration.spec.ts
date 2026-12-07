@@ -449,6 +449,7 @@ describe('reversal', () => {
         }
         return codes;
       },
+      trackingDefinitions: ports.trackingDefinitions,
     };
     const { data: transferred } = await runCommand(
       transferCommand({ branchId: branchId(), ports }),

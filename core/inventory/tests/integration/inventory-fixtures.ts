@@ -55,6 +55,7 @@ export const ports = {
     new Map(
       ids.flatMap((id) => (unitCodeOf.has(id) ? [[id, unitCodeOf.get(id) ?? ''] as const] : [])),
     ),
+  trackingDefinitions: () => ({ attributes: [], handlingUnitTypes: [] }),
 };
 
 const home = (): SeededTenant => homeTenant(db());

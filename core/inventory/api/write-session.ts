@@ -4,7 +4,7 @@ import type { InventoryDeps } from './deps';
 import type { SignedIn } from './request';
 
 export function writePorts(deps: InventoryDeps): InventoryPorts {
-  return { unitCodes: deps.ports.unitCodes };
+  return { unitCodes: deps.ports.unitCodes, trackingDefinitions: deps.ports.trackingDefinitions };
 }
 
 export async function writeCaller(principal: SignedIn, deps: InventoryDeps): Promise<WriteCaller> {
