@@ -20,6 +20,7 @@
           "projects": [
             "platform-db",
             "platform-decimal",
+            "platform-money",
             "platform-quantity",
             "platform-tenancy",
             "platform-auth",
