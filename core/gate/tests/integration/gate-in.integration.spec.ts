@@ -1,0 +1,242 @@
+import { eq } from 'drizzle-orm';
+import { uuidv7 } from '@loomtiq/db';
+import { executeCommand, WriteError } from '@loomtiq/write';
+import { gateCommandErrors } from '@loomtiq/contracts';
+import { GateController } from '../../api/gate.controller';
+import type { GateRequest } from '../../api/request';
+import { recordGateInCommand } from '../../index';
+import { gateVisit, gateVisitExpectedReceipt } from '../../infra/schema';
+import {
+  ALL_KEYS,
+  auditedValues,
+  callerWith,
+  catalogue,
+  database,
+  ExpectedReceipts,
+  home,
+  optionsFor,
+  readAs,
+  storeGateOut,
+} from './gate-fixture';
+
+const receipts = new ExpectedReceipts();
+
+function gateInBody(expectedReceiptIds: string[], overrides = {}) {
+  return {
+    commandId: uuidv7(),
+    businessDate: '2026-12-07',
+    vehicleRef: 'TRK-4471',
+    driverName: 'Ravi',
+    expectedReceiptIds,
+    ...overrides,
+  };
+}
+
+async function recordGateIn(body: unknown) {
+  return executeCommand(
+    await callerWith(home().user),
+    recordGateInCommand(optionsFor(receipts)),
+    body,
+  );
+}
+
+function storedVisits() {
+  return readAs(home().user, (tx) => tx.select().from(gateVisit));
+}
+
+function storedLinks() {
+  return readAs(home().user, (tx) => tx.select().from(gateVisitExpectedReceipt));
+}
+
+const RECORDED = 'recorded';
+
+/** `recorded`, or the code of the refusal; any other failure is a test failure. */
+async function outcomeOf(body: unknown): Promise<string> {
+  try {
+    await recordGateIn(body);
+    return RECORDED;
+  } catch (error) {
+    if (error instanceof WriteError) {
+      return error.toBody().code;
+    }
+    throw error;
+  }
+}
+
+async function expectNothingStored() {
+  expect(await storedVisits()).toHaveLength(0);
+  expect(await storedLinks()).toHaveLength(0);
+}
+
+describe('gate-in', () => {
+  beforeEach(async () => {
+    await database.reset();
+  });
+
+  it('#116 TC1 stores one visit stamped by the server, links both receipts and audits it', async () => {
+    const first = receipts.add('submitted');
+    const second = receipts.add('submitted');
+    const before = Date.now();
+
+    const saved = await recordGateIn(gateInBody([first, second]));
+
+    const after = Date.now();
+    const [visit] = await storedVisits();
+    expect(await storedVisits()).toHaveLength(1);
+    expect(visit).toMatchObject({
+      vehicleRef: 'TRK-4471',
+      driverName: 'Ravi',
+      gateOutAt: null,
+      branchId: home().branch.id,
+      recordedById: home().user.id,
+      recordedByName: home().user.email,
+    });
+    expect(visit?.gateInAt.toISOString()).toBe(saved.data.gateInAt);
+    expect(visit?.gateInAt.getTime()).toBeGreaterThanOrEqual(before);
+    expect(visit?.gateInAt.getTime()).toBeLessThanOrEqual(after);
+    expect(saved.data).toMatchObject({ gateVisitId: visit?.id, gateOutAt: null });
+
+    const links = await storedLinks();
+    expect(links.map((link) => link.expectedReceiptId).sort()).toEqual([first, second].sort());
+    expect(links.every((link) => link.onSite && link.gateVisitId === visit?.id)).toBe(true);
+
+    const audit = await auditedValues(home().user, saved.data.gateVisitId);
+    expect(audit.get('vehicle_ref')).toBe('TRK-4471');
+    expect(audit.get('gate_in_at')).toBe(saved.data.gateInAt);
+  });
+
+  it('#116 TC1 ignores an instant the client sends', async () => {
+    const id = receipts.add('submitted');
+
+    await recordGateIn(gateInBody([id], { gateInAt: '2020-01-01T00:00:00.000Z' }));
+
+    const [visit] = await storedVisits();
+    expect(visit?.gateInAt.getUTCFullYear()).not.toBe(2020);
+  });
+
+  it('#116 TC2 refuses an unknown expected receipt and writes nothing', async () => {
+    const outcome = await outcomeOf(gateInBody([uuidv7()]));
+
+    expect(outcome).toBe(gateCommandErrors.expectedReceiptNotFound.code);
+    await expectNothingStored();
+  });
+
+  it('#116 TC3 refuses a draft and a voided expected receipt and writes nothing', async () => {
+    const submitted = receipts.add('submitted');
+    for (const status of ['draft', 'voided']) {
+      const outcome = await outcomeOf(gateInBody([submitted, receipts.add(status)]));
+
+      expect(outcome).toBe(gateCommandErrors.expectedReceiptNotSubmitted.code);
+    }
+    await expectNothingStored();
+  });
+
+  it('#116 TC4 refuses an expected receipt of another branch as not found', async () => {
+    const elsewhere = receipts.add('submitted', home().otherBranch.id);
+
+    const outcome = await outcomeOf(gateInBody([elsewhere]));
+
+    expect(outcome).toBe(gateCommandErrors.expectedReceiptNotFound.code);
+    await expectNothingStored();
+  });
+
+  it('#116 TC5 refuses an expected receipt already on a vehicle that has not left', async () => {
+    const id = receipts.add('submitted');
+    await recordGateIn(gateInBody([id]));
+
+    const outcome = await outcomeOf(gateInBody([id]));
+
+    expect(outcome).toBe(gateCommandErrors.expectedReceiptOnSite.code);
+    expect(await storedVisits()).toHaveLength(1);
+  });
+
+  it('#116 TC5 lets one guard win when two record the same expected receipt together', async () => {
+    const id = receipts.add('submitted');
+
+    const outcomes = await Promise.all([
+      outcomeOf(gateInBody([id])),
+      outcomeOf(gateInBody([id], { vehicleRef: 'TRK-9000' })),
+    ]);
+
+    expect(outcomes.sort()).toEqual([gateCommandErrors.expectedReceiptOnSite.code, RECORDED]);
+    expect(await storedVisits()).toHaveLength(1);
+    expect(await storedLinks()).toHaveLength(1);
+  });
+
+  it('#116 TC5 accepts the expected receipt again once its vehicle has left', async () => {
+    const id = receipts.add('submitted');
+    const first = await recordGateIn(gateInBody([id]));
+    await storeGateOut(home().user, first.data.gateVisitId, new Date());
+
+    await recordGateIn(gateInBody([id]));
+
+    expect(await storedVisits()).toHaveLength(2);
+  });
+
+  it('#116 TC6 returns the stored result for the same command id and body, with one visit', async () => {
+    const id = receipts.add('submitted');
+    const body = gateInBody([id]);
+
+    const first = await recordGateIn(body);
+    const retry = await recordGateIn(body);
+
+    expect(retry.data).toEqual(first.data);
+    expect(await storedVisits()).toHaveLength(1);
+  });
+
+  it('#116 TC6 refuses the same command id with a different body', async () => {
+    const id = receipts.add('submitted');
+    const body = gateInBody([id]);
+    await recordGateIn(body);
+
+    await expect(recordGateIn({ ...body, driverName: 'Someone Else' })).rejects.toMatchObject({
+      code: 'idempotency_conflict',
+    });
+  });
+});
+
+describe('gate-in route', () => {
+  beforeEach(async () => {
+    await database.reset();
+  });
+
+  function requestAt(branchId: string | null): GateRequest {
+    const { user } = home();
+    return {
+      accessPrincipal: {
+        loginId: user.email,
+        permissions: new Set(ALL_KEYS),
+        auth: { tenantId: user.tenantId, userId: user.id, assignment: user.assignment },
+        activeBranchId: branchId,
+      },
+    };
+  }
+
+  const controller = () =>
+    new GateController({
+      db: database.app,
+      catalogue,
+      resolver: database.resolver,
+      ports: optionsFor(receipts).ports,
+    });
+
+  it('#116 TC8 records a gate-in at the active branch', async () => {
+    const id = receipts.add('submitted');
+
+    const saved = await controller().recordGateIn(requestAt(home().branch.id), gateInBody([id]));
+
+    const [visit] = await readAs(home().user, (tx) =>
+      tx.select().from(gateVisit).where(eq(gateVisit.id, saved.data.gateVisitId)),
+    );
+    expect(visit?.branchId).toBe(home().branch.id);
+  });
+
+  it('#116 TC8 refuses a gate-in when no branch is active', async () => {
+    const id = receipts.add('submitted');
+
+    await expect(
+      controller().recordGateIn(requestAt(null), gateInBody([id])),
+    ).rejects.toMatchObject({ code: 'AUTH-006' });
+    expect(await storedVisits()).toHaveLength(0);
+  });
+});

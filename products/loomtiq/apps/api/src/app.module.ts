@@ -260,7 +260,14 @@ export class AppModule {
           pool: ops.pool,
           db: ops.db,
         }),
-        GateModule,
+        GateModule.register({
+          databaseUrl: env.DATABASE_URL,
+          catalogue,
+          resolver: scope.resolver,
+          ports: modulePorts.gate,
+          pool: ops.pool,
+          db: ops.db,
+        }),
       ],
       controllers: [HealthController],
       providers: [

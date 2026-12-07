@@ -1,0 +1,147 @@
+import { eq } from 'drizzle-orm';
+import { jsonb, pgSchema, text, uuid } from 'drizzle-orm/pg-core';
+import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import {
+  asUser,
+  useTestDatabase,
+  type SeededBranch,
+  type SeededTenant,
+  type SeededUser,
+} from '@loomtiq/testing';
+import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenancy';
+import type { WriteCaller } from '@loomtiq/write';
+import { permissions, type ExpectedReceiptRecord, type GateCommandOptions } from '../../index';
+import { insertGateVisit } from '../../infra/gate-visit-repository';
+import { gateVisit, gateVisitExpectedReceipt } from '../../infra/schema';
+
+export const database = useTestDatabase();
+
+export const catalogue = new PermissionCatalogue();
+catalogue.register(permissions);
+export const ALL_KEYS = permissions.map(permissionKey);
+
+export interface Home {
+  tenant: SeededTenant;
+  branch: SeededBranch;
+  otherBranch: SeededBranch;
+  user: SeededUser;
+}
+
+export function home(): Home {
+  const tenant = database.fixture.tenants[0];
+  const [branch, otherBranch] = tenant?.branches ?? [];
+  if (!tenant || !branch || !otherBranch) {
+    throw new Error('the fixture needs a tenant with two branches');
+  }
+  return { tenant, branch, otherBranch, user: tenant.users.corporate };
+}
+
+/** The verified auth context the write path and scoped reads share for a seeded user. */
+function verifiedAuth(user: SeededUser): VerifiedAuthContext {
+  return { tenantId: user.tenantId, userId: user.id, assignment: user.assignment };
+}
+
+export async function callerWith(
+  user: SeededUser,
+  granted: readonly string[] = ALL_KEYS,
+): Promise<WriteCaller> {
+  const auth = verifiedAuth(user);
+  return {
+    db: database.app,
+    catalogue,
+    resolver: database.resolver,
+    auth,
+    granted: new Set(granted),
+    scope: await database.resolver.resolve(auth),
+    actor: { type: 'user', id: user.id, label: user.email },
+  };
+}
+
+/** The expected receipts another module would own, each with a status and a branch. */
+export class ExpectedReceipts {
+  private readonly records = new Map<string, ExpectedReceiptRecord>();
+
+  add(status: string, branchId: string = home().branch.id): string {
+    const id = uuidv7();
+    this.records.set(id, { id, status, branchId });
+    return id;
+  }
+
+  lookup = (
+    _tx: AppDatabase,
+    ids: readonly string[],
+  ): Promise<Map<string, ExpectedReceiptRecord>> => {
+    const found = new Map<string, ExpectedReceiptRecord>();
+    for (const id of ids) {
+      const record = this.records.get(id);
+      if (record) {
+        found.set(id, record);
+      }
+    }
+    return Promise.resolve(found);
+  };
+}
+
+export function optionsFor(receipts: ExpectedReceipts): GateCommandOptions {
+  return { branchId: home().branch.id, ports: { lookupExpectedReceipts: receipts.lookup } };
+}
+
+export function readAs<T>(user: SeededUser, run: (tx: AppDatabase) => Promise<T>): Promise<T> {
+  return withScopedTransaction(database.app, verifiedAuth(user), database.resolver, run);
+}
+
+export interface StoredVisit {
+  branchId: string;
+  expectedReceiptIds: readonly string[];
+  gateInAt: Date;
+}
+
+/** A visit the way gate-in would store it, at a branch and an instant the test chooses. */
+export function insertVisitIn(
+  tx: AppDatabase,
+  user: SeededUser,
+  visit: StoredVisit,
+): Promise<string> {
+  return insertGateVisit(tx, {
+    branchId: visit.branchId,
+    vehicleRef: 'TRK-4471',
+    driverName: 'Ravi',
+    expectedReceiptIds: visit.expectedReceiptIds,
+    recordedBy: { id: user.id, name: user.email },
+    stamp: { tenantId: user.tenantId, actorId: user.id, at: visit.gateInAt, version: 1 },
+  });
+}
+
+export function storeVisit(user: SeededUser, visit: StoredVisit): Promise<string> {
+  return asUser(database, user, (tx) => insertVisitIn(tx, user, visit));
+}
+
+/** The vehicle leaves: the visit gets a gate-out and its receipts are no longer on site. */
+export function storeGateOut(
+  user: SeededUser,
+  gateVisitId: string,
+  gateOutAt: Date,
+): Promise<void> {
+  return asUser(database, user, async (tx) => {
+    await tx.update(gateVisit).set({ gateOutAt }).where(eq(gateVisit.id, gateVisitId));
+    await tx
+      .update(gateVisitExpectedReceipt)
+      .set({ onSite: false })
+      .where(eq(gateVisitExpectedReceipt.gateVisitId, gateVisitId));
+  });
+}
+
+const auditProbe = pgSchema('audit').table('audit_entry', {
+  entityId: uuid('entity_id').notNull(),
+  fieldName: text('field_name').notNull(),
+  afterValue: jsonb('after_value'),
+});
+
+/** What the audit rows of one record say each field became. */
+export function auditedValues(user: SeededUser, entityId: string) {
+  return readAs(user, async (tx) => {
+    const rows = await tx.select().from(auditProbe).where(eq(auditProbe.entityId, entityId));
+    return new Map(rows.map((row) => [row.fieldName, row.afterValue]));
+  });
+}

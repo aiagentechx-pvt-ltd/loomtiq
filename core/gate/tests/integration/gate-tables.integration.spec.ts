@@ -1,0 +1,116 @@
+import { eq } from 'drizzle-orm';
+import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import {
+  asUser,
+  defineTenantIsolation,
+  expectPostgres,
+  type SeededTenant,
+  type TenantIsolationSubject,
+} from '@loomtiq/testing';
+import { gateVisit, gateVisitExpectedReceipt } from '../../infra/schema';
+import { database, home, insertVisitIn, storeGateOut, storeVisit } from './gate-fixture';
+
+type IdentifiedTable = PgTable & { id: PgColumn; updatedBy: PgColumn };
+
+/** A visit with one link at the tenant's first branch. Gives the visit id. */
+function insertVisitFor(tx: AppDatabase, tenant: SeededTenant): Promise<string> {
+  return insertVisitIn(tx, tenant.users.corporate, {
+    branchId: tenant.branches[0]?.id ?? '',
+    expectedReceiptIds: [uuidv7()],
+    gateInAt: new Date(),
+  });
+}
+
+function isolationSubject(
+  table: IdentifiedTable,
+  name: string,
+  pickId: (tx: AppDatabase, gateVisitId: string) => Promise<string>,
+): TenantIsolationSubject {
+  return {
+    name: `gate.${name}`,
+    schema: 'gate',
+    table: name,
+    ownership: 'branch',
+    insertOwn: async (tx, tenant) => pickId(tx, await insertVisitFor(tx, tenant)),
+    readById: async (tx, id) => (await tx.select().from(table).where(eq(table.id, id)))[0] ?? null,
+    updateById: async (tx, id) =>
+      (
+        await tx
+          .update(table)
+          .set({ updatedBy: home().user.id })
+          .where(eq(table.id, id))
+          .returning({ id: table.id })
+      ).length,
+    insertForeign: async (tx, _actor, victim) => {
+      await insertVisitFor(tx, victim);
+    },
+  };
+}
+
+defineTenantIsolation(
+  isolationSubject(gateVisit, 'gate_visit', (_tx, gateVisitId) => Promise.resolve(gateVisitId)),
+);
+defineTenantIsolation(
+  isolationSubject(
+    gateVisitExpectedReceipt,
+    'gate_visit_expected_receipt',
+    async (tx, gateVisitId) => {
+      const [link] = await tx
+        .select({ id: gateVisitExpectedReceipt.id })
+        .from(gateVisitExpectedReceipt)
+        .where(eq(gateVisitExpectedReceipt.gateVisitId, gateVisitId));
+      if (!link) {
+        throw new Error(`visit ${gateVisitId} has no link`);
+      }
+      return link.id;
+    },
+  ),
+);
+
+describe('gate tables', () => {
+  beforeEach(async () => {
+    await database.reset();
+  });
+
+  const at = () => ({ branchId: home().branch.id, gateInAt: new Date() });
+
+  it('#116 TC5 lets an expected receipt be on one visit that has not left, and again after it left', async () => {
+    const id = uuidv7();
+    const first = await storeVisit(home().user, { ...at(), expectedReceiptIds: [id] });
+
+    await expectPostgres('23505', () =>
+      storeVisit(home().user, { ...at(), expectedReceiptIds: [id] }),
+    );
+    await storeGateOut(home().user, first, new Date());
+    await storeVisit(home().user, { ...at(), expectedReceiptIds: [id] });
+  });
+
+  it('#116 TC5 keeps the on-site rule within a tenant only', async () => {
+    const id = uuidv7();
+    const other = database.fixture.tenants[1];
+    if (!other) {
+      throw new Error('the fixture needs a second tenant');
+    }
+    await storeVisit(home().user, { ...at(), expectedReceiptIds: [id] });
+
+    await storeVisit(other.users.corporate, {
+      branchId: other.branches[0]?.id ?? '',
+      gateInAt: new Date(),
+      expectedReceiptIds: [id],
+    });
+  });
+
+  it('#116 TC1 refuses a gate-out before the gate-in', async () => {
+    const gateVisitId = await storeVisit(home().user, { ...at(), expectedReceiptIds: [uuidv7()] });
+
+    await expectPostgres('23514', () =>
+      asUser(database, home().user, (tx) =>
+        tx
+          .update(gateVisit)
+          .set({ gateOutAt: new Date(0) })
+          .where(eq(gateVisit.id, gateVisitId)),
+      ),
+    );
+  });
+});

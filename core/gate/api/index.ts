@@ -1,1 +1,1 @@
-export { GateModule } from './gate.module';
+export { GateModule, type GateModuleOptions } from './gate.module';
