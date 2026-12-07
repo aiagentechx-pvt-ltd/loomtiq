@@ -856,3 +856,25 @@ export {
   type CreateMasterPartyInput,
   type MasterPartyData,
 } from './party-master';
+
+export {
+  driverName,
+  gateLimits,
+  gateMessages,
+  gateReadPaths,
+  gateVisitSchema,
+  onSiteVisitsSchema,
+  vehicleRef,
+  type GateVisit,
+  type OnSiteVisits,
+} from './gate-visit';
+
+export {
+  gateCommandErrors,
+  gateVisitResultSchema,
+  recordGateInSchema,
+  recordGateOutSchema,
+  type GateVisitResult,
+  type RecordGateInInput,
+  type RecordGateOutInput,
+} from './gate-visit-commands';
