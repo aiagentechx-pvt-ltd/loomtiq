@@ -275,13 +275,13 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       'select code from master_data.party where tenant_id = $1',
       [owner.tenantId],
     );
-    expect(parties).toEqual([{ code: 'SUP-BG-01' }]);
+    expect(parties.map((row) => row.code).sort()).toEqual(['SUP-BG-01', 'SUP-BG-02', 'SUP-BG-03']); // DEMO-T01 TC1
 
     const orders = await adminRows<{ status: string }>(
       'select status from purchasing.purchase_order where tenant_id = $1',
       [owner.tenantId],
     );
-    expect(orders).toHaveLength(2);
+    expect(orders).toHaveLength(3); // DEMO-T01 TC2
     expect(orders.every((row) => row.status === 'confirmed')).toBe(true);
 
     const receipts = await adminRows<{ status: string }>(
@@ -290,6 +290,19 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     );
     expect(receipts).toHaveLength(2);
     expect(receipts.every((row) => row.status === 'submitted')).toBe(true);
+
+    const orderLinesWithoutReceipt = await adminRows<{ lines: string }>(
+      `select count(*)::text as lines
+         from purchasing.purchase_order_line pol
+         join purchasing.purchase_order po on po.id = pol.purchase_order_id
+        where po.tenant_id = $1
+          and not exists (
+            select 1 from purchasing.expected_receipt_line erl
+             where erl.purchase_order_line_id = pol.id
+          )`,
+      [owner.tenantId],
+    );
+    expect(orderLinesWithoutReceipt[0]?.lines).toBe('3'); // DEMO-T01 TC2: the third order's lines
 
     const copies = await adminRows<{ id: string }>(
       'select id from inventory.item_copy where tenant_id = $1',
@@ -396,7 +409,7 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       branch,
       body: {
         commandId: uuidv7(),
-        businessDate: '2026-12-05',
+        businessDate: seeded.businessDate,
         supplierId: receiptData.supplier.id,
         expectedReceiptId: firstReceiptId,
         deliveryNoteRef: 'DN-DEMO-1',
@@ -423,7 +436,7 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       branch,
       body: {
         commandId: confirmCommandId,
-        businessDate: '2026-12-05',
+        businessDate: seeded.businessDate,
         goodsReceiptId: draftData.goodsReceiptId,
         expectedVersion: draftData.version,
       },
@@ -533,7 +546,7 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
         branch,
         body: {
           commandId: confirmCommandId,
-          businessDate: '2026-12-05',
+          businessDate: seeded.businessDate,
           goodsReceiptId: draftData.goodsReceiptId,
           expectedVersion: draftData.version,
         },
@@ -568,7 +581,7 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       branch,
       body: {
         commandId: uuidv7(),
-        businessDate: '2026-12-05',
+        businessDate: seeded.businessDate,
         supplierId: secondData.supplier.id,
         expectedReceiptId: secondReceiptId,
         deliveryNoteRef: 'DN-DEMO-2',
@@ -592,7 +605,7 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
         branch,
         body: {
           commandId: uuidv7(),
-          businessDate: '2026-12-05',
+          businessDate: seeded.businessDate,
           goodsReceiptId: secondDraftData.goodsReceiptId,
           expectedVersion: secondDraftData.version,
         },

@@ -78,19 +78,23 @@ export const demoItems = [
   },
 ] as const;
 
-export const demoSupplier = {
-  code: 'SUP-BG-01',
-  name: 'Chittagong Trim Supply',
-  role: 'supplier' as const,
-} as const;
+export const demoSuppliers = [
+  { code: 'SUP-BG-01', name: 'Chittagong Trim Supply', role: 'supplier' as const },
+  { code: 'SUP-BG-02', name: 'Demo Fabric Supply', role: 'supplier' as const },
+  { code: 'SUP-BG-03', name: 'Demo Packaging Supply', role: 'supplier' as const },
+] as const;
 
-export const demoOrderDate = '2026-12-01';
-export const demoArrivalDate = '2026-12-05';
 export const demoCurrency = 'BDT';
 
-/** Two purchase orders; line units match each item's base unit. */
+/**
+ * Two purchase orders, each covered by an expected receipt. Line units match each item's base
+ * unit. Days are counted from today at the branch, so the demo never looks late.
+ */
 export const demoPurchaseOrders = [
   {
+    supplierCode: 'SUP-BG-01',
+    orderDaysBeforeToday: 4,
+    arrivalDaysFromToday: 0,
     note: 'Trim for Savar cutting',
     lines: [
       { itemCode: 'FAB-WOV-01', value: '100', unitPrice: '450.00' },
@@ -99,6 +103,9 @@ export const demoPurchaseOrders = [
     ],
   },
   {
+    supplierCode: 'SUP-BG-01',
+    orderDaysBeforeToday: 3,
+    arrivalDaysFromToday: 1,
     note: 'Thread and labels',
     lines: [
       { itemCode: 'THR-POLY-01', value: '50', unitPrice: '80.00' },
@@ -106,6 +113,19 @@ export const demoPurchaseOrders = [
     ],
   },
 ] as const;
+
+/** Confirmed and still open: no expected receipt names these lines. */
+export const demoOpenPurchaseOrder = {
+  supplierCode: 'SUP-BG-02',
+  orderDaysBeforeToday: 2,
+  arrivalDaysFromToday: 2,
+  note: 'Fabric and trim, not yet announced',
+  lines: [
+    { itemCode: 'FAB-WOV-01', value: '60', unitPrice: '455.00' },
+    { itemCode: 'BTN-SHELL-01', value: '300', unitPrice: '2.60' },
+    { itemCode: 'LBL-CARE-01', value: '500', unitPrice: '0.42' },
+  ],
+} as const;
 
 export const NUMBER_SERIES = [
   { documentType: 'purchase_order', template: 'PO-{seq:5}' },

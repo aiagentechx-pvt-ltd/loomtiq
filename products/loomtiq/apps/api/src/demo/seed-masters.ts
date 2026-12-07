@@ -1,10 +1,10 @@
 import { uuidv7 } from '@loomtiq/db';
-import { createItem, createParty } from '@loomtiq/master-data';
+import { createItem, createParty, type MasterDataWriteDeps } from '@loomtiq/master-data';
 import { createLocationCommand, setInspectionRequiredCommand } from '@loomtiq/inventory';
 import { listUnits, loadStandardUnits } from '@loomtiq/reference';
 import { executeCommand, type WriteCaller } from '@loomtiq/write';
 import type { ModulePorts } from '../modules/ports';
-import { demoItems, demoLocations, demoSupplier } from './seed-data';
+import { demoItems, demoLocations, demoSuppliers } from './seed-data';
 import { masterDeps, referenceDeps, type SeedActor } from './seed-context';
 
 export async function seedUnitsAndItems(input: {
@@ -12,7 +12,11 @@ export async function seedUnitsAndItems(input: {
   readonly ports: ModulePorts;
   readonly caller: WriteCaller;
   readonly branchId: string;
-}): Promise<{ itemIds: Record<string, string>; locationIds: Record<string, string>; supplierId: string }> {
+}): Promise<{
+  itemIds: Record<string, string>;
+  locationIds: Record<string, string>;
+  supplierIds: Record<string, string>;
+}> {
   const reference = referenceDeps(input.actor);
   await loadStandardUnits(reference);
   const unitsPage = await listUnits(
@@ -60,6 +64,14 @@ export async function seedUnitsAndItems(input: {
     }
   }
 
-  const party = await createParty(master, { ...demoSupplier });
-  return { itemIds, locationIds, supplierId: party.data.id };
+  return { itemIds, locationIds, supplierIds: await seedSuppliers(master) };
+}
+
+async function seedSuppliers(master: MasterDataWriteDeps): Promise<Record<string, string>> {
+  const supplierIds: Record<string, string> = {};
+  for (const supplier of demoSuppliers) {
+    const party = await createParty(master, { ...supplier });
+    supplierIds[supplier.code] = party.data.id;
+  }
+  return supplierIds;
 }

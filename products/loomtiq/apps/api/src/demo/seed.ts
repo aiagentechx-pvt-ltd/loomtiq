@@ -24,7 +24,7 @@ import {
   orgDeps,
   type SeedActor,
 } from './seed-context';
-import { seedNumberSeries, seedOrdersAndReceipts } from './seed-documents';
+import { demoBusinessDate, seedNumberSeries, seedOrdersAndReceipts } from './seed-documents';
 import { seedUnitsAndItems } from './seed-masters';
 
 /** Same site ledger the api host wires for OrgModule (HOST-2). */
@@ -48,6 +48,8 @@ export interface SeedDemoInput {
   /** When set, skips reading grants from access (unit tests). */
   readonly granted?: ReadonlySet<string>;
   readonly actorLabel?: string;
+  /** The clock the demo dates are counted from; unit tests fix it. */
+  readonly now?: () => Date;
 }
 
 export interface SeedDemoResult {
@@ -58,7 +60,10 @@ export interface SeedDemoResult {
   readonly branchId: string;
   readonly locationIds: Readonly<Record<string, string>>;
   readonly itemIds: Readonly<Record<string, string>>;
-  readonly supplierId: string;
+  /** Supplier ids by supplier code. */
+  readonly supplierIds: Readonly<Record<string, string>>;
+  /** The business date at the branch that the seeded document dates count from. */
+  readonly businessDate: string;
   readonly purchaseOrderIds: readonly string[];
   readonly expectedReceiptIds: readonly string[];
 }
@@ -82,6 +87,7 @@ export async function seedDemo(input: SeedDemoInput): Promise<SeedDemoResult> {
     caller,
     branchId: branch.data.id,
   });
+  const businessDate = demoBusinessDate((input.now ?? (() => new Date()))());
   const documents = await seedOrdersAndReceipts({
     actor,
     ports,
@@ -89,7 +95,8 @@ export async function seedDemo(input: SeedDemoInput): Promise<SeedDemoResult> {
     branchId: branch.data.id,
     companyId: company.data.id,
     itemIds: masters.itemIds,
-    supplierId: masters.supplierId,
+    supplierIds: masters.supplierIds,
+    today: businessDate,
   });
 
   return {
@@ -100,7 +107,8 @@ export async function seedDemo(input: SeedDemoInput): Promise<SeedDemoResult> {
     branchId: branch.data.id,
     locationIds: masters.locationIds,
     itemIds: masters.itemIds,
-    supplierId: masters.supplierId,
+    supplierIds: masters.supplierIds,
+    businessDate,
     purchaseOrderIds: documents.purchaseOrderIds,
     expectedReceiptIds: documents.expectedReceiptIds,
   };
