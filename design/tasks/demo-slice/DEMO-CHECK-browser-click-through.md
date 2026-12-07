@@ -1,5 +1,7 @@
 # DEMO-CHECK: Browser click-through of the client demo
 
+For the longer walk with quarantine, three roles and put-away, with each step marked built or not built, use [DEMO-CHECK-inbound-flow.md](DEMO-CHECK-inbound-flow.md).
+
 Written by Claude Code (planner), 3 Dec 2026, for **Antigravity** (or a person) to run in a browser. It's a **test run, not a coding task**: it checks the demo flow end to end through the real screens before the demo is exported and deployed.
 
 | Field | Value |
@@ -31,7 +33,8 @@ Written by Claude Code (planner), 3 Dec 2026, for **Antigravity** (or a person) 
 You should find this data; don't create it.
 
 - **Supplier:** Chittagong Trim Supply (`SUP-BG-01`).
-- **Places:** Receiving dock (`RCV-01`) and Store A1 (`STO-A1`).
+- **Places:** Receiving dock (`RCV-01`), Quarantine bay (`QUA-01`) and Store A1 (`STO-A1`).
+- **Roles:** Receiving clerk, Quality inspector and Storekeeper. The seed makes no users: add them on the Users screen.
 - **Two purchase orders, each with one expected receipt (`ER-00001`, `ER-00002`):**
 
 | Purchase order note | Item | Code | Quantity | Unit | Needs inspection |
