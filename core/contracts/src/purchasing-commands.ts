@@ -108,6 +108,10 @@ export const purchasingCommandErrors = {
     code: 'unloading_still_open',
     message: 'Unloading is still running or paused. Complete it before confirming.',
   },
+  draftAlreadyOpen: {
+    code: 'draft_already_open',
+    message: 'This delivery is already being received. Reload to continue it.',
+  },
   grossBelowNet: {
     code: 'gross_below_net',
     message: 'The gross weight is less than the net weight.',

@@ -93,6 +93,7 @@ function sampleExpectedReceipt(purchaseOrder: PurchaseOrderDetail): ExpectedRece
     supplierDocumentRef: 'DOC-0001',
     vehicleRef: 'VEH-0001',
     replaces: null,
+    openGoodsReceiptId: null,
     lines: [
       {
         lineId: sampleId(1, 11),
