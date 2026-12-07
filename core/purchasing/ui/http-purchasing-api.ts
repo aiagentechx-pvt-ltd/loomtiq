@@ -4,6 +4,7 @@ import {
   goodsReceiptDetailSchema,
   goodsReceiptResultSchema,
   inboundBoardPageSchema,
+  inboundSummarySchema,
   purchaseOrderDetailSchema,
   purchasingCommandPaths,
   purchasingReadPaths,
@@ -102,6 +103,14 @@ async function inboundBoard(send: Send, query: InboundBoardQuery) {
   return inboundBoardPageSchema.parse(await readData(response));
 }
 
+async function inboundSummary(send: Send) {
+  const response = await send(purchasingReadPaths.inboundSummary);
+  if (!response.ok) {
+    throw new Error('The inbound summary could not be loaded.');
+  }
+  return inboundSummarySchema.parse(await readData(response));
+}
+
 /** Browser client for the purchasing routes. The shell proxies `/v1` to the api. */
 export function httpPurchasingApi(fetchImpl: typeof fetch = fetch): PurchasingApi {
   const send: Send = (path, init = {}) =>
@@ -113,6 +122,7 @@ export function httpPurchasingApi(fetchImpl: typeof fetch = fetch): PurchasingAp
 
   return {
     inboundBoard: (query) => inboundBoard(send, query),
+    inboundSummary: () => inboundSummary(send),
     expectedReceipt: (id) =>
       loadDetail(send, withPathId(purchasingReadPaths.expectedReceipt, '{expectedReceiptId}', id), {
         schema: (value) => expectedReceiptDetailSchema.parse(value),

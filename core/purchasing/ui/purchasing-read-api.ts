@@ -6,6 +6,7 @@ import type {
   GoodsReceiptResult,
   InboundBoardPage,
   InboundBoardQuery,
+  InboundSummary,
   PurchaseOrderDetail,
   RecordUnloadingInput,
   SaveGoodsReceiptDraftInput,
@@ -16,6 +17,8 @@ import type { WriteFailureBody } from '@loomtiq/write/envelope';
 /** The inbound board talks to this port. The HTTP client and the sample store both fit. */
 export interface PurchasingReadApi {
   inboundBoard(query: InboundBoardQuery): Promise<InboundBoardPage>;
+  /** Tile counts for the active branch's business date; the server takes branches and date from the session. */
+  inboundSummary(): Promise<InboundSummary>;
 }
 
 export type PurchasingWriteResult =
