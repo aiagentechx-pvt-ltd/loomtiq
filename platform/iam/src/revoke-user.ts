@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { and, eq, gt, isNull, like, ne, or } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, like, ne, or } from 'drizzle-orm';
 import type { IamAuth } from './auth.js';
 import { changeTicketIdentifierPrefix, ticketValuePrefix } from './change-ticket.js';
 import type { IamDatabase } from './db.js';
@@ -178,4 +178,37 @@ export async function endOtherSessions(
   const ended = await otherLiveRefreshTokens(iam.db, input, new Date());
   await revokeOtherSessions(iam, input.userId, input.keepRefreshToken);
   return { endedRefreshTokenIds: ended };
+}
+
+export interface EndSignInsInput {
+  /** The organisation of the caller. A user of another organisation has nothing here. */
+  organizationId: string;
+  userId: string;
+  /** The refresh tokens as the browser holds them. Sessions are left alone. */
+  refreshTokens: readonly string[];
+}
+
+/**
+ * Ends the named refresh tokens of the user and the access tokens issued from them. IAM sessions
+ * stay: a browser may share one with its newer sign-in. A user of another organisation is left alone.
+ */
+export async function endSignIns(iam: { db: IamDatabase }, input: EndSignInsInput): Promise<void> {
+  if (input.refreshTokens.length === 0 || !(await isMember(iam.db, input))) {
+    return;
+  }
+  const stored = input.refreshTokens.map(storedRefreshToken);
+  await iam.db.transaction(async (tx) => {
+    const named = await tx
+      .select({ id: oauthRefreshToken.id })
+      .from(oauthRefreshToken)
+      .where(
+        and(eq(oauthRefreshToken.userId, input.userId), inArray(oauthRefreshToken.token, stored)),
+      );
+    const ids = named.map((row) => row.id);
+    if (ids.length === 0) {
+      return;
+    }
+    await tx.delete(oauthAccessToken).where(inArray(oauthAccessToken.refreshId, ids));
+    await tx.delete(oauthRefreshToken).where(inArray(oauthRefreshToken.id, ids));
+  });
 }
