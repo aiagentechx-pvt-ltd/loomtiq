@@ -153,6 +153,8 @@ export interface AccessDeps {
   branchNames?: BranchNameReader;
   /** IAM, for the password rules, the change of password, the session policy and the unlock check. */
   identity: IdentityDirectory;
+  /** Says what went wrong where the sign-in carries on regardless. The host sends it to its log. */
+  report?: (message: string) => void;
   /** The clock every session time is read from. Tests set it; the default is the system clock. */
   now?: () => Date;
 }
@@ -298,7 +300,12 @@ export class AccessService {
     );
     const sessionId = uuidv7();
     await startSession(
-      this.lifecycle,
+      {
+        ...this.lifecycle,
+        identity: this.deps.identity,
+        refreshTokenOf: (session) => this.openRefreshToken(session),
+        ...(this.deps.report ? { report: this.deps.report } : {}),
+      },
       { ...identity, loginId: principal.loginId },
       {
         sessionId,

@@ -15,6 +15,7 @@ import { createTestIssuer, useTestDatabase, type TestIssuer } from '@loomtiq/tes
 import { withScopedTransaction, type ScopeResolver } from '@loomtiq/tenancy';
 import type { SecurityEventData } from '@loomtiq/contracts';
 import type {
+  EndSignInsRequest,
   IdentityDirectory,
   PolicyLevelData,
   UnlockCheckRequest,
@@ -78,6 +79,9 @@ describe('sessions: states, one per channel, unlock and audit', () => {
   /** The `keep_signed_in` claim IAM would put in the ID token: undefined leaves it out. */
   let keepClaim: unknown;
   let unlockChecks: UnlockCheckRequest[] = [];
+  let endedSignIns: EndSignInsRequest[] = [];
+  let endSignInsFails = false;
+  let signInCount = 0;
   let tenantA: string;
   let tenantB: string;
   let sessionsFactory: () => AccessService;
@@ -122,7 +126,7 @@ describe('sessions: states, one per channel, unlock and audit', () => {
         tenantId: who.tenantId,
         loginId: who.code,
       }),
-      refreshToken: `refresh|${who.tenantId}|${who.id}|${who.code}`,
+      refreshToken: `refresh|${who.tenantId}|${who.id}|${who.code}|${signInCount++}`,
       idToken: await issuer.issueIdToken({
         subject: who.id,
         nonce,
@@ -172,6 +176,13 @@ describe('sessions: states, one per channel, unlock and audit', () => {
         unlockChecks.push(input);
         return Promise.resolve(unlockAnswer);
       },
+      endSignIns: (input: EndSignInsRequest) => {
+        if (endSignInsFails) {
+          return Promise.reject(new Error('IAM is down'));
+        }
+        endedSignIns.push(input);
+        return Promise.resolve();
+      },
     } as unknown as IdentityDirectory;
     const build = (): AccessService =>
       new AccessService({
@@ -216,6 +227,9 @@ describe('sessions: states, one per channel, unlock and audit', () => {
     authTime = undefined;
     keepClaim = undefined;
     unlockChecks = [];
+    endedSignIns = [];
+    endSignInsFails = false;
+    signInCount = 0;
     // A new service for each test: it holds the policy it read for a short while.
     sessions = sessionsFactory();
     tenantA = uuidv7();
@@ -499,6 +513,28 @@ describe('sessions: states, one per channel, unlock and audit', () => {
         { label: 'Reason', before: null, after: 'Signed in again on the same channel' },
         { label: 'Channel', before: null, after: 'Web app' },
       ]);
+    });
+
+    it('#147 TC1 ends the refresh token of a replaced session at IAM, and only that one', async () => {
+      const user = makeUser(tenantA, 'E-1');
+      await signIn(user);
+      expect(endedSignIns).toEqual([]);
+      await signIn(user);
+      expect(endedSignIns).toEqual([
+        {
+          organizationId: tenantA,
+          userId: user.id,
+          refreshTokens: [`refresh|${tenantA}|${user.id}|E-1|0`],
+        },
+      ]);
+    });
+
+    it('#147 TC2 signs the user in when IAM cannot end the replaced tokens', async () => {
+      const user = makeUser(tenantA, 'E-1');
+      await signIn(user);
+      endSignInsFails = true;
+      const second = await signIn(user);
+      expect(await authenticate(second)).toMatchObject({ userId: user.id });
     });
 
     it('ends a locked session too, and signing out of an ended session writes no sign-out event', async () => {

@@ -137,6 +137,14 @@ export interface SignInEventData {
   userAgent: string | null;
 }
 
+/** The sign-ins to end: the refresh tokens as the product's sessions held them. */
+export interface EndSignInsRequest {
+  /** The organisation of the caller's session. A user of another organisation has none. */
+  organizationId: string;
+  userId: string;
+  refreshTokens: readonly string[];
+}
+
 /** The sign-ins of a person other than the one making the request. */
 export interface OtherSessionsRequest {
   /** The organisation of the caller's session. A user of another organisation has none. */
@@ -212,6 +220,8 @@ export interface IdentityDirectory {
    * does. Returns the ids of the live refresh tokens it ended that no browser session held.
    */
   endOtherSessions(input: OtherSessionsRequest): Promise<{ endedRefreshTokenIds: string[] }>;
+  /** Ends these refresh tokens of the person, and the access tokens issued from them. Sessions stay. */
+  endSignIns(input: EndSignInsRequest): Promise<void>;
   /** Tells IAM these events are in the audit log. Safe to repeat. An empty list only lets IAM remove old rows. */
   acknowledgeSignInEvents(ids: readonly string[]): Promise<void>;
 }

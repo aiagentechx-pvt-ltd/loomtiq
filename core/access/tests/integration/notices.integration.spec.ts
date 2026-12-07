@@ -389,6 +389,10 @@ class NoticeDirectory implements IdentityDirectory {
     return Promise.resolve({ endedRefreshTokenIds: [] });
   }
 
+  endSignIns(): Promise<void> {
+    return Promise.resolve();
+  }
+
   checkUnlockPassword(): Promise<never> {
     return Promise.reject(new Error('not used'));
   }

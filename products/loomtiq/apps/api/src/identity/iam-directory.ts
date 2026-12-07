@@ -11,6 +11,7 @@ import {
   discardLogin,
   enableLogin,
   endOtherSessions,
+  endSignIns,
   findLoginUserId,
   IdentityError,
   issueTemporaryPassword,
@@ -178,6 +179,9 @@ export function openIamDirectory(env: AppEnv): {
       },
       endOtherSessions(input) {
         return endOtherSessions(iam, input);
+      },
+      endSignIns(input) {
+        return endSignIns(iam, input);
       },
       takeSignInEvents(limit, organizationIds) {
         return takeSignInEvents(iam.db, { limit, organizationIds });

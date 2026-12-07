@@ -57,6 +57,7 @@ const identity: IdentityDirectory = {
   readPasswordChangedAt: () => Promise.resolve(null),
   countOtherSessions: () => Promise.resolve(0),
   endOtherSessions: () => Promise.resolve({ endedRefreshTokenIds: [] }),
+  endSignIns: () => Promise.resolve(),
   checkUnlockPassword: () => Promise.reject(new Error('not used')),
   listNotices: () => Promise.reject(new Error('not used')),
   readNotice: () => Promise.reject(new Error('not used')),
