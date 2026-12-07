@@ -1,12 +1,15 @@
 import type {
   CreateInspectionRequestInput,
   InspectionRequestResult,
+  packageTypesSchema,
   ReceiveCommand,
   ReceiveResult,
+  StockAttribute,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { VerifiedAuthContext } from '@loomtiq/tenancy';
 import type { CommandSession } from '@loomtiq/write';
+import type { z } from 'zod';
 
 /** What another module's lookup returns for one id. */
 export interface NamedRecord {
@@ -30,6 +33,15 @@ export interface CrossModuleCall<TCommand> {
   readonly command: TCommand;
 }
 
+/** One package type the edition offers, with the attributes a package of it may carry. */
+export type PackageType = z.infer<typeof packageTypesSchema>['rows'][number];
+
+/** One declared attribute that does not fit its package type: required but absent, or not allowed or not valid. */
+export interface PackageAttributeProblem {
+  readonly attributeCode: string;
+  readonly problem: 'missing' | 'invalid';
+}
+
 /** The host wires each port to the module that owns the data. Purchasing imports no peer module. */
 export interface PurchasingPorts {
   readonly lookupItems: Lookup<NamedRecord>;
@@ -37,6 +49,13 @@ export interface PurchasingPorts {
   readonly lookupLocations: Lookup<{ readonly id: string; readonly code: string }>;
   /** The company a branch belongs to, for number allocation. */
   readonly companyOfBranch: (auth: VerifiedAuthContext, branchId: string) => Promise<string>;
+  /** The package types of the edition, with their words, attribute units and decimals. */
+  readonly packageTypes: () => readonly PackageType[];
+  /** Every problem with the attributes declared on a package of a known type; empty when they fit. */
+  readonly checkPackageAttributes: (
+    typeKey: string,
+    attributes: readonly StockAttribute[],
+  ) => readonly PackageAttributeProblem[];
   readonly receiveStock: (call: CrossModuleCall<ReceiveCommand>) => Promise<ReceiveResult>;
   readonly createInspectionRequest: (
     call: CrossModuleCall<CreateInspectionRequestInput>,

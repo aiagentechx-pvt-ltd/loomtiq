@@ -16,6 +16,7 @@ import type { WriteCaller } from '@loomtiq/write';
 import type { NamedRecord, PurchasingCommandOptions } from '../../index';
 import type { PurchasingReadCaller } from '../../application/read-support';
 import { permissions } from '../../index';
+import { fakePackagePorts } from '../fake-package-ports';
 import { FakeInventory } from './fake-inventory';
 
 export const database = useTestDatabase();
@@ -97,6 +98,7 @@ export function optionsFor(
       lookupSuppliers: directory.lookup,
       lookupLocations: directory.lookup,
       companyOfBranch: () => Promise.resolve(at.company.id),
+      ...fakePackagePorts,
       ...inventory.ports(),
     },
     granted: new Set(granted),

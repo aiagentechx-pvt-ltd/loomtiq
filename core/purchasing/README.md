@@ -13,6 +13,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Goods receipt note (GRN):** the record of what was counted at the dock.
 - **Expected receipt lookup:** `readExpectedReceiptsByIds(tx, ids)` gives number, supplier id, status and branch id for the ids the caller's scope shows, in one query. An id that does not exist or is out of scope is absent. Gate uses it to check the receipts a guard names.
 - **Void (expected receipt):** takes a draft or submitted expected receipt out of use, with a reason that is kept in the audit row. It leaves the inbound board. It is refused while a goods receipt that is not discarded names it.
+- **Package type:** a kind of pack the edition offers (a roll, a carton), with its words and the attributes a package of it carries. `ports.packageTypes()` supplies them and `GET package-types` serves them. `declaredPackageRefusal(ports, { typeKey, attributes })` gives `package_type_unknown`, `package_attribute_missing` or `package_attribute_invalid` for a declared package, or nothing; the host wires `ports.checkPackageAttributes` to the same rules inventory uses, so they are not repeated here.
 - **Handling unit:** one physical pack that moves as a whole, such as a pallet, a box or a drum.
 - **Tolerance:** the percent a counted quantity may differ from the open quantity before approval is needed (`domain/receipt-tolerance.ts`).
 - **Accepted quantity:** the counted quantity less goods that are damaged, wrong, returned or claimed. It is what gets posted.
@@ -43,6 +44,7 @@ A purchase order is saved (draft, no number), then confirmed (number, version 2)
 | Route                                                                         | Key                                  |
 | ----------------------------------------------------------------------------- | ------------------------------------ |
 | `GET inbound-board`, `GET inbound-board/summary`, `GET expected-receipts/:id` | `purchasing.expected-receipt.view`   |
+| `GET package-types`                                                           | `purchasing.expected-receipt.view`   |
 | `GET purchase-orders/:id`                                                     | `purchasing.purchase-order.view`     |
 | `GET goods-receipts/:id`                                                      | `purchasing.goods-receipt.view`      |
 | `POST expected-receipts`                                                      | `purchasing.expected-receipt.save`   |

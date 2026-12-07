@@ -30,6 +30,7 @@ import { readInboundSummary } from '../application/read-board-summary';
 import { readExpectedReceipt } from '../application/read-expected-receipt';
 import { readGoodsReceipt } from '../application/read-goods-receipt';
 import { readGoodsReceiptPhoto } from '../application/read-goods-receipt-photo';
+import { readPackageTypes } from '../application/read-package-types';
 import { readPurchaseOrder } from '../application/read-purchase-order';
 import type { PurchasingReadCaller } from '../application/read-support';
 import {
@@ -67,6 +68,12 @@ export class PurchasingController {
   @RequirePermission(permissionKey(expectedReceiptView))
   async inboundSummary(@Req() request: PurchasingRequest) {
     return { ['data']: await readInboundSummary(reader(request, this.deps)) };
+  }
+
+  @Get('package-types')
+  @RequirePermission(permissionKey(expectedReceiptView))
+  packageTypes() {
+    return { ['data']: readPackageTypes(this.deps.ports) };
   }
 
   @Get('purchase-orders/:id')

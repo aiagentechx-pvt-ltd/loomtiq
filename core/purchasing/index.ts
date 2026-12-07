@@ -17,7 +17,13 @@ export { discardGoodsReceiptDraftCommand } from './application/goods-receipt-dis
 export { saveGoodsReceiptDraftCommand } from './application/goods-receipt-draft';
 export { recordUnloadingCommand } from './application/goods-receipt-unloading';
 export type { PurchasingCommandOptions } from './application/options';
-export type { CrossModuleCall, NamedRecord, PurchasingPorts } from './application/ports';
+export type {
+  CrossModuleCall,
+  NamedRecord,
+  PackageAttributeProblem,
+  PackageType,
+  PurchasingPorts,
+} from './application/ports';
 export {
   acceptedQuantity,
   checkTolerance,
