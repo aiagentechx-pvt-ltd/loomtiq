@@ -1,5 +1,5 @@
 import { inboundStages, type InboundStage } from '@loomtiq/contracts';
-import { PlainDateField, Select, type SelectOption } from '@loomtiq/ui/form';
+import { LookupSelect, PlainDateField, type SelectOption } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 
 export interface InboundFilterValues {
@@ -17,6 +17,14 @@ export const noInboundFilters: InboundFilterValues = {
   arrivalTo: '',
 };
 
+export function hasInboundFilter(values: InboundFilterValues): boolean {
+  return Object.values(values).some((value) => value !== '');
+}
+
+function isInboundStage(value: string): value is InboundStage {
+  return inboundStages.some((stage) => stage === value);
+}
+
 export interface InboundFiltersProps {
   values: InboundFilterValues;
   suppliers: readonly SelectOption<string>[];
@@ -32,20 +40,26 @@ export function InboundFilters({ values, suppliers, onChange }: InboundFiltersPr
   ];
   return (
     <div className="lq-form-grid">
-      <Select
-        aria-label={t('purchasing.filter.supplier')}
+      <LookupSelect
+        labelKey="purchasing.filter.supplier"
+        name="supplierId"
+        filter
+        placeholder={allLabel}
         value={values.supplierId}
         options={[{ value: '', label: allLabel }, ...suppliers]}
         onChange={(supplierId) => {
           onChange({ ...values, supplierId });
         }}
       />
-      <Select
-        aria-label={t('purchasing.filter.stage')}
+      <LookupSelect
+        labelKey="purchasing.filter.stage"
+        name="stage"
+        filter
+        placeholder={allLabel}
         value={values.stage}
         options={stageOptions}
-        onChange={(stage) => {
-          onChange({ ...values, stage });
+        onChange={(chosen) => {
+          onChange({ ...values, stage: isInboundStage(chosen) ? chosen : '' });
         }}
       />
       <PlainDateField

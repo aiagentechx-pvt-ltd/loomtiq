@@ -8,6 +8,7 @@ import {
   MemoryPurchasingReadApi,
   type PurchasingReadApi,
 } from '@loomtiq/purchasing/ui';
+import { StatusChip } from '@loomtiq/ui/form';
 import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
 
 const firstPageSize = 50;
@@ -120,7 +121,7 @@ describe('inbound board', () => {
     }
 
     expect(within(bodyRow).getByRole('button', { name: 'GRN-0042' })).toBeInTheDocument();
-    const vehicleCell = bodyRow.querySelectorAll('td')[5];
+    const vehicleCell = bodyRow.querySelectorAll('td')[7];
     expect(vehicleCell?.textContent).toBe('—');
   });
 
@@ -176,5 +177,110 @@ describe('inbound board', () => {
     await inboundTable();
     const results = await axe.run(container, { resultTypes: ['violations'] });
     expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+  });
+
+  it('PUR-T01c TC1 holds the table in a region named Inbound, with Load more in the same card', async () => {
+    renderBoard(new MemoryPurchasingReadApi());
+    const table = await inboundTable();
+
+    const region = screen.getByRole('region', { name: 'Inbound' });
+    expect(region).toContainElement(table);
+    const card = region.parentElement;
+    expect(card).toContainElement(screen.getByRole('button', { name: 'Load more' }));
+    expect(region).not.toContainElement(screen.getByRole('button', { name: 'Load more' }));
+  });
+
+  it.each(['Supplier', 'Stage'])(
+    'PUR-T01c TC3 labels the %s filter with visible text and finds it by that name',
+    async (name) => {
+      renderBoard(new MemoryPurchasingReadApi());
+      await inboundTable();
+
+      expect(screen.getByRole('combobox', { name })).toBeInTheDocument();
+      expect(screen.getByText(name, { selector: 'label' })).toBeVisible();
+    },
+  );
+
+  it('PUR-T01c TC4 says nothing is expected when there are no rows and no filter', async () => {
+    renderBoard(apiOf([]));
+
+    expect(await screen.findByText('Nothing is expected yet.')).toBeInTheDocument();
+    expect(screen.queryByText('No inbound documents match.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+  });
+
+  it('PUR-T01c TC4 says nothing matches when a filter finds none, and Clear filters restores the list', async () => {
+    const rows = await sampleRows();
+    const unconfirmed = rows.filter((row) => row.stage !== 'confirmed');
+    renderBoard(apiOf(unconfirmed));
+    await inboundTable();
+
+    await choose('Stage', 'Confirmed');
+    expect(await screen.findByText('No inbound documents match.')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing is expected yet.')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+    const table = await inboundTable();
+    expect(bodyRows(table)).toHaveLength(unconfirmed.length);
+  });
+
+  it('PUR-T01c TC5 draws Expected as neutral and Unloading as info', async () => {
+    const rows = await sampleRows();
+    const expected = rows.find((row) => row.stage === 'expected');
+    const unloading = rows.find((row) => row.stage === 'unloading');
+    if (!expected || !unloading) {
+      throw new Error('The sample has no expected or unloading row.');
+    }
+    renderBoard(apiOf([expected, unloading]));
+    const table = await inboundTable();
+    const expectedChip = within(table).getByText('Expected');
+    const unloadingChip = within(table).getByText('Unloading');
+
+    const reference = render(
+      <UiKitProvider timeZone="UTC">
+        <StatusChip tone="neutral" dot>
+          Expected
+        </StatusChip>
+        <StatusChip tone="info" dot>
+          Unloading
+        </StatusChip>
+      </UiKitProvider>,
+    );
+    expect(expectedChip.outerHTML).toBe(
+      within(reference.container).getByText('Expected').outerHTML,
+    );
+    expect(unloadingChip.outerHTML).toBe(
+      within(reference.container).getByText('Unloading').outerHTML,
+    );
+  });
+
+  it('PUR-T01c TC6 orders the columns as the design allows and still opens a row from its number', async () => {
+    const rows = await sampleRows();
+    const [first] = rows;
+    if (!first) {
+      throw new Error('The sample has no rows.');
+    }
+    const { onOpenRow } = renderBoard(new MemoryPurchasingReadApi());
+    const table = await inboundTable();
+
+    const headers = within(table)
+      .getAllByRole('columnheader')
+      .map((header) => header.textContent);
+    expect(headers).toEqual([
+      'Expected receipt',
+      'Supplier',
+      'Supplier document',
+      'Declared units',
+      'Expected arrival',
+      'Stage',
+      'Goods receipt',
+      'Vehicle',
+      'Lines',
+    ]);
+    fireEvent.click(
+      within(table).getByRole('button', { name: first.expectedReceiptNumber ?? 'unreachable' }),
+    );
+    expect(onOpenRow).toHaveBeenCalledTimes(1);
   });
 });

@@ -20,18 +20,18 @@ export function InboundTable({ rows, onOpenRow }: InboundTableProps) {
       <thead>
         <tr>
           <th scope="col">{t('purchasing.column.expectedReceipt')}</th>
-          <th scope="col">{t('purchasing.column.goodsReceipt')}</th>
           <th scope="col">{t('purchasing.column.supplier')}</th>
-          <th scope="col">{t('purchasing.column.expectedArrival')}</th>
           <th scope="col">{t('purchasing.column.supplierDocument')}</th>
+          <th scope="col" className="lq-qty">
+            {t('purchasing.column.declaredUnits')}
+          </th>
+          <th scope="col">{t('purchasing.column.expectedArrival')}</th>
+          <th scope="col">{t('purchasing.column.stage')}</th>
+          <th scope="col">{t('purchasing.column.goodsReceipt')}</th>
           <th scope="col">{t('purchasing.column.vehicle')}</th>
           <th scope="col" className="lq-qty">
             {t('purchasing.column.lines')}
           </th>
-          <th scope="col" className="lq-qty">
-            {t('purchasing.column.declaredUnits')}
-          </th>
-          <th scope="col">{t('purchasing.column.stage')}</th>
         </tr>
       </thead>
       <tbody>
@@ -50,22 +50,22 @@ export function InboundTable({ rows, onOpenRow }: InboundTableProps) {
                   t('purchasing.row.unnumbered')}
               </button>
             </td>
-            <td>{textOrDash(row.goodsReceiptNumber)}</td>
             <td>
               {row.supplier.code} {row.supplier.name}
             </td>
+            <td>{textOrDash(row.supplierDocumentRef)}</td>
+            <td className="lq-qty">{row.declaredUnitCount}</td>
             <td>
               {row.expectedArrivalDate === null
                 ? textOrDash(null)
                 : formatPlainDate(row.expectedArrivalDate)}
             </td>
-            <td>{textOrDash(row.supplierDocumentRef)}</td>
-            <td>{textOrDash(row.vehicleRef)}</td>
-            <td className="lq-qty">{row.lineCount}</td>
-            <td className="lq-qty">{row.declaredUnitCount}</td>
             <td>
               <StageChip stage={row.stage} />
             </td>
+            <td>{textOrDash(row.goodsReceiptNumber)}</td>
+            <td>{textOrDash(row.vehicleRef)}</td>
+            <td className="lq-qty">{row.lineCount}</td>
           </tr>
         ))}
       </tbody>
