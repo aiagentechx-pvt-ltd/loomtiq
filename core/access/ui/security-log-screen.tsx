@@ -119,6 +119,7 @@ export function SecurityLogScreen({ api, grants }: SecurityLogScreenProps) {
   // Stable per branch zone, so the grid's columns are not rebuilt on every render.
   const formatDateTime = useCallback(
     (input: string) => clockRef.current.formatDateTime(input),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuilt only when the branch zone changes; the clock is read through its ref
     [timeZone],
   );
   const [draft, setDraft] = useState<Filters>(() => defaultFilters(timeZone));

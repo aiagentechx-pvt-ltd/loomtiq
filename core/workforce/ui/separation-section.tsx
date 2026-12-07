@@ -89,6 +89,7 @@ export function SeparationSection({
     setReference('');
     setErrors({});
     setFormError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only for another record or a new version, not for each new object of the same one
   }, [employee.id, separation?.id, separation?.version]);
 
   async function run(call: () => EmployeeWriteResult | Promise<EmployeeWriteResult>) {

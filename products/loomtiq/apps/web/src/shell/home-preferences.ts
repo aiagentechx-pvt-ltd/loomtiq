@@ -104,6 +104,7 @@ export function usePreference<K extends keyof UserPreferences>(
       );
       return result;
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- key is derived from userKey, which is listed
     [queryClient, userKey, name],
   );
 
