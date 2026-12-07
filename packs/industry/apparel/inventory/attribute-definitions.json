@@ -1,0 +1,11 @@
+{
+  "attributes": [
+    { "code": "shade", "messageKey": "pack.apparel.attribute.shade", "appliesTo": ["lot"], "valueType": "text", "sources": ["supplier", "measured"], "requiredAtReceipt": false },
+    { "code": "width", "messageKey": "pack.apparel.attribute.width", "appliesTo": ["lot"], "valueType": "decimal", "unitCode": "CMT", "sources": ["supplier", "measured"], "requiredAtReceipt": false },
+    { "code": "weight_per_area", "messageKey": "pack.apparel.attribute.weight_per_area", "appliesTo": ["lot"], "valueType": "decimal", "unitCode": "GM", "sources": ["supplier", "measured"], "requiredAtReceipt": false },
+    { "code": "shrinkage_percent", "messageKey": "pack.apparel.attribute.shrinkage_percent", "appliesTo": ["lot"], "valueType": "decimal", "unitCode": "P1", "sources": ["supplier", "measured"], "requiredAtReceipt": false },
+    { "code": "actual_length", "messageKey": "pack.apparel.attribute.actual_length", "appliesTo": ["handling_unit"], "valueType": "decimal", "unitCode": "MTR", "sources": ["supplier", "measured"], "requiredAtReceipt": false },
+    { "code": "actual_width", "messageKey": "pack.apparel.attribute.actual_width", "appliesTo": ["handling_unit"], "valueType": "decimal", "unitCode": "CMT", "sources": ["supplier", "measured"], "requiredAtReceipt": false },
+    { "code": "shade_band", "messageKey": "pack.apparel.attribute.shade_band", "appliesTo": ["handling_unit"], "valueType": "text", "sources": ["supplier", "measured"], "requiredAtReceipt": false }
+  ]
+}
