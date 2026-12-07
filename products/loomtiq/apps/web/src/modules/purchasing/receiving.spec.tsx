@@ -324,4 +324,18 @@ describe('receiving screen', () => {
       expect(result.violations).toEqual([]);
     },
   );
+
+  it('#89 TC4 shows the three steps and has no axe violations', async () => {
+    const api = new MemoryPurchasingApi({
+      currentUserId: receivingSamplePeople.counter.id,
+    });
+    const { container } = renderReceiving(api);
+    await waitReady();
+
+    expect(screen.getByText('Unload & scan')).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByText('Resolve discrepancies')).toBeVisible();
+    expect(screen.getByText('Confirm GRN')).toBeVisible();
+    const result = await axe.run(container, { resultTypes: ['violations'] });
+    expect(result.violations).toEqual([]);
+  });
 });

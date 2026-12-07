@@ -9,6 +9,7 @@ import {
   formatPlainDate,
   LoadingState,
   ReadOnlyField,
+  Steps,
   textOrDash,
 } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
@@ -17,9 +18,10 @@ import { PhotoPicker } from './photo-picker';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
 import { ReceivingActions } from './receiving-actions';
 import { ReceivingLine } from './receiving-line';
+import { receivingStepOrder, receivingStepStates } from './receiving-steps';
 import { useReceivingSession, type ReceivingSession } from './receiving-session';
 import { UnloadingTimerView } from './unloading-timer';
-import { useUnloadingTimer } from './use-unloading-timer';
+import { useUnloadingTimer, type UnloadingTimer } from './use-unloading-timer';
 
 export interface ReceivingScreenProps {
   api: PurchasingReceivingApi;
@@ -86,9 +88,7 @@ function ReceivingLines(props: {
               )
             }
             onChange={props.session.updateLine}
-            onAddDiscrepancy={() =>
-              props.session.setDiscrepancyLineId(line.purchaseOrderLineId)
-            }
+            onAddDiscrepancy={() => props.session.setDiscrepancyLineId(line.purchaseOrderLineId)}
           />
         ))}
       </div>
@@ -96,17 +96,32 @@ function ReceivingLines(props: {
   );
 }
 
-function ReceivingUnloading(props: { api: PurchasingReceivingApi; session: ReceivingSession }) {
-  const { session } = props;
-  const timer = useUnloadingTimer({
-    api: props.api,
-    goodsReceiptId: session.goodsReceiptId,
-    saveDraft: session.saveDraft,
-  });
+function ReceivingUnloading(props: { timer: UnloadingTimer; session: ReceivingSession }) {
+  const { session, timer } = props;
   return (
     <FormSection titleKey="purchasing.unloading.title">
       <UnloadingTimerView timer={timer} confirmed={session.confirmedNumber !== null} />
     </FormSection>
+  );
+}
+
+function ReceivingProgress(props: { session: ReceivingSession; timer: UnloadingTimer }) {
+  const t = useMessages();
+  const states = receivingStepStates({
+    confirmedNumber: props.session.confirmedNumber,
+    lines: props.session.lines,
+    unloadingState: props.timer.unloading.state,
+  });
+  return (
+    <nav aria-label={t('purchasing.receiving.step.label')}>
+      <Steps
+        steps={receivingStepOrder.map((key) => ({
+          key,
+          label: t(`purchasing.receiving.step.${key}`),
+          state: states[key],
+        }))}
+      />
+    </nav>
   );
 }
 
@@ -135,6 +150,31 @@ function ReceivingPhotos(props: { session: ReceivingSession }) {
   );
 }
 
+function ReceivingDiscrepancyDialog(props: {
+  api: PurchasingReceivingApi;
+  session: ReceivingSession;
+  reasonOptions: readonly { code: string; label: string }[];
+}) {
+  const { session } = props;
+  const discrepancyLine = session.lines.find(
+    (line) => line.purchaseOrderLineId === session.discrepancyLineId,
+  );
+  if (!discrepancyLine) return null;
+  return (
+    <DiscrepancyForm
+      open
+      unit={discrepancyLine.expectedQuantity.unit}
+      reasonOptions={props.reasonOptions}
+      uploadPhoto={(file) => props.api.uploadPhoto(file)}
+      photoLimit={session.discrepancyPhotoLimit}
+      onCancel={() => session.setDiscrepancyLineId(null)}
+      onAdd={(discrepancy: DiscrepancyDraft) => {
+        session.addDiscrepancy(discrepancyLine.purchaseOrderLineId, discrepancy);
+      }}
+    />
+  );
+}
+
 function ReceivingWorkspace(props: {
   api: PurchasingReceivingApi;
   session: ReceivingSession;
@@ -146,9 +186,11 @@ function ReceivingWorkspace(props: {
   const t = useMessages();
   const { session, expected } = props;
   const expectedNumber = expected.number ?? t('purchasing.row.unnumbered');
-  const discrepancyLine = session.lines.find(
-    (line) => line.purchaseOrderLineId === session.discrepancyLineId,
-  );
+  const timer = useUnloadingTimer({
+    api: props.api,
+    goodsReceiptId: session.goodsReceiptId,
+    saveDraft: session.saveDraft,
+  });
   return (
     <PageFrame
       crumbs={[...receivingCrumbs, { label: expectedNumber }]}
@@ -160,8 +202,9 @@ function ReceivingWorkspace(props: {
           {session.lines.some((line) => line.needsApproval) && !props.canApprove ? (
             <p>{t('purchasing.receiving.approvalHint')}</p>
           ) : null}
+          <ReceivingProgress session={session} timer={timer} />
           <ReceivingSummary expected={expected} />
-          <ReceivingUnloading api={props.api} session={session} />
+          <ReceivingUnloading timer={timer} session={session} />
           <ReceivingLines session={session} locations={props.locations} />
           <ReceivingPhotos session={session} />
         </div>
@@ -179,19 +222,11 @@ function ReceivingWorkspace(props: {
           onDiscard={() => void session.discardDraft()}
         />
       </div>
-      {discrepancyLine ? (
-        <DiscrepancyForm
-          open
-          unit={discrepancyLine.expectedQuantity.unit}
-          reasonOptions={props.reasonOptions}
-          uploadPhoto={(file) => props.api.uploadPhoto(file)}
-          photoLimit={session.discrepancyPhotoLimit}
-          onCancel={() => session.setDiscrepancyLineId(null)}
-          onAdd={(discrepancy: DiscrepancyDraft) => {
-            session.addDiscrepancy(discrepancyLine.purchaseOrderLineId, discrepancy);
-          }}
-        />
-      ) : null}
+      <ReceivingDiscrepancyDialog
+        api={props.api}
+        session={session}
+        reasonOptions={props.reasonOptions}
+      />
     </PageFrame>
   );
 }
