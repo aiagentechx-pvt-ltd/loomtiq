@@ -11,10 +11,11 @@ const headerRowCount = 1;
 function renderExplorer(
   api: InventoryReadApi,
   colorScheme: UiKitProviderProps['colorScheme'] = 'light',
+  initialStateKey?: string,
 ) {
   return render(
     <UiKitProvider timeZone="UTC" colorScheme={colorScheme}>
-      <StockExplorer api={api} />
+      <StockExplorer api={api} initialStateKey={initialStateKey} />
     </UiKitProvider>,
   );
 }
@@ -182,5 +183,22 @@ describe('stock explorer', () => {
 
     const results = await axe.run(container, { resultTypes: ['violations'] });
     expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+  });
+
+  it('INV-T42 TC1 opens with the State filter set and loads only that state', async () => {
+    renderExplorer(new MemoryInventoryReadApi(), 'light', 'quality_pending');
+
+    await waitFor(() => {
+      expect(bodyRows(screen.getByRole('table', { name: 'Stock' }))).toHaveLength(8);
+    });
+    expect(screen.getByTitle('Quality pending')).toBeInTheDocument();
+  });
+
+  it('INV-T42 TC2 ignores a state key that has no label and lists every state', async () => {
+    renderExplorer(new MemoryInventoryReadApi(), 'light', 'no_such_state');
+
+    const table = await stockTable();
+    expect(bodyRows(table)).toHaveLength(firstPageSize);
+    expect(screen.queryByTitle('Quality pending')).not.toBeInTheDocument();
   });
 });
