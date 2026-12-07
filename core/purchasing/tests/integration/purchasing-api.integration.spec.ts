@@ -5,7 +5,15 @@ import { PurchasingController } from '../../api/purchasing.controller';
 import type { PurchasingRequest } from '../../api/request';
 import { permissions } from '../../index';
 import { fakePackageTypes } from '../fake-package-ports';
-import { ALL_KEYS, createSeries, database, Directory, home, optionsFor } from './command-fixture';
+import {
+  ALL_KEYS,
+  createSeries,
+  database,
+  Directory,
+  home,
+  HOST_BUSINESS_DATE,
+  optionsFor,
+} from './command-fixture';
 import { FakeInventory } from './fake-inventory';
 import { draftBody, placeOrder, type Parties } from './receiving-fixture';
 
@@ -27,6 +35,7 @@ function controllerWith(inventory: FakeInventory): PurchasingController {
     resolver: database.resolver,
     ports: optionsFor(at, directory, { inventory }).ports,
     storage: new InMemoryObjectStorage(),
+    businessDateOf: () => Promise.resolve(HOST_BUSINESS_DATE),
   });
 }
 

@@ -84,6 +84,9 @@ export class Directory {
   };
 }
 
+/** The business date the fixture host gives every branch. */
+export const HOST_BUSINESS_DATE = '2026-12-02';
+
 export function optionsFor(
   at: Home,
   directory: Directory,
@@ -102,6 +105,7 @@ export function optionsFor(
       ...inventory.ports(),
     },
     granted: new Set(granted),
+    businessDateOf: () => Promise.resolve(HOST_BUSINESS_DATE),
   };
 }
 

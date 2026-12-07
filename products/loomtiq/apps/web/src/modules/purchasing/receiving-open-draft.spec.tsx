@@ -47,7 +47,6 @@ function newApi(sample = createPurchasingReceivingSample()) {
 async function saveOpenDraft(api: MemoryPurchasingApi): Promise<string> {
   const saved = await api.saveGoodsReceiptDraft({
     commandId: newCommandId(),
-    businessDate: '2026-12-01',
     supplierId: receivingSampleIds.supplier,
     expectedReceiptId: receivingSampleIds.expectedReceipt,
     deliveryNoteRef: 'DOC-0001',

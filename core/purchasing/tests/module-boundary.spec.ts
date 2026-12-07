@@ -11,4 +11,13 @@ describe('purchasing module boundary', () => {
     );
     expect(output.trim()).toBe('');
   });
+
+  it('#20 the receiving screen reads no business date from the browser clock', () => {
+    // The unloading timer and the memory sample read instants, which rule 4 allows.
+    const output = execSync(
+      `git grep -n -E "new Date[(]|Date[.]now[(]" -- core/purchasing/ui ':!core/purchasing/ui/use-unloading-timer.ts' ':!core/purchasing/ui/memory-purchasing-api.ts' ':!*.spec.ts' || true`,
+      { encoding: 'utf8' },
+    );
+    expect(output.trim()).toBe('');
+  });
 });

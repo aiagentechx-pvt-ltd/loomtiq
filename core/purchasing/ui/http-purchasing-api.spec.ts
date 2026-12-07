@@ -22,7 +22,6 @@ const goodsReceiptId = '0199b2a0-7c31-7abc-8def-000000000081';
 
 const saveCommand: SaveGoodsReceiptDraftInput = {
   commandId,
-  businessDate: '2026-12-01',
   supplierId: receivingSampleIds.supplier,
   expectedReceiptId: receivingSampleIds.expectedReceipt,
   deliveryNoteRef: null,
@@ -52,7 +51,6 @@ const confirmCommand: ConfirmGoodsReceiptInput = {
 
 const discardCommand: DiscardGoodsReceiptDraftInput = {
   commandId: '0199b2a0-7c31-7abc-8def-000000000083',
-  businessDate: '2026-12-01',
   goodsReceiptId,
   expectedVersion: 1,
   reason: 'Wrong delivery',

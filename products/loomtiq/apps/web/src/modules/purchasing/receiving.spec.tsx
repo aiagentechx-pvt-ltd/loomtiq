@@ -172,7 +172,6 @@ describe('receiving screen', () => {
     });
     const saved = await counterApi.saveGoodsReceiptDraft({
       commandId: '0199b2a0-7c31-7abc-8def-000000000070',
-      businessDate: '2026-12-01',
       supplierId: receivingSampleIds.supplier,
       expectedReceiptId: receivingSampleIds.expectedReceipt,
       deliveryNoteRef: null,
@@ -337,5 +336,30 @@ describe('receiving screen', () => {
     expect(screen.getByText('Confirm GRN')).toBeVisible();
     const result = await axe.run(container, { resultTypes: ['violations'] });
     expect(result.violations).toEqual([]);
+  });
+});
+
+describe('receiving screen business date', () => {
+  /** A day other than the branch's business date, as a device with a wrong clock would show. */
+  const browserClock = new Date('2026-12-20T09:00:00Z');
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('#20 TC5 sends no business date when the browser clock shows another day', async () => {
+    const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
+    const save = vi.spyOn(api, 'saveGoodsReceiptDraft');
+    renderReceiving(api);
+    await waitReady();
+
+    vi.useFakeTimers({ toFake: ['Date'], now: browserClock });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(/Confirmed as GRN-/);
+    });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0]?.[0]).not.toHaveProperty('businessDate');
   });
 });
