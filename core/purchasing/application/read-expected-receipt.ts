@@ -1,4 +1,5 @@
 import { expectedReceiptDetailSchema, type ExpectedReceiptDetail } from '@loomtiq/contracts';
+import { findOpenDraftId } from '../infra/goods-receipt-repository';
 import { findExpectedHeader, findLinesOfExpected, findOrderLineHeads } from '../infra/read-queries';
 import { notFound } from './errors';
 import { named, quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
@@ -33,7 +34,7 @@ export async function readExpectedReceipt(
       supplierDocumentRef: receipt.supplierDocumentRef,
       vehicleRef: receipt.vehicleRef,
       replaces: null,
-      openGoodsReceiptId: null,
+      openGoodsReceiptId: await findOpenDraftId(tx, id),
       lines: lines.map((line) => {
         const head = heads.find((entry) => entry.id === line.purchaseOrderLineId);
         if (!head) {

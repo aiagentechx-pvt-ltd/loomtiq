@@ -1,4 +1,4 @@
-import { and, eq, inArray, sum } from 'drizzle-orm';
+import { and, desc, eq, inArray, sum } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import {
@@ -188,6 +188,22 @@ export async function findGoodsReceipt(
 ): Promise<GoodsReceiptRecord | null> {
   const rows = await tx.select().from(goodsReceipt).where(eq(goodsReceipt.id, id)).limit(1);
   return rows[0] ?? null;
+}
+
+/** The draft goods receipt of an expected receipt; the newest when older data holds several. */
+export async function findOpenDraftId(
+  tx: AppDatabase,
+  expectedReceiptId: string,
+): Promise<string | null> {
+  const rows = await tx
+    .select({ id: goodsReceipt.id })
+    .from(goodsReceipt)
+    .where(
+      and(eq(goodsReceipt.expectedReceiptId, expectedReceiptId), eq(goodsReceipt.status, 'draft')),
+    )
+    .orderBy(desc(goodsReceipt.createdAt), desc(goodsReceipt.id))
+    .limit(1);
+  return rows[0]?.id ?? null;
 }
 
 export function findGoodsReceiptLines(
