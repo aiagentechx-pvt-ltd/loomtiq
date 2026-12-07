@@ -28,6 +28,7 @@
             "platform-write",
             "platform-files",
             "platform-numbering",
+            "platform-periods",
             "core-contracts"
           ],
           "target": "build"
