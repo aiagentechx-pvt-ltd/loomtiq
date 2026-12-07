@@ -487,9 +487,35 @@ describe('purchasing reads', () => {
       supplierDocumentRef: null,
       vehicleRef: null,
       replaces: null,
+      openGoodsReceiptId: null,
       lines: [],
     });
     expect(result.success).toBe(true);
+  });
+
+  it('#207 TC1 accepts a uuid or null for the open goods receipt and refuses a missing field', () => {
+    const detail = {
+      id,
+      number: null,
+      version: 1,
+      status: 'draft',
+      submittedBy: 'buyer',
+      supplier: namedRef,
+      expectedArrivalDate: '2026-12-10',
+      supplierDocumentRef: null,
+      vehicleRef: null,
+      replaces: null,
+      lines: [],
+    };
+    expect(expectedReceiptDetailSchema.safeParse({ ...detail, openGoodsReceiptId: otherId }).success).toBe(true);
+    expect(expectedReceiptDetailSchema.safeParse({ ...detail, openGoodsReceiptId: null }).success).toBe(true);
+    expect(expectedReceiptDetailSchema.safeParse(detail).success).toBe(false);
+  });
+
+  it('#207 TC2 names the draft already open error with its message', () => {
+    expect(contractsIndex.purchasingCommandErrors.draftAlreadyOpen.message).toBe(
+      'This delivery is already being received. Reload to continue it.',
+    );
   });
 });
 

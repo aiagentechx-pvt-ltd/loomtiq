@@ -33,6 +33,7 @@ export async function readExpectedReceipt(
       supplierDocumentRef: receipt.supplierDocumentRef,
       vehicleRef: receipt.vehicleRef,
       replaces: null,
+      openGoodsReceiptId: null,
       lines: lines.map((line) => {
         const head = heads.find((entry) => entry.id === line.purchaseOrderLineId);
         if (!head) {

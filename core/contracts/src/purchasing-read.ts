@@ -373,6 +373,8 @@ export const expectedReceiptDetailSchema = z.object({
   supplierDocumentRef: z.string().nullable(),
   vehicleRef: z.string().nullable(),
   replaces: id.nullable(),
+  /** The goods receipt draft open for this expected receipt; null when none. A confirmed or discarded goods receipt never shows here. */
+  openGoodsReceiptId: id.nullable(),
   lines: z.array(expectedReceiptLineSchema),
 });
 
