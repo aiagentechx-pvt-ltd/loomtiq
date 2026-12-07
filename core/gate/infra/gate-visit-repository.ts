@@ -1,7 +1,7 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
-import { stampInsert, type WriteStamp } from '@loomtiq/write';
+import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import { gateVisit, gateVisitExpectedReceipt } from './schema';
 
 export interface NewGateVisit {
@@ -75,4 +75,92 @@ export function findVisitLinks(
       and(eq(sibling.tenantId, gateVisit.tenantId), eq(sibling.gateVisitId, gateVisit.id)),
     )
     .where(inArray(wanted.expectedReceiptId, [...expectedReceiptIds]));
+}
+
+/** A visit as the screen shows it, without its expected receipts. */
+export interface VisitRow {
+  id: string;
+  branchId: string;
+  vehicleRef: string;
+  driverName: string;
+  gateInAt: Date;
+  gateOutAt: Date | null;
+  recordedById: string;
+  recordedByName: string;
+}
+
+export interface ReceiptLinkRow {
+  gateVisitId: string;
+  expectedReceiptId: string;
+}
+
+const visitColumns = {
+  id: gateVisit.id,
+  branchId: gateVisit.branchId,
+  vehicleRef: gateVisit.vehicleRef,
+  driverName: gateVisit.driverName,
+  gateInAt: gateVisit.gateInAt,
+  gateOutAt: gateVisit.gateOutAt,
+  recordedById: gateVisit.recordedById,
+  recordedByName: gateVisit.recordedByName,
+};
+
+/** The visits that have not left, newest gate-in first; the id breaks a tie (UUIDv7 grows with time). */
+export function findOnSiteVisits(tx: AppDatabase): Promise<VisitRow[]> {
+  return tx
+    .select(visitColumns)
+    .from(gateVisit)
+    .where(isNull(gateVisit.gateOutAt))
+    .orderBy(desc(gateVisit.gateInAt), desc(gateVisit.id));
+}
+
+export async function findVisitById(tx: AppDatabase, id: string): Promise<VisitRow | undefined> {
+  const [row] = await tx.select(visitColumns).from(gateVisit).where(eq(gateVisit.id, id));
+  return row;
+}
+
+/** The expected receipts of these visits, in the order they were linked. One query. */
+export function findReceiptLinks(
+  tx: AppDatabase,
+  gateVisitIds: readonly string[],
+): Promise<ReceiptLinkRow[]> {
+  return tx
+    .select({
+      gateVisitId: gateVisitExpectedReceipt.gateVisitId,
+      expectedReceiptId: gateVisitExpectedReceipt.expectedReceiptId,
+    })
+    .from(gateVisitExpectedReceipt)
+    .where(inArray(gateVisitExpectedReceipt.gateVisitId, [...gateVisitIds]))
+    .orderBy(gateVisitExpectedReceipt.id);
+}
+
+/**
+ * Sets the gate-out of a visit of this branch that is still on site, and frees its expected
+ * receipts for a new visit. The state is the guard: returns the gate-in, or undefined when no
+ * such visit is on site.
+ */
+export async function recordVisitGateOut(
+  tx: AppDatabase,
+  target: { gateVisitId: string; branchId: string; stamp: WriteStamp },
+): Promise<{ gateInAt: Date } | undefined> {
+  const stamp = stampUpdate(target.stamp);
+  const [left] = await tx
+    .update(gateVisit)
+    .set({ ...stamp, gateOutAt: target.stamp.at, version: sql`${gateVisit.version} + 1` })
+    .where(
+      and(
+        eq(gateVisit.id, target.gateVisitId),
+        eq(gateVisit.branchId, target.branchId),
+        isNull(gateVisit.gateOutAt),
+      ),
+    )
+    .returning({ gateInAt: gateVisit.gateInAt });
+  if (!left) {
+    return undefined;
+  }
+  await tx
+    .update(gateVisitExpectedReceipt)
+    .set({ ...stamp, onSite: false, version: sql`${gateVisitExpectedReceipt.version} + 1` })
+    .where(eq(gateVisitExpectedReceipt.gateVisitId, target.gateVisitId));
+  return left;
 }

@@ -12,7 +12,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Gate visit    | One vehicle's stay at the gate, from gate-in to gate-out.                                                                                                                                                                                                                     |
 | Gate-in       | The moment the gate records a vehicle arriving. Needs `gate.visit.save`. The server stamps the instant.                                                                                                                                                                       |
-| Gate-out      | The moment the gate records the vehicle leaving. Needs `gate.visit.edit`. Out of this task.                                                                                                                                                                                   |
+| Gate-out      | The moment the gate records the vehicle leaving. Needs `gate.visit.edit`. The server stamps the instant, and the visit's expected receipts can be named by a new visit. Allowed whatever the unloading state.                                                                 |
 | On site       | A gate visit that has a gate-in and no gate-out yet. An expected receipt may sit on only one on-site visit.                                                                                                                                                                   |
 | Gate arrivals | `findGateArrivals(tx, expectedReceiptIds)` gives the newest visit for each expected receipt id the caller's scope can see: visit id, gate-in, gate-out and every expected receipt of that visit. An id with no visit is absent. One query. The host hands this to purchasing. |
 
@@ -22,20 +22,30 @@ Permission keys: `gate.visit.view`, `gate.visit.save`, `gate.visit.edit`.
 
 `recordGateInCommand({ branchId, ports })` is a command factory: the host builds it per request with the principal's active branch. It checks each expected receipt through `GatePorts.lookupExpectedReceipts` (exists, submitted, caller's branch), inserts the visit and links, and maps a unique violation on the on-site index to `expected_receipt_on_site`. Gate imports no peer module; the host wires the ports.
 
+`recordGateOutCommand({ branchId })` sets `gate_out_at` and frees the visit's expected receipts. The state is the guard: an update that only matches a visit of this branch with no gate-out, so a second or racing gate-out is refused with `gate_visit_already_out`, and an unknown id or another branch's visit with `gate_visit_not_found`.
+
+The reads (`readOnSiteVisits`, `readGateVisit`) run in the caller's scope. Expected receipt numbers come from `GatePorts.lookupExpectedReceipts`, one call for the whole list.
+
 ## Routes
 
-| Route                  | Key               |
-| ---------------------- | ----------------- |
-| `POST /v1/gate/visits` | `gate.visit.save` |
+| Route                               | Key               |
+| ----------------------------------- | ----------------- |
+| `POST /v1/gate/visits`              | `gate.visit.save` |
+| `POST /v1/gate/visits/:id/gate-out` | `gate.visit.edit` |
+| `GET /v1/gate/visits/on-site`       | `gate.visit.view` |
+| `GET /v1/gate/visits/:id`           | `gate.visit.view` |
 
-The route refuses with AUTH-006 when no branch is active.
+Both commands refuse with AUTH-006 when no branch is active. The reads need none.
 
 ## Troubleshooting
 
-| Symptom                                               | Likely cause                                                                  |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Gate-in refused with `expected_receipt_not_found`     | The id is unknown, out of the caller's scope, or belongs to another branch    |
-| Gate-in refused with `expected_receipt_not_submitted` | The expected receipt is still a draft or already voided                       |
-| Gate-in refused with `expected_receipt_on_site`       | That expected receipt is already on a visit that has not left                 |
-| Gate-in refused with AUTH-006                         | The caller has no active branch                                               |
-| Arrivals miss a receipt that was at the gate          | The caller cannot see that branch, or the receipt was never linked to a visit |
+| Symptom                                               | Likely cause                                                                    |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Gate-in refused with `expected_receipt_not_found`     | The id is unknown, out of the caller's scope, or belongs to another branch      |
+| Gate-in refused with `expected_receipt_not_submitted` | The expected receipt is still a draft or already voided                         |
+| Gate-in refused with `expected_receipt_on_site`       | That expected receipt is already on a visit that has not left                   |
+| Gate-in or gate-out refused with AUTH-006             | The caller has no active branch                                                 |
+| Gate-out refused with `gate_visit_already_out`        | The vehicle already has a gate-out; a retry with a new command id lands here    |
+| Gate-out refused with `gate_visit_not_found`          | The id is unknown, out of the caller's scope, or the visit is in another branch |
+| A visit is missing from the on-site list              | It has a gate-out, or the caller cannot see its branch                          |
+| Arrivals miss a receipt that was at the gate          | The caller cannot see that branch, or the receipt was never linked to a visit   |

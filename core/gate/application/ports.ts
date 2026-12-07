@@ -3,6 +3,8 @@ import type { AppDatabase } from '@loomtiq/db';
 /** What the owner of expected receipts tells gate about one id. */
 export interface ExpectedReceiptRecord {
   readonly id: string;
+  /** Null until the expected receipt is submitted. */
+  readonly number: string | null;
   readonly status: string;
   readonly branchId: string;
 }

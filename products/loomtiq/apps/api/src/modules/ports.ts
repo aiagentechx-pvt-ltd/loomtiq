@@ -150,7 +150,10 @@ function gatePorts(): GatePorts {
     lookupExpectedReceipts: async (tx, ids) => {
       const rows = await readExpectedReceiptsByIds(tx, ids);
       return new Map(
-        rows.map((row) => [row.id, { id: row.id, status: row.status, branchId: row.branchId }]),
+        rows.map((row) => [
+          row.id,
+          { id: row.id, number: row.number, status: row.status, branchId: row.branchId },
+        ]),
       );
     },
   };
