@@ -1,5 +1,10 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { inventoryReadLimits, type StockLine, type StockQuery } from '@loomtiq/contracts';
+import {
+  inventoryReadLimits,
+  type StockLine,
+  type StockQuery,
+  type StockStateLabel,
+} from '@loomtiq/contracts';
 import {
   EmptyState,
   EntityDrawer,
@@ -26,6 +31,8 @@ import { useKnownLocations } from './use-known-locations';
 
 export interface StockExplorerProps {
   api: InventoryReadApi;
+  /** Seeds the State filter once. A key with no state label is ignored. */
+  initialStateKey?: string;
 }
 
 function stockQuery(filters: StockFilterValues, pageToken: string | undefined): StockQuery {
@@ -117,31 +124,40 @@ function StockLineDrawer({ api, stockKeyId, labels, onClose }: StockLineDrawerPr
   );
 }
 
-/** Find stock lines, open one for its detail and ledger. Reads only. */
-export function StockExplorer({ api }: StockExplorerProps) {
+interface StockExplorerBodyProps {
+  api: InventoryReadApi;
+  states: readonly StockStateLabel[];
+  initialStateKey: string | undefined;
+}
+
+function seedFilters(
+  states: readonly StockStateLabel[],
+  initialStateKey: string | undefined,
+): StockFilterValues {
+  const isKnownState = states.some((label) => label.key === initialStateKey);
+  return isKnownState && initialStateKey !== undefined
+    ? { ...noStockFilters, stateKey: initialStateKey }
+    : noStockFilters;
+}
+
+function StockExplorerBody({ api, states, initialStateKey }: StockExplorerBodyProps) {
   const t = useMessages();
-  const [filters, setFilters] = useState<StockFilterValues>(noStockFilters);
+  const [filters, setFilters] = useState<StockFilterValues>(() =>
+    seedFilters(states, initialStateKey),
+  );
   const [openStockKeyId, setOpenStockKeyId] = useState<string | null>(null);
 
-  const loadStateLabels = useCallback(() => api.stockStateLabels(), [api]);
-  const stateLabels = useLoaded(loadStateLabels);
   const fetchPage = useCallback(
     (pageToken: string | undefined) => api.stock(stockQuery(filters, pageToken)),
     [api, filters],
   );
   const { state, loadMore, retry } = usePagedLoad(fetchPage);
   const locations = useKnownLocations(state);
-  const states = stateLabels.kind === 'ready' ? stateLabels.value.states : [];
   const labels: StateLabels = useMemo(
     () => new Map(states.map((label) => [label.key, label])),
     [states],
   );
 
-  if (stateLabels.kind === 'failed') {
-    return <ErrorState titleKey="inventory.error.load" />;
-  }
-  const results: PagedState<StockLine> =
-    stateLabels.kind === 'loading' ? { kind: 'loading' } : state;
   return (
     <>
       <PlanTableCard
@@ -154,10 +170,10 @@ export function StockExplorer({ api }: StockExplorerProps) {
             onChange={setFilters}
           />
         }
-        footer={stockFooter(results, loadMore)}
+        footer={stockFooter(state, loadMore)}
       >
         <StockResults
-          state={results}
+          state={state}
           labels={labels}
           isFiltered={hasStockFilter(filters)}
           onOpen={setOpenStockKeyId}
@@ -176,5 +192,25 @@ export function StockExplorer({ api }: StockExplorerProps) {
         }}
       />
     </>
+  );
+}
+
+/** Find stock lines, open one for its detail and ledger. Reads only. */
+export function StockExplorer({ api, initialStateKey }: StockExplorerProps) {
+  const loadStateLabels = useCallback(() => api.stockStateLabels(), [api]);
+  const stateLabels = useLoaded(loadStateLabels);
+
+  if (stateLabels.kind === 'failed') {
+    return <ErrorState titleKey="inventory.error.load" />;
+  }
+  if (stateLabels.kind === 'loading') {
+    return <LoadingState />;
+  }
+  return (
+    <StockExplorerBody
+      api={api}
+      states={stateLabels.value.states}
+      initialStateKey={initialStateKey}
+    />
   );
 }
