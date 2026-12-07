@@ -1,0 +1,12 @@
+{
+  "types": [
+    { "key": "roll", "messageKey": "pack.apparel.handlingUnitType.roll", "maxContentKeys": 1, "mayContain": [], "requiredAttributes": ["actual_length"] },
+    { "key": "cone", "messageKey": "pack.apparel.handlingUnitType.cone", "maxContentKeys": 1, "mayContain": [], "requiredAttributes": [] },
+    { "key": "bale", "messageKey": "pack.apparel.handlingUnitType.bale", "maxContentKeys": 1, "mayContain": [], "requiredAttributes": [] },
+    { "key": "bundle", "messageKey": "pack.apparel.handlingUnitType.bundle", "maxContentKeys": 20, "mayContain": [], "requiredAttributes": [] },
+    { "key": "carton", "messageKey": "pack.apparel.handlingUnitType.carton", "maxContentKeys": 50, "mayContain": ["cone"], "requiredAttributes": [] },
+    { "key": "bag", "messageKey": "pack.apparel.handlingUnitType.bag", "maxContentKeys": 1, "mayContain": [], "requiredAttributes": [] },
+    { "key": "drum", "messageKey": "pack.apparel.handlingUnitType.drum", "maxContentKeys": 1, "mayContain": [], "requiredAttributes": [] },
+    { "key": "pallet", "messageKey": "pack.apparel.handlingUnitType.pallet", "maxContentKeys": 0, "mayContain": ["roll", "cone", "bale", "bundle", "carton", "bag", "drum"], "requiredAttributes": [] }
+  ]
+}

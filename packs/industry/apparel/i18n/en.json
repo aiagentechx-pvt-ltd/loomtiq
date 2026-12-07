@@ -4,5 +4,20 @@
   "pack.apparel.stockState.qc_hold": "QC hold",
   "pack.apparel.stockState.rejected": "Rejected",
   "pack.apparel.stockState.quarantine": "Quarantine",
-  "pack.apparel.stockState.available": "Available"
+  "pack.apparel.stockState.available": "Available",
+  "pack.apparel.attribute.shade": "Shade",
+  "pack.apparel.attribute.width": "Width",
+  "pack.apparel.attribute.weight_per_area": "Weight per area",
+  "pack.apparel.attribute.shrinkage_percent": "Shrinkage",
+  "pack.apparel.attribute.actual_length": "Actual length",
+  "pack.apparel.attribute.actual_width": "Actual width",
+  "pack.apparel.attribute.shade_band": "Shade band",
+  "pack.apparel.handlingUnitType.roll": "Roll",
+  "pack.apparel.handlingUnitType.cone": "Cone",
+  "pack.apparel.handlingUnitType.bale": "Bale",
+  "pack.apparel.handlingUnitType.bundle": "Bundle",
+  "pack.apparel.handlingUnitType.carton": "Carton",
+  "pack.apparel.handlingUnitType.bag": "Bag",
+  "pack.apparel.handlingUnitType.drum": "Drum",
+  "pack.apparel.handlingUnitType.pallet": "Pallet"
 }
