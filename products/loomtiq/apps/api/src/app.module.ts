@@ -24,6 +24,7 @@ import {
   type UserDeactivatedHook,
 } from '@loomtiq/access';
 import { financeCoreWhereUsedProviders, FinanceCoreModule } from '@loomtiq/finance-core';
+import { GateModule } from '@loomtiq/gate';
 import { InventoryModule } from '@loomtiq/inventory';
 import { WorkforceModule } from '@loomtiq/workforce';
 import { MasterDataModule } from '@loomtiq/master-data';
@@ -258,6 +259,7 @@ export class AppModule {
           pool: ops.pool,
           db: ops.db,
         }),
+        GateModule,
       ],
       controllers: [HealthController],
       providers: [
