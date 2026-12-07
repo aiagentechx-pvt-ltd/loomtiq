@@ -31,7 +31,7 @@ function portsKnowing(...records: ExpectedReceiptRecord[]): GatePorts {
   };
 }
 
-const submitted = { id: receiptId, status: 'submitted', branchId };
+const submitted = { id: receiptId, number: 'ER-1', status: 'submitted', branchId };
 
 function sessionOf(input: unknown): CommandSession<ReturnType<typeof recordGateInSchema.parse>> {
   return {

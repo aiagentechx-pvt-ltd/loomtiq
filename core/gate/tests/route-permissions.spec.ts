@@ -9,11 +9,13 @@ function requiredKey(method: string): unknown {
 }
 
 describe('gate routes check their own action', () => {
-  it.each([['recordGateIn', 'gate.visit.save']])(
-    '#116 TC7 %s requires %s, a registered key',
-    (method, key) => {
-      expect(requiredKey(method)).toBe(key);
-      expect(permissions.map(permissionKey)).toContain(key);
-    },
-  );
+  it.each([
+    ['recordGateIn', 'gate.visit.save'],
+    ['recordGateOut', 'gate.visit.edit'],
+    ['onSite', 'gate.visit.view'],
+    ['visit', 'gate.visit.view'],
+  ])('#117 TC9 %s requires %s, a registered key', (method, key) => {
+    expect(requiredKey(method)).toBe(key);
+    expect(permissions.map(permissionKey)).toContain(key);
+  });
 });

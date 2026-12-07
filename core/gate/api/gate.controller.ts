@@ -1,11 +1,34 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Post, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Param,
+  Post,
+  Req,
+} from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
-import { executeCommand, type WriteCaller } from '@loomtiq/write';
+import {
+  executeCommand,
+  WriteError,
+  WriteErrorCode,
+  writeErrorMessage,
+  type CommandDefinition,
+  type WriteCaller,
+} from '@loomtiq/write';
 import { recordGateInCommand } from '../application/gate-in';
+import { recordGateOutCommand } from '../application/gate-out';
+import {
+  readGateVisit,
+  readOnSiteVisits,
+  type GateReadCaller,
+} from '../application/read-gate-visit';
 import { moduleName, postgresSchema } from '../domain/name';
-import { gateVisitSave } from '../domain/permissions';
+import { gateVisitEdit, gateVisitSave, gateVisitView } from '../domain/permissions';
 import type { GateDeps } from './deps';
-import { activeBranch, signedIn, type GateRequest } from './request';
+import { activeBranch, signedIn, type GateRequest, type SignedIn } from './request';
 import { GATE_DEPS } from './tokens';
 
 /** Gate routes. Each holds a `gate.visit.<action>` key; a command runs at the active branch. */
@@ -22,9 +45,56 @@ export class GateController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(gateVisitSave))
   async recordGateIn(@Req() request: GateRequest, @Body() body: unknown) {
+    return this.runCommand(
+      request,
+      (branchId) => recordGateInCommand({ branchId, ports: this.deps.ports }),
+      body,
+    );
+  }
+
+  @Post('visits/:id/gate-out')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(gateVisitEdit))
+  async recordGateOut(@Req() request: GateRequest, @Param('id') id: string, @Body() body: unknown) {
+    assertSameVisit(id, body);
+    return this.runCommand(request, (branchId) => recordGateOutCommand({ branchId }), body);
+  }
+
+  /** Static segment before `:id`, so `on-site` is never read as a visit id. */
+  @Get('visits/on-site')
+  @RequirePermission(permissionKey(gateVisitView))
+  async onSite(@Req() request: GateRequest) {
+    return { ['data']: await readOnSiteVisits(this.reader(request)) };
+  }
+
+  @Get('visits/:id')
+  @RequirePermission(permissionKey(gateVisitView))
+  async visit(@Req() request: GateRequest, @Param('id') id: string) {
+    return { ['data']: await readGateVisit(this.reader(request), id) };
+  }
+
+  private reader(request: GateRequest): GateReadCaller {
+    return {
+      db: this.deps.db,
+      auth: signedIn(request).auth,
+      resolver: this.deps.resolver,
+      ports: this.deps.ports,
+    };
+  }
+
+  /** Runs a command at the principal's active branch. */
+  private async runCommand<TInput, TResult>(
+    request: GateRequest,
+    command: (branchId: string) => CommandDefinition<TInput, TResult>,
+    body: unknown,
+  ) {
     const principal = signedIn(request);
     const branchId = activeBranch(principal);
-    const caller: WriteCaller = {
+    return executeCommand(await this.writeCaller(principal), command(branchId), body);
+  }
+
+  private async writeCaller(principal: SignedIn): Promise<WriteCaller> {
+    return {
       db: this.deps.db,
       catalogue: this.deps.catalogue,
       resolver: this.deps.resolver,
@@ -33,6 +103,21 @@ export class GateController {
       scope: await this.deps.resolver.resolve(principal.auth),
       actor: { type: 'user', id: principal.auth.userId, label: principal.loginId },
     };
-    return executeCommand(caller, recordGateInCommand({ branchId, ports: this.deps.ports }), body);
+  }
+}
+
+/** The id in the URL is the visit; a body that names another one is refused. */
+function assertSameVisit(urlId: string, body: unknown): void {
+  const bodyId =
+    typeof body === 'object' && body !== null ? Reflect.get(body, 'gateVisitId') : undefined;
+  if (bodyId !== urlId) {
+    throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
+      fields: [
+        {
+          field: 'gateVisitId',
+          message: 'The id in the address and in the body must be the same.',
+        },
+      ],
+    });
   }
 }

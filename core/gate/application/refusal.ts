@@ -6,16 +6,20 @@ import {
   type WriteFailureBody,
 } from '@loomtiq/write';
 
-type GateInRefusal =
+type GateRefusalCode =
   | typeof gateCommandErrors.expectedReceiptNotFound
   | typeof gateCommandErrors.expectedReceiptNotSubmitted
-  | typeof gateCommandErrors.expectedReceiptOnSite;
+  | typeof gateCommandErrors.expectedReceiptOnSite
+  | typeof gateCommandErrors.gateVisitNotFound
+  | typeof gateCommandErrors.gateVisitAlreadyOut;
 
 /** The status each refusal travels with. The body carries the gate code, not this one. */
-const STATUS_CODE: Record<GateInRefusal['code'], WriteErrorCode> = {
+const STATUS_CODE: Record<GateRefusalCode['code'], WriteErrorCode> = {
   expected_receipt_not_found: WriteErrorCode.notFound,
   expected_receipt_not_submitted: WriteErrorCode.invalid,
   expected_receipt_on_site: WriteErrorCode.inUse,
+  gate_visit_not_found: WriteErrorCode.notFound,
+  gate_visit_already_out: WriteErrorCode.conflict,
 };
 
 /**
@@ -24,7 +28,7 @@ const STATUS_CODE: Record<GateInRefusal['code'], WriteErrorCode> = {
  */
 export class GateRefusal extends WriteError {
   constructor(
-    private readonly refusal: GateInRefusal,
+    private readonly refusal: GateRefusalCode,
     field: string,
     value: string,
   ) {

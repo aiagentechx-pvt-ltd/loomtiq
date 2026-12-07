@@ -26,7 +26,7 @@ const SUBMITTED = 'submitted' satisfies (typeof expectedReceiptStatuses)[number]
 const EXPECTED_RECEIPT_FIELD = 'expectedReceiptIds';
 
 /** The command's branch is the principal's active branch; it must be one the principal may use. */
-function assertBranchInScope(scope: ResolvedScope, branchId: string): void {
+export function assertBranchInScope(scope: ResolvedScope, branchId: string): void {
   if (!scope.branchIds.includes(branchId)) {
     throw new AuthError(
       AuthErrorCode.missingPermission,

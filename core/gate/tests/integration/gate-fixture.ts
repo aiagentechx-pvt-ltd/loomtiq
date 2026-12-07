@@ -61,10 +61,12 @@ export async function callerWith(
 /** The expected receipts another module would own, each with a status and a branch. */
 export class ExpectedReceipts {
   private readonly records = new Map<string, ExpectedReceiptRecord>();
+  private count = 0;
 
   add(status: string, branchId: string = home().branch.id): string {
     const id = uuidv7();
-    this.records.set(id, { id, status, branchId });
+    this.count += 1;
+    this.records.set(id, { id, number: `ER-${this.count}`, status, branchId });
     return id;
   }
 
