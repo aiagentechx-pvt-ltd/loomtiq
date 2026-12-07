@@ -1829,6 +1829,7 @@ export const en = {
   'purchasing.column.stage': 'Stage',
   'purchasing.row.unnumbered': 'Not numbered yet',
   'purchasing.empty': 'No inbound documents match.',
+  'purchasing.empty.nothingYet': 'Nothing is expected yet.',
   'purchasing.error.load': 'Inbound documents could not be loaded.',
   'purchasing.receiving.heading': 'Goods receipt · {number}',
   'purchasing.receiving.summary': 'Receipt',

@@ -5,10 +5,17 @@ import {
   ErrorState,
   LoadingState,
   LoadMore,
+  PlanTableCard,
   usePagedLoad,
   type PagedState,
 } from '@loomtiq/ui/form';
-import { InboundFilters, noInboundFilters, type InboundFilterValues } from './inbound-filters';
+import { useMessages } from '@loomtiq/ui/shell';
+import {
+  hasInboundFilter,
+  InboundFilters,
+  noInboundFilters,
+  type InboundFilterValues,
+} from './inbound-filters';
 import { InboundTable } from './inbound-table';
 import type { PurchasingReadApi } from './purchasing-read-api';
 import { useKnownSuppliers } from './use-known-suppliers';
@@ -37,35 +44,44 @@ function boardQuery(
 
 interface InboundResultsProps {
   state: PagedState<InboundBoardRow>;
+  isFiltered: boolean;
   onOpenRow: (row: InboundBoardRow) => void;
-  onLoadMore: () => void;
+  onClearFilters: () => void;
   onRetry: () => void;
 }
 
-function InboundResults({ state, onOpenRow, onLoadMore, onRetry }: InboundResultsProps) {
+function InboundResults({
+  state,
+  isFiltered,
+  onOpenRow,
+  onClearFilters,
+  onRetry,
+}: InboundResultsProps) {
   if (state.kind === 'loading') {
     return <LoadingState />;
   }
   if (state.kind === 'failed') {
     return <ErrorState titleKey="purchasing.error.load" onRetry={onRetry} />;
   }
-  if (state.rows.length === 0) {
-    return <EmptyState kind="nothing-yet" titleKey="purchasing.empty" />;
-  }
-  return (
-    <>
-      <InboundTable rows={state.rows} onOpenRow={onOpenRow} />
-      <LoadMore
-        nextPageToken={state.nextPageToken}
-        isLoadingMore={state.isLoadingMore}
-        onLoadMore={onLoadMore}
+  if (state.rows.length === 0 && isFiltered) {
+    return (
+      <EmptyState
+        kind="no-match"
+        titleKey="purchasing.empty"
+        actionKey="list.clearFilters"
+        onAction={onClearFilters}
       />
-    </>
-  );
+    );
+  }
+  if (state.rows.length === 0) {
+    return <EmptyState kind="nothing-yet" titleKey="purchasing.empty.nothingYet" />;
+  }
+  return <InboundTable rows={state.rows} onOpenRow={onOpenRow} />;
 }
 
 /** Find what is coming in by supplier, stage or arrival date, and open it. Reads only. */
 export function InboundBoard({ api, onOpenRow }: InboundBoardProps) {
+  const t = useMessages();
   const [filters, setFilters] = useState<InboundFilterValues>(noInboundFilters);
   const fetchPage = useCallback(
     (pageToken: string | undefined) => api.inboundBoard(boardQuery(filters, pageToken)),
@@ -75,9 +91,28 @@ export function InboundBoard({ api, onOpenRow }: InboundBoardProps) {
   const suppliers = useKnownSuppliers(state);
 
   return (
-    <>
-      <InboundFilters values={filters} suppliers={suppliers} onChange={setFilters} />
-      <InboundResults state={state} onOpenRow={onOpenRow} onLoadMore={loadMore} onRetry={retry} />
-    </>
+    <PlanTableCard
+      label={t('purchasing.title')}
+      toolbar={<InboundFilters values={filters} suppliers={suppliers} onChange={setFilters} />}
+      footer={
+        state.kind === 'ready' && state.nextPageToken !== null ? (
+          <LoadMore
+            nextPageToken={state.nextPageToken}
+            isLoadingMore={state.isLoadingMore}
+            onLoadMore={loadMore}
+          />
+        ) : null
+      }
+    >
+      <InboundResults
+        state={state}
+        isFiltered={hasInboundFilter(filters)}
+        onOpenRow={onOpenRow}
+        onClearFilters={() => {
+          setFilters(noInboundFilters);
+        }}
+        onRetry={retry}
+      />
+    </PlanTableCard>
   );
 }

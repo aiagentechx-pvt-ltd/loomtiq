@@ -3,8 +3,8 @@ import { StatusChip, type ChipTone } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 
 const stageTones = {
-  expected: 'info',
-  unloading: 'primary',
+  expected: 'neutral',
+  unloading: 'info',
   in_review: 'warning',
   confirmed: 'success',
 } as const satisfies Record<InboundBoardRow['stage'], ChipTone>;
