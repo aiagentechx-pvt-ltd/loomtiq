@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RecordUnloadingInput, Unloading } from '@loomtiq/contracts';
-import { branchPlainDate, newCommandId } from '@loomtiq/ui/form';
-import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
+import { newCommandId } from '@loomtiq/ui/form';
+import { useMessages } from '@loomtiq/ui/shell';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
 
 type UnloadingAction = RecordUnloadingInput['action'];
@@ -65,7 +65,6 @@ export function useUnloadingTimer(args: {
   initialUnloading?: Unloading;
 }): UnloadingTimer {
   const t = useMessages();
-  const { timeZone } = useBranchClock();
   const [unloading, setUnloading] = useState(args.initialUnloading ?? notStarted);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,7 +77,6 @@ export function useUnloadingTimer(args: {
     intent.current = { key, commandId };
     const result = await args.api.recordUnloading({
       commandId,
-      businessDate: branchPlainDate(new Date(), timeZone),
       goodsReceiptId,
       action,
       reason,

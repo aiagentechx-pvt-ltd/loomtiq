@@ -52,7 +52,6 @@ async function record(
     recordUnloadingCommand(optionsFor(at, directory)),
     {
       commandId: extras.commandId ?? uuidv7(),
-      businessDate: '2026-12-02',
       goodsReceiptId,
       action,
       reason: extras.reason ?? null,

@@ -132,6 +132,11 @@ export const commandEnvelope = {
     .optional(),
 };
 
+/** For commands that keep no business date. */
+export const commandIdEnvelope = {
+  commandId,
+};
+
 export const linesOf = <Line extends z.ZodType>(line: Line) =>
   z
     .array(line)
