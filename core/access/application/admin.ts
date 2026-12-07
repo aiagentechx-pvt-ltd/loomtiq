@@ -619,7 +619,7 @@ export async function createRole(
   body: unknown,
 ): Promise<{ data: unknown }> {
   guard(deps, principal, permissionKey(rolesSave));
-  return executeWrite(caller(deps, principal), createRoleCommand(deps), body);
+  return executeWrite(caller(deps, principal), createRoleCommand(deps.catalogue), body);
 }
 
 export async function updateRole(
@@ -1104,7 +1104,10 @@ function defaultBranchCommand(
   };
 }
 
-function createRoleCommand(deps: AdminDeps): WriteCommand<CreateRoleInput, RoleAdminRecord> {
+/** The command that makes a role; the Users admin and the demo seed both run it. */
+export function createRoleCommand(
+  catalogue: PermissionCatalogue,
+): WriteCommand<CreateRoleInput, RoleAdminRecord> {
   return {
     module: 'access',
     entity: 'role',
@@ -1120,7 +1123,7 @@ function createRoleCommand(deps: AdminDeps): WriteCommand<CreateRoleInput, RoleA
         name: session.input.name,
         stamp: session.stamp,
       });
-      const keys = knownKeys(deps.catalogue, session.input.permissionKeys);
+      const keys = knownKeys(catalogue, session.input.permissionKeys);
       const grantChanges = await replaceGrants(session.tx, created.id, keys, session.stamp);
       return { ...created, permissionKeys: keys, grantChanges };
     },

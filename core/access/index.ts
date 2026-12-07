@@ -25,6 +25,7 @@ export {
 export { recordSignInEvent } from './application/sign-in-events';
 export {
   blockExitedUser,
+  createRoleCommand,
   type AccessRequestMarker,
   noUserDeactivatedHook,
   type ExitBlockDeps,

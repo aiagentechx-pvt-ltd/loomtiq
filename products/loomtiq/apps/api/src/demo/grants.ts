@@ -6,6 +6,7 @@ export const NEEDED_SEED_KEYS = [
   'master-data.item.view',
   'master-data.item.save',
   'master-data.party.save',
+  'access.roles.save',
   'inventory.location.save',
   'inventory.tracking-policy.save',
   'purchasing.purchase-order.save',
