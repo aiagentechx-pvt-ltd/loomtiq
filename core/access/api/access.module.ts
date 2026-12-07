@@ -85,6 +85,9 @@ export class AccessModule {
       productKey: options.productKey,
       businessToday: options.businessToday,
       identity: options.identity,
+      report: (message) => {
+        accessLogger.error(message);
+      },
       ...(options.branchContext ? { branchContext: options.branchContext } : {}),
       ...(options.branchNames ? { branchNames: options.branchNames } : {}),
       db,

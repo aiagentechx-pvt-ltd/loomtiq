@@ -54,6 +54,9 @@ function unusedIdentity(): IdentityDirectory {
       if (property === 'countOtherSessions') {
         return () => Promise.resolve(0);
       }
+      if (property === 'endSignIns') {
+        return () => Promise.resolve();
+      }
       if (property === 'endOtherSessions') {
         return () => Promise.resolve({ endedRefreshTokenIds: [] });
       }

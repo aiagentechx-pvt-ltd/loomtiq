@@ -102,6 +102,7 @@ describe('Workforce exit blocks ERP access', () => {
     readPasswordChangedAt: () => Promise.resolve(null),
     countOtherSessions: () => Promise.resolve(0),
     endOtherSessions: () => Promise.resolve({ endedRefreshTokenIds: [] }),
+    endSignIns: () => Promise.resolve(),
     checkUnlockPassword: () => Promise.reject(new Error('not used')),
   };
 

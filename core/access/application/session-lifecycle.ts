@@ -45,6 +45,14 @@ export const POLICY_CACHE_MS = 30_000;
 /** How long the last policy read is still used while IAM cannot be reached. After it, requests fail closed. */
 export const POLICY_STALE_LIMIT_MS = 15 * 60_000;
 
+/** What `startSession` needs besides the session store: IAM, to end the tokens of replaced sessions. */
+export interface StartSessionDeps extends SessionDeps {
+  readonly identity: IdentityDirectory;
+  /** The refresh token a stored session holds, or null when it cannot be read. */
+  readonly refreshTokenOf: (session: SessionRecord) => string | null;
+  readonly report?: (message: string) => void;
+}
+
 export interface SessionDeps {
   readonly db: AppDatabase;
   readonly catalogue: PermissionCatalogue;
@@ -201,10 +209,11 @@ const channelField = (channel: string): AuditField => ({ field: 'channel', after
 /**
  * Starts a browser session. The user's row is locked first, so two sign-ins of one person take
  * turns. With `singleSessionPerChannel` the live sessions of this channel end as `replaced` (each
- * one audited as a `session-termination`) and the new one starts; otherwise they stay.
+ * one audited as a `session-termination`) and the new one starts; otherwise they stay. Once the
+ * new session is stored, the refresh tokens the replaced sessions held end at IAM.
  */
 export async function startSession(
-  deps: SessionDeps,
+  deps: StartSessionDeps,
   who: SessionSubject,
   input: {
     sessionId: string;
@@ -216,9 +225,11 @@ export async function startSession(
     singleSessionPerChannel: boolean;
   },
 ): Promise<void> {
+  let replacedRefreshTokens: string[] = [];
   await writeSessionEvent(deps, who, async (tx) => {
     const at = deps.now();
     await lockUserRow(tx, who.userId);
+    replacedRefreshTokens = await refreshTokensToReplace(deps, tx, { ...who, ...input });
     const replaced = input.singleSessionPerChannel
       ? await endLiveSessionsOfChannel(tx, {
           userId: who.userId,
@@ -255,6 +266,48 @@ export async function startSession(
       ],
     };
   });
+  await endReplacedSignIns(deps, who, replacedRefreshTokens);
+}
+
+/** The refresh tokens the sessions this sign-in replaces hold. Read before they end: ending empties them. */
+async function refreshTokensToReplace(
+  deps: StartSessionDeps,
+  tx: AppDatabase,
+  input: { userId: string; channel: string; singleSessionPerChannel: boolean },
+): Promise<string[]> {
+  if (!input.singleSessionPerChannel) {
+    return [];
+  }
+  const open = await listOpenSessions(tx, input.userId);
+  return open
+    .filter((session) => session.channel === input.channel)
+    .map((session) => deps.refreshTokenOf(session))
+    .filter((token): token is string => token !== null);
+}
+
+/**
+ * The new sign-in is already stored, so a failure here is logged and the person stays signed in:
+ * undoing it would lock them out over a cleanup. The replaced tokens then expire on their own.
+ */
+async function endReplacedSignIns(
+  deps: StartSessionDeps,
+  who: SessionSubject,
+  refreshTokens: readonly string[],
+): Promise<void> {
+  if (refreshTokens.length === 0) {
+    return;
+  }
+  try {
+    await deps.identity.endSignIns({
+      organizationId: who.tenantId,
+      userId: who.userId,
+      refreshTokens,
+    });
+  } catch (error) {
+    deps.report?.(
+      `The refresh tokens of ${refreshTokens.length} replaced session(s) of user ${who.userId} could not be ended at IAM: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
 }
 
 /** `logout`: the person signed out. The session row goes with the event. */

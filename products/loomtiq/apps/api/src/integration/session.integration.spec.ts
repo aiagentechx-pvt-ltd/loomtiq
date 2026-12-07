@@ -145,6 +145,7 @@ describe('session routes over HTTP', () => {
       readPasswordChangedAt: () => Promise.resolve(null),
       countOtherSessions: () => Promise.resolve(0),
       endOtherSessions: () => Promise.resolve({ endedRefreshTokenIds: [] }),
+      endSignIns: () => Promise.resolve(),
     } as unknown as IdentityDirectory;
     app = await NestFactory.create(
       AppModule.register(env, {
