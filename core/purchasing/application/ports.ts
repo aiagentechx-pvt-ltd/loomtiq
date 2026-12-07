@@ -46,6 +46,8 @@ export interface PackageAttributeProblem {
 export interface GateArrival {
   readonly gateVisitId: string;
   readonly gateInAt: Date;
+  /** Null while the vehicle is on site. */
+  readonly gateOutAt: Date | null;
   /** Every expected receipt of the visit, the asked one included. */
   readonly expectedReceiptIds: readonly string[];
 }

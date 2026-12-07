@@ -8,6 +8,7 @@ import {
 } from '../infra/goods-receipt-repository';
 import { findUnloadingEvents, type UnloadingEventRecord } from '../infra/unloading-repository';
 import { findOrderLineHeads, findReceiptHeader } from '../infra/read-queries';
+import { findWaitingChargeOf, type RecordedWaitingCharge } from '../infra/read-waiting-queries';
 import { acceptedLines, type AcceptedLine } from './accepted-lines';
 import type { NamedRecord } from './ports';
 import { notFound } from './errors';
@@ -51,6 +52,23 @@ function unloadingView(events: readonly UnloadingEventRecord[]) {
       reason: event.reason,
       by: { id: event.byId, name: event.byName },
     })),
+  };
+}
+
+function waitingChargeView(charge: RecordedWaitingCharge | null) {
+  if (!charge) {
+    return null;
+  }
+  return {
+    id: charge.id,
+    gateVisitId: charge.gateVisitId,
+    gateInAt: charge.gateInAt.toISOString(),
+    unloadingStartedAt: charge.unloadingStartedAt.toISOString(),
+    waitingSeconds: charge.waitingSeconds,
+    freeMinutes: charge.freeMinutes,
+    chargeableMinutes: charge.chargeableMinutes,
+    ratePerHour: charge.rate,
+    amount: charge.amount,
   };
 }
 
@@ -121,6 +139,7 @@ export async function readGoodsReceipt(
     );
     const suppliers = await ports.lookupSuppliers(tx, [receipt.supplierId]);
     const unloadingEvents = await findUnloadingEvents(tx, id);
+    const recordedCharge = await findWaitingChargeOf(tx, id);
     const lookups = { heads, items, locations, discrepancyPhotos };
     const checks = entries.map(({ line }) => checkTolerance(line.openValue, line.countedValue));
     return goodsReceiptDetailSchema.parse({
@@ -140,7 +159,7 @@ export async function readGoodsReceipt(
       needsApproval: checks.some((check) => check.needsApproval),
       movementId: receipt.movementId,
       unloading: unloadingView(unloadingEvents),
-      waitingCharge: null,
+      waitingCharge: waitingChargeView(recordedCharge),
       photoFileIds: await receiptPhotoIds(tx, { goodsReceiptId: id, discrepancyPhotos }),
       lines: entries.map((entry, index) => lineView(entry, checks[index], lookups)),
     });

@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import { supplierWaitingTerms } from './schema';
@@ -8,6 +8,8 @@ export interface SupplierWaitingTermsRecord {
   version: number;
   updatedAt: Date;
   updatedBy: string;
+  branchId: string;
+  supplierId: string;
   freeMinutes: number;
   rateAmount: string;
   rateCurrency: string;
@@ -17,6 +19,16 @@ export interface WaitingTermsValues {
   freeMinutes: number;
   rateAmount: string;
   rateCurrency: string;
+}
+
+type StoredTerms = typeof supplierWaitingTerms.$inferSelect;
+
+function withRate(row: StoredTerms): SupplierWaitingTermsRecord {
+  // The columns are NOT NULL; the money column helper types them as nullable.
+  if (row.rateAmount === null || row.rateCurrency === null) {
+    throw new Error(`Waiting terms ${row.id} have no rate.`);
+  }
+  return { ...row, rateAmount: row.rateAmount, rateCurrency: row.rateCurrency };
 }
 
 export async function findSupplierWaitingTerms(
@@ -34,14 +46,28 @@ export async function findSupplierWaitingTerms(
     )
     .limit(1);
   const row = rows[0];
-  if (!row) {
-    return null;
-  }
-  // The columns are NOT NULL; the money column helper types them as nullable.
-  if (row.rateAmount === null || row.rateCurrency === null) {
-    throw new Error(`Waiting terms ${row.id} have no rate.`);
-  }
-  return { ...row, rateAmount: row.rateAmount, rateCurrency: row.rateCurrency };
+  return row ? withRate(row) : null;
+}
+
+/** The terms of these suppliers at these branches, in one query. Pairs are matched by the caller. */
+export async function findSupplierWaitingTermsOf(
+  tx: AppDatabase,
+  targets: readonly { branchId: string; supplierId: string }[],
+): Promise<SupplierWaitingTermsRecord[]> {
+  const rows = await tx
+    .select()
+    .from(supplierWaitingTerms)
+    .where(
+      and(
+        inArray(supplierWaitingTerms.branchId, [
+          ...new Set(targets.map((target) => target.branchId)),
+        ]),
+        inArray(supplierWaitingTerms.supplierId, [
+          ...new Set(targets.map((target) => target.supplierId)),
+        ]),
+      ),
+    );
+  return rows.map(withRate);
 }
 
 /** Stores the first terms of a supplier at a branch, at version 1. */

@@ -90,7 +90,12 @@ async function unload(goodsReceiptId: string, startTime: string): Promise<void> 
 
 function visitOf(gate: FakeGate, expectedReceiptIds: string[]): string {
   const gateVisitId = uuidv7();
-  gate.addVisit({ gateVisitId, gateInAt: new Date(GATE_IN), expectedReceiptIds });
+  gate.addVisit({
+    gateVisitId,
+    gateInAt: new Date(GATE_IN),
+    gateOutAt: null,
+    expectedReceiptIds,
+  });
   return gateVisitId;
 }
 

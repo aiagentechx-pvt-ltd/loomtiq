@@ -20,6 +20,8 @@ export interface PurchasingReadCaller {
   readonly activeBranchId: string | null;
   /** The host's source of a branch's business date. Without it, the board and the summary are refused. */
   readonly businessDateOf?: (branchId: string) => Promise<string>;
+  /** The host's clock. Without it, the waiting status is refused. */
+  readonly now?: () => Date;
 }
 
 export function readInScope<T>(

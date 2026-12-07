@@ -27,6 +27,8 @@ export interface PurchasingModuleOptions {
   storage: ObjectStorage;
   /** The business date of a branch; the host decides where it comes from. */
   businessDateOf?: PurchasingDeps['businessDateOf'];
+  /** The clock for the waiting status; the host decides where it comes from. */
+  now?: PurchasingDeps['now'];
   db?: AppDatabase;
   pool?: Pool;
 }
@@ -43,6 +45,7 @@ export class PurchasingModule {
       ports: options.ports,
       storage: options.storage,
       ...(options.businessDateOf ? { businessDateOf: options.businessDateOf } : {}),
+      ...(options.now ? { now: options.now } : {}),
     };
     return {
       module: PurchasingModule,
