@@ -5,6 +5,7 @@
     "noEmit": false,
     "declaration": true,
     "paths": {
+      "@loomtiq/auth": ["platform/auth/dist/index.d.ts"],
       "@loomtiq/db": ["platform/db/dist/index.d.ts"]
     }
   },
