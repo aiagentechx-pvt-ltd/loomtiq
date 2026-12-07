@@ -17,6 +17,7 @@ import {
   type ExpectedReceiptStatus,
 } from '../infra/expected-receipt-repository';
 import {
+  findOpenDraftId,
   insertGoodsReceipt,
   replaceGoodsReceiptDraft,
   type NewGoodsReceiptLine,
@@ -59,6 +60,16 @@ async function assertNotVoided(tx: AppDatabase, expectedReceiptId: string | null
   const expected = await findExpectedReceiptForUpdate(tx, expectedReceiptId);
   if (expected?.status === VOIDED) {
     throw invalid('expectedReceiptId', purchasingCommandErrors.expectedReceiptVoided.message);
+  }
+}
+
+/** One open draft per expected receipt. The row lock from assertNotVoided makes two clerks wait in turn. */
+async function assertNoOpenDraft(tx: AppDatabase, input: DraftInput): Promise<void> {
+  if (input.goodsReceiptId !== null || input.expectedReceiptId === null) {
+    return;
+  }
+  if ((await findOpenDraftId(tx, input.expectedReceiptId)) !== null) {
+    throw invalid('expectedReceiptId', purchasingCommandErrors.draftAlreadyOpen.message);
   }
 }
 
@@ -161,6 +172,7 @@ export function saveGoodsReceiptDraftCommand(
     handle: async ({ tx, input, scope, stamp, actor, auth }) => {
       assertBranchInScope(scope, options.branchId);
       await assertNotVoided(tx, input.expectedReceiptId);
+      await assertNoOpenDraft(tx, input);
       const lines = await checkedLines(options, tx, input);
       const header = {
         supplierId: input.supplierId,

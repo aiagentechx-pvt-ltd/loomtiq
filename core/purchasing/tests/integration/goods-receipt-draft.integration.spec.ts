@@ -2,7 +2,12 @@ import { eq } from 'drizzle-orm';
 import { inventoryCommandErrors, purchasingCommandErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { executeCommand } from '@loomtiq/write';
-import { confirmGoodsReceiptCommand, saveGoodsReceiptDraftCommand } from '../../index';
+import {
+  confirmGoodsReceiptCommand,
+  discardGoodsReceiptDraftCommand,
+  saveGoodsReceiptDraftCommand,
+} from '../../index';
+import { readExpectedReceipt } from '../../application/read-expected-receipt';
 import { goodsReceipt, goodsReceiptDiscrepancy, goodsReceiptLine } from '../../infra/schema';
 import {
   callerWith,
@@ -12,8 +17,9 @@ import {
   home,
   optionsFor,
   readAs,
+  readerFor,
 } from './command-fixture';
-import { draftBody, placeOrder, type Parties } from './receiving-fixture';
+import { draftBody, placeOrder, submitExpected, type Parties } from './receiving-fixture';
 
 const directory = new Directory();
 const parties: Parties = {
@@ -41,6 +47,43 @@ function stored(id: string) {
       .orderBy(goodsReceiptLine.lineNumber),
     discrepancies: await tx.select().from(goodsReceiptDiscrepancy),
   }));
+}
+
+async function discard(goodsReceiptId: string) {
+  const at = home();
+  return executeCommand(
+    await callerWith(at.user),
+    discardGoodsReceiptDraftCommand(optionsFor(at, directory)),
+    {
+      commandId: uuidv7(),
+      businessDate: '2026-12-02',
+      goodsReceiptId,
+      expectedVersion: 1,
+      reason: 'Counted twice',
+    },
+  );
+}
+
+function openIdOf(expectedReceiptId: string) {
+  return readExpectedReceipt(readerFor(home().user, directory), expectedReceiptId).then(
+    (detail) => detail.openGoodsReceiptId,
+  );
+}
+
+function draftsOf(expectedReceiptId: string) {
+  return readAs(home().user, (tx) =>
+    tx.select().from(goodsReceipt).where(eq(goodsReceipt.expectedReceiptId, expectedReceiptId)),
+  );
+}
+
+async function expectedWithLines() {
+  const lineIds = await placeOrder(directory, parties);
+  const expectedReceiptId = await submitExpected(directory, parties, {
+    lineIds,
+    arrival: '2026-12-02',
+  });
+  const newDraft = () => draftBody(parties, lineIds, { expectedReceiptId, commandId: uuidv7() });
+  return { expectedReceiptId, newDraft };
 }
 
 describe('purchasing goods receipt draft', () => {
@@ -166,5 +209,40 @@ describe('purchasing goods receipt draft', () => {
         },
       );
     }
+  });
+
+  it('#208 TC1 names the open draft on the expected receipt, and null when there is none', async () => {
+    const { expectedReceiptId, newDraft } = await expectedWithLines();
+    expect(await openIdOf(expectedReceiptId)).toBeNull();
+    const saved = await saveDraft(newDraft());
+    expect(await openIdOf(expectedReceiptId)).toBe(saved.data.goodsReceiptId);
+  });
+
+  it('#208 TC2 refuses a second new draft while one is open and writes nothing', async () => {
+    const { expectedReceiptId, newDraft } = await expectedWithLines();
+    await saveDraft(newDraft());
+    await expect(saveDraft(newDraft())).rejects.toMatchObject({
+      code: 'WRITE-001',
+      fields: [
+        { field: 'expectedReceiptId', message: purchasingCommandErrors.draftAlreadyOpen.message },
+      ],
+    });
+    expect(await draftsOf(expectedReceiptId)).toHaveLength(1);
+  });
+
+  it('#208 TC3 keeps exactly one draft when two new drafts are saved at once', async () => {
+    const { expectedReceiptId, newDraft } = await expectedWithLines();
+    const outcomes = await Promise.allSettled([saveDraft(newDraft()), saveDraft(newDraft())]);
+    expect(outcomes.filter((outcome) => outcome.status === 'fulfilled')).toHaveLength(1);
+    expect(await draftsOf(expectedReceiptId)).toHaveLength(1);
+  });
+
+  it('#208 TC4 reads null after a discard and accepts a new draft', async () => {
+    const { expectedReceiptId, newDraft } = await expectedWithLines();
+    const first = await saveDraft(newDraft());
+    await discard(first.data.goodsReceiptId);
+    expect(await openIdOf(expectedReceiptId)).toBeNull();
+    const second = await saveDraft(newDraft());
+    expect(await openIdOf(expectedReceiptId)).toBe(second.data.goodsReceiptId);
   });
 });
