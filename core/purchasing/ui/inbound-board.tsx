@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react';
-import type { InboundBoardQuery, InboundBoardRow } from '@loomtiq/contracts';
+import type { InboundBoardRow } from '@loomtiq/contracts';
+import { purchasingLimits } from '@loomtiq/contracts';
 import {
+  ChipTabs,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -8,6 +10,7 @@ import {
   PlanTableCard,
   usePagedLoad,
   type PagedState,
+  type SelectOption,
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import {
@@ -18,34 +21,47 @@ import {
 } from './inbound-filters';
 import { InboundSummaryTiles } from './inbound-summary-tiles';
 import { InboundTable } from './inbound-table';
+import {
+  boardQuery,
+  inboundTabOf,
+  inboundTabs,
+  type InboundTab,
+  type InboundTabKey,
+} from './inbound-tabs';
 import type { PurchasingReadApi } from './purchasing-read-api';
 import { useKnownSuppliers } from './use-known-suppliers';
 
-const PAGE_SIZE = 50;
+const tabLabelKeys = {
+  active: 'purchasing.tab.active',
+  next_7_days: 'purchasing.tab.next7Days',
+  history: 'purchasing.tab.history',
+} as const;
 
-export interface InboundBoardProps {
-  api: PurchasingReadApi;
-  /** The host decides where a row goes, such as the receiving screen. */
-  onOpenRow: (row: InboundBoardRow) => void;
+function sameBoardFilters(left: InboundFilterValues, right: InboundFilterValues): boolean {
+  return (
+    left.supplierId === right.supplierId &&
+    left.stage === right.stage &&
+    left.arrivalFrom === right.arrivalFrom &&
+    left.arrivalTo === right.arrivalTo &&
+    left.search === right.search
+  );
 }
 
-function boardQuery(
-  filters: InboundFilterValues,
-  pageToken: string | undefined,
-): InboundBoardQuery {
-  return {
-    pageSize: PAGE_SIZE,
-    ...(filters.supplierId === '' ? {} : { supplierId: filters.supplierId }),
-    ...(filters.stage === '' ? {} : { stage: filters.stage }),
-    ...(filters.arrivalFrom === '' ? {} : { arrivalFrom: filters.arrivalFrom }),
-    ...(filters.arrivalTo === '' ? {} : { arrivalTo: filters.arrivalTo }),
-    ...(pageToken === undefined ? {} : { pageToken }),
-  };
+/** Keeps the last valid search when the typed search is too long. */
+function boardFiltersFrom(
+  next: InboundFilterValues,
+  previousBoard: InboundFilterValues,
+): InboundFilterValues {
+  if (next.search.trim().length > purchasingLimits.searchLengthMax) {
+    return { ...next, search: previousBoard.search };
+  }
+  return next;
 }
 
 interface InboundResultsProps {
   state: PagedState<InboundBoardRow>;
   isFiltered: boolean;
+  emptyTitleKey: InboundTab['emptyTitleKey'];
   onOpenRow: (row: InboundBoardRow) => void;
   onClearFilters: () => void;
   onRetry: () => void;
@@ -54,6 +70,7 @@ interface InboundResultsProps {
 function InboundResults({
   state,
   isFiltered,
+  emptyTitleKey,
   onOpenRow,
   onClearFilters,
   onRetry,
@@ -75,28 +92,130 @@ function InboundResults({
     );
   }
   if (state.rows.length === 0) {
-    return <EmptyState kind="nothing-yet" titleKey="purchasing.empty.nothingYet" />;
+    return <EmptyState kind="nothing-yet" titleKey={emptyTitleKey} />;
   }
   return <InboundTable rows={state.rows} onOpenRow={onOpenRow} />;
 }
 
-/** Find what is coming in by supplier, stage or arrival date, and open it. Reads only. */
-export function InboundBoard({ api, onOpenRow }: InboundBoardProps) {
+interface InboundTabStripProps {
+  tabKey: InboundTabKey;
+  onSelectTab: (key: InboundTabKey) => void;
+}
+
+function InboundTabStrip({ tabKey, onSelectTab }: InboundTabStripProps) {
   const t = useMessages();
+  return (
+    <ChipTabs
+      aria-label={t('purchasing.tab.label')}
+      active={tabKey}
+      onChange={onSelectTab}
+      items={inboundTabs.map((entry) => ({
+        key: entry.key,
+        label: t(tabLabelKeys[entry.key]),
+      }))}
+    />
+  );
+}
+
+interface InboundBoardToolbarProps {
+  tabKey: InboundTabKey;
+  tab: InboundTab;
+  filters: InboundFilterValues;
+  suppliers: readonly SelectOption<string>[];
+  onSelectTab: (key: InboundTabKey) => void;
+  onChangeFilters: (values: InboundFilterValues) => void;
+}
+
+function InboundBoardToolbar({
+  tabKey,
+  tab,
+  filters,
+  suppliers,
+  onSelectTab,
+  onChangeFilters,
+}: InboundBoardToolbarProps) {
+  return (
+    <>
+      <InboundTabStrip tabKey={tabKey} onSelectTab={onSelectTab} />
+      <InboundFilters
+        values={filters}
+        suppliers={suppliers}
+        stageOptions={tab.stageOptions}
+        showArrivalDates={tab.arrivalWindow === undefined}
+        onChange={onChangeFilters}
+      />
+    </>
+  );
+}
+
+function useInboundBoardControls(api: PurchasingReadApi) {
+  const [tabKey, setTabKey] = useState<InboundTabKey>('active');
   const [filters, setFilters] = useState<InboundFilterValues>(noInboundFilters);
+  const [boardFilters, setBoardFilters] = useState<InboundFilterValues>(noInboundFilters);
+  const tab = inboundTabOf(tabKey);
+
+  const applyFilters = useCallback((next: InboundFilterValues) => {
+    setFilters(next);
+    setBoardFilters((previous) => {
+      const candidate = boardFiltersFrom(next, previous);
+      return sameBoardFilters(candidate, previous) ? previous : candidate;
+    });
+  }, []);
+
+  const selectTab = useCallback((key: InboundTabKey) => {
+    setTabKey(key);
+    setFilters((previous) => {
+      const next: InboundFilterValues = {
+        ...previous,
+        stage: '',
+        ...(key === 'next_7_days' ? { arrivalFrom: '', arrivalTo: '' } : {}),
+      };
+      setBoardFilters((boardPrevious) => {
+        const candidate = boardFiltersFrom(next, boardPrevious);
+        return sameBoardFilters(candidate, boardPrevious) ? boardPrevious : candidate;
+      });
+      return next;
+    });
+  }, []);
+
   const fetchPage = useCallback(
-    (pageToken: string | undefined) => api.inboundBoard(boardQuery(filters, pageToken)),
-    [api, filters],
+    (pageToken: string | undefined) =>
+      api.inboundBoard(boardQuery(tabKey, boardFilters, pageToken)),
+    [api, tabKey, boardFilters],
   );
   const { state, loadMore, retry } = usePagedLoad(fetchPage);
   const suppliers = useKnownSuppliers(state);
+
+  return { tabKey, tab, filters, applyFilters, selectTab, state, loadMore, retry, suppliers };
+}
+
+export interface InboundBoardProps {
+  api: PurchasingReadApi;
+  /** The host decides where a row goes, such as the receiving screen. */
+  onOpenRow: (row: InboundBoardRow) => void;
+}
+
+/** Find what is coming in by tab, supplier, stage, search or arrival date, and open it. Reads only. */
+export function InboundBoard({ api, onOpenRow }: InboundBoardProps) {
+  const t = useMessages();
+  const { tabKey, tab, filters, applyFilters, selectTab, state, loadMore, retry, suppliers } =
+    useInboundBoardControls(api);
 
   return (
     <>
       <InboundSummaryTiles api={api} />
       <PlanTableCard
         label={t('purchasing.title')}
-        toolbar={<InboundFilters values={filters} suppliers={suppliers} onChange={setFilters} />}
+        toolbar={
+          <InboundBoardToolbar
+            tabKey={tabKey}
+            tab={tab}
+            filters={filters}
+            suppliers={suppliers}
+            onSelectTab={selectTab}
+            onChangeFilters={applyFilters}
+          />
+        }
         footer={
           state.kind === 'ready' && state.nextPageToken !== null ? (
             <LoadMore
@@ -110,9 +229,10 @@ export function InboundBoard({ api, onOpenRow }: InboundBoardProps) {
         <InboundResults
           state={state}
           isFiltered={hasInboundFilter(filters)}
+          emptyTitleKey={tab.emptyTitleKey}
           onOpenRow={onOpenRow}
           onClearFilters={() => {
-            setFilters(noInboundFilters);
+            applyFilters(noInboundFilters);
           }}
           onRetry={retry}
         />

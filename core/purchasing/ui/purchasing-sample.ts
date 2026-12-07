@@ -1,6 +1,7 @@
 import { inboundStages, type InboundBoardRow } from '@loomtiq/contracts';
 
-const SAMPLE_ROW_COUNT = 55;
+/** 75 rows give 56 open (Active) rows so the Active tab needs Load more. */
+const SAMPLE_ROW_COUNT = 75;
 
 const idKind = { expectedReceipt: 1, goodsReceipt: 2, supplier: 3 } as const;
 

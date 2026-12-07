@@ -1,5 +1,5 @@
-import { inboundStages, type InboundStage } from '@loomtiq/contracts';
-import { LookupSelect, PlainDateField, type SelectOption } from '@loomtiq/ui/form';
+import { inboundStages, purchasingLimits, type InboundStage } from '@loomtiq/contracts';
+import { LookupSelect, PlainDateField, TextField, type SelectOption } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 
 export interface InboundFilterValues {
@@ -8,6 +8,7 @@ export interface InboundFilterValues {
   stage: InboundStage | '';
   arrivalFrom: string;
   arrivalTo: string;
+  search: string;
 }
 
 export const noInboundFilters: InboundFilterValues = {
@@ -15,6 +16,7 @@ export const noInboundFilters: InboundFilterValues = {
   stage: '',
   arrivalFrom: '',
   arrivalTo: '',
+  search: '',
 };
 
 export function hasInboundFilter(values: InboundFilterValues): boolean {
@@ -25,43 +27,84 @@ function isInboundStage(value: string): value is InboundStage {
   return inboundStages.some((stage) => stage === value);
 }
 
-export interface InboundFiltersProps {
+interface InboundFilterFieldProps {
   values: InboundFilterValues;
-  suppliers: readonly SelectOption<string>[];
   onChange: (values: InboundFilterValues) => void;
 }
 
-export function InboundFilters({ values, suppliers, onChange }: InboundFiltersProps) {
+function InboundSearchField({ values, onChange }: InboundFilterFieldProps) {
+  const t = useMessages();
+  const searchTooLong = values.search.trim().length > purchasingLimits.searchLengthMax;
+  return (
+    <TextField
+      labelKey="purchasing.filter.search"
+      name="search"
+      filter
+      value={values.search}
+      hint={t('purchasing.filter.searchHint')}
+      error={
+        searchTooLong
+          ? t('purchasing.filter.searchTooLong', { max: purchasingLimits.searchLengthMax })
+          : undefined
+      }
+      onChange={(search) => {
+        onChange({ ...values, search });
+      }}
+    />
+  );
+}
+
+interface InboundSupplierSelectProps extends InboundFilterFieldProps {
+  suppliers: readonly SelectOption<string>[];
+}
+
+function InboundSupplierSelect({ values, suppliers, onChange }: InboundSupplierSelectProps) {
   const t = useMessages();
   const allLabel = t('purchasing.filter.all');
-  const stageOptions: SelectOption<InboundStage | ''>[] = [
+  return (
+    <LookupSelect
+      labelKey="purchasing.filter.supplier"
+      name="supplierId"
+      filter
+      placeholder={allLabel}
+      value={values.supplierId}
+      options={[{ value: '', label: allLabel }, ...suppliers]}
+      onChange={(supplierId) => {
+        onChange({ ...values, supplierId });
+      }}
+    />
+  );
+}
+
+interface InboundStageSelectProps extends InboundFilterFieldProps {
+  stageOptions: readonly InboundStage[];
+}
+
+function InboundStageSelect({ values, stageOptions, onChange }: InboundStageSelectProps) {
+  const t = useMessages();
+  const allLabel = t('purchasing.filter.all');
+  const options: SelectOption<InboundStage | ''>[] = [
     { value: '', label: allLabel },
-    ...inboundStages.map((stage) => ({ value: stage, label: t(`purchasing.stage.${stage}`) })),
+    ...stageOptions.map((stage) => ({ value: stage, label: t(`purchasing.stage.${stage}`) })),
   ];
   return (
-    <div className="lq-form-grid">
-      <LookupSelect
-        labelKey="purchasing.filter.supplier"
-        name="supplierId"
-        filter
-        placeholder={allLabel}
-        value={values.supplierId}
-        options={[{ value: '', label: allLabel }, ...suppliers]}
-        onChange={(supplierId) => {
-          onChange({ ...values, supplierId });
-        }}
-      />
-      <LookupSelect
-        labelKey="purchasing.filter.stage"
-        name="stage"
-        filter
-        placeholder={allLabel}
-        value={values.stage}
-        options={stageOptions}
-        onChange={(chosen) => {
-          onChange({ ...values, stage: isInboundStage(chosen) ? chosen : '' });
-        }}
-      />
+    <LookupSelect
+      labelKey="purchasing.filter.stage"
+      name="stage"
+      filter
+      placeholder={allLabel}
+      value={values.stage}
+      options={options}
+      onChange={(chosen) => {
+        onChange({ ...values, stage: isInboundStage(chosen) ? chosen : '' });
+      }}
+    />
+  );
+}
+
+function InboundArrivalDates({ values, onChange }: InboundFilterFieldProps) {
+  return (
+    <>
       <PlainDateField
         labelKey="purchasing.filter.arrivalFrom"
         name="arrivalFrom"
@@ -80,6 +123,34 @@ export function InboundFilters({ values, suppliers, onChange }: InboundFiltersPr
           onChange({ ...values, arrivalTo: date ?? '' });
         }}
       />
+    </>
+  );
+}
+
+export interface InboundFiltersProps {
+  values: InboundFilterValues;
+  suppliers: readonly SelectOption<string>[];
+  /** Stages the Stage filter offers; empty hides the filter. */
+  stageOptions: readonly InboundStage[];
+  showArrivalDates: boolean;
+  onChange: (values: InboundFilterValues) => void;
+}
+
+export function InboundFilters({
+  values,
+  suppliers,
+  stageOptions,
+  showArrivalDates,
+  onChange,
+}: InboundFiltersProps) {
+  return (
+    <div className="lq-form-grid">
+      <InboundSearchField values={values} onChange={onChange} />
+      <InboundSupplierSelect values={values} suppliers={suppliers} onChange={onChange} />
+      {stageOptions.length > 0 ? (
+        <InboundStageSelect values={values} stageOptions={stageOptions} onChange={onChange} />
+      ) : null}
+      {showArrivalDates ? <InboundArrivalDates values={values} onChange={onChange} /> : null}
     </div>
   );
 }
