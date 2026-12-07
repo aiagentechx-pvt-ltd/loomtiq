@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { UiKitProvider } from '../provider/ui-provider';
@@ -35,6 +35,29 @@ describe('Steps', () => {
     expect(screen.getByText('Done')).toBeVisible();
     expect(screen.getByText('Current')).toBeVisible();
     expect(screen.getByText('Waiting')).toBeVisible();
+  });
+
+  it('KIT-T05 TC1 is one list of three items with the labels in order', () => {
+    draw();
+
+    const items = within(screen.getByRole('list')).getAllByRole('listitem');
+
+    expect(items.map((item) => item.textContent)).toEqual([
+      expect.stringContaining('Gate in'),
+      expect.stringContaining('Unload and scan'),
+      expect.stringContaining('Putaway'),
+    ]);
+  });
+
+  it('KIT-T05 TC2 hides the markers and holds no image, and the done item says Done', () => {
+    draw();
+
+    const [done] = screen.getAllByRole('listitem');
+
+    expect(screen.getByRole('list').querySelector('[role="img"]')).toBeNull();
+    expect(document.querySelectorAll('[aria-hidden="true"]')).toHaveLength(3);
+    expect(done).toHaveTextContent('Gate in');
+    expect(done).toHaveTextContent('Done');
   });
 
   it.each(['light', 'dark'] as const)('#85 TC3 has no axe violations in %s', async (scheme) => {
