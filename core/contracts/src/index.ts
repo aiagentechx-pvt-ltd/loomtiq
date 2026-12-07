@@ -762,6 +762,33 @@ export {
 } from './purchasing-commands';
 
 export {
+  commitPackingListSchema,
+  packingListCommitResultSchema,
+  packingListDateFormats,
+  packingListErrors,
+  packingListFields,
+  packingListFileFormats,
+  packingListImportSchema,
+  packingListIssueSchema,
+  packingListLimits,
+  packingListMappingSchema,
+  packingListPreviewSchema,
+  packingListRequiredFields,
+  packingListRowOutcomes,
+  packingListRowSchema,
+  packingListTemplateHeaders,
+  packingListTemplateQuerySchema,
+  purchasingImportPaths,
+  type CommitPackingListInput,
+  type PackingListCommitResult,
+  type PackingListImport,
+  type PackingListMapping,
+  type PackingListPreview,
+  type PackingListRow,
+  type PackingListTemplateQuery,
+} from './purchasing-import';
+
+export {
   confirmGoodsReceiptSchema,
   discardGoodsReceiptDraftSchema,
   goodsReceiptResultSchema,
