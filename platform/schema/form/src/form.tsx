@@ -7,7 +7,7 @@ import { useArmedAction } from '@loomtiq/schema-grid'
 import { gateRecord } from './assess.js'
 import { browserErrors } from './browser-errors.js'
 import { omitOptionalReadOnly, problemList, schemaDefaults, splitDraft } from './defaults.js'
-import { FieldBlock } from './fields.js'
+import { FieldBlock, hasRequiredMarker } from './fields.js'
 import { clearFormModelCache, getFormModel, type FormModel } from './model.js'
 import { isRecord, isUnsafeKey, plainCopy, readOwn, toFormValue } from './plain.js'
 import { LookupSourcesProvider } from './sources.js'
@@ -248,6 +248,7 @@ function FormBody(props: SchemaFormProps & { mode: 'edit' | 'submit'; maxBytes: 
             {failure}
           </p>
         ) : null}
+        {sections.some((section) => hasRequiredMarker(section.fields, record, props.regExp)) ? <p className="lmtq-form-help">Required fields are marked with *</p> : null}
         {sections.map((section) => (
           <section key={section.id} className="lmtq-form-section" aria-labelledby={`${section.id}-title`}>
             <h3 id={`${section.id}-title`}>{section.title}</h3>

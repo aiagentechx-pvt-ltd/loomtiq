@@ -42,9 +42,8 @@ export function FieldBlock({
   regExp?: CompileOptions['regExp']
   mode: 'edit' | 'submit'
 }) {
-  const shown = applyConditional(field, record, regExp)
-  if (shown.hidden) return null
-  if (!isVisible(shown.visibleWhen, record, Boolean(shown.visibleIssue))) return null
+  const shown = shownField(field, record, regExp)
+  if (!shown) return null
   const id = controlId(pointer)
   const messages = shown.hideError ? [] : errors.filter((error) => error.pointer === pointer)
   const notes = (annotations ?? []).filter((item) => item.pointer === pointer)
@@ -54,14 +53,15 @@ export function FieldBlock({
         shown.readOnly || shown.widget === 'radio' || shown.widget === 'checkboxes' || shown.kind === 'object' || shown.columns || shown.itemFields ? (
           <span id={`${id}-label`} className="lmtq-form-label">
             {shown.label}
+            {marked(shown) ? <span aria-hidden="true"> *</span> : null}
           </span>
         ) : (
           <label id={`${id}-label`} htmlFor={id}>
             {shown.label}
+            {marked(shown) ? <span aria-hidden="true"> *</span> : null}
           </label>
         )
       ) : null}
-      {shown.required && shown.showLabel ? <span className="lmtq-form-sr"> required</span> : null}
       {shown.description ? <p className="lmtq-form-help">{shown.description}</p> : null}
       {shown.markdownWarning ? <p className="lmtq-form-warning">Markdown is shown as plain text</p> : null}
       {shown.visibleIssue ? <p className="lmtq-form-error">{shown.visibleIssue}</p> : null}
@@ -136,6 +136,26 @@ export function FieldBlock({
       ))}
     </div>
   )
+}
+
+function shownField(field: FieldModel, record: unknown, regExp?: CompileOptions['regExp']): FieldModel | null {
+  const shown = applyConditional(field, record, regExp)
+  if (shown.hidden) return null
+  if (!isVisible(shown.visibleWhen, record, Boolean(shown.visibleIssue))) return null
+  return shown
+}
+
+function marked(shown: FieldModel): boolean {
+  return shown.required && shown.showLabel && !shown.readOnly
+}
+
+/** True when a visible field in `fields` shows the required marker, so the form prints its legend. */
+export function hasRequiredMarker(fields: readonly FieldModel[], record: unknown, regExp?: CompileOptions['regExp']): boolean {
+  return fields.some((field) => {
+    const shown = shownField(field, record, regExp)
+    if (!shown) return false
+    return marked(shown) || (shown.kind === 'object' && hasRequiredMarker(shown.children ?? [], record, regExp))
+  })
 }
 
 function valueAt(record: unknown, pointer: string): unknown {

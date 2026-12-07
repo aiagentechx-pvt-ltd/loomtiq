@@ -154,7 +154,7 @@ describe('submit mode', () => {
     const first = render(
       <SchemaForm dataSchema={simpleSchema} uiSchema={simpleUi} mode="submit" onSaveDraft={onSaveDraft} />,
     )
-    await user.type(screen.getByLabelText('Title'), 'Draft title')
+    await user.type(screen.getByLabelText(/^Title/), 'Draft title')
     await user.click(screen.getByRole('button', { name: 'Save draft' }))
     expect(onSaveDraft).toHaveBeenCalled()
     const partial = onSaveDraft.mock.calls[0]?.[0] as { title?: string }
@@ -168,7 +168,7 @@ describe('submit mode', () => {
         onSaveDraft={onSaveDraft}
       />,
     )
-    expect(screen.getByLabelText('Title')).toHaveValue('Draft title')
+    expect(screen.getByLabelText(/^Title/)).toHaveValue('Draft title')
     expect(screen.getByText('Could not place obsolete')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Save draft' }))
     expect(onSaveDraft.mock.calls.at(-1)?.[0]).toMatchObject({ title: 'Draft title', obsolete: 'kept aside' })

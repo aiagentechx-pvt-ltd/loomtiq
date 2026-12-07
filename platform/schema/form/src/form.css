@@ -78,6 +78,11 @@
     margin: 0;
   }
 
+  .lmtq-root .lmtq-form-label span[aria-hidden='true'],
+  .lmtq-root .lmtq-form-field > label span[aria-hidden='true'] {
+    color: var(--ant-color-error);
+  }
+
   .lmtq-root .lmtq-form-error {
     color: var(--ant-color-error);
     margin: 0;

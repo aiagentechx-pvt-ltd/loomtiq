@@ -68,9 +68,11 @@ export function WidgetControl({
   const id = controlId(pointer)
   const described = joinDescribed(describedBy(id, field), noteIds)
   const ariaInvalid = invalid || field.blocked ? true : undefined
+  const ariaRequired: true | undefined = field.required && !field.readOnly ? true : undefined
   const common = {
     id,
     'aria-invalid': ariaInvalid,
+    'aria-required': ariaRequired,
     'aria-describedby': described,
     disabled: disabled || field.disabled || undefined,
     autoFocus: field.autofocus || undefined,
@@ -106,13 +108,14 @@ export function WidgetControl({
     return <Input.TextArea {...common} rows={field.rows} value={textOf(stored)} onChange={(event) => commit(event.target.value)} />
   }
   if (field.widget === 'radio') {
-    return <RadioGroup field={field} id={id} stored={stored} disabled={disabled} described={described} invalid={ariaInvalid} onCommit={commit} />
+    return <RadioGroup field={field} id={id} stored={stored} disabled={disabled} required={ariaRequired} described={described} invalid={ariaInvalid} onCommit={commit} />
   }
   if (field.widget === 'checkbox') {
     return (
       <Checkbox
         id={id}
         aria-invalid={ariaInvalid}
+        aria-required={ariaRequired}
         aria-describedby={described}
         disabled={disabled || field.disabled || undefined}
         checked={stored === true}
@@ -133,7 +136,7 @@ export function WidgetControl({
     )
   }
   if (field.widget === 'select') {
-    return <EnumSelect field={field} id={id} stored={stored} disabled={disabled} described={described} invalid={ariaInvalid} onCommit={commit} />
+    return <EnumSelect field={field} id={id} stored={stored} disabled={disabled} required={ariaRequired} described={described} invalid={ariaInvalid} onCommit={commit} />
   }
   if (field.widget === 'checkboxes') {
     return <CheckboxChoices field={field} id={id} stored={stored} disabled={disabled} onCommit={(raw) => setPointer(pointer, raw)} />
@@ -178,6 +181,7 @@ export function WidgetControl({
 type CommonProps = {
   id: string
   'aria-invalid': boolean | undefined
+  'aria-required': true | undefined
   'aria-describedby': string | undefined
   disabled: boolean | undefined
   autoFocus: boolean | undefined
@@ -240,6 +244,7 @@ function DateControl({
       <DatePicker
         id={common.id}
         aria-invalid={common['aria-invalid']}
+        aria-required={common['aria-required']}
         aria-describedby={common['aria-describedby']}
         disabled={common.disabled}
         autoFocus={common.autoFocus}
@@ -296,6 +301,7 @@ function EnumSelect({
   disabled,
   described,
   invalid,
+  required,
   onCommit,
 }: {
   field: FieldModel
@@ -304,6 +310,7 @@ function EnumSelect({
   disabled?: boolean
   described?: string
   invalid?: boolean
+  required?: true
   onCommit: (raw: unknown) => void
 }) {
   const live = useClientControl()
@@ -315,6 +322,7 @@ function EnumSelect({
       <select
         id={id}
         aria-invalid={invalid || undefined}
+        aria-required={required}
         aria-describedby={described}
         disabled={disabled || field.disabled || undefined}
         value={current ?? ''}
@@ -333,6 +341,7 @@ function EnumSelect({
     <Select
       id={id}
       aria-invalid={invalid || undefined}
+      aria-required={required}
       aria-describedby={described}
       disabled={disabled || field.disabled || undefined}
       value={current}
@@ -490,7 +499,7 @@ function ColorControl({
           }}
         />
       ) : (
-        <input {...common} type="color" value={hex ?? '#000000'} onChange={(event) => onCommit(event.target.value)} />
+        <input {...common} aria-required={undefined} type="color" value={hex ?? '#000000'} onChange={(event) => onCommit(event.target.value)} />
       )}
       {hex ? null : <span className="lmtq-form-muted">No color selected</span>}
       {typeof stored === 'string' && stored.length > 0 && hex === undefined ? (
@@ -507,6 +516,7 @@ function RadioGroup({
   disabled,
   described,
   invalid,
+  required,
   onCommit,
 }: {
   field: FieldModel
@@ -515,6 +525,7 @@ function RadioGroup({
   disabled?: boolean
   described?: string
   invalid?: boolean
+  required?: true
   onCommit: (raw: unknown) => void
 }) {
   const current = stored === undefined || stored === null ? undefined : scalarText(stored)
@@ -525,6 +536,7 @@ function RadioGroup({
       aria-labelledby={`${id}-label`}
       aria-describedby={described}
       aria-invalid={invalid || undefined}
+      aria-required={required}
       disabled={disabled || field.disabled || undefined}
       value={current}
       onChange={(event) => onCommit(event.target.value)}

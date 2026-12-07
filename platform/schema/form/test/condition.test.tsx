@@ -28,7 +28,7 @@ const schema = {
 describe('then adds properties', () => {
   it('shows the matching branch and hides the other', () => {
     const view = render(<SchemaForm dataSchema={schema} uiSchema={{}} value={{ animal: 'Cat', food: 'meat' }} />)
-    expect(screen.getByLabelText('Food')).toBeTruthy()
+    expect(screen.getByLabelText(/^Food/)).toBeTruthy()
     expect(screen.queryByLabelText('Water')).toBeNull()
     view.unmount()
     render(<SchemaForm dataSchema={schema} uiSchema={{}} value={{ animal: 'Fish', food: 'worms', water: 'lake' }} />)

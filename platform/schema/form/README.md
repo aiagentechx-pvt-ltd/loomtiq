@@ -42,6 +42,8 @@ A line field may set `ui:loomtiq.lines` to `{ rowKey, rowVersion }`. Both pointe
 
 Styles use `lmtq-` classes and antd CSS variables, scoped under `.lmtq-root` inside `@layer lmtq`. Set `theme` to `light` or `dark` on the form root only.
 
+A required field that shows a label gets a visible `*` that screen readers skip, its control gets `aria-required="true"` (not the switch, not read-only fields), and the form prints one line, "Required fields are marked with *", above the fields when at least one visible field is required.
+
 ## Money and decimals
 
 A field declared as money or decimal (see [core/README.md](../core/README.md)) is a text input. The typed text is the value, and the control never converts it to a number. Line totals and computed columns multiply and add through `@loomtiq/money`, rounding half up once at the largest scale of the operands. The read-only display uses `formatMoney` and `formatDecimal`. A stored JSON number in a decimal field shows its text and fails validation with "Must be a decimal string, not a number".

@@ -46,7 +46,7 @@ describe('date-time', () => {
       properties: { at: { type: 'string', format: 'date-time', title: 'At' } },
     }
     render(<SchemaForm dataSchema={schema} uiSchema={{ at: { 'ui:widget': 'datetime' } }} mode="submit" onSubmit={onSubmit} />)
-    await user.type(screen.getByLabelText('At'), '2026-10-29T10:30{Enter}')
+    await user.type(screen.getByLabelText(/^At/), '2026-10-29T10:30{Enter}')
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
     await vi.waitFor(() => expect(onSubmit).toHaveBeenCalled())
     const record = onSubmit.mock.calls[0]?.[0] as { at: string }
@@ -164,7 +164,7 @@ describe('review behaviour', () => {
     const schema = { type: 'object', required: ['title'], properties: { title: { type: 'string', title: 'Title', minLength: 1 } } }
     const view = render(<SchemaForm dataSchema={schema} uiSchema={{}} mode="submit" value={{ title: '' }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
-    await vi.waitFor(() => expect(screen.getByLabelText('Title')).toHaveAttribute('aria-invalid', 'true'))
+    await vi.waitFor(() => expect(screen.getByLabelText(/^Title/)).toHaveAttribute('aria-invalid', 'true'))
     view.unmount()
     const onSubmit = vi.fn()
     render(

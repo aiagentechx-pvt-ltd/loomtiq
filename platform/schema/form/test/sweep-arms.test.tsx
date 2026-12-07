@@ -540,7 +540,7 @@ describe('form model', () => {
         onSaveDraft={onSaveDraft}
       />,
     )
-    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'x'.repeat(3_000_000) } })
+    fireEvent.change(screen.getByLabelText(/^Title/), { target: { value: 'x'.repeat(3_000_000) } })
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
     expect(onSaveDraft).not.toHaveBeenCalled()
     expect(screen.getByText(/too large/i)).toBeTruthy()
