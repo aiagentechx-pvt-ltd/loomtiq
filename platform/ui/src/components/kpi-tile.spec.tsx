@@ -1,12 +1,14 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UiKitProvider } from '../provider/ui-provider';
 import { KpiTile, KpiTiles } from './kpi-tile';
 
 afterEach(cleanup);
 
-const wrap = (node: React.ReactNode) => render(<UiKitProvider>{node}</UiKitProvider>);
+const wrap = (node: React.ReactNode, scheme: 'light' | 'dark' = 'light') =>
+  render(<UiKitProvider colorScheme={scheme}>{node}</UiKitProvider>);
 
 describe('KpiTile', () => {
   it('INV-T10 TC1 is one button named by its label and value, and Enter and click call it once each', async () => {
@@ -48,5 +50,124 @@ describe('KpiTile', () => {
       </KpiTiles>,
     );
     expect(container.querySelectorAll('[aria-hidden="true"]')).toHaveLength(1);
+  });
+
+  it('KIT-T01 TC1 has no meter image without a meter', () => {
+    wrap(<KpiTile label="Open tasks" value="21" detail="6 urgent" />);
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  it('KIT-T01 TC2 names a used meter and fills to the percent with the figure still visible', () => {
+    wrap(
+      <KpiTile label="Rolls scanned" value="74 / 120" meter={{ percent: 62, measure: 'used' }} />,
+    );
+    const bar = screen.getByRole('img', { name: '62% used' });
+    expect(bar.querySelector('span')).toHaveStyle({ width: '62%' });
+    expect(screen.getByText('74 / 120')).toBeVisible();
+  });
+
+  it('KIT-T01 TC3 clamps and rounds the meter name and fill', () => {
+    const { rerender } = wrap(
+      <KpiTile label="Full" value="130" meter={{ percent: 130, measure: 'used' }} />,
+    );
+    expect(screen.getByRole('img', { name: '100% used' }).querySelector('span')).toHaveStyle({
+      width: '100%',
+    });
+
+    rerender(
+      <UiKitProvider>
+        <KpiTile label="Empty" value="0" meter={{ percent: -5, measure: 'used' }} />
+      </UiKitProvider>,
+    );
+    expect(screen.getByRole('img', { name: '0% used' }).querySelector('span')).toHaveStyle({
+      width: '0%',
+    });
+
+    rerender(
+      <UiKitProvider>
+        <KpiTile label="Rolls" value="40 / 120" meter={{ percent: 33.4, measure: 'done' }} />
+      </UiKitProvider>,
+    );
+    expect(screen.getByRole('img', { name: '33% done' })).toBeInTheDocument();
+  });
+
+  it('KIT-T01 TC4 marks data-full at or over the limit, never without a limit', () => {
+    const { rerender } = wrap(
+      <KpiTile
+        label="At limit"
+        value="100"
+        meter={{ percent: 100, measure: 'used', limit: 100 }}
+      />,
+    );
+    expect(screen.getByRole('img')).toHaveAttribute('data-full');
+
+    rerender(
+      <UiKitProvider>
+        <KpiTile label="Over" value="90" meter={{ percent: 90, measure: 'used', limit: 85 }} />
+      </UiKitProvider>,
+    );
+    expect(screen.getByRole('img')).toHaveAttribute('data-full');
+
+    rerender(
+      <UiKitProvider>
+        <KpiTile label="Under" value="80" meter={{ percent: 80, measure: 'used', limit: 85 }} />
+      </UiKitProvider>,
+    );
+    expect(screen.getByRole('img')).not.toHaveAttribute('data-full');
+
+    rerender(
+      <UiKitProvider>
+        <KpiTile label="No limit" value="120" meter={{ percent: 120, measure: 'used' }} />
+      </UiKitProvider>,
+    );
+    expect(screen.getByRole('img')).not.toHaveAttribute('data-full');
+  });
+
+  it('KIT-T01 TC5 draws no bar for NaN or Infinity and keeps the figure', () => {
+    const { rerender } = wrap(
+      <KpiTile label="Missing" value="—" meter={{ percent: Number.NaN, measure: 'used' }} />,
+    );
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.getByText('—')).toBeVisible();
+
+    rerender(
+      <UiKitProvider>
+        <KpiTile
+          label="Missing"
+          value="—"
+          meter={{ percent: Number.POSITIVE_INFINITY, measure: 'done' }}
+        />
+      </UiKitProvider>,
+    );
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.getByText('—')).toBeVisible();
+  });
+
+  it('KIT-T01 TC6 joins the meter name into a link tile name', () => {
+    wrap(
+      <KpiTile
+        label="Rolls loaded"
+        value="40 / 120"
+        href="#lots"
+        meter={{ percent: 33, measure: 'done' }}
+      />,
+    );
+    expect(
+      screen.getByRole('link', { name: /Rolls loaded.*40 \/ 120.*33% done/ }),
+    ).toBeInTheDocument();
+  });
+
+  it.each(['light', 'dark'] as const)('KIT-T01 TC7 has no axe violations in %s', async (scheme) => {
+    const { container } = wrap(
+      <KpiTile
+        label="Rolls loaded"
+        value="40 / 120"
+        detail="33% · 80 to go"
+        meter={{ percent: 33, measure: 'done', limit: 30 }}
+      />,
+      scheme,
+    );
+    const results = await axe.run(container, { resultTypes: ['violations'] });
+    expect(results.violations).toEqual([]);
   });
 });

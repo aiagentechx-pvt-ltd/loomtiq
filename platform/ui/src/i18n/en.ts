@@ -1745,7 +1745,8 @@ export const en = {
   'costCentre.mappings.rowEnds': '{level} {unit}, from {from} until {to}',
   'costCentre.mappings.pending': '{unit} from {from}, saved with the cost centre',
   'form.quantity.unit': 'Unit for {label}',
-
+  'form.metric.used': '{percent}% used',
+  'form.metric.done': '{percent}% done',
 
   'inventory.title': 'Stock',
   'inventory.subtitle': 'Every stock line with one clear state. Select a line to see its history.',
