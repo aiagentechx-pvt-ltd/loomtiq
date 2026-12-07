@@ -1,5 +1,5 @@
 import type { ExpectedReceiptDetail } from '@loomtiq/contracts';
-import { branchPlainDate, newCommandId } from '@loomtiq/ui/form';
+import { newCommandId } from '@loomtiq/ui/form';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
 import { applyDraft, buildDraftCommand } from './receiving-draft';
 import type { ReceivingLineState } from './receiving-line';
@@ -42,7 +42,6 @@ function draftCommandOf(handles: DraftHandles) {
     goodsReceiptId: handles.goodsReceiptId,
     version: handles.version,
     commandId: newCommandId(),
-    timeZone: handles.timeZone,
     invalidQuantity: handles.invalidQuantity,
     photoFileIds: handles.photoFileIds,
   });
@@ -95,9 +94,17 @@ export async function confirmReceipt(args: {
   }
   handles.setGoodsReceiptId(saved.receipt.goodsReceiptId);
   handles.setVersion(saved.receipt.version);
+  const stored = await handles.api.goodsReceipt(saved.receipt.goodsReceiptId);
+  if (!stored) {
+    handles.setBusy(false);
+    confirmLock.current = false;
+    throw new Error(
+      `Goods receipt ${saved.receipt.goodsReceiptId} was not found after it was saved.`,
+    );
+  }
   const confirmResult = await handles.api.confirmGoodsReceipt({
     commandId: args.confirmCommandId,
-    businessDate: command.businessDate,
+    businessDate: stored.businessDate,
     goodsReceiptId: saved.receipt.goodsReceiptId,
     expectedVersion: saved.receipt.version,
   });
@@ -129,7 +136,6 @@ export async function discardDraft(args: {
   handles.setActionError(null);
   const result = await handles.api.discardGoodsReceiptDraft({
     commandId: newCommandId(),
-    businessDate: branchPlainDate(new Date(), handles.timeZone),
     goodsReceiptId: handles.goodsReceiptId,
     expectedVersion: handles.version,
     reason: args.discardReason,

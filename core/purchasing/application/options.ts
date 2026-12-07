@@ -7,4 +7,6 @@ export interface PurchasingCommandOptions {
   readonly companyId: string;
   readonly ports: PurchasingPorts;
   readonly granted: ReadonlySet<string>;
+  /** The host's business date of a branch; the draft and discard commands stamp it, never the body. */
+  readonly businessDateOf?: (branchId: string) => Promise<string>;
 }

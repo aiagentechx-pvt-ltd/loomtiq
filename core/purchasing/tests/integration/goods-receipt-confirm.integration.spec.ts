@@ -298,7 +298,6 @@ describe('purchasing goods receipt confirm', () => {
       callerWith(at.user, granted).then((caller) =>
         executeCommand(caller, discardGoodsReceiptDraftCommand(optionsFor(at, directory)), {
           commandId: uuidv7(),
-          businessDate: '2026-12-02',
           goodsReceiptId: id,
           expectedVersion: 1,
           reason: 'Counted twice',

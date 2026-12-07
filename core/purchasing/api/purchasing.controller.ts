@@ -272,6 +272,7 @@ async function commandOptions(
     companyId: await deps.ports.companyOfBranch(principal.auth, branchId),
     ports: deps.ports,
     granted: principal.permissions,
+    ...(deps.businessDateOf ? { businessDateOf: deps.businessDateOf } : {}),
   };
 }
 

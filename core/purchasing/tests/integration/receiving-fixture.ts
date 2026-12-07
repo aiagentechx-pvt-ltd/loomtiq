@@ -67,7 +67,6 @@ export function draftBody(parties: Parties, lineIds: string[], overrides = {}) {
   });
   return {
     commandId: uuidv7(),
-    businessDate: '2026-12-02',
     supplierId: parties.supplierId,
     expectedReceiptId: null,
     deliveryNoteRef: null,

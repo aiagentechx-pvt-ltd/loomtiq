@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   commandEnvelope,
   commandId,
+  commandIdEnvelope,
   inventoryCommandErrors,
   inventoryCommandLimits,
   inventoryCommandMessages,
@@ -366,9 +367,9 @@ const goodsReceiptLine = z.object({
   discrepancies: z.array(discrepancyInput).max(purchasingLimits.discrepanciesPerLineMax),
 });
 
-/** `businessDate` is the day it was received; `device` and `sequence` serve the offline queue. */
+/** The server stamps the business date from the active branch; the body carries none. */
 const goodsReceiptHeader = {
-  ...commandEnvelope,
+  ...commandIdEnvelope,
   supplierId: id,
   expectedReceiptId: id.nullable(),
   deliveryNoteRef: reference.nullable(),
@@ -402,7 +403,7 @@ export const confirmGoodsReceiptSchema = z.object({
   expectedVersion: version,
 });
 export const discardGoodsReceiptDraftSchema = z.object({
-  ...commandEnvelope,
+  ...commandIdEnvelope,
   goodsReceiptId: id,
   expectedVersion: version,
   reason,

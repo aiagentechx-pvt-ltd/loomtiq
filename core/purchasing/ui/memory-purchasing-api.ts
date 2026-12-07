@@ -43,6 +43,9 @@ import {
   type PurchasingReceivingSample,
 } from './purchasing-receiving-sample';
 
+/** The sample branch's business date: the server stamps it in the real API. */
+const SAMPLE_BUSINESS_DATE = '2026-12-01';
+
 type ConfirmReceipt = { payloadKey: string; result: GoodsReceiptResult };
 
 interface ReceivingState {
@@ -249,7 +252,7 @@ export class MemoryPurchasingApi implements PurchasingApi {
         number: null,
         version: (existing?.version ?? 0) + 1,
         status: 'draft',
-        businessDate: input.businessDate,
+        businessDate: SAMPLE_BUSINESS_DATE,
         supplier: expected?.supplier ?? this.supplierOf(input.supplierId),
         expectedReceiptId: input.expectedReceiptId,
         deliveryNoteRef: input.deliveryNoteRef,

@@ -41,7 +41,6 @@ const receiptLine = {
 };
 const draft = {
   commandId: id,
-  businessDate: '2026-11-30',
   supplierId: id,
   expectedReceiptId: null,
   deliveryNoteRef: 'DN-100',
@@ -62,6 +61,13 @@ function issuePaths(result: { error?: { issues: { path: PropertyKey[] }[] } }) {
 }
 
 describe('goods receipt draft', () => {
+  it('#20 TC4 saves without a business date and strips one that is sent', () => {
+    expect(saveGoodsReceiptDraftSchema.parse(draft)).not.toHaveProperty('businessDate');
+    expect(
+      saveGoodsReceiptDraftSchema.parse({ ...draft, businessDate: '2026-11-30' }),
+    ).not.toHaveProperty('businessDate');
+  });
+
   it('PUR-T00b TC1 accepts a good draft and a counted quantity of zero', () => {
     expect(saveGoodsReceiptDraftSchema.safeParse(draft).success).toBe(true);
     const zero = {
@@ -150,6 +156,15 @@ describe('confirm and discard', () => {
     expect(discardGoodsReceiptDraftSchema.safeParse({ ...lifecycle, reason: '  ' }).success).toBe(
       false,
     );
+  });
+
+  it('#20 TC4 discards without a business date and strips one that is sent', () => {
+    const { businessDate: _date, ...withoutDate } = lifecycle;
+    const command = { ...withoutDate, reason: 'Wrong supplier' };
+    expect(discardGoodsReceiptDraftSchema.parse(command)).toEqual(command);
+    expect(
+      discardGoodsReceiptDraftSchema.parse({ ...command, businessDate: '2026-11-30' }),
+    ).not.toHaveProperty('businessDate');
   });
 
   it('PUR-T00b TC4 needs a version 7 command id', () => {

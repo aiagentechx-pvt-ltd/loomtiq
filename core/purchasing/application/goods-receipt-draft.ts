@@ -24,6 +24,7 @@ import {
 } from '../infra/goods-receipt-repository';
 import { findOrderLines } from '../infra/purchase-order-repository';
 import { openQuantities } from './accepted-lines';
+import { commandBusinessDate } from './command-business-date';
 import { assertBranchInScope, invalid } from './errors';
 import { loadDraft, staleDraft } from './goods-receipt-load';
 import { attachReceiptPhotos } from './goods-receipt-photos';
@@ -177,7 +178,7 @@ export function saveGoodsReceiptDraftCommand(
       const header = {
         supplierId: input.supplierId,
         expectedReceiptId: input.expectedReceiptId,
-        businessDate: input.businessDate,
+        businessDate: await commandBusinessDate(options),
         deliveryNoteRef: input.deliveryNoteRef,
         vehicleRef: input.vehicleRef,
         saverName: actor.label,
@@ -210,7 +211,7 @@ export function saveGoodsReceiptDraftCommand(
             branchId: options.branchId,
             fields: [
               { field: 'supplier_id', after: input.supplierId },
-              { field: 'business_date', after: input.businessDate },
+              { field: 'business_date', after: header.businessDate },
               { field: 'line_count', after: lines.length },
             ],
           },

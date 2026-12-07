@@ -155,7 +155,6 @@ describe('purchasing unloading timer', () => {
       discardGoodsReceiptDraftCommand(optionsFor(at, directory)),
       {
         commandId: uuidv7(),
-        businessDate: '2026-12-02',
         goodsReceiptId: id,
         expectedVersion: 1,
         reason: 'Wrong supplier',

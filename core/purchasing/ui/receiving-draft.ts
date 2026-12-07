@@ -5,7 +5,6 @@ import {
   type PurchaseOrderDetail,
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
-import { branchPlainDate } from '@loomtiq/ui/form';
 import type { ReceivingLineState } from './receiving-line';
 import { toleranceResult } from './receiving-tolerance';
 
@@ -86,7 +85,6 @@ export function buildDraftCommand(args: {
   goodsReceiptId: string | null;
   version: number | null;
   commandId: string;
-  timeZone: string;
   invalidQuantity: string;
   /** The receipt's own photos; each discrepancy carries its own. */
   photoFileIds: string[];
@@ -110,7 +108,6 @@ export function buildDraftCommand(args: {
   }
   return {
     commandId: args.commandId,
-    businessDate: branchPlainDate(new Date(), args.timeZone),
     supplierId: args.expected.supplier.id,
     expectedReceiptId: args.expected.id,
     deliveryNoteRef: args.expected.supplierDocumentRef,

@@ -8,6 +8,7 @@ import {
 import type { CommandDefinition } from '@loomtiq/write';
 import { goodsReceiptCancel } from '../domain/permissions';
 import { moveGoodsReceipt } from '../infra/goods-receipt-repository';
+import { commandBusinessDate } from './command-business-date';
 import { assertBranchInScope } from './errors';
 import { loadDraft, staleDraft } from './goods-receipt-load';
 import type { PurchasingCommandOptions } from './options';
@@ -24,6 +25,7 @@ export function discardGoodsReceiptDraftCommand(
     resultSchema: goodsReceiptResultSchema,
     handle: async ({ tx, input, scope, stamp }) => {
       assertBranchInScope(scope, options.branchId);
+      const businessDate = await commandBusinessDate(options);
       const receipt = await loadDraft(tx, input.goodsReceiptId, input.expectedVersion);
       const written = await moveGoodsReceipt(tx, {
         current: receipt,
@@ -49,6 +51,7 @@ export function discardGoodsReceiptDraftCommand(
             branchId: receipt.branchId,
             fields: [
               { field: 'status', before: receipt.status, after: 'discarded' },
+              { field: 'business_date', after: businessDate },
               { field: 'reason', after: input.reason },
             ],
           },
