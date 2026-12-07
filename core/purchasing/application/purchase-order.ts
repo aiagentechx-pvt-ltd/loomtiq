@@ -20,8 +20,9 @@ import {
   insertPurchaseOrder,
   type NewPurchaseOrderLine,
 } from '../infra/purchase-order-repository';
-import { assertBranchInScope, invalid, notFound, versionConflict } from './errors';
+import { assertBranchInScope, invalid, notFound, refuseWith, versionConflict } from './errors';
 import type { PurchasingCommandOptions } from './options';
+import { assertQuantityDecimals } from './quantity-decimals';
 
 const DEFAULT_SOURCE_SYSTEM = 'loomtiq';
 const PURCHASE_ORDER_NUMBER = 'purchase_order';
@@ -33,7 +34,7 @@ async function checkSuppliersAndItems(
 ): Promise<void> {
   const suppliers = await options.ports.lookupSuppliers(tx, [input.supplierId]);
   if (suppliers.get(input.supplierId)?.active !== true) {
-    throw invalid('supplierId', purchasingCommandErrors.supplierInactive.message);
+    refuseWith(purchasingCommandErrors.supplierInactive, 'supplierId');
   }
   const items = await options.ports.lookupItems(
     tx,
@@ -47,6 +48,14 @@ async function checkSuppliersAndItems(
       throw invalid(`lines.${index}.variantId`, inventoryCommandErrors.notSupportedYet.message);
     }
   });
+  await assertQuantityDecimals(
+    options.ports,
+    tx,
+    input.lines.map((line, index) => ({
+      field: `lines.${index}.orderedQuantity`,
+      quantity: line.orderedQuantity,
+    })),
+  );
 }
 
 function toNewLine(
@@ -135,7 +144,7 @@ export function confirmPurchaseOrderCommand(
         throw notFound('Purchase order', input.purchaseOrderId);
       }
       if (order.status !== 'draft') {
-        throw invalid('purchaseOrderId', purchasingCommandErrors.purchaseOrderNotOpen.message);
+        refuseWith(purchasingCommandErrors.purchaseOrderNotOpen, 'purchaseOrderId');
       }
       if (order.version !== input.expectedVersion) {
         throw versionConflict(order);

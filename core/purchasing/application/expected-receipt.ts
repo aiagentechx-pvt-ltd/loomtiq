@@ -20,10 +20,28 @@ import {
   type NewExpectedReceiptLine,
 } from '../infra/expected-receipt-repository';
 import { findOrderLines, type OrderLineRecord } from '../infra/purchase-order-repository';
-import { assertBranchInScope, invalid, notFound, versionConflict } from './errors';
+import { assertBranchInScope, invalid, notFound, refuseWith, versionConflict } from './errors';
 import type { PurchasingCommandOptions } from './options';
+import { assertQuantityDecimals } from './quantity-decimals';
 
 const EXPECTED_RECEIPT_NUMBER = 'expected_receipt';
+
+type ReceiptLineErrorKey = 'purchaseOrderNotOpen' | 'purchaseOrderLineClosed' | 'unitNotAllowed';
+
+/** The first contract error that stops a line being received against, or null. */
+function orderLineError(
+  line: OrderLineRecord | undefined,
+  supplierId: string,
+  unit: string,
+): (typeof purchasingCommandErrors)[ReceiptLineErrorKey] | null {
+  if (!line || line.orderStatus !== 'confirmed' || line.supplierId !== supplierId) {
+    return purchasingCommandErrors.purchaseOrderNotOpen;
+  }
+  if (line.status !== 'open') {
+    return purchasingCommandErrors.purchaseOrderLineClosed;
+  }
+  return line.unit === unit ? null : purchasingCommandErrors.unitNotAllowed;
+}
 
 /** The first reason a line cannot be received against, or null. */
 export function orderLineRefusal(
@@ -31,13 +49,7 @@ export function orderLineRefusal(
   supplierId: string,
   unit: string,
 ): string | null {
-  if (!line || line.orderStatus !== 'confirmed' || line.supplierId !== supplierId) {
-    return purchasingCommandErrors.purchaseOrderNotOpen.message;
-  }
-  if (line.status !== 'open') {
-    return purchasingCommandErrors.purchaseOrderLineClosed.message;
-  }
-  return line.unit === unit ? null : purchasingCommandErrors.unitNotAllowed.message;
+  return orderLineError(line, supplierId, unit)?.message ?? null;
 }
 
 async function checkSupplierAndLines(
@@ -47,7 +59,7 @@ async function checkSupplierAndLines(
 ): Promise<void> {
   const suppliers = await options.ports.lookupSuppliers(tx, [input.supplierId]);
   if (suppliers.get(input.supplierId)?.active !== true) {
-    throw invalid('supplierId', purchasingCommandErrors.supplierInactive.message);
+    refuseWith(purchasingCommandErrors.supplierInactive, 'supplierId');
   }
   const orderLines = await findOrderLines(
     tx,
@@ -57,15 +69,23 @@ async function checkSupplierAndLines(
     if (line.units.length > 0) {
       throw invalid(`lines.${index}.units`, inventoryCommandErrors.notSupportedYet.message);
     }
-    const refusal = orderLineRefusal(
+    const refusal = orderLineError(
       orderLines.find((candidate) => candidate.id === line.purchaseOrderLineId),
       input.supplierId,
       line.quantity.unit,
     );
     if (refusal !== null) {
-      throw invalid(`lines.${index}.purchaseOrderLineId`, refusal);
+      refuseWith(refusal, `lines.${index}.purchaseOrderLineId`);
     }
   });
+  await assertQuantityDecimals(
+    options.ports,
+    tx,
+    input.lines.map((line, index) => ({
+      field: `lines.${index}.quantity`,
+      quantity: line.quantity,
+    })),
+  );
 }
 
 function toNewLine(line: SaveExpectedReceiptInput['lines'][number]): NewExpectedReceiptLine {
@@ -170,7 +190,7 @@ export function submitExpectedReceiptCommand(
         throw notFound('Expected receipt', input.expectedReceiptId);
       }
       if (receipt.status === 'voided') {
-        throw invalid('expectedReceiptId', purchasingCommandErrors.expectedReceiptVoided.message);
+        refuseWith(purchasingCommandErrors.expectedReceiptVoided, 'expectedReceiptId');
       }
       if (receipt.status !== 'draft') {
         throw invalid('expectedReceiptId', `The expected receipt is already ${receipt.status}.`);

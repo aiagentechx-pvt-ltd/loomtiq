@@ -15,7 +15,7 @@ import {
 } from '../infra/expected-receipt-repository';
 import { findLiveReceiptsOf } from '../infra/read-queries';
 import { statusChangeOutcome } from './expected-receipt';
-import { assertBranchInScope, invalid, notFound, versionConflict } from './errors';
+import { assertBranchInScope, invalid, notFound, refuseWith, versionConflict } from './errors';
 import type { PurchasingCommandOptions } from './options';
 
 const VOIDABLE_STATUSES: readonly ExpectedReceiptStatus[] = ['draft', 'submitted'];
@@ -38,16 +38,17 @@ export function voidExpectedReceiptCommand(
         throw notFound('Expected receipt', input.expectedReceiptId);
       }
       if (receipt.status === VOIDED) {
-        throw invalid('expectedReceiptId', purchasingCommandErrors.expectedReceiptVoided.message);
+        refuseWith(purchasingCommandErrors.expectedReceiptVoided, 'expectedReceiptId');
       }
       if (!VOIDABLE_STATUSES.some((status) => status === receipt.status)) {
         throw invalid('expectedReceiptId', `The expected receipt is already ${receipt.status}.`);
       }
       const [receiving] = await findLiveReceiptsOf(tx, [receipt.id]);
       if (receiving) {
-        throw invalid(
+        refuseWith(
+          purchasingCommandErrors.expectedReceiptInUse,
           'expectedReceiptId',
-          `${purchasingCommandErrors.expectedReceiptInUse.message} Goods receipt ${receiving.number ?? receiving.id} names it.`,
+          `goods receipt ${receiving.number ?? receiving.id} names it`,
         );
       }
       if (receipt.version !== input.expectedVersion) {

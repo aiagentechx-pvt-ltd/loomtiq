@@ -13,7 +13,7 @@ import {
 } from '@loomtiq/testing';
 import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenancy';
 import type { WriteCaller } from '@loomtiq/write';
-import type { NamedRecord, PurchasingCommandOptions } from '../../index';
+import type { NamedRecord, PurchasingCommandOptions, UnitRecord } from '../../index';
 import type { PurchasingReadCaller } from '../../application/read-support';
 import { permissions } from '../../index';
 import { fakePackagePorts } from '../fake-package-ports';
@@ -84,17 +84,51 @@ export class Directory {
   };
 }
 
+/** The unit list the tests declare: count units hold whole numbers, the rest six decimals. */
+export class UnitList {
+  calls = 0;
+  private readonly units = new Map<string, UnitRecord>();
+
+  constructor() {
+    for (const [code, decimals] of [
+      ['H87', 0],
+      ['EA', 6],
+      ['KG', 6],
+      ['MTR', 6],
+    ] as const) {
+      this.add(code, decimals);
+    }
+  }
+
+  add(code: string, decimals: number, active = true): void {
+    this.units.set(code, { code, standardCode: code, decimals, active });
+  }
+
+  lookup = (_tx: AppDatabase, codes: readonly string[]): Promise<Map<string, UnitRecord>> => {
+    this.calls += 1;
+    const found = new Map<string, UnitRecord>();
+    for (const code of codes) {
+      const unit = this.units.get(code);
+      if (unit) {
+        found.set(code, unit);
+      }
+    }
+    return Promise.resolve(found);
+  };
+}
+
 export function optionsFor(
   at: Home,
   directory: Directory,
-  extras: { granted?: readonly string[]; inventory?: FakeInventory } = {},
+  extras: { granted?: readonly string[]; inventory?: FakeInventory; units?: UnitList } = {},
 ): PurchasingCommandOptions {
-  const { granted = ALL_KEYS, inventory = new FakeInventory() } = extras;
+  const { granted = ALL_KEYS, inventory = new FakeInventory(), units = new UnitList() } = extras;
   return {
     branchId: at.branch.id,
     companyId: at.company.id,
     ports: {
       lookupItems: directory.lookup,
+      lookupUnits: units.lookup,
       lookupSuppliers: directory.lookup,
       lookupLocations: directory.lookup,
       companyOfBranch: () => Promise.resolve(at.company.id),
