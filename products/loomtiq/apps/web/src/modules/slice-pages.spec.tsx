@@ -256,6 +256,34 @@ function renderAt(path: string, routes: readonly WebRoute[]) {
   return render(<App router={router} />);
 }
 
+/** Opens the stock page at a path and returns the stock list requests it made. */
+async function openStockPage(path: string) {
+  sessionState.menu = menuWith(sliceGrants);
+  const sample = new MemoryInventoryReadApi();
+  const labels = await sample.stockStateLabels();
+  const stock = await sample.stock({ pageSize: 2 });
+  const fetchImpl = vi.fn(async (url: RequestInfo | URL) => {
+    const requested = String(url);
+    if (requested.startsWith(inventoryReadPaths.stockStateLabels)) {
+      return envelope(labels);
+    }
+    if (requested.startsWith(inventoryReadPaths.stock)) {
+      return envelope(stock);
+    }
+    return json({ code: 'missing' }, 404);
+  });
+  vi.stubGlobal('fetch', fetchImpl);
+  renderPage(path, <StockPage />);
+  await screen.findByRole('table', { name: 'Stock' });
+  return fetchImpl.mock.calls
+    .map(([url]) => String(url))
+    .filter(
+      (url) =>
+        url.startsWith(inventoryReadPaths.stock) &&
+        !url.startsWith(inventoryReadPaths.stockStateLabels),
+    );
+}
+
 describe('HOST-3 slice pages', () => {
   it('HOST-3 TC2 renders stock and home from the contract paths', async () => {
     sessionState.menu = menuWith(sliceGrants);
@@ -295,6 +323,28 @@ describe('HOST-3 slice pages', () => {
         String(url).startsWith(inventoryReadPaths.stockStateLabels),
       ),
     ).toBe(true);
+  });
+
+  it('#93 TC1 the stock page opens the explorer on the state in the address', async () => {
+    const sample = new MemoryInventoryReadApi();
+    const [wanted] = (await sample.stockStateLabels()).states;
+    if (!wanted) {
+      throw new Error('The sample has no stock states.');
+    }
+
+    const stockUrls = await openStockPage(
+      `/inventory/stock?state=${encodeURIComponent(wanted.key)}`,
+    );
+
+    expect(
+      stockUrls.every((url) => url.includes(`stateKey=${encodeURIComponent(wanted.key)}`)),
+    ).toBe(true);
+  });
+
+  it('#93 TC2 the stock page shows the full list when the address names no state', async () => {
+    const stockUrls = await openStockPage('/inventory/stock');
+
+    expect(stockUrls.some((url) => url.includes('stateKey='))).toBe(false);
   });
 
   it('the receiving menu link with no receipt chosen goes to the inbound list', async () => {
