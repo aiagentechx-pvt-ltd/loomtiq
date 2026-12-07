@@ -15,6 +15,8 @@ loomtiq is an industry-neutral manufacturing platform. Apparel is its first edit
 8. [Engineering standards](engineering-standards.md): the rules every pull request meets, including API design.
 9. [Requirements baseline](requirements-baseline.md): the capabilities an apparel manufacturer needs and where each part lands in loomtiq.
 
+Runbooks: [deploy loomtiq on the droplet](runbooks/deploy-droplet.md), the services, images, Traefik rules, first owner, backups, rollback and the live-steps checklist.
+
 Screen mockups for the warehouse, inspection, inventory and connector screens are in [screens/](screens/README.md).
 
 Templates: [design doc](templates/design-doc.md), [postmortem](templates/postmortem.md).
