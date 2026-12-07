@@ -24,6 +24,14 @@ type Lookup<TRecord> = (
   ids: readonly string[],
 ) => Promise<ReadonlyMap<string, TRecord>>;
 
+/** One unit of the unit list: its decimals are the most a quantity in it may have. */
+export interface UnitRecord {
+  readonly code: string;
+  readonly standardCode: string;
+  readonly decimals: number;
+  readonly active: boolean;
+}
+
 /** A command of another module, run inside this command's transaction. */
 export interface CrossModuleCall<TCommand> {
   readonly executeNested: CommandSession<unknown>['executeNested'];
@@ -45,6 +53,8 @@ export interface PackageAttributeProblem {
 /** The host wires each port to the module that owns the data. Purchasing imports no peer module. */
 export interface PurchasingPorts {
   readonly lookupItems: Lookup<NamedRecord>;
+  /** Unit records by unit code, as asked. A code not in the unit list is absent. */
+  readonly lookupUnits: Lookup<UnitRecord>;
   readonly lookupSuppliers: Lookup<NamedRecord>;
   readonly lookupLocations: Lookup<{ readonly id: string; readonly code: string }>;
   /** The company a branch belongs to, for number allocation. */

@@ -1,4 +1,5 @@
 import { AuthError, AuthErrorCode } from '@loomtiq/auth';
+import { purchasingCommandErrors } from '@loomtiq/contracts';
 import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import type { ResolvedScope } from '@loomtiq/tenancy';
 
@@ -7,6 +8,44 @@ export function invalid(field: string, message: string): WriteError {
   return new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
     fields: [{ field, message }],
   });
+}
+
+type PurchasingCommandError =
+  (typeof purchasingCommandErrors)[keyof typeof purchasingCommandErrors];
+
+/** Union of every `purchasingCommandErrors[*].code`. */
+export type PurchasingRefusalCode = PurchasingCommandError['code'];
+
+/** One field a coded refusal names, with the value that broke the rule. */
+export interface RefusalDetail {
+  readonly field: string;
+  readonly detail?: string;
+}
+
+/**
+ * A coded purchasing refusal: still `WRITE-001` with the contract message on each field, plus the
+ * contract code so the HTTP filter maps by code, never by English.
+ */
+export class PurchasingRefusal extends WriteError {
+  readonly refusalCode: PurchasingRefusalCode;
+  readonly contractMessage: string;
+
+  constructor(error: PurchasingCommandError, details: readonly RefusalDetail[]) {
+    super(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
+      fields: details.map(({ field, detail }) => ({
+        field,
+        message: detail === undefined ? error.message : `${error.message} (${detail})`,
+      })),
+    });
+    this.name = 'PurchasingRefusal';
+    this.refusalCode = error.code;
+    this.contractMessage = error.message;
+  }
+}
+
+/** A coded refusal from `purchasingCommandErrors`; carries `refusalCode` for the filter. */
+export function refuseWith(error: PurchasingCommandError, field: string, detail?: string): never {
+  throw new PurchasingRefusal(error, [{ field, detail }]);
 }
 
 export function notFound(what: string, id: string): WriteError {

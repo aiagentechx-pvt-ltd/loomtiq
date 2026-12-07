@@ -21,7 +21,7 @@ import {
   type PurchasingPorts,
 } from '@loomtiq/purchasing';
 import { createInspectionRequestCommand, type QualityPorts } from '@loomtiq/quality';
-import { isActiveUnit, readUnitCodes } from '@loomtiq/reference';
+import { isActiveUnit, readUnitCodes, readUnitsByCodes } from '@loomtiq/reference';
 import {
   loadApparelPackageTypes,
   loadApparelStockStates,
@@ -119,6 +119,7 @@ function purchasingPorts(
     checkPackageAttributes: (typeKey, attributes) =>
       checkPackageAttributes(packages, typeKey, attributes),
     lookupItems: namedItems,
+    lookupUnits: readUnitsByCodes,
     lookupSuppliers: namedParties,
     lookupLocations: async (tx, ids) => {
       const rows = await readLocationsByIds(tx, ids);

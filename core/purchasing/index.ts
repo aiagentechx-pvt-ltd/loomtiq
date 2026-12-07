@@ -24,6 +24,7 @@ export type {
   PackageAttributeProblem,
   PackageType,
   PurchasingPorts,
+  UnitRecord,
 } from './application/ports';
 export {
   acceptedQuantity,

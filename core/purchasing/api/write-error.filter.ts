@@ -1,8 +1,22 @@
 import { type ArgumentsHost, Catch, type ExceptionFilter } from '@nestjs/common';
-import { WriteError } from '@loomtiq/write';
+import { WriteError, type WriteFailureBody } from '@loomtiq/write';
+import { PurchasingRefusal } from '../application/errors';
 
 interface Reply {
   status(code: number): { json(body: unknown): void };
+}
+
+const REFUSAL_HTTP_STATUS = 422;
+
+/** The status and body of a business refusal: a coded one carries its own code, a plain one keeps `WRITE-001`. */
+export function httpWriteFailure(failure: WriteError): { status: number; body: WriteFailureBody } {
+  if (failure instanceof PurchasingRefusal) {
+    return {
+      status: REFUSAL_HTTP_STATUS,
+      body: { ...failure.toBody(), code: failure.refusalCode, message: failure.contractMessage },
+    };
+  }
+  return { status: failure.status, body: failure.toBody() };
 }
 
 /** Sends a business refusal as the stable write-error body with its status. */
@@ -10,6 +24,7 @@ interface Reply {
 export class WriteErrorFilter implements ExceptionFilter {
   catch(failure: WriteError, host: ArgumentsHost): void {
     const reply = host.switchToHttp().getResponse<Reply>();
-    reply.status(failure.status).json(failure.toBody());
+    const mapped = httpWriteFailure(failure);
+    reply.status(mapped.status).json(mapped.body);
   }
 }
