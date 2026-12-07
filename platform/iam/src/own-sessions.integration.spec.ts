@@ -264,12 +264,12 @@ describe('the profile reads: password changed and other sessions (integration)',
       const organizationId = await makeCustomer();
       const otherOrganization = await makeCustomer();
       const userId = await makeUser(organizationId);
-      await signIn(userId, `x-${stamp}`);
-      await issueAccessToken(userId, `x-${stamp}`);
+      await signIn(userId, `other-organisation-${stamp}`);
+      await issueAccessToken(userId, `other-organisation-${stamp}`);
       await endSignIns(iam, {
         organizationId: otherOrganization,
         userId,
-        refreshTokens: [`x-${stamp}`],
+        refreshTokens: [`other-organisation-${stamp}`],
       });
       expect(
         await running.db
