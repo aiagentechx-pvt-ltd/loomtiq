@@ -9,6 +9,8 @@ import {
   purchasingCommandPaths,
   purchasingReadPaths,
   unloadingResultSchema,
+  waitingReadPaths,
+  waitingStatusPageSchema,
   type ConfirmGoodsReceiptInput,
   type DiscardGoodsReceiptDraftInput,
   type InboundBoardQuery,
@@ -111,6 +113,15 @@ async function inboundSummary(send: Send) {
   return inboundSummarySchema.parse(await readData(response));
 }
 
+async function waitingStatus(send: Send, expectedReceiptIds: readonly string[]) {
+  const params = new URLSearchParams({ expectedReceiptIds: expectedReceiptIds.join(',') });
+  const response = await send(`${waitingReadPaths.status}?${params.toString()}`);
+  if (!response.ok) {
+    throw new Error('The waiting status could not be loaded.');
+  }
+  return waitingStatusPageSchema.parse(await readData(response));
+}
+
 /** Browser client for the purchasing routes. The shell proxies `/v1` to the api. */
 export function httpPurchasingApi(fetchImpl: typeof fetch = fetch): PurchasingApi {
   const send: Send = (path, init = {}) =>
@@ -138,6 +149,7 @@ export function httpPurchasingApi(fetchImpl: typeof fetch = fetch): PurchasingAp
         schema: (value) => goodsReceiptDetailSchema.parse(value),
         missingMessage: 'The goods receipt could not be loaded.',
       }),
+    waitingStatus: (expectedReceiptIds) => waitingStatus(send, expectedReceiptIds),
     saveGoodsReceiptDraft: (command: SaveGoodsReceiptDraftInput) =>
       postCommand(send, purchasingCommandPaths.goodsReceiptDraft, command),
     confirmGoodsReceipt: (command: ConfirmGoodsReceiptInput) =>

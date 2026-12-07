@@ -17,6 +17,9 @@ import {
   type PurchaseOrderDetail,
   type RecordUnloadingInput,
   type SaveGoodsReceiptDraftInput,
+  type WaitingCharge,
+  type WaitingStatus,
+  type WaitingStatusPage,
 } from '@loomtiq/contracts';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
 import { MemoryPurchasingReadApi } from './memory-purchasing-read-api';
@@ -54,6 +57,8 @@ interface ReceivingState {
   goodsReceipts: Map<string, GoodsReceiptDetail>;
   confirms: Map<string, ConfirmReceipt>;
   seq: { goods: number; line: number; discrepancy: number; movement: number };
+  waitingStatus: WaitingStatus | null;
+  waitingCharge: WaitingCharge | null;
 }
 
 export interface MemoryPurchasingApiOptions {
@@ -82,6 +87,8 @@ export class MemoryPurchasingApi implements PurchasingApi {
       goodsReceipts: new Map(),
       confirms: new Map(),
       seq: { goods: 1, line: 1, discrepancy: 1, movement: 1 },
+      waitingStatus: sample.waitingStatus,
+      waitingCharge: sample.waitingCharge,
     };
     this.canApprove = options.canApprove ?? false;
     this.actor = personFor(options.currentUserId);
@@ -113,6 +120,14 @@ export class MemoryPurchasingApi implements PurchasingApi {
   goodsReceipt(id: string): Promise<GoodsReceiptDetail | null> {
     const row = this.state.goodsReceipts.get(id);
     return Promise.resolve(row ? structuredClone(row) : null);
+  }
+
+  waitingStatus(expectedReceiptIds: readonly string[]): Promise<WaitingStatusPage> {
+    const { waitingStatus } = this.state;
+    if (!waitingStatus || !expectedReceiptIds.includes(waitingStatus.expectedReceiptId)) {
+      return Promise.resolve({ rows: [] });
+    }
+    return Promise.resolve({ rows: [structuredClone(waitingStatus)] });
   }
 
   async saveGoodsReceiptDraft(command: SaveGoodsReceiptDraftInput): Promise<PurchasingWriteResult> {
@@ -290,6 +305,7 @@ export class MemoryPurchasingApi implements PurchasingApi {
       confirmedAt: '2026-12-01T09:00:00.000Z',
       movementId,
       needsApproval: false,
+      waitingCharge: structuredClone(this.state.waitingCharge),
     };
     this.state.goodsReceipts.set(confirmed.id, confirmed);
     const result: GoodsReceiptResult = {
