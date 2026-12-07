@@ -1,5 +1,7 @@
 import nx from '@nx/eslint-plugin';
 import prettier from 'eslint-config-prettier';
+import noUnsanitized from 'eslint-plugin-no-unsanitized';
+import security from 'eslint-plugin-security';
 import sonarjs from 'eslint-plugin-sonarjs';
 import tseslint from 'typescript-eslint';
 import noAntdStyling from './tools/workspace-plugin/src/rules/no-antd-styling.mjs';
@@ -269,6 +271,25 @@ export default tseslint.config(
       'no-console': 'error',
       'max-lines': ['error', { max: 400, skipBlankLines: true, skipComments: true }],
       'no-restricted-syntax': ['error', ...maxParamsRestricted],
+    },
+  },
+  {
+    // Security rules that have no finding in the repository today. Rules that do have findings
+    // wait until they are fixed: the other eslint-plugin-security rules, and no-unsanitized/method
+    // (document.write in platform/iam/src/sign-in-page.a11y.spec.ts).
+    files: ['**/*.ts', '**/*.tsx'],
+    plugins: { security, 'no-unsanitized': noUnsanitized },
+    rules: {
+      'security/detect-eval-with-expression': 'error',
+      'security/detect-non-literal-require': 'error',
+      'security/detect-child-process': 'error',
+      'security/detect-buffer-noassert': 'error',
+      'security/detect-new-buffer': 'error',
+      'security/detect-pseudoRandomBytes': 'error',
+      'security/detect-disable-mustache-escape': 'error',
+      'security/detect-bidi-characters': 'error',
+      'security/detect-no-csrf-before-method-override': 'error',
+      'no-unsanitized/property': 'error',
     },
   },
   {
