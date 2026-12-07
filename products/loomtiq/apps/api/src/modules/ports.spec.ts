@@ -160,6 +160,60 @@ describe('#109 tracking definitions', () => {
   });
 });
 
+describe('#111 purchasing package types', () => {
+  const { purchasing } = buildModulePorts({
+    db: {} as never,
+    resolver: { resolve: () => Promise.reject(new Error('not used')) },
+  });
+
+  it('#111 TC1 the apparel roll has a required actual length in MTR with 6 decimals', () => {
+    const roll = purchasing.packageTypes().find((type) => type.typeKey === 'roll');
+    expect(roll?.label).toBe('Roll');
+    expect(roll?.attributes.find((attribute) => attribute.code === 'actual_length')).toEqual({
+      code: 'actual_length',
+      label: 'Actual length',
+      valueType: 'decimal',
+      unit: 'MTR',
+      unitDecimals: 6,
+      required: true,
+      allowedValues: null,
+    });
+  });
+
+  it('#111 TC2 a roll with no attributes is missing its actual length', () => {
+    expect(purchasing.checkPackageAttributes('roll', [])).toEqual([
+      { attributeCode: 'actual_length', problem: 'missing' },
+    ]);
+  });
+
+  it('#111 TC2 a value inventory refuses is reported as invalid', () => {
+    const tooManyDecimals = {
+      code: 'actual_length',
+      value: '1.1234567',
+      unit: 'MTR',
+      source: 'supplier',
+    } as const;
+    expect(purchasing.checkPackageAttributes('roll', [tooManyDecimals])).toEqual([
+      { attributeCode: 'actual_length', problem: 'invalid' },
+    ]);
+  });
+
+  it('#111 TC2 a roll with a fitting actual length has no problem', () => {
+    const fitting = {
+      code: 'actual_length',
+      value: '120.5',
+      unit: 'MTR',
+      source: 'supplier',
+    } as const;
+    expect(purchasing.checkPackageAttributes('roll', [fitting])).toEqual([]);
+  });
+
+  it('#111 only attributes a supplier may state are offered on a package', () => {
+    const codes = purchasing.packageTypes().flatMap((type) => type.attributes.map((a) => a.code));
+    expect(new Set(codes)).toEqual(new Set(['actual_length', 'actual_width', 'shade_band']));
+  });
+});
+
 function factoryShape(factory: unknown): { module: string; name: string } {
   if (
     typeof factory !== 'object' ||
