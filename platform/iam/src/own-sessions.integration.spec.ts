@@ -6,8 +6,8 @@ import { loadEnv } from './env.js';
 import { ensureDatabase } from './ensure-database.sql-escape.js';
 import { provisionLogin, type Iam } from './login.js';
 import { passwordChangedAt, rememberPassword } from './password-history.js';
-import { countOtherSessions, endOtherSessions } from './revoke-user.js';
-import { oauthRefreshToken, organization, session } from './schema.js';
+import { countOtherSessions, endOtherSessions, endSignIns } from './revoke-user.js';
+import { oauthAccessToken, oauthRefreshToken, organization, session } from './schema.js';
 import { startIam, type RunningIam } from './server.js';
 import { externalAdminUrl, testDatabaseName } from './test-database.js';
 
@@ -97,6 +97,23 @@ describe('the profile reads: password changed and other sessions (integration)',
       revoked: token.revoked ?? null,
     });
     return created.id;
+  }
+
+  /** An access token issued from the sign-in that holds `raw`. */
+  async function issueAccessToken(userId: string, raw: string): Promise<void> {
+    const [refresh] = await running.db
+      .select({ id: oauthRefreshToken.id })
+      .from(oauthRefreshToken)
+      .where(eq(oauthRefreshToken.token, stored(raw)));
+    await running.db.insert(oauthAccessToken).values({
+      token: `access-${raw}`,
+      clientId: 'loomtiq-web',
+      userId,
+      refreshId: refresh?.id,
+      scopes: ['openid'],
+      createdAt: new Date(),
+      expiresAt: new Date(Date.now() + 3_600_000),
+    });
   }
 
   describe('passwordChangedAt', () => {
@@ -211,6 +228,57 @@ describe('the profile reads: password changed and other sessions (integration)',
           .select()
           .from(oauthRefreshToken)
           .where(eq(oauthRefreshToken.userId, userId)),
+      ).toHaveLength(1);
+    });
+  });
+
+  describe('ending named sign-ins', () => {
+    it('#146 TC1 ends the named refresh tokens and their access tokens, and keeps the rest', async () => {
+      const organizationId = await makeCustomer();
+      const userId = await makeUser(organizationId);
+      const sessionIds = [
+        await signIn(userId, `old-${stamp}`),
+        await signIn(userId, `new-${stamp}`),
+      ];
+      await issueAccessToken(userId, `old-${stamp}`);
+      await issueAccessToken(userId, `new-${stamp}`);
+      await endSignIns(iam, { organizationId, userId, refreshTokens: [`old-${stamp}`] });
+      const refresh = await running.db
+        .select({ token: oauthRefreshToken.token })
+        .from(oauthRefreshToken)
+        .where(eq(oauthRefreshToken.userId, userId));
+      expect(refresh.map((row) => row.token)).toEqual([stored(`new-${stamp}`)]);
+      const access = await running.db
+        .select({ token: oauthAccessToken.token })
+        .from(oauthAccessToken)
+        .where(eq(oauthAccessToken.userId, userId));
+      expect(access.map((row) => row.token)).toEqual([`access-new-${stamp}`]);
+      const sessions = await running.db
+        .select({ id: session.id })
+        .from(session)
+        .where(eq(session.userId, userId));
+      expect(sessions.map((row) => row.id).sort()).toEqual([...sessionIds].sort());
+    });
+
+    it('#146 TC2 leaves a user of another organisation alone', async () => {
+      const organizationId = await makeCustomer();
+      const otherOrganization = await makeCustomer();
+      const userId = await makeUser(organizationId);
+      await signIn(userId, `x-${stamp}`);
+      await issueAccessToken(userId, `x-${stamp}`);
+      await endSignIns(iam, {
+        organizationId: otherOrganization,
+        userId,
+        refreshTokens: [`x-${stamp}`],
+      });
+      expect(
+        await running.db
+          .select()
+          .from(oauthRefreshToken)
+          .where(eq(oauthRefreshToken.userId, userId)),
+      ).toHaveLength(1);
+      expect(
+        await running.db.select().from(oauthAccessToken).where(eq(oauthAccessToken.userId, userId)),
       ).toHaveLength(1);
     });
   });

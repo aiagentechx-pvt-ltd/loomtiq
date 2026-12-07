@@ -23,7 +23,9 @@ export { PASSWORD_POLICY } from './password-policy.js';
 export {
   countOtherSessions,
   endOtherSessions,
+  endSignIns,
   revokeUser,
+  type EndSignInsInput,
   type OtherSessionsInput,
 } from './revoke-user.js';
 export { passwordChangedAt } from './password-history.js';
