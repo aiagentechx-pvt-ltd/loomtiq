@@ -255,6 +255,7 @@ export class MemoryPurchasingApi implements PurchasingApi {
           runningSince: null,
           events: [],
         },
+        waitingCharge: null,
         photoFileIds: input.photoFileIds,
         lines,
       },

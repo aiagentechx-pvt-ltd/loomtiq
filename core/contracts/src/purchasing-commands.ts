@@ -13,16 +13,18 @@ import { quantitySchema, stockAttributeSchema } from './inventory-read';
 import { currencyCode, unitPriceSchema } from './money';
 import {
   declaredUnitSchema,
-  discrepancyShape,
   documentSourceSchema,
-  goodsReceiptStatuses,
   purchaseOrderStatuses,
   purchasingLimits,
   purchasingMessages,
-  receivedUnitShape,
-  unpostedDiscrepancyKinds,
   version,
 } from './purchasing-read';
+import {
+  discrepancyShape,
+  goodsReceiptStatuses,
+  receivedUnitShape,
+  unpostedDiscrepancyKinds,
+} from './purchasing-goods-receipt-read';
 
 /** The codes these commands add to the write envelope. The transport for them is a separate change. */
 export const purchasingCommandErrors = {
@@ -78,7 +80,8 @@ export const purchasingCommandErrors = {
   },
   supplierDocumentInUse: {
     code: 'supplier_document_in_use',
-    message: 'Another live expected receipt from this supplier already has this supplier document number.',
+    message:
+      'Another live expected receipt from this supplier already has this supplier document number.',
   },
   packagesDoNotAddUp: {
     code: 'packages_do_not_add_up',
@@ -90,7 +93,8 @@ export const purchasingCommandErrors = {
   },
   packageAttributeInvalid: {
     code: 'package_attribute_invalid',
-    message: 'This attribute is not set up for the package type, or its value does not fit its type.',
+    message:
+      'This attribute is not set up for the package type, or its value does not fit its type.',
   },
   packageAttributeMissing: {
     code: 'package_attribute_missing',
