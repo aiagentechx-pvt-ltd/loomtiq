@@ -17,7 +17,7 @@
       "command": "tsc -p tsconfig.build.json",
       "dependsOn": [
         {
-          "projects": ["platform-db"],
+          "projects": ["platform-db", "platform-auth"],
           "target": "build"
         }
       ],
