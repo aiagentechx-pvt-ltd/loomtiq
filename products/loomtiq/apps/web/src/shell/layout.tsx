@@ -30,6 +30,7 @@ import { withHelpdesk } from './helpdesk';
 import { OutletBoundary } from './boundary';
 import { usePreference } from './home-preferences';
 import { navigationFor } from './navigation';
+import { OptionalPart } from './optional-part';
 import { recentFor } from './recent-view';
 import { branchName, knownBranchName, roleLabel, toScopeSwitcher } from './scope-view';
 import { ScreenYearProvider, useTabYear } from './tab-year';
@@ -69,8 +70,10 @@ function useWide(): boolean {
   return wide;
 }
 
-const SessionWarning = lazy(() => import('./session-warning'));
-const SessionLock = lazy(() => import('./session-lock'));
+const loadSessionWarning = () => import('./session-warning');
+const loadSessionLock = () => import('./session-lock');
+const SessionWarning = lazy(loadSessionWarning);
+const SessionLock = lazy(loadSessionLock);
 
 /** Posts the sign-out form, as the account menu's Sign out does. */
 export function submitSignOut(): void {
@@ -166,14 +169,16 @@ function SessionOverlays({ menu, onStayed }: { menu: MenuResponse; onStayed: () 
     return null;
   }
   return (
-    <Suspense fallback={null}>
-      <SessionWarning
-        clock={idle.clock}
-        onStay={session.stay}
-        onStayed={onStayed}
-        onSignOut={submitSignOut}
-      />
-    </Suspense>
+    <OptionalPart>
+      <Suspense fallback={null}>
+        <SessionWarning
+          clock={idle.clock}
+          onStay={session.stay}
+          onStayed={onStayed}
+          onSignOut={submitSignOut}
+        />
+      </Suspense>
+    </OptionalPart>
   );
 }
 
@@ -229,6 +234,18 @@ export function ShellLayout({ routes }: { routes: readonly WebRoute[] }) {
   const tabYear = useTabYear();
   const matched = [...matches].reverse().find((match) => isWebRoute(match.handle));
   const readyMenu = session.status === 'ready' ? session.menu : null;
+  const menuReady = readyMenu !== null;
+  // A tab already holds both files before a deploy can remove them. A failed load is not shown:
+  // the real render asks again through `lazy` and fails where it should, the warning alone
+  // disappearing and the lock reaching the error page.
+  useEffect(() => {
+    if (!menuReady) {
+      return;
+    }
+    for (const load of [loadSessionWarning, loadSessionLock]) {
+      load().catch(() => undefined);
+    }
+  }, [menuReady]);
   const recentUser = readyMenu ? `${readyMenu.user.tenantId}:${readyMenu.user.id}` : null;
   const recentRoute = matched && isWebRoute(matched.handle) ? matched.handle : undefined;
   const recentSplat = matched?.params['*'];
