@@ -126,3 +126,4 @@ export { Avatar, avatarTone, type AvatarProps } from '../components/avatar';
 export { Glyph, type GlyphName } from '../components/glyph';
 export { newCommandId } from '../commands/command-id';
 export { uploadFile, type UploadFileResult, type UploadStep } from '../files/upload-file';
+export { downloadFile, type DownloadFile } from '../files/download-file';
