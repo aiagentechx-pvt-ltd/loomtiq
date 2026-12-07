@@ -1,12 +1,11 @@
-import { useCallback, useState } from 'react';
-import type { WorklistPage, WorklistQuery, WorklistRow } from '@loomtiq/contracts';
-import { EmptyState, ErrorState, LoadingState, LoadMore, usePagedLoad } from '@loomtiq/ui/form';
+import { useState } from 'react';
+import type { WorklistPage, WorklistRow } from '@loomtiq/contracts';
+import { EmptyState, InlineAlert } from '@loomtiq/ui/form';
+import { useMessages } from '@loomtiq/ui/shell';
 import type { QualityReadApi } from './quality-read-api';
-import { ALL_STATES, StateTabs, type StateTab } from './state-tabs';
+import { WorklistColumn } from './worklist-column';
 import { noWorklistFilters, WorklistFilters, type WorklistFilterValues } from './worklist-filters';
-import { WorklistTable } from './worklist-table';
-
-const PAGE_SIZE = 50;
+import { boardStates, hasFilter } from './worklist-query';
 
 export interface InspectorWorklistProps {
   api: QualityReadApi;
@@ -14,58 +13,60 @@ export interface InspectorWorklistProps {
   onOpenRequest: (row: WorklistRow) => void;
 }
 
-function worklistQuery(
-  tab: StateTab,
-  filters: WorklistFilterValues,
-  pageToken: string | undefined,
-): WorklistQuery {
-  const search = filters.search.trim();
-  return {
-    pageSize: PAGE_SIZE,
-    ...(tab === ALL_STATES ? {} : { state: tab }),
-    ...(search === '' ? {} : { search }),
-    ...(filters.kind === '' ? {} : { kind: filters.kind }),
-    ...(filters.dueTo === '' ? {} : { dueTo: filters.dueTo }),
-    ...(pageToken === undefined ? {} : { pageToken }),
-  };
+type CountsByState = WorklistPage['countsByState'];
+
+function countOf(counts: CountsByState, state: WorklistRow['state']): number | null {
+  return counts.find((entry) => entry.state === state)?.count ?? null;
 }
 
-/** The requests waiting for inspection or a decision, by state. Reads only. */
+/** The requests waiting for inspection or a decision, one column per state. Reads only. */
 export function InspectorWorklist({ api, onOpenRequest }: InspectorWorklistProps) {
-  const [tab, setTab] = useState<StateTab>(ALL_STATES);
+  const t = useMessages();
   const [filters, setFilters] = useState<WorklistFilterValues>(noWorklistFilters);
-  const [counts, setCounts] = useState<WorklistPage['countsByState']>([]);
-  const fetchPage = useCallback(
-    async (pageToken: string | undefined) => {
-      const page = await api.worklist(worklistQuery(tab, filters, pageToken));
-      setCounts(page.countsByState);
-      return page;
-    },
-    [api, tab, filters],
-  );
-  const { state, loadMore, retry } = usePagedLoad(fetchPage);
+  const [counts, setCounts] = useState<CountsByState>([]);
+  const noStandardCount = countOf(counts, 'needs_standard') ?? 0;
+  const isBoardEmpty =
+    counts.length > 0 && boardStates.every((state) => countOf(counts, state) === 0);
+
+  function changeFilters(next: WorklistFilterValues) {
+    setCounts([]);
+    setFilters(next);
+  }
 
   return (
     <>
-      <WorklistFilters values={filters} onChange={setFilters} />
-      <StateTabs active={tab} countsByState={counts} onChange={setTab} />
-      {state.kind === 'loading' ? <LoadingState /> : null}
-      {state.kind === 'failed' ? (
-        <ErrorState titleKey="quality.error.load" onRetry={retry} />
+      <WorklistFilters values={filters} onChange={changeFilters} />
+      {noStandardCount > 0 ? (
+        <InlineAlert tone="info" title={t('quality.noStandardAlert', { count: noStandardCount })} />
       ) : null}
-      {state.kind === 'ready' && state.rows.length === 0 ? (
+      {isBoardEmpty && hasFilter(filters) ? (
+        <EmptyState
+          kind="no-match"
+          titleKey="quality.empty"
+          actionKey="list.clearFilters"
+          onAction={() => {
+            changeFilters(noWorklistFilters);
+          }}
+        />
+      ) : null}
+      {isBoardEmpty && !hasFilter(filters) ? (
         <EmptyState kind="nothing-yet" titleKey="quality.empty" />
       ) : null}
-      {state.kind === 'ready' && state.rows.length > 0 ? (
-        <>
-          <WorklistTable rows={state.rows} onOpenRequest={onOpenRequest} />
-          <LoadMore
-            nextPageToken={state.nextPageToken}
-            isLoadingMore={state.isLoadingMore}
-            onLoadMore={loadMore}
-          />
-        </>
-      ) : null}
+      {isBoardEmpty ? null : (
+        <div className="lq-kanban">
+          {boardStates.map((state) => (
+            <WorklistColumn
+              key={state}
+              api={api}
+              state={state}
+              filters={filters}
+              count={countOf(counts, state)}
+              onCounts={setCounts}
+              onOpenRequest={onOpenRequest}
+            />
+          ))}
+        </div>
+      )}
     </>
   );
 }

@@ -1,6 +1,6 @@
 import type { StockLine, StockStateLabel } from '@loomtiq/contracts';
 import { stockStatuses } from '@loomtiq/contracts';
-import { Select, TextField, type SelectOption } from '@loomtiq/ui/form';
+import { LookupSelect, TextField, type SelectOption } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 
 type StockStatus = StockLine['status'];
@@ -20,6 +20,14 @@ export const noStockFilters: StockFilterValues = {
   stateKey: '',
 };
 
+export function hasStockFilter(values: StockFilterValues): boolean {
+  return Object.values(values).some((value) => value !== '');
+}
+
+function isStockStatus(value: string): value is StockStatus {
+  return stockStatuses.some((status) => status === value);
+}
+
 export interface StockFiltersProps {
   values: StockFilterValues;
   locations: readonly SelectOption<string>[];
@@ -29,9 +37,10 @@ export interface StockFiltersProps {
 
 export function StockFilters({ values, locations, states, onChange }: StockFiltersProps) {
   const t = useMessages();
-  const all: SelectOption<string> = { value: '', label: t('inventory.filter.all') };
-  const statusOptions: SelectOption<StockStatus | ''>[] = [
-    { value: '', label: t('inventory.filter.all') },
+  const allLabel = t('inventory.filter.all');
+  const all: SelectOption<string> = { value: '', label: allLabel };
+  const statusOptions: SelectOption<string>[] = [
+    all,
     ...stockStatuses.map((status) => ({ value: status, label: t(`inventory.status.${status}`) })),
   ];
   const stateOptions = [
@@ -48,24 +57,33 @@ export function StockFilters({ values, locations, states, onChange }: StockFilte
           onChange({ ...values, search });
         }}
       />
-      <Select
-        aria-label={t('inventory.filter.location')}
+      <LookupSelect
+        labelKey="inventory.filter.location"
+        name="locationId"
+        filter
+        placeholder={allLabel}
         value={values.locationId}
         options={[all, ...locations]}
         onChange={(locationId) => {
           onChange({ ...values, locationId });
         }}
       />
-      <Select
-        aria-label={t('inventory.filter.status')}
+      <LookupSelect
+        labelKey="inventory.filter.status"
+        name="status"
+        filter
+        placeholder={allLabel}
         value={values.status}
         options={statusOptions}
-        onChange={(status) => {
-          onChange({ ...values, status });
+        onChange={(chosen) => {
+          onChange({ ...values, status: isStockStatus(chosen) ? chosen : '' });
         }}
       />
-      <Select
-        aria-label={t('inventory.filter.state')}
+      <LookupSelect
+        labelKey="inventory.filter.state"
+        name="stateKey"
+        filter
+        placeholder={allLabel}
         value={values.stateKey}
         options={stateOptions}
         onChange={(stateKey) => {

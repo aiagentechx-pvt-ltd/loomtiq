@@ -17,7 +17,14 @@
       "command": "tsc -p tsconfig.build.json",
       "dependsOn": [
         {
-          "projects": ["platform-db", "platform-auth"],
+          "projects": [
+            "platform-db",
+            "platform-tenancy",
+            "platform-auth",
+            "platform-audit",
+            "platform-write",
+            "core-contracts"
+          ],
           "target": "build"
         }
       ],
@@ -32,6 +39,13 @@
       "cache": false,
       "options": {
         "cwd": "core/gate/infra"
+      }
+    },
+    "integration-test": {
+      "command": "vitest run --config vitest.integration.config.ts",
+      "cache": false,
+      "options": {
+        "cwd": "core/gate"
       }
     }
   }

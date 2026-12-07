@@ -1,20 +1,29 @@
+import type { StockAttribute } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { ScopeResolver } from '@loomtiq/tenancy';
 import {
   applyItemChange,
   changeStatusCommand,
+  checkAttributeValues,
   readLocationsByIds,
   readStockKeyLocationType,
   receiveStockCommand,
   type InventoryHttpPorts,
   type TrackingDefinitions,
 } from '@loomtiq/inventory';
+import type { GatePorts } from '@loomtiq/gate';
 import { ItemChangeListeners, readItemsByIds, readPartiesByIds } from '@loomtiq/master-data';
 import { companyIdOfBranch, readBranch, type OrgCaller } from '@loomtiq/org';
-import type { PurchasingPorts } from '@loomtiq/purchasing';
+import {
+  readExpectedReceiptsByIds,
+  type PackageAttributeProblem,
+  type PackageType,
+  type PurchasingPorts,
+} from '@loomtiq/purchasing';
 import { createInspectionRequestCommand, type QualityPorts } from '@loomtiq/quality';
 import { isActiveUnit, readUnitCodes } from '@loomtiq/reference';
 import {
+  loadApparelPackageTypes,
   loadApparelStockStates,
   loadTrackingDefinitions,
   type ResolvedStockStates,
@@ -30,6 +39,7 @@ export interface ModulePortsInput {
 export interface ModulePorts {
   readonly inventory: InventoryHttpPorts;
   readonly purchasing: PurchasingPorts;
+  readonly gate: GatePorts;
   readonly quality: QualityPorts;
   readonly itemListeners: ItemChangeListeners;
   readonly isActiveUnit: typeof isActiveUnit;
@@ -47,6 +57,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
   return {
     inventory,
     purchasing,
+    gate: gatePorts(),
     quality,
     itemListeners,
     isActiveUnit,
@@ -64,12 +75,49 @@ function inventoryPorts(
   };
 }
 
+interface PackageSetup {
+  readonly packageTypes: readonly PackageType[];
+  readonly trackingDefinitions: TrackingDefinitions;
+}
+
+/**
+ * The problems with the attributes declared on a package: values inventory's rules refuse, then
+ * the required attributes left out. A type the edition does not offer is a bug in the caller.
+ */
+function checkPackageAttributes(
+  packages: PackageSetup,
+  typeKey: string,
+  attributes: readonly StockAttribute[],
+): PackageAttributeProblem[] {
+  const type = packages.packageTypes.find((candidate) => candidate.typeKey === typeKey);
+  if (!type) {
+    throw new Error(`Package type ${typeKey} is not set up for the edition.`);
+  }
+  const invalid = checkAttributeValues(packages.trackingDefinitions.attributes, {
+    target: 'handling_unit',
+    values: attributes,
+  }).map(({ attributeCode }) => ({ attributeCode, problem: 'invalid' as const }));
+  const declaredCodes = new Set(attributes.map((attribute) => attribute.code));
+  const missing = type.attributes
+    .filter((attribute) => attribute.required && !declaredCodes.has(attribute.code))
+    .map((attribute) => ({ attributeCode: attribute.code, problem: 'missing' as const }));
+  return [...invalid, ...missing];
+}
+
 function purchasingPorts(
   input: ModulePortsInput,
   inventory: InventoryHttpPorts,
   quality: QualityPorts,
 ): PurchasingPorts {
+  const trackingDefinitions = inventory.trackingDefinitions();
+  const packages = {
+    packageTypes: loadApparelPackageTypes(trackingDefinitions, input.apparelPackRoot),
+    trackingDefinitions,
+  };
   return {
+    packageTypes: () => packages.packageTypes,
+    checkPackageAttributes: (typeKey, attributes) =>
+      checkPackageAttributes(packages, typeKey, attributes),
     lookupItems: namedItems,
     lookupSuppliers: namedParties,
     lookupLocations: async (tx, ids) => {
@@ -97,6 +145,17 @@ function purchasingPorts(
   };
 }
 
+function gatePorts(): GatePorts {
+  return {
+    lookupExpectedReceipts: async (tx, ids) => {
+      const rows = await readExpectedReceiptsByIds(tx, ids);
+      return new Map(
+        rows.map((row) => [row.id, { id: row.id, status: row.status, branchId: row.branchId }]),
+      );
+    },
+  };
+}
+
 function qualityPorts(inventory: InventoryHttpPorts): QualityPorts {
   return {
     lookupItems: namedItems,
@@ -114,19 +173,13 @@ function qualityPorts(inventory: InventoryHttpPorts): QualityPorts {
 async function namedItems(tx: AppDatabase, ids: readonly string[]) {
   const rows = await readItemsByIds(tx, ids);
   return new Map(
-    rows.map((row) => [
-      row.id,
-      { id: row.id, code: row.code, name: row.name, active: row.active },
-    ]),
+    rows.map((row) => [row.id, { id: row.id, code: row.code, name: row.name, active: row.active }]),
   );
 }
 
 async function namedParties(tx: AppDatabase, ids: readonly string[]) {
   const rows = await readPartiesByIds(tx, ids);
   return new Map(
-    rows.map((row) => [
-      row.id,
-      { id: row.id, code: row.code, name: row.name, active: row.active },
-    ]),
+    rows.map((row) => [row.id, { id: row.id, code: row.code, name: row.name, active: row.active }]),
   );
 }

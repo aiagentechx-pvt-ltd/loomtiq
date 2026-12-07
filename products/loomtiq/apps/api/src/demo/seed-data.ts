@@ -146,6 +146,8 @@ const clerkPermissionKeys = [
   'inventory.stock.view',
   'inventory.ledger.view',
   'quality.request.view',
+  // Confirming a receipt opens its inspection request as a nested command, under the clerk's own rights.
+  'quality.request.save',
 ];
 
 /** The three working roles of the receiving flow: only the keys each step needs. */
@@ -156,7 +158,6 @@ export const demoRoles = [
     name: 'Quality inspector',
     permissionKeys: [
       ...clerkPermissionKeys,
-      'quality.request.save',
       'quality.disposition.save',
       'inventory.status-change.save',
     ],

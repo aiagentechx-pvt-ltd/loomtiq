@@ -1,0 +1,133 @@
+import { gateCommandErrors, recordGateInSchema } from '@loomtiq/contracts';
+import { WriteError, type CommandSession } from '@loomtiq/write';
+import { recordGateInCommand } from '../application/gate-in';
+import type { ExpectedReceiptRecord, GatePorts } from '../application/ports';
+import { insertGateVisit } from '../infra/gate-visit-repository';
+import { EXPECTED_RECEIPT_ON_SITE_INDEX } from '../infra/schema';
+
+vi.mock('../infra/gate-visit-repository', () => ({ insertGateVisit: vi.fn() }));
+
+const branchId = '0199b2a0-7c31-7abc-8def-0000000000b1';
+const otherBranchId = '0199b2a0-7c31-7abc-8def-0000000000b2';
+const tenantId = '0199b2a0-7c31-7abc-8def-0000000000a1';
+const userId = '0199b2a0-7c31-7abc-8def-0000000000a2';
+const visitId = '0199b2a0-7c31-7abc-8def-0000000000c1';
+const receiptId = '0199b2a0-7c31-7abc-8def-000000000010';
+const serverInstant = new Date('2026-12-07T04:30:00.000Z');
+
+const body = {
+  commandId: '0199b2a0-7c31-7abc-8def-000000000001',
+  businessDate: '2026-12-07',
+  vehicleRef: 'TRK-4471',
+  driverName: 'Ravi',
+  expectedReceiptIds: [receiptId],
+};
+
+/** Ports that know only the receipts given; the command never reads a table when they refuse. */
+function portsKnowing(...records: ExpectedReceiptRecord[]): GatePorts {
+  return {
+    lookupExpectedReceipts: () =>
+      Promise.resolve(new Map(records.map((record) => [record.id, record]))),
+  };
+}
+
+const submitted = { id: receiptId, status: 'submitted', branchId };
+
+function sessionOf(input: unknown): CommandSession<ReturnType<typeof recordGateInSchema.parse>> {
+  return {
+    // The ports are fake and the repository is mocked, so the handler never touches the database.
+    tx: {} as never,
+    auth: { tenantId, userId, assignment: { level: 'corporate' } },
+    scope: { branchIds: [branchId], companyIds: [] },
+    actor: { type: 'user', id: userId, label: 'guard@example.test' },
+    input: recordGateInSchema.parse(input),
+    stamp: { tenantId, actorId: userId, at: serverInstant, version: 1 },
+    changeSetId: '0199b2a0-7c31-7abc-8def-0000000000d1',
+    executeNested: () => Promise.reject(new Error('gate-in runs no nested command')),
+  };
+}
+
+async function refusalOf(ports: GatePorts): Promise<WriteError> {
+  const command = recordGateInCommand({ branchId, ports });
+  try {
+    await command.handle(sessionOf(body));
+  } catch (error) {
+    if (error instanceof WriteError) {
+      return error;
+    }
+    throw error;
+  }
+  throw new Error('the gate-in was not refused');
+}
+
+describe('record gate-in command', () => {
+  beforeEach(() => {
+    vi.mocked(insertGateVisit).mockReset();
+  });
+
+  it('#116 TC12 carries no instant in its schema, and the result uses the server stamp', async () => {
+    vi.mocked(insertGateVisit).mockResolvedValue(visitId);
+    const command = recordGateInCommand({ branchId, ports: portsKnowing(submitted) });
+    const clientInstant = '2020-01-01T00:00:00.000Z';
+    const input = { ...body, gateInAt: clientInstant, gateOutAt: clientInstant };
+
+    const { result } = await command.handle(sessionOf(input));
+
+    expect(recordGateInSchema.parse(input)).not.toHaveProperty('gateInAt');
+    expect(vi.mocked(insertGateVisit).mock.calls[0]?.[1].stamp.at).toBe(serverInstant);
+    expect(result).toEqual({
+      commandId: body.commandId,
+      gateVisitId: visitId,
+      gateInAt: serverInstant.toISOString(),
+      gateOutAt: null,
+    });
+  });
+
+  it('#116 TC2 refuses an expected receipt the port does not know, naming it', async () => {
+    const refusal = await refusalOf(portsKnowing());
+    expect(refusal.toBody()).toMatchObject({
+      code: gateCommandErrors.expectedReceiptNotFound.code,
+      message: gateCommandErrors.expectedReceiptNotFound.message,
+    });
+    expect(refusal.status).toBe(404);
+    expect(refusal.fields?.[0]?.message).toContain(receiptId);
+    expect(insertGateVisit).not.toHaveBeenCalled();
+  });
+
+  it('#116 TC3 refuses an expected receipt that is not submitted', async () => {
+    const refusal = await refusalOf(portsKnowing({ ...submitted, status: 'draft' }));
+    expect(refusal.toBody()).toMatchObject({
+      code: gateCommandErrors.expectedReceiptNotSubmitted.code,
+    });
+    expect(insertGateVisit).not.toHaveBeenCalled();
+  });
+
+  it('#116 TC4 refuses an expected receipt of another branch as not found', async () => {
+    const refusal = await refusalOf(portsKnowing({ ...submitted, branchId: otherBranchId }));
+    expect(refusal.toBody()).toMatchObject({
+      code: gateCommandErrors.expectedReceiptNotFound.code,
+    });
+    expect(insertGateVisit).not.toHaveBeenCalled();
+  });
+
+  it('#116 TC5 turns a unique violation on the on-site index into expected_receipt_on_site', async () => {
+    const violation = Object.assign(new Error('duplicate key'), {
+      code: '23505',
+      constraint: EXPECTED_RECEIPT_ON_SITE_INDEX,
+    });
+    vi.mocked(insertGateVisit).mockRejectedValue(new Error('insert failed', { cause: violation }));
+
+    const refusal = await refusalOf(portsKnowing(submitted));
+
+    expect(refusal.toBody()).toMatchObject({ code: gateCommandErrors.expectedReceiptOnSite.code });
+    expect(refusal.status).toBe(409);
+  });
+
+  it('#116 TC5 lets any other database failure through unchanged', async () => {
+    const failure = new Error('connection lost');
+    vi.mocked(insertGateVisit).mockRejectedValue(failure);
+    await expect(
+      recordGateInCommand({ branchId, ports: portsKnowing(submitted) }).handle(sessionOf(body)),
+    ).rejects.toBe(failure);
+  });
+});

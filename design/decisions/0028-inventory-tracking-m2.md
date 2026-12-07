@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Accepted by the CTO office, 5 Dec 2026. Proposed 3 Dec 2026, decided by the product owner from the research in the [inventory product scope](../inventory-product-scope.md). D3, D9, D10 and D11 were revised later the same day, when the scope was widened to more industries |
+| Status | Accepted by the CTO office, 5 Dec 2026; **amended 7 Dec 2026 (accepted by the CTO office): one identity, barcode, QR or RFID by configuration, and supplier code aliases (see Amendment)**. Proposed 3 Dec 2026, decided by the product owner from the research in the [inventory product scope](../inventory-product-scope.md). D3, D9, D10 and D11 were revised later the same day, when the scope was widened to more industries |
 | Builds on | [ADR-0004](0004-inventory-core.md) (inventory core), [ADR-0011](0011-inventory-allocation-and-stock-segregation.md) §4 (attributes: handling unit first, source, history), [ADR-0016](0016-foreign-keys-and-module-boundaries.md) (checked IDs between modules), [ADR-0024](0024-pack-format-and-loading.md) (packs version 0), [ADR-0027](0027-item-master-in-master-data.md) (item copies in inventory) |
 | Changes | [inventory-design.md](../inventory-design.md) §6.1, §6.5, §6.7, §6.17 and §9, as each decision says. The planner edits the design and the M2 tasks once this is accepted |
 | Unblocks | Every task in [inventory M2](../tasks/inventory-m2/README.md) from INV-M2-T02 on |
@@ -221,3 +221,74 @@ Each decision lists what it rejected. Two broader options were also rejected:
 | --- | --- |
 | Build the design exactly as written (§9 tables for definitions and types, `lot_link`, stored handling-unit state) | It conflicts with ADR-0024 (no per-tenant pack storage) and loses the roll-to-bundle trace |
 | Store attributes as `jsonb` | JSON numbers parse to floating point in JavaScript (rule 3), and allocation needs indexed range queries on decimal values (§6.5) |
+
+## Amendment, 7 Dec 2026: one identity, barcode, QR or RFID by configuration, and supplier code aliases
+
+Status: **Accepted by the CTO office, 7 Dec 2026.** The owner directed on 6 Dec 2026 that loomtiq must support barcode, QR or RFID, chosen per client by their specification and their capital budget. Planned as work after the demo. It builds on D4 (a handling-unit code is unique per tenant), D11 (scanning), the owner's approval on 6 Dec 2026 that loomtiq makes the package code from a number series (ADD-34, ADD-35), [ADR-0012](0012-integration-framework.md) (connectors) and [ADR-0016](0016-foreign-keys-and-module-boundaries.md) (checked IDs). The amendment is numbered A1 to A6 so it does not clash with D1 to D12 above.
+
+**Context.**
+- A scan today reads a GS1 label (D11). The label's carrier, a Code 128 barcode, is assumed, and only handling units and lots are named as scanned things.
+- ERP practice:
+  - A client chooses the carrier by what it can afford and what its goods need: printed barcode first, QR where more data fits a small label, RFID where tags are read in bulk at a dock door.
+  - A supplier's own code, a GS1 SSCC and an RFID tag number all point at the same pallet or roll. The ERP keeps them as aliases of one internal identity.
+- Rules that bind the choice:
+  - rule 2: one write path;
+  - rule 6: modules meet only through `index.ts`;
+  - rule 7: history never changes;
+  - rule 8: nothing about a country, an industry or a client in core.
+
+**Decision.**
+
+**A1. One identity, several carriers.** Amends D4 and D11.
+- Every tracked thing has one loomtiq code, unique per tenant: package, roll, carton and pallet (handling units), lot and location.
+- Barcode (Code 128, GS1-128), QR (including GS1 Digital Link) and RFID (EPC) are only carriers of that code.
+- Core logic never depends on the carrier.
+
+**A2. The carriers are configuration.**
+- A tenant setting, which a branch may override, says which carriers are on: barcode (the default), QR and RFID.
+- Labels print the symbols that are on.
+- Turning on QR or RFID later needs no data change.
+
+**A3. Aliases.** Amends D11 (the resolver).
+- One identifier table maps external codes to our identity. Each row holds:
+  - the entity kind and the entity id;
+  - the identifier kind: `supplier_barcode`, `supplier_qr`, `sscc` or `rfid_epc`;
+  - the value;
+  - for supplier codes, the supplier.
+- Uniqueness:
+  - an SSCC is unique per tenant, because it is globally unique;
+  - an EPC is unique per tenant;
+  - a supplier code is unique per supplier.
+- A scan resolves through one lookup, whatever was scanned.
+
+**A4. RFID encoding.**
+- Where the tenant has a GS1 company prefix (configuration), handling units encode SSCC-96.
+- Otherwise they use a private EPC scheme that carries our code.
+- The label printer's RFID encoder writes the tag while it prints.
+
+**A5. Devices come through connectors.** Follows ADR-0012.
+- RFID encoders, dock-door readers and handheld scanners connect through the connector layer, one adapter per device family.
+- Core sees only "identifier X was read at place Y at instant T".
+
+**A6. An identifier is never reused or reassigned (rule 7).**
+- A replaced label adds an alias and retires the old one, with a reason.
+
+**Rejected.**
+- Carrier-specific codes, one per barcode, QR and tag: the same pallet would have three identities, and every report would need to join them.
+- A carrier setting stored in a pack: it differs per client and per branch, and a pack is shared by every tenant of an edition (rule 8).
+
+**For the demo.** Labels print our code as Code 128 and QR (`bwip-js` draws both). Nothing else here is needed for the demo.
+
+**Consequences.**
+- **New table** for identifiers, append-only for retirement. It gets `tenant_id`, forced row-level security and a place in the two-tenant isolation suite (rule 1).
+- **New settings** for the enabled carriers and the GS1 company prefix.
+- **Labels:** templates gain QR and the carrier options.
+- **Tasks after the demo,** each its own issue and contract:
+  - the contract;
+  - the table and the alias commands;
+  - the scan resolution read;
+  - the carrier settings;
+  - the label template options;
+  - RFID encoding;
+  - the first device adapter.
+- D1 to D12 above are unchanged.
