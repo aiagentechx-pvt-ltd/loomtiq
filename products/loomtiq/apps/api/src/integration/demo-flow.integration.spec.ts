@@ -6,6 +6,7 @@ import { Client } from 'pg';
 import { createAccessTokenVerifier, permissionKey } from '@loomtiq/auth';
 import { BRANCH_HEADER } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
+import { addDecimal, compareDecimal, subtractDecimal } from '@loomtiq/decimal';
 import {
   createTestIssuer,
   useTestDatabase,
@@ -30,6 +31,32 @@ const webOrigin = 'http://127.0.0.1:4200';
 interface Reply {
   status: number;
   body: Record<string, unknown> & { payload?: unknown; code?: string };
+}
+
+interface StockRow {
+  stockKeyId: string;
+  item: { id: string; code: string };
+  status: string;
+  stateKey: string;
+  onHand: { value: string; unit: string };
+  location: { code: string };
+}
+
+interface LedgerEntry {
+  movementType: string;
+  from: { code: string; status: string };
+  to: { code: string; status: string };
+  quantity: { value: string };
+}
+
+const FABRIC_CODE = 'FAB-WOV-01';
+
+function demoRoleKeys(code: string): readonly string[] {
+  const role = demoRoles.find((candidate) => candidate.code === code);
+  if (!role) {
+    throw new Error(`The demo has no role "${code}".`);
+  }
+  return role.permissionKeys;
 }
 
 const identity: IdentityDirectory = {
@@ -701,5 +728,262 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       statusReason: 'rejected',
       stateKey: 'rejected',
     });
+  });
+
+  async function startShift() {
+    const owner = await makeOwner();
+    const seeded = await seedDemo({
+      db: database.app,
+      resolver: scope,
+      tenantId: owner.tenantId,
+      userId: owner.id,
+      granted: new Set(registeredPermissions.map(permissionKey)),
+    });
+    const clerk = await makeUser('CLERK-1', demoRoleKeys('receiving-clerk'), seeded.branchId);
+    const inspector = await makeUser('INSP-1', demoRoleKeys('quality-inspector'), seeded.branchId);
+    const storekeeper = await makeUser('STORE-1', demoRoleKeys('storekeeper'), seeded.branchId);
+    return {
+      seeded,
+      branch: seeded.branchId,
+      clerkToken: await clerk.token(),
+      inspectorToken: await inspector.token(),
+      storekeeperToken: await storekeeper.token(),
+    };
+  }
+
+  type Shift = Awaited<ReturnType<typeof startShift>>;
+
+  function locationIdOf(shift: Shift, code: string): string {
+    const id = shift.seeded.locationIds[code];
+    if (!id) {
+      throw new Error(`Location ${code} is missing.`);
+    }
+    return id;
+  }
+
+  /** The clerk confirms the first expected receipt: the fabric to QUA-01, the rest to RCV-01. */
+  async function receiveFabricIntoQuarantine(shift: Shift): Promise<void> {
+    const { seeded, branch, clerkToken } = shift;
+    const expectedReceiptId = seeded.expectedReceiptIds[0];
+    if (!expectedReceiptId) {
+      throw new Error('Expected receipt is missing.');
+    }
+    const expected = await call({
+      method: 'GET',
+      path: `/v1/purchasing/expected-receipts/${expectedReceiptId}`,
+      bearer: clerkToken,
+      branch,
+    });
+    const detail = expected.body.payload as {
+      supplier: { id: string };
+      lines: {
+        purchaseOrderLineId: string;
+        item: { code: string };
+        quantity: { value: string; unit: string };
+      }[];
+    };
+    const draft = await call({
+      method: 'POST',
+      path: '/v1/purchasing/goods-receipts',
+      bearer: clerkToken,
+      branch,
+      body: {
+        commandId: uuidv7(),
+        businessDate: seeded.businessDate,
+        supplierId: detail.supplier.id,
+        expectedReceiptId,
+        deliveryNoteRef: 'DN-DEMO-PUTAWAY',
+        vehicleRef: null,
+        goodsReceiptId: null,
+        expectedVersion: null,
+        lines: detail.lines.map((line) => ({
+          lineId: null,
+          purchaseOrderLineId: line.purchaseOrderLineId,
+          countedQuantity: line.quantity,
+          toLocationId: locationIdOf(shift, line.item.code === FABRIC_CODE ? 'QUA-01' : 'RCV-01'),
+          lot: null,
+          units: [],
+          discrepancies: [],
+        })),
+      },
+    });
+    expect(draft.status).toBe(200);
+    const { goodsReceiptId, version } = draft.body.payload as {
+      goodsReceiptId: string;
+      version: number;
+    };
+    const confirmed = await call({
+      method: 'POST',
+      path: `/v1/purchasing/goods-receipts/${goodsReceiptId}/confirm`,
+      bearer: clerkToken,
+      branch,
+      body: {
+        commandId: uuidv7(),
+        businessDate: seeded.businessDate,
+        goodsReceiptId,
+        expectedVersion: version,
+      },
+    });
+    expect(confirmed.status).toBe(200);
+  }
+
+  async function releaseFabric(shift: Shift): Promise<void> {
+    const { branch, clerkToken, inspectorToken } = shift;
+    const worklist = await call({
+      method: 'GET',
+      path: '/v1/quality/worklist',
+      bearer: clerkToken,
+      branch,
+    });
+    const request = (
+      worklist.body.payload as {
+        rows: { requestId: string; state: string; version: number; item: { code: string } }[];
+      }
+    ).rows.find((row) => row.item.code === FABRIC_CODE && row.state === 'ready');
+    if (!request) {
+      throw new Error('No ready inspection request for the fabric.');
+    }
+    const released = await call({
+      method: 'POST',
+      path: `/v1/quality/requests/${request.requestId}/disposition`,
+      bearer: inspectorToken,
+      branch,
+      body: {
+        commandId: uuidv7(),
+        requestId: request.requestId,
+        expectedRequestVersion: request.version,
+        action: 'release',
+        reason: null,
+      },
+    });
+    expect(released.status).toBe(200);
+  }
+
+  /** The fabric rows with stock in them: a key emptied by a status change or a move may still be listed. */
+  async function readFabricStock(shift: Shift): Promise<StockRow[]> {
+    const stock = await call({
+      method: 'GET',
+      path: '/v1/inventory/stock',
+      bearer: shift.storekeeperToken,
+      branch: shift.branch,
+    });
+    expect(stock.status).toBe(200);
+    return (stock.body.payload as { rows: StockRow[] }).rows.filter(
+      (row) => row.item.code === FABRIC_CODE && compareDecimal(row.onHand.value, '0') !== 0,
+    );
+  }
+
+  function putAwayCall(
+    shift: Shift,
+    put: { bearer: string; stockKeyId: string; commandId: string },
+  ) {
+    const { bearer, stockKeyId, commandId } = put;
+    return call({
+      method: 'POST',
+      path: '/v1/inventory/movements/put-away',
+      bearer,
+      branch: shift.branch,
+      body: {
+        commandId,
+        businessDate: shift.seeded.businessDate,
+        lines: [
+          {
+            stockKeyId,
+            quantity: { value: '100', unit: 'MTR' },
+            toLocationId: locationIdOf(shift, 'STO-A1'),
+          },
+        ],
+      },
+    });
+  }
+
+  /** In minus out at one place and status, from the ledger lines of one item. */
+  function ledgerBalance(entries: LedgerEntry[], place: { code: string; status: string }): string {
+    const at = (end: { code: string; status: string }) =>
+      end.code === place.code && end.status === place.status;
+    return entries.reduce((balance, entry) => {
+      const withIn = at(entry.to) ? addDecimal(balance, entry.quantity.value) : balance;
+      return at(entry.from) ? subtractDecimal(withIn, entry.quantity.value) : withIn;
+    }, '0');
+  }
+
+  it('DEMO-T03 TC1-TC5: the fabric is received into quarantine, released and put away to the store', async () => {
+    const shift = await startShift();
+    const { storekeeperToken } = shift;
+
+    await receiveFabricIntoQuarantine(shift);
+    const held = await readFabricStock(shift);
+    expect(held).toHaveLength(1);
+    expect(held[0]).toMatchObject({
+      location: { code: 'QUA-01' },
+      stateKey: 'qc_pending',
+      onHand: { value: '100', unit: 'MTR' },
+    }); // TC1
+
+    await releaseFabric(shift);
+    const [releasedRow, ...otherReleased] = await readFabricStock(shift);
+    expect(otherReleased).toHaveLength(0);
+    expect(releasedRow).toMatchObject({
+      status: 'available',
+      location: { code: 'QUA-01' },
+      onHand: { value: '100', unit: 'MTR' },
+    }); // TC2
+    if (!releasedRow) {
+      throw new Error('No released fabric stock to put away.');
+    }
+
+    const commandId = uuidv7();
+    const put = { bearer: storekeeperToken, stockKeyId: releasedRow.stockKeyId, commandId };
+    const putAway = await putAwayCall(shift, put);
+    expect(putAway.status).toBe(200);
+    const stored = await readFabricStock(shift);
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toMatchObject({
+      status: 'available',
+      location: { code: 'STO-A1' },
+      onHand: { value: '100', unit: 'MTR' },
+    }); // TC3
+
+    const ledger = await call({
+      method: 'GET',
+      path: `/v1/inventory/ledger?itemId=${releasedRow.item.id}`,
+      bearer: storekeeperToken,
+      branch: shift.branch,
+    });
+    const entries = (ledger.body.payload as { rows: LedgerEntry[] }).rows;
+    expect(entries.map((entry) => entry.movementType).sort()).toEqual([
+      'put_away',
+      'receipt',
+      'status_change',
+    ]); // TC4
+    expect(ledgerBalance(entries, { code: 'STO-A1', status: 'available' })).toBe('100');
+    expect(ledgerBalance(entries, { code: 'QUA-01', status: 'available' })).toBe('0');
+    expect(ledgerBalance(entries, { code: 'QUA-01', status: 'quality_hold' })).toBe('0');
+
+    const putAwayAgain = await putAwayCall(shift, put);
+    expect(putAwayAgain.status).toBe(200);
+    expect(putAwayAgain.body.payload).toEqual(putAway.body.payload);
+    expect(await readFabricStock(shift)).toEqual(stored); // TC5
+  });
+
+  it('DEMO-T03 TC6: the clerk cannot put away and the storekeeper cannot receive', async () => {
+    const shift = await startShift();
+    const { branch, clerkToken, storekeeperToken } = shift;
+
+    const clerkPutAway = await putAwayCall(shift, {
+      bearer: clerkToken,
+      stockKeyId: uuidv7(),
+      commandId: uuidv7(),
+    });
+    expect(clerkPutAway.status).toBe(403);
+
+    const storekeeperReceipt = await call({
+      method: 'POST',
+      path: '/v1/purchasing/goods-receipts',
+      bearer: storekeeperToken,
+      branch,
+      body: {},
+    });
+    expect(storekeeperReceipt.status).toBe(403);
   });
 });
