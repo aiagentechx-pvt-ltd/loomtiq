@@ -1,4 +1,4 @@
-import type { WaitingTerms } from '@loomtiq/contracts';
+import type { WaitingStatus, WaitingTerms } from '@loomtiq/contracts';
 import { parseDecimal } from '@loomtiq/decimal';
 import { type Money, moneyFromExact } from '@loomtiq/money';
 import type { UnloadingFact } from './unloading-state';
@@ -45,4 +45,18 @@ export function firstUnloadingStart(
     }
   }
   return earliest;
+}
+
+/**
+ * Where a visit is: `unloaded` once every expected receipt of it has a confirmed goods receipt,
+ * `unloading` once any unloading has started, `waiting` before that.
+ */
+export function waitingPhase(
+  firstStartAt: Date | null,
+  everyReceiptConfirmed: boolean,
+): WaitingStatus['phase'] {
+  if (everyReceiptConfirmed) {
+    return 'unloaded';
+  }
+  return firstStartAt ? 'unloading' : 'waiting';
 }

@@ -246,6 +246,7 @@ export class AppModule {
           storage: fileStorage.storage,
           // The UTC calendar date, as for quality below: the host has no branch time zone here.
           businessDateOf: async () => plainDateIn(null, new Date()),
+          now: () => new Date(),
           pool: ops.pool,
           db: ops.db,
         }),

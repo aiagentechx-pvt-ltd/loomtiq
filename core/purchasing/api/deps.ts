@@ -13,4 +13,6 @@ export interface PurchasingDeps {
   readonly storage: ObjectStorage;
   /** The business date of a branch. Without it, the board and the summary are refused. */
   readonly businessDateOf?: (branchId: string) => Promise<string>;
+  /** The host's clock for the waiting status. Without it, that read is refused. */
+  readonly now?: () => Date;
 }

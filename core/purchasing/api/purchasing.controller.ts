@@ -34,6 +34,7 @@ import { readGoodsReceiptPhoto } from '../application/read-goods-receipt-photo';
 import { readOpenOrderLines, readOpenOrderSuppliers } from '../application/read-open-order-lines';
 import { readPackageTypes } from '../application/read-package-types';
 import { readPurchaseOrder } from '../application/read-purchase-order';
+import { readWaitingStatus } from '../application/read-waiting-status';
 import type { PurchasingReadCaller } from '../application/read-support';
 import {
   expectedReceiptCancel,
@@ -77,6 +78,12 @@ export class PurchasingController {
   @RequirePermission(permissionKey(expectedReceiptView))
   packageTypes() {
     return { ['data']: readPackageTypes(this.deps.ports) };
+  }
+
+  @Get('waiting-status')
+  @RequirePermission(permissionKey(expectedReceiptView))
+  async waitingStatus(@Req() request: PurchasingRequest, @Query() query: unknown) {
+    return { ['data']: await readWaitingStatus(reader(request, this.deps), query) };
   }
 
   @Get('purchase-orders/:id')
@@ -260,6 +267,7 @@ function reader(request: PurchasingRequest, deps: PurchasingDeps): PurchasingRea
     ports: deps.ports,
     activeBranchId: signedIn(request).activeBranchId,
     ...(deps.businessDateOf ? { businessDateOf: deps.businessDateOf } : {}),
+    ...(deps.now ? { now: deps.now } : {}),
   };
 }
 
