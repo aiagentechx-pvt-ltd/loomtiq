@@ -22,7 +22,7 @@ function progressOf(lines: readonly LineQuantities[]): Progress {
 }
 
 /** Ordered minus received, never below zero. */
-function openOf(ordered: string, received: string): string {
+export function openOf(ordered: string, received: string): string {
   const open = subtractDecimal(ordered, received);
   return open.startsWith('-') ? '0' : open;
 }
