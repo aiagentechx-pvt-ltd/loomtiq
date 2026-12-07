@@ -2,6 +2,7 @@ import {
   purchasingCommandPaths,
   purchasingLimits,
   type ExpectedReceiptDetail,
+  type GoodsReceiptDetail,
 } from '@loomtiq/contracts';
 import {
   ErrorState,
@@ -32,6 +33,8 @@ export interface ReceivingScreenProps {
   canApprove: boolean;
   onConfirmed: (goodsReceiptId: string) => void;
 }
+
+const inboundListPath = '/purchasing/inbound';
 
 const receivingCrumbs: Crumb[] = [
   { labelKey: 'nav.purchasing' },
@@ -182,6 +185,7 @@ function ReceivingWorkspace(props: {
   reasonOptions: readonly { code: string; label: string }[];
   canApprove: boolean;
   expected: ExpectedReceiptDetail;
+  openDraft: GoodsReceiptDetail | null;
 }) {
   const t = useMessages();
   const { session, expected } = props;
@@ -190,6 +194,7 @@ function ReceivingWorkspace(props: {
     api: props.api,
     goodsReceiptId: session.goodsReceiptId,
     saveDraft: session.saveDraft,
+    initialUnloading: props.openDraft?.unloading,
   });
   return (
     <PageFrame
@@ -214,6 +219,8 @@ function ReceivingWorkspace(props: {
           actionError={session.actionError}
           discardOpen={session.discardOpen}
           discardReason={session.discardReason}
+          reloadable={session.draftAlreadyOpen}
+          onReload={session.reload}
           onDiscardReason={session.setDiscardReason}
           onSave={() => void session.saveDraft()}
           onConfirm={() => void session.confirmReceipt()}
@@ -241,6 +248,7 @@ export function ReceivingScreen({
   canApprove,
   onConfirmed,
 }: ReceivingScreenProps) {
+  const t = useMessages();
   const session = useReceivingSession({
     api,
     expectedReceiptId,
@@ -268,6 +276,15 @@ export function ReceivingScreen({
       </PageFrame>
     );
   }
+  const { expected, draft } = session.loadState.value;
+  if (expected.status === 'received') {
+    return (
+      <PageFrame crumbs={receivingCrumbs} titleKey="nav.purchasing.receipt">
+        <p role="status">{t('purchasing.receiving.alreadyReceived')}</p>
+        <a href={inboundListPath}>{t('nav.purchasing.inbound')}</a>
+      </PageFrame>
+    );
+  }
   return (
     <ReceivingWorkspace
       api={api}
@@ -275,7 +292,8 @@ export function ReceivingScreen({
       locations={locations}
       reasonOptions={reasonOptions}
       canApprove={canApprove}
-      expected={session.loadState.value.expected}
+      expected={expected}
+      openDraft={draft}
     />
   );
 }

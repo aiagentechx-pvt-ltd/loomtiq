@@ -61,10 +61,12 @@ export function useUnloadingTimer(args: {
   api: PurchasingReceivingApi;
   goodsReceiptId: string | null;
   saveDraft: () => Promise<string | null>;
+  /** The unloading an open draft already holds. */
+  initialUnloading?: Unloading;
 }): UnloadingTimer {
   const t = useMessages();
   const { timeZone } = useBranchClock();
-  const [unloading, setUnloading] = useState(notStarted);
+  const [unloading, setUnloading] = useState(args.initialUnloading ?? notStarted);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const intent = useRef<{ key: string; commandId: string } | null>(null);

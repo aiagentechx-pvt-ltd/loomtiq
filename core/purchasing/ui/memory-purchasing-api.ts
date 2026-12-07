@@ -93,7 +93,8 @@ export class MemoryPurchasingApi implements PurchasingApi {
 
   expectedReceipt(id: string): Promise<ExpectedReceiptDetail | null> {
     const row = this.state.expectedReceipts.get(id);
-    return Promise.resolve(row ? structuredClone(row) : null);
+    if (!row) return Promise.resolve(null);
+    return Promise.resolve({ ...structuredClone(row), openGoodsReceiptId: this.openDraftOf(id) });
   }
 
   purchaseOrder(id: string): Promise<PurchaseOrderDetail | null> {
@@ -306,6 +307,11 @@ export class MemoryPurchasingApi implements PurchasingApi {
     const existing = input.goodsReceiptId
       ? this.state.goodsReceipts.get(input.goodsReceiptId)
       : undefined;
+    if (input.expectedReceiptId !== null && !input.goodsReceiptId) {
+      if (this.openDraftOf(input.expectedReceiptId)) {
+        return fail(purchasingCommandErrors.draftAlreadyOpen);
+      }
+    }
     if (input.goodsReceiptId && !existing) {
       return fail({ code: 'WRITE-002', message: 'The record was not found.' });
     }
@@ -332,6 +338,15 @@ export class MemoryPurchasingApi implements PurchasingApi {
     const discrepancyError = confirmDiscrepancyError(receipt);
     if (discrepancyError) return fail(discrepancyError);
     return approvalFailure(receipt, this.actor.id, this.canApprove);
+  }
+
+  private openDraftOf(expectedReceiptId: string): string | null {
+    for (const receipt of this.state.goodsReceipts.values()) {
+      if (receipt.expectedReceiptId === expectedReceiptId && receipt.status === 'draft') {
+        return receipt.id;
+      }
+    }
+    return null;
   }
 
   private findOpenLine(purchaseOrderLineId: string): OpenLine | null {

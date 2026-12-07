@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  purchasingCommandErrors,
   purchasingLimits,
   type ExpectedReceiptDetail,
+  type GoodsReceiptDetail,
   type PurchaseOrderDetail,
 } from '@loomtiq/contracts';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
@@ -14,7 +16,12 @@ import {
   type DraftHandles,
 } from './receiving-actions-logic';
 import { usePhotoList, type PhotoList } from './photo-picker';
-import { discrepancyPhotoCount, linesFromExpected, withTolerance } from './receiving-draft';
+import {
+  applyDraft,
+  discrepancyPhotoCount,
+  linesFromExpected,
+  withTolerance,
+} from './receiving-draft';
 import type { ReceivingLineState } from './receiving-line';
 import { useReceivingUiState } from './receiving-ui-state';
 
@@ -24,7 +31,12 @@ type ReceivingLoadState =
   | { kind: 'missing' }
   | {
       kind: 'ready';
-      value: { expected: ExpectedReceiptDetail; orders: Map<string, PurchaseOrderDetail> };
+      value: {
+        expected: ExpectedReceiptDetail;
+        orders: Map<string, PurchaseOrderDetail>;
+        /** The draft the expected receipt already has open, if any. */
+        draft: GoodsReceiptDetail | null;
+      };
     };
 
 export interface ReceivingSession {
@@ -38,6 +50,11 @@ export interface ReceivingSession {
   confirmedNumber: string | null;
   discardOpen: boolean;
   discardReason: string;
+  /**
+   * The save was refused because another clerk's draft is open for this delivery. The server
+   * refuses by message only, so the message is what tells this refusal apart.
+   */
+  draftAlreadyOpen: boolean;
   receiptPhotos: PhotoList;
   /** How many photos one new discrepancy may still take. */
   discrepancyPhotoLimit: number;
@@ -50,6 +67,8 @@ export interface ReceivingSession {
   saveDraft: () => Promise<string | null>;
   confirmReceipt: () => Promise<void>;
   discardDraft: () => Promise<void>;
+  /** Loads the page again, which opens the draft that is open now. */
+  reload: () => void;
 }
 
 function useLoadedReceiving(
@@ -65,11 +84,18 @@ function useLoadedReceiving(
       const order = await api.purchaseOrder(orderId);
       if (order) orders.set(orderId, order);
     }
-    return { expected, orders };
+    const draft = expected.openGoodsReceiptId
+      ? await api.goodsReceipt(expected.openGoodsReceiptId)
+      : null;
+    if (expected.openGoodsReceiptId && !draft) {
+      throw new Error(`Open goods receipt ${expected.openGoodsReceiptId} was not found.`);
+    }
+    return { expected, orders, draft };
   }, [api, expectedReceiptId]);
 
   const [loadState, setLoadState] = useState<ReceivingLoadState>({ kind: 'loading' });
   const [lines, setLines] = useState<ReceivingLineState[]>([]);
+  const [loadCount, setLoadCount] = useState(0);
 
   useEffect(() => {
     let stale = false;
@@ -81,7 +107,8 @@ function useLoadedReceiving(
           setLoadState({ kind: 'missing' });
           return;
         }
-        setLines(linesFromExpected(value.expected, value.orders, defaultLocationId));
+        const fromExpected = linesFromExpected(value.expected, value.orders, defaultLocationId);
+        setLines(value.draft ? applyDraft(fromExpected, value.draft) : fromExpected);
         setLoadState({ kind: 'ready', value });
       },
       () => {
@@ -91,9 +118,10 @@ function useLoadedReceiving(
     return () => {
       stale = true;
     };
-  }, [load, defaultLocationId]);
+  }, [load, defaultLocationId, loadCount]);
 
-  return { loadState, lines, setLines };
+  const draft = loadState.kind === 'ready' ? loadState.value.draft : null;
+  return { loadState, draft, lines, setLines, reload: () => setLoadCount((count) => count + 1) };
 }
 
 function draftHandlesFor(args: {
@@ -131,8 +159,13 @@ function sessionCommands(args: {
   ui: ReturnType<typeof useReceivingUiState>;
   onConfirmed: (goodsReceiptId: string) => void;
   loadError: string;
+  reload: () => void;
 }) {
   return {
+    reload: () => {
+      args.ui.setActionError(null);
+      args.reload();
+    },
     saveDraft: async () => {
       if (args.loadState.kind !== 'ready') {
         args.ui.setActionError(args.loadError);
@@ -187,6 +220,29 @@ function lineEditors(
   return { updateLine, addDiscrepancy };
 }
 
+function photoRoomForDiscrepancy(onDiscrepancies: number, onReceipt: number): number {
+  return Math.min(
+    purchasingLimits.photosPerDiscrepancyMax,
+    purchasingLimits.photosPerReceiptMax - onDiscrepancies - onReceipt,
+  );
+}
+
+/** Carries the open draft's id, version and photos into the session when a load brings one. */
+function useAdoptOpenDraft(
+  draft: GoodsReceiptDetail | null,
+  ui: ReturnType<typeof useReceivingUiState>,
+  photos: PhotoList,
+) {
+  const { setGoodsReceiptId, setVersion } = ui;
+  const { showSaved } = photos;
+  useEffect(() => {
+    if (!draft) return;
+    setGoodsReceiptId(draft.id);
+    setVersion(draft.version);
+    showSaved(draft.photoFileIds);
+  }, [draft, setGoodsReceiptId, setVersion, showSaved]);
+}
+
 export function useReceivingSession(args: {
   api: PurchasingReceivingApi;
   expectedReceiptId: string;
@@ -202,10 +258,7 @@ export function useReceivingSession(args: {
     (file) => args.api.uploadPhoto(file),
     purchasingLimits.photosPerReceiptMax - onDiscrepancies,
   );
-  const discrepancyPhotoLimit = Math.min(
-    purchasingLimits.photosPerDiscrepancyMax,
-    purchasingLimits.photosPerReceiptMax - onDiscrepancies - receiptPhotos.photos.length,
-  );
+  useAdoptOpenDraft(loaded.draft, ui, receiptPhotos);
   const editors = lineEditors(loaded.lines, loaded.setLines, () => ui.setDiscrepancyLineId(null));
   const commands = sessionCommands({
     loadState: loaded.loadState,
@@ -223,6 +276,7 @@ export function useReceivingSession(args: {
     ui,
     onConfirmed: args.onConfirmed,
     loadError: t('purchasing.receiving.error'),
+    reload: loaded.reload,
   });
   return {
     loadState: loaded.loadState,
@@ -235,8 +289,9 @@ export function useReceivingSession(args: {
     confirmedNumber: ui.confirmedNumber,
     discardOpen: ui.discardOpen,
     discardReason: ui.discardReason,
+    draftAlreadyOpen: ui.actionError === purchasingCommandErrors.draftAlreadyOpen.message,
     receiptPhotos,
-    discrepancyPhotoLimit,
+    discrepancyPhotoLimit: photoRoomForDiscrepancy(onDiscrepancies, receiptPhotos.photos.length),
     setExpandedLine: ui.setExpandedLine,
     setDiscrepancyLineId: ui.setDiscrepancyLineId,
     setDiscardOpen: ui.setDiscardOpen,
