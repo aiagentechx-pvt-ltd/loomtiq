@@ -1,4 +1,8 @@
-import type { ExpectedReceiptDetail } from '@loomtiq/contracts';
+import {
+  purchasingCommandPaths,
+  purchasingLimits,
+  type ExpectedReceiptDetail,
+} from '@loomtiq/contracts';
 import {
   ErrorState,
   FormSection,
@@ -9,6 +13,7 @@ import {
 } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { DiscrepancyForm, type DiscrepancyDraft } from './discrepancy-form';
+import { PhotoPicker } from './photo-picker';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
 import { ReceivingActions } from './receiving-actions';
 import { ReceivingLine } from './receiving-line';
@@ -105,6 +110,31 @@ function ReceivingUnloading(props: { api: PurchasingReceivingApi; session: Recei
   );
 }
 
+function ReceivingPhotos(props: { session: ReceivingSession }) {
+  const t = useMessages();
+  const { session } = props;
+  const { goodsReceiptId } = session;
+  return (
+    <FormSection titleKey="purchasing.receiving.photos.title">
+      <PhotoPicker
+        label={t('purchasing.receiving.photos.receiptLabel')}
+        list={session.receiptPhotos}
+        limitMessage={t('purchasing.receiving.photos.receiptLimit', {
+          max: purchasingLimits.photosPerReceiptMax,
+        })}
+        disabled={session.busy || session.confirmedNumber !== null}
+        pathFor={(fileId) =>
+          goodsReceiptId === null
+            ? null
+            : purchasingCommandPaths.goodsReceiptPhoto
+                .replace('{goodsReceiptId}', encodeURIComponent(goodsReceiptId))
+                .replace('{fileId}', encodeURIComponent(fileId))
+        }
+      />
+    </FormSection>
+  );
+}
+
 function ReceivingWorkspace(props: {
   api: PurchasingReceivingApi;
   session: ReceivingSession;
@@ -133,6 +163,7 @@ function ReceivingWorkspace(props: {
           <ReceivingSummary expected={expected} />
           <ReceivingUnloading api={props.api} session={session} />
           <ReceivingLines session={session} locations={props.locations} />
+          <ReceivingPhotos session={session} />
         </div>
         <ReceivingActions
           busy={session.busy}
@@ -153,6 +184,8 @@ function ReceivingWorkspace(props: {
           open
           unit={discrepancyLine.expectedQuantity.unit}
           reasonOptions={props.reasonOptions}
+          uploadPhoto={(file) => props.api.uploadPhoto(file)}
+          photoLimit={session.discrepancyPhotoLimit}
           onCancel={() => session.setDiscrepancyLineId(null)}
           onAdd={(discrepancy: DiscrepancyDraft) => {
             session.addDiscrepancy(discrepancyLine.purchaseOrderLineId, discrepancy);

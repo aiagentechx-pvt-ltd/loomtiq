@@ -15,6 +15,7 @@ import {
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
 import { writeFailureSchema } from '@loomtiq/write/envelope';
+import { uploadPhoto } from './upload-photo';
 import type {
   PurchasingApi,
   PurchasingWriteResult,
@@ -150,5 +151,6 @@ export function httpPurchasingApi(fetchImpl: typeof fetch = fetch): PurchasingAp
         command,
       ),
     recordUnloading: (command: RecordUnloadingInput) => postUnloading(send, command),
+    uploadPhoto: (file: File) => uploadPhoto(file, fetchImpl),
   };
 }
