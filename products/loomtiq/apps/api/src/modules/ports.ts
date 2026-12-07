@@ -9,9 +9,10 @@ import {
   type InventoryHttpPorts,
   type TrackingDefinitions,
 } from '@loomtiq/inventory';
+import type { GatePorts } from '@loomtiq/gate';
 import { ItemChangeListeners, readItemsByIds, readPartiesByIds } from '@loomtiq/master-data';
 import { companyIdOfBranch, readBranch, type OrgCaller } from '@loomtiq/org';
-import type { PurchasingPorts } from '@loomtiq/purchasing';
+import { readExpectedReceiptsByIds, type PurchasingPorts } from '@loomtiq/purchasing';
 import { createInspectionRequestCommand, type QualityPorts } from '@loomtiq/quality';
 import { isActiveUnit, readUnitCodes } from '@loomtiq/reference';
 import {
@@ -30,6 +31,7 @@ export interface ModulePortsInput {
 export interface ModulePorts {
   readonly inventory: InventoryHttpPorts;
   readonly purchasing: PurchasingPorts;
+  readonly gate: GatePorts;
   readonly quality: QualityPorts;
   readonly itemListeners: ItemChangeListeners;
   readonly isActiveUnit: typeof isActiveUnit;
@@ -47,6 +49,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
   return {
     inventory,
     purchasing,
+    gate: gatePorts(),
     quality,
     itemListeners,
     isActiveUnit,
@@ -94,6 +97,17 @@ function purchasingPorts(
         }),
         call.command,
       ),
+  };
+}
+
+function gatePorts(): GatePorts {
+  return {
+    lookupExpectedReceipts: async (tx, ids) => {
+      const rows = await readExpectedReceiptsByIds(tx, ids);
+      return new Map(
+        rows.map((row) => [row.id, { id: row.id, status: row.status, branchId: row.branchId }]),
+      );
+    },
   };
 }
 

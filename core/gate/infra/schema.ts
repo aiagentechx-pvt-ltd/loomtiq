@@ -1,3 +1,82 @@
-import { moduleSchema } from '@loomtiq/db';
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  check,
+  foreignKey,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { moduleSchema, standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
+import { branchScopeColumns } from '@loomtiq/tenancy';
 
+/**
+ * Postgres schema gate: vehicles at the gate.
+ * Ids of other modules (expected receipt) are checked ids, not foreign keys.
+ */
 export const gate = moduleSchema('gate');
+
+/** Named so gate-in can tell this violation from any other unique one. */
+export const EXPECTED_RECEIPT_ON_SITE_INDEX = 'gate_visit_expected_receipt_on_site_uidx';
+
+/**
+ * One vehicle's stay at the gate. A lifecycle record: the row is inserted at gate-in and changes
+ * once, at gate-out (GATE-T03), when `gate_out_at` is set. Vehicle, driver and gate-in never change.
+ */
+export const gateVisit = gate.table(
+  'gate_visit',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    vehicleRef: text('vehicle_ref').notNull(),
+    driverName: text('driver_name').notNull(),
+    gateInAt: timestamp('gate_in_at', { withTimezone: true, mode: 'date' }).notNull(),
+    /** Null while the vehicle is on site. */
+    gateOutAt: timestamp('gate_out_at', { withTimezone: true, mode: 'date' }),
+    /** Names kept as text so the screen shows them without a lookup. */
+    recordedById: uuid('recorded_by_id').notNull(),
+    recordedByName: text('recorded_by_name').notNull(),
+  },
+  (table) => [
+    unique('gate_visit_tenant_branch_id_uk').on(table.tenantId, table.branchId, table.id),
+    check(
+      'gate_visit_gate_out_chk',
+      sql`${table.gateOutAt} is null or ${table.gateOutAt} >= ${table.gateInAt}`,
+    ),
+  ],
+);
+
+/**
+ * An expected receipt a visit brings. `on_site` is true until the visit's gate-out, and the partial
+ * unique index lets one expected receipt be on only one visit that has not left.
+ */
+export const gateVisitExpectedReceipt = gate.table(
+  'gate_visit_expected_receipt',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    gateVisitId: uuid('gate_visit_id').notNull(),
+    /** Owner: purchasing.expected_receipt.id (ADR-0016). Checked through the host's port, not a foreign key. */
+    expectedReceiptId: uuid('expected_receipt_id').notNull(),
+    onSite: boolean('on_site').notNull().default(true),
+  },
+  (table) => [
+    unique('gate_visit_expected_receipt_uk').on(
+      table.tenantId,
+      table.gateVisitId,
+      table.expectedReceiptId,
+    ),
+    uniqueIndex(EXPECTED_RECEIPT_ON_SITE_INDEX)
+      .on(table.tenantId, table.expectedReceiptId)
+      .where(sql`${table.onSite}`),
+    foreignKey({
+      name: 'gate_visit_expected_receipt_visit_fk',
+      columns: [table.tenantId, table.branchId, table.gateVisitId],
+      foreignColumns: [gateVisit.tenantId, gateVisit.branchId, gateVisit.id],
+    }).onDelete('restrict'),
+  ],
+);
