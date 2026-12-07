@@ -118,6 +118,16 @@ export const webRoutes: readonly WebRoute[] = [
     lazy: () => import('./purchasing/receiving-page'),
   },
   {
+    path: 'inventory/put-away',
+    permission: 'inventory.put-away.save',
+    nav: { group: 'purchasing', link: 'put-away' },
+    title: {
+      moduleKey: 'nav.purchasing',
+      screenKey: 'nav.purchasing.putAway',
+    },
+    lazy: () => import('./inventory/put-away-page'),
+  },
+  {
     path: 'quality/worklist',
     permission: 'quality.request.view',
     nav: { group: 'quality', link: 'worklist' },
