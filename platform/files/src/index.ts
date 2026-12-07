@@ -50,6 +50,8 @@ export type {
   UploadTicket,
 } from './application/attachments';
 export type { RecordRef } from '../infra/repository';
+export { storedFileHeaders } from './stored-file-headers';
+export type { StoredFileToServe } from './stored-file-headers';
 export { LocalObjectStorage, LocalPathError, LocalUploadError } from './local';
 export type { LocalStorageConfig, LocalUploadFailure, UploadBody, UploadGrant } from './local';
 export { AzureObjectStorage, createAzureStorage } from './azure';

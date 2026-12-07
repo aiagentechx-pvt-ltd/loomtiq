@@ -2,7 +2,6 @@ import { buildObjectKey, InMemoryObjectStorage, type AttachmentFile } from '@loo
 import { WriteError, WriteErrorCode } from '@loomtiq/write';
 import { deliver } from '../application/download';
 import { contextOf, type SupportRequest } from '../api/request';
-import { attachmentDisposition } from '../domain/download';
 
 const tenantId = '0197c9a2-0000-7000-8000-000000000001';
 
@@ -14,33 +13,6 @@ function file(name = 'trace.txt'): AttachmentFile {
     contentType: 'text/plain',
   };
 }
-
-describe('attachmentDisposition', () => {
-  it('always downloads, with the name quoted', () => {
-    expect(attachmentDisposition('trace.txt')).toBe(
-      `attachment; filename="trace.txt"; filename*=UTF-8''trace.txt`,
-    );
-  });
-
-  it('cannot be broken out of by a quote, a slash, a newline or a semicolon', () => {
-    const header = attachmentDisposition('a";\r\nSet-Cookie: x=1\\..\\/b.txt');
-    expect(header.startsWith('attachment; filename="')).toBe(true);
-    expect(header).not.toMatch(/[\r\n]/);
-    const plain = /filename="([^"]*)"/.exec(header)?.[1] ?? '';
-    expect(plain).not.toMatch(/["\\/;\r\n]/);
-    expect(header.split('filename=').length).toBe(2);
-  });
-
-  it('keeps a name that is not ASCII in the encoded form only', () => {
-    const header = attachmentDisposition('रिपोर्ट.pdf');
-    expect(header).toContain(`filename="_`);
-    expect(header).toContain(`filename*=UTF-8''%E0%A4%B0`);
-  });
-
-  it('falls back to a fixed name when nothing printable is left', () => {
-    expect(attachmentDisposition('\u0000\u0001')).toContain('filename="file"');
-  });
-});
 
 describe('deliver', () => {
   it('redirects to a short-lived signed link for cloud storage', async () => {

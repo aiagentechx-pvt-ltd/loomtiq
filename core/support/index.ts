@@ -14,7 +14,6 @@ export {
   type TicketContext,
 } from './application';
 export {
-  attachmentDisposition,
   deskEdit,
   deskView,
   moduleName,

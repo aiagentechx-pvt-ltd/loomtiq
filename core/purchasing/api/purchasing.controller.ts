@@ -12,6 +12,7 @@ import {
   Res,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
+import { storedFileHeaders } from '@loomtiq/files';
 import { executeCommand, type CommandDefinition, type WriteCaller } from '@loomtiq/write';
 import {
   saveExpectedReceiptCommand,
@@ -31,7 +32,6 @@ import { readGoodsReceipt } from '../application/read-goods-receipt';
 import { readGoodsReceiptPhoto } from '../application/read-goods-receipt-photo';
 import { readPurchaseOrder } from '../application/read-purchase-order';
 import type { PurchasingReadCaller } from '../application/read-support';
-import { photoDisposition } from '../domain/photo-headers';
 import {
   expectedReceiptCancel,
   expectedReceiptEdit,
@@ -89,8 +89,7 @@ export class PurchasingController {
 
   /**
    * Sends the bytes of one file of a goods receipt the caller may see. A photo opens in the page;
-   * any other file downloads. The type is the stored one, with `nosniff` and a sandboxing policy,
-   * because an upload is not trusted.
+   * any other file downloads. The headers are the shared stored-file ones.
    */
   @Get('goods-receipts/:id/photos/:fileId')
   @RequirePermission(permissionKey(goodsReceiptView))
@@ -103,15 +102,12 @@ export class PurchasingController {
       goodsReceiptId: address.id,
       fileId: address.fileId,
     });
-    response
-      .status(HttpStatus.OK)
-      .setHeader('cache-control', 'private, no-store')
-      .setHeader('content-type', photo.contentType)
-      .setHeader('content-length', photo.body.length)
-      .setHeader('content-disposition', photoDisposition(photo.name, photo.contentType))
-      .setHeader('x-content-type-options', 'nosniff')
-      .setHeader('content-security-policy', "default-src 'none'; sandbox")
-      .end(photo.body);
+    const headers = storedFileHeaders({ ...photo, sizeInBytes: photo.body.length });
+    response.status(HttpStatus.OK);
+    for (const [name, value] of Object.entries(headers)) {
+      response.setHeader(name, value);
+    }
+    response.end(photo.body);
   }
 
   @Post('expected-receipts')
