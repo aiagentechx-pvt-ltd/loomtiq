@@ -5,8 +5,16 @@ import {
   savePurchaseOrderSchema,
 } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import { permissionKey } from '@loomtiq/auth';
+import { registeredPermissions } from '../permissions';
 import { assertNeededGrants, NEEDED_SEED_KEYS } from './grants';
-import { demoItems, demoOpenPurchaseOrder, demoPurchaseOrders, demoSuppliers } from './seed-data';
+import {
+  demoItems,
+  demoOpenPurchaseOrder,
+  demoPurchaseOrders,
+  demoRoles,
+  demoSuppliers,
+} from './seed-data';
 import { demoBusinessDate, demoDatesOf } from './seed-documents';
 import { parseSeedArgs } from './seed-cli';
 import { seedDemo } from './seed';
@@ -114,6 +122,41 @@ describe('HOST-2 demo seed contracts and grants', () => {
       }),
     ).rejects.toThrow(/purchasing\.expected-receipt\.edit/);
     expect(() => assertNeededGrants(new Set(NEEDED_SEED_KEYS))).not.toThrow();
+  });
+
+  it('DEMO-T02 TC7: a seeding user without the key that saves roles is stopped, naming it', async () => {
+    const withoutRoles = new Set<string>(NEEDED_SEED_KEYS);
+    withoutRoles.delete('access.roles.save');
+    await expect(
+      seedDemo({
+        db: null as unknown as AppDatabase,
+        tenantId: uuidv7(),
+        userId: uuidv7(),
+        granted: withoutRoles,
+      }),
+    ).rejects.toThrow(/access\.roles\.save/);
+  });
+
+  it('DEMO-T02 TC3: every key of the three roles is a registered permission', () => {
+    const registered = new Set(registeredPermissions.map(permissionKey));
+    const unknown = demoRoles.flatMap((role) =>
+      role.permissionKeys.filter((key) => !registered.has(key)),
+    );
+    expect(unknown).toEqual([]);
+  });
+
+  it('DEMO-T02 TC4: the storekeeper puts away but neither receives nor decides; the clerk neither puts away nor decides', () => {
+    const keysOf = (code: string): readonly string[] =>
+      demoRoles.find((role) => role.code === code)?.permissionKeys ?? [];
+    const storekeeper = keysOf('storekeeper');
+    const clerk = keysOf('receiving-clerk');
+    expect(storekeeper).toContain('inventory.put-away.save');
+    for (const key of ['inventory.receipt.save', 'quality.disposition.save']) {
+      expect(storekeeper).not.toContain(key);
+    }
+    for (const key of ['inventory.put-away.save', 'quality.disposition.save']) {
+      expect(clerk).not.toContain(key);
+    }
   });
 
   it('PUR-T08a TC10: the needed keys include the one that voids expected receipts', () => {

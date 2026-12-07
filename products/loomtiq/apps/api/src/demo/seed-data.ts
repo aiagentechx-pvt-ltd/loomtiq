@@ -136,3 +136,34 @@ export const NUMBER_SERIES = [
 
 export const RESET_MESSAGE =
   'This tenant already has items. Run the demo reset order (pnpm demo:reset), sign in once, then seed again.';
+
+const clerkPermissionKeys = [
+  'purchasing.expected-receipt.view',
+  'purchasing.purchase-order.view',
+  'purchasing.goods-receipt.save',
+  'purchasing.goods-receipt.view',
+  'inventory.receipt.save',
+  'inventory.stock.view',
+  'inventory.ledger.view',
+  'quality.request.view',
+];
+
+/** The three working roles of the receiving flow: only the keys each step needs. */
+export const demoRoles = [
+  { code: 'receiving-clerk', name: 'Receiving clerk', permissionKeys: clerkPermissionKeys },
+  {
+    code: 'quality-inspector',
+    name: 'Quality inspector',
+    permissionKeys: [
+      ...clerkPermissionKeys,
+      'quality.request.save',
+      'quality.disposition.save',
+      'inventory.status-change.save',
+    ],
+  },
+  {
+    code: 'storekeeper',
+    name: 'Storekeeper',
+    permissionKeys: ['inventory.stock.view', 'inventory.ledger.view', 'inventory.put-away.save'],
+  },
+] as const;

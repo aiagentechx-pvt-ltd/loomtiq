@@ -20,6 +20,7 @@ import { applyApiVersionPrefix } from '../api-prefix';
 import type { AppEnv } from '../env';
 import { NEEDED_SEED_KEYS } from '../demo/grants';
 import { seedDemo } from '../demo/seed';
+import { demoRoles } from '../demo/seed-data';
 import { registeredPermissions } from '../permissions';
 
 const database = useTestDatabase();
@@ -331,6 +332,44 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     );
     expect(locationsAgain[0]?.n).toBe('1'); // PUR-T11 TC2
     expect(seeded.expectedReceiptIds).toHaveLength(2);
+  });
+
+  it('DEMO-T02 TC1, TC2, TC5: the seed makes three active roles with their keys and no users', async () => {
+    const owner = await makeOwner();
+    const usersBefore = await adminRows<{ n: string }>(
+      'select count(*)::text as n from access.app_user where tenant_id = $1',
+      [owner.tenantId],
+    );
+    await seedDemo({
+      db: database.app,
+      resolver: scope,
+      tenantId: owner.tenantId,
+      userId: owner.id,
+      granted: new Set(registeredPermissions.map(permissionKey)),
+    });
+
+    const roles = await adminRows<{ id: string; code: string; active: boolean }>(
+      'select id, code, active from access.role where tenant_id = $1 and code = any($2)',
+      [owner.tenantId, demoRoles.map((role) => role.code)],
+    );
+    expect(roles).toHaveLength(demoRoles.length);
+    expect(roles.every((role) => role.active)).toBe(true);
+    for (const demoRole of demoRoles) {
+      const saved = roles.find((role) => role.code === demoRole.code);
+      const grants = await adminRows<{ permission_key: string }>(
+        'select permission_key from access.role_permission where tenant_id = $1 and role_id = $2',
+        [owner.tenantId, saved?.id],
+      );
+      expect(grants.map((grant) => grant.permission_key).sort()).toEqual(
+        [...demoRole.permissionKeys].sort(),
+      );
+    }
+
+    const usersAfter = await adminRows<{ n: string }>(
+      'select count(*)::text as n from access.app_user where tenant_id = $1',
+      [owner.tenantId],
+    );
+    expect(usersAfter[0]?.n).toBe(usersBefore[0]?.n);
   });
 
   it('HOST-2 TC5–TC8: HTTP demo flow posts to the real ledger', async () => {

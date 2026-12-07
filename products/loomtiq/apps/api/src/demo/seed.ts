@@ -26,6 +26,7 @@ import {
 } from './seed-context';
 import { demoBusinessDate, seedNumberSeries, seedOrdersAndReceipts } from './seed-documents';
 import { seedUnitsAndItems } from './seed-masters';
+import { seedRoles } from './seed-roles';
 
 /** Same site ledger the api host wires for OrgModule (HOST-2). */
 const demoSiteLedger: SiteLedger = {
@@ -87,6 +88,7 @@ export async function seedDemo(input: SeedDemoInput): Promise<SeedDemoResult> {
     caller,
     branchId: branch.data.id,
   });
+  await seedRoles({ actor, caller });
   const businessDate = demoBusinessDate((input.now ?? (() => new Date()))());
   const documents = await seedOrdersAndReceipts({
     actor,
