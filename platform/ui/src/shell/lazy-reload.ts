@@ -29,7 +29,7 @@ function tabStorage(): Storage | null {
   }
 }
 
-function isMissingFile(error: unknown): boolean {
+export function isMissingFile(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   return MISSING_FILE_MESSAGES.some((message) => error.message.includes(message));
 }

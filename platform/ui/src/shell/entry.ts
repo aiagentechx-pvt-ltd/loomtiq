@@ -5,7 +5,12 @@ export { useBranchClock, useMessages, useUiKit } from '../provider/use-ui';
 export { Breadcrumbs, PageHeader, type Crumb, type PageHeaderProps } from './page';
 export { Button, type ButtonProps } from '../components/controls';
 export { PageFrame, type PageFrameProps } from './page-frame';
-export { installPreloadErrorReload, lazyWithReload } from './lazy-reload';
+export {
+  installPreloadErrorReload,
+  isMissingFile,
+  lazyWithReload,
+  reloadSeam,
+} from './lazy-reload';
 export { AccessDenied, ComingSoon, NotFound, UnexpectedError } from './status-pages';
 export {
   ChooseBranchPage,

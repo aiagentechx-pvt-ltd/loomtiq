@@ -1,5 +1,4 @@
 import {
-  lazy,
   Suspense,
   useCallback,
   useMemo,
@@ -11,6 +10,7 @@ import { Outlet, useNavigate, useSearchParams, type RouteObject } from 'react-ro
 import {
   AccessDenied,
   ChooseBranchPage,
+  lazyWithReload,
   MyHome,
   NoBranchPage,
   NotFound as NotFoundPage,
@@ -27,12 +27,13 @@ import { useChosenBranch } from '../session/use-chosen-branch';
 import { useHomePreferences } from '../shell/home-preferences';
 import { homeGreeting } from '../shell/home-view';
 import { homeWidgets, useWorkingContext } from '../shell/home-widgets';
+import { RouteError } from '../shell/route-error';
 import { buildStatusBar, buildSupportEmail } from '../shell/build-info';
 import { idleMinutesOf, ShellLayout, SignOutForm, submitSignOut } from '../shell/layout';
 
-const LayoutScreenPage = lazy(() => import('../shell/layout-screen-page'));
-const ProfilePage = lazy(() => import('../shell/profile-page'));
-const SessionLock = lazy(() => import('../shell/session-lock'));
+const LayoutScreenPage = lazyWithReload(() => import('../shell/layout-screen-page'));
+const ProfilePage = lazyWithReload(() => import('../shell/profile-page'));
+const SessionLock = lazyWithReload(() => import('../shell/session-lock'));
 
 const pages = new WeakMap<WebRoute, LazyExoticComponent<ComponentType>>();
 
@@ -41,7 +42,7 @@ function loadPage(route: WebRoute): LazyExoticComponent<ComponentType> {
   if (existing) {
     return existing;
   }
-  const page = lazy(route.lazy);
+  const page = lazyWithReload(route.lazy);
   pages.set(route, page);
   return page;
 }
@@ -262,6 +263,7 @@ export function buildRoutes(routes: readonly WebRoute[]): RouteObject[] {
     {
       path: '/',
       element: <SessionGate />,
+      errorElement: <RouteError />,
       children: [
         {
           element: <ShellLayout routes={routes} />,

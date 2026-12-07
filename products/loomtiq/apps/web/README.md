@@ -21,3 +21,9 @@ docker run --rm -p 3100:3100 --env-file .env loomtiq-iam
 ```
 
 CI pushes `ghcr.io/aiagentechx-pvt-ltd/loomtiq-{api,web,iam}:sha-<7>-dev` and `:sha-<7>` from `main`.
+
+## Troubleshooting
+
+| Symptom                                                                    | Cause and fix                                                                                                                                                                                           |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A screen shows "Something went wrong" with `Code SHELL-001` after a deploy | The tab asked for a page file that the deploy removed. The tab reloads itself once; if the panel still shows 30 seconds later, press Reload, then check that the deploy served the new `assets/` files. |
