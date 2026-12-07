@@ -29,6 +29,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Business date:** today's date at the branch, a plain `YYYY-MM-DD`. The host supplies it with `businessDateOf`; this module never reads the clock for it.
 - **Inbound summary:** the tile counts (expected today, overdue, unloading). They cover the same branches as the board (the caller's scope) and are dated by the active branch's business date.
 - **Arrival window:** `overdue`, `today` or `next_7_days` (today through six days after), worked out from the business date of the caller's active branch. A window uses that branch's date even when the read's scope covers other branches.
+- **Waiting terms:** how many minutes a supplier's vehicle may wait for free at a branch, and the rate for each extra hour. One row per supplier and branch, saved with `saveSupplierWaitingTermsCommand`; a change sends the version read. A zero rate means no charge.
 - **HTTP client:** `httpPurchasingApi` talks to the purchasing routes for the inbound board and receiving; `MemoryPurchasingApi` is for tests and building.
 
 ## Commands
@@ -53,6 +54,7 @@ A purchase order is saved (draft, no number), then confirmed (number, version 2)
 | `POST goods-receipts`, `POST goods-receipts/:id/confirm`                      | `purchasing.goods-receipt.save`      |
 | `POST goods-receipts/:id/unloading`                                           | `purchasing.goods-receipt.save`      |
 | `POST goods-receipts/:id/discard`                                             | `purchasing.goods-receipt.cancel`    |
+| `POST supplier-waiting-terms`                                                 | `purchasing.supplier-terms.save`     |
 
 The board lists submitted expected receipts. A stage is `expected` with no goods receipt, `unloading` with a draft and `confirmed` with a confirmed one.
 
@@ -73,3 +75,5 @@ The board lists submitted expected receipts. A stage is `expected` with no goods
 | Confirm is refused with `unloading_still_open`                                                      | The timer is running or paused. Complete it, then confirm                                                                                                           |
 | A save is refused naming `attachments`                                                              | A photo is still pending, was rejected, belongs to another user or tenant, or is already attached to another record. Upload it again and save with the new id       |
 | A save is refused naming `attachments` with a count over the limit                                  | The receipt already holds photos and the save would pass `photosPerReceiptMax`. Files are never detached, so send fewer new photos                                  |
+| Waiting terms are refused naming `ratePerHour`                                                      | The rate has more decimals than its currency allows. Send, for example, `600.00` in BDT.                                                                            |
+| Waiting terms are refused naming `expectedVersion`                                                  | The supplier already has terms at this branch (send the version read) or has none yet (send null).                                                                  |

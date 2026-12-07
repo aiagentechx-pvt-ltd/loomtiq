@@ -16,6 +16,7 @@ export { confirmGoodsReceiptCommand } from './application/goods-receipt-confirm'
 export { discardGoodsReceiptDraftCommand } from './application/goods-receipt-discard';
 export { saveGoodsReceiptDraftCommand } from './application/goods-receipt-draft';
 export { recordUnloadingCommand } from './application/goods-receipt-unloading';
+export { saveSupplierWaitingTermsCommand } from './application/supplier-waiting-terms';
 export type { PurchasingCommandOptions } from './application/options';
 export type {
   CrossModuleCall,
@@ -44,5 +45,6 @@ export {
   permissions,
   purchaseOrderApprove,
   purchaseOrderSave,
+  supplierTermsSave,
 } from './domain/permissions';
 export { purchasing } from './infra';

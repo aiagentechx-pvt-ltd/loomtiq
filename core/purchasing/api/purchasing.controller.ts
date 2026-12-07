@@ -23,6 +23,7 @@ import { confirmGoodsReceiptCommand } from '../application/goods-receipt-confirm
 import { discardGoodsReceiptDraftCommand } from '../application/goods-receipt-discard';
 import { saveGoodsReceiptDraftCommand } from '../application/goods-receipt-draft';
 import { recordUnloadingCommand } from '../application/goods-receipt-unloading';
+import { saveSupplierWaitingTermsCommand } from '../application/supplier-waiting-terms';
 import { invalid } from '../application/errors';
 import type { PurchasingCommandOptions } from '../application/options';
 import { readInboundBoard } from '../application/read-board';
@@ -42,6 +43,7 @@ import {
   goodsReceiptSave,
   goodsReceiptView,
   purchaseOrderView,
+  supplierTermsSave,
 } from '../domain/permissions';
 import type { PurchasingDeps } from './deps';
 import { activeBranch, signedIn, type PurchasingRequest, type SignedIn } from './request';
@@ -212,6 +214,19 @@ export class PurchasingController {
   }
 
   /** Runs a command on the expected receipt in the address; a body that names another one is refused. */
+  @Post('supplier-waiting-terms')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(supplierTermsSave))
+  async saveSupplierWaitingTerms(@Req() request: PurchasingRequest, @Body() body: unknown) {
+    const principal = signedIn(request);
+    const options = await commandOptions(principal, this.deps);
+    return executeCommand(
+      await writeCaller(principal, this.deps),
+      saveSupplierWaitingTermsCommand(options),
+      body,
+    );
+  }
+
   private async runExpectedReceiptCommand<TInput, TResult>(
     request: PurchasingRequest,
     target: { id: string; body: unknown },
