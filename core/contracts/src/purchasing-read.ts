@@ -9,7 +9,6 @@ import {
 } from './inventory-read';
 import { currencyCode, unitPriceSchema } from './money';
 import { count, date, id, namedRef, person, variantRef } from './purchasing-refs';
-import { unloadingSchema } from './purchasing-unloading';
 
 export const purchasingLimits = {
   reasonLength: 200,
@@ -377,94 +376,6 @@ export const expectedReceiptDetailSchema = z.object({
   lines: z.array(expectedReceiptLineSchema),
 });
 
-export const goodsReceiptStatuses = ['draft', 'confirmed', 'discarded'] as const;
-export const discrepancyKinds = ['short', 'excess', 'damaged', 'wrong_item'] as const;
-export const discrepancyDispositions = ['accept', 'return', 'claim', 'inspect'] as const;
-export const toleranceResults = ['within', 'over', 'under'] as const;
-
-/** Kinds that are never posted: they cannot be accepted. */
-export const unpostedDiscrepancyKinds = ['damaged', 'wrong_item'] as const;
-
-const percent = quantitySchema.shape.value;
-
-const measuredAttribute = stockAttributeSchema.refine(
-  (attribute) => attribute.source === 'measured',
-  { message: purchasingMessages.measuredValuesOnly },
-);
-
-export const receivedUnitShape = {
-  /** Null: the server numbers it. */
-  code: reference.nullable(),
-  typeKey: code,
-  quantity: positiveQuantity,
-  attributes: z.array(measuredAttribute),
-  /** The declared unit this one matches, so one scan matches one declared unit. */
-  matchesDeclaredUnitId: id.nullable(),
-};
-
-export const discrepancyShape = {
-  kind: z.enum(discrepancyKinds),
-  quantity: positiveQuantity,
-  /** From the pack. */
-  reasonCode: code,
-  disposition: z.enum(discrepancyDispositions),
-  note: z.string().max(500).nullable(),
-  photoFileIds: z.array(id).max(purchasingLimits.photosPerDiscrepancyMax),
-};
-
-const toleranceCheckSchema = z.object({
-  openQuantity: quantitySchema,
-  overPercent: percent,
-  underPercent: percent,
-  approvalBeyond: z.boolean(),
-  result: z.enum(toleranceResults),
-});
-
-export const goodsReceiptLineSchema = z.object({
-  lineId: id,
-  lineNumber: z.number().int().min(1),
-  purchaseOrder: z.object({ id, number: z.string().nullable() }),
-  purchaseOrderLineId: id,
-  item: namedRef,
-  variant: variantRef.nullable(),
-  /** What the expected receipt declared, else the PO line's open quantity when the line was added. Kept so history is stable. */
-  expectedQuantity: quantitySchema,
-  countedQuantity: quantitySchema,
-  /** What is posted. */
-  acceptedQuantity: quantitySchema,
-  toLocation: z.object({ id, code: z.string() }),
-  lot: z.object({ code: z.string(), attributes: z.array(stockAttributeSchema) }).nullable(),
-  units: z.array(z.object({ unitId: id, ...receivedUnitShape })),
-  discrepancies: z.array(z.object({ discrepancyId: id, ...discrepancyShape })),
-  toleranceCheck: toleranceCheckSchema,
-  /** True when the line is beyond tolerance and the tolerance rule asks for approval. */
-  needsApproval: z.boolean(),
-});
-
-export const goodsReceiptDetailSchema = z.object({
-  id,
-  /** Null while a draft. */
-  number: z.string().nullable(),
-  version,
-  status: z.enum(goodsReceiptStatuses),
-  /** A plain business date at the branch. */
-  businessDate: date,
-  supplier: namedRef,
-  expectedReceiptId: id.nullable(),
-  deliveryNoteRef: z.string().nullable(),
-  vehicleRef: z.string().nullable(),
-  startedAt: z.iso.datetime(),
-  confirmedAt: z.iso.datetime().nullable(),
-  createdBy: person,
-  /** The person who counted: the last one to save the draft. */
-  lastSavedBy: person,
-  needsApproval: z.boolean(),
-  movementId: id.nullable(),
-  unloading: unloadingSchema,
-  photoFileIds: z.array(id).max(purchasingLimits.photosPerReceiptMax),
-  lines: z.array(goodsReceiptLineSchema),
-});
-
 export type PurchaseOrderListQuery = z.infer<typeof purchaseOrderListQuerySchema>;
 export type PurchaseOrderRow = z.infer<typeof purchaseOrderRowSchema>;
 export type PurchaseOrderPage = z.infer<typeof purchaseOrderPageSchema>;
@@ -476,5 +387,3 @@ export type InboundBoardRow = z.infer<typeof inboundBoardRowSchema>;
 export type InboundBoardPage = z.infer<typeof inboundBoardPageSchema>;
 export type InboundSummary = z.infer<typeof inboundSummarySchema>;
 export type ExpectedReceiptDetail = z.infer<typeof expectedReceiptDetailSchema>;
-export type GoodsReceiptLine = z.infer<typeof goodsReceiptLineSchema>;
-export type GoodsReceiptDetail = z.infer<typeof goodsReceiptDetailSchema>;

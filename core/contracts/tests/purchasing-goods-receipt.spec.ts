@@ -8,7 +8,7 @@ import {
 } from '../src/purchasing-commands';
 import { goodsReceiptConfirmedEventSchema, purchasingEventNames } from '../src/purchasing-events';
 import * as contracts from '../src';
-import { goodsReceiptDetailSchema } from '../src/purchasing-read';
+import { goodsReceiptDetailSchema } from '../src/purchasing-goods-receipt-read';
 import { recordUnloadingSchema } from '../src/purchasing-unloading-commands';
 
 const id = '0199b2a0-7c31-7abc-8def-000000000010';
@@ -208,6 +208,7 @@ const detail = {
     runningSince: '2026-11-30T08:05:00.000Z',
     events: [{ action: 'start', at: '2026-11-30T08:05:00.000Z', reason: null, by: person }],
   },
+  waitingCharge: null,
   photoFileIds: [id],
   lines: [detailLine],
 };

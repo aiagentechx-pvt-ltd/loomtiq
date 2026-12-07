@@ -1,6 +1,6 @@
-import { UNIT_PRICE_SCALE, unitPrice } from '@loomtiq/money';
+import { UNIT_PRICE_SCALE, money, unitPrice } from '@loomtiq/money';
 import * as contractsIndex from '../src/index';
-import { currencyCode, unitPriceSchema } from '../src/money';
+import { currencyCode, moneySchema, unitPriceSchema } from '../src/money';
 import {
   amendPurchaseOrderSchema,
   cancelPurchaseOrderSchema,
@@ -813,5 +813,13 @@ describe('money shapes agree with the platform', () => {
     expect(currencyCode.safeParse('EUR').success).toBe(true);
     expect(currencyCode.safeParse('eur').success).toBe(false);
     expect(currencyCode.safeParse('EURO').success).toBe(false);
+  });
+});
+
+describe('#113 money amount agrees with the platform', () => {
+  it('#113 TC2 passes 600.00 for BDT while the platform refuses 600.001', () => {
+    expect(moneySchema.safeParse({ amount: '600.00', currency: 'BDT' }).success).toBe(true);
+    expect(() => money('600.00', 'BDT')).not.toThrow();
+    expect(() => money('600.001', 'BDT')).toThrow();
   });
 });

@@ -140,6 +140,7 @@ export async function readGoodsReceipt(
       needsApproval: checks.some((check) => check.needsApproval),
       movementId: receipt.movementId,
       unloading: unloadingView(unloadingEvents),
+      waitingCharge: null,
       photoFileIds: await receiptPhotoIds(tx, { goodsReceiptId: id, discrepancyPhotos }),
       lines: entries.map((entry, index) => lineView(entry, checks[index], lookups)),
     });
