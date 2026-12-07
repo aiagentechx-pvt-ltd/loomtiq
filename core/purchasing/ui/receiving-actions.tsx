@@ -7,6 +7,9 @@ export interface ReceivingActionsProps {
   actionError: string | null;
   discardOpen: boolean;
   discardReason: string;
+  /** Offers Reload beside the error, to open the draft another clerk started. */
+  reloadable: boolean;
+  onReload: () => void;
   onDiscardReason: (reason: string) => void;
   onSave: () => void;
   onConfirm: () => void;
@@ -22,6 +25,8 @@ export function ReceivingActions({
   actionError,
   discardOpen,
   discardReason,
+  reloadable,
+  onReload,
   onDiscardReason,
   onSave,
   onConfirm,
@@ -36,6 +41,7 @@ export function ReceivingActions({
         <p role="status">{t('purchasing.receiving.confirmed', { number: confirmedNumber })}</p>
       ) : null}
       {actionError ? <InlineAlert tone="error" title={actionError} /> : null}
+      {reloadable ? <Button onClick={onReload}>{t('purchasing.receiving.reload')}</Button> : null}
       <Button onClick={onSave} disabled={busy}>
         {t('purchasing.receiving.saveDraft')}
       </Button>

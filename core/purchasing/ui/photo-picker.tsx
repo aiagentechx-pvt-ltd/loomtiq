@@ -1,6 +1,6 @@
-import { useId, useState, type ChangeEvent } from 'react';
+import { useCallback, useId, useState, type ChangeEvent } from 'react';
 import { Button } from '@loomtiq/ui/form';
-import { useMessages } from '@loomtiq/ui/shell';
+import { translate, useMessages } from '@loomtiq/ui/shell';
 import type { PhotoUploadResult } from './purchasing-read-api';
 
 const PHOTO_CONTENT_TYPES = ['image/png', 'image/jpeg'];
@@ -13,7 +13,8 @@ interface PhotoEntry {
   fileId: string | null;
   /** The server holds the photo, so it has a path to open. */
   saved: boolean;
-  file: File;
+  /** Null for a photo the draft already held: it has no file here, so it never retries. */
+  file: File | null;
 }
 
 export interface PhotoList {
@@ -26,6 +27,19 @@ export interface PhotoList {
   retry: (key: string) => void;
   remove: (key: string) => void;
   markSaved: (fileIds: readonly string[]) => void;
+  /** Replaces the list with the photos an open draft holds. */
+  showSaved: (fileIds: readonly string[]) => void;
+}
+
+function savedEntries(fileIds: readonly string[]): PhotoEntry[] {
+  return fileIds.map((fileId, index) => ({
+    key: fileId,
+    name: translate('purchasing.receiving.photos.savedName', { number: index + 1 }),
+    state: 'done',
+    fileId,
+    saved: true,
+    file: null,
+  }));
 }
 
 /** Uploads photos one by one; a failed one stays in the list with its file, so it can be retried. */
@@ -39,19 +53,20 @@ export function usePhotoList(
     setPhotos((current) => current.map((entry) => (entry.key === key ? { ...entry, ...update } : entry)));
   }
 
-  async function send(entry: PhotoEntry) {
-    change(entry.key, { state: 'uploading' });
-    const result = await upload(entry.file).catch(() => null);
+  async function send(key: string, file: File) {
+    change(key, { state: 'uploading' });
+    const result = await upload(file).catch(() => null);
     change(
-      entry.key,
+      key,
       result?.ok ? { state: 'done', fileId: result.photo.id } : { state: 'failed' },
     );
   }
 
   function add(files: File[]) {
     const room = Math.max(limit - photos.length, 0);
-    const added = files.slice(0, room).map((file) => ({
-      key: crypto.randomUUID(),
+    const chosen = files.slice(0, room).map((file) => ({ key: crypto.randomUUID(), file }));
+    const added = chosen.map(({ key, file }) => ({
+      key,
       name: file.name,
       state: 'uploading' as const,
       fileId: null,
@@ -59,8 +74,13 @@ export function usePhotoList(
       file,
     }));
     setPhotos((current) => [...current, ...added]);
-    added.forEach((entry) => void send(entry));
+    chosen.forEach(({ key, file }) => void send(key, file));
   }
+
+  const showSaved = useCallback(
+    (fileIds: readonly string[]) => setPhotos(savedEntries(fileIds)),
+    [],
+  );
 
   return {
     photos,
@@ -70,9 +90,10 @@ export function usePhotoList(
     add,
     retry: (key) => {
       const entry = photos.find((candidate) => candidate.key === key);
-      if (entry) void send(entry);
+      if (entry?.file) void send(entry.key, entry.file);
     },
     remove: (key) => setPhotos((current) => current.filter((entry) => entry.key !== key)),
+    showSaved,
     markSaved: (fileIds) =>
       setPhotos((current) =>
         current.map((entry) =>

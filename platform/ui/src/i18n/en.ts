@@ -1862,6 +1862,8 @@ export const en = {
   'purchasing.receiving.confirmed': 'Confirmed as {number}',
   'purchasing.receiving.error': 'The expected receipt could not be loaded.',
   'purchasing.receiving.notFound': 'That expected receipt was not found.',
+  'purchasing.receiving.alreadyReceived': 'This delivery is already received',
+  'purchasing.receiving.reload': 'Reload',
   'purchasing.receiving.noQuarantineLocation':
     'No quarantine location is set up. Ask an administrator to add a location of type quality.',
   'purchasing.receiving.invalidQuantity': 'Enter a valid counted quantity.',
@@ -1891,6 +1893,7 @@ export const en = {
   'purchasing.receiving.photos.retry': 'Retry {name}',
   'purchasing.receiving.photos.remove': 'Remove {name}',
   'purchasing.receiving.photos.count': 'Photos: {count}',
+  'purchasing.receiving.photos.savedName': 'Photo {number}',
   'purchasing.receiving.photos.receiptLimit':
     'A receipt holds at most {max} photos. No more can be added.',
   'purchasing.receiving.photos.discrepancyLimit':
