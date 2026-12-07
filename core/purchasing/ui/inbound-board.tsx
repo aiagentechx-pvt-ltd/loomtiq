@@ -16,6 +16,7 @@ import {
   noInboundFilters,
   type InboundFilterValues,
 } from './inbound-filters';
+import { InboundSummaryTiles } from './inbound-summary-tiles';
 import { InboundTable } from './inbound-table';
 import type { PurchasingReadApi } from './purchasing-read-api';
 import { useKnownSuppliers } from './use-known-suppliers';
@@ -91,28 +92,31 @@ export function InboundBoard({ api, onOpenRow }: InboundBoardProps) {
   const suppliers = useKnownSuppliers(state);
 
   return (
-    <PlanTableCard
-      label={t('purchasing.title')}
-      toolbar={<InboundFilters values={filters} suppliers={suppliers} onChange={setFilters} />}
-      footer={
-        state.kind === 'ready' && state.nextPageToken !== null ? (
-          <LoadMore
-            nextPageToken={state.nextPageToken}
-            isLoadingMore={state.isLoadingMore}
-            onLoadMore={loadMore}
-          />
-        ) : null
-      }
-    >
-      <InboundResults
-        state={state}
-        isFiltered={hasInboundFilter(filters)}
-        onOpenRow={onOpenRow}
-        onClearFilters={() => {
-          setFilters(noInboundFilters);
-        }}
-        onRetry={retry}
-      />
-    </PlanTableCard>
+    <>
+      <InboundSummaryTiles api={api} />
+      <PlanTableCard
+        label={t('purchasing.title')}
+        toolbar={<InboundFilters values={filters} suppliers={suppliers} onChange={setFilters} />}
+        footer={
+          state.kind === 'ready' && state.nextPageToken !== null ? (
+            <LoadMore
+              nextPageToken={state.nextPageToken}
+              isLoadingMore={state.isLoadingMore}
+              onLoadMore={loadMore}
+            />
+          ) : null
+        }
+      >
+        <InboundResults
+          state={state}
+          isFiltered={hasInboundFilter(filters)}
+          onOpenRow={onOpenRow}
+          onClearFilters={() => {
+            setFilters(noInboundFilters);
+          }}
+          onRetry={retry}
+        />
+      </PlanTableCard>
+    </>
   );
 }

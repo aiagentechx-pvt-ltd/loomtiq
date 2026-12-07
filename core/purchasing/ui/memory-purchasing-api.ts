@@ -13,6 +13,7 @@ import {
   type GoodsReceiptResult,
   type InboundBoardPage,
   type InboundBoardQuery,
+  type InboundSummary,
   type PurchaseOrderDetail,
   type RecordUnloadingInput,
   type SaveGoodsReceiptDraftInput,
@@ -89,6 +90,10 @@ export class MemoryPurchasingApi implements PurchasingApi {
 
   inboundBoard(query: InboundBoardQuery): Promise<InboundBoardPage> {
     return this.board.inboundBoard(query);
+  }
+
+  inboundSummary(): Promise<InboundSummary> {
+    return this.board.inboundSummary();
   }
 
   expectedReceipt(id: string): Promise<ExpectedReceiptDetail | null> {

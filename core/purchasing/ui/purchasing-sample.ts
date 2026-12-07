@@ -8,7 +8,12 @@ function sampleId(kind: number, index: number): string {
   return `0199b2a0-7c31-7abc-8def-${String(kind).padStart(2, '0')}${String(index).padStart(10, '0')}`;
 }
 
-const LATE_ROW_INDEX = 4;
+/**
+ * Fixed business date for the sample store. At this date the sample has rows expected
+ * today (for example ER-0008), overdue expected rows, and unloading rows.
+ */
+export const purchasingSampleBusinessDate = '2026-12-09';
+
 const packageTypeKeys = ['unit_a', 'unit_b'] as const;
 
 const suppliers = [
@@ -41,13 +46,14 @@ function inboundRow(index: number): InboundBoardRow {
   const stage = inboundStages[index % inboundStages.length] ?? inboundStages[0];
   const hasExpectedReceipt = index % 7 !== 6;
   const hasGoodsReceipt = !hasExpectedReceipt || stage !== 'expected';
+  const expectedArrivalDate = `2026-12-${String(1 + (index % 28)).padStart(2, '0')}`;
   return {
     expectedReceiptId: hasExpectedReceipt ? sampleId(idKind.expectedReceipt, index) : null,
     expectedReceiptNumber: hasExpectedReceipt ? numberText('ER', index) : null,
     goodsReceiptId: hasGoodsReceipt ? sampleId(idKind.goodsReceipt, index) : null,
     goodsReceiptNumber: hasGoodsReceipt ? numberText('GRN', index) : null,
     supplier: { id: sampleId(idKind.supplier, supplierIndex), ...supplier },
-    expectedArrivalDate: `2026-12-${String(1 + (index % 28)).padStart(2, '0')}`,
+    expectedArrivalDate,
     supplierDocumentRef: index % 4 === 3 ? null : numberText('DOC', index),
     vehicleRef: index % 5 === 4 ? null : numberText('VEH', index),
     lineCount: 1 + (index % 4),
@@ -60,7 +66,7 @@ function inboundRow(index: number): InboundBoardRow {
       stage === 'expected'
         ? null
         : `2026-12-${String(1 + (index % 28)).padStart(2, '0')}T08:12:00.000Z`,
-    isLate: index === LATE_ROW_INDEX && stage === 'expected',
+    isLate: stage === 'expected' && expectedArrivalDate < purchasingSampleBusinessDate,
     stage,
   };
 }

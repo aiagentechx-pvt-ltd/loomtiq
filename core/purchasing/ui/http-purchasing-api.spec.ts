@@ -132,6 +132,40 @@ describe('http purchasing api', () => {
     expect(await api.expectedReceipt('missing')).toBeNull();
   });
 
+  it('PUR-T01d TC1 reads the inbound summary from the contract path', async () => {
+    const summary = {
+      businessDate: '2026-12-09',
+      expectedToday: 2,
+      overdue: 1,
+      unloading: 3,
+    };
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: summary }));
+
+    const api = httpPurchasingApi(fetchImpl);
+    await expect(api.inboundSummary()).resolves.toEqual(summary);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(purchasingReadPaths.inboundSummary);
+  });
+
+  it('PUR-T01d TC1 rejects a failed summary and a body with a negative count', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({}, 500));
+    fetchImpl.mockResolvedValueOnce(
+      reply({
+        ['data']: {
+          businessDate: '2026-12-09',
+          expectedToday: -1,
+          overdue: 0,
+          unloading: 0,
+        },
+      }),
+    );
+
+    const api = httpPurchasingApi(fetchImpl);
+    await expect(api.inboundSummary()).rejects.toThrow('The inbound summary could not be loaded.');
+    await expect(api.inboundSummary()).rejects.toThrow();
+  });
+
   it('PUR-T06 TC2 posts save, confirm and discard to the contract paths', async () => {
     const fetchImpl = vi.fn<typeof fetch>();
     fetchImpl.mockResolvedValueOnce(reply({ ['data']: receiptResult }));

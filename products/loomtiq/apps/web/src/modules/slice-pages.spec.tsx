@@ -331,6 +331,14 @@ describe('HOST-3 slice pages', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: RequestInfo | URL) => {
+        if (String(url).startsWith(purchasingReadPaths.inboundSummary)) {
+          return envelope({
+            businessDate: '2026-12-09',
+            expectedToday: 0,
+            overdue: 0,
+            unloading: 0,
+          });
+        }
         if (String(url).startsWith(purchasingReadPaths.inboundBoard)) {
           return envelope({ rows: [boardRow], nextPageToken: null });
         }

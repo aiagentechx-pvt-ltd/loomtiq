@@ -23,14 +23,29 @@ afterEach(() => {
 function renderBoard(
   api: PurchasingReadApi,
   onOpenRow = vi.fn(),
-  colorScheme: UiKitProviderProps['colorScheme'] = 'light',
+  options: {
+    colorScheme?: UiKitProviderProps['colorScheme'];
+    timeZone?: string;
+  } = {},
 ) {
   const view = render(
-    <UiKitProvider timeZone="UTC" colorScheme={colorScheme}>
+    <UiKitProvider
+      timeZone={options.timeZone ?? 'UTC'}
+      colorScheme={options.colorScheme ?? 'light'}
+    >
       <InboundBoard api={api} onOpenRow={onOpenRow} />
     </UiKitProvider>,
   );
   return { ...view, onOpenRow };
+}
+
+function summaryTilesRoot(): HTMLElement {
+  const label = screen.getByText('Expected today');
+  const grid = label.parentElement?.parentElement;
+  if (!grid) {
+    throw new Error('The summary tiles were not found.');
+  }
+  return grid;
 }
 
 async function inboundTable() {
@@ -56,6 +71,26 @@ async function sampleRows() {
 /** An API that answers with exactly these rows. */
 function apiOf(rows: readonly InboundBoardRow[]) {
   return new MemoryPurchasingReadApi(rows);
+}
+
+/** The board's column headers in the mockup's order, as far as the row allows. */
+const boardColumnHeaders = [
+  'Expected receipt',
+  'Supplier',
+  'Purchase order',
+  'Supplier document',
+  'Packages',
+  'Expected arrival',
+  'Stage',
+  'Goods receipt',
+  'Vehicle',
+  'Lines',
+];
+
+function columnHeadersOf(table: HTMLElement): (string | null)[] {
+  return within(table)
+    .getAllByRole('columnheader')
+    .map((header) => header.textContent);
 }
 
 describe('inbound board', () => {
@@ -121,7 +156,7 @@ describe('inbound board', () => {
     }
 
     expect(within(bodyRow).getByRole('button', { name: 'GRN-0042' })).toBeInTheDocument();
-    const vehicleCell = bodyRow.querySelectorAll('td')[7];
+    const vehicleCell = bodyRow.querySelectorAll('td')[8];
     expect(vehicleCell?.textContent).toBe('—');
   });
 
@@ -138,6 +173,13 @@ describe('inbound board', () => {
         Promise.resolve({
           rows: [unknownStageRow],
           nextPageToken: null,
+        }),
+      inboundSummary: () =>
+        Promise.resolve({
+          businessDate: '2026-12-09',
+          expectedToday: 0,
+          overdue: 0,
+          unloading: 0,
         }),
     };
     renderBoard(api);
@@ -173,7 +215,9 @@ describe('inbound board', () => {
   });
 
   it.each(['light', 'dark'] as const)('PUR-T01 TC7 has no axe violations in %s', async (scheme) => {
-    const { container } = renderBoard(new MemoryPurchasingReadApi(), vi.fn(), scheme);
+    const { container } = renderBoard(new MemoryPurchasingReadApi(), vi.fn(), {
+      colorScheme: scheme,
+    });
     await inboundTable();
     const results = await axe.run(container, { resultTypes: ['violations'] });
     expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
@@ -264,23 +308,181 @@ describe('inbound board', () => {
     const { onOpenRow } = renderBoard(new MemoryPurchasingReadApi());
     const table = await inboundTable();
 
-    const headers = within(table)
-      .getAllByRole('columnheader')
-      .map((header) => header.textContent);
-    expect(headers).toEqual([
-      'Expected receipt',
-      'Supplier',
-      'Supplier document',
-      'Declared units',
-      'Expected arrival',
-      'Stage',
-      'Goods receipt',
-      'Vehicle',
-      'Lines',
-    ]);
+    expect(columnHeadersOf(table)).toEqual(boardColumnHeaders);
     fireEvent.click(
       within(table).getByRole('button', { name: first.expectedReceiptNumber ?? 'unreachable' }),
     );
     expect(onOpenRow).toHaveBeenCalledTimes(1);
   });
+
+  it('PUR-T01d TC4 shows Expected today and Unloading tiles from the summary', async () => {
+    const api = new MemoryPurchasingReadApi();
+    const summary = await api.inboundSummary();
+    renderBoard(api);
+    await inboundTable();
+
+    const tiles = summaryTilesRoot();
+    expect(tiles.children).toHaveLength(2);
+    expect(within(tiles).getByText('Expected today')).toBeInTheDocument();
+    expect(within(tiles).getByText('Unloading')).toBeInTheDocument();
+    expect(screen.queryByText('Overdue')).not.toBeInTheDocument();
+    expect(within(tiles).getByText(String(summary.expectedToday))).toBeInTheDocument();
+    expect(within(tiles).getByText(`${summary.overdue} overdue`)).toBeInTheDocument();
+    expect(within(tiles).getByText(String(summary.unloading))).toBeInTheDocument();
+  });
+
+  it('PUR-T01d TC5 shows a summary error without counts while the table still loads', async () => {
+    const api = new MemoryPurchasingReadApi();
+    vi.spyOn(api, 'inboundSummary').mockRejectedValueOnce(new Error('The service is down.'));
+    renderBoard(api);
+
+    expect(await screen.findByText('Inbound counts could not be loaded.')).toBeInTheDocument();
+    expect(screen.queryByText('Expected today')).not.toBeInTheDocument();
+    expect(screen.queryByText(/overdue/)).not.toBeInTheDocument();
+    expect(await inboundTable()).toBeInTheDocument();
+  });
+
+  it('PUR-T01d TC6 shows purchase order numbers in order, or a dash when none', async () => {
+    const [sample] = await sampleRows();
+    if (!sample) {
+      throw new Error('The sample has no rows.');
+    }
+    const withOrders: InboundBoardRow = {
+      ...sample,
+      purchaseOrderNumbers: ['PO-0001', 'PO-0002'],
+    };
+    const withoutOrders: InboundBoardRow = {
+      ...sample,
+      expectedReceiptId: sample.goodsReceiptId,
+      expectedReceiptNumber: 'ER-0099',
+      purchaseOrderNumbers: [],
+    };
+    renderBoard(apiOf([withOrders, withoutOrders]));
+    const table = await inboundTable();
+    const rows = bodyRows(table);
+    expect(rows[0]?.querySelectorAll('td')[2]?.textContent).toBe('PO-0001, PO-0002');
+    expect(rows[1]?.querySelectorAll('td')[2]?.textContent).toBe('—');
+  });
+
+  it('PUR-T01d TC8 shows package counts or a dash, and no Declared units header', async () => {
+    const [sample] = await sampleRows();
+    if (!sample) {
+      throw new Error('The sample has no rows.');
+    }
+    const emptyPackages: InboundBoardRow = { ...sample, packageCounts: [], declaredUnitCount: 0 };
+    const withPackages: InboundBoardRow = {
+      ...sample,
+      expectedReceiptId: sample.goodsReceiptId,
+      expectedReceiptNumber: 'ER-0098',
+      packageCounts: [
+        { typeKey: 'unit_a', count: 2 },
+        { typeKey: 'unit_b', count: 1 },
+      ],
+      declaredUnitCount: 3,
+    };
+    renderBoard(apiOf([emptyPackages, withPackages]));
+    const table = await inboundTable();
+    expect(within(table).queryByRole('columnheader', { name: 'Declared units' })).toBeNull();
+    expect(within(table).getByRole('columnheader', { name: 'Packages' })).toBeInTheDocument();
+    const rows = bodyRows(table);
+    expect(rows[0]?.querySelectorAll('td')[4]?.textContent).toBe('—');
+    expect(rows[1]?.querySelectorAll('td')[4]?.textContent).toBe('2 unit_a, 1 unit_b');
+  });
+
+  it('PUR-T01d TC9 shows receiving started in the branch time zone, never Arrived', async () => {
+    const [sample] = await sampleRows();
+    if (!sample) {
+      throw new Error('The sample has no rows.');
+    }
+    const utcRow: InboundBoardRow = {
+      ...sample,
+      receivingStartedAt: '2026-12-01T08:12:00.000Z',
+      isLate: false,
+    };
+    const { unmount } = renderBoard(apiOf([utcRow]));
+    const utcTable = await inboundTable();
+    expect(within(utcTable).getByText('Receiving started 1 Dec 2026, 08:12')).toBeInTheDocument();
+    expect(utcTable.textContent).not.toContain('Arrived');
+    unmount();
+
+    const kolkataRow: InboundBoardRow = {
+      ...sample,
+      receivingStartedAt: '2026-12-01T20:00:00.000Z',
+      isLate: false,
+    };
+    const kolkata = renderBoard(apiOf([kolkataRow]), vi.fn(), {
+      colorScheme: 'light',
+      timeZone: 'Asia/Kolkata',
+    });
+    const kolkataTable = await inboundTable();
+    expect(
+      within(kolkataTable).getByText('Receiving started 2 Dec 2026, 01:30'),
+    ).toBeInTheDocument();
+    kolkata.unmount();
+
+    const noStart: InboundBoardRow = { ...sample, receivingStartedAt: null, isLate: false };
+    renderBoard(apiOf([noStart]));
+    const noStartTable = await inboundTable();
+    expect(within(noStartTable).queryByText(/Receiving started/)).not.toBeInTheDocument();
+  });
+
+  it('PUR-T01d TC10 shows Late only when the server sets isLate', async () => {
+    const [sample] = await sampleRows();
+    if (!sample) {
+      throw new Error('The sample has no rows.');
+    }
+    const lateRow: InboundBoardRow = {
+      ...sample,
+      expectedArrivalDate: '2026-01-01',
+      isLate: true,
+      stage: 'expected',
+      receivingStartedAt: null,
+    };
+    const notLateRow: InboundBoardRow = {
+      ...sample,
+      expectedReceiptId: sample.goodsReceiptId,
+      expectedReceiptNumber: 'ER-0097',
+      expectedArrivalDate: '2020-01-01',
+      isLate: false,
+      stage: 'expected',
+      receivingStartedAt: null,
+    };
+    renderBoard(apiOf([lateRow, notLateRow]));
+    const table = await inboundTable();
+    const [lateBody, notLateBody] = bodyRows(table);
+    if (!lateBody || !notLateBody) {
+      throw new Error('The table needs two rows.');
+    }
+    expect(within(lateBody).getByText('Late')).toBeInTheDocument();
+    expect(within(notLateBody).queryByText('Late')).not.toBeInTheDocument();
+  });
+
+  it('PUR-T01d TC11 orders the columns as the mockup allows', async () => {
+    renderBoard(new MemoryPurchasingReadApi());
+    const table = await inboundTable();
+    expect(columnHeadersOf(table)).toEqual(boardColumnHeaders);
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'PUR-T01d TC12 has no axe violations in %s with tiles and a Late chip',
+    async (scheme) => {
+      const [sample] = await sampleRows();
+      if (!sample) {
+        throw new Error('The sample has no rows.');
+      }
+      const lateRow: InboundBoardRow = {
+        ...sample,
+        isLate: true,
+        stage: 'expected',
+        receivingStartedAt: null,
+      };
+      const { container } = renderBoard(apiOf([lateRow]), vi.fn(), { colorScheme: scheme });
+      await inboundTable();
+      expect(screen.getByText('Expected today')).toBeInTheDocument();
+      expect(screen.getByText(/overdue/)).toBeInTheDocument();
+      expect(screen.getByText('Late')).toBeInTheDocument();
+      const results = await axe.run(container, { resultTypes: ['violations'] });
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    },
+  );
 });
