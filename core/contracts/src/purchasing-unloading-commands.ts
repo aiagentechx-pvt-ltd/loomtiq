@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { commandEnvelope, commandId } from './inventory-commands';
+import { commandId, commandIdEnvelope } from './inventory-commands';
 import { reason } from './purchasing-commands';
 import { count, id } from './purchasing-refs';
 import { unloadingActions, unloadingStates } from './purchasing-unloading';
@@ -12,7 +12,7 @@ const unloadingMessages = {
 /** Events are append-only, so there is no version: the unloading state is the guard. */
 export const recordUnloadingSchema = z
   .object({
-    ...commandEnvelope,
+    ...commandIdEnvelope,
     goodsReceiptId: id,
     action: z.enum(unloadingActions),
     /** The pause reason, free text. */

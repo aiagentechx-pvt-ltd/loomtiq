@@ -312,13 +312,23 @@ describe('goods receipt paths', () => {
 
 const unloadingCommand = {
   commandId: id,
-  businessDate: '2026-11-30',
   goodsReceiptId: id,
   action: 'pause',
   reason: 'Forklift is away',
 };
 
 describe('unloading command', () => {
+  it('#142 TC1 parses with no businessDate and accepts only commandId, goodsReceiptId and action', () => {
+    expect(recordUnloadingSchema.safeParse(unloadingCommand).success).toBe(true);
+    expect(
+      recordUnloadingSchema.safeParse({
+        commandId: id,
+        goodsReceiptId: id,
+        action: 'start',
+      }).success,
+    ).toBe(true);
+  });
+
   it('PUR-T13 TC1 refuses a pause with no reason and a reason on any other action', () => {
     const noReason = recordUnloadingSchema.safeParse({ ...unloadingCommand, reason: null });
     const extraReason = recordUnloadingSchema.safeParse({ ...unloadingCommand, action: 'resume' });
