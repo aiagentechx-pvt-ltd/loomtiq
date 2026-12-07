@@ -1,12 +1,18 @@
 import {
   changeStatusCommand,
+  checkTrackingPack,
   receiveStockCommand,
   stockStatesPackSchema,
 } from '@loomtiq/inventory';
 import { createInspectionRequestCommand } from '@loomtiq/quality';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DEFAULT_APPAREL_PACK_ROOT, loadApparelStockStates } from './pack-source';
+import {
+  DEFAULT_APPAREL_PACK_ROOT,
+  loadApparelStockStates,
+  loadTrackingDefinitions,
+} from './pack-source';
 import { buildModulePorts } from './ports';
 
 describe('HOST-1 module ports', () => {
@@ -74,6 +80,83 @@ describe('HOST-1 module ports', () => {
     expect(resolved.rules).toEqual(pack.rules);
     expect(resolved.labels.map((label) => label.key)).toEqual(pack.labels.map((label) => label.key));
     expect(resolved.labels.some((label) => label.label === 'QC pending')).toBe(true);
+  });
+});
+
+describe('#109 tracking definitions', () => {
+  const packRoots: string[] = [];
+
+  afterAll(() => {
+    packRoots.forEach((packRoot) => rmSync(packRoot, { recursive: true, force: true }));
+  });
+
+  function packWithInventoryFiles(files: Record<string, string>): string {
+    const packRoot = mkdtempSync(join(tmpdir(), 'tracking-pack-'));
+    packRoots.push(packRoot);
+    mkdirSync(join(packRoot, 'inventory'));
+    for (const [fileName, text] of Object.entries(files)) {
+      writeFileSync(join(packRoot, 'inventory', fileName), text);
+    }
+    return packRoot;
+  }
+
+  const lengthAttribute = {
+    code: 'attr_a',
+    messageKey: 'pack.attribute.attr_a',
+    appliesTo: ['handling_unit'],
+    valueType: 'decimal',
+    unitCode: 'MTR',
+    sources: ['supplier'],
+  };
+  const boxType = {
+    key: 'type_box',
+    messageKey: 'pack.type.type_box',
+    maxContentKeys: 1,
+    requiredAttributes: ['attr_a'],
+  };
+
+  it('#109 TC1 the ports give inventory the apparel attributes and handling-unit types', () => {
+    const ports = buildModulePorts({
+      db: {} as never,
+      resolver: { resolve: () => Promise.reject(new Error('not used')) },
+    });
+    const { attributes, handlingUnitTypes } = ports.inventory.trackingDefinitions();
+    expect(attributes.map((attribute) => attribute.code)).toContain('shade');
+    expect(handlingUnitTypes.map((type) => type.key)).toContain('roll');
+    expect(checkTrackingPack(attributes, handlingUnitTypes)).toEqual([]);
+  });
+
+  it('#109 TC2 a handling-unit type that requires an undefined attribute stops the load', () => {
+    const packRoot = packWithInventoryFiles({
+      'attribute-definitions.json': JSON.stringify({ attributes: [lengthAttribute] }),
+      'handling-unit-types.json': JSON.stringify({
+        types: [{ ...boxType, requiredAttributes: ['attr_missing'] }],
+      }),
+    });
+    expect(() => loadTrackingDefinitions(packRoot)).toThrow(
+      /handling-unit-types\.json.*types\.0\.requiredAttributes\.0.*"attr_missing"/,
+    );
+  });
+
+  it('#109 TC3 a pack without tracking files gives empty lists', () => {
+    const packRoot = packWithInventoryFiles({});
+    expect(loadTrackingDefinitions(packRoot)).toEqual({ attributes: [], handlingUnitTypes: [] });
+  });
+
+  it('#109 TC4 a file that is not valid JSON stops the load, naming the file', () => {
+    const packRoot = packWithInventoryFiles({ 'attribute-definitions.json': '{ "attributes": [' });
+    expect(() => loadTrackingDefinitions(packRoot)).toThrow(/attribute-definitions\.json.*JSON/);
+  });
+
+  it('#109 TC4 a decimal attribute with an unknown unit stops the load, naming the file', () => {
+    const packRoot = packWithInventoryFiles({
+      'attribute-definitions.json': JSON.stringify({
+        attributes: [{ ...lengthAttribute, unitCode: 'NOT_A_UNIT' }],
+      }),
+    });
+    expect(() => loadTrackingDefinitions(packRoot)).toThrow(
+      /attribute-definitions\.json.*attributes\.0\.unitCode.*NOT_A_UNIT/,
+    );
   });
 });
 

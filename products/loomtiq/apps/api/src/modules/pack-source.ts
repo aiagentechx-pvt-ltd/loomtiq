@@ -1,7 +1,15 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { StockStateLabel } from '@loomtiq/contracts';
-import { stockStatesPackSchema, type StockStateRule } from '@loomtiq/inventory';
+import {
+  attributeDefinitionsPackSchema,
+  checkTrackingPack,
+  handlingUnitTypesPackSchema,
+  stockStatesPackSchema,
+  type StockStateRule,
+  type TrackingDefinitions,
+} from '@loomtiq/inventory';
+import type { z } from 'zod';
 
 const APPAREL_PACK_PATH = join('packs', 'industry', 'apparel');
 
@@ -63,4 +71,57 @@ export function loadApparelStockStates(
     }),
     rules: pack.rules,
   };
+}
+
+const ATTRIBUTE_DEFINITIONS_FILE = 'attribute-definitions.json';
+const HANDLING_UNIT_TYPES_FILE = 'handling-unit-types.json';
+
+function describeProblems(problems: readonly { path: readonly PropertyKey[]; message: string }[]) {
+  return problems.map((problem) => `${problem.path.join('.')}: ${problem.message}`).join('; ');
+}
+
+/** A tracking file the pack does not have is not an error: that pack has nothing to track. */
+function readTrackingTopic<Topic>(
+  packRoot: string,
+  fileName: string,
+  schema: z.ZodType<Topic>,
+): Topic | undefined {
+  const filePath = join(packRoot, 'inventory', fileName);
+  if (!existsSync(filePath)) {
+    return undefined;
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(filePath, 'utf8'));
+  } catch (error) {
+    throw new Error(`Tracking file ${filePath} is not valid JSON.`, { cause: error });
+  }
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error(
+      `Tracking file ${filePath} is invalid: ${describeProblems(parsed.error.issues)}`,
+    );
+  }
+  return parsed.data;
+}
+
+/**
+ * Reads the pack's attribute definitions and handling-unit types, and checks them together.
+ * Inventory never opens pack files; the host does, once at start. Words are not resolved here.
+ */
+export function loadTrackingDefinitions(
+  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
+): TrackingDefinitions {
+  const attributes =
+    readTrackingTopic(packRoot, ATTRIBUTE_DEFINITIONS_FILE, attributeDefinitionsPackSchema)
+      ?.attributes ?? [];
+  const handlingUnitTypes =
+    readTrackingTopic(packRoot, HANDLING_UNIT_TYPES_FILE, handlingUnitTypesPackSchema)?.types ?? [];
+  const problems = checkTrackingPack(attributes, handlingUnitTypes);
+  if (problems.length > 0) {
+    throw new Error(
+      `Tracking files ${ATTRIBUTE_DEFINITIONS_FILE} and ${HANDLING_UNIT_TYPES_FILE} in ${packRoot} do not agree: ${describeProblems(problems)}`,
+    );
+  }
+  return { attributes, handlingUnitTypes };
 }
