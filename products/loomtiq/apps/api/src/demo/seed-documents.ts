@@ -1,5 +1,6 @@
 import { uuidv7 } from '@loomtiq/db';
 import { saveSeries } from '@loomtiq/numbering';
+import { addDaysToBusinessDate } from '@loomtiq/periods';
 import {
   confirmPurchaseOrderCommand,
   saveExpectedReceiptCommand,
@@ -10,15 +11,39 @@ import {
 import { withScopedTransaction } from '@loomtiq/tenancy';
 import { executeCommand, type WriteCaller } from '@loomtiq/write';
 import type { ModulePorts } from '../modules/ports';
+import { plainDateIn } from '../business-date';
 import {
   NUMBER_SERIES,
-  demoArrivalDate,
+  demoBranch,
   demoCurrency,
   demoItems,
-  demoOrderDate,
+  demoOpenPurchaseOrder,
   demoPurchaseOrders,
 } from './seed-data';
 import type { SeedActor } from './seed-context';
+
+type DemoOrder = typeof demoPurchaseOrders[number] | typeof demoOpenPurchaseOrder;
+
+/** Today's business date at the demo branch, from an instant (rule 4). */
+export function demoBusinessDate(now: Date): string {
+  return plainDateIn(demoBranch.timeZone, now);
+}
+
+/** The dates of one demo order, counted from the business date the seed was run on. */
+export function demoDatesOf(order: DemoOrder, today: string): { orderDate: string; arrivalDate: string } {
+  return {
+    orderDate: addDaysToBusinessDate(today, -order.orderDaysBeforeToday),
+    arrivalDate: addDaysToBusinessDate(today, order.arrivalDaysFromToday),
+  };
+}
+
+function supplierOf(supplierIds: Readonly<Record<string, string>>, order: DemoOrder): string {
+  const supplierId = supplierIds[order.supplierCode];
+  if (!supplierId) {
+    throw new Error(`Demo supplier ${order.supplierCode} was not created.`);
+  }
+  return supplierId;
+}
 
 export async function seedNumberSeries(input: {
   readonly actor: SeedActor;
@@ -49,7 +74,8 @@ export async function seedOrdersAndReceipts(input: {
   readonly branchId: string;
   readonly companyId: string;
   readonly itemIds: Readonly<Record<string, string>>;
-  readonly supplierId: string;
+  readonly supplierIds: Readonly<Record<string, string>>;
+  readonly today: string;
 }): Promise<{ purchaseOrderIds: string[]; expectedReceiptIds: string[] }> {
   const purchasing: PurchasingCommandOptions = {
     branchId: input.branchId,
@@ -57,52 +83,70 @@ export async function seedOrdersAndReceipts(input: {
     ports: input.ports.purchasing,
     granted: input.actor.granted,
   };
-  const placed = await placeConfirmedOrders({ ...input, purchasing });
+  const placed: PlacedOrder[] = [];
+  for (const order of demoPurchaseOrders) {
+    placed.push(await placeConfirmedOrder({ ...input, purchasing, order }));
+  }
   const expectedReceiptIds = await submitReceiptsForOrders({
     caller: input.caller,
     purchasing,
-    supplierId: input.supplierId,
+    supplierIds: input.supplierIds,
+    today: input.today,
     placed,
   });
-  return { purchaseOrderIds: placed.map((row) => row.purchaseOrderId), expectedReceiptIds };
+  const open = await placeConfirmedOrder({ ...input, purchasing, order: demoOpenPurchaseOrder });
+  return {
+    purchaseOrderIds: [...placed, open].map((row) => row.purchaseOrderId),
+    expectedReceiptIds,
+  };
 }
 
-async function placeConfirmedOrders(input: {
+type PlacedOrder = { purchaseOrderId: string; lineIds: string[] };
+
+async function placeConfirmedOrder(input: {
   readonly caller: WriteCaller;
   readonly purchasing: PurchasingCommandOptions;
   readonly itemIds: Readonly<Record<string, string>>;
-  readonly supplierId: string;
-}): Promise<{ purchaseOrderId: string; lineIds: string[] }[]> {
-  const placed: { purchaseOrderId: string; lineIds: string[] }[] = [];
-  for (const order of demoPurchaseOrders) {
-    const lineIds = order.lines.map(() => uuidv7());
-    const lines = order.lines.map((line, index) => orderLineBody(input.itemIds, line, lineIds[index]));
-    const saved = await executeCommand(input.caller, savePurchaseOrderCommand(input.purchasing), {
-      commandId: uuidv7(),
-      purchaseOrderId: null,
-      expectedVersion: null,
-      supplierId: input.supplierId,
-      orderDate: demoOrderDate,
-      currency: demoCurrency,
-      note: order.note,
-      source: null,
-      lines,
-    });
-    await executeCommand(input.caller, confirmPurchaseOrderCommand(input.purchasing), {
-      commandId: uuidv7(),
-      purchaseOrderId: saved.data.purchaseOrderId,
-      expectedVersion: 1,
-    });
-    placed.push({ purchaseOrderId: saved.data.purchaseOrderId, lineIds });
-  }
-  return placed;
+  readonly supplierIds: Readonly<Record<string, string>>;
+  readonly today: string;
+  readonly order: DemoOrder;
+}): Promise<PlacedOrder> {
+  const { order } = input;
+  const dates = demoDatesOf(order, input.today);
+  const lineIds = order.lines.map(() => uuidv7());
+  const lines = order.lines.map((line, index) =>
+    orderLineBody({
+      itemIds: input.itemIds,
+      line,
+      lineId: lineIds[index],
+      expectedDate: dates.arrivalDate,
+    }),
+  );
+  const saved = await executeCommand(input.caller, savePurchaseOrderCommand(input.purchasing), {
+    commandId: uuidv7(),
+    purchaseOrderId: null,
+    expectedVersion: null,
+    supplierId: supplierOf(input.supplierIds, order),
+    orderDate: dates.orderDate,
+    currency: demoCurrency,
+    note: order.note,
+    source: null,
+    lines,
+  });
+  await executeCommand(input.caller, confirmPurchaseOrderCommand(input.purchasing), {
+    commandId: uuidv7(),
+    purchaseOrderId: saved.data.purchaseOrderId,
+    expectedVersion: 1,
+  });
+  return { purchaseOrderId: saved.data.purchaseOrderId, lineIds };
 }
 
 async function submitReceiptsForOrders(input: {
   readonly caller: WriteCaller;
   readonly purchasing: PurchasingCommandOptions;
-  readonly supplierId: string;
-  readonly placed: { purchaseOrderId: string; lineIds: string[] }[];
+  readonly supplierIds: Readonly<Record<string, string>>;
+  readonly today: string;
+  readonly placed: PlacedOrder[];
 }): Promise<string[]> {
   const expectedReceiptIds: string[] = [];
   for (let index = 0; index < demoPurchaseOrders.length; index += 1) {
@@ -128,8 +172,8 @@ async function submitReceiptsForOrders(input: {
       commandId: uuidv7(),
       expectedReceiptId: null,
       expectedVersion: null,
-      supplierId: input.supplierId,
-      expectedArrivalDate: demoArrivalDate,
+      supplierId: supplierOf(input.supplierIds, order),
+      expectedArrivalDate: demoDatesOf(order, input.today).arrivalDate,
       supplierDocumentRef: `DN-${index + 1}`,
       vehicleRef: null,
       replaces: null,
@@ -146,11 +190,13 @@ async function submitReceiptsForOrders(input: {
   return expectedReceiptIds;
 }
 
-function orderLineBody(
-  itemIds: Readonly<Record<string, string>>,
-  line: (typeof demoPurchaseOrders)[number]['lines'][number],
-  lineId: string | undefined,
-) {
+function orderLineBody(input: {
+  readonly itemIds: Readonly<Record<string, string>>;
+  readonly line: DemoOrder['lines'][number];
+  readonly lineId: string | undefined;
+  readonly expectedDate: string;
+}) {
+  const { itemIds, line, lineId, expectedDate } = input;
   const itemId = itemIds[line.itemCode];
   const sample = demoItems.find((row) => row.code === line.itemCode);
   if (!itemId || !sample) {
@@ -161,7 +207,7 @@ function orderLineBody(
     itemId,
     variantId: null,
     orderedQuantity: { value: line.value, unit: sample.unitCode },
-    expectedDate: demoArrivalDate,
+    expectedDate,
     unitPrice: { amount: line.unitPrice, currency: demoCurrency, unit: sample.unitCode },
     note: null,
   };

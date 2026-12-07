@@ -6,7 +6,8 @@ import {
 } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { assertNeededGrants, NEEDED_SEED_KEYS } from './grants';
-import { demoItems, demoPurchaseOrders, demoSupplier } from './seed-data';
+import { demoItems, demoOpenPurchaseOrder, demoPurchaseOrders, demoSuppliers } from './seed-data';
+import { demoBusinessDate, demoDatesOf } from './seed-documents';
 import { parseSeedArgs } from './seed-cli';
 import { seedDemo } from './seed';
 
@@ -23,9 +24,13 @@ describe('HOST-2 demo seed contracts and grants', () => {
         }).success,
       ).toBe(true);
     }
-    expect(createMasterPartySchema.safeParse(demoSupplier).success).toBe(true);
+    for (const supplier of demoSuppliers) {
+      expect(createMasterPartySchema.safeParse(supplier).success).toBe(true);
+    }
 
-    for (const order of demoPurchaseOrders) {
+    const fixedToday = '2026-12-05';
+    for (const order of [...demoPurchaseOrders, demoOpenPurchaseOrder]) {
+      const dates = demoDatesOf(order, fixedToday);
       const lines = order.lines.map((line) => {
         const unit = unitByCode.get(line.itemCode);
         expect(unit).toBeDefined();
@@ -34,7 +39,7 @@ describe('HOST-2 demo seed contracts and grants', () => {
           itemId: uuidv7(),
           variantId: null,
           orderedQuantity: { value: line.value, unit },
-          expectedDate: '2026-12-05',
+          expectedDate: dates.arrivalDate,
           unitPrice: { amount: line.unitPrice, currency: 'BDT', unit },
           note: null,
         };
@@ -44,7 +49,7 @@ describe('HOST-2 demo seed contracts and grants', () => {
         purchaseOrderId: null,
         expectedVersion: null,
         supplierId: uuidv7(),
-        orderDate: '2026-12-01',
+        orderDate: dates.orderDate,
         currency: 'BDT',
         note: order.note,
         source: null,
@@ -58,7 +63,7 @@ describe('HOST-2 demo seed contracts and grants', () => {
           expectedReceiptId: null,
           expectedVersion: null,
           supplierId: uuidv7(),
-          expectedArrivalDate: '2026-12-05',
+          expectedArrivalDate: dates.arrivalDate,
           supplierDocumentRef: null,
           vehicleRef: null,
           replaces: null,
@@ -79,6 +84,21 @@ describe('HOST-2 demo seed contracts and grants', () => {
         );
       }
     }
+  });
+
+  it('DEMO-T01 TC4: the demo dates follow the branch day, not the UTC day', () => {
+    // 20:00 UTC on 4 Dec is 02:00 on 5 Dec in Dhaka (UTC+6).
+    const beforeDhakaMidnightUtcYesterday = new Date('2026-12-04T20:00:00Z');
+    const today = demoBusinessDate(beforeDhakaMidnightUtcYesterday);
+    expect(today).toBe('2026-12-05');
+    const [first, second] = demoPurchaseOrders;
+    expect(demoDatesOf(first, today).arrivalDate).toBe('2026-12-05');
+    expect(demoDatesOf(second, today).arrivalDate).toBe('2026-12-06');
+    expect(demoDatesOf(first, today).orderDate < today).toBe(true);
+
+    const afterDhakaMidnight = demoBusinessDate(new Date('2026-12-05T18:30:00Z'));
+    expect(afterDhakaMidnight).toBe('2026-12-06');
+    expect(demoDatesOf(first, afterDhakaMidnight).arrivalDate).toBe('2026-12-06');
   });
 
   it('HOST-2 TC3: a grant set missing one needed key is refused by name and writes nothing', async () => {

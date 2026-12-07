@@ -1,4 +1,5 @@
 import {
+  addDaysToBusinessDate,
   assertBusinessDate,
   assertPostable,
   assertTransition,
@@ -63,6 +64,19 @@ describe('business date', () => {
     expect(codeOf(() => assertBusinessDate('2026-13-01'))).toBe('invalid_date');
     expect(codeOf(() => assertBusinessDate('2026-11-16T10:00:00Z'))).toBe('invalid_date');
     expect(codeOf(() => assertBusinessDate('16/11/2026'))).toBe('invalid_date');
+  });
+});
+
+describe('adding days to a business date', () => {
+  it('#130 TC8: rolls over months and years, counts back, and refuses an invalid date', () => {
+    expect(addDaysToBusinessDate('2026-12-05', 1)).toBe('2026-12-06');
+    expect(addDaysToBusinessDate('2026-01-31', 1)).toBe('2026-02-01');
+    expect(addDaysToBusinessDate('2026-12-31', 1)).toBe('2027-01-01');
+    expect(addDaysToBusinessDate('2024-02-28', 1)).toBe('2024-02-29');
+    expect(addDaysToBusinessDate('2027-01-01', -1)).toBe('2026-12-31');
+    expect(addDaysToBusinessDate('2026-03-01', -4)).toBe('2026-02-25');
+    expect(addDaysToBusinessDate('2026-12-05', 0)).toBe('2026-12-05');
+    expect(codeOf(() => addDaysToBusinessDate('2026-02-30', 1))).toBe('invalid_date');
   });
 });
 

@@ -1,5 +1,6 @@
 export { PeriodError, type PeriodErrorCode } from './domain/errors';
 export {
+  addDaysToBusinessDate,
   assertBusinessDate,
   buildMonthlyFiscalYear,
   type FiscalYearDraft,

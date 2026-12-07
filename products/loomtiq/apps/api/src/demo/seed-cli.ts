@@ -135,7 +135,9 @@ function logSeedResult(
   io.log(`Organisation: ${result.organisationId}`);
   io.log(`Company:      ${result.companyId}`);
   io.log(`Branch:       ${result.branchId}`);
-  io.log(`Supplier:     ${result.supplierId}`);
+  for (const [code, supplierId] of Object.entries(result.supplierIds)) {
+    io.log(`Supplier ${code}: ${supplierId}`);
+  }
   io.log(`Purchase orders: ${result.purchaseOrderIds.join(', ')}`);
   io.log(`Expected receipts: ${result.expectedReceiptIds.join(', ')}`);
 }

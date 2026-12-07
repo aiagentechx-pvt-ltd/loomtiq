@@ -7,12 +7,20 @@ export function assertBusinessDate(value: string): void {
   const match = BUSINESS_DATE.exec(value);
   if (match) {
     const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
-    const probe = new Date(Date.UTC(year, month - 1, day));
+    const probe = utcDay(year, month, day);
     if (probe.getUTCMonth() === month - 1 && probe.getUTCDate() === day && year >= 1) {
       return;
     }
   }
   throw new PeriodError('invalid_date', 'Date must be a valid YYYY-MM-DD calendar date.');
+}
+
+/** The business date `days` after `date` (before it when negative). Calendar arithmetic only: no clock, no time zone. */
+export function addDaysToBusinessDate(date: string, days: number): string {
+  assertBusinessDate(date);
+  const [year = 0, month = 0, day = 0] = date.split('-').map(Number);
+  const moved = utcDay(year, month, day + days);
+  return isoDate(moved.getUTCFullYear(), moved.getUTCMonth() + 1, moved.getUTCDate());
 }
 
 export interface PeriodDraft {
@@ -63,6 +71,11 @@ export function buildMonthlyFiscalYear(startMonth: number, startYear: number): F
     endsOn: periods[11]?.endsOn ?? '',
     periods,
   };
+}
+
+/** The calendar day at UTC midnight; `day` may overflow into other months. */
+function utcDay(year: number, month: number, day: number): Date {
+  return new Date(Date.UTC(year, month - 1, day));
 }
 
 function isoDate(year: number, month: number, day: number): string {
