@@ -1,5 +1,6 @@
 import { AuthError, AuthErrorCode } from '@loomtiq/auth';
 import type { InboundBoardQuery } from '@loomtiq/contracts';
+import { addDaysToBusinessDate } from '@loomtiq/periods';
 import { invalid } from './errors';
 import type { PurchasingReadCaller } from './read-support';
 
@@ -7,14 +8,6 @@ type ArrivalWindow = NonNullable<InboundBoardQuery['arrivalWindow']>;
 
 /** "Next 7 days" is today and the six days after it. */
 const NEXT_DAYS_AFTER_TODAY = 6;
-
-const ISO_DATE_LENGTH = 10;
-
-/** Calendar arithmetic only: Date.UTC reads neither the clock nor a time zone. */
-export function addDays(date: string, days: number): string {
-  const [year = 0, month = 0, day = 0] = date.split('-').map(Number);
-  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, ISO_DATE_LENGTH);
-}
 
 /**
  * The business date of the caller's active branch, as the host supplies it.
@@ -39,7 +32,10 @@ export function boundsOf(window: ArrivalWindow, businessDate: string) {
     case 'today':
       return { arrivalFrom: businessDate, arrivalTo: businessDate };
     case 'next_7_days':
-      return { arrivalFrom: businessDate, arrivalTo: addDays(businessDate, NEXT_DAYS_AFTER_TODAY) };
+      return {
+        arrivalFrom: businessDate,
+        arrivalTo: addDaysToBusinessDate(businessDate, NEXT_DAYS_AFTER_TODAY),
+      };
     case 'overdue':
       return { arrivalBefore: businessDate };
   }
