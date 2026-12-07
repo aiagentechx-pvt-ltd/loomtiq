@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { Authenticated, permissionKey, RequirePermission } from '@loomtiq/auth';
 import type { TicketData, TicketListData } from '@loomtiq/contracts';
+import { storedFileHeaders } from '@loomtiq/files';
 import {
   changeTicketStatus,
   deliver,
@@ -21,7 +22,6 @@ import {
   raiseTicket,
   readTicket,
 } from '../application';
-import { attachmentDisposition } from '../domain/download';
 import { deskEdit, ticketsSave, ticketsView } from '../domain/permissions';
 import type { SupportDeps } from './deps';
 import { readerOf, writerOf, type SupportRequest } from './request';
@@ -76,8 +76,8 @@ export class SupportController {
 
   /**
    * Downloads one attachment of a ticket the caller may read. Cloud storage answers with a redirect
-   * to a short-lived signed link; local storage sends the bytes. The file always downloads, with a
-   * fixed type, `nosniff` and a sandboxing policy, because an upload is not trusted.
+   * to a short-lived signed link; local storage sends the bytes. Only a PNG or JPEG opens in the page; the
+   * rest downloads, with the stored type, `nosniff` and a sandboxing policy, because an upload is not trusted.
    */
   @Get(':id/attachments/:attachmentId')
   @Authenticated()
@@ -94,13 +94,11 @@ export class SupportController {
       response.status(HttpStatus.FOUND).setHeader('location', delivery.url).end();
       return;
     }
-    response
-      .status(HttpStatus.OK)
-      .setHeader('content-type', delivery.contentType)
-      .setHeader('content-length', delivery.body.length)
-      .setHeader('content-disposition', attachmentDisposition(delivery.name))
-      .setHeader('x-content-type-options', 'nosniff')
-      .setHeader('content-security-policy', "default-src 'none'; sandbox")
-      .end(delivery.body);
+    const headers = storedFileHeaders({ ...delivery, sizeInBytes: delivery.body.length });
+    response.status(HttpStatus.OK);
+    for (const [name, value] of Object.entries(headers)) {
+      response.setHeader(name, value);
+    }
+    response.end(delivery.body);
   }
 }
