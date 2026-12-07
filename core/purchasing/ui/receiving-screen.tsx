@@ -23,6 +23,7 @@ import { receivingStepOrder, receivingStepStates } from './receiving-steps';
 import { useReceivingSession, type ReceivingSession } from './receiving-session';
 import { UnloadingTimerView } from './unloading-timer';
 import { useUnloadingTimer, type UnloadingTimer } from './use-unloading-timer';
+import { WaitingPanel } from './waiting-panel';
 
 export interface ReceivingScreenProps {
   api: PurchasingReceivingApi;
@@ -105,6 +106,21 @@ function ReceivingUnloading(props: { timer: UnloadingTimer; session: ReceivingSe
     <FormSection titleKey="purchasing.unloading.title">
       <UnloadingTimerView timer={timer} confirmed={session.confirmedNumber !== null} />
     </FormSection>
+  );
+}
+
+function ReceivingWaiting(props: {
+  api: PurchasingReceivingApi;
+  session: ReceivingSession;
+  expectedReceiptId: string;
+}) {
+  const { session } = props;
+  return (
+    <WaitingPanel
+      api={props.api}
+      expectedReceiptId={props.expectedReceiptId}
+      confirmedReceiptId={session.confirmedNumber === null ? null : session.goodsReceiptId}
+    />
   );
 }
 
@@ -210,6 +226,7 @@ function ReceivingWorkspace(props: {
           <ReceivingProgress session={session} timer={timer} />
           <ReceivingSummary expected={expected} />
           <ReceivingUnloading timer={timer} session={session} />
+          <ReceivingWaiting api={props.api} session={session} expectedReceiptId={expected.id} />
           <ReceivingLines session={session} locations={props.locations} />
           <ReceivingPhotos session={session} />
         </div>

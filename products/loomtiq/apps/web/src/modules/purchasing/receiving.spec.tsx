@@ -255,6 +255,7 @@ describe('receiving screen', () => {
       expectedReceipt: () => Promise.reject(new Error('offline')),
       purchaseOrder: () => Promise.resolve(null),
       goodsReceipt: () => Promise.resolve(null),
+      waitingStatus: () => Promise.reject(new Error('unused')),
       saveGoodsReceiptDraft: () => Promise.reject(new Error('unused')),
       confirmGoodsReceipt: () => Promise.reject(new Error('unused')),
       discardGoodsReceiptDraft: () => Promise.reject(new Error('unused')),

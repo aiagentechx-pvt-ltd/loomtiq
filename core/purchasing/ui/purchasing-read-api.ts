@@ -10,6 +10,7 @@ import type {
   RecordUnloadingInput,
   SaveGoodsReceiptDraftInput,
   UnloadingResult,
+  WaitingStatusPage,
 } from '@loomtiq/contracts';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
 
@@ -35,6 +36,8 @@ export interface PurchasingReceivingApi {
   expectedReceipt(id: string): Promise<ExpectedReceiptDetail | null>;
   purchaseOrder(id: string): Promise<PurchaseOrderDetail | null>;
   goodsReceipt(id: string): Promise<GoodsReceiptDetail | null>;
+  /** The waiting so far of each expected receipt that has a gate visit. The others have no row. */
+  waitingStatus(expectedReceiptIds: readonly string[]): Promise<WaitingStatusPage>;
   saveGoodsReceiptDraft(command: SaveGoodsReceiptDraftInput): Promise<PurchasingWriteResult>;
   confirmGoodsReceipt(command: ConfirmGoodsReceiptInput): Promise<PurchasingWriteResult>;
   discardGoodsReceiptDraft(command: DiscardGoodsReceiptDraftInput): Promise<PurchasingWriteResult>;

@@ -1,4 +1,9 @@
-import type { ExpectedReceiptDetail, PurchaseOrderDetail } from '@loomtiq/contracts';
+import type {
+  ExpectedReceiptDetail,
+  PurchaseOrderDetail,
+  WaitingCharge,
+  WaitingStatus,
+} from '@loomtiq/contracts';
 
 function sampleId(kind: number, index: number): string {
   return `0199b2a0-7c31-7abc-8def-${String(kind).padStart(2, '0')}${String(index).padStart(10, '0')}`;
@@ -16,6 +21,8 @@ export const receivingSampleIds = {
   branch: sampleId(8, 1),
   counter: sampleId(9, 1),
   approver: sampleId(9, 2),
+  gateVisit: sampleId(10, 1),
+  waitingCharge: sampleId(11, 1),
 } as const;
 
 export const receivingSamplePeople = {
@@ -45,6 +52,41 @@ const openQuantity = { value: '100.000', unit: 'PCS' };
 export interface PurchasingReceivingSample {
   expectedReceipt: ExpectedReceiptDetail;
   purchaseOrder: PurchaseOrderDetail;
+  /** Fixed example figures. The server's tests prove the rule, so these are not worked out. */
+  waitingStatus: WaitingStatus | null;
+  /** What confirming a receipt records. Null is a visit with no charge. */
+  waitingCharge: WaitingCharge | null;
+}
+
+const bdt = (amount: string) => ({ amount, currency: 'BDT' });
+
+function sampleWaitingStatus(): WaitingStatus {
+  return {
+    expectedReceiptId: receivingSampleIds.expectedReceipt,
+    gateVisitId: receivingSampleIds.gateVisit,
+    gateInAt: '2026-12-01T07:00:00.000Z',
+    gateOutAt: null,
+    asOf: '2026-12-01T08:00:00.000Z',
+    phase: 'waiting',
+    terms: { freeMinutes: 5, ratePerHour: bdt('600.00') },
+    waitingSeconds: 3600,
+    chargeableMinutes: 55,
+    amount: bdt('550.00'),
+  };
+}
+
+function sampleWaitingCharge(): WaitingCharge {
+  return {
+    id: receivingSampleIds.waitingCharge,
+    gateVisitId: receivingSampleIds.gateVisit,
+    gateInAt: '2026-12-01T07:00:00.000Z',
+    unloadingStartedAt: '2026-12-01T08:00:00.000Z',
+    waitingSeconds: 3600,
+    freeMinutes: 5,
+    chargeableMinutes: 55,
+    ratePerHour: bdt('600.00'),
+    amount: bdt('550.00'),
+  };
 }
 
 function samplePurchaseOrder(): PurchaseOrderDetail {
@@ -126,6 +168,8 @@ export function createPurchasingReceivingSample(): PurchasingReceivingSample {
   return {
     purchaseOrder,
     expectedReceipt: sampleExpectedReceipt(purchaseOrder),
+    waitingStatus: sampleWaitingStatus(),
+    waitingCharge: sampleWaitingCharge(),
   };
 }
 

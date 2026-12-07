@@ -9,6 +9,7 @@ export type {
 export { MemoryPurchasingReadApi } from './memory-purchasing-read-api';
 export { MemoryPurchasingApi } from './memory-purchasing-api';
 export { httpPurchasingApi } from './http-purchasing-api';
+export { WaitingPanel, type WaitingPanelProps } from './waiting-panel';
 export { ReceivingScreen, type ReceivingScreenProps } from './receiving-screen';
 export {
   createPurchasingReceivingSample,

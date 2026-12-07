@@ -3,6 +3,7 @@ import {
   purchasingCommandErrors,
   purchasingCommandPaths,
   purchasingReadPaths,
+  waitingReadPaths,
   type ConfirmGoodsReceiptInput,
   type DiscardGoodsReceiptDraftInput,
   type SaveGoodsReceiptDraftInput,
@@ -130,6 +131,39 @@ describe('http purchasing api', () => {
     await expect(api.inboundBoard({ pageSize: 2 })).rejects.toThrow();
     await expect(api.purchaseOrder(receivingSampleIds.purchaseOrder)).rejects.toThrow();
     expect(await api.expectedReceipt('missing')).toBeNull();
+  });
+
+  it('#122 TC6 reads the waiting status with the expectedReceiptIds query and parses the page', async () => {
+    const status = purchasingReceivingSample.waitingStatus;
+    const otherId = '0199b2a0-7c31-7abc-8def-000000000090';
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: { rows: [status] } }));
+
+    const page = await httpPurchasingApi(fetchImpl).waitingStatus([
+      receivingSampleIds.expectedReceipt,
+      otherId,
+    ]);
+
+    expect(page.rows[0]?.amount).toEqual({ amount: '550.00', currency: 'BDT' });
+    const query = new URLSearchParams({
+      expectedReceiptIds: `${receivingSampleIds.expectedReceipt},${otherId}`,
+    });
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(`${waitingReadPaths.status}?${query.toString()}`);
+  });
+
+  it('#122 TC7 rejects a waiting status that fails the schema, naming the field', async () => {
+    const status = { ...purchasingReceivingSample.waitingStatus, waitingSeconds: -1 };
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: { rows: [status] } }));
+    fetchImpl.mockResolvedValueOnce(reply({}, 500));
+
+    const api = httpPurchasingApi(fetchImpl);
+    await expect(api.waitingStatus([receivingSampleIds.expectedReceipt])).rejects.toThrow(
+      /waitingSeconds/,
+    );
+    await expect(api.waitingStatus([receivingSampleIds.expectedReceipt])).rejects.toThrow(
+      'The waiting status could not be loaded.',
+    );
   });
 
   it('PUR-T06 TC2 posts save, confirm and discard to the contract paths', async () => {
