@@ -401,3 +401,44 @@ export const supplierWaitingTerms = purchasing.table(
     waitingRate.currencyCheck(table.rateCurrency, 'supplier_waiting_terms'),
   ],
 );
+
+const chargeRate = moneyColumns('rate');
+const chargeAmount = moneyColumns('amount');
+const instant = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
+
+/** Append-only (`migration.json`): the waiting charge of one gate visit, with the terms it used. */
+export const goodsReceiptWaitingCharge = purchasing.table(
+  'goods_receipt_waiting_charge',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    goodsReceiptId: uuid('goods_receipt_id').notNull(),
+    /** Owner: gate.gate_visit.id. */
+    gateVisitId: uuid('gate_visit_id').notNull(),
+    gateInAt: instant('gate_in_at').notNull(),
+    unloadingStartedAt: instant('unloading_started_at').notNull(),
+    waitingSeconds: integer('waiting_seconds').notNull(),
+    freeMinutes: integer('free_minutes').notNull(),
+    chargeableMinutes: integer('chargeable_minutes').notNull(),
+    ...chargeRate.columns,
+    ...chargeAmount.columns,
+  },
+  (table) => [
+    unique('goods_receipt_waiting_charge_visit_uk').on(table.tenantId, table.gateVisitId),
+    foreignKey({
+      name: 'goods_receipt_waiting_charge_receipt_fk',
+      columns: [table.tenantId, table.branchId, table.goodsReceiptId],
+      foreignColumns: [goodsReceipt.tenantId, goodsReceipt.branchId, goodsReceipt.id],
+    }).onDelete('restrict'),
+    check(
+      'goods_receipt_waiting_charge_not_negative_chk',
+      sql`${table.waitingSeconds} >= 0 and ${table.freeMinutes} >= 0 and ${table.chargeableMinutes} >= 0 and ${table.rateAmount} >= 0 and ${table.amountAmount} >= 0`,
+    ),
+    check(
+      'goods_receipt_waiting_charge_currency_chk',
+      sql`${table.rateCurrency} = ${table.amountCurrency}`,
+    ),
+    chargeRate.currencyCheck(table.rateCurrency, 'goods_receipt_waiting_charge'),
+  ],
+);

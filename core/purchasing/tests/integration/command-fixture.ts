@@ -17,6 +17,7 @@ import type { NamedRecord, PurchasingCommandOptions, UnitRecord } from '../../in
 import type { PurchasingReadCaller } from '../../application/read-support';
 import { permissions } from '../../index';
 import { fakePackagePorts } from '../fake-package-ports';
+import { FakeGate } from './fake-gate';
 import { FakeInventory } from './fake-inventory';
 
 export const database = useTestDatabase();
@@ -120,9 +121,19 @@ export class UnitList {
 export function optionsFor(
   at: Home,
   directory: Directory,
-  extras: { granted?: readonly string[]; inventory?: FakeInventory; units?: UnitList } = {},
+  extras: {
+    granted?: readonly string[];
+    inventory?: FakeInventory;
+    units?: UnitList;
+    gate?: FakeGate;
+  } = {},
 ): PurchasingCommandOptions {
-  const { granted = ALL_KEYS, inventory = new FakeInventory(), units = new UnitList() } = extras;
+  const {
+    granted = ALL_KEYS,
+    inventory = new FakeInventory(),
+    units = new UnitList(),
+    gate = new FakeGate(),
+  } = extras;
   return {
     branchId: at.branch.id,
     companyId: at.company.id,
@@ -133,6 +144,7 @@ export function optionsFor(
       lookupLocations: directory.lookup,
       companyOfBranch: () => Promise.resolve(at.company.id),
       ...fakePackagePorts,
+      ...gate.ports(),
       ...inventory.ports(),
     },
     granted: new Set(granted),

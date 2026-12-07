@@ -11,7 +11,7 @@ import {
   type InventoryHttpPorts,
   type TrackingDefinitions,
 } from '@loomtiq/inventory';
-import type { GatePorts } from '@loomtiq/gate';
+import { findGateArrivals, type GatePorts } from '@loomtiq/gate';
 import { ItemChangeListeners, readItemsByIds, readPartiesByIds } from '@loomtiq/master-data';
 import { companyIdOfBranch, readBranch, type OrgCaller } from '@loomtiq/org';
 import {
@@ -129,6 +129,7 @@ function purchasingPorts(
       const caller: OrgCaller = { db: input.db, auth, resolver: input.resolver };
       return (await readBranch(caller, branchId)).companyId;
     },
+    findGateArrivals,
     receiveStock: (call) =>
       call.executeNested(
         receiveStockCommand({ branchId: call.branchId, ports: inventory }),

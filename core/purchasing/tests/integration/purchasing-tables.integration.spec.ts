@@ -18,6 +18,7 @@ import {
   goodsReceiptDiscrepancy,
   goodsReceiptLine,
   goodsReceiptUnloadingEvent,
+  goodsReceiptWaitingCharge,
   purchaseOrder,
   purchaseOrderLine,
   supplierWaitingTerms,
@@ -30,6 +31,7 @@ import {
   insertOrder,
   insertOrderLine,
   insertUnloadingEvent,
+  insertWaitingCharge,
   insertWaitingTerms,
   writerAt,
   type DocumentChain,
@@ -151,6 +153,34 @@ const unloadingEventSubject: AppendOnlyTenantIsolationSubject = {
 };
 
 defineAppendOnlyTenantIsolation(unloadingEventSubject);
+
+async function insertOwnCharge(tx: AppDatabase, tenant: SeededTenant): Promise<string> {
+  const writer = writerAt(tenant, 0);
+  const chain = await insertDocumentChain(tx, writer);
+  return insertWaitingCharge(tx, writer, { goodsReceiptId: chain.receiptId });
+}
+
+const waitingChargeSubject: AppendOnlyTenantIsolationSubject = {
+  name: 'purchasing.goods_receipt_waiting_charge',
+  schema: 'purchasing',
+  table: 'goods_receipt_waiting_charge',
+  ownership: 'branch',
+  insertOwn: insertOwnCharge,
+  readById: async (tx, id) =>
+    (
+      await tx.select().from(goodsReceiptWaitingCharge).where(eq(goodsReceiptWaitingCharge.id, id))
+    )[0] ?? null,
+  attemptUpdateById: async (tx, id) =>
+    tx
+      .update(goodsReceiptWaitingCharge)
+      .set({ chargeableMinutes: 0 })
+      .where(eq(goodsReceiptWaitingCharge.id, id)),
+  insertForeign: async (tx, _actor, victim) => {
+    await insertOwnCharge(tx, victim);
+  },
+};
+
+defineAppendOnlyTenantIsolation(waitingChargeSubject);
 
 describe('purchasing tables', () => {
   beforeEach(async () => {
@@ -291,6 +321,32 @@ describe('purchasing tables', () => {
     await expectPostgres('23514', () => add({ action: 'start', reason: 'tea' }));
     await expectPostgres('23514', () => add({ action: 'pause', reason: null }));
     await add({ action: 'pause', reason: 'tea' });
+  });
+
+  it('#120 TC11 refuses to delete a waiting charge', async () => {
+    const tenant = homeTenant();
+    const chargeId = await inTenant(tenant, (tx) => insertOwnCharge(tx, tenant));
+    await expectPostgres('42501', () =>
+      inTenant(tenant, (tx) =>
+        tx.delete(goodsReceiptWaitingCharge).where(eq(goodsReceiptWaitingCharge.id, chargeId)),
+      ),
+    );
+  });
+
+  it('#120 TC12 keeps one charge per visit and refuses a negative amount or two currencies', async () => {
+    const tenant = homeTenant();
+    const writer = writerAt(tenant, 0);
+    const gateVisitId = uuidv7();
+    const goodsReceiptId = await inTenant(tenant, async (tx) => {
+      return (await insertDocumentChain(tx, writer)).receiptId;
+    });
+    const add = (overrides: Partial<typeof goodsReceiptWaitingCharge.$inferInsert>) =>
+      inTenant(tenant, (tx) => insertWaitingCharge(tx, writer, { goodsReceiptId, ...overrides }));
+    await add({ gateVisitId });
+    await expectPostgres('23505', () => add({ gateVisitId }));
+    await expectPostgres('23514', () => add({ amountAmount: '-1.00' }));
+    await expectPostgres('23514', () => add({ chargeableMinutes: -1 }));
+    await expectPostgres('23514', () => add({ amountCurrency: 'USD' }));
   });
 
   it('#118 TC10 keeps one row of terms per supplier and branch, and refuses a bad currency or minutes', async () => {

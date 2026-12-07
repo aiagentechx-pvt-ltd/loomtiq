@@ -20,6 +20,7 @@ export { saveSupplierWaitingTermsCommand } from './application/supplier-waiting-
 export type { PurchasingCommandOptions } from './application/options';
 export type {
   CrossModuleCall,
+  GateArrival,
   NamedRecord,
   PackageAttributeProblem,
   PackageType,

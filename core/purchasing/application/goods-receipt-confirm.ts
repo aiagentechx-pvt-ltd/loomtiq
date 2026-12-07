@@ -34,6 +34,7 @@ import { acceptedLines, type AcceptedLine } from './accepted-lines';
 import { assertBranchInScope, invalid } from './errors';
 import { loadDraft, staleDraft } from './goods-receipt-load';
 import type { PurchasingCommandOptions } from './options';
+import { recordWaitingCharge } from './waiting-charge-record';
 
 const GOODS_RECEIPT_NUMBER = 'goods_receipt';
 const APPROVE = permissionKey(goodsReceiptApprove);
@@ -272,6 +273,7 @@ export function confirmGoodsReceiptCommand(
       if (written === 'conflict') {
         throw staleDraft(receipt);
       }
+      const chargeAudit = await recordWaitingCharge(options, tx, { receipt, stamp });
       return {
         result: {
           commandId: input.commandId,
@@ -280,7 +282,7 @@ export function confirmGoodsReceiptCommand(
           status: 'confirmed',
           movementId,
         },
-        auditedRows: [confirmedAudit(receipt, number, movementId)],
+        auditedRows: [confirmedAudit(receipt, number, movementId), ...chargeAudit],
       };
     },
   };

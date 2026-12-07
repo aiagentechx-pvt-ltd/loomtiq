@@ -8,6 +8,7 @@ import {
   goodsReceiptDiscrepancy,
   goodsReceiptLine,
   goodsReceiptUnloadingEvent,
+  goodsReceiptWaitingCharge,
   purchaseOrder,
   purchaseOrderLine,
   supplierWaitingTerms,
@@ -227,6 +228,30 @@ export async function insertWaitingTerms(
     freeMinutes: 120,
     rateAmount: '600.00',
     rateCurrency: 'BDT',
+    ...overrides,
+  });
+  return id;
+}
+
+export async function insertWaitingCharge(
+  tx: AppDatabase,
+  writer: Writer,
+  overrides: Partial<typeof goodsReceiptWaitingCharge.$inferInsert> & { goodsReceiptId: string },
+): Promise<string> {
+  const id = uuidv7();
+  await tx.insert(goodsReceiptWaitingCharge).values({
+    ...stamp(writer),
+    id,
+    gateVisitId: uuidv7(),
+    gateInAt: new Date('2026-12-07T08:00:00Z'),
+    unloadingStartedAt: new Date('2026-12-07T10:30:00Z'),
+    waitingSeconds: 9000,
+    freeMinutes: 120,
+    chargeableMinutes: 30,
+    rateAmount: '600.00',
+    rateCurrency: 'BDT',
+    amountAmount: '300.00',
+    amountCurrency: 'BDT',
     ...overrides,
   });
   return id;

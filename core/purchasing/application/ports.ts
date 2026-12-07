@@ -50,6 +50,14 @@ export interface PackageAttributeProblem {
   readonly problem: 'missing' | 'invalid';
 }
 
+/** The newest gate visit that names an expected receipt, as the gate module reports it. */
+export interface GateArrival {
+  readonly gateVisitId: string;
+  readonly gateInAt: Date;
+  /** Every expected receipt of the visit, the asked one included. */
+  readonly expectedReceiptIds: readonly string[];
+}
+
 /** The host wires each port to the module that owns the data. Purchasing imports no peer module. */
 export interface PurchasingPorts {
   readonly lookupItems: Lookup<NamedRecord>;
@@ -66,6 +74,11 @@ export interface PurchasingPorts {
     typeKey: string,
     attributes: readonly StockAttribute[],
   ) => readonly PackageAttributeProblem[];
+  /** The newest gate visit for each expected receipt id; one with no visit is left out. */
+  readonly findGateArrivals: (
+    tx: AppDatabase,
+    expectedReceiptIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, GateArrival>>;
   readonly receiveStock: (call: CrossModuleCall<ReceiveCommand>) => Promise<ReceiveResult>;
   readonly createInspectionRequest: (
     call: CrossModuleCall<CreateInspectionRequestInput>,
