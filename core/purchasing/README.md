@@ -20,6 +20,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Open order lines:** what a clerk picks from to record an expected receipt: lines of confirmed orders at the active branch with more ordered than confirmed goods receipts accepted. Each shows the open quantity, the quantity already on other draft or submitted expected receipts (not subtracted), and the unit's decimals from the unit list. A unit the list does not know or has retired refuses the read with `unit_unknown`; there is no default.
 - **Packing list template:** an `.xlsx` download (`GET packing-lists/template?supplierId=`) with a Packages sheet (document number and date in a header block, one starter row per open line, edition attribute columns) and an Open lines sheet for reference. The file name carries the supplier code only.
 - **Purchase order list:** `GET purchase-orders` lists orders in the caller's scope with search (order number or external id), supplier and status filters, and cursor paging. Each row carries receipt progress and source. Filtering by `receiptProgress` is not supported yet.
+- **Purchase order import template:** a blank `.xlsx` download (`GET purchase-orders/import/template`) whose Orders sheet headers match the import contract in order, with codes, numbers, dates and quantities formatted as text.
 - **Handling unit:** one physical pack that moves as a whole, such as a pallet, a box or a drum.
 - **Tolerance:** the percent a counted quantity may differ from the open quantity before approval is needed (`domain/receipt-tolerance.ts`).
 - **Accepted quantity:** the counted quantity less goods that are damaged, wrong, returned or claimed. It is what gets posted.
@@ -59,6 +60,7 @@ A purchase order is saved (draft, no number), then confirmed (number, version 2)
 | ----------------------------------------------------------------------------- | ------------------------------------ |
 | `GET inbound-board`, `GET inbound-board/summary`, `GET expected-receipts/:id` | `purchasing.expected-receipt.view`   |
 | `GET package-types`                                                           | `purchasing.expected-receipt.view`   |
+| `GET purchase-orders/import/template`                                         | `purchasing.purchase-order.save`     |
 | `GET purchase-orders`, `GET purchase-orders/:id`                              | `purchasing.purchase-order.view`     |
 | `GET open-order-lines/suppliers`, `GET open-order-lines?supplierId=`          | `purchasing.expected-receipt.save`   |
 | `GET packing-lists/template?supplierId=`                                      | `purchasing.expected-receipt.save`   |
