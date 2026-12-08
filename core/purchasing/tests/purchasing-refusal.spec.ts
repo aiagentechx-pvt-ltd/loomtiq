@@ -38,6 +38,8 @@ describe('a refusal reaches the client with its own code', () => {
       purchasingCommandErrors.expectedReceiptInUse,
       purchasingCommandErrors.tooManyDecimals,
       purchasingCommandErrors.unitUnknown,
+      purchasingCommandErrors.packagesDoNotAddUp,
+      purchasingCommandErrors.packageTypeUnknown,
     ];
     for (const error of raised) {
       expect(error.message.length).toBeGreaterThan(0);

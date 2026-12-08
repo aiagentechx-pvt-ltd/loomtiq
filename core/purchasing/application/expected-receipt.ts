@@ -10,9 +10,13 @@ import {
   type SubmitExpectedReceiptInput,
 } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
-import { allocate } from '@loomtiq/numbering';
-import type { AuditedRow, CommandDefinition } from '@loomtiq/write';
+import { allocate, allocateBlock } from '@loomtiq/numbering';
+import type { AuditedRow, CommandDefinition, WriteStamp } from '@loomtiq/write';
 import { expectedReceiptEdit, expectedReceiptSave } from '../domain/permissions';
+import {
+  insertDeclaredPackages,
+  type NewDeclaredPackage,
+} from '../infra/declared-package-repository';
 import {
   findExpectedReceipt,
   insertExpectedReceipt,
@@ -20,12 +24,14 @@ import {
   type NewExpectedReceiptLine,
 } from '../infra/expected-receipt-repository';
 import { findOrderLines, type OrderLineRecord } from '../infra/purchase-order-repository';
+import { assertDeclaredPackages } from './declared-package-check';
 import { assertDeclaredWithinTolerance } from './declared-quantity-check';
 import { assertBranchInScope, invalid, notFound, refuseWith, versionConflict } from './errors';
 import type { PurchasingCommandOptions } from './options';
 import { assertQuantityDecimals } from './quantity-decimals';
 
 const EXPECTED_RECEIPT_NUMBER = 'expected_receipt';
+const DECLARED_PACKAGE_NUMBER = 'declared_package';
 
 type ReceiptLineErrorKey = 'purchaseOrderNotOpen' | 'purchaseOrderLineClosed' | 'unitNotAllowed';
 
@@ -76,9 +82,6 @@ async function checkSupplierAndLines(
     input.lines.map((line) => line.purchaseOrderLineId),
   );
   input.lines.forEach((line, index) => {
-    if (line.units.length > 0) {
-      throw invalid(`lines.${index}.units`, inventoryCommandErrors.notSupportedYet.message);
-    }
     const refusal = orderLineError(
       orderLines.find((candidate) => candidate.id === line.purchaseOrderLineId),
       input.supplierId,
@@ -88,6 +91,7 @@ async function checkSupplierAndLines(
       refuseWith(refusal, `lines.${index}.purchaseOrderLineId`);
     }
   });
+  await assertDeclaredPackages(options.ports, tx, input.lines);
 }
 
 function toNewLine(line: SaveExpectedReceiptInput['lines'][number]): NewExpectedReceiptLine {
@@ -142,6 +146,7 @@ export function saveExpectedReceiptCommand(
       await checkSupplierAndLines(options, tx, input);
       await assertDeclaredWithinTolerance(tx, input.lines);
       const id = uuidv7();
+      const lines = input.lines.map(toNewLine);
       await insertExpectedReceipt(tx, {
         receipt: {
           id,
@@ -152,7 +157,13 @@ export function saveExpectedReceiptCommand(
           vehicleRef: input.vehicleRef,
           replaces: input.replaces,
         },
-        lines: input.lines.map(toNewLine),
+        lines,
+        stamp,
+      });
+      await storeDeclaredPackages(options, tx, {
+        expectedReceiptId: id,
+        inputLines: input.lines,
+        storedLines: lines,
         stamp,
       });
       return {
@@ -174,6 +185,58 @@ export function saveExpectedReceiptCommand(
       };
     },
   };
+}
+
+/** Allocates package codes and writes every declared package of a new expected receipt. */
+async function storeDeclaredPackages(
+  options: PurchasingCommandOptions,
+  tx: AppDatabase,
+  input: {
+    expectedReceiptId: string;
+    inputLines: SaveExpectedReceiptInput['lines'];
+    storedLines: readonly NewExpectedReceiptLine[];
+    stamp: WriteStamp;
+  },
+): Promise<void> {
+  type Unit = SaveExpectedReceiptInput['lines'][number]['units'][number];
+  const declared: { lineId: string; unit: Unit }[] = [];
+  input.inputLines.forEach((line, index) => {
+    const stored = input.storedLines[index];
+    if (stored) {
+      for (const unit of line.units) {
+        declared.push({ lineId: stored.id, unit });
+      }
+    }
+  });
+  if (declared.length === 0) {
+    return;
+  }
+  const numbers = await allocateBlock(
+    tx,
+    { companyId: options.companyId, documentType: DECLARED_PACKAGE_NUMBER },
+    {},
+    declared.length,
+  );
+  const packages: NewDeclaredPackage[] = declared.map(({ lineId, unit }, index) => ({
+    id: uuidv7(),
+    branchId: options.branchId,
+    expectedReceiptId: input.expectedReceiptId,
+    expectedReceiptLineId: lineId,
+    packageCode: numbers[index]?.number ?? '',
+    label: unit.label,
+    typeKey: unit.typeKey,
+    lotCode: unit.lotCode,
+    quantityValue: unit.quantity.value,
+    quantityUnit: unit.quantity.unit,
+    netWeightValue: unit.netWeight?.value ?? null,
+    netWeightUnit: unit.netWeight?.unit ?? null,
+    grossWeightValue: unit.grossWeight?.value ?? null,
+    grossWeightUnit: unit.grossWeight?.unit ?? null,
+  }));
+  if (packages.some((row) => row.packageCode === '')) {
+    throw new Error('declared_package allocateBlock returned fewer numbers than packages.');
+  }
+  await insertDeclaredPackages(tx, { packages, attributes: [], stamp: input.stamp });
 }
 
 export function submitExpectedReceiptCommand(
