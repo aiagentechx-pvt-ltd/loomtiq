@@ -4,6 +4,7 @@ import {
   receiveStockCommand,
   stockStatesPackSchema,
 } from '@loomtiq/inventory';
+import { readItemsByCodes, readPartiesByCodes } from '@loomtiq/master-data';
 import { createInspectionRequestCommand } from '@loomtiq/quality';
 import { readUnitsByCodes } from '@loomtiq/reference';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -169,6 +170,11 @@ describe('#111 purchasing package types', () => {
 
   it('PUR-T08b the unit list is read through the reference module', () => {
     expect(purchasing.lookupUnits).toBe(readUnitsByCodes);
+  });
+
+  it('#285 TC1 the host wires the supplier and item lookups by code to master data', () => {
+    expect(purchasing.lookupSuppliersByCode).toBe(readPartiesByCodes);
+    expect(purchasing.lookupItemsByCode).toBe(readItemsByCodes);
   });
 
   it('#111 TC1 the apparel roll has a required actual length in MTR with 6 decimals', () => {

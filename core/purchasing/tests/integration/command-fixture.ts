@@ -83,6 +83,13 @@ export class Directory {
     }
     return Promise.resolve(found);
   };
+
+  lookupByCode = (_tx: AppDatabase, codes: readonly string[]): Promise<NamedRecord[]> => {
+    const wanted = new Set(codes.map((code) => code.toLowerCase()));
+    return Promise.resolve(
+      [...this.records.values()].filter((record) => wanted.has(record.code.toLowerCase())),
+    );
+  };
 }
 
 /** The unit list the tests declare: count units hold whole numbers, the rest six decimals. */
@@ -145,6 +152,8 @@ export function optionsFor(
       lookupItems: directory.lookup,
       lookupUnits: units.lookup,
       lookupSuppliers: directory.lookup,
+      lookupItemsByCode: directory.lookupByCode,
+      lookupSuppliersByCode: directory.lookupByCode,
       lookupLocations: directory.lookup,
       companyOfBranch: () => Promise.resolve(at.company.id),
       ...fakePackagePorts,

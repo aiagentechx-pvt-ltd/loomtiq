@@ -24,6 +24,12 @@ type Lookup<TRecord> = (
   ids: readonly string[],
 ) => Promise<ReadonlyMap<string, TRecord>>;
 
+/** Records by code, ignoring case. A code that matches nothing is left out. */
+type LookupByCode<TRecord> = (
+  tx: AppDatabase,
+  codes: readonly string[],
+) => Promise<readonly TRecord[]>;
+
 /** One unit of the unit list: its decimals are the most a quantity in it may have. */
 export interface UnitRecord {
   readonly code: string;
@@ -66,6 +72,10 @@ export interface PurchasingPorts {
   /** Unit records by unit code, as asked. A code not in the unit list is absent. */
   readonly lookupUnits: Lookup<UnitRecord>;
   readonly lookupSuppliers: Lookup<NamedRecord>;
+  /** Items by code, as a file names them; the host wires master data's lookup. */
+  readonly lookupItemsByCode: LookupByCode<NamedRecord>;
+  /** Suppliers by code, as a file names them; the host wires master data's lookup. */
+  readonly lookupSuppliersByCode: LookupByCode<NamedRecord>;
   readonly lookupLocations: Lookup<{ readonly id: string; readonly code: string }>;
   /** The company a branch belongs to, for number allocation. */
   readonly companyOfBranch: (auth: VerifiedAuthContext, branchId: string) => Promise<string>;

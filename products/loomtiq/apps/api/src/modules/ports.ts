@@ -12,7 +12,13 @@ import {
   type TrackingDefinitions,
 } from '@loomtiq/inventory';
 import { findGateArrivals, type GatePorts } from '@loomtiq/gate';
-import { ItemChangeListeners, readItemsByIds, readPartiesByIds } from '@loomtiq/master-data';
+import {
+  ItemChangeListeners,
+  readItemsByCodes,
+  readItemsByIds,
+  readPartiesByCodes,
+  readPartiesByIds,
+} from '@loomtiq/master-data';
 import { companyIdOfBranch, readBranch, type OrgCaller } from '@loomtiq/org';
 import {
   readExpectedReceiptsByIds,
@@ -121,6 +127,8 @@ function purchasingPorts(
     lookupItems: namedItems,
     lookupUnits: readUnitsByCodes,
     lookupSuppliers: namedParties,
+    lookupItemsByCode: readItemsByCodes,
+    lookupSuppliersByCode: readPartiesByCodes,
     lookupLocations: async (tx, ids) => {
       const rows = await readLocationsByIds(tx, ids);
       return new Map(rows.map((row) => [row.id, { id: row.id, code: row.code }]));
