@@ -12,6 +12,12 @@ import {
   type TenantIsolationSubject,
 } from '@loomtiq/testing';
 import {
+  insertDeclaredPackages,
+  findDeclaredPackages,
+  type NewDeclaredPackage,
+  type NewDeclaredPackageAttribute,
+} from '../../infra/declared-package-repository';
+import {
   expectedReceipt,
   expectedReceiptLine,
   goodsReceipt,
@@ -24,6 +30,12 @@ import {
   supplierWaitingTerms,
 } from '../../infra/schema';
 import {
+  expectedReceiptUnit,
+  expectedReceiptUnitAttribute,
+} from '../../infra/declared-package-schema';
+import {
+  insertDeclaredAttribute,
+  insertDeclaredPackage,
   insertDiscrepancy,
   insertDocumentChain,
   insertGoodsReceipt,
@@ -53,17 +65,17 @@ function inTenant<T>(tenant: SeededTenant, run: (tx: AppDatabase) => Promise<T>)
 
 type IdentifiedTable = PgTable & { id: PgColumn; updatedBy: PgColumn };
 
-function isolationSubject(
+function isolationSubjectOf(
   table: IdentifiedTable,
   name: string,
-  pickId: (chain: DocumentChain) => string,
+  insertOwn: (tx: AppDatabase, tenant: SeededTenant) => Promise<string>,
 ): TenantIsolationSubject {
   return {
     name: `purchasing.${name}`,
     schema: 'purchasing',
     table: name,
     ownership: 'branch',
-    insertOwn: async (tx, tenant) => pickId(await insertDocumentChain(tx, writerAt(tenant, 0))),
+    insertOwn,
     readById: async (tx, id) => (await tx.select().from(table).where(eq(table.id, id)))[0] ?? null,
     updateById: async (tx, id) =>
       (
@@ -74,9 +86,19 @@ function isolationSubject(
           .returning({ id: table.id })
       ).length,
     insertForeign: async (tx, _actor, victim) => {
-      await insertDocumentChain(tx, writerAt(victim, 0));
+      await insertOwn(tx, victim);
     },
   };
+}
+
+function isolationSubject(
+  table: IdentifiedTable,
+  name: string,
+  pickId: (chain: DocumentChain) => string,
+): TenantIsolationSubject {
+  return isolationSubjectOf(table, name, async (tx, tenant) =>
+    pickId(await insertDocumentChain(tx, writerAt(tenant, 0))),
+  );
 }
 
 defineTenantIsolation(isolationSubject(purchaseOrder, 'purchase_order', (chain) => chain.orderId));
@@ -122,6 +144,31 @@ defineTenantIsolation({
     await insertWaitingTerms(tx, writerAt(victim, 0));
   },
 });
+
+async function insertOwnPackage(tx: AppDatabase, tenant: SeededTenant): Promise<string> {
+  const writer = writerAt(tenant, 0);
+  const chain = await insertDocumentChain(tx, writer);
+  return insertDeclaredPackage(tx, writer, {
+    expectedReceiptId: chain.expectedReceiptId,
+    expectedReceiptLineId: chain.expectedLineId,
+  });
+}
+
+async function insertOwnPackageAttribute(tx: AppDatabase, tenant: SeededTenant): Promise<string> {
+  const packageId = await insertOwnPackage(tx, tenant);
+  return insertDeclaredAttribute(tx, writerAt(tenant, 0), { expectedReceiptUnitId: packageId });
+}
+
+defineTenantIsolation(
+  isolationSubjectOf(expectedReceiptUnit, 'expected_receipt_unit', insertOwnPackage),
+);
+defineTenantIsolation(
+  isolationSubjectOf(
+    expectedReceiptUnitAttribute,
+    'expected_receipt_unit_attribute',
+    insertOwnPackageAttribute,
+  ),
+);
 
 async function insertOwnEvent(tx: AppDatabase, tenant: SeededTenant): Promise<string> {
   const writer = writerAt(tenant, 0);
@@ -366,5 +413,241 @@ describe('purchasing tables', () => {
     await expectPostgres('23514', () => add(1, { supplierId: uuidv7(), freeMinutes: -1 }));
     await expectPostgres('23514', () => add(1, { supplierId: uuidv7(), rateCurrency: 'bdt' }));
     await expectPostgres('23514', () => add(1, { supplierId: uuidv7(), rateAmount: '-1.00' }));
+  });
+
+  describe('declared packages', () => {
+    interface Parents {
+      expectedReceiptId: string;
+      expectedReceiptLineId: string;
+    }
+
+    async function insertReceiptWithLine(branchIndex: 0 | 1): Promise<Parents> {
+      const tenant = homeTenant();
+      const chain = await inTenant(tenant, (tx) =>
+        insertDocumentChain(tx, writerAt(tenant, branchIndex)),
+      );
+      return {
+        expectedReceiptId: chain.expectedReceiptId,
+        expectedReceiptLineId: chain.expectedLineId,
+      };
+    }
+
+    it('PUR-T08e TC1 keeps exact quantities, weights and typed values of a package', async () => {
+      const tenant = homeTenant();
+      const writer = writerAt(tenant, 0);
+      const parents = await insertReceiptWithLine(0);
+      const packageId = await inTenant(tenant, async (tx) => {
+        const id = await insertDeclaredPackage(tx, writer, {
+          ...parents,
+          quantityValue: '12',
+          quantityUnit: 'MTR',
+          netWeightValue: '30.6',
+          netWeightUnit: 'KGM',
+          grossWeightValue: '31.4',
+          grossWeightUnit: 'KGM',
+        });
+        await insertDeclaredAttribute(tx, writer, {
+          expectedReceiptUnitId: id,
+          attributeCode: 'width',
+          valueText: null,
+          valueDecimal: '152.5',
+          valueUnit: 'CMT',
+        });
+        await insertDeclaredAttribute(tx, writer, {
+          expectedReceiptUnitId: id,
+          attributeCode: 'dyed_on',
+          valueText: null,
+          valueDate: '2026-11-20',
+        });
+        return id;
+      });
+      const rows = await inTenant(tenant, async (tx) => ({
+        unit: (
+          await tx.select().from(expectedReceiptUnit).where(eq(expectedReceiptUnit.id, packageId))
+        )[0],
+        attributes: await tx
+          .select()
+          .from(expectedReceiptUnitAttribute)
+          .where(eq(expectedReceiptUnitAttribute.expectedReceiptUnitId, packageId)),
+      }));
+      expect(rows.unit).toMatchObject({
+        quantityValue: '12.000000',
+        quantityUnit: 'MTR',
+        netWeightValue: '30.600000',
+        netWeightUnit: 'KGM',
+        grossWeightValue: '31.400000',
+        grossWeightUnit: 'KGM',
+      });
+      const stored = rows.attributes
+        .map((row) => [row.attributeCode, row.valueDecimal, row.valueUnit, row.valueDate])
+        .sort();
+      expect(stored).toEqual([
+        ['dyed_on', null, null, '2026-11-20'],
+        ['width', '152.500000', 'CMT', null],
+      ]);
+    });
+
+    it('PUR-T08e TC1 reads back the packages and attributes of two receipts in one call each', async () => {
+      const tenant = homeTenant();
+      const writer = writerAt(tenant, 0);
+      const first = await insertReceiptWithLine(0);
+      const second = await insertReceiptWithLine(0);
+      const firstId = uuidv7();
+      const secondId = uuidv7();
+      const newPackage = (id: string, parents: Parents, label: string): NewDeclaredPackage => ({
+        id,
+        branchId: writer.branchId,
+        ...parents,
+        packageCode: `PKG-${id}`,
+        label,
+        typeKey: 'roll',
+        lotCode: null,
+        quantityValue: '5',
+        quantityUnit: 'MTR',
+        netWeightValue: null,
+        netWeightUnit: null,
+        grossWeightValue: null,
+        grossWeightUnit: null,
+      });
+      const shade: NewDeclaredPackageAttribute = {
+        id: uuidv7(),
+        branchId: writer.branchId,
+        expectedReceiptUnitId: secondId,
+        attributeCode: 'shade',
+        valueText: 'A12',
+        valueDecimal: null,
+        valueUnit: null,
+        valueDate: null,
+        valueBool: null,
+      };
+      const found = await inTenant(tenant, async (tx) => {
+        await insertDeclaredPackages(tx, {
+          packages: [newPackage(firstId, first, 'R-1'), newPackage(secondId, second, 'R-1')],
+          attributes: [shade],
+          stamp: {
+            tenantId: tenant.id,
+            actorId: tenant.users.corporate.id,
+            at: new Date(),
+            version: 1,
+          },
+        });
+        return findDeclaredPackages(tx, [first.expectedReceiptId, second.expectedReceiptId]);
+      });
+      expect(found.packages.map((row) => row.id).sort()).toEqual([firstId, secondId].sort());
+      expect(found.attributes.map((row) => [row.expectedReceiptUnitId, row.valueText])).toEqual([
+        [secondId, 'A12'],
+      ]);
+    });
+
+    it('PUR-T08e TC2 refuses a repeated package number in one receipt', async () => {
+      const tenant = homeTenant();
+      const parents = await insertReceiptWithLine(0);
+      const add = (label: string) =>
+        inTenant(tenant, (tx) =>
+          insertDeclaredPackage(tx, writerAt(tenant, 0), { ...parents, label }),
+        );
+      await add('R-1');
+      await expectPostgres('23505', () => add('R-1'));
+      await add('R-2');
+    });
+
+    it('PUR-T08e TC2 gives packages with the same supplier number in two receipts different codes, and refuses a repeated code', async () => {
+      const tenant = homeTenant();
+      const writer = writerAt(tenant, 0);
+      const first = await insertReceiptWithLine(0);
+      const second = await insertReceiptWithLine(0);
+      const add = (parents: Parents, overrides: Partial<typeof expectedReceiptUnit.$inferInsert>) =>
+        inTenant(tenant, (tx) =>
+          insertDeclaredPackage(tx, writer, { ...parents, label: 'R-1', ...overrides }),
+        );
+      await add(first, { packageCode: 'PKG-000001' });
+      await add(second, { packageCode: 'PKG-000002' });
+      await expectPostgres('23505', () => add(second, { label: 'R-2', packageCode: 'PKG-000001' }));
+    });
+
+    it('PUR-T08e TC2 keeps a package code unique within a tenant only', async () => {
+      const tenant = homeTenant();
+      const other = database.fixture.tenants[1];
+      if (!other) {
+        throw new Error('the fixture needs a second tenant');
+      }
+      await inTenant(other, async (tx) => {
+        const chain = await insertDocumentChain(tx, writerAt(other, 0));
+        await insertDeclaredPackage(tx, writerAt(other, 0), {
+          expectedReceiptId: chain.expectedReceiptId,
+          expectedReceiptLineId: chain.expectedLineId,
+          packageCode: 'PKG-SHARED',
+        });
+      });
+      const parents = await insertReceiptWithLine(0);
+      await inTenant(tenant, (tx) =>
+        insertDeclaredPackage(tx, writerAt(tenant, 0), { ...parents, packageCode: 'PKG-SHARED' }),
+      );
+    });
+
+    it('PUR-T08e TC2 refuses a zero quantity and a weight without its unit or at zero', async () => {
+      const tenant = homeTenant();
+      const parents = await insertReceiptWithLine(0);
+      const add = (overrides: Partial<typeof expectedReceiptUnit.$inferInsert>) =>
+        inTenant(tenant, (tx) =>
+          insertDeclaredPackage(tx, writerAt(tenant, 0), { ...parents, ...overrides }),
+        );
+      await expectPostgres('23514', () => add({ quantityValue: '0' }));
+      await expectPostgres('23514', () => add({ quantityUnit: ' ' }));
+      await expectPostgres('23514', () => add({ netWeightValue: '30.6' }));
+      await expectPostgres('23514', () => add({ grossWeightUnit: 'KGM' }));
+      await expectPostgres('23514', () => add({ netWeightValue: '0', netWeightUnit: 'KGM' }));
+      await expectPostgres('23514', () => add({ netWeightValue: '1', netWeightUnit: 'k g' }));
+    });
+
+    it('PUR-T08e TC2 refuses an attribute with two values, none, or a source other than supplier', async () => {
+      const tenant = homeTenant();
+      const writer = writerAt(tenant, 0);
+      const parents = await insertReceiptWithLine(0);
+      const packageId = await inTenant(tenant, (tx) => insertDeclaredPackage(tx, writer, parents));
+      const add = (overrides: Partial<typeof expectedReceiptUnitAttribute.$inferInsert>) =>
+        inTenant(tenant, (tx) =>
+          insertDeclaredAttribute(tx, writer, { expectedReceiptUnitId: packageId, ...overrides }),
+        );
+      await expectPostgres('23514', () => add({ valueBool: true }));
+      await expectPostgres('23514', () => add({ valueText: null }));
+      await expectPostgres('23514', () => add({ source: 'measured' }));
+      await expectPostgres('23514', () => add({ valueUnit: 'MTR' }));
+      await add({ attributeCode: 'width', valueText: null, valueDecimal: '1', valueUnit: 'MTR' });
+      await expectPostgres('23505', () =>
+        add({ attributeCode: 'width', valueText: null, valueBool: false }),
+      );
+    });
+
+    it('PUR-T08e TC3 refuses a package that names a line of another branch', async () => {
+      const tenant = homeTenant();
+      const parents = await insertReceiptWithLine(0);
+      await expectPostgres('23503', () =>
+        inTenant(tenant, (tx) => insertDeclaredPackage(tx, writerAt(tenant, 1), parents)),
+      );
+    });
+
+    it('PUR-T08e TC3 refuses deleting a line or a package that has rows under it', async () => {
+      const tenant = homeTenant();
+      const writer = writerAt(tenant, 0);
+      const parents = await insertReceiptWithLine(0);
+      const packageId = await inTenant(tenant, async (tx) => {
+        const id = await insertDeclaredPackage(tx, writer, parents);
+        await insertDeclaredAttribute(tx, writer, { expectedReceiptUnitId: id });
+        return id;
+      });
+      await expectPostgres('23001', () =>
+        inTenant(tenant, (tx) =>
+          tx
+            .delete(expectedReceiptLine)
+            .where(eq(expectedReceiptLine.id, parents.expectedReceiptLineId)),
+        ),
+      );
+      await expectPostgres('23001', () =>
+        inTenant(tenant, (tx) =>
+          tx.delete(expectedReceiptUnit).where(eq(expectedReceiptUnit.id, packageId)),
+        ),
+      );
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { sql, type SQL } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import {
   check,
   date,
@@ -16,7 +16,6 @@ import {
   discrepancyKinds,
   expectedReceiptStatuses,
   goodsReceiptStatuses,
-  inventoryReadLimits,
   purchaseOrderLineStatuses,
   purchaseOrderStatuses,
   submitterKinds,
@@ -27,24 +26,13 @@ import { moduleSchema, standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
 import { moneyColumns } from '@loomtiq/money/columns';
 import { quantityColumn } from '@loomtiq/quantity/columns';
 import { branchScopeColumns } from '@loomtiq/tenancy';
+import { checkInList, unitCodeCheck } from './check-sql';
 
 /**
  * Postgres schema purchasing: purchase orders, expected receipts and goods receipts.
  * Ids of other modules (supplier, item, location, movement) are checked ids, not foreign keys.
  */
 export const purchasing = moduleSchema('purchasing');
-
-/** CHECK `column in ('a', 'b')` from a contract list (our values, never user input). */
-function checkInList(column: SQL, values: readonly string[]): SQL {
-  const list = values.map((value) => `'${value.replaceAll("'", "''")}'`).join(', ');
-  return sql`${column} in (${sql.raw(list)})`;
-}
-
-/** A unit code is 1 to 10 letters or digits, as the contract says. */
-function unitCodeCheck(column: SQL): SQL {
-  const pattern = `^[A-Za-z0-9]{1,${inventoryReadLimits.unitCodeLength}}$`;
-  return sql`${column} ~ ${sql.raw(`'${pattern}'`)}`;
-}
 
 export const purchaseOrder = purchasing.table(
   'purchase_order',
@@ -163,6 +151,11 @@ export const expectedReceiptLine = purchasing.table(
     supplierLotCode: text('supplier_lot_code'),
   },
   (table) => [
+    unique('expected_receipt_line_tenant_branch_id_uk').on(
+      table.tenantId,
+      table.branchId,
+      table.id,
+    ),
     unique('expected_receipt_line_po_line_uk').on(
       table.tenantId,
       table.expectedReceiptId,
