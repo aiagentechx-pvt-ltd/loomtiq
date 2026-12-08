@@ -10,8 +10,13 @@ import {
   Query,
   Req,
   Res,
+  UploadedFile,
+  UseFilters,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
+import { packingListLimits } from '@loomtiq/contracts';
 import { storedFileHeaders } from '@loomtiq/files';
 import { executeCommand, type CommandDefinition, type WriteCaller } from '@loomtiq/write';
 import {
@@ -33,6 +38,7 @@ import { readGoodsReceipt } from '../application/read-goods-receipt';
 import { readGoodsReceiptPhoto } from '../application/read-goods-receipt-photo';
 import { readOpenOrderLines, readOpenOrderSuppliers } from '../application/read-open-order-lines';
 import { readPackageTypes } from '../application/read-package-types';
+import { previewPackingList } from '../application/packing-list-preview';
 import { readPackingListTemplate } from '../application/packing-list-template';
 import { readPurchaseOrder } from '../application/read-purchase-order';
 import { readWaitingStatus } from '../application/read-waiting-status';
@@ -49,8 +55,14 @@ import {
   supplierTermsSave,
 } from '../domain/permissions';
 import type { PurchasingDeps } from './deps';
+import { PackingListFileSizeFilter } from './packing-list-file-size.filter';
 import { activeBranch, signedIn, type PurchasingRequest, type SignedIn } from './request';
 import { PURCHASING_DEPS } from './tokens';
+
+/** Multer's uploaded file shape; only the bytes are used. */
+interface UploadedBytes {
+  readonly buffer: Buffer;
+}
 
 interface PhotoResponse {
   status: (code: number) => PhotoResponse;
@@ -124,6 +136,39 @@ export class PurchasingController {
       response.setHeader(name, value);
     }
     response.end(file.body);
+  }
+
+  /** Preview of an uploaded packing list; multipart parts are `file` and JSON `payload` (#46). */
+  @Post('packing-lists/preview')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(expectedReceiptSave))
+  @UseFilters(PackingListFileSizeFilter)
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: packingListLimits.fileBytesMax } }),
+  )
+  async packingListPreview(
+    @Req() request: PurchasingRequest,
+    @UploadedFile() file: UploadedBytes | undefined,
+    @Body('payload') payload: string | undefined,
+  ) {
+    if (file === undefined) {
+      throw invalid('file', 'A packing list file is required.');
+    }
+    if (payload === undefined || payload === '') {
+      throw invalid('payload', 'The packing list request payload is required.');
+    }
+    let parsedPayload: unknown;
+    try {
+      parsedPayload = JSON.parse(payload) as unknown;
+    } catch {
+      throw invalid('payload', 'The packing list request payload must be JSON.');
+    }
+    return {
+      ['data']: await previewPackingList(reader(request, this.deps), {
+        payload: parsedPayload,
+        fileBytes: new Uint8Array(file.buffer),
+      }),
+    };
   }
 
   @Get('expected-receipts/:id')

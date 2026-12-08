@@ -1,0 +1,89 @@
+import { PayloadTooLargeException } from '@nestjs/common';
+import { AuthErrorCode } from '@loomtiq/auth';
+import { packingListErrors, packingListLimits } from '@loomtiq/contracts';
+import { writeXlsx } from '@loomtiq/migration';
+import { PackingListFileSizeFilter } from '../api/packing-list-file-size.filter';
+import { previewPackingList } from '../application/packing-list-preview';
+import type { PurchasingReadCaller } from '../application/read-support';
+
+const payload = {
+  supplierId: '0199b2a0-7c31-7abc-8def-000000000010',
+  expectedArrivalDate: '2026-12-10',
+  vehicleRef: null,
+  fileFormat: 'xlsx' as const,
+  decimalSeparator: '.' as const,
+  dateFormat: 'YYYY-MM-DD' as const,
+  mapping: { fields: {}, attributes: {} },
+};
+const caller = { activeBranchId: '0199b2a0-7c31-7abc-8def-000000000011' } as PurchasingReadCaller;
+
+const packagesSheet = (headers: string[], rows: (string | null)[][]) =>
+  writeXlsx([
+    {
+      name: 'Packages',
+      headerBlock: [
+        ['Supplier document number', 'PL-1'],
+        ['Document date', '2026-12-01'],
+      ],
+      headers,
+      rows,
+    },
+  ]);
+
+describe('packing list preview refusals', () => {
+  it('PUR-T10b TC7 refuses a file over the byte limit and an unreadable workbook', async () => {
+    await expect(
+      previewPackingList(caller, {
+        payload,
+        fileBytes: new Uint8Array(packingListLimits.fileBytesMax + 1),
+      }),
+    ).rejects.toMatchObject({ refusalCode: packingListErrors.fileTooLarge.code });
+    await expect(
+      previewPackingList(caller, { payload, fileBytes: new Uint8Array([1, 2, 3]) }),
+    ).rejects.toMatchObject({ refusalCode: packingListErrors.fileUnreadable.code });
+  }, 30_000);
+
+  it('PUR-T10b TC7 maps multer LIMIT_FILE_SIZE to packing_list_file_too_large', () => {
+    const filter = new PackingListFileSizeFilter();
+    const json = vi.fn();
+    const status = vi.fn().mockReturnValue({ json });
+    filter.catch(new PayloadTooLargeException('File too large'), {
+      switchToHttp: () => ({ getResponse: () => ({ status }) }),
+    } as never);
+    expect(status).toHaveBeenCalledWith(422);
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        code: packingListErrors.fileTooLarge.code,
+        fields: [{ field: 'file', message: packingListErrors.fileTooLarge.message }],
+      }),
+    );
+  });
+
+  it('PUR-T10b TC9 refuses without an active branch', async () => {
+    await expect(
+      previewPackingList(
+        { ...caller, activeBranchId: null },
+        { payload, fileBytes: new Uint8Array([1]) },
+      ),
+    ).rejects.toMatchObject({ code: AuthErrorCode.outsideScope });
+  });
+
+  it('PUR-T10b TC6 refuses a missing required column and drops a stale mapping header', async () => {
+    const body = await packagesSheet(['Purchase order', 'Item code'], [['PO-1', 'ITEM-A']]);
+    await expect(previewPackingList(caller, { payload, fileBytes: body })).rejects.toMatchObject({
+      refusalCode: packingListErrors.mappingIncomplete.code,
+    });
+    await expect(
+      previewPackingList(caller, {
+        payload: {
+          ...payload,
+          mapping: {
+            fields: { quantity: 'Qty gone', purchaseOrderNumber: 'Purchase order' },
+            attributes: {},
+          },
+        },
+        fileBytes: body,
+      }),
+    ).rejects.toMatchObject({ refusalCode: packingListErrors.mappingIncomplete.code });
+  }, 30_000);
+});
