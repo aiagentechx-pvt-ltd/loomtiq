@@ -161,3 +161,29 @@ export function findExpectedReceiptsByIds(
     .from(expectedReceipt)
     .where(inArray(expectedReceipt.id, [...ids]));
 }
+
+/** A live (draft or submitted) expected receipt of this supplier that already carries this document. */
+export async function findLiveReceiptBySupplierDocument(
+  tx: AppDatabase,
+  supplierId: string,
+  supplierDocumentRef: string,
+): Promise<ExpectedReceiptSummary | null> {
+  const rows = await tx
+    .select({
+      id: expectedReceipt.id,
+      number: expectedReceipt.number,
+      supplierId: expectedReceipt.supplierId,
+      status: expectedReceipt.status,
+      branchId: expectedReceipt.branchId,
+    })
+    .from(expectedReceipt)
+    .where(
+      and(
+        eq(expectedReceipt.supplierId, supplierId),
+        eq(expectedReceipt.supplierDocumentRef, supplierDocumentRef),
+        inArray(expectedReceipt.status, ['draft', 'submitted']),
+      ),
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}

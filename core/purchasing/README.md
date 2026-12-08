@@ -21,6 +21,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Packing list template:** an `.xlsx` download (`GET packing-lists/template?supplierId=`) with a Packages sheet (document number and date in a header block, one starter row per open line, edition attribute columns) and an Open lines sheet for reference. The file name carries the supplier code only.
 - **Purchase order list:** `GET purchase-orders` lists orders in the caller's scope with search (order number or external id), supplier and status filters, and cursor paging. Each row carries receipt progress and source. Filtering by `receiptProgress` is not supported yet.
 - **Purchase order import template:** a blank `.xlsx` download (`GET purchase-orders/import/template`) whose Orders sheet headers match the import contract in order, with codes, numbers, dates and quantities formatted as text.
+- **Packing list preview:** `POST packing-lists/preview` (multipart `file` + JSON `payload`) parses the upload, matches each package row to an open order line at the active branch, and returns ready or refused rows. Nothing is written. The document number comes from the template header block (Q24). An `.xlsx` without a Packages sheet is read from its first sheet (headers on row 1). A retired unit on an open line refuses only the rows that match that line. Multer's size limit on the route is mapped to `packing_list_file_too_large`.
 - **Handling unit:** one physical pack that moves as a whole, such as a pallet, a box or a drum.
 - **Tolerance:** the percent a counted quantity may differ from the open quantity before approval is needed (`domain/receipt-tolerance.ts`).
 - **Accepted quantity:** the counted quantity less goods that are damaged, wrong, returned or claimed. It is what gets posted.
@@ -64,6 +65,7 @@ A purchase order is saved (draft, no number), then confirmed (number, version 2)
 | `GET purchase-orders`, `GET purchase-orders/:id`                              | `purchasing.purchase-order.view`     |
 | `GET open-order-lines/suppliers`, `GET open-order-lines?supplierId=`          | `purchasing.expected-receipt.save`   |
 | `GET packing-lists/template?supplierId=`                                      | `purchasing.expected-receipt.save`   |
+| `POST packing-lists/preview` (multipart `file`, `payload`)                    | `purchasing.expected-receipt.save`   |
 | `GET goods-receipts/:id`                                                      | `purchasing.goods-receipt.view`      |
 | `GET waiting-status`                                                          | `purchasing.expected-receipt.view`   |
 | `POST expected-receipts`                                                      | `purchasing.expected-receipt.save`   |
@@ -108,3 +110,5 @@ The board lists submitted expected receipts. A stage is `expected` with no goods
 | A save is refused naming `attachments` with a count over the limit                                  | The receipt already holds photos and the save would pass `photosPerReceiptMax`. Files are never detached, so send fewer new photos                                  |
 | Waiting terms are refused naming `ratePerHour`                                                      | The rate has more decimals than its currency allows. Send, for example, `600.00` in BDT.                                                                            |
 | Waiting terms are refused naming `expectedVersion`                                                  | The supplier already has terms at this branch (send the version read) or has none yet (send null).                                                                  |
+| A packing list preview refuses a spreadsheet number with many decimals                              | Use the template, whose quantity column is text, or format the column with the unit's decimals                                                                      |
+| A packing list preview refuses `packing_list_mapping_incomplete`                                    | Map every required column, or upload the template whose headers match the fields                                                                                    |

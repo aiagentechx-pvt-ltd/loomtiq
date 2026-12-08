@@ -116,9 +116,13 @@ export class UnitList {
   lookup = (_tx: AppDatabase, codes: readonly string[]): Promise<Map<string, UnitRecord>> => {
     this.calls += 1;
     const found = new Map<string, UnitRecord>();
+    const byLower = new Map(
+      [...this.units.entries()].map(([code, unit]) => [code.toLowerCase(), unit]),
+    );
     for (const code of codes) {
-      const unit = this.units.get(code);
+      const unit = byLower.get(code.toLowerCase());
       if (unit) {
+        // Key is the code as asked, matching readUnitsByCodes.
         found.set(code, unit);
       }
     }

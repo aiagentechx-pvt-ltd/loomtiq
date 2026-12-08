@@ -1,5 +1,5 @@
 import { AuthError, AuthErrorCode } from '@loomtiq/auth';
-import { orderImportErrors, purchasingCommandErrors } from '@loomtiq/contracts';
+import { orderImportErrors, packingListErrors, purchasingCommandErrors } from '@loomtiq/contracts';
 import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import type { ResolvedScope } from '@loomtiq/tenancy';
 
@@ -12,7 +12,8 @@ export function invalid(field: string, message: string): WriteError {
 
 type PurchasingCommandError =
   | (typeof purchasingCommandErrors)[keyof typeof purchasingCommandErrors]
-  | typeof orderImportErrors.alreadyArrived;
+  | typeof orderImportErrors.alreadyArrived
+  | (typeof packingListErrors)[keyof typeof packingListErrors];
 
 /** Union of every `purchasingCommandErrors[*].code`. */
 export type PurchasingRefusalCode = PurchasingCommandError['code'];
