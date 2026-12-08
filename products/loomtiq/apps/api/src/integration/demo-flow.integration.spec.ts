@@ -305,6 +305,28 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     );
     expect(parties.map((row) => row.code).sort()).toEqual(['SUP-BG-01', 'SUP-BG-02', 'SUP-BG-03']); // DEMO-T01 TC1
 
+    const terms = await adminRows<{
+      supplier_code: string;
+      branch_id: string;
+      free_minutes: number;
+      rate_amount: string;
+      rate_currency: string;
+    }>(
+      `select p.code as supplier_code, t.branch_id, t.free_minutes, t.rate_amount::text, t.rate_currency
+         from purchasing.supplier_waiting_terms t
+         join master_data.party p on p.id = t.supplier_id
+        where t.tenant_id = $1`,
+      [owner.tenantId],
+    );
+    expect(terms).toHaveLength(1); // PUR-T37 TC1
+    expect(terms[0]).toMatchObject({
+      supplier_code: 'SUP-BG-01',
+      branch_id: seeded.branchId,
+      free_minutes: 5,
+      rate_currency: 'BDT',
+    });
+    expect(compareDecimal(terms[0]?.rate_amount ?? '', '600')).toBe(0);
+
     const orders = await adminRows<{ status: string }>(
       'select status from purchasing.purchase_order where tenant_id = $1',
       [owner.tenantId],
@@ -761,9 +783,12 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     return id;
   }
 
-  /** The clerk confirms the first expected receipt: the fabric to QUA-01, the rest to RCV-01. */
-  async function receiveFabricIntoQuarantine(shift: Shift): Promise<void> {
-    const { seeded, branch, clerkToken } = shift;
+  /** A draft receipt for the first expected receipt: the fabric to QUA-01, the rest to RCV-01. */
+  async function draftFirstExpectedReceipt(
+    shift: Shift,
+    bearer: string,
+  ): Promise<{ goodsReceiptId: string; version: number }> {
+    const { seeded, branch } = shift;
     const expectedReceiptId = seeded.expectedReceiptIds[0];
     if (!expectedReceiptId) {
       throw new Error('Expected receipt is missing.');
@@ -771,7 +796,7 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     const expected = await call({
       method: 'GET',
       path: `/v1/purchasing/expected-receipts/${expectedReceiptId}`,
-      bearer: clerkToken,
+      bearer,
       branch,
     });
     const detail = expected.body.payload as {
@@ -785,7 +810,7 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     const draft = await call({
       method: 'POST',
       path: '/v1/purchasing/goods-receipts',
-      bearer: clerkToken,
+      bearer,
       branch,
       body: {
         commandId: uuidv7(),
@@ -808,10 +833,13 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       },
     });
     expect(draft.status).toBe(200);
-    const { goodsReceiptId, version } = draft.body.payload as {
-      goodsReceiptId: string;
-      version: number;
-    };
+    return draft.body.payload as { goodsReceiptId: string; version: number };
+  }
+
+  /** The clerk confirms the first expected receipt: the fabric to QUA-01, the rest to RCV-01. */
+  async function receiveFabricIntoQuarantine(shift: Shift): Promise<void> {
+    const { seeded, branch, clerkToken } = shift;
+    const { goodsReceiptId, version } = await draftFirstExpectedReceipt(shift, clerkToken);
     const confirmed = await call({
       method: 'POST',
       path: `/v1/purchasing/goods-receipts/${goodsReceiptId}/confirm`,
@@ -964,6 +992,86 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     expect(putAwayAgain.status).toBe(200);
     expect(putAwayAgain.body.payload).toEqual(putAway.body.payload);
     expect(await readFabricStock(shift)).toEqual(stored); // TC5
+  });
+
+  it('PUR-T37 TC3: gate-in, an unloading start and a confirm leave one zero-charge row for the visit', async () => {
+    const shift = await startShift();
+    const { seeded, branch } = shift;
+    const yard = await makeUser('YARD-1', registeredPermissions.map(permissionKey), branch);
+    const bearer = await yard.token();
+    const expectedReceiptId = seeded.expectedReceiptIds[0];
+
+    const gateIn = await call({
+      method: 'POST',
+      path: '/v1/gate/visits',
+      bearer,
+      branch,
+      body: {
+        commandId: uuidv7(),
+        businessDate: seeded.businessDate,
+        vehicleRef: 'DHAKA-METRO-11-2233',
+        driverName: 'Demo driver',
+        expectedReceiptIds: [expectedReceiptId],
+      },
+    });
+    expect(gateIn.status).toBe(200);
+    const { gateVisitId } = gateIn.body.payload as { gateVisitId: string };
+
+    const { goodsReceiptId, version } = await draftFirstExpectedReceipt(shift, bearer);
+    const started = await call({
+      method: 'POST',
+      path: `/v1/purchasing/goods-receipts/${goodsReceiptId}/unloading`,
+      bearer,
+      branch,
+      body: { commandId: uuidv7(), goodsReceiptId, action: 'start', reason: null },
+    });
+    expect(started.status).toBe(200);
+    // Confirm refuses while the unloading timer runs (PUR-T14), so the clerk completes it first.
+    const completed = await call({
+      method: 'POST',
+      path: `/v1/purchasing/goods-receipts/${goodsReceiptId}/unloading`,
+      bearer,
+      branch,
+      body: { commandId: uuidv7(), goodsReceiptId, action: 'complete', reason: null },
+    });
+    expect(completed.status).toBe(200);
+    const confirmed = await call({
+      method: 'POST',
+      path: `/v1/purchasing/goods-receipts/${goodsReceiptId}/confirm`,
+      bearer,
+      branch,
+      body: {
+        commandId: uuidv7(),
+        businessDate: seeded.businessDate,
+        goodsReceiptId,
+        expectedVersion: version,
+      },
+    });
+    expect(confirmed.status).toBe(200);
+
+    const charges = await adminRows<{
+      gate_visit_id: string;
+      goods_receipt_id: string;
+      free_minutes: number;
+      chargeable_minutes: number;
+      amount_amount: string;
+      amount_currency: string;
+    }>(
+      `select gate_visit_id, goods_receipt_id, free_minutes, chargeable_minutes,
+              amount_amount::text, amount_currency
+         from purchasing.goods_receipt_waiting_charge
+        where tenant_id = $1`,
+      [seeded.tenantId],
+    );
+    expect(charges).toHaveLength(1);
+    expect(charges[0]).toMatchObject({
+      gate_visit_id: gateVisitId,
+      goods_receipt_id: goodsReceiptId,
+      free_minutes: 5,
+      chargeable_minutes: 0,
+      amount_currency: 'BDT',
+    });
+    expect(compareDecimal(charges[0]?.amount_amount ?? '', '0')).toBe(0);
   });
 
   it('DEMO-T03 TC6: the clerk cannot put away and the storekeeper cannot receive', async () => {

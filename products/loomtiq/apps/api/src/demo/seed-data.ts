@@ -87,6 +87,16 @@ export const demoSuppliers = [
 export const demoCurrency = 'BDT';
 
 /**
+ * Short free time, so a presenter sees a charge about six minutes after gate-in. The supplier
+ * is the one on both expected receipts.
+ */
+export const demoWaitingTerms = {
+  supplierCode: 'SUP-BG-01',
+  freeMinutes: 5,
+  ratePerHour: { amount: '600.00', currency: demoCurrency },
+} as const;
+
+/**
  * Two purchase orders, each covered by an expected receipt. Line units match each item's base
  * unit. Days are counted from today at the branch, so the demo never looks late.
  */

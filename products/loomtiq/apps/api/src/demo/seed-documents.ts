@@ -5,6 +5,7 @@ import {
   confirmPurchaseOrderCommand,
   saveExpectedReceiptCommand,
   savePurchaseOrderCommand,
+  saveSupplierWaitingTermsCommand,
   submitExpectedReceiptCommand,
   type PurchasingCommandOptions,
 } from '@loomtiq/purchasing';
@@ -19,6 +20,7 @@ import {
   demoItems,
   demoOpenPurchaseOrder,
   demoPurchaseOrders,
+  demoWaitingTerms,
 } from './seed-data';
 import type { SeedActor } from './seed-context';
 
@@ -83,6 +85,12 @@ export async function seedOrdersAndReceipts(input: {
     ports: input.ports.purchasing,
     granted: input.actor.granted,
   };
+  await saveDemoWaitingTerms({
+    caller: input.caller,
+    purchasing,
+    supplierIds: input.supplierIds,
+    today: input.today,
+  });
   const placed: PlacedOrder[] = [];
   for (const order of demoPurchaseOrders) {
     placed.push(await placeConfirmedOrder({ ...input, purchasing, order }));
@@ -99,6 +107,26 @@ export async function seedOrdersAndReceipts(input: {
     purchaseOrderIds: [...placed, open].map((row) => row.purchaseOrderId),
     expectedReceiptIds,
   };
+}
+
+async function saveDemoWaitingTerms(input: {
+  readonly caller: WriteCaller;
+  readonly purchasing: PurchasingCommandOptions;
+  readonly supplierIds: Readonly<Record<string, string>>;
+  readonly today: string;
+}): Promise<void> {
+  const supplierId = input.supplierIds[demoWaitingTerms.supplierCode];
+  if (!supplierId) {
+    throw new Error(`Demo supplier ${demoWaitingTerms.supplierCode} was not created.`);
+  }
+  await executeCommand(input.caller, saveSupplierWaitingTermsCommand(input.purchasing), {
+    commandId: uuidv7(),
+    businessDate: input.today,
+    supplierId,
+    expectedVersion: null,
+    freeMinutes: demoWaitingTerms.freeMinutes,
+    ratePerHour: demoWaitingTerms.ratePerHour,
+  });
 }
 
 type PlacedOrder = { purchaseOrderId: string; lineIds: string[] };

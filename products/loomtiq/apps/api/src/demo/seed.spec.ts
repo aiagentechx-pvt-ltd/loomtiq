@@ -3,6 +3,7 @@ import {
   createMasterPartySchema,
   saveExpectedReceiptSchema,
   savePurchaseOrderSchema,
+  saveSupplierWaitingTermsSchema,
 } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { permissionKey } from '@loomtiq/auth';
@@ -14,6 +15,7 @@ import {
   demoPurchaseOrders,
   demoRoles,
   demoSuppliers,
+  demoWaitingTerms,
 } from './seed-data';
 import { demoBusinessDate, demoDatesOf } from './seed-documents';
 import { parseSeedArgs } from './seed-cli';
@@ -161,6 +163,36 @@ describe('HOST-2 demo seed contracts and grants', () => {
 
   it('PUR-T08a TC10: the needed keys include the one that voids expected receipts', () => {
     expect(NEEDED_SEED_KEYS).toContain('purchasing.expected-receipt.cancel');
+  });
+
+  it('PUR-T37 TC2: a seeding user without the supplier-terms key is stopped, naming it', async () => {
+    const withoutTerms = new Set<string>(NEEDED_SEED_KEYS);
+    withoutTerms.delete('purchasing.supplier-terms.save');
+    await expect(
+      seedDemo({
+        db: null as unknown as AppDatabase,
+        tenantId: uuidv7(),
+        userId: uuidv7(),
+        granted: withoutTerms,
+      }),
+    ).rejects.toThrow(/purchasing\.supplier-terms\.save/);
+  });
+
+  it('PUR-T37: the demo waiting terms are 5 free minutes and 600.00 BDT an hour for a demo supplier', () => {
+    expect(demoSuppliers.map((supplier) => supplier.code)).toContain(demoWaitingTerms.supplierCode);
+    const parsed = saveSupplierWaitingTermsSchema.safeParse({
+      commandId: uuidv7(),
+      businessDate: '2026-12-08',
+      supplierId: uuidv7(),
+      expectedVersion: null,
+      freeMinutes: demoWaitingTerms.freeMinutes,
+      ratePerHour: demoWaitingTerms.ratePerHour,
+    });
+    expect(parsed.success).toBe(true);
+    expect(demoWaitingTerms).toMatchObject({
+      freeMinutes: 5,
+      ratePerHour: { amount: '600.00', currency: 'BDT' },
+    });
   });
 
   it('parses --tenant-id / --user-id / --yes and refuses a lone id', () => {
