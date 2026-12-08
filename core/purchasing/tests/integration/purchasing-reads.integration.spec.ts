@@ -1,8 +1,12 @@
 import { eq } from 'drizzle-orm';
-import { inboundBoardPageSchema } from '@loomtiq/contracts';
+import { expectedReceiptDetailSchema, inboundBoardPageSchema } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { executeCommand } from '@loomtiq/write';
-import { confirmGoodsReceiptCommand, saveGoodsReceiptDraftCommand } from '../../index';
+import {
+  confirmGoodsReceiptCommand,
+  saveExpectedReceiptCommand,
+  saveGoodsReceiptDraftCommand,
+} from '../../index';
 import { readInboundBoard } from '../../application/read-board';
 import { readExpectedReceipt } from '../../application/read-expected-receipt';
 import { readGoodsReceipt } from '../../application/read-goods-receipt';
@@ -247,6 +251,97 @@ describe('purchasing reads', () => {
     await expect(
       readGoodsReceipt(readerFor(home().user, directory), uuidv7()),
     ).rejects.toMatchObject({ code: 'WRITE-002', status: 404 });
+  });
+
+  it('#37 TC1 returns declared packages with attributes in insert order and parses the detail', async () => {
+    const lineIds = await placeOrder(directory, parties);
+    const [firstLine, secondLine] = lineIds;
+    if (!firstLine || !secondLine) {
+      throw new Error('the order needs both lines');
+    }
+    const at = home();
+    const saved = await executeCommand(
+      await callerWith(at.user),
+      saveExpectedReceiptCommand(optionsFor(at, directory)),
+      {
+        commandId: uuidv7(),
+        expectedReceiptId: null,
+        expectedVersion: null,
+        supplierId: parties.supplierId,
+        expectedArrivalDate: '2026-12-05',
+        supplierDocumentRef: null,
+        vehicleRef: null,
+        replaces: null,
+        source: null,
+        lines: [
+          {
+            purchaseOrderLineId: firstLine,
+            quantity: { value: '10', unit: 'EA' },
+            supplierLotCode: null,
+            units: [
+              {
+                label: 'R-1',
+                typeKey: 'roll',
+                quantity: { value: '4', unit: 'EA' },
+                lotCode: 'LOT-A',
+                netWeight: { value: '10', unit: 'KGM' },
+                grossWeight: { value: '11', unit: 'KGM' },
+                attributes: [
+                  { code: 'actual_length', value: '12.5', unit: 'MTR', source: 'supplier' },
+                  { code: 'dyed_on', value: '2026-12-01', source: 'supplier' },
+                ],
+              },
+              {
+                label: 'R-2',
+                typeKey: 'box',
+                quantity: { value: '6', unit: 'EA' },
+                lotCode: null,
+                netWeight: null,
+                grossWeight: null,
+                attributes: [],
+              },
+            ],
+          },
+          {
+            purchaseOrderLineId: secondLine,
+            quantity: { value: '5', unit: 'KG' },
+            supplierLotCode: null,
+            units: [],
+          },
+        ],
+      },
+    );
+    const detail = await readExpectedReceipt(
+      readerFor(home().user, directory),
+      saved.data.expectedReceiptId,
+    );
+    expect(expectedReceiptDetailSchema.safeParse(detail).success).toBe(true);
+    expect(detail.lines[0]?.units).toEqual([
+      {
+        unitId: expect.any(String),
+        label: 'R-1',
+        typeKey: 'roll',
+        lotCode: 'LOT-A',
+        quantity: { value: '4', unit: 'EA' },
+        netWeight: { value: '10', unit: 'KGM' },
+        grossWeight: { value: '11', unit: 'KGM' },
+        attributes: [
+          { code: 'actual_length', value: '12.5', unit: 'MTR', source: 'supplier' },
+          { code: 'dyed_on', value: '2026-12-01', source: 'supplier' },
+        ],
+      },
+      {
+        unitId: expect.any(String),
+        label: 'R-2',
+        typeKey: 'box',
+        lotCode: null,
+        quantity: { value: '6', unit: 'EA' },
+        netWeight: null,
+        grossWeight: null,
+        attributes: [],
+      },
+    ]);
+    expect(detail.lines[1]?.units).toEqual([]);
   });
 });
 

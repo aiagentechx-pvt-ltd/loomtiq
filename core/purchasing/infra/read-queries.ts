@@ -19,6 +19,7 @@ import type { SQL } from 'drizzle-orm';
 import type { InboundStage } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { compareDecimal } from '@loomtiq/decimal';
+import { expectedReceiptUnit } from './declared-package-schema';
 import {
   expectedReceipt,
   expectedReceiptLine,
@@ -176,6 +177,33 @@ export async function countExpectedLines(
     .where(inArray(expectedReceiptLine.expectedReceiptId, [...receiptIds]))
     .groupBy(expectedReceiptLine.expectedReceiptId);
   return new Map(rows.map((row) => [row.receiptId, row.lines]));
+}
+
+/** Declared packages counted by type for each expected receipt, in one query. */
+export async function countDeclaredPackagesByType(
+  tx: AppDatabase,
+  receiptIds: readonly string[],
+): Promise<Map<string, { typeKey: string; count: number }[]>> {
+  if (receiptIds.length === 0) {
+    return new Map();
+  }
+  const rows = await tx
+    .select({
+      receiptId: expectedReceiptUnit.expectedReceiptId,
+      typeKey: expectedReceiptUnit.typeKey,
+      packages: count(),
+    })
+    .from(expectedReceiptUnit)
+    .where(inArray(expectedReceiptUnit.expectedReceiptId, [...receiptIds]))
+    .groupBy(expectedReceiptUnit.expectedReceiptId, expectedReceiptUnit.typeKey)
+    .orderBy(asc(expectedReceiptUnit.expectedReceiptId), asc(expectedReceiptUnit.typeKey));
+  const counts = new Map<string, { typeKey: string; count: number }[]>();
+  for (const row of rows) {
+    const known = counts.get(row.receiptId) ?? [];
+    known.push({ typeKey: row.typeKey, count: row.packages });
+    counts.set(row.receiptId, known);
+  }
+  return counts;
 }
 
 /** Goods receipts that are not discarded, for the expected receipts on a page. */
