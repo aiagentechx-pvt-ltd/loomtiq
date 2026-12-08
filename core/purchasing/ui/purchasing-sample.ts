@@ -102,8 +102,8 @@ function purchaseOrderRow(index: number): PurchaseOrderRow {
   };
 }
 
-/** The data behind `MemoryPurchasingReadApi.purchaseOrders`. */
+/** 60 rows so the list screen needs Load more at the default page size of 50. */
 export const purchaseOrderSample: readonly PurchaseOrderRow[] = Array.from(
-  { length: 12 },
+  { length: 60 },
   (_, index) => purchaseOrderRow(index + 1),
 );
