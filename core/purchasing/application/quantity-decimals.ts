@@ -2,7 +2,7 @@ import { purchasingCommandErrors } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { parseDecimal } from '@loomtiq/decimal';
 import { PurchasingRefusal, type RefusalDetail } from './errors';
-import type { PurchasingPorts } from './ports';
+import type { PurchasingPorts, UnitRecord } from './ports';
 
 /** One line's quantity and the field that names it in a refusal. */
 export interface QuantityToCheck {
@@ -13,13 +13,14 @@ export interface QuantityToCheck {
 /**
  * Refuses a save whose lines hold a unit that is not in the unit list, or a quantity with more
  * decimals than its unit allows. Nothing is rounded. The unit list is read once for all lines, and a
- * failed read is not caught, so the save fails instead of using a default precision.
+ * failed read is not caught, so the save fails instead of using a default precision. Gives the units
+ * it read, so a caller needs no second read.
  */
 export async function assertQuantityDecimals(
   ports: Pick<PurchasingPorts, 'lookupUnits'>,
   tx: AppDatabase,
   lines: readonly QuantityToCheck[],
-): Promise<void> {
+): Promise<ReadonlyMap<string, UnitRecord>> {
   const unitCodes = [...new Set(lines.map((line) => line.quantity.unit))];
   const units = await ports.lookupUnits(tx, unitCodes);
   const unknownUnits: RefusalDetail[] = [];
@@ -41,4 +42,5 @@ export async function assertQuantityDecimals(
   if (tooPrecise.length > 0) {
     throw new PurchasingRefusal(purchasingCommandErrors.tooManyDecimals, tooPrecise);
   }
+  return units;
 }
