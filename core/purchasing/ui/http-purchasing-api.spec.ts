@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  packingListErrors,
   purchasingCommandErrors,
   purchasingCommandPaths,
+  purchasingImportPaths,
   purchasingReadPaths,
   waitingReadPaths,
   type ConfirmGoodsReceiptInput,
@@ -11,6 +13,7 @@ import {
 import { httpPurchasingApi } from './http-purchasing-api';
 import { MemoryPurchasingApi } from './memory-purchasing-api';
 import { MemoryPurchasingReadApi } from './memory-purchasing-read-api';
+import { packingListSampleFiles } from './packing-list-sample';
 import type { PurchasingApi } from './purchasing-read-api';
 import {
   purchasingReceivingSample,
@@ -291,5 +294,97 @@ describe('http purchasing api', () => {
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(
       '/v1/purchasing/inbound-board?pageSize=50&stages=expected%2Cunloading%2Cin_review&search=PO-1&arrivalWindow=next_7_days',
     );
+  });
+});
+
+const packingListRequest = {
+  supplierId: receivingSampleIds.supplier,
+  expectedArrivalDate: '2026-12-10',
+  vehicleRef: null,
+  fileFormat: 'csv' as const,
+  decimalSeparator: '.' as const,
+  dateFormat: 'YYYY-MM-DD' as const,
+  mapping: { fields: {}, attributes: {} },
+  replaces: null,
+};
+
+function sampleFile(name: string): File {
+  return new File(['a,b'], name, { type: 'text/csv' });
+}
+
+describe('http packing list client', () => {
+  it('PUR-T10e TC1 downloads the template from the contract path as bytes', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(new Response(new Uint8Array([80, 76]), { status: 200 }));
+
+    const outcome = await httpPurchasingApi(fetchImpl).packingListTemplate({
+      supplierId: receivingSampleIds.supplier,
+    });
+
+    expect(outcome.ok && new Uint8Array(outcome.bytes)).toEqual(new Uint8Array([80, 76]));
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      `${purchasingImportPaths.packingListTemplate}?supplierId=${receivingSampleIds.supplier}`,
+    );
+  });
+
+  it('PUR-T10e TC1 sends the preview and the commit as multipart with the file part', async () => {
+    const preview = await new MemoryPurchasingApi({ currentUserId: 'u' }).previewPackingList({
+      request: packingListRequest,
+      file: sampleFile(packingListSampleFiles.clean),
+    });
+    expect(preview.ok).toBe(true);
+    if (!preview.ok) return;
+    const committed = { commandId, expectedReceiptId: goodsReceiptId, number: 'ER-0002' };
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: preview.preview }));
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: committed }));
+    const file = sampleFile('list.csv');
+
+    const api = httpPurchasingApi(fetchImpl);
+    const previewed = await api.previewPackingList({ request: packingListRequest, file });
+    const result = await api.commitPackingList({
+      request: { ...packingListRequest, commandId },
+      file,
+    });
+
+    expect(previewed.ok && previewed.preview.readyCount).toBe(2);
+    expect(result).toEqual({ ok: true, result: committed });
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(purchasingImportPaths.packingListPreview);
+    expect(fetchImpl.mock.calls[1]?.[0]).toBe(purchasingImportPaths.packingList);
+    for (const call of fetchImpl.mock.calls) {
+      const init = call[1];
+      expect(init?.method).toBe('POST');
+      expect(init?.headers).toBeUndefined();
+      expect(init?.body).toBeInstanceOf(FormData);
+      const form = init?.body instanceof FormData ? init.body : new FormData();
+      expect(form.get('file')).toBeInstanceOf(File);
+    }
+    const commitForm = fetchImpl.mock.calls[1]?.[1]?.body;
+    expect(commitForm instanceof FormData && JSON.parse(String(commitForm.get('payload')))).toEqual(
+      { ...packingListRequest, commandId },
+    );
+  });
+
+  it('PUR-T10e TC1 reads a failure with its code on all three methods', async () => {
+    const failure = {
+      code: packingListErrors.fileTooLarge.code,
+      message: packingListErrors.fileTooLarge.message,
+    };
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockImplementation(() => Promise.resolve(reply(failure, 422)));
+
+    const api = httpPurchasingApi(fetchImpl);
+    const file = sampleFile('list.csv');
+    expect(await api.packingListTemplate({ supplierId: receivingSampleIds.supplier })).toEqual({
+      ok: false,
+      failure,
+    });
+    expect(await api.previewPackingList({ request: packingListRequest, file })).toEqual({
+      ok: false,
+      failure,
+    });
+    expect(
+      await api.commitPackingList({ request: { ...packingListRequest, commandId }, file }),
+    ).toEqual({ ok: false, failure });
   });
 });

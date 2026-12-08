@@ -1,6 +1,12 @@
 export { InboundBoard, type InboundBoardProps } from './inbound-board';
 export type {
+  PackingListCommitOutcome,
+  PackingListCommitRequest,
+  PackingListPreviewOutcome,
+  PackingListPreviewRequest,
+  PackingListTemplateOutcome,
   PurchasingApi,
+  PurchasingPackingListApi,
   PurchasingReadApi,
   PurchasingReceivingApi,
   PurchasingWriteResult,
@@ -8,6 +14,7 @@ export type {
 } from './purchasing-read-api';
 export { MemoryPurchasingReadApi } from './memory-purchasing-read-api';
 export { MemoryPurchasingApi } from './memory-purchasing-api';
+export { packingListSampleCommandId, packingListSampleFiles } from './packing-list-sample';
 export { httpPurchasingApi } from './http-purchasing-api';
 export { WaitingPanel, type WaitingPanelProps } from './waiting-panel';
 export { ReceivingScreen, type ReceivingScreenProps } from './receiving-screen';

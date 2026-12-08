@@ -4,8 +4,11 @@ import {
   goodsReceiptResultSchema,
   inboundBoardPageSchema,
   inboundSummarySchema,
+  packingListCommitResultSchema,
+  packingListPreviewSchema,
   purchaseOrderDetailSchema,
   purchasingCommandPaths,
+  purchasingImportPaths,
   purchasingReadPaths,
   unloadingResultSchema,
   waitingReadPaths,
@@ -13,12 +16,18 @@ import {
   type ConfirmGoodsReceiptInput,
   type DiscardGoodsReceiptDraftInput,
   type InboundBoardQuery,
+  type PackingListTemplateQuery,
   type RecordUnloadingInput,
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
 import { readWriteFailure, readWriteSuccessData, withPathId } from '@loomtiq/write/envelope';
 import { uploadPhoto } from './upload-photo';
 import type {
+  PackingListCommitOutcome,
+  PackingListCommitRequest,
+  PackingListPreviewOutcome,
+  PackingListPreviewRequest,
+  PackingListTemplateOutcome,
   PurchasingApi,
   PurchasingWriteResult,
   UnloadingWriteResult,
@@ -68,6 +77,60 @@ async function postUnloading(
   return posted.ok ? { ok: true, unloading: unloadingResultSchema.parse(posted.payload) } : posted;
 }
 
+/** The file is the `file` part; the request travels as JSON in the `payload` part. */
+function packingListForm(request: unknown, file: File): FormData {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('payload', JSON.stringify(request));
+  return form;
+}
+
+async function packingListTemplate(
+  send: Send,
+  query: PackingListTemplateQuery,
+): Promise<PackingListTemplateOutcome> {
+  const params = new URLSearchParams({ supplierId: query.supplierId });
+  const response = await send(`${purchasingImportPaths.packingListTemplate}?${params.toString()}`);
+  if (!response.ok) {
+    return { ok: false, failure: await readWriteFailure(response) };
+  }
+  return { ok: true, bytes: await response.arrayBuffer() };
+}
+
+async function previewPackingList(
+  send: Send,
+  { request, file }: PackingListPreviewRequest,
+): Promise<PackingListPreviewOutcome> {
+  const response = await send(purchasingImportPaths.packingListPreview, {
+    method: 'POST',
+    body: packingListForm(request, file),
+  });
+  if (!response.ok) {
+    return { ok: false, failure: await readWriteFailure(response) };
+  }
+  return {
+    ok: true,
+    preview: packingListPreviewSchema.parse(await readWriteSuccessData(response)),
+  };
+}
+
+async function commitPackingList(
+  send: Send,
+  { request, file }: PackingListCommitRequest,
+): Promise<PackingListCommitOutcome> {
+  const response = await send(purchasingImportPaths.packingList, {
+    method: 'POST',
+    body: packingListForm(request, file),
+  });
+  if (!response.ok) {
+    return { ok: false, failure: await readWriteFailure(response) };
+  }
+  return {
+    ok: true,
+    result: packingListCommitResultSchema.parse(await readWriteSuccessData(response)),
+  };
+}
+
 async function loadDetail<T>(
   send: Send,
   path: string,
@@ -114,7 +177,11 @@ export function httpPurchasingApi(fetchImpl: typeof fetch = fetch): PurchasingAp
     fetchImpl(path, {
       ...init,
       credentials: 'same-origin',
-      headers: { 'content-type': 'application/json', ...init.headers },
+      // A multipart body needs the browser's own content type, which carries the boundary.
+      headers:
+        init.body instanceof FormData
+          ? init.headers
+          : { 'content-type': 'application/json', ...init.headers },
     });
 
   return {
@@ -160,5 +227,8 @@ export function httpPurchasingApi(fetchImpl: typeof fetch = fetch): PurchasingAp
       ),
     recordUnloading: (command: RecordUnloadingInput) => postUnloading(send, command),
     uploadPhoto: (file: File) => uploadPhoto(file, fetchImpl),
+    packingListTemplate: (query) => packingListTemplate(send, query),
+    previewPackingList: (request) => previewPackingList(send, request),
+    commitPackingList: (request) => commitPackingList(send, request),
   };
 }

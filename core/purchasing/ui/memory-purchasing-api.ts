@@ -8,6 +8,7 @@ import {
   type ConfirmGoodsReceiptInput,
   type DiscardGoodsReceiptDraftInput,
   type ExpectedReceiptDetail,
+  type PackingListTemplateQuery,
   type GoodsReceiptDetail,
   type GoodsReceiptLine,
   type GoodsReceiptResult,
@@ -23,6 +24,12 @@ import {
 } from '@loomtiq/contracts';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
 import { MemoryPurchasingReadApi } from './memory-purchasing-read-api';
+import {
+  memoryCommitPackingList,
+  memoryPackingListTemplate,
+  memoryPreviewPackingList,
+  type PackingListCommits,
+} from './memory-packing-list';
 import { recordUnloadingOn } from './memory-unloading';
 import {
   applyReceivedProgress,
@@ -36,6 +43,11 @@ import {
   type Person,
 } from './memory-receiving-helpers';
 import type {
+  PackingListCommitOutcome,
+  PackingListCommitRequest,
+  PackingListPreviewOutcome,
+  PackingListPreviewRequest,
+  PackingListTemplateOutcome,
   PhotoUploadResult,
   PurchasingApi,
   PurchasingWriteResult,
@@ -56,6 +68,7 @@ interface ReceivingState {
   purchaseOrders: Map<string, PurchaseOrderDetail>;
   goodsReceipts: Map<string, GoodsReceiptDetail>;
   confirms: Map<string, ConfirmReceipt>;
+  packingListCommits: PackingListCommits;
   seq: { goods: number; line: number; discrepancy: number; movement: number };
   waitingStatus: WaitingStatus | null;
   waitingCharge: WaitingCharge | null;
@@ -86,6 +99,7 @@ export class MemoryPurchasingApi implements PurchasingApi {
       purchaseOrders: new Map([[sample.purchaseOrder.id, structuredClone(sample.purchaseOrder)]]),
       goodsReceipts: new Map(),
       confirms: new Map(),
+      packingListCommits: new Map(),
       seq: { goods: 1, line: 1, discrepancy: 1, movement: 1 },
       waitingStatus: sample.waitingStatus,
       waitingCharge: sample.waitingCharge,
@@ -128,6 +142,18 @@ export class MemoryPurchasingApi implements PurchasingApi {
       return Promise.resolve({ rows: [] });
     }
     return Promise.resolve({ rows: [structuredClone(waitingStatus)] });
+  }
+
+  packingListTemplate(_query: PackingListTemplateQuery): Promise<PackingListTemplateOutcome> {
+    return Promise.resolve(memoryPackingListTemplate());
+  }
+
+  previewPackingList(request: PackingListPreviewRequest): Promise<PackingListPreviewOutcome> {
+    return Promise.resolve(memoryPreviewPackingList(request));
+  }
+
+  commitPackingList(request: PackingListCommitRequest): Promise<PackingListCommitOutcome> {
+    return Promise.resolve(memoryCommitPackingList(this.state.packingListCommits, request));
   }
 
   async saveGoodsReceiptDraft(command: SaveGoodsReceiptDraftInput): Promise<PurchasingWriteResult> {
