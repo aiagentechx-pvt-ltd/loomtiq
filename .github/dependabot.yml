@@ -1,6 +1,9 @@
 # Dependency update pull requests into main, once a week.
 #
 # Dependabot reads this file only from the default branch.
+#
+# Version updates are paused (limit 0) until the Actions minutes reset on 1 January 2027: their
+# pull requests start CI runs. Security updates still open. Restore 5 (npm) and 2 (actions) then.
 
 version: 2
 updates:
@@ -12,7 +15,7 @@ updates:
       day: monday
       time: '06:00'
       timezone: UTC
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 0
     labels:
       - dependencies
     commit-message:
@@ -31,7 +34,7 @@ updates:
       day: monday
       time: '06:00'
       timezone: UTC
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 0
     labels:
       - dependencies
     commit-message:
