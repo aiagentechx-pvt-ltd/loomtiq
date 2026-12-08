@@ -1,8 +1,9 @@
 import { inventoryCommandErrors, purchasingCommandErrors } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { addDecimal, compareDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
+import { unitInfo } from '@loomtiq/quantity';
 import { invalid, refuseWith } from './errors';
-import type { PurchasingPorts } from './ports';
+import type { PurchasingPorts, UnitRecord } from './ports';
 import { assertQuantityDecimals, type QuantityToCheck } from './quantity-decimals';
 
 /** One package on a save line, as the contract sends it. */
@@ -24,18 +25,64 @@ interface LineWithPackages {
 const shown = (value: string): string => plainString(parseDecimal(value));
 
 /**
- * Refuses a save whose packages break a type, unit, decimals or sum rule. Attributes are refused
- * until PUR-T08h. Weight mass and gross-below-net rules are PUR-T08g2. Units for every package
- * quantity and weight are read once.
+ * A weight must be in a mass unit; names the package and the weight field. The dimension comes from
+ * the unit's standard code, because a tenant may name its units differently (KG for KGM).
  */
-export async function assertDeclaredPackages(
-  ports: Pick<PurchasingPorts, 'packageTypes' | 'lookupUnits'>,
-  tx: AppDatabase,
-  lines: readonly LineWithPackages[],
-): Promise<void> {
-  const knownTypes = new Set(ports.packageTypes().map((type) => type.typeKey));
-  const decimalsToCheck: QuantityToCheck[] = [];
+function assertWeightIsMass(options: {
+  readonly units: ReadonlyMap<string, UnitRecord>;
+  readonly field: string;
+  readonly label: string;
+  readonly weightField: 'netWeight' | 'grossWeight';
+  readonly weight: { readonly value: string; readonly unit: string };
+}): void {
+  const standardCode = options.units.get(options.weight.unit)?.standardCode;
+  if (standardCode === undefined || unitInfo(standardCode).dimension !== 'mass') {
+    refuseWith(
+      purchasingCommandErrors.unitNotAllowed,
+      `${options.field}.${options.weightField}`,
+      `${options.label}, ${options.weight.unit}`,
+    );
+  }
+}
 
+/** Mass units for each set weight, then gross must not be below net (same unit by contract). */
+function assertPackageWeights(
+  units: ReadonlyMap<string, UnitRecord>,
+  field: string,
+  unit: DeclaredPackageInput,
+): void {
+  if (unit.netWeight !== null) {
+    assertWeightIsMass({
+      units,
+      field,
+      label: unit.label,
+      weightField: 'netWeight',
+      weight: unit.netWeight,
+    });
+  }
+  if (unit.grossWeight !== null) {
+    assertWeightIsMass({
+      units,
+      field,
+      label: unit.label,
+      weightField: 'grossWeight',
+      weight: unit.grossWeight,
+    });
+  }
+  if (unit.netWeight === null || unit.grossWeight === null) {
+    return;
+  }
+  if (compareDecimal(unit.grossWeight.value, unit.netWeight.value) < 0) {
+    refuseWith(purchasingCommandErrors.grossBelowNet, `${field}.grossWeight`, unit.label);
+  }
+}
+
+/** Type, attributes, line unit and the quantities whose decimals still need a look-up. */
+function collectPackageChecks(
+  knownTypes: ReadonlySet<string>,
+  lines: readonly LineWithPackages[],
+): QuantityToCheck[] {
+  const decimalsToCheck: QuantityToCheck[] = [];
   lines.forEach((line, lineIndex) => {
     line.units.forEach((unit, unitIndex) => {
       const field = `lines.${lineIndex}.units.${unitIndex}`;
@@ -65,11 +112,11 @@ export async function assertDeclaredPackages(
       }
     });
   });
+  return decimalsToCheck;
+}
 
-  if (decimalsToCheck.length > 0) {
-    await assertQuantityDecimals(ports, tx, decimalsToCheck);
-  }
-
+/** Package quantities on a line must add up to the line quantity. */
+function assertPackageSums(lines: readonly LineWithPackages[]): void {
   lines.forEach((line, lineIndex) => {
     if (line.units.length === 0) {
       return;
@@ -83,4 +130,27 @@ export async function assertDeclaredPackages(
       );
     }
   });
+}
+
+/**
+ * Refuses a save whose packages break a type, unit, decimals, weight or sum rule. Attributes are
+ * refused until PUR-T08h. Units for every package quantity and weight are read once.
+ */
+export async function assertDeclaredPackages(
+  ports: Pick<PurchasingPorts, 'packageTypes' | 'lookupUnits'>,
+  tx: AppDatabase,
+  lines: readonly LineWithPackages[],
+): Promise<void> {
+  const knownTypes = new Set(ports.packageTypes().map((type) => type.typeKey));
+  const decimalsToCheck = collectPackageChecks(knownTypes, lines);
+  if (decimalsToCheck.length === 0) {
+    return;
+  }
+  const units = await assertQuantityDecimals(ports, tx, decimalsToCheck);
+  lines.forEach((line, lineIndex) => {
+    line.units.forEach((unit, unitIndex) => {
+      assertPackageWeights(units, `lines.${lineIndex}.units.${unitIndex}`, unit);
+    });
+  });
+  assertPackageSums(lines);
 }

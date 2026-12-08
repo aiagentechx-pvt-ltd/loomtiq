@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { purchasingCommandErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { executeCommand } from '@loomtiq/write';
 import {
@@ -6,14 +7,16 @@ import {
   saveExpectedReceiptCommand,
   savePurchaseOrderCommand,
 } from '../../index';
+import { expectedReceiptUnit } from '../../infra/declared-package-schema';
 import { findDeclaredPackages } from '../../infra/declared-package-repository';
-import { purchaseOrderLine } from '../../infra/schema';
+import { expectedReceipt, purchaseOrderLine } from '../../infra/schema';
 import {
   callerWith,
   createSeries,
   database,
   Directory,
   home,
+  leftBehind,
   optionsFor,
   orderBody,
   orderLineOf,
@@ -150,5 +153,33 @@ describe('saving an expected receipt keeps its declared packages', () => {
       findDeclaredPackages(tx, [first.data.expectedReceiptId]),
     );
     expect(stored.packages).toHaveLength(3);
+  });
+
+  it('#297 TC3 refuses a non-mass weight and keeps no receipt and no packages', async () => {
+    const at = home();
+    const before = await leftBehind(at.user);
+    const countsBefore = await readAs(at.user, async (tx) => ({
+      receipts: (await tx.select().from(expectedReceipt)).length,
+      packages: (await tx.select().from(expectedReceiptUnit)).length,
+    }));
+    await expect(
+      saveReceipt(lineId, '4', [
+        {
+          ...packageOf('R-1', '4'),
+          netWeight: { value: '10', unit: 'MTR' },
+          grossWeight: { value: '11', unit: 'MTR' },
+        },
+      ]),
+    ).rejects.toMatchObject({
+      refusalCode: purchasingCommandErrors.unitNotAllowed.code,
+      fields: [{ field: 'lines.0.units.0.netWeight' }],
+    });
+    expect(await leftBehind(at.user)).toEqual(before);
+    expect(
+      await readAs(at.user, async (tx) => ({
+        receipts: (await tx.select().from(expectedReceipt)).length,
+        packages: (await tx.select().from(expectedReceiptUnit)).length,
+      })),
+    ).toEqual(countsBefore);
   });
 });
