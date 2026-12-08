@@ -34,6 +34,7 @@ import { readGoodsReceiptPhoto } from '../application/read-goods-receipt-photo';
 import { readOpenOrderLines, readOpenOrderSuppliers } from '../application/read-open-order-lines';
 import { readPackageTypes } from '../application/read-package-types';
 import { readPackingListTemplate } from '../application/packing-list-template';
+import { readPurchaseOrderImportTemplate } from '../application/purchase-order-import-template';
 import { readPurchaseOrder } from '../application/read-purchase-order';
 import { readWaitingStatus } from '../application/read-waiting-status';
 import type { PurchasingReadCaller } from '../application/read-support';
@@ -45,6 +46,7 @@ import {
   goodsReceiptCancel,
   goodsReceiptSave,
   goodsReceiptView,
+  purchaseOrderSave,
   purchaseOrderView,
   supplierTermsSave,
 } from '../domain/permissions';
@@ -87,6 +89,13 @@ export class PurchasingController {
     return { ['data']: await readWaitingStatus(reader(request, this.deps), query) };
   }
 
+  /** Blank purchase-order import .xlsx; static path before `purchase-orders/:id`. */
+  @Get('purchase-orders/import/template')
+  @RequirePermission(permissionKey(purchaseOrderSave))
+  async purchaseOrderImportTemplate(@Res() response: PhotoResponse): Promise<void> {
+    sendStoredFile(response, await readPurchaseOrderImportTemplate());
+  }
+
   @Get('purchase-orders/:id')
   @RequirePermission(permissionKey(purchaseOrderView))
   async purchaseOrder(@Req() request: PurchasingRequest, @Param('id') id: string) {
@@ -113,17 +122,7 @@ export class PurchasingController {
     @Query() query: unknown,
     @Res() response: PhotoResponse,
   ): Promise<void> {
-    const file = await readPackingListTemplate(reader(request, this.deps), query);
-    const headers = storedFileHeaders({
-      name: file.name,
-      contentType: file.contentType,
-      sizeInBytes: file.body.length,
-    });
-    response.status(HttpStatus.OK);
-    for (const [name, value] of Object.entries(headers)) {
-      response.setHeader(name, value);
-    }
-    response.end(file.body);
+    sendStoredFile(response, await readPackingListTemplate(reader(request, this.deps), query));
   }
 
   @Get('expected-receipts/:id')
@@ -153,12 +152,7 @@ export class PurchasingController {
       goodsReceiptId: address.id,
       fileId: address.fileId,
     });
-    const headers = storedFileHeaders({ ...photo, sizeInBytes: photo.body.length });
-    response.status(HttpStatus.OK);
-    for (const [name, value] of Object.entries(headers)) {
-      response.setHeader(name, value);
-    }
-    response.end(photo.body);
+    sendStoredFile(response, photo);
   }
 
   @Post('expected-receipts')
@@ -329,4 +323,21 @@ function assertSameReceipt(
   if (bodyId !== urlId) {
     throw invalid(idField, 'The id in the address and in the body must be the same.');
   }
+}
+
+/** Bytes of a stored or built file with the shared Content-Disposition headers. */
+function sendStoredFile(
+  response: PhotoResponse,
+  file: { name: string; contentType: string; body: Uint8Array },
+): void {
+  const headers = storedFileHeaders({
+    name: file.name,
+    contentType: file.contentType,
+    sizeInBytes: file.body.length,
+  });
+  response.status(HttpStatus.OK);
+  for (const [name, value] of Object.entries(headers)) {
+    response.setHeader(name, value);
+  }
+  response.end(file.body);
 }
