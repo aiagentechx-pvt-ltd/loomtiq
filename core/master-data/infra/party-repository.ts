@@ -1,4 +1,4 @@
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
 import { party } from './schema';
@@ -26,6 +26,22 @@ export function findPartiesByIds(tx: AppDatabase, ids: readonly string[]): Promi
     .select()
     .from(party)
     .where(inArray(party.id, [...ids]));
+}
+
+/** Codes match ignoring case, like the unique index on lower(code). */
+export function findPartiesByCodes(
+  tx: AppDatabase,
+  codes: readonly string[],
+): Promise<PartyRecord[]> {
+  return tx
+    .select()
+    .from(party)
+    .where(
+      inArray(
+        sql`lower(${party.code})`,
+        codes.map((code) => code.toLowerCase()),
+      ),
+    );
 }
 
 export async function insertParty(

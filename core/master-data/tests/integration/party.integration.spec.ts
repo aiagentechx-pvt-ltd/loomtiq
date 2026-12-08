@@ -3,7 +3,14 @@ import { masterPartyLimits, masterPartyMessages } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { defineTenantIsolation, type TenantIsolationSubject } from '@loomtiq/testing';
 import { stampInsert } from '@loomtiq/write';
-import { createItem, createParty, readItemsByIds, readPartiesByIds } from '../../index';
+import {
+  createItem,
+  createParty,
+  readItemsByCodes,
+  readItemsByIds,
+  readPartiesByCodes,
+  readPartiesByIds,
+} from '../../index';
 import { findParty, insertParty } from '../../infra/party-repository';
 import { party } from '../../infra/schema';
 import { admin, branchUser, database, otherAdmin, scoped, UNIT_OK, write } from './helpers';
@@ -153,5 +160,45 @@ describe('master-data party', () => {
     const { firstId } = await twoParties();
     const found = await scoped(otherAdmin(), (tx) => readPartiesByIds(tx, [firstId]));
     expect(found).toEqual([]);
+  });
+
+  it('#284 TC1 finds a party and an item by code ignoring case and leaves an unknown code out', async () => {
+    const created = await createParty(write(), { code: 'SUP-BG-02', name: 'Bolt Gear' });
+    await createItem(write(), {
+      code: 'BOLT-M8',
+      name: 'Bolt',
+      baseUnitId: UNIT_OK,
+      baseDecimals: 0,
+    });
+    await scoped(admin(), async (tx) => {
+      const selectSpy = vi.spyOn(tx, 'select');
+      const parties = await readPartiesByCodes(tx, ['sup-bg-02', 'SUP-NONE']);
+      expect(selectSpy).toHaveBeenCalledTimes(1);
+      expect(parties.map((entry) => [entry.id, entry.code])).toEqual([
+        [created.data.id, 'SUP-BG-02'],
+      ]);
+      selectSpy.mockClear();
+      const items = await readItemsByCodes(tx, ['bolt-m8', 'NONE']);
+      expect(selectSpy).toHaveBeenCalledTimes(1);
+      expect(items.map((entry) => entry.code)).toEqual(['BOLT-M8']);
+      selectSpy.mockClear();
+      expect(await readPartiesByCodes(tx, [])).toEqual([]);
+      expect(await readItemsByCodes(tx, [])).toEqual([]);
+      expect(selectSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  it('#284 TC3 hides the other tenant codes from a code lookup', async () => {
+    await createParty(write(), { code: 'SUP-BG-03', name: 'Gear Two' });
+    await createItem(write(), {
+      code: 'BOLT-M10',
+      name: 'Bolt',
+      baseUnitId: UNIT_OK,
+      baseDecimals: 0,
+    });
+    await scoped(otherAdmin(), async (tx) => {
+      expect(await readPartiesByCodes(tx, ['SUP-BG-03'])).toEqual([]);
+      expect(await readItemsByCodes(tx, ['BOLT-M10'])).toEqual([]);
+    });
   });
 });

@@ -1,15 +1,13 @@
 import { masterPartyLimits, type ItemData, type MasterPartyData } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import { findItemsByIds } from '../infra/item-repository';
-import { findPartiesByIds } from '../infra/party-repository';
+import { findItemsByCodes, findItemsByIds } from '../infra/item-repository';
+import { findPartiesByCodes, findPartiesByIds } from '../infra/party-repository';
 import { invalid } from './deps';
 import { toItemData, toPartyData } from './map';
 
-const tooManyIds = `Look up at most ${masterPartyLimits.lookupIdsMax} ids at a time.`;
-
-function assertWithinLimit(ids: readonly string[]): void {
-  if (ids.length > masterPartyLimits.lookupIdsMax) {
-    throw invalid('ids', tooManyIds);
+function assertWithinLimit(field: 'ids' | 'codes', values: readonly string[]): void {
+  if (values.length > masterPartyLimits.lookupIdsMax) {
+    throw invalid(field, `Look up at most ${masterPartyLimits.lookupIdsMax} ${field} at a time.`);
   }
 }
 
@@ -18,7 +16,7 @@ export async function readPartiesByIds(
   tx: AppDatabase,
   ids: readonly string[],
 ): Promise<MasterPartyData[]> {
-  assertWithinLimit(ids);
+  assertWithinLimit('ids', ids);
   if (ids.length === 0) {
     return [];
   }
@@ -27,9 +25,33 @@ export async function readPartiesByIds(
 
 /** Items by id, one query. Unknown ids are left out. */
 export async function readItemsByIds(tx: AppDatabase, ids: readonly string[]): Promise<ItemData[]> {
-  assertWithinLimit(ids);
+  assertWithinLimit('ids', ids);
   if (ids.length === 0) {
     return [];
   }
   return (await findItemsByIds(tx, ids)).map(toItemData);
+}
+
+/** Parties by code, ignoring case, one query. Unknown codes are left out. */
+export async function readPartiesByCodes(
+  tx: AppDatabase,
+  codes: readonly string[],
+): Promise<MasterPartyData[]> {
+  assertWithinLimit('codes', codes);
+  if (codes.length === 0) {
+    return [];
+  }
+  return (await findPartiesByCodes(tx, codes)).map(toPartyData);
+}
+
+/** Items by code, ignoring case, one query. Unknown codes are left out. */
+export async function readItemsByCodes(
+  tx: AppDatabase,
+  codes: readonly string[],
+): Promise<ItemData[]> {
+  assertWithinLimit('codes', codes);
+  if (codes.length === 0) {
+    return [];
+  }
+  return (await findItemsByCodes(tx, codes)).map(toItemData);
 }
