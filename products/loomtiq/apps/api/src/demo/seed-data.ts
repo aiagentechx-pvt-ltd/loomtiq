@@ -132,6 +132,7 @@ export const NUMBER_SERIES = [
   { documentType: 'expected_receipt', template: 'ER-{seq:5}' },
   { documentType: 'goods_receipt', template: 'GRN-{seq:5}' },
   { documentType: 'inspection_request', template: 'INSP-{seq:5}' },
+  { documentType: 'declared_package', template: 'PKG-{seq:6}' },
 ] as const;
 
 export const RESET_MESSAGE =

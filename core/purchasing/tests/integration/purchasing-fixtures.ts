@@ -13,6 +13,10 @@ import {
   purchaseOrderLine,
   supplierWaitingTerms,
 } from '../../infra/schema';
+import {
+  expectedReceiptUnit,
+  expectedReceiptUnitAttribute,
+} from '../../infra/declared-package-schema';
 
 /** Who writes and where: the tenant's corporate user at one of its branches. */
 export interface Writer {
@@ -190,6 +194,47 @@ export async function insertExpectedLine(
     ...parents,
     quantityValue: '1',
     quantityUnit: 'EA',
+  });
+  return id;
+}
+
+export async function insertDeclaredPackage(
+  tx: AppDatabase,
+  writer: Writer,
+  overrides: Partial<typeof expectedReceiptUnit.$inferInsert> & {
+    expectedReceiptId: string;
+    expectedReceiptLineId: string;
+  },
+): Promise<string> {
+  const id = uuidv7();
+  await tx.insert(expectedReceiptUnit).values({
+    ...stamp(writer),
+    id,
+    packageCode: `PKG-${id}`,
+    label: `ROLL-${id}`,
+    typeKey: 'roll',
+    quantityValue: '1',
+    quantityUnit: 'MTR',
+    ...overrides,
+  });
+  return id;
+}
+
+export async function insertDeclaredAttribute(
+  tx: AppDatabase,
+  writer: Writer,
+  overrides: Partial<typeof expectedReceiptUnitAttribute.$inferInsert> & {
+    expectedReceiptUnitId: string;
+  },
+): Promise<string> {
+  const id = uuidv7();
+  await tx.insert(expectedReceiptUnitAttribute).values({
+    ...stamp(writer),
+    id,
+    attributeCode: 'shade',
+    valueText: 'A12',
+    source: 'supplier',
+    ...overrides,
   });
   return id;
 }

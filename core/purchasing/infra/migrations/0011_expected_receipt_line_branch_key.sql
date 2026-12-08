@@ -1,0 +1,1 @@
+ALTER TABLE "purchasing"."expected_receipt_line" ADD CONSTRAINT "expected_receipt_line_tenant_branch_id_uk" UNIQUE("tenant_id","branch_id","id");
