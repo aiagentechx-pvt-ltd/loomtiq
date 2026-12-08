@@ -6,6 +6,8 @@ Other modules import only `index.ts` (`@loomtiq/master-data`). The module regist
 
 Party create goes through `createParty` (corporate, `master-data.party.save`). Item create and update go through `createItem` and `updateItem`; variants through `createItemVariant` and `updateItemVariant` (`executeWrite`). Modules fill a late copy with `readItemFeed` / `readItemVariantFeed` (corporate + `master-data.item.view`). The host wires `isActiveUnit` and registers each module's `ItemChangeListener` on one `ItemChangeListeners` instance. Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
 
+Other modules find parties and items by id (`readPartiesByIds`, `readItemsByIds`) or by code (`readPartiesByCodes`, `readItemsByCodes`). Each is one query, unknown values are left out, codes match ignoring case, and more than 200 values are refused.
+
 ## Glossary
 
 | Term | Meaning |

@@ -228,3 +228,20 @@ export async function findItemsByIds(
     .where(inArray(item.id, [...ids]));
   return rows.map(itemRecord);
 }
+
+/** Codes match ignoring case, like the unique index on lower(code). */
+export async function findItemsByCodes(
+  tx: AppDatabase,
+  codes: readonly string[],
+): Promise<ItemRecord[]> {
+  const rows = await tx
+    .select()
+    .from(item)
+    .where(
+      inArray(
+        sql`lower(${item.code})`,
+        codes.map((code) => code.toLowerCase()),
+      ),
+    );
+  return rows.map(itemRecord);
+}
