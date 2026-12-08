@@ -96,6 +96,22 @@ describe('purchasing routes through the controller', () => {
     expect(controller.packageTypes().data).toEqual({ rows: fakePackageTypes });
   });
 
+  it('#37 TC2 with no pack types the package-types list is empty, never invented', () => {
+    const at = home();
+    const controller = new PurchasingController({
+      db: database.app,
+      catalogue,
+      resolver: database.resolver,
+      ports: {
+        ...optionsFor(at, directory, { inventory: new FakeInventory() }).ports,
+        packageTypes: () => [],
+      },
+      storage: new InMemoryObjectStorage(),
+      businessDateOf: () => Promise.resolve(HOST_BUSINESS_DATE),
+    });
+    expect(controller.packageTypes().data).toEqual({ rows: [] });
+  });
+
   it('PUR-T05 TC7 refuses a command when no branch is active', async () => {
     const controller = controllerWith(new FakeInventory());
     const lineIds = await placeOrder(directory, parties);

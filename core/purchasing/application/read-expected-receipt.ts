@@ -1,8 +1,57 @@
 import { expectedReceiptDetailSchema, type ExpectedReceiptDetail } from '@loomtiq/contracts';
+import { findDeclaredPackages } from '../infra/declared-package-repository';
 import { findOpenDraftId } from '../infra/goods-receipt-repository';
 import { findExpectedHeader, findLinesOfExpected, findOrderLineHeads } from '../infra/read-queries';
 import { notFound } from './errors';
+import { stockAttributeOf } from './package-attribute-check';
 import { named, quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
+
+type DeclaredPackages = Awaited<ReturnType<typeof findDeclaredPackages>>;
+
+/** A stored weight pair as a quantity, or null when neither column is set. */
+function optionalQuantity(value: string | null, unit: string | null) {
+  if (value === null || unit === null) {
+    return null;
+  }
+  return quantityOf(value, unit);
+}
+
+/** Packages of one line, in insert order, with attributes reversed to stock shape. */
+function unitsOfLine(
+  lineId: string,
+  packagesByLine: Map<string, DeclaredPackages['packages']>,
+  attributesByUnit: Map<string, DeclaredPackages['attributes']>,
+) {
+  return (packagesByLine.get(lineId) ?? []).map((stored) => ({
+    unitId: stored.id,
+    label: stored.label,
+    typeKey: stored.typeKey,
+    lotCode: stored.lotCode,
+    quantity: quantityOf(stored.quantityValue, stored.quantityUnit),
+    netWeight: optionalQuantity(stored.netWeightValue, stored.netWeightUnit),
+    grossWeight: optionalQuantity(stored.grossWeightValue, stored.grossWeightUnit),
+    attributes: (attributesByUnit.get(stored.id) ?? []).map(stockAttributeOf),
+  }));
+}
+
+/** Groups packages and attributes by their parent, each list in insert order. */
+function packagesGrouped(found: DeclaredPackages) {
+  const attributesByUnit = new Map<string, DeclaredPackages['attributes']>();
+  for (const attribute of [...found.attributes].sort((left, right) =>
+    left.id.localeCompare(right.id),
+  )) {
+    const known = attributesByUnit.get(attribute.expectedReceiptUnitId) ?? [];
+    known.push(attribute);
+    attributesByUnit.set(attribute.expectedReceiptUnitId, known);
+  }
+  const packagesByLine = new Map<string, DeclaredPackages['packages']>();
+  for (const stored of [...found.packages].sort((left, right) => left.id.localeCompare(right.id))) {
+    const known = packagesByLine.get(stored.expectedReceiptLineId) ?? [];
+    known.push(stored);
+    packagesByLine.set(stored.expectedReceiptLineId, known);
+  }
+  return { packagesByLine, attributesByUnit };
+}
 
 export async function readExpectedReceipt(
   caller: PurchasingReadCaller,
@@ -18,6 +67,7 @@ export async function readExpectedReceipt(
       tx,
       lines.map((line) => line.purchaseOrderLineId),
     );
+    const grouped = packagesGrouped(await findDeclaredPackages(tx, [id]));
     const items = await caller.ports.lookupItems(
       tx,
       heads.map((head) => head.itemId),
@@ -48,7 +98,7 @@ export async function readExpectedReceipt(
           variant: null,
           quantity: quantityOf(line.quantityValue, line.quantityUnit),
           supplierLotCode: line.supplierLotCode,
-          units: [],
+          units: unitsOfLine(line.id, grouped.packagesByLine, grouped.attributesByUnit),
         };
       }),
     });

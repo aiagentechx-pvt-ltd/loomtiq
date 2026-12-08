@@ -6,6 +6,7 @@ import {
   type InboundStage,
 } from '@loomtiq/contracts';
 import {
+  countDeclaredPackagesByType,
   countExpectedLines,
   findLiveReceiptsOf,
   findPurchaseOrderNumbers,
@@ -93,6 +94,7 @@ export async function readInboundBoard(
     const ids = receipts.map((receipt) => receipt.id);
     const lineCounts = await countExpectedLines(tx, ids);
     const orderNumbers = await findPurchaseOrderNumbers(tx, ids);
+    const packageCounts = await countDeclaredPackagesByType(tx, ids);
     const live = await findLiveReceiptsOf(tx, ids);
     const suppliers = await caller.ports.lookupSuppliers(
       tx,
@@ -102,6 +104,7 @@ export async function readInboundBoard(
       rows: receipts.map((receipt) => {
         const goods = newestReceipt(live.filter((entry) => entry.expectedReceiptId === receipt.id));
         const stage = stageOf(goods);
+        const counts = packageCounts.get(receipt.id) ?? [];
         return {
           expectedReceiptId: receipt.id,
           expectedReceiptNumber: receipt.number,
@@ -112,10 +115,9 @@ export async function readInboundBoard(
           supplierDocumentRef: receipt.supplierDocumentRef,
           vehicleRef: receipt.vehicleRef,
           lineCount: lineCounts.get(receipt.id) ?? 0,
-          declaredUnitCount: 0,
+          declaredUnitCount: counts.reduce((total, entry) => total + entry.count, 0),
           purchaseOrderNumbers: orderNumbers.get(receipt.id) ?? [],
-          // Declared units are not stored yet, so none is declared for any row.
-          packageCounts: [],
+          packageCounts: counts,
           receivingStartedAt: goods?.startedAt.toISOString() ?? null,
           isLate: isLate(receipt.expectedArrivalDate, stage, businessDate),
           stage,

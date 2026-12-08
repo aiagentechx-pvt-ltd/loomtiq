@@ -33,7 +33,7 @@ describe('purchasing routes check their own action', () => {
     ['recordUnloading', 'purchasing.goods-receipt.save'],
     ['saveSupplierWaitingTerms', 'purchasing.supplier-terms.save'],
   ])(
-    'PUR-T05 TC6, #11 TC10 and PUR-T08a TC9 and #65 and #69 TC3 and #110 and #118 TC8 and PUR-T08c TC6 and #121 TC10 and #287 TC2 %s requires %s, a registered key',
+    'PUR-T05 TC6, #11 TC10 and PUR-T08a TC9 and #65 and #69 TC3 and #110 and #118 TC8 and PUR-T08c TC6 and #121 TC10 and #287 TC2 and #37 TC3 %s requires %s, a registered key',
     (method, key) => {
       expect(requiredKey(method)).toBe(key);
       expect(permissions.map(permissionKey)).toContain(key);

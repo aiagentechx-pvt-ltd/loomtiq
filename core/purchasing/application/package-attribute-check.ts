@@ -1,5 +1,5 @@
 import { purchasingCommandErrors, type StockAttribute } from '@loomtiq/contracts';
-import { parseDecimal } from '@loomtiq/decimal';
+import { parseDecimal, plainString } from '@loomtiq/decimal';
 import { refuseWith } from './errors';
 import type { PackageType, PurchasingPorts, UnitRecord } from './ports';
 
@@ -39,6 +39,39 @@ export function typedAttributeValue(
     case 'enumerated':
       return { ...empty, valueText: attribute.value };
   }
+}
+
+/** The stock attribute the typed supplier columns store (the reverse of `typedAttributeValue`). */
+export function stockAttributeOf(row: {
+  attributeCode: string;
+  valueText: string | null;
+  valueDecimal: string | null;
+  valueUnit: string | null;
+  valueDate: string | null;
+  valueBool: boolean | null;
+}): StockAttribute {
+  if (row.valueDecimal !== null) {
+    return {
+      code: row.attributeCode,
+      value: plainString(parseDecimal(row.valueDecimal)),
+      source: 'supplier',
+      ...(row.valueUnit === null ? {} : { unit: row.valueUnit }),
+    };
+  }
+  if (row.valueDate !== null) {
+    return { code: row.attributeCode, value: row.valueDate, source: 'supplier' };
+  }
+  if (row.valueBool !== null) {
+    return {
+      code: row.attributeCode,
+      value: row.valueBool ? 'true' : 'false',
+      source: 'supplier',
+    };
+  }
+  if (row.valueText !== null) {
+    return { code: row.attributeCode, value: row.valueText, source: 'supplier' };
+  }
+  throw new Error(`Attribute ${row.attributeCode} has no typed value.`);
 }
 
 /**

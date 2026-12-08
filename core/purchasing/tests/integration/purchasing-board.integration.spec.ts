@@ -3,8 +3,13 @@ import type { MockInstance } from 'vitest';
 import { inboundBoardPageSchema, inboundSummarySchema } from '@loomtiq/contracts';
 import { AuthErrorCode } from '@loomtiq/auth';
 import type { AppDatabase } from '@loomtiq/db';
+import { uuidv7 } from '@loomtiq/db';
 import { executeCommand } from '@loomtiq/write';
-import { saveGoodsReceiptDraftCommand } from '../../index';
+import {
+  saveExpectedReceiptCommand,
+  saveGoodsReceiptDraftCommand,
+  submitExpectedReceiptCommand,
+} from '../../index';
 import { readInboundBoard } from '../../application/read-board';
 import { readInboundSummary } from '../../application/read-board-summary';
 import type { PurchasingReadCaller } from '../../application/read-support';
@@ -19,7 +24,13 @@ import {
   readAs,
   readerFor,
 } from './command-fixture';
-import { draftBody, placeOrder, submitExpected, type Parties } from './receiving-fixture';
+import {
+  draftBody,
+  placeOrder,
+  SMALL_DECLARATION,
+  submitExpected,
+  type Parties,
+} from './receiving-fixture';
 
 const BUSINESS_DATE = '2026-12-10';
 const directory = new Directory();
@@ -48,6 +59,63 @@ async function saveDraft(lineIds: string[], expectedReceiptId: string) {
     draftBody(parties, lineIds, { expectedReceiptId }),
   );
   return saved.data.goodsReceiptId;
+}
+
+const boxPackage = (label: string, value: string) => ({
+  label,
+  typeKey: 'box',
+  quantity: { value, unit: 'EA' },
+  lotCode: null,
+  netWeight: null,
+  grossWeight: null,
+  attributes: [],
+});
+
+/** Saves and submits an expected receipt whose first line carries the given packages (small declaration). */
+async function submitWithPackages(
+  lineIds: string[],
+  arrival: string,
+  packages: ReturnType<typeof boxPackage>[],
+): Promise<string> {
+  const at = home();
+  const caller = await callerWith(at.user);
+  const options = optionsFor(at, directory);
+  const [firstLine, secondLine] = lineIds;
+  if (!firstLine || !secondLine) {
+    throw new Error('the order needs both lines');
+  }
+  const saved = await executeCommand(caller, saveExpectedReceiptCommand(options), {
+    commandId: uuidv7(),
+    expectedReceiptId: null,
+    expectedVersion: null,
+    supplierId: parties.supplierId,
+    expectedArrivalDate: arrival,
+    supplierDocumentRef: null,
+    vehicleRef: null,
+    replaces: null,
+    source: null,
+    lines: [
+      {
+        purchaseOrderLineId: firstLine,
+        quantity: SMALL_DECLARATION[0],
+        supplierLotCode: null,
+        units: packages,
+      },
+      {
+        purchaseOrderLineId: secondLine,
+        quantity: SMALL_DECLARATION[1],
+        supplierLotCode: null,
+        units: [],
+      },
+    ],
+  });
+  const id = saved.data.expectedReceiptId;
+  await executeCommand(caller, submitExpectedReceiptCommand(options), {
+    commandId: uuidv7(),
+    expectedReceiptId: id,
+    expectedVersion: 1,
+  });
+  return id;
 }
 
 /** A field error that says the host gave no business date. */
@@ -172,10 +240,13 @@ describe('purchasing inbound board', () => {
     expect(numbers.get(one)?.purchaseOrderNumbers).toEqual(['PO-00001']);
   });
 
-  it('#11 TC6 gives no package counts, and the start of the newest receiving as an instant', async () => {
+  it('#11 TC6 and #37 TC4 count packages by type, and the start of the newest receiving as an instant', async () => {
     const lineIds = await placeOrder(directory, parties);
-    const waiting = await submitExpected(directory, parties, { lineIds, arrival: '2026-12-11' });
-    const unloading = await submitExpected(directory, parties, { lineIds, arrival: '2026-12-12' });
+    const waiting = await submitWithPackages(lineIds, '2026-12-11', [
+      boxPackage('W-1', '0.04'),
+      boxPackage('W-2', '0.06'),
+    ]);
+    const unloading = await submitWithPackages(lineIds, '2026-12-12', [boxPackage('U-1', '0.1')]);
     const goodsReceiptId = await saveDraft(lineIds, unloading);
     const [stored] = await readAs(home().user, (tx) =>
       tx.select().from(goodsReceipt).where(eq(goodsReceipt.id, goodsReceiptId)),
@@ -183,7 +254,14 @@ describe('purchasing inbound board', () => {
 
     const board = await boardAs({}, onBusinessDate);
     const rows = new Map(board.rows.map((row) => [row.expectedReceiptId, row]));
-    expect(board.rows.every((row) => row.packageCounts.length === 0)).toBe(true);
+    expect(rows.get(waiting)).toMatchObject({
+      packageCounts: [{ typeKey: 'box', count: 2 }],
+      declaredUnitCount: 2,
+    });
+    expect(rows.get(unloading)).toMatchObject({
+      packageCounts: [{ typeKey: 'box', count: 1 }],
+      declaredUnitCount: 1,
+    });
     expect(rows.get(waiting)?.receivingStartedAt).toBeNull();
     expect(rows.get(unloading)?.receivingStartedAt).toBe(stored?.startedAt.toISOString());
     expect(rows.get(unloading)?.expectedArrivalDate).toBe('2026-12-12');
@@ -203,7 +281,7 @@ describe('purchasing inbound board', () => {
     expect(lateByReceipt.get(started)).toBe(false);
   });
 
-  it('#11 TC8 reads a page with as many selects for three rows as for one', async () => {
+  it('#11 TC8 and #37 TC4 read a page with as many selects for three rows as for one', async () => {
     const lineIds = await placeOrder(directory, parties);
     for (const arrival of ['2026-12-11', '2026-12-12', '2026-12-13']) {
       await submitExpected(directory, parties, { lineIds, arrival });
