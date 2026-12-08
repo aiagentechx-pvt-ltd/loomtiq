@@ -22,7 +22,7 @@ A script a person follows in the browser on a seeded demo. It is a **test run, n
 5. If a step marked "Yes" fails, **stop there** and finish the report. Don't work around it.
 6. Names are examples from the seed; no real person, client or supplier is in the data.
 
-## 2. The demo data and the three roles
+## 2. The demo data and the roles
 
 Made by the seed (`products/loomtiq/apps/api/src/demo/seed-data.ts`):
 
@@ -36,6 +36,7 @@ Made by the seed (`products/loomtiq/apps/api/src/demo/seed-data.ts`):
 | Receiving clerk (`receiving-clerk`)     | Stage R           | board, purchase order and goods receipt views and save, receipt save, stock and ledger view, inspection request view |
 | Quality inspector (`quality-inspector`) | Stage Q           | the clerk's keys, plus inspection request save, disposition save and status change save                              |
 | Storekeeper (`storekeeper`)             | Stage P           | stock and ledger view, put-away save                                                                                 |
+| Gate guard (`gate-guard`)               | Gate (step I5)    | gate visit view, save and edit; expected receipt view                                                                |
 
 **Make the users first (step S1).** The seed makes roles only, no users.
 
@@ -47,7 +48,7 @@ Menu names are the ones in the app today: **Warehouse · GRN**, **Inspection**, 
 
 | Step | Do                                                                                                                                     | Expected                                                                                        | Built today                                                                                                                                                                                                      | If not built |
 | ---- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| S1   | As the owner, open **Administration → Users**. Make three users, give each one role of §2 (the operator types each temporary password) | Three users, each with one role                                                                 | **Yes.** Route `administration/users` (`access.users.view`) in `products/loomtiq/apps/web/src/modules/registry.ts`; roles from `seed-roles.ts`; test `DEMO-T02 TC1, TC2, TC5` in `demo-flow.integration.spec.ts` |              |
+| S1   | As the owner, open **Administration → Users**. Make four users, give each one role of §2 (the operator types each temporary password) | Four users, each with one role                                                                  | **Yes.** Route `administration/users` (`access.users.view`) in `products/loomtiq/apps/web/src/modules/registry.ts`; roles from `seed-roles.ts`; test `DEMO-T02 TC1, TC2, TC5` in `demo-flow.integration.spec.ts` |              |
 | S2   | Sign in as the receiving clerk                                                                                                         | The header shows the user's name; the menu has Warehouse · GRN and Inventory, no Administration | **Yes.** Menu follows the role's keys (`allowsScreen` in `registry.ts`)                                                                                                                                          |              |
 
 ### I. Before the truck: inbound board and packing list
@@ -58,7 +59,7 @@ Menu names are the ones in the app today: **Warehouse · GRN**, **Inspection**, 
 | I2   | Look for summary tiles and tabs above the table                       | Tiles and tabs of the mockup `design/screens/GRN-Inbound.dc.html`                                                          | **Partly.** The API has `GET /v1/purchasing/inbound-board/summary`. No screen reads it; the board has filters only. Tiles: #21; tabs and search: #22                                                                         | Skip, and record it as not built |
 | I3   | Look for the open purchase order of `SUP-BG-02` on the board          | It is not on the board: no expected receipt names it                                                                       | **Not as a row.** The seed makes it (`demoOpenPurchaseOrder`); no screen lists purchase orders                                                                                                                               | Skip, and record it as not built |
 | I4   | Look for an **Upload packing list** button                            | A button to upload a supplier's packing list and match it to open lines                                                    | **No.** No packing-list import yet: contract #57 (approved), then #58, #59, #44, #45, #46 and the board button #60                                                                                                           | Skip, and record it as not built |
-| I5   | Look for a gate-in action: truck arrives, vehicle and driver recorded | A gate-in screen                                                                                                           | **No.** `core/contracts/src/gate-visit-commands.ts` has the contract and `core/gate/domain/permissions.ts` has permission keys; no API route, screen or seed uses them yet. Gate-in: #116; gate-out: #117; gate screen: #123 | Skip, and record it as not built |
+| I5   | As the gate guard, open **Purchasing → Gate**. Pick the expected receipt, type vehicle and driver, press Gate in | The vehicle appears on site with its In at time and waiting figures | **Yes.** Gate-in (#116), gate-out (#117) and the gate screen at `purchasing/gate` (#123); the `gate-guard` role (#282) | Continue |
 | I6   | Look for a print-labels action for packages                           | Package labels for printing                                                                                                | **No.** No label code in `core`, `products` or `platform` (searched; §6, TC2). Contract #70 (approved), then #71, #73, #74                                                                                                   | Skip, and record it as not built |
 
 ### R. Receive into quarantine (receiving clerk)

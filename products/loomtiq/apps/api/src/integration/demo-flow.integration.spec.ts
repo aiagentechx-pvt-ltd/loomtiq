@@ -383,7 +383,7 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     expect(seeded.expectedReceiptIds).toHaveLength(2);
   });
 
-  it('DEMO-T02 TC1, TC2, TC5: the seed makes three active roles with their keys and no users', async () => {
+  it('DEMO-T02 TC1, TC2, TC5: the seed makes the demo roles, active, with their keys and no users', async () => {
     const owner = await makeOwner();
     const usersBefore = await adminRows<{ n: string }>(
       'select count(*)::text as n from access.app_user where tenant_id = $1',
@@ -992,6 +992,32 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     expect(putAwayAgain.status).toBe(200);
     expect(putAwayAgain.body.payload).toEqual(putAway.body.payload);
     expect(await readFabricStock(shift)).toEqual(stored); // TC5
+  });
+
+  it('DEMO-T05 TC2: a user holding only the gate guard role records a gate-in and reads the on-site list', async () => {
+    const { seeded, branch } = await startShift();
+    const guard = await makeUser('GUARD-1', demoRoleKeys('gate-guard'), branch);
+    const bearer = await guard.token();
+
+    const gateIn = await call({
+      method: 'POST',
+      path: '/v1/gate/visits',
+      bearer,
+      branch,
+      body: {
+        commandId: uuidv7(),
+        businessDate: seeded.businessDate,
+        vehicleRef: 'DHAKA-METRO-11-4455',
+        driverName: 'Demo driver',
+        expectedReceiptIds: [seeded.expectedReceiptIds[0]],
+      },
+    });
+    expect(gateIn.status).toBe(200);
+    const { gateVisitId } = gateIn.body.payload as { gateVisitId: string };
+
+    const onSite = await call({ method: 'GET', path: '/v1/gate/visits/on-site', bearer, branch });
+    expect(onSite.status).toBe(200);
+    expect(JSON.stringify(onSite.body.payload)).toContain(gateVisitId);
   });
 
   it('PUR-T37 TC3: gate-in, an unloading start and a confirm leave one zero-charge row for the visit', async () => {

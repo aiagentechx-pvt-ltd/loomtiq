@@ -147,6 +147,19 @@ describe('HOST-2 demo seed contracts and grants', () => {
     expect(unknown).toEqual([]);
   });
 
+  it('DEMO-T05 TC1: the gate guard holds exactly the gate keys and the expected-receipt view, all registered', () => {
+    const guard = demoRoles.find((role) => role.code === 'gate-guard');
+    expect(guard?.name).toBe('Gate guard');
+    expect([...(guard?.permissionKeys ?? [])].sort()).toEqual([
+      'gate.visit.edit',
+      'gate.visit.save',
+      'gate.visit.view',
+      'purchasing.expected-receipt.view',
+    ]);
+    const registered = new Set(registeredPermissions.map(permissionKey));
+    expect(guard?.permissionKeys.filter((key) => !registered.has(key))).toEqual([]);
+  });
+
   it('DEMO-T02 TC4: the storekeeper puts away but neither receives nor decides; the clerk neither puts away nor decides', () => {
     const keysOf = (code: string): readonly string[] =>
       demoRoles.find((role) => role.code === code)?.permissionKeys ?? [];
