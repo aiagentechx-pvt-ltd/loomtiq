@@ -25,6 +25,10 @@ export { httpPurchasingApi } from './http-purchasing-api';
 export { WaitingPanel, type WaitingPanelProps } from './waiting-panel';
 export { ReceivingScreen, type ReceivingScreenProps } from './receiving-screen';
 export {
+  PurchaseOrderDetailScreen,
+  type PurchaseOrderDetailScreenProps,
+} from './purchase-order-detail';
+export {
   createPurchasingReceivingSample,
   purchasingReceivingSample,
   receivingSampleIds,
