@@ -1,28 +1,53 @@
+import type { StockAttribute } from '@loomtiq/contracts';
 import type { PackageType, PurchasingPorts } from '../index';
 
-/** The package types the tests declare: a box with no attributes, a carton that must give its length. */
+const lengthAttribute = {
+  code: 'actual_length',
+  label: 'Actual length',
+  valueType: 'decimal' as const,
+  unit: 'MTR',
+  unitDecimals: 6,
+  required: true,
+  allowedValues: null,
+};
+const dyedOnAttribute = {
+  code: 'dyed_on',
+  label: 'Dyed on',
+  valueType: 'date' as const,
+  unit: null,
+  unitDecimals: null,
+  required: true,
+  allowedValues: null,
+};
+
+/** Box (no attributes), carton (length), roll (length and dye date). */
 export const fakePackageTypes: readonly PackageType[] = [
   { typeKey: 'box', label: 'Box', attributes: [] },
-  {
-    typeKey: 'carton',
-    label: 'Carton',
-    attributes: [
-      {
-        code: 'actual_length',
-        label: 'Actual length',
-        valueType: 'decimal',
-        unit: 'MTR',
-        unitDecimals: 6,
-        required: true,
-        allowedValues: null,
-      },
-    ],
-  },
+  { typeKey: 'carton', label: 'Carton', attributes: [lengthAttribute] },
+  { typeKey: 'roll', label: 'Roll', attributes: [lengthAttribute, dyedOnAttribute] },
 ];
 
 const DECIMAL_VALUE = /^-?\d+(\.\d+)?$/;
+const DATE_VALUE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Stands in for the host: reports a required attribute left out and a value that is not a decimal. */
+function valueFits(
+  definition: PackageType['attributes'][number],
+  attribute: StockAttribute,
+): boolean {
+  if (definition.valueType === 'decimal') {
+    return (
+      attribute.unit === definition.unit &&
+      DECIMAL_VALUE.test(attribute.value) &&
+      (attribute.value.split('.')[1]?.length ?? 0) <= (definition.unitDecimals ?? 0)
+    );
+  }
+  if (definition.valueType === 'date') {
+    return attribute.unit === undefined && DATE_VALUE.test(attribute.value);
+  }
+  return attribute.unit === undefined && attribute.value.length > 0;
+}
+
+/** Stands in for the host: unknown codes, bad values, and required codes left out. */
 export const fakePackagePorts: Pick<PurchasingPorts, 'packageTypes' | 'checkPackageAttributes'> = {
   packageTypes: () => fakePackageTypes,
   checkPackageAttributes: (typeKey, attributes) => {
@@ -31,7 +56,7 @@ export const fakePackagePorts: Pick<PurchasingPorts, 'packageTypes' | 'checkPack
     const invalid = attributes
       .filter((attribute) => {
         const definition = type?.attributes.find((candidate) => candidate.code === attribute.code);
-        return !definition || !DECIMAL_VALUE.test(attribute.value);
+        return definition === undefined || !valueFits(definition, attribute);
       })
       .map((attribute) => ({ attributeCode: attribute.code, problem: 'invalid' as const }));
     const missing = (type?.attributes ?? [])

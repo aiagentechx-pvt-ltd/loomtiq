@@ -27,15 +27,31 @@ const directory = new Directory();
 const supplierId = directory.add('SUP-1');
 const itemId = directory.add('ITEM-1');
 
-const packageOf = (label: string, value: string) => ({
+const packageOf = (
+  label: string,
+  value: string,
+  overrides: {
+    typeKey?: string;
+    attributes?: { code: string; value: string; unit?: string; source: 'supplier' }[];
+  } = {},
+) => ({
   label,
-  typeKey: 'box',
+  typeKey: overrides.typeKey ?? 'box',
   quantity: { value, unit: 'H87' },
   lotCode: 'LOT-A',
   netWeight: { value: '10', unit: 'KGM' },
   grossWeight: { value: '11', unit: 'KGM' },
-  attributes: [] as { code: string; value: string; unit: string | null; source: 'supplier' }[],
+  attributes: overrides.attributes ?? [],
 });
+
+const rollLength = {
+  code: 'actual_length',
+  value: '12.5',
+  unit: 'MTR',
+  source: 'supplier' as const,
+};
+const rollDyedOn = { code: 'dyed_on', value: '2026-12-01', source: 'supplier' as const };
+const rollAttributes = [rollLength, rollDyedOn];
 
 async function confirmedLine(): Promise<string> {
   const at = home();
@@ -174,6 +190,112 @@ describe('saving an expected receipt keeps its declared packages', () => {
       refusalCode: purchasingCommandErrors.unitNotAllowed.code,
       fields: [{ field: 'lines.0.units.0.netWeight' }],
     });
+    expect(await leftBehind(at.user)).toEqual(before);
+    expect(
+      await readAs(at.user, async (tx) => ({
+        receipts: (await tx.select().from(expectedReceipt)).length,
+        packages: (await tx.select().from(expectedReceiptUnit)).length,
+      })),
+    ).toEqual(countsBefore);
+  });
+
+  it('#36 TC1 stores a roll length and dye date as typed supplier attributes', async () => {
+    const saved = await saveReceipt(lineId, '4', [
+      packageOf('R-1', '4', { typeKey: 'roll', attributes: rollAttributes }),
+    ]);
+    const stored = await readAs(home().user, (tx) =>
+      findDeclaredPackages(tx, [saved.data.expectedReceiptId]),
+    );
+    expect(
+      stored.attributes
+        .map((row) => [
+          row.attributeCode,
+          row.valueDecimal,
+          row.valueUnit,
+          row.valueDate,
+          row.source,
+        ])
+        .sort(),
+    ).toEqual([
+      ['actual_length', '12.500000', 'MTR', null, 'supplier'],
+      ['dyed_on', null, null, '2026-12-01', 'supplier'],
+    ]);
+  });
+
+  it('#36 TC2–TC4 refuse bad attributes and store nothing', async () => {
+    const at = home();
+    const before = await leftBehind(at.user);
+    const countsBefore = await readAs(at.user, async (tx) => ({
+      receipts: (await tx.select().from(expectedReceipt)).length,
+      packages: (await tx.select().from(expectedReceiptUnit)).length,
+    }));
+    const invalid = purchasingCommandErrors.packageAttributeInvalid.code;
+    const missing = purchasingCommandErrors.packageAttributeMissing.code;
+    const refusals: Array<[object[], string, RegExp | string]> = [
+      [
+        [
+          packageOf('R-1', '4', {
+            attributes: [{ code: 'shade', value: 'A', source: 'supplier' }],
+          }),
+        ],
+        invalid,
+        /R-1.*shade/,
+      ],
+      [
+        [
+          packageOf('R-1', '4', {
+            attributes: [{ code: 'actual_length', value: '12', unit: 'MTR', source: 'supplier' }],
+          }),
+        ],
+        invalid,
+        /R-1.*actual_length/,
+      ],
+      [
+        [
+          packageOf('R-1', '4', {
+            typeKey: 'roll',
+            attributes: [{ ...rollLength, value: '12,5' }, rollDyedOn],
+          }),
+        ],
+        invalid,
+        '12,5',
+      ],
+      [
+        [
+          packageOf('R-1', '4', {
+            typeKey: 'roll',
+            attributes: [rollLength, { ...rollDyedOn, value: '31/12/2026' }],
+          }),
+        ],
+        invalid,
+        '31/12/2026',
+      ],
+      [
+        [
+          packageOf('R-1', '4', {
+            typeKey: 'roll',
+            attributes: [{ ...rollLength, value: '1.1234567' }, rollDyedOn],
+          }),
+        ],
+        invalid,
+        '1.1234567',
+      ],
+      [[packageOf('R-1', '4', { typeKey: 'roll' })], missing, /R-1.*actual_length/],
+    ];
+    for (const [units, code, detail] of refusals) {
+      await expect(saveReceipt(lineId, '4', units)).rejects.toMatchObject({
+        refusalCode: code,
+        fields: [
+          {
+            field: 'lines.0.units.0.attributes',
+            message:
+              typeof detail === 'string'
+                ? expect.stringContaining(detail)
+                : expect.stringMatching(detail),
+          },
+        ],
+      });
+    }
     expect(await leftBehind(at.user)).toEqual(before);
     expect(
       await readAs(at.user, async (tx) => ({

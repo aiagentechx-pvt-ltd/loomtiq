@@ -44,7 +44,7 @@ describe('the packing list template workbook', () => {
       ['Document date'],
     ]);
     expect(packages.rows).toHaveLength(2);
-    expect(packages.headers.at(-1)).toBe('Actual length (MTR)');
+    expect(packages.headers.slice(-2)).toEqual(['Actual length (MTR)', 'Dyed on']);
     expect(open.rows.map((r) => r.cells)).toEqual([
       ['PO-1', '1', 'ITEM-A', '10', 'MTR', '6'],
       ['PO-2', '2', 'ITEM-B', '4', 'H87', '0'],

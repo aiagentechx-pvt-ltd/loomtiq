@@ -16,6 +16,7 @@ import { expectedReceiptEdit, expectedReceiptSave } from '../domain/permissions'
 import {
   insertDeclaredPackages,
   type NewDeclaredPackage,
+  type NewDeclaredPackageAttribute,
 } from '../infra/declared-package-repository';
 import {
   findExpectedReceipt,
@@ -28,6 +29,7 @@ import { assertDeclaredPackages } from './declared-package-check';
 import { assertDeclaredWithinTolerance } from './declared-quantity-check';
 import { assertBranchInScope, invalid, notFound, refuseWith, versionConflict } from './errors';
 import type { PurchasingCommandOptions } from './options';
+import { typedAttributeValue } from './package-attribute-check';
 import { assertQuantityDecimals } from './quantity-decimals';
 
 const EXPECTED_RECEIPT_NUMBER = 'expected_receipt';
@@ -187,6 +189,41 @@ export function saveExpectedReceiptCommand(
   };
 }
 
+type DeclaredUnit = SaveExpectedReceiptInput['lines'][number]['units'][number];
+
+/** Typed supplier attribute rows for the packages just numbered. */
+function declaredAttributeRows(options: {
+  readonly branchId: string;
+  readonly declared: readonly { unit: DeclaredUnit }[];
+  readonly packages: readonly NewDeclaredPackage[];
+  readonly packageTypes: ReturnType<PurchasingCommandOptions['ports']['packageTypes']>;
+}): NewDeclaredPackageAttribute[] {
+  const attributes: NewDeclaredPackageAttribute[] = [];
+  options.declared.forEach(({ unit }, index) => {
+    const stored = options.packages[index];
+    const type = options.packageTypes.find((candidate) => candidate.typeKey === unit.typeKey);
+    if (!stored || !type) {
+      return;
+    }
+    for (const attribute of unit.attributes) {
+      const definition = type.attributes.find((entry) => entry.code === attribute.code);
+      if (!definition) {
+        throw new Error(
+          `Declared attribute ${attribute.code} on ${unit.label} passed checks without a type definition.`,
+        );
+      }
+      attributes.push({
+        id: uuidv7(),
+        branchId: options.branchId,
+        expectedReceiptUnitId: stored.id,
+        attributeCode: attribute.code,
+        ...typedAttributeValue(definition.valueType, attribute),
+      });
+    }
+  });
+  return attributes;
+}
+
 /** Allocates package codes and writes every declared package of a new expected receipt. */
 async function storeDeclaredPackages(
   options: PurchasingCommandOptions,
@@ -198,8 +235,7 @@ async function storeDeclaredPackages(
     stamp: WriteStamp;
   },
 ): Promise<void> {
-  type Unit = SaveExpectedReceiptInput['lines'][number]['units'][number];
-  const declared: { lineId: string; unit: Unit }[] = [];
+  const declared: { lineId: string; unit: DeclaredUnit }[] = [];
   input.inputLines.forEach((line, index) => {
     const stored = input.storedLines[index];
     if (stored) {
@@ -236,7 +272,16 @@ async function storeDeclaredPackages(
   if (packages.some((row) => row.packageCode === '')) {
     throw new Error('declared_package allocateBlock returned fewer numbers than packages.');
   }
-  await insertDeclaredPackages(tx, { packages, attributes: [], stamp: input.stamp });
+  await insertDeclaredPackages(tx, {
+    packages,
+    attributes: declaredAttributeRows({
+      branchId: options.branchId,
+      declared,
+      packages,
+      packageTypes: options.ports.packageTypes(),
+    }),
+    stamp: input.stamp,
+  });
 }
 
 export function submitExpectedReceiptCommand(

@@ -1,8 +1,9 @@
-import { inventoryCommandErrors, purchasingCommandErrors } from '@loomtiq/contracts';
+import { purchasingCommandErrors, type StockAttribute } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { addDecimal, compareDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
 import { unitInfo } from '@loomtiq/quantity';
-import { invalid, refuseWith } from './errors';
+import { refuseWith } from './errors';
+import { assertPackageAttributes } from './package-attribute-check';
 import type { PurchasingPorts, UnitRecord } from './ports';
 import { assertQuantityDecimals, type QuantityToCheck } from './quantity-decimals';
 
@@ -13,7 +14,7 @@ interface DeclaredPackageInput {
   readonly quantity: { readonly value: string; readonly unit: string };
   readonly netWeight: { readonly value: string; readonly unit: string } | null;
   readonly grossWeight: { readonly value: string; readonly unit: string } | null;
-  readonly attributes: readonly unknown[];
+  readonly attributes: readonly StockAttribute[];
 }
 
 /** One save line with its packages. */
@@ -77,18 +78,16 @@ function assertPackageWeights(
   }
 }
 
-/** Type, attributes, line unit and the quantities whose decimals still need a look-up. */
+/** Type, line unit and the quantities whose decimals still need a look-up. */
 function collectPackageChecks(
   knownTypes: ReadonlySet<string>,
   lines: readonly LineWithPackages[],
-): QuantityToCheck[] {
+): { decimalsToCheck: QuantityToCheck[]; attributeUnitCodes: string[] } {
   const decimalsToCheck: QuantityToCheck[] = [];
+  const attributeUnitCodes: string[] = [];
   lines.forEach((line, lineIndex) => {
     line.units.forEach((unit, unitIndex) => {
       const field = `lines.${lineIndex}.units.${unitIndex}`;
-      if (unit.attributes.length > 0) {
-        throw invalid(`${field}.attributes`, inventoryCommandErrors.notSupportedYet.message);
-      }
       if (!knownTypes.has(unit.typeKey)) {
         refuseWith(
           purchasingCommandErrors.packageTypeUnknown,
@@ -110,9 +109,14 @@ function collectPackageChecks(
       if (unit.grossWeight !== null) {
         decimalsToCheck.push({ field: `${field}.grossWeight`, quantity: unit.grossWeight });
       }
+      for (const attribute of unit.attributes) {
+        if (attribute.unit !== undefined) {
+          attributeUnitCodes.push(attribute.unit);
+        }
+      }
     });
   });
-  return decimalsToCheck;
+  return { decimalsToCheck, attributeUnitCodes };
 }
 
 /** Package quantities on a line must add up to the line quantity. */
@@ -133,23 +137,35 @@ function assertPackageSums(lines: readonly LineWithPackages[]): void {
 }
 
 /**
- * Refuses a save whose packages break a type, unit, decimals, weight or sum rule. Attributes are
- * refused until PUR-T08h. Units for every package quantity and weight are read once.
+ * Refuses a save whose packages break a type, attribute, unit, decimals, weight or sum rule. Units
+ * for package quantities and weights are read once; attribute units not among them in one more read.
  */
 export async function assertDeclaredPackages(
-  ports: Pick<PurchasingPorts, 'packageTypes' | 'lookupUnits'>,
+  ports: Pick<PurchasingPorts, 'packageTypes' | 'checkPackageAttributes' | 'lookupUnits'>,
   tx: AppDatabase,
   lines: readonly LineWithPackages[],
 ): Promise<void> {
   const knownTypes = new Set(ports.packageTypes().map((type) => type.typeKey));
-  const decimalsToCheck = collectPackageChecks(knownTypes, lines);
-  if (decimalsToCheck.length === 0) {
-    return;
+  const { decimalsToCheck, attributeUnitCodes } = collectPackageChecks(knownTypes, lines);
+  const units = new Map<string, UnitRecord>(
+    decimalsToCheck.length === 0 ? [] : await assertQuantityDecimals(ports, tx, decimalsToCheck),
+  );
+  const missingAttributeUnits = [...new Set(attributeUnitCodes)].filter((code) => !units.has(code));
+  if (missingAttributeUnits.length > 0) {
+    for (const [code, unit] of await ports.lookupUnits(tx, missingAttributeUnits)) {
+      units.set(code, unit);
+    }
   }
-  const units = await assertQuantityDecimals(ports, tx, decimalsToCheck);
   lines.forEach((line, lineIndex) => {
     line.units.forEach((unit, unitIndex) => {
-      assertPackageWeights(units, `lines.${lineIndex}.units.${unitIndex}`, unit);
+      const field = `lines.${lineIndex}.units.${unitIndex}`;
+      assertPackageWeights(units, field, unit);
+      assertPackageAttributes({
+        ports,
+        units,
+        field: `${field}.attributes`,
+        pkg: unit,
+      });
     });
   });
   assertPackageSums(lines);
