@@ -9,12 +9,15 @@
 # db:migrate, db:migrate:check, and db:rls:check, and runs integration-test with
 # nx affected so a pull request that does not touch the database skips it.
 #
+# Only pull requests into main start a run: task pull requests merge into develop on the local
+# checks, and the develop to main pull request runs everything that changed since main.
 # Docs-only and design/ changes do not start a run. There is no remote Nx cache.
 
 name: CI
 
 on:
   pull_request:
+    branches: [main]
     paths-ignore:
       - 'design/**'
       - '**/*.md'
