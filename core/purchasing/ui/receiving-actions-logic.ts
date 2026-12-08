@@ -10,7 +10,6 @@ export interface DraftHandles {
   expected: ExpectedReceiptDetail;
   goodsReceiptId: string | null;
   version: number | null;
-  timeZone: string;
   invalidQuantity: string;
   photoFileIds: string[];
   markPhotosSaved: (fileIds: readonly string[]) => void;

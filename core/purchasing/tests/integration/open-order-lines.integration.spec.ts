@@ -1,4 +1,3 @@
-import type { MockInstance } from 'vitest';
 import { AuthErrorCode, PermissionCatalogue } from '@loomtiq/auth';
 import { InMemoryObjectStorage } from '@loomtiq/files';
 import { openOrderLinePageSchema, openOrderSuppliersSchema } from '@loomtiq/contracts';
@@ -24,6 +23,7 @@ import {
   insertOrderLine,
   type Writer,
 } from './purchasing-fixtures';
+import { selectsRunBy } from './select-count';
 
 const directory = new Directory();
 let orderCount = 0;
@@ -254,19 +254,5 @@ function requestOf(user: SeededUser): PurchasingRequest {
 
 /** How many selects the lines read runs in its transaction. */
 async function selectsOfRead(query: object): Promise<number> {
-  const selects: MockInstance[] = [];
-  const counting = new Proxy(database.app, {
-    get(target, property) {
-      if (property !== 'transaction') {
-        return Reflect.get(target, property);
-      }
-      return (...[run, config]: Parameters<AppDatabase['transaction']>) =>
-        target.transaction((tx) => {
-          selects.push(vi.spyOn(tx, 'select'), vi.spyOn(tx, 'selectDistinct'));
-          return run(tx);
-        }, config);
-    },
-  });
-  await linesOf(query, { ...readerFor(home().user, directory), db: counting });
-  return selects.reduce((total, spy) => total + spy.mock.calls.length, 0);
+  return selectsRunBy((db) => linesOf(query, { ...readerFor(home().user, directory), db }));
 }

@@ -1,8 +1,8 @@
-import { and, eq, inArray, notExists, sum } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { expectedReceiptStatuses } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
-import { expectedReceipt, expectedReceiptLine, goodsReceipt } from './schema';
+import { expectedReceipt, expectedReceiptLine } from './schema';
 
 export type ExpectedReceiptStatus = (typeof expectedReceiptStatuses)[number];
 
@@ -160,40 +160,4 @@ export function findExpectedReceiptsByIds(
     })
     .from(expectedReceipt)
     .where(inArray(expectedReceipt.id, [...ids]));
-}
-
-/**
- * What live expected receipts declare for each of these order lines, in one query. Live means draft
- * or submitted with no confirmed goods receipt: a confirmed one counts through what it received.
- */
-export async function sumLiveDeclaredByOrderLine(
-  tx: AppDatabase,
-  orderLineIds: readonly string[],
-): Promise<Map<string, string>> {
-  const rows = await tx
-    .select({
-      orderLineId: expectedReceiptLine.purchaseOrderLineId,
-      declared: sum(expectedReceiptLine.quantityValue),
-    })
-    .from(expectedReceiptLine)
-    .innerJoin(expectedReceipt, eq(expectedReceipt.id, expectedReceiptLine.expectedReceiptId))
-    .where(
-      and(
-        inArray(expectedReceiptLine.purchaseOrderLineId, [...orderLineIds]),
-        inArray(expectedReceipt.status, ['draft', 'submitted']),
-        notExists(
-          tx
-            .select({ id: goodsReceipt.id })
-            .from(goodsReceipt)
-            .where(
-              and(
-                eq(goodsReceipt.expectedReceiptId, expectedReceipt.id),
-                eq(goodsReceipt.status, 'confirmed'),
-              ),
-            ),
-        ),
-      ),
-    )
-    .groupBy(expectedReceiptLine.purchaseOrderLineId);
-  return new Map(rows.map((row) => [row.orderLineId, row.declared ?? '0']));
 }

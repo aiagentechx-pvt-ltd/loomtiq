@@ -1,6 +1,5 @@
-import type { MockInstance } from 'vitest';
 import { goodsReceiptDetailSchema, waitingStatusPageSchema } from '@loomtiq/contracts';
-import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import { uuidv7 } from '@loomtiq/db';
 import { executeCommand } from '@loomtiq/write';
 import { confirmGoodsReceiptCommand, saveGoodsReceiptDraftCommand } from '../../index';
 import { readGoodsReceipt } from '../../application/read-goods-receipt';
@@ -20,6 +19,7 @@ import { FakeGate } from './fake-gate';
 import { FakeInventory } from './fake-inventory';
 import { insertUnloadingEvent, insertWaitingTerms } from './purchasing-fixtures';
 import { draftBody, placeOrder, submitExpected, type Parties } from './receiving-fixture';
+import { selectsRunBy } from './select-count';
 
 const directory = new Directory();
 const parties: Parties = {
@@ -106,22 +106,10 @@ async function confirm(goodsReceiptId: string, gate: FakeGate): Promise<void> {
 
 /** How many selects the status read runs in its transaction. */
 async function selectsOfStatusRead(gate: FakeGate, expectedReceiptIds: string[]): Promise<number> {
-  const selects: MockInstance[] = [];
-  const counting = new Proxy(database.app, {
-    get(target, property) {
-      if (property !== 'transaction') {
-        return Reflect.get(target, property);
-      }
-      return (...[run, config]: Parameters<AppDatabase['transaction']>) =>
-        target.transaction((tx) => {
-          selects.push(vi.spyOn(tx, 'select'), vi.spyOn(tx, 'selectDistinct'));
-          return run(tx);
-        }, config);
-    },
+  return selectsRunBy((db) => {
+    const caller: PurchasingReadCaller = { ...readerAt(gate), db };
+    return readWaitingStatus(caller, { expectedReceiptIds });
   });
-  const caller: PurchasingReadCaller = { ...readerAt(gate), db: counting };
-  await readWaitingStatus(caller, { expectedReceiptIds });
-  return selects.reduce((total, spy) => total + spy.mock.calls.length, 0);
 }
 
 describe('purchasing waiting charge and status reads', () => {

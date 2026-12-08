@@ -6,7 +6,7 @@ import {
   type GoodsReceiptDetail,
   type PurchaseOrderDetail,
 } from '@loomtiq/contracts';
-import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
+import { useMessages } from '@loomtiq/ui/shell';
 import type { DiscrepancyDraft } from './discrepancy-form';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
 import {
@@ -129,7 +129,6 @@ function draftHandlesFor(args: {
   lines: ReceivingLineState[];
   expected: ExpectedReceiptDetail;
   ui: ReturnType<typeof useReceivingUiState>;
-  timeZone: string;
   invalidQuantity: string;
   photos: PhotoList;
   setLines: (update: (current: ReceivingLineState[]) => ReceivingLineState[]) => void;
@@ -140,7 +139,6 @@ function draftHandlesFor(args: {
     expected: args.expected,
     goodsReceiptId: args.ui.goodsReceiptId,
     version: args.ui.version,
-    timeZone: args.timeZone,
     invalidQuantity: args.invalidQuantity,
     photoFileIds: args.photos.fileIds,
     markPhotosSaved: args.photos.markSaved,
@@ -250,7 +248,6 @@ export function useReceivingSession(args: {
   onConfirmed: (goodsReceiptId: string) => void;
 }): ReceivingSession {
   const t = useMessages();
-  const { timeZone } = useBranchClock();
   const ui = useReceivingUiState();
   const loaded = useLoadedReceiving(args.api, args.expectedReceiptId, args.defaultLocationId);
   const onDiscrepancies = discrepancyPhotoCount(loaded.lines);
@@ -268,7 +265,6 @@ export function useReceivingSession(args: {
         lines: loaded.lines,
         expected,
         ui,
-        timeZone,
         invalidQuantity: t('purchasing.receiving.invalidQuantity'),
         photos: receiptPhotos,
         setLines: loaded.setLines,

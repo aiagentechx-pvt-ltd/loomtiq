@@ -1,22 +1,17 @@
 import { purchasingCommandErrors } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import { addDecimal, parseDecimal, plainString, subtractDecimal } from '@loomtiq/decimal';
+import { addDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
 import { checkTolerance } from '../domain/receipt-tolerance';
-import { sumLiveDeclaredByOrderLine } from '../infra/expected-receipt-repository';
 import { sumReceivedByOrderLine } from '../infra/goods-receipt-repository';
+import { sumDeclaredByOrderLine } from '../infra/open-line-queries';
 import { lockOrderLines } from '../infra/purchase-order-repository';
 import { refuseWith } from './errors';
+import { openOf } from './read-purchase-order';
 
 /** One line of a save: the order line it declares against and the quantity it declares. */
 export interface DeclaredLine {
   readonly purchaseOrderLineId: string;
   readonly quantity: { readonly value: string; readonly unit: string };
-}
-
-/** Ordered minus accepted on confirmed goods receipts, never below zero. */
-function openOf(ordered: string, received: string): string {
-  const open = subtractDecimal(ordered, received);
-  return open.startsWith('-') ? '0' : open;
 }
 
 /** The value without the trailing zeros the stored scale adds, for a message. */
@@ -35,7 +30,7 @@ export async function assertDeclaredWithinTolerance(
 ): Promise<void> {
   const orderLineIds = [...new Set(lines.map((line) => line.purchaseOrderLineId))];
   const ordered = await lockOrderLines(tx, orderLineIds);
-  const declaredByOthers = await sumLiveDeclaredByOrderLine(tx, orderLineIds);
+  const declaredByOthers = await sumDeclaredByOrderLine(tx, orderLineIds);
   const received = await sumReceivedByOrderLine(tx, orderLineIds);
   lines.forEach((line, index) => {
     const orderLineId = line.purchaseOrderLineId;
