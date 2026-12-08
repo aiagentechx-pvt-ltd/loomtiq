@@ -34,6 +34,7 @@ import { readGoodsReceiptPhoto } from '../application/read-goods-receipt-photo';
 import { readOpenOrderLines, readOpenOrderSuppliers } from '../application/read-open-order-lines';
 import { readPackageTypes } from '../application/read-package-types';
 import { readPurchaseOrder } from '../application/read-purchase-order';
+import { readPurchaseOrders } from '../application/read-purchase-orders';
 import { readWaitingStatus } from '../application/read-waiting-status';
 import type { PurchasingReadCaller } from '../application/read-support';
 import {
@@ -84,6 +85,12 @@ export class PurchasingController {
   @RequirePermission(permissionKey(expectedReceiptView))
   async waitingStatus(@Req() request: PurchasingRequest, @Query() query: unknown) {
     return { ['data']: await readWaitingStatus(reader(request, this.deps), query) };
+  }
+
+  @Get('purchase-orders')
+  @RequirePermission(permissionKey(purchaseOrderView))
+  async purchaseOrders(@Req() request: PurchasingRequest, @Query() query: unknown) {
+    return { ['data']: await readPurchaseOrders(reader(request, this.deps), query) };
   }
 
   @Get('purchase-orders/:id')
