@@ -136,11 +136,11 @@ describe('purchasing expected receipt commands', () => {
         .where(eq(purchaseOrderLine.id, openOrder.lineIds[1] ?? '')),
     );
     const supplierMismatch = receiptBody(openOrder.lineIds, { supplierId: otherSupplierId });
-    const declaredUnit = {
+    const declaredWithAttributes = {
       typeKey: 'box',
       label: 'Box 1',
-      quantity: { value: '1', unit: 'EA' },
-      attributes: [],
+      quantity: { value: '0.1', unit: 'EA' },
+      attributes: [{ code: 'shade', value: 'A', source: 'supplier' as const }],
     };
     const refusals: Array<[object, string, string]> = [
       [
@@ -179,11 +179,11 @@ describe('purchasing expected receipt commands', () => {
               purchaseOrderLineId: openOrder.lineIds[0],
               quantity: { value: '0.1', unit: 'EA' },
               supplierLotCode: null,
-              units: [declaredUnit],
+              units: [declaredWithAttributes],
             },
           ],
         }),
-        'lines.0.units',
+        'lines.0.units.0.attributes',
         inventoryCommandErrors.notSupportedYet.message,
       ],
     ];

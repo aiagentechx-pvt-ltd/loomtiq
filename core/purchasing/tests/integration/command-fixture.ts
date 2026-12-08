@@ -95,6 +95,7 @@ export class UnitList {
       ['H87', 0],
       ['EA', 6],
       ['KG', 6],
+      ['KGM', 6],
       ['MTR', 6],
     ] as const) {
       this.add(code, decimals);
@@ -158,17 +159,18 @@ export function optionsFor(
 /** The number series the seed would create: no branch token, so one counter per company. */
 export async function createSeries(at: Home): Promise<void> {
   await asUser(database, at.user, async (tx) => {
-    for (const [documentType, prefix] of [
-      ['purchase_order', 'PO'],
-      ['expected_receipt', 'ER'],
-      ['goods_receipt', 'GRN'],
+    for (const [documentType, template] of [
+      ['purchase_order', 'PO-{seq:5}'],
+      ['expected_receipt', 'ER-{seq:5}'],
+      ['goods_receipt', 'GRN-{seq:5}'],
+      ['declared_package', 'PKG-{seq:6}'],
     ] as const) {
       await saveSeries(tx, {
         tenantId: at.tenant.id,
         actorId: at.user.id,
         companyId: at.company.id,
         documentType,
-        template: `${prefix}-{seq:5}`,
+        template,
       });
     }
   });
