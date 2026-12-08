@@ -1,10 +1,9 @@
-import { inventoryCommandErrors, purchasingCommandErrors } from '@loomtiq/contracts';
-import type { AppDatabase } from '@loomtiq/db';
+import { purchasingCommandErrors } from '@loomtiq/contracts';
 import { assertDeclaredPackages } from '../application/declared-package-check';
 import type { PackageType, UnitRecord } from '../application/ports';
-import { fakePackageTypes } from './fake-package-ports';
+import { fakePackagePorts, fakePackageTypes } from './fake-package-ports';
 
-const tx = {} as AppDatabase;
+const tx = {} as import('@loomtiq/db').AppDatabase;
 const units: Record<string, UnitRecord> = {
   H87: { code: 'H87', standardCode: 'H87', decimals: 0, active: true },
   KGM: { code: 'KGM', standardCode: 'KGM', decimals: 6, active: true },
@@ -20,7 +19,7 @@ const packageOf = (
     quantity: { value: string; unit: string };
     netWeight: { value: string; unit: string } | null;
     grossWeight: { value: string; unit: string } | null;
-    attributes: { code: string; value: string; unit: string | null; source: 'supplier' }[];
+    attributes: { code: string; value: string; unit?: string; source: 'supplier' }[];
   }> = {},
 ) => ({
   label: 'R-1',
@@ -29,7 +28,7 @@ const packageOf = (
   lotCode: null,
   netWeight: { value: '10', unit: 'KGM' },
   grossWeight: { value: '11', unit: 'KGM' },
-  attributes: [] as { code: string; value: string; unit: string | null; source: 'supplier' }[],
+  attributes: [] as { code: string; value: string; unit?: string; source: 'supplier' }[],
   ...overrides,
 });
 
@@ -41,7 +40,8 @@ const lineOf = (
 function portsOf(packageTypes: readonly PackageType[] = fakePackageTypes) {
   return {
     packageTypes: () => packageTypes,
-    lookupUnits: async (_tx: AppDatabase, codes: readonly string[]) => {
+    checkPackageAttributes: fakePackagePorts.checkPackageAttributes,
+    lookupUnits: async (_tx: typeof tx, codes: readonly string[]) => {
       const found = new Map<string, UnitRecord>();
       for (const code of codes) {
         const unit = units[code];
@@ -105,23 +105,30 @@ describe('declared packages on an expected receipt save', () => {
     });
   });
 
-  it('#35 TC6 refuses a package with attributes', async () => {
+  it('#36 checks attributes on save: fitting pass, unknown and missing refuse', async () => {
     await expect(
       check([
         lineOf({ value: '4', unit: 'H87' }, [
           packageOf({
-            attributes: [{ code: 'shade', value: 'A', unit: null, source: 'supplier' }],
+            typeKey: 'roll',
+            attributes: [
+              { code: 'actual_length', value: '12.5', unit: 'MTR', source: 'supplier' },
+              { code: 'dyed_on', value: '2026-12-01', source: 'supplier' },
+            ],
           }),
         ]),
       ]),
-    ).rejects.toMatchObject({
-      fields: [
-        {
-          field: 'lines.0.units.0.attributes',
-          message: inventoryCommandErrors.notSupportedYet.message,
-        },
-      ],
-    });
+    ).resolves.toBeUndefined();
+    await expect(
+      check([
+        lineOf({ value: '4', unit: 'H87' }, [
+          packageOf({ attributes: [{ code: 'shade', value: 'A', source: 'supplier' }] }),
+        ]),
+      ]),
+    ).rejects.toMatchObject({ refusalCode: purchasingCommandErrors.packageAttributeInvalid.code });
+    await expect(
+      check([lineOf({ value: '4', unit: 'H87' }, [packageOf({ typeKey: 'roll' })])]),
+    ).rejects.toMatchObject({ refusalCode: purchasingCommandErrors.packageAttributeMissing.code });
   });
 
   it('#35 TC7 accepts a line with no packages', async () => {

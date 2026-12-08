@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { inventoryCommandErrors, purchasingCommandErrors } from '@loomtiq/contracts';
+import { purchasingCommandErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { executeCommand } from '@loomtiq/write';
 import {
@@ -136,7 +136,7 @@ describe('purchasing expected receipt commands', () => {
         .where(eq(purchaseOrderLine.id, openOrder.lineIds[1] ?? '')),
     );
     const supplierMismatch = receiptBody(openOrder.lineIds, { supplierId: otherSupplierId });
-    const declaredWithAttributes = {
+    const declaredWithUnknownAttribute = {
       typeKey: 'box',
       label: 'Box 1',
       quantity: { value: '0.1', unit: 'EA' },
@@ -179,12 +179,12 @@ describe('purchasing expected receipt commands', () => {
               purchaseOrderLineId: openOrder.lineIds[0],
               quantity: { value: '0.1', unit: 'EA' },
               supplierLotCode: null,
-              units: [declaredWithAttributes],
+              units: [declaredWithUnknownAttribute],
             },
           ],
         }),
         'lines.0.units.0.attributes',
-        inventoryCommandErrors.notSupportedYet.message,
+        `${purchasingCommandErrors.packageAttributeInvalid.message} (Box 1, shade)`,
       ],
     ];
     for (const [body, field, message] of refusals) {
