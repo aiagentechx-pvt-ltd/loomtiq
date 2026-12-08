@@ -101,7 +101,12 @@ export { memoryPage } from './memory-page';
 export { quantityText, textOrDash, unitSymbol } from './quantity-text';
 export { useLoaded } from './use-loaded';
 export { usePagedLoad, type PagedState } from './use-paged-load';
-export { branchCalendarDateToUtc, branchPlainDate, formatBranchDateTime } from '../datetime/format';
+export {
+  branchCalendarDateToUtc,
+  branchPlainDate,
+  formatBranchDateTime,
+  formatHoursMinutes,
+} from '../datetime/format';
 export { zodResolver } from '../patterns/zod-resolver';
 export { diffConflict, type ConflictFieldView } from '../patterns/conflict-diff';
 export {
@@ -126,5 +131,6 @@ export { CheckDialog, type CheckDialogProps, type CheckRow } from '../components
 export { Avatar, avatarTone, type AvatarProps } from '../components/avatar';
 export { Glyph, type GlyphName } from '../components/glyph';
 export { newCommandId } from '../commands/command-id';
+export { useIntentCommandId } from '../commands/use-intent-command-id';
 export { uploadFile, type UploadFileResult, type UploadStep } from '../files/upload-file';
 export { downloadFile, type DownloadFile } from '../files/download-file';

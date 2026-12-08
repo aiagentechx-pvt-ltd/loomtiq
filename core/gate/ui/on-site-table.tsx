@@ -1,0 +1,208 @@
+import { useRef, useState } from 'react';
+import type { GateVisit, WaitingStatus } from '@loomtiq/contracts';
+import { formatMoney, type Money } from '@loomtiq/money';
+import {
+  branchPlainDate,
+  Button,
+  EmptyState,
+  formatHoursMinutes,
+  newCommandId,
+  StatusChip,
+  type ChipTone,
+} from '@loomtiq/ui/form';
+import { useBranchClock, useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import type { GateApi } from './gate-api';
+
+const DISPLAY_LOCALE = 'en';
+const SECONDS_PER_MINUTE = 60;
+
+const phaseTone = {
+  waiting: 'warning',
+  unloading: 'info',
+  unloaded: 'success',
+} as const satisfies Record<WaitingStatus['phase'], ChipTone>;
+
+const phaseWord = {
+  waiting: 'gate.phase.waiting',
+  unloading: 'gate.phase.unloading',
+  unloaded: 'gate.phase.unloaded',
+} as const satisfies Record<WaitingStatus['phase'], MessageKey>;
+
+function money(value: Money): string {
+  return formatMoney(value, DISPLAY_LOCALE);
+}
+
+function freeTimeLine(
+  t: (key: MessageKey, values?: Record<string, string | number>) => string,
+  status: WaitingStatus,
+): string {
+  if (status.terms === null) {
+    return t('gate.waiting.noTerms');
+  }
+  const freeSeconds = status.terms.freeMinutes * SECONDS_PER_MINUTE;
+  const remaining = freeSeconds - status.waitingSeconds;
+  if (remaining >= 0) {
+    return t('gate.waiting.freeLeft', {
+      time: formatHoursMinutes(remaining),
+    });
+  }
+  return t('gate.waiting.freeOver', {
+    time: formatHoursMinutes(-remaining),
+  });
+}
+
+function WaitingCell({ status }: { status: WaitingStatus | undefined }) {
+  const t = useMessages();
+  if (!status) {
+    return <span>{t('gate.waiting.noTerms')}</span>;
+  }
+  if (status.terms === null || status.amount === null) {
+    return (
+      <div>
+        <div>{formatHoursMinutes(status.waitingSeconds)}</div>
+        <div>{t('gate.waiting.noTerms')}</div>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <div>{formatHoursMinutes(status.waitingSeconds)}</div>
+      <div>{freeTimeLine(t, status)}</div>
+      <div>{money(status.amount)}</div>
+    </div>
+  );
+}
+
+function PhaseChip({ phase }: { phase: WaitingStatus['phase'] | undefined }) {
+  const t = useMessages();
+  if (!phase) {
+    return <StatusChip tone="neutral">{t('gate.phase.waiting')}</StatusChip>;
+  }
+  return (
+    <StatusChip tone={phaseTone[phase]} dot>
+      {t(phaseWord[phase])}
+    </StatusChip>
+  );
+}
+
+function receiptNumbers(visit: GateVisit): string {
+  return visit.expectedReceipts.map((receipt) => receipt.number).join(', ');
+}
+
+function statusOf(
+  visit: GateVisit,
+  byReceipt: ReadonlyMap<string, WaitingStatus>,
+): WaitingStatus | undefined {
+  for (const receipt of visit.expectedReceipts) {
+    const found = byReceipt.get(receipt.id);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+export interface OnSiteTableProps {
+  api: GateApi;
+  visits: readonly GateVisit[];
+  waitingByReceipt: ReadonlyMap<string, WaitingStatus>;
+  canRecordGateOut: boolean;
+  onChanged: () => void;
+}
+
+function GateOutButton({
+  api,
+  visit,
+  onChanged,
+}: {
+  api: GateApi;
+  visit: GateVisit;
+  onChanged: () => void;
+}) {
+  const t = useMessages();
+  const { timeZone } = useBranchClock();
+  const [busy, setBusy] = useState(false);
+  const commandId = useRef(newCommandId());
+
+  async function send() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await api.recordGateOut({
+        commandId: commandId.current,
+        businessDate: branchPlainDate(new Date(), timeZone),
+        gateVisitId: visit.id,
+      });
+      if (result.ok) {
+        commandId.current = newCommandId();
+        onChanged();
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Button busy={busy} disabled={busy} onClick={() => void send()}>
+      {t('gate.out.submit')}
+    </Button>
+  );
+}
+
+/** Vehicles on site: vehicle, receipts, In at, status, waiting figures, Gate out. */
+export function OnSiteTable({
+  api,
+  visits,
+  waitingByReceipt,
+  canRecordGateOut,
+  onChanged,
+}: OnSiteTableProps) {
+  const t = useMessages();
+  const clock = useBranchClock();
+
+  if (visits.length === 0) {
+    return <EmptyState kind="nothing-yet" titleKey="gate.onSite.empty" />;
+  }
+
+  return (
+    <table className="lq-plan-table" aria-label={t('gate.onSite.title')}>
+      <thead>
+        <tr>
+          <th scope="col">{t('gate.column.vehicle')}</th>
+          <th scope="col">{t('gate.column.expectedReceipt')}</th>
+          <th scope="col">{t('gate.column.inAt')}</th>
+          <th scope="col">{t('gate.column.status')}</th>
+          <th scope="col">{t('gate.column.waiting')}</th>
+          <th scope="col">
+            <span className="lq-sr-only">{t('gate.column.actions')}</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {visits.map((visit) => {
+          const status = statusOf(visit, waitingByReceipt);
+          return (
+            <tr key={visit.id}>
+              <td>
+                <strong>{visit.vehicleRef}</strong>
+              </td>
+              <td>{receiptNumbers(visit)}</td>
+              <td>
+                <time dateTime={visit.gateInAt}>{clock.formatDateTime(visit.gateInAt)}</time>
+              </td>
+              <td>
+                <PhaseChip phase={status?.phase} />
+              </td>
+              <td>
+                <WaitingCell status={status} />
+              </td>
+              <td>
+                {canRecordGateOut ? (
+                  <GateOutButton api={api} visit={visit} onChanged={onChanged} />
+                ) : null}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}

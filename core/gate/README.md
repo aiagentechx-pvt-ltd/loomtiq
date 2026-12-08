@@ -37,6 +37,10 @@ The reads (`readOnSiteVisits`, `readGateVisit`) run in the caller's scope. Expec
 
 Both commands refuse with AUTH-006 when no branch is active. The reads need none.
 
+## Screen
+
+`@loomtiq/gate/ui` exports `GateScreen`, the HTTP and memory gate ports, and the sample. The web route `purchasing/gate` (`gate-page.tsx`) loads expected receipts from the inbound board (stage `expected`) and waiting status from purchasing, then passes both into the screen. Gate UI imports no purchasing code. Waiting figures refresh on load, after each action, and every 60 seconds (`WAITING_REFRESH_MS`).
+
 ## Troubleshooting
 
 | Symptom                                               | Likely cause                                                                    |

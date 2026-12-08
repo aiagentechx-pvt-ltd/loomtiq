@@ -9,17 +9,10 @@ import {
   type Quantity,
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
-import type { WriteFailureBody } from '@loomtiq/write/envelope';
-import {
-  receivingSampleLocations,
-  receivingSamplePeople,
-} from './purchasing-receiving-sample';
+import { writeRefusal } from '@loomtiq/write/envelope';
+import { receivingSampleLocations, receivingSamplePeople } from './purchasing-receiving-sample';
 import type { PurchasingWriteResult } from './purchasing-read-api';
-import {
-  SAMPLE_OVER_PERCENT,
-  SAMPLE_UNDER_PERCENT,
-  toleranceResult,
-} from './receiving-tolerance';
+import { SAMPLE_OVER_PERCENT, SAMPLE_UNDER_PERCENT, toleranceResult } from './receiving-tolerance';
 
 export type Person = { id: string; name: string };
 export type OpenLine = { order: PurchaseOrderDetail; line: PurchaseOrderDetail['lines'][number] };
@@ -28,19 +21,7 @@ export function nextId(prefix: number, sequence: number): string {
   return `0199b2a0-7c31-7abc-8def-${String(prefix).padStart(2, '0')}${String(sequence).padStart(10, '0')}`;
 }
 
-export function fail(
-  error: { code: string; message: string },
-  field?: string,
-): { ok: false; failure: WriteFailureBody } {
-  return {
-    ok: false,
-    failure: {
-      code: error.code,
-      message: error.message,
-      ...(field ? { fields: [{ field, message: error.message }] } : {}),
-    } satisfies WriteFailureBody,
-  };
-}
+export const fail = writeRefusal;
 
 function acceptedFrom(
   counted: Quantity,
@@ -129,13 +110,10 @@ export function applyReceivedProgress(found: OpenLine, accepted: Quantity): void
     parseDecimal(found.line.receivedQuantity.value).plus(parseDecimal(accepted.value)),
     places,
   );
-  const openRaw = parseDecimal(found.line.orderedQuantity.value).minus(
-    parseDecimal(receivedValue),
-  );
-  const openValue =
-    openRaw.isNegative()
-      ? toFixedString(parseDecimal('0'), places)
-      : toFixedString(openRaw, places);
+  const openRaw = parseDecimal(found.line.orderedQuantity.value).minus(parseDecimal(receivedValue));
+  const openValue = openRaw.isNegative()
+    ? toFixedString(parseDecimal('0'), places)
+    : toFixedString(openRaw, places);
   found.line.receivedQuantity = {
     value: receivedValue,
     unit: found.line.receivedQuantity.unit,

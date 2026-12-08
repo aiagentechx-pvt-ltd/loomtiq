@@ -27,14 +27,12 @@ const permissionsSource = [
   masterDataSource,
   orgSource,
   workforceSource,
-  readFileSync(
-    resolve(here, '../../../../../../core/access/domain/permissions.ts'),
-    'utf8',
-  ),
+  readFileSync(resolve(here, '../../../../../../core/access/domain/permissions.ts'), 'utf8'),
   readFileSync(resolve(here, '../../../../../../core/support/domain/permissions.ts'), 'utf8'),
   readFileSync(resolve(here, '../../../../../../core/inventory/domain/permissions.ts'), 'utf8'),
   readFileSync(resolve(here, '../../../../../../core/purchasing/domain/permissions.ts'), 'utf8'),
   readFileSync(resolve(here, '../../../../../../core/quality/domain/permissions.ts'), 'utf8'),
+  readFileSync(resolve(here, '../../../../../../core/gate/domain/permissions.ts'), 'utf8'),
 ].join('\n');
 
 function catalogueKeys(source: string): string[] {
@@ -47,6 +45,7 @@ describe('route catalogue', () => {
   it('registers permissions that the catalogues publish', async () => {
     const keys = new Set(catalogueKeys(permissionsSource));
     expect(webRoutes.map((route) => route.permission)).toEqual([
+      'gate.visit.view',
       'purchasing.expected-receipt.view',
       'purchasing.goods-receipt.save',
       'inventory.put-away.save',
@@ -75,6 +74,7 @@ describe('route catalogue', () => {
         'inventory/stock',
         'inventory/home',
         'inventory/put-away',
+        'purchasing/gate',
         'purchasing/inbound',
         'purchasing/receiving/*',
         'quality/worklist',

@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { WaitingCharge, WaitingStatus } from '@loomtiq/contracts';
 import { formatMoney, type Money } from '@loomtiq/money';
-import { FormSection, InlineAlert, ReadOnlyField } from '@loomtiq/ui/form';
+import { FormSection, formatHoursMinutes, InlineAlert, ReadOnlyField } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
 
 const DISPLAY_LOCALE = 'en';
-const SECONDS_PER_MINUTE = 60;
-const MINUTES_PER_HOUR = 60;
 
 type WaitingFigures =
   | { kind: 'loading' }
@@ -15,14 +13,6 @@ type WaitingFigures =
   | { kind: 'failed' }
   | { kind: 'status'; status: WaitingStatus }
   | { kind: 'charge'; charge: WaitingCharge };
-
-function formatHoursMinutes(totalSeconds: number): string {
-  const totalMinutes = Math.floor(totalSeconds / SECONDS_PER_MINUTE);
-  const hours = Math.floor(totalMinutes / MINUTES_PER_HOUR);
-  return [hours, totalMinutes % MINUTES_PER_HOUR]
-    .map((part) => String(part).padStart(2, '0'))
-    .join(':');
-}
 
 function money(value: Money): string {
   return formatMoney(value, DISPLAY_LOCALE);

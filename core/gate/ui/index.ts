@@ -1,1 +1,12 @@
-export {};
+export type { ExpectedReceiptChoice, GateApi, GateWriteResult } from './gate-api';
+export { MemoryGateApi, type MemoryGateApiOptions } from './memory-gate-api';
+export { httpGateApi } from './http-gate-api';
+export { createGateSample, gateSampleIds, gateSamplePeople } from './gate-sample';
+export {
+  GateScreen,
+  WAITING_REFRESH_MS,
+  type GateScreenProps,
+  type LoadWaiting,
+} from './gate-screen';
+export { GateInForm, type GateInFormProps } from './gate-in-form';
+export { OnSiteTable, type OnSiteTableProps } from './on-site-table';

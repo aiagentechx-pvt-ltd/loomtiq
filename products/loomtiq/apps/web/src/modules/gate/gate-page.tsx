@@ -1,0 +1,84 @@
+import { useCallback, useEffect, useState } from 'react';
+import { LoadingState } from '@loomtiq/ui/form';
+import { AccessDenied } from '@loomtiq/ui/shell';
+import { GateScreen, httpGateApi, type ExpectedReceiptChoice } from '@loomtiq/gate/ui';
+import { httpPurchasingApi } from '@loomtiq/purchasing/ui';
+import { useSession } from '../../session/session';
+import { allows, allowsScreen } from '../registry';
+
+const EXPECTED_PAGE_SIZE = 50;
+
+function useExpectedReceiptChoices() {
+  const [choices, setChoices] = useState<readonly ExpectedReceiptChoice[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const api = httpPurchasingApi();
+    void api
+      .inboundBoard({ pageSize: EXPECTED_PAGE_SIZE, stage: 'expected' })
+      .then((page) => {
+        if (cancelled) return;
+        setChoices(
+          page.rows
+            .filter(
+              (
+                row,
+              ): row is typeof row & { expectedReceiptId: string; expectedReceiptNumber: string } =>
+                row.expectedReceiptId !== null &&
+                row.expectedReceiptNumber !== null &&
+                row.expectedReceiptNumber !== '',
+            )
+            .map((row) => ({
+              expectedReceiptId: row.expectedReceiptId,
+              expectedReceiptNumber: row.expectedReceiptNumber,
+              supplier: { code: row.supplier.code, name: row.supplier.name },
+            })),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setChoices([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return choices;
+}
+
+/** Route chunk. Gate loads with this page, not with the shell entry. */
+export default function GatePage() {
+  const session = useSession();
+  const [api] = useState(() => httpGateApi());
+  const [purchasing] = useState(() => httpPurchasingApi());
+  const choices = useExpectedReceiptChoices();
+  const menu = session.menu;
+
+  const loadWaiting = useCallback(
+    async (expectedReceiptIds: readonly string[]) => {
+      if (expectedReceiptIds.length === 0) {
+        return [];
+      }
+      const page = await purchasing.waitingStatus(expectedReceiptIds);
+      return page.rows;
+    },
+    [purchasing],
+  );
+
+  if (!menu || !allowsScreen(menu, 'gate.visit.view')) {
+    return <AccessDenied code="AUTH-005" />;
+  }
+  if (choices === null) {
+    return <LoadingState />;
+  }
+
+  return (
+    <GateScreen
+      api={api}
+      expectedReceiptChoices={choices}
+      loadWaiting={loadWaiting}
+      canRecordGateIn={allows(menu, 'gate.visit.save')}
+      canRecordGateOut={allows(menu, 'gate.visit.edit')}
+    />
+  );
+}

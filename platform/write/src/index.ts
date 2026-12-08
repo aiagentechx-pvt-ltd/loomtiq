@@ -5,7 +5,12 @@ export {
   conflictBodySchema,
   fieldErrorSchema,
   fieldsFromIssues,
+  fallbackWriteFailure,
+  readWriteFailure,
+  readWriteSuccessData,
+  withPathId,
   writeErrorMessage,
+  writeRefusal,
   whereUsedItemSchema,
   writeFailureSchema,
   writeSuccessSchema,
@@ -40,11 +45,7 @@ export {
   type WritePermission,
   type WriteSession,
 } from './pipeline';
-export {
-  executeCommand,
-  type CommandDefinition,
-  type CommandSession,
-} from './command';
+export { executeCommand, type CommandDefinition, type CommandSession } from './command';
 export { deriveCommandId } from './derive-command-id';
 export { payloadHash } from './payload-hash';
 export {
