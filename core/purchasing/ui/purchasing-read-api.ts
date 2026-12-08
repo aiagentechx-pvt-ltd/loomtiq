@@ -1,4 +1,5 @@
 import type {
+  CommitPackingListInput,
   ConfirmGoodsReceiptInput,
   DiscardGoodsReceiptDraftInput,
   ExpectedReceiptDetail,
@@ -7,6 +8,10 @@ import type {
   InboundBoardPage,
   InboundBoardQuery,
   InboundSummary,
+  PackingListCommitResult,
+  PackingListImport,
+  PackingListPreview,
+  PackingListTemplateQuery,
   PurchaseOrderDetail,
   RecordUnloadingInput,
   SaveGoodsReceiptDraftInput,
@@ -49,5 +54,31 @@ export interface PurchasingReceivingApi {
   uploadPhoto(file: File): Promise<PhotoUploadResult>;
 }
 
-/** Board reads plus receiving reads and commands. */
-export type PurchasingApi = PurchasingReadApi & PurchasingReceivingApi;
+export type PackingListTemplateOutcome =
+  { ok: true; bytes: ArrayBuffer } | { ok: false; failure: WriteFailureBody };
+
+export type PackingListPreviewOutcome =
+  { ok: true; preview: PackingListPreview } | { ok: false; failure: WriteFailureBody };
+
+export type PackingListCommitOutcome =
+  { ok: true; result: PackingListCommitResult } | { ok: false; failure: WriteFailureBody };
+
+export interface PackingListPreviewRequest {
+  request: PackingListImport;
+  file: File;
+}
+
+export interface PackingListCommitRequest {
+  request: CommitPackingListInput;
+  file: File;
+}
+
+/** A supplier's packing list: the template to fill in, a preview of the file, and the commit. */
+export interface PurchasingPackingListApi {
+  packingListTemplate(query: PackingListTemplateQuery): Promise<PackingListTemplateOutcome>;
+  previewPackingList(request: PackingListPreviewRequest): Promise<PackingListPreviewOutcome>;
+  commitPackingList(request: PackingListCommitRequest): Promise<PackingListCommitOutcome>;
+}
+
+/** Board reads plus receiving reads and commands, and the packing list. */
+export type PurchasingApi = PurchasingReadApi & PurchasingReceivingApi & PurchasingPackingListApi;
