@@ -1,4 +1,5 @@
 export { InboundBoard, type InboundBoardProps } from './inbound-board';
+export { PurchaseOrderList, type PurchaseOrderListProps } from './purchase-order-list';
 export type {
   OrderImportCommitOutcome,
   OrderImportFileRequest,
