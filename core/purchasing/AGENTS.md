@@ -6,4 +6,6 @@ Commands are factories exported from `index.ts` (`savePurchaseOrderCommand` and 
 
 Confirming a goods receipt calls the inventory and quality ports with `executeNested` and ids from `deriveCommandId`, so a failure in either undoes the number, the posting and every row. Each nested call carries `companyId` (from the confirm factory) so the host's quality adapter can number the request without auth or a second lookup. Map a receive result back to receipt lines by the index of the lines sent, not by item.
 
+`importPurchaseOrderCommand` saves and confirms one order from another system with `executeNested`; its command id is `purchaseOrderSourceCommandId(source)` and the unique index on the source decides a race, so a second import is refused with `purchase_order_already_arrived`, never a second order. Receipts expire after 90 days (ADR-0008), so the source lookup is what keeps an old import from repeating.
+
 Routes are in `api/purchasing.controller.ts`. Reads (`application/read-*.ts`) run in the caller's scope, so a branch user sees only that branch. A command runs at the principal's active branch and refuses with AUTH-006 when none is chosen. The host registers the module with `PurchasingModule.register` and the ports.

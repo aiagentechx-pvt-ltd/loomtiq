@@ -78,6 +78,27 @@ export async function findPurchaseOrder(
   return rows[0] ?? null;
 }
 
+/** The unique index that lets one source document make only one order per tenant. */
+export const PURCHASE_ORDER_SOURCE_INDEX = 'purchase_order_tenant_source_uidx';
+
+/** The order already made from this source document, or null. */
+export async function findPurchaseOrderBySource(
+  tx: AppDatabase,
+  source: { systemKey: string; externalId: string },
+): Promise<PurchaseOrderRecord | null> {
+  const rows = await tx
+    .select()
+    .from(purchaseOrder)
+    .where(
+      and(
+        eq(purchaseOrder.sourceSystemKey, source.systemKey),
+        eq(purchaseOrder.sourceExternalId, source.externalId),
+      ),
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}
+
 /** One query for the lines and the facts of their orders. Unknown ids are left out. */
 export async function findOrderLines(
   tx: AppDatabase,

@@ -9,6 +9,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 ## Glossary
 
 - **Purchase order (PO):** what we ordered from one supplier, with lines.
+- **Source document:** the order as another system numbered it (`oms` and `4500001`). One source makes one order per tenant; `importPurchaseOrderCommand` saves and confirms it in one call, and `purchaseOrderSourceCommandId` gives the command id every retry must send.
 - **Expected receipt** (also a packing list or advance shipping notice, ASN): what the supplier says it is sending against PO lines. It may list declared handling units. It is optional.
 - **Goods receipt note (GRN):** the record of what was counted at the dock.
 - **Expected receipt lookup:** `readExpectedReceiptsByIds(tx, ids)` gives number, supplier id, status and branch id for the ids the caller's scope shows, in one query. An id that does not exist or is out of scope is absent. Gate uses it to check the receipts a guard names.
@@ -81,6 +82,7 @@ The board lists submitted expected receipts. A stage is `expected` with no goods
 | Confirm shows "Someone with the approve permission must do this."                                   | The receipt needs approval and the caller has no approve right.                                                                                                     |
 | A command fails with `series_not_found`                                                             | The number series for that document type was not created. The seed creates them with `saveSeries`                                                                   |
 | A save is refused with `too_many_decimals`, such as "(12.5 H87, at most 0 decimals)"                | The quantity has more decimals than its unit allows. Enter a whole number for a count unit, or change the unit's decimals under Units                               |
+| An import is refused with `purchase_order_already_arrived`                                          | An order from this system with this number already exists, even from a draft or a lost reply with a new command id. Show that order; do not import again            |
 | A save is refused with `unit_unknown`                                                               | The unit is not in the unit list: add it under Units                                                                                                                |
 | The open order lines read is refused with `unit_unknown`                                            | A line is ordered in a unit the list does not know or has retired; the message names the unit and the line. Add the unit under Units                                |
 | A save is refused with "Lots, handling units and variants are not supported yet."                   | A package still carries attributes (not yet supported), or a draft change / variant was sent                                                                        |
