@@ -2,16 +2,16 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LocationRow } from '@loomtiq/contracts';
 import { listLocations, MemoryInventoryReadApi } from '@loomtiq/inventory/ui';
-import { en } from '@loomtiq/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
 import type { MenuResponse } from '../../session/menu';
-import { navigationFor } from '../../shell/navigation';
-import { webRoutes } from '../registry';
+import { navigationLabels } from '../../test/nav-labels';
 import PutAwayPage from './put-away-page';
 
-const session = vi.hoisted((): { grants: { module: string; menu: string; actions: string[] }[] } => ({
-  grants: [],
-}));
+const session = vi.hoisted(
+  (): { grants: { module: string; menu: string; actions: string[] }[] } => ({
+    grants: [],
+  }),
+);
 
 vi.mock('@loomtiq/inventory/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/inventory/ui')>()),
@@ -65,20 +65,7 @@ describe('put-away page', () => {
   });
 
   it('#80 TC1 shows the Putaway link under Warehouse · GRN only with the right', () => {
-    const menu = (menus: MenuResponse['menus']): MenuResponse => ({
-      user: { id: 'user-1', loginId: 'EMP-0001', tenantId: 'tenant-1' },
-      activeBranchId: null,
-      assignment: { level: 'corporate' },
-      branches: [],
-      menus,
-      accessExpiresAt: null,
-    });
-    const linksOf = (menus: MenuResponse['menus']) =>
-      navigationFor(menu(menus), webRoutes).flatMap((group) =>
-        group.links.map((link) => `${en[group.labelKey]} / ${en[link.labelKey]}`),
-      );
-
-    expect(linksOf([saveRight])).toEqual(['Warehouse · GRN / Putaway']);
-    expect(linksOf([])).toEqual([]);
+    expect(navigationLabels([saveRight])).toEqual(['Warehouse · GRN / Putaway']);
+    expect(navigationLabels([])).toEqual([]);
   });
 });

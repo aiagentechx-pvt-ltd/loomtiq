@@ -95,6 +95,17 @@ export function routeAllowed(menu: MenuResponse | null, route: WebRoute): boolea
 /** Eager registry. Page modules load only from `lazy`. */
 export const webRoutes: readonly WebRoute[] = [
   {
+    path: 'purchasing/gate',
+    permission: 'gate.visit.view',
+    nav: { group: 'purchasing', link: 'gate' },
+    title: {
+      moduleKey: 'nav.purchasing',
+      screenKey: 'nav.purchasing.gate',
+    },
+    ownsFrame: true,
+    lazy: () => import('./gate/gate-page'),
+  },
+  {
     path: 'purchasing/inbound',
     permission: 'purchasing.expected-receipt.view',
     nav: { group: 'purchasing', link: 'inbound' },

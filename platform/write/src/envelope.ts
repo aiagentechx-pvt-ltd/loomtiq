@@ -136,3 +136,42 @@ function fieldPath(path: readonly PropertyKey[]): string {
   }
   return name;
 }
+
+/** Browser clients use this when the response body is missing or not a write failure. */
+export const fallbackWriteFailure: WriteFailureBody = {
+  code: WriteErrorCode.invalid,
+  message: writeErrorMessage(WriteErrorCode.invalid),
+};
+
+/** A refused write for in-memory APIs and mapped HTTP failures. */
+export function writeRefusal(
+  error: { code: string; message: string },
+  field?: string,
+): { ok: false; failure: WriteFailureBody } {
+  return {
+    ok: false,
+    failure: {
+      code: error.code,
+      message: error.message,
+      ...(field ? { fields: [{ field, message: error.message }] } : {}),
+    },
+  };
+}
+
+/** Fills a `{id}`-style path token. */
+export function withPathId(path: string, placeholder: string, id: string): string {
+  return path.replace(placeholder, encodeURIComponent(id));
+}
+
+type JsonBody = { json: () => Promise<unknown> };
+
+/** Maps a non-2xx write response to a failure body. */
+export async function readWriteFailure(response: JsonBody): Promise<WriteFailureBody> {
+  const parsed = writeFailureSchema.safeParse(await response.json().catch(() => null));
+  return parsed.success ? parsed.data : fallbackWriteFailure;
+}
+
+/** Reads the `data` field of a write-success envelope. */
+export async function readWriteSuccessData(response: JsonBody): Promise<unknown> {
+  return writeSuccessSchema.parse(await response.json()).data;
+}

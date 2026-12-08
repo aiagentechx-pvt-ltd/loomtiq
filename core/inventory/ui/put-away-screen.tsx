@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { putAwayCommandSchema, type StockLine } from '@loomtiq/contracts';
 import {
   branchPlainDate,
@@ -8,8 +8,8 @@ import {
   InlineAlert,
   LoadingState,
   LoadMore,
-  newCommandId,
   Select,
+  useIntentCommandId,
   type PagedState,
   type SelectOption,
 } from '@loomtiq/ui/form';
@@ -26,22 +26,6 @@ export interface PutAwayScreenProps {
   storageLocations: readonly SelectOption<string>[];
   /** The user holds `inventory.put-away.save`. */
   canSave: boolean;
-}
-
-/** One command id per user intent: a retry of the same lines and place reuses it (ADR-0008). */
-function useIntentCommandId() {
-  const intent = useRef<{ key: string; commandId: string } | null>(null);
-  return {
-    commandIdFor(key: string): string {
-      if (intent.current?.key !== key) {
-        intent.current = { key, commandId: newCommandId() };
-      }
-      return intent.current.commandId;
-    },
-    finish() {
-      intent.current = null;
-    },
-  };
 }
 
 /** Moves the picked lines whole, to one storage location, as one put-away. */
@@ -84,7 +68,9 @@ function usePutAway(props: PutAwayScreenProps, reload: () => void) {
       reload();
     } catch (error) {
       setFailure(
-        error instanceof InventoryCommandFailure ? error.message : t('inventory.putAway.error.send'),
+        error instanceof InventoryCommandFailure
+          ? error.message
+          : t('inventory.putAway.error.send'),
       );
     } finally {
       setIsBusy(false);
@@ -139,7 +125,10 @@ export function PutAwayScreen(props: PutAwayScreenProps) {
           <Select
             aria-label={t('inventory.putAway.destination')}
             value={putAway.toLocationId}
-            options={[{ value: '', label: t('inventory.putAway.chooseDestination') }, ...props.storageLocations]}
+            options={[
+              { value: '', label: t('inventory.putAway.chooseDestination') },
+              ...props.storageLocations,
+            ]}
             searchable
             onChange={putAway.setToLocationId}
           />

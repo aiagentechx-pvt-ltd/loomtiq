@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import {
   expectedReceiptDetailSchema,
   goodsReceiptDetailSchema,
@@ -17,7 +16,7 @@ import {
   type RecordUnloadingInput,
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
-import { writeFailureSchema } from '@loomtiq/write/envelope';
+import { readWriteFailure, readWriteSuccessData, withPathId } from '@loomtiq/write/envelope';
 import { uploadPhoto } from './upload-photo';
 import type {
   PurchasingApi,
@@ -25,18 +24,7 @@ import type {
   UnloadingWriteResult,
 } from './purchasing-read-api';
 
-const FALLBACK_FAILURE = {
-  code: 'WRITE-001',
-  message: 'The request is not valid.',
-};
-
-const envelopeSchema = z.object({ ['data']: z.unknown() });
-
 type Send = (path: string, init?: RequestInit) => Promise<Response>;
-
-function withPathId(path: string, placeholder: string, id: string): string {
-  return path.replace(placeholder, encodeURIComponent(id));
-}
 
 function queryString(query: InboundBoardQuery): string {
   const params = new URLSearchParams();
@@ -50,31 +38,27 @@ function queryString(query: InboundBoardQuery): string {
   return params.toString();
 }
 
-async function readFailure(response: Response) {
-  const parsed = writeFailureSchema.safeParse(await response.json().catch(() => null));
-  return parsed.success ? parsed.data : FALLBACK_FAILURE;
-}
-
-async function readData(response: Response): Promise<unknown> {
-  return envelopeSchema.parse(await response.json()).data;
-}
-
 async function post(send: Send, path: string, command: unknown) {
   const response = await send(path, { method: 'POST', body: JSON.stringify(command) });
   if (!response.ok) {
-    return { ok: false, failure: await readFailure(response) } as const;
+    return { ok: false, failure: await readWriteFailure(response) } as const;
   }
-  return { ok: true, payload: await readData(response) } as const;
+  return { ok: true, payload: await readWriteSuccessData(response) } as const;
 }
 
-async function postCommand(send: Send, path: string, command: unknown): Promise<PurchasingWriteResult> {
+async function postCommand(
+  send: Send,
+  path: string,
+  command: unknown,
+): Promise<PurchasingWriteResult> {
   const posted = await post(send, path, command);
-  return posted.ok
-    ? { ok: true, receipt: goodsReceiptResultSchema.parse(posted.payload) }
-    : posted;
+  return posted.ok ? { ok: true, receipt: goodsReceiptResultSchema.parse(posted.payload) } : posted;
 }
 
-async function postUnloading(send: Send, command: RecordUnloadingInput): Promise<UnloadingWriteResult> {
+async function postUnloading(
+  send: Send,
+  command: RecordUnloadingInput,
+): Promise<UnloadingWriteResult> {
   const path = withPathId(
     purchasingCommandPaths.recordUnloading,
     '{goodsReceiptId}',
@@ -96,7 +80,7 @@ async function loadDetail<T>(
   if (!response.ok) {
     throw new Error(parse.missingMessage);
   }
-  return parse.schema(await readData(response));
+  return parse.schema(await readWriteSuccessData(response));
 }
 
 async function inboundBoard(send: Send, query: InboundBoardQuery) {
@@ -104,7 +88,7 @@ async function inboundBoard(send: Send, query: InboundBoardQuery) {
   if (!response.ok) {
     throw new Error('The inbound board could not be loaded.');
   }
-  return inboundBoardPageSchema.parse(await readData(response));
+  return inboundBoardPageSchema.parse(await readWriteSuccessData(response));
 }
 
 async function inboundSummary(send: Send) {
@@ -112,7 +96,7 @@ async function inboundSummary(send: Send) {
   if (!response.ok) {
     throw new Error('The inbound summary could not be loaded.');
   }
-  return inboundSummarySchema.parse(await readData(response));
+  return inboundSummarySchema.parse(await readWriteSuccessData(response));
 }
 
 async function waitingStatus(send: Send, expectedReceiptIds: readonly string[]) {
@@ -121,7 +105,7 @@ async function waitingStatus(send: Send, expectedReceiptIds: readonly string[]) 
   if (!response.ok) {
     throw new Error('The waiting status could not be loaded.');
   }
-  return waitingStatusPageSchema.parse(await readData(response));
+  return waitingStatusPageSchema.parse(await readWriteSuccessData(response));
 }
 
 /** Browser client for the purchasing routes. The shell proxies `/v1` to the api. */
