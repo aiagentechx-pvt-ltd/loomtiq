@@ -53,7 +53,7 @@
     "@gorules/zen-engine": "2.1.11",
     "@nestjs/common": "11.2.8",
     "@nestjs/core": "11.2.8",
-    "@nestjs/platform-express": "11.2.8",
+    "@nestjs/platform-express": "11.2.12",
     "@tanstack/react-query": "5.105.0",
     "@tanstack/react-table": "9.3.1",
     "@tanstack/react-virtual": "3.14.24",
