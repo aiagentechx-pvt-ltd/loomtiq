@@ -4,6 +4,10 @@ export {
   savePurchaseOrderCommand,
 } from './application/purchase-order';
 export {
+  importPurchaseOrderCommand,
+  purchaseOrderSourceCommandId,
+} from './application/purchase-order-import';
+export {
   saveExpectedReceiptCommand,
   submitExpectedReceiptCommand,
 } from './application/expected-receipt';
