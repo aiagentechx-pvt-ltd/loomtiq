@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  orderImportErrors,
+  orderImportPaths,
   packingListErrors,
   purchasingCommandErrors,
   purchasingCommandPaths,
@@ -14,6 +16,7 @@ import { httpPurchasingApi } from './http-purchasing-api';
 import { MemoryPurchasingApi } from './memory-purchasing-api';
 import { MemoryPurchasingReadApi } from './memory-purchasing-read-api';
 import { packingListSampleFiles } from './packing-list-sample';
+import { orderImportSampleFiles } from './memory-packing-list';
 import type { PurchasingApi } from './purchasing-read-api';
 import {
   purchasingReceivingSample,
@@ -208,7 +211,9 @@ describe('http purchasing api', () => {
       reply({ ['data']: { ...receiptResult, status: 'confirmed', movementId: goodsReceiptId } }),
     );
     fetchImpl.mockResolvedValueOnce(
-      reply({ ['data']: { ...receiptResult, status: 'discarded', commandId: discardCommand.commandId } }),
+      reply({
+        ['data']: { ...receiptResult, status: 'discarded', commandId: discardCommand.commandId },
+      }),
     );
 
     const api = httpPurchasingApi(fetchImpl);
@@ -386,5 +391,87 @@ describe('http packing list client', () => {
     expect(
       await api.commitPackingList({ request: { ...packingListRequest, commandId }, file }),
     ).toEqual({ ok: false, failure });
+  });
+});
+
+const orderImportRequest = {
+  sourceSystemKey: 'oms',
+  fileFormat: 'csv' as const,
+  decimalSeparator: '.' as const,
+  dateFormat: 'YYYY-MM-DD' as const,
+};
+
+describe('http purchase order list and import client', () => {
+  it('#291 TC1 uses the contract list path and parses the page schema', async () => {
+    const page = await new MemoryPurchasingReadApi().purchaseOrders({ pageSize: 5 });
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: page }));
+    fetchImpl.mockResolvedValueOnce(reply({}, 500));
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: { rows: [{ id: 'not-a-uuid' }] } }));
+
+    const api = httpPurchasingApi(fetchImpl);
+    expect(
+      (await api.purchaseOrders({ pageSize: 5, status: 'confirmed', search: 'PO-1' })).rows,
+    ).toHaveLength(page.rows.length);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      `${purchasingReadPaths.purchaseOrders}?pageSize=5&status=confirmed&search=PO-1`,
+    );
+    await expect(api.purchaseOrders({ pageSize: 5 })).rejects.toThrow(
+      'The purchase orders could not be loaded.',
+    );
+    await expect(api.purchaseOrders({ pageSize: 5 })).rejects.toThrow();
+  });
+
+  it('#291 TC1 posts order import multipart on contract paths and reads failures', async () => {
+    const preview = await new MemoryPurchasingApi({ currentUserId: 'u' }).previewOrderImport({
+      request: orderImportRequest,
+      file: sampleFile(orderImportSampleFiles.clean),
+    });
+    expect(preview.ok).toBe(true);
+    if (!preview.ok) return;
+    const committed = {
+      orders: [
+        {
+          orderNumber: 'PO-77',
+          outcome: 'created' as const,
+          purchaseOrderId: goodsReceiptId,
+          number: 'PO-77',
+          issue: null,
+        },
+      ],
+    };
+    const failure = {
+      code: orderImportErrors.fileTooLarge.code,
+      message: orderImportErrors.fileTooLarge.message,
+    };
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(new Response(new Uint8Array([79, 73]), { status: 200 }));
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: preview.preview }));
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: committed }));
+    fetchImpl.mockResolvedValueOnce(reply(failure, 422));
+    const file = sampleFile('orders.csv');
+    const api = httpPurchasingApi(fetchImpl);
+
+    const template = await api.orderImportTemplate();
+    const previewed = await api.previewOrderImport({ request: orderImportRequest, file });
+    const result = await api.commitOrderImport({ request: orderImportRequest, file });
+    expect(template.ok && new Uint8Array(template.bytes)).toEqual(new Uint8Array([79, 73]));
+    expect(previewed.ok && previewed.preview.readyCount).toBe(2);
+    expect(result).toEqual({ ok: true, result: committed });
+    expect(fetchImpl.mock.calls.map((call) => call[0])).toEqual([
+      orderImportPaths.template,
+      orderImportPaths.preview,
+      orderImportPaths.commit,
+    ]);
+    for (const call of fetchImpl.mock.calls.slice(1, 3)) {
+      const body = call[1]?.body;
+      expect(call[1]?.method).toBe('POST');
+      expect(body).toBeInstanceOf(FormData);
+      expect(body instanceof FormData && body.get('file')).toBeInstanceOf(File);
+      expect(body instanceof FormData && JSON.parse(String(body.get('payload')))).toEqual(
+        orderImportRequest,
+      );
+    }
+    expect(await api.orderImportTemplate()).toEqual({ ok: false, failure });
   });
 });

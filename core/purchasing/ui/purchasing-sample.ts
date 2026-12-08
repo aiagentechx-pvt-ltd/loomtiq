@@ -1,4 +1,4 @@
-import { inboundStages, type InboundBoardRow } from '@loomtiq/contracts';
+import { inboundStages, type InboundBoardRow, type PurchaseOrderRow } from '@loomtiq/contracts';
 
 /** 75 rows give 56 open (Active) rows so the Active tab needs Load more. */
 const SAMPLE_ROW_COUNT = 75;
@@ -76,4 +76,34 @@ function inboundRow(index: number): InboundBoardRow {
 export const purchasingSample: readonly InboundBoardRow[] = Array.from(
   { length: SAMPLE_ROW_COUNT },
   (_, index) => inboundRow(index + 1),
+);
+
+const poStatuses = ['draft', 'confirmed', 'cancelled', 'closed'] as const;
+const poProgress = ['not_received', 'partly_received', 'fully_received'] as const;
+
+function purchaseOrderRow(index: number): PurchaseOrderRow {
+  const supplierIndex = index % suppliers.length;
+  const supplier = suppliers[supplierIndex] ?? suppliers[0];
+  const status = poStatuses[index % poStatuses.length] ?? 'draft';
+  // A draft has never been received; confirmed and later orders cycle the progress values.
+  const receiptProgress =
+    status === 'draft' ? 'not_received' : (poProgress[index % poProgress.length] ?? 'not_received');
+  return {
+    id: sampleId(40, index),
+    number: status === 'draft' ? null : numberText('PO', index),
+    revision: 1,
+    version: 1,
+    supplier: { id: sampleId(idKind.supplier, supplierIndex), ...supplier },
+    orderDate: `2026-11-${String(1 + (index % 28)).padStart(2, '0')}`,
+    status,
+    receiptProgress,
+    lineCount: 1 + (index % 3),
+    source: index % 4 === 0 ? null : { systemKey: 'oms', externalId: numberText('EXT', index) },
+  };
+}
+
+/** The data behind `MemoryPurchasingReadApi.purchaseOrders`. */
+export const purchaseOrderSample: readonly PurchaseOrderRow[] = Array.from(
+  { length: 12 },
+  (_, index) => purchaseOrderRow(index + 1),
 );

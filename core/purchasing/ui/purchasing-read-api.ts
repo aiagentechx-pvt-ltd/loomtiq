@@ -8,11 +8,16 @@ import type {
   InboundBoardPage,
   InboundBoardQuery,
   InboundSummary,
+  OrderImportCommitResult,
   PackingListCommitResult,
   PackingListImport,
   PackingListPreview,
   PackingListTemplateQuery,
   PurchaseOrderDetail,
+  PurchaseOrderImport,
+  PurchaseOrderImportPreview,
+  PurchaseOrderListQuery,
+  PurchaseOrderPage,
   RecordUnloadingInput,
   SaveGoodsReceiptDraftInput,
   UnloadingResult,
@@ -27,17 +32,19 @@ export interface PurchasingReadApi {
   inboundSummary(): Promise<InboundSummary>;
 }
 
+/** The purchase-order list talks to this port. Joined into PurchasingApi, not the board. */
+export interface PurchaseOrderListApi {
+  purchaseOrders(query: PurchaseOrderListQuery): Promise<PurchaseOrderPage>;
+}
+
 export type PurchasingWriteResult =
-  | { ok: true; receipt: GoodsReceiptResult }
-  | { ok: false; failure: WriteFailureBody };
+  { ok: true; receipt: GoodsReceiptResult } | { ok: false; failure: WriteFailureBody };
 
 export type UnloadingWriteResult =
-  | { ok: true; unloading: UnloadingResult }
-  | { ok: false; failure: WriteFailureBody };
+  { ok: true; unloading: UnloadingResult } | { ok: false; failure: WriteFailureBody };
 
 export type PhotoUploadResult =
-  | { ok: true; photo: { id: string; name: string } }
-  | { ok: false; failure: WriteFailureBody };
+  { ok: true; photo: { id: string; name: string } } | { ok: false; failure: WriteFailureBody };
 
 /** Receiving loads documents and posts goods-receipt commands through this port. */
 export interface PurchasingReceivingApi {
@@ -80,5 +87,30 @@ export interface PurchasingPackingListApi {
   commitPackingList(request: PackingListCommitRequest): Promise<PackingListCommitOutcome>;
 }
 
-/** Board reads plus receiving reads and commands, and the packing list. */
-export type PurchasingApi = PurchasingReadApi & PurchasingReceivingApi & PurchasingPackingListApi;
+export type OrderImportTemplateOutcome =
+  { ok: true; bytes: ArrayBuffer } | { ok: false; failure: WriteFailureBody };
+
+export type OrderImportPreviewOutcome =
+  { ok: true; preview: PurchaseOrderImportPreview } | { ok: false; failure: WriteFailureBody };
+
+export type OrderImportCommitOutcome =
+  { ok: true; result: OrderImportCommitResult } | { ok: false; failure: WriteFailureBody };
+
+export interface OrderImportFileRequest {
+  request: PurchaseOrderImport;
+  file: File;
+}
+
+/** Purchase-order file import: the template, a preview of the file, and the commit. */
+export interface PurchasingOrderImportApi {
+  orderImportTemplate(): Promise<OrderImportTemplateOutcome>;
+  previewOrderImport(request: OrderImportFileRequest): Promise<OrderImportPreviewOutcome>;
+  commitOrderImport(request: OrderImportFileRequest): Promise<OrderImportCommitOutcome>;
+}
+
+/** Board reads plus the purchase-order list, receiving, packing list, and order import. */
+export type PurchasingApi = PurchasingReadApi &
+  PurchaseOrderListApi &
+  PurchasingReceivingApi &
+  PurchasingPackingListApi &
+  PurchasingOrderImportApi;
