@@ -308,7 +308,7 @@ describe('expected receipt routes through the controller', () => {
     ).rejects.toMatchObject({
       code: 'WRITE-001',
       fields: [
-        { field: 'expectedReceiptId', message: expect.stringContaining('Goods receipt GRN-00001') },
+        { field: 'expectedReceiptId', message: expect.stringContaining('goods receipt GRN-00001') },
       ],
     });
   });

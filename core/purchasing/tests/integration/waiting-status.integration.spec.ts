@@ -84,15 +84,24 @@ async function saveDraft(expectedReceiptId: string): Promise<string> {
   return saved.data.goodsReceiptId;
 }
 
-function startUnloading(goodsReceiptId: string, time: string): Promise<string> {
+function timerEvent(goodsReceiptId: string, action: 'start' | 'complete', time: string) {
   const at = home();
   return readAs(at.user, (tx) =>
     insertUnloadingEvent(
       tx,
       { tenant: at.tenant, branchId: at.branch.id },
-      { goodsReceiptId, action: 'start', at: instant(time) },
+      { goodsReceiptId, action, at: instant(time) },
     ),
   );
+}
+
+function startUnloading(goodsReceiptId: string, time: string): Promise<string> {
+  return timerEvent(goodsReceiptId, 'start', time);
+}
+
+/** Confirm refuses while the timer runs, so a receipt that is confirmed has its unloading completed. */
+function completeUnloading(goodsReceiptId: string, time: string): Promise<string> {
+  return timerEvent(goodsReceiptId, 'complete', time);
 }
 
 async function confirm(goodsReceiptId: string, gate: FakeGate): Promise<void> {
@@ -126,6 +135,7 @@ describe('purchasing waiting charge and status reads', () => {
     const [expectedId = ''] = await expectedOnVisit(gate);
     const goodsReceiptId = await saveDraft(expectedId);
     await startUnloading(goodsReceiptId, '10:30');
+    await completeUnloading(goodsReceiptId, '11:00');
     await confirm(goodsReceiptId, gate);
     const detail = await readGoodsReceipt(readerAt(gate), goodsReceiptId);
     expect(goodsReceiptDetailSchema.safeParse(detail).success).toBe(true);
@@ -235,6 +245,7 @@ describe('purchasing waiting charge and status reads', () => {
     const [expectedId = ''] = await expectedOnVisit(gate);
     const goodsReceiptId = await saveDraft(expectedId);
     await startUnloading(goodsReceiptId, '10:30');
+    await completeUnloading(goodsReceiptId, '11:00');
     await confirm(goodsReceiptId, gate);
     const stranger = database.fixture.tenants[1]?.users.corporate;
     if (!stranger) {

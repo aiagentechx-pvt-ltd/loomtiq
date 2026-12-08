@@ -19,7 +19,13 @@ import {
 import { FakeGate } from './fake-gate';
 import { FakeInventory } from './fake-inventory';
 import { insertUnloadingEvent } from './purchasing-fixtures';
-import { draftBody, placeOrder, submitExpected, type Parties } from './receiving-fixture';
+import {
+  draftBody,
+  ORDERED_QUANTITIES,
+  placeOrder,
+  submitExpected,
+  type Parties,
+} from './receiving-fixture';
 
 const directory = new Directory();
 const parties: Parties = {
@@ -63,7 +69,11 @@ async function saveDraft(
   const at = home();
   const lineIds = await placeOrder(directory, parties);
   const expectedId = expected
-    ? await submitExpected(directory, parties, { lineIds, arrival: '2026-12-07' })
+    ? await submitExpected(directory, parties, {
+        lineIds,
+        arrival: '2026-12-07',
+        quantities: ORDERED_QUANTITIES,
+      })
     : null;
   const saved = await executeCommand(
     await callerWith(at.user),

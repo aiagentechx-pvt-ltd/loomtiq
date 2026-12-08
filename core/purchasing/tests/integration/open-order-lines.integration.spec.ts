@@ -106,7 +106,7 @@ describe('open order lines', () => {
       unitDecimals: 6,
       item: { id: itemId },
     });
-    expect(byLine.get(meters)?.purchaseOrder.number).toMatch(/^PO-d+$/);
+    expect(byLine.get(meters)?.purchaseOrder.number).toMatch(/^PO-\d+$/);
     expect(byLine.get(pieces)).toMatchObject({
       openQuantity: { value: '4', unit: 'H87' },
       unitDecimals: 0,

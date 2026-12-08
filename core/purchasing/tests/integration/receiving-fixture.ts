@@ -54,17 +54,37 @@ export async function placeOrder(
   return stored.sort((a, b) => a.lineNumber - b.lineNumber).map((line) => line.id);
 }
 
-/** A draft body counting every line at its ordered quantity, with no lot and no discrepancy. */
-export function draftBody(parties: Parties, lineIds: string[], overrides = {}) {
-  const line = (purchaseOrderLineId: string, value: string, unit: string) => ({
+/** The order's full quantity: what `draftBody` counts, so a confirm finds no difference. */
+export const ORDERED_QUANTITIES = [
+  { value: '10', unit: 'EA' },
+  { value: '5', unit: 'KG' },
+];
+
+/** Small enough that dozens of expected receipts fit inside one order line's tolerance. */
+export const SMALL_DECLARATION = [
+  { value: '0.1', unit: 'EA' },
+  { value: '0.1', unit: 'KG' },
+];
+
+/** Draft lines counting `counted` against the order lines in order, with no lot and no discrepancy. */
+export function countedLines(
+  parties: Parties,
+  lineIds: string[],
+  counted: { value: string; unit: string }[],
+) {
+  return counted.map((quantity, index) => ({
     lineId: null,
-    purchaseOrderLineId,
-    countedQuantity: { value, unit },
+    purchaseOrderLineId: lineIds[index] ?? '',
+    countedQuantity: quantity,
     toLocationId: parties.locationId,
     lot: null,
     units: [],
     discrepancies: [],
-  });
+  }));
+}
+
+/** A draft body counting every line at its ordered quantity, with no lot and no discrepancy. */
+export function draftBody(parties: Parties, lineIds: string[], overrides = {}) {
   return {
     commandId: uuidv7(),
     supplierId: parties.supplierId,
@@ -73,20 +93,15 @@ export function draftBody(parties: Parties, lineIds: string[], overrides = {}) {
     vehicleRef: null,
     goodsReceiptId: null,
     expectedVersion: null,
-    lines: [line(lineIds[0] ?? '', '10', 'EA'), line(lineIds[1] ?? '', '5', 'KG')],
+    lines: countedLines(parties, lineIds, ORDERED_QUANTITIES),
     ...overrides,
   };
 }
 
-/** Small enough that dozens of expected receipts fit inside one order line's tolerance. */
-const SMALL_DECLARATION = [
-  { value: '0.1', unit: 'EA' },
-  { value: '0.1', unit: 'KG' },
-];
-
 /**
  * Saves and submits an expected receipt for every order line, arriving on the given date. It
- * declares a small quantity unless the plan gives quantities, so many receipts can share a line.
+ * declares a small quantity unless the plan gives quantities, so many receipts can share a line;
+ * pass `ORDERED_QUANTITIES` when the test goes on to confirm a goods receipt counted by `draftBody`.
  */
 export async function submitExpected(
   directory: Directory,

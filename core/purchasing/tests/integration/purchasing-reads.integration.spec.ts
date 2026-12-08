@@ -19,7 +19,14 @@ import {
   readerFor,
 } from './command-fixture';
 import { FakeInventory } from './fake-inventory';
-import { draftBody, placeOrder, submitExpected, type Parties } from './receiving-fixture';
+import {
+  countedLines,
+  draftBody,
+  placeOrder,
+  SMALL_DECLARATION,
+  submitExpected,
+  type Parties,
+} from './receiving-fixture';
 
 /** The board is read at a business date; this spec does not depend on which. */
 const onBusinessDate = () => Promise.resolve('2026-12-10');
@@ -77,7 +84,10 @@ describe('purchasing reads', () => {
     const unloading = await submitExpected(directory, parties, { lineIds, arrival: '2026-12-06' });
     const done = await submitExpected(directory, parties, { lineIds, arrival: '2026-12-07' });
     await saveDraft(lineIds, { expectedReceiptId: unloading });
-    const confirmed = await saveDraft(lineIds, { expectedReceiptId: done });
+    const confirmed = await saveDraft(lineIds, {
+      expectedReceiptId: done,
+      lines: countedLines(parties, lineIds, SMALL_DECLARATION),
+    });
     await confirmAsApprover(confirmed);
     return { waiting, unloading, done };
   }

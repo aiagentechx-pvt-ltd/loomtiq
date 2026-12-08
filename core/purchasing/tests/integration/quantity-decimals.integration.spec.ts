@@ -161,7 +161,7 @@ describe('saving refuses a quantity with more decimals than its unit allows', ()
     const saved = await saveReceipt([
       receiptLine(lineIds[0] ?? '', '12.000', 'H87'),
       receiptLine(lineIds[1] ?? '', '0.123456', 'MTR'),
-      receiptLine(lineIds[2] ?? '', '120', 'H87'),
+      receiptLine(lineIds[2] ?? '', '60', 'H87'),
     ]);
     const stored = await readAs(home().user, (tx) =>
       tx
@@ -172,7 +172,7 @@ describe('saving refuses a quantity with more decimals than its unit allows', ()
     expect(stored.map((line) => line.quantityValue).sort()).toEqual([
       '0.123456',
       '12.000000',
-      '120.000000',
+      '60.000000',
     ]);
   });
 

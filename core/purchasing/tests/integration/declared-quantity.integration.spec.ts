@@ -192,7 +192,12 @@ describe('saving refuses a declaration beyond the open quantity and its toleranc
         },
       ],
     });
-    await executeCommand(caller, confirmGoodsReceiptCommand(options), {
+    // 60 of an open 100 is short beyond tolerance, so someone other than the clerk approves it.
+    const approver = at.tenant.users.company[0];
+    if (!approver) {
+      throw new Error('the fixture needs a company user');
+    }
+    await executeCommand(await callerWith(approver), confirmGoodsReceiptCommand(options), {
       commandId: uuidv7(),
       businessDate: '2026-12-05',
       goodsReceiptId: draft.data.goodsReceiptId,

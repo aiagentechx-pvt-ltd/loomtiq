@@ -62,6 +62,15 @@ async function checkSupplierAndLines(
   if (suppliers.get(input.supplierId)?.active !== true) {
     refuseWith(purchasingCommandErrors.supplierInactive, 'supplierId');
   }
+  // The unit list first: an unknown unit is refused as unknown, not as the wrong unit for the line.
+  await assertQuantityDecimals(
+    options.ports,
+    tx,
+    input.lines.map((line, index) => ({
+      field: `lines.${index}.quantity`,
+      quantity: line.quantity,
+    })),
+  );
   const orderLines = await findOrderLines(
     tx,
     input.lines.map((line) => line.purchaseOrderLineId),
@@ -79,14 +88,6 @@ async function checkSupplierAndLines(
       refuseWith(refusal, `lines.${index}.purchaseOrderLineId`);
     }
   });
-  await assertQuantityDecimals(
-    options.ports,
-    tx,
-    input.lines.map((line, index) => ({
-      field: `lines.${index}.quantity`,
-      quantity: line.quantity,
-    })),
-  );
 }
 
 function toNewLine(line: SaveExpectedReceiptInput['lines'][number]): NewExpectedReceiptLine {
