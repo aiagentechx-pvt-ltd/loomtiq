@@ -13,14 +13,17 @@ import {
   ne,
   notExists,
   or,
+  sum,
 } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type { InboundStage } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
+import { compareDecimal } from '@loomtiq/decimal';
 import {
   expectedReceipt,
   expectedReceiptLine,
   goodsReceipt,
+  goodsReceiptLine,
   purchaseOrder,
   purchaseOrderLine,
 } from './schema';
@@ -192,6 +195,106 @@ export function findLiveReceiptsOf(tx: AppDatabase, expectedReceiptIds: readonly
         ne(goodsReceipt.status, 'discarded'),
       ),
     );
+}
+
+interface PurchaseOrderListPage {
+  search?: string | undefined;
+  supplierId?: string | undefined;
+  status?: string | undefined;
+  afterId?: string | undefined;
+  limit: number;
+}
+
+/** Matches the order number or the external id, ignoring case. */
+function orderSearchCondition(text: string): SQL | undefined {
+  const pattern = containsPattern(text);
+  return or(ilike(purchaseOrder.number, pattern), ilike(purchaseOrder.sourceExternalId, pattern));
+}
+
+function orderListConditions(page: PurchaseOrderListPage): SQL | undefined {
+  return and(
+    page.supplierId ? eq(purchaseOrder.supplierId, page.supplierId) : undefined,
+    page.status ? eq(purchaseOrder.status, page.status) : undefined,
+    page.search ? orderSearchCondition(page.search) : undefined,
+  );
+}
+
+/** Purchase orders that fit the filter, in id order, after the cursor. */
+export function pagePurchaseOrders(tx: AppDatabase, page: PurchaseOrderListPage) {
+  return tx
+    .select()
+    .from(purchaseOrder)
+    .where(
+      and(orderListConditions(page), page.afterId ? gt(purchaseOrder.id, page.afterId) : undefined),
+    )
+    .orderBy(asc(purchaseOrder.id))
+    .limit(page.limit);
+}
+
+export interface OrderListStats {
+  lineCount: number;
+  receiptProgress: 'not_received' | 'partly_received' | 'fully_received';
+}
+
+/** Line count and receipt progress for the page's orders, in one query. */
+export async function findOrderListStats(
+  tx: AppDatabase,
+  orderIds: readonly string[],
+): Promise<Map<string, OrderListStats>> {
+  if (orderIds.length === 0) {
+    return new Map();
+  }
+  const receivedByLine = tx
+    .select({
+      orderLineId: goodsReceiptLine.purchaseOrderLineId,
+      received: sum(goodsReceiptLine.acceptedValue).as('received'),
+    })
+    .from(goodsReceiptLine)
+    .innerJoin(goodsReceipt, eq(goodsReceipt.id, goodsReceiptLine.goodsReceiptId))
+    .innerJoin(purchaseOrderLine, eq(purchaseOrderLine.id, goodsReceiptLine.purchaseOrderLineId))
+    .where(
+      and(
+        eq(goodsReceipt.status, 'confirmed'),
+        inArray(purchaseOrderLine.purchaseOrderId, [...orderIds]),
+      ),
+    )
+    .groupBy(goodsReceiptLine.purchaseOrderLineId)
+    .as('received_by_line');
+  const rows = await tx
+    .select({
+      orderId: purchaseOrderLine.purchaseOrderId,
+      orderedValue: purchaseOrderLine.orderedValue,
+      received: receivedByLine.received,
+    })
+    .from(purchaseOrderLine)
+    .leftJoin(receivedByLine, eq(receivedByLine.orderLineId, purchaseOrderLine.id))
+    .where(inArray(purchaseOrderLine.purchaseOrderId, [...orderIds]));
+  const byOrder = new Map<string, { orderedValue: string; received: string }[]>();
+  for (const row of rows) {
+    const lines = byOrder.get(row.orderId) ?? [];
+    lines.push({ orderedValue: row.orderedValue, received: row.received ?? '0' });
+    byOrder.set(row.orderId, lines);
+  }
+  const stats = new Map<string, OrderListStats>();
+  for (const orderId of orderIds) {
+    const lines = byOrder.get(orderId) ?? [];
+    stats.set(orderId, {
+      lineCount: lines.length,
+      receiptProgress: progressOfLines(lines),
+    });
+  }
+  return stats;
+}
+
+function progressOfLines(
+  lines: readonly { orderedValue: string; received: string }[],
+): OrderListStats['receiptProgress'] {
+  if (lines.every((line) => compareDecimal(line.received, '0') === 0)) {
+    return 'not_received';
+  }
+  return lines.every((line) => compareDecimal(line.received, line.orderedValue) >= 0)
+    ? 'fully_received'
+    : 'partly_received';
 }
 
 export async function findOrderHeader(tx: AppDatabase, id: string) {

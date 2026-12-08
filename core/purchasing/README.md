@@ -19,6 +19,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Unit decimals:** the most decimals a quantity in a unit may have, from the unit list (`ports.lookupUnits`, wired to `readUnitsByCodes`). A save of an expected receipt or a purchase order refuses a line with more (`too_many_decimals`) or with a unit the list does not know or has retired (`unit_unknown`). Trailing zeros pass; nothing is rounded.
 - **Open order lines:** what a clerk picks from to record an expected receipt: lines of confirmed orders at the active branch with more ordered than confirmed goods receipts accepted. Each shows the open quantity, the quantity already on other draft or submitted expected receipts (not subtracted), and the unit's decimals from the unit list. A unit the list does not know or has retired refuses the read with `unit_unknown`; there is no default.
 - **Packing list template:** an `.xlsx` download (`GET packing-lists/template?supplierId=`) with a Packages sheet (document number and date in a header block, one starter row per open line, edition attribute columns) and an Open lines sheet for reference. The file name carries the supplier code only.
+- **Purchase order list:** `GET purchase-orders` lists orders in the caller's scope with search (order number or external id), supplier and status filters, and cursor paging. Each row carries receipt progress and source. Filtering by `receiptProgress` is not supported yet.
 - **Handling unit:** one physical pack that moves as a whole, such as a pallet, a box or a drum.
 - **Tolerance:** the percent a counted quantity may differ from the open quantity before approval is needed (`domain/receipt-tolerance.ts`).
 - **Accepted quantity:** the counted quantity less goods that are damaged, wrong, returned or claimed. It is what gets posted.
@@ -58,7 +59,7 @@ A purchase order is saved (draft, no number), then confirmed (number, version 2)
 | ----------------------------------------------------------------------------- | ------------------------------------ |
 | `GET inbound-board`, `GET inbound-board/summary`, `GET expected-receipts/:id` | `purchasing.expected-receipt.view`   |
 | `GET package-types`                                                           | `purchasing.expected-receipt.view`   |
-| `GET purchase-orders/:id`                                                     | `purchasing.purchase-order.view`     |
+| `GET purchase-orders`, `GET purchase-orders/:id`                              | `purchasing.purchase-order.view`     |
 | `GET open-order-lines/suppliers`, `GET open-order-lines?supplierId=`          | `purchasing.expected-receipt.save`   |
 | `GET packing-lists/template?supplierId=`                                      | `purchasing.expected-receipt.save`   |
 | `GET goods-receipts/:id`                                                      | `purchasing.goods-receipt.view`      |
@@ -88,6 +89,7 @@ The board lists submitted expected receipts. A stage is `expected` with no goods
 | A save is refused with `unit_unknown`                                                               | The unit is not in the unit list: add it under Units                                                                                                                |
 | The open order lines read is refused with `unit_unknown`                                            | A line is ordered in a unit the list does not know or has retired; the message names the unit and the line. Add the unit under Units                                |
 | A save is refused with "Lots, handling units and variants are not supported yet."                   | A package still carries attributes (not yet supported), or a draft change / variant was sent                                                                        |
+| The purchase order list refuses `receiptProgress` the same way                                      | Filtering by receipt progress is not supported yet                                                                                                                  |
 | A save is refused with `package_type_unknown` or `packages_do_not_add_up`                           | The type is not in the edition pack, or package quantities do not sum exactly to the line                                                                           |
 | A confirm is refused with "Someone with the approve permission must do this." (`approval_required`) | A line is beyond tolerance. Someone with `purchasing.goods-receipt.approve`, other than the last saver, confirms it                                                 |
 | Void refused with `expected_receipt_in_use`                                                         | Receiving has started: discard the goods receipt draft first                                                                                                        |
