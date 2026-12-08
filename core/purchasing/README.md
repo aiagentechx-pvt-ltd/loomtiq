@@ -18,6 +18,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Declared package:** one package of an expected receipt line (`expected_receipt_unit`). On save, packages without attributes are checked (type, unit, decimals, sum) and stored with a `package_code` from the `declared_package` series; `label` is the supplier's number. Weight mass rules and attributes come later. Tables: `infra/declared-package-schema.ts`.
 - **Unit decimals:** the most decimals a quantity in a unit may have, from the unit list (`ports.lookupUnits`, wired to `readUnitsByCodes`). A save of an expected receipt or a purchase order refuses a line with more (`too_many_decimals`) or with a unit the list does not know or has retired (`unit_unknown`). Trailing zeros pass; nothing is rounded.
 - **Open order lines:** what a clerk picks from to record an expected receipt: lines of confirmed orders at the active branch with more ordered than confirmed goods receipts accepted. Each shows the open quantity, the quantity already on other draft or submitted expected receipts (not subtracted), and the unit's decimals from the unit list. A unit the list does not know or has retired refuses the read with `unit_unknown`; there is no default.
+- **Packing list template:** an `.xlsx` download (`GET packing-lists/template?supplierId=`) with a Packages sheet (document number and date in a header block, one starter row per open line, edition attribute columns) and an Open lines sheet for reference. The file name carries the supplier code only.
 - **Handling unit:** one physical pack that moves as a whole, such as a pallet, a box or a drum.
 - **Tolerance:** the percent a counted quantity may differ from the open quantity before approval is needed (`domain/receipt-tolerance.ts`).
 - **Accepted quantity:** the counted quantity less goods that are damaged, wrong, returned or claimed. It is what gets posted.
@@ -59,6 +60,7 @@ A purchase order is saved (draft, no number), then confirmed (number, version 2)
 | `GET package-types`                                                           | `purchasing.expected-receipt.view`   |
 | `GET purchase-orders/:id`                                                     | `purchasing.purchase-order.view`     |
 | `GET open-order-lines/suppliers`, `GET open-order-lines?supplierId=`          | `purchasing.expected-receipt.save`   |
+| `GET packing-lists/template?supplierId=`                                      | `purchasing.expected-receipt.save`   |
 | `GET goods-receipts/:id`                                                      | `purchasing.goods-receipt.view`      |
 | `GET waiting-status`                                                          | `purchasing.expected-receipt.view`   |
 | `POST expected-receipts`                                                      | `purchasing.expected-receipt.save`   |

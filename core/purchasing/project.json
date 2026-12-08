@@ -27,6 +27,7 @@
             "platform-audit",
             "platform-write",
             "platform-files",
+            "platform-migration",
             "platform-numbering",
             "platform-periods",
             "core-contracts"

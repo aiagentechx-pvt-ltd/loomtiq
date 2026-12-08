@@ -9,6 +9,7 @@
       "@loomtiq/auth": ["platform/auth/dist/index.d.ts"],
       "@loomtiq/db": ["platform/db/dist/index.d.ts"],
       "@loomtiq/files": ["platform/files/dist/src/index.d.ts"],
+      "@loomtiq/migration": ["platform/migration/dist/src/index.d.ts"],
       "@loomtiq/decimal": ["platform/decimal/dist/index.d.ts"],
       "@loomtiq/money": ["platform/money/dist/index.d.ts"],
       "@loomtiq/money/columns": ["platform/money/dist/columns.d.ts"],

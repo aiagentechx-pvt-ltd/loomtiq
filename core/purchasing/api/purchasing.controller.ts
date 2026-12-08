@@ -33,6 +33,7 @@ import { readGoodsReceipt } from '../application/read-goods-receipt';
 import { readGoodsReceiptPhoto } from '../application/read-goods-receipt-photo';
 import { readOpenOrderLines, readOpenOrderSuppliers } from '../application/read-open-order-lines';
 import { readPackageTypes } from '../application/read-package-types';
+import { readPackingListTemplate } from '../application/packing-list-template';
 import { readPurchaseOrder } from '../application/read-purchase-order';
 import { readWaitingStatus } from '../application/read-waiting-status';
 import type { PurchasingReadCaller } from '../application/read-support';
@@ -102,6 +103,27 @@ export class PurchasingController {
   @RequirePermission(permissionKey(expectedReceiptSave))
   async openOrderLines(@Req() request: PurchasingRequest, @Query() query: unknown) {
     return { ['data']: await readOpenOrderLines(reader(request, this.deps), query) };
+  }
+
+  /** Packing-list .xlsx for the supplier's open lines; the file name carries the supplier code only. */
+  @Get('packing-lists/template')
+  @RequirePermission(permissionKey(expectedReceiptSave))
+  async packingListTemplate(
+    @Req() request: PurchasingRequest,
+    @Query() query: unknown,
+    @Res() response: PhotoResponse,
+  ): Promise<void> {
+    const file = await readPackingListTemplate(reader(request, this.deps), query);
+    const headers = storedFileHeaders({
+      name: file.name,
+      contentType: file.contentType,
+      sizeInBytes: file.body.length,
+    });
+    response.status(HttpStatus.OK);
+    for (const [name, value] of Object.entries(headers)) {
+      response.setHeader(name, value);
+    }
+    response.end(file.body);
   }
 
   @Get('expected-receipts/:id')
