@@ -44,7 +44,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Late:** decided by the server.
 - **Arrival window:** `overdue`, `today` or `next_7_days` (today through six days after), worked out from the business date of the caller's active branch. A window uses that branch's date even when the read's scope covers other branches.
 - **Waiting terms:** how many minutes a supplier's vehicle may wait for free at a branch, and the rate for each extra hour. One row per supplier and branch, saved with `saveSupplierWaitingTermsCommand`; a change sends the version read. A zero rate means no charge.
-- **HTTP client:** `httpPurchasingApi` talks to the purchasing routes for the inbound board and receiving; `MemoryPurchasingApi` is for tests and building.
+- **HTTP client:** `httpPurchasingApi` talks to the purchasing routes for the inbound board, the purchase-order list, receiving, packing-list import and order import; `MemoryPurchasingApi` is for tests and building.
 
 ## Commands
 

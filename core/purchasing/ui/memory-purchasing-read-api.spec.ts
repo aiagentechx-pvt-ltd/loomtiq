@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { InboundBoardRow } from '@loomtiq/contracts';
 import { MemoryPurchasingApi } from './memory-purchasing-api';
 import { MemoryPurchasingReadApi } from './memory-purchasing-read-api';
-import { purchasingSample, purchasingSampleBusinessDate } from './purchasing-sample';
+import {
+  purchaseOrderSample,
+  purchasingSample,
+  purchasingSampleBusinessDate,
+} from './purchasing-sample';
 import { receivingSamplePeople } from './purchasing-receiving-sample';
 
 const BUSINESS_DATE = '2026-12-10';
@@ -158,5 +162,35 @@ describe('memory purchasing read api board filters', () => {
     expect(overdue.rows).toHaveLength(1);
     expect(overdue.rows[0]?.expectedArrivalDate).toBe('2026-12-09');
     expect(overdue.rows[0]?.stage).toBe('expected');
+  });
+});
+
+describe('memory purchase order list', () => {
+  it('#291 TC2 filters by status, pages, and matches search', async () => {
+    const read = new MemoryPurchasingReadApi();
+    const confirmed = await read.purchaseOrders({ pageSize: 50, status: 'confirmed' });
+    expect(confirmed.rows.length).toBeGreaterThan(0);
+    expect(confirmed.rows.every((row) => row.status === 'confirmed')).toBe(true);
+
+    const firstPage = await read.purchaseOrders({ pageSize: 5 });
+    expect(firstPage.rows).toHaveLength(5);
+    expect(firstPage.nextPageToken).toBe('5');
+
+    const numbered = purchaseOrderSample.find((row) => row.number !== null);
+    if (!numbered?.number) throw new Error('The sample has no numbered order.');
+    const found = await read.purchaseOrders({ pageSize: 50, search: numbered.number });
+    expect(found.rows.some((row) => row.id === numbered.id)).toBe(true);
+
+    const withSource = purchaseOrderSample.find((row) => row.source !== null);
+    if (!withSource?.source) throw new Error('The sample has no order with a source.');
+    const byExternal = await read.purchaseOrders({
+      pageSize: 50,
+      search: withSource.source.externalId,
+    });
+    expect(byExternal.rows.some((row) => row.id === withSource.id)).toBe(true);
+
+    await expect(
+      read.purchaseOrders({ pageSize: 50, receiptProgress: 'not_received' }),
+    ).rejects.toThrow(/not supported yet/i);
   });
 });

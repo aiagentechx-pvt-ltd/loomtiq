@@ -8,7 +8,6 @@ import {
   type ConfirmGoodsReceiptInput,
   type DiscardGoodsReceiptDraftInput,
   type ExpectedReceiptDetail,
-  type PackingListTemplateQuery,
   type GoodsReceiptDetail,
   type GoodsReceiptLine,
   type GoodsReceiptResult,
@@ -16,6 +15,8 @@ import {
   type InboundBoardQuery,
   type InboundSummary,
   type PurchaseOrderDetail,
+  type PurchaseOrderListQuery,
+  type PurchaseOrderPage,
   type RecordUnloadingInput,
   type SaveGoodsReceiptDraftInput,
   type WaitingCharge,
@@ -24,12 +25,7 @@ import {
 } from '@loomtiq/contracts';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
 import { MemoryPurchasingReadApi } from './memory-purchasing-read-api';
-import {
-  memoryCommitPackingList,
-  memoryPackingListTemplate,
-  memoryPreviewPackingList,
-  type PackingListCommits,
-} from './memory-packing-list';
+import { MemoryPurchasingImports, type MemoryImportCommitState } from './memory-purchasing-imports';
 import { recordUnloadingOn } from './memory-unloading';
 import {
   applyReceivedProgress,
@@ -43,11 +39,6 @@ import {
   type Person,
 } from './memory-receiving-helpers';
 import type {
-  PackingListCommitOutcome,
-  PackingListCommitRequest,
-  PackingListPreviewOutcome,
-  PackingListPreviewRequest,
-  PackingListTemplateOutcome,
   PhotoUploadResult,
   PurchasingApi,
   PurchasingWriteResult,
@@ -63,12 +54,11 @@ const SAMPLE_BUSINESS_DATE = '2026-12-01';
 
 type ConfirmReceipt = { payloadKey: string; result: GoodsReceiptResult };
 
-interface ReceivingState {
+interface ReceivingState extends MemoryImportCommitState {
   expectedReceipts: Map<string, ExpectedReceiptDetail>;
   purchaseOrders: Map<string, PurchaseOrderDetail>;
   goodsReceipts: Map<string, GoodsReceiptDetail>;
   confirms: Map<string, ConfirmReceipt>;
-  packingListCommits: PackingListCommits;
   seq: { goods: number; line: number; discrepancy: number; movement: number };
   waitingStatus: WaitingStatus | null;
   waitingCharge: WaitingCharge | null;
@@ -84,13 +74,14 @@ export interface MemoryPurchasingApiOptions {
  * In-memory purchasing API for receiving: tolerance, progress, D31 approval,
  * idempotent confirm, and the Q7 save and discrepancy rules.
  */
-export class MemoryPurchasingApi implements PurchasingApi {
+export class MemoryPurchasingApi extends MemoryPurchasingImports implements PurchasingApi {
   private readonly board = new MemoryPurchasingReadApi();
   private readonly state: ReceivingState;
   private readonly actor: Person;
   private readonly canApprove: boolean;
 
   constructor(options: MemoryPurchasingApiOptions, state?: ReceivingState) {
+    super();
     const sample = options.sample ?? createPurchasingReceivingSample();
     this.state = state ?? {
       expectedReceipts: new Map([
@@ -100,10 +91,12 @@ export class MemoryPurchasingApi implements PurchasingApi {
       goodsReceipts: new Map(),
       confirms: new Map(),
       packingListCommits: new Map(),
+      orderImportCommits: new Map(),
       seq: { goods: 1, line: 1, discrepancy: 1, movement: 1 },
       waitingStatus: sample.waitingStatus,
       waitingCharge: sample.waitingCharge,
     };
+    this.bindImportCommits(this.state);
     this.canApprove = options.canApprove ?? false;
     this.actor = personFor(options.currentUserId);
   }
@@ -144,16 +137,8 @@ export class MemoryPurchasingApi implements PurchasingApi {
     return Promise.resolve({ rows: [structuredClone(waitingStatus)] });
   }
 
-  packingListTemplate(_query: PackingListTemplateQuery): Promise<PackingListTemplateOutcome> {
-    return Promise.resolve(memoryPackingListTemplate());
-  }
-
-  previewPackingList(request: PackingListPreviewRequest): Promise<PackingListPreviewOutcome> {
-    return Promise.resolve(memoryPreviewPackingList(request));
-  }
-
-  commitPackingList(request: PackingListCommitRequest): Promise<PackingListCommitOutcome> {
-    return Promise.resolve(memoryCommitPackingList(this.state.packingListCommits, request));
+  purchaseOrders(query: PurchaseOrderListQuery): Promise<PurchaseOrderPage> {
+    return this.board.purchaseOrders(query);
   }
 
   async saveGoodsReceiptDraft(command: SaveGoodsReceiptDraftInput): Promise<PurchasingWriteResult> {

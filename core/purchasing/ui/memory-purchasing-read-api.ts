@@ -1,13 +1,22 @@
 import { memoryPage } from '@loomtiq/ui/form';
 import {
   inboundBoardQuerySchema,
+  inventoryCommandErrors,
+  purchaseOrderListQuerySchema,
   type InboundBoardPage,
   type InboundBoardQuery,
   type InboundBoardRow,
   type InboundSummary,
+  type PurchaseOrderListQuery,
+  type PurchaseOrderPage,
+  type PurchaseOrderRow,
 } from '@loomtiq/contracts';
-import type { PurchasingReadApi } from './purchasing-read-api';
-import { purchasingSample, purchasingSampleBusinessDate } from './purchasing-sample';
+import type { PurchaseOrderListApi, PurchasingReadApi } from './purchasing-read-api';
+import {
+  purchaseOrderSample,
+  purchasingSample,
+  purchasingSampleBusinessDate,
+} from './purchasing-sample';
 
 /** "Next 7 days" is the business date and the six days after it. */
 const NEXT_DAYS_AFTER_TODAY = 6;
@@ -132,11 +141,29 @@ function summaryOf(rows: readonly InboundBoardRow[], businessDate: string): Inbo
   return { businessDate, expectedToday, overdue, unloading };
 }
 
+function matchesPurchaseOrder(row: PurchaseOrderRow, query: PurchaseOrderListQuery): boolean {
+  if (query.supplierId !== undefined && row.supplier.id !== query.supplierId) {
+    return false;
+  }
+  if (query.status !== undefined && row.status !== query.status) {
+    return false;
+  }
+  if (query.search === undefined) {
+    return true;
+  }
+  const needle = query.search.toLowerCase();
+  if (row.number?.toLowerCase().includes(needle)) {
+    return true;
+  }
+  return row.source?.externalId.toLowerCase().includes(needle) ?? false;
+}
+
 /** In-memory inbound rows for the screen tests and for building screens before the backend exists. */
-export class MemoryPurchasingReadApi implements PurchasingReadApi {
+export class MemoryPurchasingReadApi implements PurchasingReadApi, PurchaseOrderListApi {
   constructor(
     private readonly rows: readonly InboundBoardRow[] = purchasingSample,
     private readonly businessDate: string = purchasingSampleBusinessDate,
+    private readonly orders: readonly PurchaseOrderRow[] = purchaseOrderSample,
   ) {}
 
   async inboundBoard(query: InboundBoardQuery): Promise<InboundBoardPage> {
@@ -147,5 +174,15 @@ export class MemoryPurchasingReadApi implements PurchasingReadApi {
 
   inboundSummary(): Promise<InboundSummary> {
     return Promise.resolve(summaryOf(this.rows, this.businessDate));
+  }
+
+  async purchaseOrders(query: PurchaseOrderListQuery): Promise<PurchaseOrderPage> {
+    const parsed = purchaseOrderListQuerySchema.parse(query);
+    // The server refuses this filter until receipt progress is queryable (read-purchase-orders).
+    if (parsed.receiptProgress !== undefined) {
+      throw new Error(inventoryCommandErrors.notSupportedYet.message);
+    }
+    const found = this.orders.filter((row) => matchesPurchaseOrder(row, parsed));
+    return memoryPage(found, parsed.pageToken, parsed.pageSize);
   }
 }

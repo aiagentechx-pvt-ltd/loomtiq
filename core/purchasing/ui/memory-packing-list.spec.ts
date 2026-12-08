@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { packingListErrors } from '@loomtiq/contracts';
+import { orderImportErrors, packingListErrors } from '@loomtiq/contracts';
 import { MemoryPurchasingApi } from './memory-purchasing-api';
+import { orderImportSampleFiles } from './memory-packing-list';
 import { packingListSampleCommandId, packingListSampleFiles } from './packing-list-sample';
 import { receivingSampleIds, receivingSamplePeople } from './purchasing-receiving-sample';
 
@@ -88,5 +89,50 @@ describe('memory packing list', () => {
 
     expect(!bad.ok && bad.failure.code).toBe(packingListErrors.rowsRefused.code);
     expect(!changed.ok && changed.failure.code).toBe('idempotency_conflict');
+  });
+});
+
+describe('memory order import', () => {
+  it('#291 TC2 returns preview issues and refuses a bad commit', async () => {
+    const request = {
+      sourceSystemKey: 'oms',
+      fileFormat: 'csv' as const,
+      decimalSeparator: '.' as const,
+      dateFormat: 'YYYY-MM-DD' as const,
+    };
+    const memory = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
+    const fileNamed = (name: string) => new File(['x'], name);
+
+    const clean = await memory.previewOrderImport({
+      request,
+      file: fileNamed(orderImportSampleFiles.clean),
+    });
+    expect(clean.ok && clean.preview.refusedCount).toBe(0);
+
+    const bad = await memory.previewOrderImport({
+      request,
+      file: fileNamed(orderImportSampleFiles.bad),
+    });
+    const refusedRow = bad.ok ? bad.preview.rows.find((row) => row.outcome === 'refused') : null;
+    expect(refusedRow?.issues[0]?.code).toBe(orderImportErrors.itemUnknown.code);
+
+    const first = await memory.commitOrderImport({
+      request,
+      file: fileNamed(orderImportSampleFiles.clean),
+    });
+    const second = await memory.commitOrderImport({
+      request,
+      file: fileNamed(orderImportSampleFiles.clean),
+    });
+    const refused = await memory.commitOrderImport({
+      request,
+      file: fileNamed(orderImportSampleFiles.bad),
+    });
+    expect(first.ok && first.result.orders[0]?.outcome).toBe('created');
+    expect(second.ok && second.result.orders[0]?.outcome).toBe('replayed');
+    expect(second.ok && second.result.orders[0]?.purchaseOrderId).toBe(
+      first.ok ? first.result.orders[0]?.purchaseOrderId : null,
+    );
+    expect(!refused.ok && refused.failure.code).toBe(orderImportErrors.rowsRefused.code);
   });
 });

@@ -4,9 +4,13 @@ import {
   goodsReceiptResultSchema,
   inboundBoardPageSchema,
   inboundSummarySchema,
+  orderImportCommitResultSchema,
+  orderImportPaths,
   packingListCommitResultSchema,
   packingListPreviewSchema,
   purchaseOrderDetailSchema,
+  purchaseOrderImportPreviewSchema,
+  purchaseOrderPageSchema,
   purchasingCommandPaths,
   purchasingImportPaths,
   purchasingReadPaths,
@@ -17,12 +21,17 @@ import {
   type DiscardGoodsReceiptDraftInput,
   type InboundBoardQuery,
   type PackingListTemplateQuery,
+  type PurchaseOrderListQuery,
   type RecordUnloadingInput,
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
 import { readWriteFailure, readWriteSuccessData, withPathId } from '@loomtiq/write/envelope';
 import { uploadPhoto } from './upload-photo';
 import type {
+  OrderImportCommitOutcome,
+  OrderImportFileRequest,
+  OrderImportPreviewOutcome,
+  OrderImportTemplateOutcome,
   PackingListCommitOutcome,
   PackingListCommitRequest,
   PackingListPreviewOutcome,
@@ -35,7 +44,7 @@ import type {
 
 type Send = (path: string, init?: RequestInit) => Promise<Response>;
 
-function queryString(query: InboundBoardQuery): string {
+function queryString(query: InboundBoardQuery | PurchaseOrderListQuery): string {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(query)) {
     if (value === undefined) {
@@ -131,6 +140,56 @@ async function commitPackingList(
   };
 }
 
+async function orderImportTemplate(send: Send): Promise<OrderImportTemplateOutcome> {
+  const response = await send(orderImportPaths.template);
+  if (!response.ok) {
+    return { ok: false, failure: await readWriteFailure(response) };
+  }
+  return { ok: true, bytes: await response.arrayBuffer() };
+}
+
+async function previewOrderImport(
+  send: Send,
+  { request, file }: OrderImportFileRequest,
+): Promise<OrderImportPreviewOutcome> {
+  const response = await send(orderImportPaths.preview, {
+    method: 'POST',
+    body: packingListForm(request, file),
+  });
+  if (!response.ok) {
+    return { ok: false, failure: await readWriteFailure(response) };
+  }
+  return {
+    ok: true,
+    preview: purchaseOrderImportPreviewSchema.parse(await readWriteSuccessData(response)),
+  };
+}
+
+async function commitOrderImport(
+  send: Send,
+  { request, file }: OrderImportFileRequest,
+): Promise<OrderImportCommitOutcome> {
+  const response = await send(orderImportPaths.commit, {
+    method: 'POST',
+    body: packingListForm(request, file),
+  });
+  if (!response.ok) {
+    return { ok: false, failure: await readWriteFailure(response) };
+  }
+  return {
+    ok: true,
+    result: orderImportCommitResultSchema.parse(await readWriteSuccessData(response)),
+  };
+}
+
+async function purchaseOrders(send: Send, query: PurchaseOrderListQuery) {
+  const response = await send(`${purchasingReadPaths.purchaseOrders}?${queryString(query)}`);
+  if (!response.ok) {
+    throw new Error('The purchase orders could not be loaded.');
+  }
+  return purchaseOrderPageSchema.parse(await readWriteSuccessData(response));
+}
+
 async function loadDetail<T>(
   send: Send,
   path: string,
@@ -171,22 +230,11 @@ async function waitingStatus(send: Send, expectedReceiptIds: readonly string[]) 
   return waitingStatusPageSchema.parse(await readWriteSuccessData(response));
 }
 
-/** Browser client for the purchasing routes. The shell proxies `/v1` to the api. */
-export function httpPurchasingApi(fetchImpl: typeof fetch = fetch): PurchasingApi {
-  const send: Send = (path, init = {}) =>
-    fetchImpl(path, {
-      ...init,
-      credentials: 'same-origin',
-      // A multipart body needs the browser's own content type, which carries the boundary.
-      headers:
-        init.body instanceof FormData
-          ? init.headers
-          : { 'content-type': 'application/json', ...init.headers },
-    });
-
+function httpPurchasingMethods(send: Send, fetchImpl: typeof fetch): PurchasingApi {
   return {
     inboundBoard: (query) => inboundBoard(send, query),
     inboundSummary: () => inboundSummary(send),
+    purchaseOrders: (query) => purchaseOrders(send, query),
     expectedReceipt: (id) =>
       loadDetail(send, withPathId(purchasingReadPaths.expectedReceipt, '{expectedReceiptId}', id), {
         schema: (value) => expectedReceiptDetailSchema.parse(value),
@@ -230,5 +278,23 @@ export function httpPurchasingApi(fetchImpl: typeof fetch = fetch): PurchasingAp
     packingListTemplate: (query) => packingListTemplate(send, query),
     previewPackingList: (request) => previewPackingList(send, request),
     commitPackingList: (request) => commitPackingList(send, request),
+    orderImportTemplate: () => orderImportTemplate(send),
+    previewOrderImport: (request) => previewOrderImport(send, request),
+    commitOrderImport: (request) => commitOrderImport(send, request),
   };
+}
+
+/** Browser client for the purchasing routes. The shell proxies `/v1` to the api. */
+export function httpPurchasingApi(fetchImpl: typeof fetch = fetch): PurchasingApi {
+  const send: Send = (path, init = {}) =>
+    fetchImpl(path, {
+      ...init,
+      credentials: 'same-origin',
+      // A multipart body needs the browser's own content type, which carries the boundary.
+      headers:
+        init.body instanceof FormData
+          ? init.headers
+          : { 'content-type': 'application/json', ...init.headers },
+    });
+  return httpPurchasingMethods(send, fetchImpl);
 }

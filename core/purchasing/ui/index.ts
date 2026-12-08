@@ -1,11 +1,17 @@
 export { InboundBoard, type InboundBoardProps } from './inbound-board';
 export type {
+  OrderImportCommitOutcome,
+  OrderImportFileRequest,
+  OrderImportPreviewOutcome,
+  OrderImportTemplateOutcome,
   PackingListCommitOutcome,
   PackingListCommitRequest,
   PackingListPreviewOutcome,
   PackingListPreviewRequest,
   PackingListTemplateOutcome,
+  PurchaseOrderListApi,
   PurchasingApi,
+  PurchasingOrderImportApi,
   PurchasingPackingListApi,
   PurchasingReadApi,
   PurchasingReceivingApi,

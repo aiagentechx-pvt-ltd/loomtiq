@@ -1,12 +1,20 @@
 import {
   commitPackingListSchema,
+  orderImportErrors,
   packingListErrors,
   packingListImportSchema,
+  purchaseOrderImportSchema,
+  type OrderImportCommitResult,
   type PackingListCommitResult,
+  type PurchaseOrderImportPreview,
 } from '@loomtiq/contracts';
 import { writeRefusal } from '@loomtiq/write/envelope';
 import { packingListSamplePreview } from './packing-list-sample';
 import type {
+  OrderImportCommitOutcome,
+  OrderImportFileRequest,
+  OrderImportPreviewOutcome,
+  OrderImportTemplateOutcome,
   PackingListCommitRequest,
   PackingListCommitOutcome,
   PackingListPreviewOutcome,
@@ -72,4 +80,143 @@ export function memoryCommitPackingList(
   const result = { commandId, expectedReceiptId: SAMPLE_EXPECTED_RECEIPT_ID, number: 'ER-0002' };
   commits.set(commandId, { payloadKey, result });
   return { ok: true, result };
+}
+
+export const orderImportSampleFiles = {
+  clean: 'order-import-clean.csv',
+  bad: 'order-import-bad.csv',
+} as const;
+
+/** One committed order, keyed later by source (system key + external number). */
+type StoredOrderImport = {
+  orderNumber: string;
+  purchaseOrderId: string;
+  number: string;
+  issue: null;
+};
+
+export type OrderImportCommits = Map<string, StoredOrderImport>;
+
+/** Kind 41: no sample row uses this id kind (purchase orders use 40). */
+const ORDER_IMPORT_ID_KIND = 41;
+
+function orderImportId(index: number): string {
+  return `0199b2a0-7c31-7abc-8def-${String(ORDER_IMPORT_ID_KIND).padStart(2, '0')}${String(index).padStart(10, '0')}`;
+}
+
+function orderImportPreview(fileName: string): PurchaseOrderImportPreview | null {
+  const ready = {
+    rowNumber: 1,
+    orderNumber: 'PO-77',
+    itemCode: 'ITEM-001',
+    quantity: { value: '10.000', unit: 'PCS' },
+    outcome: 'ready' as const,
+    issues: [],
+  };
+  const order = {
+    orderNumber: 'PO-77',
+    supplier: {
+      id: '0199b2a0-7c31-7abc-8def-030000000000',
+      code: 'SUP-001',
+      name: 'First Supplier',
+    },
+    orderDate: '2026-12-08',
+    lineCount: 2,
+    outcome: 'new' as const,
+    existingOrder: null,
+  };
+  if (fileName === orderImportSampleFiles.clean) {
+    return {
+      headers: ['Order number'],
+      rows: [ready, { ...ready, rowNumber: 2, itemCode: 'ITEM-002' }],
+      orders: [order],
+      readyCount: 2,
+      refusedCount: 0,
+      newOrderCount: 1,
+      alreadyArrivedCount: 0,
+    };
+  }
+  if (fileName !== orderImportSampleFiles.bad) return null;
+  return {
+    headers: ['Order number'],
+    rows: [
+      ready,
+      {
+        ...ready,
+        rowNumber: 2,
+        itemCode: 'ITEM-999',
+        outcome: 'refused',
+        issues: [
+          {
+            code: orderImportErrors.itemUnknown.code,
+            field: 'itemCode',
+            message: orderImportErrors.itemUnknown.message,
+            value: 'ITEM-999',
+          },
+        ],
+      },
+    ],
+    orders: [{ ...order, outcome: 'refused' }],
+    readyCount: 1,
+    refusedCount: 1,
+    newOrderCount: 0,
+    alreadyArrivedCount: 0,
+  };
+}
+
+export function memoryOrderImportTemplate(): OrderImportTemplateOutcome {
+  const bytes = new TextEncoder().encode(
+    'Order number,Order date,Supplier,Item code,Quantity,Unit\n',
+  );
+  return { ok: true, bytes: bytes.buffer };
+}
+
+export function memoryPreviewOrderImport(
+  request: OrderImportFileRequest,
+): OrderImportPreviewOutcome {
+  const parsed = purchaseOrderImportSchema.safeParse(request.request);
+  if (!parsed.success) {
+    return writeRefusal({
+      code: 'WRITE-001',
+      message: parsed.error.issues[0]?.message ?? 'Invalid.',
+    });
+  }
+  const preview = orderImportPreview(request.file.name);
+  return preview ? { ok: true, preview } : writeRefusal(orderImportErrors.fileUnreadable);
+}
+
+/**
+ * Each order's command id is derived from its source. A repeat of the same
+ * system key and external number answers outcome `replayed`.
+ */
+export function memoryCommitOrderImport(
+  commits: OrderImportCommits,
+  request: OrderImportFileRequest,
+): OrderImportCommitOutcome {
+  const parsed = purchaseOrderImportSchema.safeParse(request.request);
+  if (!parsed.success) {
+    return writeRefusal({
+      code: 'WRITE-001',
+      message: parsed.error.issues[0]?.message ?? 'Invalid.',
+    });
+  }
+  const preview = orderImportPreview(request.file.name);
+  if (!preview) return writeRefusal(orderImportErrors.fileUnreadable);
+  if (preview.refusedCount > 0) return writeRefusal(orderImportErrors.rowsRefused);
+  const orders: OrderImportCommitResult['orders'] = preview.orders.map((row, index) => {
+    const sourceKey = `${parsed.data.sourceSystemKey}:${row.orderNumber}`;
+    const prior = commits.get(sourceKey);
+    if (prior) {
+      return { ...prior, outcome: 'replayed' as const };
+    }
+    const created: StoredOrderImport = {
+      orderNumber: row.orderNumber,
+      purchaseOrderId: orderImportId(index + 1),
+      number: row.orderNumber,
+      issue: null,
+    };
+    commits.set(sourceKey, created);
+    return { ...created, outcome: 'created' as const };
+  });
+  return { ok: true, result: { orders } };
 }
