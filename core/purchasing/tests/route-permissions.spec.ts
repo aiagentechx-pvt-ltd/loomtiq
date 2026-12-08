@@ -17,6 +17,7 @@ describe('purchasing routes check their own action', () => {
     ['purchaseOrder', 'purchasing.purchase-order.view'],
     ['openOrderSuppliers', 'purchasing.expected-receipt.save'],
     ['openOrderLines', 'purchasing.expected-receipt.save'],
+    ['packingListTemplate', 'purchasing.expected-receipt.save'],
     ['expectedReceipt', 'purchasing.expected-receipt.view'],
     ['goodsReceipt', 'purchasing.goods-receipt.view'],
     ['goodsReceiptPhoto', 'purchasing.goods-receipt.view'],
