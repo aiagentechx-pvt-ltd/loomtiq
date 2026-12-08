@@ -789,6 +789,32 @@ export {
 } from './purchasing-import';
 
 export {
+  importPurchaseOrderResultSchema,
+  importPurchaseOrderSchema,
+  orderImportCommitOutcomes,
+  orderImportCommitResultSchema,
+  orderImportErrors,
+  orderImportFields,
+  orderImportLimits,
+  orderImportOrderOutcomes,
+  orderImportOrderSchema,
+  orderImportPaths,
+  orderImportRequiredFields,
+  orderImportRowSchema,
+  orderImportTemplateHeaders,
+  ownOrderSystemKey,
+  purchaseOrderImportPreviewSchema,
+  purchaseOrderImportSchema,
+  type ImportPurchaseOrderInput,
+  type ImportPurchaseOrderResult,
+  type OrderImportCommitResult,
+  type OrderImportOrder,
+  type OrderImportRow,
+  type PurchaseOrderImport,
+  type PurchaseOrderImportPreview,
+} from './purchasing-order-import';
+
+export {
   confirmGoodsReceiptSchema,
   discardGoodsReceiptDraftSchema,
   goodsReceiptResultSchema,

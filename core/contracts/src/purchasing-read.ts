@@ -126,7 +126,7 @@ export const declaredUnitSchema = z
 const documentPage = { nextPageToken: z.string().nullable() };
 
 export const purchaseOrderListQuerySchema = z.object({
-  search: z.string().optional(),
+  search: z.string().max(purchasingLimits.searchLengthMax).optional(),
   supplierId: id.optional(),
   status: z.enum(purchaseOrderStatuses).optional(),
   receiptProgress: z.enum(receiptProgressStates).optional(),
@@ -145,6 +145,8 @@ export const purchaseOrderRowSchema = z.object({
   status: z.enum(purchaseOrderStatuses),
   receiptProgress: z.enum(receiptProgressStates),
   lineCount: count,
+  /** Null when the order was entered here. */
+  source: documentSourceSchema.nullable(),
 });
 
 export const purchaseOrderPageSchema = z.object({
