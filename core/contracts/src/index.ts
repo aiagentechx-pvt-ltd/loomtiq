@@ -713,6 +713,21 @@ export {
 } from './inventory-allocation';
 
 export {
+  allocationBoardPageSchema,
+  allocationBoardPaths,
+  allocationBoardQuerySchema,
+  allocationBoardRowSchema,
+  allocationBoardSummarySchema,
+  allocationBoardWindows,
+  coverageKinds,
+  type AllocationBoardPage,
+  type AllocationBoardQuery,
+  type AllocationBoardRow,
+  type AllocationBoardSummary,
+  type CoverageKind,
+} from './inventory-allocation-board';
+
+export {
   createItemSchema,
   createItemVariantSchema,
   itemChangeSchema,
