@@ -35,6 +35,7 @@ export {
   type SelectProps,
 } from './components/controls';
 export { Barcode, type BarcodeProps } from './barcode/barcode';
+export { QrCode, type QrCodeProps } from './barcode/qr-code';
 export { IconButton, type IconButtonProps } from './components/icon-button';
 export {
   InlineAlert,

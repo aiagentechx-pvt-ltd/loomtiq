@@ -2104,6 +2104,21 @@ export const en = {
   'barcode.error.title': 'This value cannot be drawn as a barcode.',
   'barcode.error.unsupported':
     'A barcode holds letters, digits and punctuation without accents. Check "{value}".',
+
+  'qrcode.error.title': 'This value cannot be drawn as a QR code.',
+  'qrcode.error.unsupported': 'A QR code needs a value that fits. Check "{value}".',
+
+  'purchasing.labels.title': 'Package labels',
+  'purchasing.labels.print': 'Print labels',
+  'purchasing.labels.rowActions': 'Row actions',
+  'purchasing.labels.ofTotal': '{number} of {total}',
+  'purchasing.labels.lot': 'Lot',
+  'purchasing.labels.item': 'Item',
+  'purchasing.labels.quantity': 'Quantity',
+  'purchasing.labels.packageCode': 'Package code',
+  'purchasing.labels.empty': 'No package labels for this receipt.',
+  'purchasing.labels.error': 'Package labels could not be loaded.',
+  'purchasing.labels.notFound': 'That expected receipt was not found.',
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -14,6 +14,7 @@ import {
   type InboundBoardPage,
   type InboundBoardQuery,
   type InboundSummary,
+  type PackageLabels,
   type PurchaseOrderDetail,
   type PurchaseOrderListQuery,
   type PurchaseOrderPage,
@@ -38,6 +39,7 @@ import {
   type OpenLine,
   type Person,
 } from './memory-receiving-helpers';
+import { samplePackageLabels } from './package-labels-sample';
 import type {
   PhotoUploadResult,
   PurchasingApi,
@@ -111,6 +113,14 @@ export class MemoryPurchasingApi extends MemoryPurchasingImports implements Purc
 
   inboundSummary(): Promise<InboundSummary> {
     return this.board.inboundSummary();
+  }
+
+  packageLabels(expectedReceiptId: string): Promise<PackageLabels | null> {
+    const expected = this.state.expectedReceipts.get(expectedReceiptId);
+    if (expected !== undefined) {
+      return Promise.resolve(samplePackageLabels(expected.number));
+    }
+    return this.board.packageLabels(expectedReceiptId);
   }
 
   expectedReceipt(id: string): Promise<ExpectedReceiptDetail | null> {

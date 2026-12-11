@@ -137,6 +137,41 @@ describe('http purchasing api', () => {
     expect(await api.expectedReceipt('missing')).toBeNull();
   });
 
+  it('#73 reads package labels from the contract path and returns null on 404', async () => {
+    const labels = {
+      expectedReceiptNumber: 'ER-0001',
+      supplier: {
+        id: receivingSampleIds.supplier,
+        code: 'SUP-001',
+        name: 'First Supplier',
+      },
+      labels: [
+        {
+          packageCode: 'PKG-0001',
+          label: 'P-01',
+          number: 1,
+          total: 1,
+          lotCode: 'L-1',
+          item: { id: receivingSampleIds.item, code: 'ITEM-001', name: 'Sample item' },
+          quantity: { value: '100.000', unit: 'PCS' },
+        },
+      ],
+    };
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: labels }));
+    fetchImpl.mockResolvedValueOnce(reply({ code: 'WRITE-002', message: 'Not found.' }, 404));
+
+    const api = httpPurchasingApi(fetchImpl);
+    await expect(api.packageLabels(receivingSampleIds.expectedReceipt)).resolves.toEqual(labels);
+    expect(await api.packageLabels('missing')).toBeNull();
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      purchasingReadPaths.packageLabels.replace(
+        '{expectedReceiptId}',
+        encodeURIComponent(receivingSampleIds.expectedReceipt),
+      ),
+    );
+  });
+
   it('PUR-T01d TC1 reads the inbound summary from the contract path', async () => {
     const summary = {
       businessDate: '2026-12-09',

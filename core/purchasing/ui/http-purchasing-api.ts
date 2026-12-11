@@ -4,6 +4,7 @@ import {
   goodsReceiptResultSchema,
   inboundBoardPageSchema,
   inboundSummarySchema,
+  packageLabelsSchema,
   orderImportCommitResultSchema,
   orderImportPaths,
   packingListCommitResultSchema,
@@ -234,6 +235,11 @@ function httpPurchasingMethods(send: Send, fetchImpl: typeof fetch): PurchasingA
   return {
     inboundBoard: (query) => inboundBoard(send, query),
     inboundSummary: () => inboundSummary(send),
+    packageLabels: (id) =>
+      loadDetail(send, withPathId(purchasingReadPaths.packageLabels, '{expectedReceiptId}', id), {
+        schema: (value) => packageLabelsSchema.parse(value),
+        missingMessage: 'The package labels could not be loaded.',
+      }),
     purchaseOrders: (query) => purchaseOrders(send, query),
     expectedReceipt: (id) =>
       loadDetail(send, withPathId(purchasingReadPaths.expectedReceipt, '{expectedReceiptId}', id), {

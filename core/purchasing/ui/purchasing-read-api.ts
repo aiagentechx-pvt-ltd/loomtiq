@@ -8,6 +8,7 @@ import type {
   InboundBoardPage,
   InboundBoardQuery,
   InboundSummary,
+  PackageLabels,
   OrderImportCommitResult,
   PackingListCommitResult,
   PackingListImport,
@@ -30,6 +31,11 @@ export interface PurchasingReadApi {
   inboundBoard(query: InboundBoardQuery): Promise<InboundBoardPage>;
   /** Tile counts for the active branch's business date; the server takes branches and date from the session. */
   inboundSummary(): Promise<InboundSummary>;
+}
+
+/** One label per declared package on the expected receipt. Null when the receipt is missing. */
+export interface PackageLabelsApi {
+  packageLabels(expectedReceiptId: string): Promise<PackageLabels | null>;
 }
 
 /** The purchase-order list talks to this port. Joined into PurchasingApi, not the board. */
@@ -108,8 +114,9 @@ export interface PurchasingOrderImportApi {
   commitOrderImport(request: OrderImportFileRequest): Promise<OrderImportCommitOutcome>;
 }
 
-/** Board reads plus the purchase-order list, receiving, packing list, and order import. */
+/** Board reads plus package labels, the purchase-order list, receiving, packing list, and order import. */
 export type PurchasingApi = PurchasingReadApi &
+  PackageLabelsApi &
   PurchaseOrderListApi &
   PurchasingReceivingApi &
   PurchasingPackingListApi &

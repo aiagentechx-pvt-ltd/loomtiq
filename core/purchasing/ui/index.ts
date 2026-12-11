@@ -1,4 +1,6 @@
 export { InboundBoard, type InboundBoardProps } from './inbound-board';
+export { PackageLabelSheet, type PackageLabelSheetProps } from './package-label-sheet';
+export { samplePackageLabels } from './package-labels-sample';
 export { PurchaseOrderList, type PurchaseOrderListProps } from './purchase-order-list';
 export type {
   OrderImportCommitOutcome,
@@ -10,6 +12,7 @@ export type {
   PackingListPreviewOutcome,
   PackingListPreviewRequest,
   PackingListTemplateOutcome,
+  PackageLabelsApi,
   PurchaseOrderListApi,
   PurchasingApi,
   PurchasingOrderImportApi,

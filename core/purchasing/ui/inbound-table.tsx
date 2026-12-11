@@ -1,5 +1,5 @@
 import type { InboundBoardRow } from '@loomtiq/contracts';
-import { textOrDash } from '@loomtiq/ui/form';
+import { RowMenu, textOrDash, type RowMenuItem } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { ArrivalCell, PackagesCell, PurchaseOrdersCell } from './inbound-cells';
 import { StageChip } from './stage-chip';
@@ -7,6 +7,8 @@ import { StageChip } from './stage-chip';
 export interface InboundTableProps {
   rows: readonly InboundBoardRow[];
   onOpenRow: (row: InboundBoardRow) => void;
+  /** Opens the package-label sheet for the row's expected receipt. */
+  onPrintLabels?: (expectedReceiptId: string) => void;
 }
 
 /** A row always has an expected receipt or a goods receipt (the contract says so). */
@@ -14,7 +16,27 @@ function rowKey(row: InboundBoardRow): string {
   return `${row.expectedReceiptId ?? ''}/${row.goodsReceiptId ?? ''}`;
 }
 
-function InboundHeaders() {
+function printMenuItems(
+  row: InboundBoardRow,
+  onPrintLabels: ((expectedReceiptId: string) => void) | undefined,
+  label: string,
+): readonly RowMenuItem[] {
+  const receiptId = row.expectedReceiptId;
+  if (onPrintLabels === undefined || receiptId === null) {
+    return [];
+  }
+  return [
+    {
+      key: 'print-labels',
+      label,
+      onClick: () => {
+        onPrintLabels(receiptId);
+      },
+    },
+  ];
+}
+
+function InboundHeaders({ showActions }: { showActions: boolean }) {
   const t = useMessages();
   return (
     <tr>
@@ -32,6 +54,11 @@ function InboundHeaders() {
       <th scope="col" className="lq-qty">
         {t('purchasing.column.lines')}
       </th>
+      {showActions ? (
+        <th scope="col">
+          <span className="lq-sr-only">{t('purchasing.labels.rowActions')}</span>
+        </th>
+      ) : null}
     </tr>
   );
 }
@@ -39,9 +66,11 @@ function InboundHeaders() {
 function InboundRow({
   row,
   onOpenRow,
+  onPrintLabels,
 }: {
   row: InboundBoardRow;
   onOpenRow: (row: InboundBoardRow) => void;
+  onPrintLabels?: (expectedReceiptId: string) => void;
 }) {
   const t = useMessages();
   return (
@@ -76,20 +105,33 @@ function InboundRow({
       <td>{textOrDash(row.goodsReceiptNumber)}</td>
       <td>{textOrDash(row.vehicleRef)}</td>
       <td className="lq-qty">{row.lineCount}</td>
+      {onPrintLabels ? (
+        <td>
+          <RowMenu
+            label={`${t('purchasing.labels.rowActions')} ${row.expectedReceiptNumber ?? row.goodsReceiptNumber ?? ''}`}
+            items={printMenuItems(row, onPrintLabels, t('purchasing.labels.print'))}
+          />
+        </td>
+      ) : null}
     </tr>
   );
 }
 
-export function InboundTable({ rows, onOpenRow }: InboundTableProps) {
+export function InboundTable({ rows, onOpenRow, onPrintLabels }: InboundTableProps) {
   const t = useMessages();
   return (
     <table className="lq-plan-table" aria-label={t('purchasing.title')}>
       <thead>
-        <InboundHeaders />
+        <InboundHeaders showActions={onPrintLabels !== undefined} />
       </thead>
       <tbody>
         {rows.map((row) => (
-          <InboundRow key={rowKey(row)} row={row} onOpenRow={onOpenRow} />
+          <InboundRow
+            key={rowKey(row)}
+            row={row}
+            onOpenRow={onOpenRow}
+            onPrintLabels={onPrintLabels}
+          />
         ))}
       </tbody>
     </table>
