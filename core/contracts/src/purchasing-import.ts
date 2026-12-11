@@ -48,6 +48,8 @@ export const packingListTemplateHeaders = {
   grossWeight: 'Gross weight',
   weightUnit: 'Weight unit',
 } as const satisfies Record<(typeof packingListFields)[number], string>;
+/** The words a yes/no attribute cell holds in the template. */
+export const packingListTemplateBooleanWords = { yes: 'Yes', no: 'No' } as const;
 export const packingListFileFormats = ['xlsx', 'csv'] as const;
 /** The import toolkit's date formats (platform/migration DateFormat); for date attributes. */
 export const packingListDateFormats = [

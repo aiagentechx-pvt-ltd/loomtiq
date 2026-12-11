@@ -40,6 +40,13 @@ export interface PackingListTemplateFile {
   readonly body: Uint8Array;
 }
 
+/** Column header #58's template writes for one pack attribute. */
+export function packingListAttributeHeader(attribute: PackageType['attributes'][number]): string {
+  return attribute.valueType === 'decimal' && attribute.unit !== null
+    ? `${attribute.label} (${attribute.unit})`
+    : attribute.label;
+}
+
 function attributeColumns(types: readonly PackageType[]): string[] {
   const headers: string[] = [];
   const seen = new Set<string>();
@@ -47,11 +54,7 @@ function attributeColumns(types: readonly PackageType[]): string[] {
     for (const attribute of type.attributes) {
       if (seen.has(attribute.code)) continue;
       seen.add(attribute.code);
-      headers.push(
-        attribute.valueType === 'decimal' && attribute.unit !== null
-          ? `${attribute.label} (${attribute.unit})`
-          : attribute.label,
-      );
+      headers.push(packingListAttributeHeader(attribute));
     }
   }
   return headers;

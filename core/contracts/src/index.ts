@@ -776,6 +776,7 @@ export {
   packingListRequiredFields,
   packingListRowOutcomes,
   packingListRowSchema,
+  packingListTemplateBooleanWords,
   packingListTemplateHeaders,
   packingListTemplateQuerySchema,
   purchasingImportPaths,

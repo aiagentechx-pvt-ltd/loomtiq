@@ -870,4 +870,99 @@ describe('packing list preview', () => {
     const first = await openLine({ itemId: itemA, lineNumber: 1, orderedUnit: 'MTR' });
     await assertPreviewWritesNothing('PL-CHECK', first.number);
   });
+
+  it('#316 TC1 refuses a bad date, over-precise decimal and missing required attribute by name', async () => {
+    const first = await openLine({ itemId: itemA, lineNumber: 1, orderedUnit: 'MTR' });
+    const reader = readerFor(home().user, directory);
+    const attributeHeaders = [...headers, 'Actual length (MTR)', 'Dyed on'];
+    const rollRow = (
+      name: string,
+      length: string | null,
+      dyedOn: string | null,
+    ): (string | null)[] => [
+      ...pkg({
+        order: first.number,
+        line: '1',
+        item: 'ITEM-A',
+        name,
+        qty: '10',
+        unit: 'MTR',
+        type: 'roll',
+      }),
+      length,
+      dyedOn,
+    ];
+    const preview = await previewPackingList(reader, {
+      payload: payloadOf(),
+      fileBytes: await writeXlsx([
+        {
+          name: 'Packages',
+          headerBlock: [
+            ['Supplier document number', 'PL-ATTR'],
+            ['Document date', '2026-12-01'],
+          ],
+          headers: attributeHeaders,
+          rows: [
+            rollRow('P1', '12.5', '31/12/2026'),
+            rollRow('P2', '1.1234567', '2026-12-01'),
+            rollRow('P3', null, '2026-12-01'),
+          ],
+          textColumns: [6, 11],
+        },
+      ]),
+    });
+    expect(preview.rows[0]?.issues[0]).toMatchObject({
+      code: purchasingCommandErrors.packageAttributeInvalid.code,
+      field: 'dyed_on',
+      value: '31/12/2026',
+    });
+    expect(preview.rows[1]?.issues[0]).toMatchObject({
+      code: purchasingCommandErrors.packageAttributeInvalid.code,
+      field: 'actual_length',
+      value: '1.1234567',
+    });
+    expect(preview.rows[2]?.issues[0]).toMatchObject({
+      code: purchasingCommandErrors.packageAttributeMissing.code,
+      field: 'actual_length',
+    });
+  });
+
+  it('#316 TC2 a clean row with every attribute stays ready with values exactly as in the file', async () => {
+    const first = await openLine({ itemId: itemA, lineNumber: 1, orderedUnit: 'MTR' });
+    const reader = readerFor(home().user, directory);
+    const attributeHeaders = [...headers, 'Actual length (MTR)', 'Dyed on'];
+    const preview = await previewPackingList(reader, {
+      payload: payloadOf(),
+      fileBytes: await writeXlsx([
+        {
+          name: 'Packages',
+          headerBlock: [
+            ['Supplier document number', 'PL-ATTR-OK'],
+            ['Document date', '2026-12-01'],
+          ],
+          headers: attributeHeaders,
+          rows: [
+            [
+              ...pkg({
+                order: first.number,
+                line: '1',
+                item: 'ITEM-A',
+                name: 'P1',
+                qty: '10',
+                unit: 'MTR',
+                type: 'roll',
+              }),
+              '12.500000',
+              '2026-12-01',
+            ],
+          ],
+          textColumns: [6, 11],
+        },
+      ]),
+    });
+    expect(preview.readyCount).toBe(1);
+    expect(preview.rows[0]?.outcome).toBe('ready');
+    expect(preview.rows[0]?.issues).toEqual([]);
+    expect(preview.rows[0]?.quantity).toEqual({ value: '10', unit: 'MTR' });
+  });
 });
