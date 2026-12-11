@@ -82,6 +82,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | allocation plan | `planAllocation`: lines in needed-by date, request number and line number order; stock an earlier line took is not offered to a later one. The hold task reuses it |
 | open need | A line's requested base quantity less what it already holds (reserved and not released). Never below zero |
 | first in | The instant a stock key was created, which is when stock first came to that place; lot receipt dates replace it once lots exist |
+| allocated (on a request line) | The base quantity still held for the line by open reservations (reserved minus issued minus released); issued is the sum already consumed, and open is requested minus issued, never below zero |
+| read requests | `readMaterialRequests` (page of requests, newest first, optionally one state, with the line count), `readMaterialRequest` (one request with each line's requested, allocated, issued and open quantity in the item's base unit, or null when it is not in the caller's scope) and `readRequestReservations` (each reservation with its state, place, policy and who reserved it). A reservation is `open` while quantity is still held, else `consumed` if anything was issued, else `released`. Permission `inventory.material-request.view` |
 
 ## Troubleshooting
 
@@ -116,6 +118,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | raise refused: no `material_request` number series for the company | The branch's company has no series for document type `material_request`; save one with `saveSeries` (for example template `MR-{seq:5}`) |
 | a proposal is refused with `no_allocation_policy` | The host did not wire `InventoryPorts.allocationPolicy`; inventory never assumes an order |
 | a skipped line shows less than its on-hand | A skipped quantity is the unreserved part at that line, after earlier lines took theirs |
+| a request page costs more statements as it grows | A read added a query per request or line; counts and totals must come from one grouped query over the page (`infra/material-request-queries.ts`) |
 
 The `stateKey` stock filter classifies candidate keys in TypeScript after one query, then loads the page. That is fine for the demo; a stored state per line is a later task.
 

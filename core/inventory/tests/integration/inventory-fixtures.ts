@@ -70,16 +70,24 @@ export const ports = {
 
 /** The home company's number series for material requests, as `MR-00001`. */
 export async function seedMaterialRequestSeries(): Promise<void> {
+  await seedMaterialRequestSeriesAt(0);
+}
+
+// Request numbers are unique per tenant, so each company's series needs its own prefix.
+const seriesPrefixByBranch = ['MR', 'MB'] as const;
+
+/** The `material_request` number series for the company of one of the home tenant's branches. */
+export async function seedMaterialRequestSeriesAt(branchIndex: 0 | 1): Promise<void> {
   const user = clerk();
-  const companyId = home().branches[0]?.companyId ?? '';
+  const companyId = home().branches[branchIndex]?.companyId ?? '';
   await asUser(db(), user, (tx) =>
     saveSeries(tx, {
       tenantId: user.tenantId,
       actorId: user.id,
       companyId,
       documentType: 'material_request',
-      prefix: 'MR',
-      template: 'MR-{seq:5}',
+      prefix: seriesPrefixByBranch[branchIndex],
+      template: `${seriesPrefixByBranch[branchIndex]}-{seq:5}`,
     }),
   );
 }
@@ -113,9 +121,9 @@ export async function seedLocation(type: string, onBranch: 0 | 1 = 0) {
       branchId: branchId(onBranch),
       parentId: null,
       locationType: type,
-      code: `${type}-${id.slice(-4)}`,
+      code: `${type}-${id.slice(-8)}`,
       name: type,
-      path: locationPath(null, `${type}-${id.slice(-4)}`),
+      path: locationPath(null, `${type}-${id.slice(-8)}`),
       tenantId: clerk().tenantId,
       actorId: clerk().id,
       at: new Date(),

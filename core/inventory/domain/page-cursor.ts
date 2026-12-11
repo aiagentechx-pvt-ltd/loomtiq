@@ -24,6 +24,15 @@ export function decodeStockCursor(token: string | undefined): string | undefined
   return stockKeyId;
 }
 
+/** The same keyset cursor for any list ordered by one id, such as material requests. */
+export function encodeIdCursor(id: string): string {
+  return encodeStockCursor(id);
+}
+
+export function decodeIdCursor(token: string | undefined): string | undefined {
+  return decodeStockCursor(token);
+}
+
 export interface LedgerCursor {
   readonly postedAt: string;
   readonly lineId: string;
