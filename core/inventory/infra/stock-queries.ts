@@ -33,6 +33,7 @@ export interface StockLineRow {
   status: string;
   statusReason: string | null;
   onHand: string;
+  reserved: string;
 }
 
 export interface StockSummaryGroup {
@@ -166,6 +167,7 @@ export async function loadStockLines(
       status: stockKey.status,
       statusReason: stockKey.statusReason,
       onHand: sql<string>`coalesce(sum(${balance.qtyBase}), 0)::text`.mapWith(String),
+      reserved: sql<string>`coalesce(sum(${balance.reservedBase}), 0)::text`.mapWith(String),
     })
     .from(stockKey)
     .innerJoin(

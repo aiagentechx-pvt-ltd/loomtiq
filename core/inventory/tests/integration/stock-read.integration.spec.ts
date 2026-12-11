@@ -14,7 +14,7 @@ import {
   receiveStockCommand,
   setInspectionRequiredCommand,
 } from '../../index';
-import { movementLine } from '../../infra/schema';
+import { balance, movementLine } from '../../infra/schema';
 import { homeTenant, tenantBranchUser } from './branch-fixture';
 import {
   branchId,
@@ -129,6 +129,42 @@ describe('stock reads', () => {
     };
   }
 
+  /** Receives ten pieces and seeds `reserved_base` the way INV-T15 TC6 does. */
+  async function tenPiecesWithReserved(input: {
+    reservedBase: string;
+    inspectionRequired: boolean;
+  }) {
+    const itemId = await seedItem({ unit: 'NAR' });
+    if (input.inspectionRequired) {
+      await executeCommand(await callerOf(clerk()), setInspectionRequiredCommand, {
+        commandId: uuidv7(),
+        itemId,
+        inspectionRequired: true,
+      });
+    }
+    const posted = await runReceive({
+      commandId: uuidv7(),
+      businessDate: '2026-12-02',
+      sourceDocument: null,
+      lines: [
+        {
+          itemId,
+          variantId: null,
+          quantity: pieces('10'),
+          toLocationId: await seedLocation('storage'),
+        },
+      ],
+    });
+    const stockKeyId = posted.data.lines[0]?.toStockKeyId ?? '';
+    await asUser(database, clerk(), (tx) =>
+      tx
+        .update(balance)
+        .set({ reservedBase: input.reservedBase })
+        .where(eq(balance.stockKeyId, stockKeyId)),
+    );
+    return stockKeyId;
+  }
+
   it('INV-T16 TC1 lists available and remaining hold with exact quantities', async () => {
     const seeded = await twoReceiptsAndRelease();
     const page = await readStock(readerOf(), readPorts, { pageSize: 50 });
@@ -136,13 +172,13 @@ describe('stock reads', () => {
     const byKey = new Map(page.rows.map((row) => [row.stockKeyId, row]));
     expect(byKey.get(seeded.availableKeyId)).toMatchObject({
       onHand: { value: '4', unit: 'NAR' },
-      reserved: null,
+      reserved: { value: '0', unit: 'NAR' },
       availableToPromise: { value: '4', unit: 'NAR' },
       status: 'available',
     });
     expect(byKey.get(seeded.holdKeyId)).toMatchObject({
       onHand: { value: '6', unit: 'NAR' },
-      reserved: null,
+      reserved: { value: '0', unit: 'NAR' },
       availableToPromise: null,
       status: 'quality_hold',
       statusReason: 'awaiting_qc',
@@ -151,6 +187,32 @@ describe('stock reads', () => {
     expect(await readStockLine(readerOf(), readPorts, seeded.availableKeyId)).toMatchObject({
       stockKeyId: seeded.availableKeyId,
       onHand: { value: '4', unit: 'NAR' },
+    });
+  });
+
+  it('MRI-T12 TC1 shows reserved and available-to-promise on available stock', async () => {
+    const stockKeyId = await tenPiecesWithReserved({
+      reservedBase: '4',
+      inspectionRequired: false,
+    });
+    expect(await readStockLine(readerOf(), readPorts, stockKeyId)).toMatchObject({
+      onHand: { value: '10', unit: 'NAR' },
+      reserved: { value: '4', unit: 'NAR' },
+      availableToPromise: { value: '6', unit: 'NAR' },
+      status: 'available',
+    });
+  });
+
+  it('MRI-T12 TC2 shows reserved on held stock with no available-to-promise', async () => {
+    const stockKeyId = await tenPiecesWithReserved({
+      reservedBase: '3',
+      inspectionRequired: true,
+    });
+    expect(await readStockLine(readerOf(), readPorts, stockKeyId)).toMatchObject({
+      onHand: { value: '10', unit: 'NAR' },
+      reserved: { value: '3', unit: 'NAR' },
+      availableToPromise: null,
+      status: 'quality_hold',
     });
   });
 

@@ -52,6 +52,10 @@ function toStockLine(input: {
 }): StockLine {
   const status = statusSchema.parse(input.row.status);
   const onHand = quantityOf(input.row.onHand, input.unit);
+  const reserved = quantityOf(input.row.reserved, input.unit);
+  const freeToPromise = plainString(
+    parseDecimal(input.row.onHand).minus(parseDecimal(input.row.reserved)),
+  );
   return stockLineSchema.parse({
     stockKeyId: input.row.stockKeyId,
     item: { id: input.row.itemId, code: input.row.itemCode, name: input.row.itemName },
@@ -71,8 +75,8 @@ function toStockLine(input: {
     }),
     segment: null,
     onHand,
-    reserved: null,
-    availableToPromise: status === 'available' ? onHand : null,
+    reserved,
+    availableToPromise: status === 'available' ? quantityOf(freeToPromise, input.unit) : null,
     lot: null,
     handlingUnit: null,
     lastMovementAt: input.lastMovementAt.toISOString(),

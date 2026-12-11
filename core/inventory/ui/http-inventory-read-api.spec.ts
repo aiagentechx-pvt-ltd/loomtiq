@@ -29,7 +29,7 @@ const line: StockLine = {
   stateKey: 'available',
   segment: null,
   onHand: { value: '1', unit: 'NAR' },
-  reserved: null,
+  reserved: { value: '0', unit: 'NAR' },
   availableToPromise: { value: '1', unit: 'NAR' },
   lot: null,
   handlingUnit: null,
