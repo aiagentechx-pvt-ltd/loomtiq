@@ -659,6 +659,29 @@ export {
 } from './inventory-commands';
 
 export {
+  cancelMaterialRequestCommandSchema,
+  cancelMaterialRequestResultSchema,
+  materialRequestErrors,
+  materialRequestListQuerySchema,
+  materialRequestMessages,
+  materialRequestPageSchema,
+  materialRequestPaths,
+  materialRequestRowSchema,
+  materialRequestSchema,
+  materialRequestStates,
+  raiseMaterialRequestCommandSchema,
+  raiseMaterialRequestResultSchema,
+  type CancelMaterialRequestCommand,
+  type CancelMaterialRequestResult,
+  type MaterialRequest,
+  type MaterialRequestListQuery,
+  type MaterialRequestPage,
+  type MaterialRequestRow,
+  type RaiseMaterialRequestCommand,
+  type RaiseMaterialRequestResult,
+} from './inventory-material-request';
+
+export {
   createItemSchema,
   createItemVariantSchema,
   itemChangeSchema,
