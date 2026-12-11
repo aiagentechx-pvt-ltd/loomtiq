@@ -682,6 +682,37 @@ export {
 } from './inventory-material-request';
 
 export {
+  allocateCommandSchema,
+  allocateResultSchema,
+  allocationErrors,
+  allocationLimits,
+  allocationMessages,
+  allocationPaths,
+  allocationPolicyRefSchema,
+  allocationProposalQuerySchema,
+  allocationProposalSchema,
+  allocationSkipReasons,
+  issueAgainstRequestCommandSchema,
+  issueAgainstRequestResultSchema,
+  releaseReservationsCommandSchema,
+  releaseReservationsResultSchema,
+  requestReservationsSchema,
+  reservationRowSchema,
+  reservationStates,
+  type AllocateCommand,
+  type AllocateResult,
+  type AllocationPolicyRef,
+  type AllocationProposal,
+  type AllocationProposalQuery,
+  type IssueAgainstRequestCommand,
+  type IssueAgainstRequestResult,
+  type ReleaseReservationsCommand,
+  type ReleaseReservationsResult,
+  type RequestReservations,
+  type ReservationRow,
+} from './inventory-allocation';
+
+export {
   createItemSchema,
   createItemVariantSchema,
   itemChangeSchema,
