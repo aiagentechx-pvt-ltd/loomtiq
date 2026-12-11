@@ -22,6 +22,8 @@ import {
   openOrderLinePageSchema,
   openOrderLineSchema,
   openOrderLinesQuerySchema,
+  packageLabelSchema,
+  packageLabelsSchema,
   packageTypeSchema,
   packageTypesSchema,
   purchaseOrderDetailSchema,
@@ -507,8 +509,12 @@ describe('purchasing reads', () => {
       replaces: null,
       lines: [],
     };
-    expect(expectedReceiptDetailSchema.safeParse({ ...detail, openGoodsReceiptId: otherId }).success).toBe(true);
-    expect(expectedReceiptDetailSchema.safeParse({ ...detail, openGoodsReceiptId: null }).success).toBe(true);
+    expect(
+      expectedReceiptDetailSchema.safeParse({ ...detail, openGoodsReceiptId: otherId }).success,
+    ).toBe(true);
+    expect(
+      expectedReceiptDetailSchema.safeParse({ ...detail, openGoodsReceiptId: null }).success,
+    ).toBe(true);
     expect(expectedReceiptDetailSchema.safeParse(detail).success).toBe(false);
   });
 
@@ -532,12 +538,19 @@ describe('PUR-T00d command paths and open order lines', () => {
   };
 
   it('PUR-T00d TC1 names the five new paths after their body id and keeps the goods receipt paths', () => {
-    const { purchaseOrder, confirmPurchaseOrder, expectedReceipt, submitExpectedReceipt, voidExpectedReceipt } =
-      purchasingCommandPaths;
+    const {
+      purchaseOrder,
+      confirmPurchaseOrder,
+      expectedReceipt,
+      submitExpectedReceipt,
+      voidExpectedReceipt,
+    } = purchasingCommandPaths;
     expect(purchaseOrder).toBe('/v1/purchasing/purchase-orders');
     expect(confirmPurchaseOrder).toBe('/v1/purchasing/purchase-orders/{purchaseOrderId}/confirm');
     expect(expectedReceipt).toBe('/v1/purchasing/expected-receipts');
-    expect(submitExpectedReceipt).toBe('/v1/purchasing/expected-receipts/{expectedReceiptId}/submit');
+    expect(submitExpectedReceipt).toBe(
+      '/v1/purchasing/expected-receipts/{expectedReceiptId}/submit',
+    );
     expect(voidExpectedReceipt).toBe('/v1/purchasing/expected-receipts/{expectedReceiptId}/void');
     expect(purchasingCommandPaths.goodsReceiptDraft).toBe('/v1/purchasing/goods-receipts');
     expect(purchasingCommandPaths.confirmGoodsReceipt).toBe(
@@ -546,7 +559,9 @@ describe('PUR-T00d command paths and open order lines', () => {
     expect(purchasingCommandPaths.discardGoodsReceiptDraft).toBe(
       '/v1/purchasing/goods-receipts/{goodsReceiptId}/discard',
     );
-    expect(purchasingReadPaths.openOrderSuppliers).toBe('/v1/purchasing/open-order-lines/suppliers');
+    expect(purchasingReadPaths.openOrderSuppliers).toBe(
+      '/v1/purchasing/open-order-lines/suppliers',
+    );
     expect(purchasingReadPaths.openOrderLines).toBe('/v1/purchasing/open-order-lines');
   });
 
@@ -579,10 +594,12 @@ describe('PUR-T00d command paths and open order lines', () => {
 
   it('PUR-T00d TC3 refuses a JavaScript number as an open or declared quantity, and nothing open', () => {
     expect(
-      openOrderLineSchema.safeParse({ ...openLine, openQuantity: { value: '0', unit: 'MTR' } }).success,
+      openOrderLineSchema.safeParse({ ...openLine, openQuantity: { value: '0', unit: 'MTR' } })
+        .success,
     ).toBe(false);
     expect(
-      openOrderLineSchema.safeParse({ ...openLine, openQuantity: { value: 120, unit: 'MTR' } }).success,
+      openOrderLineSchema.safeParse({ ...openLine, openQuantity: { value: 120, unit: 'MTR' } })
+        .success,
     ).toBe(false);
     expect(
       openOrderLineSchema.safeParse({
@@ -590,16 +607,22 @@ describe('PUR-T00d command paths and open order lines', () => {
         declaredOnOtherExpectedReceipts: { value: 5, unit: 'MTR' },
       }).success,
     ).toBe(false);
-    expect(openOrderLinePageSchema.safeParse({ rows: [openLine], nextPageToken: null }).success).toBe(
-      true,
-    );
+    expect(
+      openOrderLinePageSchema.safeParse({ rows: [openLine], nextPageToken: null }).success,
+    ).toBe(true);
   });
 
   it('PUR-T00d TC4 needs a UUID supplier and bounds the page size like the other queries', () => {
-    expect(openOrderLinesQuerySchema.safeParse({ supplierId: id, pageSize: 50 }).success).toBe(true);
+    expect(openOrderLinesQuerySchema.safeParse({ supplierId: id, pageSize: 50 }).success).toBe(
+      true,
+    );
     expect(openOrderLinesQuerySchema.safeParse({ pageSize: 50 }).success).toBe(false);
-    expect(openOrderLinesQuerySchema.safeParse({ supplierId: 'S1', pageSize: 50 }).success).toBe(false);
-    expect(openOrderLinesQuerySchema.safeParse({ supplierId: id, pageSize: 0 }).success).toBe(false);
+    expect(openOrderLinesQuerySchema.safeParse({ supplierId: 'S1', pageSize: 50 }).success).toBe(
+      false,
+    );
+    expect(openOrderLinesQuerySchema.safeParse({ supplierId: id, pageSize: 0 }).success).toBe(
+      false,
+    );
   });
 
   it('PUR-T00d TC5 gives every refusal a lowercase code and a sentence, including the five new ones', () => {
@@ -658,7 +681,9 @@ describe('PUR-T00f declared packages', () => {
       grossWeight: { value: '13', unit: 'LBR' },
     });
     expect(issuePaths(result)).toEqual(['grossWeight.unit']);
-    expect(result.error?.issues[0]?.message).toBe('Give the net and gross weight in the same unit.');
+    expect(result.error?.issues[0]?.message).toBe(
+      'Give the net and gross weight in the same unit.',
+    );
   });
 
   it('PUR-T00f TC2 accepts a gross weight with no net weight', () => {
@@ -666,7 +691,10 @@ describe('PUR-T00f declared packages', () => {
   });
 
   it('PUR-T00f TC2 refuses a measured attribute', () => {
-    const measured = { ...fullPackage, attributes: [{ code: 'batch', value: 'B7', source: 'measured' }] };
+    const measured = {
+      ...fullPackage,
+      attributes: [{ code: 'batch', value: 'B7', source: 'measured' }],
+    };
     expect(declaredUnitSchema.safeParse(measured).success).toBe(false);
   });
 
@@ -681,13 +709,19 @@ describe('PUR-T00f declared packages', () => {
     expect(
       declaredUnitSchema.safeParse({ ...fullPackage, attributes: attributesOf(limit) }).success,
     ).toBe(true);
-    const beyond = declaredUnitSchema.safeParse({ ...fullPackage, attributes: attributesOf(limit + 1) });
+    const beyond = declaredUnitSchema.safeParse({
+      ...fullPackage,
+      attributes: attributesOf(limit + 1),
+    });
     expect(issuePaths(beyond)).toContain('attributes');
   });
 
   it('PUR-T00f TC2 refuses the same attribute twice on one package', () => {
     const attribute = { code: 'attr_a', value: 'x', source: 'supplier' };
-    const result = declaredUnitSchema.safeParse({ ...fullPackage, attributes: [attribute, attribute] });
+    const result = declaredUnitSchema.safeParse({
+      ...fullPackage,
+      attributes: [attribute, attribute],
+    });
     expect(issuePaths(result)).toEqual(['attributes']);
   });
 
@@ -732,7 +766,9 @@ describe('PUR-T00f declared packages', () => {
 
   it('PUR-T00f TC4 reads package types with each attribute value type, unit and requirement', () => {
     const attributes = [decimalAttribute, { ...enumeratedAttribute, allowedValues }];
-    expect(packageTypesSchema.safeParse({ rows: [{ ...packageType, attributes }] }).success).toBe(true);
+    expect(packageTypesSchema.safeParse({ rows: [{ ...packageType, attributes }] }).success).toBe(
+      true,
+    );
     expect(purchasingReadPaths.packageTypes).toBe('/v1/purchasing/package-types');
   });
 
@@ -767,7 +803,9 @@ describe('PUR-T00f declared packages', () => {
     const attributes = [{ ...textAttribute, allowedValues }];
     const result = packageTypeSchema.safeParse({ ...packageType, attributes });
     expect(issuePaths(result)).toContain('attributes.0.allowedValues');
-    expect(packageTypeSchema.safeParse({ ...packageType, attributes: [textAttribute] }).success).toBe(true);
+    expect(
+      packageTypeSchema.safeParse({ ...packageType, attributes: [textAttribute] }).success,
+    ).toBe(true);
   });
 
   it('PUR-T00f TC5 gives each new package refusal a sentence', () => {
@@ -804,6 +842,66 @@ describe('purchasing error codes', () => {
     expect(
       confirmPurchaseOrderSchema.safeParse({ ...lifecycle, commandId: versionFourId }).success,
     ).toBe(false);
+  });
+});
+
+describe('#70 package labels of an expected receipt', () => {
+  const packageLabel = {
+    packageCode: 'PKG-0001',
+    label: 'P-01',
+    number: 1,
+    total: 1,
+    lotCode: 'L-9',
+    item: namedRef,
+    quantity: meters,
+  };
+  const packageLabels = {
+    expectedReceiptNumber: 'ER-1',
+    supplier: namedRef,
+    labels: [packageLabel],
+  };
+
+  it('#70 TC1 parses a good body and refuses a missing code, a number of 0 or a fractional total', () => {
+    expect(packageLabelsSchema.safeParse(packageLabels).success).toBe(true);
+    expect(
+      packageLabelsSchema.safeParse({ ...packageLabels, expectedReceiptNumber: null }).success,
+    ).toBe(true);
+    expect(packageLabelSchema.safeParse({ ...packageLabel, lotCode: null }).success).toBe(true);
+
+    const { packageCode: _code, ...missingCode } = packageLabel;
+    expect(issuePaths(packageLabelSchema.safeParse(missingCode))).toContain('packageCode');
+    expect(packageLabelSchema.safeParse({ ...packageLabel, packageCode: '' }).success).toBe(false);
+    expect(packageLabelSchema.safeParse({ ...packageLabel, number: 0 }).success).toBe(false);
+    expect(packageLabelSchema.safeParse({ ...packageLabel, total: 1.5 }).success).toBe(false);
+  });
+
+  it('#70 TC2 refuses more labels than the limit', () => {
+    const limit = purchasingLimits.labelsPerReceiptMax;
+    expect(limit).toBe(2000);
+    const atLimit = {
+      ...packageLabels,
+      labels: Array.from({ length: limit }, (_value, index) => ({
+        ...packageLabel,
+        packageCode: `PKG-${index}`,
+        label: `P-${index}`,
+        number: index + 1,
+        total: limit,
+      })),
+    };
+    expect(packageLabelsSchema.safeParse(atLimit).success).toBe(true);
+    const beyond = packageLabelsSchema.safeParse({
+      ...atLimit,
+      labels: [...atLimit.labels, { ...packageLabel, packageCode: 'PKG-extra', label: 'P-extra' }],
+    });
+    expect(issuePaths(beyond)).toContain('labels');
+  });
+
+  it('#70 TC3 names the package labels path and exports the new names from the index', () => {
+    expect(purchasingReadPaths.packageLabels).toBe(
+      '/v1/purchasing/expected-receipts/{expectedReceiptId}/package-labels',
+    );
+    expect(contractsIndex.packageLabelSchema).toBe(packageLabelSchema);
+    expect(contractsIndex.packageLabelsSchema).toBe(packageLabelsSchema);
   });
 });
 
