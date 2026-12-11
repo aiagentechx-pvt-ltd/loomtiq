@@ -62,6 +62,7 @@ export {
   encodeStockCursor,
   type LedgerCursor,
 } from './domain/page-cursor';
+export { allocateCommand, type AllocateFactoryInput } from './application/allocate-stock';
 export { changeStatusCommand, type ChangeStatusFactoryInput } from './application/change-status';
 export {
   createLocationCommand,

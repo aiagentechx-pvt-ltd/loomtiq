@@ -6,7 +6,7 @@ import type { AppDatabase } from '@loomtiq/db';
  * table and column names are fixed text. Callers run it inside the command's transaction as the
  * application role, so the row-level policies apply.
  *
- * Two statements are raw, and only these two.
+ * Three statements are raw, and only these three.
  *
  * `increaseBalance` is raw because the atomic `qty_base = qty_base + excluded.qty_base` upsert,
  * with its version bump, cannot be written cleanly with the query builder (design 6.13 and 8,
@@ -14,6 +14,10 @@ import type { AppDatabase } from '@loomtiq/db';
  *
  * `decreaseBalanceUnreserved` is raw because the condition and the update must be one atomic
  * statement, so two callers cannot both take the last stock, with no explicit lock (design 6.13).
+ *
+ * `reserveBalance` is raw for the same reason: holding stock for a request line must check the
+ * unreserved quantity and raise `reserved_base` in one statement, so reserved never exceeds
+ * on-hand when two allocations race (MRI-T07).
  */
 export interface BalanceIncrease {
   readonly tenantId: string;
@@ -79,4 +83,39 @@ export async function decreaseBalanceUnreserved(
     returning qty_base
   `);
   return result.rows[0]?.qty_base ?? null;
+}
+
+export interface BalanceReservation {
+  readonly tenantId: string;
+  readonly branchId: string;
+  readonly stockKeyId: string;
+  /** A decimal string in the item's base unit. */
+  readonly qtyBase: string;
+  readonly actorId: string;
+  readonly at: Date;
+}
+
+/**
+ * Holds part of the unreserved balance. Returns the new reserved quantity, or null when the
+ * condition fails (not enough unreserved stock, or no row), so the caller refuses with
+ * `insufficient_stock`.
+ */
+export async function reserveBalance(
+  tx: AppDatabase,
+  input: BalanceReservation,
+): Promise<string | null> {
+  const result = await tx.execute<{ reserved_base: string }>(sql`
+    update inventory.balance
+       set reserved_base = reserved_base + ${input.qtyBase}::numeric,
+           version       = version + 1,
+           updated_at    = ${input.at},
+           updated_by    = ${input.actorId}
+     where tenant_id    = ${input.tenantId}
+       and stock_key_id = ${input.stockKeyId}
+       and branch_id    = ${input.branchId}
+       and stripe       = 0
+       and qty_base - reserved_base - ${input.qtyBase}::numeric >= 0
+    returning reserved_base
+  `);
+  return result.rows[0]?.reserved_base ?? null;
 }
