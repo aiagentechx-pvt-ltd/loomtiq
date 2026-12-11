@@ -38,6 +38,7 @@ import { readGoodsReceipt } from '../application/read-goods-receipt';
 import { readGoodsReceiptPhoto } from '../application/read-goods-receipt-photo';
 import { readOpenOrderLines, readOpenOrderSuppliers } from '../application/read-open-order-lines';
 import { readPackageTypes } from '../application/read-package-types';
+import { commitPackingList } from '../application/packing-list-commit';
 import { previewPackingList } from '../application/packing-list-preview';
 import { readPackingListTemplate } from '../application/packing-list-template';
 import { readPurchaseOrderImportTemplate } from '../application/purchase-order-import-template';
@@ -148,7 +149,7 @@ export class PurchasingController {
   @Post('packing-lists/preview')
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(expectedReceiptSave))
-  @UseFilters(PackingListFileSizeFilter)
+  @UseFilters(new PackingListFileSizeFilter())
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: packingListLimits.fileBytesMax } }),
   )
@@ -157,22 +158,36 @@ export class PurchasingController {
     @UploadedFile() file: UploadedBytes | undefined,
     @Body('payload') payload: string | undefined,
   ) {
-    if (file === undefined) {
-      throw invalid('file', 'A packing list file is required.');
-    }
-    if (payload === undefined || payload === '') {
-      throw invalid('payload', 'The packing list request payload is required.');
-    }
-    let parsedPayload: unknown;
-    try {
-      parsedPayload = JSON.parse(payload) as unknown;
-    } catch {
-      throw invalid('payload', 'The packing list request payload must be JSON.');
-    }
     return {
-      ['data']: await previewPackingList(reader(request, this.deps), {
-        payload: parsedPayload,
-        fileBytes: new Uint8Array(file.buffer),
+      ['data']: await previewPackingList(
+        reader(request, this.deps),
+        packingListUpload(file, payload),
+      ),
+    };
+  }
+
+  /** Commit of an uploaded packing list: preview again, then save and submit one expected receipt. */
+  @Post('packing-lists')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(expectedReceiptSave))
+  @UseFilters(new PackingListFileSizeFilter())
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: packingListLimits.fileBytesMax } }),
+  )
+  async packingListCommit(
+    @Req() request: PurchasingRequest,
+    @UploadedFile() file: UploadedBytes | undefined,
+    @Body('payload') payload: string | undefined,
+  ) {
+    const principal = signedIn(request);
+    const upload = packingListUpload(file, payload);
+    return {
+      ['data']: await commitPackingList({
+        reader: reader(request, this.deps),
+        writer: await writeCaller(principal, this.deps),
+        options: await commandOptions(principal, this.deps),
+        payload: upload.payload,
+        fileBytes: upload.fileBytes,
       }),
     };
   }
@@ -363,6 +378,24 @@ async function commandOptions(
     granted: principal.permissions,
     ...(deps.businessDateOf ? { businessDateOf: deps.businessDateOf } : {}),
   };
+}
+
+/** Multipart packing-list upload: parts are `file` and JSON `payload`. */
+function packingListUpload(
+  file: UploadedBytes | undefined,
+  payload: string | undefined,
+): { payload: unknown; fileBytes: Uint8Array } {
+  if (file === undefined) {
+    throw invalid('file', 'A packing list file is required.');
+  }
+  if (payload === undefined || payload === '') {
+    throw invalid('payload', 'The packing list request payload is required.');
+  }
+  try {
+    return { payload: JSON.parse(payload) as unknown, fileBytes: new Uint8Array(file.buffer) };
+  } catch {
+    throw invalid('payload', 'The packing list request payload must be JSON.');
+  }
 }
 
 /** The id in the URL is the document; a body that names another one is refused. */

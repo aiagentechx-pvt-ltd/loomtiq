@@ -308,3 +308,13 @@ export function packageCheckUnitCodes(mapped: readonly MappedRow[]): string[] {
   }
   return [...codes];
 }
+
+/** Declared package for a ready mapped row; used by commit. */
+export function packingListDeclaredUnit(mapped: MappedRow, orderedUnit: string) {
+  const typeKey = mapped.values['packageType'] ?? '';
+  const built = packageFromMapped({ mapped, typeKey, orderedUnit });
+  if ('missingWeightUnit' in built) {
+    throw new Error(`Ready row ${mapped.rowNumber} is missing a weight unit.`);
+  }
+  return { ...built, lotCode: mapped.values['lotCode'] ?? null };
+}

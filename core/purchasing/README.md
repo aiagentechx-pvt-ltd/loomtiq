@@ -22,6 +22,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Purchase order list:** `GET purchase-orders` lists orders in the caller's scope with search (order number or external id), supplier and status filters, and cursor paging. Each row carries receipt progress and source. Filtering by `receiptProgress` is not supported yet.
 - **Purchase order import template:** a blank `.xlsx` download (`GET purchase-orders/import/template`) whose Orders sheet headers match the import contract in order, with codes, numbers, dates and quantities formatted as text.
 - **Packing list preview:** `POST packing-lists/preview` (multipart `file` + JSON `payload`) parses the upload, matches each package row to an open order line at the active branch, and returns ready or refused rows. Nothing is written. The document number comes from the template header block (Q24). An `.xlsx` without a Packages sheet is read from its first sheet (headers on row 1). A retired unit on an open line refuses only the rows that match that line. Multer's size limit on the route is mapped to `packing_list_file_too_large`.
+- **Packing list commit:** `POST packing-lists` re-runs the preview; when every row is ready it saves and submits one expected receipt (packages included) through the existing commands in two transactions. The command id is the one the preview derived. The same file again returns the stored result. Replace and one-live-document rules are PUR-T10d2.
 - **Handling unit:** one physical pack that moves as a whole, such as a pallet, a box or a drum.
 - **Tolerance:** the percent a counted quantity may differ from the open quantity before approval is needed (`domain/receipt-tolerance.ts`).
 - **Accepted quantity:** the counted quantity less goods that are damaged, wrong, returned or claimed. It is what gets posted.
@@ -66,6 +67,7 @@ A purchase order is saved (draft, no number), then confirmed (number, version 2)
 | `GET open-order-lines/suppliers`, `GET open-order-lines?supplierId=`          | `purchasing.expected-receipt.save`   |
 | `GET packing-lists/template?supplierId=`                                      | `purchasing.expected-receipt.save`   |
 | `POST packing-lists/preview` (multipart `file`, `payload`)                    | `purchasing.expected-receipt.save`   |
+| `POST packing-lists` (multipart `file`, `payload`)                            | `purchasing.expected-receipt.save`   |
 | `GET goods-receipts/:id`                                                      | `purchasing.goods-receipt.view`      |
 | `GET waiting-status`                                                          | `purchasing.expected-receipt.view`   |
 | `POST expected-receipts`                                                      | `purchasing.expected-receipt.save`   |
