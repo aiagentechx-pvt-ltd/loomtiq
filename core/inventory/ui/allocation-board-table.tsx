@@ -1,6 +1,7 @@
 import type { AllocationBoardRow, CoverageKind } from '@loomtiq/contracts';
 import { parseDecimal } from '@loomtiq/decimal';
 import {
+  Button,
   Checkbox,
   formatPlainDate,
   quantityText,
@@ -13,6 +14,10 @@ export interface AllocationBoardTableProps {
   rows: readonly AllocationBoardRow[];
   selected: ReadonlySet<string>;
   onToggle: (requestLineId: string) => void;
+  /** The user holds `inventory.allocation.save`: rows can be picked and allocated. */
+  canAllocate: boolean;
+  /** Opens the allocation of this one row. */
+  onAllocate: (row: AllocationBoardRow) => void;
   /** Where the issue screen for a request lives; the host owns routes. */
   issueHref: (materialRequestId: string) => string;
 }
@@ -78,10 +83,46 @@ function statusWords(row: AllocationBoardRow, t: Messages): string {
   return words[row.coverage];
 }
 
+type StatusCellProps = Pick<
+  AllocationBoardTableProps,
+  'canAllocate' | 'onAllocate' | 'issueHref'
+> & { row: AllocationBoardRow };
+
+function StatusCell({ row, canAllocate, onAllocate, issueHref }: StatusCellProps) {
+  const t = useMessages();
+  return (
+    <td>
+      {canAllocate && row.coverage === 'can_allocate' ? (
+        <Button
+          onClick={() => {
+            onAllocate(row);
+          }}
+        >
+          {t('inventory.allocation.allocate', {
+            quantity: quantityText(row.availableToAllocate),
+          })}
+        </Button>
+      ) : (
+        statusWords(row, t)
+      )}
+      {row.coverage === 'allocated' ? (
+        <>
+          {' '}
+          <a className="lq-code-link" href={issueHref(row.materialRequestId)}>
+            {t('inventory.allocation.issue')}
+          </a>
+        </>
+      ) : null}
+    </td>
+  );
+}
+
 function AllocationRow({
   row,
   selected,
   onToggle,
+  canAllocate,
+  onAllocate,
   issueHref,
 }: { row: AllocationBoardRow } & Omit<AllocationBoardTableProps, 'rows' | 'selected'> & {
     selected: boolean;
@@ -90,18 +131,20 @@ function AllocationRow({
   const requestFor = row.forDocument ? `${row.number} · ${row.forDocument.code}` : row.number;
   return (
     <tr>
-      <td>
-        <Checkbox
-          aria-label={t('inventory.allocation.select', {
-            request: row.number,
-            item: row.item.code,
-          })}
-          checked={selected}
-          onChange={() => {
-            onToggle(row.requestLineId);
-          }}
-        />
-      </td>
+      {canAllocate ? (
+        <td>
+          <Checkbox
+            aria-label={t('inventory.allocation.select', {
+              request: row.number,
+              item: row.item.code,
+            })}
+            checked={selected}
+            onChange={() => {
+              onToggle(row.requestLineId);
+            }}
+          />
+        </td>
+      ) : null}
       <td>{formatPlainDate(row.neededBy)}</td>
       <td>{requestFor}</td>
       <td>
@@ -111,17 +154,12 @@ function AllocationRow({
       <td>
         <StackedMeter segments={meterSegments(row, t)} />
       </td>
-      <td>
-        {statusWords(row, t)}
-        {row.coverage === 'allocated' ? (
-          <>
-            {' '}
-            <a className="lq-code-link" href={issueHref(row.materialRequestId)}>
-              {t('inventory.allocation.issue')}
-            </a>
-          </>
-        ) : null}
-      </td>
+      <StatusCell
+        row={row}
+        canAllocate={canAllocate}
+        onAllocate={onAllocate}
+        issueHref={issueHref}
+      />
     </tr>
   );
 }
@@ -130,6 +168,8 @@ export function AllocationBoardTable({
   rows,
   selected,
   onToggle,
+  canAllocate,
+  onAllocate,
   issueHref,
 }: AllocationBoardTableProps) {
   const t = useMessages();
@@ -137,7 +177,7 @@ export function AllocationBoardTable({
     <table className="lq-plan-table" aria-label={t('inventory.allocation.title')}>
       <thead>
         <tr>
-          <th scope="col">{t('inventory.allocation.column.pick')}</th>
+          {canAllocate ? <th scope="col">{t('inventory.allocation.column.pick')}</th> : null}
           <th scope="col">{t('inventory.allocation.column.neededBy')}</th>
           <th scope="col">{t('inventory.allocation.column.request')}</th>
           <th scope="col">{t('inventory.column.item')}</th>
@@ -155,6 +195,8 @@ export function AllocationBoardTable({
             row={row}
             selected={selected.has(row.requestLineId)}
             onToggle={onToggle}
+            canAllocate={canAllocate}
+            onAllocate={onAllocate}
             issueHref={issueHref}
           />
         ))}
