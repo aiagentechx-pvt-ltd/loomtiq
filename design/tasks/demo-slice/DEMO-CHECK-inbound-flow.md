@@ -9,7 +9,7 @@ A script a person follows in the browser on a seeded demo. It is a **test run, n
 | Goal         | Walk the whole inbound flow in the demo and see at once which steps work, which need a task and which are not planned                                                       |
 | Where        | http://localhost:4200 (web). The API (port 3000) and IAM (port 3100) are running                                                                                            |
 | Data         | A demo seeded by the steps in [the API README](../../../products/loomtiq/apps/api/README.md), "Demo seed and reset"                                                         |
-| Who signs in | Three users made on the Users screen, one per role (§2). **The operator types a temporary password for each. Never write a password in the report, a screenshot or a chat** |
+| Who signs in | Users made on the Users screen, one per role (§2). **The operator types a temporary password for each. Never write a password in the report, a screenshot or a chat** |
 | Time         | About 30 minutes                                                                                                                                                            |
 | Output       | The report in §5, plus a screenshot at every step marked 📸                                                                                                                 |
 
@@ -29,6 +29,7 @@ Made by the seed (`products/loomtiq/apps/api/src/demo/seed-data.ts`):
 - **Suppliers:** Chittagong Trim Supply (`SUP-BG-01`), Demo Fabric Supply (`SUP-BG-02`), Demo Packaging Supply (`SUP-BG-03`).
 - **Places:** Receiving dock (`RCV-01`, type receiving), Quarantine bay (`QUA-01`, type quality), Store A1 (`STO-A1`, type storage).
 - **Two purchase orders with an expected receipt** (`ER-00001`, `ER-00002`), arriving today and tomorrow at the branch: "Trim for Savar cutting" (`FAB-WOV-01` 100 MTR, needs inspection; `BTN-SHELL-01` 500; `ZIP-NYL-01` 200) and "Thread and labels" (`THR-POLY-01` 50, needs inspection; `LBL-CARE-01` 1000). Which one is `ER-00001` depends on the seed order: note the lines you see in step R3.
+- **A sample purchase-order file**, `products/loomtiq/apps/api/src/demo/sample-purchase-orders.csv`: three orders (`SAMPLE-PO-001` to `SAMPLE-PO-003`) for the three suppliers, using only seeded item codes. The buyer uploads it in step B2.
 - **One open purchase order** for `SUP-BG-02` ("Fabric and trim, not yet announced") with no expected receipt. Nothing on a screen uses it yet (step I3).
 
 | Role (code)                             | Sign in as it for | Keys it holds                                                                                                        |
@@ -37,6 +38,7 @@ Made by the seed (`products/loomtiq/apps/api/src/demo/seed-data.ts`):
 | Quality inspector (`quality-inspector`) | Stage Q           | the clerk's keys, plus inspection request save, disposition save and status change save                              |
 | Storekeeper (`storekeeper`)             | Stage P           | stock and ledger view, put-away save                                                                                 |
 | Gate guard (`gate-guard`)               | Gate (step I5)    | gate visit view, save and edit; expected receipt view                                                                |
+| Buyer (`buyer`)                         | Step B            | purchase order view, save (it covers the file upload) and approve                                                    |
 
 **Make the users first (step S1).** The seed makes roles only, no users.
 
@@ -48,8 +50,16 @@ Menu names are the ones in the app today: **Warehouse · GRN**, **Inspection**, 
 
 | Step | Do                                                                                                                                     | Expected                                                                                        | Built today                                                                                                                                                                                                      | If not built |
 | ---- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| S1   | As the owner, open **Administration → Users**. Make four users, give each one role of §2 (the operator types each temporary password) | Four users, each with one role                                                                  | **Yes.** Route `administration/users` (`access.users.view`) in `products/loomtiq/apps/web/src/modules/registry.ts`; roles from `seed-roles.ts`; test `DEMO-T02 TC1, TC2, TC5` in `demo-flow.integration.spec.ts` |              |
+| S1   | As the owner, open **Administration → Users**. Make five users, give each one role of §2 (the operator types each temporary password) | Five users, each with one role                                                                  | **Yes.** Route `administration/users` (`access.users.view`) in `products/loomtiq/apps/web/src/modules/registry.ts`; roles from `seed-roles.ts`; test `DEMO-T02 TC1, TC2, TC5` in `demo-flow.integration.spec.ts` |              |
 | S2   | Sign in as the receiving clerk                                                                                                         | The header shows the user's name; the menu has Warehouse · GRN and Inventory, no Administration | **Yes.** Menu follows the role's keys (`allowsScreen` in `registry.ts`)                                                                                                                                          |              |
+
+### B. Bring the purchase orders in (buyer)
+
+| Step | Do                                                                                                                                                                                   | Expected                                                                           | Built today                                                                                                                                                        | If not built    |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------- |
+| B1   | Sign in as the buyer. Open **Purchasing → Purchase orders**                                                                                                                          | The list shows the seeded orders; the menu has no Administration and no Inventory  | **Yes.** Route `purchasing/purchase-orders` (`purchasing.purchase-order.view`) in `registry.ts`; role `buyer` in `seed-data.ts`; test `#296 TC1` in `seed.spec.ts` | Stop and report |
+| B2   | Press **Upload purchase orders**. Type the source system `demo_file`, choose `sample-purchase-orders.csv`, set the date format `YYYY-MM-DD`. Read the preview, then press **Commit** | Five rows ready, none refused; three new orders `SAMPLE-PO-001` to `SAMPLE-PO-003` | **Yes.** `OrderImportChrome` in `core/purchasing/ui/order-import-upload.tsx`; preview test `#296 TC2` in `demo-flow.integration.spec.ts`                           | Stop and report |
+| B3   | Find `SAMPLE-PO-002` in the list and open it                                                                                                                                         | Its header and two lines (`FAB-WOV-01` 120.50 MTR, `THR-POLY-01` 60)               | **Yes.** Route `purchasing/purchase-orders/*`, page `purchase-order-page`                                                                                          | Stop and report |
 
 ### I. Before the truck: inbound board and packing list
 
@@ -116,6 +126,7 @@ Reply with this table, filled in, plus the screenshots. Never put a password in 
 | Step  | Pass / Fail / Skipped | What you saw (exact text, numbers) | Matches the table above (yes or no) |
 | ----- | --------------------- | ---------------------------------- | ----------------------------------- |
 | S1–S2 |                       |                                    |                                     |
+| B1–B3 |                       |                                    |                                     |
 | I1–I6 |                       |                                    |                                     |
 | R1–R9 |                       | GRN number:                        |                                     |
 | Q1–Q6 |                       | INSP number:                       |                                     |
