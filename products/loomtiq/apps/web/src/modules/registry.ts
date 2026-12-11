@@ -106,6 +106,28 @@ export const webRoutes: readonly WebRoute[] = [
     lazy: () => import('./gate/gate-page'),
   },
   {
+    path: 'purchasing/purchase-orders',
+    permission: 'purchasing.purchase-order.view',
+    nav: { group: 'purchasing', link: 'purchase-orders' },
+    title: {
+      moduleKey: 'nav.purchasing',
+      screenKey: 'nav.purchasing.orders',
+    },
+    lazy: () => import('./purchasing/purchase-orders-page'),
+  },
+  {
+    path: 'purchasing/purchase-orders/*',
+    href: 'purchasing/purchase-orders',
+    permission: 'purchasing.purchase-order.view',
+    parent: 'purchasing/purchase-orders',
+    title: {
+      moduleKey: 'nav.purchasing',
+      screenKey: 'nav.purchasing.orders',
+    },
+    ownsFrame: true,
+    lazy: () => import('./purchasing/purchase-order-page'),
+  },
+  {
     path: 'purchasing/inbound',
     permission: 'purchasing.expected-receipt.view',
     nav: { group: 'purchasing', link: 'inbound' },

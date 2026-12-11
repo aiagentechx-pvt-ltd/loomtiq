@@ -46,6 +46,8 @@ describe('route catalogue', () => {
     const keys = new Set(catalogueKeys(permissionsSource));
     expect(webRoutes.map((route) => route.permission)).toEqual([
       'gate.visit.view',
+      'purchasing.purchase-order.view',
+      'purchasing.purchase-order.view',
       'purchasing.expected-receipt.view',
       'purchasing.goods-receipt.save',
       'purchasing.expected-receipt.view',
@@ -76,6 +78,8 @@ describe('route catalogue', () => {
         'inventory/home',
         'inventory/put-away',
         'purchasing/gate',
+        'purchasing/purchase-orders',
+        'purchasing/purchase-orders/*',
         'purchasing/inbound',
         'purchasing/receiving/*',
         'purchasing/labels/*',
@@ -192,18 +196,32 @@ describe('route catalogue', () => {
     }
   });
 
-  it('SP-T04 the receiving, labels and decision pages have no menu link and name their parent', () => {
+  it('SP-T04 the receiving, labels, purchase-order detail and decision pages have no menu link and name their parent', () => {
     const steps = webRoutes.filter(
       (item) =>
+        item.path === 'purchasing/purchase-orders/*' ||
         item.path === 'purchasing/receiving/*' ||
         item.path === 'purchasing/labels/*' ||
         item.path === 'quality/requests/*',
     );
     expect(steps.map((item) => [item.nav, item.parent])).toEqual([
+      [undefined, 'purchasing/purchase-orders'],
       [undefined, 'purchasing/inbound'],
       [undefined, 'purchasing/inbound'],
       [undefined, 'quality/worklist'],
     ]);
+  });
+
+  it('#295 TC1 registers purchase-orders and purchase-orders/* behind purchasing.purchase-order.view', () => {
+    const list = webRoutes.find((item) => item.path === 'purchasing/purchase-orders');
+    const detail = webRoutes.find((item) => item.path === 'purchasing/purchase-orders/*');
+    expect(list?.permission).toBe('purchasing.purchase-order.view');
+    expect(list?.nav).toEqual({ group: 'purchasing', link: 'purchase-orders' });
+    expect(detail?.permission).toBe('purchasing.purchase-order.view');
+    expect(detail?.href).toBe('purchasing/purchase-orders');
+    expect(detail?.parent).toBe('purchasing/purchase-orders');
+    expect(detail?.nav).toBeUndefined();
+    expect(detail?.ownsFrame).toBe(true);
   });
 
   it('#74 TC3 registers the labels route for expected-receipt view; print hides the shell via .lq-label-sheet', () => {
