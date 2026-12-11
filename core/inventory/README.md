@@ -60,6 +60,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | conditional decrement | `decreaseBalanceUnreserved`: one statement that takes stock only if the unreserved quantity covers it |
 | checked id | A UUID naming another module's row; confirmed by the write path, not an FK |
 | stock line | A stock key in a physical location with on-hand above zero, shown with its pack state |
+| reserved | How much of a stock line's on-hand is held for open requests, in the item's base unit |
+| available to promise | On-hand minus reserved when the line is `available`; otherwise null (held stock is not free to promise) |
 | state | A pack label key from `classifyStockState` (location type, status and status reason) |
 | ledger row | One movement line as history: from and to places, entered and base quantities, who posted |
 | refusal code | The `inventoryCommandErrors` code on an `InventoryRefusal` (`insufficient_stock`, `route_not_allowed`, …); the HTTP filter maps the three 422 codes by this, never by English text |
@@ -72,6 +74,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | --- | --- |
 | An item is missing in inventory | The listener was not registered for the tenant, or the backfill has not run |
 | A stock line is missing | On-hand is zero, the key is on a virtual location, or it sits on another branch |
+| Available-to-promise is null while on-hand exists | The line is not `available` (for example quality hold); reserved still shows |
+| Available-to-promise is less than on-hand | Part of the balance is reserved for open requests |
 | A state shows as unclassified | No pack rule matched the location type, status and status reason; check the host's `stockStates` port |
 | Two stock keys for the same stock | A dimension differed (status reason, owner, segment, or null vs value under NULLS NOT DISTINCT) |
 | Stock key refused: item not in inventory yet | No `item_copy` for that id; register the listener or run the backfill first |
