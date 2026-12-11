@@ -19,6 +19,7 @@ import {
   packingListYesNoTranslations,
   type PackingListDeclaredPackage,
 } from './packing-list-package-rows';
+import { incompleteMappingResult } from './packing-list-incomplete-mapping';
 import { documentFromPreamble, parseAndMap } from './packing-list-parse';
 import { openOf } from './read-purchase-order';
 import { named, quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
@@ -252,44 +253,6 @@ async function liveReceiptOf(
   };
 }
 
-function incompleteMappingPreview(parsed: {
-  table: RawTable;
-  mapping: PackingListMapping;
-  suggestedMapping: PackingListMapping;
-  missingField: string;
-}): PackingListPreview {
-  const issue = {
-    code: packingListErrors.mappingIncomplete.code,
-    field: parsed.missingField,
-    message: packingListErrors.mappingIncomplete.message,
-    value: null,
-  };
-  const rows = parsed.table.rows.map((row) => ({
-    rowNumber: row.rowNumber,
-    packageNumber: null,
-    purchaseOrderNumber: null,
-    purchaseOrderLineNumber: null,
-    itemCode: null,
-    purchaseOrderLineId: null,
-    quantity: null,
-    unitDecimals: null,
-    outcome: 'refused' as const,
-    issues: [issue],
-  }));
-  return packingListPreviewSchema.parse({
-    supplierDocumentNumber: documentFromPreamble(parsed.table.preamble),
-    commandId: null,
-    liveReceipt: null,
-    headers: parsed.table.headers,
-    mapping: parsed.mapping,
-    suggestedMapping: parsed.suggestedMapping,
-    rows,
-    readyCount: 0,
-    refusedCount: rows.length,
-    lines: [],
-  });
-}
-
 function matchMappedRows(args: {
   mapped: readonly MappedRow[];
   table: RawTable;
@@ -333,17 +296,11 @@ export async function previewPackingListForCommit(
   readyPackages: ReadonlyMap<number, PackingListDeclaredPackage>;
 }> {
   const parsed = await parseAndMap(caller, input);
-  if (parsed.status === 'mapping_incomplete') {
-    return { preview: incompleteMappingPreview(parsed), readyPackages: new Map() };
-  }
+  if (parsed.status === 'mapping_incomplete') return incompleteMappingResult(parsed);
   const { request, table, mapping, mapped, branchId } = parsed;
   const openLines = await loadOpenLines(caller, request.supplierId, branchId);
-  const itemCodes = [
-    ...new Set(mapped.map((row) => row.values['itemCode']).filter((c): c is string => !!c)),
-  ];
-  const unitCodes = [
-    ...new Set(mapped.map((row) => row.values['unit']).filter((c): c is string => !!c)),
-  ];
+  const itemCodes = distinctValues(mapped, 'itemCode');
+  const unitCodes = distinctValues(mapped, 'unit');
   const itemsByCode = await readInScope(caller, (tx) =>
     caller.ports.lookupItemsByCode(tx, itemCodes),
   );
@@ -387,6 +344,11 @@ export async function previewPackingListForCommit(
     ),
     readyPackages: checked.readyPackages,
   };
+}
+
+/** The distinct non-blank values of one mapped field. */
+function distinctValues(mapped: readonly MappedRow[], field: string): string[] {
+  return [...new Set(mapped.map((row) => row.values[field]).filter((c): c is string => !!c))];
 }
 
 /** Preview of an uploaded packing list: every row is matched or refused; nothing is written. */
