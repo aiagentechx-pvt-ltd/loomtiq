@@ -112,3 +112,5 @@ export {
   type ReverseMovementFactoryInput,
 } from './application/reverse-movement';
 export { inventory } from './infra';
+export { readAllocationProposal } from './application/read-allocation-proposal';
+export type { AllocationPorts } from './application/allocation-plan';

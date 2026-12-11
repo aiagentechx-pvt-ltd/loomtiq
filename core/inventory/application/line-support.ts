@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { inventoryCommandErrors, itemRoundModes, materialRequestErrors } from '@loomtiq/contracts';
+import {
+  allocationErrors,
+  inventoryCommandErrors,
+  itemRoundModes,
+  materialRequestErrors,
+} from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import { toBaseQuantity, type BaseQuantity } from '../domain/base-quantity';
@@ -8,9 +13,10 @@ import type { InventoryPorts } from './ports';
 
 type InventoryCommandError =
   | (typeof inventoryCommandErrors)[keyof typeof inventoryCommandErrors]
-  | (typeof materialRequestErrors)[keyof typeof materialRequestErrors];
+  | (typeof materialRequestErrors)[keyof typeof materialRequestErrors]
+  | (typeof allocationErrors)[keyof typeof allocationErrors];
 
-/** Union of every `inventoryCommandErrors[*].code` and `materialRequestErrors[*].code`. */
+/** Union of every `inventoryCommandErrors[*].code` and `materialRequestErrors[*].code` and `allocationErrors[*].code`. */
 export type InventoryRefusalCode = InventoryCommandError['code'];
 
 /**

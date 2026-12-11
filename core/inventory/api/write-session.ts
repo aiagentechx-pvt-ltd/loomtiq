@@ -8,6 +8,7 @@ export function writePorts(deps: InventoryDeps): InventoryPorts {
     unitCodes: deps.ports.unitCodes,
     companyOfBranch: deps.ports.companyOfBranch,
     trackingDefinitions: deps.ports.trackingDefinitions,
+    ...(deps.ports.allocationPolicy && { allocationPolicy: deps.ports.allocationPolicy }),
   };
 }
 
