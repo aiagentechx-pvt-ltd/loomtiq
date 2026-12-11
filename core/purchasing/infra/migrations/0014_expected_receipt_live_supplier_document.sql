@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "expected_receipt_live_supplier_document_uidx" ON "purchasing"."expected_receipt" USING btree ("tenant_id","supplier_id","supplier_document_ref") WHERE "purchasing"."expected_receipt"."supplier_document_ref" is not null and "purchasing"."expected_receipt"."status" in ('draft', 'submitted');

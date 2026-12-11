@@ -2,6 +2,7 @@ import { permissionKey } from '@loomtiq/auth';
 import {
   expectedReceiptResultSchema,
   inventoryCommandErrors,
+  packingListErrors,
   purchasingCommandErrors,
   saveExpectedReceiptSchema,
   submitExpectedReceiptSchema,
@@ -11,7 +12,12 @@ import {
 } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { allocate, allocateBlock } from '@loomtiq/numbering';
-import type { AuditedRow, CommandDefinition, WriteStamp } from '@loomtiq/write';
+import {
+  isUniqueViolationOn,
+  type AuditedRow,
+  type CommandDefinition,
+  type WriteStamp,
+} from '@loomtiq/write';
 import { expectedReceiptEdit, expectedReceiptSave } from '../domain/permissions';
 import {
   insertDeclaredPackages,
@@ -19,7 +25,10 @@ import {
   type NewDeclaredPackageAttribute,
 } from '../infra/declared-package-repository';
 import {
+  EXPECTED_RECEIPT_LIVE_SUPPLIER_DOCUMENT_INDEX,
   findExpectedReceipt,
+  findExpectedReceiptReplaceTarget,
+  findLiveReceiptBySupplierDocument,
   insertExpectedReceipt,
   submitExpectedReceiptRow,
   type NewExpectedReceiptLine,
@@ -96,6 +105,56 @@ async function checkSupplierAndLines(
   await assertDeclaredPackages(options.ports, tx, input.lines);
 }
 
+/**
+ * One live receipt (draft or submitted) per supplier document. `replaces` must name a voided
+ * receipt of the same supplier and document. The partial unique index decides a race.
+ */
+async function assertSupplierDocumentRules(
+  tx: AppDatabase,
+  input: Pick<SaveExpectedReceiptInput, 'supplierId' | 'supplierDocumentRef' | 'replaces'>,
+): Promise<void> {
+  if (input.replaces !== null) {
+    const replaced = await findExpectedReceiptReplaceTarget(tx, input.replaces);
+    if (
+      replaced === null ||
+      replaced.status !== 'voided' ||
+      replaced.supplierId !== input.supplierId ||
+      replaced.supplierDocumentRef !== input.supplierDocumentRef
+    ) {
+      refuseWith(packingListErrors.replacesInvalid, 'replaces');
+    }
+  }
+  if (input.supplierDocumentRef === null) {
+    return;
+  }
+  const live = await findLiveReceiptBySupplierDocument(
+    tx,
+    input.supplierId,
+    input.supplierDocumentRef,
+  );
+  if (live !== null) {
+    refuseWith(purchasingCommandErrors.supplierDocumentInUse, 'supplierDocumentRef');
+  }
+}
+
+async function insertReceiptOrRefuse(
+  tx: AppDatabase,
+  input: {
+    receipt: Parameters<typeof insertExpectedReceipt>[1]['receipt'];
+    lines: readonly NewExpectedReceiptLine[];
+    stamp: WriteStamp;
+  },
+): Promise<void> {
+  try {
+    await insertExpectedReceipt(tx, input);
+  } catch (error) {
+    if (isUniqueViolationOn(error, EXPECTED_RECEIPT_LIVE_SUPPLIER_DOCUMENT_INDEX)) {
+      refuseWith(purchasingCommandErrors.supplierDocumentInUse, 'supplierDocumentRef');
+    }
+    throw error;
+  }
+}
+
 function toNewLine(line: SaveExpectedReceiptInput['lines'][number]): NewExpectedReceiptLine {
   return {
     id: uuidv7(),
@@ -147,9 +206,10 @@ export function saveExpectedReceiptCommand(
       }
       await checkSupplierAndLines(options, tx, input);
       await assertDeclaredWithinTolerance(tx, input.lines);
+      await assertSupplierDocumentRules(tx, input);
       const id = uuidv7();
       const lines = input.lines.map(toNewLine);
-      await insertExpectedReceipt(tx, {
+      await insertReceiptOrRefuse(tx, {
         receipt: {
           id,
           branchId: options.branchId,

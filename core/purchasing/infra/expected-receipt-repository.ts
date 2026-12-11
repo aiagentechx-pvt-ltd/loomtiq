@@ -6,12 +6,24 @@ import { expectedReceipt, expectedReceiptLine } from './schema';
 
 export type ExpectedReceiptStatus = (typeof expectedReceiptStatuses)[number];
 
+/** Partial unique index: one live receipt per tenant, supplier and supplier document. */
+export const EXPECTED_RECEIPT_LIVE_SUPPLIER_DOCUMENT_INDEX =
+  'expected_receipt_live_supplier_document_uidx';
+
 export interface ExpectedReceiptRecord {
   id: string;
   status: string;
   version: number;
   updatedAt: Date;
   updatedBy: string;
+}
+
+/** Status and document fields needed to decide whether `replaces` names a valid voided receipt. */
+export interface ExpectedReceiptReplaceTarget {
+  id: string;
+  status: string;
+  supplierId: string;
+  supplierDocumentRef: string | null;
 }
 
 export interface ExpectedReceiptSummary {
@@ -184,6 +196,24 @@ export async function findLiveReceiptBySupplierDocument(
         inArray(expectedReceipt.status, ['draft', 'submitted']),
       ),
     )
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/** The receipt a new one may name in `replaces`, or null when the id is unknown. */
+export async function findExpectedReceiptReplaceTarget(
+  tx: AppDatabase,
+  id: string,
+): Promise<ExpectedReceiptReplaceTarget | null> {
+  const rows = await tx
+    .select({
+      id: expectedReceipt.id,
+      status: expectedReceipt.status,
+      supplierId: expectedReceipt.supplierId,
+      supplierDocumentRef: expectedReceipt.supplierDocumentRef,
+    })
+    .from(expectedReceipt)
+    .where(eq(expectedReceipt.id, id))
     .limit(1);
   return rows[0] ?? null;
 }
