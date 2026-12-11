@@ -1,4 +1,8 @@
-import type { InboundBoardRow, PackingListTemplateQuery } from '@loomtiq/contracts';
+import type {
+  InboundBoardRow,
+  PackingListTemplateQuery,
+  PurchaseOrderRow,
+} from '@loomtiq/contracts';
 import {
   memoryCommitOrderImport,
   memoryCommitPackingList,
@@ -6,6 +10,7 @@ import {
   memoryPackingListTemplate,
   memoryPreviewOrderImport,
   memoryPreviewPackingList,
+  recordOrderImportOnList,
   recordPackingListOnBoard,
   type OrderImportCommits,
   type PackingListCommits,
@@ -21,10 +26,18 @@ import type {
   PackingListPreviewRequest,
   PackingListTemplateOutcome,
 } from './purchasing-read-api';
+import { purchaseOrderSample } from './purchasing-sample';
 
 export interface MemoryImportCommitState {
   packingListCommits: PackingListCommits;
   orderImportCommits: OrderImportCommits;
+  /** Mutable purchase-order list rows; a created import prepends here. */
+  orderListRows: PurchaseOrderRow[];
+}
+
+/** Cloned sample purchase-order rows for the memory list and import commits. */
+export function emptyOrderImportListRows(): PurchaseOrderRow[] {
+  return purchaseOrderSample.map((row) => structuredClone(row));
 }
 
 type BoardSupplier = InboundBoardRow['supplier'];
@@ -34,6 +47,7 @@ export class MemoryPurchasingImports {
   private importCommits: MemoryImportCommitState = {
     packingListCommits: new Map(),
     orderImportCommits: new Map(),
+    orderListRows: [],
   };
   private packingListBoardRows: InboundBoardRow[] | null = null;
   private resolveBoardSupplier: ((supplierId: string) => BoardSupplier) | null = null;
@@ -81,6 +95,16 @@ export class MemoryPurchasingImports {
   }
 
   commitOrderImport(request: OrderImportFileRequest): Promise<OrderImportCommitOutcome> {
-    return Promise.resolve(memoryCommitOrderImport(this.importCommits.orderImportCommits, request));
+    const preview = memoryPreviewOrderImport(request);
+    const outcome = memoryCommitOrderImport(this.importCommits.orderImportCommits, request);
+    if (outcome.ok && preview.ok) {
+      recordOrderImportOnList({
+        listRows: this.importCommits.orderListRows,
+        result: outcome.result,
+        sourceSystemKey: request.request.sourceSystemKey,
+        previewOrders: preview.preview.orders,
+      });
+    }
+    return Promise.resolve(outcome);
   }
 }

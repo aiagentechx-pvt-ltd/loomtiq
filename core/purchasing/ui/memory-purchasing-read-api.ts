@@ -164,6 +164,14 @@ function matchesPurchaseOrder(row: PurchaseOrderRow, query: PurchaseOrderListQue
   return row.source?.externalId.toLowerCase().includes(needle) ?? false;
 }
 
+/** Board plus a mutable order list for import commits that prepend created rows. */
+export function readApiForBoard(
+  boardRows: readonly InboundBoardRow[],
+  orderRows: readonly PurchaseOrderRow[],
+): MemoryPurchasingReadApi {
+  return new MemoryPurchasingReadApi(boardRows, purchasingSampleBusinessDate, orderRows);
+}
+
 /** In-memory inbound rows for the screen tests and for building screens before the backend exists. */
 export class MemoryPurchasingReadApi
   implements PurchasingReadApi, PackageLabelsApi, PurchaseOrderListApi
