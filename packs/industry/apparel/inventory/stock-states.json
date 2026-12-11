@@ -5,7 +5,8 @@
     { "key": "qc_hold", "messageKey": "pack.apparel.stockState.qc_hold", "tone": "orange", "order": 3 },
     { "key": "rejected", "messageKey": "pack.apparel.stockState.rejected", "tone": "rose", "order": 4 },
     { "key": "quarantine", "messageKey": "pack.apparel.stockState.quarantine", "tone": "violet", "order": 5 },
-    { "key": "available", "messageKey": "pack.apparel.stockState.available", "tone": "teal", "order": 6 }
+    { "key": "issued", "messageKey": "pack.apparel.stockState.issued", "tone": "indigo", "order": 6 },
+    { "key": "available", "messageKey": "pack.apparel.stockState.available", "tone": "teal", "order": 7 }
   ],
   "rules": [
     { "stateKey": "qc_pending", "statuses": ["quality_hold"], "statusReasons": ["awaiting_qc"] },
@@ -15,6 +16,7 @@
     { "stateKey": "received", "locationTypes": ["receiving"] },
     { "stateKey": "quarantine", "locationTypes": ["quality"] },
     { "stateKey": "quarantine", "statuses": ["blocked"] },
+    { "stateKey": "issued", "locationTypes": ["production"] },
     { "stateKey": "available", "statuses": ["available"] }
   ]
 }

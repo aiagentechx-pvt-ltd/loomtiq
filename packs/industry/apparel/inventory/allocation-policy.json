@@ -1,0 +1,12 @@
+{
+  "defaultPolicyId": "apparel_default",
+  "policies": [
+    {
+      "id": "apparel_default",
+      "version": 1,
+      "messageKey": "pack.apparel.allocationPolicy.apparel_default",
+      "consistency": "none",
+      "order": ["first_in"]
+    }
+  ]
+}
