@@ -8,6 +8,8 @@ export interface InventoryPorts {
     tx: AppDatabase,
     unitIds: readonly string[],
   ) => Promise<ReadonlyMap<string, string>>;
+  /** The company a branch belongs to; its number series numbers the branch's documents. */
+  readonly companyOfBranch: (tx: AppDatabase, branchId: string) => Promise<string>;
   /** The edition's attributes and handling-unit types, loaded and checked once at start. */
   readonly trackingDefinitions: () => TrackingDefinitions;
 }

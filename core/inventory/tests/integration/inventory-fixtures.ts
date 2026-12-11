@@ -1,6 +1,7 @@
 import { count } from 'drizzle-orm';
 import { PermissionCatalogue } from '@loomtiq/auth';
 import { uuidv7 } from '@loomtiq/db';
+import { saveSeries } from '@loomtiq/numbering';
 import { asUser, type SeededTenant, type SeededUser, type TestDatabase } from '@loomtiq/testing';
 import { executeCommand, type CommandDefinition, type WriteCaller } from '@loomtiq/write';
 import {
@@ -46,6 +47,8 @@ const GRANTED = new Set([
   'inventory.reversal.save',
   'inventory.location.save',
   'inventory.tracking-policy.save',
+  'inventory.material-request.save',
+  'inventory.material-request.cancel',
 ]);
 
 export const unitCodeOf = new Map<string, string>();
@@ -55,8 +58,31 @@ export const ports = {
     new Map(
       ids.flatMap((id) => (unitCodeOf.has(id) ? [[id, unitCodeOf.get(id) ?? ''] as const] : [])),
     ),
+  companyOfBranch: async (_tx: unknown, id: string) => {
+    const branch = home().branches.find((candidate) => candidate.id === id);
+    if (!branch) {
+      throw new Error(`The fixture has no branch ${id}.`);
+    }
+    return branch.companyId;
+  },
   trackingDefinitions: () => ({ attributes: [], handlingUnitTypes: [] }),
 };
+
+/** The home company's number series for material requests, as `MR-00001`. */
+export async function seedMaterialRequestSeries(): Promise<void> {
+  const user = clerk();
+  const companyId = home().branches[0]?.companyId ?? '';
+  await asUser(db(), user, (tx) =>
+    saveSeries(tx, {
+      tenantId: user.tenantId,
+      actorId: user.id,
+      companyId,
+      documentType: 'material_request',
+      prefix: 'MR',
+      template: 'MR-{seq:5}',
+    }),
+  );
+}
 
 const home = (): SeededTenant => homeTenant(db());
 export const clerk = (): SeededUser => home().users.corporate;

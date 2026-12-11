@@ -449,6 +449,7 @@ describe('reversal', () => {
         }
         return codes;
       },
+      companyOfBranch: ports.companyOfBranch,
       trackingDefinitions: ports.trackingDefinitions,
     };
     const { data: transferred } = await runCommand(
