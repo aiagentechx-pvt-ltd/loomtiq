@@ -1,5 +1,4 @@
-import { drizzle } from 'drizzle-orm/node-postgres';
-import { createPool, uuidv7, type AppDatabase } from '@loomtiq/db';
+import { uuidv7 } from '@loomtiq/db';
 import { asUser, useTestDatabase } from '@loomtiq/testing';
 import {
   cancelMaterialRequestCommand,
@@ -7,7 +6,6 @@ import {
   readMaterialRequest,
   readMaterialRequests,
   readRequestReservations,
-  type InventoryReader,
 } from '../../index';
 import {
   materialRequest,
@@ -28,7 +26,7 @@ import {
   useFixtureDatabase,
 } from './inventory-fixtures';
 import { availableOwnKey, writeStamp } from './stock-seed';
-import { stockReadPorts, stockReaderOf } from './stock-read-fixture';
+import { countingReaderOf, stockReadPorts, stockReaderOf } from './stock-read-fixture';
 
 const database = useTestDatabase();
 useFixtureDatabase(database);
@@ -131,23 +129,6 @@ async function insertManyRequests(total: number, itemId: string) {
   });
 }
 
-/** A reader whose database counts every statement it sends. */
-function countingReader(): {
-  reader: InventoryReader;
-  statements: () => number;
-  end: () => Promise<void>;
-} {
-  const pool = createPool(database.appUrl, 2);
-  let statements = 0;
-  const db: AppDatabase = drizzle(pool, { logger: { logQuery: () => (statements += 1) } });
-  const user = clerk();
-  return {
-    reader: { ...stockReaderOf(database, user), db },
-    statements: () => statements,
-    end: () => pool.end(),
-  };
-}
-
 describe('MRI-T10 read material requests', () => {
   beforeAll(seedMaterialRequestSeries);
 
@@ -234,7 +215,7 @@ describe('MRI-T10 read material requests', () => {
 
   it('MRI-T10 TC4 sends the same number of statements for a page of 50 as for a page of 2', async () => {
     await insertManyRequests(50, await seedItem({ unit: 'KGM' }));
-    const counting = countingReader();
+    const counting = countingReaderOf(database, clerk());
     try {
       await readMaterialRequests(counting.reader, { pageSize: 2 });
       const small = counting.statements();

@@ -11,7 +11,6 @@ import {
   type AllocationPolicyPack,
   type AllocationPorts,
 } from '../../index';
-import { loadAllocationCandidates } from '../../infra/allocation-queries';
 import { materialRequest, reservation } from '../../infra/material-request-schema';
 import { balance } from '../../infra/schema';
 import {
@@ -25,12 +24,7 @@ import {
   seedMaterialRequestSeries,
   useFixtureDatabase,
 } from './inventory-fixtures';
-import { stockReaderOf } from './stock-read-fixture';
-
-vi.mock('../../infra/allocation-queries', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../infra/allocation-queries')>();
-  return { ...actual, loadAllocationCandidates: vi.fn(actual.loadAllocationCandidates) };
-});
+import { countingReaderOf, stockReaderOf } from './stock-read-fixture';
 
 const database = useTestDatabase();
 useFixtureDatabase(database);
@@ -229,7 +223,7 @@ describe('MRI-T06 allocation proposal', () => {
     }
   });
 
-  it('MRI-T06 TC6 reads the candidates of fifty lines with one query', async () => {
+  it('MRI-T06 TC6 sends the same number of statements for fifty lines as for two', async () => {
     const itemIds: string[] = [];
     for (let count = 0; count < ITEMS_IN_FIFTY_LINES; count += 1) {
       itemIds.push(await seedItem({ unit: 'KGM' }));
@@ -242,12 +236,19 @@ describe('MRI-T06 allocation proposal', () => {
       });
       lineIds.push(...raised.lineIds);
     }
-    const candidateQuery = vi.mocked(loadAllocationCandidates);
-    candidateQuery.mockClear();
-
-    const proposal = await propose(lineIds);
-
-    expect(proposal.lines).toHaveLength(FIFTY_LINES);
-    expect(candidateQuery).toHaveBeenCalledTimes(1);
+    const counting = countingReaderOf(database, clerk());
+    try {
+      await readAllocationProposal(counting.reader, allocationPorts, {
+        requestLineIds: lineIds.slice(0, 2),
+      });
+      const forTwo = counting.statements();
+      const proposal = await readAllocationProposal(counting.reader, allocationPorts, {
+        requestLineIds: lineIds,
+      });
+      expect(proposal.lines).toHaveLength(FIFTY_LINES);
+      expect(counting.statements() - forTwo).toBe(forTwo);
+    } finally {
+      await counting.end();
+    }
   });
 });
