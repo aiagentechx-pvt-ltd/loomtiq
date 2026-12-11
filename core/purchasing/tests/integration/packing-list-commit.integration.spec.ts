@@ -5,7 +5,11 @@ import { asUser } from '@loomtiq/testing';
 import { deriveCommandId, executeCommand } from '@loomtiq/write';
 import { commitPackingList } from '../../application/packing-list-commit';
 import { readInboundBoard } from '../../application/read-board';
-import { saveExpectedReceiptCommand } from '../../index';
+import {
+  saveExpectedReceiptCommand,
+  submitExpectedReceiptCommand,
+  voidExpectedReceiptCommand,
+} from '../../index';
 import { findDeclaredPackages } from '../../infra/declared-package-repository';
 import { expectedReceipt } from '../../infra/schema';
 import {
@@ -23,6 +27,7 @@ import { insertOrder, insertOrderLine } from './purchasing-fixtures';
 const directory = new Directory();
 let orderCount = 0;
 const supplierId = directory.add('SUP-P');
+const otherSupplierId = directory.add('SUP-Q');
 const itemA = directory.add('ITEM-A');
 const at = () => ({ tenant: home().tenant, branchId: home().branch.id });
 const headers = [
@@ -66,20 +71,31 @@ async function commitOf(args: {
   packages: [string, string][];
   units?: UnitList;
   commandId?: string;
+  replaces?: string | null;
+  supplierId?: string;
 }) {
   const units = args.units ?? new UnitList();
+  const forSupplier = args.supplierId ?? supplierId;
+  const replaces = args.replaces ?? null;
   const base = readerFor(home().user, directory, () => Promise.resolve('2026-12-10'));
   const commandId =
-    args.commandId ?? deriveCommandId(supplierId, `supplier_document:${args.document}`);
+    args.commandId ??
+    deriveCommandId(
+      forSupplier,
+      replaces === null
+        ? `supplier_document:${args.document}`
+        : `supplier_document:${args.document}:replaces:${replaces}`,
+    );
   return commitPackingList({
     reader: { ...base, ports: { ...base.ports, lookupUnits: units.lookup } },
     writer: await callerWith(home().user),
     options: optionsFor(home(), directory, { units }),
     payload: {
       commandId,
-      supplierId,
+      supplierId: forSupplier,
       expectedArrivalDate: '2026-12-10',
       vehicleRef: null,
+      replaces,
       fileFormat: 'xlsx',
       decimalSeparator: '.',
       dateFormat: 'YYYY-MM-DD',
@@ -110,6 +126,71 @@ async function commitOf(args: {
       },
     ]),
   });
+}
+
+async function voidReceipt(expectedReceiptId: string, expectedVersion: number) {
+  await executeCommand(
+    await callerWith(home().user),
+    voidExpectedReceiptCommand(optionsFor(home(), directory)),
+    {
+      commandId: uuidv7(),
+      expectedReceiptId,
+      expectedVersion,
+      reason: 'Corrected packing list.',
+    },
+  );
+}
+
+async function openLineFor(forSupplier: string, orderedValue = '100') {
+  return asUser(database, home().user, async (tx: AppDatabase) => {
+    const number = `PO-${(orderCount += 1)}`;
+    const purchaseOrderId = await insertOrder(tx, at(), {
+      supplierId: forSupplier,
+      number,
+      status: 'confirmed',
+    });
+    return {
+      number,
+      lineId: await insertOrderLine(tx, at(), {
+        purchaseOrderId,
+        itemId: itemA,
+        lineNumber: 1,
+        orderedValue,
+        orderedUnit: 'MTR',
+      }),
+    };
+  });
+}
+
+async function saveDraftReceipt(args: {
+  lineId: string;
+  document: string;
+  forSupplier?: string;
+  replaces?: string | null;
+}) {
+  return executeCommand(
+    await callerWith(home().user),
+    saveExpectedReceiptCommand(optionsFor(home(), directory)),
+    {
+      commandId: uuidv7(),
+      expectedReceiptId: null,
+      expectedVersion: null,
+      supplierId: args.forSupplier ?? supplierId,
+      expectedArrivalDate: '2026-12-10',
+      supplierDocumentRef: args.document,
+      vehicleRef: null,
+      replaces: args.replaces ?? null,
+      source: null,
+      lines: [
+        {
+          purchaseOrderLineId: args.lineId,
+          quantity: { value: '10', unit: 'MTR' },
+          supplierLotCode: null,
+          units: [],
+        },
+      ],
+    },
+  );
 }
 
 const receipts = () => asUser(database, home().user, (tx) => tx.select().from(expectedReceipt));
@@ -269,6 +350,112 @@ describe('committing a packing list', () => {
     });
     expect(finished.commandId).toBe(commandId);
     expect((await receipts())[0]).toMatchObject({ status: 'submitted', number: finished.number });
+  });
+
+  it('#317 TC1 a corrected file with replaces naming the voided receipt makes a new receipt', async () => {
+    const first = await openLine();
+    const original = await commitOf({
+      document: 'PL-REPLACE',
+      order: first.number,
+      packages: [['P1', '10']],
+    });
+    await voidReceipt(original.expectedReceiptId, 2);
+    const corrected = await commitOf({
+      document: 'PL-REPLACE',
+      order: first.number,
+      packages: [['P1', '12']],
+      replaces: original.expectedReceiptId,
+    });
+    expect(corrected.expectedReceiptId).not.toBe(original.expectedReceiptId);
+    expect(corrected.number).toMatch(/^ER-/);
+    const stored = await receipts();
+    expect(stored).toHaveLength(2);
+    expect(stored.find((row) => row.id === corrected.expectedReceiptId)).toMatchObject({
+      status: 'submitted',
+      supplierDocumentRef: 'PL-REPLACE',
+      replaces: original.expectedReceiptId,
+    });
+    expect(stored.find((row) => row.id === original.expectedReceiptId)?.status).toBe('voided');
+  });
+
+  it('#317 TC2 replaces naming a live, other-supplier or other-document receipt is replaces_invalid', async () => {
+    const ours = await openLine();
+    const live = await commitOf({
+      document: 'PL-LIVE',
+      order: ours.number,
+      packages: [['P1', '10']],
+    });
+    await expect(
+      commitOf({
+        document: 'PL-LIVE',
+        order: ours.number,
+        packages: [['P1', '11']],
+        replaces: live.expectedReceiptId,
+      }),
+    ).rejects.toMatchObject({ refusalCode: packingListErrors.replacesInvalid.code });
+
+    const other = await openLineFor(otherSupplierId);
+    const otherReceipt = await saveDraftReceipt({
+      lineId: other.lineId,
+      document: 'PL-OTHER-SUP',
+      forSupplier: otherSupplierId,
+    });
+    await executeCommand(
+      await callerWith(home().user),
+      submitExpectedReceiptCommand(optionsFor(home(), directory)),
+      {
+        commandId: uuidv7(),
+        expectedReceiptId: otherReceipt.data.expectedReceiptId,
+        expectedVersion: 1,
+      },
+    );
+    await voidReceipt(otherReceipt.data.expectedReceiptId, 2);
+    await expect(
+      commitOf({
+        document: 'PL-CROSS',
+        order: ours.number,
+        packages: [['P1', '10']],
+        replaces: otherReceipt.data.expectedReceiptId,
+      }),
+    ).rejects.toMatchObject({ refusalCode: packingListErrors.replacesInvalid.code });
+
+    const otherDoc = await commitOf({
+      document: 'PL-DOC-A',
+      order: ours.number,
+      packages: [['P1', '10']],
+    });
+    await voidReceipt(otherDoc.expectedReceiptId, 2);
+    await expect(
+      commitOf({
+        document: 'PL-DOC-B',
+        order: ours.number,
+        packages: [['P1', '10']],
+        replaces: otherDoc.expectedReceiptId,
+      }),
+    ).rejects.toMatchObject({ refusalCode: packingListErrors.replacesInvalid.code });
+  });
+
+  it('#317 TC3 without replaces while a live New ASN carries the number is supplier_document_in_use', async () => {
+    const first = await openLine();
+    await saveDraftReceipt({ lineId: first.lineId, document: 'PL-ASN' });
+    await expect(
+      commitOf({ document: 'PL-ASN', order: first.number, packages: [['P1', '10']] }),
+    ).rejects.toMatchObject({
+      refusalCode: purchasingCommandErrors.supplierDocumentInUse.code,
+    });
+  });
+
+  it('#317 TC4 of two concurrent saves of the same supplier document, one gets supplier_document_in_use', async () => {
+    const first = await openLine();
+    const outcomes = await Promise.allSettled([
+      saveDraftReceipt({ lineId: first.lineId, document: 'PL-RACE' }),
+      saveDraftReceipt({ lineId: first.lineId, document: 'PL-RACE' }),
+    ]);
+    expect(outcomes.filter((outcome) => outcome.status === 'fulfilled')).toHaveLength(1);
+    const refused = outcomes.find((outcome) => outcome.status === 'rejected');
+    expect(refused).toMatchObject({
+      reason: { refusalCode: purchasingCommandErrors.supplierDocumentInUse.code },
+    });
   });
 
   it("#45 TC1 stores each package's supplier attributes", async () => {

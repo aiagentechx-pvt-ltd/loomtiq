@@ -26,7 +26,7 @@ import { moduleSchema, standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
 import { moneyColumns } from '@loomtiq/money/columns';
 import { quantityColumn } from '@loomtiq/quantity/columns';
 import { branchScopeColumns } from '@loomtiq/tenancy';
-import { checkInList, unitCodeCheck } from './check-sql';
+import { checkInList, liveSupplierDocumentWhere, unitCodeCheck } from './check-sql';
 
 /**
  * Postgres schema purchasing: purchase orders, expected receipts and goods receipts.
@@ -127,6 +127,9 @@ export const expectedReceipt = purchasing.table(
   },
   (table) => [
     unique('expected_receipt_tenant_branch_id_uk').on(table.tenantId, table.branchId, table.id),
+    uniqueIndex('expected_receipt_live_supplier_document_uidx')
+      .on(table.tenantId, table.supplierId, table.supplierDocumentRef)
+      .where(liveSupplierDocumentWhere(sql`${table.supplierDocumentRef}`, sql`${table.status}`)),
     check(
       'expected_receipt_status_chk',
       checkInList(sql`${table.status}`, expectedReceiptStatuses),
