@@ -18,6 +18,7 @@ export const purchasingLimits = {
   discrepanciesPerLineMax: 20,
   searchLengthMax: 100,
   packageAttributesMax: 30,
+  labelsPerReceiptMax: 2000,
 } as const;
 
 export const purchasingReadPaths = {
@@ -30,6 +31,7 @@ export const purchasingReadPaths = {
   openOrderSuppliers: '/v1/purchasing/open-order-lines/suppliers',
   openOrderLines: '/v1/purchasing/open-order-lines',
   packageTypes: '/v1/purchasing/package-types',
+  packageLabels: '/v1/purchasing/expected-receipts/{expectedReceiptId}/package-labels',
 } as const;
 
 export const purchasingMessages = {
@@ -50,7 +52,8 @@ export const purchasingMessages = {
   priceUnit: 'A line price is per the unit the line is ordered in.',
   packageNumberRepeated: 'A package number appears twice.',
   weightUnitsDiffer: 'Give the net and gross weight in the same unit.',
-  allowedValuesForEnumerated: 'An enumerated attribute lists its allowed values; no other type does.',
+  allowedValuesForEnumerated:
+    'An enumerated attribute lists its allowed values; no other type does.',
   unitForDecimalOnly: 'A decimal attribute has a unit and its decimals; no other type has either.',
   attributeRepeated: 'An attribute appears twice on one package.',
 } as const;
@@ -283,7 +286,13 @@ export const inboundSummarySchema = z.object({
 /** Decimal places a quantity in a unit may carry, from the unit list. A screen never hard-codes one. */
 export const unitDecimalsSchema = z.number().int().min(0).max(inventoryReadLimits.decimalDigits);
 
-export const packageAttributeValueTypes = ['text', 'decimal', 'date', 'boolean', 'enumerated'] as const;
+export const packageAttributeValueTypes = [
+  'text',
+  'decimal',
+  'date',
+  'boolean',
+  'enumerated',
+] as const;
 
 const packageAttributeSchema = z
   .object({
@@ -380,6 +389,23 @@ export const expectedReceiptDetailSchema = z.object({
   lines: z.array(expectedReceiptLineSchema),
 });
 
+/** One label per declared package. `packageCode` is loomtiq's code; `label` is the supplier's number. */
+export const packageLabelSchema = z.object({
+  packageCode: reference,
+  label: reference,
+  number: z.number().int().min(1),
+  total: count,
+  lotCode: reference.nullable(),
+  item: namedRef,
+  quantity: quantitySchema,
+});
+
+export const packageLabelsSchema = z.object({
+  expectedReceiptNumber: z.string().nullable(),
+  supplier: namedRef,
+  labels: z.array(packageLabelSchema).max(purchasingLimits.labelsPerReceiptMax),
+});
+
 export type PurchaseOrderListQuery = z.infer<typeof purchaseOrderListQuerySchema>;
 export type PurchaseOrderRow = z.infer<typeof purchaseOrderRowSchema>;
 export type PurchaseOrderPage = z.infer<typeof purchaseOrderPageSchema>;
@@ -391,3 +417,5 @@ export type InboundBoardRow = z.infer<typeof inboundBoardRowSchema>;
 export type InboundBoardPage = z.infer<typeof inboundBoardPageSchema>;
 export type InboundSummary = z.infer<typeof inboundSummarySchema>;
 export type ExpectedReceiptDetail = z.infer<typeof expectedReceiptDetailSchema>;
+export type PackageLabel = z.infer<typeof packageLabelSchema>;
+export type PackageLabels = z.infer<typeof packageLabelsSchema>;
