@@ -4,11 +4,13 @@ import {
   packingListErrors,
   packingListImportSchema,
   purchaseOrderImportSchema,
+  type InboundBoardRow,
   type OrderImportCommitResult,
   type PackingListCommitResult,
   type PurchaseOrderImportPreview,
 } from '@loomtiq/contracts';
 import { writeRefusal } from '@loomtiq/write/envelope';
+import { packageCountTotal } from './package-counts';
 import { packingListSamplePreview } from './packing-list-sample';
 import type {
   OrderImportCommitOutcome,
@@ -44,7 +46,7 @@ export function memoryPreviewPackingList(
       message: parsed.error.issues[0]?.message ?? 'Invalid.',
     });
   }
-  const preview = packingListSamplePreview(request.file.name);
+  const preview = packingListSamplePreview(request.file.name, parsed.data.mapping);
   return preview ? { ok: true, preview } : writeRefusal(packingListErrors.fileUnreadable);
 }
 
@@ -71,7 +73,7 @@ export function memoryCommitPackingList(
           message: 'This command id was already used with different content.',
         });
   }
-  const preview = packingListSamplePreview(request.file.name);
+  const preview = packingListSamplePreview(request.file.name, parsed.data.mapping);
   if (!preview) return writeRefusal(packingListErrors.fileUnreadable);
   if (preview.refusedCount > 0) return writeRefusal(packingListErrors.rowsRefused);
   if (preview.liveReceipt && !parsed.data.replaces) {
@@ -80,6 +82,50 @@ export function memoryCommitPackingList(
   const result = { commandId, expectedReceiptId: SAMPLE_EXPECTED_RECEIPT_ID, number: 'ER-0002' };
   commits.set(commandId, { payloadKey, result });
   return { ok: true, result };
+}
+
+/** Puts the committed receipt on the board with packageCounts from the ready rows. */
+export function recordPackingListOnBoard(args: {
+  boardRows: InboundBoardRow[];
+  result: PackingListCommitResult;
+  request: PackingListCommitRequest;
+  supplier: InboundBoardRow['supplier'];
+}): void {
+  const preview = packingListSamplePreview(args.request.file.name, args.request.request.mapping);
+  const ready = preview?.rows.filter((row) => row.outcome === 'ready') ?? [];
+  const packageCounts = ready.length === 0 ? [] : [{ typeKey: 'unit', count: ready.length }];
+  const orderNumbers = [
+    ...new Set(
+      ready
+        .map((row) => row.purchaseOrderNumber)
+        .filter((orderNumber): orderNumber is string => orderNumber !== null && orderNumber !== ''),
+    ),
+  ];
+  const row: InboundBoardRow = {
+    expectedReceiptId: args.result.expectedReceiptId,
+    expectedReceiptNumber: args.result.number,
+    goodsReceiptId: null,
+    goodsReceiptNumber: null,
+    supplier: args.supplier,
+    expectedArrivalDate: args.request.request.expectedArrivalDate,
+    supplierDocumentRef: preview?.supplierDocumentNumber ?? null,
+    vehicleRef: args.request.request.vehicleRef,
+    lineCount: preview?.lines.length ?? 0,
+    declaredUnitCount: packageCountTotal(packageCounts),
+    purchaseOrderNumbers: orderNumbers,
+    packageCounts,
+    receivingStartedAt: null,
+    isLate: false,
+    stage: 'expected',
+  };
+  const index = args.boardRows.findIndex(
+    (entry) => entry.expectedReceiptId === args.result.expectedReceiptId,
+  );
+  if (index >= 0) {
+    args.boardRows[index] = row;
+    return;
+  }
+  args.boardRows.unshift(row);
 }
 
 export const orderImportSampleFiles = {

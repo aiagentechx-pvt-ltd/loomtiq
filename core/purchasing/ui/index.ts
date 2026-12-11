@@ -2,6 +2,11 @@ export { InboundBoard, type InboundBoardProps } from './inbound-board';
 export { PackageLabelSheet, type PackageLabelSheetProps } from './package-label-sheet';
 export { samplePackageLabels } from './package-labels-sample';
 export { PurchaseOrderList, type PurchaseOrderListProps } from './purchase-order-list';
+export { PackingListUpload, type PackingListUploadProps } from './packing-list-upload';
+export {
+  PackingListPreviewTable,
+  type PackingListPreviewTableProps,
+} from './packing-list-preview-table';
 export type {
   OrderImportCommitOutcome,
   OrderImportFileRequest,
@@ -24,7 +29,11 @@ export type {
 } from './purchasing-read-api';
 export { MemoryPurchasingReadApi } from './memory-purchasing-read-api';
 export { MemoryPurchasingApi } from './memory-purchasing-api';
-export { packingListSampleCommandId, packingListSampleFiles } from './packing-list-sample';
+export {
+  packingListSampleCommandId,
+  packingListSampleFiles,
+  packingListSampleSuggestedMapping,
+} from './packing-list-sample';
 export { httpPurchasingApi } from './http-purchasing-api';
 export { WaitingPanel, type WaitingPanelProps } from './waiting-panel';
 export { ReceivingScreen, type ReceivingScreenProps } from './receiving-screen';

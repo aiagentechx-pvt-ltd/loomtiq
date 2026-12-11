@@ -17,6 +17,7 @@ export default function InboundPage() {
   return (
     <InboundBoard
       api={api}
+      packingListApi={api}
       onOpenRow={(row) => {
         if (row.expectedReceiptId === null) {
           return;
