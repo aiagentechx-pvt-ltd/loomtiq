@@ -80,6 +80,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | request number | The text from the `material_request` number series (for example `MR-00001`), unique per tenant |
 | allocation proposal | `readAllocationProposal`: per request line, the stock the policy would take and why other stock was skipped (`not_available`, `not_issuable_place`, `no_unreserved_quantity`, `need_met`). It holds nothing |
 | allocation plan | `planAllocation`: lines in needed-by date, request number and line number order; stock an earlier line took is not offered to a later one. The hold task reuses it |
+| allocation board | `readAllocationBoard` and `readAllocationBoardSummary`: open request lines needed within the window (overdue lines included), with need (asked less issued), allocated, available to allocate, waiting on inspection and gap, all in the item's base unit. The business date is an argument from the host. Free is unreserved available stock on an issuing place; waiting is on-hand in `quality_hold` anywhere plus available stock on a `quality` or `receiving` place. Two lines sharing an item each see that item's whole free quantity; the proposal settles it line by line (Q11) |
+| coverage kind | The first that covers what is still to be allocated: `allocated`, `can_allocate`, `waiting_on_inspection`, `short` (`coverageOf`). The gap is what is missing even when all waiting stock is released |
 | open need | A line's requested base quantity less what it already holds (reserved and not released). Never below zero |
 | first in | The instant a stock key was created, which is when stock first came to that place; lot receipt dates replace it once lots exist |
 | allocated (on a request line) | The base quantity still held for the line by open reservations (reserved minus issued minus released); issued is the sum already consumed, and open is requested minus issued, never below zero |
@@ -119,6 +121,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | a proposal is refused with `no_allocation_policy` | The host did not wire `InventoryPorts.allocationPolicy`; inventory never assumes an order |
 | a skipped line shows less than its on-hand | A skipped quantity is the unreserved part at that line, after earlier lines took theirs |
 | a request page costs more statements as it grows | A read added a query per request or line; counts and totals must come from one grouped query over the page (`infra/material-request-queries.ts`) |
+| a board row shows free stock another line also shows | Lines of one item each see the item's whole free quantity (Q11); read the proposal to see how it is shared |
 
 The `stateKey` stock filter classifies candidate keys in TypeScript after one query, then loads the page. That is fine for the demo; a stored state per line is a later task.
 
