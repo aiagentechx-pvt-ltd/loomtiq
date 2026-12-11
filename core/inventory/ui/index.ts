@@ -13,3 +13,4 @@ export type { MaterialRequestApi } from './material-request-api';
 export { httpMaterialRequestApi } from './http-material-request-api';
 export { MemoryMaterialRequestApi } from './memory-material-request-api';
 export { materialRequestSample, type MaterialRequestSample } from './material-request-sample';
+export { AllocationBoard, type AllocationBoardProps } from './allocation-board';
