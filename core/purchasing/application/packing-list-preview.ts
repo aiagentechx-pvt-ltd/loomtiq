@@ -5,13 +5,17 @@ import {
   type PackingListPreview,
   type PackingListRow,
 } from '@loomtiq/contracts';
-import { addDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
 import type { MappedRow, RawTable } from '@loomtiq/migration';
 import { deriveCommandId } from '@loomtiq/write';
 import { findLiveReceiptBySupplierDocument } from '../infra/expected-receipt-repository';
 import { sumReceivedByOrderLine } from '../infra/goods-receipt-repository';
 import { pageOpenLines, sumDeclaredByOrderLine } from '../infra/open-line-queries';
 import { matchPackageRow, type MatchableOpenLine } from './packing-list-matching';
+import {
+  checkPackingListPackageRows,
+  packageCheckUnitCodes,
+  packingListPreviewLines,
+} from './packing-list-package-rows';
 import { documentFromPreamble, parseAndMap } from './packing-list-parse';
 import { openOf } from './read-purchase-order';
 import { named, quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
@@ -219,31 +223,6 @@ function withDocumentConflict(rows: readonly PackingListRow[]): PackingListRow[]
   }));
 }
 
-function previewLines(args: {
-  readyRows: readonly PackingListRow[];
-  openLines: readonly MatchableOpenLine[];
-}): PackingListPreview['lines'] {
-  const byLine = new Map<string, PackingListRow[]>();
-  for (const row of args.readyRows) {
-    if (row.purchaseOrderLineId === null) continue;
-    byLine.set(row.purchaseOrderLineId, [...(byLine.get(row.purchaseOrderLineId) ?? []), row]);
-  }
-  return [...byLine.entries()].map(([lineId, group]) => {
-    const open = args.openLines.find((line) => line.purchaseOrderLineId === lineId);
-    if (open === undefined) throw new Error(`Ready row named unknown open line ${lineId}.`);
-    const total = group.reduce((sum, row) => addDecimal(sum, row.quantity?.value ?? '0'), '0');
-    return {
-      purchaseOrderLineId: lineId,
-      purchaseOrderNumber: open.purchaseOrderNumber,
-      lineNumber: open.lineNumber,
-      quantity: quantityOf(plainString(parseDecimal(total)), open.orderedUnit),
-      packageCount: group.length,
-      openQuantity: quantityOf(open.openQuantityValue, open.orderedUnit),
-      alreadyDeclared: quantityOf(open.alreadyDeclaredValue, open.orderedUnit),
-    };
-  });
-}
-
 function commandIdOf(supplierId: string, document: string, replaces: string | null): string {
   return deriveCommandId(
     supplierId,
@@ -286,7 +265,10 @@ export async function previewPackingList(
   const itemsByCode = await readInScope(caller, (tx) =>
     caller.ports.lookupItemsByCode(tx, itemCodes),
   );
-  const units = await readInScope(caller, (tx) => caller.ports.lookupUnits(tx, unitCodes));
+  const packageUnits = packageCheckUnitCodes(mapped);
+  const units = await readInScope(caller, (tx) =>
+    caller.ports.lookupUnits(tx, [...new Set([...unitCodes, ...packageUnits])]),
+  );
   const documents = new Set<string>();
   const headerDocument = documentFromPreamble(table.preamble);
   const built = mapped.map((mappedRow) =>
@@ -301,7 +283,15 @@ export async function previewPackingList(
       documents,
     }),
   );
-  const rows = documents.size > 1 ? withDocumentConflict(built) : built;
+  const matched = documents.size > 1 ? withDocumentConflict(built) : built;
+  const readyBeforeChecks = matched.filter((row) => row.outcome === 'ready');
+  const rows = checkPackingListPackageRows({
+    rows: matched,
+    mapped,
+    openLines,
+    ports: caller.ports,
+    units,
+  });
   const supplierDocumentNumber = documents.size === 1 ? ([...documents][0] ?? null) : null;
   const readyRows = rows.filter((row) => row.outcome === 'ready');
   return packingListPreviewSchema.parse({
@@ -317,6 +307,6 @@ export async function previewPackingList(
     rows,
     readyCount: readyRows.length,
     refusedCount: rows.length - readyRows.length,
-    lines: previewLines({ readyRows, openLines }),
+    lines: packingListPreviewLines({ readyRows: readyBeforeChecks, openLines }),
   });
 }

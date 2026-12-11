@@ -11,6 +11,19 @@ export interface QuantityToCheck {
 }
 
 /**
+ * Whether one quantity breaks the unit-known or decimals rule; null when it passes. Callers look the
+ * unit up once and pass the record (or undefined when missing).
+ */
+export function quantityUnitPrecisionIssue(
+  quantity: { readonly value: string; readonly unit: string },
+  unit: UnitRecord | undefined,
+): 'unknown' | 'tooPrecise' | null {
+  if (unit?.active !== true) return 'unknown';
+  if (parseDecimal(quantity.value).decimalPlaces() > unit.decimals) return 'tooPrecise';
+  return null;
+}
+
+/**
  * Refuses a save whose lines hold a unit that is not in the unit list, or a quantity with more
  * decimals than its unit allows. Nothing is rounded. The unit list is read once for all lines, and a
  * failed read is not caught, so the save fails instead of using a default precision. Gives the units
@@ -27,9 +40,10 @@ export async function assertQuantityDecimals(
   const tooPrecise: RefusalDetail[] = [];
   for (const { field, quantity } of lines) {
     const unit = units.get(quantity.unit);
-    if (unit?.active !== true) {
+    const kind = quantityUnitPrecisionIssue(quantity, unit);
+    if (kind === 'unknown') {
       unknownUnits.push({ field, detail: quantity.unit });
-    } else if (parseDecimal(quantity.value).decimalPlaces() > unit.decimals) {
+    } else if (kind === 'tooPrecise' && unit !== undefined) {
       tooPrecise.push({
         field,
         detail: `${quantity.value} ${quantity.unit}, at most ${unit.decimals} decimals`,

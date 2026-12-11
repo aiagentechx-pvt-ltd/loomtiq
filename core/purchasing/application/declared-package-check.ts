@@ -8,7 +8,7 @@ import type { PurchasingPorts, UnitRecord } from './ports';
 import { assertQuantityDecimals, type QuantityToCheck } from './quantity-decimals';
 
 /** One package on a save line, as the contract sends it. */
-interface DeclaredPackageInput {
+export interface DeclaredPackageInput {
   readonly label: string;
   readonly typeKey: string;
   readonly quantity: { readonly value: string; readonly unit: string };
@@ -47,7 +47,7 @@ function assertWeightIsMass(options: {
 }
 
 /** Mass units for each set weight, then gross must not be below net (same unit by contract). */
-function assertPackageWeights(
+export function assertPackageWeights(
   units: ReadonlyMap<string, UnitRecord>,
   field: string,
   unit: DeclaredPackageInput,

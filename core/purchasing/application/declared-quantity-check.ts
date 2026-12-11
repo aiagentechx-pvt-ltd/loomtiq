@@ -18,6 +18,21 @@ export interface DeclaredLine {
 const shown = (value: string): string => plainString(parseDecimal(value));
 
 /**
+ * The detail refuseWith would carry when this declaration, added to what others already declare, is
+ * beyond open quantity and tolerance; null when it passes. Declaring less passes.
+ */
+export function beyondToleranceDetail(
+  line: DeclaredLine,
+  open: string,
+  alreadyDeclared: string,
+): string | null {
+  const total = addDecimal(alreadyDeclared, line.quantity.value);
+  const check = checkTolerance(open, total);
+  if (check.result !== 'over') return null;
+  return `${shown(line.quantity.value)} ${line.quantity.unit} with ${shown(alreadyDeclared)} already declared, ${shown(open)} open, ${check.overPercent} percent over allowed`;
+}
+
+/**
  * Refuses the first line whose quantity, added to what other live expected receipts declare for its
  * order line, is beyond the open quantity and the receipt tolerance. Declaring less passes. The
  * order lines are locked first, so two saves for one line cannot both pass. The contract refuses a
@@ -36,13 +51,12 @@ export async function assertDeclaredWithinTolerance(
     const orderLineId = line.purchaseOrderLineId;
     const open = openOf(ordered.get(orderLineId) ?? '0', received.get(orderLineId) ?? '0');
     const alreadyDeclared = declaredByOthers.get(orderLineId) ?? '0';
-    const total = addDecimal(alreadyDeclared, line.quantity.value);
-    const check = checkTolerance(open, total);
-    if (check.result === 'over') {
+    const detail = beyondToleranceDetail(line, open, alreadyDeclared);
+    if (detail !== null) {
       refuseWith(
         purchasingCommandErrors.declaredBeyondTolerance,
         `lines.${index}.quantity`,
-        `${shown(line.quantity.value)} ${line.quantity.unit} with ${shown(alreadyDeclared)} already declared, ${shown(open)} open, ${check.overPercent} percent over allowed`,
+        detail,
       );
     }
   });
