@@ -3,18 +3,28 @@ import {
   packingListErrors,
   purchasingCommandErrors,
   purchasingMessages,
+  type PackingListMapping,
   type PackingListPreview,
   type PackingListRow,
   type StockAttribute,
 } from '@loomtiq/contracts';
 import { addDecimal, compareDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
-import type { MappedRow } from '@loomtiq/migration';
+import type { ImportFileSpec, MappedRow, RawTable } from '@loomtiq/migration';
 import { assertPackageWeights, type DeclaredPackageInput } from './declared-package-check';
 import { beyondToleranceDetail } from './declared-quantity-check';
 import { PurchasingRefusal } from './errors';
+import {
+  attributeHeadersOf,
+  attributesFromRow,
+  packageAttributeIssues,
+  type AttributeColumn,
+  packingListYesNoTranslations,
+} from './packing-list-package-attributes';
 import { issueOf, type MatchableOpenLine } from './packing-list-matching';
-import type { PurchasingPorts, UnitRecord } from './ports';
+import type { PackageType, PurchasingPorts, UnitRecord } from './ports';
 import { quantityUnitPrecisionIssue } from './quantity-decimals';
+
+export { packingListYesNoTranslations };
 
 type PackingListIssue = PackingListRow['issues'][number];
 
@@ -48,6 +58,7 @@ function packageFromMapped(args: {
   mapped: MappedRow;
   typeKey: string;
   orderedUnit: string;
+  attributes: readonly StockAttribute[];
 }): DeclaredPackageInput | { missingWeightUnit: 'netWeight' | 'grossWeight' } {
   const net = weightOf(args.mapped.values, 'netWeight');
   if (net === 'unit_missing') return { missingWeightUnit: 'netWeight' };
@@ -62,7 +73,7 @@ function packageFromMapped(args: {
     },
     netWeight: net,
     grossWeight: gross,
-    attributes: [] as StockAttribute[],
+    attributes: [...args.attributes],
   };
 }
 
@@ -123,49 +134,81 @@ function weightMassIssue(
   return refusalIssue(error, 'weightUnit', weight?.unit ?? mapped.values['weightUnit'] ?? null);
 }
 
+function unknownTypeIssue(mapped: MappedRow, typeKey: string): PackingListIssue {
+  return issueOf({
+    error: purchasingCommandErrors.packageTypeUnknown,
+    field: 'packageType',
+    value: typeKey,
+    detail: `${purchasingCommandErrors.packageTypeUnknown.message} (${mapped.values['packageNumber'] ?? ''}, ${typeKey})`,
+  });
+}
+
+function weightAndAttributeIssues(args: {
+  mapped: MappedRow;
+  built: DeclaredPackageInput;
+  ports: Pick<PurchasingPorts, 'packageTypes' | 'checkPackageAttributes'>;
+  units: ReadonlyMap<string, UnitRecord>;
+}): PackingListIssue[] {
+  const valueIssues = weightValueIssues(args.built, args.units);
+  if (valueIssues.length > 0) return valueIssues;
+  try {
+    assertPackageWeights(args.units, 'package', args.built);
+  } catch (error) {
+    if (!(error instanceof PurchasingRefusal)) throw error;
+    return [weightMassIssue(error, args.mapped, args.built)];
+  }
+  return packageAttributeIssues({
+    ports: args.ports,
+    units: args.units,
+    pkg: args.built,
+  });
+}
+
 function packageFieldIssues(args: {
   mapped: MappedRow;
   row: PackingListRow;
-  ports: Pick<PurchasingPorts, 'packageTypes'>;
+  table: RawTable;
+  attributeColumns: readonly AttributeColumn[];
+  fileSpec: ImportFileSpec;
+  booleanTranslations: Readonly<Record<string, string>>;
+  ports: Pick<PurchasingPorts, 'packageTypes' | 'checkPackageAttributes'>;
   units: ReadonlyMap<string, UnitRecord>;
 }): PackingListIssue[] {
-  const issues: PackingListIssue[] = [];
   const typeKey = args.mapped.values['packageType'];
-  if (typeKey === undefined) return issues;
+  if (typeKey === undefined) return [];
   const knownTypes = new Set(args.ports.packageTypes().map((type) => type.typeKey));
-  if (!knownTypes.has(typeKey)) {
-    issues.push(
-      issueOf({
-        error: purchasingCommandErrors.packageTypeUnknown,
-        field: 'packageType',
-        value: typeKey,
-        detail: `${purchasingCommandErrors.packageTypeUnknown.message} (${args.mapped.values['packageNumber'] ?? ''}, ${typeKey})`,
-      }),
-    );
-    return issues;
-  }
+  if (!knownTypes.has(typeKey)) return [unknownTypeIssue(args.mapped, typeKey)];
   const orderedUnit = args.row.quantity?.unit ?? args.mapped.values['unit'];
-  if (orderedUnit === undefined) return issues;
-  const built = packageFromMapped({ mapped: args.mapped, typeKey, orderedUnit });
+  if (orderedUnit === undefined) return [];
+  const parsedAttributes = attributesFromRow({
+    mapped: args.mapped,
+    table: args.table,
+    columns: args.attributeColumns,
+    fileSpec: args.fileSpec,
+    booleanTranslations: args.booleanTranslations,
+  });
+  if (parsedAttributes.issues.length > 0) return parsedAttributes.issues;
+  const built = packageFromMapped({
+    mapped: args.mapped,
+    typeKey,
+    orderedUnit,
+    attributes: parsedAttributes.attributes,
+  });
   if ('missingWeightUnit' in built) {
-    issues.push(
+    return [
       issueOf({
         error: packingListErrors.weightUnitMissing,
         field: built.missingWeightUnit,
         value: args.mapped.values[built.missingWeightUnit] ?? null,
       }),
-    );
-    return issues;
+    ];
   }
-  const valueIssues = weightValueIssues(built, args.units);
-  if (valueIssues.length > 0) return valueIssues;
-  try {
-    assertPackageWeights(args.units, 'package', built);
-  } catch (error) {
-    if (!(error instanceof PurchasingRefusal)) throw error;
-    issues.push(weightMassIssue(error, args.mapped, built));
-  }
-  return issues;
+  return weightAndAttributeIssues({
+    mapped: args.mapped,
+    built,
+    ports: args.ports,
+    units: args.units,
+  });
 }
 
 function repeatedPackageNumberIssues(
@@ -267,17 +310,26 @@ export function packingListPreviewLines(args: {
 }
 
 /**
- * Package type, weights, unique package numbers and line tolerance on matched preview rows. Reuses
- * the save weight and tolerance checks. Attributes are PUR-T10c2 (stop rule).
+ * Package type, weights, attributes, unique package numbers and line tolerance on matched preview
+ * rows. Reuses the save weight, attribute and tolerance checks.
  */
 export function checkPackingListPackageRows(args: {
   readonly rows: readonly PackingListRow[];
   readonly mapped: readonly MappedRow[];
+  readonly table: RawTable;
+  readonly mapping: PackingListMapping;
+  readonly fileSpec: ImportFileSpec;
+  readonly booleanTranslations: Readonly<Record<string, string>>;
   readonly openLines: readonly MatchableOpenLine[];
-  readonly ports: Pick<PurchasingPorts, 'packageTypes'>;
+  readonly ports: Pick<PurchasingPorts, 'packageTypes' | 'checkPackageAttributes'>;
   readonly units: ReadonlyMap<string, UnitRecord>;
 }): PackingListRow[] {
   const mappedByRow = new Map(args.mapped.map((row) => [row.rowNumber, row]));
+  const attributeColumns = attributeHeadersOf(
+    args.ports.packageTypes(),
+    args.mapping,
+    args.table.headers,
+  );
   const readyBefore = args.rows.filter(readyForChecks);
   const tolerance = toleranceIssues({ rows: readyBefore, openLines: args.openLines });
   const afterPackage = args.rows.map((row) => {
@@ -285,7 +337,16 @@ export function checkPackingListPackageRows(args: {
     if (mapped === undefined || row.outcome === 'refused') return row;
     return withIssues(
       row,
-      packageFieldIssues({ mapped, row, ports: args.ports, units: args.units }),
+      packageFieldIssues({
+        mapped,
+        row,
+        table: args.table,
+        attributeColumns,
+        fileSpec: args.fileSpec,
+        booleanTranslations: args.booleanTranslations,
+        ports: args.ports,
+        units: args.units,
+      }),
     );
   });
   const repeated = repeatedPackageNumberIssues(afterPackage);
@@ -299,12 +360,20 @@ export function checkPackingListPackageRows(args: {
   });
 }
 
-/** Weight-unit codes the package checks still need to look up. */
-export function packageCheckUnitCodes(mapped: readonly MappedRow[]): string[] {
+/** Weight and attribute unit codes the package checks still need to look up. */
+export function packageCheckUnitCodes(
+  mapped: readonly MappedRow[],
+  packageTypes: readonly PackageType[] = [],
+): string[] {
   const codes = new Set<string>();
   for (const row of mapped) {
     const weightUnit = row.values['weightUnit'];
     if (weightUnit) codes.add(weightUnit);
+  }
+  for (const type of packageTypes) {
+    for (const attribute of type.attributes) {
+      if (attribute.unit !== null) codes.add(attribute.unit);
+    }
   }
   return [...codes];
 }

@@ -1,6 +1,7 @@
 import {
   packingListErrors,
   packingListPreviewSchema,
+  packingListTemplateBooleanWords,
   type PackingListMapping,
   type PackingListPreview,
   type PackingListRow,
@@ -15,6 +16,7 @@ import {
   checkPackingListPackageRows,
   packageCheckUnitCodes,
   packingListPreviewLines,
+  packingListYesNoTranslations,
 } from './packing-list-package-rows';
 import { documentFromPreamble, parseAndMap } from './packing-list-parse';
 import { openOf } from './read-purchase-order';
@@ -265,7 +267,7 @@ export async function previewPackingList(
   const itemsByCode = await readInScope(caller, (tx) =>
     caller.ports.lookupItemsByCode(tx, itemCodes),
   );
-  const packageUnits = packageCheckUnitCodes(mapped);
+  const packageUnits = packageCheckUnitCodes(mapped, caller.ports.packageTypes());
   const units = await readInScope(caller, (tx) =>
     caller.ports.lookupUnits(tx, [...new Set([...unitCodes, ...packageUnits])]),
   );
@@ -284,29 +286,61 @@ export async function previewPackingList(
     }),
   );
   const matched = documents.size > 1 ? withDocumentConflict(built) : built;
-  const readyBeforeChecks = matched.filter((row) => row.outcome === 'ready');
+  const supplierDocumentNumber = documents.size === 1 ? ([...documents][0] ?? null) : null;
   const rows = checkPackingListPackageRows({
     rows: matched,
     mapped,
+    table,
+    mapping,
+    fileSpec: { dateFormat: request.dateFormat, decimalSeparator: request.decimalSeparator },
+    booleanTranslations: englishYesNoTranslations,
     openLines,
     ports: caller.ports,
     units,
   });
-  const supplierDocumentNumber = documents.size === 1 ? ([...documents][0] ?? null) : null;
-  const readyRows = rows.filter((row) => row.outcome === 'ready');
-  return packingListPreviewSchema.parse({
-    supplierDocumentNumber,
+  return packingListPreviewSchema.parse(
+    previewResultOf({
+      request,
+      table,
+      mapping,
+      rows,
+      readyBeforeChecks: matched.filter((row) => row.outcome === 'ready'),
+      openLines,
+      supplierDocumentNumber,
+      liveReceipt: await liveReceiptOf(caller, request.supplierId, supplierDocumentNumber),
+    }),
+  );
+}
+
+const englishYesNoTranslations = packingListYesNoTranslations(packingListTemplateBooleanWords);
+
+function previewResultOf(args: {
+  request: { supplierId: string; replaces: string | null };
+  table: RawTable;
+  mapping: PackingListMapping;
+  rows: PackingListRow[];
+  readyBeforeChecks: PackingListRow[];
+  openLines: readonly MatchableOpenLine[];
+  supplierDocumentNumber: string | null;
+  liveReceipt: PackingListPreview['liveReceipt'];
+}): PackingListPreview {
+  const readyRows = args.rows.filter((row) => row.outcome === 'ready');
+  return {
+    supplierDocumentNumber: args.supplierDocumentNumber,
     commandId:
-      supplierDocumentNumber === null
+      args.supplierDocumentNumber === null
         ? null
-        : commandIdOf(request.supplierId, supplierDocumentNumber, request.replaces),
-    liveReceipt: await liveReceiptOf(caller, request.supplierId, supplierDocumentNumber),
-    headers: table.headers,
-    mapping,
+        : commandIdOf(args.request.supplierId, args.supplierDocumentNumber, args.request.replaces),
+    liveReceipt: args.liveReceipt,
+    headers: args.table.headers,
+    mapping: args.mapping,
     suggestedMapping: null,
-    rows,
+    rows: args.rows,
     readyCount: readyRows.length,
-    refusedCount: rows.length - readyRows.length,
-    lines: packingListPreviewLines({ readyRows: readyBeforeChecks, openLines }),
-  });
+    refusedCount: args.rows.length - readyRows.length,
+    lines: packingListPreviewLines({
+      readyRows: args.readyBeforeChecks,
+      openLines: args.openLines,
+    }),
+  };
 }

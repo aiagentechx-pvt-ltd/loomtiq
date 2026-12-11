@@ -4,9 +4,11 @@ import {
   purchasingCommandErrors,
   purchasingMessages,
 } from '@loomtiq/contracts';
+import type { MappedRow, RawTable } from '@loomtiq/migration';
 import {
   checkPackingListPackageRows,
   packingListPreviewLines,
+  packingListYesNoTranslations,
 } from '../application/packing-list-package-rows';
 import type { MatchableOpenLine } from '../application/packing-list-matching';
 import type { UnitRecord } from '../application/ports';
@@ -30,6 +32,10 @@ const units = new Map<string, UnitRecord>([
   ['OLD', { code: 'OLD', standardCode: 'KGM', decimals: 3, active: false }],
 ]);
 
+const emptyMapping = { fields: {}, attributes: {} };
+const fileSpec = { dateFormat: 'YYYY-MM-DD' as const, decimalSeparator: '.' as const };
+const booleanTranslations = packingListYesNoTranslations({ yes: 'Yes', no: 'No' });
+
 const readyRow = (rowNumber: number, packageNumber: string, quantity = '10') => ({
   rowNumber,
   packageNumber,
@@ -43,10 +49,7 @@ const readyRow = (rowNumber: number, packageNumber: string, quantity = '10') => 
   issues: [],
 });
 
-const mappedOf = (
-  rowNumber: number,
-  values: Record<string, string>,
-): { rowNumber: number; values: Record<string, string>; issues: [] } => ({
+const mappedOf = (rowNumber: number, values: Record<string, string>): MappedRow => ({
   rowNumber,
   values: {
     packageNumber: 'P1',
@@ -58,9 +61,47 @@ const mappedOf = (
   issues: [],
 });
 
+const tableOf = (mapped: readonly MappedRow[]): RawTable => ({
+  headers: [],
+  rows: mapped.map((row) => ({ rowNumber: row.rowNumber, cells: [] })),
+});
+
+const checkRows = (args: {
+  rows: ReturnType<typeof readyRow>[];
+  mapped: MappedRow[];
+  openLines?: MatchableOpenLine[];
+  table?: RawTable;
+}) =>
+  checkPackingListPackageRows({
+    rows: args.rows,
+    mapped: args.mapped,
+    table: args.table ?? tableOf(args.mapped),
+    mapping: emptyMapping,
+    fileSpec,
+    booleanTranslations,
+    openLines: args.openLines ?? [openLine],
+    ports: fakePackagePorts,
+    units,
+  });
+
 describe('packing list package row checks', () => {
   it('PUR-T10c TC1 refuses unknown type, missing weight unit, length weight, zero weight, gross below net, repeat', () => {
-    const rows = checkPackingListPackageRows({
+    const mapped = [
+      mappedOf(1, { packageType: 'crate' }),
+      mappedOf(2, { packageNumber: 'P2', netWeight: '10' }),
+      mappedOf(3, { packageNumber: 'P3', netWeight: '10', weightUnit: 'MTR' }),
+      mappedOf(4, { packageNumber: 'P4', netWeight: '0', weightUnit: 'KGM' }),
+      mappedOf(5, { packageNumber: 'P5', grossWeight: '-1', weightUnit: 'KGM' }),
+      mappedOf(6, {
+        packageNumber: 'P6',
+        netWeight: '12',
+        grossWeight: '11',
+        weightUnit: 'KGM',
+      }),
+      mappedOf(7, { packageNumber: 'P7' }),
+      mappedOf(8, { packageNumber: 'P7' }),
+    ];
+    const rows = checkRows({
       rows: [
         readyRow(1, 'P1'),
         readyRow(2, 'P2'),
@@ -71,24 +112,7 @@ describe('packing list package row checks', () => {
         readyRow(7, 'P7'),
         readyRow(8, 'P7'),
       ],
-      mapped: [
-        mappedOf(1, { packageType: 'crate' }),
-        mappedOf(2, { packageNumber: 'P2', netWeight: '10' }),
-        mappedOf(3, { packageNumber: 'P3', netWeight: '10', weightUnit: 'MTR' }),
-        mappedOf(4, { packageNumber: 'P4', netWeight: '0', weightUnit: 'KGM' }),
-        mappedOf(5, { packageNumber: 'P5', grossWeight: '-1', weightUnit: 'KGM' }),
-        mappedOf(6, {
-          packageNumber: 'P6',
-          netWeight: '12',
-          grossWeight: '11',
-          weightUnit: 'KGM',
-        }),
-        mappedOf(7, { packageNumber: 'P7' }),
-        mappedOf(8, { packageNumber: 'P7' }),
-      ],
-      openLines: [openLine],
-      ports: fakePackagePorts,
-      units,
+      mapped,
     });
     expect(rows.map((row) => row.issues[0]?.code)).toEqual([
       purchasingCommandErrors.packageTypeUnknown.code,
@@ -115,17 +139,15 @@ describe('packing list package row checks', () => {
   });
 
   it('PUR-T10c TC1 refuses unknown, inactive and over-precise weight units and a lone gross without a unit', () => {
-    const rows = checkPackingListPackageRows({
+    const mapped = [
+      mappedOf(1, { packageNumber: 'P1', netWeight: '10', weightUnit: 'BOX' }),
+      mappedOf(2, { packageNumber: 'P2', netWeight: '10', weightUnit: 'OLD' }),
+      mappedOf(3, { packageNumber: 'P3', netWeight: '1.2345', weightUnit: 'KGM' }),
+      mappedOf(4, { packageNumber: 'P4', grossWeight: '10' }),
+    ];
+    const rows = checkRows({
       rows: [readyRow(1, 'P1'), readyRow(2, 'P2'), readyRow(3, 'P3'), readyRow(4, 'P4')],
-      mapped: [
-        mappedOf(1, { packageNumber: 'P1', netWeight: '10', weightUnit: 'BOX' }),
-        mappedOf(2, { packageNumber: 'P2', netWeight: '10', weightUnit: 'OLD' }),
-        mappedOf(3, { packageNumber: 'P3', netWeight: '1.2345', weightUnit: 'KGM' }),
-        mappedOf(4, { packageNumber: 'P4', grossWeight: '10' }),
-      ],
-      openLines: [openLine],
-      ports: fakePackagePorts,
-      units,
+      mapped,
     });
     expect(rows[0]?.issues[0]).toMatchObject({
       code: purchasingCommandErrors.unitUnknown.code,
@@ -153,12 +175,10 @@ describe('packing list package row checks', () => {
   it('PUR-T10c TC3 refuses a line beyond tolerance and leaves a within-tolerance sum ready', () => {
     const overReady = [readyRow(1, 'P1', '46')];
     const overOpen = [{ ...openLine, alreadyDeclaredValue: '60' }];
-    const over = checkPackingListPackageRows({
+    const over = checkRows({
       rows: overReady,
       mapped: [mappedOf(1, { quantity: '46' })],
       openLines: overOpen,
-      ports: fakePackagePorts,
-      units,
     });
     expect(over[0]?.issues[0]?.code).toBe(purchasingCommandErrors.declaredBeyondTolerance.code);
     expect(over[0]?.issues[0]?.message).toContain('46 MTR with 60 already declared, 100 open');
@@ -170,12 +190,10 @@ describe('packing list package row checks', () => {
       }),
     );
 
-    const within = checkPackingListPackageRows({
+    const within = checkRows({
       rows: [readyRow(1, 'P1', '45')],
       mapped: [mappedOf(1, { quantity: '45' })],
       openLines: [{ ...openLine, alreadyDeclaredValue: '60' }],
-      ports: fakePackagePorts,
-      units,
     });
     expect(within[0]?.outcome).toBe('ready');
   });
@@ -183,15 +201,13 @@ describe('packing list package row checks', () => {
   it('PUR-T10c TC3 refuses every row of a line that is beyond tolerance together', () => {
     const ready = [readyRow(1, 'P1', '23'), readyRow(2, 'P2', '23')];
     const open = [{ ...openLine, alreadyDeclaredValue: '60' }];
-    const rows = checkPackingListPackageRows({
+    const rows = checkRows({
       rows: ready,
       mapped: [
         mappedOf(1, { packageNumber: 'P1', quantity: '23' }),
         mappedOf(2, { packageNumber: 'P2', quantity: '23' }),
       ],
       openLines: open,
-      ports: fakePackagePorts,
-      units,
     });
     expect(rows.map((row) => row.issues[0]?.code)).toEqual([
       purchasingCommandErrors.declaredBeyondTolerance.code,
@@ -205,5 +221,83 @@ describe('packing list package row checks', () => {
         packageCount: 2,
       }),
     );
+  });
+
+  it('#316 TC3 Yes/No in the edition words translate to true/false; anything else is refused', () => {
+    const words = { yes: 'Oui', no: 'Non' };
+    const translations = packingListYesNoTranslations(words);
+    expect(translations).toEqual({ Oui: 'true', Non: 'false' });
+
+    const flag = {
+      code: 'inspected',
+      label: 'Inspected',
+      valueType: 'boolean' as const,
+      unit: null,
+      unitDecimals: null,
+      required: true,
+      allowedValues: null,
+    };
+    const types = [{ typeKey: 'box', label: 'Box', attributes: [flag] }];
+    const ports = {
+      packageTypes: () => types,
+      checkPackageAttributes: (
+        typeKey: string,
+        attributes: readonly { code: string; value: string }[],
+      ) => {
+        const type = types.find((candidate) => candidate.typeKey === typeKey);
+        const declared = new Set(attributes.map((attribute) => attribute.code));
+        const invalid = attributes
+          .filter((attribute) => {
+            const definition = type?.attributes.find(
+              (candidate) => candidate.code === attribute.code,
+            );
+            return (
+              definition === undefined ||
+              definition.valueType !== 'boolean' ||
+              (attribute.value !== 'true' && attribute.value !== 'false')
+            );
+          })
+          .map((attribute) => ({ attributeCode: attribute.code, problem: 'invalid' as const }));
+        const missing = (type?.attributes ?? [])
+          .filter((definition) => definition.required && !declared.has(definition.code))
+          .map((definition) => ({
+            attributeCode: definition.code,
+            problem: 'missing' as const,
+          }));
+        return [...invalid, ...missing];
+      },
+    };
+    const header = 'Inspected';
+    const mapped = [
+      mappedOf(1, { packageNumber: 'P1' }),
+      mappedOf(2, { packageNumber: 'P2' }),
+      mappedOf(3, { packageNumber: 'P3' }),
+    ];
+    const table: RawTable = {
+      headers: [header],
+      rows: [
+        { rowNumber: 1, cells: [words.yes] },
+        { rowNumber: 2, cells: [words.no] },
+        { rowNumber: 3, cells: ['Maybe'] },
+      ],
+    };
+    const rows = checkPackingListPackageRows({
+      rows: [readyRow(1, 'P1'), readyRow(2, 'P2'), readyRow(3, 'P3')],
+      mapped,
+      table,
+      mapping: { fields: {}, attributes: { inspected: header } },
+      fileSpec,
+      booleanTranslations: translations,
+      openLines: [openLine],
+      ports,
+      units,
+    });
+    expect(rows[0]?.outcome).toBe('ready');
+    expect(rows[1]?.outcome).toBe('ready');
+    expect(rows[2]?.issues[0]).toMatchObject({
+      code: purchasingCommandErrors.packageAttributeInvalid.code,
+      field: 'inspected',
+      value: 'Maybe',
+    });
   });
 });
