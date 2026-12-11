@@ -1,16 +1,18 @@
 import { useCallback } from 'react';
 import { ErrorState, KpiTile, KpiTiles, LoadingState, useLoaded } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
+import type { AllocationBoardQuery } from '@loomtiq/contracts';
 import type { MaterialRequestApi } from './material-request-api';
 
 export interface AllocationSummaryTilesProps {
   api: MaterialRequestApi;
+  window: AllocationBoardQuery['window'];
 }
 
 /** The mockup's four counts of request lines. Quantities of different items are never summed. */
-export function AllocationSummaryTiles({ api }: AllocationSummaryTilesProps) {
+export function AllocationSummaryTiles({ api, window }: AllocationSummaryTilesProps) {
   const t = useMessages();
-  const load = useCallback(() => api.boardSummary(), [api]);
+  const load = useCallback(() => api.boardSummary(window), [api, window]);
   const summary = useLoaded(load);
 
   if (summary.kind === 'loading') {

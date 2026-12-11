@@ -176,7 +176,7 @@ export function AllocationBoard({ api, issueHref, canAllocate }: AllocationBoard
 
   return (
     <>
-      <AllocationSummaryTiles key={summaryVersion} api={api} />
+      <AllocationSummaryTiles key={summaryVersion} api={api} window={window} />
       <PlanTableCard
         label={t('inventory.allocation.title')}
         toolbar={

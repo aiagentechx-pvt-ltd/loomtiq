@@ -1814,7 +1814,7 @@ export const en = {
   'inventory.allocation.window.next7Days': 'Next 7 days',
   'inventory.allocation.window.next14Days': 'Next 14 days',
   'inventory.allocation.window.all': 'All',
-  'inventory.allocation.tile.needed': 'Lines needed, next 7 days',
+  'inventory.allocation.tile.needed': 'Lines needed',
   'inventory.allocation.tile.covered': 'Fully covered',
   'inventory.allocation.tile.coveredDetail': 'by released stock',
   'inventory.allocation.tile.afterInspection': 'Covered after inspection',

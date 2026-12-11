@@ -37,7 +37,6 @@ type ProposalLine = AllocationProposal['lines'][number];
 
 const allocationPolicy = { id: 'oldest_first', version: 1 } as const;
 const windowDays = { next_7_days: 7, next_14_days: 14, all: null } as const;
-const summaryWindow = 'next_7_days';
 const millisecondsPerDay = 24 * 60 * 60 * 1000;
 
 const isZero = (value: string) => compareDecimal(value, '0') === 0;
@@ -101,8 +100,8 @@ export class MemoryMaterialRequestApi implements MaterialRequestApi {
     );
   }
 
-  boardSummary(): Promise<AllocationBoardSummary> {
-    const coverages = this.boardRows(summaryWindow).map((row) => row.coverage);
+  boardSummary(window: AllocationBoardQuery['window']): Promise<AllocationBoardSummary> {
+    const coverages = this.boardRows(window).map((row) => row.coverage);
     const count = (...kinds: CoverageKind[]) =>
       coverages.filter((coverage) => kinds.includes(coverage)).length;
     return Promise.resolve({

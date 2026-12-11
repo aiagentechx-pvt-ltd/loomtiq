@@ -1,5 +1,5 @@
 import {
-  allocationBoardQuerySchema,
+  allocationBoardSummaryQuerySchema,
   allocationBoardSummarySchema,
   type AllocationBoardSummary,
   type CoverageKind,
@@ -17,7 +17,7 @@ export async function readAllocationBoardSummary(
   request: { businessDate: string; query: unknown },
 ): Promise<AllocationBoardSummary> {
   const { businessDate } = request;
-  const parsed = parseQuery(allocationBoardQuerySchema, request.query);
+  const parsed = parseQuery(allocationBoardSummaryQuerySchema, request.query);
   return readInScope(reader, async (tx) => {
     const lines = await loadBoardLines(tx, {
       businessDate,

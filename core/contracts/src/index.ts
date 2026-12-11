@@ -717,6 +717,7 @@ export {
   allocationBoardPaths,
   allocationBoardQuerySchema,
   allocationBoardRowSchema,
+  allocationBoardSummaryQuerySchema,
   allocationBoardSummarySchema,
   allocationBoardWindows,
   coverageKinds,
@@ -724,6 +725,7 @@ export {
   type AllocationBoardQuery,
   type AllocationBoardRow,
   type AllocationBoardSummary,
+  type AllocationBoardSummaryQuery,
   type CoverageKind,
 } from './inventory-allocation-board';
 

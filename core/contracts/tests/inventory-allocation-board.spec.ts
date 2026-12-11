@@ -4,6 +4,7 @@ import {
   allocationBoardPaths,
   allocationBoardQuerySchema,
   allocationBoardRowSchema,
+  allocationBoardSummaryQuerySchema,
   allocationBoardSummarySchema,
   allocationBoardWindows,
   coverageKinds,
@@ -87,5 +88,15 @@ describe('allocation board contract', () => {
         need: { value: 10, unit: 'KGM' },
       }).success,
     ).toBe(false);
+  });
+
+  it('MRI-T00d TC1 parses the summary window and defaults it to the next 7 days', () => {
+    expect(allocationBoardSummaryQuerySchema.parse({ window: 'next_14_days' }).window).toBe(
+      'next_14_days',
+    );
+    expect(allocationBoardSummaryQuerySchema.parse({}).window).toBe('next_7_days');
+    expect(allocationBoardSummaryQuerySchema.safeParse({ window: 'next_30_days' }).success).toBe(
+      false,
+    );
   });
 });

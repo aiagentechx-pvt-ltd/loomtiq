@@ -63,7 +63,7 @@ describe('http material request api', () => {
       await fresh.request(requestId),
       await first.memory.reservations(requestId),
       await fresh.board(boardQuery),
-      await fresh.boardSummary(),
+      await fresh.boardSummary('next_14_days'),
       await fresh.proposal({ requestLineIds: [lineId] }),
       first.allocated,
       await first.memory.release(release),
@@ -79,7 +79,7 @@ describe('http material request api', () => {
     await api.request(requestId);
     await api.reservations(requestId);
     await api.board(boardQuery);
-    await api.boardSummary();
+    await api.boardSummary('next_14_days');
     await api.proposal({ requestLineIds: [lineId, otherLineId] });
     await api.allocate(allocate);
     await api.release(release);
@@ -91,7 +91,7 @@ describe('http material request api', () => {
       materialRequestPaths.request.replace('{materialRequestId}', requestId),
       allocationPaths.requestReservations.replace('{materialRequestId}', requestId),
       `${allocationBoardPaths.board}?window=next_7_days&pageSize=10`,
-      allocationBoardPaths.summary,
+      `${allocationBoardPaths.summary}?window=next_14_days`,
       `${allocationPaths.proposal}?requestLineIds=${lineId}%2C${otherLineId}`,
       allocationPaths.allocate,
       allocationPaths.release,
@@ -143,6 +143,6 @@ describe('http material request api', () => {
     await expect(
       api.issue({ commandId, businessDate: '2026-12-11', materialRequestId: requestId, lines: [] }),
     ).rejects.toThrow();
-    await expect(api.boardSummary()).rejects.toThrow();
+    await expect(api.boardSummary('next_7_days')).rejects.toThrow();
   });
 });

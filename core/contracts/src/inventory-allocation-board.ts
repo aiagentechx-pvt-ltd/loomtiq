@@ -21,8 +21,12 @@ export const coverageKinds = [
 
 const forDocumentRef = z.object({ type: z.string(), code: z.string() });
 
-export const allocationBoardQuerySchema = z.object({
+/** The summary tiles follow the same window as the board. */
+export const allocationBoardSummaryQuerySchema = z.object({
   window: z.enum(allocationBoardWindows).default('next_7_days'),
+});
+
+export const allocationBoardQuerySchema = allocationBoardSummaryQuerySchema.extend({
   pageSize,
   pageToken: pageToken.optional(),
 });
@@ -62,6 +66,7 @@ export const allocationBoardSummarySchema = z.object({
 });
 
 export type AllocationBoardQuery = z.infer<typeof allocationBoardQuerySchema>;
+export type AllocationBoardSummaryQuery = z.infer<typeof allocationBoardSummaryQuerySchema>;
 export type AllocationBoardRow = z.infer<typeof allocationBoardRowSchema>;
 export type AllocationBoardPage = z.infer<typeof allocationBoardPageSchema>;
 export type AllocationBoardSummary = z.infer<typeof allocationBoardSummarySchema>;
