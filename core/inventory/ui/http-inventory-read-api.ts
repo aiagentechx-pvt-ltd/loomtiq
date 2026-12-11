@@ -20,7 +20,7 @@ function withStockKey(path: string, stockKeyId: string): string {
   return path.replace('{stockKeyId}', encodeURIComponent(stockKeyId));
 }
 
-function queryString(query: object): string {
+export function queryString(query: object): string {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(query)) {
     if (value !== undefined) {
@@ -30,11 +30,11 @@ function queryString(query: object): string {
   return params.toString();
 }
 
-async function readData(response: Response): Promise<unknown> {
+export async function readData(response: Response): Promise<unknown> {
   return envelopeSchema.parse(await response.json()).data;
 }
 
-function send(fetchImpl: typeof fetch, path: string) {
+export function send(fetchImpl: typeof fetch, path: string) {
   return fetchImpl(path, {
     credentials: 'same-origin',
     headers: { 'content-type': 'application/json' },

@@ -1,0 +1,96 @@
+import {
+  allocateResultSchema,
+  allocationBoardPageSchema,
+  allocationBoardPaths,
+  allocationBoardSummarySchema,
+  allocationPaths,
+  allocationProposalSchema,
+  issueAgainstRequestResultSchema,
+  materialRequestPageSchema,
+  materialRequestPaths,
+  materialRequestSchema,
+  releaseReservationsResultSchema,
+  requestReservationsSchema,
+} from '@loomtiq/contracts';
+import { postCommand } from './http-inventory-command-api';
+import { queryString, readData, send } from './http-inventory-read-api';
+import type { MaterialRequestApi } from './material-request-api';
+
+function withRequestId(path: string, materialRequestId: string): string {
+  return path.replace('{materialRequestId}', encodeURIComponent(materialRequestId));
+}
+
+async function readParsed<Result>(options: {
+  fetchImpl: typeof fetch;
+  path: string;
+  failure: string;
+  parse: (value: unknown) => Result;
+}): Promise<Result> {
+  const response = await send(options.fetchImpl, options.path);
+  if (!response.ok) {
+    throw new Error(options.failure);
+  }
+  return options.parse(await readData(response));
+}
+
+/** Browser client for the material request, allocation and issue routes. The shell proxies `/v1` to the api. */
+export function httpMaterialRequestApi(fetchImpl: typeof fetch = fetch): MaterialRequestApi {
+  const read = <Result>(path: string, failure: string, parse: (value: unknown) => Result) =>
+    readParsed({ fetchImpl, path, failure, parse });
+  const post = <Result>(path: string, command: unknown, parse: (value: unknown) => Result) =>
+    postCommand({ fetchImpl, path, command, parse });
+
+  return {
+    requests: (query) =>
+      read(
+        `${materialRequestPaths.requests}?${queryString(query)}`,
+        'Material requests could not be loaded.',
+        (value) => materialRequestPageSchema.parse(value),
+      ),
+    async request(materialRequestId) {
+      const response = await send(
+        fetchImpl,
+        withRequestId(materialRequestPaths.request, materialRequestId),
+      );
+      if (response.status === 404) {
+        return null;
+      }
+      if (!response.ok) {
+        throw new Error('The material request could not be loaded.');
+      }
+      return materialRequestSchema.parse(await readData(response));
+    },
+    reservations: (materialRequestId) =>
+      read(
+        withRequestId(allocationPaths.requestReservations, materialRequestId),
+        'The reservations could not be loaded.',
+        (value) => requestReservationsSchema.parse(value),
+      ),
+    board: (query) =>
+      read(
+        `${allocationBoardPaths.board}?${queryString(query)}`,
+        'The allocation board could not be loaded.',
+        (value) => allocationBoardPageSchema.parse(value),
+      ),
+    boardSummary: () =>
+      read(
+        allocationBoardPaths.summary,
+        'The allocation board summary could not be loaded.',
+        (value) => allocationBoardSummarySchema.parse(value),
+      ),
+    proposal: (query) =>
+      read(
+        `${allocationPaths.proposal}?${queryString(query)}`,
+        'The allocation proposal could not be loaded.',
+        (value) => allocationProposalSchema.parse(value),
+      ),
+    allocate: (command) =>
+      post(allocationPaths.allocate, command, (value) => allocateResultSchema.parse(value)),
+    release: (command) =>
+      post(allocationPaths.release, command, (value) =>
+        releaseReservationsResultSchema.parse(value),
+      ),
+    issue: (command) =>
+      post(allocationPaths.issue, command, (value) => issueAgainstRequestResultSchema.parse(value)),
+  };
+}

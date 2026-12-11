@@ -11,6 +11,8 @@ export default defineConfig({
       'tests/**/*.spec.ts',
       'ui/http-inventory-read-api.spec.ts',
       'ui/http-inventory-command-api.spec.ts',
+      'ui/http-material-request-api.spec.ts',
+      'ui/memory-material-request-api.spec.ts',
     ],
     exclude: ['tests/integration/**', 'dist/**', 'node_modules/**'],
   },
