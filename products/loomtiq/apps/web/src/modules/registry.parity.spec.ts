@@ -48,6 +48,7 @@ describe('route catalogue', () => {
       'gate.visit.view',
       'purchasing.expected-receipt.view',
       'purchasing.goods-receipt.save',
+      'purchasing.expected-receipt.view',
       'inventory.put-away.save',
       'quality.request.view',
       'quality.disposition.save',
@@ -77,6 +78,7 @@ describe('route catalogue', () => {
         'purchasing/gate',
         'purchasing/inbound',
         'purchasing/receiving/*',
+        'purchasing/labels/*',
         'quality/worklist',
         'quality/requests/*',
       ].includes(item.path),
@@ -190,13 +192,27 @@ describe('route catalogue', () => {
     }
   });
 
-  it('SP-T04 the receiving and decision pages have no menu link and name their parent', () => {
+  it('SP-T04 the receiving, labels and decision pages have no menu link and name their parent', () => {
     const steps = webRoutes.filter(
-      (item) => item.path === 'purchasing/receiving/*' || item.path === 'quality/requests/*',
+      (item) =>
+        item.path === 'purchasing/receiving/*' ||
+        item.path === 'purchasing/labels/*' ||
+        item.path === 'quality/requests/*',
     );
     expect(steps.map((item) => [item.nav, item.parent])).toEqual([
       [undefined, 'purchasing/inbound'],
+      [undefined, 'purchasing/inbound'],
       [undefined, 'quality/worklist'],
     ]);
+  });
+
+  it('#74 TC3 registers the labels route for expected-receipt view; print hides the shell via .lq-label-sheet', () => {
+    const route = webRoutes.find((item) => item.path === 'purchasing/labels/*');
+    expect(route?.permission).toBe('purchasing.expected-receipt.view');
+    expect(route?.href).toBe('purchasing/labels');
+    expect(route?.ownsFrame).toBe(true);
+    expect(route?.nav).toBeUndefined();
+    // Manual print check (same as #73 TC3): @media print rules on body:has(.lq-label-sheet) hide
+    // .lq-chrome and the page frame chrome so only the label sheet prints.
   });
 });

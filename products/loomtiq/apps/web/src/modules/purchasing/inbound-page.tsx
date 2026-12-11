@@ -23,6 +23,9 @@ export default function InboundPage() {
         }
         void navigate(`/purchasing/receiving/${encodeURIComponent(row.expectedReceiptId)}`);
       }}
+      onPrintLabels={(expectedReceiptId) => {
+        void navigate(`/purchasing/labels/${encodeURIComponent(expectedReceiptId)}`);
+      }}
     />
   );
 }
