@@ -3267,3 +3267,111 @@
     transform: rotate(360deg);
   }
 }
+
+/* Printable label sheet: one label per 100 x 150 mm page. Tokens only. */
+.lq-label-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.lq-label {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100mm;
+  min-height: 150mm;
+  padding: 16px;
+  color: var(--lq-text);
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-border);
+  border-radius: 8px;
+  page: label-100x150;
+}
+
+.lq-label-codes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.lq-label-code {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--lq-text);
+}
+
+.lq-label-of {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--lq-text);
+}
+
+.lq-label-facts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.lq-label-facts > div {
+  display: grid;
+  gap: 2px;
+}
+
+.lq-label-facts dt {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lq-text-secondary);
+}
+
+.lq-label-facts dd {
+  margin: 0;
+  font-size: 14px;
+  color: var(--lq-text);
+}
+
+@page label-100x150 {
+  size: 100mm 150mm;
+  margin: 0;
+}
+
+@media print {
+  body:has(.lq-label-sheet) .lq-frame-header,
+  body:has(.lq-label-sheet) .lq-frame-screens,
+  body:has(.lq-label-sheet) .lq-chrome,
+  body:has(.lq-label-sheet) .lq-breadcrumb,
+  body:has(.lq-label-sheet) .lq-page-heading,
+  body:has(.lq-label-sheet) .lq-page-footer,
+  body:has(.lq-label-sheet) .lq-skip {
+    display: none !important;
+  }
+
+  .lq-label-sheet {
+    gap: 0;
+  }
+
+  .lq-label {
+    max-width: none;
+    width: 100mm;
+    height: 150mm;
+    min-height: 150mm;
+    margin: 0;
+    padding: 8mm;
+    border: 0;
+    border-radius: 0;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .lq-label:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}

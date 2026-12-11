@@ -63,6 +63,7 @@ interface InboundResultsProps {
   isFiltered: boolean;
   emptyTitleKey: InboundTab['emptyTitleKey'];
   onOpenRow: (row: InboundBoardRow) => void;
+  onPrintLabels?: (expectedReceiptId: string) => void;
   onClearFilters: () => void;
   onRetry: () => void;
 }
@@ -72,6 +73,7 @@ function InboundResults({
   isFiltered,
   emptyTitleKey,
   onOpenRow,
+  onPrintLabels,
   onClearFilters,
   onRetry,
 }: InboundResultsProps) {
@@ -94,7 +96,7 @@ function InboundResults({
   if (state.rows.length === 0) {
     return <EmptyState kind="nothing-yet" titleKey={emptyTitleKey} />;
   }
-  return <InboundTable rows={state.rows} onOpenRow={onOpenRow} />;
+  return <InboundTable rows={state.rows} onOpenRow={onOpenRow} onPrintLabels={onPrintLabels} />;
 }
 
 interface InboundTabStripProps {
@@ -193,10 +195,12 @@ export interface InboundBoardProps {
   api: PurchasingReadApi;
   /** The host decides where a row goes, such as the receiving screen. */
   onOpenRow: (row: InboundBoardRow) => void;
+  /** Opens the package-label sheet for a row's expected receipt. */
+  onPrintLabels?: (expectedReceiptId: string) => void;
 }
 
 /** Find what is coming in by tab, supplier, stage, search or arrival date, and open it. Reads only. */
-export function InboundBoard({ api, onOpenRow }: InboundBoardProps) {
+export function InboundBoard({ api, onOpenRow, onPrintLabels }: InboundBoardProps) {
   const t = useMessages();
   const { tabKey, tab, filters, applyFilters, selectTab, state, loadMore, retry, suppliers } =
     useInboundBoardControls(api);
@@ -231,6 +235,7 @@ export function InboundBoard({ api, onOpenRow }: InboundBoardProps) {
           isFiltered={hasInboundFilter(filters)}
           emptyTitleKey={tab.emptyTitleKey}
           onOpenRow={onOpenRow}
+          onPrintLabels={onPrintLabels}
           onClearFilters={() => {
             applyFilters(noInboundFilters);
           }}

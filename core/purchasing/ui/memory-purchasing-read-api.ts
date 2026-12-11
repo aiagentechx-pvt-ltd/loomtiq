@@ -7,11 +7,17 @@ import {
   type InboundBoardQuery,
   type InboundBoardRow,
   type InboundSummary,
+  type PackageLabels,
   type PurchaseOrderListQuery,
   type PurchaseOrderPage,
   type PurchaseOrderRow,
 } from '@loomtiq/contracts';
-import type { PurchaseOrderListApi, PurchasingReadApi } from './purchasing-read-api';
+import { samplePackageLabels } from './package-labels-sample';
+import type {
+  PackageLabelsApi,
+  PurchaseOrderListApi,
+  PurchasingReadApi,
+} from './purchasing-read-api';
 import {
   purchaseOrderSample,
   purchasingSample,
@@ -159,7 +165,9 @@ function matchesPurchaseOrder(row: PurchaseOrderRow, query: PurchaseOrderListQue
 }
 
 /** In-memory inbound rows for the screen tests and for building screens before the backend exists. */
-export class MemoryPurchasingReadApi implements PurchasingReadApi, PurchaseOrderListApi {
+export class MemoryPurchasingReadApi
+  implements PurchasingReadApi, PackageLabelsApi, PurchaseOrderListApi
+{
   constructor(
     private readonly rows: readonly InboundBoardRow[] = purchasingSample,
     private readonly businessDate: string = purchasingSampleBusinessDate,
@@ -174,6 +182,14 @@ export class MemoryPurchasingReadApi implements PurchasingReadApi, PurchaseOrder
 
   inboundSummary(): Promise<InboundSummary> {
     return Promise.resolve(summaryOf(this.rows, this.businessDate));
+  }
+
+  packageLabels(expectedReceiptId: string): Promise<PackageLabels | null> {
+    const row = this.rows.find((entry) => entry.expectedReceiptId === expectedReceiptId);
+    if (row === undefined) {
+      return Promise.resolve(null);
+    }
+    return Promise.resolve(samplePackageLabels(row.expectedReceiptNumber));
   }
 
   async purchaseOrders(query: PurchaseOrderListQuery): Promise<PurchaseOrderPage> {
