@@ -75,7 +75,7 @@ async function refuseNonOk(response: Response): Promise<never> {
   });
 }
 
-async function postCommand<Result>(options: {
+export async function postCommand<Result>(options: {
   fetchImpl: typeof fetch;
   path: string;
   command: unknown;

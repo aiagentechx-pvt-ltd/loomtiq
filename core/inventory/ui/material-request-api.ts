@@ -1,0 +1,31 @@
+import type {
+  AllocateCommand,
+  AllocateResult,
+  AllocationBoardPage,
+  AllocationBoardQuery,
+  AllocationBoardSummary,
+  AllocationProposal,
+  AllocationProposalQuery,
+  IssueAgainstRequestCommand,
+  IssueAgainstRequestResult,
+  MaterialRequest,
+  MaterialRequestListQuery,
+  MaterialRequestPage,
+  ReleaseReservationsCommand,
+  ReleaseReservationsResult,
+  RequestReservations,
+} from '@loomtiq/contracts';
+
+/** The allocation board and the issue screens talk to this port. The HTTP client and the sample store both fit. */
+export interface MaterialRequestApi {
+  requests(query: MaterialRequestListQuery): Promise<MaterialRequestPage>;
+  /** Resolves to null when no request has this id. */
+  request(materialRequestId: string): Promise<MaterialRequest | null>;
+  reservations(materialRequestId: string): Promise<RequestReservations>;
+  board(query: AllocationBoardQuery): Promise<AllocationBoardPage>;
+  boardSummary(): Promise<AllocationBoardSummary>;
+  proposal(query: AllocationProposalQuery): Promise<AllocationProposal>;
+  allocate(command: AllocateCommand): Promise<AllocateResult>;
+  release(command: ReleaseReservationsCommand): Promise<ReleaseReservationsResult>;
+  issue(command: IssueAgainstRequestCommand): Promise<IssueAgainstRequestResult>;
+}
