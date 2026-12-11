@@ -4,8 +4,9 @@ import {
   purchasingCommandErrors,
   type PackingListRow,
 } from '@loomtiq/contracts';
-import { compareDecimal, parseDecimal } from '@loomtiq/decimal';
+import { compareDecimal } from '@loomtiq/decimal';
 import type { NamedRecord, UnitRecord } from './ports';
+import { quantityUnitPrecisionIssue } from './quantity-decimals';
 
 type PackingListIssue = PackingListRow['issues'][number];
 
@@ -45,7 +46,8 @@ interface MatchPackageRowInput {
   readonly itemsByCode: readonly NamedRecord[];
 }
 
-const issueOf = (args: {
+/** One packing-list preview issue from a contract error. */
+export const issueOf = (args: {
   error: { code: string; message: string };
   field: string | null;
   value: string | null;
@@ -93,7 +95,11 @@ function findMatchingLine(
     }
     if (!item || !same(matched.itemCode, item.code)) {
       return refused([
-        issueOf({ error: packingListErrors.itemMismatch, field: 'itemCode', value: row.itemCode }),
+        issueOf({
+          error: packingListErrors.itemMismatch,
+          field: 'itemCode',
+          value: row.itemCode,
+        }),
       ]);
     }
     return { ...matchedOf(matched, []), matched };
@@ -101,7 +107,11 @@ function findMatchingLine(
   const ofItem = ofOrder.filter((l) => item !== undefined && same(l.itemCode, item.code));
   if (ofItem.length === 0) {
     return refused([
-      issueOf({ error: packingListErrors.lineNotOpen, field: 'itemCode', value: row.itemCode }),
+      issueOf({
+        error: packingListErrors.lineNotOpen,
+        field: 'itemCode',
+        value: row.itemCode,
+      }),
     ]);
   }
   if (ofItem.length > 1) {
@@ -124,13 +134,9 @@ function unitIssues(
   units: ReadonlyMap<string, UnitRecord>,
 ): PackingListIssue[] {
   if (row.unit === null || row.quantityValue === null) return [];
-  if (!matched.orderedUnitKnown) {
-    return [
-      issueOf({ error: purchasingCommandErrors.unitUnknown, field: 'unit', value: row.unit }),
-    ];
-  }
   const unit = units.get(row.unit);
-  if (unit?.active !== true) {
+  const precision = quantityUnitPrecisionIssue({ value: row.quantityValue, unit: row.unit }, unit);
+  if (!matched.orderedUnitKnown || precision === 'unknown') {
     return [
       issueOf({ error: purchasingCommandErrors.unitUnknown, field: 'unit', value: row.unit }),
     ];
@@ -145,7 +151,7 @@ function unitIssues(
       }),
     ];
   }
-  if (parseDecimal(row.quantityValue).decimalPlaces() > unit.decimals) {
+  if (precision === 'tooPrecise' && unit !== undefined) {
     return [
       issueOf({
         error: purchasingCommandErrors.tooManyDecimals,

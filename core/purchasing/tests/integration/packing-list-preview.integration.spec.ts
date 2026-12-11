@@ -1,13 +1,20 @@
 import ExcelJS from 'exceljs';
-import { packingListErrors, packingListLimits, purchasingCommandErrors } from '@loomtiq/contracts';
-import type { AppDatabase } from '@loomtiq/db';
+import { eq } from 'drizzle-orm';
+import {
+  inventoryCommandMessages,
+  packingListErrors,
+  packingListLimits,
+  purchasingCommandErrors,
+  purchasingMessages,
+} from '@loomtiq/contracts';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { writeXlsx } from '@loomtiq/migration';
 import { asUser } from '@loomtiq/testing';
 import { deriveCommandId } from '@loomtiq/write';
 import { previewPackingList } from '../../application/packing-list-preview';
-import { expectedReceipt } from '../../infra/schema';
+import { expectedReceipt, expectedReceiptLine } from '../../infra/schema';
 import { database, Directory, home, leftBehind, readerFor, UnitList } from './command-fixture';
-import { insertOrder, insertOrderLine } from './purchasing-fixtures';
+import { insertExpectedReceipt, insertOrder, insertOrderLine } from './purchasing-fixtures';
 
 const directory = new Directory();
 let orderCount = 0;
@@ -77,18 +84,22 @@ const pkg = (args: {
   name: string;
   qty: string;
   unit: string;
+  type?: string;
+  net?: string | null;
+  gross?: string | null;
+  weightUnit?: string | null;
 }) => [
   args.order,
   args.line,
   args.item,
   args.name,
-  'box',
+  args.type ?? 'box',
   null,
   args.qty,
   args.unit,
-  null,
-  null,
-  null,
+  args.net ?? null,
+  args.gross ?? null,
+  args.weightUnit ?? null,
 ];
 
 const payloadOf = (overrides: Record<string, unknown> = {}) => ({
@@ -101,6 +112,26 @@ const payloadOf = (overrides: Record<string, unknown> = {}) => ({
   mapping: { fields: {}, attributes: {} },
   ...overrides,
 });
+
+async function assertPreviewWritesNothing(document: string, orderNumber: string) {
+  const reader = readerFor(home().user, directory);
+  const beforeReceipts = await asUser(database, home().user, (tx) =>
+    tx.select({ id: expectedReceipt.id }).from(expectedReceipt),
+  );
+  const beforeCommands = await leftBehind(home().user);
+  await previewPackingList(reader, {
+    payload: payloadOf(),
+    fileBytes: await workbook(document, [
+      pkg({ order: orderNumber, line: '1', item: 'ITEM-A', name: 'P1', qty: '10', unit: 'MTR' }),
+    ]),
+  });
+  expect(
+    await asUser(database, home().user, (tx) =>
+      tx.select({ id: expectedReceipt.id }).from(expectedReceipt),
+    ),
+  ).toEqual(beforeReceipts);
+  expect(await leftBehind(home().user)).toEqual(beforeCommands);
+}
 
 /** Write one quantity cell as a real spreadsheet number (float noise). */
 async function withNumericQuantity(
@@ -531,23 +562,7 @@ describe('packing list preview', () => {
 
   it('PUR-T10b TC8 writes no expected receipt and no command receipt', async () => {
     const first = await openLine({ itemId: itemA, lineNumber: 1, orderedUnit: 'MTR' });
-    const reader = readerFor(home().user, directory);
-    const beforeReceipts = await asUser(database, home().user, (tx) =>
-      tx.select({ id: expectedReceipt.id }).from(expectedReceipt),
-    );
-    const beforeCommands = await leftBehind(home().user);
-    await previewPackingList(reader, {
-      payload: payloadOf(),
-      fileBytes: await workbook('PL-CLEAN', [
-        pkg({ order: first.number, line: '1', item: 'ITEM-A', name: 'P1', qty: '10', unit: 'MTR' }),
-      ]),
-    });
-    expect(
-      await asUser(database, home().user, (tx) =>
-        tx.select({ id: expectedReceipt.id }).from(expectedReceipt),
-      ),
-    ).toEqual(beforeReceipts);
-    expect(await leftBehind(home().user)).toEqual(beforeCommands);
+    await assertPreviewWritesNothing('PL-CLEAN', first.number);
   });
 
   it('PUR-T10b TC9 never matches another tenant’s open lines', async () => {
@@ -565,5 +580,294 @@ describe('packing list preview', () => {
     });
     expect(preview.readyCount).toBe(0);
     expect(preview.rows[0]?.issues[0]?.code).toBe(packingListErrors.lineNotOpen.code);
+  });
+
+  it('PUR-T10c TC1 refuses unknown type, missing weight unit, length weight, zero weight, gross below net, repeat', async () => {
+    const first = await openLine({ itemId: itemA, lineNumber: 1, orderedUnit: 'MTR' });
+    const reader = readerFor(home().user, directory);
+    const preview = await previewPackingList(reader, {
+      payload: payloadOf(),
+      fileBytes: await workbook('PL-PKG', [
+        pkg({
+          order: first.number,
+          line: '1',
+          item: 'ITEM-A',
+          name: 'P1',
+          qty: '10',
+          unit: 'MTR',
+          type: 'crate',
+        }),
+        pkg({
+          order: first.number,
+          line: '1',
+          item: 'ITEM-A',
+          name: 'P2',
+          qty: '10',
+          unit: 'MTR',
+          net: '10',
+        }),
+        pkg({
+          order: first.number,
+          line: '1',
+          item: 'ITEM-A',
+          name: 'P3',
+          qty: '10',
+          unit: 'MTR',
+          net: '10',
+          weightUnit: 'MTR',
+        }),
+        pkg({
+          order: first.number,
+          line: '1',
+          item: 'ITEM-A',
+          name: 'P4',
+          qty: '10',
+          unit: 'MTR',
+          net: '0',
+          weightUnit: 'KGM',
+        }),
+        pkg({
+          order: first.number,
+          line: '1',
+          item: 'ITEM-A',
+          name: 'P5',
+          qty: '10',
+          unit: 'MTR',
+          gross: '-1',
+          weightUnit: 'KGM',
+        }),
+        pkg({
+          order: first.number,
+          line: '1',
+          item: 'ITEM-A',
+          name: 'P6',
+          qty: '10',
+          unit: 'MTR',
+          net: '12',
+          gross: '11',
+          weightUnit: 'KGM',
+        }),
+        pkg({
+          order: first.number,
+          line: '1',
+          item: 'ITEM-A',
+          name: 'P7',
+          qty: '10',
+          unit: 'MTR',
+        }),
+        pkg({
+          order: first.number,
+          line: '1',
+          item: 'ITEM-A',
+          name: 'P7',
+          qty: '10',
+          unit: 'MTR',
+        }),
+      ]),
+    });
+    expect(preview.rows.map((row) => row.issues[0]?.code)).toEqual([
+      purchasingCommandErrors.packageTypeUnknown.code,
+      packingListErrors.weightUnitMissing.code,
+      purchasingCommandErrors.unitNotAllowed.code,
+      'invalid',
+      'invalid',
+      purchasingCommandErrors.grossBelowNet.code,
+      undefined,
+      'invalid',
+    ]);
+    expect(preview.rows[2]?.issues[0]).toMatchObject({ field: 'weightUnit', value: 'MTR' });
+    expect(preview.rows[3]?.issues[0]).toMatchObject({
+      field: 'netWeight',
+      message: inventoryCommandMessages.quantityPositive,
+      value: '0',
+    });
+    expect(preview.rows[4]?.issues[0]).toMatchObject({
+      field: 'grossWeight',
+      message: inventoryCommandMessages.quantityPositive,
+      value: '-1',
+    });
+    expect(preview.rows[7]?.issues[0]?.message).toBe(purchasingMessages.packageNumberRepeated);
+  });
+
+  it('PUR-T10c TC1 refuses unknown, inactive and over-precise weight units and a lone gross without a unit', async () => {
+    const first = await openLine({ itemId: itemA, lineNumber: 1, orderedUnit: 'MTR' });
+    const units = new UnitList();
+    units.add('OLD', 3, false);
+    const baseReader = readerFor(home().user, directory);
+    const reader = {
+      ...baseReader,
+      ports: {
+        ...baseReader.ports,
+        lookupUnits: units.lookup,
+      },
+    };
+    const preview = await previewPackingList(reader, {
+      payload: payloadOf(),
+      fileBytes: await workbook('PL-WT', [
+        pkg({
+          order: first.number,
+          line: '1',
+          item: 'ITEM-A',
+          name: 'P1',
+          qty: '10',
+          unit: 'MTR',
+          net: '10',
+          weightUnit: 'BOX',
+        }),
+        pkg({
+          order: first.number,
+          line: '1',
+          item: 'ITEM-A',
+          name: 'P2',
+          qty: '10',
+          unit: 'MTR',
+          net: '10',
+          weightUnit: 'OLD',
+        }),
+        pkg({
+          order: first.number,
+          line: '1',
+          item: 'ITEM-A',
+          name: 'P3',
+          qty: '10',
+          unit: 'MTR',
+          net: '1.2345678',
+          weightUnit: 'KGM',
+        }),
+        pkg({
+          order: first.number,
+          line: '1',
+          item: 'ITEM-A',
+          name: 'P4',
+          qty: '10',
+          unit: 'MTR',
+          gross: '10',
+        }),
+      ]),
+    });
+    expect(preview.rows[0]?.issues[0]).toMatchObject({
+      code: purchasingCommandErrors.unitUnknown.code,
+      field: 'weightUnit',
+      value: 'BOX',
+    });
+    expect(preview.rows[1]?.issues[0]).toMatchObject({
+      code: purchasingCommandErrors.unitUnknown.code,
+      field: 'weightUnit',
+      value: 'OLD',
+    });
+    expect(preview.rows[2]?.issues[0]).toMatchObject({
+      code: purchasingCommandErrors.tooManyDecimals.code,
+      field: 'netWeight',
+      value: '1.2345678',
+    });
+    expect(preview.rows[2]?.issues).toHaveLength(1);
+    expect(preview.rows[3]?.issues[0]).toMatchObject({
+      code: packingListErrors.weightUnitMissing.code,
+      field: 'grossWeight',
+      value: '10',
+    });
+  });
+
+  it('PUR-T10c TC3 refuses 46 beyond tolerance and passes 45 with open and already declared', async () => {
+    const first = await openLine({ itemId: itemA, lineNumber: 1, orderedUnit: 'MTR' });
+    await asUser(database, home().user, async (tx) => {
+      const expectedReceiptId = await insertExpectedReceipt(tx, at(), {
+        supplierId,
+        status: 'draft',
+        supplierDocumentRef: 'OTHER-60',
+      });
+      await tx.insert(expectedReceiptLine).values({
+        id: uuidv7(),
+        tenantId: home().tenant.id,
+        branchId: home().branch.id,
+        createdBy: home().user.id,
+        updatedBy: home().user.id,
+        expectedReceiptId,
+        purchaseOrderLineId: first.lineId,
+        quantityValue: '60',
+        quantityUnit: 'MTR',
+      });
+    });
+    const reader = readerFor(home().user, directory);
+    const over = await previewPackingList(reader, {
+      payload: payloadOf(),
+      fileBytes: await workbook('PL-OVER', [
+        pkg({ order: first.number, line: '1', item: 'ITEM-A', name: 'P1', qty: '46', unit: 'MTR' }),
+      ]),
+    });
+    expect(over.rows[0]?.issues[0]?.code).toBe(
+      purchasingCommandErrors.declaredBeyondTolerance.code,
+    );
+    expect(over.rows[0]?.issues[0]?.message).toContain('46 MTR with 60 already declared, 100 open');
+    expect(over.rows[0]?.issues[0]?.value).toBe('46');
+    expect(over.lines[0]).toEqual(
+      expect.objectContaining({
+        openQuantity: { value: '100', unit: 'MTR' },
+        alreadyDeclared: { value: '60', unit: 'MTR' },
+      }),
+    );
+
+    const twoRows = await previewPackingList(reader, {
+      payload: payloadOf(),
+      fileBytes: await workbook('PL-OVER-2', [
+        pkg({ order: first.number, line: '1', item: 'ITEM-A', name: 'P1', qty: '23', unit: 'MTR' }),
+        pkg({ order: first.number, line: '1', item: 'ITEM-A', name: 'P2', qty: '23', unit: 'MTR' }),
+      ]),
+    });
+    expect(twoRows.rows.map((row) => row.issues[0]?.code)).toEqual([
+      purchasingCommandErrors.declaredBeyondTolerance.code,
+      purchasingCommandErrors.declaredBeyondTolerance.code,
+    ]);
+    expect(twoRows.rows.map((row) => row.issues[0]?.value)).toEqual(['23', '23']);
+    expect(twoRows.lines[0]).toEqual(
+      expect.objectContaining({
+        openQuantity: { value: '100', unit: 'MTR' },
+        alreadyDeclared: { value: '60', unit: 'MTR' },
+        packageCount: 2,
+      }),
+    );
+
+    const within = await previewPackingList(reader, {
+      payload: payloadOf(),
+      fileBytes: await workbook('PL-OK', [
+        pkg({ order: first.number, line: '1', item: 'ITEM-A', name: 'P1', qty: '45', unit: 'MTR' }),
+      ]),
+    });
+    expect(within.readyCount).toBe(1);
+    expect(within.lines[0]).toEqual(
+      expect.objectContaining({
+        openQuantity: { value: '100', unit: 'MTR' },
+        alreadyDeclared: { value: '60', unit: 'MTR' },
+      }),
+    );
+  });
+
+  it('PUR-T10c TC4 fills liveReceipt for this document and clears it after void', async () => {
+    const first = await openLine({ itemId: itemA, lineNumber: 1, orderedUnit: 'MTR' });
+    const liveId = await asUser(database, home().user, (tx) =>
+      insertExpectedReceipt(tx, at(), {
+        supplierId,
+        status: 'draft',
+        supplierDocumentRef: 'PL-LIVE',
+        number: 'ER-LIVE',
+      }),
+    );
+    const reader = readerFor(home().user, directory);
+    const file = await workbook('PL-LIVE', [
+      pkg({ order: first.number, line: '1', item: 'ITEM-A', name: 'P1', qty: '10', unit: 'MTR' }),
+    ]);
+    const live = await previewPackingList(reader, { payload: payloadOf(), fileBytes: file });
+    expect(live.liveReceipt).toEqual({ id: liveId, number: 'ER-LIVE', status: 'draft' });
+    await asUser(database, home().user, (tx) =>
+      tx.update(expectedReceipt).set({ status: 'voided' }).where(eq(expectedReceipt.id, liveId)),
+    );
+    expect(
+      (await previewPackingList(reader, { payload: payloadOf(), fileBytes: file })).liveReceipt,
+    ).toBeNull();
+  });
+
+  it('PUR-T10c TC5 writes no expected receipt and no command receipt', async () => {
+    const first = await openLine({ itemId: itemA, lineNumber: 1, orderedUnit: 'MTR' });
+    await assertPreviewWritesNothing('PL-CHECK', first.number);
   });
 });
