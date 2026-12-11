@@ -1437,6 +1437,23 @@
   background: var(--lq-warning);
 }
 
+/* One quantity split into coloured parts; unused share stays the muted track. */
+.lq-stacked-meter {
+  display: flex;
+  width: 160px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--lq-muted);
+  gap: 2px;
+}
+
+.lq-stacked-meter > span {
+  display: block;
+  height: 100%;
+  flex: none;
+}
+
 .lq-org-screen {
   display: flex;
   flex-direction: column;
