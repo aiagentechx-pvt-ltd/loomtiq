@@ -381,7 +381,7 @@ export function packageCheckUnitCodes(
 /** Declared package for a ready mapped row; used by commit. */
 export function packingListDeclaredUnit(mapped: MappedRow, orderedUnit: string) {
   const typeKey = mapped.values['packageType'] ?? '';
-  const built = packageFromMapped({ mapped, typeKey, orderedUnit });
+  const built = packageFromMapped({ mapped, typeKey, orderedUnit, attributes: [] });
   if ('missingWeightUnit' in built) {
     throw new Error(`Ready row ${mapped.rowNumber} is missing a weight unit.`);
   }
