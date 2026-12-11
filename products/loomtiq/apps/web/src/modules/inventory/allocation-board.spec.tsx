@@ -52,6 +52,7 @@ describe('AllocationBoard', () => {
     const api = new MemoryMaterialRequestApi();
     await api.allocate({
       commandId,
+      businessDate: '2026-12-11',
       requestLineIds: [firstRequest.lines[0].lineId],
     });
     renderBoard(api);
