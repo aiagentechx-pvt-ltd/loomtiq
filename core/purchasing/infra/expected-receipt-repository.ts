@@ -187,3 +187,16 @@ export async function findLiveReceiptBySupplierDocument(
     .limit(1);
   return rows[0] ?? null;
 }
+
+/** Number of a stored expected receipt after submit. */
+export async function findExpectedReceiptNumber(
+  tx: AppDatabase,
+  id: string,
+): Promise<string | null> {
+  const rows = await tx
+    .select({ number: expectedReceipt.number })
+    .from(expectedReceipt)
+    .where(eq(expectedReceipt.id, id))
+    .limit(1);
+  return rows[0]?.number ?? null;
+}

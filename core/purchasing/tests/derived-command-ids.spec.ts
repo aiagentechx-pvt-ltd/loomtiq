@@ -18,3 +18,14 @@ describe('goods receipt derived command ids', () => {
     expect(new Set(ids).size).toBe(purposes.length);
   });
 });
+
+describe('packing list derived command ids', () => {
+  const packingListId = '01900000-0000-7000-8000-0000000000bb';
+
+  it('#45 TC9 derives a stable submit id from the packing-list command id', () => {
+    const first = deriveCommandId(packingListId, 'submit');
+    expect(z.uuidv7().safeParse(first).success).toBe(true);
+    expect(deriveCommandId(packingListId, 'submit')).toBe(first);
+    expect(first).not.toBe(packingListId);
+  });
+});

@@ -1,0 +1,134 @@
+import {
+  commitPackingListSchema,
+  packingListCommitResultSchema,
+  packingListErrors,
+  type CommitPackingListInput,
+  type PackingListCommitResult,
+  type PackingListPreview,
+  type PackingListRow,
+} from '@loomtiq/contracts';
+import { addDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
+import type { MappedRow } from '@loomtiq/migration';
+import { deriveCommandId, executeCommand, type WriteCaller } from '@loomtiq/write';
+import { findExpectedReceiptNumber } from '../infra/expected-receipt-repository';
+import { saveExpectedReceiptCommand, submitExpectedReceiptCommand } from './expected-receipt';
+import { PurchasingRefusal, invalid } from './errors';
+import type { PurchasingCommandOptions } from './options';
+import { packingListDeclaredUnit } from './packing-list-package-rows';
+import { parseAndMap } from './packing-list-parse';
+import { previewPackingList } from './packing-list-preview';
+import { parseQuery, readInScope, type PurchasingReadCaller } from './read-support';
+
+const PACKING_LIST_SOURCE = 'packing_list_file';
+const FIRST_VERSION = 1;
+
+function saveLinesOf(readyRows: readonly PackingListRow[], mapped: readonly MappedRow[]) {
+  const mappedByRow = new Map(mapped.map((row) => [row.rowNumber, row]));
+  const byLine = new Map<string, PackingListRow[]>();
+  for (const row of readyRows) {
+    if (row.purchaseOrderLineId === null || row.quantity === null) continue;
+    byLine.set(row.purchaseOrderLineId, [...(byLine.get(row.purchaseOrderLineId) ?? []), row]);
+  }
+  return [...byLine.entries()].map(([lineId, group]) => {
+    const unit = group[0]?.quantity?.unit;
+    if (unit === undefined) throw new Error(`Ready packages for line ${lineId} have no unit.`);
+    const total = group.reduce((sum, row) => addDecimal(sum, row.quantity?.value ?? '0'), '0');
+    return {
+      purchaseOrderLineId: lineId,
+      quantity: { value: plainString(parseDecimal(total)), unit },
+      supplierLotCode: null,
+      units: group.map((row) => {
+        const mappedRow = mappedByRow.get(row.rowNumber);
+        if (mappedRow === undefined) throw new Error(`Ready row ${row.rowNumber} is not mapped.`);
+        return packingListDeclaredUnit(mappedRow, unit);
+      }),
+    };
+  });
+}
+
+function assertCommitable(preview: PackingListPreview, commandId: string): string {
+  const refused = preview.rows.filter((row) => row.outcome === 'refused');
+  if (refused.length > 0 || preview.readyCount === 0) {
+    throw new PurchasingRefusal(
+      packingListErrors.rowsRefused,
+      refused.map((row) => ({ field: `rows.${row.rowNumber}`, detail: row.issues[0]?.code })),
+    );
+  }
+  if (preview.commandId === null || commandId !== preview.commandId) {
+    throw invalid('commandId', 'The command id must be the one the preview derived.');
+  }
+  if (preview.supplierDocumentNumber === null) {
+    throw new PurchasingRefusal(packingListErrors.documentMissing, [
+      { field: 'supplierDocumentNumber' },
+    ]);
+  }
+  return preview.supplierDocumentNumber;
+}
+
+async function saveAndSubmit(args: {
+  readonly writer: WriteCaller;
+  readonly options: PurchasingCommandOptions;
+  readonly request: CommitPackingListInput;
+  readonly document: string;
+  readonly lines: ReturnType<typeof saveLinesOf>;
+}): Promise<string> {
+  const saved = await executeCommand(args.writer, saveExpectedReceiptCommand(args.options), {
+    commandId: args.request.commandId,
+    expectedReceiptId: null,
+    expectedVersion: null,
+    supplierId: args.request.supplierId,
+    expectedArrivalDate: args.request.expectedArrivalDate,
+    supplierDocumentRef: args.document,
+    vehicleRef: args.request.vehicleRef,
+    replaces: args.request.replaces,
+    source: { systemKey: PACKING_LIST_SOURCE, externalId: args.document },
+    lines: args.lines,
+  });
+  await executeCommand(args.writer, submitExpectedReceiptCommand(args.options), {
+    commandId: deriveCommandId(args.request.commandId, 'submit'),
+    expectedReceiptId: saved.data.expectedReceiptId,
+    expectedVersion: FIRST_VERSION,
+  });
+  return saved.data.expectedReceiptId;
+}
+
+/** Saves and submits one expected receipt from a packing list; save and submit are separate transactions. */
+export async function commitPackingList(args: {
+  readonly reader: PurchasingReadCaller;
+  readonly writer: WriteCaller;
+  readonly options: PurchasingCommandOptions;
+  readonly payload: unknown;
+  readonly fileBytes: Uint8Array;
+}): Promise<PackingListCommitResult> {
+  const request = parseQuery(commitPackingListSchema, args.payload);
+  const preview = await previewPackingList(args.reader, {
+    payload: request,
+    fileBytes: args.fileBytes,
+  });
+  const document = assertCommitable(preview, request.commandId);
+  const { mapped } = await parseAndMap(args.reader, {
+    payload: request,
+    fileBytes: args.fileBytes,
+  });
+  const expectedReceiptId = await saveAndSubmit({
+    writer: args.writer,
+    options: args.options,
+    request,
+    document,
+    lines: saveLinesOf(
+      preview.rows.filter((row) => row.outcome === 'ready'),
+      mapped,
+    ),
+  });
+  const number = await readInScope(args.reader, (tx) =>
+    findExpectedReceiptNumber(tx, expectedReceiptId),
+  );
+  if (number === null) {
+    throw new Error(`Expected receipt ${expectedReceiptId} was submitted without a number.`);
+  }
+  return packingListCommitResultSchema.parse({
+    commandId: request.commandId,
+    expectedReceiptId,
+    number,
+  });
+}

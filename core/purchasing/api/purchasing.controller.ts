@@ -44,6 +44,7 @@ import { readGoodsReceipt } from '../application/read-goods-receipt';
 import { readGoodsReceiptPhoto } from '../application/read-goods-receipt-photo';
 import { readOpenOrderLines, readOpenOrderSuppliers } from '../application/read-open-order-lines';
 import { readPackageTypes } from '../application/read-package-types';
+import { commitPackingList } from '../application/packing-list-commit';
 import { previewPackingList } from '../application/packing-list-preview';
 import { readPackingListTemplate } from '../application/packing-list-template';
 import { previewPurchaseOrderImport } from '../application/purchase-order-import-preview';
@@ -187,13 +188,35 @@ export class PurchasingController {
     @UploadedFile() file: UploadedBytes | undefined,
     @Body('payload') payload: string | undefined,
   ) {
-    const upload = multipartImportUpload(file, payload, {
-      fileRequired: 'A packing list file is required.',
-      payloadRequired: 'The packing list request payload is required.',
-      payloadMustBeJson: 'The packing list request payload must be JSON.',
-    });
+    const upload = multipartImportUpload(file, payload, packingListUploadMessages);
     return {
       ['data']: await previewPackingList(reader(request, this.deps), upload),
+    };
+  }
+
+  /** Commit of an uploaded packing list: preview again, then save and submit one expected receipt. */
+  @Post('packing-lists')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(expectedReceiptSave))
+  @UseFilters(new ImportFileSizeFilter(packingListErrors.fileTooLarge))
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: packingListLimits.fileBytesMax } }),
+  )
+  async packingListCommit(
+    @Req() request: PurchasingRequest,
+    @UploadedFile() file: UploadedBytes | undefined,
+    @Body('payload') payload: string | undefined,
+  ) {
+    const principal = signedIn(request);
+    const upload = multipartImportUpload(file, payload, packingListUploadMessages);
+    return {
+      ['data']: await commitPackingList({
+        reader: reader(request, this.deps),
+        writer: await writeCaller(principal, this.deps),
+        options: await commandOptions(principal, this.deps),
+        payload: upload.payload,
+        fileBytes: upload.fileBytes,
+      }),
     };
   }
 
@@ -390,6 +413,12 @@ async function commandOptions(
     ...(deps.businessDateOf ? { businessDateOf: deps.businessDateOf } : {}),
   };
 }
+
+const packingListUploadMessages = {
+  fileRequired: 'A packing list file is required.',
+  payloadRequired: 'The packing list request payload is required.',
+  payloadMustBeJson: 'The packing list request payload must be JSON.',
+};
 
 /** Validate multipart `file` + JSON `payload` for packing-list and order-import preview. */
 function multipartImportUpload(
