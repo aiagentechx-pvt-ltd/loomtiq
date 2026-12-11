@@ -61,6 +61,7 @@ A purchase order is saved (draft, no number), then confirmed (number, version 2)
 | Route                                                                         | Key                                  |
 | ----------------------------------------------------------------------------- | ------------------------------------ |
 | `GET inbound-board`, `GET inbound-board/summary`, `GET expected-receipts/:id` | `purchasing.expected-receipt.view`   |
+| `GET expected-receipts/:id/package-labels`                                    | `purchasing.expected-receipt.view`   |
 | `GET package-types`                                                           | `purchasing.expected-receipt.view`   |
 | `GET purchase-orders/import/template`                                         | `purchasing.purchase-order.save`     |
 | `GET purchase-orders`, `GET purchase-orders/:id`                              | `purchasing.purchase-order.view`     |

@@ -34,6 +34,7 @@ import type { PurchasingCommandOptions } from '../application/options';
 import { readInboundBoard } from '../application/read-board';
 import { readInboundSummary } from '../application/read-board-summary';
 import { readExpectedReceipt } from '../application/read-expected-receipt';
+import { readPackageLabels } from '../application/read-package-labels';
 import { readGoodsReceipt } from '../application/read-goods-receipt';
 import { readGoodsReceiptPhoto } from '../application/read-goods-receipt-photo';
 import { readOpenOrderLines, readOpenOrderSuppliers } from '../application/read-open-order-lines';
@@ -181,6 +182,12 @@ export class PurchasingController {
   @RequirePermission(permissionKey(expectedReceiptView))
   async expectedReceipt(@Req() request: PurchasingRequest, @Param('id') id: string) {
     return { ['data']: await readExpectedReceipt(reader(request, this.deps), id) };
+  }
+
+  @Get('expected-receipts/:id/package-labels')
+  @RequirePermission(permissionKey(expectedReceiptView))
+  async packageLabels(@Req() request: PurchasingRequest, @Param('id') id: string) {
+    return { ['data']: await readPackageLabels(reader(request, this.deps), id) };
   }
 
   @Get('goods-receipts/:id')
