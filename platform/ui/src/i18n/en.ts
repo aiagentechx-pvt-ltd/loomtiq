@@ -1839,6 +1839,18 @@ export const en = {
   'inventory.allocation.issue': 'Issue',
   'inventory.allocation.empty': 'No open request lines in this window.',
   'inventory.allocation.error.load': 'The allocation board could not be loaded.',
+  'inventory.allocation.allocate': 'Allocate {quantity}',
+  'inventory.allocation.autoAllocate': 'Auto-allocate selected',
+  'inventory.allocate.title': 'Allocate stock',
+  'inventory.allocate.confirm': 'Allocate',
+  'inventory.allocate.hold': 'Hold {quantity} at {location}',
+  'inventory.allocate.short': 'Short by {quantity}',
+  'inventory.allocate.error.load': 'What would be held could not be loaded.',
+  'inventory.allocate.error.invalid': 'Choose at least one request line.',
+  'inventory.allocate.error.send': 'The allocation could not be sent. Try again.',
+  'inventory.allocate.error.insufficientStock':
+    'The stock changed and no longer covers this. The new proposal is shown.',
+  'inventory.allocate.error.noPolicy': 'No allocation rule applies to this request.',
   'purchasing.title': 'Inbound',
   'purchasing.subtitle':
     'Everything arriving at this branch, from expected receipt to put-away, in one place.',

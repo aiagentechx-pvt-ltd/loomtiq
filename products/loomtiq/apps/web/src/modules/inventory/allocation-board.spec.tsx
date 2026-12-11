@@ -1,8 +1,9 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AllocationBoard,
+  InventoryCommandFailure,
   MemoryMaterialRequestApi,
   materialRequestSample,
   type MaterialRequestApi,
@@ -14,10 +15,10 @@ afterEach(cleanup);
 const firstRequest = materialRequestSample.requests[0];
 const commandId = '0199b2a0-7c31-7abc-8def-990000000001';
 
-function renderBoard(api: MaterialRequestApi) {
+function renderBoard(api: MaterialRequestApi, canAllocate = false) {
   return render(
     <UiKitProvider>
-      <AllocationBoard api={api} issueHref={(id) => `/issue/${id}`} />
+      <AllocationBoard api={api} issueHref={(id) => `/issue/${id}`} canAllocate={canAllocate} />
     </UiKitProvider>,
   );
 }
@@ -114,5 +115,106 @@ describe('AllocationBoard', () => {
     expect(
       await screen.findByText('The allocation board could not be loaded.'),
     ).toBeInTheDocument();
+  });
+});
+
+async function openDialogForShortRow() {
+  const row = await boardRow('ITEM-A Item A30 m');
+  await userEvent.click(within(row).getByRole('checkbox'));
+  await userEvent.click(screen.getByRole('button', { name: 'Auto-allocate selected' }));
+  return screen.findByRole('dialog');
+}
+
+function refusal(code: string) {
+  return new InventoryCommandFailure({ code, message: 'Server words.' });
+}
+
+describe('Allocate from the board', () => {
+  it('MRI-T16 TC1 lists each place and quantity to hold and what is short', async () => {
+    renderBoard(new MemoryMaterialRequestApi(), true);
+
+    const dialog = await openDialogForShortRow();
+
+    expect(await within(dialog).findByText('Hold 12 m at BIN-1')).toBeInTheDocument();
+    expect(within(dialog).getByText('Hold 4 m at BIN-2')).toBeInTheDocument();
+    expect(within(dialog).getByText('Short by 14 m')).toBeInTheDocument();
+  });
+
+  it('MRI-T16 TC2 sends one command with one id, reuses it on retry and reloads the board', async () => {
+    const api = new MemoryMaterialRequestApi();
+    const allocate = vi.spyOn(api, 'allocate');
+    allocate.mockRejectedValueOnce(new Error('offline'));
+    const board = vi.spyOn(api, 'board');
+    renderBoard(api, true);
+
+    const row = await boardRow('MR-1 · ORD-1');
+    await userEvent.click(within(row).getByRole('button', { name: 'Allocate 10 m' }));
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByText('Hold 10 m at BIN-1');
+    const readsBefore = board.mock.calls.length;
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Allocate' }));
+    expect(
+      await within(dialog).findByText('The allocation could not be sent. Try again.'),
+    ).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: /Allocate/ }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(allocate).toHaveBeenCalledTimes(2);
+    expect(allocate.mock.calls[0][0].commandId).toBe(allocate.mock.calls[1][0].commandId);
+    expect(allocate.mock.calls[1][0].requestLineIds).toHaveLength(1);
+    expect(board.mock.calls.length).toBeGreaterThan(readsBefore);
+    expect(
+      within(await boardRow('MR-1 · ORD-1')).getByRole('link', { name: 'Issue' }),
+    ).toBeVisible();
+  });
+
+  it('MRI-T16 TC3 says insufficient stock in plain words and reads the proposal again', async () => {
+    const api = new MemoryMaterialRequestApi();
+    vi.spyOn(api, 'allocate').mockRejectedValue(refusal('insufficient_stock'));
+    const proposal = vi.spyOn(api, 'proposal');
+    renderBoard(api, true);
+
+    const dialog = await openDialogForShortRow();
+    await within(dialog).findByText('Hold 12 m at BIN-1');
+    expect(proposal).toHaveBeenCalledTimes(1);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Allocate' }));
+
+    expect(
+      await within(dialog).findByText(
+        'The stock changed and no longer covers this. The new proposal is shown.',
+      ),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(proposal).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('MRI-T16 TC3 says no allocation policy in plain words without reading the proposal again', async () => {
+    const api = new MemoryMaterialRequestApi();
+    vi.spyOn(api, 'allocate').mockRejectedValue(refusal('no_allocation_policy'));
+    const proposal = vi.spyOn(api, 'proposal');
+    renderBoard(api, true);
+
+    const dialog = await openDialogForShortRow();
+    await within(dialog).findByText('Hold 12 m at BIN-1');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Allocate' }));
+
+    expect(
+      await within(dialog).findByText('No allocation rule applies to this request.'),
+    ).toBeInTheDocument();
+    expect(proposal).toHaveBeenCalledTimes(1);
+  });
+
+  it('MRI-T16 TC4 shows no allocate button and no selection without the permission', async () => {
+    renderBoard(new MemoryMaterialRequestApi());
+
+    const row = await boardRow('MR-1 · ORD-1');
+    expect(within(row).getByText('Can allocate 10 m')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: /llocate/ })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Pick' })).toBeNull();
   });
 });
