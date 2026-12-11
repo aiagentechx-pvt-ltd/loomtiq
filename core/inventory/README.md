@@ -15,6 +15,10 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | backfill | Later job (INV-T11c) that pages master-data's feed into the copies |
 | location | A branch-owned place where stock sits; `path` is codes from the root joined by `/` |
 | location type | One of `locationTypes` (physical or virtual). At most one of each virtual type and `in_transit` per branch |
+| material request | A branch document asking for stock to a production place; states are `open`, `closed` and `cancelled` |
+| request line | One item and variant quantity on a material request; lines are never deleted while the request remains |
+| needed-by date | The business date by which the requested stock should arrive at the production place |
+| raised | The business date and person name recorded when the material request was created |
 | stock key | One stored combination of item, variant, location, status, status reason, owner and optional lot, serial, handling unit and segment |
 | status reason | Optional machine token on a stock key (lowercase letters, digits, `_`); different reasons are different keys |
 | owner | Who the stock belongs to: `own`, or consigned/supplied with an `owner_party_id` |

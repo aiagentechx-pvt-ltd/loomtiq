@@ -41,7 +41,7 @@ function conversionFactorColumn(name: string) {
 export const inventory = moduleSchema('inventory');
 
 /** CHECK `column in ('a', 'b')` from a contract list (our values, never user input). */
-function checkInList(column: SQL, values: readonly string[]): SQL {
+export function checkInList(column: SQL, values: readonly string[]): SQL {
   const list = values.map((value) => `'${value.replaceAll("'", "''")}'`).join(', ');
   return sql`${column} in (${sql.raw(list)})`;
 }

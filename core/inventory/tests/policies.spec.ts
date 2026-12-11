@@ -67,4 +67,25 @@ describe('inventory row level security', () => {
       }),
     );
   });
+
+  it('MRI-T03 TC7 embeds the branch policy for material_request and material_request_line', () => {
+    const sql = readdirSync(folder)
+      .filter((name) => name.endsWith('.sql'))
+      .map((name) => readFileSync(join(folder, name), 'utf8'))
+      .join('\n');
+    expect(sql).toContain(
+      rowLevelSecuritySql({
+        schema: 'inventory',
+        table: 'material_request',
+        ownership: 'branch',
+      }),
+    );
+    expect(sql).toContain(
+      rowLevelSecuritySql({
+        schema: 'inventory',
+        table: 'material_request_line',
+        ownership: 'branch',
+      }),
+    );
+  });
 });
