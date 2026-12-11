@@ -1,0 +1,146 @@
+import { and, asc, eq, gt, lte, sql } from 'drizzle-orm';
+import type { AppDatabase } from '@loomtiq/db';
+import { addDecimal, subtractDecimal } from '@loomtiq/decimal';
+import { issuableStatuses, issueSourceLocationTypes } from '../domain/allocate-stock';
+import { loadAllocationCandidates } from './allocation-queries';
+import { materialRequest, materialRequestLine, reservation } from './material-request-schema';
+import { itemCopy } from './schema';
+
+const ZERO = '0';
+const OPEN_REQUEST_STATE = 'open';
+const HELD_STATUS = 'quality_hold';
+const WAITING_PLACE_TYPES: ReadonlySet<string> = new Set(['quality', 'receiving']);
+
+export interface BoardLineRow {
+  lineId: string;
+  requestId: string;
+  number: string;
+  forDocumentType: string | null;
+  forDocumentCode: string | null;
+  neededBy: string;
+  branchId: string;
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  variantId: string | null;
+  baseUnitId: string;
+  requestedBase: string;
+  /** Reserved and not yet consumed or released. */
+  heldBase: string;
+  consumedBase: string;
+}
+
+export interface BoardLineFilter {
+  /** Lines needed up to this many days after the business date; none means no bound. */
+  neededWithinDays: number | undefined;
+  businessDate: string;
+  afterId?: string | undefined;
+  limit?: number | undefined;
+}
+
+export interface ItemStock {
+  /** What the allocation policy could take now: unreserved available stock on an issuing place. */
+  free: string;
+  /** On hand in quality hold anywhere, plus available stock on a quality or receiving place. */
+  waiting: string;
+}
+
+export function stockPoolKey(branchId: string, itemId: string, variantId: string | null): string {
+  return `${branchId}/${itemId}/${variantId ?? ''}`;
+}
+
+/** What each line's reservations hold and have issued, in the item's base unit. */
+function reservationTotals(tx: AppDatabase) {
+  return tx
+    .select({
+      lineId: reservation.materialRequestLineId,
+      held: sql<string>`sum(${reservation.reservedBase} - ${reservation.consumedBase} - ${reservation.releasedBase})::text`.as(
+        'held',
+      ),
+      consumed: sql<string>`sum(${reservation.consumedBase})::text`.as('consumed'),
+    })
+    .from(reservation)
+    .groupBy(reservation.materialRequestLineId)
+    .as('line_totals');
+}
+
+/** Lines of open requests needed in the window, overdue lines included, in id order, with what each holds. One query. */
+export function loadBoardLines(tx: AppDatabase, filter: BoardLineFilter): Promise<BoardLineRow[]> {
+  const totals = reservationTotals(tx);
+  const query = tx
+    .select({
+      lineId: materialRequestLine.id,
+      requestId: materialRequest.id,
+      number: materialRequest.number,
+      forDocumentType: materialRequest.forDocumentType,
+      forDocumentCode: materialRequest.forDocumentCode,
+      neededBy: materialRequest.neededBy,
+      branchId: materialRequestLine.branchId,
+      itemId: itemCopy.id,
+      itemCode: itemCopy.code,
+      itemName: itemCopy.name,
+      variantId: materialRequestLine.variantId,
+      baseUnitId: itemCopy.baseUnitId,
+      requestedBase: materialRequestLine.requestedBase,
+      heldBase: sql<string>`coalesce(${totals.held}, '0')`,
+      consumedBase: sql<string>`coalesce(${totals.consumed}, '0')`,
+    })
+    .from(materialRequest)
+    .innerJoin(
+      materialRequestLine,
+      and(
+        eq(materialRequestLine.tenantId, materialRequest.tenantId),
+        eq(materialRequestLine.materialRequestId, materialRequest.id),
+      ),
+    )
+    .innerJoin(
+      itemCopy,
+      and(
+        eq(itemCopy.tenantId, materialRequest.tenantId),
+        eq(itemCopy.id, materialRequestLine.itemId),
+      ),
+    )
+    .leftJoin(totals, eq(totals.lineId, materialRequestLine.id))
+    .where(
+      and(
+        eq(materialRequest.state, OPEN_REQUEST_STATE),
+        filter.neededWithinDays === undefined
+          ? undefined
+          : lte(
+              materialRequest.neededBy,
+              sql<string>`(${filter.businessDate}::date + ${filter.neededWithinDays}::int)`,
+            ),
+        filter.afterId ? gt(materialRequestLine.id, filter.afterId) : undefined,
+      ),
+    )
+    .orderBy(asc(materialRequestLine.id));
+  return filter.limit === undefined ? query : query.limit(filter.limit);
+}
+
+/**
+ * Free and waiting quantity for every branch, item and variant asked. Reuses the allocation
+ * candidates, one query for all items, then adds them up by pool. Lines of one item all see
+ * its whole free quantity (Q11).
+ */
+export async function loadItemStock(
+  tx: AppDatabase,
+  filter: { branchIds: readonly string[]; itemIds: readonly string[] },
+): Promise<Map<string, ItemStock>> {
+  const rows = await loadAllocationCandidates(tx, filter);
+  const stock = new Map<string, ItemStock>();
+  for (const row of rows) {
+    const key = stockPoolKey(row.branchId, row.itemId, row.variantId);
+    const known = stock.get(key) ?? { free: ZERO, waiting: ZERO };
+    const unreserved = subtractDecimal(row.onHand, row.reserved);
+    const isIssuable = issuableStatuses.has(row.status);
+    if (row.status === HELD_STATUS) {
+      known.waiting = addDecimal(known.waiting, row.onHand);
+    } else if (isIssuable && issueSourceLocationTypes.has(row.locationType)) {
+      known.free = addDecimal(known.free, unreserved);
+    } else if (isIssuable && WAITING_PLACE_TYPES.has(row.locationType)) {
+      known.waiting = addDecimal(known.waiting, unreserved);
+    }
+    stock.set(key, known);
+  }
+  return stock;
+}

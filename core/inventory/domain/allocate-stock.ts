@@ -35,11 +35,11 @@ const issueMovementTypes = coreMovementTypes.filter(
   (movementType) => movementType.key === ISSUE_ROUTE_KEY,
 );
 
-const issuableStatuses: ReadonlySet<string> = new Set(
+export const issuableStatuses: ReadonlySet<string> = new Set(
   issueMovementTypes.flatMap((movementType) => movementType.statuses),
 );
 
-const issueSourceLocationTypes: ReadonlySet<string> = new Set(
+export const issueSourceLocationTypes: ReadonlySet<string> = new Set(
   issueMovementTypes.flatMap((movementType) => movementType.routes.flatMap((route) => route.from)),
 );
 

@@ -120,3 +120,5 @@ export {
 export { inventory } from './infra';
 export { readAllocationProposal } from './application/read-allocation-proposal';
 export type { AllocationPorts } from './application/allocation-plan';
+export { readAllocationBoard } from './application/read-allocation-board';
+export { readAllocationBoardSummary } from './application/read-allocation-board-summary';
