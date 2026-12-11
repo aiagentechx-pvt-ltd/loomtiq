@@ -70,20 +70,32 @@ describe('packing list preview refusals', () => {
 
   it('PUR-T10b TC6 refuses a missing required column and drops a stale mapping header', async () => {
     const body = await packagesSheet(['Purchase order', 'Item code'], [['PO-1', 'ITEM-A']]);
-    await expect(previewPackingList(caller, { payload, fileBytes: body })).rejects.toMatchObject({
-      refusalCode: packingListErrors.mappingIncomplete.code,
-    });
-    await expect(
-      previewPackingList(caller, {
-        payload: {
-          ...payload,
-          mapping: {
-            fields: { quantity: 'Qty gone', purchaseOrderNumber: 'Purchase order' },
-            attributes: {},
-          },
+    const incomplete = await previewPackingList(caller, { payload, fileBytes: body });
+    expect(incomplete.readyCount).toBe(0);
+    expect(incomplete.rows.every((row) => row.outcome === 'refused')).toBe(true);
+    expect(incomplete.rows[0]?.issues[0]?.code).toBe(packingListErrors.mappingIncomplete.code);
+    expect(incomplete.suggestedMapping).not.toBeNull();
+
+    const stale = await previewPackingList(caller, {
+      payload: {
+        ...payload,
+        mapping: {
+          fields: { quantity: 'Qty gone', purchaseOrderNumber: 'Purchase order' },
+          attributes: {},
         },
-        fileBytes: body,
-      }),
-    ).rejects.toMatchObject({ refusalCode: packingListErrors.mappingIncomplete.code });
+      },
+      fileBytes: body,
+    });
+    expect(stale.rows[0]?.issues[0]?.code).toBe(packingListErrors.mappingIncomplete.code);
+  }, 30_000);
+
+  it('PUR-T10b2 TC1 suggests quantity → Qty when that is the quantity header', async () => {
+    const body = await packagesSheet(
+      ['Purchase order', 'Item code', 'Package number', 'Package type', 'Qty', 'Unit'],
+      [['PO-1', 'ITEM-A', 'P1', 'box', '10', 'MTR']],
+    );
+    const preview = await previewPackingList(caller, { payload, fileBytes: body });
+    expect(preview.suggestedMapping?.fields.quantity).toBe('Qty');
+    expect(preview.rows[0]?.issues[0]?.code).toBe(packingListErrors.mappingIncomplete.code);
   }, 30_000);
 });

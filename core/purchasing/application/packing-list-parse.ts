@@ -6,11 +6,13 @@ import {
   packingListLimits,
   packingListRequiredFields,
   packingListTemplateHeaders,
+  type PackingListImport,
   type PackingListMapping,
 } from '@loomtiq/contracts';
 import { AuthError, AuthErrorCode } from '@loomtiq/auth';
 import {
   applyMapping,
+  createNameSimilaritySuggester,
   createXlsxParser,
   ImportMappingError,
   ImportParseError,
@@ -27,6 +29,8 @@ import { parseQuery, type PurchasingReadCaller } from './read-support';
 const quantityPrecision = inventoryReadLimits.integerDigits;
 const requiredColumns = packingListRequiredFields.filter((f) => f !== 'supplierDocumentNumber');
 const decimalFields = new Set(['quantity', 'netWeight', 'grossWeight']);
+/** Floor below the default 0.5 so short headers such as Qty still pair with Quantity (~0.22). */
+const suggestionMinimumConfidence = 0.2;
 const targetFields: TargetField[] = packingListFields.map((name) => ({
   name,
   type: decimalFields.has(name) ? 'decimal' : 'text',
@@ -34,6 +38,7 @@ const targetFields: TargetField[] = packingListFields.map((name) => ({
   required: (requiredColumns as readonly string[]).includes(name),
   ...(decimalFields.has(name) ? { precision: quantityPrecision } : {}),
 }));
+const suggestMapping = createNameSimilaritySuggester(suggestionMinimumConfidence);
 
 const refuse = (
   error: (typeof packingListErrors)[keyof typeof packingListErrors],
@@ -41,6 +46,46 @@ const refuse = (
 ): never => {
   throw new PurchasingRefusal(error, [{ field }]);
 };
+
+type PackingListMappedParse = {
+  readonly status: 'mapped';
+  readonly request: PackingListImport;
+  readonly table: RawTable;
+  readonly mapping: PackingListMapping;
+  readonly mapped: MappedRow[];
+  readonly branchId: string;
+};
+
+type PackingListIncompleteParse = {
+  readonly status: 'mapping_incomplete';
+  readonly request: PackingListImport;
+  readonly table: RawTable;
+  readonly mapping: PackingListMapping;
+  readonly suggestedMapping: PackingListMapping;
+  readonly missingField: string;
+  readonly branchId: string;
+};
+
+type PackingListParseResult = PackingListMappedParse | PackingListIncompleteParse;
+
+function isPackingListField(name: string): name is (typeof packingListFields)[number] {
+  return (packingListFields as readonly string[]).includes(name);
+}
+
+async function suggestedPackingListMapping(
+  headers: readonly string[],
+): Promise<PackingListMapping> {
+  const suggested = await suggestMapping.suggest({
+    sourceHeaders: [...headers],
+    sampleValues: {},
+    targetFields,
+  });
+  const fields: PackingListMapping['fields'] = {};
+  for (const column of suggested.columns) {
+    if (isPackingListField(column.target)) fields[column.target] = column.source;
+  }
+  return { fields, attributes: {} };
+}
 
 export function documentFromPreamble(preamble: RawTable['preamble']): string | null {
   for (const row of preamble ?? []) {
@@ -184,10 +229,38 @@ export function refuseOversizedDecimals(
   });
 }
 
+async function incompleteParse(args: {
+  request: PackingListImport;
+  table: RawTable;
+  mapping: PackingListMapping;
+  missingField: string;
+  branchId: string;
+}): Promise<PackingListIncompleteParse> {
+  return {
+    status: 'mapping_incomplete',
+    request: args.request,
+    table: args.table,
+    mapping: args.mapping,
+    suggestedMapping: await suggestedPackingListMapping(args.table.headers),
+    missingField: args.missingField,
+    branchId: args.branchId,
+  };
+}
+
+function missingRequiredColumn(
+  mapping: PackingListMapping,
+  headers: readonly string[],
+): string | undefined {
+  return requiredColumns.find((field) => {
+    const header = mapping.fields[field];
+    return header === undefined || !headers.includes(header);
+  });
+}
+
 export async function parseAndMap(
   caller: PurchasingReadCaller,
   input: { readonly payload: unknown; readonly fileBytes: Uint8Array },
-) {
+): Promise<PackingListParseResult> {
   requirePreviewBranch(caller.activeBranchId, 'Choose a branch before you preview a packing list.');
   assertImportFileSize(input.fileBytes.byteLength, packingListLimits.fileBytesMax, () =>
     refuse(packingListErrors.fileTooLarge, 'file'),
@@ -200,31 +273,32 @@ export async function parseAndMap(
   });
   assertImportRowCount(table.rows.length, packingListLimits.rowsMax);
   const mapping = effectiveMapping(request.mapping, table.headers);
-  const missing = requiredColumns.find((field) => {
-    const header = mapping.fields[field];
-    return header === undefined || !table.headers.includes(header);
-  });
-  // Suggested mapping (PUR-T10b2) left out under the stop rule.
-  if (missing !== undefined) refuse(packingListErrors.mappingIncomplete, missing);
-  let mapped: MappedRow[];
+  const branchId = caller.activeBranchId;
+  const missing = missingRequiredColumn(mapping, table.headers);
+  if (missing !== undefined) {
+    return incompleteParse({ request, table, mapping, missingField: missing, branchId });
+  }
   try {
-    mapped = applyMapping(table, toMigrationMapping(mapping), targetFields, {
+    const mapped = applyMapping(table, toMigrationMapping(mapping), targetFields, {
       dateFormat: request.dateFormat,
       decimalSeparator: request.decimalSeparator,
     });
+    return {
+      status: 'mapped',
+      request,
+      table,
+      mapping,
+      mapped: refuseOversizedDecimals(
+        mapped,
+        decimalFields,
+        (field) => packingListTemplateHeaders[field as keyof typeof packingListTemplateHeaders],
+      ),
+      branchId,
+    };
   } catch (error) {
-    if (error instanceof ImportMappingError) refuse(packingListErrors.mappingIncomplete, 'mapping');
+    if (error instanceof ImportMappingError) {
+      return incompleteParse({ request, table, mapping, missingField: 'mapping', branchId });
+    }
     throw error;
   }
-  return {
-    request,
-    table,
-    mapping,
-    mapped: refuseOversizedDecimals(
-      mapped,
-      decimalFields,
-      (field) => packingListTemplateHeaders[field as keyof typeof packingListTemplateHeaders],
-    ),
-    branchId: caller.activeBranchId,
-  };
 }

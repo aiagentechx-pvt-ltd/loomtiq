@@ -252,6 +252,44 @@ async function liveReceiptOf(
   };
 }
 
+function incompleteMappingPreview(parsed: {
+  table: RawTable;
+  mapping: PackingListMapping;
+  suggestedMapping: PackingListMapping;
+  missingField: string;
+}): PackingListPreview {
+  const issue = {
+    code: packingListErrors.mappingIncomplete.code,
+    field: parsed.missingField,
+    message: packingListErrors.mappingIncomplete.message,
+    value: null,
+  };
+  const rows = parsed.table.rows.map((row) => ({
+    rowNumber: row.rowNumber,
+    packageNumber: null,
+    purchaseOrderNumber: null,
+    purchaseOrderLineNumber: null,
+    itemCode: null,
+    purchaseOrderLineId: null,
+    quantity: null,
+    unitDecimals: null,
+    outcome: 'refused' as const,
+    issues: [issue],
+  }));
+  return packingListPreviewSchema.parse({
+    supplierDocumentNumber: documentFromPreamble(parsed.table.preamble),
+    commandId: null,
+    liveReceipt: null,
+    headers: parsed.table.headers,
+    mapping: parsed.mapping,
+    suggestedMapping: parsed.suggestedMapping,
+    rows,
+    readyCount: 0,
+    refusedCount: rows.length,
+    lines: [],
+  });
+}
+
 function matchMappedRows(args: {
   mapped: readonly MappedRow[];
   table: RawTable;
@@ -294,7 +332,11 @@ export async function previewPackingListForCommit(
   preview: PackingListPreview;
   readyPackages: ReadonlyMap<number, PackingListDeclaredPackage>;
 }> {
-  const { request, table, mapping, mapped, branchId } = await parseAndMap(caller, input);
+  const parsed = await parseAndMap(caller, input);
+  if (parsed.status === 'mapping_incomplete') {
+    return { preview: incompleteMappingPreview(parsed), readyPackages: new Map() };
+  }
+  const { request, table, mapping, mapped, branchId } = parsed;
   const openLines = await loadOpenLines(caller, request.supplierId, branchId);
   const itemCodes = [
     ...new Set(mapped.map((row) => row.values['itemCode']).filter((c): c is string => !!c)),

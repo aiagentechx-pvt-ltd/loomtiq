@@ -508,9 +508,15 @@ describe('packing list preview', () => {
         rows: [['PO-1', 'ITEM-A']],
       },
     ]);
-    await expect(
-      previewPackingList(reader, { payload: payloadOf(), fileBytes: incomplete }),
-    ).rejects.toMatchObject({ refusalCode: packingListErrors.mappingIncomplete.code });
+    const incompletePreview = await previewPackingList(reader, {
+      payload: payloadOf(),
+      fileBytes: incomplete,
+    });
+    expect(incompletePreview.rows[0]?.issues[0]?.code).toBe(
+      packingListErrors.mappingIncomplete.code,
+    );
+    expect(incompletePreview.suggestedMapping).not.toBeNull();
+    expect(incompletePreview.readyCount).toBe(0);
 
     const firstSheet = await writeXlsx([
       {
@@ -563,6 +569,35 @@ describe('packing list preview', () => {
   it('PUR-T10b TC8 writes no expected receipt and no command receipt', async () => {
     const first = await openLine({ itemId: itemA, lineNumber: 1, orderedUnit: 'MTR' });
     await assertPreviewWritesNothing('PL-CLEAN', first.number);
+  });
+
+  it('PUR-T10b2 TC2 answers packing_list_mapping_incomplete with suggestedMapping and writes nothing', async () => {
+    const reader = readerFor(home().user, directory);
+    const beforeReceipts = await asUser(database, home().user, (tx) =>
+      tx.select({ id: expectedReceipt.id }).from(expectedReceipt),
+    );
+    const beforeCommands = await leftBehind(home().user);
+    const fileBytes = await writeXlsx([
+      {
+        name: 'Packages',
+        headerBlock: [
+          ['Supplier document number', 'PL-SUGGEST'],
+          ['Document date', '2026-12-01'],
+        ],
+        headers: ['Purchase order', 'Item code', 'Package number', 'Package type', 'Qty', 'Unit'],
+        rows: [['PO-1', 'ITEM-A', 'P1', 'box', '10', 'MTR']],
+      },
+    ]);
+    const preview = await previewPackingList(reader, { payload: payloadOf(), fileBytes });
+    expect(preview.suggestedMapping?.fields.quantity).toBe('Qty');
+    expect(preview.rows.every((row) => row.outcome === 'refused')).toBe(true);
+    expect(preview.rows[0]?.issues[0]?.code).toBe(packingListErrors.mappingIncomplete.code);
+    expect(
+      await asUser(database, home().user, (tx) =>
+        tx.select({ id: expectedReceipt.id }).from(expectedReceipt),
+      ),
+    ).toEqual(beforeReceipts);
+    expect(await leftBehind(home().user)).toEqual(beforeCommands);
   });
 
   it('PUR-T10b TC9 never matches another tenant’s open lines', async () => {
