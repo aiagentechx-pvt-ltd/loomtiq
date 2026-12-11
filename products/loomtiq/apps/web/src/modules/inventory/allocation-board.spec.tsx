@@ -42,7 +42,7 @@ describe('AllocationBoard', () => {
     expect(within(row).getByText('ITEM-A Item A')).toBeInTheDocument();
     expect(within(row).getByText('10 m')).toBeInTheDocument();
     expect(within(row).getByText('14 Dec 2026')).toBeInTheDocument();
-    expect(await screen.findByText('Lines needed, next 7 days')).toBeInTheDocument();
+    expect(await screen.findByText('Lines needed')).toBeInTheDocument();
     expect(screen.getByText('Fully covered')).toBeInTheDocument();
     expect(screen.getByText('Covered after inspection')).toBeInTheDocument();
     expect(screen.getByText('Short')).toBeInTheDocument();
@@ -92,15 +92,20 @@ describe('AllocationBoard', () => {
   it('MRI-T15 TC3 reads the board again with the window the user chose', async () => {
     const api = new MemoryMaterialRequestApi();
     const board = vi.spyOn(api, 'board');
+    const boardSummary = vi.spyOn(api, 'boardSummary');
     renderBoard(api);
     await boardRow('MR-1 · ORD-1');
     expect(board).toHaveBeenLastCalledWith(expect.objectContaining({ window: 'next_7_days' }));
+    expect(boardSummary).toHaveBeenLastCalledWith('next_7_days');
 
     await userEvent.click(screen.getByRole('combobox', { name: 'Needed by' }));
     await userEvent.click(await screen.findByTitle('Next 14 days'));
 
     await boardRow('MR-1 · ORD-1');
     expect(board).toHaveBeenLastCalledWith(expect.objectContaining({ window: 'next_14_days' }));
+    await waitFor(() => {
+      expect(boardSummary).toHaveBeenLastCalledWith('next_14_days');
+    });
   });
 
   it('MRI-T15 TC4 shows the empty state with no lines and the error state with a failed read', async () => {

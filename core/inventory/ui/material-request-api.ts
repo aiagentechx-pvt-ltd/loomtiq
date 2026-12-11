@@ -4,6 +4,7 @@ import type {
   AllocationBoardPage,
   AllocationBoardQuery,
   AllocationBoardSummary,
+  AllocationBoardSummaryQuery,
   AllocationProposal,
   AllocationProposalQuery,
   IssueAgainstRequestCommand,
@@ -23,7 +24,7 @@ export interface MaterialRequestApi {
   request(materialRequestId: string): Promise<MaterialRequest | null>;
   reservations(materialRequestId: string): Promise<RequestReservations>;
   board(query: AllocationBoardQuery): Promise<AllocationBoardPage>;
-  boardSummary(): Promise<AllocationBoardSummary>;
+  boardSummary(window: AllocationBoardSummaryQuery['window']): Promise<AllocationBoardSummary>;
   proposal(query: AllocationProposalQuery): Promise<AllocationProposal>;
   allocate(command: AllocateCommand): Promise<AllocateResult>;
   release(command: ReleaseReservationsCommand): Promise<ReleaseReservationsResult>;

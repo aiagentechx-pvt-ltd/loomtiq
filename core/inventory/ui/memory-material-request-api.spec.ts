@@ -34,7 +34,7 @@ describe('memory material request api', () => {
       coverage: 'short',
       gap: { value: '14', unit: 'MTR' },
     });
-    expect(await api.boardSummary()).toEqual({
+    expect(await api.boardSummary('next_7_days')).toEqual({
       businessDate,
       linesInWindow: 4,
       fullyCovered: 2,

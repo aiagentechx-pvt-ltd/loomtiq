@@ -72,9 +72,9 @@ export function httpMaterialRequestApi(fetchImpl: typeof fetch = fetch): Materia
         'The allocation board could not be loaded.',
         (value) => allocationBoardPageSchema.parse(value),
       ),
-    boardSummary: () =>
+    boardSummary: (window) =>
       read(
-        allocationBoardPaths.summary,
+        `${allocationBoardPaths.summary}?${queryString({ window })}`,
         'The allocation board summary could not be loaded.',
         (value) => allocationBoardSummarySchema.parse(value),
       ),
