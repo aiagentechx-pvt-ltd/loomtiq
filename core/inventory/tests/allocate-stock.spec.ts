@@ -1,0 +1,132 @@
+import fc from 'fast-check';
+import { addDecimal, compareDecimal, subtractDecimal } from '@loomtiq/decimal';
+import { allocateStock, type AllocationCandidate, type AllocationPolicy } from '../domain';
+
+const policy: AllocationPolicy = {
+  id: 'policy_a',
+  version: 1,
+  messageKey: 'inventory.allocation.policy.policyA',
+  consistency: 'none',
+  order: ['first_in'],
+};
+
+const ZERO = '0';
+
+function candidate(overrides: Partial<AllocationCandidate> & { stockKeyId: string }) {
+  return {
+    status: 'available',
+    locationType: 'storage',
+    unreserved: '10',
+    firstInAt: new Date(Date.UTC(2026, 0, 1)),
+    ...overrides,
+  } satisfies AllocationCandidate;
+}
+
+const candidateArbitrary = fc.record({
+  stockKeyId: fc.uuid(),
+  status: fc.constantFrom('available', 'available', 'quality_hold', 'blocked'),
+  locationType: fc.constantFrom('storage', 'staging', 'receiving', 'production'),
+  unreserved: fc.integer({ min: 0, max: 50 }).map(String),
+  firstInAt: fc.integer({ min: 0, max: 5 }).map((day) => new Date(Date.UTC(2026, 0, 1 + day))),
+});
+
+const candidatesArbitrary = fc.uniqueArray(candidateArbitrary, {
+  selector: (item) => item.stockKeyId,
+  maxLength: 12,
+});
+const needArbitrary = fc.integer({ min: 0, max: 200 }).map(String);
+
+function isEligible(item: AllocationCandidate): boolean {
+  return (
+    item.status === 'available' &&
+    ['storage', 'staging'].includes(item.locationType) &&
+    compareDecimal(item.unreserved, ZERO) > 0
+  );
+}
+
+function sumOf(quantities: readonly string[]): string {
+  return quantities.reduce(addDecimal, ZERO);
+}
+
+describe('allocate stock', () => {
+  it('MRI-T01 TC1 gives the same result for any order of the same candidates', () => {
+    fc.assert(
+      fc.property(candidatesArbitrary, needArbitrary, fc.integer(), (candidates, need, seed) => {
+        const shuffled = [...candidates].sort(
+          (left, right) =>
+            ((left.stockKeyId.charCodeAt(0) * seed) % 7) -
+            ((right.stockKeyId.charCodeAt(0) * seed) % 7),
+        );
+        expect(allocateStock(policy, need, shuffled)).toEqual(
+          allocateStock(policy, need, [...candidates].reverse()),
+        );
+      }),
+    );
+  });
+
+  it('MRI-T01 TC2 never takes a candidate that fails eligibility', () => {
+    fc.assert(
+      fc.property(candidatesArbitrary, needArbitrary, (candidates, need) => {
+        const takenIds = allocateStock(policy, need, candidates).taken.map((t) => t.stockKeyId);
+        for (const item of candidates.filter((c) => !isEligible(c))) {
+          expect(takenIds).not.toContain(item.stockKeyId);
+        }
+      }),
+    );
+  });
+
+  it('MRI-T01 TC3 takes the smaller of the need and the eligible total, and reports the rest as short', () => {
+    fc.assert(
+      fc.property(candidatesArbitrary, needArbitrary, (candidates, need) => {
+        const result = allocateStock(policy, need, candidates);
+        const eligible = candidates.filter(isEligible);
+        const eligibleTotal = sumOf(eligible.map((item) => item.unreserved));
+        const takenTotal = sumOf(result.taken.map((item) => item.quantity));
+        const expectedTotal = compareDecimal(need, eligibleTotal) < 0 ? need : eligibleTotal;
+        expect(compareDecimal(takenTotal, expectedTotal)).toBe(0);
+        expect(result.short).toBe(subtractDecimal(need, takenTotal));
+        for (const taken of result.taken) {
+          const source = candidates.find((item) => item.stockKeyId === taken.stockKeyId);
+          expect(compareDecimal(taken.quantity, source?.unreserved ?? ZERO)).toBeLessThanOrEqual(0);
+        }
+      }),
+    );
+  });
+
+  it('MRI-T01 TC4 takes the older stock first', () => {
+    const older = candidate({ stockKeyId: 'key_b', firstInAt: new Date(Date.UTC(2026, 0, 1)) });
+    const newer = candidate({ stockKeyId: 'key_a', firstInAt: new Date(Date.UTC(2026, 0, 2)) });
+    const result = allocateStock(policy, '4', [newer, older]);
+    expect(result.taken).toEqual([{ stockKeyId: 'key_b', quantity: '4' }]);
+    expect(result.skipped).toEqual([{ stockKeyId: 'key_a', reason: 'need_met' }]);
+  });
+
+  it('MRI-T01 TC4 takes the lower key id when the instants are equal', () => {
+    const result = allocateStock(policy, '15', [
+      candidate({ stockKeyId: 'key_b' }),
+      candidate({ stockKeyId: 'key_a' }),
+    ]);
+    expect(result.taken).toEqual([
+      { stockKeyId: 'key_a', quantity: '10' },
+      { stockKeyId: 'key_b', quantity: '5' },
+    ]);
+    expect(result.short).toBe('0');
+  });
+
+  it('MRI-T01 TC5 lists each kind of ineligible stock and the stock left after the need is met', () => {
+    const result = allocateStock(policy, '10', [
+      candidate({ stockKeyId: 'key_1' }),
+      candidate({ stockKeyId: 'key_2', status: 'quality_hold' }),
+      candidate({ stockKeyId: 'key_3', locationType: 'receiving' }),
+      candidate({ stockKeyId: 'key_4', unreserved: '0' }),
+      candidate({ stockKeyId: 'key_5', firstInAt: new Date(Date.UTC(2026, 0, 3)) }),
+    ]);
+    expect(result.taken).toEqual([{ stockKeyId: 'key_1', quantity: '10' }]);
+    expect(result.skipped).toEqual([
+      { stockKeyId: 'key_2', reason: 'not_available' },
+      { stockKeyId: 'key_3', reason: 'not_issuable_place' },
+      { stockKeyId: 'key_4', reason: 'no_unreserved_quantity' },
+      { stockKeyId: 'key_5', reason: 'need_met' },
+    ]);
+  });
+});

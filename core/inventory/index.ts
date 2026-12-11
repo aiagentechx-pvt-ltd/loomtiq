@@ -2,6 +2,14 @@ export { InventoryModule, type InventoryModuleOptions } from './api';
 export type { InventoryDeps, InventoryHttpPorts } from './api';
 export { applyItemChange, type ApplyItemChangeInput } from './application/apply-item-change';
 export {
+  allocateStock,
+  allocationPolicyPackSchema,
+  type AllocationCandidate,
+  type AllocationPolicy,
+  type AllocationPolicyPack,
+  type AllocationResult,
+} from './domain';
+export {
   checkAttributeValues,
   checkMovementLine,
   coreMovementTypes,
