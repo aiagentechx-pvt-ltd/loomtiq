@@ -1,3 +1,10 @@
+export { allocateStock, type AllocationResult } from './allocate-stock';
+export {
+  allocationPolicyPackSchema,
+  type AllocationCandidate,
+  type AllocationPolicy,
+  type AllocationPolicyPack,
+} from './allocation-policy';
 export {
   checkAttributeValues,
   type AttributeTarget,
