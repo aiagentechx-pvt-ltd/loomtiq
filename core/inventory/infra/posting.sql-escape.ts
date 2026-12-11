@@ -6,7 +6,7 @@ import type { AppDatabase } from '@loomtiq/db';
  * table and column names are fixed text. Callers run it inside the command's transaction as the
  * application role, so the row-level policies apply.
  *
- * Three statements are raw, and only these three.
+ * Four statements are raw, and only these four.
  *
  * `increaseBalance` is raw because the atomic `qty_base = qty_base + excluded.qty_base` upsert,
  * with its version bump, cannot be written cleanly with the query builder (design 6.13 and 8,
@@ -18,6 +18,10 @@ import type { AppDatabase } from '@loomtiq/db';
  * `reserveBalance` is raw for the same reason: holding stock for a request line must check the
  * unreserved quantity and raise `reserved_base` in one statement, so reserved never exceeds
  * on-hand when two allocations race (MRI-T07).
+ *
+ * `unreserveBalance` is raw because the guard and the update must be one statement: letting a
+ * hold go may never take `reserved_base` below zero, which would mean the ledger and the
+ * reservations disagree (MRI-T08).
  */
 export interface BalanceIncrease {
   readonly tenantId: string;
@@ -115,6 +119,30 @@ export async function reserveBalance(
        and branch_id    = ${input.branchId}
        and stripe       = 0
        and qty_base - reserved_base - ${input.qtyBase}::numeric >= 0
+    returning reserved_base
+  `);
+  return result.rows[0]?.reserved_base ?? null;
+}
+
+/**
+ * Lets go of a hold. Returns the new reserved quantity, or null when it would fall below zero (or
+ * there is no row); the caller then throws, because the balance and the reservations disagree.
+ */
+export async function unreserveBalance(
+  tx: AppDatabase,
+  input: BalanceReservation,
+): Promise<string | null> {
+  const result = await tx.execute<{ reserved_base: string }>(sql`
+    update inventory.balance
+       set reserved_base = reserved_base - ${input.qtyBase}::numeric,
+           version       = version + 1,
+           updated_at    = ${input.at},
+           updated_by    = ${input.actorId}
+     where tenant_id    = ${input.tenantId}
+       and stock_key_id = ${input.stockKeyId}
+       and branch_id    = ${input.branchId}
+       and stripe       = 0
+       and reserved_base - ${input.qtyBase}::numeric >= 0
     returning reserved_base
   `);
   return result.rows[0]?.reserved_base ?? null;

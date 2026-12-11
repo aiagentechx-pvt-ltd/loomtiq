@@ -6,11 +6,14 @@ import {
   type CancelMaterialRequestResult,
 } from '@loomtiq/contracts';
 import { permissionKey } from '@loomtiq/auth';
+import type { AppDatabase } from '@loomtiq/db';
 import {
   WriteError,
   WriteErrorCode,
   writeErrorMessage,
+  type AuditedRow,
   type CommandDefinition,
+  type WriteStamp,
 } from '@loomtiq/write';
 import { materialRequestCancel } from '../domain/permissions';
 import {
@@ -18,7 +21,9 @@ import {
   findMaterialRequest,
   type MaterialRequestRecord,
 } from '../infra/material-request-repository';
+import { findReleasableReservationsOfRequest } from '../infra/reservation-repository';
 import { refuse, refuseWith } from './line-support';
+import { isOpen, releaseOpenReservations } from './release-reservations';
 
 const REQUEST_OPEN_STATE = 'open';
 
@@ -39,7 +44,36 @@ function versionConflict(current: MaterialRequestRecord): WriteError {
   });
 }
 
-/** Cancels an open request with a reason; its lines stay for the record. */
+/** Lets go of every open reservation of the request's lines; returns the audited rows. */
+async function releaseHeldBy(
+  tx: AppDatabase,
+  held: { request: MaterialRequestRecord; reasonCode: string; stamp: WriteStamp },
+): Promise<AuditedRow[]> {
+  const { request, reasonCode, stamp } = held;
+  const found = await findReleasableReservationsOfRequest(tx, request.id);
+  const { auditedRows } = await releaseOpenReservations(tx, {
+    stamp,
+    reasonCode,
+    branchId: request.branchId,
+    reservations: found.filter(isOpen),
+  });
+  return auditedRows;
+}
+
+function cancelledRowOf(request: MaterialRequestRecord, reasonCode: string): AuditedRow {
+  return {
+    entity: 'material_request',
+    entityId: request.id,
+    action: 'update',
+    branchId: request.branchId,
+    fields: [
+      { field: 'state', before: request.state, after: 'cancelled' },
+      { field: 'cancel_reason_code', before: null, after: reasonCode },
+    ],
+  };
+}
+
+/** Cancels an open request with a reason and lets go of what it still holds; its lines stay for the record. */
 export function cancelMaterialRequestCommand(
   factory: CancelMaterialRequestFactoryInput,
 ): CommandDefinition<CancelMaterialRequestCommand, CancelMaterialRequestResult> {
@@ -64,6 +98,11 @@ export function cancelMaterialRequestCommand(
       if (request.version !== input.expectedVersion) {
         throw versionConflict(request);
       }
+      const releasedRows = await releaseHeldBy(tx, {
+        request,
+        reasonCode: input.reasonCode,
+        stamp,
+      });
       const written = await cancelMaterialRequestRow(tx, {
         current: request,
         reasonCode: input.reasonCode,
@@ -78,18 +117,7 @@ export function cancelMaterialRequestCommand(
           materialRequestId: request.id,
           version: request.version + 1,
         },
-        auditedRows: [
-          {
-            entity: 'material_request',
-            entityId: request.id,
-            action: 'update',
-            branchId: request.branchId,
-            fields: [
-              { field: 'state', before: request.state, after: 'cancelled' },
-              { field: 'cancel_reason_code', before: null, after: input.reasonCode },
-            ],
-          },
-        ],
+        auditedRows: [...releasedRows, cancelledRowOf(request, input.reasonCode)],
       };
     },
   };

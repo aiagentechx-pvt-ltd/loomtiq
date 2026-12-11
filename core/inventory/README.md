@@ -87,6 +87,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | allocated (on a request line) | The base quantity still held for the line by open reservations (reserved minus issued minus released); issued is the sum already consumed, and open is requested minus issued, never below zero |
 | read requests | `readMaterialRequests` (page of requests, newest first, optionally one state, with the line count), `readMaterialRequest` (one request with each line's requested, allocated, issued and open quantity in the item's base unit, or null when it is not in the caller's scope) and `readRequestReservations` (each reservation with its state, place, policy and who reserved it). A reservation is `open` while quantity is still held, else `consumed` if anything was issued, else `released`. Permission `inventory.material-request.view` |
 | allocate | `allocateCommand` (permission `inventory.allocation.save`): plans with `planAllocation`, then holds each taken stock key as a hard reservation with the policy id and version. `reserveBalance` raises `reserved_base` only when on-hand less reserved still covers it; keys are held in stock key id order across the whole command, and one refused key refuses the whole command with `insufficient_stock` |
+| release | `releaseReservationsCommand` (permission `inventory.allocation.cancel`): lets go of what open reservations still hold, with a reason; `unreserveBalance` lowers `reserved_base` only when it stays at or above zero. A released or fully issued reservation is refused with `reservation_not_open`. Cancelling a request releases its open reservations in the same transaction, with the cancel reason |
 
 ## Troubleshooting
 
@@ -125,6 +126,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | `insufficient_stock` on allocate | The stock was taken since the preview; read the proposal again |
 | transfer or status change refused for allocated stock | The stock is held for a request line; release it first |
 | a board row shows free stock another line also shows | Lines of one item each see the item's whole free quantity (Q11); read the proposal to see how it is shared |
+| release fails with an error naming a stock key and a quantity | The balance holds less reserved than the reservation says; the ledger and the reservations disagree. Report it; never loosen the guard in `unreserveBalance` |
 
 The `stateKey` stock filter classifies candidate keys in TypeScript after one query, then loads the page. That is fine for the demo; a stored state per line is a later task.
 

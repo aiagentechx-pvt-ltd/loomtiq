@@ -90,6 +90,10 @@ export {
   cancelMaterialRequestCommand,
   type CancelMaterialRequestFactoryInput,
 } from './application/cancel-material-request';
+export {
+  releaseReservationsCommand,
+  type ReleaseReservationsFactoryInput,
+} from './application/release-reservations';
 export type { InventoryPorts } from './application/ports';
 export type { InventoryReadPorts, InventoryReader } from './application/read-deps';
 export { readLedger } from './application/read-ledger';

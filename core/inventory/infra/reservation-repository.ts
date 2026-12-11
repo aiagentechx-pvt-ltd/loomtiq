@@ -1,7 +1,8 @@
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
-import { stampInsert, type WriteStamp } from '@loomtiq/write';
-import { reservation } from './material-request-schema';
+import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
+import { materialRequestLine, reservation } from './material-request-schema';
+import { itemCopy, stockKey } from './schema';
 
 export interface ReservationRecord {
   id: string;
@@ -68,4 +69,64 @@ export function findReservationsOfLine(
     .select(recordColumns)
     .from(reservation)
     .where(eq(reservation.materialRequestLineId, requestLineId));
+}
+
+/** A reservation as read for release: its version and the base unit of its stock's item. */
+export interface ReleasableReservation extends ReservationRecord {
+  version: number;
+  baseUnitId: string;
+}
+
+const releasableColumns = {
+  ...recordColumns,
+  version: reservation.version,
+  baseUnitId: itemCopy.baseUnitId,
+};
+
+function releasableWhere(tx: AppDatabase, condition: ReturnType<typeof inArray>) {
+  return tx
+    .select(releasableColumns)
+    .from(reservation)
+    .innerJoin(stockKey, eq(stockKey.id, reservation.stockKeyId))
+    .innerJoin(
+      itemCopy,
+      and(eq(itemCopy.tenantId, stockKey.tenantId), eq(itemCopy.id, stockKey.itemId)),
+    )
+    .where(condition);
+}
+
+export function findReleasableReservations(
+  tx: AppDatabase,
+  ids: readonly string[],
+): Promise<ReleasableReservation[]> {
+  return releasableWhere(tx, inArray(reservation.id, [...ids]));
+}
+
+export function findReleasableReservationsOfRequest(
+  tx: AppDatabase,
+  materialRequestId: string,
+): Promise<ReleasableReservation[]> {
+  const lineIds = tx
+    .select({ id: materialRequestLine.id })
+    .from(materialRequestLine)
+    .where(eq(materialRequestLine.materialRequestId, materialRequestId));
+  return releasableWhere(tx, inArray(reservation.materialRequestLineId, lineIds));
+}
+
+/** Lets the rest of a reservation go, only if the stored version is still the one read. */
+export async function releaseReservationRow(
+  tx: AppDatabase,
+  input: { current: ReleasableReservation; releasedBase: string; stamp: WriteStamp },
+): Promise<'conflict' | 'ok'> {
+  const updated = await tx
+    .update(reservation)
+    .set({
+      releasedBase: input.releasedBase,
+      ...stampUpdate({ ...input.stamp, version: input.current.version + 1 }),
+    })
+    .where(
+      and(eq(reservation.id, input.current.id), eq(reservation.version, input.current.version)),
+    )
+    .returning({ id: reservation.id });
+  return updated.length === 0 ? 'conflict' : 'ok';
 }
