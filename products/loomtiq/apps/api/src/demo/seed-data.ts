@@ -161,7 +161,7 @@ const clerkPermissionKeys = [
   'quality.request.save',
 ];
 
-/** The four working roles of the receiving flow: only the keys each step needs. */
+/** The five working roles of the receiving flow: only the keys each step needs. */
 export const demoRoles = [
   { code: 'receiving-clerk', name: 'Receiving clerk', permissionKeys: clerkPermissionKeys },
   {
@@ -187,6 +187,16 @@ export const demoRoles = [
       'gate.visit.save',
       'gate.visit.edit',
       'purchasing.expected-receipt.view',
+    ],
+  },
+  {
+    code: 'buyer',
+    name: 'Buyer',
+    // Save also covers the order-import upload and its preview.
+    permissionKeys: [
+      'purchasing.purchase-order.view',
+      'purchasing.purchase-order.save',
+      'purchasing.purchase-order.approve',
     ],
   },
 ] as const;

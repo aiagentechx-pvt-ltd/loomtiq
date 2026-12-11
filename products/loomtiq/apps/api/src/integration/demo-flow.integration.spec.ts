@@ -1,4 +1,6 @@
 import 'reflect-metadata';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { createLocalJWKSet } from 'jose';
@@ -1119,5 +1121,51 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       body: {},
     });
     expect(storekeeperReceipt.status).toBe(403);
+  });
+
+  it('#296 TC2: the sample purchase-order file previews with every row ready and no refused row', async () => {
+    const owner = await makeOwner();
+    const seeded = await seedDemo({
+      db: database.app,
+      resolver: scope,
+      tenantId: owner.tenantId,
+      userId: owner.id,
+      granted: new Set(registeredPermissions.map(permissionKey)),
+    });
+    const buyer = await makeUser('BUYER-1', demoRoleKeys('buyer'), seeded.branchId);
+    const form = new FormData();
+    form.append(
+      'file',
+      new Blob([readFileSync(join(__dirname, '../demo/sample-purchase-orders.csv'))]),
+      'sample-purchase-orders.csv',
+    );
+    form.append(
+      'payload',
+      JSON.stringify({
+        sourceSystemKey: 'demo_file',
+        fileFormat: 'csv',
+        decimalSeparator: '.',
+        dateFormat: 'YYYY-MM-DD',
+      }),
+    );
+
+    const response = await fetch(`${baseUrl}/v1/purchasing/purchase-orders/import/preview`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${await buyer.token()}`,
+        [BRANCH_HEADER]: seeded.branchId,
+      },
+      body: form,
+    });
+    const reply = (await response.json()) as Record<
+      string,
+      { refusedCount: number; readyCount: number; newOrderCount: number }
+    >;
+    const preview = reply['data'];
+
+    expect(response.status).toBe(200);
+    expect(preview?.refusedCount).toBe(0);
+    expect(preview?.readyCount).toBe(5);
+    expect(preview?.newOrderCount).toBe(3);
   });
 });

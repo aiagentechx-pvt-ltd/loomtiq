@@ -174,6 +174,18 @@ describe('HOST-2 demo seed contracts and grants', () => {
     }
   });
 
+  it('#296 TC1: the buyer role holds exactly purchase-order view, save and approve, all registered', () => {
+    const buyer = demoRoles.find((role) => role.code === 'buyer');
+    expect(buyer?.name).toBe('Buyer');
+    expect([...(buyer?.permissionKeys ?? [])].sort()).toEqual([
+      'purchasing.purchase-order.approve',
+      'purchasing.purchase-order.save',
+      'purchasing.purchase-order.view',
+    ]);
+    const registered = new Set(registeredPermissions.map(permissionKey));
+    expect(buyer?.permissionKeys.filter((key) => !registered.has(key))).toEqual([]);
+  });
+
   it('PUR-T08a TC10: the needed keys include the one that voids expected receipts', () => {
     expect(NEEDED_SEED_KEYS).toContain('purchasing.expected-receipt.cancel');
   });
