@@ -25,6 +25,7 @@
             "platform-auth",
             "platform-audit",
             "platform-write",
+            "platform-numbering",
             "core-contracts"
           ],
           "target": "build"

@@ -75,6 +75,9 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | hard reservation | A reservation that stock cannot be taken from by other requests; the only kind (no soft reservation and no expiry yet) |
 | consumed | The base quantity of a reservation already issued; never more than reserved together with released |
 | released | The base quantity of a reservation let go without being issued; `consumed + released` never exceeds `reserved` |
+| raise | `raiseMaterialRequestCommand`: checks the place is an active `production` location of the branch and each item and variant exists, converts each quantity to the base unit, numbers the request from the company's `material_request` series and stores it `open`. Permission `inventory.material-request.save` |
+| cancel | `cancelMaterialRequestCommand`: an `open` request becomes `cancelled` with a reason and a higher version; the sent `expectedVersion` must match, and a request that is not open is refused with `request_not_open`. Permission `inventory.material-request.cancel` |
+| request number | The text from the `material_request` number series (for example `MR-00001`), unique per tenant |
 
 ## Troubleshooting
 
@@ -106,6 +109,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | a concurrent simulation step deadlocks | Balances were not changed in stock key order; report the seed and path (rule 10), never loosen the check |
 | concurrent postings deadlock with `40P01` on `stock_key` | Keys were created one line at a time in different orders; a posting must create every key with one `internStockKeysInOrder` call after checks. Balances stay sorted by key id |
 | `attribute_value_invalid` on a decimal | The value has an exponent or too many decimals for the unit, or the unit differs from the definition's `unitCode` |
+| raise refused: no `material_request` number series for the company | The branch's company has no series for document type `material_request`; save one with `saveSeries` (for example template `MR-{seq:5}`) |
 
 The `stateKey` stock filter classifies candidate keys in TypeScript after one query, then loads the page. That is fine for the demo; a stored state per line is a later task.
 

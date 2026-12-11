@@ -81,6 +81,14 @@ export {
   shipCommand,
   type SinkStockFactoryInput,
 } from './application/sink-stock';
+export {
+  raiseMaterialRequestCommand,
+  type RaiseMaterialRequestFactoryInput,
+} from './application/raise-material-request';
+export {
+  cancelMaterialRequestCommand,
+  type CancelMaterialRequestFactoryInput,
+} from './application/cancel-material-request';
 export type { InventoryPorts } from './application/ports';
 export type { InventoryReadPorts, InventoryReader } from './application/read-deps';
 export { readLedger } from './application/read-ledger';

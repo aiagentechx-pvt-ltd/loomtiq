@@ -150,6 +150,26 @@ export const trackingPolicySave = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
+export const materialRequestSave = {
+  module: 'inventory',
+  menu: 'material-request',
+  action: 'save',
+  label: 'Raise a material request',
+  group: 'transaction',
+  menuLabel: 'Material requests',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
+export const materialRequestCancel = {
+  module: 'inventory',
+  menu: 'material-request',
+  action: 'cancel',
+  label: 'Cancel a material request',
+  group: 'transaction',
+  menuLabel: 'Material requests',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
 export const stockView = {
   module: 'inventory',
   menu: 'stock',
@@ -187,6 +207,8 @@ export const permissions = [
   reversalSave,
   locationSave,
   trackingPolicySave,
+  materialRequestSave,
+  materialRequestCancel,
   stockView,
   ledgerView,
 ];

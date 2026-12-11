@@ -9,6 +9,7 @@
       "@loomtiq/auth": ["platform/auth/dist/index.d.ts"],
       "@loomtiq/db": ["platform/db/dist/index.d.ts"],
       "@loomtiq/decimal": ["platform/decimal/dist/index.d.ts"],
+      "@loomtiq/numbering": ["platform/numbering/dist/src/index.d.ts"],
       "@loomtiq/quantity": ["platform/quantity/dist/index.d.ts"],
       "@loomtiq/quantity/columns": ["platform/quantity/dist/columns.d.ts"],
       "@loomtiq/tenancy": ["platform/tenancy/dist/index.d.ts"],

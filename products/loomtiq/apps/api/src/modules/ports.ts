@@ -76,6 +76,7 @@ function inventoryPorts(
 ): InventoryHttpPorts {
   return {
     unitCodes: readUnitCodes,
+    companyOfBranch: companyIdOfBranch,
     stockStates: () => stockStates,
     trackingDefinitions: () => trackingDefinitions,
   };
