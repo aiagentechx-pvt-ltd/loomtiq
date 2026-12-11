@@ -17,6 +17,12 @@ export const packingListUploadMessages: UploadMessages = {
   payloadMustBeJson: 'The packing list request payload must be JSON.',
 };
 
+export const orderImportUploadMessages: UploadMessages = {
+  fileRequired: 'A purchase order import file is required.',
+  payloadRequired: 'The purchase order import request payload is required.',
+  payloadMustBeJson: 'The purchase order import request payload must be JSON.',
+};
+
 /** Validate multipart `file` + JSON `payload` for packing-list and order-import uploads. */
 export function multipartImportUpload(
   file: UploadedBytes | undefined,

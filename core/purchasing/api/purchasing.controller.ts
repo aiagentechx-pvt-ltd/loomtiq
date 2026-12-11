@@ -22,8 +22,7 @@ import {
   packingListErrors,
   packingListLimits,
 } from '@loomtiq/contracts';
-import { storedFileHeaders } from '@loomtiq/files';
-import { executeCommand, type CommandDefinition, type WriteCaller } from '@loomtiq/write';
+import { executeCommand, type CommandDefinition } from '@loomtiq/write';
 import {
   saveExpectedReceiptCommand,
   submitExpectedReceiptCommand,
@@ -34,12 +33,6 @@ import { discardGoodsReceiptDraftCommand } from '../application/goods-receipt-di
 import { saveGoodsReceiptDraftCommand } from '../application/goods-receipt-draft';
 import { recordUnloadingCommand } from '../application/goods-receipt-unloading';
 import { saveSupplierWaitingTermsCommand } from '../application/supplier-waiting-terms';
-import { invalid } from '../application/errors';
-import {
-  multipartImportUpload,
-  packingListUploadMessages,
-  type UploadedBytes,
-} from './multipart-import-upload';
 import type { PurchasingCommandOptions } from '../application/options';
 import { readInboundBoard } from '../application/read-board';
 import { readInboundSummary } from '../application/read-board-summary';
@@ -52,12 +45,12 @@ import { readPackageTypes } from '../application/read-package-types';
 import { commitPackingList } from '../application/packing-list-commit';
 import { previewPackingList } from '../application/packing-list-preview';
 import { readPackingListTemplate } from '../application/packing-list-template';
+import { commitPurchaseOrderImport } from '../application/purchase-order-import-commit';
 import { previewPurchaseOrderImport } from '../application/purchase-order-import-preview';
 import { readPurchaseOrderImportTemplate } from '../application/purchase-order-import-template';
 import { readPurchaseOrder } from '../application/read-purchase-order';
 import { readPurchaseOrders } from '../application/read-purchase-orders';
 import { readWaitingStatus } from '../application/read-waiting-status';
-import type { PurchasingReadCaller } from '../application/read-support';
 import {
   expectedReceiptCancel,
   expectedReceiptEdit,
@@ -70,16 +63,24 @@ import {
   purchaseOrderView,
   supplierTermsSave,
 } from '../domain/permissions';
+import {
+  assertSameReceipt,
+  commandOptions,
+  reader,
+  sendStoredFile,
+  writeCaller,
+  type PhotoResponse,
+} from './controller-support';
 import type { PurchasingDeps } from './deps';
+import {
+  multipartImportUpload,
+  orderImportUploadMessages,
+  packingListUploadMessages,
+  type UploadedBytes,
+} from './multipart-import-upload';
 import { ImportFileSizeFilter } from './packing-list-file-size.filter';
-import { activeBranch, signedIn, type PurchasingRequest, type SignedIn } from './request';
+import { signedIn, type PurchasingRequest } from './request';
 import { PURCHASING_DEPS } from './tokens';
-
-interface PhotoResponse {
-  status: (code: number) => PhotoResponse;
-  setHeader: (name: string, value: string | number) => PhotoResponse;
-  end: (body: Uint8Array) => void;
-}
 
 /** Purchasing routes. Each holds a `purchasing.<screen>.<action>` key; commands run at the active branch. */
 @Controller('purchasing')
@@ -136,13 +137,35 @@ export class PurchasingController {
     @UploadedFile() file: UploadedBytes | undefined,
     @Body('payload') payload: string | undefined,
   ) {
-    const upload = multipartImportUpload(file, payload, {
-      fileRequired: 'A purchase order import file is required.',
-      payloadRequired: 'The purchase order import request payload is required.',
-      payloadMustBeJson: 'The purchase order import request payload must be JSON.',
-    });
+    const upload = multipartImportUpload(file, payload, orderImportUploadMessages);
     return {
       ['data']: await previewPurchaseOrderImport(reader(request, this.deps), upload),
+    };
+  }
+
+  /** Commit of an uploaded purchase-order import: preview again, then import each order. */
+  @Post('purchase-orders/import')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(purchaseOrderSave))
+  @UseFilters(new ImportFileSizeFilter(orderImportErrors.fileTooLarge))
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: orderImportLimits.fileBytesMax } }),
+  )
+  async purchaseOrderImportCommit(
+    @Req() request: PurchasingRequest,
+    @UploadedFile() file: UploadedBytes | undefined,
+    @Body('payload') payload: string | undefined,
+  ) {
+    const principal = signedIn(request);
+    const upload = multipartImportUpload(file, payload, orderImportUploadMessages);
+    return {
+      ['data']: await commitPurchaseOrderImport({
+        reader: reader(request, this.deps),
+        writer: await writeCaller(principal, this.deps),
+        options: await commandOptions(principal, this.deps),
+        payload: upload.payload,
+        fileBytes: upload.fileBytes,
+      }),
     };
   }
 
@@ -374,71 +397,4 @@ export class PurchasingController {
     const options = await commandOptions(principal, this.deps);
     return executeCommand(await writeCaller(principal, this.deps), command(options), target.body);
   }
-}
-
-function reader(request: PurchasingRequest, deps: PurchasingDeps): PurchasingReadCaller {
-  return {
-    db: deps.db,
-    auth: signedIn(request).auth,
-    resolver: deps.resolver,
-    ports: deps.ports,
-    activeBranchId: signedIn(request).activeBranchId,
-    ...(deps.businessDateOf ? { businessDateOf: deps.businessDateOf } : {}),
-    ...(deps.now ? { now: deps.now } : {}),
-  };
-}
-
-async function writeCaller(principal: SignedIn, deps: PurchasingDeps): Promise<WriteCaller> {
-  return {
-    db: deps.db,
-    catalogue: deps.catalogue,
-    resolver: deps.resolver,
-    auth: principal.auth,
-    granted: principal.permissions,
-    scope: await deps.resolver.resolve(principal.auth),
-    actor: { type: 'user', id: principal.auth.userId, label: principal.loginId },
-  };
-}
-
-async function commandOptions(
-  principal: SignedIn,
-  deps: PurchasingDeps,
-): Promise<PurchasingCommandOptions> {
-  const branchId = activeBranch(principal);
-  return {
-    branchId,
-    companyId: await deps.ports.companyOfBranch(principal.auth, branchId),
-    ports: deps.ports,
-    granted: principal.permissions,
-    ...(deps.businessDateOf ? { businessDateOf: deps.businessDateOf } : {}),
-  };
-}
-
-/** The id in the URL is the document; a body that names another one is refused. */
-function assertSameReceipt(
-  urlId: string,
-  body: unknown,
-  idField: 'expectedReceiptId' | 'goodsReceiptId',
-): void {
-  const bodyId = typeof body === 'object' && body !== null ? Reflect.get(body, idField) : undefined;
-  if (bodyId !== urlId) {
-    throw invalid(idField, 'The id in the address and in the body must be the same.');
-  }
-}
-
-/** Bytes of a stored or built file with the shared Content-Disposition headers. */
-function sendStoredFile(
-  response: PhotoResponse,
-  file: { name: string; contentType: string; body: Uint8Array },
-): void {
-  const headers = storedFileHeaders({
-    name: file.name,
-    contentType: file.contentType,
-    sizeInBytes: file.body.length,
-  });
-  response.status(HttpStatus.OK);
-  for (const [name, value] of Object.entries(headers)) {
-    response.setHeader(name, value);
-  }
-  response.end(file.body);
 }

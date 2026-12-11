@@ -11,3 +11,5 @@ Confirming a goods receipt calls the inventory and quality ports with `executeNe
 Routes are in `api/purchasing.controller.ts`. Reads (`application/read-*.ts`) run in the caller's scope, so a branch user sees only that branch. A command runs at the principal's active branch and refuses with AUTH-006 when none is chosen. The host registers the module with `PurchasingModule.register` and the ports.
 
 `commitPackingList` re-runs the preview, then calls `saveExpectedReceiptCommand` and `submitExpectedReceiptCommand` as separate `executeCommand` calls (two transactions) with ids from `deriveCommandId`. Replace and one-live-document rules are PUR-T10d2.
+
+`commitPurchaseOrderImport` re-runs the preview; any refused row refuses the file with `order_rows_refused`. Otherwise it runs `importPurchaseOrderCommand` once per order with `purchaseOrderSourceCommandId`, so a repeat is replayed and a race on one order refuses only that order while the others arrive.
