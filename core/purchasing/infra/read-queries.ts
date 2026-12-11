@@ -347,7 +347,8 @@ export function findLinesOfExpected(tx: AppDatabase, receiptId: string) {
   return tx
     .select()
     .from(expectedReceiptLine)
-    .where(eq(expectedReceiptLine.expectedReceiptId, receiptId));
+    .where(eq(expectedReceiptLine.expectedReceiptId, receiptId))
+    .orderBy(asc(expectedReceiptLine.id));
 }
 
 export async function findReceiptHeader(tx: AppDatabase, id: string) {

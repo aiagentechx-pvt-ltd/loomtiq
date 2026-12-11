@@ -1,12 +1,10 @@
 import { expectedReceiptDetailSchema, type ExpectedReceiptDetail } from '@loomtiq/contracts';
-import { findDeclaredPackages } from '../infra/declared-package-repository';
 import { findOpenDraftId } from '../infra/goods-receipt-repository';
-import { findExpectedHeader, findLinesOfExpected, findOrderLineHeads } from '../infra/read-queries';
-import { notFound } from './errors';
+import { expectedReceiptParts } from './expected-receipt-parts';
 import { stockAttributeOf } from './package-attribute-check';
 import { named, quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
 
-type DeclaredPackages = Awaited<ReturnType<typeof findDeclaredPackages>>;
+type DeclaredPackages = Awaited<ReturnType<typeof expectedReceiptParts>>['declared'];
 
 /** A stored weight pair as a quantity, or null when neither column is set. */
 function optionalQuantity(value: string | null, unit: string | null) {
@@ -58,16 +56,8 @@ export async function readExpectedReceipt(
   id: string,
 ): Promise<ExpectedReceiptDetail> {
   return readInScope(caller, async (tx) => {
-    const receipt = await findExpectedHeader(tx, id);
-    if (!receipt) {
-      throw notFound('Expected receipt', id);
-    }
-    const lines = await findLinesOfExpected(tx, id);
-    const heads = await findOrderLineHeads(
-      tx,
-      lines.map((line) => line.purchaseOrderLineId),
-    );
-    const grouped = packagesGrouped(await findDeclaredPackages(tx, [id]));
+    const { receipt, lines, heads, declared } = await expectedReceiptParts(tx, id);
+    const grouped = packagesGrouped(declared);
     const items = await caller.ports.lookupItems(
       tx,
       heads.map((head) => head.itemId),
