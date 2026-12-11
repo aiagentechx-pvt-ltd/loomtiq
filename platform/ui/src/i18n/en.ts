@@ -1851,6 +1851,31 @@ export const en = {
   'inventory.allocate.error.insufficientStock':
     'The stock changed and no longer covers this. The new proposal is shown.',
   'inventory.allocate.error.noPolicy': 'No allocation rule applies to this request.',
+  'inventory.issue.table': 'Stock held for this request',
+  'inventory.issue.column.pick': 'Pick',
+  'inventory.issue.column.held': 'Held',
+  'inventory.issue.column.quantity': 'Quantity to issue',
+  'inventory.issue.select': 'Select {item} at {location}',
+  'inventory.issue.quantity': 'Quantity to issue for {item} at {location}',
+  'inventory.issue.header.request': 'Request',
+  'inventory.issue.header.for': 'For',
+  'inventory.issue.header.neededBy': 'Needed by',
+  'inventory.issue.header.toLocation': 'Production place',
+  'inventory.issue.confirm': 'Confirm issue',
+  'inventory.issue.empty': 'No stock is held for this request. Allocate it from the board first.',
+  'inventory.issue.done': 'Issued',
+  'inventory.issue.toBoard': 'Back to the allocation board',
+  'inventory.issue.toStock': 'See the stock',
+  'inventory.issue.error.load': 'The request could not be loaded.',
+  'inventory.issue.error.notNumber': 'Type a number above zero.',
+  'inventory.issue.error.tooMuch':
+    'This is more than is held. The most you can issue is {quantity}.',
+  'inventory.issue.error.invalid': 'Choose at least one line with a valid quantity.',
+  'inventory.issue.error.send': 'The issue could not be sent. Try again.',
+  'inventory.issue.error.exceedsReservation':
+    'This is more than the reservation still holds. Open the request again and check the quantities.',
+  'inventory.issue.error.notOpen':
+    'This request is closed or cancelled, so nothing more can be issued.',
   'purchasing.title': 'Inbound',
   'purchasing.subtitle':
     'Everything arriving at this branch, from expected receipt to put-away, in one place.',
