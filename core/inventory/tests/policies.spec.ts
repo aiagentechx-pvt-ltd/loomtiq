@@ -88,4 +88,14 @@ describe('inventory row level security', () => {
       }),
     );
   });
+
+  it('MRI-T04 TC5 embeds the branch policy for reservation', () => {
+    const sql = readdirSync(folder)
+      .filter((name) => name.endsWith('.sql'))
+      .map((name) => readFileSync(join(folder, name), 'utf8'))
+      .join('\n');
+    expect(sql).toContain(
+      rowLevelSecuritySql({ schema: 'inventory', table: 'reservation', ownership: 'branch' }),
+    );
+  });
 });
