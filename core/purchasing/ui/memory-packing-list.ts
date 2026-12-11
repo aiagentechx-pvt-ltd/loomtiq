@@ -6,8 +6,10 @@ import {
   purchaseOrderImportSchema,
   type InboundBoardRow,
   type OrderImportCommitResult,
+  type OrderImportOrder,
   type PackingListCommitResult,
   type PurchaseOrderImportPreview,
+  type PurchaseOrderRow,
 } from '@loomtiq/contracts';
 import { writeRefusal } from '@loomtiq/write/envelope';
 import { packageCountTotal } from './package-counts';
@@ -208,6 +210,32 @@ function orderImportPreview(fileName: string): PurchaseOrderImportPreview | null
     newOrderCount: 0,
     alreadyArrivedCount: 0,
   };
+}
+
+/** Puts created import orders at the front of the purchase-order list. */
+export function recordOrderImportOnList(args: {
+  listRows: PurchaseOrderRow[];
+  result: OrderImportCommitResult;
+  sourceSystemKey: string;
+  previewOrders: readonly OrderImportOrder[];
+}): void {
+  for (const order of args.result.orders) {
+    if (order.outcome !== 'created' || order.purchaseOrderId === null) continue;
+    const preview = args.previewOrders.find((row) => row.orderNumber === order.orderNumber);
+    if (preview === undefined || preview.supplier === null) continue;
+    args.listRows.unshift({
+      id: order.purchaseOrderId,
+      number: order.number,
+      revision: 1,
+      version: 1,
+      supplier: preview.supplier,
+      orderDate: preview.orderDate ?? '2026-12-08',
+      status: 'confirmed',
+      receiptProgress: 'not_received',
+      lineCount: preview.lineCount,
+      source: { systemKey: args.sourceSystemKey, externalId: order.orderNumber },
+    });
+  }
 }
 
 export function memoryOrderImportTemplate(): OrderImportTemplateOutcome {

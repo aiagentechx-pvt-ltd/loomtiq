@@ -3,7 +3,7 @@ import { quantityText, StatusChip, textOrDash } from '@loomtiq/ui/form';
 import { en, useMessages, type MessageKey } from '@loomtiq/ui/shell';
 
 /** Catalogue text when present; otherwise the preview's own message (which names the value). */
-function issueReason(code: string, message: string, t: (key: MessageKey) => string): string {
+function importIssueReason(code: string, message: string, t: (key: MessageKey) => string): string {
   const key = `purchasing.error.${code}`;
   if (!Object.hasOwn(en, key)) {
     return message;
@@ -12,20 +12,29 @@ function issueReason(code: string, message: string, t: (key: MessageKey) => stri
   return message.startsWith(catalogue) ? message : catalogue;
 }
 
-function RowIssues({ row }: { row: PackingListRow }) {
+/** Shared issue list for packing-list and order-import preview rows. */
+export function ImportIssueList({
+  issues,
+}: {
+  issues: readonly PackingListRow['issues'][number][];
+}) {
   const t = useMessages();
-  if (row.issues.length === 0) {
+  if (issues.length === 0) {
     return textOrDash(null);
   }
   return (
     <ul>
-      {row.issues.map((issue) => (
+      {issues.map((issue) => (
         <li key={`${issue.code}-${issue.field ?? ''}-${issue.value ?? ''}`}>
-          {issueReason(issue.code, issue.message, t)}
+          {importIssueReason(issue.code, issue.message, t)}
         </li>
       ))}
     </ul>
   );
+}
+
+function RowIssues({ row }: { row: PackingListRow }) {
+  return <ImportIssueList issues={row.issues} />;
 }
 
 function PreviewRows({ rows }: { rows: readonly PackingListRow[] }) {

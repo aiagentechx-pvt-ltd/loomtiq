@@ -26,8 +26,9 @@ import {
   type WaitingStatusPage,
 } from '@loomtiq/contracts';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
-import { MemoryPurchasingReadApi } from './memory-purchasing-read-api';
-import { MemoryPurchasingImports, type MemoryImportCommitState } from './memory-purchasing-imports';
+// prettier-ignore
+import { emptyOrderImportListRows, MemoryPurchasingImports, type MemoryImportCommitState } from './memory-purchasing-imports';
+import { readApiForBoard } from './memory-purchasing-read-api';
 import { recordUnloadingOn } from './memory-unloading';
 import {
   applyReceivedProgress,
@@ -80,7 +81,7 @@ export interface MemoryPurchasingApiOptions {
  */
 export class MemoryPurchasingApi extends MemoryPurchasingImports implements PurchasingApi {
   private readonly boardRows: InboundBoardRow[];
-  private readonly board: MemoryPurchasingReadApi;
+  private readonly board: ReturnType<typeof readApiForBoard>;
   private readonly state: ReceivingState;
   private readonly actor: Person;
   private readonly canApprove: boolean;
@@ -101,12 +102,13 @@ export class MemoryPurchasingApi extends MemoryPurchasingImports implements Purc
       confirms: new Map(),
       packingListCommits: new Map(),
       orderImportCommits: new Map(),
+      orderListRows: emptyOrderImportListRows(),
       seq: { goods: 1, line: 1, discrepancy: 1, movement: 1 },
       waitingStatus: sample.waitingStatus,
       waitingCharge: sample.waitingCharge,
     };
     this.boardRows = boardRows ?? purchasingSample.map((row) => structuredClone(row));
-    this.board = new MemoryPurchasingReadApi(this.boardRows);
+    this.board = readApiForBoard(this.boardRows, this.state.orderListRows);
     this.bindImportCommits(this.state);
     this.bindPackingListBoard(this.boardRows, (supplierId) => this.supplierOf(supplierId));
     this.canApprove = options.canApprove ?? false;

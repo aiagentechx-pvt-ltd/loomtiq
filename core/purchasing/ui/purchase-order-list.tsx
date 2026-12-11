@@ -18,8 +18,9 @@ import {
   type SelectOption,
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
+import { OrderImportChrome } from './order-import-upload';
 import { PurchaseOrderListTable } from './purchase-order-list-table';
-import type { PurchaseOrderListApi } from './purchasing-read-api';
+import type { PurchaseOrderListApi, PurchasingOrderImportApi } from './purchasing-read-api';
 import { useKnownSuppliers } from './use-known-suppliers';
 
 const LIST_PAGE_SIZE = 50;
@@ -178,12 +179,14 @@ function Results({
 
 export interface PurchaseOrderListProps {
   api: PurchaseOrderListApi;
+  /** When set, the list offers "Upload purchase orders". */
+  orderImportApi?: PurchasingOrderImportApi;
   /** The host decides where a row goes, such as the order detail screen. */
   onOpenOrder: (row: PurchaseOrderRow) => void;
 }
 
-/** Find purchase orders by supplier, status or search, and open one. Reads only. */
-export function PurchaseOrderList({ api, onOpenOrder }: PurchaseOrderListProps) {
+/** Find purchase orders by supplier, status or search, and open one. */
+export function PurchaseOrderList({ api, orderImportApi, onOpenOrder }: PurchaseOrderListProps) {
   const t = useMessages();
   const [filters, setFilters] = useState<FilterValues>(noFilters);
   const [queryFilters, setQueryFilters] = useState<FilterValues>(noFilters);
@@ -204,28 +207,31 @@ export function PurchaseOrderList({ api, onOpenOrder }: PurchaseOrderListProps) 
   const suppliers = useKnownSuppliers(state);
 
   return (
-    <PlanTableCard
-      label={t('purchasing.orderList.title')}
-      toolbar={<Filters values={filters} suppliers={suppliers} onChange={applyFilters} />}
-      footer={
-        state.kind === 'ready' && state.nextPageToken !== null ? (
-          <LoadMore
-            nextPageToken={state.nextPageToken}
-            isLoadingMore={state.isLoadingMore}
-            onLoadMore={loadMore}
-          />
-        ) : null
-      }
-    >
-      <Results
-        state={state}
-        isFiltered={hasFilter(filters)}
-        onOpenOrder={onOpenOrder}
-        onClearFilters={() => {
-          applyFilters(noFilters);
-        }}
-        onRetry={retry}
-      />
-    </PlanTableCard>
+    <>
+      {orderImportApi ? <OrderImportChrome api={orderImportApi} onImported={retry} /> : null}
+      <PlanTableCard
+        label={t('purchasing.orderList.title')}
+        toolbar={<Filters values={filters} suppliers={suppliers} onChange={applyFilters} />}
+        footer={
+          state.kind === 'ready' && state.nextPageToken !== null ? (
+            <LoadMore
+              nextPageToken={state.nextPageToken}
+              isLoadingMore={state.isLoadingMore}
+              onLoadMore={loadMore}
+            />
+          ) : null
+        }
+      >
+        <Results
+          state={state}
+          isFiltered={hasFilter(filters)}
+          onOpenOrder={onOpenOrder}
+          onClearFilters={() => {
+            applyFilters(noFilters);
+          }}
+          onRetry={retry}
+        />
+      </PlanTableCard>
+    </>
   );
 }
