@@ -12,7 +12,7 @@ export function invalid(field: string, message: string): WriteError {
 
 type PurchasingCommandError =
   | (typeof purchasingCommandErrors)[keyof typeof purchasingCommandErrors]
-  | typeof orderImportErrors.alreadyArrived
+  | (typeof orderImportErrors)[keyof typeof orderImportErrors]
   | (typeof packingListErrors)[keyof typeof packingListErrors];
 
 /** Union of every `purchasingCommandErrors[*].code`. */

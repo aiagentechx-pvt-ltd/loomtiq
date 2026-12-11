@@ -16,7 +16,12 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
-import { packingListLimits } from '@loomtiq/contracts';
+import {
+  orderImportErrors,
+  orderImportLimits,
+  packingListErrors,
+  packingListLimits,
+} from '@loomtiq/contracts';
 import { storedFileHeaders } from '@loomtiq/files';
 import { executeCommand, type CommandDefinition, type WriteCaller } from '@loomtiq/write';
 import {
@@ -40,6 +45,7 @@ import { readOpenOrderLines, readOpenOrderSuppliers } from '../application/read-
 import { readPackageTypes } from '../application/read-package-types';
 import { previewPackingList } from '../application/packing-list-preview';
 import { readPackingListTemplate } from '../application/packing-list-template';
+import { previewPurchaseOrderImport } from '../application/purchase-order-import-preview';
 import { readPurchaseOrderImportTemplate } from '../application/purchase-order-import-template';
 import { readPurchaseOrder } from '../application/read-purchase-order';
 import { readPurchaseOrders } from '../application/read-purchase-orders';
@@ -58,7 +64,7 @@ import {
   supplierTermsSave,
 } from '../domain/permissions';
 import type { PurchasingDeps } from './deps';
-import { PackingListFileSizeFilter } from './packing-list-file-size.filter';
+import { ImportFileSizeFilter } from './packing-list-file-size.filter';
 import { activeBranch, signedIn, type PurchasingRequest, type SignedIn } from './request';
 import { PURCHASING_DEPS } from './tokens';
 
@@ -115,6 +121,29 @@ export class PurchasingController {
     sendStoredFile(response, await readPurchaseOrderImportTemplate());
   }
 
+  /** Preview of an uploaded purchase-order import; multipart parts are `file` and JSON `payload`. */
+  @Post('purchase-orders/import/preview')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(purchaseOrderSave))
+  @UseFilters(new ImportFileSizeFilter(orderImportErrors.fileTooLarge))
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: orderImportLimits.fileBytesMax } }),
+  )
+  async purchaseOrderImportPreview(
+    @Req() request: PurchasingRequest,
+    @UploadedFile() file: UploadedBytes | undefined,
+    @Body('payload') payload: string | undefined,
+  ) {
+    const upload = multipartImportUpload(file, payload, {
+      fileRequired: 'A purchase order import file is required.',
+      payloadRequired: 'The purchase order import request payload is required.',
+      payloadMustBeJson: 'The purchase order import request payload must be JSON.',
+    });
+    return {
+      ['data']: await previewPurchaseOrderImport(reader(request, this.deps), upload),
+    };
+  }
+
   @Get('purchase-orders/:id')
   @RequirePermission(permissionKey(purchaseOrderView))
   async purchaseOrder(@Req() request: PurchasingRequest, @Param('id') id: string) {
@@ -148,7 +177,7 @@ export class PurchasingController {
   @Post('packing-lists/preview')
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(expectedReceiptSave))
-  @UseFilters(PackingListFileSizeFilter)
+  @UseFilters(new ImportFileSizeFilter(packingListErrors.fileTooLarge))
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: packingListLimits.fileBytesMax } }),
   )
@@ -157,23 +186,13 @@ export class PurchasingController {
     @UploadedFile() file: UploadedBytes | undefined,
     @Body('payload') payload: string | undefined,
   ) {
-    if (file === undefined) {
-      throw invalid('file', 'A packing list file is required.');
-    }
-    if (payload === undefined || payload === '') {
-      throw invalid('payload', 'The packing list request payload is required.');
-    }
-    let parsedPayload: unknown;
-    try {
-      parsedPayload = JSON.parse(payload) as unknown;
-    } catch {
-      throw invalid('payload', 'The packing list request payload must be JSON.');
-    }
+    const upload = multipartImportUpload(file, payload, {
+      fileRequired: 'A packing list file is required.',
+      payloadRequired: 'The packing list request payload is required.',
+      payloadMustBeJson: 'The packing list request payload must be JSON.',
+    });
     return {
-      ['data']: await previewPackingList(reader(request, this.deps), {
-        payload: parsedPayload,
-        fileBytes: new Uint8Array(file.buffer),
-      }),
+      ['data']: await previewPackingList(reader(request, this.deps), upload),
     };
   }
 
@@ -363,6 +382,31 @@ async function commandOptions(
     granted: principal.permissions,
     ...(deps.businessDateOf ? { businessDateOf: deps.businessDateOf } : {}),
   };
+}
+
+/** Validate multipart `file` + JSON `payload` for packing-list and order-import preview. */
+function multipartImportUpload(
+  file: UploadedBytes | undefined,
+  payload: string | undefined,
+  messages: {
+    fileRequired: string;
+    payloadRequired: string;
+    payloadMustBeJson: string;
+  },
+): { payload: unknown; fileBytes: Uint8Array } {
+  if (file === undefined) {
+    throw invalid('file', messages.fileRequired);
+  }
+  if (payload === undefined || payload === '') {
+    throw invalid('payload', messages.payloadRequired);
+  }
+  let parsedPayload: unknown;
+  try {
+    parsedPayload = JSON.parse(payload) as unknown;
+  } catch {
+    throw invalid('payload', messages.payloadMustBeJson);
+  }
+  return { payload: parsedPayload, fileBytes: new Uint8Array(file.buffer) };
 }
 
 /** The id in the URL is the document; a body that names another one is refused. */

@@ -99,6 +99,32 @@ export async function findPurchaseOrderBySource(
   return rows[0] ?? null;
 }
 
+/** Orders already made from this system for any of the external ids; unknown ids are left out. */
+export async function findPurchaseOrdersBySourceExternalIds(
+  tx: AppDatabase,
+  source: { systemKey: string; externalIds: readonly string[] },
+): Promise<readonly { id: string; number: string | null; sourceExternalId: string }[]> {
+  if (source.externalIds.length === 0) return [];
+  const rows = await tx
+    .select({
+      id: purchaseOrder.id,
+      number: purchaseOrder.number,
+      sourceExternalId: purchaseOrder.sourceExternalId,
+    })
+    .from(purchaseOrder)
+    .where(
+      and(
+        eq(purchaseOrder.sourceSystemKey, source.systemKey),
+        inArray(purchaseOrder.sourceExternalId, [...source.externalIds]),
+      ),
+    );
+  return rows.flatMap((row) =>
+    row.sourceExternalId === null
+      ? []
+      : [{ id: row.id, number: row.number, sourceExternalId: row.sourceExternalId }],
+  );
+}
+
 /** One query for the lines and the facts of their orders. Unknown ids are left out. */
 export async function findOrderLines(
   tx: AppDatabase,

@@ -2,7 +2,7 @@ import { PayloadTooLargeException } from '@nestjs/common';
 import { AuthErrorCode } from '@loomtiq/auth';
 import { packingListErrors, packingListLimits } from '@loomtiq/contracts';
 import { writeXlsx } from '@loomtiq/migration';
-import { PackingListFileSizeFilter } from '../api/packing-list-file-size.filter';
+import { ImportFileSizeFilter } from '../api/packing-list-file-size.filter';
 import { previewPackingList } from '../application/packing-list-preview';
 import type { PurchasingReadCaller } from '../application/read-support';
 
@@ -44,7 +44,7 @@ describe('packing list preview refusals', () => {
   }, 30_000);
 
   it('PUR-T10b TC7 maps multer LIMIT_FILE_SIZE to packing_list_file_too_large', () => {
-    const filter = new PackingListFileSizeFilter();
+    const filter = new ImportFileSizeFilter(packingListErrors.fileTooLarge);
     const json = vi.fn();
     const status = vi.fn().mockReturnValue({ json });
     filter.catch(new PayloadTooLargeException('File too large'), {
