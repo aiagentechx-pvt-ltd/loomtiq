@@ -78,6 +78,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | raise | `raiseMaterialRequestCommand`: checks the place is an active `production` location of the branch and each item and variant exists, converts each quantity to the base unit, numbers the request from the company's `material_request` series and stores it `open`. Permission `inventory.material-request.save` |
 | cancel | `cancelMaterialRequestCommand`: an `open` request becomes `cancelled` with a reason and a higher version; the sent `expectedVersion` must match, and a request that is not open is refused with `request_not_open`. Permission `inventory.material-request.cancel` |
 | request number | The text from the `material_request` number series (for example `MR-00001`), unique per tenant |
+| allocated (on a request line) | The base quantity still held for the line by open reservations (reserved minus issued minus released); issued is the sum already consumed, and open is requested minus issued, never below zero |
+| read requests | `readMaterialRequests` (page of requests, newest first, optionally one state, with the line count), `readMaterialRequest` (one request with each line's requested, allocated, issued and open quantity in the item's base unit, or null when it is not in the caller's scope) and `readRequestReservations` (each reservation with its state, place, policy and who reserved it). A reservation is `open` while quantity is still held, else `consumed` if anything was issued, else `released`. Permission `inventory.material-request.view` |
 
 ## Troubleshooting
 
@@ -110,6 +112,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | concurrent postings deadlock with `40P01` on `stock_key` | Keys were created one line at a time in different orders; a posting must create every key with one `internStockKeysInOrder` call after checks. Balances stay sorted by key id |
 | `attribute_value_invalid` on a decimal | The value has an exponent or too many decimals for the unit, or the unit differs from the definition's `unitCode` |
 | raise refused: no `material_request` number series for the company | The branch's company has no series for document type `material_request`; save one with `saveSeries` (for example template `MR-{seq:5}`) |
+| a request page costs more statements as it grows | A read added a query per request or line; counts and totals must come from one grouped query over the page (`infra/material-request-queries.ts`) |
 
 The `stateKey` stock filter classifies candidate keys in TypeScript after one query, then loads the page. That is fine for the demo; a stored state per line is a later task.
 

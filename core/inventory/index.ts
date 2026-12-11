@@ -92,6 +92,11 @@ export {
 export type { InventoryPorts } from './application/ports';
 export type { InventoryReadPorts, InventoryReader } from './application/read-deps';
 export { readLedger } from './application/read-ledger';
+export {
+  readMaterialRequest,
+  readMaterialRequests,
+  readRequestReservations,
+} from './application/read-material-requests';
 export { readStockStateLabels } from './application/read-labels';
 export { readLocations, readLocationsByIds } from './application/read-locations';
 export { readStock, readStockLine } from './application/read-stock';
