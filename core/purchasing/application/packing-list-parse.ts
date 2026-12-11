@@ -6,7 +6,6 @@ import {
   packingListLimits,
   packingListRequiredFields,
   packingListTemplateHeaders,
-  type PackingListImport,
   type PackingListMapping,
 } from '@loomtiq/contracts';
 import { AuthError, AuthErrorCode } from '@loomtiq/auth';
@@ -81,27 +80,64 @@ function toMigrationMapping(mapping: PackingListMapping): MappingDefinition {
   };
 }
 
-async function parseXlsx(bytes: Uint8Array): Promise<RawTable> {
-  const parser = createXlsxParser();
-  try {
-    return await parser.parse(bytes, { sheet: 'Packages', headerRow: 3 });
-  } catch (error) {
-    if (error instanceof ImportParseError && error.message === 'Sheet "Packages" not found.') {
-      return await parser.parse(bytes);
-    }
-    throw error;
+/** Shared branch guard for multipart import previews. */
+export function requirePreviewBranch(
+  activeBranchId: string | null | undefined,
+  message: string,
+): asserts activeBranchId is string {
+  if (!activeBranchId) {
+    throw new AuthError(AuthErrorCode.outsideScope, message);
   }
 }
 
-async function parseTable(
+/** Shared byte-size guard; `refuse` throws the route's file-too-large refusal. */
+export function assertImportFileSize(
+  byteLength: number,
+  maxBytes: number,
+  refuseTooLarge: () => never,
+): void {
+  if (byteLength > maxBytes) refuseTooLarge();
+}
+
+/** Shared row-count guard for import uploads. */
+export function assertImportRowCount(rowCount: number, maxRows: number): void {
+  if (rowCount > maxRows) {
+    throw invalid('file', `The file has more than ${maxRows} rows.`);
+  }
+}
+
+/**
+ * Parse csv or xlsx; prefer `sheet` when present, otherwise the first sheet.
+ * Packing lists pass `headerRow: 3` for the Packages template layout.
+ */
+export async function parseTable(
   bytes: Uint8Array,
-  format: PackingListImport['fileFormat'],
+  format: 'csv' | 'xlsx',
+  options: {
+    sheet: string;
+    headerRow?: number;
+    refuseUnreadable: () => never;
+  },
 ): Promise<RawTable> {
   try {
     if (format === 'csv') return parseCsv(bytes);
-    return await parseXlsx(bytes);
+    const parser = createXlsxParser();
+    try {
+      return await parser.parse(bytes, {
+        sheet: options.sheet,
+        ...(options.headerRow !== undefined ? { headerRow: options.headerRow } : {}),
+      });
+    } catch (error) {
+      if (
+        error instanceof ImportParseError &&
+        error.message === `Sheet "${options.sheet}" not found.`
+      ) {
+        return await parser.parse(bytes);
+      }
+      throw error;
+    }
   } catch (error) {
-    if (error instanceof ImportParseError) refuse(packingListErrors.fileUnreadable, 'file');
+    if (error instanceof ImportParseError) options.refuseUnreadable();
     throw error;
   }
 }
@@ -121,12 +157,19 @@ function withoutField(values: Record<string, string>, field: string): Record<str
   return next;
 }
 
-/** Refuse decimals that would not fit NUMERIC(precision, …); leave the file text unchanged. */
-function refuseOversizedDecimals(mapped: readonly MappedRow[]): MappedRow[] {
+/**
+ * Refuse decimals that would not fit NUMERIC(precision, …); leave the file text unchanged.
+ * `fields` names the decimal targets; `labelOf` supplies the header word in the issue message.
+ */
+export function refuseOversizedDecimals(
+  mapped: readonly MappedRow[],
+  fields: ReadonlySet<string>,
+  labelOf: (field: string) => string,
+): MappedRow[] {
   return mapped.map((row) => {
     let values = row.values;
     const issues = [...row.issues];
-    for (const field of decimalFields) {
+    for (const field of fields) {
       const value = values[field];
       if (value === undefined || digitCount(value) <= quantityPrecision) continue;
       values = withoutField(values, field);
@@ -134,7 +177,7 @@ function refuseOversizedDecimals(mapped: readonly MappedRow[]): MappedRow[] {
         rowNumber: row.rowNumber,
         field,
         code: 'invalid',
-        message: `Row ${row.rowNumber}: ${packingListTemplateHeaders[field as keyof typeof packingListTemplateHeaders]} exceeds ${quantityPrecision} digits.`,
+        message: `Row ${row.rowNumber}: ${labelOf(field)} exceeds ${quantityPrecision} digits.`,
       });
     }
     return { rowNumber: row.rowNumber, values, issues };
@@ -145,19 +188,17 @@ export async function parseAndMap(
   caller: PurchasingReadCaller,
   input: { readonly payload: unknown; readonly fileBytes: Uint8Array },
 ) {
-  if (!caller.activeBranchId) {
-    throw new AuthError(
-      AuthErrorCode.outsideScope,
-      'Choose a branch before you preview a packing list.',
-    );
-  }
-  if (input.fileBytes.byteLength > packingListLimits.fileBytesMax)
-    refuse(packingListErrors.fileTooLarge, 'file');
+  requirePreviewBranch(caller.activeBranchId, 'Choose a branch before you preview a packing list.');
+  assertImportFileSize(input.fileBytes.byteLength, packingListLimits.fileBytesMax, () =>
+    refuse(packingListErrors.fileTooLarge, 'file'),
+  );
   const request = parseQuery(packingListImportSchema, input.payload);
-  const table = await parseTable(input.fileBytes, request.fileFormat);
-  if (table.rows.length > packingListLimits.rowsMax) {
-    throw invalid('file', `The file has more than ${packingListLimits.rowsMax} rows.`);
-  }
+  const table = await parseTable(input.fileBytes, request.fileFormat, {
+    sheet: 'Packages',
+    headerRow: 3,
+    refuseUnreadable: () => refuse(packingListErrors.fileUnreadable, 'file'),
+  });
+  assertImportRowCount(table.rows.length, packingListLimits.rowsMax);
   const mapping = effectiveMapping(request.mapping, table.headers);
   const missing = requiredColumns.find((field) => {
     const header = mapping.fields[field];
@@ -179,7 +220,11 @@ export async function parseAndMap(
     request,
     table,
     mapping,
-    mapped: refuseOversizedDecimals(mapped),
+    mapped: refuseOversizedDecimals(
+      mapped,
+      decimalFields,
+      (field) => packingListTemplateHeaders[field as keyof typeof packingListTemplateHeaders],
+    ),
     branchId: caller.activeBranchId,
   };
 }
