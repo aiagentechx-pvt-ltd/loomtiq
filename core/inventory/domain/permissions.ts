@@ -170,6 +170,16 @@ export const materialRequestCancel = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
+const allocationSave = {
+  module: 'inventory',
+  menu: 'allocation',
+  action: 'save',
+  label: 'Allocate stock to material requests',
+  group: 'transaction',
+  menuLabel: 'Allocation',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
 export const stockView = {
   module: 'inventory',
   menu: 'stock',
@@ -209,6 +219,7 @@ export const permissions = [
   trackingPolicySave,
   materialRequestSave,
   materialRequestCancel,
+  allocationSave,
   stockView,
   ledgerView,
 ];
