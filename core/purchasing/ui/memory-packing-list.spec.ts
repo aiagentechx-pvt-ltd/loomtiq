@@ -43,7 +43,10 @@ describe('memory packing list', () => {
     if (!outcome.ok) return;
     const refused = outcome.preview.rows.filter((row) => row.outcome === 'refused');
     expect(refused).toHaveLength(outcome.preview.refusedCount);
-    expect(refused[0]?.issues[0]?.code).toBe(packingListErrors.lineNotOpen.code);
+    const codes = refused.flatMap((row) => row.issues.map((issue) => issue.code));
+    expect(codes).toContain(packingListErrors.lineNotOpen.code);
+    expect(codes).toContain('too_many_decimals');
+    expect(codes).toContain('unit_not_allowed');
   });
 
   it('PUR-T10e TC3 fills liveReceipt for a sample whose document is already received', async () => {
@@ -69,6 +72,41 @@ describe('memory packing list', () => {
 
     expect(first.ok).toBe(true);
     expect(second).toEqual(first);
+    if (!first.ok) return;
+    const board = await api.inboundBoard({ pageSize: 100, search: first.result.number });
+    const row = board.rows.find(
+      (entry) => entry.expectedReceiptId === first.result.expectedReceiptId,
+    );
+    expect(row?.packageCounts.reduce((total, entry) => total + entry.count, 0)).toBe(2);
+  });
+
+  it('PUR-T10f TC7 previews a missing mapping with suggestedMapping and clears it when confirmed', async () => {
+    const outcome = await newApi().previewPackingList({
+      request,
+      file: fileNamed(packingListSampleFiles.mappingIncomplete),
+    });
+    expect(outcome.ok && outcome.preview.suggestedMapping?.fields.quantity).toBe('Qty');
+    expect(outcome.ok && outcome.preview.refusedCount).toBeGreaterThan(0);
+
+    const confirmed = await newApi().previewPackingList({
+      request: {
+        ...request,
+        mapping: {
+          fields: {
+            purchaseOrderNumber: 'Purchase order',
+            itemCode: 'Item code',
+            packageNumber: 'Package number',
+            packageType: 'Package type',
+            quantity: 'Qty',
+            unit: 'Unit',
+          },
+          attributes: {},
+        },
+      },
+      file: fileNamed(packingListSampleFiles.mappingIncomplete),
+    });
+    expect(confirmed.ok && confirmed.preview.refusedCount).toBe(0);
+    expect(confirmed.ok && confirmed.preview.suggestedMapping).toBeNull();
   });
 
   it('PUR-T10e TC3 refuses a commit of a bad sample and a reused command id with other content', async () => {

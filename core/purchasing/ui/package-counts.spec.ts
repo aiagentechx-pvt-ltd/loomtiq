@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { packageCountsText } from './package-counts';
+import { packageCountTotal, packageCountsText } from './package-counts';
 
 function asEntry(count: number, typeKey: string): string {
   return `${count} ${typeKey}`;
@@ -24,5 +24,16 @@ describe('package counts text', () => {
 
   it('PUR-T01d TC7 shows a dash for an empty list', () => {
     expect(packageCountsText([], asEntry)).toBe('—');
+  });
+
+  it('sums every type for the receipt package total', () => {
+    expect(packageCountTotal([])).toBe(0);
+    expect(packageCountTotal([{ typeKey: 'unit_a', count: 2 }])).toBe(2);
+    expect(
+      packageCountTotal([
+        { typeKey: 'unit_a', count: 1 },
+        { typeKey: 'unit_b', count: 3 },
+      ]),
+    ).toBe(4);
   });
 });

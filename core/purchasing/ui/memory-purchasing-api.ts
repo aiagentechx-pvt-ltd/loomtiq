@@ -13,6 +13,7 @@ import {
   type GoodsReceiptResult,
   type InboundBoardPage,
   type InboundBoardQuery,
+  type InboundBoardRow,
   type InboundSummary,
   type PackageLabels,
   type PurchaseOrderDetail,
@@ -50,6 +51,7 @@ import {
   createPurchasingReceivingSample,
   type PurchasingReceivingSample,
 } from './purchasing-receiving-sample';
+import { purchasingSample } from './purchasing-sample';
 
 /** The sample branch's business date: the server stamps it in the real API. */
 const SAMPLE_BUSINESS_DATE = '2026-12-01';
@@ -77,12 +79,17 @@ export interface MemoryPurchasingApiOptions {
  * idempotent confirm, and the Q7 save and discrepancy rules.
  */
 export class MemoryPurchasingApi extends MemoryPurchasingImports implements PurchasingApi {
-  private readonly board = new MemoryPurchasingReadApi();
+  private readonly boardRows: InboundBoardRow[];
+  private readonly board: MemoryPurchasingReadApi;
   private readonly state: ReceivingState;
   private readonly actor: Person;
   private readonly canApprove: boolean;
 
-  constructor(options: MemoryPurchasingApiOptions, state?: ReceivingState) {
+  constructor(
+    options: MemoryPurchasingApiOptions,
+    state?: ReceivingState,
+    boardRows?: InboundBoardRow[],
+  ) {
     super();
     const sample = options.sample ?? createPurchasingReceivingSample();
     this.state = state ?? {
@@ -98,13 +105,16 @@ export class MemoryPurchasingApi extends MemoryPurchasingImports implements Purc
       waitingStatus: sample.waitingStatus,
       waitingCharge: sample.waitingCharge,
     };
+    this.boardRows = boardRows ?? purchasingSample.map((row) => structuredClone(row));
+    this.board = new MemoryPurchasingReadApi(this.boardRows);
     this.bindImportCommits(this.state);
+    this.bindPackingListBoard(this.boardRows, (supplierId) => this.supplierOf(supplierId));
     this.canApprove = options.canApprove ?? false;
     this.actor = personFor(options.currentUserId);
   }
 
   withActor(currentUserId: string, canApprove = false): MemoryPurchasingApi {
-    return new MemoryPurchasingApi({ currentUserId, canApprove }, this.state);
+    return new MemoryPurchasingApi({ currentUserId, canApprove }, this.state, this.boardRows);
   }
 
   inboundBoard(query: InboundBoardQuery): Promise<InboundBoardPage> {
@@ -409,6 +419,9 @@ export class MemoryPurchasingApi extends MemoryPurchasingImports implements Purc
     }
     for (const order of this.state.purchaseOrders.values()) {
       if (order.supplier.id === supplierId) return order.supplier;
+    }
+    for (const row of this.boardRows) {
+      if (row.supplier.id === supplierId) return row.supplier;
     }
     return { id: supplierId, code: 'SUP', name: 'Supplier' };
   }

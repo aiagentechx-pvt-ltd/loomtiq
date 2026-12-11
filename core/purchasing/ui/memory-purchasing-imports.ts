@@ -1,4 +1,4 @@
-import type { PackingListTemplateQuery } from '@loomtiq/contracts';
+import type { InboundBoardRow, PackingListTemplateQuery } from '@loomtiq/contracts';
 import {
   memoryCommitOrderImport,
   memoryCommitPackingList,
@@ -6,6 +6,7 @@ import {
   memoryPackingListTemplate,
   memoryPreviewOrderImport,
   memoryPreviewPackingList,
+  recordPackingListOnBoard,
   type OrderImportCommits,
   type PackingListCommits,
 } from './memory-packing-list';
@@ -26,15 +27,28 @@ export interface MemoryImportCommitState {
   orderImportCommits: OrderImportCommits;
 }
 
+type BoardSupplier = InboundBoardRow['supplier'];
+
 /** Packing-list and order-import sample writes shared by the memory purchasing API. */
 export class MemoryPurchasingImports {
   private importCommits: MemoryImportCommitState = {
     packingListCommits: new Map(),
     orderImportCommits: new Map(),
   };
+  private packingListBoardRows: InboundBoardRow[] | null = null;
+  private resolveBoardSupplier: ((supplierId: string) => BoardSupplier) | null = null;
 
   protected bindImportCommits(commits: MemoryImportCommitState): void {
     this.importCommits = commits;
+  }
+
+  /** When set, a packing-list commit upserts the receipt onto these board rows. */
+  protected bindPackingListBoard(
+    boardRows: InboundBoardRow[],
+    resolveSupplier: (supplierId: string) => BoardSupplier,
+  ): void {
+    this.packingListBoardRows = boardRows;
+    this.resolveBoardSupplier = resolveSupplier;
   }
 
   packingListTemplate(_query: PackingListTemplateQuery): Promise<PackingListTemplateOutcome> {
@@ -46,7 +60,16 @@ export class MemoryPurchasingImports {
   }
 
   commitPackingList(request: PackingListCommitRequest): Promise<PackingListCommitOutcome> {
-    return Promise.resolve(memoryCommitPackingList(this.importCommits.packingListCommits, request));
+    const outcome = memoryCommitPackingList(this.importCommits.packingListCommits, request);
+    if (outcome.ok && this.packingListBoardRows !== null && this.resolveBoardSupplier !== null) {
+      recordPackingListOnBoard({
+        boardRows: this.packingListBoardRows,
+        result: outcome.result,
+        request,
+        supplier: this.resolveBoardSupplier(request.request.supplierId),
+      });
+    }
+    return Promise.resolve(outcome);
   }
 
   orderImportTemplate(): Promise<OrderImportTemplateOutcome> {

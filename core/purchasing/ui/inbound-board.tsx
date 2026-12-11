@@ -1,10 +1,12 @@
 import { useCallback, useState } from 'react';
-import type { InboundBoardRow } from '@loomtiq/contracts';
+import type { InboundBoardRow, PackingListCommitResult } from '@loomtiq/contracts';
 import { purchasingLimits } from '@loomtiq/contracts';
 import {
+  Button,
   ChipTabs,
   EmptyState,
   ErrorState,
+  InlineAlert,
   LoadingState,
   LoadMore,
   PlanTableCard,
@@ -28,7 +30,9 @@ import {
   type InboundTab,
   type InboundTabKey,
 } from './inbound-tabs';
-import type { PurchasingReadApi } from './purchasing-read-api';
+import { packageCountTotal } from './package-counts';
+import { PackingListUpload } from './packing-list-upload';
+import type { PurchasingPackingListApi, PurchasingReadApi } from './purchasing-read-api';
 import { useKnownSuppliers } from './use-known-suppliers';
 
 const tabLabelKeys = {
@@ -193,20 +197,86 @@ function useInboundBoardControls(api: PurchasingReadApi) {
 
 export interface InboundBoardProps {
   api: PurchasingReadApi;
+  /** When set, the board offers "Upload packing list (Excel)". */
+  packingListApi?: PurchasingPackingListApi;
   /** The host decides where a row goes, such as the receiving screen. */
   onOpenRow: (row: InboundBoardRow) => void;
   /** Opens the package-label sheet for a row's expected receipt. */
   onPrintLabels?: (expectedReceiptId: string) => void;
 }
 
-/** Find what is coming in by tab, supplier, stage, search or arrival date, and open it. Reads only. */
-export function InboundBoard({ api, onOpenRow, onPrintLabels }: InboundBoardProps) {
+const PACKING_LIST_BOARD_LOOKUP_SIZE = 100;
+
+async function packageCountFromBoard(
+  boardApi: PurchasingReadApi,
+  result: PackingListCommitResult,
+): Promise<number> {
+  const page = await boardApi.inboundBoard({
+    pageSize: PACKING_LIST_BOARD_LOOKUP_SIZE,
+    search: result.number,
+  });
+  const row = page.rows.find((entry) => entry.expectedReceiptId === result.expectedReceiptId);
+  return row === undefined ? 0 : packageCountTotal(row.packageCounts);
+}
+
+function PackingListUploadChrome(props: {
+  api: PurchasingPackingListApi;
+  boardApi: PurchasingReadApi;
+  suppliers: readonly SelectOption<string>[];
+  onImported: () => void;
+}) {
+  const t = useMessages();
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [imported, setImported] = useState<{
+    result: PackingListCommitResult;
+    packageCount: number;
+  } | null>(null);
+  return (
+    <>
+      <Button onClick={() => setUploadOpen(true)}>{t('purchasing.packingListUpload.open')}</Button>
+      {imported ? (
+        <InlineAlert
+          tone="success"
+          title={t('purchasing.packingListUpload.imported', {
+            number: imported.result.number,
+            packages: imported.packageCount,
+          })}
+        />
+      ) : null}
+      {uploadOpen ? (
+        <PackingListUpload
+          api={props.api}
+          suppliers={props.suppliers}
+          open={uploadOpen}
+          onClose={() => setUploadOpen(false)}
+          onImported={(result) => {
+            void packageCountFromBoard(props.boardApi, result).then((packageCount) => {
+              setImported({ result, packageCount });
+              props.onImported();
+            });
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** Find what is coming in by tab, supplier, stage, search or arrival date, and open it. */
+export function InboundBoard({ api, packingListApi, onOpenRow, onPrintLabels }: InboundBoardProps) {
   const t = useMessages();
   const { tabKey, tab, filters, applyFilters, selectTab, state, loadMore, retry, suppliers } =
     useInboundBoardControls(api);
 
   return (
     <>
+      {packingListApi ? (
+        <PackingListUploadChrome
+          api={packingListApi}
+          boardApi={api}
+          suppliers={suppliers}
+          onImported={retry}
+        />
+      ) : null}
       <InboundSummaryTiles api={api} />
       <PlanTableCard
         label={t('purchasing.title')}
