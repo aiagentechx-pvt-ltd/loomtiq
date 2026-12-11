@@ -35,6 +35,11 @@ import { saveGoodsReceiptDraftCommand } from '../application/goods-receipt-draft
 import { recordUnloadingCommand } from '../application/goods-receipt-unloading';
 import { saveSupplierWaitingTermsCommand } from '../application/supplier-waiting-terms';
 import { invalid } from '../application/errors';
+import {
+  multipartImportUpload,
+  packingListUploadMessages,
+  type UploadedBytes,
+} from './multipart-import-upload';
 import type { PurchasingCommandOptions } from '../application/options';
 import { readInboundBoard } from '../application/read-board';
 import { readInboundSummary } from '../application/read-board-summary';
@@ -69,11 +74,6 @@ import type { PurchasingDeps } from './deps';
 import { ImportFileSizeFilter } from './packing-list-file-size.filter';
 import { activeBranch, signedIn, type PurchasingRequest, type SignedIn } from './request';
 import { PURCHASING_DEPS } from './tokens';
-
-/** Multer's uploaded file shape; only the bytes are used. */
-interface UploadedBytes {
-  readonly buffer: Buffer;
-}
 
 interface PhotoResponse {
   status: (code: number) => PhotoResponse;
@@ -412,37 +412,6 @@ async function commandOptions(
     granted: principal.permissions,
     ...(deps.businessDateOf ? { businessDateOf: deps.businessDateOf } : {}),
   };
-}
-
-const packingListUploadMessages = {
-  fileRequired: 'A packing list file is required.',
-  payloadRequired: 'The packing list request payload is required.',
-  payloadMustBeJson: 'The packing list request payload must be JSON.',
-};
-
-/** Validate multipart `file` + JSON `payload` for packing-list and order-import preview. */
-function multipartImportUpload(
-  file: UploadedBytes | undefined,
-  payload: string | undefined,
-  messages: {
-    fileRequired: string;
-    payloadRequired: string;
-    payloadMustBeJson: string;
-  },
-): { payload: unknown; fileBytes: Uint8Array } {
-  if (file === undefined) {
-    throw invalid('file', messages.fileRequired);
-  }
-  if (payload === undefined || payload === '') {
-    throw invalid('payload', messages.payloadRequired);
-  }
-  let parsedPayload: unknown;
-  try {
-    parsedPayload = JSON.parse(payload) as unknown;
-  } catch {
-    throw invalid('payload', messages.payloadMustBeJson);
-  }
-  return { payload: parsedPayload, fileBytes: new Uint8Array(file.buffer) };
 }
 
 /** The id in the URL is the document; a body that names another one is refused. */

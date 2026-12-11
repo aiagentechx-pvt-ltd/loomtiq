@@ -82,7 +82,7 @@ const checkRows = (args: {
     openLines: args.openLines ?? [openLine],
     ports: fakePackagePorts,
     units,
-  });
+  }).rows;
 
 describe('packing list package row checks', () => {
   it('PUR-T10c TC1 refuses unknown type, missing weight unit, length weight, zero weight, gross below net, repeat', () => {
@@ -291,7 +291,7 @@ describe('packing list package row checks', () => {
       openLines: [openLine],
       ports,
       units,
-    });
+    }).rows;
     expect(rows[0]?.outcome).toBe('ready');
     expect(rows[1]?.outcome).toBe('ready');
     expect(rows[2]?.issues[0]).toMatchObject({

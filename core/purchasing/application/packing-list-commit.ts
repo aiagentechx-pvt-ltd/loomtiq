@@ -8,22 +8,22 @@ import {
   type PackingListRow,
 } from '@loomtiq/contracts';
 import { addDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
-import type { MappedRow } from '@loomtiq/migration';
 import { deriveCommandId, executeCommand, type WriteCaller } from '@loomtiq/write';
 import { findExpectedReceiptNumber } from '../infra/expected-receipt-repository';
 import { saveExpectedReceiptCommand, submitExpectedReceiptCommand } from './expected-receipt';
 import { PurchasingRefusal, invalid } from './errors';
 import type { PurchasingCommandOptions } from './options';
-import { packingListDeclaredUnit } from './packing-list-package-rows';
-import { parseAndMap } from './packing-list-parse';
-import { previewPackingList } from './packing-list-preview';
+import type { PackingListDeclaredPackage } from './packing-list-package-rows';
+import { previewPackingListForCommit } from './packing-list-preview';
 import { parseQuery, readInScope, type PurchasingReadCaller } from './read-support';
 
 const PACKING_LIST_SOURCE = 'packing_list_file';
 const FIRST_VERSION = 1;
 
-function saveLinesOf(readyRows: readonly PackingListRow[], mapped: readonly MappedRow[]) {
-  const mappedByRow = new Map(mapped.map((row) => [row.rowNumber, row]));
+function saveLinesOf(
+  readyRows: readonly PackingListRow[],
+  readyPackages: ReadonlyMap<number, PackingListDeclaredPackage>,
+) {
   const byLine = new Map<string, PackingListRow[]>();
   for (const row of readyRows) {
     if (row.purchaseOrderLineId === null || row.quantity === null) continue;
@@ -38,9 +38,11 @@ function saveLinesOf(readyRows: readonly PackingListRow[], mapped: readonly Mapp
       quantity: { value: plainString(parseDecimal(total)), unit },
       supplierLotCode: null,
       units: group.map((row) => {
-        const mappedRow = mappedByRow.get(row.rowNumber);
-        if (mappedRow === undefined) throw new Error(`Ready row ${row.rowNumber} is not mapped.`);
-        return packingListDeclaredUnit(mappedRow, unit);
+        const declared = readyPackages.get(row.rowNumber);
+        if (declared === undefined) {
+          throw new Error(`Ready row ${row.rowNumber} has no declared package.`);
+        }
+        return declared;
       }),
     };
   });
@@ -101,15 +103,11 @@ export async function commitPackingList(args: {
   readonly fileBytes: Uint8Array;
 }): Promise<PackingListCommitResult> {
   const request = parseQuery(commitPackingListSchema, args.payload);
-  const preview = await previewPackingList(args.reader, {
+  const { preview, readyPackages } = await previewPackingListForCommit(args.reader, {
     payload: request,
     fileBytes: args.fileBytes,
   });
   const document = assertCommitable(preview, request.commandId);
-  const { mapped } = await parseAndMap(args.reader, {
-    payload: request,
-    fileBytes: args.fileBytes,
-  });
   const expectedReceiptId = await saveAndSubmit({
     writer: args.writer,
     options: args.options,
@@ -117,7 +115,7 @@ export async function commitPackingList(args: {
     document,
     lines: saveLinesOf(
       preview.rows.filter((row) => row.outcome === 'ready'),
-      mapped,
+      readyPackages,
     ),
   });
   const number = await readInScope(args.reader, (tx) =>

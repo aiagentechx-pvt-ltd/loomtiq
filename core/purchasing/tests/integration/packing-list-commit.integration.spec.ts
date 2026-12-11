@@ -270,4 +270,75 @@ describe('committing a packing list', () => {
     expect(finished.commandId).toBe(commandId);
     expect((await receipts())[0]).toMatchObject({ status: 'submitted', number: finished.number });
   });
+
+  it("#45 TC1 stores each package's supplier attributes", async () => {
+    const first = await openLine();
+    const attributeHeaders = [...headers, 'Actual length (MTR)', 'Dyed on'];
+    const commandId = deriveCommandId(supplierId, 'supplier_document:PL-ATTR-COMMIT');
+    const result = await commitPackingList({
+      reader: readerFor(home().user, directory, () => Promise.resolve('2026-12-10')),
+      writer: await callerWith(home().user),
+      options: optionsFor(home(), directory),
+      payload: {
+        commandId,
+        supplierId,
+        expectedArrivalDate: '2026-12-10',
+        vehicleRef: null,
+        fileFormat: 'xlsx',
+        decimalSeparator: '.',
+        dateFormat: 'YYYY-MM-DD',
+        mapping: { fields: {}, attributes: {} },
+      },
+      fileBytes: await writeXlsx([
+        {
+          name: 'Packages',
+          headerBlock: [
+            ['Supplier document number', 'PL-ATTR-COMMIT'],
+            ['Document date', '2026-12-01'],
+          ],
+          headers: attributeHeaders,
+          rows: [
+            [
+              first.number,
+              '1',
+              'ITEM-A',
+              'P1',
+              'roll',
+              null,
+              '10',
+              'MTR',
+              null,
+              null,
+              null,
+              '12.500000',
+              '2026-12-01',
+            ],
+          ],
+          textColumns: [6, 11],
+        },
+      ]),
+    });
+    const stored = await asUser(database, home().user, (tx) =>
+      findDeclaredPackages(tx, [result.expectedReceiptId]),
+    );
+    expect(stored.packages).toEqual([
+      expect.objectContaining({ label: 'P1', typeKey: 'roll', quantityValue: '10.000000' }),
+    ]);
+    expect(stored.attributes).toHaveLength(2);
+    expect(stored.attributes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          attributeCode: 'actual_length',
+          valueDecimal: '12.500000',
+          valueUnit: 'MTR',
+          source: 'supplier',
+        }),
+        expect.objectContaining({
+          attributeCode: 'dyed_on',
+          valueDate: '2026-12-01',
+          source: 'supplier',
+        }),
+      ]),
+    );
+  });
 });

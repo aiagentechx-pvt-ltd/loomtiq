@@ -164,7 +164,12 @@ function weightAndAttributeIssues(args: {
   });
 }
 
-function packageFieldIssues(args: {
+/** Declared package preview built for a ready row; commit saves these as-is. */
+export type PackingListDeclaredPackage = DeclaredPackageInput & {
+  readonly lotCode: string | null;
+};
+
+function packageFieldResult(args: {
   mapped: MappedRow;
   row: PackingListRow;
   table: RawTable;
@@ -173,13 +178,15 @@ function packageFieldIssues(args: {
   booleanTranslations: Readonly<Record<string, string>>;
   ports: Pick<PurchasingPorts, 'packageTypes' | 'checkPackageAttributes'>;
   units: ReadonlyMap<string, UnitRecord>;
-}): PackingListIssue[] {
+}): { issues: PackingListIssue[]; declared: PackingListDeclaredPackage | null } {
   const typeKey = args.mapped.values['packageType'];
-  if (typeKey === undefined) return [];
+  if (typeKey === undefined) return { issues: [], declared: null };
   const knownTypes = new Set(args.ports.packageTypes().map((type) => type.typeKey));
-  if (!knownTypes.has(typeKey)) return [unknownTypeIssue(args.mapped, typeKey)];
+  if (!knownTypes.has(typeKey)) {
+    return { issues: [unknownTypeIssue(args.mapped, typeKey)], declared: null };
+  }
   const orderedUnit = args.row.quantity?.unit ?? args.mapped.values['unit'];
-  if (orderedUnit === undefined) return [];
+  if (orderedUnit === undefined) return { issues: [], declared: null };
   const parsedAttributes = attributesFromRow({
     mapped: args.mapped,
     table: args.table,
@@ -187,7 +194,9 @@ function packageFieldIssues(args: {
     fileSpec: args.fileSpec,
     booleanTranslations: args.booleanTranslations,
   });
-  if (parsedAttributes.issues.length > 0) return parsedAttributes.issues;
+  if (parsedAttributes.issues.length > 0) {
+    return { issues: parsedAttributes.issues, declared: null };
+  }
   const built = packageFromMapped({
     mapped: args.mapped,
     typeKey,
@@ -195,20 +204,28 @@ function packageFieldIssues(args: {
     attributes: parsedAttributes.attributes,
   });
   if ('missingWeightUnit' in built) {
-    return [
-      issueOf({
-        error: packingListErrors.weightUnitMissing,
-        field: built.missingWeightUnit,
-        value: args.mapped.values[built.missingWeightUnit] ?? null,
-      }),
-    ];
+    return {
+      issues: [
+        issueOf({
+          error: packingListErrors.weightUnitMissing,
+          field: built.missingWeightUnit,
+          value: args.mapped.values[built.missingWeightUnit] ?? null,
+        }),
+      ],
+      declared: null,
+    };
   }
-  return weightAndAttributeIssues({
+  const issues = weightAndAttributeIssues({
     mapped: args.mapped,
     built,
     ports: args.ports,
     units: args.units,
   });
+  if (issues.length > 0) return { issues, declared: null };
+  return {
+    issues: [],
+    declared: { ...built, lotCode: args.mapped.values['lotCode'] ?? null },
+  };
 }
 
 function repeatedPackageNumberIssues(
@@ -311,7 +328,8 @@ export function packingListPreviewLines(args: {
 
 /**
  * Package type, weights, attributes, unique package numbers and line tolerance on matched preview
- * rows. Reuses the save weight, attribute and tolerance checks.
+ * rows. Reuses the save weight, attribute and tolerance checks. Ready packages are the ones commit
+ * saves, so attributes are parsed once.
  */
 export function checkPackingListPackageRows(args: {
   readonly rows: readonly PackingListRow[];
@@ -323,7 +341,10 @@ export function checkPackingListPackageRows(args: {
   readonly openLines: readonly MatchableOpenLine[];
   readonly ports: Pick<PurchasingPorts, 'packageTypes' | 'checkPackageAttributes'>;
   readonly units: ReadonlyMap<string, UnitRecord>;
-}): PackingListRow[] {
+}): {
+  rows: PackingListRow[];
+  readyPackages: ReadonlyMap<number, PackingListDeclaredPackage>;
+} {
   const mappedByRow = new Map(args.mapped.map((row) => [row.rowNumber, row]));
   const attributeColumns = attributeHeadersOf(
     args.ports.packageTypes(),
@@ -332,32 +353,39 @@ export function checkPackingListPackageRows(args: {
   );
   const readyBefore = args.rows.filter(readyForChecks);
   const tolerance = toleranceIssues({ rows: readyBefore, openLines: args.openLines });
+  const builtByRow = new Map<number, PackingListDeclaredPackage>();
   const afterPackage = args.rows.map((row) => {
     const mapped = mappedByRow.get(row.rowNumber);
     if (mapped === undefined || row.outcome === 'refused') return row;
-    return withIssues(
+    const result = packageFieldResult({
+      mapped,
       row,
-      packageFieldIssues({
-        mapped,
-        row,
-        table: args.table,
-        attributeColumns,
-        fileSpec: args.fileSpec,
-        booleanTranslations: args.booleanTranslations,
-        ports: args.ports,
-        units: args.units,
-      }),
-    );
+      table: args.table,
+      attributeColumns,
+      fileSpec: args.fileSpec,
+      booleanTranslations: args.booleanTranslations,
+      ports: args.ports,
+      units: args.units,
+    });
+    if (result.declared !== null) builtByRow.set(row.rowNumber, result.declared);
+    return withIssues(row, result.issues);
   });
   const repeated = repeatedPackageNumberIssues(afterPackage);
   const afterNumbers = afterPackage.map((row) => {
     const issue = repeated.get(row.rowNumber);
     return issue ? withIssues(row, [issue]) : row;
   });
-  return afterNumbers.map((row) => {
+  const rows = afterNumbers.map((row) => {
     const issue = tolerance.get(row.rowNumber);
     return issue ? withIssues(row, [issue]) : row;
   });
+  const readyPackages = new Map<number, PackingListDeclaredPackage>();
+  for (const row of rows) {
+    if (row.outcome !== 'ready') continue;
+    const declared = builtByRow.get(row.rowNumber);
+    if (declared !== undefined) readyPackages.set(row.rowNumber, declared);
+  }
+  return { rows, readyPackages };
 }
 
 /** Weight and attribute unit codes the package checks still need to look up. */
@@ -376,14 +404,4 @@ export function packageCheckUnitCodes(
     }
   }
   return [...codes];
-}
-
-/** Declared package for a ready mapped row; used by commit. */
-export function packingListDeclaredUnit(mapped: MappedRow, orderedUnit: string) {
-  const typeKey = mapped.values['packageType'] ?? '';
-  const built = packageFromMapped({ mapped, typeKey, orderedUnit });
-  if ('missingWeightUnit' in built) {
-    throw new Error(`Ready row ${mapped.rowNumber} is missing a weight unit.`);
-  }
-  return { ...built, lotCode: mapped.values['lotCode'] ?? null };
 }

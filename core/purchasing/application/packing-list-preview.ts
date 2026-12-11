@@ -17,6 +17,7 @@ import {
   packageCheckUnitCodes,
   packingListPreviewLines,
   packingListYesNoTranslations,
+  type PackingListDeclaredPackage,
 } from './packing-list-package-rows';
 import { documentFromPreamble, parseAndMap } from './packing-list-parse';
 import { openOf } from './read-purchase-order';
@@ -251,11 +252,48 @@ async function liveReceiptOf(
   };
 }
 
-/** Preview of an uploaded packing list: every row is matched or refused; nothing is written. */
-export async function previewPackingList(
+function matchMappedRows(args: {
+  mapped: readonly MappedRow[];
+  table: RawTable;
+  mapping: PackingListMapping;
+  headerDocument: string | null;
+  openLines: readonly MatchableOpenLine[];
+  units: Awaited<ReturnType<PurchasingReadCaller['ports']['lookupUnits']>>;
+  itemsByCode: Awaited<ReturnType<PurchasingReadCaller['ports']['lookupItemsByCode']>>;
+}): { rows: PackingListRow[]; supplierDocumentNumber: string | null } {
+  const documents = new Set<string>();
+  const built = args.mapped.map((mappedRow) =>
+    buildRow({
+      mappedRow,
+      table: args.table,
+      mapping: args.mapping,
+      headerDocument: args.headerDocument,
+      openLines: args.openLines,
+      units: args.units,
+      itemsByCode: args.itemsByCode,
+      documents,
+    }),
+  );
+  if (documents.size > 1) {
+    return { rows: withDocumentConflict(built), supplierDocumentNumber: null };
+  }
+  return {
+    rows: built,
+    supplierDocumentNumber: documents.size === 1 ? ([...documents][0] ?? null) : null,
+  };
+}
+
+/**
+ * Preview plus the declared packages for ready rows. Commit saves those packages so attributes are
+ * not parsed a second time.
+ */
+export async function previewPackingListForCommit(
   caller: PurchasingReadCaller,
   input: { readonly payload: unknown; readonly fileBytes: Uint8Array },
-): Promise<PackingListPreview> {
+): Promise<{
+  preview: PackingListPreview;
+  readyPackages: ReadonlyMap<number, PackingListDeclaredPackage>;
+}> {
   const { request, table, mapping, mapped, branchId } = await parseAndMap(caller, input);
   const openLines = await loadOpenLines(caller, request.supplierId, branchId);
   const itemCodes = [
@@ -271,24 +309,17 @@ export async function previewPackingList(
   const units = await readInScope(caller, (tx) =>
     caller.ports.lookupUnits(tx, [...new Set([...unitCodes, ...packageUnits])]),
   );
-  const documents = new Set<string>();
-  const headerDocument = documentFromPreamble(table.preamble);
-  const built = mapped.map((mappedRow) =>
-    buildRow({
-      mappedRow,
-      table,
-      mapping,
-      headerDocument,
-      openLines,
-      units,
-      itemsByCode,
-      documents,
-    }),
-  );
-  const matched = documents.size > 1 ? withDocumentConflict(built) : built;
-  const supplierDocumentNumber = documents.size === 1 ? ([...documents][0] ?? null) : null;
-  const rows = checkPackingListPackageRows({
-    rows: matched,
+  const matched = matchMappedRows({
+    mapped,
+    table,
+    mapping,
+    headerDocument: documentFromPreamble(table.preamble),
+    openLines,
+    units,
+    itemsByCode,
+  });
+  const checked = checkPackingListPackageRows({
+    rows: matched.rows,
     mapped,
     table,
     mapping,
@@ -298,18 +329,30 @@ export async function previewPackingList(
     ports: caller.ports,
     units,
   });
-  return packingListPreviewSchema.parse(
-    previewResultOf({
-      request,
-      table,
-      mapping,
-      rows,
-      readyBeforeChecks: matched.filter((row) => row.outcome === 'ready'),
-      openLines,
-      supplierDocumentNumber,
-      liveReceipt: await liveReceiptOf(caller, request.supplierId, supplierDocumentNumber),
-    }),
-  );
+  const document = matched.supplierDocumentNumber;
+  return {
+    preview: packingListPreviewSchema.parse(
+      previewResultOf({
+        request,
+        table,
+        mapping,
+        rows: checked.rows,
+        readyBeforeChecks: matched.rows.filter((row) => row.outcome === 'ready'),
+        openLines,
+        supplierDocumentNumber: document,
+        liveReceipt: await liveReceiptOf(caller, request.supplierId, document),
+      }),
+    ),
+    readyPackages: checked.readyPackages,
+  };
+}
+
+/** Preview of an uploaded packing list: every row is matched or refused; nothing is written. */
+export async function previewPackingList(
+  caller: PurchasingReadCaller,
+  input: { readonly payload: unknown; readonly fileBytes: Uint8Array },
+): Promise<PackingListPreview> {
+  return (await previewPackingListForCommit(caller, input)).preview;
 }
 
 const englishYesNoTranslations = packingListYesNoTranslations(packingListTemplateBooleanWords);
