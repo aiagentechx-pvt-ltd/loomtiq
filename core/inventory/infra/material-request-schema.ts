@@ -14,7 +14,7 @@ import { materialRequestStates } from '@loomtiq/contracts';
 import { standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
 import { quantityColumn } from '@loomtiq/quantity/columns';
 import { branchScopeColumns } from '@loomtiq/tenancy';
-import { checkInList, inventory, itemCopy, itemVariantCopy, location } from './schema';
+import { checkInList, inventory, itemCopy, itemVariantCopy, location, stockKey } from './schema';
 
 /**
  * A branch request for stock to a production place. Numbers are unique per tenant
@@ -117,5 +117,59 @@ export const materialRequestLine = inventory.table(
     check('material_request_line_number_chk', sql`${table.lineNo} >= 1`),
     check('material_request_line_quantity_value_chk', sql`${table.requestedQuantityValue} > 0`),
     check('material_request_line_requested_base_chk', sql`${table.requestedBase} > 0`),
+  ],
+);
+
+/**
+ * A hard hold of base quantity at one stock key for one request line. The state
+ * (`reservationStates`) is derived from the three quantities, never stored.
+ * The line is a foreign key because inside a module every reference is one (ADR-0016);
+ * design 6.12's generic demand reference (module, document, line) arrives with the
+ * first demand module outside inventory.
+ */
+export const reservation = inventory.table(
+  'reservation',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    materialRequestLineId: uuid('material_request_line_id').notNull(),
+    stockKeyId: uuid('stock_key_id').notNull(),
+    reservedBase: quantityColumn('reserved_base').notNull(),
+    consumedBase: quantityColumn('consumed_base').notNull().default('0'),
+    releasedBase: quantityColumn('released_base').notNull().default('0'),
+    policyId: text('policy_id').notNull(),
+    policyVersion: integer('policy_version').notNull(),
+    reservedByName: text('reserved_by_name').notNull(),
+  },
+  (table) => [
+    index('reservation_tenant_branch_stock_key_idx').on(
+      table.tenantId,
+      table.branchId,
+      table.stockKeyId,
+    ),
+    index('reservation_tenant_request_line_idx').on(table.tenantId, table.materialRequestLineId),
+    foreignKey({
+      name: 'reservation_request_line_fk',
+      columns: [table.tenantId, table.branchId, table.materialRequestLineId],
+      foreignColumns: [
+        materialRequestLine.tenantId,
+        materialRequestLine.branchId,
+        materialRequestLine.id,
+      ],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'reservation_stock_key_fk',
+      columns: [table.tenantId, table.stockKeyId, table.branchId],
+      foreignColumns: [stockKey.tenantId, stockKey.id, stockKey.branchId],
+    }).onDelete('restrict'),
+    check('reservation_reserved_base_chk', sql`${table.reservedBase} > 0`),
+    check('reservation_consumed_base_chk', sql`${table.consumedBase} >= 0`),
+    check('reservation_released_base_chk', sql`${table.releasedBase} >= 0`),
+    check(
+      'reservation_total_chk',
+      sql`${table.consumedBase} + ${table.releasedBase} <= ${table.reservedBase}`,
+    ),
+    check('reservation_policy_version_chk', sql`${table.policyVersion} >= 1`),
   ],
 );

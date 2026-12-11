@@ -71,6 +71,10 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | refusal code | The `inventoryCommandErrors` code on an `InventoryRefusal` (`insufficient_stock`, `route_not_allowed`, …); the HTTP filter maps the three 422 codes by this, never by English text |
 | simulation | A seeded, random sequence of real movement commands against the test database; after every step it checks invariants I1, I2, I3 and I5 |
 | seed | The fast-check seed that rebuilds the same step list; a failing run prints it so the case can be replayed |
+| reservation | A hard hold of base quantity at one stock key for one request line. It records the allocation policy id and version that chose it |
+| hard reservation | A reservation that stock cannot be taken from by other requests; the only kind (no soft reservation and no expiry yet) |
+| consumed | The base quantity of a reservation already issued; never more than reserved together with released |
+| released | The base quantity of a reservation let go without being issued; `consumed + released` never exceeds `reserved` |
 
 ## Troubleshooting
 
