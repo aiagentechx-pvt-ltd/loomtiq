@@ -120,6 +120,8 @@ export interface AppModuleOptions {
    * `intervalMs: 0` creates the drain without the timer, for a test that calls `runOnce` itself.
    */
   signInEvents?: { intervalMs?: number; tenants?: () => Promise<readonly string[]> };
+  /** The apparel pack folder. A test points it at a pack without an allocation policy. */
+  apparelPackRoot?: string;
 }
 
 @Module({})
@@ -133,7 +135,11 @@ export class AppModule {
     whereUsed.register(financeCoreWhereUsedProviders);
     const scope = scopeFor(env, options.access?.resolver);
     const ops = opsDatabase(env, scope);
-    const modulePorts = buildModulePorts({ db: ops.db, resolver: scope.resolver });
+    const modulePorts = buildModulePorts({
+      db: ops.db,
+      resolver: scope.resolver,
+      ...(options.apparelPackRoot ? { apparelPackRoot: options.apparelPackRoot } : {}),
+    });
     const iam = options.access?.identity
       ? { directory: options.access.identity, pool: null, tenantIds: undefined }
       : openIamDirectory(env);
@@ -235,6 +241,8 @@ export class AppModule {
           catalogue,
           resolver: scope.resolver,
           ports: modulePorts.inventory,
+          // The UTC calendar date, as for purchasing and quality: the host has no branch time zone here.
+          businessDateOf: async () => plainDateIn(null, new Date()),
           pool: ops.pool,
           db: ops.db,
         }),

@@ -7,11 +7,12 @@ import {
 import { readItemsByCodes, readPartiesByCodes } from '@loomtiq/master-data';
 import { createInspectionRequestCommand } from '@loomtiq/quality';
 import { readUnitsByCodes } from '@loomtiq/reference';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   DEFAULT_APPAREL_PACK_ROOT,
+  loadAllocationPolicy,
   loadApparelStockStates,
   loadTrackingDefinitions,
 } from './pack-source';
@@ -240,3 +241,53 @@ function factoryShape(factory: unknown): { module: string; name: string } {
   }
   return { module: record.module, name: record.name };
 }
+
+describe('MRI-T19 allocation policy', () => {
+  const packRoots: string[] = [];
+
+  afterAll(() => {
+    packRoots.forEach((packRoot) => rmSync(packRoot, { recursive: true, force: true }));
+  });
+
+  /** A copy of the apparel pack, with its allocation file replaced, or removed when no text is given. */
+  function apparelPackWithAllocationFile(text: string | undefined): string {
+    const packRoot = mkdtempSync(join(tmpdir(), 'allocation-pack-'));
+    packRoots.push(packRoot);
+    cpSync(DEFAULT_APPAREL_PACK_ROOT, packRoot, { recursive: true });
+    const filePath = join(packRoot, 'inventory', 'allocation-policy.json');
+    if (text === undefined) {
+      rmSync(filePath);
+    } else {
+      writeFileSync(filePath, text);
+    }
+    return packRoot;
+  }
+
+  const noOneResolves = { resolve: () => Promise.reject(new Error('not used')) };
+
+  it('MRI-T19 TC1 the apparel ports give the default policy that takes the first in first', () => {
+    const ports = buildModulePorts({ db: {} as never, resolver: noOneResolves });
+    const pack = ports.inventory.allocationPolicy?.();
+    const policy = pack?.policies.find((candidate) => candidate.id === pack.defaultPolicyId);
+    expect(policy?.id).toBe('apparel_default');
+    expect(policy?.order).toEqual(['first_in']);
+  });
+
+  it('MRI-T19 TC2 a pack without the file gives inventory no policy port', () => {
+    const apparelPackRoot = apparelPackWithAllocationFile(undefined);
+    const ports = buildModulePorts({ db: {} as never, resolver: noOneResolves, apparelPackRoot });
+    expect(ports.inventory.allocationPolicy).toBeUndefined();
+  });
+
+  it('MRI-T19 TC3 an invalid file stops the load, naming the file', () => {
+    const packRoot = apparelPackWithAllocationFile(
+      JSON.stringify({ defaultPolicyId: 'policy_a', policies: [] }),
+    );
+    expect(() => loadAllocationPolicy(packRoot)).toThrow(/allocation-policy\.json.*policies/);
+  });
+
+  it('MRI-T19 TC3 a file that is not valid JSON stops the load, naming the file', () => {
+    const packRoot = apparelPackWithAllocationFile('{ "policies": [');
+    expect(() => loadAllocationPolicy(packRoot)).toThrow(/allocation-policy\.json.*JSON/);
+  });
+});
