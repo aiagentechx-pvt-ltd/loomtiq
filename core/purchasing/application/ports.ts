@@ -10,6 +10,7 @@ import type { AppDatabase } from '@loomtiq/db';
 import type { VerifiedAuthContext } from '@loomtiq/tenancy';
 import type { CommandSession } from '@loomtiq/write';
 import type { z } from 'zod';
+import type { PackageWeightRules } from '../domain';
 
 /** What another module's lookup returns for one id. */
 export interface NamedRecord {
@@ -95,4 +96,6 @@ export interface PurchasingPorts {
   readonly createInspectionRequest: (
     call: CrossModuleCall<CreateInspectionRequestInput>,
   ) => Promise<InspectionRequestResult>;
+  /** The edition's package weight tolerance and reasons. Absent means "no tolerance: weighings are not checked". */
+  readonly packageWeightRules?: () => PackageWeightRules;
 }

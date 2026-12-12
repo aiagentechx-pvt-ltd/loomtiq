@@ -33,13 +33,21 @@ export type {
 } from './application/ports';
 export {
   acceptedQuantity,
+  checkPackageWeight,
   checkTolerance,
   differenceNeedsDiscrepancy,
   moduleName,
+  packageWeightPackSchema,
   postgresSchema,
+  purchasingPackTopics,
   receiptTolerance,
   type DiscrepancyLine,
+  type PackageWeightCheck,
+  type PackageWeightInput,
+  type PackageWeightPack,
+  type PackageWeightRules,
   type ToleranceCheck,
+  type WeightTolerance,
 } from './domain';
 export {
   expectedReceiptCancel,

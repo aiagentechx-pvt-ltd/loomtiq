@@ -2,3 +2,15 @@ export { moduleName, postgresSchema } from './name';
 export { acceptedQuantity, type DiscrepancyLine } from './accepted-quantity';
 export { differenceNeedsDiscrepancy } from './line-difference';
 export { checkTolerance, receiptTolerance, type ToleranceCheck } from './receipt-tolerance';
+export {
+  checkPackageWeight,
+  type PackageWeightCheck,
+  type PackageWeightInput,
+  type WeightTolerance,
+} from './package-weight-check';
+export {
+  packageWeightPackSchema,
+  purchasingPackTopics,
+  type PackageWeightPack,
+  type PackageWeightRules,
+} from './package-weight-pack';

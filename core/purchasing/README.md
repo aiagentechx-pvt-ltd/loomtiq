@@ -51,6 +51,9 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Arrival window:** `overdue`, `today` or `next_7_days` (today through six days after), worked out from the business date of the caller's active branch. A window uses that branch's date even when the read's scope covers other branches.
 - **Waiting terms:** how many minutes a supplier's vehicle may wait for free at a branch, and the rate for each extra hour. One row per supplier and branch, saved with `saveSupplierWaitingTermsCommand`; a change sends the version read. A zero rate means no charge.
 - **HTTP client:** `httpPurchasingApi` talks to the purchasing routes for the inbound board, the purchase-order list, receiving, packing-list import and order import; `MemoryPurchasingApi` is for tests and building.
+- **Weighing:** one measured gross weight of one declared package. `checkPackageWeight({ declared, measured, tolerance })` gives `within`, `over` or `under` with the exact difference (measured less declared) and its percent rounded half up; the result is decided on exact scaled values, never on the rounded percent. Different units throw.
+- **Package weight tolerance:** the percent over and under a declared gross weight that still counts as within, from the pack topic `package-weight` (`packageWeightPackSchema`) with the reasons for a weight beyond it. The host resolves the words and supplies them through the optional `ports.packageWeightRules`.
+- **Not checked:** the result of a weighing when the package declares no gross weight (or a zero one), or the edition gives no tolerance (port absent); the difference and percent are null.
 
 ## Commands
 
