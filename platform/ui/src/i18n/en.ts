@@ -2268,6 +2268,8 @@ export const en = {
   'purchasing.labels.empty': 'No package labels for this receipt.',
   'purchasing.labels.error': 'Package labels could not be loaded.',
   'purchasing.labels.notFound': 'That expected receipt was not found.',
+  'scan.label': 'Scan a code',
+  'scan.hint': 'Scan the code, or type it and press Enter.',
 } as const;
 
 export type MessageKey = keyof typeof en;

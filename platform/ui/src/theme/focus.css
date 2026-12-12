@@ -3392,3 +3392,10 @@
     page-break-after: auto;
   }
 }
+
+/* A box for a keyboard-wedge scanner: a heavier edge and larger text than a plain field. */
+.lq-scan-field {
+  min-height: 48px;
+  border: 2px solid var(--lq-primary);
+  font-size: 16px;
+}
