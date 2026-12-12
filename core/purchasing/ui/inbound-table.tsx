@@ -9,6 +9,8 @@ export interface InboundTableProps {
   onOpenRow: (row: InboundBoardRow) => void;
   /** Opens the package-label sheet for the row's expected receipt. */
   onPrintLabels?: (expectedReceiptId: string) => void;
+  /** Opens the gate pass sheet for the row's expected receipt. */
+  onOpenGatePass?: (expectedReceiptId: string) => void;
 }
 
 /** A row always has an expected receipt or a goods receipt (the contract says so). */
@@ -16,24 +18,37 @@ function rowKey(row: InboundBoardRow): string {
   return `${row.expectedReceiptId ?? ''}/${row.goodsReceiptId ?? ''}`;
 }
 
-function printMenuItems(
+interface RowMenuHandlers {
+  onPrintLabels?: (expectedReceiptId: string) => void;
+  onOpenGatePass?: (expectedReceiptId: string) => void;
+}
+
+function rowMenuItems(
   row: InboundBoardRow,
-  onPrintLabels: ((expectedReceiptId: string) => void) | undefined,
-  label: string,
+  handlers: RowMenuHandlers,
+  labels: { printLabels: string; gatePass: string },
 ): readonly RowMenuItem[] {
   const receiptId = row.expectedReceiptId;
-  if (onPrintLabels === undefined || receiptId === null) {
+  if (receiptId === null) {
     return [];
   }
+  const { onPrintLabels, onOpenGatePass } = handlers;
   return [
-    {
+    onPrintLabels && {
       key: 'print-labels',
-      label,
+      label: labels.printLabels,
       onClick: () => {
         onPrintLabels(receiptId);
       },
     },
-  ];
+    onOpenGatePass && {
+      key: 'gate-pass',
+      label: labels.gatePass,
+      onClick: () => {
+        onOpenGatePass(receiptId);
+      },
+    },
+  ].filter((item) => item !== undefined);
 }
 
 function InboundHeaders({ showActions }: { showActions: boolean }) {
@@ -63,14 +78,29 @@ function InboundHeaders({ showActions }: { showActions: boolean }) {
   );
 }
 
+function RowActions({ row, handlers }: { row: InboundBoardRow; handlers: RowMenuHandlers }) {
+  const t = useMessages();
+  return (
+    <RowMenu
+      label={`${t('purchasing.labels.rowActions')} ${row.expectedReceiptNumber ?? row.goodsReceiptNumber ?? ''}`}
+      items={rowMenuItems(row, handlers, {
+        printLabels: t('purchasing.labels.print'),
+        gatePass: t('purchasing.gatePass.open'),
+      })}
+    />
+  );
+}
+
 function InboundRow({
   row,
   onOpenRow,
   onPrintLabels,
+  onOpenGatePass,
 }: {
   row: InboundBoardRow;
   onOpenRow: (row: InboundBoardRow) => void;
   onPrintLabels?: (expectedReceiptId: string) => void;
+  onOpenGatePass?: (expectedReceiptId: string) => void;
 }) {
   const t = useMessages();
   return (
@@ -105,24 +135,26 @@ function InboundRow({
       <td>{textOrDash(row.goodsReceiptNumber)}</td>
       <td>{textOrDash(row.vehicleRef)}</td>
       <td className="lq-qty">{row.lineCount}</td>
-      {onPrintLabels ? (
+      {onPrintLabels || onOpenGatePass ? (
         <td>
-          <RowMenu
-            label={`${t('purchasing.labels.rowActions')} ${row.expectedReceiptNumber ?? row.goodsReceiptNumber ?? ''}`}
-            items={printMenuItems(row, onPrintLabels, t('purchasing.labels.print'))}
-          />
+          <RowActions row={row} handlers={{ onPrintLabels, onOpenGatePass }} />
         </td>
       ) : null}
     </tr>
   );
 }
 
-export function InboundTable({ rows, onOpenRow, onPrintLabels }: InboundTableProps) {
+export function InboundTable({
+  rows,
+  onOpenRow,
+  onPrintLabels,
+  onOpenGatePass,
+}: InboundTableProps) {
   const t = useMessages();
   return (
     <table className="lq-plan-table" aria-label={t('purchasing.title')}>
       <thead>
-        <InboundHeaders showActions={onPrintLabels !== undefined} />
+        <InboundHeaders showActions={onPrintLabels !== undefined || onOpenGatePass !== undefined} />
       </thead>
       <tbody>
         {rows.map((row) => (
@@ -131,6 +163,7 @@ export function InboundTable({ rows, onOpenRow, onPrintLabels }: InboundTablePro
             row={row}
             onOpenRow={onOpenRow}
             onPrintLabels={onPrintLabels}
+            onOpenGatePass={onOpenGatePass}
           />
         ))}
       </tbody>

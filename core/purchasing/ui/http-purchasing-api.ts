@@ -1,5 +1,7 @@
 import {
   expectedReceiptDetailSchema,
+  gatePassPaths,
+  gatePassSheetSchema,
   goodsReceiptDetailSchema,
   goodsReceiptResultSchema,
   inboundBoardPageSchema,
@@ -29,6 +31,7 @@ import {
 import { readWriteFailure, readWriteSuccessData, withPathId } from '@loomtiq/write/envelope';
 import { uploadPhoto } from './upload-photo';
 import type {
+  GatePassApi,
   OrderImportCommitOutcome,
   OrderImportFileRequest,
   OrderImportPreviewOutcome,
@@ -231,6 +234,21 @@ async function waitingStatus(send: Send, expectedReceiptIds: readonly string[]) 
   return waitingStatusPageSchema.parse(await readWriteSuccessData(response));
 }
 
+function httpGatePassMethods(send: Send): GatePassApi {
+  return {
+    gatePassSheet: (id) =>
+      loadDetail(send, withPathId(gatePassPaths.sheet, '{expectedReceiptId}', id), {
+        schema: (value) => gatePassSheetSchema.parse(value),
+        missingMessage: 'The gate pass could not be loaded.',
+      }),
+    gatePassByCode: (code) =>
+      loadDetail(send, `${gatePassPaths.lookup}?code=${encodeURIComponent(code)}`, {
+        schema: (value) => gatePassSheetSchema.parse(value),
+        missingMessage: 'The gate pass could not be found.',
+      }),
+  };
+}
+
 function httpPurchasingMethods(send: Send, fetchImpl: typeof fetch): PurchasingApi {
   return {
     inboundBoard: (query) => inboundBoard(send, query),
@@ -257,6 +275,7 @@ function httpPurchasingMethods(send: Send, fetchImpl: typeof fetch): PurchasingA
         missingMessage: 'The goods receipt could not be loaded.',
       }),
     waitingStatus: (expectedReceiptIds) => waitingStatus(send, expectedReceiptIds),
+    ...httpGatePassMethods(send),
     saveGoodsReceiptDraft: (command: SaveGoodsReceiptDraftInput) =>
       postCommand(send, purchasingCommandPaths.goodsReceiptDraft, command),
     confirmGoodsReceipt: (command: ConfirmGoodsReceiptInput) =>

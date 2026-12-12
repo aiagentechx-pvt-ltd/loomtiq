@@ -3,6 +3,7 @@ import type {
   ConfirmGoodsReceiptInput,
   DiscardGoodsReceiptDraftInput,
   ExpectedReceiptDetail,
+  GatePassSheet,
   GoodsReceiptDetail,
   GoodsReceiptResult,
   InboundBoardPage,
@@ -36,6 +37,14 @@ export interface PurchasingReadApi {
 /** One label per declared package on the expected receipt. Null when the receipt is missing. */
 export interface PackageLabelsApi {
   packageLabels(expectedReceiptId: string): Promise<PackageLabels | null>;
+}
+
+/** The gate pass of one expected receipt, for its printed sheet and for a gate scan. */
+export interface GatePassApi {
+  /** The pass with its lines; `gatePass` is null before one is issued. Null when the receipt is missing. */
+  gatePassSheet(expectedReceiptId: string): Promise<GatePassSheet | null>;
+  /** Null when no pass has this code. */
+  gatePassByCode(code: string): Promise<GatePassSheet | null>;
 }
 
 /** The purchase-order list talks to this port. Joined into PurchasingApi, not the board. */
@@ -120,4 +129,5 @@ export type PurchasingApi = PurchasingReadApi &
   PurchaseOrderListApi &
   PurchasingReceivingApi &
   PurchasingPackingListApi &
-  PurchasingOrderImportApi;
+  PurchasingOrderImportApi &
+  GatePassApi;

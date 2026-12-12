@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   orderImportErrors,
+  gatePassPaths,
   orderImportPaths,
   packingListErrors,
   purchasingCommandErrors,
@@ -12,6 +13,7 @@ import {
   type DiscardGoodsReceiptDraftInput,
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
+import { sampleGatePassCode, sampleGatePassSheet } from './gate-pass-sample';
 import { httpPurchasingApi } from './http-purchasing-api';
 import { MemoryPurchasingApi } from './memory-purchasing-api';
 import { MemoryPurchasingReadApi } from './memory-purchasing-read-api';
@@ -310,6 +312,41 @@ describe('http purchasing api', () => {
       failure: samePerson,
     });
     await expect(api.discardGoodsReceiptDraft(discardCommand)).rejects.toThrow('Failed to fetch');
+  });
+
+  it('RCV-T13 TC5 reads the gate pass sheet and the code lookup from the contract paths', async () => {
+    const sheet = sampleGatePassSheet(receivingSampleIds.expectedReceipt);
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: sheet }));
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: sheet }));
+    fetchImpl.mockResolvedValueOnce(reply({ code: 'WRITE-002', message: 'Not found.' }, 404));
+    fetchImpl.mockResolvedValueOnce(reply({ code: 'WRITE-002', message: 'Not found.' }, 404));
+
+    const api = httpPurchasingApi(fetchImpl);
+    await expect(api.gatePassSheet(receivingSampleIds.expectedReceipt)).resolves.toEqual(sheet);
+    await expect(api.gatePassByCode(sampleGatePassCode)).resolves.toEqual(sheet);
+    expect(await api.gatePassSheet('missing')).toBeNull();
+    expect(await api.gatePassByCode('gp-a b')).toBeNull();
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      gatePassPaths.sheet.replace(
+        '{expectedReceiptId}',
+        encodeURIComponent(receivingSampleIds.expectedReceipt),
+      ),
+    );
+    expect(fetchImpl.mock.calls[1]?.[0]).toBe(
+      `${gatePassPaths.lookup}?code=${encodeURIComponent(sampleGatePassCode)}`,
+    );
+    expect(fetchImpl.mock.calls[3]?.[0]).toBe(
+      `${gatePassPaths.lookup}?code=${encodeURIComponent('gp-a b')}`,
+    );
+  });
+
+  it('RCV-T13 TC5 rejects a sheet body the contract does not accept', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: { lines: [] } }));
+    await expect(
+      httpPurchasingApi(fetchImpl).gatePassSheet(receivingSampleIds.expectedReceipt),
+    ).rejects.toThrow();
   });
 
   it('PUR-T06 TC3 fits the purchasing api port', () => {

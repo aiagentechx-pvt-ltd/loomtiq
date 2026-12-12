@@ -5,6 +5,7 @@ import {
   purchaseOrderListQuerySchema,
   type InboundBoardPage,
   type InboundBoardQuery,
+  type GatePassSheet,
   type InboundBoardRow,
   type InboundSummary,
   type PackageLabels,
@@ -12,8 +13,10 @@ import {
   type PurchaseOrderPage,
   type PurchaseOrderRow,
 } from '@loomtiq/contracts';
+import { sampleGatePassCode, sampleGatePassSheet } from './gate-pass-sample';
 import { samplePackageLabels } from './package-labels-sample';
 import type {
+  GatePassApi,
   PackageLabelsApi,
   PurchaseOrderListApi,
   PurchasingReadApi,
@@ -174,7 +177,7 @@ export function readApiForBoard(
 
 /** In-memory inbound rows for the screen tests and for building screens before the backend exists. */
 export class MemoryPurchasingReadApi
-  implements PurchasingReadApi, PackageLabelsApi, PurchaseOrderListApi
+  implements PurchasingReadApi, PackageLabelsApi, PurchaseOrderListApi, GatePassApi
 {
   constructor(
     private readonly rows: readonly InboundBoardRow[] = purchasingSample,
@@ -208,5 +211,25 @@ export class MemoryPurchasingReadApi
     }
     const found = this.orders.filter((row) => matchesPurchaseOrder(row, parsed));
     return memoryPage(found, parsed.pageToken, parsed.pageSize);
+  }
+
+  gatePassSheet(expectedReceiptId: string): Promise<GatePassSheet | null> {
+    const row = this.rows.find((entry) => entry.expectedReceiptId === expectedReceiptId);
+    if (row === undefined) {
+      return Promise.resolve(null);
+    }
+    return Promise.resolve(
+      sampleGatePassSheet(expectedReceiptId, { expectedReceiptNumber: row.expectedReceiptNumber }),
+    );
+  }
+
+  async gatePassByCode(code: string): Promise<GatePassSheet | null> {
+    if (code !== sampleGatePassCode) {
+      return null;
+    }
+    const [expectedReceiptId] = this.rows.flatMap((entry) =>
+      entry.expectedReceiptId === null ? [] : [entry.expectedReceiptId],
+    );
+    return expectedReceiptId === undefined ? null : this.gatePassSheet(expectedReceiptId);
   }
 }

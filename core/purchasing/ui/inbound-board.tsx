@@ -68,6 +68,7 @@ interface InboundResultsProps {
   emptyTitleKey: InboundTab['emptyTitleKey'];
   onOpenRow: (row: InboundBoardRow) => void;
   onPrintLabels?: (expectedReceiptId: string) => void;
+  onOpenGatePass?: (expectedReceiptId: string) => void;
   onClearFilters: () => void;
   onRetry: () => void;
 }
@@ -78,6 +79,7 @@ function InboundResults({
   emptyTitleKey,
   onOpenRow,
   onPrintLabels,
+  onOpenGatePass,
   onClearFilters,
   onRetry,
 }: InboundResultsProps) {
@@ -100,7 +102,14 @@ function InboundResults({
   if (state.rows.length === 0) {
     return <EmptyState kind="nothing-yet" titleKey={emptyTitleKey} />;
   }
-  return <InboundTable rows={state.rows} onOpenRow={onOpenRow} onPrintLabels={onPrintLabels} />;
+  return (
+    <InboundTable
+      rows={state.rows}
+      onOpenRow={onOpenRow}
+      onPrintLabels={onPrintLabels}
+      onOpenGatePass={onOpenGatePass}
+    />
+  );
 }
 
 interface InboundTabStripProps {
@@ -203,6 +212,8 @@ export interface InboundBoardProps {
   onOpenRow: (row: InboundBoardRow) => void;
   /** Opens the package-label sheet for a row's expected receipt. */
   onPrintLabels?: (expectedReceiptId: string) => void;
+  /** Opens the gate pass sheet for a row's expected receipt. */
+  onOpenGatePass?: (expectedReceiptId: string) => void;
 }
 
 const PACKING_LIST_BOARD_LOOKUP_SIZE = 100;
@@ -262,7 +273,13 @@ function PackingListUploadChrome(props: {
 }
 
 /** Find what is coming in by tab, supplier, stage, search or arrival date, and open it. */
-export function InboundBoard({ api, packingListApi, onOpenRow, onPrintLabels }: InboundBoardProps) {
+export function InboundBoard({
+  api,
+  packingListApi,
+  onOpenRow,
+  onPrintLabels,
+  onOpenGatePass,
+}: InboundBoardProps) {
   const t = useMessages();
   const { tabKey, tab, filters, applyFilters, selectTab, state, loadMore, retry, suppliers } =
     useInboundBoardControls(api);
@@ -306,6 +323,7 @@ export function InboundBoard({ api, packingListApi, onOpenRow, onPrintLabels }: 
           emptyTitleKey={tab.emptyTitleKey}
           onOpenRow={onOpenRow}
           onPrintLabels={onPrintLabels}
+          onOpenGatePass={onOpenGatePass}
           onClearFilters={() => {
             applyFilters(noInboundFilters);
           }}
