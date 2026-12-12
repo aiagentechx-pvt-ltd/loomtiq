@@ -11,6 +11,7 @@ const branchTables = [
   'goods_receipt',
   'goods_receipt_line',
   'goods_receipt_discrepancy',
+  'goods_receipt_package_weight',
 ];
 
 describe('purchasing row level security', () => {

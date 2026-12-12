@@ -1,5 +1,9 @@
 {
   "module": "purchasing",
   "schema": "purchasing",
-  "appendOnlyTables": ["goods_receipt_unloading_event", "goods_receipt_waiting_charge"]
+  "appendOnlyTables": [
+    "goods_receipt_unloading_event",
+    "goods_receipt_waiting_charge",
+    "goods_receipt_package_weight"
+  ]
 }

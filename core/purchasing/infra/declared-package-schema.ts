@@ -4,18 +4,21 @@ import {
   check,
   date,
   foreignKey,
+  index,
   numeric,
   type PgColumn,
   text,
+  timestamp,
   unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { beyondToleranceResults, packageWeightResults } from '@loomtiq/contracts';
 import { standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
 import { quantityColumn } from '@loomtiq/quantity/columns';
 import { branchScopeColumns } from '@loomtiq/tenancy';
 import { checkInList, unitCodeCheck } from './check-sql';
-import { expectedReceipt, expectedReceiptLine, purchasing } from './schema';
+import { expectedReceipt, expectedReceiptLine, goodsReceipt, purchasing } from './schema';
 
 /** A weight is both null or both set, and a set value is above zero with a unit code. */
 function weightChecks(name: string, value: PgColumn, unit: PgColumn) {
@@ -122,6 +125,93 @@ export const expectedReceiptUnitAttribute = purchasing.table(
     check(
       'expected_receipt_unit_attribute_source_chk',
       checkInList(sql`${table.source}`, ['supplier']),
+    ),
+  ],
+);
+
+const weighingPercent = (name: string) =>
+  numeric(name, { precision: 20, scale: 6, mode: 'string' });
+
+/** Append-only: one row per weighing of a declared package on a goods receipt; the latest counts. Listed in `migration.json` so the app role cannot update or delete it. */
+export const goodsReceiptPackageWeight = purchasing.table(
+  'goods_receipt_package_weight',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    goodsReceiptId: uuid('goods_receipt_id').notNull(),
+    expectedReceiptUnitId: uuid('expected_receipt_unit_id').notNull(),
+    grossWeightValue: quantityColumn('gross_weight_value').notNull(),
+    grossWeightUnit: text('gross_weight_unit').notNull(),
+    /** The declared weight and tolerance in force when weighed, kept so the result reads the same later. Null when not checked. */
+    declaredGrossWeightValue: quantityColumn('declared_gross_weight_value'),
+    declaredGrossWeightUnit: text('declared_gross_weight_unit'),
+    overPercent: weighingPercent('over_percent'),
+    underPercent: weighingPercent('under_percent'),
+    result: text('result', { enum: packageWeightResults }).notNull(),
+    /** Only for a weight beyond tolerance. */
+    reasonCode: text('reason_code'),
+    weighedAt: timestamp('weighed_at', { withTimezone: true, mode: 'date' }).notNull(),
+    /** The name is kept as text so the screen shows it without a lookup. */
+    weighedById: uuid('weighed_by_id').notNull(),
+    weighedByName: text('weighed_by_name').notNull(),
+  },
+  (table) => [
+    index('goods_receipt_package_weight_package_idx').on(
+      table.tenantId,
+      table.goodsReceiptId,
+      table.expectedReceiptUnitId,
+    ),
+    foreignKey({
+      name: 'goods_receipt_package_weight_receipt_fk',
+      columns: [table.tenantId, table.branchId, table.goodsReceiptId],
+      foreignColumns: [goodsReceipt.tenantId, goodsReceipt.branchId, goodsReceipt.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'goods_receipt_package_weight_unit_fk',
+      columns: [table.tenantId, table.branchId, table.expectedReceiptUnitId],
+      foreignColumns: [
+        expectedReceiptUnit.tenantId,
+        expectedReceiptUnit.branchId,
+        expectedReceiptUnit.id,
+      ],
+    }).onDelete('restrict'),
+    check('goods_receipt_package_weight_gross_chk', sql`${table.grossWeightValue} > 0`),
+    check(
+      'goods_receipt_package_weight_gross_unit_chk',
+      unitCodeCheck(sql`${table.grossWeightUnit}`),
+    ),
+    check(
+      'goods_receipt_package_weight_declared_pair_chk',
+      sql`(${table.declaredGrossWeightValue} is null) = (${table.declaredGrossWeightUnit} is null)`,
+    ),
+    check(
+      'goods_receipt_package_weight_declared_chk',
+      sql`${table.declaredGrossWeightValue} is null or ${table.declaredGrossWeightValue} > 0`,
+    ),
+    check(
+      'goods_receipt_package_weight_declared_unit_chk',
+      sql`${table.declaredGrossWeightUnit} is null or ${table.declaredGrossWeightUnit} = ${table.grossWeightUnit}`,
+    ),
+    check(
+      'goods_receipt_package_weight_percent_pair_chk',
+      sql`(${table.overPercent} is null) = (${table.underPercent} is null)`,
+    ),
+    check(
+      'goods_receipt_package_weight_percent_chk',
+      sql`(${table.overPercent} is null or ${table.overPercent} >= 0) and (${table.underPercent} is null or ${table.underPercent} >= 0)`,
+    ),
+    check(
+      'goods_receipt_package_weight_result_chk',
+      checkInList(sql`${table.result}`, packageWeightResults),
+    ),
+    check(
+      'goods_receipt_package_weight_not_checked_chk',
+      sql`(${table.result} = 'not_checked') = (${table.overPercent} is null or ${table.declaredGrossWeightValue} is null)`,
+    ),
+    check(
+      'goods_receipt_package_weight_reason_chk',
+      sql`${table.reasonCode} is null or (char_length(${table.reasonCode}) between 1 and 40 and ${checkInList(sql`${table.result}`, beyondToleranceResults)})`,
     ),
   ],
 );
