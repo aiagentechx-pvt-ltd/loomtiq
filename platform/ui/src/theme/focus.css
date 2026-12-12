@@ -3399,3 +3399,37 @@
   border: 2px solid var(--lq-primary);
   font-size: 16px;
 }
+
+/* Printable document page: one A4 document, bordered on screen. Tokens only. */
+.lq-print-document {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 210mm;
+  padding: 24px;
+  color: var(--lq-text);
+  background: var(--lq-surface);
+  border: 2px solid var(--lq-text);
+  page: a4-document;
+}
+
+@page a4-document {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  body:has(.lq-print-document) .lq-frame-header,
+  body:has(.lq-print-document) .lq-frame-screens,
+  body:has(.lq-print-document) .lq-chrome,
+  body:has(.lq-print-document) .lq-breadcrumb,
+  body:has(.lq-print-document) .lq-page-heading,
+  body:has(.lq-print-document) .lq-page-footer,
+  body:has(.lq-print-document) .lq-skip {
+    display: none !important;
+  }
+
+  .lq-print-document {
+    max-width: none;
+    padding: 0;
+  }
+}
