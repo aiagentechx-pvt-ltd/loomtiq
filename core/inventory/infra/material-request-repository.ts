@@ -6,6 +6,8 @@ import { materialRequest, materialRequestLine } from './material-request-schema'
 export interface MaterialRequestRecord {
   id: string;
   branchId: string;
+  number: string;
+  toLocationId: string;
   state: string;
   version: number;
   updatedAt: Date;
@@ -64,6 +66,8 @@ export async function findMaterialRequest(
     .select({
       id: materialRequest.id,
       branchId: materialRequest.branchId,
+      number: materialRequest.number,
+      toLocationId: materialRequest.toLocationId,
       state: materialRequest.state,
       version: materialRequest.version,
       updatedAt: materialRequest.updatedAt,
@@ -75,16 +79,19 @@ export async function findMaterialRequest(
   return rows[0] ?? null;
 }
 
-/** Cancels the request only if the stored version is still the one read. */
-export async function cancelMaterialRequestRow(
+/** Moves the request to a new state, only if the stored version is still the one read. */
+async function updateRequestRow(
   tx: AppDatabase,
-  input: { current: { id: string; version: number }; reasonCode: string; stamp: WriteStamp },
+  input: {
+    current: { id: string; version: number };
+    values: { state: 'cancelled'; cancelReasonCode: string } | { state: 'closed' };
+    stamp: WriteStamp;
+  },
 ): Promise<'conflict' | 'ok'> {
   const updated = await tx
     .update(materialRequest)
     .set({
-      state: 'cancelled',
-      cancelReasonCode: input.reasonCode,
+      ...input.values,
       ...stampUpdate({ ...input.stamp, version: input.current.version + 1 }),
     })
     .where(
@@ -95,4 +102,29 @@ export async function cancelMaterialRequestRow(
     )
     .returning({ id: materialRequest.id });
   return updated.length === 0 ? 'conflict' : 'ok';
+}
+
+/** Cancels the request only if the stored version is still the one read. */
+export function cancelMaterialRequestRow(
+  tx: AppDatabase,
+  input: { current: { id: string; version: number }; reasonCode: string; stamp: WriteStamp },
+): Promise<'conflict' | 'ok'> {
+  const { current, reasonCode, stamp } = input;
+  return updateRequestRow(tx, {
+    current,
+    values: { state: 'cancelled', cancelReasonCode: reasonCode },
+    stamp,
+  });
+}
+
+/** Closes the request (every line issued) only if the stored version is still the one read. */
+export function closeMaterialRequestRow(
+  tx: AppDatabase,
+  input: { current: { id: string; version: number }; stamp: WriteStamp },
+): Promise<'conflict' | 'ok'> {
+  return updateRequestRow(tx, {
+    current: input.current,
+    values: { state: 'closed' },
+    stamp: input.stamp,
+  });
 }

@@ -41,7 +41,7 @@ export interface ReleasedReservation {
 }
 
 /** What a reservation still holds: reserved less issued less already released. */
-function heldOf(reservation: ReleasableReservation): string {
+export function heldOf(reservation: ReleasableReservation): string {
   return subtractDecimal(
     subtractDecimal(reservation.reservedBase, reservation.consumedBase),
     reservation.releasedBase,

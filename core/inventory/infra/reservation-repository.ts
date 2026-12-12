@@ -113,15 +113,19 @@ export function findReleasableReservationsOfRequest(
   return releasableWhere(tx, inArray(reservation.materialRequestLineId, lineIds));
 }
 
-/** Lets the rest of a reservation go, only if the stored version is still the one read. */
-export async function releaseReservationRow(
+/** Writes new quantities on a reservation, only if the stored version is still the one read. */
+async function updateReservationRow(
   tx: AppDatabase,
-  input: { current: ReleasableReservation; releasedBase: string; stamp: WriteStamp },
+  input: {
+    current: ReleasableReservation;
+    quantities: { releasedBase: string } | { consumedBase: string };
+    stamp: WriteStamp;
+  },
 ): Promise<'conflict' | 'ok'> {
   const updated = await tx
     .update(reservation)
     .set({
-      releasedBase: input.releasedBase,
+      ...input.quantities,
       ...stampUpdate({ ...input.stamp, version: input.current.version + 1 }),
     })
     .where(
@@ -129,4 +133,22 @@ export async function releaseReservationRow(
     )
     .returning({ id: reservation.id });
   return updated.length === 0 ? 'conflict' : 'ok';
+}
+
+/** Lets the rest of a reservation go, only if the stored version is still the one read. */
+export function releaseReservationRow(
+  tx: AppDatabase,
+  input: { current: ReleasableReservation; releasedBase: string; stamp: WriteStamp },
+): Promise<'conflict' | 'ok'> {
+  const { current, releasedBase, stamp } = input;
+  return updateReservationRow(tx, { current, quantities: { releasedBase }, stamp });
+}
+
+/** Records issued quantity on a reservation, only if the stored version is still the one read. */
+export function consumeReservationRow(
+  tx: AppDatabase,
+  input: { current: ReleasableReservation; consumedBase: string; stamp: WriteStamp },
+): Promise<'conflict' | 'ok'> {
+  const { current, consumedBase, stamp } = input;
+  return updateReservationRow(tx, { current, quantities: { consumedBase }, stamp });
 }
