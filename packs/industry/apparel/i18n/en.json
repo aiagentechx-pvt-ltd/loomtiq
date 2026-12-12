@@ -21,5 +21,10 @@
   "pack.apparel.handlingUnitType.carton": "Carton",
   "pack.apparel.handlingUnitType.bag": "Bag",
   "pack.apparel.handlingUnitType.drum": "Drum",
-  "pack.apparel.handlingUnitType.pallet": "Pallet"
+  "pack.apparel.handlingUnitType.pallet": "Pallet",
+  "pack.apparel.weightReason.moisture": "Moisture in the material",
+  "pack.apparel.weightReason.packing_material_differs": "Packing material differs",
+  "pack.apparel.weightReason.length_differs": "Length differs from the label",
+  "pack.apparel.weightReason.declared_in_error": "Supplier declared it wrongly",
+  "pack.apparel.weightReason.damaged_package": "Damaged package"
 }

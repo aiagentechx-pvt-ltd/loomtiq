@@ -1,0 +1,13 @@
+{
+  "grossWeightTolerance": { "overPercent": "2", "underPercent": "2" },
+  "reasons": [
+    { "code": "moisture", "messageKey": "pack.apparel.weightReason.moisture" },
+    {
+      "code": "packing_material_differs",
+      "messageKey": "pack.apparel.weightReason.packing_material_differs"
+    },
+    { "code": "length_differs", "messageKey": "pack.apparel.weightReason.length_differs" },
+    { "code": "declared_in_error", "messageKey": "pack.apparel.weightReason.declared_in_error" },
+    { "code": "damaged_package", "messageKey": "pack.apparel.weightReason.damaged_package" }
+  ]
+}
