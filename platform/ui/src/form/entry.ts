@@ -137,3 +137,4 @@ export { uploadFile, type UploadFileResult, type UploadStep } from '../files/upl
 export { downloadFile, type DownloadFile } from '../files/download-file';
 export { Barcode, type BarcodeProps } from '../barcode/barcode';
 export { QrCode, type QrCodeProps } from '../barcode/qr-code';
+export { ScanField, type ScanFieldProps } from '../barcode/scan-field';
