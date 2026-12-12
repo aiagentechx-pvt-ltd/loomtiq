@@ -25,6 +25,7 @@ import {
   type SeedActor,
 } from './seed-context';
 import { demoBusinessDate, seedNumberSeries, seedOrdersAndReceipts } from './seed-documents';
+import { seedOpeningStockAndRequests } from './seed-issue';
 import { seedUnitsAndItems } from './seed-masters';
 import { seedRoles } from './seed-roles';
 
@@ -67,6 +68,7 @@ export interface SeedDemoResult {
   readonly businessDate: string;
   readonly purchaseOrderIds: readonly string[];
   readonly expectedReceiptIds: readonly string[];
+  readonly materialRequestIds: readonly string[];
 }
 
 /** Builds the write context from the signed-in demo user's real grants and seeds the demo. */
@@ -90,6 +92,14 @@ export async function seedDemo(input: SeedDemoInput): Promise<SeedDemoResult> {
   });
   await seedRoles({ actor, caller });
   const businessDate = demoBusinessDate((input.now ?? (() => new Date()))());
+  const issueDemo = await seedOpeningStockAndRequests({
+    ports,
+    caller,
+    branchId: branch.data.id,
+    itemIds: masters.itemIds,
+    locationIds: masters.locationIds,
+    today: businessDate,
+  });
   const documents = await seedOrdersAndReceipts({
     actor,
     ports,
@@ -113,6 +123,7 @@ export async function seedDemo(input: SeedDemoInput): Promise<SeedDemoResult> {
     businessDate,
     purchaseOrderIds: documents.purchaseOrderIds,
     expectedReceiptIds: documents.expectedReceiptIds,
+    materialRequestIds: issueDemo.materialRequestIds,
   };
 }
 
