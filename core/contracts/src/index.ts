@@ -1031,3 +1031,20 @@ export {
   type RecordGateInInput,
   type RecordGateOutInput,
 } from './gate-visit-commands';
+
+export {
+  gatePassCode,
+  gatePassErrors,
+  gatePassLineSchema,
+  gatePassLookupQuerySchema,
+  gatePassMessages,
+  gatePassPaths,
+  gatePassResultSchema,
+  gatePassSchema,
+  gatePassSheetSchema,
+  issueGatePassSchema,
+  type GatePass,
+  type GatePassResult,
+  type GatePassSheet,
+  type IssueGatePassInput,
+} from './purchasing-gate-pass';
