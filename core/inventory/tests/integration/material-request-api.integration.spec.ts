@@ -1,0 +1,264 @@
+import { eq } from 'drizzle-orm';
+import {
+  allocateResultSchema,
+  allocationBoardPageSchema,
+  allocationBoardSummarySchema,
+  allocationErrors,
+  allocationProposalSchema,
+  inventoryCommandErrors,
+  issueAgainstRequestResultSchema,
+  materialRequestErrors,
+  materialRequestSchema,
+  raiseMaterialRequestResultSchema,
+  releaseReservationsResultSchema,
+  requestReservationsSchema,
+} from '@loomtiq/contracts';
+import { uuidv7 } from '@loomtiq/db';
+import { asUser, useTestDatabase } from '@loomtiq/testing';
+import { WriteError } from '@loomtiq/write';
+import { httpWriteFailure } from '../../api/write-error.filter';
+import { movement } from '../../infra/schema';
+import { allocationPorts } from './allocation-fixtures';
+import {
+  branchId,
+  clerk,
+  ports,
+  receiveStockAt,
+  seedItem,
+  seedLocation,
+  seedMaterialRequestSeries,
+  unitCodeOf,
+  useFixtureDatabase,
+} from './inventory-fixtures';
+import {
+  allocationController,
+  inventoryHttpRequest,
+  materialRequestController,
+} from './inventory-http-fixture';
+import { stockReadPorts } from './stock-read-fixture';
+
+const database = useTestDatabase();
+useFixtureDatabase(database);
+
+const BUSINESS_DATE = '2026-12-11';
+const NEEDED_BY = '2026-12-15';
+const withPolicy = { ports: { ...ports, ...stockReadPorts(), ...allocationPorts } };
+const withDate = { ...withPolicy, businessDateOf: async () => BUSINESS_DATE };
+
+const requests = () => materialRequestController(database, withDate);
+const allocations = () => allocationController(database, withDate);
+const request = () => inventoryHttpRequest(branchId());
+
+function raiseBody(
+  place: { itemId: string; toLocationId: string },
+  value: string,
+  commandId = uuidv7(),
+) {
+  return {
+    commandId,
+    businessDate: BUSINESS_DATE,
+    neededBy: NEEDED_BY,
+    toLocationId: place.toLocationId,
+    lines: [{ itemId: place.itemId, variantId: null, quantity: { value, unit: 'KGM' } }],
+  };
+}
+
+/** A request for kilograms of a new item, with the same quantity on hand in storage. */
+async function seededRequest(requested: string, onHand: string) {
+  const itemId = await seedItem({ unit: 'KGM' });
+  const storage = await seedLocation('storage');
+  const floor = await seedLocation('production');
+  await receiveStockAt(itemId, storage, { value: onHand, unit: 'KGM' });
+  const raised = await requests().raise(
+    request(),
+    raiseBody({ itemId, toLocationId: floor }, requested),
+  );
+  const { materialRequestId, lineIds } = raiseMaterialRequestResultSchema.parse(raised.data);
+  return { itemId, floor, materialRequestId, lineIds };
+}
+
+async function allocateLines(requestLineIds: readonly string[]) {
+  return allocations().allocate(request(), {
+    commandId: uuidv7(),
+    businessDate: BUSINESS_DATE,
+    requestLineIds,
+  });
+}
+
+async function failureOf(call: Promise<unknown>) {
+  const error = await call.then(
+    () => undefined,
+    (thrown: unknown) => thrown,
+  );
+  if (!(error instanceof WriteError)) {
+    throw new Error('Expected the route to refuse with a WriteError.', { cause: error });
+  }
+  return httpWriteFailure(error);
+}
+
+describe('MRI-T13 material request routes', () => {
+  beforeAll(seedMaterialRequestSeries);
+
+  beforeEach(() => {
+    unitCodeOf.clear();
+  });
+
+  it('MRI-T13 TC2 raises, proposes, allocates, shows the board, issues and reads the request back', async () => {
+    const seeded = await seededRequest('4', '10');
+
+    const proposal = allocationProposalSchema.parse(
+      (
+        await allocations().proposal(request(), {
+          requestLineIds: seeded.lineIds.join(','),
+        })
+      ).data,
+    );
+    expect(proposal.lines[0]?.taken[0]?.quantity.value).toBe('4');
+
+    const held = allocateResultSchema.parse((await allocateLines(seeded.lineIds)).data);
+    const reservationId = held.lines[0]?.taken[0]?.reservationId ?? '';
+    expect(reservationId).not.toBe('');
+
+    const board = allocationBoardPageSchema.parse((await allocations().board(request(), {})).data);
+    const boardRow = board.rows.find((row) => row.requestLineId === seeded.lineIds[0]);
+    expect(boardRow?.coverage).toBe('allocated');
+    const summary = allocationBoardSummarySchema.parse(
+      (await allocations().summary(request(), {})).data,
+    );
+    expect(summary.businessDate).toBe(BUSINESS_DATE);
+    expect(summary.fullyCovered).toBeGreaterThanOrEqual(1);
+
+    const heldRows = requestReservationsSchema.parse(
+      (await requests().reservations(request(), seeded.materialRequestId)).data,
+    );
+    expect(heldRows.rows[0]).toMatchObject({ reservationId, state: 'open' });
+
+    const issued = issueAgainstRequestResultSchema.parse(
+      (
+        await requests().issue(request(), {
+          commandId: uuidv7(),
+          businessDate: BUSINESS_DATE,
+          materialRequestId: seeded.materialRequestId,
+          lines: [{ reservationId, quantity: { value: '4', unit: 'KGM' } }],
+        })
+      ).data,
+    );
+    expect(issued.requestState).toBe('closed');
+
+    const one = materialRequestSchema.parse(
+      (await requests().one(request(), seeded.materialRequestId)).data,
+    );
+    expect(one.state).toBe('closed');
+    expect(one.lines[0]?.issued.value).toBe('4');
+    const [posted] = await asUser(database, clerk(), (tx) =>
+      tx.select().from(movement).where(eq(movement.id, issued.movementId)),
+    );
+    expect(posted).toMatchObject({
+      movementType: 'issue_production',
+      sourceDocumentId: seeded.materialRequestId,
+    });
+  });
+
+  it('MRI-T13 TC2 lists requests and releases a hold over HTTP', async () => {
+    const seeded = await seededRequest('3', '5');
+    const held = allocateResultSchema.parse((await allocateLines(seeded.lineIds)).data);
+    const reservationId = held.lines[0]?.taken[0]?.reservationId ?? '';
+
+    const released = releaseReservationsResultSchema.parse(
+      (
+        await allocations().release(request(), {
+          commandId: uuidv7(),
+          businessDate: BUSINESS_DATE,
+          reasonCode: 'plan_changed',
+          reservationIds: [reservationId],
+        })
+      ).data,
+    );
+    expect(released.released[0]?.reservationId).toBe(reservationId);
+
+    const listed = (await requests().list(request(), { state: 'open' })).data;
+    expect(listed.rows.map((row) => row.materialRequestId)).toContain(seeded.materialRequestId);
+  });
+
+  it('MRI-T13 TC3 maps each new refusal code to 422 and a reused command id to 409', async () => {
+    const seeded = await seededRequest('4', '10');
+    const reservationId =
+      allocateResultSchema.parse((await allocateLines(seeded.lineIds)).data).lines[0]?.taken[0]
+        ?.reservationId ?? '';
+    const tooMuch = await failureOf(
+      requests().issue(request(), {
+        commandId: uuidv7(),
+        businessDate: BUSINESS_DATE,
+        materialRequestId: seeded.materialRequestId,
+        lines: [{ reservationId, quantity: { value: '5', unit: 'KGM' } }],
+      }),
+    );
+    expect(tooMuch.status).toBe(422);
+    expect(tooMuch.body.code).toBe(allocationErrors.issueExceedsReservation.code);
+
+    const release = () =>
+      allocations().release(request(), {
+        commandId: uuidv7(),
+        businessDate: BUSINESS_DATE,
+        reasonCode: 'plan_changed',
+        reservationIds: [reservationId],
+      });
+    await release();
+    const closedHold = await failureOf(release());
+    expect(closedHold.status).toBe(422);
+    expect(closedHold.body.code).toBe(allocationErrors.reservationNotOpen.code);
+
+    const cancel = () =>
+      requests().cancel(request(), {
+        commandId: uuidv7(),
+        businessDate: BUSINESS_DATE,
+        materialRequestId: seeded.materialRequestId,
+        expectedVersion: 1,
+        reasonCode: 'no_longer_needed',
+      });
+    await cancel();
+    const cancelled = await failureOf(cancel());
+    expect(cancelled.status).toBe(422);
+    expect(cancelled.body.code).toBe(materialRequestErrors.requestNotOpen.code);
+
+    const open = await seededRequest('1', '2');
+    const withoutPolicy = allocationController(database, {
+      businessDateOf: withDate.businessDateOf,
+    });
+    const noPolicy = await failureOf(
+      withoutPolicy.allocate(request(), {
+        commandId: uuidv7(),
+        businessDate: BUSINESS_DATE,
+        requestLineIds: open.lineIds,
+      }),
+    );
+    expect(noPolicy.status).toBe(422);
+    expect(noPolicy.body.code).toBe(allocationErrors.noAllocationPolicy.code);
+
+    const commandId = uuidv7();
+    await requests().raise(
+      request(),
+      raiseBody({ itemId: open.itemId, toLocationId: open.floor }, '1', commandId),
+    );
+    const reused = await failureOf(
+      requests().raise(
+        request(),
+        raiseBody({ itemId: open.itemId, toLocationId: open.floor }, '2', commandId),
+      ),
+    );
+    expect(reused.status).toBe(409);
+    expect(reused.body.code).toBe(inventoryCommandErrors.idempotencyConflict.code);
+  });
+
+  it('MRI-T13 TC4 refuses the board and the summary with a clear error when the host gave no business date', async () => {
+    const withoutDate = allocationController(database, withPolicy);
+    await expect(withoutDate.board(request(), {})).rejects.toThrow('businessDateOf');
+    await expect(withoutDate.summary(request(), {})).rejects.toThrow('businessDateOf');
+  });
+
+  it('MRI-T13 TC4 refuses the board with outsideScope when there is no active branch', async () => {
+    await expect(allocations().board(inventoryHttpRequest(null), {})).rejects.toMatchObject({
+      code: 'AUTH-006',
+    });
+  });
+});

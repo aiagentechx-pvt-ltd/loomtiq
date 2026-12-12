@@ -159,5 +159,16 @@ Host prefix `/v1`. The controller is `@Controller('inventory')`. Commands use th
 | GET | `/stock/:stockKeyId` | `inventory.stock.view` |
 | GET | `/ledger` | `inventory.ledger.view` |
 | GET | `/locations` | `inventory.stock.view` |
+| POST | `/material-requests` | `inventory.material-request.save` |
+| POST | `/material-requests/cancel` | `inventory.material-request.cancel` |
+| POST | `/material-requests/issue` | `inventory.issue-production.save` |
+| GET | `/material-requests` | `inventory.material-request.view` |
+| GET | `/material-requests/:materialRequestId` | `inventory.material-request.view` |
+| GET | `/material-requests/:materialRequestId/reservations` | `inventory.material-request.view` |
+| GET | `/allocations/proposal` | `inventory.allocation.save` |
+| POST | `/allocations` | `inventory.allocation.save` |
+| POST | `/allocations/release` | `inventory.allocation.cancel` |
+| GET | `/allocation-board` | `inventory.material-request.view` |
+| GET | `/allocation-board/summary` | `inventory.material-request.view` |
 
-Register with `InventoryModule.register({ databaseUrl, catalogue, resolver, ports })`. Screens use `httpInventoryReadApi` / `listLocations` / `httpInventoryCommandApi` from `@loomtiq/inventory/ui`. A posting refusal of `insufficient_stock`, `route_not_allowed` or `reversal_not_allowed` is HTTP 422 with the field; `idempotency_conflict` is 409.
+Register with `InventoryModule.register({ databaseUrl, catalogue, resolver, ports })`. Screens use `httpInventoryReadApi` / `listLocations` / `httpInventoryCommandApi` from `@loomtiq/inventory/ui`. A posting refusal of `insufficient_stock`, `route_not_allowed` or `reversal_not_allowed` is HTTP 422 with the field, and so is `request_not_open`, `reservation_not_open`, `issue_exceeds_reservation` or `no_allocation_policy`; `idempotency_conflict` is 409. The request and allocation routes are in `api/material-request.controller.ts` and `api/allocation.controller.ts`. The board and its summary need the host's optional `businessDateOf` (`InventoryModule.register({ …, businessDateOf })`); without it they refuse with an error naming it, never a guessed date. Proposal asks `inventory.allocation.save`, because it previews what allocate would hold.

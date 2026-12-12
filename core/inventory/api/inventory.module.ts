@@ -11,7 +11,9 @@ import { createDatabase, createPool, type AppDatabase } from '@loomtiq/db';
 import type { ScopeResolver } from '@loomtiq/tenancy';
 import type { Pool } from 'pg';
 import type { InventoryDeps, InventoryHttpPorts } from './deps';
+import { AllocationController } from './allocation.controller';
 import { InventoryController } from './inventory.controller';
+import { MaterialRequestController } from './material-request.controller';
 import { MovementController } from './movement.controller';
 import { INVENTORY_DEPS, INVENTORY_OWNS_POOL, INVENTORY_POOL } from './tokens';
 import { WriteErrorFilter } from './write-error.filter';
@@ -22,6 +24,7 @@ export interface InventoryModuleOptions {
   resolver: ScopeResolver;
   /** Write and read ports; the host wires each member. */
   ports: InventoryHttpPorts;
+  businessDateOf?: InventoryDeps['businessDateOf'];
   db?: AppDatabase;
   pool?: Pool;
 }
@@ -36,10 +39,16 @@ export class InventoryModule {
       catalogue: options.catalogue,
       resolver: options.resolver,
       ports: options.ports,
+      ...(options.businessDateOf ? { businessDateOf: options.businessDateOf } : {}),
     };
     return {
       module: InventoryModule,
-      controllers: [InventoryController, MovementController],
+      controllers: [
+        InventoryController,
+        MovementController,
+        MaterialRequestController,
+        AllocationController,
+      ],
       providers: [
         { provide: INVENTORY_DEPS, useValue: deps },
         { provide: INVENTORY_POOL, useValue: pool },

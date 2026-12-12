@@ -1,27 +1,36 @@
 import { type ArgumentsHost, Catch, type ExceptionFilter } from '@nestjs/common';
-import { inventoryCommandErrors } from '@loomtiq/contracts';
+import {
+  allocationErrors,
+  inventoryCommandErrors,
+  materialRequestErrors,
+} from '@loomtiq/contracts';
 import { WriteError, type WriteFailureBody } from '@loomtiq/write';
 import { InventoryRefusal } from '../application/line-support';
 
+/** Refusals that are HTTP 422, mapped by code. */
+const UNPROCESSABLE_REFUSALS = [
+  inventoryCommandErrors.insufficientStock,
+  inventoryCommandErrors.routeNotAllowed,
+  inventoryCommandErrors.reversalNotAllowed,
+  materialRequestErrors.requestNotOpen,
+  allocationErrors.reservationNotOpen,
+  allocationErrors.issueExceedsReservation,
+  allocationErrors.noAllocationPolicy,
+] as const;
+
 /** Inventory command codes that need a fixed HTTP status (design §7 / INV-T28). */
 const COMMAND_HTTP_STATUS: Record<string, number> = {
-  [inventoryCommandErrors.insufficientStock.code]: 422,
-  [inventoryCommandErrors.routeNotAllowed.code]: 422,
-  [inventoryCommandErrors.reversalNotAllowed.code]: 422,
+  ...Object.fromEntries(UNPROCESSABLE_REFUSALS.map((refusal) => [refusal.code, 422])),
   [inventoryCommandErrors.idempotencyConflict.code]: 409,
 };
 
-const REFUSAL_HTTP_MESSAGE: Record<string, string> = {
-  [inventoryCommandErrors.insufficientStock.code]:
-    inventoryCommandErrors.insufficientStock.message,
-  [inventoryCommandErrors.routeNotAllowed.code]: inventoryCommandErrors.routeNotAllowed.message,
-  [inventoryCommandErrors.reversalNotAllowed.code]:
-    inventoryCommandErrors.reversalNotAllowed.message,
-};
+const REFUSAL_HTTP_MESSAGE: Record<string, string> = Object.fromEntries(
+  UNPROCESSABLE_REFUSALS.map((refusal) => [refusal.code, refusal.message]),
+);
 
 /**
  * Maps a WriteError to the HTTP status and body the client sees.
- * Coded inventory refusals carry `refusalCode`; the filter maps the three 422
+ * Coded inventory refusals carry `refusalCode`; the filter maps the 422
  * codes by that code alone (never by English text).
  */
 export function httpWriteFailure(failure: WriteError): {

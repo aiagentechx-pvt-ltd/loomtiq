@@ -190,7 +190,7 @@ export const allocationCancel = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
-const materialRequestView = {
+export const materialRequestView = {
   module: 'inventory',
   menu: 'material-request',
   action: 'view',
