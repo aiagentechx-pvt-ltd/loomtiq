@@ -9,6 +9,8 @@ export const NEEDED_SEED_KEYS = [
   'access.roles.save',
   'inventory.location.save',
   'inventory.tracking-policy.save',
+  'inventory.opening-balance.save',
+  'inventory.material-request.save',
   'purchasing.purchase-order.save',
   'purchasing.purchase-order.approve',
   'purchasing.expected-receipt.save',

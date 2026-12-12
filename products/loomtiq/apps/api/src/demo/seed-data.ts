@@ -36,6 +36,7 @@ export const demoLocations = [
   { code: 'RCV-01', name: 'Receiving dock', locationType: 'receiving' as const },
   { code: 'QUA-01', name: 'Quarantine bay', locationType: 'quality' as const },
   { code: 'STO-A1', name: 'Store A1', locationType: 'storage' as const },
+  { code: 'PRD-01', name: 'Cutting floor', locationType: 'production' as const },
 ] as const;
 
 /** Unit codes looked up after `loadStandardUnits`. */
@@ -143,6 +144,43 @@ export const NUMBER_SERIES = [
   { documentType: 'goods_receipt', template: 'GRN-{seq:5}' },
   { documentType: 'inspection_request', template: 'INSP-{seq:5}' },
   { documentType: 'declared_package', template: 'PKG-{seq:6}' },
+  { documentType: 'material_request', template: 'MR-{seq:5}' },
+] as const;
+
+/** Stock already in the store, so the first request can be allocated before any inbound. */
+export const demoOpeningStock = {
+  locationCode: 'STO-A1',
+  lines: [
+    { itemCode: 'FAB-WOV-01', value: '120' },
+    { itemCode: 'BTN-SHELL-01', value: '600' },
+    { itemCode: 'ZIP-NYL-01', value: '100' },
+  ],
+} as const;
+
+/**
+ * Two open requests for the cutting floor. The zips are short until an inbound, and the thread
+ * has no stock until the expected receipt arrives, so the board shows it waiting on inspection.
+ * Days are counted from today at the branch.
+ */
+export const demoMaterialRequests = [
+  {
+    forDocument: { type: 'cut_order', code: 'CO-1001' },
+    neededDaysFromToday: 1,
+    toLocationCode: 'PRD-01',
+    lines: [
+      { itemCode: 'FAB-WOV-01', value: '80' },
+      { itemCode: 'BTN-SHELL-01', value: '400' },
+    ],
+  },
+  {
+    forDocument: { type: 'cut_order', code: 'CO-1002' },
+    neededDaysFromToday: 3,
+    toLocationCode: 'PRD-01',
+    lines: [
+      { itemCode: 'ZIP-NYL-01', value: '300' },
+      { itemCode: 'THR-POLY-01', value: '30' },
+    ],
+  },
 ] as const;
 
 export const RESET_MESSAGE =
@@ -176,7 +214,24 @@ export const demoRoles = [
   {
     code: 'storekeeper',
     name: 'Storekeeper',
-    permissionKeys: ['inventory.stock.view', 'inventory.ledger.view', 'inventory.put-away.save'],
+    permissionKeys: [
+      'inventory.stock.view',
+      'inventory.ledger.view',
+      'inventory.put-away.save',
+      'inventory.material-request.view',
+      'inventory.issue-production.save',
+    ],
+  },
+  {
+    code: 'store-in-charge',
+    name: 'Store in-charge',
+    permissionKeys: [
+      'inventory.material-request.view',
+      'inventory.allocation.save',
+      'inventory.allocation.cancel',
+      'inventory.stock.view',
+      'inventory.ledger.view',
+    ],
   },
   {
     code: 'gate-guard',

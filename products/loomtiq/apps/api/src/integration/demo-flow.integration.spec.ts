@@ -18,12 +18,13 @@ import {
 import type { ScopeResolver } from '@loomtiq/tenancy';
 import type { IdentityDirectory } from '@loomtiq/access';
 import { orgScopeResolver } from '@loomtiq/org';
+import { addDaysToBusinessDate } from '@loomtiq/periods';
 import { AppModule } from '../app.module';
 import { applyApiVersionPrefix } from '../api-prefix';
 import type { AppEnv } from '../env';
 import { NEEDED_SEED_KEYS } from '../demo/grants';
 import { seedDemo } from '../demo/seed';
-import { demoRoles } from '../demo/seed-data';
+import { demoOpeningStock, demoRoles } from '../demo/seed-data';
 import { registeredPermissions } from '../permissions';
 
 const database = useTestDatabase();
@@ -41,6 +42,7 @@ interface StockRow {
   status: string;
   stateKey: string;
   onHand: { value: string; unit: string };
+  reserved: { value: string } | null;
   location: { code: string };
 }
 
@@ -49,9 +51,32 @@ interface LedgerEntry {
   from: { code: string; status: string };
   to: { code: string; status: string };
   quantity: { value: string };
+  sourceDocument: { code: string } | null;
+}
+
+interface RequestDetail {
+  materialRequestId: string;
+  state: string;
+  forDocument: { type: string; code: string } | null;
+  neededBy: string;
+  toLocation: { code: string };
+  lines: {
+    lineId: string;
+    item: { code: string };
+    requested: { value: string; unit: string };
+  }[];
 }
 
 const FABRIC_CODE = 'FAB-WOV-01';
+
+/** What the seed put in the store before the walk starts, from the seed data. */
+function openingQuantityOf(itemCode: string): string {
+  const line = demoOpeningStock.lines.find((row) => row.itemCode === itemCode);
+  if (!line) {
+    throw new Error(`The demo opens no stock of ${itemCode}.`);
+  }
+  return line.value;
+}
 
 function demoRoleKeys(code: string): readonly string[] {
   const role = demoRoles.find((candidate) => candidate.code === code);
@@ -298,7 +323,14 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       'select code, location_type from inventory.location where tenant_id = $1 order by code',
       [owner.tenantId],
     );
-    expect(locations.map((row) => row.code)).toEqual(['QUA-01', 'RCV-01', 'STO-A1']);
+    // `opening` is inventory's virtual source, made by the seed's opening balance (MRI-T20).
+    expect(locations.map((row) => row.code)).toEqual([
+      'PRD-01',
+      'QUA-01',
+      'RCV-01',
+      'STO-A1',
+      'opening',
+    ]);
     expect(locations.find((row) => row.code === 'QUA-01')?.location_type).toBe('quality'); // PUR-T11 TC1
 
     const parties = await adminRows<{ code: string }>(
@@ -551,12 +583,14 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
           statusReason: string | null;
           stateKey: string;
           onHand: { value: string; unit: string };
-          location: { type: string };
+          location: { code: string; type: string };
         }[];
       }
     ).rows;
-    const fabric = stockRows.find((row) => row.item.code === 'FAB-WOV-01');
-    const buttons = stockRows.find((row) => row.item.code === 'BTN-SHELL-01');
+    // The seed's opening stock sits in STO-A1; this walk follows what the receipt put in QUA-01.
+    const received = stockRows.filter((row) => row.location.code === 'QUA-01');
+    const fabric = received.find((row) => row.item.code === 'FAB-WOV-01');
+    const buttons = received.find((row) => row.item.code === 'BTN-SHELL-01');
     expect(fabric).toMatchObject({
       status: 'quality_hold',
       stateKey: 'qc_pending',
@@ -604,8 +638,10 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
 
     const stockAfter = await call({ method: 'GET', path: '/v1/inventory/stock', bearer: clerkToken,  branch });
     const fabricAfter = (
-      stockAfter.body.payload as { rows: { item: { code: string }; status: string }[] }
-    ).rows.find((row) => row.item.code === 'FAB-WOV-01');
+      stockAfter.body.payload as {
+        rows: { item: { code: string }; status: string; location: { code: string } }[];
+      }
+    ).rows.find((row) => row.item.code === 'FAB-WOV-01' && row.location.code === 'QUA-01');
     expect(fabricAfter?.status).toBe('available');
 
     const ledger = await call({ method: 'GET', path: `/v1/inventory/ledger?stockKeyId=${fabric.stockKeyId}`, bearer: clerkToken,  branch });
@@ -766,12 +802,14 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     const clerk = await makeUser('CLERK-1', demoRoleKeys('receiving-clerk'), seeded.branchId);
     const inspector = await makeUser('INSP-1', demoRoleKeys('quality-inspector'), seeded.branchId);
     const storekeeper = await makeUser('STORE-1', demoRoleKeys('storekeeper'), seeded.branchId);
+    const inCharge = await makeUser('INCH-1', demoRoleKeys('store-in-charge'), seeded.branchId);
     return {
       seeded,
       branch: seeded.branchId,
       clerkToken: await clerk.token(),
       inspectorToken: await inspector.token(),
       storekeeperToken: await storekeeper.token(),
+      inChargeToken: await inCharge.token(),
     };
   }
 
@@ -889,8 +927,8 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     expect(released.status).toBe(200);
   }
 
-  /** The fabric rows with stock in them: a key emptied by a status change or a move may still be listed. */
-  async function readFabricStock(shift: Shift): Promise<StockRow[]> {
+  /** The fabric rows at one place with stock in them: a key emptied by a status change or a move may still be listed. */
+  async function readFabricStock(shift: Shift, locationCode: string): Promise<StockRow[]> {
     const stock = await call({
       method: 'GET',
       path: '/v1/inventory/stock',
@@ -899,7 +937,10 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     });
     expect(stock.status).toBe(200);
     return (stock.body.payload as { rows: StockRow[] }).rows.filter(
-      (row) => row.item.code === FABRIC_CODE && compareDecimal(row.onHand.value, '0') !== 0,
+      (row) =>
+        row.item.code === FABRIC_CODE &&
+        row.location.code === locationCode &&
+        compareDecimal(row.onHand.value, '0') !== 0,
     );
   }
 
@@ -940,9 +981,10 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
   it('DEMO-T03 TC1-TC5: the fabric is received into quarantine, released and put away to the store', async () => {
     const shift = await startShift();
     const { storekeeperToken } = shift;
+    const openingFabric = openingQuantityOf(FABRIC_CODE);
 
     await receiveFabricIntoQuarantine(shift);
-    const held = await readFabricStock(shift);
+    const held = await readFabricStock(shift, 'QUA-01');
     expect(held).toHaveLength(1);
     expect(held[0]).toMatchObject({
       location: { code: 'QUA-01' },
@@ -951,7 +993,7 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     }); // TC1
 
     await releaseFabric(shift);
-    const [releasedRow, ...otherReleased] = await readFabricStock(shift);
+    const [releasedRow, ...otherReleased] = await readFabricStock(shift, 'QUA-01');
     expect(otherReleased).toHaveLength(0);
     expect(releasedRow).toMatchObject({
       status: 'available',
@@ -966,13 +1008,12 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     const put = { bearer: storekeeperToken, stockKeyId: releasedRow.stockKeyId, commandId };
     const putAway = await putAwayCall(shift, put);
     expect(putAway.status).toBe(200);
-    const stored = await readFabricStock(shift);
-    expect(stored).toHaveLength(1);
-    expect(stored[0]).toMatchObject({
-      status: 'available',
-      location: { code: 'STO-A1' },
-      onHand: { value: '100', unit: 'MTR' },
-    }); // TC3
+    const stored = await readFabricStock(shift, 'STO-A1');
+    expect(stored[0]).toMatchObject({ status: 'available', location: { code: 'STO-A1' } });
+    // The seed's 120 opening metres were already in the store: the 100 put away come on top.
+    expect(stored.reduce((total, row) => addDecimal(total, row.onHand.value), '0')).toBe(
+      addDecimal(openingFabric, '100'),
+    ); // TC3
 
     const ledger = await call({
       method: 'GET',
@@ -982,18 +1023,21 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     });
     const entries = (ledger.body.payload as { rows: LedgerEntry[] }).rows;
     expect(entries.map((entry) => entry.movementType).sort()).toEqual([
+      'opening_balance',
       'put_away',
       'receipt',
       'status_change',
     ]); // TC4
-    expect(ledgerBalance(entries, { code: 'STO-A1', status: 'available' })).toBe('100');
+    expect(ledgerBalance(entries, { code: 'STO-A1', status: 'available' })).toBe(
+      addDecimal(openingFabric, '100'),
+    );
     expect(ledgerBalance(entries, { code: 'QUA-01', status: 'available' })).toBe('0');
     expect(ledgerBalance(entries, { code: 'QUA-01', status: 'quality_hold' })).toBe('0');
 
     const putAwayAgain = await putAwayCall(shift, put);
     expect(putAwayAgain.status).toBe(200);
     expect(putAwayAgain.body.payload).toEqual(putAway.body.payload);
-    expect(await readFabricStock(shift)).toEqual(stored); // TC5
+    expect(await readFabricStock(shift, 'STO-A1')).toEqual(stored); // TC5
   });
 
   it('DEMO-T05 TC2: a user holding only the gate guard role records a gate-in and reads the on-site list', async () => {
@@ -1121,6 +1165,188 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       body: {},
     });
     expect(storekeeperReceipt.status).toBe(403);
+  });
+
+  async function readRequest(shift: Shift, number: string): Promise<RequestDetail> {
+    const list = await call({
+      method: 'GET',
+      path: '/v1/inventory/material-requests',
+      bearer: shift.inChargeToken,
+      branch: shift.branch,
+    });
+    expect(list.status).toBe(200);
+    const row = (list.body.payload as { rows: { materialRequestId: string; number: string }[] }).rows.find(
+      (candidate) => candidate.number === number,
+    );
+    if (!row) {
+      throw new Error(`Material request ${number} is missing.`);
+    }
+    const detail = await call({
+      method: 'GET',
+      path: `/v1/inventory/material-requests/${row.materialRequestId}`,
+      bearer: shift.inChargeToken,
+      branch: shift.branch,
+    });
+    expect(detail.status).toBe(200);
+    return detail.body.payload as RequestDetail;
+  }
+
+  async function readStock(shift: Shift, bearer: string): Promise<StockRow[]> {
+    const stock = await call({ method: 'GET', path: '/v1/inventory/stock', bearer, branch: shift.branch });
+    expect(stock.status).toBe(200);
+    return (stock.body.payload as { rows: StockRow[] }).rows;
+  }
+
+  function stockAt(rows: StockRow[], at: { itemCode: string; locationCode: string }): StockRow {
+    const found = rows.find(
+      (row) => row.item.code === at.itemCode && row.location.code === at.locationCode,
+    );
+    if (!found) {
+      throw new Error(`No ${at.itemCode} stock at ${at.locationCode}.`);
+    }
+    return found;
+  }
+
+  it('MRI-T20 TC1: a fresh seed has the cutting floor, the opening stock, two open requests and the store roles', async () => {
+    const shift = await startShift();
+    const { seeded } = shift;
+    expect(seeded.materialRequestIds).toHaveLength(2);
+
+    const places = await adminRows<{ location_type: string }>(
+      'select location_type from inventory.location where tenant_id = $1 and code = $2',
+      [demoTenant().id, 'PRD-01'],
+    );
+    expect(places.map((row) => row.location_type)).toEqual(['production']);
+
+    const rows = await readStock(shift, shift.storekeeperToken);
+    for (const line of demoOpeningStock.lines) {
+      const held = stockAt(rows, { itemCode: line.itemCode, locationCode: demoOpeningStock.locationCode });
+      expect(compareDecimal(held.onHand.value, line.value)).toBe(0);
+      expect(held.status).toBe('available');
+    }
+
+    const first = await readRequest(shift, 'MR-00001');
+    expect(first).toMatchObject({
+      state: 'open',
+      forDocument: { type: 'cut_order', code: 'CO-1001' },
+      neededBy: addDaysToBusinessDate(seeded.businessDate, 1),
+      toLocation: { code: 'PRD-01' },
+    });
+    expect(first.lines.map((line) => line.item.code)).toEqual(['FAB-WOV-01', 'BTN-SHELL-01']);
+    const second = await readRequest(shift, 'MR-00002');
+    expect(second).toMatchObject({
+      state: 'open',
+      forDocument: { type: 'cut_order', code: 'CO-1002' },
+      neededBy: addDaysToBusinessDate(seeded.businessDate, 3),
+    });
+    expect(second.lines.map((line) => line.item.code)).toEqual(['ZIP-NYL-01', 'THR-POLY-01']);
+
+    const roles = await adminRows<{ code: string }>(
+      'select code from access.role where tenant_id = $1 and code in ($2, $3)',
+      [demoTenant().id, 'store-in-charge', 'storekeeper'],
+    );
+    expect(roles.map((row) => row.code).sort()).toEqual(['store-in-charge', 'storekeeper']);
+  });
+
+  it('MRI-T20 TC3: the board after seeding shows the first request coverable and the second short', async () => {
+    const shift = await startShift();
+    const board = await call({
+      method: 'GET',
+      path: '/v1/inventory/allocation-board',
+      bearer: shift.inChargeToken,
+      branch: shift.branch,
+    });
+    expect(board.status).toBe(200);
+    const rows = (board.body.payload as { rows: { number: string; item: { code: string }; coverage: string }[] })
+      .rows;
+    const coverageOf = (number: string) =>
+      Object.fromEntries(
+        rows.filter((row) => row.number === number).map((row) => [row.item.code, row.coverage]),
+      );
+    expect(coverageOf('MR-00001')).toEqual({ 'FAB-WOV-01': 'can_allocate', 'BTN-SHELL-01': 'can_allocate' });
+    // Thread shows "waiting_on_inspection" instead once its expected receipt is in quarantine.
+    expect(coverageOf('MR-00002')).toEqual({ 'ZIP-NYL-01': 'short', 'THR-POLY-01': 'short' });
+  });
+
+  it('MRI-T20 TC2: the store in-charge allocates MR-00001 and the storekeeper issues it, which closes the request', async () => {
+    const shift = await startShift();
+    const { branch, seeded, inChargeToken, storekeeperToken } = shift;
+    const request = await readRequest(shift, 'MR-00001');
+    const lineIds = request.lines.map((line) => line.lineId);
+
+    const proposal = await call({
+      method: 'GET',
+      path: `/v1/inventory/allocations/proposal?requestLineIds=${lineIds.join(',')}`,
+      bearer: inChargeToken,
+      branch,
+    });
+    expect(proposal.status).toBe(200);
+    const proposed = (proposal.body.payload as { lines: { short: { value: string } }[] }).lines;
+    expect(proposed.map((line) => compareDecimal(line.short.value, '0'))).toEqual([0, 0]);
+
+    const allocated = await call({
+      method: 'POST',
+      path: '/v1/inventory/allocations',
+      bearer: inChargeToken,
+      branch,
+      body: { commandId: uuidv7(), businessDate: seeded.businessDate, requestLineIds: lineIds },
+    });
+    expect(allocated.status).toBe(200);
+    const taken = (
+      allocated.body.payload as {
+        lines: { requestLineId: string; taken: { reservationId: string }[] }[];
+      }
+    ).lines;
+    const reservationOf = (lineId: string): string => {
+      const reservationId = taken.find((line) => line.requestLineId === lineId)?.taken[0]?.reservationId;
+      if (!reservationId) {
+        throw new Error(`Request line ${lineId} was not allocated.`);
+      }
+      return reservationId;
+    };
+
+    const held = stockAt(await readStock(shift, inChargeToken), {
+      itemCode: 'FAB-WOV-01',
+      locationCode: 'STO-A1',
+    });
+    expect(compareDecimal(held.reserved?.value ?? '0', '80')).toBe(0);
+
+    const issued = await call({
+      method: 'POST',
+      path: '/v1/inventory/material-requests/issue',
+      bearer: storekeeperToken,
+      branch,
+      body: {
+        commandId: uuidv7(),
+        businessDate: seeded.businessDate,
+        materialRequestId: request.materialRequestId,
+        lines: request.lines.map((line) => ({
+          reservationId: reservationOf(line.lineId),
+          quantity: line.requested,
+        })),
+      },
+    });
+    expect(issued.status).toBe(200);
+    expect((issued.body.payload as { requestState: string }).requestState).toBe('closed');
+
+    const ledger = await call({
+      method: 'GET',
+      path: `/v1/inventory/ledger?itemId=${seeded.itemIds['FAB-WOV-01']}`,
+      bearer: storekeeperToken,
+      branch,
+    });
+    const issues = (ledger.body.payload as { rows: LedgerEntry[] }).rows.filter(
+      (entry) => entry.movementType === 'issue_production',
+    );
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({ to: { code: 'PRD-01' }, sourceDocument: { code: 'MR-00001' } });
+
+    const afterIssue = await readStock(shift, storekeeperToken);
+    const onFloor = stockAt(afterIssue, { itemCode: 'FAB-WOV-01', locationCode: 'PRD-01' });
+    expect(compareDecimal(onFloor.onHand.value, '80')).toBe(0);
+    const inStore = stockAt(afterIssue, { itemCode: 'FAB-WOV-01', locationCode: 'STO-A1' });
+    expect(compareDecimal(inStore.onHand.value, '40')).toBe(0);
+    expect((await readRequest(shift, 'MR-00001')).state).toBe('closed');
   });
 
   it('#296 TC2: the sample purchase-order file previews with every row ready and no refused row', async () => {

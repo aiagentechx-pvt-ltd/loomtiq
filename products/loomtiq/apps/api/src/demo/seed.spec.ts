@@ -1,6 +1,8 @@
 import {
   createItemSchema,
   createMasterPartySchema,
+  openingBalanceCommandSchema,
+  raiseMaterialRequestCommandSchema,
   saveExpectedReceiptSchema,
   savePurchaseOrderSchema,
   saveSupplierWaitingTermsSchema,
@@ -10,8 +12,13 @@ import { permissionKey } from '@loomtiq/auth';
 import { registeredPermissions } from '../permissions';
 import { assertNeededGrants, NEEDED_SEED_KEYS } from './grants';
 import {
+  NUMBER_SERIES,
+  RESET_MESSAGE,
   demoItems,
+  demoLocations,
+  demoMaterialRequests,
   demoOpenPurchaseOrder,
+  demoOpeningStock,
   demoPurchaseOrders,
   demoRoles,
   demoSuppliers,
@@ -20,6 +27,12 @@ import {
 import { demoBusinessDate, demoDatesOf } from './seed-documents';
 import { parseSeedArgs } from './seed-cli';
 import { seedDemo } from './seed';
+
+vi.mock('@loomtiq/master-data', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@loomtiq/master-data')>()),
+  // Every other case stops on its grants before the item read; this one finds a tenant with items.
+  readItemFeed: () => Promise.resolve({ rows: [{ code: 'FAB-WOV-01' }] }),
+}));
 
 describe('HOST-2 demo seed contracts and grants', () => {
   it('HOST-2 TC2: sample data passes the contracts and PO lines use each item base unit', () => {
@@ -231,5 +244,90 @@ describe('HOST-2 demo seed contracts and grants', () => {
     expect(parseSeedArgs([])).toEqual({ tenantId: null, userId: null, yes: false });
     expect(parseSeedArgs(['--', '--yes'])).toEqual({ tenantId: null, userId: null, yes: true });
     expect(() => parseSeedArgs(['--org-slug', 'dev'])).toThrow(/Unknown argument/);
+  });
+
+  it('MRI-T20 TC1: the demo has a production place, a request series, opening stock and requests that pass their contracts', () => {
+    expect(demoLocations.find((place) => place.code === 'PRD-01')?.locationType).toBe('production');
+    expect(NUMBER_SERIES).toContainEqual({
+      documentType: 'material_request',
+      template: 'MR-{seq:5}',
+    });
+    const itemCodes = new Set<string>(demoItems.map((item) => item.code));
+    const placeCodes = new Set<string>(demoLocations.map((place) => place.code));
+    const unitByCode = new Map<string, string>(demoItems.map((item) => [item.code, item.unitCode]));
+    const line = (itemCode: string, value: string) => ({
+      itemId: uuidv7(),
+      variantId: null,
+      quantity: { value, unit: unitByCode.get(itemCode) },
+    });
+
+    expect(placeCodes.has(demoOpeningStock.locationCode)).toBe(true);
+    expect(
+      openingBalanceCommandSchema.safeParse({
+        commandId: uuidv7(),
+        businessDate: '2026-12-08',
+        lines: demoOpeningStock.lines.map((row) => ({
+          ...line(row.itemCode, row.value),
+          toLocationId: uuidv7(),
+          status: 'available',
+        })),
+      }).success,
+    ).toBe(true);
+
+    expect(demoMaterialRequests.map((request) => request.forDocument.code)).toEqual([
+      'CO-1001',
+      'CO-1002',
+    ]);
+    for (const request of demoMaterialRequests) {
+      expect(placeCodes.has(request.toLocationCode)).toBe(true);
+      expect(request.lines.every((row) => itemCodes.has(row.itemCode))).toBe(true);
+      expect(
+        raiseMaterialRequestCommandSchema.safeParse({
+          commandId: uuidv7(),
+          businessDate: '2026-12-08',
+          forDocument: { ...request.forDocument, id: null },
+          neededBy: '2026-12-09',
+          toLocationId: uuidv7(),
+          lines: request.lines.map((row) => line(row.itemCode, row.value)),
+        }).success,
+      ).toBe(true);
+    }
+  });
+
+  it('MRI-T20 TC1: the store in-charge allocates and reads but does not issue; the storekeeper issues but does not allocate', () => {
+    const keysOf = (code: string): readonly string[] =>
+      demoRoles.find((role) => role.code === code)?.permissionKeys ?? [];
+    expect([...keysOf('store-in-charge')].sort()).toEqual([
+      'inventory.allocation.cancel',
+      'inventory.allocation.save',
+      'inventory.ledger.view',
+      'inventory.material-request.view',
+      'inventory.stock.view',
+    ]);
+    expect(keysOf('storekeeper')).toEqual(
+      expect.arrayContaining([
+        'inventory.material-request.view',
+        'inventory.issue-production.save',
+      ]),
+    );
+    expect(keysOf('storekeeper')).not.toContain('inventory.allocation.save');
+  });
+
+  it('MRI-T20 TC1: the needed keys include the ones that post opening stock and raise requests', () => {
+    expect(NEEDED_SEED_KEYS).toEqual(
+      expect.arrayContaining(['inventory.opening-balance.save', 'inventory.material-request.save']),
+    );
+  });
+
+  it('MRI-T20 TC4: seeding a tenant that already has items is refused with the demo reset message', async () => {
+    await expect(
+      seedDemo({
+        db: null as unknown as AppDatabase,
+        tenantId: uuidv7(),
+        userId: uuidv7(),
+        granted: new Set(NEEDED_SEED_KEYS),
+      }),
+    ).rejects.toThrow(RESET_MESSAGE);
+    expect(RESET_MESSAGE).toContain('pnpm demo:reset');
   });
 });
