@@ -1,7 +1,9 @@
 import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
 import type { TestDatabase } from '@loomtiq/testing';
 import type { InventoryDeps } from '../../api/deps';
+import { AllocationController } from '../../api/allocation.controller';
 import { InventoryController } from '../../api/inventory.controller';
+import { MaterialRequestController } from '../../api/material-request.controller';
 import { MovementController } from '../../api/movement.controller';
 import type { InventoryRequest } from '../../api/request';
 import { permissions } from '../../domain/permissions';
@@ -13,12 +15,16 @@ catalogue.register(permissions);
 
 const inventoryHttpKeys = new Set(permissions.map(permissionKey));
 
-function inventoryHttpDeps(database: TestDatabase): InventoryDeps {
+function inventoryHttpDeps(
+  database: TestDatabase,
+  extra: Partial<InventoryDeps> = {},
+): InventoryDeps {
   return {
     db: database.app,
     catalogue,
     resolver: database.resolver,
     ports: { ...ports, ...stockReadPorts() },
+    ...extra,
   };
 }
 
@@ -28,6 +34,20 @@ export function inventoryHttpController(database: TestDatabase): InventoryContro
 
 export function inventoryMovementController(database: TestDatabase): MovementController {
   return new MovementController(inventoryHttpDeps(database));
+}
+
+export function materialRequestController(
+  database: TestDatabase,
+  extra: Partial<InventoryDeps> = {},
+): MaterialRequestController {
+  return new MaterialRequestController(inventoryHttpDeps(database, extra));
+}
+
+export function allocationController(
+  database: TestDatabase,
+  extra: Partial<InventoryDeps> = {},
+): AllocationController {
+  return new AllocationController(inventoryHttpDeps(database, extra));
 }
 
 /** Fake Nest request for controller tests: principal with an optional active branch. */

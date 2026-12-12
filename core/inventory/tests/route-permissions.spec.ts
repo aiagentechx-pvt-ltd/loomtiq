@@ -1,6 +1,8 @@
 import 'reflect-metadata';
 import { permissionKey, REQUIRED_PERMISSION } from '@loomtiq/auth';
+import { AllocationController } from '../api/allocation.controller';
 import { InventoryController } from '../api/inventory.controller';
+import { MaterialRequestController } from '../api/material-request.controller';
 import { MovementController } from '../api/movement.controller';
 import { coreMovementTypes } from '../domain/movement-type';
 import { permissions } from '../domain/permissions';
@@ -68,6 +70,26 @@ describe('inventory routes check their own action', () => {
     } else {
       expect(definition.group).toBe('transaction');
     }
+  });
+  it.each([
+    [MaterialRequestController, 'raise', 'inventory.material-request.save'],
+    [MaterialRequestController, 'cancel', 'inventory.material-request.cancel'],
+    [MaterialRequestController, 'issue', 'inventory.issue-production.save'],
+    [MaterialRequestController, 'list', 'inventory.material-request.view'],
+    [MaterialRequestController, 'one', 'inventory.material-request.view'],
+    [MaterialRequestController, 'reservations', 'inventory.material-request.view'],
+    [AllocationController, 'proposal', 'inventory.allocation.save'],
+    [AllocationController, 'allocate', 'inventory.allocation.save'],
+    [AllocationController, 'release', 'inventory.allocation.cancel'],
+    [AllocationController, 'board', 'inventory.material-request.view'],
+    [AllocationController, 'summary', 'inventory.material-request.view'],
+  ] as const)('MRI-T13 TC1 %s.%s requires %s', (controller, method, key) => {
+    expect(requiredKey(controller.prototype, method)).toBe(key);
+    const definition = byKey.get(key);
+    if (definition === undefined) {
+      throw new Error(`missing permission ${key}`);
+    }
+    expect(definition.group).toBe('transaction');
   });
 
   it('INV-T28 TC1 each movement route uses its own type permission key', () => {

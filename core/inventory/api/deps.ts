@@ -12,4 +12,6 @@ export interface InventoryDeps {
   readonly catalogue: PermissionCatalogue;
   readonly resolver: ScopeResolver;
   readonly ports: InventoryHttpPorts;
+  /** The branch's business date, from the host. The allocation board is refused without it. */
+  readonly businessDateOf?: (branchId: string) => Promise<string>;
 }

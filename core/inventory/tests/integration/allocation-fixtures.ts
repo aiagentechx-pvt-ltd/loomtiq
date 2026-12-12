@@ -34,7 +34,7 @@ const oldestFirst: AllocationPolicyPack = {
   ],
 };
 
-const allocationPorts: AllocationPorts = {
+export const allocationPorts: AllocationPorts = {
   unitCodes: ports.unitCodes,
   allocationPolicy: () => oldestFirst,
 };

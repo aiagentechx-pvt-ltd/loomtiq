@@ -1,0 +1,125 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  NotFoundException,
+  Param,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
+import { z } from 'zod';
+import { permissionKey, RequirePermission } from '@loomtiq/auth';
+import { executeCommand } from '@loomtiq/write';
+import { cancelMaterialRequestCommand } from '../application/cancel-material-request';
+import { issueAgainstRequestCommand } from '../application/issue-against-request';
+import { raiseMaterialRequestCommand } from '../application/raise-material-request';
+import {
+  readMaterialRequest,
+  readMaterialRequests,
+  readRequestReservations,
+} from '../application/read-material-requests';
+import {
+  issueProductionSave,
+  materialRequestCancel,
+  materialRequestSave,
+  materialRequestView,
+} from '../domain/permissions';
+import type { InventoryDeps } from './deps';
+import { readerOf, readPortsOf } from './read-session';
+import { signedInWithBranch, type InventoryRequest } from './request';
+import { INVENTORY_DEPS } from './tokens';
+import { writeCaller, writePorts } from './write-session';
+
+function requireRequestId(materialRequestId: string): string {
+  if (!z.uuid().safeParse(materialRequestId).success) {
+    throw new NotFoundException();
+  }
+  return materialRequestId;
+}
+
+/** Material request routes under `/inventory/material-requests/…`. */
+@Controller('inventory/material-requests')
+export class MaterialRequestController {
+  constructor(@Inject(INVENTORY_DEPS) private readonly deps: InventoryDeps) {}
+
+  @Post()
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(materialRequestSave))
+  async raise(@Req() request: InventoryRequest, @Body() body: unknown) {
+    const principal = signedInWithBranch(request);
+    return executeCommand(
+      await writeCaller(principal, this.deps),
+      raiseMaterialRequestCommand({ branchId: principal.branchId, ports: writePorts(this.deps) }),
+      body,
+    );
+  }
+
+  @Post('cancel')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(materialRequestCancel))
+  async cancel(@Req() request: InventoryRequest, @Body() body: unknown) {
+    const principal = signedInWithBranch(request);
+    return executeCommand(
+      await writeCaller(principal, this.deps),
+      cancelMaterialRequestCommand({ branchId: principal.branchId }),
+      body,
+    );
+  }
+
+  @Post('issue')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(issueProductionSave))
+  async issue(@Req() request: InventoryRequest, @Body() body: unknown) {
+    const principal = signedInWithBranch(request);
+    return executeCommand(
+      await writeCaller(principal, this.deps),
+      issueAgainstRequestCommand({ branchId: principal.branchId, ports: writePorts(this.deps) }),
+      body,
+    );
+  }
+
+  @Get()
+  @RequirePermission(permissionKey(materialRequestView))
+  async list(@Req() request: InventoryRequest, @Query() query: unknown) {
+    const principal = signedInWithBranch(request);
+    return { ['data']: await readMaterialRequests(readerOf(principal, this.deps), query) };
+  }
+
+  @Get(':materialRequestId')
+  @RequirePermission(permissionKey(materialRequestView))
+  async one(
+    @Req() request: InventoryRequest,
+    @Param('materialRequestId') materialRequestId: string,
+  ) {
+    const principal = signedInWithBranch(request);
+    const found = await readMaterialRequest(
+      readerOf(principal, this.deps),
+      readPortsOf(this.deps),
+      requireRequestId(materialRequestId),
+    );
+    if (found === null) {
+      throw new NotFoundException();
+    }
+    return { ['data']: found };
+  }
+
+  @Get(':materialRequestId/reservations')
+  @RequirePermission(permissionKey(materialRequestView))
+  async reservations(
+    @Req() request: InventoryRequest,
+    @Param('materialRequestId') materialRequestId: string,
+  ) {
+    const principal = signedInWithBranch(request);
+    return {
+      ['data']: await readRequestReservations(
+        readerOf(principal, this.deps),
+        readPortsOf(this.deps),
+        requireRequestId(materialRequestId),
+      ),
+    };
+  }
+}
