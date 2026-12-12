@@ -420,6 +420,8 @@ export const en = {
   'nav.inventory.quality': 'Quality master',
   'nav.inventory.itemQuality': 'Item quality configuration',
   'nav.inventory.qualityMapping': 'Quality branch mapping',
+  'nav.inventory.allocation': 'Allocation board',
+  'nav.inventory.issue': 'Issue stock',
 
   'nav.logistics': 'Logistics',
   'nav.logistics.shipments': 'Shipments',
@@ -1841,6 +1843,7 @@ export const en = {
   'inventory.allocation.error.load': 'The allocation board could not be loaded.',
   'inventory.allocation.allocate': 'Allocate {quantity}',
   'inventory.allocation.autoAllocate': 'Auto-allocate selected',
+  'inventory.allocation.subtitle': 'Open request lines against the stock that can cover them.',
   'inventory.allocate.title': 'Allocate stock',
   'inventory.allocate.confirm': 'Allocate',
   'inventory.allocate.hold': 'Hold {quantity} at {location}',
