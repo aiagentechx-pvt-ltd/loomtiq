@@ -8,6 +8,7 @@ import {
   readLocationsByIds,
   readStockKeyLocationType,
   receiveStockCommand,
+  type AllocationPolicyPack,
   type InventoryHttpPorts,
   type TrackingDefinitions,
 } from '@loomtiq/inventory';
@@ -29,6 +30,7 @@ import {
 import { createInspectionRequestCommand, type QualityPorts } from '@loomtiq/quality';
 import { isActiveUnit, readUnitCodes, readUnitsByCodes } from '@loomtiq/reference';
 import {
+  loadAllocationPolicy,
   loadApparelPackageTypes,
   loadApparelStockStates,
   loadTrackingDefinitions,
@@ -55,7 +57,8 @@ export interface ModulePorts {
 export function buildModulePorts(input: ModulePortsInput): ModulePorts {
   const stockStates = loadApparelStockStates(input.apparelPackRoot);
   const trackingDefinitions = loadTrackingDefinitions(input.apparelPackRoot);
-  const inventory = inventoryPorts(stockStates, trackingDefinitions);
+  const allocationPolicy = loadAllocationPolicy(input.apparelPackRoot);
+  const inventory = inventoryPorts(stockStates, trackingDefinitions, allocationPolicy);
   const quality = qualityPorts(inventory);
   const purchasing = purchasingPorts(input, inventory, quality);
   const itemListeners = new ItemChangeListeners();
@@ -73,12 +76,14 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
 function inventoryPorts(
   stockStates: ResolvedStockStates,
   trackingDefinitions: TrackingDefinitions,
+  allocationPolicy: AllocationPolicyPack | undefined,
 ): InventoryHttpPorts {
   return {
     unitCodes: readUnitCodes,
     companyOfBranch: companyIdOfBranch,
     stockStates: () => stockStates,
     trackingDefinitions: () => trackingDefinitions,
+    ...(allocationPolicy ? { allocationPolicy: () => allocationPolicy } : {}),
   };
 }
 

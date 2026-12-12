@@ -2,10 +2,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { StockStateLabel } from '@loomtiq/contracts';
 import {
+  allocationPolicyPackSchema,
   attributeDefinitionsPackSchema,
   checkTrackingPack,
   handlingUnitTypesPackSchema,
   stockStatesPackSchema,
+  type AllocationPolicyPack,
   type AttributeDefinition,
   type StockStateRule,
   type TrackingDefinitions,
@@ -83,13 +85,14 @@ export function loadApparelStockStates(
 
 const ATTRIBUTE_DEFINITIONS_FILE = 'attribute-definitions.json';
 const HANDLING_UNIT_TYPES_FILE = 'handling-unit-types.json';
+const ALLOCATION_POLICY_FILE = 'allocation-policy.json';
 
 function describeProblems(problems: readonly { path: readonly PropertyKey[]; message: string }[]) {
   return problems.map((problem) => `${problem.path.join('.')}: ${problem.message}`).join('; ');
 }
 
-/** A tracking file the pack does not have is not an error: that pack has nothing to track. */
-function readTrackingTopic<Topic>(
+/** An inventory file the pack does not have is not an error: that pack has nothing to say on the topic. */
+function readInventoryTopic<Topic>(
   packRoot: string,
   fileName: string,
   schema: z.ZodType<Topic>,
@@ -102,13 +105,11 @@ function readTrackingTopic<Topic>(
   try {
     raw = JSON.parse(readFileSync(filePath, 'utf8'));
   } catch (error) {
-    throw new Error(`Tracking file ${filePath} is not valid JSON.`, { cause: error });
+    throw new Error(`Pack file ${filePath} is not valid JSON.`, { cause: error });
   }
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
-    throw new Error(
-      `Tracking file ${filePath} is invalid: ${describeProblems(parsed.error.issues)}`,
-    );
+    throw new Error(`Pack file ${filePath} is invalid: ${describeProblems(parsed.error.issues)}`);
   }
   return parsed.data;
 }
@@ -121,10 +122,11 @@ export function loadTrackingDefinitions(
   packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
 ): TrackingDefinitions {
   const attributes =
-    readTrackingTopic(packRoot, ATTRIBUTE_DEFINITIONS_FILE, attributeDefinitionsPackSchema)
+    readInventoryTopic(packRoot, ATTRIBUTE_DEFINITIONS_FILE, attributeDefinitionsPackSchema)
       ?.attributes ?? [];
   const handlingUnitTypes =
-    readTrackingTopic(packRoot, HANDLING_UNIT_TYPES_FILE, handlingUnitTypesPackSchema)?.types ?? [];
+    readInventoryTopic(packRoot, HANDLING_UNIT_TYPES_FILE, handlingUnitTypesPackSchema)?.types ??
+    [];
   const problems = checkTrackingPack(attributes, handlingUnitTypes);
   if (problems.length > 0) {
     throw new Error(
@@ -132,6 +134,16 @@ export function loadTrackingDefinitions(
     );
   }
   return { attributes, handlingUnitTypes };
+}
+
+/**
+ * Reads the pack's allocation policies. A pack without the file has no policy: allocation then
+ * refuses, and never assumes an order.
+ */
+export function loadAllocationPolicy(
+  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
+): AllocationPolicyPack | undefined {
+  return readInventoryTopic(packRoot, ALLOCATION_POLICY_FILE, allocationPolicyPackSchema);
 }
 
 function packageAttributeOf(
