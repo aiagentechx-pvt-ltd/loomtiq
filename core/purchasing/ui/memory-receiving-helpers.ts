@@ -7,6 +7,7 @@ import {
   type GoodsReceiptLine,
   type PurchaseOrderDetail,
   type Quantity,
+  type ReceivedPackages,
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
 import { writeRefusal } from '@loomtiq/write/envelope';
@@ -37,6 +38,15 @@ function acceptedFrom(
     value: compareDecimal(accepted, '0') < 0 ? '0' : accepted,
     unit: counted.unit,
   };
+}
+
+/** Packages beyond tolerance whose latest weighing has no reason yet. */
+export function reasonsMissingOf(rows: ReceivedPackages['rows']): number {
+  return rows.filter(
+    (row) =>
+      (row.weighing?.result === 'over' || row.weighing?.result === 'under') &&
+      row.weighing.reason === null,
+  ).length;
 }
 
 export function personFor(userId: string): Person {

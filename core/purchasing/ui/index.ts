@@ -45,6 +45,7 @@ export {
 } from './packing-list-sample';
 export { orderImportSampleFiles } from './memory-packing-list';
 export { httpPurchasingApi } from './http-purchasing-api';
+export { PackageWeightsSection, type PackageWeightsSectionProps } from './package-weights-section';
 export { WaitingPanel, type WaitingPanelProps } from './waiting-panel';
 export { ReceivingScreen, type ReceivingScreenProps } from './receiving-screen';
 export {

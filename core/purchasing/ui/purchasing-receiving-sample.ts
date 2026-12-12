@@ -1,6 +1,8 @@
 import type {
   ExpectedReceiptDetail,
+  PackageWeightReasons,
   PurchaseOrderDetail,
+  ReceivedPackages,
   WaitingCharge,
   WaitingStatus,
 } from '@loomtiq/contracts';
@@ -56,6 +58,9 @@ export interface PurchasingReceivingSample {
   waitingStatus: WaitingStatus | null;
   /** What confirming a receipt records. Null is a visit with no charge. */
   waitingCharge: WaitingCharge | null;
+  /** The draft's packages: within, under with a reason, over without, not weighed, no declared weight. */
+  receivedPackages: ReceivedPackages['rows'];
+  packageWeightReasons: PackageWeightReasons['rows'];
 }
 
 const bdt = (amount: string) => ({ amount, currency: 'BDT' });
@@ -87,6 +92,80 @@ function sampleWaitingCharge(): WaitingCharge {
     ratePerHour: bdt('600.00'),
     amount: bdt('550.00'),
   };
+}
+
+const moistureReason = { code: 'moisture', label: 'Moisture' };
+
+const sampleWeightReasons = [
+  moistureReason,
+  { code: 'packing_differs', label: 'Packing material differs' },
+] as const;
+
+type SampleWeighing = NonNullable<ReceivedPackages['rows'][number]['weighing']>;
+
+function sampleWeighing(
+  index: number,
+  figures: Pick<SampleWeighing, 'result' | 'difference' | 'differencePercent' | 'reason'> & {
+    measured: string;
+  },
+): SampleWeighing {
+  const { measured, ...result } = figures;
+  return {
+    weighingId: sampleId(13, index),
+    grossWeight: { value: measured, unit: 'KGM' },
+    ...result,
+    tolerance: { overPercent: '2.0', underPercent: '2.0' },
+    weighedAt: '2026-12-01T08:30:00.000Z',
+    weighedBy: receivingSamplePeople.counter,
+  };
+}
+
+function sampleReceivedPackages(): ReceivedPackages['rows'] {
+  const kilos = (value: string) => ({ value, unit: 'KGM' });
+  const base = (index: number, declared: string | null) => ({
+    packageId: sampleId(12, index),
+    packageCode: `PKG-${String(index).padStart(6, '0')}`,
+    label: `SUP-PKG-${String(index).padStart(3, '0')}`,
+    typeKey: 'carton',
+    lotCode: 'LOT-SUP-1',
+    purchaseOrderLineId: receivingSampleIds.purchaseOrderLine,
+    quantity: { value: '20', unit: 'PCS' },
+    declaredGrossWeight: declared === null ? null : kilos(declared),
+  });
+  return [
+    {
+      ...base(1, '30.0'),
+      weighing: sampleWeighing(1, {
+        measured: '30.2',
+        result: 'within',
+        difference: kilos('0.2'),
+        differencePercent: '0.7',
+        reason: null,
+      }),
+    },
+    {
+      ...base(2, '31.0'),
+      weighing: sampleWeighing(2, {
+        measured: '30.2',
+        result: 'under',
+        difference: kilos('-0.8'),
+        differencePercent: '-2.6',
+        reason: moistureReason,
+      }),
+    },
+    {
+      ...base(3, '30.0'),
+      weighing: sampleWeighing(3, {
+        measured: '31.5',
+        result: 'over',
+        difference: kilos('1.5'),
+        differencePercent: '5.0',
+        reason: null,
+      }),
+    },
+    { ...base(4, '30.0'), weighing: null },
+    { ...base(5, null), weighing: null },
+  ];
 }
 
 function samplePurchaseOrder(): PurchaseOrderDetail {
@@ -170,6 +249,8 @@ export function createPurchasingReceivingSample(): PurchasingReceivingSample {
     expectedReceipt: sampleExpectedReceipt(purchaseOrder),
     waitingStatus: sampleWaitingStatus(),
     waitingCharge: sampleWaitingCharge(),
+    receivedPackages: sampleReceivedPackages(),
+    packageWeightReasons: [...sampleWeightReasons],
   };
 }
 

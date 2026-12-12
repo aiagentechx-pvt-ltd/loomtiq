@@ -15,6 +15,7 @@ import {
 } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { DiscrepancyForm, type DiscrepancyDraft } from './discrepancy-form';
+import { PackageWeightsSection } from './package-weights-section';
 import { PhotoPicker } from './photo-picker';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
 import { ReceivingActions } from './receiving-actions';
@@ -97,6 +98,24 @@ function ReceivingLines(props: {
         ))}
       </div>
     </FormSection>
+  );
+}
+
+function ReceivingCounts(props: {
+  api: PurchasingReceivingApi;
+  session: ReceivingSession;
+  locations: readonly { id: string; code: string }[];
+}) {
+  const { session } = props;
+  return (
+    <>
+      <ReceivingLines session={session} locations={props.locations} />
+      <PackageWeightsSection
+        api={props.api}
+        goodsReceiptId={session.goodsReceiptId}
+        confirmed={session.confirmedNumber !== null}
+      />
+    </>
   );
 }
 
@@ -227,7 +246,7 @@ function ReceivingWorkspace(props: {
           <ReceivingSummary expected={expected} />
           <ReceivingUnloading timer={timer} session={session} />
           <ReceivingWaiting api={props.api} session={session} expectedReceiptId={expected.id} />
-          <ReceivingLines session={session} locations={props.locations} />
+          <ReceivingCounts api={props.api} session={session} locations={props.locations} />
           <ReceivingPhotos session={session} />
         </div>
         <ReceivingActions

@@ -12,6 +12,7 @@ import type {
   InboundSummary,
   IssueGatePassInput,
   PackageLabels,
+  PackageWeightReasons,
   OrderImportCommitResult,
   PackingListCommitResult,
   PackingListImport,
@@ -22,6 +23,7 @@ import type {
   PurchaseOrderImportPreview,
   PurchaseOrderListQuery,
   PurchaseOrderPage,
+  ReceivedPackages,
   RecordUnloadingInput,
   SaveGoodsReceiptDraftInput,
   UnloadingResult,
@@ -81,6 +83,10 @@ export interface PurchasingReceivingApi {
   recordUnloading(command: RecordUnloadingInput): Promise<UnloadingWriteResult>;
   /** Stores one photo and returns the file id a draft names in `photoFileIds`. */
   uploadPhoto(file: File): Promise<PhotoUploadResult>;
+  /** Every declared package of the goods receipt with its latest weighing. Null when it is missing. */
+  receivedPackages(goodsReceiptId: string): Promise<ReceivedPackages | null>;
+  /** The edition's reasons for a weight beyond tolerance. */
+  packageWeightReasons(): Promise<PackageWeightReasons>;
 }
 
 export type PackingListTemplateOutcome =

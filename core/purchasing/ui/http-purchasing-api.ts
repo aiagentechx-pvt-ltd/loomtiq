@@ -10,6 +10,9 @@ import {
   packageLabelsSchema,
   orderImportCommitResultSchema,
   orderImportPaths,
+  packageWeightPaths,
+  packageWeightReasonsSchema,
+  receivedPackagesSchema,
   packingListCommitResultSchema,
   packingListPreviewSchema,
   purchaseOrderDetailSchema,
@@ -258,6 +261,22 @@ function httpGatePassMethods(send: Send): GatePassApi {
   };
 }
 
+function receivedPackages(send: Send, goodsReceiptId: string) {
+  const path = withPathId(packageWeightPaths.packages, '{goodsReceiptId}', goodsReceiptId);
+  return loadDetail(send, path, {
+    schema: (value) => receivedPackagesSchema.parse(value),
+    missingMessage: 'The packages could not be loaded.',
+  });
+}
+
+async function packageWeightReasons(send: Send) {
+  const response = await send(packageWeightPaths.reasons);
+  if (!response.ok) {
+    throw new Error('The package weight reasons could not be loaded.');
+  }
+  return packageWeightReasonsSchema.parse(await readWriteSuccessData(response));
+}
+
 function httpPurchasingMethods(send: Send, fetchImpl: typeof fetch): PurchasingApi {
   return {
     inboundBoard: (query) => inboundBoard(send, query),
@@ -285,6 +304,8 @@ function httpPurchasingMethods(send: Send, fetchImpl: typeof fetch): PurchasingA
       }),
     waitingStatus: (expectedReceiptIds) => waitingStatus(send, expectedReceiptIds),
     ...httpGatePassMethods(send),
+    receivedPackages: (id) => receivedPackages(send, id),
+    packageWeightReasons: () => packageWeightReasons(send),
     saveGoodsReceiptDraft: (command: SaveGoodsReceiptDraftInput) =>
       postCommand(send, purchasingCommandPaths.goodsReceiptDraft, command),
     confirmGoodsReceipt: (command: ConfirmGoodsReceiptInput) =>

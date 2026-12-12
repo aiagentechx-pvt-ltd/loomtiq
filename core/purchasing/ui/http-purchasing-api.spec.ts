@@ -4,6 +4,7 @@ import {
   gatePassErrors,
   gatePassPaths,
   orderImportPaths,
+  packageWeightPaths,
   packingListErrors,
   purchasingCommandErrors,
   purchasingCommandPaths,
@@ -240,6 +241,31 @@ describe('http purchasing api', () => {
     await expect(api.waitingStatus([receivingSampleIds.expectedReceipt])).rejects.toThrow(
       'The waiting status could not be loaded.',
     );
+  });
+
+  it('RCV-T15 TC5 reads the packages and the weight reasons from the contract paths', async () => {
+    const rows = purchasingReceivingSample.receivedPackages;
+    const reasons = purchasingReceivingSample.packageWeightReasons;
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(
+      reply({ ['data']: { goodsReceiptId, rows, reasonsMissing: 1 } }),
+    );
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: { rows: reasons } }));
+    fetchImpl.mockResolvedValueOnce(reply({}, 404));
+
+    const api = httpPurchasingApi(fetchImpl);
+    const packages = await api.receivedPackages(goodsReceiptId);
+    const reasonList = await api.packageWeightReasons();
+    const missing = await api.receivedPackages(goodsReceiptId);
+
+    expect(packages?.rows).toHaveLength(5);
+    expect(packages?.reasonsMissing).toBe(1);
+    expect(reasonList.rows[0]?.code).toBe('moisture');
+    expect(missing).toBeNull();
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      packageWeightPaths.packages.replace('{goodsReceiptId}', goodsReceiptId),
+    );
+    expect(fetchImpl.mock.calls[1]?.[0]).toBe(packageWeightPaths.reasons);
   });
 
   it('PUR-T06 TC2 posts save, confirm and discard to the contract paths', async () => {

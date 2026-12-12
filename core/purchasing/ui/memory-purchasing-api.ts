@@ -27,7 +27,8 @@ import {
 } from '@loomtiq/contracts';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
 // prettier-ignore
-import { emptyOrderImportListRows, MemoryPurchasingImports, type MemoryImportCommitState } from './memory-purchasing-imports';
+import { emptyOrderImportListRows, type MemoryImportCommitState } from './memory-purchasing-imports';
+import { MemoryPackageWeights } from './memory-package-weights';
 import { readApiForBoard } from './memory-purchasing-read-api';
 import { recordUnloadingOn } from './memory-unloading';
 import {
@@ -79,7 +80,7 @@ export interface MemoryPurchasingApiOptions {
  * In-memory purchasing API for receiving: tolerance, progress, D31 approval,
  * idempotent confirm, and the Q7 save and discrepancy rules.
  */
-export class MemoryPurchasingApi extends MemoryPurchasingImports implements PurchasingApi {
+export class MemoryPurchasingApi extends MemoryPackageWeights implements PurchasingApi {
   private readonly boardRows: InboundBoardRow[];
   private readonly board: ReturnType<typeof readApiForBoard>;
   private readonly state: ReceivingState;
@@ -110,6 +111,7 @@ export class MemoryPurchasingApi extends MemoryPurchasingImports implements Purc
     this.boardRows = boardRows ?? purchasingSample.map((row) => structuredClone(row));
     this.board = readApiForBoard(this.boardRows, this.state.orderListRows);
     this.bindImportCommits(this.state);
+    this.bindPackageWeights(sample, (id) => this.state.goodsReceipts.has(id));
     this.bindPackingListBoard(this.boardRows, (supplierId) => this.supplierOf(supplierId));
     this.canApprove = options.canApprove ?? false;
     this.actor = personFor(options.currentUserId);
