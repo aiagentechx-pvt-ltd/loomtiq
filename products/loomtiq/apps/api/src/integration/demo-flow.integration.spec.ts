@@ -324,7 +324,8 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       [owner.tenantId],
     );
     // `opening` is inventory's virtual source, made by the seed's opening balance (MRI-T20).
-    expect(locations.map((row) => row.code)).toEqual([
+    // Sorted here, not by the database: collations order lower case differently.
+    expect(locations.map((row) => row.code).sort()).toEqual([
       'PRD-01',
       'QUA-01',
       'RCV-01',
