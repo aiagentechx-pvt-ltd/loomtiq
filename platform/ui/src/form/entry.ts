@@ -96,6 +96,7 @@ export {
 export { KpiTile, KpiTiles } from '../components/kpi-tile';
 export { StackedMeter, type StackedMeterSegment } from '../components/stacked-meter';
 export { FactList, type FactListEntry } from '../components/fact-list';
+export { PrintDocument, type PrintDocumentProps } from '../components/print-document';
 export { Steps } from '../components/steps';
 export { LoadMore } from './load-more';
 export { memoryPage } from './memory-page';
