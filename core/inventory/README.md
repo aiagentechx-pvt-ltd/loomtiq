@@ -88,6 +88,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | read requests | `readMaterialRequests` (page of requests, newest first, optionally one state, with the line count), `readMaterialRequest` (one request with each line's requested, allocated, issued and open quantity in the item's base unit, or null when it is not in the caller's scope) and `readRequestReservations` (each reservation with its state, place, policy and who reserved it). A reservation is `open` while quantity is still held, else `consumed` if anything was issued, else `released`. Permission `inventory.material-request.view` |
 | allocate | `allocateCommand` (permission `inventory.allocation.save`): plans with `planAllocation`, then holds each taken stock key as a hard reservation with the policy id and version. `reserveBalance` raises `reserved_base` only when on-hand less reserved still covers it; keys are held in stock key id order across the whole command, and one refused key refuses the whole command with `insufficient_stock` |
 | release | `releaseReservationsCommand` (permission `inventory.allocation.cancel`): lets go of what open reservations still hold, with a reason; `unreserveBalance` lowers `reserved_base` only when it stays at or above zero. A released or fully issued reservation is refused with `reservation_not_open`. Cancelling a request releases its open reservations in the same transaction, with the cancel reason |
+| issue against a request | `issueAgainstRequestCommand` (permission `inventory.issue-production.save`): in one transaction it adds the quantity to the reservation's `consumed`, lowers `reserved_base` with `unreserveBalance`, runs `issueToProductionCommand` nested (command id derived from the issue's) with source document `material_request` and the `MR-` number, and closes the request when issued reaches requested on every line. More than the reservation still holds is refused with `issue_exceeds_reservation` (Q12), a reservation that is not open or not of this request with `reservation_not_open`, a closed or cancelled request with `request_not_open` |
 
 ## Troubleshooting
 
@@ -127,6 +128,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | transfer or status change refused for allocated stock | The stock is held for a request line; release it first |
 | a board row shows free stock another line also shows | Lines of one item each see the item's whole free quantity (Q11); read the proposal to see how it is shared |
 | release fails with an error naming a stock key and a quantity | The balance holds less reserved than the reservation says; the ledger and the reservations disagree. Report it; never loosen the guard in `unreserveBalance` |
+| an issue against a request can't be reversed | The movement has a source document, so `reversal_not_allowed`; return leftovers with `return_production` |
 
 The `stateKey` stock filter classifies candidate keys in TypeScript after one query, then loads the page. That is fine for the demo; a stored state per line is a later task.
 

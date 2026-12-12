@@ -2,27 +2,17 @@ import { eq } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, useTestDatabase } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
-import {
-  allocateCommand,
-  cancelMaterialRequestCommand,
-  raiseMaterialRequestCommand,
-  releaseReservationsCommand,
-  type AllocationPolicyPack,
-  type AllocationPorts,
-} from '../../index';
-import { balance } from '../../infra/schema';
+import { cancelMaterialRequestCommand, releaseReservationsCommand } from '../../index';
 import { reservation } from '../../infra/material-request-schema';
 import { findReservations, findReservationsOfLine } from '../../infra/reservation-repository';
+import { allocate, raise, receive, reservedAt as reservedAtKey } from './allocation-fixtures';
 import { homeTenant, tenantBranchUser } from './branch-fixture';
 import {
   branchId,
   callerOf,
   clerk,
   ports,
-  receiveStockAt,
-  runCommand,
   seedItem,
-  seedLocation,
   seedMaterialRequestSeries,
   useFixtureDatabase,
 } from './inventory-fixtures';
@@ -30,27 +20,8 @@ import {
 const database = useTestDatabase();
 useFixtureDatabase(database);
 
-const withAllocation = new Set(['inventory.allocation.save']);
 const withRelease = new Set(['inventory.allocation.cancel']);
 const withCancel = new Set(['inventory.material-request.cancel']);
-
-const oldestFirst: AllocationPolicyPack = {
-  defaultPolicyId: 'policy_a',
-  policies: [
-    {
-      id: 'policy_a',
-      version: 1,
-      messageKey: 'inventory.allocation.policy.policyA',
-      consistency: 'none',
-      order: ['first_in'],
-    },
-  ],
-};
-
-const allocationPorts: AllocationPorts = {
-  unitCodes: ports.unitCodes,
-  allocationPolicy: () => oldestFirst,
-};
 
 const release = () => releaseReservationsCommand({ branchId: branchId(), ports });
 
@@ -62,41 +33,8 @@ async function releaseAs(reservationIds: readonly string[], granted = withReleas
   return executeCommand(await callerOf(clerk(), granted), release(), releaseBody(reservationIds));
 }
 
-async function raise(lines: readonly { itemId: string; value: string }[]) {
-  const raised = await runCommand(raiseMaterialRequestCommand({ branchId: branchId(), ports }), {
-    commandId: uuidv7(),
-    businessDate: '2026-12-10',
-    neededBy: '2026-12-15',
-    toLocationId: await seedLocation('production'),
-    lines: lines.map((line) => ({
-      itemId: line.itemId,
-      variantId: null,
-      quantity: { value: line.value, unit: 'KGM' },
-    })),
-  });
-  return { requestId: raised.data.materialRequestId, lineIds: raised.data.lineIds };
-}
-
-async function allocate(requestLineIds: readonly string[]) {
-  const held = await executeCommand(
-    await callerOf(clerk(), withAllocation),
-    allocateCommand({ branchId: branchId(), ports: allocationPorts }),
-    { commandId: uuidv7(), businessDate: '2026-12-11', requestLineIds },
-  );
-  return held.data.lines.flatMap((line) => line.taken.map((taken) => taken.reservationId));
-}
-
-async function receive(itemId: string, value: string) {
-  const storage = await seedLocation('storage');
-  const posted = await receiveStockAt(itemId, storage, { value, unit: 'KGM' });
-  return posted.data.lines.map((line) => line.toStockKeyId).join('');
-}
-
 async function reservedAt(stockKeyId: string) {
-  const rows = await asUser(database, clerk(), (tx) =>
-    tx.select().from(balance).where(eq(balance.stockKeyId, stockKeyId)),
-  );
-  return rows[0]?.reservedBase;
+  return reservedAtKey(database, stockKeyId);
 }
 
 async function storedReservation(id: string) {

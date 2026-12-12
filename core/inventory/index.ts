@@ -91,6 +91,10 @@ export {
   type CancelMaterialRequestFactoryInput,
 } from './application/cancel-material-request';
 export {
+  issueAgainstRequestCommand,
+  type IssueAgainstRequestFactoryInput,
+} from './application/issue-against-request';
+export {
   releaseReservationsCommand,
   type ReleaseReservationsFactoryInput,
 } from './application/release-reservations';
