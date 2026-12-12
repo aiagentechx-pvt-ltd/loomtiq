@@ -14,6 +14,7 @@ export const qualityLimits = { reasonLength: 200 } as const;
 export const qualityReadPaths = {
   worklist: '/v1/quality/worklist',
   request: '/v1/quality/requests/{requestId}',
+  findings: '/v1/quality/requests/{requestId}/findings',
 } as const;
 
 export const qualityMessages = {
