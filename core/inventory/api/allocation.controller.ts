@@ -9,6 +9,7 @@ import {
   Post,
   Query,
   Req,
+  UseFilters,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { executeCommand } from '@loomtiq/write';
@@ -23,11 +24,15 @@ import { readerOf, readPortsOf } from './read-session';
 import { signedInWithBranch, type InventoryRequest, type SignedIn } from './request';
 import { INVENTORY_DEPS } from './tokens';
 import { writeCaller, writePorts } from './write-session';
+import { WriteErrorFilter } from './write-error.filter';
 
 const NO_BUSINESS_DATE =
   'The host gave inventory no businessDateOf, so the allocation board cannot date its window.';
 
 /** Allocation routes: proposal, allocate, release, and the board with its summary. */
+// Bound here, not only globally: in the full API every module registers a global
+// WriteError filter and another module's wins, which would hide inventory's refusal codes.
+@UseFilters(new WriteErrorFilter())
 @Controller('inventory')
 export class AllocationController {
   constructor(@Inject(INVENTORY_DEPS) private readonly deps: InventoryDeps) {}

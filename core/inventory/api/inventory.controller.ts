@@ -10,6 +10,7 @@ import {
   Post,
   Query,
   Req,
+  UseFilters,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { executeCommand } from '@loomtiq/write';
@@ -31,8 +32,12 @@ import type { InventoryDeps } from './deps';
 import { signedInWithBranch, type InventoryRequest } from './request';
 import { INVENTORY_DEPS } from './tokens';
 import { writeCaller } from './write-session';
+import { WriteErrorFilter } from './write-error.filter';
 
 /** Inventory non-movement routes. Movement commands live on MovementController. */
+// Bound here, not only globally: in the full API every module registers a global
+// WriteError filter and another module's wins, which would hide inventory's refusal codes.
+@UseFilters(new WriteErrorFilter())
 @Controller('inventory')
 export class InventoryController {
   constructor(@Inject(INVENTORY_DEPS) private readonly deps: InventoryDeps) {}

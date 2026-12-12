@@ -1,4 +1,13 @@
-import { Body, Controller, HttpCode, HttpStatus, Inject, Post, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Post,
+  Req,
+  UseFilters,
+} from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { executeCommand } from '@loomtiq/write';
 import { changeStatusCommand } from '../application/change-status';
@@ -37,8 +46,12 @@ import type { InventoryDeps } from './deps';
 import { signedInWithBranch, type InventoryRequest } from './request';
 import { INVENTORY_DEPS } from './tokens';
 import { writeCaller, writePorts } from './write-session';
+import { WriteErrorFilter } from './write-error.filter';
 
 /** Movement command routes under `/inventory/movements/…`. */
+// Bound here, not only globally: in the full API every module registers a global
+// WriteError filter and another module's wins, which would hide inventory's refusal codes.
+@UseFilters(new WriteErrorFilter())
 @Controller('inventory')
 export class MovementController {
   constructor(@Inject(INVENTORY_DEPS) private readonly deps: InventoryDeps) {}

@@ -10,6 +10,7 @@ import {
   Post,
   Query,
   Req,
+  UseFilters,
 } from '@nestjs/common';
 import { z } from 'zod';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
@@ -33,6 +34,7 @@ import { readerOf, readPortsOf } from './read-session';
 import { signedInWithBranch, type InventoryRequest } from './request';
 import { INVENTORY_DEPS } from './tokens';
 import { writeCaller, writePorts } from './write-session';
+import { WriteErrorFilter } from './write-error.filter';
 
 function requireRequestId(materialRequestId: string): string {
   if (!z.uuid().safeParse(materialRequestId).success) {
@@ -42,6 +44,9 @@ function requireRequestId(materialRequestId: string): string {
 }
 
 /** Material request routes under `/inventory/material-requests/…`. */
+// Bound here, not only globally: in the full API every module registers a global
+// WriteError filter and another module's wins, which would hide inventory's refusal codes.
+@UseFilters(new WriteErrorFilter())
 @Controller('inventory/material-requests')
 export class MaterialRequestController {
   constructor(@Inject(INVENTORY_DEPS) private readonly deps: InventoryDeps) {}
