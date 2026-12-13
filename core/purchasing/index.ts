@@ -68,3 +68,4 @@ export { readPackageWeightReasons } from './application/read-package-weight-reas
 export { readReceivedPackages } from './application/read-received-packages';
 export { readPackageWeightFindings } from './application/read-package-weight-findings';
 export { issueGatePassCommand } from './application/gate-pass';
+export { readGatePassByCode, readGatePassSheet } from './application/read-gate-pass';

@@ -356,7 +356,7 @@ export async function findReceiptHeader(tx: AppDatabase, id: string) {
   return rows[0] ?? null;
 }
 
-/** Item and order number of order lines, by line id. */
+/** Item, order number and line number of order lines, by line id. */
 export function findOrderLineHeads(tx: AppDatabase, lineIds: readonly string[]) {
   return tx
     .select({
@@ -364,6 +364,7 @@ export function findOrderLineHeads(tx: AppDatabase, lineIds: readonly string[]) 
       itemId: purchaseOrderLine.itemId,
       orderId: purchaseOrder.id,
       orderNumber: purchaseOrder.number,
+      lineNumber: purchaseOrderLine.lineNumber,
     })
     .from(purchaseOrderLine)
     .innerJoin(purchaseOrder, eq(purchaseOrder.id, purchaseOrderLine.purchaseOrderId))
