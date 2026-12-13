@@ -10,7 +10,9 @@ import {
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { executeCommand } from '@loomtiq/write';
+import { z } from 'zod';
 import { changeStatusCommand } from '../application/change-status';
+import { refuse } from '../application/line-support';
 import { openingBalanceCommand } from '../application/opening-balance';
 import {
   issueToProductionCommand,
@@ -47,6 +49,8 @@ import { signedInWithBranch, type InventoryRequest } from './request';
 import { INVENTORY_DEPS } from './tokens';
 import { writeCaller, writePorts } from './write-session';
 import { WriteErrorFilter } from './write-error.filter';
+
+const bodyNamingSourceDocument = z.object({ sourceDocument: z.object({ type: z.string() }) });
 
 /** Movement command routes under `/inventory/movements/…`. */
 // Bound here, not only globally: in the full API every module registers a global
@@ -85,6 +89,12 @@ export class MovementController {
   @RequirePermission(permissionKey(transferSave))
   async transfer(@Req() request: InventoryRequest, @Body() body: unknown) {
     const principal = signedInWithBranch(request);
+    // Only a nested command may give a transfer a source document; over HTTP it would
+    // label a plain move as serving a document.
+    const named = bodyNamingSourceDocument.safeParse(body);
+    if (named.success) {
+      refuse('sourceDocument', 'source_document_not_allowed', named.data.sourceDocument.type);
+    }
     return executeCommand(
       await writeCaller(principal, this.deps),
       transferCommand({ branchId: principal.branchId, ports: writePorts(this.deps) }),

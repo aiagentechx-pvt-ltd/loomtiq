@@ -207,4 +207,45 @@ describe('inventory movement http', () => {
       expect(mapped.body.code).toBe(inventoryCommandErrors.idempotencyConflict.code);
     }
   });
+
+  it('INS-T01b TC1 refuses a transfer body that names a source document and posts nothing', async () => {
+    const itemId = await seedItem({ unit: 'NAR' });
+    const receiving = await seedLocation('receiving');
+    const storage = await seedLocation('storage');
+    const controller = inventoryMovementController(database);
+    const request = inventoryHttpRequest(branchId());
+    const received = await controller.receiveStock(request, {
+      commandId: uuidv7(),
+      businessDate: '2026-12-02',
+      sourceDocument: null,
+      lines: [{ itemId, variantId: null, quantity: qty('4', 'NAR'), toLocationId: receiving }],
+    });
+    const receivingKey = received.data.lines[0]?.toStockKeyId ?? '';
+    const beforeMovements = await countRows(movement);
+    const beforeLines = await countRows(movementLine);
+    const beforeKeys = await countRows(stockKey);
+    const beforeBalances = await countRows(balance);
+
+    try {
+      await controller.transfer(request, {
+        commandId: uuidv7(),
+        businessDate: '2026-12-03',
+        sourceDocument: { type: 'inspection_request', id: uuidv7(), code: 'IR-00001' },
+        lines: [{ stockKeyId: receivingKey, quantity: qty('4', 'NAR'), toLocationId: storage }],
+      });
+      expect.fail('expected source_document_not_allowed');
+    } catch (error) {
+      expect(error).toBeInstanceOf(WriteError);
+      if (!(error instanceof WriteError)) {
+        throw error;
+      }
+      const mapped = httpWriteFailure(error);
+      expect(mapped.body.fields?.[0]?.field).toBe('sourceDocument');
+      expect(mapped.body.fields?.[0]?.message).toContain('source_document_not_allowed');
+    }
+    expect(await countRows(movement)).toBe(beforeMovements);
+    expect(await countRows(movementLine)).toBe(beforeLines);
+    expect(await countRows(stockKey)).toBe(beforeKeys);
+    expect(await countRows(balance)).toBe(beforeBalances);
+  });
 });
