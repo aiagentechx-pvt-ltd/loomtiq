@@ -120,6 +120,16 @@ export const supplierTermsSave = {
   moduleLabel: 'Purchasing',
 } as const satisfies PermissionDefinition;
 
+export const gatePassSave = {
+  module: 'purchasing',
+  menu: 'gate-pass',
+  action: 'save',
+  label: 'Issue gate passes',
+  group: 'transaction',
+  menuLabel: 'Gate passes',
+  moduleLabel: 'Purchasing',
+} as const satisfies PermissionDefinition;
+
 /** Registered from this module's index.ts. */
 export const permissions = [
   purchaseOrderSave,
@@ -134,4 +144,5 @@ export const permissions = [
   expectedReceiptView,
   goodsReceiptView,
   supplierTermsSave,
+  gatePassSave,
 ];

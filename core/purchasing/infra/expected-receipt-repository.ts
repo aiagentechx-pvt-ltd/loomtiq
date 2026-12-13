@@ -12,6 +12,7 @@ export const EXPECTED_RECEIPT_LIVE_SUPPLIER_DOCUMENT_INDEX =
 
 export interface ExpectedReceiptRecord {
   id: string;
+  branchId: string;
   status: string;
   version: number;
   updatedAt: Date;

@@ -53,6 +53,7 @@ export {
   expectedReceiptCancel,
   expectedReceiptEdit,
   expectedReceiptSave,
+  gatePassSave,
   goodsReceiptApprove,
   goodsReceiptCancel,
   goodsReceiptSave,
@@ -66,3 +67,4 @@ export { recordPackageWeightCommand } from './application/package-weighing';
 export { readPackageWeightReasons } from './application/read-package-weight-reasons';
 export { readReceivedPackages } from './application/read-received-packages';
 export { readPackageWeightFindings } from './application/read-package-weight-findings';
+export { issueGatePassCommand } from './application/gate-pass';
