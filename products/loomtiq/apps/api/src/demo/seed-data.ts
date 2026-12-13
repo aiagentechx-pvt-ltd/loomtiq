@@ -145,6 +145,7 @@ export const NUMBER_SERIES = [
   { documentType: 'inspection_request', template: 'INSP-{seq:5}' },
   { documentType: 'declared_package', template: 'PKG-{seq:6}' },
   { documentType: 'material_request', template: 'MR-{seq:5}' },
+  { documentType: 'gate_pass', template: 'GP-{seq:5}' },
 ] as const;
 
 /** Stock already in the store, so the first request can be allocated before any inbound. */
@@ -247,11 +248,15 @@ export const demoRoles = [
   {
     code: 'buyer',
     name: 'Buyer',
-    // Save also covers the order-import upload and its preview.
+    // Save also covers the order-import upload and its preview. Until the supplier portal exists
+    // the buyer uploads the packing list and issues the gate pass.
     permissionKeys: [
       'purchasing.purchase-order.view',
       'purchasing.purchase-order.save',
       'purchasing.purchase-order.approve',
+      'purchasing.expected-receipt.view',
+      'purchasing.expected-receipt.save',
+      'purchasing.gate-pass.save',
     ],
   },
 ] as const;

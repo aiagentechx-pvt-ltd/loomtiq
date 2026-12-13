@@ -187,16 +187,26 @@ describe('HOST-2 demo seed contracts and grants', () => {
     }
   });
 
-  it('#296 TC1: the buyer role holds exactly purchase-order view, save and approve, all registered', () => {
+  it('#296 TC1: the buyer role holds the purchase-order keys and the supplier-document keys, all registered', () => {
     const buyer = demoRoles.find((role) => role.code === 'buyer');
     expect(buyer?.name).toBe('Buyer');
     expect([...(buyer?.permissionKeys ?? [])].sort()).toEqual([
+      'purchasing.expected-receipt.save',
+      'purchasing.expected-receipt.view',
+      'purchasing.gate-pass.save',
       'purchasing.purchase-order.approve',
       'purchasing.purchase-order.save',
       'purchasing.purchase-order.view',
     ]);
     const registered = new Set(registeredPermissions.map(permissionKey));
     expect(buyer?.permissionKeys.filter((key) => !registered.has(key))).toEqual([]);
+  });
+
+  it('RCV-T19 TC1 a fresh seed has the gate pass series and the buyer may issue passes', () => {
+    expect(NUMBER_SERIES).toContainEqual({ documentType: 'gate_pass', template: 'GP-{seq:5}' });
+    const buyer = demoRoles.find((role) => role.code === 'buyer');
+    expect(buyer?.permissionKeys).toContain('purchasing.gate-pass.save');
+    expect(buyer?.permissionKeys).toContain('purchasing.expected-receipt.save');
   });
 
   it('PUR-T08a TC10: the needed keys include the one that voids expected receipts', () => {

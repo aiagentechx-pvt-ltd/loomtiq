@@ -1350,6 +1350,29 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     expect((await readRequest(shift, 'MR-00001')).state).toBe('closed');
   });
 
+  it('RCV-T19 TC2 the seeded buyer issues a gate pass for a submitted expected receipt and gets GP-00001', async () => {
+    const { seeded, branch } = await startShift();
+    const buyer = await makeUser('BUYER-2', demoRoleKeys('buyer'), branch);
+
+    const issued = await call({
+      method: 'POST',
+      path: '/v1/purchasing/gate-passes',
+      bearer: await buyer.token(),
+      branch,
+      body: {
+        commandId: uuidv7(),
+        businessDate: seeded.businessDate,
+        expectedReceiptId: seeded.expectedReceiptIds[0],
+        vehicleRef: 'DHAKA-METRO-11-6677',
+        driverName: 'Demo driver',
+        sealRef: null,
+      },
+    });
+
+    expect(issued.status).toBe(200);
+    expect(issued.body.payload).toMatchObject({ number: 'GP-00001' });
+  });
+
   it('#296 TC2: the sample purchase-order file previews with every row ready and no refused row', async () => {
     const owner = await makeOwner();
     const seeded = await seedDemo({
