@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { AccessDenied } from '@loomtiq/ui/shell';
-import { httpPurchasingApi, PurchaseOrderDetailScreen } from '@loomtiq/purchasing/ui';
+import {
+  httpDocumentHistoryApi,
+  httpPurchasingApi,
+  PurchaseOrderDetailScreen,
+} from '@loomtiq/purchasing/ui';
 import { useSession } from '../../session/session';
 import { allowsScreen } from '../registry';
 
@@ -10,6 +14,7 @@ export default function PurchaseOrderPage() {
   const session = useSession();
   const params = useParams();
   const [api] = useState(() => httpPurchasingApi());
+  const [historyApi] = useState(() => httpDocumentHistoryApi());
   const menu = session.menu;
   const purchaseOrderId = (params['*'] ?? '').split('/').find((part) => part !== '');
 
@@ -21,5 +26,11 @@ export default function PurchaseOrderPage() {
     return <Navigate to="/purchasing/purchase-orders" replace />;
   }
 
-  return <PurchaseOrderDetailScreen api={api} purchaseOrderId={purchaseOrderId} />;
+  return (
+    <PurchaseOrderDetailScreen
+      api={api}
+      historyApi={historyApi}
+      purchaseOrderId={purchaseOrderId}
+    />
+  );
 }

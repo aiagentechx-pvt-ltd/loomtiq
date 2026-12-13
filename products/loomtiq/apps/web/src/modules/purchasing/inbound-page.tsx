@@ -22,7 +22,12 @@ export default function InboundPage() {
         if (row.expectedReceiptId === null) {
           return;
         }
-        void navigate(`/purchasing/receiving/${encodeURIComponent(row.expectedReceiptId)}`);
+        const receivingPath = `/purchasing/receiving/${encodeURIComponent(row.expectedReceiptId)}`;
+        const goodsReceiptQuery =
+          row.goodsReceiptId === null
+            ? ''
+            : `?goodsReceipt=${encodeURIComponent(row.goodsReceiptId)}`;
+        void navigate(`${receivingPath}${goodsReceiptQuery}`);
       }}
       onPrintLabels={(expectedReceiptId) => {
         void navigate(`/purchasing/labels/${encodeURIComponent(expectedReceiptId)}`);

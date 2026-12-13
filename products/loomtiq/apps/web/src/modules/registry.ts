@@ -253,6 +253,16 @@ export const webRoutes: readonly WebRoute[] = [
     lazy: () => import('./inventory/issue-page'),
   },
   {
+    path: 'inventory/material-requests/new',
+    permission: 'inventory.material-request.save',
+    nav: { group: 'inventory', link: 'raise-request' },
+    title: {
+      moduleKey: 'nav.inventory',
+      screenKey: 'nav.inventory.raiseRequest',
+    },
+    lazy: () => import('./inventory/raise-material-request-page'),
+  },
+  {
     path: 'master-data/organisation',
     permission: 'master-data.organisation.view',
     corporateOnly: true,

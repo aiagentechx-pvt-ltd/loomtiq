@@ -1,9 +1,41 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
+import type { SelectOption } from '@loomtiq/ui/form';
 import { AccessDenied } from '@loomtiq/ui/shell';
+import { listLocations } from '@loomtiq/inventory/ui';
 import { httpQualityApi, InspectorWorklist } from '@loomtiq/quality/ui';
 import { useSession } from '../../session/session';
-import { allowsScreen } from '../registry';
+import { allows, allowsScreen } from '../registry';
+
+/** Quality places for the move dialog. Nothing is loaded for a user who cannot move material. */
+function useInspectionPlaces(canMove: boolean): readonly SelectOption<string>[] {
+  const [places, setPlaces] = useState<readonly SelectOption<string>[]>([]);
+
+  useEffect(() => {
+    if (!canMove) {
+      return;
+    }
+    let cancelled = false;
+    listLocations(fetch, { type: 'quality' }).then(
+      (list) => {
+        if (!cancelled) {
+          setPlaces(list.rows.map((row) => ({ value: row.id, label: `${row.code} ${row.name}` })));
+        }
+      },
+      () => {
+        // The worklist stays usable; the move dialog then offers no place to choose.
+        if (!cancelled) {
+          setPlaces([]);
+        }
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [canMove]);
+
+  return places;
+}
 
 /** Route chunk. The inspector worklist loads with this page, not with the shell entry. */
 export default function WorklistPage() {
@@ -11,12 +43,16 @@ export default function WorklistPage() {
   const navigate = useNavigate();
   const [api] = useState(() => httpQualityApi());
   const menu = session.menu;
+  const canMove = allows(menu, 'quality.inspection-move.save');
+  const inspectionPlaces = useInspectionPlaces(canMove);
   if (!menu || !allowsScreen(menu, 'quality.request.view')) {
     return <AccessDenied code="AUTH-005" />;
   }
   return (
     <InspectorWorklist
       api={api}
+      canMove={canMove}
+      inspectionPlaces={inspectionPlaces}
       onOpenRequest={(row) => {
         void navigate(`/quality/requests/${encodeURIComponent(row.requestId)}`);
       }}

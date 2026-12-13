@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LocationRow } from '@loomtiq/contracts';
@@ -13,16 +14,26 @@ import type { MenuResponse } from '../../session/menu';
 import ReceivingPage from './receiving-page';
 
 const memoryApi = vi.hoisted((): { current: MemoryPurchasingApi | null } => ({ current: null }));
+const screenProps = vi.hoisted((): { historyGoodsReceiptId: (string | undefined)[] } => ({
+  historyGoodsReceiptId: [],
+}));
 
 vi.mock('@loomtiq/inventory/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/inventory/ui')>()),
   listLocations: vi.fn(),
 }));
 
-vi.mock('@loomtiq/purchasing/ui', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@loomtiq/purchasing/ui')>()),
-  httpPurchasingApi: () => memoryApi.current,
-}));
+vi.mock('@loomtiq/purchasing/ui', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@loomtiq/purchasing/ui')>();
+  return {
+    ...original,
+    httpPurchasingApi: () => memoryApi.current,
+    ReceivingScreen: (props: ComponentProps<typeof original.ReceivingScreen>) => {
+      screenProps.historyGoodsReceiptId.push(props.historyGoodsReceiptId);
+      return <original.ReceivingScreen {...props} />;
+    },
+  };
+});
 
 vi.mock('../../session/session', () => ({
   useSession: () => ({
@@ -31,6 +42,8 @@ vi.mock('../../session/session', () => ({
     } satisfies Pick<MenuResponse, 'menus'>,
   }),
 }));
+
+const goodsReceiptId = '0199b2a0-7c31-7abc-8def-000000000081';
 
 const quarantineIds = {
   first: '0199b2a0-7c31-7abc-8def-0000000a0001',
@@ -45,12 +58,14 @@ function answerLocations(rows: LocationRow[]) {
   vi.mocked(listLocations).mockResolvedValue({ rows });
 }
 
-function renderPage(): MemoryPurchasingApi {
+function renderPage(search = ''): MemoryPurchasingApi {
   const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
   memoryApi.current = api;
   render(
     <UiKitProvider timeZone="UTC">
-      <MemoryRouter initialEntries={[`/purchasing/receiving/${receivingSampleIds.expectedReceipt}`]}>
+      <MemoryRouter
+        initialEntries={[`/purchasing/receiving/${receivingSampleIds.expectedReceipt}${search}`]}
+      >
         <Routes>
           <Route path="/purchasing/receiving/*" element={<ReceivingPage />} />
         </Routes>
@@ -63,6 +78,7 @@ function renderPage(): MemoryPurchasingApi {
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  screenProps.historyGoodsReceiptId = [];
 });
 
 describe('receiving page quarantine location', () => {
@@ -112,5 +128,22 @@ describe('receiving page quarantine location', () => {
     const lines = save.mock.calls[0]?.[0].lines ?? [];
     expect(lines.length).toBeGreaterThan(0);
     expect(lines.map((line) => line.toLocationId)).toEqual(lines.map(() => quarantineIds.first));
+  });
+
+  it('INS-T10 TC3 gives the receiving screen the goods receipt id from the URL for its history', async () => {
+    answerLocations([location(quarantineIds.first, 'QUAR-01', 'quality')]);
+    renderPage(`?goodsReceipt=${goodsReceiptId}`);
+    await screen.findByRole('combobox', { name: /Location/ });
+
+    expect(screenProps.historyGoodsReceiptId).toContain(goodsReceiptId);
+  });
+
+  it('INS-T10 TC3 gives the receiving screen no goods receipt id when the URL has none', async () => {
+    answerLocations([location(quarantineIds.first, 'QUAR-01', 'quality')]);
+    renderPage();
+    await screen.findByRole('combobox', { name: /Location/ });
+
+    expect(screenProps.historyGoodsReceiptId).not.toHaveLength(0);
+    expect(new Set(screenProps.historyGoodsReceiptId)).toEqual(new Set([undefined]));
   });
 });

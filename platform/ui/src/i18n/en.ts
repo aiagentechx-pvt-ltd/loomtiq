@@ -422,6 +422,7 @@ export const en = {
   'nav.inventory.qualityMapping': 'Quality branch mapping',
   'nav.inventory.allocation': 'Allocation board',
   'nav.inventory.issue': 'Issue stock',
+  'nav.inventory.raiseRequest': 'Raise material request',
 
   'nav.logistics': 'Logistics',
   'nav.logistics.shipments': 'Shipments',

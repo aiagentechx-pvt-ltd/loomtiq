@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { InlineAlert } from '@loomtiq/ui/form';
 import { AccessDenied, Button, translate } from '@loomtiq/ui/shell';
 import { listLocations } from '@loomtiq/inventory/ui';
-import { httpPurchasingApi, ReceivingScreen } from '@loomtiq/purchasing/ui';
+import { httpDocumentHistoryApi, httpPurchasingApi, ReceivingScreen } from '@loomtiq/purchasing/ui';
 import { useSession } from '../../session/session';
 import { allows, allowsScreen } from '../registry';
 import { receivingReasonOptions } from './receiving-reasons';
@@ -47,7 +47,9 @@ export default function ReceivingPage() {
   const session = useSession();
   const navigate = useNavigate();
   const params = useParams();
+  const [searchParams] = useSearchParams();
   const [api] = useState(() => httpPurchasingApi());
+  const [historyApi] = useState(() => httpDocumentHistoryApi());
   const [confirmed, setConfirmed] = useState(false);
   const { locations, defaultLocationId, ready } = useReceivingLocations();
   const menu = session.menu;
@@ -74,6 +76,8 @@ export default function ReceivingPage() {
       <ReceivingScreen
         api={api}
         expectedReceiptId={expectedReceiptId}
+        historyApi={historyApi}
+        historyGoodsReceiptId={searchParams.get('goodsReceipt') ?? undefined}
         defaultLocationId={defaultLocationId}
         locations={locations}
         reasonOptions={receivingReasonOptions}

@@ -64,7 +64,10 @@ function renderAt(path: string) {
 
 describe('allocation pages', () => {
   it('MRI-T18 TC1 shows the Allocation board link under Inventory only with the view right', () => {
-    expect(navigationLabels([viewRight])).toEqual(['Inventory / Allocation board']);
+    expect(navigationLabels([viewRight])).toEqual([
+      'Inventory / Allocation board',
+      'Inventory / Raise material request',
+    ]);
     expect(navigationLabels([])).toEqual([]);
   });
 

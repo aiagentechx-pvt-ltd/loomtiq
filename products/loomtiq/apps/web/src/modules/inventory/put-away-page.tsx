@@ -1,52 +1,19 @@
-import { useEffect, useState } from 'react';
-import { ErrorState, LoadingState, type SelectOption } from '@loomtiq/ui/form';
+import { useState } from 'react';
+import { ErrorState, LoadingState } from '@loomtiq/ui/form';
 import { AccessDenied } from '@loomtiq/ui/shell';
 import {
   httpInventoryCommandApi,
   httpInventoryReadApi,
-  listLocations,
   PutAwayScreen,
 } from '@loomtiq/inventory/ui';
+import { useLocationOptions } from './use-location-options';
 import { useSession } from '../../session/session';
 import { allows, allowsScreen } from '../registry';
-
-type StorageLocations =
-  | { kind: 'loading' }
-  | { kind: 'failed' }
-  | { kind: 'ready'; options: readonly SelectOption<string>[] };
-
-function useStorageLocations(): StorageLocations {
-  const [state, setState] = useState<StorageLocations>({ kind: 'loading' });
-
-  useEffect(() => {
-    let cancelled = false;
-    listLocations(fetch, { type: 'storage' }).then(
-      (list) => {
-        if (!cancelled) {
-          setState({
-            kind: 'ready',
-            options: list.rows.map((row) => ({ value: row.id, label: row.code })),
-          });
-        }
-      },
-      () => {
-        if (!cancelled) {
-          setState({ kind: 'failed' });
-        }
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  return state;
-}
 
 function PutAwayWithLocations({ canSave }: { canSave: boolean }) {
   const [api] = useState(() => httpInventoryReadApi());
   const [commands] = useState(() => httpInventoryCommandApi());
-  const locations = useStorageLocations();
+  const locations = useLocationOptions('storage');
   if (locations.kind === 'loading') {
     return <LoadingState />;
   }

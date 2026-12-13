@@ -3,15 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LocationRow } from '@loomtiq/contracts';
 import { listLocations, MemoryInventoryReadApi } from '@loomtiq/inventory/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
-import type { MenuResponse } from '../../session/menu';
+import { sessionGrants } from '../../test/session-grants';
 import { navigationLabels } from '../../test/nav-labels';
 import PutAwayPage from './put-away-page';
-
-const session = vi.hoisted(
-  (): { grants: { module: string; menu: string; actions: string[] }[] } => ({
-    grants: [],
-  }),
-);
 
 vi.mock('@loomtiq/inventory/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/inventory/ui')>()),
@@ -19,9 +13,9 @@ vi.mock('@loomtiq/inventory/ui', async (importOriginal) => ({
   listLocations: vi.fn(),
 }));
 
-vi.mock('../../session/session', () => ({
-  useSession: () => ({ menu: { menus: session.grants } satisfies Pick<MenuResponse, 'menus'> }),
-}));
+vi.mock('../../session/session', () =>
+  import('../../test/session-grants').then((module) => module.sessionModule),
+);
 
 const saveRight = { module: 'inventory', menu: 'put-away', actions: ['save'] };
 const storageLocation: LocationRow = {
@@ -35,7 +29,7 @@ const storageLocation: LocationRow = {
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
-  session.grants = [];
+  sessionGrants.grants = [];
 });
 
 function renderPage() {
@@ -49,7 +43,7 @@ function renderPage() {
 
 describe('put-away page', () => {
   it('#80 TC1 opens for the put-away save right, with storage locations to choose from', async () => {
-    session.grants = [saveRight];
+    sessionGrants.grants = [saveRight];
     renderPage();
 
     expect(await screen.findByRole('combobox', { name: 'Storage location' })).toBeInTheDocument();
@@ -57,7 +51,7 @@ describe('put-away page', () => {
   });
 
   it('#80 TC1 denies access without the put-away save right', async () => {
-    session.grants = [{ module: 'inventory', menu: 'stock', actions: ['view'] }];
+    sessionGrants.grants = [{ module: 'inventory', menu: 'stock', actions: ['view'] }];
     renderPage();
 
     expect(await screen.findByText(/AUTH-005/)).toBeInTheDocument();
