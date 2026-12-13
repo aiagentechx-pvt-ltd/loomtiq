@@ -14,6 +14,7 @@ import type { Pool } from 'pg';
 import type { PurchasingPorts } from '../application/ports';
 import type { PurchasingDeps } from './deps';
 import { PurchasingController } from './purchasing.controller';
+import { ReceivingDepthController } from './receiving-depth.controller';
 import { PURCHASING_DEPS, PURCHASING_OWNS_POOL, PURCHASING_POOL } from './tokens';
 import { WriteErrorFilter } from './write-error.filter';
 
@@ -49,7 +50,7 @@ export class PurchasingModule {
     };
     return {
       module: PurchasingModule,
-      controllers: [PurchasingController],
+      controllers: [PurchasingController, ReceivingDepthController],
       providers: [
         { provide: PURCHASING_DEPS, useValue: deps },
         { provide: PURCHASING_POOL, useValue: pool },

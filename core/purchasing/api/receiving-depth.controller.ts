@@ -1,0 +1,93 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Param,
+  Post,
+  Query,
+  Req,
+  UseFilters,
+} from '@nestjs/common';
+import { permissionKey, RequirePermission } from '@loomtiq/auth';
+import { executeCommand, type CommandDefinition } from '@loomtiq/write';
+import { issueGatePassCommand } from '../application/gate-pass';
+import { recordPackageWeightCommand } from '../application/package-weighing';
+import { readGatePassByCode, readGatePassSheet } from '../application/read-gate-pass';
+import { readPackageWeightReasons } from '../application/read-package-weight-reasons';
+import type { PurchasingCommandOptions } from '../application/options';
+import { readReceivedPackages } from '../application/read-received-packages';
+import {
+  expectedReceiptView,
+  gatePassSave,
+  goodsReceiptSave,
+  goodsReceiptView,
+} from '../domain/permissions';
+import { assertSameReceipt, commandOptions, reader, writeCaller } from './controller-support';
+import type { PurchasingDeps } from './deps';
+import { signedIn, type PurchasingRequest } from './request';
+import { PURCHASING_DEPS } from './tokens';
+import { WriteErrorFilter } from './write-error.filter';
+
+/** Gate pass, package weight and received-package routes; the coded refusals reach the screen as 422. */
+@Controller('purchasing')
+@UseFilters(new WriteErrorFilter())
+export class ReceivingDepthController {
+  constructor(@Inject(PURCHASING_DEPS) private readonly deps: PurchasingDeps) {}
+
+  @Post('gate-passes')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(gatePassSave))
+  async issueGatePass(@Req() request: PurchasingRequest, @Body() body: unknown) {
+    return this.run(request, issueGatePassCommand, body);
+  }
+
+  /** Static path, so it does not clash with an address that takes an id. */
+  @Get('gate-passes/lookup')
+  @RequirePermission(permissionKey(expectedReceiptView))
+  async gatePassLookup(@Req() request: PurchasingRequest, @Query('code') code: unknown) {
+    return { ['data']: await readGatePassByCode(reader(request, this.deps), String(code ?? '')) };
+  }
+
+  @Get('expected-receipts/:id/gate-pass')
+  @RequirePermission(permissionKey(expectedReceiptView))
+  async gatePassSheet(@Req() request: PurchasingRequest, @Param('id') id: string) {
+    return { ['data']: await readGatePassSheet(reader(request, this.deps), id) };
+  }
+
+  @Post('goods-receipts/:id/package-weights')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(goodsReceiptSave))
+  async recordPackageWeight(
+    @Req() request: PurchasingRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    assertSameReceipt(id, body, 'goodsReceiptId');
+    return this.run(request, recordPackageWeightCommand, body);
+  }
+
+  @Get('goods-receipts/:id/packages')
+  @RequirePermission(permissionKey(goodsReceiptView))
+  async receivedPackages(@Req() request: PurchasingRequest, @Param('id') id: string) {
+    return { ['data']: await readReceivedPackages(reader(request, this.deps), id) };
+  }
+
+  @Get('package-weight-reasons')
+  @RequirePermission(permissionKey(goodsReceiptView))
+  packageWeightReasons() {
+    return { ['data']: readPackageWeightReasons(this.deps.ports) };
+  }
+
+  private async run<TInput, TResult>(
+    request: PurchasingRequest,
+    command: (options: PurchasingCommandOptions) => CommandDefinition<TInput, TResult>,
+    body: unknown,
+  ) {
+    const principal = signedIn(request);
+    const options = await commandOptions(principal, this.deps);
+    return executeCommand(await writeCaller(principal, this.deps), command(options), body);
+  }
+}

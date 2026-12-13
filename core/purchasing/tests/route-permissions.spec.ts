@@ -2,9 +2,17 @@ import 'reflect-metadata';
 import { REQUIRED_PERMISSION, permissionKey } from '@loomtiq/auth';
 import { permissions } from '../domain/permissions';
 import { PurchasingController } from '../api/purchasing.controller';
+import { ReceivingDepthController } from '../api/receiving-depth.controller';
 
 function requiredKey(method: string): unknown {
   const handler = (PurchasingController.prototype as unknown as Record<string, unknown>)[method];
+  return Reflect.getMetadata(REQUIRED_PERMISSION, handler as object);
+}
+
+function receivingDepthKey(method: string): unknown {
+  const handler = (ReceivingDepthController.prototype as unknown as Record<string, unknown>)[
+    method
+  ];
   return Reflect.getMetadata(REQUIRED_PERMISSION, handler as object);
 }
 
@@ -43,4 +51,18 @@ describe('purchasing routes check their own action', () => {
       expect(permissions.map(permissionKey)).toContain(key);
     },
   );
+});
+
+describe('receiving depth routes check their own action', () => {
+  it.each([
+    ['issueGatePass', 'purchasing.gate-pass.save'],
+    ['gatePassLookup', 'purchasing.expected-receipt.view'],
+    ['gatePassSheet', 'purchasing.expected-receipt.view'],
+    ['recordPackageWeight', 'purchasing.goods-receipt.save'],
+    ['receivedPackages', 'purchasing.goods-receipt.view'],
+    ['packageWeightReasons', 'purchasing.goods-receipt.view'],
+  ])('RCV-T10 TC1 %s requires %s, a registered key', (method, key) => {
+    expect(receivingDepthKey(method)).toBe(key);
+    expect(permissions.map(permissionKey)).toContain(key);
+  });
 });

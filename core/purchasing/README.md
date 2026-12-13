@@ -96,6 +96,10 @@ A purchase order is saved (draft, no number), then confirmed (number, version 2)
 | `POST goods-receipts`, `POST goods-receipts/:id/confirm`                      | `purchasing.goods-receipt.save`      |
 | `POST goods-receipts/:id/unloading`                                           | `purchasing.goods-receipt.save`      |
 | `POST goods-receipts/:id/discard`                                             | `purchasing.goods-receipt.cancel`    |
+| `POST gate-passes`                                                            | `purchasing.gate-pass.save`          |
+| `GET expected-receipts/:id/gate-pass`, `GET gate-passes/lookup?code=`         | `purchasing.expected-receipt.view`   |
+| `POST goods-receipts/:id/package-weights`                                     | `purchasing.goods-receipt.save`      |
+| `GET goods-receipts/:id/packages`, `GET package-weight-reasons`               | `purchasing.goods-receipt.view`      |
 | `POST supplier-waiting-terms`                                                 | `purchasing.supplier-terms.save`     |
 
 The board lists submitted expected receipts. A stage is `expected` with no goods receipt, `unloading` with a draft and `confirmed` with a confirmed one.
