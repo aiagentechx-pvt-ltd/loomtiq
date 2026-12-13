@@ -9,4 +9,5 @@ export {
   type LoadWaiting,
 } from './gate-screen';
 export { GateInForm, type GateInFormProps } from './gate-in-form';
+export { type FindGatePass, type GateInPreset } from './arrival-scan';
 export { OnSiteTable, type OnSiteTableProps } from './on-site-table';

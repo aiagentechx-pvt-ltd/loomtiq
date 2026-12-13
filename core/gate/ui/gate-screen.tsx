@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { GateVisit, WaitingStatus } from '@loomtiq/contracts';
 import { ErrorState, LoadingState, PlanTableCard } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
+import type { FindGatePass } from './arrival-scan';
 import type { ExpectedReceiptChoice, GateApi } from './gate-api';
 import { GateInForm } from './gate-in-form';
 import { OnSiteTable } from './on-site-table';
@@ -17,6 +18,8 @@ export interface GateScreenProps {
   api: GateApi;
   expectedReceiptChoices: readonly ExpectedReceiptChoice[];
   loadWaiting: LoadWaiting;
+  /** The host's gate pass lookup; without it the form has no scan field. */
+  findGatePass?: FindGatePass;
   canRecordGateIn: boolean;
   canRecordGateOut: boolean;
 }
@@ -115,6 +118,7 @@ export function GateScreen({
   api,
   expectedReceiptChoices,
   loadWaiting,
+  findGatePass,
   canRecordGateIn,
   canRecordGateOut,
 }: GateScreenProps) {
@@ -126,7 +130,12 @@ export function GateScreen({
   return (
     <PageFrame crumbs={gateCrumbs} titleKey="gate.title">
       {canRecordGateIn ? (
-        <GateInForm api={api} choices={expectedReceiptChoices} onRecorded={refresh} />
+        <GateInForm
+          api={api}
+          choices={expectedReceiptChoices}
+          findGatePass={findGatePass}
+          onRecorded={refresh}
+        />
       ) : null}
       <OnSiteSection
         api={api}

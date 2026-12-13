@@ -41,6 +41,8 @@ Both commands refuse with AUTH-006 when no branch is active. The reads need none
 
 `@loomtiq/gate/ui` exports `GateScreen`, the HTTP and memory gate ports, and the sample. The web route `purchasing/gate` (`gate-page.tsx`) loads expected receipts from the inbound board (stage `expected`) and waiting status from purchasing, then passes both into the screen. Gate UI imports no purchasing code. Waiting figures refresh on load, after each action, and every 60 seconds (`WAITING_REFRESH_MS`).
 
+The gate-in card has a scan field only when the page passes `findGatePass` to `GateScreen`. A scanned gate pass code (`gatePassCode`) calls it: a pass for a `submitted` expected receipt ticks that receipt (adding it when it is outside the loaded choices) and fills vehicle and driver; a pass for any other status, or no pass, shows a message and leaves the form alone. Any other text is matched to an expected receipt number among the choices, ignoring case. Every field stays editable, and the gate-in command is unchanged.
+
 ## Troubleshooting
 
 | Symptom                                               | Likely cause                                                                    |

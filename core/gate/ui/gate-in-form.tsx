@@ -9,11 +9,14 @@ import {
   useIntentCommandId,
 } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
+import { ArrivalScan, type FindGatePass, type GateInPreset } from './arrival-scan';
 import type { ExpectedReceiptChoice, GateApi } from './gate-api';
 
 export interface GateInFormProps {
   api: GateApi;
   choices: readonly ExpectedReceiptChoice[];
+  /** Without it the card has no scan field. */
+  findGatePass?: FindGatePass;
   onRecorded: () => void;
 }
 
@@ -135,24 +138,63 @@ function VehicleFields(props: {
   );
 }
 
-/** The New gate-in card: pick receipts, type vehicle and driver, press Gate in. */
-export function GateInForm({ api, choices, onRecorded }: GateInFormProps) {
-  const t = useMessages();
-  const groupId = useId();
+function useGateInFields(choices: readonly ExpectedReceiptChoice[]) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [vehicleRef, setVehicleRef] = useState('');
   const [driverName, setDriverName] = useState('');
-  const submitState = useGateInSubmit({
-    api,
+  const [addedChoices, setAddedChoices] = useState<readonly ExpectedReceiptChoice[]>([]);
+
+  const known = new Set(choices.map((choice) => choice.expectedReceiptId));
+  const allChoices = [
+    ...choices,
+    ...addedChoices.filter((choice) => !known.has(choice.expectedReceiptId)),
+  ];
+
+  function applyPreset(preset: GateInPreset) {
+    setAddedChoices((current) => [...current, preset.choice]);
+    setSelected((current) => new Set(current).add(preset.choice.expectedReceiptId));
+    if (preset.vehicleRef !== undefined) setVehicleRef(preset.vehicleRef);
+    if (preset.driverName !== undefined) setDriverName(preset.driverName);
+  }
+
+  function toggle(id: string) {
+    const next = new Set(selected);
+    if (!next.delete(id)) next.add(id);
+    setSelected(next);
+  }
+
+  function clear() {
+    setSelected(new Set());
+    setVehicleRef('');
+    setDriverName('');
+    setAddedChoices([]);
+  }
+
+  return {
     selected,
     vehicleRef,
     driverName,
+    allChoices,
+    setVehicleRef,
+    setDriverName,
+    applyPreset,
+    toggle,
+    clear,
+  };
+}
+
+/** The New gate-in card: scan or pick receipts, type vehicle and driver, press Gate in. */
+export function GateInForm({ api, choices, findGatePass, onRecorded }: GateInFormProps) {
+  const t = useMessages();
+  const groupId = useId();
+  const fields = useGateInFields(choices);
+  const submitState = useGateInSubmit({
+    api,
+    selected: fields.selected,
+    vehicleRef: fields.vehicleRef,
+    driverName: fields.driverName,
     onRecorded,
-    clearForm: () => {
-      setSelected(new Set());
-      setVehicleRef('');
-      setDriverName('');
-    },
+    clearForm: fields.clear,
   });
 
   return (
@@ -161,23 +203,26 @@ export function GateInForm({ api, choices, onRecorded }: GateInFormProps) {
         {t('gate.in.title')}
       </h2>
       <div className="lq-section-card-body">
+        {findGatePass ? (
+          <ArrivalScan
+            choices={fields.allChoices}
+            findGatePass={findGatePass}
+            onPreset={fields.applyPreset}
+          />
+        ) : null}
         <ReceiptPicker
-          choices={choices}
-          selected={selected}
+          choices={fields.allChoices}
+          selected={fields.selected}
           error={submitState.fieldErrors.expectedReceiptIds}
-          onToggle={(id) => {
-            const next = new Set(selected);
-            if (!next.delete(id)) next.add(id);
-            setSelected(next);
-          }}
+          onToggle={fields.toggle}
         />
         <VehicleFields
-          vehicleRef={vehicleRef}
-          driverName={driverName}
+          vehicleRef={fields.vehicleRef}
+          driverName={fields.driverName}
           vehicleError={submitState.fieldErrors.vehicleRef}
           driverError={submitState.fieldErrors.driverName}
-          onVehicle={setVehicleRef}
-          onDriver={setDriverName}
+          onVehicle={fields.setVehicleRef}
+          onDriver={fields.setDriverName}
         />
         {submitState.refusal ? <InlineAlert tone="error" title={submitState.refusal} /> : null}
         <div className="lq-sticky-actions">
