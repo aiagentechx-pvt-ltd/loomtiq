@@ -7,6 +7,7 @@ import type {
   AllocationBoardSummaryQuery,
   AllocationProposal,
   AllocationProposalQuery,
+  DocumentHistoryPage,
   IssueAgainstRequestCommand,
   IssueAgainstRequestResult,
   MaterialRequest,
@@ -36,6 +37,8 @@ export interface MaterialRequestApi {
   raise(command: RaiseMaterialRequestCommand): Promise<RaiseMaterialRequestResult>;
   /** The active items a request line may ask for, with the unit each is entered in. */
   requestableItems(query: RequestableItemQuery): Promise<RequestableItemPage>;
+  /** One page of the request's changes, newest first. */
+  history(materialRequestId: string, pageToken?: string): Promise<DocumentHistoryPage>;
 }
 
 /** The two calls the raise screen makes. */

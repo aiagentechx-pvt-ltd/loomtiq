@@ -18,6 +18,7 @@ import { executeCommand } from '@loomtiq/write';
 import { cancelMaterialRequestCommand } from '../application/cancel-material-request';
 import { issueAgainstRequestCommand } from '../application/issue-against-request';
 import { raiseMaterialRequestCommand } from '../application/raise-material-request';
+import { readMaterialRequestHistory } from '../application/read-material-request-history';
 import {
   readMaterialRequest,
   readMaterialRequests,
@@ -126,5 +127,24 @@ export class MaterialRequestController {
         requireRequestId(materialRequestId),
       ),
     };
+  }
+
+  @Get(':materialRequestId/history')
+  @RequirePermission(permissionKey(materialRequestView))
+  async history(
+    @Req() request: InventoryRequest,
+    @Param('materialRequestId') materialRequestId: string,
+    @Query() query: unknown,
+  ) {
+    const principal = signedInWithBranch(request);
+    const found = await readMaterialRequestHistory(
+      readerOf(principal, this.deps),
+      requireRequestId(materialRequestId),
+      query,
+    );
+    if (found === null) {
+      throw new NotFoundException();
+    }
+    return { ['data']: found };
   }
 }

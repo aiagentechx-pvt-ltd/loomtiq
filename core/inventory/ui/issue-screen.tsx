@@ -11,6 +11,7 @@ import {
 import { useMessages } from '@loomtiq/ui/shell';
 import { IssueTable } from './issue-table';
 import type { MaterialRequestApi } from './material-request-api';
+import { MaterialRequestHistory } from './material-request-history';
 import { useIssueLines, useIssueSource, type IssueSource } from './use-issue-request';
 
 export interface IssueScreenProps {
@@ -66,6 +67,7 @@ function IssueLines(props: IssueScreenProps & { source: IssueSource }) {
           },
         ]}
       />
+      <MaterialRequestHistory api={api} materialRequestId={request.materialRequestId} />
       {issue.failure === null ? null : <InlineAlert tone="error" title={issue.failure} />}
       <PlanTableCard
         label={t('inventory.issue.table')}

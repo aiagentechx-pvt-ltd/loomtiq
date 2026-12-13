@@ -93,6 +93,12 @@ describe('inventory routes check their own action', () => {
     expect(definition.group).toBe('transaction');
   });
 
+  it('INS-T03 TC4 a request history is read behind the request view permission', () => {
+    expect(requiredKey(MaterialRequestController.prototype, 'history')).toBe(
+      'inventory.material-request.view',
+    );
+  });
+
   it('INV-T28 TC1 each movement route uses its own type permission key', () => {
     const used = new Set<string>();
     for (const { method, typeKey } of movementRoutes) {

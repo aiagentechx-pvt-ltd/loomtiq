@@ -1,4 +1,9 @@
-import type { MaterialRequest, Quantity, RequestableItem } from '@loomtiq/contracts';
+import type {
+  DocumentHistoryRow,
+  MaterialRequest,
+  Quantity,
+  RequestableItem,
+} from '@loomtiq/contracts';
 
 /** One stock line the sample can reserve from. Waiting stock is not issuable until inspection or put-away. */
 export interface MaterialRequestSampleStock {
@@ -17,6 +22,8 @@ export interface MaterialRequestSample {
   items: readonly RequestableItem[];
   /** Oldest first, the order the sample allocates in. */
   stock: readonly MaterialRequestSampleStock[];
+  /** Each request's changes by request id, newest first. A request with none has an empty history. */
+  history: Readonly<Record<string, readonly DocumentHistoryRow[]>>;
 }
 
 const idKind = {
@@ -28,6 +35,8 @@ const idKind = {
   user: 6,
   reservation: 7,
   movement: 8,
+  history: 9,
+  changeSet: 10,
 } as const;
 
 export function materialRequestSampleId(kind: keyof typeof idKind, index: number): string {
@@ -73,6 +82,26 @@ function sampleRequest(index: number, lines: readonly [typeof itemA, string, str
   return request;
 }
 
+function historyChange(change: {
+  index: number;
+  action: DocumentHistoryRow['action'];
+  occurredAt: string;
+  fields: readonly [string, string | null, string | null][];
+}): DocumentHistoryRow[] {
+  const { index, action, occurredAt, fields } = change;
+  return fields.map(([fieldName, before, after], position) => ({
+    id: materialRequestSampleId('history', index * requestLineIdStride + position),
+    changeSetId: materialRequestSampleId('changeSet', index),
+    occurredAt,
+    actorType: 'user',
+    actorLabel: 'Planner',
+    action,
+    fieldName,
+    before,
+    after,
+  }));
+}
+
 function sampleStock(
   index: number,
   stock: Omit<MaterialRequestSampleStock, 'stockKeyId' | 'waiting'> & { waiting?: boolean },
@@ -108,4 +137,27 @@ export const materialRequestSample: MaterialRequestSample = {
       waiting: true,
     }),
   ],
+  history: {
+    [materialRequestSampleId('request', 2)]: [
+      ...historyChange({
+        index: 2,
+        action: 'update',
+        occurredAt: '2026-12-10T11:30:00.000Z',
+        fields: [
+          ['state', 'open', 'cancelled'],
+          ['cancel_reason_code', null, 'no_longer_needed'],
+        ],
+      }),
+      ...historyChange({
+        index: 1,
+        action: 'insert',
+        occurredAt: '2026-12-10T09:00:00.000Z',
+        fields: [
+          ['number', null, 'MR-2'],
+          ['state', null, 'open'],
+          ['line_count', null, '2'],
+        ],
+      }),
+    ],
+  },
 };

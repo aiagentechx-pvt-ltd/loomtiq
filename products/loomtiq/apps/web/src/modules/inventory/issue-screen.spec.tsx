@@ -13,6 +13,7 @@ import { UiKitProvider } from '@loomtiq/ui/shell';
 afterEach(cleanup);
 
 const request = materialRequestSample.requests[0];
+const requestWithHistory = materialRequestSample.requests[1];
 const allocateCommandId = '0199b2a0-7c31-7abc-8def-990000000001';
 
 /** MR-1 with both of its lines held: 10 m of item A and 2 PCE of item B. */
@@ -26,12 +27,16 @@ async function allocatedApi(): Promise<MaterialRequestApi> {
   return api;
 }
 
-function renderIssue(api: MaterialRequestApi, canIssue = true) {
+function renderIssue(
+  api: MaterialRequestApi,
+  canIssue = true,
+  materialRequestId = request.materialRequestId,
+) {
   return render(
     <UiKitProvider>
       <IssueScreen
         api={api}
-        materialRequestId={request.materialRequestId}
+        materialRequestId={materialRequestId}
         canIssue={canIssue}
         boardHref="/allocation"
         stockHref="/stock"
@@ -177,5 +182,41 @@ describe('IssueScreen', () => {
       ),
     ).toBeInTheDocument();
     expect(confirmButton()).toBeDisabled();
+  });
+
+  it('INS-T03 TC5 shows the request history under the facts, with catalogue labels for the fields it knows', async () => {
+    renderIssue(new MemoryMaterialRequestApi(), true, requestWithHistory.materialRequestId);
+
+    const table = await screen.findByRole('table', { name: 'History' });
+    const rows = within(table).getAllByRole('row');
+    const cancelled = rows.find((row) => within(row).queryByText('cancelled') !== null);
+    expect(within(cancelled ?? table).getByText('State')).toBeInTheDocument();
+    expect(within(cancelled ?? table).getByText('open')).toBeInTheDocument();
+    expect(within(table).getByText('Cancel reason')).toBeInTheDocument();
+    expect(within(table).getByText('Lines')).toBeInTheDocument();
+    expect(within(table).getAllByText('Planner').length).toBeGreaterThan(0);
+  });
+
+  it('INS-T03 TC5 shows the raw name of a field it does not know, and hides the values of an id field', async () => {
+    const api = new MemoryMaterialRequestApi();
+    const [stateRow] = materialRequestSample.history[requestWithHistory.materialRequestId] ?? [];
+    if (stateRow === undefined) {
+      throw new Error('The sample has no history for the second request.');
+    }
+    vi.spyOn(api, 'history').mockResolvedValue({
+      rows: [
+        { ...stateRow, fieldName: 'zone_note', before: null, after: 'north' },
+        { ...stateRow, fieldName: 'zone_id', before: 'zone-old', after: 'zone-new' },
+      ],
+      nextPageToken: null,
+    });
+    renderIssue(api, true, requestWithHistory.materialRequestId);
+
+    const table = await screen.findByRole('table', { name: 'History' });
+    expect(within(table).getByText('zone_note')).toBeInTheDocument();
+    expect(within(table).getByText('north')).toBeInTheDocument();
+    expect(within(table).getByText('zone_id')).toBeInTheDocument();
+    expect(within(table).getByText('Changed')).toBeInTheDocument();
+    expect(within(table).queryByText('zone-new')).toBeNull();
   });
 });

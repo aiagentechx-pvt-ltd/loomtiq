@@ -2,6 +2,7 @@ import { compareDecimal, addDecimal, subtractDecimal } from '@loomtiq/decimal';
 import { memoryPage } from '@loomtiq/ui/form';
 import {
   allocationErrors,
+  documentHistoryLimits,
   materialRequestErrors,
   raiseMaterialRequestCommandSchema,
   type AllocateCommand,
@@ -13,6 +14,7 @@ import {
   type AllocationProposal,
   type AllocationProposalQuery,
   type CoverageKind,
+  type DocumentHistoryPage,
   type IssueAgainstRequestCommand,
   type IssueAgainstRequestResult,
   type MaterialRequest,
@@ -417,6 +419,11 @@ export class MemoryMaterialRequestApi implements MaterialRequestApi {
       gap: withUnit(gap, unit),
       coverage: coverageOf({ toCover, waiting, gap }),
     };
+  }
+
+  history(materialRequestId: string, pageToken?: string): Promise<DocumentHistoryPage> {
+    const rows = this.sample.history[materialRequestId] ?? [];
+    return Promise.resolve(memoryPage(rows, pageToken, documentHistoryLimits.pageSizeDefault));
   }
 }
 

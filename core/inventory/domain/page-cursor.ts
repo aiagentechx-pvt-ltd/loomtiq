@@ -2,7 +2,7 @@ import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 
 const uuidPattern = /^[0-9a-f-]{36}$/i;
 
-function refusePageToken(): never {
+export function refusePageToken(): never {
   throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
     fields: [{ field: 'pageToken', message: 'The page token is not valid.' }],
   });

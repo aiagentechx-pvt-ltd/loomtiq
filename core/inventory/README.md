@@ -17,6 +17,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | location type | One of `locationTypes` (physical or virtual). At most one of each virtual type and `in_transit` per branch |
 | material request | A branch document asking for stock to a production place; states are `open`, `closed` and `cancelled` |
 | request line | One item and variant quantity on a material request; lines are never deleted while the request remains |
+| request history | Who raised, cancelled or issued one material request, and when: the audit rows of the request header only, newest first, a page at a time (`readMaterialRequestHistory`); its lines and reservations are audited under their own ids and are not shown |
 | requestable item | An active item copy a material request may ask for; the raise screen lists it with its code, name and base unit code |
 | needed-by date | The business date by which the requested stock should arrive at the production place |
 | raised | The business date and person name recorded when the material request was created |
@@ -173,6 +174,7 @@ Host prefix `/v1`. The controller is `@Controller('inventory')`. Commands use th
 | GET | `/material-requests` | `inventory.material-request.view` |
 | GET | `/material-requests/:materialRequestId` | `inventory.material-request.view` |
 | GET | `/material-requests/:materialRequestId/reservations` | `inventory.material-request.view` |
+| GET | `/material-requests/:materialRequestId/history` | `inventory.material-request.view` |
 | GET | `/allocations/proposal` | `inventory.allocation.save` |
 | POST | `/allocations` | `inventory.allocation.save` |
 | POST | `/allocations/release` | `inventory.allocation.cancel` |

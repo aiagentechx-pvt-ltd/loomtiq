@@ -120,6 +120,19 @@ export async function findMaterialRequestHeader(
   return rows[0] ?? null;
 }
 
+/** The branch of a request the caller's scope can see, or null when there is none. */
+export async function findMaterialRequestBranch(
+  tx: AppDatabase,
+  materialRequestId: string,
+): Promise<string | null> {
+  const rows = await tx
+    .select({ branchId: materialRequest.branchId })
+    .from(materialRequest)
+    .where(eq(materialRequest.id, materialRequestId))
+    .limit(1);
+  return rows[0]?.branchId ?? null;
+}
+
 /** Line count per request, from one grouped query. */
 export async function countRequestLines(
   tx: AppDatabase,

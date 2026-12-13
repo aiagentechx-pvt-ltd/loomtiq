@@ -5,6 +5,8 @@ import {
   allocationBoardSummarySchema,
   allocationPaths,
   allocationProposalSchema,
+  documentHistoryPageSchema,
+  documentHistoryPaths,
   issueAgainstRequestResultSchema,
   materialRequestPageSchema,
   materialRequestPaths,
@@ -54,6 +56,19 @@ function httpRaiseApi(fetchImpl: typeof fetch): RaiseApi {
         parse: (value) => requestableItemPageSchema.parse(value),
       }),
   };
+}
+
+function readHistory(fetchImpl: typeof fetch, materialRequestId: string, pageToken?: string) {
+  const path = documentHistoryPaths.materialRequest.replace(
+    '{documentId}',
+    encodeURIComponent(materialRequestId),
+  );
+  return readParsed({
+    fetchImpl,
+    path: `${path}?${queryString({ pageToken })}`,
+    failure: 'The history could not be loaded.',
+    parse: (value) => documentHistoryPageSchema.parse(value),
+  });
 }
 
 /** Browser client for the material request, allocation and issue routes. The shell proxies `/v1` to the api. */
@@ -116,5 +131,6 @@ export function httpMaterialRequestApi(fetchImpl: typeof fetch = fetch): Materia
     issue: (command) =>
       post(allocationPaths.issue, command, (value) => issueAgainstRequestResultSchema.parse(value)),
     ...httpRaiseApi(fetchImpl),
+    history: (materialRequestId, pageToken) => readHistory(fetchImpl, materialRequestId, pageToken),
   };
 }
