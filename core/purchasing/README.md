@@ -58,6 +58,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Not checked:** the result of a weighing when the package declares no gross weight (or a zero one), or the edition gives no tolerance (port absent); the difference and percent are null.
 - **Weighing row:** one measurement of a declared package on a goods receipt, kept in `goods_receipt_package_weight` (append-only, branch-owned). It stores the measured gross weight, the declared weight and tolerance in force at that moment, the result (within, over, under or not checked), an optional reason for a weight beyond tolerance, and who weighed when.
 - **Latest weighing:** weighing a package again adds a row; the newest `weighed_at` for a package on a receipt is the one that counts. Earlier rows stay as history.
+- **Packages read:** `readReceivedPackages(caller, goodsReceiptId)` gives every declared package of the receipt's expected receipt in line then insert order, with its package code (to match a scan), its latest weighing (the newest weighing id per package) and `reasonsMissing`, the latest weighings beyond tolerance with no reason. The difference, percent and tolerance come from the stored row through `checkPackageWeight`, so a later pack change does not alter them; a reason whose code the pack no longer lists shows the code as its label. A receipt with no expected receipt gives no rows. `readPackageWeightReasons(ports)` gives the edition's reasons in pack order, or none without `ports.packageWeightRules`. The routes are added in RCV-T10.
 
 ## Commands
 
