@@ -15,6 +15,8 @@ import {
 } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { DiscrepancyForm, type DiscrepancyDraft } from './discrepancy-form';
+import type { DocumentHistoryApi } from './document-history-api';
+import { ReceivingHistory } from './document-history-section';
 import { PackageWeightsSection } from './package-weights-section';
 import { PhotoPicker } from './photo-picker';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
@@ -34,6 +36,10 @@ export interface ReceivingScreenProps {
   reasonOptions: readonly { code: string; label: string }[];
   canApprove: boolean;
   onConfirmed: (goodsReceiptId: string) => void;
+  /** Without it the screen shows no history. */
+  historyApi?: DocumentHistoryApi;
+  /** A confirmed goods receipt the page names; the open draft is used when there is one. */
+  historyGoodsReceiptId?: string;
 }
 
 const inboundListPath = '/purchasing/inbound';
@@ -213,6 +219,27 @@ function ReceivingDiscrepancyDialog(props: {
   );
 }
 
+function ReceivingActionBar(props: { session: ReceivingSession }) {
+  const { session } = props;
+  return (
+    <ReceivingActions
+      busy={session.busy}
+      confirmedNumber={session.confirmedNumber}
+      actionError={session.actionError}
+      discardOpen={session.discardOpen}
+      discardReason={session.discardReason}
+      reloadable={session.draftAlreadyOpen}
+      onReload={session.reload}
+      onDiscardReason={session.setDiscardReason}
+      onSave={() => void session.saveDraft()}
+      onConfirm={() => void session.confirmReceipt()}
+      onAskDiscard={() => session.setDiscardOpen(true)}
+      onCancelDiscard={() => session.setDiscardOpen(false)}
+      onDiscard={() => void session.discardDraft()}
+    />
+  );
+}
+
 function ReceivingWorkspace(props: {
   api: PurchasingReceivingApi;
   session: ReceivingSession;
@@ -221,6 +248,8 @@ function ReceivingWorkspace(props: {
   canApprove: boolean;
   expected: ExpectedReceiptDetail;
   openDraft: GoodsReceiptDetail | null;
+  historyApi?: DocumentHistoryApi;
+  historyGoodsReceiptId?: string;
 }) {
   const t = useMessages();
   const { session, expected } = props;
@@ -248,27 +277,37 @@ function ReceivingWorkspace(props: {
           <ReceivingWaiting api={props.api} session={session} expectedReceiptId={expected.id} />
           <ReceivingCounts api={props.api} session={session} locations={props.locations} />
           <ReceivingPhotos session={session} />
+          <ReceivingHistory
+            api={props.historyApi}
+            expectedReceiptId={expected.id}
+            goodsReceiptId={session.goodsReceiptId ?? props.historyGoodsReceiptId}
+          />
         </div>
-        <ReceivingActions
-          busy={session.busy}
-          confirmedNumber={session.confirmedNumber}
-          actionError={session.actionError}
-          discardOpen={session.discardOpen}
-          discardReason={session.discardReason}
-          reloadable={session.draftAlreadyOpen}
-          onReload={session.reload}
-          onDiscardReason={session.setDiscardReason}
-          onSave={() => void session.saveDraft()}
-          onConfirm={() => void session.confirmReceipt()}
-          onAskDiscard={() => session.setDiscardOpen(true)}
-          onCancelDiscard={() => session.setDiscardOpen(false)}
-          onDiscard={() => void session.discardDraft()}
-        />
+        <ReceivingActionBar session={session} />
       </div>
       <ReceivingDiscrepancyDialog
         api={props.api}
         session={session}
         reasonOptions={props.reasonOptions}
+      />
+    </PageFrame>
+  );
+}
+
+function ReceivedDelivery(props: {
+  historyApi?: DocumentHistoryApi;
+  expectedReceiptId: string;
+  historyGoodsReceiptId?: string;
+}) {
+  const t = useMessages();
+  return (
+    <PageFrame crumbs={receivingCrumbs} titleKey="nav.purchasing.receipt">
+      <p role="status">{t('purchasing.receiving.alreadyReceived')}</p>
+      <a href={inboundListPath}>{t('nav.purchasing.inbound')}</a>
+      <ReceivingHistory
+        api={props.historyApi}
+        expectedReceiptId={props.expectedReceiptId}
+        goodsReceiptId={props.historyGoodsReceiptId}
       />
     </PageFrame>
   );
@@ -283,8 +322,8 @@ export function ReceivingScreen({
   reasonOptions,
   canApprove,
   onConfirmed,
+  ...history
 }: ReceivingScreenProps) {
-  const t = useMessages();
   const session = useReceivingSession({
     api,
     expectedReceiptId,
@@ -314,12 +353,7 @@ export function ReceivingScreen({
   }
   const { expected, draft } = session.loadState.value;
   if (expected.status === 'received') {
-    return (
-      <PageFrame crumbs={receivingCrumbs} titleKey="nav.purchasing.receipt">
-        <p role="status">{t('purchasing.receiving.alreadyReceived')}</p>
-        <a href={inboundListPath}>{t('nav.purchasing.inbound')}</a>
-      </PageFrame>
-    );
+    return <ReceivedDelivery {...history} expectedReceiptId={expected.id} />;
   }
   return (
     <ReceivingWorkspace
@@ -330,6 +364,7 @@ export function ReceivingScreen({
       canApprove={canApprove}
       expected={expected}
       openDraft={draft}
+      {...history}
     />
   );
 }

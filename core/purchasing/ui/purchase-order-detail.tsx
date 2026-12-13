@@ -18,11 +18,15 @@ import {
   type FactListEntry,
 } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
+import type { DocumentHistoryApi } from './document-history-api';
+import { DocumentHistorySection } from './document-history-section';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
 
 export interface PurchaseOrderDetailScreenProps {
   api: Pick<PurchasingReceivingApi, 'purchaseOrder'>;
   purchaseOrderId: string;
+  /** Without it the screen shows no history. */
+  historyApi?: DocumentHistoryApi;
 }
 
 const detailCrumbs: Crumb[] = [
@@ -143,7 +147,13 @@ function OrderLines({ order }: { order: PurchaseOrderDetail }) {
   );
 }
 
-function OrderBody({ order }: { order: PurchaseOrderDetail }) {
+function OrderBody({
+  order,
+  historyApi,
+}: {
+  order: PurchaseOrderDetail;
+  historyApi: DocumentHistoryApi | undefined;
+}) {
   const numberLabel = order.number === null || order.number === '' ? undefined : order.number;
   return (
     <PageFrame
@@ -157,6 +167,12 @@ function OrderBody({ order }: { order: PurchaseOrderDetail }) {
         <div className="lq-entity-card">
           <OrderFacts order={order} />
           <OrderLines order={order} />
+          {historyApi === undefined ? null : (
+            <DocumentHistorySection
+              api={historyApi}
+              target={{ kind: 'purchaseOrder', id: order.id }}
+            />
+          )}
         </div>
       </div>
     </PageFrame>
@@ -171,6 +187,7 @@ function OrderBody({ order }: { order: PurchaseOrderDetail }) {
 export function PurchaseOrderDetailScreen({
   api,
   purchaseOrderId,
+  historyApi,
 }: PurchaseOrderDetailScreenProps) {
   const load = useCallback(() => api.purchaseOrder(purchaseOrderId), [api, purchaseOrderId]);
   const loaded = useLoaded(load);
@@ -196,5 +213,5 @@ export function PurchaseOrderDetailScreen({
       </PageFrame>
     );
   }
-  return <OrderBody order={loaded.value} />;
+  return <OrderBody order={loaded.value} historyApi={historyApi} />;
 }

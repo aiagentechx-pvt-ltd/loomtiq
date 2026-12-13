@@ -1,8 +1,9 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { PurchaseOrderDetail } from '@loomtiq/contracts';
+import type { DocumentHistoryRow, PurchaseOrderDetail } from '@loomtiq/contracts';
 import {
+  MemoryDocumentHistoryApi,
   PurchaseOrderDetailScreen,
   receivingSampleIds,
   type PurchasingReceivingApi,
@@ -74,11 +75,18 @@ function apiOf(order: PurchaseOrderDetail | null): Pick<PurchasingReceivingApi, 
 
 function renderDetail(
   api: Pick<PurchasingReceivingApi, 'purchaseOrder'>,
-  options: { colorScheme?: UiKitProviderProps['colorScheme'] } = {},
+  options: {
+    colorScheme?: UiKitProviderProps['colorScheme'];
+    historyApi?: MemoryDocumentHistoryApi;
+  } = {},
 ) {
   return render(
     <UiKitProvider timeZone="UTC" colorScheme={options.colorScheme ?? 'light'}>
-      <PurchaseOrderDetailScreen api={api} purchaseOrderId={orderId} />
+      <PurchaseOrderDetailScreen
+        api={api}
+        purchaseOrderId={orderId}
+        historyApi={options.historyApi}
+      />
     </UiKitProvider>,
   );
 }
@@ -107,6 +115,40 @@ describe('purchase order detail screen', () => {
     expect(screen.queryByText(leakPersonName)).not.toBeInTheDocument();
     expect(screen.queryByText(leakReason)).not.toBeInTheDocument();
     expect(screen.queryByText('2026-11-02T10:00:00.000Z')).not.toBeInTheDocument();
+  });
+
+  it('INS-T08 TC1 lists the changes of the order with catalogue labels and hides the supplier id', async () => {
+    const historyRow = (id: string, fieldName: string, after: string): DocumentHistoryRow => ({
+      id: `0199b2a0-7c31-7abc-8def-0000000001${id}`,
+      changeSetId: '0199b2a0-7c31-7abc-8def-000000000190',
+      occurredAt: '2026-11-02T10:00:00.000000Z',
+      actorType: 'user',
+      actorLabel: 'First Clerk',
+      action: 'update',
+      fieldName,
+      before: null,
+      after,
+    });
+    const supplierId = 'supplier-id-text-9f3';
+    renderDetail(apiOf(detailOrder()), {
+      historyApi: new MemoryDocumentHistoryApi({
+        [orderId]: [
+          historyRow('01', 'supplier_id', supplierId),
+          historyRow('02', 'status', 'confirmed'),
+          historyRow('03', 'unaudited_note', 'kept as typed'),
+        ],
+      }),
+    });
+    await waitReady();
+
+    const history = await screen.findByRole('table', { name: 'History' });
+    expect(screen.getByRole('heading', { name: 'Purchase order history' })).toBeInTheDocument();
+    const supplierRow = within(history).getByRole('row', { name: /Supplier/ });
+    expect(within(supplierRow).getByText('Changed')).toBeInTheDocument();
+    expect(within(history).getByText('Status')).toBeInTheDocument();
+    expect(within(history).getByText('confirmed')).toBeInTheDocument();
+    expect(within(history).getByText('unaudited_note')).toBeInTheDocument();
+    expect(screen.queryByText(supplierId)).not.toBeInTheDocument();
   });
 
   it.each(['light', 'dark'] as const)('#293 TC3 has no axe violations in %s', async (scheme) => {

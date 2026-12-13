@@ -1,8 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { DocumentHistoryRow } from '@loomtiq/contracts';
 import {
   createPurchasingReceivingSample,
+  MemoryDocumentHistoryApi,
   MemoryPurchasingApi,
   ReceivingScreen,
   receivingSampleIds,
@@ -180,5 +182,80 @@ describe('receiving an expected receipt with an open draft', () => {
     const result = await axe.run(container, { resultTypes: ['violations'] });
 
     expect(result.violations).toEqual([]);
+  });
+});
+
+const historyRow = (id: string, fieldName: string): DocumentHistoryRow => ({
+  id,
+  changeSetId: '0199b2a0-7c31-7abc-8def-0000000001a0',
+  occurredAt: '2026-12-01T10:00:00.000000Z',
+  actorType: 'user',
+  actorLabel: 'First Clerk',
+  action: 'update',
+  fieldName,
+  before: null,
+  after: 'draft',
+});
+
+describe('history on the receiving screen', () => {
+  function renderWithHistory(
+    api: MemoryPurchasingApi,
+    goodsReceiptId: string | undefined,
+    namedByPage: boolean,
+  ) {
+    const historyApi = new MemoryDocumentHistoryApi({
+      [receivingSampleIds.expectedReceipt]: [
+        historyRow('0199b2a0-7c31-7abc-8def-0000000001b1', 'status'),
+      ],
+      ...(goodsReceiptId === undefined
+        ? {}
+        : { [goodsReceiptId]: [historyRow('0199b2a0-7c31-7abc-8def-0000000001b2', 'line_count')] }),
+    });
+    return render(
+      <UiKitProvider timeZone="UTC" colorScheme="light">
+        <ReceivingScreen
+          {...screenProps}
+          api={api}
+          onConfirmed={vi.fn()}
+          historyApi={historyApi}
+          historyGoodsReceiptId={namedByPage ? goodsReceiptId : undefined}
+        />
+      </UiKitProvider>,
+    );
+  }
+
+  it('INS-T08 TC2 shows the expected receipt history and the open draft history', async () => {
+    const api = newApi();
+    const draftId = await saveOpenDraft(api);
+    renderWithHistory(api, draftId, false);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Expected receipt history' }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Goods receipt history' }),
+    ).toBeInTheDocument();
+    expect(await screen.findAllByRole('table', { name: 'History' })).toHaveLength(2);
+  });
+
+  it('INS-T08 TC3 shows the goods receipt history of a received delivery only when the page names it', async () => {
+    const sample = createPurchasingReceivingSample();
+    sample.expectedReceipt.status = 'received';
+    const goodsReceiptId = '0199b2a0-7c31-7abc-8def-0000000001c1';
+    const { unmount } = renderWithHistory(newApi(sample), goodsReceiptId, true);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Goods receipt history' }),
+    ).toBeInTheDocument();
+    expect(await screen.findAllByRole('table', { name: 'History' })).toHaveLength(2);
+    unmount();
+
+    renderWithHistory(newApi(sample), goodsReceiptId, false);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Expected receipt history' }),
+    ).toBeInTheDocument();
+    expect(await screen.findAllByRole('table', { name: 'History' })).toHaveLength(1);
+    expect(screen.queryByRole('heading', { name: 'Goods receipt history' })).toBeNull();
   });
 });
