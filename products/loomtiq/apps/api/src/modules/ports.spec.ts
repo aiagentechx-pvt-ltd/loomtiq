@@ -14,6 +14,7 @@ import {
   DEFAULT_APPAREL_PACK_ROOT,
   loadAllocationPolicy,
   loadApparelStockStates,
+  loadPackageWeightRules,
   loadTrackingDefinitions,
 } from './pack-source';
 import { buildModulePorts } from './ports';
@@ -289,5 +290,74 @@ describe('MRI-T19 allocation policy', () => {
   it('MRI-T19 TC3 a file that is not valid JSON stops the load, naming the file', () => {
     const packRoot = apparelPackWithAllocationFile('{ "policies": [');
     expect(() => loadAllocationPolicy(packRoot)).toThrow(/allocation-policy\.json.*JSON/);
+  });
+});
+
+describe('RCV-T18 package weight rules', () => {
+  const packRoots: string[] = [];
+
+  afterAll(() => {
+    packRoots.forEach((packRoot) => rmSync(packRoot, { recursive: true, force: true }));
+  });
+
+  /** A copy of the apparel pack, with its package weight file replaced, or removed when no text is given. */
+  function apparelPackWithWeightFile(text: string | undefined): string {
+    const packRoot = mkdtempSync(join(tmpdir(), 'package-weight-pack-'));
+    packRoots.push(packRoot);
+    cpSync(DEFAULT_APPAREL_PACK_ROOT, packRoot, { recursive: true });
+    const filePath = join(packRoot, 'purchasing', 'package-weight.json');
+    if (text === undefined) {
+      rmSync(filePath);
+    } else {
+      writeFileSync(filePath, text);
+    }
+    return packRoot;
+  }
+
+  const noOneResolves = { resolve: () => Promise.reject(new Error('not used')) };
+
+  it('RCV-T18 TC1 the apparel ports give two percent either way and five reasons in English', () => {
+    const ports = buildModulePorts({ db: {} as never, resolver: noOneResolves });
+    const rules = ports.purchasing.packageWeightRules?.();
+    expect(rules?.grossWeightTolerance).toEqual({ overPercent: '2', underPercent: '2' });
+    expect(rules?.reasons).toEqual([
+      { code: 'moisture', label: 'Moisture in the material' },
+      { code: 'packing_material_differs', label: 'Packing material differs' },
+      { code: 'length_differs', label: 'Length differs from the label' },
+      { code: 'declared_in_error', label: 'Supplier declared it wrongly' },
+      { code: 'damaged_package', label: 'Damaged package' },
+    ]);
+  });
+
+  it('RCV-T18 TC2 a pack without the file gives purchasing no weight rules port', () => {
+    const apparelPackRoot = apparelPackWithWeightFile(undefined);
+    const ports = buildModulePorts({ db: {} as never, resolver: noOneResolves, apparelPackRoot });
+    expect(ports.purchasing.packageWeightRules).toBeUndefined();
+  });
+
+  it('RCV-T18 TC2 an invalid file stops the load, naming the file', () => {
+    const packRoot = apparelPackWithWeightFile(JSON.stringify({ reasons: [] }));
+    expect(() => loadPackageWeightRules(packRoot)).toThrow(
+      /package-weight\.json.*grossWeightTolerance/,
+    );
+  });
+
+  it('RCV-T18 TC2 a reason with no English text stops the load, naming the key', () => {
+    const packRoot = apparelPackWithWeightFile(
+      JSON.stringify({
+        grossWeightTolerance: { overPercent: '2', underPercent: '2' },
+        reasons: [{ code: 'reason_a', messageKey: 'pack.apparel.weightReason.reason_a' }],
+      }),
+    );
+    expect(() => loadPackageWeightRules(packRoot)).toThrow(/pack\.apparel\.weightReason\.reason_a/);
+  });
+
+  it('RCV-T18 TC3 quality answers no findings for a source that is not a goods receipt line of purchasing', async () => {
+    const ports = buildModulePorts({ db: {} as never, resolver: noOneResolves });
+    const id = '01900000-0000-7000-8000-0000000000e1';
+    const answer = (module: string, type: string) =>
+      ports.quality.receivingFindings?.({} as never, { module, type, id, lineId: id });
+    expect(await answer('purchasing', 'expected_receipt')).toEqual([]);
+    expect(await answer('inventory', 'goods_receipt')).toEqual([]);
   });
 });

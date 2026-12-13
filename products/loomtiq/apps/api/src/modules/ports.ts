@@ -23,8 +23,10 @@ import {
 import { companyIdOfBranch, readBranch, type OrgCaller } from '@loomtiq/org';
 import {
   readExpectedReceiptsByIds,
+  readPackageWeightFindings,
   type PackageAttributeProblem,
   type PackageType,
+  type PackageWeightRules,
   type PurchasingPorts,
 } from '@loomtiq/purchasing';
 import { createInspectionRequestCommand, type QualityPorts } from '@loomtiq/quality';
@@ -33,6 +35,7 @@ import {
   loadAllocationPolicy,
   loadApparelPackageTypes,
   loadApparelStockStates,
+  loadPackageWeightRules,
   loadTrackingDefinitions,
   type ResolvedStockStates,
 } from './pack-source';
@@ -59,8 +62,9 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
   const trackingDefinitions = loadTrackingDefinitions(input.apparelPackRoot);
   const allocationPolicy = loadAllocationPolicy(input.apparelPackRoot);
   const inventory = inventoryPorts(stockStates, trackingDefinitions, allocationPolicy);
-  const quality = qualityPorts(inventory);
-  const purchasing = purchasingPorts(input, inventory, quality);
+  const packageWeightRules = loadPackageWeightRules(input.apparelPackRoot);
+  const quality = qualityPorts(inventory, packageWeightRules);
+  const purchasing = purchasingPorts(input, { inventory, quality, packageWeightRules });
   const itemListeners = new ItemChangeListeners();
   itemListeners.register(applyItemChange);
   return {
@@ -118,9 +122,13 @@ function checkPackageAttributes(
 
 function purchasingPorts(
   input: ModulePortsInput,
-  inventory: InventoryHttpPorts,
-  quality: QualityPorts,
+  wired: {
+    readonly inventory: InventoryHttpPorts;
+    readonly quality: QualityPorts;
+    readonly packageWeightRules: PackageWeightRules | undefined;
+  },
 ): PurchasingPorts {
+  const { inventory, quality, packageWeightRules } = wired;
   const trackingDefinitions = inventory.trackingDefinitions();
   const packages = {
     packageTypes: loadApparelPackageTypes(trackingDefinitions, input.apparelPackRoot),
@@ -128,6 +136,7 @@ function purchasingPorts(
   };
   return {
     packageTypes: () => packages.packageTypes,
+    ...(packageWeightRules ? { packageWeightRules: () => packageWeightRules } : {}),
     checkPackageAttributes: (typeKey, attributes) =>
       checkPackageAttributes(packages, typeKey, attributes),
     lookupItems: namedItems,
@@ -175,7 +184,10 @@ function gatePorts(): GatePorts {
   };
 }
 
-function qualityPorts(inventory: InventoryHttpPorts): QualityPorts {
+function qualityPorts(
+  inventory: InventoryHttpPorts,
+  packageWeightRules: PackageWeightRules | undefined,
+): QualityPorts {
   return {
     lookupItems: namedItems,
     lookupSuppliers: namedParties,
@@ -186,6 +198,16 @@ function qualityPorts(inventory: InventoryHttpPorts): QualityPorts {
         call.command,
       ),
     companyOfBranch: companyIdOfBranch,
+    receivingFindings: async (tx, source) => {
+      if (source.module !== 'purchasing' || source.type !== 'goods_receipt') {
+        return [];
+      }
+      return readPackageWeightFindings(
+        tx,
+        { goodsReceiptId: source.id, goodsReceiptLineId: source.lineId },
+        packageWeightRules?.reasons ?? [],
+      );
+    },
   };
 }
 

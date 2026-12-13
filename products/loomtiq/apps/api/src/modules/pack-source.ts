@@ -13,7 +13,11 @@ import {
   type TrackingDefinitions,
 } from '@loomtiq/inventory';
 import { unitInfo } from '@loomtiq/quantity';
-import type { PackageType } from '@loomtiq/purchasing';
+import {
+  packageWeightPackSchema,
+  type PackageType,
+  type PackageWeightRules,
+} from '@loomtiq/purchasing';
 import type { z } from 'zod';
 
 const APPAREL_PACK_PATH = join('packs', 'industry', 'apparel');
@@ -86,18 +90,23 @@ export function loadApparelStockStates(
 const ATTRIBUTE_DEFINITIONS_FILE = 'attribute-definitions.json';
 const HANDLING_UNIT_TYPES_FILE = 'handling-unit-types.json';
 const ALLOCATION_POLICY_FILE = 'allocation-policy.json';
+const PACKAGE_WEIGHT_FILE = 'package-weight.json';
 
 function describeProblems(problems: readonly { path: readonly PropertyKey[]; message: string }[]) {
   return problems.map((problem) => `${problem.path.join('.')}: ${problem.message}`).join('; ');
 }
 
-/** An inventory file the pack does not have is not an error: that pack has nothing to say on the topic. */
-function readInventoryTopic<Topic>(
+function inventoryFile(fileName: string) {
+  return { folder: 'inventory', fileName };
+}
+
+/** A file the pack does not have is not an error: that pack has nothing to say on the topic. */
+function readPackTopic<Topic>(
   packRoot: string,
-  fileName: string,
+  topicFile: { readonly folder: string; readonly fileName: string },
   schema: z.ZodType<Topic>,
 ): Topic | undefined {
-  const filePath = join(packRoot, 'inventory', fileName);
+  const filePath = join(packRoot, topicFile.folder, topicFile.fileName);
   if (!existsSync(filePath)) {
     return undefined;
   }
@@ -122,11 +131,14 @@ export function loadTrackingDefinitions(
   packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
 ): TrackingDefinitions {
   const attributes =
-    readInventoryTopic(packRoot, ATTRIBUTE_DEFINITIONS_FILE, attributeDefinitionsPackSchema)
-      ?.attributes ?? [];
+    readPackTopic(
+      packRoot,
+      inventoryFile(ATTRIBUTE_DEFINITIONS_FILE),
+      attributeDefinitionsPackSchema,
+    )?.attributes ?? [];
   const handlingUnitTypes =
-    readInventoryTopic(packRoot, HANDLING_UNIT_TYPES_FILE, handlingUnitTypesPackSchema)?.types ??
-    [];
+    readPackTopic(packRoot, inventoryFile(HANDLING_UNIT_TYPES_FILE), handlingUnitTypesPackSchema)
+      ?.types ?? [];
   const problems = checkTrackingPack(attributes, handlingUnitTypes);
   if (problems.length > 0) {
     throw new Error(
@@ -143,7 +155,32 @@ export function loadTrackingDefinitions(
 export function loadAllocationPolicy(
   packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
 ): AllocationPolicyPack | undefined {
-  return readInventoryTopic(packRoot, ALLOCATION_POLICY_FILE, allocationPolicyPackSchema);
+  return readPackTopic(packRoot, inventoryFile(ALLOCATION_POLICY_FILE), allocationPolicyPackSchema);
+}
+
+/**
+ * Reads the pack's package weight tolerance and reasons, with the reason words in English. A pack
+ * without the file has no rules: weighings are then recorded as not checked.
+ */
+export function loadPackageWeightRules(
+  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
+): PackageWeightRules | undefined {
+  const pack = readPackTopic(
+    packRoot,
+    { folder: 'purchasing', fileName: PACKAGE_WEIGHT_FILE },
+    packageWeightPackSchema,
+  );
+  if (!pack) {
+    return undefined;
+  }
+  const messages = readEnglishMessages(packRoot);
+  return {
+    grossWeightTolerance: pack.grossWeightTolerance,
+    reasons: pack.reasons.map((reason) => ({
+      code: reason.code,
+      label: englishText(messages, reason.messageKey, 'package weight reason'),
+    })),
+  };
 }
 
 function packageAttributeOf(
