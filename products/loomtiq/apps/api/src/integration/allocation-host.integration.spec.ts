@@ -188,7 +188,7 @@ describe('host wiring over the apparel pack', () => {
       method: 'GET' | 'POST',
       path: string,
       body?: unknown,
-    ): Promise<{ status: number; payload: Record<string, unknown> }> => {
+    ): Promise<{ status: number; payload: Record<string, unknown>; body: unknown }> => {
       const response = await fetch(`${baseUrl}${path}`, {
         method,
         headers: {
@@ -199,8 +199,22 @@ describe('host wiring over the apparel pack', () => {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       const parsed = (await response.json()) as Record<string, Record<string, unknown> | undefined>;
-      return { status: response.status, payload: parsed['data'] ?? {} };
+      return { status: response.status, payload: parsed['data'] ?? {}, body: parsed };
     };
+  }
+
+  /** A setup step must succeed; a refusal names the request and the server's answer. */
+  async function step(
+    call: ReturnType<typeof callerFor>,
+    request: { method: 'GET' | 'POST'; path: string; body?: unknown },
+  ): Promise<Record<string, unknown>> {
+    const result = await call(request.method, request.path, request.body);
+    if (result.status >= 400) {
+      throw new Error(
+        `${request.method} ${request.path} answered ${result.status}: ${JSON.stringify(result.body)}`,
+      );
+    }
+    return result.payload;
   }
 
   /**
@@ -211,17 +225,24 @@ describe('host wiring over the apparel pack', () => {
     const { token, branchId, quarantineId, expectedReceiptId: firstId } = await seededOwnerToken();
     const businessDate = new Date().toISOString().slice(0, 10);
     const call = callerFor(baseUrl, { token, branchId });
-    const detail = (await call('GET', `/v1/purchasing/expected-receipts/${firstId}`))
-      .payload as unknown as {
+    const detail = (await step(call, {
+      method: 'GET',
+      path: `/v1/purchasing/expected-receipts/${firstId}`,
+    })) as unknown as {
       version: number;
       supplier: { id: string };
+      supplierDocumentRef: string | null;
       lines: { purchaseOrderLineId: string; quantity: { value: string; unit: string } }[];
     };
-    await call('POST', `/v1/purchasing/expected-receipts/${firstId}/void`, {
-      commandId: uuidv7(),
-      expectedReceiptId: firstId,
-      expectedVersion: detail.version,
-      reason: 'Declared again with packages',
+    await step(call, {
+      method: 'POST',
+      path: `/v1/purchasing/expected-receipts/${firstId}/void`,
+      body: {
+        commandId: uuidv7(),
+        expectedReceiptId: firstId,
+        expectedVersion: detail.version,
+        reason: 'Declared again with packages',
+      },
     });
     const [firstLine] = detail.lines;
     if (!firstLine) {
@@ -237,58 +258,74 @@ describe('host wiring over the apparel pack', () => {
       grossWeight: { value: '10', unit: 'KGM' },
       attributes: [{ code: 'actual_length', value: '120.5', unit: 'MTR', source: 'supplier' }],
     }));
-    const saved = await call('POST', '/v1/purchasing/expected-receipts', {
-      commandId: uuidv7(),
-      expectedReceiptId: null,
-      expectedVersion: null,
-      supplierId: detail.supplier.id,
-      expectedArrivalDate: businessDate,
-      supplierDocumentRef: null,
-      vehicleRef: null,
-      replaces: firstId,
-      source: null,
-      lines: detail.lines.map((line, index) => ({
-        purchaseOrderLineId: line.purchaseOrderLineId,
-        quantity: line.quantity,
-        supplierLotCode: null,
-        units: index === 0 ? packages : [],
-      })),
+    const saved = await step(call, {
+      method: 'POST',
+      path: '/v1/purchasing/expected-receipts',
+      body: {
+        commandId: uuidv7(),
+        expectedReceiptId: null,
+        expectedVersion: null,
+        supplierId: detail.supplier.id,
+        expectedArrivalDate: businessDate,
+        // A replacement keeps the supplier's document number (the void-and-replace rule).
+        supplierDocumentRef: detail.supplierDocumentRef,
+        vehicleRef: null,
+        replaces: firstId,
+        source: null,
+        lines: detail.lines.map((line, index) => ({
+          purchaseOrderLineId: line.purchaseOrderLineId,
+          quantity: line.quantity,
+          supplierLotCode: null,
+          units: index === 0 ? packages : [],
+        })),
+      },
     });
-    const expectedReceiptId = saved.payload['expectedReceiptId'] as string;
-    await call('POST', `/v1/purchasing/expected-receipts/${expectedReceiptId}/submit`, {
-      commandId: uuidv7(),
-      expectedReceiptId,
-      expectedVersion: saved.payload['version'],
+    const expectedReceiptId = saved['expectedReceiptId'] as string;
+    await step(call, {
+      method: 'POST',
+      path: `/v1/purchasing/expected-receipts/${expectedReceiptId}/submit`,
+      body: {
+        commandId: uuidv7(),
+        expectedReceiptId,
+        expectedVersion: saved['version'],
+      },
     });
-    const draft = await call('POST', '/v1/purchasing/goods-receipts', {
-      commandId: uuidv7(),
-      businessDate,
-      supplierId: detail.supplier.id,
-      expectedReceiptId,
-      deliveryNoteRef: 'DN-0001',
-      vehicleRef: null,
-      goodsReceiptId: null,
-      expectedVersion: null,
-      lines: detail.lines.map((line) => ({
-        lineId: null,
-        purchaseOrderLineId: line.purchaseOrderLineId,
-        countedQuantity: line.quantity,
-        toLocationId: quarantineId,
-        lot: null,
-        units: [],
-        discrepancies: [],
-      })),
+    const draft = await step(call, {
+      method: 'POST',
+      path: '/v1/purchasing/goods-receipts',
+      body: {
+        commandId: uuidv7(),
+        businessDate,
+        supplierId: detail.supplier.id,
+        expectedReceiptId,
+        deliveryNoteRef: 'DN-0001',
+        vehicleRef: null,
+        goodsReceiptId: null,
+        expectedVersion: null,
+        lines: detail.lines.map((line) => ({
+          lineId: null,
+          purchaseOrderLineId: line.purchaseOrderLineId,
+          countedQuantity: line.quantity,
+          toLocationId: quarantineId,
+          lot: null,
+          units: [],
+          discrepancies: [],
+        })),
+      },
     });
-    const goodsReceiptId = draft.payload['goodsReceiptId'] as string;
-    const received = await call('GET', `/v1/purchasing/goods-receipts/${goodsReceiptId}/packages`);
-    const rows = received.payload['rows'] as { packageId: string }[];
+    const goodsReceiptId = draft['goodsReceiptId'] as string;
+    const received = await step(call, {
+      method: 'GET',
+      path: `/v1/purchasing/goods-receipts/${goodsReceiptId}/packages`,
+    });
+    const rows = received['rows'] as { packageId: string }[];
     return {
       token,
       branchId,
       businessDate,
       goodsReceiptId,
       packageIds: rows.map((row) => row.packageId),
-      expectedVersion: draft.payload['version'] as number,
+      expectedVersion: draft['version'] as number,
     };
   }
 
