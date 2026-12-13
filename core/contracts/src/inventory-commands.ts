@@ -214,9 +214,13 @@ export const putAwayCommandSchema = z.object({
   lines: linesOf(placeStockLineSchema),
 });
 
-/** Within one branch. */
+/**
+ * Within one branch. A source document names what the move serves (an inspection request);
+ * a transfer that names one cannot be reversed.
+ */
 export const transferCommandSchema = z.object({
   ...commandEnvelope,
+  sourceDocument: sourceDocumentSchema.optional(),
   lines: linesOf(placeStockLineSchema),
 });
 

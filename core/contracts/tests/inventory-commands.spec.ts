@@ -162,6 +162,30 @@ describe('inventory movement commands', () => {
   });
 });
 
+describe('transfer source document', () => {
+  const { body } = commands.transfer;
+  const inspectionRequest = { type: 'inspection_request', id, code: 'IR-00001' };
+
+  it('INS-T00a TC4 accepts a transfer with no source document and leaves the key out', () => {
+    expect(transferCommandSchema.parse(body)).not.toHaveProperty('sourceDocument');
+  });
+
+  it('INS-T00a TC4 accepts a transfer that names an inspection request', () => {
+    const parsed = transferCommandSchema.parse({ ...body, sourceDocument: inspectionRequest });
+    expect(parsed.sourceDocument).toEqual(inspectionRequest);
+  });
+
+  it('INS-T00a TC4 refuses a source document type that is not a code', () => {
+    const result = transferCommandSchema.safeParse({
+      ...body,
+      sourceDocument: { ...inspectionRequest, type: 'Inspection Request' },
+    });
+    expect(result.error?.issues.map((issue) => issue.path.join('.'))).toContain(
+      'sourceDocument.type',
+    );
+  });
+});
+
 describe('slice contracts', () => {
   const receiveLineResult = {
     lineId: id,

@@ -7,6 +7,7 @@ import {
   qualityReadPaths,
   worklistPageSchema,
   worklistQuerySchema,
+  worklistRowSchema,
 } from '../src/quality-request';
 
 const id = '0199b2a0-7c31-7abc-8def-000000000010';
@@ -139,6 +140,41 @@ describe('worklist', () => {
     const numeric = { ...row, lot: { code: 'L-9', quantity: 120 } };
     const page = { rows: [numeric], nextPageToken: null, countsByState };
     expect(worklistPageSchema.safeParse(page).success).toBe(false);
+  });
+});
+
+describe('place on a worklist row', () => {
+  const namedRef = { id, code: 'I1', name: 'Item one' };
+  const row = {
+    requestId: id,
+    number: 'IR-00001',
+    version: 1,
+    kind: 'incoming',
+    source: 'manual',
+    state: 'requested',
+    priority: 'normal',
+    item: namedRef,
+    variant: null,
+    supplier: null,
+    lot: { code: 'L-9', quantity: meters },
+    dueDate: null,
+    isOverdue: false,
+    concessionAsked: false,
+    standard: null,
+    inspector: null,
+  };
+  const place = { locationId: id, code: 'INS-01', name: 'Inspection area' };
+  const parseRow = (change: object) => worklistRowSchema.safeParse({ ...row, ...change });
+
+  it('INS-T00a TC3 accepts a row with a place, with a null place and without the key', () => {
+    expect(parseRow({ place }).success).toBe(true);
+    expect(parseRow({ place: null }).success).toBe(true);
+    expect(parseRow({}).success).toBe(true);
+  });
+
+  it('INS-T00a TC3 refuses a place with no code', () => {
+    const result = parseRow({ place: { locationId: id, name: 'Inspection area' } });
+    expect(issuePaths(result)).toContain('place.code');
   });
 });
 

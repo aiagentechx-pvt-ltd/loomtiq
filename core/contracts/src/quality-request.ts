@@ -128,6 +128,13 @@ export const worklistQuerySchema = z.object({
   pageToken: pageToken.optional(),
 });
 
+/** A place that holds stock, as quality shows it. */
+export const inspectionPlaceSchema = z.object({
+  locationId: id,
+  code: z.string(),
+  name: z.string(),
+});
+
 export const worklistRowSchema = z.object({
   requestId: id,
   number: z.string(),
@@ -148,6 +155,11 @@ export const worklistRowSchema = z.object({
   standard: z.object({ id, name: z.string(), version: z.number().int().min(1) }).nullable(),
   /** The person who started the inspection; null until then. */
   inspector: person.nullable(),
+  /**
+   * Where the lot's stock is now. Null: the request names no stock, or inventory does not know its key.
+   * Absent: this host reads no places (inventory is switched off).
+   */
+  place: inspectionPlaceSchema.nullable().optional(),
 });
 
 export const worklistPageSchema = z.object({
@@ -165,4 +177,5 @@ export type MarkRequestReadyInput = z.infer<typeof markRequestReadySchema>;
 export type InspectionRequestResult = z.infer<typeof inspectionRequestResultSchema>;
 export type WorklistQuery = z.infer<typeof worklistQuerySchema>;
 export type WorklistRow = z.infer<typeof worklistRowSchema>;
+export type InspectionPlace = z.infer<typeof inspectionPlaceSchema>;
 export type WorklistPage = z.infer<typeof worklistPageSchema>;
