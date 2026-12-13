@@ -120,6 +120,20 @@
       "when": 1797099376079,
       "tag": "0016_package_weight_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797127582173,
+      "tag": "0017_gate_pass",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797127780722,
+      "tag": "0018_gate_pass_row_level_security",
+      "breakpoints": true
     }
   ]
 }
