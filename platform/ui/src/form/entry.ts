@@ -99,6 +99,7 @@ export { FactList, type FactListEntry } from '../components/fact-list';
 export { PrintDocument, type PrintDocumentProps } from '../components/print-document';
 export { Steps } from '../components/steps';
 export { LoadMore } from './load-more';
+export { RecordHistory, type RecordHistoryProps, type RecordHistoryRow } from './record-history';
 export { memoryPage } from './memory-page';
 export { quantityText, textOrDash, unitSymbol } from './quantity-text';
 export { useLoaded } from './use-loaded';
