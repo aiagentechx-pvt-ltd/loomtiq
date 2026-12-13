@@ -49,6 +49,19 @@ export function reasonsMissingOf(rows: ReceivedPackages['rows']): number {
   ).length;
 }
 
+/** The id of the expected receipt's open draft goods receipt, or null. */
+export function openDraftIdOf(
+  receipts: Iterable<GoodsReceiptDetail>,
+  expectedReceiptId: string,
+): string | null {
+  for (const receipt of receipts) {
+    if (receipt.expectedReceiptId === expectedReceiptId && receipt.status === 'draft') {
+      return receipt.id;
+    }
+  }
+  return null;
+}
+
 export function personFor(userId: string): Person {
   if (userId === receivingSamplePeople.approver.id) return receivingSamplePeople.approver;
   if (userId === receivingSamplePeople.counter.id) return receivingSamplePeople.counter;

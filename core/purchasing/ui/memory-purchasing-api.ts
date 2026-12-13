@@ -38,6 +38,7 @@ import {
   draftLineFromInput,
   fail,
   nextId,
+  openDraftIdOf,
   personFor,
   type OpenLine,
   type Person,
@@ -145,7 +146,10 @@ export class MemoryPurchasingApi extends MemoryPackageWeights implements Purchas
   expectedReceipt(id: string): Promise<ExpectedReceiptDetail | null> {
     const row = this.state.expectedReceipts.get(id);
     if (!row) return Promise.resolve(null);
-    return Promise.resolve({ ...structuredClone(row), openGoodsReceiptId: this.openDraftOf(id) });
+    return Promise.resolve({
+      ...structuredClone(row),
+      openGoodsReceiptId: openDraftIdOf(this.state.goodsReceipts.values(), id),
+    });
   }
 
   purchaseOrder(id: string): Promise<PurchaseOrderDetail | null> {
@@ -372,7 +376,7 @@ export class MemoryPurchasingApi extends MemoryPackageWeights implements Purchas
       ? this.state.goodsReceipts.get(input.goodsReceiptId)
       : undefined;
     if (input.expectedReceiptId !== null && !input.goodsReceiptId) {
-      if (this.openDraftOf(input.expectedReceiptId)) {
+      if (openDraftIdOf(this.state.goodsReceipts.values(), input.expectedReceiptId)) {
         return fail(purchasingCommandErrors.draftAlreadyOpen);
       }
     }
@@ -402,15 +406,6 @@ export class MemoryPurchasingApi extends MemoryPackageWeights implements Purchas
     const discrepancyError = confirmDiscrepancyError(receipt);
     if (discrepancyError) return fail(discrepancyError);
     return approvalFailure(receipt, this.actor.id, this.canApprove);
-  }
-
-  private openDraftOf(expectedReceiptId: string): string | null {
-    for (const receipt of this.state.goodsReceipts.values()) {
-      if (receipt.expectedReceiptId === expectedReceiptId && receipt.status === 'draft') {
-        return receipt.id;
-      }
-    }
-    return null;
   }
 
   private findOpenLine(purchaseOrderLineId: string): OpenLine | null {
