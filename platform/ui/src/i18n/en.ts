@@ -2318,6 +2318,16 @@ export const en = {
   'purchasing.packages.status.under': 'Under',
   'purchasing.packages.status.notChecked': 'Not checked',
   'purchasing.packages.status.notWeighed': 'Not weighed',
+  'purchasing.packages.scan.label': 'Scan a package label',
+  'purchasing.packages.scan.hint': 'Scan the label, type the gross weight and press Enter.',
+  'purchasing.packages.scan.found': 'Package {code} · {label}',
+  'purchasing.packages.scan.unknown': '{code} is not on this delivery',
+  'purchasing.packages.weigh.label': 'Gross weight of {code}',
+  'purchasing.packages.weigh.save': 'Save',
+  'purchasing.packages.weigh.failed': 'The weight could not be saved. Try again.',
+  'purchasing.packages.reason.label': 'Reason for {code}',
+  'purchasing.packages.confirmRefused':
+    'Give a reason for each package beyond tolerance before confirming: {packages}.',
   'scan.label': 'Scan a code',
   'scan.hint': 'Scan the code, or type it and press Enter.',
 } as const;

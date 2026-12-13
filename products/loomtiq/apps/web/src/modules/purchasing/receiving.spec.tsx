@@ -262,6 +262,7 @@ describe('receiving screen', () => {
       uploadPhoto: () => Promise.reject(new Error('unused')),
       receivedPackages: () => Promise.reject(new Error('unused')),
       packageWeightReasons: () => Promise.reject(new Error('unused')),
+      recordPackageWeight: () => Promise.reject(new Error('unused')),
     };
     renderReceiving(throwing);
     expect(

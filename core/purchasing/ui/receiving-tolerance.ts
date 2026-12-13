@@ -62,3 +62,21 @@ export function quantityDifference(expected: Quantity, countedValue: string): Qu
     return null;
   }
 }
+
+/** The sample edition's gross weight tolerance, both ways. */
+export const SAMPLE_WEIGHT_PERCENT = '2';
+
+/** Sample rule: a gross weight beyond two percent of the declared weight, either way. */
+export function weightResult(
+  declaredValue: string,
+  measuredValue: string,
+): 'within' | 'over' | 'under' {
+  const margin = percentOf(declaredValue, SAMPLE_WEIGHT_PERCENT);
+  if (compareDecimal(measuredValue, addDecimal(declaredValue, margin)) > 0) {
+    return 'over';
+  }
+  if (compareDecimal(measuredValue, subtractDecimal(declaredValue, margin)) < 0) {
+    return 'under';
+  }
+  return 'within';
+}

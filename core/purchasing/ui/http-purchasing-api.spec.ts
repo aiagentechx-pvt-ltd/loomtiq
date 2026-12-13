@@ -4,6 +4,7 @@ import {
   gatePassErrors,
   gatePassPaths,
   orderImportPaths,
+  packageWeightErrors,
   packageWeightPaths,
   packingListErrors,
   purchasingCommandErrors,
@@ -266,6 +267,38 @@ describe('http purchasing api', () => {
       packageWeightPaths.packages.replace('{goodsReceiptId}', goodsReceiptId),
     );
     expect(fetchImpl.mock.calls[1]?.[0]).toBe(packageWeightPaths.reasons);
+  });
+
+  it('RCV-T16 TC3 posts a weighing to the contract path and returns the refusal as a failure', async () => {
+    const weighing = {
+      commandId,
+      goodsReceiptId,
+      packageId: purchasingReceivingSample.receivedPackages[3]?.packageId ?? '',
+      weighingId: '0199b2a0-7c31-7abc-8def-000000000090',
+      result: 'within',
+    };
+    const command = {
+      commandId,
+      businessDate: '2026-12-01',
+      goodsReceiptId,
+      packageId: weighing.packageId,
+      grossWeight: { value: '30.1', unit: 'KGM' },
+      reasonCode: null,
+    };
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: weighing }));
+    fetchImpl.mockResolvedValueOnce(reply({ ...packageWeightErrors.weightUnitDiffers }, 422));
+
+    const api = httpPurchasingApi(fetchImpl);
+    const recorded = await api.recordPackageWeight(command);
+    const refused = await api.recordPackageWeight(command);
+
+    expect(recorded).toEqual({ ok: true, weighing });
+    expect(refused).toMatchObject({ ok: false, failure: { code: 'weight_unit_differs' } });
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      packageWeightPaths.record.replace('{goodsReceiptId}', goodsReceiptId),
+    );
+    expect(fetchImpl.mock.calls[0]?.[1]?.body).toBe(JSON.stringify(command));
   });
 
   it('PUR-T06 TC2 posts save, confirm and discard to the contract paths', async () => {

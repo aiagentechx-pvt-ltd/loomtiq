@@ -1,7 +1,18 @@
-import type { ReceivedPackages } from '@loomtiq/contracts';
+import { useEffect, useRef, useState } from 'react';
+import type { PackageWeightReasons, ReceivedPackages } from '@loomtiq/contracts';
 import { compareDecimal } from '@loomtiq/decimal';
-import { quantityText, StatusChip, textOrDash, unitSymbol, type ChipTone } from '@loomtiq/ui/form';
+import {
+  Button,
+  Input,
+  quantityText,
+  Select,
+  StatusChip,
+  textOrDash,
+  unitSymbol,
+  type ChipTone,
+} from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import type { WeighPackage } from './use-weigh-package';
 
 export type ReceivedPackageRow = ReceivedPackages['rows'][number];
 
@@ -50,13 +61,86 @@ function differenceText(weighing: NonNullable<ReceivedPackageRow['weighing']>): 
   return `${amount} (${signed(weighing.differencePercent)}%)`;
 }
 
-/** One declared package: its weights, the difference, the result and the reason given. */
-export function PackageWeightRow({ row }: { row: ReceivedPackageRow }) {
+interface WeighProps {
+  row: ReceivedPackageRow;
+  onWeigh: WeighPackage['weigh'];
+}
+
+/** The gross weight in the declared unit. Enter or Save sends it. */
+function WeightEntry({ row, onWeigh }: WeighProps) {
   const t = useMessages();
+  const [text, setText] = useState('');
+  const unit = row.declaredGrossWeight?.unit ?? '';
+  const submit = async () => {
+    if (await onWeigh(row, text, null)) setText('');
+  };
+  return (
+    <form
+      className="lq-row-actions"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
+      <Input
+        aria-label={t('purchasing.packages.weigh.label', { code: row.packageCode })}
+        value={text}
+        onChange={setText}
+      />
+      <span>{unitSymbol(unit)}</span>
+      <Button size="small" onClick={() => void submit()}>
+        {t('purchasing.packages.weigh.save')}
+      </Button>
+    </form>
+  );
+}
+
+/** A weight beyond tolerance with no reason asks for one; choosing it weighs again with it. */
+function ReasonCell(
+  props: WeighProps & { editable: boolean; reasons: PackageWeightReasons['rows'] },
+) {
+  const t = useMessages();
+  const { row, reasons } = props;
+  const { weighing } = row;
+  if (!props.editable || weighing === null || weighing.reason !== null || !isBeyondTolerance(row)) {
+    return textOrDash(weighing?.reason?.label);
+  }
+  return (
+    <Select
+      aria-label={t('purchasing.packages.reason.label', { code: row.packageCode })}
+      options={reasons.map((reason) => ({ value: reason.code, label: reason.label }))}
+      onChange={(code) => void props.onWeigh(row, weighing.grossWeight.value, code)}
+    />
+  );
+}
+
+export interface PackageWeightRowProps extends WeighProps {
+  /** False once the receipt is confirmed: its weights are shown and no longer taken. */
+  editable: boolean;
+  highlighted: boolean;
+  /** Changes on each scan: a highlighted row takes focus in its weight box again. */
+  focusSignal: number;
+  reasons: PackageWeightReasons['rows'];
+  failure: string | null;
+}
+
+/** One declared package: its weights, the difference, the result and the reason given. */
+export function PackageWeightRow(props: PackageWeightRowProps) {
+  const t = useMessages();
+  const { row, highlighted } = props;
+  const rowRef = useRef<HTMLTableRowElement>(null);
+  useEffect(() => {
+    if (highlighted) rowRef.current?.querySelector('input')?.focus();
+  }, [highlighted, props.focusSignal]);
   const status = weightStatusOf(row);
   const { weighing } = row;
+  const canWeigh = props.editable && row.declaredGrossWeight !== null;
   return (
-    <tr>
+    <tr
+      ref={rowRef}
+      aria-current={highlighted || undefined}
+      style={highlighted ? { background: 'var(--lq-primary-soft)' } : undefined}
+    >
       <td>
         <strong>{row.label}</strong>
         <div className="lq-qty">{row.packageCode}</div>
@@ -64,14 +148,24 @@ export function PackageWeightRow({ row }: { row: ReceivedPackageRow }) {
       <td>{textOrDash(row.lotCode)}</td>
       <td className="lq-qty">{quantityText(row.quantity)}</td>
       <td className="lq-qty">{quantityText(row.declaredGrossWeight)}</td>
-      <td className="lq-qty">{quantityText(weighing?.grossWeight ?? null)}</td>
+      <td className="lq-qty">
+        {quantityText(weighing?.grossWeight ?? null)}
+        {canWeigh ? <WeightEntry row={row} onWeigh={props.onWeigh} /> : null}
+        {props.failure ? (
+          <p className="lq-field-error" role="alert">
+            {props.failure}
+          </p>
+        ) : null}
+      </td>
       <td className="lq-qty">{weighing === null ? textOrDash(null) : differenceText(weighing)}</td>
       <td>
         <StatusChip tone={statusTones[status]} dot>
           {t(statusWords[status])}
         </StatusChip>
       </td>
-      <td>{textOrDash(weighing?.reason?.label)}</td>
+      <td>
+        <ReasonCell {...props} />
+      </td>
     </tr>
   );
 }

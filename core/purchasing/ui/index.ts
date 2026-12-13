@@ -35,6 +35,7 @@ export type {
   PurchasingReceivingApi,
   PurchasingWriteResult,
   UnloadingWriteResult,
+  PackageWeightWriteResult,
 } from './purchasing-read-api';
 export { MemoryPurchasingReadApi } from './memory-purchasing-read-api';
 export { MemoryPurchasingApi } from './memory-purchasing-api';

@@ -13,6 +13,7 @@ import type {
   IssueGatePassInput,
   PackageLabels,
   PackageWeightReasons,
+  PackageWeightResult,
   OrderImportCommitResult,
   PackingListCommitResult,
   PackingListImport,
@@ -24,6 +25,7 @@ import type {
   PurchaseOrderListQuery,
   PurchaseOrderPage,
   ReceivedPackages,
+  RecordPackageWeightInput,
   RecordUnloadingInput,
   SaveGoodsReceiptDraftInput,
   UnloadingResult,
@@ -67,6 +69,9 @@ export type PurchasingWriteResult =
 export type UnloadingWriteResult =
   { ok: true; unloading: UnloadingResult } | { ok: false; failure: WriteFailureBody };
 
+export type PackageWeightWriteResult =
+  { ok: true; weighing: PackageWeightResult } | { ok: false; failure: WriteFailureBody };
+
 export type PhotoUploadResult =
   { ok: true; photo: { id: string; name: string } } | { ok: false; failure: WriteFailureBody };
 
@@ -87,6 +92,8 @@ export interface PurchasingReceivingApi {
   receivedPackages(goodsReceiptId: string): Promise<ReceivedPackages | null>;
   /** The edition's reasons for a weight beyond tolerance. */
   packageWeightReasons(): Promise<PackageWeightReasons>;
+  /** Weighs one declared package of a draft. Weighing again adds a row; the latest counts. */
+  recordPackageWeight(command: RecordPackageWeightInput): Promise<PackageWeightWriteResult>;
 }
 
 export type PackingListTemplateOutcome =

@@ -12,6 +12,7 @@ import {
   orderImportPaths,
   packageWeightPaths,
   packageWeightReasonsSchema,
+  packageWeightResultSchema,
   receivedPackagesSchema,
   packingListCommitResultSchema,
   packingListPreviewSchema,
@@ -30,6 +31,7 @@ import {
   type IssueGatePassInput,
   type PackingListTemplateQuery,
   type PurchaseOrderListQuery,
+  type RecordPackageWeightInput,
   type RecordUnloadingInput,
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
@@ -46,6 +48,7 @@ import type {
   PackingListCommitRequest,
   PackingListPreviewOutcome,
   PackingListPreviewRequest,
+  PackageWeightWriteResult,
   PackingListTemplateOutcome,
   PurchasingApi,
   PurchasingWriteResult,
@@ -277,6 +280,25 @@ async function packageWeightReasons(send: Send) {
   return packageWeightReasonsSchema.parse(await readWriteSuccessData(response));
 }
 
+async function recordPackageWeight(
+  send: Send,
+  command: RecordPackageWeightInput,
+): Promise<PackageWeightWriteResult> {
+  const path = withPathId(packageWeightPaths.record, '{goodsReceiptId}', command.goodsReceiptId);
+  const posted = await post(send, path, command);
+  return posted.ok
+    ? { ok: true, weighing: packageWeightResultSchema.parse(posted.payload) }
+    : posted;
+}
+
+function packageWeightMethods(send: Send) {
+  return {
+    receivedPackages: (id: string) => receivedPackages(send, id),
+    packageWeightReasons: () => packageWeightReasons(send),
+    recordPackageWeight: (command: RecordPackageWeightInput) => recordPackageWeight(send, command),
+  };
+}
+
 function httpPurchasingMethods(send: Send, fetchImpl: typeof fetch): PurchasingApi {
   return {
     inboundBoard: (query) => inboundBoard(send, query),
@@ -304,8 +326,7 @@ function httpPurchasingMethods(send: Send, fetchImpl: typeof fetch): PurchasingA
       }),
     waitingStatus: (expectedReceiptIds) => waitingStatus(send, expectedReceiptIds),
     ...httpGatePassMethods(send),
-    receivedPackages: (id) => receivedPackages(send, id),
-    packageWeightReasons: () => packageWeightReasons(send),
+    ...packageWeightMethods(send),
     saveGoodsReceiptDraft: (command: SaveGoodsReceiptDraftInput) =>
       postCommand(send, purchasingCommandPaths.goodsReceiptDraft, command),
     confirmGoodsReceipt: (command: ConfirmGoodsReceiptInput) =>

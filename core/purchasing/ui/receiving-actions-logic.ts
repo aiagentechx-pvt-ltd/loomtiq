@@ -1,5 +1,7 @@
-import type { ExpectedReceiptDetail } from '@loomtiq/contracts';
+import { packageWeightErrors, type ExpectedReceiptDetail } from '@loomtiq/contracts';
 import { newCommandId } from '@loomtiq/ui/form';
+import type { WriteFailureBody } from '@loomtiq/write/envelope';
+import { isBeyondTolerance } from './package-weight-row';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
 import { applyDraft, buildDraftCommand } from './receiving-draft';
 import type { ReceivingLineState } from './receiving-line';
@@ -11,6 +13,8 @@ export interface DraftHandles {
   goodsReceiptId: string | null;
   version: number | null;
   invalidQuantity: string;
+  /** The plain words for a confirm refused for missing weight reasons, naming the packages. */
+  reasonsMissingText: (packageCodes: string) => string;
   photoFileIds: string[];
   markPhotosSaved: (fileIds: readonly string[]) => void;
   setBusy: (busy: boolean) => void;
@@ -65,6 +69,21 @@ export async function saveDraft(handles: DraftHandles): Promise<string | null> {
   return result.receipt.goodsReceiptId;
 }
 
+/** The refusal in plain words. A missing weight reason names the packages that still need one. */
+async function confirmRefusalText(
+  handles: DraftHandles,
+  goodsReceiptId: string,
+  failure: WriteFailureBody,
+): Promise<string> {
+  if (failure.code !== packageWeightErrors.reasonMissing.code) return failure.message;
+  // A failed read leaves the contract's own message, which still says what is wrong.
+  const packages = await handles.api.receivedPackages(goodsReceiptId).catch(() => null);
+  const codes = (packages?.rows ?? [])
+    .filter((row) => isBeyondTolerance(row) && row.weighing?.reason === null)
+    .map((row) => row.packageCode);
+  return codes.length === 0 ? failure.message : handles.reasonsMissingText(codes.join(', '));
+}
+
 export async function confirmReceipt(args: {
   handles: DraftHandles;
   confirmCommandId: string;
@@ -110,7 +129,9 @@ export async function confirmReceipt(args: {
   if (!confirmResult.ok) {
     handles.setBusy(false);
     confirmLock.current = false;
-    handles.setActionError(confirmResult.failure.message);
+    handles.setActionError(
+      await confirmRefusalText(handles, saved.receipt.goodsReceiptId, confirmResult.failure),
+    );
     await reloadDraft(handles, saved.receipt.goodsReceiptId);
     return;
   }

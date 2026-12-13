@@ -130,6 +130,7 @@ function draftHandlesFor(args: {
   expected: ExpectedReceiptDetail;
   ui: ReturnType<typeof useReceivingUiState>;
   invalidQuantity: string;
+  reasonsMissingText: (packageCodes: string) => string;
   photos: PhotoList;
   setLines: (update: (current: ReceivingLineState[]) => ReceivingLineState[]) => void;
 }): DraftHandles {
@@ -140,6 +141,7 @@ function draftHandlesFor(args: {
     goodsReceiptId: args.ui.goodsReceiptId,
     version: args.ui.version,
     invalidQuantity: args.invalidQuantity,
+    reasonsMissingText: args.reasonsMissingText,
     photoFileIds: args.photos.fileIds,
     markPhotosSaved: args.photos.markSaved,
     setBusy: args.ui.setBusy,
@@ -266,6 +268,7 @@ export function useReceivingSession(args: {
         expected,
         ui,
         invalidQuantity: t('purchasing.receiving.invalidQuantity'),
+        reasonsMissingText: (packages) => t('purchasing.packages.confirmRefused', { packages }),
         photos: receiptPhotos,
         setLines: loaded.setLines,
       }),
