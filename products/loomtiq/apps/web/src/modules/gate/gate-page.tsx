@@ -77,6 +77,7 @@ export default function GatePage() {
       api={api}
       expectedReceiptChoices={choices}
       loadWaiting={loadWaiting}
+      findGatePass={(code) => purchasing.gatePassByCode(code)}
       canRecordGateIn={allows(menu, 'gate.visit.save')}
       canRecordGateOut={allows(menu, 'gate.visit.edit')}
     />

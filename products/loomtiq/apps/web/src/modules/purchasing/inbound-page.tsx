@@ -27,6 +27,9 @@ export default function InboundPage() {
       onPrintLabels={(expectedReceiptId) => {
         void navigate(`/purchasing/labels/${encodeURIComponent(expectedReceiptId)}`);
       }}
+      onOpenGatePass={(expectedReceiptId) => {
+        void navigate(`/purchasing/gate-pass/${encodeURIComponent(expectedReceiptId)}`);
+      }}
     />
   );
 }

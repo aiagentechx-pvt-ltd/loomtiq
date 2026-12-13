@@ -163,6 +163,18 @@ export const webRoutes: readonly WebRoute[] = [
     lazy: () => import('./purchasing/package-labels-page'),
   },
   {
+    path: 'purchasing/gate-pass/*',
+    href: 'purchasing/gate-pass',
+    permission: 'purchasing.expected-receipt.view',
+    parent: 'purchasing/inbound',
+    title: {
+      moduleKey: 'nav.purchasing',
+      screenKey: 'purchasing.gatePass.title',
+    },
+    ownsFrame: true,
+    lazy: () => import('./purchasing/gate-pass-page'),
+  },
+  {
     path: 'inventory/put-away',
     permission: 'inventory.put-away.save',
     nav: { group: 'purchasing', link: 'put-away' },

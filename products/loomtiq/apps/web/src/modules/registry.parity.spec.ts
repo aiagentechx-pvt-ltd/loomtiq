@@ -51,6 +51,7 @@ describe('route catalogue', () => {
       'purchasing.expected-receipt.view',
       'purchasing.goods-receipt.save',
       'purchasing.expected-receipt.view',
+      'purchasing.expected-receipt.view',
       'inventory.put-away.save',
       'quality.request.view',
       'quality.disposition.save',
@@ -87,6 +88,7 @@ describe('route catalogue', () => {
         'purchasing/inbound',
         'purchasing/receiving/*',
         'purchasing/labels/*',
+        'purchasing/gate-pass/*',
         'quality/worklist',
         'quality/requests/*',
       ].includes(item.path),
@@ -206,10 +208,12 @@ describe('route catalogue', () => {
         item.path === 'purchasing/purchase-orders/*' ||
         item.path === 'purchasing/receiving/*' ||
         item.path === 'purchasing/labels/*' ||
+        item.path === 'purchasing/gate-pass/*' ||
         item.path === 'quality/requests/*',
     );
     expect(steps.map((item) => [item.nav, item.parent])).toEqual([
       [undefined, 'purchasing/purchase-orders'],
+      [undefined, 'purchasing/inbound'],
       [undefined, 'purchasing/inbound'],
       [undefined, 'purchasing/inbound'],
       [undefined, 'quality/worklist'],
@@ -236,5 +240,14 @@ describe('route catalogue', () => {
     expect(route?.nav).toBeUndefined();
     // Manual print check (same as #73 TC3): @media print rules on body:has(.lq-label-sheet) hide
     // .lq-chrome and the page frame chrome so only the label sheet prints.
+  });
+
+  it('RCV-T20 TC4 registers the gate pass route as a print route that owns its frame', () => {
+    const route = webRoutes.find((item) => item.path === 'purchasing/gate-pass/*');
+    expect(route?.permission).toBe('purchasing.expected-receipt.view');
+    expect(route?.href).toBe('purchasing/gate-pass');
+    expect(route?.parent).toBe('purchasing/inbound');
+    expect(route?.ownsFrame).toBe(true);
+    expect(route?.nav).toBeUndefined();
   });
 });
