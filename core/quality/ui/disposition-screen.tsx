@@ -5,6 +5,7 @@ import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { DecisionEffect } from './decision-effect';
 import { DecisionForm } from './decision-form';
 import type { QualityDecisionApi } from './quality-read-api';
+import { ReceivingFindingsSection } from './receiving-findings';
 import { RequestSummary } from './request-summary';
 
 export interface DispositionScreenProps {
@@ -51,6 +52,7 @@ function DispositionBody({
       <div className="lq-entity-page">
         <div className="lq-entity-card">
           <RequestSummary row={row} />
+          <ReceivingFindingsSection api={api} requestId={row.requestId} />
           {isDecidable ? null : <p role="status">{t(statusKey)}</p>}
           {isDecidable && !decidedHere ? <DecisionEffect row={row} /> : null}
         </div>

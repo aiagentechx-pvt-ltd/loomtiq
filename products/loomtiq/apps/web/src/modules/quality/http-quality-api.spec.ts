@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { httpQualityApi, MemoryQualityReadApi, readyRequestSample } from '@loomtiq/quality/ui';
+import {
+  httpQualityApi,
+  MemoryQualityReadApi,
+  readyRequestFindingsSample,
+  readyRequestSample,
+} from '@loomtiq/quality/ui';
 
 const commandId = '0199b2a0-7c31-7abc-8def-000000000010';
 const decision = {
@@ -27,6 +32,19 @@ describe('http quality api', () => {
     expect(fetchImpl.mock.calls[1]?.[0]).toBe(
       `/v1/quality/requests/${readyRequestSample.requestId}`,
     );
+  });
+
+  it('RCV-T12 TC4 reads the findings from the contract path and parses them', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: readyRequestFindingsSample }));
+    fetchImpl.mockResolvedValueOnce(reply({}, 500));
+    const api = httpQualityApi(fetchImpl);
+    const found = await api.findings(readyRequestSample.requestId);
+    expect(found.rows[0]?.difference.value).toBe('-0.8');
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      `/v1/quality/requests/${readyRequestSample.requestId}/findings`,
+    );
+    await expect(api.findings(readyRequestSample.requestId)).rejects.toThrow();
   });
 
   it('QA-T01b TC6 answers null for an unknown request and throws for a failed read', async () => {

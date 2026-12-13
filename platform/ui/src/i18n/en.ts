@@ -2249,6 +2249,16 @@ export const en = {
   'quality.effect.release': 'If released, {quantity} becomes available.',
   'quality.effect.reject': 'If rejected, {quantity} becomes blocked as rejected.',
   'quality.effect.stockNote': 'Stock moves only when the lot has a stock record.',
+  'quality.findings.title': 'Receiving findings',
+  'quality.findings.failed': 'The receiving findings could not be loaded.',
+  'quality.findings.kind.grossWeight': 'Gross weight',
+  'quality.findings.column.package': 'Package',
+  'quality.findings.column.finding': 'Finding',
+  'quality.findings.column.declared': 'Declared',
+  'quality.findings.column.measured': 'Measured',
+  'quality.findings.column.difference': 'Difference',
+  'quality.findings.column.tolerance': 'Tolerance',
+  'quality.findings.column.reason': 'Reason',
 
   'barcode.error.title': 'This value cannot be drawn as a barcode.',
   'barcode.error.unsupported':

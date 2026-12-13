@@ -66,6 +66,36 @@ describe('disposition screen', () => {
     expect(within(summary).getByText('Ready')).toBeInTheDocument();
   });
 
+  it('RCV-T12 TC1 shows the package that weighed outside tolerance, with its reason', async () => {
+    renderScreen({});
+    const section = await screen.findByRole('region', { name: 'Receiving findings' });
+    const row = within(section).getByRole('row', { name: /PK-01/ });
+    expect(within(row).getByText('Gross weight')).toBeInTheDocument();
+    expect(within(row).getByText('31.0 kg')).toBeInTheDocument();
+    expect(within(row).getByText('30.2 kg')).toBeInTheDocument();
+    expect(within(row).getByText('−0.8 kg (−2.6%)')).toBeInTheDocument();
+    expect(within(row).getByText('±2%')).toBeInTheDocument();
+    expect(within(row).getByText('Moisture')).toBeInTheDocument();
+  });
+
+  it('RCV-T12 TC2 shows no findings section when the lot has none', async () => {
+    renderScreen({ api: new MemoryQualityApi(), requestId: decidedRequestSample.requestId });
+    await screen.findByRole('heading', { name: 'Inspection · INSP-00002' });
+    expect(screen.queryByRole('region', { name: 'Receiving findings' })).not.toBeInTheDocument();
+  });
+
+  it('RCV-T12 TC3 shows an inline error when findings fail, and Release still works', async () => {
+    const api = new MemoryQualityApi();
+    vi.spyOn(api, 'findings').mockRejectedValue(new Error('down'));
+    const { onDecided } = renderScreen({ api });
+    expect(
+      await screen.findByText('The receiving findings could not be loaded.'),
+    ).toBeInTheDocument();
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Release' }));
+    expect(await screen.findByText('Released')).toBeInTheDocument();
+    expect(onDecided).toHaveBeenCalledTimes(1);
+  });
+
   it('QA-T01b TC1 shows loading, an error and not found', async () => {
     const { unmount } = renderScreen({ requestId: 'no-such-request' });
     expect(await screen.findByText('This inspection request was not found.')).toBeInTheDocument();

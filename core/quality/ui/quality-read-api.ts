@@ -1,6 +1,7 @@
 import type {
   DecideDispositionInput,
   DispositionResult,
+  ReceivingFindings,
   WorklistPage,
   WorklistQuery,
   WorklistRow,
@@ -24,5 +25,7 @@ export type DecisionOutcome =
 export interface QualityDecisionApi extends QualityReadApi {
   /** Null when the request is unknown. A failed read throws. */
   request(requestId: string): Promise<WorklistRow | null>;
+  /** The packages of the lot that weighed outside tolerance at receiving. A failed read throws. */
+  findings(requestId: string): Promise<ReceivingFindings>;
   decide(command: DecideDispositionInput): Promise<DecisionOutcome>;
 }

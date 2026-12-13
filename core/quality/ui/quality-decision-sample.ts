@@ -1,4 +1,4 @@
-import type { WorklistRow } from '@loomtiq/contracts';
+import type { ReceivingFindings, WorklistRow } from '@loomtiq/contracts';
 
 /** A lot waiting for a decision. Neutral words only: core knows no industry. */
 export const readyRequestSample: WorklistRow = {
@@ -27,4 +27,22 @@ export const decidedRequestSample: WorklistRow = {
   number: 'INSP-00002',
   version: 2,
   state: 'decided',
+};
+
+/** One package of the ready lot that weighed outside tolerance at receiving. */
+export const readyRequestFindingsSample: ReceivingFindings = {
+  rows: [
+    {
+      packageCode: 'PKG-000001',
+      packageLabel: 'PK-01',
+      kind: 'gross_weight',
+      declared: { value: '31.0', unit: 'KGM' },
+      measured: { value: '30.2', unit: 'KGM' },
+      difference: { value: '-0.8', unit: 'KGM' },
+      differencePercent: '-2.6',
+      tolerance: { overPercent: '2', underPercent: '2' },
+      result: 'under',
+      reason: { code: 'moisture', label: 'Moisture' },
+    },
+  ],
 };

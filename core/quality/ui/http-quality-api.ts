@@ -3,6 +3,7 @@ import {
   dispositionResultSchema,
   qualityCommandPaths,
   qualityReadPaths,
+  receivingFindingsSchema,
   worklistPageSchema,
   worklistRowSchema,
   type WorklistQuery,
@@ -66,6 +67,13 @@ export function httpQualityApi(fetchImpl: typeof fetch = fetch): QualityDecision
         throw new Error('The inspection request could not be loaded.');
       }
       return worklistRowSchema.parse(await readData(response));
+    },
+    async findings(requestId) {
+      const response = await send(withId(qualityReadPaths.findings, requestId));
+      if (!response.ok) {
+        throw new Error('The receiving findings could not be loaded.');
+      }
+      return receivingFindingsSchema.parse(await readData(response));
     },
     async decide(command) {
       const response = await send(withId(qualityCommandPaths.disposition, command.requestId), {
