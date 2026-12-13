@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { purchasingCommandErrors } from '@loomtiq/contracts';
+import { packageWeightErrors, purchasingCommandErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { deriveCommandId, executeCommand } from '@loomtiq/write';
 import {
@@ -20,7 +20,8 @@ import {
   readAs,
 } from './command-fixture';
 import { awaitingQc, FakeInventory } from './fake-inventory';
-import { draftBody, placeOrder, type Parties } from './receiving-fixture';
+import { addWeighing, declaredPackageIds, submitWithPackages } from './package-weight-fixture';
+import { draftBody, ORDERED_QUANTITIES, placeOrder, type Parties } from './receiving-fixture';
 
 const directory = new Directory();
 const parties: Parties = {
@@ -78,6 +79,23 @@ async function confirm(
     confirmGoodsReceiptCommand(optionsFor(at, directory, { granted, inventory })),
     confirmBody(id),
   );
+}
+
+/** A draft over an expected receipt whose first line declares two packages (item_a-1, item_a-2). */
+async function saveDraftWithPackages() {
+  const lineIds = await placeOrder(directory, parties);
+  const expectedReceiptId = await submitWithPackages(directory, parties, lineIds);
+  const at = home();
+  const saved = await executeCommand(
+    await callerWith(at.user),
+    saveGoodsReceiptDraftCommand(optionsFor(at, directory)),
+    draftBody(parties, lineIds, { expectedReceiptId }),
+  );
+  const [first, second] = await declaredPackageIds();
+  if (!first || !second) {
+    throw new Error('the expected receipt needs two packages');
+  }
+  return { id: saved.data.goodsReceiptId, first, second };
 }
 
 function storedReceipt(id: string) {
@@ -311,5 +329,53 @@ describe('purchasing goods receipt confirm', () => {
     const done = await saveDraft(lineIds);
     await confirm(done, inventory);
     await expect(discard(done)).rejects.toMatchObject({ code: 'WRITE-001' });
+  });
+
+  it('RCV-T07 TC1 refuses a package weighed under tolerance with no reason, naming it, and numbers nothing', async () => {
+    const { id, first } = await saveDraftWithPackages();
+    await addWeighing(id, first, { result: 'under', grossWeightValue: '9' });
+
+    await expect(confirm(id, inventory)).rejects.toMatchObject({
+      refusalCode: packageWeightErrors.reasonMissing.code,
+      fields: [{ field: 'packages', message: expect.stringContaining('item_a-1') }],
+    });
+
+    expect(inventory.receiveCalls).toHaveLength(0);
+    expect((await storedReceipt(id)).receipt).toMatchObject({ status: 'draft', number: null });
+
+    await addWeighing(id, first, {
+      result: 'under',
+      grossWeightValue: '9',
+      reasonCode: 'moisture',
+    });
+    await confirm(id, inventory);
+    expect((await storedReceipt(id)).receipt?.number).toBe('GRN-00001');
+  });
+
+  it('RCV-T07 TC2 confirms once the package is weighed again with a reason, posting what an unweighed receipt posts', async () => {
+    const { id, first } = await saveDraftWithPackages();
+    await addWeighing(id, first, { result: 'under', grossWeightValue: '9' });
+    await addWeighing(id, first, {
+      result: 'under',
+      grossWeightValue: '9',
+      reasonCode: 'moisture',
+    });
+
+    const result = await confirm(id, inventory);
+
+    expect(result.data.status).toBe('confirmed');
+    expect(inventory.receiveCalls[0]?.lines.map((line) => line.quantity)).toEqual(
+      ORDERED_QUANTITIES,
+    );
+    expect((await storedReceipt(id)).receipt?.number).toBe('GRN-00001');
+  });
+
+  it('RCV-T07 TC3 needs no reason once a package beyond tolerance is weighed again within it', async () => {
+    const { id, first, second } = await saveDraftWithPackages();
+    await addWeighing(id, first, { result: 'over', grossWeightValue: '11' });
+    await addWeighing(id, first, { result: 'within' });
+    await addWeighing(id, second, { result: 'within' });
+
+    expect((await confirm(id, inventory)).data.status).toBe('confirmed');
   });
 });

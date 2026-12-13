@@ -2,6 +2,7 @@ import { permissionKey } from '@loomtiq/auth';
 import {
   confirmGoodsReceiptSchema,
   goodsReceiptResultSchema,
+  packageWeightErrors,
   purchasingCommandErrors,
   type ConfirmGoodsReceiptInput,
   type CreateInspectionRequestInput,
@@ -28,12 +29,15 @@ import {
   moveGoodsReceipt,
   type GoodsReceiptRecord,
 } from '../infra/goods-receipt-repository';
+import { findDeclaredPackages } from '../infra/declared-package-repository';
+import { findWeighingsOfReceipt } from '../infra/package-weight-queries';
 import { findUnloadingEvents, lockGoodsReceipt } from '../infra/unloading-repository';
 import { findOrderLines, type OrderLineRecord } from '../infra/purchase-order-repository';
 import { acceptedLines, type AcceptedLine } from './accepted-lines';
-import { assertBranchInScope, invalid } from './errors';
+import { assertBranchInScope, invalid, refuseWith } from './errors';
 import { loadDraft, staleDraft } from './goods-receipt-load';
 import type { PurchasingCommandOptions } from './options';
+import { isBeyondTolerance, latestByPackage } from './package-weighing-view';
 import { recordWaitingCharge } from './waiting-charge-record';
 
 const GOODS_RECEIPT_NUMBER = 'goods_receipt';
@@ -156,6 +160,25 @@ async function assertUnloadingClosed(tx: AppDatabase, goodsReceiptId: string): P
   }
 }
 
+/** A package whose latest weighing is beyond tolerance needs a reason; weighing it again within tolerance clears the need. */
+async function assertWeightReasonsGiven(
+  tx: AppDatabase,
+  receipt: GoodsReceiptRecord,
+): Promise<void> {
+  if (receipt.expectedReceiptId === null) {
+    return;
+  }
+  const unexplained = [...latestByPackage(await findWeighingsOfReceipt(tx, receipt.id)).values()]
+    .filter((weighing) => isBeyondTolerance(weighing) && weighing.reasonCode === null)
+    .map((weighing) => weighing.expectedReceiptUnitId);
+  if (unexplained.length === 0) {
+    return;
+  }
+  const { packages } = await findDeclaredPackages(tx, [receipt.expectedReceiptId]);
+  const labels = packages.filter(({ id }) => unexplained.includes(id)).map(({ label }) => label);
+  refuseWith(packageWeightErrors.reasonMissing, 'packages', labels.join(', '));
+}
+
 /** Loads the draft the client read and refuses it unless every line may be confirmed. */
 async function confirmableDraft(
   tx: AppDatabase,
@@ -164,6 +187,7 @@ async function confirmableDraft(
 ) {
   const receipt = await loadDraft(tx, input.goodsReceiptId, input.expectedVersion);
   await assertUnloadingClosed(tx, receipt.id);
+  await assertWeightReasonsGiven(tx, receipt);
   const storedLines = await findGoodsReceiptLines(tx, receipt.id);
   const discrepancies = await findDiscrepancies(
     tx,

@@ -65,3 +65,4 @@ export { purchasing } from './infra';
 export { recordPackageWeightCommand } from './application/package-weighing';
 export { readPackageWeightReasons } from './application/read-package-weight-reasons';
 export { readReceivedPackages } from './application/read-received-packages';
+export { readPackageWeightFindings } from './application/read-package-weight-findings';
