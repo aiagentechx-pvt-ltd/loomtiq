@@ -138,6 +138,7 @@ export class MemoryPurchasingApi extends MemoryPurchasingImports implements Purc
   gatePassSheet = (expectedReceiptId: string) => this.board.gatePassSheet(expectedReceiptId);
 
   gatePassByCode = (code: string) => this.board.gatePassByCode(code);
+  issueGatePass: PurchasingApi['issueGatePass'] = (command) => this.board.issueGatePass(command);
 
   expectedReceipt(id: string): Promise<ExpectedReceiptDetail | null> {
     const row = this.state.expectedReceipts.get(id);

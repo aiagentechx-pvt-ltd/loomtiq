@@ -2289,6 +2289,12 @@ export const en = {
   'purchasing.gatePass.column.packages': 'Packages',
   'purchasing.gatePass.column.quantity': 'Quantity',
   'purchasing.gatePass.receivedAtGate': 'Received at gate: ____',
+  'purchasing.gatePass.issue.title': 'Issue a gate pass',
+  'purchasing.gatePass.issue.submit': 'Issue gate pass',
+  'purchasing.gatePass.issue.notSubmitted':
+    'This expected receipt is not submitted yet, so no gate pass can be issued.',
+  'purchasing.gatePass.issue.networkError':
+    'The gate pass could not be sent. Check the connection and press Issue again.',
   'scan.label': 'Scan a code',
   'scan.hint': 'Scan the code, or type it and press Enter.',
 } as const;

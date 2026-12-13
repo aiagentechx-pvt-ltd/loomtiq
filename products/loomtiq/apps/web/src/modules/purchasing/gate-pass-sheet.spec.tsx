@@ -25,6 +25,7 @@ function apiOf(result: GatePassSheetData | null | 'fail'): GatePassApi {
         ? Promise.reject(new Error('gate pass failed'))
         : Promise.resolve(result === null ? null : structuredClone(result)),
     gatePassByCode: () => Promise.resolve(null),
+    issueGatePass: () => Promise.reject(new Error('not used')),
   };
 }
 

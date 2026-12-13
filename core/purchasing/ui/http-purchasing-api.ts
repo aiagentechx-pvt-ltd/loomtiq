@@ -1,6 +1,7 @@
 import {
   expectedReceiptDetailSchema,
   gatePassPaths,
+  gatePassResultSchema,
   gatePassSheetSchema,
   goodsReceiptDetailSchema,
   goodsReceiptResultSchema,
@@ -23,6 +24,7 @@ import {
   type ConfirmGoodsReceiptInput,
   type DiscardGoodsReceiptDraftInput,
   type InboundBoardQuery,
+  type IssueGatePassInput,
   type PackingListTemplateQuery,
   type PurchaseOrderListQuery,
   type RecordUnloadingInput,
@@ -32,6 +34,7 @@ import { readWriteFailure, readWriteSuccessData, withPathId } from '@loomtiq/wri
 import { uploadPhoto } from './upload-photo';
 import type {
   GatePassApi,
+  GatePassWriteResult,
   OrderImportCommitOutcome,
   OrderImportFileRequest,
   OrderImportPreviewOutcome,
@@ -234,6 +237,11 @@ async function waitingStatus(send: Send, expectedReceiptIds: readonly string[]) 
   return waitingStatusPageSchema.parse(await readWriteSuccessData(response));
 }
 
+async function postGatePass(send: Send, command: IssueGatePassInput): Promise<GatePassWriteResult> {
+  const posted = await post(send, gatePassPaths.issue, command);
+  return posted.ok ? { ok: true, result: gatePassResultSchema.parse(posted.payload) } : posted;
+}
+
 function httpGatePassMethods(send: Send): GatePassApi {
   return {
     gatePassSheet: (id) =>
@@ -241,6 +249,7 @@ function httpGatePassMethods(send: Send): GatePassApi {
         schema: (value) => gatePassSheetSchema.parse(value),
         missingMessage: 'The gate pass could not be loaded.',
       }),
+    issueGatePass: (command) => postGatePass(send, command),
     gatePassByCode: (code) =>
       loadDetail(send, `${gatePassPaths.lookup}?code=${encodeURIComponent(code)}`, {
         schema: (value) => gatePassSheetSchema.parse(value),

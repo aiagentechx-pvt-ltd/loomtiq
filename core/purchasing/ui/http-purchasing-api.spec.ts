@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   orderImportErrors,
+  gatePassErrors,
   gatePassPaths,
   orderImportPaths,
   packingListErrors,
@@ -13,7 +14,7 @@ import {
   type DiscardGoodsReceiptDraftInput,
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
-import { sampleGatePassCode, sampleGatePassSheet } from './gate-pass-sample';
+import { sampleGatePassCode, sampleGatePassResult, sampleGatePassSheet } from './gate-pass-sample';
 import { httpPurchasingApi } from './http-purchasing-api';
 import { MemoryPurchasingApi } from './memory-purchasing-api';
 import { MemoryPurchasingReadApi } from './memory-purchasing-read-api';
@@ -347,6 +348,29 @@ describe('http purchasing api', () => {
     await expect(
       httpPurchasingApi(fetchImpl).gatePassSheet(receivingSampleIds.expectedReceipt),
     ).rejects.toThrow();
+  });
+
+  it('RCV-T14 TC1 posts the issue command to the contract path and reads the pass it returns', async () => {
+    const issued = sampleGatePassResult(commandId);
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: issued }));
+    fetchImpl.mockResolvedValueOnce(reply(gatePassErrors.gatePassAlreadyIssued, 422));
+    const command = {
+      commandId,
+      businessDate: '2026-12-10',
+      expectedReceiptId: receivingSampleIds.expectedReceipt,
+      vehicleRef: 'VEH-0001',
+      driverName: 'Driver One',
+      sealRef: null,
+    };
+
+    const api = httpPurchasingApi(fetchImpl);
+    await expect(api.issueGatePass(command)).resolves.toEqual({ ok: true, result: issued });
+    const refused = await api.issueGatePass(command);
+
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(gatePassPaths.issue);
+    expect(fetchImpl.mock.calls[0]?.[1]?.body).toBe(JSON.stringify(command));
+    expect(refused.ok).toBe(false);
   });
 
   it('PUR-T06 TC3 fits the purchasing api port', () => {

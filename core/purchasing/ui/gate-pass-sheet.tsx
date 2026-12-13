@@ -6,6 +6,7 @@ import {
   ErrorState,
   FactList,
   formatPlainDate,
+  InlineAlert,
   LoadingState,
   PrintDocument,
   QrCode,
@@ -14,11 +15,14 @@ import {
   useLoaded,
 } from '@loomtiq/ui/form';
 import { PageFrame, useBranchClock, useMessages } from '@loomtiq/ui/shell';
+import { GatePassIssueForm } from './gate-pass-issue-form';
 import type { GatePassApi } from './purchasing-read-api';
 
 export interface GatePassSheetProps {
   api: GatePassApi;
   expectedReceiptId: string;
+  /** Shows the issue form while there is no pass. Without it the sheet is read-only. */
+  canIssue?: boolean;
 }
 
 const sheetCrumbs = [
@@ -137,8 +141,10 @@ function PassDocument({ sheet }: { sheet: GatePassSheetData }) {
 function GatePassSheetLoad({
   api,
   expectedReceiptId,
-  onRetry,
-}: GatePassSheetProps & { onRetry: () => void }) {
+  canIssue = false,
+  notice,
+  onReload,
+}: GatePassSheetProps & { notice?: string; onReload: (notice?: string) => void }) {
   const t = useMessages();
   const load = useCallback(() => api.gatePassSheet(expectedReceiptId), [api, expectedReceiptId]);
   const loaded = useLoaded(load);
@@ -153,7 +159,7 @@ function GatePassSheetLoad({
   if (loaded.kind === 'failed') {
     return (
       <PageFrame crumbs={sheetCrumbs} titleKey="purchasing.gatePass.title">
-        <ErrorState titleKey="purchasing.gatePass.error" onRetry={onRetry} />
+        <ErrorState titleKey="purchasing.gatePass.error" onRetry={() => onReload()} />
       </PageFrame>
     );
   }
@@ -176,6 +182,14 @@ function GatePassSheetLoad({
   ) : undefined;
   return (
     <PageFrame crumbs={sheetCrumbs} titleKey="purchasing.gatePass.title" actions={printAction}>
+      {notice ? <InlineAlert tone="warning" title={notice} /> : null}
+      {canIssue && !loaded.value.gatePass ? (
+        <GatePassIssueForm
+          api={api}
+          expectedReceipt={loaded.value.expectedReceipt}
+          onChanged={onReload}
+        />
+      ) : null}
       <PassDocument sheet={loaded.value} />
     </PageFrame>
   );
@@ -186,13 +200,14 @@ function GatePassSheetLoad({
  * issued it shows the lines and an empty state, with no QR and no Print button.
  */
 export function GatePassSheet(props: GatePassSheetProps) {
-  const [attempt, setAttempt] = useState(0);
+  const [load, setLoad] = useState<{ attempt: number; notice?: string }>({ attempt: 0 });
   return (
     <GatePassSheetLoad
-      key={attempt}
+      key={load.attempt}
       {...props}
-      onRetry={() => {
-        setAttempt((current) => current + 1);
+      notice={load.notice}
+      onReload={(notice) => {
+        setLoad((current) => ({ attempt: current.attempt + 1, notice }));
       }}
     />
   );

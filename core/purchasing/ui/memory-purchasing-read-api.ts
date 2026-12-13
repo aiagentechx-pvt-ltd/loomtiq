@@ -8,15 +8,17 @@ import {
   type GatePassSheet,
   type InboundBoardRow,
   type InboundSummary,
+  type IssueGatePassInput,
   type PackageLabels,
   type PurchaseOrderListQuery,
   type PurchaseOrderPage,
   type PurchaseOrderRow,
 } from '@loomtiq/contracts';
-import { sampleGatePassCode, sampleGatePassSheet } from './gate-pass-sample';
+import { sampleGatePassCode, sampleGatePassResult, sampleGatePassSheet } from './gate-pass-sample';
 import { samplePackageLabels } from './package-labels-sample';
 import type {
   GatePassApi,
+  GatePassWriteResult,
   PackageLabelsApi,
   PurchaseOrderListApi,
   PurchasingReadApi,
@@ -231,5 +233,9 @@ export class MemoryPurchasingReadApi
       entry.expectedReceiptId === null ? [] : [entry.expectedReceiptId],
     );
     return expectedReceiptId === undefined ? null : this.gatePassSheet(expectedReceiptId);
+  }
+
+  issueGatePass(command: IssueGatePassInput): Promise<GatePassWriteResult> {
+    return Promise.resolve({ ok: true, result: sampleGatePassResult(command.commandId) });
   }
 }

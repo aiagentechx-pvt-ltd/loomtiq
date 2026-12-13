@@ -1,4 +1,4 @@
-import type { GatePass, GatePassSheet } from '@loomtiq/contracts';
+import type { GatePass, GatePassResult, GatePassSheet } from '@loomtiq/contracts';
 import { receivingSampleIds, receivingSamplePeople } from './purchasing-receiving-sample';
 
 export const sampleGatePassCode = 'gp-0199b2a0-7c31-4abc-8def-000000000001';
@@ -13,6 +13,12 @@ const sampleGatePass: GatePass = {
   issuedBy: { kind: 'buyer', ...receivingSamplePeople.counter },
   issuedAt: '2026-12-10T08:30:00.000Z',
 };
+
+/** What issuing the sample pass answers. */
+export function sampleGatePassResult(commandId: string): GatePassResult {
+  const { gatePassId, number, passCode } = sampleGatePass;
+  return { commandId, gatePassId, number, passCode };
+}
 
 /** A pass for screen, memory-API and HTTP tests: two lines, five packages, issued unless `issued` is false (AC1, AC2). */
 export function sampleGatePassSheet(

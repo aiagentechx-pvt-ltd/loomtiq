@@ -25,6 +25,7 @@ export type {
   PackingListPreviewRequest,
   PackingListTemplateOutcome,
   GatePassApi,
+  GatePassWriteResult,
   PackageLabelsApi,
   PurchaseOrderListApi,
   PurchasingApi,

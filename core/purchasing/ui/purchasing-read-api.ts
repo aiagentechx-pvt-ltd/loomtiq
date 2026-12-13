@@ -3,12 +3,14 @@ import type {
   ConfirmGoodsReceiptInput,
   DiscardGoodsReceiptDraftInput,
   ExpectedReceiptDetail,
+  GatePassResult,
   GatePassSheet,
   GoodsReceiptDetail,
   GoodsReceiptResult,
   InboundBoardPage,
   InboundBoardQuery,
   InboundSummary,
+  IssueGatePassInput,
   PackageLabels,
   OrderImportCommitResult,
   PackingListCommitResult,
@@ -39,12 +41,17 @@ export interface PackageLabelsApi {
   packageLabels(expectedReceiptId: string): Promise<PackageLabels | null>;
 }
 
+export type GatePassWriteResult =
+  { ok: true; result: GatePassResult } | { ok: false; failure: WriteFailureBody };
+
 /** The gate pass of one expected receipt, for its printed sheet and for a gate scan. */
 export interface GatePassApi {
   /** The pass with its lines; `gatePass` is null before one is issued. Null when the receipt is missing. */
   gatePassSheet(expectedReceiptId: string): Promise<GatePassSheet | null>;
   /** Null when no pass has this code. */
   gatePassByCode(code: string): Promise<GatePassSheet | null>;
+  /** Issues the pass. A refusal comes back as `ok: false`; a network error rejects. */
+  issueGatePass(command: IssueGatePassInput): Promise<GatePassWriteResult>;
 }
 
 /** The purchase-order list talks to this port. Joined into PurchasingApi, not the board. */
