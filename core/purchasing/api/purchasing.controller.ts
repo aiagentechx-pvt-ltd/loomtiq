@@ -36,6 +36,10 @@ import { saveSupplierWaitingTermsCommand } from '../application/supplier-waiting
 import type { PurchasingCommandOptions } from '../application/options';
 import { readInboundBoard } from '../application/read-board';
 import { readInboundSummary } from '../application/read-board-summary';
+import {
+  readDocumentHistory,
+  type DocumentHistoryTarget,
+} from '../application/read-document-history';
 import { readExpectedReceipt } from '../application/read-expected-receipt';
 import { readPackageLabels } from '../application/read-package-labels';
 import { readGoodsReceipt } from '../application/read-goods-receipt';
@@ -81,11 +85,21 @@ import {
 import { ImportFileSizeFilter } from './packing-list-file-size.filter';
 import { signedIn, type PurchasingRequest } from './request';
 import { PURCHASING_DEPS } from './tokens';
+import { WriteErrorFilter } from './write-error.filter';
 
 /** Purchasing routes. Each holds a `purchasing.<screen>.<action>` key; commands run at the active branch. */
 @Controller('purchasing')
+@UseFilters(new WriteErrorFilter())
 export class PurchasingController {
   constructor(@Inject(PURCHASING_DEPS) private readonly deps: PurchasingDeps) {}
+
+  private async historyOf(
+    request: PurchasingRequest,
+    target: DocumentHistoryTarget,
+    query: unknown,
+  ) {
+    return { ['data']: await readDocumentHistory(reader(request, this.deps), target, query) };
+  }
 
   @Get('inbound-board')
   @RequirePermission(permissionKey(expectedReceiptView))
@@ -175,6 +189,16 @@ export class PurchasingController {
     return { ['data']: await readPurchaseOrder(reader(request, this.deps), id) };
   }
 
+  @Get('purchase-orders/:id/history')
+  @RequirePermission(permissionKey(purchaseOrderView))
+  async purchaseOrderHistory(
+    @Req() request: PurchasingRequest,
+    @Param('id') id: string,
+    @Query() query: unknown,
+  ) {
+    return this.historyOf(request, { entity: 'purchase_order', documentId: id }, query);
+  }
+
   @Get('open-order-lines/suppliers')
   @RequirePermission(permissionKey(expectedReceiptSave))
   async openOrderSuppliers(@Req() request: PurchasingRequest) {
@@ -249,6 +273,16 @@ export class PurchasingController {
     return { ['data']: await readExpectedReceipt(reader(request, this.deps), id) };
   }
 
+  @Get('expected-receipts/:id/history')
+  @RequirePermission(permissionKey(expectedReceiptView))
+  async expectedReceiptHistory(
+    @Req() request: PurchasingRequest,
+    @Param('id') id: string,
+    @Query() query: unknown,
+  ) {
+    return this.historyOf(request, { entity: 'expected_receipt', documentId: id }, query);
+  }
+
   @Get('expected-receipts/:id/package-labels')
   @RequirePermission(permissionKey(expectedReceiptView))
   async packageLabels(@Req() request: PurchasingRequest, @Param('id') id: string) {
@@ -259,6 +293,16 @@ export class PurchasingController {
   @RequirePermission(permissionKey(goodsReceiptView))
   async goodsReceipt(@Req() request: PurchasingRequest, @Param('id') id: string) {
     return { ['data']: await readGoodsReceipt(reader(request, this.deps), id) };
+  }
+
+  @Get('goods-receipts/:id/history')
+  @RequirePermission(permissionKey(goodsReceiptView))
+  async goodsReceiptHistory(
+    @Req() request: PurchasingRequest,
+    @Param('id') id: string,
+    @Query() query: unknown,
+  ) {
+    return this.historyOf(request, { entity: 'goods_receipt', documentId: id }, query);
   }
 
   /**

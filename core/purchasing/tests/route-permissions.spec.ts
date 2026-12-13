@@ -66,3 +66,14 @@ describe('receiving depth routes check their own action', () => {
     expect(permissions.map(permissionKey)).toContain(key);
   });
 });
+
+describe('document history routes check the view key of their document', () => {
+  it.each([
+    ['purchaseOrderHistory', 'purchasing.purchase-order.view'],
+    ['expectedReceiptHistory', 'purchasing.expected-receipt.view'],
+    ['goodsReceiptHistory', 'purchasing.goods-receipt.view'],
+  ])('INS-T07 TC5 %s requires only %s, a registered key', (method, key) => {
+    expect(requiredKey(method)).toBe(key);
+    expect(permissions.map(permissionKey)).toContain(key);
+  });
+});
