@@ -16,6 +16,7 @@ import {
   type WriteStamp,
 } from '@loomtiq/write';
 import { allocationSave } from '../domain/permissions';
+import { findRequestIdsOfLines, lockMaterialRequests } from '../infra/material-request-repository';
 import { reserveBalance } from '../infra/posting.sql-escape';
 import { insertReservations, type NewReservation } from '../infra/reservation-repository';
 import { planAllocation, type AllocationPorts, type PlannedLine } from './allocation-plan';
@@ -137,6 +138,7 @@ export function allocateCommand(
       if (!scope.branchIds.includes(factory.branchId)) {
         refuse('branch', 'The branch is outside your scope.', factory.branchId);
       }
+      await lockMaterialRequests(tx, await findRequestIdsOfLines(tx, input.requestLineIds));
       const plan = await planAllocation(tx, factory.ports, input.requestLineIds);
       if (plan.lines.some((line) => line.branchId !== factory.branchId)) {
         throw new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound));

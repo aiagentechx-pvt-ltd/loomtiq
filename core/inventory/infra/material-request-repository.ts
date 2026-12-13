@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import { materialRequest, materialRequestLine } from './material-request-schema';
@@ -58,25 +58,45 @@ export async function insertMaterialRequest(
   );
 }
 
-export async function findMaterialRequest(
+const recordColumns = {
+  id: materialRequest.id,
+  branchId: materialRequest.branchId,
+  number: materialRequest.number,
+  toLocationId: materialRequest.toLocationId,
+  state: materialRequest.state,
+  version: materialRequest.version,
+  updatedAt: materialRequest.updatedAt,
+  updatedBy: materialRequest.updatedBy,
+};
+
+/** The requests the lines belong to, each once, in id order. */
+export async function findRequestIdsOfLines(
   tx: AppDatabase,
-  id: string,
-): Promise<MaterialRequestRecord | null> {
+  requestLineIds: readonly string[],
+): Promise<string[]> {
   const rows = await tx
-    .select({
-      id: materialRequest.id,
-      branchId: materialRequest.branchId,
-      number: materialRequest.number,
-      toLocationId: materialRequest.toLocationId,
-      state: materialRequest.state,
-      version: materialRequest.version,
-      updatedAt: materialRequest.updatedAt,
-      updatedBy: materialRequest.updatedBy,
-    })
+    .selectDistinct({ id: materialRequestLine.materialRequestId })
+    .from(materialRequestLine)
+    .where(inArray(materialRequestLine.id, [...requestLineIds]))
+    .orderBy(asc(materialRequestLine.materialRequestId));
+  return rows.map((row) => row.id);
+}
+
+/**
+ * Holds these requests until the transaction ends and returns them as they are now. Rows are
+ * taken in id order so two commands over the same requests wait for each other instead of
+ * deadlocking. Every command that changes a request's holds or state calls this first.
+ */
+export function lockMaterialRequests(
+  tx: AppDatabase,
+  requestIds: readonly string[],
+): Promise<MaterialRequestRecord[]> {
+  return tx
+    .select(recordColumns)
     .from(materialRequest)
-    .where(eq(materialRequest.id, id))
-    .limit(1);
-  return rows[0] ?? null;
+    .where(inArray(materialRequest.id, [...requestIds]))
+    .orderBy(asc(materialRequest.id))
+    .for('update');
 }
 
 /** Moves the request to a new state, only if the stored version is still the one read. */

@@ -22,7 +22,7 @@ import {
 import { issueProductionSave } from '../domain/permissions';
 import {
   closeMaterialRequestRow,
-  findMaterialRequest,
+  lockMaterialRequests,
   type MaterialRequestRecord,
 } from '../infra/material-request-repository';
 import { loadRequestLines } from '../infra/material-request-queries';
@@ -37,7 +37,7 @@ import { baseQuantityOf, refuse, refuseWith } from './line-support';
 import { loadStockKeyWithPlace } from './move-stock';
 import { issueToProductionCommand } from './place-stock';
 import type { InventoryPorts } from './ports';
-import { heldOf, isOpen } from './release-reservations';
+import { compareLockOrder, heldOf, isOpen } from './release-reservations';
 
 const REQUEST_OPEN_STATE = 'open';
 const REQUEST_CLOSED_STATE = 'closed';
@@ -121,23 +121,30 @@ async function issueLinesOf(
   return lines;
 }
 
-/** Records the issue on each reservation and lowers its balance's reserved quantity, in stock key id order. */
+/**
+ * Records the issue on each reservation and lowers its balance's reserved quantity, in stock key
+ * id order, then reservation id.
+ */
 async function consumeHolds(
   tx: AppDatabase,
   stamp: WriteStamp,
   lines: readonly IssueLine[],
 ): Promise<AuditedRow[]> {
-  const ordered = [...lines].sort((left, right) =>
-    left.reservation.stockKeyId.localeCompare(right.reservation.stockKeyId),
+  const ordered = [...lines.entries()].sort(([, left], [, right]) =>
+    compareLockOrder(left.reservation, right.reservation),
   );
-  for (const { reservation, quantity } of ordered) {
+  for (const [index, { reservation, quantity }] of ordered) {
     const written = await consumeReservationRow(tx, {
       current: reservation,
       consumedBase: addDecimal(reservation.consumedBase, quantity.value),
       stamp,
     });
     if (written === 'conflict') {
-      refuseWith(allocationErrors.reservationNotOpen, 'reservationId', reservation.id);
+      refuseWith(
+        allocationErrors.reservationNotOpen,
+        `lines.${index}.reservationId`,
+        reservation.id,
+      );
     }
     const reserved = await unreserveBalance(tx, {
       tenantId: stamp.tenantId,
@@ -182,6 +189,22 @@ async function everyLineIssued(tx: AppDatabase, request: MaterialRequestRecord):
   });
 }
 
+/** Closes the request when every line is issued; says whether it did. */
+async function closeWhenIssued(
+  tx: AppDatabase,
+  request: MaterialRequestRecord,
+  stamp: WriteStamp,
+): Promise<boolean> {
+  if (!(await everyLineIssued(tx, request))) {
+    return false;
+  }
+  const written = await closeMaterialRequestRow(tx, { current: request, stamp });
+  if (written === 'conflict') {
+    refuseWith(materialRequestErrors.requestNotOpen, 'materialRequestId', request.id);
+  }
+  return true;
+}
+
 /**
  * Issues allocated stock to the request's place: lets go of the hold, posts one production issue
  * that names the request, and closes the request once every line is issued. It cannot be reversed.
@@ -200,7 +223,7 @@ export function issueAgainstRequestCommand(
       if (!scope.branchIds.includes(factory.branchId)) {
         refuse('branch', 'The branch is outside your scope.', factory.branchId);
       }
-      const request = await findMaterialRequest(tx, input.materialRequestId);
+      const [request] = await lockMaterialRequests(tx, [input.materialRequestId]);
       if (!request || request.branchId !== factory.branchId) {
         throw notFound();
       }
@@ -223,13 +246,7 @@ export function issueAgainstRequestCommand(
           toLocationId: request.toLocationId,
         })),
       });
-      const closing = await everyLineIssued(tx, request);
-      if (closing) {
-        const written = await closeMaterialRequestRow(tx, { current: request, stamp });
-        if (written === 'conflict') {
-          refuseWith(materialRequestErrors.requestNotOpen, 'materialRequestId', request.id);
-        }
-      }
+      const closing = await closeWhenIssued(tx, request, stamp);
       const requestState = closing ? REQUEST_CLOSED_STATE : REQUEST_OPEN_STATE;
       return {
         result: {
@@ -241,7 +258,9 @@ export function issueAgainstRequestCommand(
             ...postedLineOf(posted, index),
           })),
         },
-        auditedRows: [...consumedRows, requestRowOf(request, requestState)],
+        auditedRows: closing
+          ? [...consumedRows, requestRowOf(request, requestState)]
+          : consumedRows,
       };
     },
   };

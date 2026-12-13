@@ -18,7 +18,7 @@ import {
 import { materialRequestCancel } from '../domain/permissions';
 import {
   cancelMaterialRequestRow,
-  findMaterialRequest,
+  lockMaterialRequests,
   type MaterialRequestRecord,
 } from '../infra/material-request-repository';
 import { findReleasableReservationsOfRequest } from '../infra/reservation-repository';
@@ -56,6 +56,7 @@ async function releaseHeldBy(
     reasonCode,
     branchId: request.branchId,
     reservations: found.filter(isOpen),
+    conflictField: 'materialRequestId',
   });
   return auditedRows;
 }
@@ -88,7 +89,7 @@ export function cancelMaterialRequestCommand(
       if (!scope.branchIds.includes(factory.branchId)) {
         refuse('branch', 'The branch is outside your scope.', factory.branchId);
       }
-      const request = await findMaterialRequest(tx, input.materialRequestId);
+      const [request] = await lockMaterialRequests(tx, [input.materialRequestId]);
       if (!request || request.branchId !== factory.branchId) {
         throw new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound));
       }

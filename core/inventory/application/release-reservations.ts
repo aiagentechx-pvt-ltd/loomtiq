@@ -69,15 +69,23 @@ function releasedRowOf(
         before: reservation.releasedBase,
         after: addDecimal(reservation.releasedBase, quantity),
       },
-      { field: 'release_reason_code', before: null, after: reasonCode },
+      { field: 'release_reason', before: null, after: reasonCode },
     ],
   };
 }
 
+/** Stock key id first, then reservation id, so racing commands take balances and holds alike. */
+export function compareLockOrder(
+  left: ReleasableReservation,
+  right: ReleasableReservation,
+): number {
+  return left.stockKeyId.localeCompare(right.stockKeyId) || left.id.localeCompare(right.id);
+}
+
 /**
- * Lets go of what open reservations still hold, in stock key id order so racing commands lock
- * alike, and lowers each balance's reserved quantity by the same amount. A reservation changed
- * since it was read is no longer open.
+ * Lets go of what open reservations still hold, in stock key id order (then reservation id) so
+ * racing commands lock alike, and lowers each balance's reserved quantity by the same amount. A
+ * reservation changed since it was read is no longer open; the refusal names `conflictField`.
  */
 export async function releaseOpenReservations(
   tx: AppDatabase,
@@ -86,11 +94,11 @@ export async function releaseOpenReservations(
     reasonCode: string;
     branchId: string;
     reservations: readonly ReleasableReservation[];
+    /** The field of the calling command's body that the refusal points at. */
+    conflictField: string;
   },
 ): Promise<{ released: ReleasedReservation[]; auditedRows: AuditedRow[] }> {
-  const ordered = [...input.reservations].sort((left, right) =>
-    left.stockKeyId.localeCompare(right.stockKeyId),
-  );
+  const ordered = [...input.reservations].sort(compareLockOrder);
   const released: ReleasedReservation[] = [];
   for (const reservation of ordered) {
     const quantity = heldOf(reservation);
@@ -100,7 +108,7 @@ export async function releaseOpenReservations(
       stamp: input.stamp,
     });
     if (written === 'conflict') {
-      refuseWith(allocationErrors.reservationNotOpen, 'reservationIds', reservation.id);
+      refuseWith(allocationErrors.reservationNotOpen, input.conflictField, reservation.id);
     }
     const reserved = await unreserveBalance(tx, {
       tenantId: input.stamp.tenantId,
@@ -152,6 +160,7 @@ export function releaseReservationsCommand(
         reasonCode: input.reasonCode,
         branchId: factory.branchId,
         reservations: inBranch,
+        conflictField: 'reservationIds',
       });
       const codes = await factory.ports.unitCodes(tx, [
         ...new Set(released.map((one) => one.reservation.baseUnitId)),
