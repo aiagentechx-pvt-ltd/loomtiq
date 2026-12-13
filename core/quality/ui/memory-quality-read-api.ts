@@ -1,12 +1,18 @@
 import {
+  inspectionMoveErrors,
   inspectionRequestStates,
+  movableRequestStates,
+  type MoveToInspectionInput,
   type WorklistPage,
   type WorklistQuery,
   type WorklistRow,
 } from '@loomtiq/contracts';
-import { memoryPage } from '@loomtiq/ui/form';
-import type { QualityReadApi } from './quality-read-api';
-import { qualitySample } from './quality-sample';
+import { memoryPage, newCommandId } from '@loomtiq/ui/form';
+import type { MoveOutcome, QualityReadApi } from './quality-read-api';
+import { inspectionPlacesSample, qualitySample } from './quality-sample';
+
+export const NOT_FOUND = { code: 'WRITE-002', message: 'The record was not found.' } as const;
+export const STALE_VERSION = { code: 'WRITE-003', message: 'Your save was not applied.' } as const;
 
 function isSearched(row: WorklistRow, search: string): boolean {
   const needle = search.trim().toLowerCase();
@@ -29,7 +35,20 @@ function matchesFilters(row: WorklistRow, query: WorklistQuery): boolean {
 
 /** In-memory requests for the screen tests and for building screens before the backend exists. */
 export class MemoryQualityReadApi implements QualityReadApi {
-  constructor(private readonly rows: readonly WorklistRow[] = qualitySample) {}
+  private rows: WorklistRow[];
+  private readonly moves = new Map<string, MoveOutcome>();
+
+  constructor(rows: readonly WorklistRow[] = qualitySample) {
+    this.rows = [...rows];
+  }
+
+  protected findRow(requestId: string): WorklistRow | undefined {
+    return this.rows.find((row) => row.requestId === requestId);
+  }
+
+  protected replaceRow(next: WorklistRow): void {
+    this.rows = this.rows.map((row) => (row.requestId === next.requestId ? next : row));
+  }
 
   worklist(query: WorklistQuery): Promise<WorklistPage> {
     const filtered = this.rows.filter((row) => matchesFilters(row, query));
@@ -43,5 +62,48 @@ export class MemoryQualityReadApi implements QualityReadApi {
         count: filtered.filter((row) => row.state === state).length,
       })),
     });
+  }
+
+  moveToInspection(command: MoveToInspectionInput): Promise<MoveOutcome> {
+    const stored = this.moves.get(command.commandId);
+    if (stored) {
+      return Promise.resolve(stored);
+    }
+    const outcome = this.moveOnce(command);
+    if (outcome.ok) {
+      this.moves.set(command.commandId, outcome);
+    }
+    return Promise.resolve(outcome);
+  }
+
+  private moveOnce(command: MoveToInspectionInput): MoveOutcome {
+    const row = this.findRow(command.requestId);
+    if (!row) {
+      return { ok: false, failure: NOT_FOUND };
+    }
+    if (row.version !== command.expectedRequestVersion) {
+      return { ok: false, failure: STALE_VERSION };
+    }
+    if (!movableRequestStates.some((state) => state === row.state)) {
+      return { ok: false, failure: inspectionMoveErrors.requestNotMovable };
+    }
+    const place = inspectionPlacesSample.find(
+      ({ locationId }) => locationId === command.toLocationId,
+    );
+    if (!place) {
+      return { ok: false, failure: inspectionMoveErrors.notInspectionPlace };
+    }
+    const version = row.version + 1;
+    this.replaceRow({ ...row, place, state: 'ready', version });
+    return {
+      ok: true,
+      result: {
+        commandId: command.commandId,
+        requestId: row.requestId,
+        version,
+        state: 'ready',
+        movementId: newCommandId(),
+      },
+    };
   }
 }

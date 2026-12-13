@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { inspectionMoveErrors } from '@loomtiq/contracts';
 import {
   httpQualityApi,
   MemoryQualityReadApi,
@@ -81,6 +82,37 @@ describe('http quality api', () => {
     expect(await api.decide(decision)).toEqual({
       ok: false,
       failure: { code: 'request_not_ready', message: 'The request is not waiting for a decision.' },
+    });
+  });
+
+  it('INS-T06 TC5 posts a move to its path, and returns the server message of a refusal', async () => {
+    const move = {
+      commandId,
+      businessDate: '2026-12-01',
+      requestId: readyRequestSample.requestId,
+      expectedRequestVersion: 1,
+      toLocationId: '0199b2a0-7c31-7abc-8def-060000000001',
+    };
+    const result = {
+      commandId,
+      requestId: move.requestId,
+      version: 2,
+      state: 'ready',
+      movementId: '0199b2a0-7c31-7abc-8def-000000000013',
+    };
+    const refusal = inspectionMoveErrors.notInspectionPlace;
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: result }));
+    fetchImpl.mockResolvedValueOnce(reply({ ...refusal, code: 'WRITE-001' }, 422));
+    const api = httpQualityApi(fetchImpl);
+    expect(await api.moveToInspection(move)).toEqual({ ok: true, result });
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      `/v1/quality/requests/${move.requestId}/move-to-inspection`,
+    );
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST');
+    expect(await api.moveToInspection(move)).toEqual({
+      ok: false,
+      failure: { code: 'WRITE-001', message: refusal.message },
     });
   });
 

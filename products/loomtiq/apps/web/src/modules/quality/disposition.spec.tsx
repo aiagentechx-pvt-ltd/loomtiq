@@ -7,6 +7,7 @@ import { dispositionMessages, qualityDecisionErrors } from '@loomtiq/contracts';
 import {
   decidedRequestSample,
   DispositionScreen,
+  inspectionPlacesSample,
   MemoryQualityApi,
   readyRequestSample,
   type QualityDecisionApi,
@@ -64,6 +65,19 @@ describe('disposition screen', () => {
     expect(within(summary).getByText('SUP-001 First Supplier')).toBeInTheDocument();
     expect(within(summary).getByText('LOT-7, 12.500 KG')).toBeInTheDocument();
     expect(within(summary).getByText('Ready')).toBeInTheDocument();
+  });
+
+  it('INS-T06 TC1 shows where the lot is on the request summary, and nothing when it has no place', async () => {
+    const placed = { ...readyRequestSample, place: inspectionPlacesSample[0] ?? null };
+    const { unmount } = renderScreen({ api: new MemoryQualityApi([placed]) });
+    const summary = await screen.findByRole('region', { name: 'Request summary' });
+    expect(within(summary).getByText('At INS-01 Inspection area')).toBeInTheDocument();
+    unmount();
+
+    renderScreen({ api: new MemoryQualityApi([{ ...readyRequestSample, place: null }]) });
+    const bareSummary = await screen.findByRole('region', { name: 'Request summary' });
+    expect(within(bareSummary).queryByText(/^At /)).not.toBeInTheDocument();
+    expect(within(bareSummary).queryByText('Place')).not.toBeInTheDocument();
   });
 
   it('RCV-T12 TC1 shows the package that weighed outside tolerance, with its reason', async () => {

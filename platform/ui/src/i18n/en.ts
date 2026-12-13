@@ -2274,6 +2274,15 @@ export const en = {
   'quality.findings.column.difference': 'Difference',
   'quality.findings.column.tolerance': 'Tolerance',
   'quality.findings.column.reason': 'Reason',
+  'quality.place.label': 'Place',
+  'quality.place.at': 'At {code} {name}',
+  'quality.move.action': 'Move to inspection',
+  'quality.move.title': 'Move {number} to inspection',
+  'quality.move.destination': 'Inspection place',
+  'quality.move.choose': 'Choose a place',
+  'quality.move.confirm': 'Move',
+  'quality.move.error.invalid': 'Choose the inspection place to move to.',
+  'quality.move.error.send': 'The move could not be sent. Try again.',
 
   'barcode.error.title': 'This value cannot be drawn as a barcode.',
   'barcode.error.unsupported':

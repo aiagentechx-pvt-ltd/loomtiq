@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
   dispositionResultSchema,
+  inspectionMovePaths,
+  moveToInspectionResultSchema,
   qualityCommandPaths,
   qualityReadPaths,
   receivingFindingsSchema,
@@ -84,6 +86,16 @@ export function httpQualityApi(fetchImpl: typeof fetch = fetch): QualityDecision
         return { ok: false, failure: await readFailure(response) };
       }
       return { ok: true, result: dispositionResultSchema.parse(await readData(response)) };
+    },
+    async moveToInspection(command) {
+      const response = await send(withId(inspectionMovePaths.move, command.requestId), {
+        method: 'POST',
+        body: JSON.stringify(command),
+      });
+      if (!response.ok) {
+        return { ok: false, failure: await readFailure(response) };
+      }
+      return { ok: true, result: moveToInspectionResultSchema.parse(await readData(response)) };
     },
   };
 }

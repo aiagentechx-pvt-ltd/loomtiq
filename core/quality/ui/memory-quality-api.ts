@@ -6,7 +6,7 @@ import {
   type WorklistRow,
 } from '@loomtiq/contracts';
 import { newCommandId } from '@loomtiq/ui/form';
-import { MemoryQualityReadApi } from './memory-quality-read-api';
+import { MemoryQualityReadApi, NOT_FOUND, STALE_VERSION } from './memory-quality-read-api';
 import {
   decidedRequestSample,
   readyRequestFindingsSample,
@@ -14,21 +14,16 @@ import {
 } from './quality-decision-sample';
 import type { DecisionOutcome, QualityDecisionApi } from './quality-read-api';
 
-const STALE_VERSION = { code: 'WRITE-003', message: 'Your save was not applied.' } as const;
-const NOT_FOUND = { code: 'WRITE-002', message: 'The record was not found.' } as const;
-
 /** In-memory requests and decisions, for the screen tests and for building before the backend exists. */
 export class MemoryQualityApi extends MemoryQualityReadApi implements QualityDecisionApi {
-  private readonly requests: Map<string, WorklistRow>;
   private readonly decisions = new Map<string, DecisionOutcome>();
 
   constructor(sample: readonly WorklistRow[] = [readyRequestSample, decidedRequestSample]) {
     super(sample);
-    this.requests = new Map(sample.map((row) => [row.requestId, row]));
   }
 
   request(requestId: string): Promise<WorklistRow | null> {
-    return Promise.resolve(this.requests.get(requestId) ?? null);
+    return Promise.resolve(this.findRow(requestId) ?? null);
   }
 
   findings(requestId: string): Promise<ReceivingFindings> {
@@ -49,7 +44,7 @@ export class MemoryQualityApi extends MemoryQualityReadApi implements QualityDec
   }
 
   private decideOnce(command: DecideDispositionInput): DecisionOutcome {
-    const row = this.requests.get(command.requestId);
+    const row = this.findRow(command.requestId);
     if (!row) {
       return { ok: false, failure: NOT_FOUND };
     }
@@ -65,7 +60,7 @@ export class MemoryQualityApi extends MemoryQualityReadApi implements QualityDec
         failure: { code: 'WRITE-001', message: dispositionMessages.rejectNeedsReason },
       };
     }
-    this.requests.set(row.requestId, { ...row, state: 'decided', version: row.version + 1 });
+    this.replaceRow({ ...row, state: 'decided', version: row.version + 1 });
     return {
       ok: true,
       result: {

@@ -1,6 +1,8 @@
 import type {
   DecideDispositionInput,
   DispositionResult,
+  MoveToInspectionInput,
+  MoveToInspectionResult,
   ReceivingFindings,
   WorklistPage,
   WorklistQuery,
@@ -10,6 +12,8 @@ import type {
 /** The inspector worklist talks to this port. The HTTP client and the sample store both fit. */
 export interface QualityReadApi {
   worklist(query: WorklistQuery): Promise<WorklistPage>;
+  /** A refusal comes back as a failure with the server's message. A failed send throws. */
+  moveToInspection(command: MoveToInspectionInput): Promise<MoveOutcome>;
 }
 
 /** A refused decision, as the server words it. */
@@ -20,6 +24,9 @@ export interface DecisionFailure {
 
 export type DecisionOutcome =
   { ok: true; result: DispositionResult } | { ok: false; failure: DecisionFailure };
+
+export type MoveOutcome =
+  { ok: true; result: MoveToInspectionResult } | { ok: false; failure: DecisionFailure };
 
 /** The disposition screen talks to this port: one request, and the release or reject decision. */
 export interface QualityDecisionApi extends QualityReadApi {

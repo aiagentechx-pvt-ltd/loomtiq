@@ -1,8 +1,13 @@
-import { inspectionKinds, inspectionRequestStates, type WorklistRow } from '@loomtiq/contracts';
+import {
+  inspectionKinds,
+  inspectionRequestStates,
+  type InspectionPlace,
+  type WorklistRow,
+} from '@loomtiq/contracts';
 
 const SAMPLE_REQUEST_COUNT = 55;
 
-const idKind = { request: 1, item: 2, supplier: 3, standard: 4, person: 5 } as const;
+const idKind = { request: 1, item: 2, supplier: 3, standard: 4, person: 5, place: 6 } as const;
 
 function sampleId(kind: number, index: number): string {
   return `0199b2a0-7c31-7abc-8def-${String(kind).padStart(2, '0')}${String(index).padStart(10, '0')}`;
@@ -21,6 +26,12 @@ const suppliers = [
 ] as const;
 
 const inspector = { id: sampleId(idKind.person, 1), name: 'Sample Inspector' } as const;
+
+/** The places a lot may move to. The first holds most sample lots. */
+export const inspectionPlacesSample: readonly InspectionPlace[] = [
+  { locationId: sampleId(idKind.place, 1), code: 'INS-01', name: 'Inspection area' },
+  { locationId: sampleId(idKind.place, 2), code: 'INS-02', name: 'Retest bench' },
+];
 
 function requestNumber(index: number): string {
   return `IR-${String(index).padStart(4, '0')}`;
@@ -54,6 +65,7 @@ function worklistRow(index: number): WorklistRow {
         ? null
         : { id: sampleId(idKind.standard, itemIndex), name: `${item.name} standard`, version: 2 },
     inspector: isStarted && index % 9 !== 8 ? inspector : null,
+    place: index % 7 === 0 ? null : (inspectionPlacesSample[0] ?? null),
   };
 }
 

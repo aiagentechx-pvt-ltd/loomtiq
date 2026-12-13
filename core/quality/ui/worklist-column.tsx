@@ -15,6 +15,8 @@ export interface WorklistColumnProps {
   count: number | null;
   onCounts: (countsByState: WorklistPage['countsByState']) => void;
   onOpenRequest: (row: WorklistRow) => void;
+  canMove: boolean;
+  onMove: (row: WorklistRow) => void;
 }
 
 /** One state of the board, with its own read, its own failure and its own Load more. */
@@ -25,6 +27,8 @@ export function WorklistColumn({
   count,
   onCounts,
   onOpenRequest,
+  canMove,
+  onMove,
 }: WorklistColumnProps) {
   const t = useMessages();
   const headingId = useId();
@@ -53,7 +57,13 @@ export function WorklistColumn({
       ) : null}
       {state.kind === 'ready'
         ? state.rows.map((row) => (
-            <WorklistCard key={row.requestId} row={row} onOpenRequest={onOpenRequest} />
+            <WorklistCard
+              key={row.requestId}
+              row={row}
+              onOpenRequest={onOpenRequest}
+              canMove={canMove}
+              onMove={onMove}
+            />
           ))
         : null}
       {state.kind === 'ready' ? (

@@ -31,6 +31,12 @@ export function RequestSummary({ row }: { row: WorklistRow }) {
         labelKey="quality.column.dueDate"
         value={row.dueDate === null ? textOrDash(null) : formatPlainDate(row.dueDate)}
       />
+      {row.place ? (
+        <ReadOnlyField
+          labelKey="quality.place.label"
+          value={t('quality.place.at', { code: row.place.code, name: row.place.name })}
+        />
+      ) : null}
       <div className="lq-field-wide">
         <StatusChip tone="info">{t(`quality.state.${row.state}`)}</StatusChip>
         <RequestChips row={row} />

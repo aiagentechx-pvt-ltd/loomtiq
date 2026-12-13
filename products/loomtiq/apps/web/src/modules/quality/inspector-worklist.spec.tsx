@@ -1,8 +1,18 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { WorklistRow } from '@loomtiq/contracts';
-import { InspectorWorklist, MemoryQualityReadApi, type QualityReadApi } from '@loomtiq/quality/ui';
+import {
+  inspectionMoveErrors,
+  moveToInspectionSchema,
+  type InspectionPlace,
+  type WorklistRow,
+} from '@loomtiq/contracts';
+import {
+  InspectorWorklist,
+  inspectionPlacesSample,
+  MemoryQualityReadApi,
+  type QualityReadApi,
+} from '@loomtiq/quality/ui';
 import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
 
 const fullPage = 100;
@@ -29,6 +39,44 @@ function renderWorklist(
     </UiKitProvider>,
   );
   return { ...view, onOpenRequest };
+}
+
+const holdPlace: InspectionPlace = {
+  locationId: '0199b2a0-7c31-7abc-8def-060000000009',
+  code: 'QUA-01',
+  name: 'Quality hold',
+};
+
+const moveOptions = inspectionPlacesSample.map((place) => ({
+  value: place.locationId,
+  label: `${place.code} ${place.name}`,
+}));
+
+function renderMovable(api: QualityReadApi, canMove = true) {
+  return render(
+    <UiKitProvider timeZone="UTC">
+      <InspectorWorklist
+        api={api}
+        onOpenRequest={vi.fn()}
+        canMove={canMove}
+        inspectionPlaces={moveOptions}
+      />
+    </UiKitProvider>,
+  );
+}
+
+function cardOf(number: string): HTMLElement {
+  const card = screen.getByRole('button', { name: number }).closest('article');
+  if (!card) {
+    throw new Error(`The request ${number} has no card.`);
+  }
+  return card;
+}
+
+/** A sample row in `state`, held at the quality place, with its own number. */
+async function heldRow(state: WorklistRow['state'], number: string): Promise<WorklistRow> {
+  const sample = await sampleRowIn(state);
+  return { ...sample, number, version: 1, place: holdPlace };
 }
 
 async function sampleRows() {
@@ -269,5 +317,101 @@ describe('inspector worklist', () => {
     expect(screen.getAllByRole('region')).toHaveLength(boardColumns.length);
     const results = await axe.run(container, { resultTypes: ['violations'] });
     expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+  });
+
+  it('INS-T06 TC1 shows where the lot is on the card, and no place line without a place', async () => {
+    const placed = { ...(await heldRow('ready', 'QR-PLACED')), place: inspectionPlacesSample[0] };
+    const nullPlace: WorklistRow = { ...placed, number: 'QR-NULL', place: null };
+    const absentPlace: WorklistRow = { ...placed, number: 'QR-ABSENT' };
+    delete absentPlace.place;
+    renderWorklist(new MemoryQualityReadApi([placed, nullPlace, absentPlace]));
+    await boardLoaded();
+
+    expect(cardOf('QR-PLACED')).toHaveTextContent('At INS-01 Inspection area');
+    expect(cardOf('QR-NULL')).not.toHaveTextContent('At ');
+    expect(cardOf('QR-ABSENT')).not.toHaveTextContent('At ');
+  });
+
+  it('INS-T06 TC2 offers the move on requested and ready cards that have a place, for a user with the right', async () => {
+    const rows = [
+      await heldRow('requested', 'QR-REQUESTED'),
+      await heldRow('ready', 'QR-READY'),
+      await heldRow('awaiting_decision', 'QR-AWAITING'),
+      { ...(await heldRow('ready', 'QR-NOPLACE')), place: null },
+    ];
+    const { unmount } = renderMovable(new MemoryQualityReadApi(rows));
+    await boardLoaded();
+
+    const move = 'Move to inspection';
+    expect(within(cardOf('QR-REQUESTED')).getByRole('button', { name: move })).toBeInTheDocument();
+    expect(within(cardOf('QR-READY')).getByRole('button', { name: move })).toBeInTheDocument();
+    expect(within(cardOf('QR-AWAITING')).queryByRole('button', { name: move })).toBeNull();
+    expect(within(cardOf('QR-NOPLACE')).queryByRole('button', { name: move })).toBeNull();
+    unmount();
+
+    renderMovable(new MemoryQualityReadApi(rows), false);
+    await boardLoaded();
+    expect(screen.queryByRole('button', { name: move })).toBeNull();
+  });
+
+  it('INS-T06 TC3 moves the lot to the picked place, closes the dialog and shows the new place after a reload', async () => {
+    const requested = await heldRow('requested', 'QR-MOVING');
+    const api = new MemoryQualityReadApi([requested]);
+    const move = vi.spyOn(api, 'moveToInspection');
+    renderMovable(api);
+    await boardLoaded();
+
+    fireEvent.click(
+      within(cardOf('QR-MOVING')).getByRole('button', { name: 'Move to inspection' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.mouseDown(within(dialog).getByLabelText('Inspection place'));
+    fireEvent.click(await screen.findByTitle('INS-01 Inspection area'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    const body = move.mock.calls[0]?.[0];
+    expect(moveToInspectionSchema.safeParse(body).success).toBe(true);
+    expect(body).toMatchObject({
+      requestId: requested.requestId,
+      expectedRequestVersion: 1,
+      toLocationId: inspectionPlacesSample[0]?.locationId,
+    });
+    await waitFor(() => {
+      expect(
+        within(columnOf('Ready')).getByRole('button', { name: 'QR-MOVING' }),
+      ).toBeInTheDocument();
+    });
+    expect(cardOf('QR-MOVING')).toHaveTextContent('At INS-01 Inspection area');
+  });
+
+  it('INS-T06 TC4 shows the refusal message in the dialog and reuses the command id on the next confirm', async () => {
+    const api = new MemoryQualityReadApi([await heldRow('ready', 'QR-REFUSED')]);
+    const move = vi.spyOn(api, 'moveToInspection');
+    move.mockResolvedValueOnce({ ok: false, failure: inspectionMoveErrors.notInspectionPlace });
+    renderMovable(api);
+    await boardLoaded();
+
+    fireEvent.click(
+      within(cardOf('QR-REFUSED')).getByRole('button', { name: 'Move to inspection' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.mouseDown(within(dialog).getByLabelText('Inspection place'));
+    fireEvent.click(await screen.findByTitle('INS-01 Inspection area'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
+
+    expect(
+      await within(dialog).findByText(inspectionMoveErrors.notInspectionPlace.message),
+    ).toBeInTheDocument();
+    // The button still carries its leaving spinner, so its name is "loading Move".
+    fireEvent.click(within(dialog).getByRole('button', { name: /Move$/ }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(move).toHaveBeenCalledTimes(2);
+    expect(move.mock.calls[1]?.[0].commandId).toBe(move.mock.calls[0]?.[0].commandId);
   });
 });
