@@ -1095,3 +1095,21 @@ export {
   type RequestableItemPage,
   type RequestableItemQuery,
 } from './inventory-requestable-items';
+
+export {
+  documentHistoryLimits,
+  documentHistoryPageSchema,
+  documentHistoryPaths,
+  documentHistoryQuerySchema,
+  documentHistoryRowSchema,
+  historyActions,
+  historyActorTypes,
+  historyPipelineFields,
+  historyValueText,
+  refusedWriteOutcome,
+  toDocumentHistoryPage,
+  type DocumentHistoryPage,
+  type DocumentHistoryQuery,
+  type DocumentHistoryRow,
+  type StoredHistoryEntry,
+} from './document-history';
