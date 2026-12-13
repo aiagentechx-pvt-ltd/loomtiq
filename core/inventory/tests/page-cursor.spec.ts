@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { WriteError, WriteErrorCode } from '@loomtiq/write';
 import {
+  decodeItemCursor,
   decodeLedgerCursor,
   decodeStockCursor,
+  encodeItemCursor,
   encodeLedgerCursor,
   encodeStockCursor,
 } from '../domain/page-cursor';
@@ -44,6 +46,28 @@ describe('page cursors', () => {
         code: WriteErrorCode.invalid,
         fields: [{ field: 'pageToken' }],
       });
+    }
+  });
+
+  it('INS-T02 TC3 encodes and decodes an item cursor', () => {
+    const cursor = { code: 'ITEM-A', itemId: sampleId };
+    expect(decodeItemCursor(encodeItemCursor(cursor))).toEqual(cursor);
+    expect(decodeItemCursor(undefined)).toBeUndefined();
+  });
+
+  it('INS-T02 TC3 refuses a tampered item page token', () => {
+    const tampered = Buffer.from('{"code":"ITEM-A","itemId":"nope"}').toString('base64url');
+    for (const token of [tampered, 'not-json']) {
+      try {
+        decodeItemCursor(token);
+        expect.fail('expected WRITE-001');
+      } catch (error) {
+        expect(error).toBeInstanceOf(WriteError);
+        expect(error).toMatchObject({
+          code: WriteErrorCode.invalid,
+          fields: [{ field: 'pageToken' }],
+        });
+      }
     }
   });
 });

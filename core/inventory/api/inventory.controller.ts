@@ -19,12 +19,14 @@ import type { InventoryReadPorts, InventoryReader } from '../application/read-de
 import { readLedger } from '../application/read-ledger';
 import { readStockStateLabels } from '../application/read-labels';
 import { readLocations } from '../application/read-locations';
+import { readRequestableItems } from '../application/read-requestable-items';
 import { readStock, readStockLine } from '../application/read-stock';
 import { readStockSummary } from '../application/read-summary';
 import { setInspectionRequiredCommand } from '../application/set-inspection-required';
 import {
   ledgerView,
   locationSave,
+  materialRequestSave,
   stockView,
   trackingPolicySave,
 } from '../domain/permissions';
@@ -103,6 +105,14 @@ export class InventoryController {
   @RequirePermission(permissionKey(stockView))
   async locations(@Req() request: InventoryRequest, @Query() query: unknown) {
     return { ['data']: await readLocations(reader(request, this.deps), query) };
+  }
+
+  @Get('items')
+  @RequirePermission(permissionKey(materialRequestSave))
+  async items(@Req() request: InventoryRequest, @Query() query: unknown) {
+    return {
+      ['data']: await readRequestableItems(reader(request, this.deps), readPorts(this.deps), query),
+    };
   }
 }
 

@@ -73,6 +73,7 @@ describe('inventory routes check their own action', () => {
   });
   it.each([
     [MaterialRequestController, 'raise', 'inventory.material-request.save'],
+    [InventoryController, 'items', 'inventory.material-request.save'],
     [MaterialRequestController, 'cancel', 'inventory.material-request.cancel'],
     [MaterialRequestController, 'issue', 'inventory.issue-production.save'],
     [MaterialRequestController, 'list', 'inventory.material-request.view'],

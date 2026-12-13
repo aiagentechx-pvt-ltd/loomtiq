@@ -17,6 +17,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | location type | One of `locationTypes` (physical or virtual). At most one of each virtual type and `in_transit` per branch |
 | material request | A branch document asking for stock to a production place; states are `open`, `closed` and `cancelled` |
 | request line | One item and variant quantity on a material request; lines are never deleted while the request remains |
+| requestable item | An active item copy a material request may ask for; the raise screen lists it with its code, name and base unit code |
 | needed-by date | The business date by which the requested stock should arrive at the production place |
 | raised | The business date and person name recorded when the material request was created |
 | stock key | One stored combination of item, variant, location, status, status reason, owner and optional lot, serial, handling unit and segment |
@@ -161,6 +162,7 @@ Host prefix `/v1`. The controller is `@Controller('inventory')`. Commands use th
 | GET | `/stock/:stockKeyId` | `inventory.stock.view` |
 | GET | `/ledger` | `inventory.ledger.view` |
 | GET | `/locations` | `inventory.stock.view` |
+| GET | `/items` | `inventory.material-request.save` |
 | POST | `/material-requests` | `inventory.material-request.save` |
 | POST | `/material-requests/cancel` | `inventory.material-request.cancel` |
 | POST | `/material-requests/issue` | `inventory.issue-production.save` |

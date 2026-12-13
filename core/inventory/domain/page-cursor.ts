@@ -67,3 +67,35 @@ export function decodeLedgerCursor(token: string | undefined): LedgerCursor | un
     return refusePageToken();
   }
 }
+
+export interface ItemCursor {
+  readonly code: string;
+  readonly itemId: string;
+}
+
+/** Keyset cursor for item pages ordered by code then id: base64url JSON of both. */
+export function encodeItemCursor(cursor: ItemCursor): string {
+  return Buffer.from(JSON.stringify(cursor)).toString('base64url');
+}
+
+export function decodeItemCursor(token: string | undefined): ItemCursor | undefined {
+  if (token === undefined) {
+    return undefined;
+  }
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(token, 'base64url').toString());
+    if (typeof parsed !== 'object' || parsed === null) {
+      return refusePageToken();
+    }
+    if (!('code' in parsed) || !('itemId' in parsed)) {
+      return refusePageToken();
+    }
+    const { code, itemId } = parsed;
+    if (typeof code !== 'string' || typeof itemId !== 'string' || !uuidPattern.test(itemId)) {
+      return refusePageToken();
+    }
+    return { code, itemId };
+  } catch {
+    return refusePageToken();
+  }
+}
