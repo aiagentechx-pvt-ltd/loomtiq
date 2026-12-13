@@ -209,6 +209,30 @@ describe('HOST-2 demo seed contracts and grants', () => {
     expect(buyer?.permissionKeys).toContain('purchasing.expected-receipt.save');
   });
 
+  it('INS-T09 TC3 a fresh seed has the inspection place, the storekeeper moves lots to it and the production planner raises requests', () => {
+    expect(demoLocations).toContainEqual({
+      code: 'INS-01',
+      name: 'Inspection area',
+      locationType: 'quality',
+    });
+    const keysOf = (code: string): readonly string[] =>
+      demoRoles.find((role) => role.code === code)?.permissionKeys ?? [];
+    expect(keysOf('storekeeper')).toEqual(
+      expect.arrayContaining([
+        'quality.request.view',
+        'quality.inspection-move.save',
+        'inventory.transfer.save',
+      ]),
+    );
+    const planner = demoRoles.find((role) => role.code === 'production-planner');
+    expect(planner?.name).toBe('Production planner');
+    expect([...(planner?.permissionKeys ?? [])].sort()).toEqual([
+      'inventory.material-request.save',
+      'inventory.material-request.view',
+      'inventory.stock.view',
+    ]);
+  });
+
   it('PUR-T08a TC10: the needed keys include the one that voids expected receipts', () => {
     expect(NEEDED_SEED_KEYS).toContain('purchasing.expected-receipt.cancel');
   });

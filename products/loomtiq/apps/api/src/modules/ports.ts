@@ -7,9 +7,11 @@ import {
   checkAttributeValues,
   readLocationsByIds,
   readStockKeyLocationType,
+  readStockKeyPlaces,
   receiveStockCommand,
   type AllocationPolicyPack,
   type InventoryHttpPorts,
+  transferCommand,
   type TrackingDefinitions,
 } from '@loomtiq/inventory';
 import { findGateArrivals, type GatePorts } from '@loomtiq/gate';
@@ -197,6 +199,12 @@ function qualityPorts(
         changeStatusCommand({ branchId: call.branchId, ports: inventory }),
         call.command,
       ),
+    transferStock: (call) =>
+      call.executeNested(
+        transferCommand({ branchId: call.branchId, ports: inventory }),
+        call.command,
+      ),
+    lookupStockPlaces: readStockKeyPlaces,
     companyOfBranch: companyIdOfBranch,
     receivingFindings: async (tx, source) => {
       if (source.module !== 'purchasing' || source.type !== 'goods_receipt') {

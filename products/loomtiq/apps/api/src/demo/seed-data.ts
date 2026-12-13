@@ -35,6 +35,7 @@ export const demoBranch = {
 export const demoLocations = [
   { code: 'RCV-01', name: 'Receiving dock', locationType: 'receiving' as const },
   { code: 'QUA-01', name: 'Quarantine bay', locationType: 'quality' as const },
+  { code: 'INS-01', name: 'Inspection area', locationType: 'quality' as const },
   { code: 'STO-A1', name: 'Store A1', locationType: 'storage' as const },
   { code: 'PRD-01', name: 'Cutting floor', locationType: 'production' as const },
 ] as const;
@@ -221,6 +222,18 @@ export const demoRoles = [
       'inventory.put-away.save',
       'inventory.material-request.view',
       'inventory.issue-production.save',
+      'quality.request.view',
+      'quality.inspection-move.save',
+      'inventory.transfer.save',
+    ],
+  },
+  {
+    code: 'production-planner',
+    name: 'Production planner',
+    permissionKeys: [
+      'inventory.material-request.save',
+      'inventory.material-request.view',
+      'inventory.stock.view',
     ],
   },
   {

@@ -1,8 +1,10 @@
 import {
   changeStatusCommand,
   checkTrackingPack,
+  readStockKeyPlaces,
   receiveStockCommand,
   stockStatesPackSchema,
+  transferCommand,
 } from '@loomtiq/inventory';
 import { readItemsByCodes, readPartiesByCodes } from '@loomtiq/master-data';
 import { createInspectionRequestCommand } from '@loomtiq/quality';
@@ -73,6 +75,34 @@ describe('HOST-1 module ports', () => {
     expect(factoryShape(nested[0]?.factory).name).toBe('receive_stock');
     expect(factoryShape(nested[1]?.factory).name).toBe('create_inspection_request');
     expect(factoryShape(nested[2]?.factory).name).toBe('change_status');
+  });
+
+  it('INS-T09 TC1 the transfer port runs the transfer nested with the given branch and body, and places come from inventory', async () => {
+    const ports = buildModulePorts({
+      db: {} as never,
+      resolver: { resolve: () => Promise.reject(new Error('not used')) },
+    });
+    const branchId = '01900000-0000-7000-8000-0000000000b1';
+    const transferBody = { commandId: '01900000-0000-7000-8000-0000000000d4' };
+    const nested: { factory: unknown; command: unknown }[] = [];
+    const executeNested = async (factory: unknown, command: unknown) => {
+      nested.push({ factory, command });
+      return { ok: true };
+    };
+
+    await ports.quality.transferStock?.({
+      executeNested: executeNested as never,
+      branchId,
+      command: transferBody,
+    });
+
+    expect(nested).toHaveLength(1);
+    expect(nested[0]?.command).toBe(transferBody);
+    expect(factoryShape(nested[0]?.factory)).toEqual(
+      factoryShape(transferCommand({ branchId, ports: ports.inventory })),
+    );
+    expect(factoryShape(nested[0]?.factory).name).toBe('transfer');
+    expect(ports.quality.lookupStockPlaces).toBe(readStockKeyPlaces);
   });
 
   it('HOST-1 TC4 pack source returns resolved labels and rules that pass the schema', () => {

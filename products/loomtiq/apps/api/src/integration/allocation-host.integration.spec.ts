@@ -10,7 +10,6 @@ import { createAccessTokenVerifier, permissionKey } from '@loomtiq/auth';
 import { BRANCH_HEADER } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { createTestIssuer, useTestDatabase, type TestIssuer } from '@loomtiq/testing';
-import type { IdentityDirectory } from '@loomtiq/access';
 import { orgScopeResolver } from '@loomtiq/org';
 import { AppModule } from '../app.module';
 import { applyApiVersionPrefix } from '../api-prefix';
@@ -18,38 +17,13 @@ import { loadEnv } from '../env';
 import { seedDemo } from '../demo/seed';
 import { registeredPermissions } from '../permissions';
 import { DEFAULT_APPAREL_PACK_ROOT } from '../modules/pack-source';
+import { identity } from './host-support';
 
 const database = useTestDatabase();
 const ALLOCATION_POLICY_FILE = join('inventory', 'allocation-policy.json');
 const PACKAGE_WEIGHT_FILE = join('purchasing', 'package-weight.json');
 const clientId = 'loomtiq-web';
 const webOrigin = 'http://127.0.0.1:4200';
-
-const notUsed = () => Promise.reject(new Error('not used'));
-const identity: IdentityDirectory = {
-  createLogin: notUsed,
-  issueTemporaryPassword: notUsed,
-  updateLogin: () => Promise.resolve(),
-  discardLogin: () => Promise.resolve(),
-  revokeSessions: () => Promise.resolve(),
-  disableLogin: () => Promise.resolve(),
-  enableLogin: () => Promise.resolve(),
-  findLoginUserId: () => Promise.resolve(null),
-  readPolicy: notUsed,
-  savePolicy: notUsed,
-  listNotices: notUsed,
-  readNotice: notUsed,
-  createNotice: notUsed,
-  saveNotice: notUsed,
-  changePassword: notUsed,
-  takeSignInEvents: () => Promise.resolve([]),
-  acknowledgeSignInEvents: () => Promise.resolve(),
-  readPasswordChangedAt: () => Promise.resolve(null),
-  countOtherSessions: () => Promise.resolve(0),
-  endOtherSessions: () => Promise.resolve({ endedRefreshTokenIds: [] }),
-  endSignIns: () => Promise.resolve(),
-  checkUnlockPassword: notUsed,
-};
 
 describe('host wiring over the apparel pack', () => {
   let issuer: TestIssuer;

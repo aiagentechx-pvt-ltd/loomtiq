@@ -2,10 +2,8 @@ import 'reflect-metadata';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
-import { createLocalJWKSet } from 'jose';
 import { Client } from 'pg';
-import { createAccessTokenVerifier, permissionKey } from '@loomtiq/auth';
+import { permissionKey } from '@loomtiq/auth';
 import { BRANCH_HEADER } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { addDecimal, compareDecimal, subtractDecimal } from '@loomtiq/decimal';
@@ -16,20 +14,15 @@ import {
   type TestIssuer,
 } from '@loomtiq/testing';
 import type { ScopeResolver } from '@loomtiq/tenancy';
-import type { IdentityDirectory } from '@loomtiq/access';
 import { orgScopeResolver } from '@loomtiq/org';
 import { addDaysToBusinessDate } from '@loomtiq/periods';
-import { AppModule } from '../app.module';
-import { applyApiVersionPrefix } from '../api-prefix';
-import type { AppEnv } from '../env';
 import { NEEDED_SEED_KEYS } from '../demo/grants';
 import { seedDemo } from '../demo/seed';
 import { demoOpeningStock, demoRoles } from '../demo/seed-data';
 import { registeredPermissions } from '../permissions';
+import { hostUsers, receiptLinesFor, startHostApi } from './host-support';
 
 const database = useTestDatabase();
-const clientId = 'loomtiq-web';
-const webOrigin = 'http://127.0.0.1:4200';
 
 interface Reply {
   status: number;
@@ -86,36 +79,12 @@ function demoRoleKeys(code: string): readonly string[] {
   return role.permissionKeys;
 }
 
-const identity: IdentityDirectory = {
-  createLogin: () => Promise.reject(new Error('not used')),
-  issueTemporaryPassword: () => Promise.reject(new Error('not used')),
-  updateLogin: () => Promise.resolve(),
-  discardLogin: () => Promise.resolve(),
-  revokeSessions: () => Promise.resolve(),
-  disableLogin: () => Promise.resolve(),
-  enableLogin: () => Promise.resolve(),
-  findLoginUserId: () => Promise.resolve(null),
-  readPolicy: () => Promise.reject(new Error('not used')),
-  savePolicy: () => Promise.reject(new Error('not used')),
-  listNotices: () => Promise.reject(new Error('not used')),
-  readNotice: () => Promise.reject(new Error('not used')),
-  createNotice: () => Promise.reject(new Error('not used')),
-  saveNotice: () => Promise.reject(new Error('not used')),
-  changePassword: () => Promise.reject(new Error('not used')),
-  takeSignInEvents: () => Promise.resolve([]),
-  acknowledgeSignInEvents: () => Promise.resolve(),
-  readPasswordChangedAt: () => Promise.resolve(null),
-  countOtherSessions: () => Promise.resolve(0),
-  endOtherSessions: () => Promise.resolve({ endedRefreshTokenIds: [] }),
-  endSignIns: () => Promise.resolve(),
-  checkUnlockPassword: () => Promise.reject(new Error('not used')),
-};
-
 describe('HOST-2 demo seed and end-to-end flow', () => {
   let app: INestApplication;
   let baseUrl: string;
   let issuer: TestIssuer;
   let scope: ScopeResolver;
+  const { makeOwner, makeUser } = hostUsers(database, () => issuer);
 
   function demoTenant(): SeededTenant {
     const [tenant] = database.fixture.tenants;
@@ -137,75 +106,6 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     } finally {
       await connection.end();
     }
-  }
-
-  async function makeOwner(): Promise<{ id: string; tenantId: string }> {
-    const tenant = demoTenant();
-    const id = uuidv7();
-    const roleId = uuidv7();
-    await adminRows(
-      `insert into access.app_user (id, tenant_id, employee_code, employee_code_key, display_name,
-         created_by, updated_by)
-       values ($1, $2, $3, lower($3), $4, $1, $1)`,
-      [id, tenant.id, 'DEMO-OWN', 'Demo owner'],
-    );
-    await adminRows(
-      `insert into access.role (id, tenant_id, code, name, created_by, updated_by)
-       values ($1, $2, 'owner', 'Owner', $3, $3)`,
-      [roleId, tenant.id, id],
-    );
-    for (const key of registeredPermissions.map(permissionKey)) {
-      await adminRows(
-        `insert into access.role_permission (id, tenant_id, role_id, permission_key, created_by, updated_by)
-         values ($1, $2, $3, $4, $5, $5)`,
-        [uuidv7(), tenant.id, roleId, key, id],
-      );
-    }
-    await adminRows(
-      `insert into access.scope_assignment
-         (id, tenant_id, user_id, role_id, level, created_by, updated_by)
-       values ($1, $2, $3, $4, 'corporate', $3, $3)`,
-      [uuidv7(), tenant.id, id, roleId],
-    );
-    return { id, tenantId: tenant.id };
-  }
-
-  async function makeUser(
-    code: string,
-    keys: readonly string[],
-    branchId: string,
-  ): Promise<{ id: string; token: () => Promise<string> }> {
-    const tenant = demoTenant();
-    const id = uuidv7();
-    const roleId = uuidv7();
-    await adminRows(
-      `insert into access.app_user (id, tenant_id, employee_code, employee_code_key, display_name,
-         created_by, updated_by)
-       values ($1, $2, $3, lower($3), $4, $1, $1)`,
-      [id, tenant.id, code, `Name of ${code}`],
-    );
-    await adminRows(
-      `insert into access.role (id, tenant_id, code, name, created_by, updated_by)
-       values ($1, $2, $3, $3, $4, $4)`,
-      [roleId, tenant.id, `role-${code}`, id],
-    );
-    for (const key of keys) {
-      await adminRows(
-        `insert into access.role_permission (id, tenant_id, role_id, permission_key, created_by, updated_by)
-         values ($1, $2, $3, $4, $5, $5)`,
-        [uuidv7(), tenant.id, roleId, key, id],
-      );
-    }
-    await adminRows(
-      `insert into access.scope_assignment
-         (id, tenant_id, user_id, role_id, level, branch_id, created_by, updated_by)
-       values ($1, $2, $3, $4, 'branch', $5, $3, $3)`,
-      [uuidv7(), tenant.id, id, roleId, branchId],
-    );
-    return {
-      id,
-      token: () => issuer.issueAccessToken({ id, tenantId: tenant.id, loginId: code }),
-    };
   }
 
   async function call(input: {
@@ -245,41 +145,7 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
   beforeAll(async () => {
     scope = orgScopeResolver(database.app);
     issuer = await createTestIssuer();
-    const verifier = createAccessTokenVerifier({
-      issuer: issuer.issuer,
-      accessAudience: issuer.audience,
-      idTokenAudience: clientId,
-      jwks: createLocalJWKSet(issuer.jwks()),
-    });
-    const env: AppEnv = {
-      PORT: 0,
-      NODE_ENV: 'development',
-      DATABASE_URL: database.appUrl,
-      iamIssuer: issuer.issuer,
-      IAM_BASE_URL: new URL(issuer.issuer).origin,
-      IAM_WEB_CLIENT_ID: clientId,
-      IAM_API_AUDIENCE: issuer.audience,
-      IAM_DISPLAY_NAME: 'loomtiq',
-      AUTH_WEB_ORIGIN: webOrigin,
-      AUTH_REDIRECT_URI: `${webOrigin}/auth/callback`,
-      AUTH_POST_LOGOUT_REDIRECT_URI: `${webOrigin}/`,
-      sessionKey: Buffer.from('local-only-session-key-32-bytes!'),
-      IAM_DATABASE_URL: 'postgresql://iam:iam@localhost:5432/iam',
-      BETTER_AUTH_SECRET: 'local-only-iam-secret-change-me-now',
-    };
-    app = await NestFactory.create(
-      AppModule.register(env, {
-        access: { verifier, resolver: scope, identity },
-      }),
-      { logger: false },
-    );
-    applyApiVersionPrefix(app);
-    await app.listen(0, '127.0.0.1');
-    const address = app.getHttpServer().address();
-    if (address === null || typeof address === 'string') {
-      throw new Error('The api did not bind a TCP port.');
-    }
-    baseUrl = `http://127.0.0.1:${address.port}`;
+    ({ app, baseUrl } = await startHostApi(database, issuer, scope));
   });
 
   beforeEach(async () => {
@@ -326,6 +192,7 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     // `opening` is inventory's virtual source, made by the seed's opening balance (MRI-T20).
     // Sorted here, not by the database: collations order lower case differently.
     expect(locations.map((row) => row.code).sort()).toEqual([
+      'INS-01',
       'PRD-01',
       'QUA-01',
       'RCV-01',
@@ -862,15 +729,7 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
         vehicleRef: null,
         goodsReceiptId: null,
         expectedVersion: null,
-        lines: detail.lines.map((line) => ({
-          lineId: null,
-          purchaseOrderLineId: line.purchaseOrderLineId,
-          countedQuantity: line.quantity,
-          toLocationId: locationIdOf(shift, line.item.code === FABRIC_CODE ? 'QUA-01' : 'RCV-01'),
-          lot: null,
-          units: [],
-          discrepancies: [],
-        })),
+        lines: receiptLinesFor(detail.lines, FABRIC_CODE, (code) => locationIdOf(shift, code)),
       },
     });
     expect(draft.status).toBe(200);
