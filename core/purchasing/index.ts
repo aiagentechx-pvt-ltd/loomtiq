@@ -62,3 +62,4 @@ export {
   supplierTermsSave,
 } from './domain/permissions';
 export { purchasing } from './infra';
+export { recordPackageWeightCommand } from './application/package-weighing';

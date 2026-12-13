@@ -29,7 +29,7 @@ const shown = (value: string): string => plainString(parseDecimal(value));
  * A weight must be in a mass unit; names the package and the weight field. The dimension comes from
  * the unit's standard code, because a tenant may name its units differently (KG for KGM).
  */
-function assertWeightIsMass(options: {
+export function assertWeightIsMass(options: {
   readonly units: ReadonlyMap<string, UnitRecord>;
   readonly field: string;
   readonly label: string;
