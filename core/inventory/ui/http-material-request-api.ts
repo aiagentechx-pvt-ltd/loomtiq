@@ -71,6 +71,21 @@ function readHistory(fetchImpl: typeof fetch, materialRequestId: string, pageTok
   });
 }
 
+/** One request, or null when the server does not know it (404). */
+async function readRequestOrNull(fetchImpl: typeof fetch, materialRequestId: string) {
+  const response = await send(
+    fetchImpl,
+    withRequestId(materialRequestPaths.request, materialRequestId),
+  );
+  if (response.status === 404) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error('The material request could not be loaded.');
+  }
+  return materialRequestSchema.parse(await readData(response));
+}
+
 /** Browser client for the material request, allocation and issue routes. The shell proxies `/v1` to the api. */
 export function httpMaterialRequestApi(fetchImpl: typeof fetch = fetch): MaterialRequestApi {
   const read = <Result>(path: string, failure: string, parse: (value: unknown) => Result) =>
@@ -85,19 +100,7 @@ export function httpMaterialRequestApi(fetchImpl: typeof fetch = fetch): Materia
         'Material requests could not be loaded.',
         (value) => materialRequestPageSchema.parse(value),
       ),
-    async request(materialRequestId) {
-      const response = await send(
-        fetchImpl,
-        withRequestId(materialRequestPaths.request, materialRequestId),
-      );
-      if (response.status === 404) {
-        return null;
-      }
-      if (!response.ok) {
-        throw new Error('The material request could not be loaded.');
-      }
-      return materialRequestSchema.parse(await readData(response));
-    },
+    request: (materialRequestId) => readRequestOrNull(fetchImpl, materialRequestId),
     reservations: (materialRequestId) =>
       read(
         withRequestId(allocationPaths.requestReservations, materialRequestId),
