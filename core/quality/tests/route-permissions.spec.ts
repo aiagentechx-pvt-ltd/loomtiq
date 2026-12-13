@@ -13,6 +13,7 @@ describe('quality routes check their own action', () => {
     ['request', 'quality.request.view'],
     ['findings', 'quality.request.view'],
     ['decide', 'quality.disposition.save'],
+    ['moveToInspection', 'quality.inspection-move.save'],
   ])('QA-T03 TC9 %s requires %s', (method, key) => {
     expect(permissionOf(method)).toBe(key);
     expect(permissions.map(permissionKey)).toContain(key);
@@ -22,6 +23,12 @@ describe('quality routes check their own action', () => {
     const handlers = Object.getOwnPropertyNames(QualityController.prototype).filter(
       (name) => name !== 'constructor' && name !== 'reader',
     );
-    expect(handlers.sort()).toEqual(['decide', 'findings', 'request', 'worklist']);
+    expect(handlers.sort()).toEqual([
+      'decide',
+      'findings',
+      'moveToInspection',
+      'request',
+      'worklist',
+    ]);
   });
 });

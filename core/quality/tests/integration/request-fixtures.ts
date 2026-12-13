@@ -2,9 +2,13 @@ import { PermissionCatalogue } from '@loomtiq/auth';
 import {
   changeStatusCommandSchema,
   movementResultSchema,
+  placeResultSchema,
+  transferCommandSchema,
   type ChangeStatusCommand,
   type CreateInspectionRequestInput,
   type MovementResult,
+  type PlaceResult,
+  type TransferCommand,
 } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { saveSeries } from '@loomtiq/numbering';
@@ -27,11 +31,18 @@ export const STATUS_CHANGE_KEY = 'inventory.status-change.save';
 catalogue.register([
   { module: 'inventory', menu: 'status-change', action: 'save', label: 'Change stock status' },
 ]);
+/** The permission of inventory's transfer, which a move to inspection runs as a nested command. */
+const TRANSFER_KEY = 'inventory.transfer.save';
+catalogue.register([
+  { module: 'inventory', menu: 'transfer', action: 'save', label: 'Transfer stock' },
+]);
 export const GRANTED = new Set([
   'quality.request.save',
   'quality.disposition.save',
   'quality.request.view',
+  'quality.inspection-move.save',
   STATUS_CHANGE_KEY,
+  TRANSFER_KEY,
 ]);
 
 export const itemId = uuidv7();
@@ -55,7 +66,7 @@ function lookupIn(records: readonly NamedRecord[]) {
 }
 
 /** A stock key that sits in a storage location; every other key sits in quarantine. */
-export const storageKeyId = 'stock-key-in-storage';
+export const storageKeyId = uuidv7();
 
 export const ports: Pick<
   QualityPorts,
@@ -181,4 +192,46 @@ export function fakeStatusPort() {
   const changeStockStatus: QualityPorts['changeStockStatus'] = (call) =>
     call.executeNested(inner, call.command);
   return { calls, behaviour, changeStockStatus };
+}
+
+/** Stands in for inventory's transfer: records each command and names the stock key the lot lands on. */
+export function fakeTransferPort() {
+  const calls: TransferCommand[] = [];
+  const behaviour: { toStockKeyId: string | null } = { toStockKeyId: null };
+  const inner: CommandDefinition<TransferCommand, PlaceResult> = {
+    module: 'inventory',
+    name: 'transfer',
+    permission: { kind: 'catalogue', key: TRANSFER_KEY },
+    schema: transferCommandSchema,
+    commandId: (input) => input.commandId,
+    resultSchema: placeResultSchema,
+    handle: async (session) => {
+      calls.push(session.input);
+      const movementId = uuidv7();
+      return {
+        result: {
+          commandId: session.input.commandId,
+          movementId,
+          lineIds: [uuidv7()],
+          lines: session.input.lines.map((line) => ({
+            lineId: uuidv7(),
+            fromStockKeyId: line.stockKeyId,
+            toStockKeyId: behaviour.toStockKeyId ?? uuidv7(),
+          })),
+        },
+        auditedRows: [
+          {
+            entity: 'fixture_movement',
+            entityId: movementId,
+            action: 'insert',
+            branchId: null,
+            fields: [{ field: 'note', after: session.input.note ?? null }],
+          },
+        ],
+      };
+    },
+  };
+  const transferStock: QualityPorts['transferStock'] = (call) =>
+    call.executeNested(inner, call.command);
+  return { calls, behaviour, transferStock };
 }

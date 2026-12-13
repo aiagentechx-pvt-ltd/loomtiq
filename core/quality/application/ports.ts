@@ -17,6 +17,14 @@ export interface NestedCall {
   readonly command: unknown;
 }
 
+/** The place a stock key sits in, as the host reads it from inventory. */
+export interface StockPlace {
+  readonly locationId: string;
+  readonly code: string;
+  readonly name: string;
+  readonly locationType: string;
+}
+
 export interface QualityPorts {
   readonly lookupItems: (
     tx: AppDatabase,
@@ -33,6 +41,19 @@ export interface QualityPorts {
   ) => Promise<string | null>;
   /** Changes a stock status through inventory (QA-T03). */
   readonly changeStockStatus: (call: NestedCall) => Promise<unknown>;
+  /**
+   * Moves stock through inventory's transfer (INS-T05). Without it, moving a lot to an inspection
+   * place is a wiring mistake.
+   */
+  readonly transferStock?: (call: NestedCall) => Promise<unknown>;
+  /**
+   * Where each stock key sits now, for the worklist. Keys inventory does not know are left out of
+   * the map. Without the port, the worklist rows carry no place.
+   */
+  readonly lookupStockPlaces?: (
+    tx: AppDatabase,
+    stockKeyIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, StockPlace>>;
   /** The company a branch belongs to, for numbering (QA-T03's controller). */
   readonly companyOfBranch: (tx: AppDatabase, branchId: string) => Promise<string>;
   /**

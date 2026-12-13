@@ -19,6 +19,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Release:** a disposition that lets the lot go on: its held stock becomes available.
 - **Reject:** a disposition that blocks the lot, with a reason: its held stock becomes blocked as rejected.
 - **Receiving finding:** a package of the request's goods-receipt line whose weight was beyond tolerance when received. Quality stores none; it reads them through an optional host port when asked.
+- **Inspection place:** a `quality` location of the branch where a lot waits for its inspection. The lot moves there as a whole; a sample quantity is not supported.
+- **Move to inspection:** the store's action that moves a request's whole lot to an inspection place. The request follows its stock to the new stock key.
 - **Concession:** a decision to use material that failed its standard, which needs a second person's approval.
 
 ## Creating a request
@@ -31,14 +33,23 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 
 The routes are `GET quality/worklist`, `GET quality/requests/:requestId`, `GET quality/requests/:requestId/findings` (both `quality.request.view`; the second answers `{ rows: [] }` for a request with no source line or a host with no `receivingFindings` port) and `POST quality/requests/:requestId/disposition`. The branch is the signed-in user's active branch. The worklist has no due date, standard, inspector or concession in the slice, so those columns are fixed and an inspector filter matches nothing.
 
+## Moving a lot to inspection
+
+`moveToInspectionCommand({ branchId, ports })` moves the whole lot of a `requested` or `ready` request to an inspection place. It needs `quality.inspection-move.save`, checks that the branch is in scope, then refuses a stale version (conflict), any other state (`inspection_request_not_movable`) and a request with no stock key (`inspection_request_has_no_stock`). The transfer runs through `ports.transferStock` as a nested command (id from `deriveCommandId(commandId, 'move-to-inspection')`, the body's business date and note, and the request as source document), so the move and the request update commit or fail together. A host that wires no `transferStock` gets an `Error` naming the port. Afterwards `ports.lookupStockLocationType` must say the new stock key sits in a `quality` place, or the move is refused with `not_an_inspection_place` and the transfer is undone with it. The request then stores the new stock key, `requested` becomes `ready`, and one audit row on `inspection_request` records the key, the movement and, when it changed, the state.
+
+The route is `POST quality/requests/:requestId/move-to-inspection` (the request id in the address and the body must match). The worklist rows carry `place` when the host wires `ports.lookupStockPlaces` (one call per page); `place` is null for a request with no stock key or an unknown key, and left out when the port is absent.
+
 ## Disposition screen
 
 `DispositionScreen({ api, requestId, canDecide, onDecided })` in `ui/` shows one request and, for a user with `quality.disposition.save`, Release and Reject (Reject asks for a reason). It talks to the `QualityDecisionApi` port: `MemoryQualityApi` for tests and building, `httpQualityApi` for the real routes. A decision uses one command id per intent, reused on a retry.
 
 ## Troubleshooting
 
-| Symptom                                                              | Likely cause                                                                                     |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| A decision fails with `insufficient_stock` or `disposition_required` | Inventory refused the status change; nothing was stored, so decide again once the stock is right |
-| A second request for one goods receipt line is refused               | One line makes one request (unique index on the source line); read the first one                 |
-| A tab count differs from the rows below it                           | Counts ignore the tab but follow search, kind and due-by. Clear those filters                    |
+| Symptom                                                              | Likely cause                                                                                                                                             |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A decision fails with `insufficient_stock` or `disposition_required` | Inventory refused the status change; nothing was stored, so decide again once the stock is right                                                         |
+| A move fails with `inspection_request_not_movable`                   | The request is in progress, awaiting a decision, decided or cancelled; material moves only while it is requested or ready                                |
+| A move fails with `not_an_inspection_place`                          | The chosen place is not a `quality` location of the branch; choose an inspection place                                                                   |
+| A decision fails with `insufficient_stock` after a plain transfer    | Someone moved the lot with a transfer, not through the request, so the request still names the old key. Move the lot back to the place the request names |
+| A second request for one goods receipt line is refused               | One line makes one request (unique index on the source line); read the first one                                                                         |
+| A tab count differs from the rows below it                           | Counts ignore the tab but follow search, kind and due-by. Clear those filters                                                                            |

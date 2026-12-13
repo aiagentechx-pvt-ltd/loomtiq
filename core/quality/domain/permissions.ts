@@ -30,5 +30,15 @@ export const dispositionSave = {
   moduleLabel: 'Quality',
 } as const satisfies PermissionDefinition;
 
+export const inspectionMoveSave = {
+  module: 'quality',
+  menu: 'inspection-move',
+  action: 'save',
+  label: 'Move material to an inspection place',
+  group: 'transaction',
+  menuLabel: 'Inspection moves',
+  moduleLabel: 'Quality',
+} as const satisfies PermissionDefinition;
+
 /** Registered from this module's index.ts. */
-export const permissions = [requestView, requestSave, dispositionSave];
+export const permissions = [requestView, requestSave, dispositionSave, inspectionMoveSave];

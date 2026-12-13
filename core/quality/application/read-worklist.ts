@@ -17,7 +17,7 @@ import {
   selectRequests,
   type RequestRecord,
 } from '../infra/worklist-queries';
-import type { QualityPorts } from './ports';
+import type { QualityPorts, StockPlace } from './ports';
 
 /** Who reads, in which branch, and how master records are looked up. */
 export interface QualityReader {
@@ -25,7 +25,10 @@ export interface QualityReader {
   readonly auth: VerifiedAuthContext;
   readonly resolver: ScopeResolver;
   readonly branchId: string;
-  readonly ports: Pick<QualityPorts, 'lookupItems' | 'lookupSuppliers' | 'receivingFindings'>;
+  readonly ports: Pick<
+    QualityPorts,
+    'lookupItems' | 'lookupSuppliers' | 'receivingFindings' | 'lookupStockPlaces'
+  >;
 }
 
 export function inTenantScope<Result>(
@@ -41,6 +44,8 @@ function worklistRowOf(
   names: {
     items: ReadonlyMap<string, { code: string; name: string }>;
     suppliers: ReadonlyMap<string, { code: string; name: string }>;
+    /** Undefined when the host reads no places. */
+    places: ReadonlyMap<string, StockPlace> | undefined;
   },
 ): WorklistRow {
   const item = names.items.get(record.itemId);
@@ -73,7 +78,13 @@ function worklistRowOf(
     concessionAsked: false,
     standard: null,
     inspector: null,
+    ...(names.places === undefined ? {} : { place: placeOf(record, names.places) }),
   });
+}
+
+function placeOf(record: RequestRecord, places: ReadonlyMap<string, StockPlace>) {
+  const place = record.stockKeyId === null ? undefined : places.get(record.stockKeyId);
+  return place ? { locationId: place.locationId, code: place.code, name: place.name } : null;
 }
 
 export async function worklistRows(
@@ -89,7 +100,11 @@ export async function worklistRows(
   ];
   const items = await reader.ports.lookupItems(tx, itemIds);
   const suppliers = await reader.ports.lookupSuppliers(tx, supplierIds);
-  return records.map((record) => worklistRowOf(record, { items, suppliers }));
+  const stockKeyIds = records.flatMap((record) =>
+    record.stockKeyId === null ? [] : [record.stockKeyId],
+  );
+  const places = await reader.ports.lookupStockPlaces?.(tx, stockKeyIds);
+  return records.map((record) => worklistRowOf(record, { items, suppliers, places }));
 }
 
 export async function readWorklist(

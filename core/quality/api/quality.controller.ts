@@ -14,10 +14,11 @@ import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { withScopedTransaction } from '@loomtiq/tenancy';
 import { executeCommand, WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import { decideDispositionCommand } from '../application/decide-disposition';
+import { moveToInspectionCommand } from '../application/move-to-inspection';
 import { readRequest } from '../application/read-request';
 import { readRequestFindings } from '../application/read-request-findings';
 import { readWorklist, type QualityReader } from '../application/read-worklist';
-import { dispositionSave, requestView } from '../domain/permissions';
+import { dispositionSave, inspectionMoveSave, requestView } from '../domain/permissions';
 import type { QualityDeps } from './deps';
 import { signedInWithBranch, type QualityRequest } from './request';
 import { QUALITY_DEPS } from './tokens';
@@ -53,13 +54,7 @@ export class QualityController {
     @Body() body: unknown,
   ) {
     const principal = signedInWithBranch(request);
-    if (bodyRequestId(body) !== requestId) {
-      throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-        fields: [
-          { field: 'requestId', message: 'The request id in the address and the body differ.' },
-        ],
-      });
-    }
+    requireSameRequestId(body, requestId);
     const { db, resolver, catalogue, ports, businessDateOf } = this.deps;
     const companyId = await withScopedTransaction(db, principal.auth, resolver, (tx) =>
       ports.companyOfBranch(tx, principal.branchId),
@@ -86,6 +81,32 @@ export class QualityController {
     );
   }
 
+  @Post('requests/:requestId/move-to-inspection')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(inspectionMoveSave))
+  async moveToInspection(
+    @Req() request: QualityRequest,
+    @Param('requestId') requestId: string,
+    @Body() body: unknown,
+  ) {
+    const principal = signedInWithBranch(request);
+    requireSameRequestId(body, requestId);
+    const { db, resolver, catalogue, ports } = this.deps;
+    return executeCommand(
+      {
+        db,
+        catalogue,
+        resolver,
+        auth: principal.auth,
+        granted: principal.permissions,
+        scope: await resolver.resolve(principal.auth),
+        actor: { type: 'user', id: principal.auth.userId, label: principal.loginId },
+      },
+      moveToInspectionCommand({ branchId: principal.branchId, ports }),
+      body,
+    );
+  }
+
   private reader(request: QualityRequest): QualityReader {
     const principal = signedInWithBranch(request);
     return {
@@ -100,4 +121,14 @@ export class QualityController {
 
 function bodyRequestId(body: unknown): unknown {
   return typeof body === 'object' && body !== null ? Reflect.get(body, 'requestId') : undefined;
+}
+
+function requireSameRequestId(body: unknown, requestId: string): void {
+  if (bodyRequestId(body) !== requestId) {
+    throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
+      fields: [
+        { field: 'requestId', message: 'The request id in the address and the body differ.' },
+      ],
+    });
+  }
 }
