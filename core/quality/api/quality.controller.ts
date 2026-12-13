@@ -15,6 +15,7 @@ import { withScopedTransaction } from '@loomtiq/tenancy';
 import { executeCommand, WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import { decideDispositionCommand } from '../application/decide-disposition';
 import { readRequest } from '../application/read-request';
+import { readRequestFindings } from '../application/read-request-findings';
 import { readWorklist, type QualityReader } from '../application/read-worklist';
 import { dispositionSave, requestView } from '../domain/permissions';
 import type { QualityDeps } from './deps';
@@ -35,6 +36,12 @@ export class QualityController {
   @RequirePermission(permissionKey(requestView))
   async request(@Req() request: QualityRequest, @Param('requestId') requestId: string) {
     return { ['data']: await readRequest(this.reader(request), requestId) };
+  }
+
+  @Get('requests/:requestId/findings')
+  @RequirePermission(permissionKey(requestView))
+  async findings(@Req() request: QualityRequest, @Param('requestId') requestId: string) {
+    return { ['data']: await readRequestFindings(this.reader(request), requestId) };
   }
 
   @Post('requests/:requestId/disposition')

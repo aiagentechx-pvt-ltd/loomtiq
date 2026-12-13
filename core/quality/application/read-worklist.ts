@@ -25,7 +25,7 @@ export interface QualityReader {
   readonly auth: VerifiedAuthContext;
   readonly resolver: ScopeResolver;
   readonly branchId: string;
-  readonly ports: Pick<QualityPorts, 'lookupItems' | 'lookupSuppliers'>;
+  readonly ports: Pick<QualityPorts, 'lookupItems' | 'lookupSuppliers' | 'receivingFindings'>;
 }
 
 export function inTenantScope<Result>(

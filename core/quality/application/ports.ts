@@ -1,3 +1,4 @@
+import type { ReceivingFinding } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { CommandSession } from '@loomtiq/write';
 
@@ -34,4 +35,12 @@ export interface QualityPorts {
   readonly changeStockStatus: (call: NestedCall) => Promise<unknown>;
   /** The company a branch belongs to, for numbering (QA-T03's controller). */
   readonly companyOfBranch: (tx: AppDatabase, branchId: string) => Promise<string>;
+  /**
+   * The receiving findings of the source document line a request was made from. The host decides
+   * which source documents it answers for; without it, a request shows no findings.
+   */
+  readonly receivingFindings?: (
+    tx: AppDatabase,
+    source: { module: string; type: string; id: string; lineId: string },
+  ) => Promise<readonly ReceivingFinding[]>;
 }

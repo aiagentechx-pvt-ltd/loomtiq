@@ -18,6 +18,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Disposition:** what happens to the lot after the verdict. The slice has two actions, release and reject.
 - **Release:** a disposition that lets the lot go on: its held stock becomes available.
 - **Reject:** a disposition that blocks the lot, with a reason: its held stock becomes blocked as rejected.
+- **Receiving finding:** a package of the request's goods-receipt line whose weight was beyond tolerance when received. Quality stores none; it reads them through an optional host port when asked.
 - **Concession:** a decision to use material that failed its standard, which needs a second person's approval.
 
 ## Creating a request
@@ -28,7 +29,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 
 `decideDispositionCommand({ branchId, companyId, businessDate, ports })` releases or rejects a request that is `ready` or `awaiting_decision`. Release moves the held stock to `available`; reject moves it to `blocked` with reason `rejected`. The stock change runs through `ports.changeStockStatus` as a nested command (id from `deriveCommandId`), so the decision and the stock move commit or fail together. A lot with no stock key is only recorded. Needs `quality.disposition.save`.
 
-The routes are `GET quality/worklist`, `GET quality/requests/:requestId` (`quality.request.view`) and `POST quality/requests/:requestId/disposition`. The branch is the signed-in user's active branch. The worklist has no due date, standard, inspector or concession in the slice, so those columns are fixed and an inspector filter matches nothing.
+The routes are `GET quality/worklist`, `GET quality/requests/:requestId`, `GET quality/requests/:requestId/findings` (both `quality.request.view`; the second answers `{ rows: [] }` for a request with no source line or a host with no `receivingFindings` port) and `POST quality/requests/:requestId/disposition`. The branch is the signed-in user's active branch. The worklist has no due date, standard, inspector or concession in the slice, so those columns are fixed and an inspector filter matches nothing.
 
 ## Disposition screen
 
