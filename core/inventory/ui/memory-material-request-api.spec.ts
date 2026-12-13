@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { allocationErrors, materialRequestErrors } from '@loomtiq/contracts';
+import {
+  allocationErrors,
+  materialRequestErrors,
+  materialRequestMessages,
+} from '@loomtiq/contracts';
 import { InventoryCommandFailure } from './http-inventory-command-api';
 import { MemoryMaterialRequestApi } from './memory-material-request-api';
-import { materialRequestSample } from './material-request-sample';
+import { materialRequestSample, materialRequestSampleId } from './material-request-sample';
 
 const [firstRequest, secondRequest] = materialRequestSample.requests;
 const requestId = firstRequest?.materialRequestId ?? '';
@@ -126,5 +130,52 @@ describe('memory material request api', () => {
       .release({ commandId, reasonCode: 'plan_changed', reservationIds: [reservationId] })
       .catch((error: unknown) => error);
     expect(again).toMatchObject({ code: allocationErrors.reservationNotOpen.code });
+  });
+
+  const raiseBody = {
+    commandId,
+    businessDate,
+    forDocument: null,
+    neededBy: '2026-12-12',
+    toLocationId: materialRequestSampleId('location', 9),
+    lines: [
+      {
+        itemId: materialRequestSample.items[0]?.itemId ?? '',
+        variantId: null,
+        quantity: { value: '5', unit: 'MTR' },
+      },
+    ],
+  };
+
+  it('INS-T04 TC1 numbers each raised request after the last', async () => {
+    const api = new MemoryMaterialRequestApi();
+
+    expect((await api.raise(raiseBody)).number).toBe('MR-00003');
+    expect((await api.raise(raiseBody)).number).toBe('MR-00004');
+  });
+
+  it('INS-T04 TC1 refuses a raise the contract refuses, with its message', async () => {
+    const api = new MemoryMaterialRequestApi();
+
+    const refused = await api
+      .raise({ ...raiseBody, neededBy: '2026-12-10' })
+      .catch((error: unknown) => error);
+
+    expect(refused).toBeInstanceOf(InventoryCommandFailure);
+    expect(refused).toMatchObject({
+      message: materialRequestMessages.neededByBeforeRaised,
+      field: 'neededBy',
+    });
+  });
+
+  it('INS-T04 TC1 finds items by code or name, in any case, a page at a time', async () => {
+    const api = new MemoryMaterialRequestApi();
+    const codesFor = async (search: string) =>
+      (await api.requestableItems({ search, pageSize: 10 })).rows.map((row) => row.code);
+
+    expect(await codesFor('ITEM B')).toEqual(['ITEM-B']);
+    expect(await codesFor('item-a')).toEqual(['ITEM-A']);
+    expect(await codesFor('nothing')).toEqual([]);
+    expect((await api.requestableItems({ pageSize: 1 })).nextPageToken).toBe('1');
   });
 });

@@ -3,6 +3,7 @@ import { memoryPage } from '@loomtiq/ui/form';
 import {
   allocationErrors,
   materialRequestErrors,
+  raiseMaterialRequestCommandSchema,
   type AllocateCommand,
   type AllocateResult,
   type AllocationBoardPage,
@@ -18,8 +19,12 @@ import {
   type MaterialRequestListQuery,
   type MaterialRequestPage,
   type Quantity,
+  type RaiseMaterialRequestCommand,
+  type RaiseMaterialRequestResult,
   type ReleaseReservationsCommand,
   type ReleaseReservationsResult,
+  type RequestableItemPage,
+  type RequestableItemQuery,
   type RequestReservations,
   type ReservationRow,
 } from '@loomtiq/contracts';
@@ -38,6 +43,8 @@ type ProposalLine = AllocationProposal['lines'][number];
 const allocationPolicy = { id: 'oldest_first', version: 1 } as const;
 const windowDays = { next_7_days: 7, next_14_days: 14, all: null } as const;
 const millisecondsPerDay = 24 * 60 * 60 * 1000;
+const requestNumberDigits = 5;
+const invalidCommandCode = 'invalid_command';
 
 const isZero = (value: string) => compareDecimal(value, '0') === 0;
 const smaller = (left: string, right: string) => (compareDecimal(left, right) <= 0 ? left : right);
@@ -60,16 +67,21 @@ function settle<Result>(run: () => Result): Promise<Result> {
   }
 }
 
-/** In-memory requests, stock and reservations that change the way the server's would. Retries are not deduplicated. */
+/**
+ * In-memory requests, stock and reservations that change the way the server's would. Retries are not
+ * deduplicated. A raised request takes the next number but is not added to the list.
+ */
 export class MemoryMaterialRequestApi implements MaterialRequestApi {
   private requestList: MaterialRequest[];
   private readonly stock: MaterialRequestSampleStock[];
   private reservationList: ReservationRow[] = [];
   private nextId = 1;
+  private raisedCount: number;
 
   constructor(private readonly sample: MaterialRequestSample = materialRequestSample) {
     this.requestList = structuredClone([...sample.requests]);
     this.stock = structuredClone([...sample.stock]);
+    this.raisedCount = sample.requests.length;
   }
 
   requests(query: MaterialRequestListQuery): Promise<MaterialRequestPage> {
@@ -188,11 +200,44 @@ export class MemoryMaterialRequestApi implements MaterialRequestApi {
     return { commandId: command.commandId, movementId, requestState, lines };
   }
 
+  raise(command: RaiseMaterialRequestCommand): Promise<RaiseMaterialRequestResult> {
+    return settle(() => this.raiseNow(command));
+  }
+
+  private raiseNow(command: RaiseMaterialRequestCommand): RaiseMaterialRequestResult {
+    const checked = raiseMaterialRequestCommandSchema.safeParse(command);
+    if (!checked.success) {
+      const [issue] = checked.error.issues;
+      throw this.refusal(
+        { code: invalidCommandCode, message: issue?.message ?? 'The request is not valid.' },
+        issue?.path.join('.') ?? 'command',
+      );
+    }
+    this.raisedCount += 1;
+    return {
+      commandId: checked.data.commandId,
+      materialRequestId: this.newId('request'),
+      number: `MR-${String(this.raisedCount).padStart(requestNumberDigits, '0')}`,
+      lineIds: checked.data.lines.map(() => this.newId('line')),
+    };
+  }
+
+  requestableItems(query: RequestableItemQuery): Promise<RequestableItemPage> {
+    const search = query.search?.toLowerCase();
+    const found = this.sample.items.filter(
+      (item) =>
+        search === undefined ||
+        item.code.toLowerCase().includes(search) ||
+        item.name.toLowerCase().includes(search),
+    );
+    return Promise.resolve(memoryPage(found, query.pageToken, query.pageSize));
+  }
+
   private refusal(refusal: { code: string; message: string }, field: string) {
     return new InventoryCommandFailure({ ...refusal, field });
   }
 
-  private newId(kind: 'movement' | 'reservation' | 'stock'): string {
+  private newId(kind: 'line' | 'movement' | 'request' | 'reservation' | 'stock'): string {
     this.nextId += 1;
     return materialRequestSampleId(kind, 1000 + this.nextId);
   }

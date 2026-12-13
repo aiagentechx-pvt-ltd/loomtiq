@@ -13,6 +13,7 @@ export default defineConfig({
       'ui/http-inventory-command-api.spec.ts',
       'ui/http-material-request-api.spec.ts',
       'ui/memory-material-request-api.spec.ts',
+      'ui/use-raise-material-request.spec.ts',
     ],
     exclude: ['tests/integration/**', 'dist/**', 'node_modules/**'],
   },

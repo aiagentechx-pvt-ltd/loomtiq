@@ -12,8 +12,12 @@ import type {
   MaterialRequest,
   MaterialRequestListQuery,
   MaterialRequestPage,
+  RaiseMaterialRequestCommand,
+  RaiseMaterialRequestResult,
   ReleaseReservationsCommand,
   ReleaseReservationsResult,
+  RequestableItemPage,
+  RequestableItemQuery,
   RequestReservations,
 } from '@loomtiq/contracts';
 
@@ -29,4 +33,10 @@ export interface MaterialRequestApi {
   allocate(command: AllocateCommand): Promise<AllocateResult>;
   release(command: ReleaseReservationsCommand): Promise<ReleaseReservationsResult>;
   issue(command: IssueAgainstRequestCommand): Promise<IssueAgainstRequestResult>;
+  raise(command: RaiseMaterialRequestCommand): Promise<RaiseMaterialRequestResult>;
+  /** The active items a request line may ask for, with the unit each is entered in. */
+  requestableItems(query: RequestableItemQuery): Promise<RequestableItemPage>;
 }
+
+/** The two calls the raise screen makes. */
+export type RaiseApi = Pick<MaterialRequestApi, 'raise' | 'requestableItems'>;

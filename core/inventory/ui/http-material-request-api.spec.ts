@@ -4,8 +4,10 @@ import {
   allocationErrors,
   allocationPaths,
   materialRequestPaths,
+  requestableItemPaths,
   type AllocateCommand,
   type IssueAgainstRequestCommand,
+  type RaiseMaterialRequestCommand,
   type ReleaseReservationsCommand,
 } from '@loomtiq/contracts';
 import { InventoryCommandFailure } from './http-inventory-command-api';
@@ -144,5 +146,39 @@ describe('http material request api', () => {
       api.issue({ commandId, businessDate: '2026-12-11', materialRequestId: requestId, lines: [] }),
     ).rejects.toThrow();
     await expect(api.boardSummary('next_7_days')).rejects.toThrow();
+  });
+
+  it('INS-T04 TC5 posts a raised request to its path, parses the number, and lists items with search and page size', async () => {
+    const memory = new MemoryMaterialRequestApi();
+    const [item] = materialRequestSample.items;
+    const raise: RaiseMaterialRequestCommand = {
+      commandId,
+      businessDate: '2026-12-11',
+      forDocument: null,
+      neededBy: '2026-12-12',
+      toLocationId: materialRequestSampleId('location', 9),
+      lines: [
+        { itemId: item?.itemId ?? '', variantId: null, quantity: { value: '20', unit: 'MTR' } },
+      ],
+    };
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl
+      .mockResolvedValueOnce(reply(dataEnvelope(await memory.raise(raise))))
+      .mockResolvedValueOnce(
+        reply(dataEnvelope(await memory.requestableItems({ search: 'item-a', pageSize: 50 }))),
+      );
+    const api = httpMaterialRequestApi(fetchImpl);
+
+    const raised = await api.raise(raise);
+    const page = await api.requestableItems({ search: 'item-a', pageSize: 50 });
+
+    expect(raised.number).toBe('MR-00003');
+    expect(page.rows.map((row) => row.code)).toEqual(['ITEM-A']);
+    const calls = fetchImpl.mock.calls;
+    expect(calls[0]?.[0]).toBe(materialRequestPaths.requests);
+    expect(calls[0]?.[1]?.method).toBe('POST');
+    expect(JSON.parse(String(calls[0]?.[1]?.body))).toEqual(raise);
+    expect(calls[1]?.[0]).toBe(`${requestableItemPaths.items}?search=item-a&pageSize=50`);
+    expect(calls[1]?.[1]?.method ?? 'GET').toBe('GET');
   });
 });

@@ -1,4 +1,4 @@
-import type { MaterialRequest, Quantity } from '@loomtiq/contracts';
+import type { MaterialRequest, Quantity, RequestableItem } from '@loomtiq/contracts';
 
 /** One stock line the sample can reserve from. Waiting stock is not issuable until inspection or put-away. */
 export interface MaterialRequestSampleStock {
@@ -13,6 +13,8 @@ export interface MaterialRequestSampleStock {
 export interface MaterialRequestSample {
   businessDate: string;
   requests: readonly MaterialRequest[];
+  /** The items a new request may ask for, in code order. */
+  items: readonly RequestableItem[];
   /** Oldest first, the order the sample allocates in. */
   stock: readonly MaterialRequestSampleStock[];
 }
@@ -81,6 +83,10 @@ function sampleStock(
 /** MR-1 can be covered from stock; MR-2 waits on inspection for item B and asks for more of item A than exists. */
 export const materialRequestSample: MaterialRequestSample = {
   businessDate: '2026-12-11',
+  items: [
+    { itemId: itemA.id, code: itemA.code, name: itemA.name, baseUnit: 'MTR' },
+    { itemId: itemB.id, code: itemB.code, name: itemB.name, baseUnit: 'PCE' },
+  ],
   requests: [
     sampleRequest(1, [
       [itemA, '10', 'MTR'],

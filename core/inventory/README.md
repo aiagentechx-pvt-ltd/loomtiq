@@ -92,6 +92,10 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | issue against a request | `issueAgainstRequestCommand` (permission `inventory.issue-production.save`): in one transaction it adds the quantity to the reservation's `consumed`, lowers `reserved_base` with `unreserveBalance`, runs `issueToProductionCommand` nested (command id derived from the issue's) with source document `material_request` and the `MR-` number, and closes the request when issued reaches requested on every line. More than the reservation still holds is refused with `issue_exceeds_reservation` (Q12), a reservation that is not open or not of this request with `reservation_not_open`, a closed or cancelled request with `request_not_open` |
 | stock key place | The location a stock key sits in, with its code, name and type; `readStockKeyPlaces(tx, stockKeyIds)` reads it for a set of keys in one statement inside the caller's transaction, and a key that does not exist or is not visible is absent |
 
+## Raise screen
+
+`RaiseMaterialRequestScreen` (`ui/`) raises a material request: a production place, a needed-by date (default the branch's today), a note and lines of items and quantities. The item list is the first page (at most `inventoryReadLimits.pageSizeMax`) of `requestableItems`; each line's unit is the item's `baseUnit`. The body is checked with `raiseMaterialRequestCommandSchema` before it is sent, and `forDocument` is sent as null. One command id is kept per intent: a retry after a refusal or a lost reply reuses it, and "Raise another" starts a new one. The host gives `productionPlaces`; the read contract has no location list.
+
 ## Troubleshooting
 
 | Symptom | Likely cause |

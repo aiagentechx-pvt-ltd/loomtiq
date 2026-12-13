@@ -9,12 +9,15 @@ import {
   materialRequestPageSchema,
   materialRequestPaths,
   materialRequestSchema,
+  raiseMaterialRequestResultSchema,
   releaseReservationsResultSchema,
+  requestableItemPageSchema,
+  requestableItemPaths,
   requestReservationsSchema,
 } from '@loomtiq/contracts';
 import { postCommand } from './http-inventory-command-api';
 import { queryString, readData, send } from './http-inventory-read-api';
-import type { MaterialRequestApi } from './material-request-api';
+import type { MaterialRequestApi, RaiseApi } from './material-request-api';
 
 function withRequestId(path: string, materialRequestId: string): string {
   return path.replace('{materialRequestId}', encodeURIComponent(materialRequestId));
@@ -31,6 +34,26 @@ async function readParsed<Result>(options: {
     throw new Error(options.failure);
   }
   return options.parse(await readData(response));
+}
+
+/** The calls the raise screen makes: the items a request may ask for, and the request itself. */
+function httpRaiseApi(fetchImpl: typeof fetch): RaiseApi {
+  return {
+    raise: (command) =>
+      postCommand({
+        fetchImpl,
+        path: materialRequestPaths.requests,
+        command,
+        parse: (value) => raiseMaterialRequestResultSchema.parse(value),
+      }),
+    requestableItems: (query) =>
+      readParsed({
+        fetchImpl,
+        path: `${requestableItemPaths.items}?${queryString(query)}`,
+        failure: 'The items could not be loaded.',
+        parse: (value) => requestableItemPageSchema.parse(value),
+      }),
+  };
 }
 
 /** Browser client for the material request, allocation and issue routes. The shell proxies `/v1` to the api. */
@@ -92,5 +115,6 @@ export function httpMaterialRequestApi(fetchImpl: typeof fetch = fetch): Materia
       ),
     issue: (command) =>
       post(allocationPaths.issue, command, (value) => issueAgainstRequestResultSchema.parse(value)),
+    ...httpRaiseApi(fetchImpl),
   };
 }
