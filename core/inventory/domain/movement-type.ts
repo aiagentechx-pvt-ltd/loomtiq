@@ -108,7 +108,7 @@ export const coreMovementTypes: readonly MovementType[] = [
     status: 'kept',
     location: 'changed',
     reason: 'none',
-    sourceDocument: 'none',
+    sourceDocument: 'optional',
     affectsValuation: false,
     reversible: true,
     permissionKey: savePermission('transfer'),

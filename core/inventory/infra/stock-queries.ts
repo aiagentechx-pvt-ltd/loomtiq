@@ -301,3 +301,32 @@ export async function queryStockKeyLocationType(
     .where(eq(stockKey.id, stockKeyId));
   return row?.locationType ?? null;
 }
+
+export interface StockKeyPlaceRow {
+  stockKeyId: string;
+  locationId: string;
+  code: string;
+  name: string;
+  locationType: string;
+}
+
+/** The place each of the given stock keys sits in, in one statement; unknown keys have no row. */
+export function queryStockKeyPlaces(
+  tx: AppDatabase,
+  stockKeyIds: readonly string[],
+): Promise<StockKeyPlaceRow[]> {
+  return tx
+    .select({
+      stockKeyId: stockKey.id,
+      locationId: location.id,
+      code: location.code,
+      name: location.name,
+      locationType: location.locationType,
+    })
+    .from(stockKey)
+    .innerJoin(
+      location,
+      and(eq(location.tenantId, stockKey.tenantId), eq(location.id, stockKey.locationId)),
+    )
+    .where(inArray(stockKey.id, [...stockKeyIds]));
+}

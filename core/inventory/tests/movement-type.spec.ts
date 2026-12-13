@@ -377,3 +377,23 @@ describe('inventory M1 movement types', () => {
     ).toEqual([{ problem: 'route_not_allowed', value: 'storage to consumption' }]);
   });
 });
+
+describe('inspection move rules', () => {
+  const namedMove: MovementLine = {
+    from: { locationId: 'bin-1', locationType: 'quality', status: 'available' },
+    to: { locationId: 'bin-2', locationType: 'quality', status: 'available' },
+    reasonCode: null,
+    sourceDocumentType: 'inspection_request',
+  };
+
+  it('INS-T01 TC4 lets a transfer name a source document and still refuses one on a put-away', () => {
+    expect(problemNames(transfer, namedMove)).toEqual([]);
+    expect(
+      problemNames(putAway, {
+        ...namedMove,
+        from: { ...namedMove.from, locationType: 'receiving' },
+        to: { ...namedMove.to, locationType: 'storage' },
+      }),
+    ).toEqual(['source_document_not_allowed']);
+  });
+});

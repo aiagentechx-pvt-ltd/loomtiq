@@ -110,6 +110,7 @@ export { readStockStateLabels } from './application/read-labels';
 export { readLocations, readLocationsByIds } from './application/read-locations';
 export { readStock, readStockLine } from './application/read-stock';
 export { readStockKeyLocationType } from './application/read-stock-key-location';
+export { readStockKeyPlaces, type StockKeyPlace } from './application/read-stock-key-places';
 export { readStockSummary } from './application/read-summary';
 export { setInspectionRequiredCommand } from './application/set-inspection-required';
 export { receiveStockCommand, type ReceiveStockFactoryInput } from './application/receive-stock';

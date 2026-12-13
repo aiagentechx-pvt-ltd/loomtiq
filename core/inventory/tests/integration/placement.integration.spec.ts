@@ -8,6 +8,7 @@ import {
   putAwayCommand,
   receiveStockCommand,
   returnFromProductionCommand,
+  reverseMovementCommand,
   setInspectionRequiredCommand,
   transferCommand,
 } from '../../index';
@@ -316,5 +317,84 @@ describe('placement', () => {
     await expect(
       run(transferCommand({ branchId: branchId(), ports }), changed),
     ).rejects.toMatchObject({ code: 'idempotency_conflict' });
+  });
+
+  it('INS-T01 TC1 moves held stock between quality places for a source document and keeps its status', async () => {
+    const itemId = await seedItem({ unit: 'KGM' });
+    const waiting = await seedLocation('quality');
+    const inspection = await seedLocation('quality');
+    const received = await receiveAt(itemId, waiting, qty('6', 'KGM'));
+    const fromKeyId = received.data.lines[0]?.toStockKeyId ?? '';
+    const requestId = uuidv7();
+
+    const { data: moved } = await run(
+      transferCommand({ branchId: branchId(), ports }),
+      placeBody([{ stockKeyId: fromKeyId, quantity: qty('6', 'KGM'), toLocationId: inspection }], {
+        sourceDocument: { type: 'inspection_request', id: requestId, code: 'IR-00001' },
+      }),
+    );
+
+    const toKeyId = moved.lines[0]?.toStockKeyId ?? '';
+    const keys = await asUser(database, clerk(), (tx) => tx.select().from(stockKey));
+    const fromKey = keys.find((key) => key.id === fromKeyId);
+    const toKey = keys.find((key) => key.id === toKeyId);
+    expect(toKey?.locationId).toBe(inspection);
+    expect(toKey?.status).toBe(fromKey?.status);
+    const [posted] = await asUser(database, clerk(), (tx) =>
+      tx.select().from(movement).where(eq(movement.id, moved.movementId)),
+    );
+    expect(posted).toMatchObject({
+      movementType: 'transfer',
+      sourceDocumentType: 'inspection_request',
+      sourceDocumentId: requestId,
+      sourceDocumentCode: 'IR-00001',
+    });
+  });
+
+  it('INS-T01 TC2 still posts a transfer that names no source document', async () => {
+    const itemId = await seedItem({ unit: 'KGM' });
+    const rackA = await seedLocation('storage');
+    const rackB = await seedLocation('storage');
+    const received = await receiveAt(itemId, rackA, qty('4', 'KGM'));
+    const fromKeyId = received.data.lines[0]?.toStockKeyId ?? '';
+
+    const { data: moved } = await run(
+      transferCommand({ branchId: branchId(), ports }),
+      placeBody([{ stockKeyId: fromKeyId, quantity: qty('4', 'KGM'), toLocationId: rackB }]),
+    );
+
+    const [posted] = await asUser(database, clerk(), (tx) =>
+      tx.select().from(movement).where(eq(movement.id, moved.movementId)),
+    );
+    expect(posted).toMatchObject({ sourceDocumentType: null, sourceDocumentCode: null });
+  });
+
+  it('INS-T01 TC3 refuses reversing a transfer that names a source document', async () => {
+    const itemId = await seedItem({ unit: 'KGM' });
+    const waiting = await seedLocation('quality');
+    const inspection = await seedLocation('quality');
+    const received = await receiveAt(itemId, waiting, qty('6', 'KGM'));
+    const { data: moved } = await run(
+      transferCommand({ branchId: branchId(), ports }),
+      placeBody(
+        [
+          {
+            stockKeyId: received.data.lines[0]?.toStockKeyId ?? '',
+            quantity: qty('6', 'KGM'),
+            toLocationId: inspection,
+          },
+        ],
+        { sourceDocument: { type: 'inspection_request', id: uuidv7(), code: 'IR-00001' } },
+      ),
+    );
+
+    await expect(
+      run(reverseMovementCommand({ branchId: branchId(), ports }), {
+        commandId: uuidv7(),
+        businessDate: '2026-12-04',
+        reasonCode: 'correction',
+        movementId: moved.movementId,
+      }),
+    ).rejects.toMatchObject({ refusalCode: 'reversal_not_allowed' });
   });
 });

@@ -44,7 +44,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | adjustment direction | A negative adjust line takes stock from the named key to `adjustment`; a positive line adds stock from `adjustment` to the key; the posted line quantity is always positive |
 | WIP | Stock sitting on a `production` location after an issue to production, before a production report or a return |
 | put_away | Moves stock from receiving, quality or staging into storage or staging |
-| transfer | Moves stock between physical places in the same branch, status unchanged |
+| transfer | Moves stock between physical places in the same branch, status unchanged; a source document is optional, and one that names a document cannot be reversed |
 | adjustment | Moves stock into or out of the virtual adjustment location; needs a reason |
 | issue_production | Issues available stock from storage or staging onto a production location |
 | return_production | Returns available or held stock from production to storage, staging or quality |
@@ -89,6 +89,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | allocate | `allocateCommand` (permission `inventory.allocation.save`): plans with `planAllocation`, then holds each taken stock key as a hard reservation with the policy id and version. `reserveBalance` raises `reserved_base` only when on-hand less reserved still covers it; keys are held in stock key id order across the whole command, and one refused key refuses the whole command with `insufficient_stock` |
 | release | `releaseReservationsCommand` (permission `inventory.allocation.cancel`): lets go of what open reservations still hold, with a reason; `unreserveBalance` lowers `reserved_base` only when it stays at or above zero. A released or fully issued reservation is refused with `reservation_not_open`. Cancelling a request releases its open reservations in the same transaction, with the cancel reason |
 | issue against a request | `issueAgainstRequestCommand` (permission `inventory.issue-production.save`): in one transaction it adds the quantity to the reservation's `consumed`, lowers `reserved_base` with `unreserveBalance`, runs `issueToProductionCommand` nested (command id derived from the issue's) with source document `material_request` and the `MR-` number, and closes the request when issued reaches requested on every line. More than the reservation still holds is refused with `issue_exceeds_reservation` (Q12), a reservation that is not open or not of this request with `reservation_not_open`, a closed or cancelled request with `request_not_open` |
+| stock key place | The location a stock key sits in, with its code, name and type; `readStockKeyPlaces(tx, stockKeyIds)` reads it for a set of keys in one statement inside the caller's transaction, and a key that does not exist or is not visible is absent |
 
 ## Troubleshooting
 
@@ -129,6 +130,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | a board row shows free stock another line also shows | Lines of one item each see the item's whole free quantity (Q11); read the proposal to see how it is shared |
 | release fails with an error naming a stock key and a quantity | The balance holds less reserved than the reservation says; the ledger and the reservations disagree. Report it; never loosen the guard in `unreserveBalance` |
 | an issue against a request can't be reversed | The movement has a source document, so `reversal_not_allowed`; return leftovers with `return_production` |
+| a transfer can't be reversed | It names a source document (for example an inspection move), so `reversal_not_allowed`; move the stock back with a new transfer |
 
 The `stateKey` stock filter classifies candidate keys in TypeScript after one query, then loads the page. That is fine for the demo; a stored state per line is a later task.
 
