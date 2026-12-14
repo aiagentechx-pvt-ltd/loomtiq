@@ -13,7 +13,9 @@ import {
 } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { useCallback, useState } from 'react';
+import { CancelCountButton } from './cancel-count-button';
 import { CountEntryTable } from './count-entry-table';
+import { CountReviewSection } from './count-review-section';
 import type { StockCountApi } from './stock-count-api';
 import { useRecordCounts } from './use-record-counts';
 
@@ -26,6 +28,8 @@ export interface StockCountScreenProps {
   canCancel: boolean;
   /** The stock counts list; the host owns routes. */
   listHref: string;
+  /** Opens the stock ledger on a posted adjustment movement; the host owns routes. */
+  movementHref: (movementId: string) => string;
 }
 
 function stateTone(state: StockCountSheet['state']) {
@@ -112,17 +116,19 @@ function CountToolbar({ counts }: { counts: ReturnType<typeof useRecordCounts> }
   );
 }
 
-function StockCountBody({
-  api,
+function CountingSection({
   sheet,
   canRecord,
   canReview,
-  listHref,
+  api,
   onReload,
   tablePage,
   onTablePage,
-}: Omit<StockCountScreenProps, 'stockCountId'> & {
+}: {
   sheet: StockCountSheet;
+  canRecord: boolean;
+  canReview: boolean;
+  api: StockCountApi;
   onReload: () => void;
   tablePage: number;
   onTablePage: (page: number) => void;
@@ -133,7 +139,6 @@ function StockCountBody({
 
   return (
     <>
-      <CountHeader sheet={sheet} listHref={listHref} />
       {waitingReview ? (
         <InlineAlert tone="info" title={t('inventory.stockCount.waitingReview')} />
       ) : null}
@@ -158,8 +163,62 @@ function StockCountBody({
   );
 }
 
+function StockCountBody({
+  api,
+  sheet,
+  canRecord,
+  canReview,
+  canCancel,
+  listHref,
+  movementHref,
+  onReload,
+  reloadToken,
+  tablePage,
+  onTablePage,
+}: Omit<StockCountScreenProps, 'stockCountId'> & {
+  sheet: StockCountSheet;
+  onReload: () => void;
+  reloadToken: number;
+  tablePage: number;
+  onTablePage: (page: number) => void;
+}) {
+  const showReview = canReview && (sheet.state === 'review' || sheet.state === 'posted');
+
+  return (
+    <>
+      <CountHeader sheet={sheet} listHref={listHref} />
+      <CancelCountButton api={api} count={sheet} canCancel={canCancel} onCancelled={onReload} />
+      {showReview ? (
+        <CountReviewSection
+          api={api}
+          stockCountId={sheet.stockCountId}
+          reloadToken={reloadToken}
+          canPost={canReview}
+          movementHref={movementHref}
+          onChanged={onReload}
+        />
+      ) : (
+        <CountingSection
+          api={api}
+          sheet={sheet}
+          canRecord={canRecord}
+          canReview={canReview}
+          onReload={onReload}
+          tablePage={tablePage}
+          onTablePage={onTablePage}
+        />
+      )}
+    </>
+  );
+}
+
 /** Enter counted quantities line by line, save them, and finish counting. */
-export function StockCountScreen({ stockCountId, api, ...permissions }: StockCountScreenProps) {
+export function StockCountScreen({
+  stockCountId,
+  api,
+  movementHref,
+  ...permissions
+}: StockCountScreenProps) {
   const [reloadToken, setReloadToken] = useState(0);
   const [tablePage, setTablePage] = useState(0);
   const load = useCallback(async () => {
@@ -181,7 +240,9 @@ export function StockCountScreen({ stockCountId, api, ...permissions }: StockCou
     <StockCountBody
       api={api}
       sheet={state.value}
+      movementHref={movementHref}
       onReload={reload}
+      reloadToken={reloadToken}
       tablePage={tablePage}
       onTablePage={setTablePage}
       {...permissions}

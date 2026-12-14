@@ -8,8 +8,10 @@ import {
   stockCountSampleId,
   useRecordCounts,
   countEntryPageSize,
+  countReviewPageSize,
+  stockCountCancelReasons,
 } from '@loomtiq/inventory/ui';
-import type { StockCountSheet } from '@loomtiq/contracts';
+import type { StockCountReview, StockCountSheet } from '@loomtiq/contracts';
 import { inventoryCommandLimits } from '@loomtiq/contracts';
 import { UiKitProvider } from '@loomtiq/ui/shell';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -19,6 +21,7 @@ afterEach(cleanup);
 const [counting, review] = stockCountSample.counts;
 const countingId = counting?.stockCountId ?? '';
 const reviewId = review?.stockCountId ?? '';
+const postedId = stockCountSampleId('count', 3);
 
 function renderCount(
   api: MemoryStockCountApi,
@@ -38,6 +41,7 @@ function renderCount(
         canReview={props.canReview ?? false}
         canCancel={props.canCancel ?? false}
         listHref="/inventory/counts"
+        movementHref={(movementId) => `/inventory/stock?movementId=${movementId}`}
       />
     </UiKitProvider>,
   );
@@ -393,6 +397,188 @@ describe('StockCountScreen', () => {
         expect.stringMatching(/line 2\b/i),
       ]),
     );
+  });
+
+  it('CNT-T11 TC1 shows exact variance decimals and a one-line summary', async () => {
+    if (review === undefined) {
+      throw new Error('The sample has no review count.');
+    }
+    const api = new MemoryStockCountApi();
+    const place = { id: stockCountSampleId('place', 1), code: 'STO-A1' };
+    const item = { id: stockCountSampleId('item', 1), code: 'item_a', name: 'Item A' };
+    const line = (
+      counted: string,
+      variance: string,
+      lineNo: number,
+    ): StockCountReview['lines'][number] => ({
+      countLineId: stockCountSampleId('line', lineNo),
+      lineNo,
+      place,
+      item,
+      variant: null,
+      status: 'available',
+      statusReason: null,
+      baseUnit: 'PCE',
+      expected: { value: '10', unit: 'PCE' },
+      counted: { value: counted, unit: 'PCE' },
+      variance: { value: variance, unit: 'PCE' },
+      reserved: { value: '0', unit: 'PCE' },
+      countedBy: null,
+      countedAt: null,
+    });
+    vi.spyOn(api, 'review').mockResolvedValue({
+      ...review,
+      varianceLineCount: 1,
+      lines: [line('6', '-4', 1), line('10', '0', 2)],
+    });
+    renderCount(api, { stockCountId: reviewId, canReview: true });
+    expect(await screen.findByText('1 line with a variance')).toBeInTheDocument();
+    const table = await screen.findByRole('table', { name: 'Variance review' });
+    expect(table.textContent).toContain('−4 PCE');
+    expect(table.textContent).toContain('0 PCE');
+  });
+
+  it('CNT-T11 TC2 marks release held stock on the review table', async () => {
+    if (review === undefined) {
+      throw new Error('The sample has no review count.');
+    }
+    const api = new MemoryStockCountApi();
+    const shortageLine: StockCountReview['lines'][number] = {
+      countLineId: stockCountSampleId('line', 1),
+      lineNo: 1,
+      place: { id: stockCountSampleId('place', 1), code: 'STO-A1' },
+      item: { id: stockCountSampleId('item', 1), code: 'item_a', name: 'Item A' },
+      variant: null,
+      status: 'available',
+      statusReason: null,
+      baseUnit: 'PCE',
+      expected: { value: '10', unit: 'PCE' },
+      counted: { value: '5', unit: 'PCE' },
+      variance: { value: '-5', unit: 'PCE' },
+      reserved: { value: '7', unit: 'PCE' },
+      countedBy: null,
+      countedAt: null,
+    };
+    vi.spyOn(api, 'review').mockResolvedValue({
+      ...review,
+      varianceLineCount: 1,
+      lines: [shortageLine],
+    });
+    renderCount(api, { stockCountId: reviewId, canReview: true });
+    expect(await screen.findByText('Release held stock first')).toBeInTheDocument();
+  });
+
+  it('CNT-T11 TC3 does not load the approve review when view-only on a posted count', async () => {
+    const api = new MemoryStockCountApi();
+    const reviewRead = vi.spyOn(api, 'review');
+    renderCount(api, { stockCountId: postedId, canReview: false });
+    expect(await screen.findByText('Posted')).toBeInTheDocument();
+    expect(reviewRead).not.toHaveBeenCalled();
+  });
+
+  it('CNT-T11 TC3 posts with the shown version then shows posted adjustments', async () => {
+    if (review === undefined) {
+      throw new Error('The sample has no review count.');
+    }
+    const api = new MemoryStockCountApi();
+    const post = vi.spyOn(api, 'post');
+    renderCount(api, { stockCountId: reviewId, canReview: true });
+    await userEvent.click(await screen.findByRole('button', { name: 'Post count' }));
+    await waitFor(() => {
+      expect(post).toHaveBeenCalledTimes(1);
+    });
+    expect(post.mock.calls[0]?.[0].expectedVersion).toBe(review.version);
+    const posted = await post.mock.results[0]?.value;
+    const movementIds = posted?.movementIds ?? [];
+    expect(movementIds.length).toBeGreaterThan(0);
+    expect(await screen.findByText('Posted')).toBeInTheDocument();
+    for (const movementId of movementIds) {
+      const link = await screen.findByRole('link', { name: movementId });
+      expect(link.getAttribute('href')).toContain(movementId);
+    }
+  });
+
+  it('CNT-T11 TC3 posts with no adjustment links when every line matched', async () => {
+    if (review === undefined) {
+      throw new Error('The sample has no review count.');
+    }
+    const matchedLines = review.lines.map((line) => ({
+      ...line,
+      counted: line.expected,
+      variance: { value: '0', unit: line.baseUnit },
+    }));
+    const matched = {
+      ...review,
+      lines: matchedLines,
+      varianceLineCount: 0,
+    };
+    const api = new MemoryStockCountApi({ ...stockCountSample, counts: [matched] });
+    const post = vi.spyOn(api, 'post');
+    renderCount(api, { stockCountId: matched.stockCountId, canReview: true });
+    await userEvent.click(await screen.findByRole('button', { name: 'Post count' }));
+    await waitFor(() => {
+      expect(post).toHaveBeenCalledTimes(1);
+    });
+    const posted = await post.mock.results[0]?.value;
+    expect(posted?.movementIds ?? []).toHaveLength(0);
+    expect(await screen.findByText('Posted')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Every line matched; no adjustments were posted.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Adjustments')).toBeNull();
+  });
+
+  it('CNT-T11 TC4 sends the cancel reason and hides cancel without permission', async () => {
+    const api = new MemoryStockCountApi();
+    const cancel = vi.spyOn(api, 'cancel');
+    renderCount(api, { stockCountId: reviewId, canReview: true, canCancel: true });
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel count' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('combobox'));
+    await userEvent.click(await screen.findByText('Wrong places or items'));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel count' }));
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(cancel.mock.calls[0]?.[0].reasonCode).toBe(stockCountCancelReasons[2]);
+    cleanup();
+    renderCount(new MemoryStockCountApi(), {
+      stockCountId: reviewId,
+      canReview: true,
+      canCancel: false,
+    });
+    await screen.findByRole('table', { name: 'Variance review' });
+    expect(screen.queryByRole('button', { name: 'Cancel count' })).toBeNull();
+  });
+
+  it('CNT-T11 TC5 summarises 1,200 variances in three adjustments and pages at 100 lines', async () => {
+    if (review === undefined) {
+      throw new Error('The sample has no review count.');
+    }
+    const api = new MemoryStockCountApi();
+    const template = review.lines[0];
+    if (template === undefined) {
+      throw new Error('The sample has no review line to copy.');
+    }
+    const lines = Array.from({ length: 1200 }, (_, index) => ({
+      ...template,
+      countLineId: stockCountSampleId('line', index + 1),
+      lineNo: index + 1,
+      item: { ...template.item, code: `item_${index + 1}` },
+      variance: { value: '-1', unit: 'PCE' },
+    }));
+    vi.spyOn(api, 'review').mockResolvedValue({
+      ...review,
+      lineCount: 1200,
+      varianceLineCount: 1200,
+      lines,
+    });
+    renderCount(api, { stockCountId: reviewId, canReview: true });
+    expect(
+      await screen.findByText('1,200 lines with a variance, posted as 3 adjustments'),
+    ).toBeInTheDocument();
+    const table = await screen.findByRole('table', { name: 'Variance review' });
+    const bodyRows = within(table).getAllByRole('row').slice(1);
+    expect(bodyRows.length).toBeLessThanOrEqual(countReviewPageSize);
+    expect(bodyRows.length).toBe(countReviewPageSize);
   });
 
   it('CNT-T10 TC3 shows the scope-changed refusal in plain words on finish', async () => {

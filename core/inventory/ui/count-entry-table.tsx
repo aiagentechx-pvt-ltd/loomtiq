@@ -87,7 +87,7 @@ function CountRow({
   );
 }
 
-function TablePager({
+export function CountLinesPager({
   page,
   pageCount,
   from,
@@ -171,7 +171,7 @@ export function CountEntryTable({ lines, page, onPage, ...choices }: CountEntryT
           ))}
         </tbody>
       </table>
-      <TablePager
+      <CountLinesPager
         page={current}
         pageCount={pageCount}
         from={from}

@@ -27,4 +27,6 @@ export { StockCountList, type StockCountListProps } from './stock-count-list';
 export { OpenCountDialog, type OpenCountDialogProps } from './open-count-dialog';
 export { StockCountScreen, type StockCountScreenProps } from './stock-count-screen';
 export { countEntryPageSize } from './count-entry-table';
+export { countReviewPageSize } from './count-review-section';
+export { stockCountCancelReasons, type StockCountCancelReason } from './stock-count-cancel-reasons';
 export { useRecordCounts } from './use-record-counts';
