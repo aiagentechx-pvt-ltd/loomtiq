@@ -518,3 +518,7 @@ function errorCode(error: unknown): string {
   }
   return '';
 }
+
+export async function selectOne(db: AppDatabase): Promise<void> {
+  await db.execute(sql`select 1`);
+}

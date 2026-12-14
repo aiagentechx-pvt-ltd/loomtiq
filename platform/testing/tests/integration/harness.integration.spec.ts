@@ -3,6 +3,7 @@ import {
   applyOrgSeed,
   asEndpoint,
   asUser,
+  countingDatabase,
   createTestIssuer,
   expectCheckViolation,
   OrgSchemaMissingError,
@@ -28,6 +29,7 @@ import {
   readLot,
   schemaExists,
   selectLotNames,
+  selectOne,
   tableOwner,
   tryAuditMutation,
   tryProbeTruncate,
@@ -228,6 +230,29 @@ describe('audit append-only', () => {
 
     await database.reset();
     expect(await countRows(database.adminUrl, 'audit', 'audit_entry')).toBe(0);
+  });
+});
+
+describe('counting database', () => {
+  it('PERF-T01 TC2 the counting database counts a bare select as one and a transaction with a select as three', async () => {
+    const counting = countingDatabase(database.appUrl, 2);
+    try {
+      await selectOne(counting.db);
+      expect(counting.statements()).toBe(1);
+
+      counting.reset();
+      await counting.db.transaction((tx) => selectOne(tx));
+      expect(counting.statements()).toBe(3);
+    } finally {
+      await counting.end();
+    }
+  });
+
+  it('PERF-T01 TC3 the counting database refuses the next query once it has ended', async () => {
+    const counting = countingDatabase(database.appUrl, 2);
+    await selectOne(counting.db);
+    await counting.end();
+    await expect(selectOne(counting.db)).rejects.toThrow();
   });
 });
 

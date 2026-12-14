@@ -1,3 +1,9 @@
+export {
+  countingDatabase,
+  countingResolver,
+  type CountingDatabase,
+  type CountingResolver,
+} from './counting';
 export { useTestDatabase, type TestDatabase } from './database';
 export { OrgSchemaMissingError, RejectedTestTokenError, TenantIsolationError } from './errors';
 export {

@@ -26,6 +26,10 @@ Worktrees that run integration tests at the same time on one server each need th
 
 `asUser` opens `withScopedTransaction`. `asEndpoint` checks the bearer token, then does the same. `defineTenantIsolation(subject)` registers the two-tenant suite. Call it from the product test. For an append-only table (ledger, outbox, audit), use `defineAppendOnlyTenantIsolation` instead: it proves the other tenant stays hidden, foreign inserts and all updates fail with 42501, and a refused foreign update leaves the owner row unchanged.
 
+## Counting statements
+
+`countingDatabase(url, poolMax)` returns `{ db, statements(), reset(), end() }`: a database on its own pool whose logger counts every statement. `begin`, `commit`, `rollback` and savepoint statements are counted, so one select costs 1 and one transaction with one select costs 3 (`begin`, the select, `commit`). `countingResolver(inner)` returns `{ resolver, calls(), reset() }` and counts each `resolve`. Call `end()` on the database when the test is done.
+
 ## Glossary
 
 | Term | Meaning |
