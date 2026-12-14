@@ -4,7 +4,7 @@ Append-only, per-tenant field history. One `audit.audit_entry` row per changed f
 
 ## Write
 
-`withAuditedTransaction` opens a `withScopedTransaction` from `@loomtiq/tenancy`. That wrapper sets `app.tenant_id`, `app.branch_ids`, `app.company_ids`, and `app.user_id` from the verified auth context and a `ScopeResolver`. This wrapper then sets `app.change_set_id`, `app.actor_type`, `app.actor_id`, and `app.actor_label` for that transaction only. `appendAudit` inserts on that same transaction and rolls back with it. The actor is a user or an integrator client, with the name captured at write time. `branchId` is the record's branch, or null for a tenant-level master. When the session branch list is non-empty, a non-null `branchId` must be in that list. A before or after value whose JSON is over 8 KiB is rejected. Names and labels are at most 200 characters.
+`withAuditedTransaction` opens a `withScopedTransaction` from `@loomtiq/tenancy`. That wrapper sets `app.tenant_id`, `app.branch_ids`, `app.company_ids`, and `app.user_id` from the verified auth context and a `ScopeResolver`. This wrapper then sets `app.change_set_id`, `app.actor_type`, `app.actor_id`, and `app.actor_label` for that transaction only. `appendAudit` inserts on that same transaction and rolls back with it. `appendAudits` does the same for a batch of changes: it checks every change, reads the audit session once, then inserts every field row in input order, at most 1,000 rows per statement. The actor is a user or an integrator client, with the name captured at write time. `branchId` is the record's branch, or null for a tenant-level master. When the session branch list is non-empty, a non-null `branchId` must be in that list. A before or after value whose JSON is over 8 KiB is rejected. Names and labels are at most 200 characters.
 
 ## Read
 
@@ -19,3 +19,19 @@ Integration tests use `useTestDatabase()` from `@loomtiq/testing` and call `rese
 ## Read events by range
 
 `listAuditEvents(tx, query)` reads a time range as events, newest first. A stored row is one changed field, so the rows of one record in one change set are one event. The caller passes `EventRule`s (module, entity, optional actions and fields, and who the subject is) to say which rows make up which kind of event, and optional `subjects` to keep one person's events. Paging and the total are counted in the database. The query runs on the caller's scoped transaction, so row-level security keeps it to the tenant, and index `audit_entry_occurred` serves the range. It never writes. The security audit log of the product uses it (`GET /v1/audit/security-events`).
+
+## Host pool
+
+`AuditModule.register` takes an optional `pool` and `db` (give both). With them, history reads use them and closing the module leaves the pool open for the host to close. Without them the module opens and closes its own pool.
+
+## Glossary
+
+| Term        | Meaning                                                                                                                      |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Audit batch | The changes one `appendAudits` call stores: one settings read and one insert per 1,000 rows, whatever the number of changes. |
+
+## Troubleshooting
+
+| Symptom                                                                                 | Cause and fix                                                                                                                                                                                 |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `appendAudits` throws "branchId is outside the session branch list." and stores nothing | One change in the batch has a branch the session cannot see. Every change is checked before the first insert, so none is written. Fix the change, or open the transaction with a wider scope. |

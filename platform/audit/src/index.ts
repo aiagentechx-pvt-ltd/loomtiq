@@ -5,7 +5,7 @@ export type { AuditValue, AuditField } from './domain/values';
 export type { HistoryEntry, HistoryPage, HistoryQuery } from './domain/history';
 export { withAuditedTransaction, currentChangeSetId } from './application/audited-transaction';
 export type { AuditActor } from './application/audited-transaction';
-export { appendAudit } from './application/append-audit';
+export { appendAudit, appendAudits } from './application/append-audit';
 export { readOpenAuditSession } from './application/session-state';
 export type { OpenAuditSession } from './application/session-state';
 export type { AuditChange } from './application/append-audit';

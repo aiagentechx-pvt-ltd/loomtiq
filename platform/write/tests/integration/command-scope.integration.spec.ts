@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { readSessionSetting, uuidv7 } from '@loomtiq/db';
-import { countingResolver } from '@loomtiq/testing';
+import { countingDatabase, countingResolver } from '@loomtiq/testing';
 import {
   executeCommand,
   executeWrite,
@@ -188,6 +188,37 @@ describe('PERF-T03 the write path resolves the scope at most once', () => {
       expect(Date.now() - started).toBeLessThan(POOL_OF_ONE_LIMIT_MS);
     } finally {
       await pool.end();
+    }
+  });
+
+  it('PERF-T03 TC7 the audit rows of one command cost the same number of statements whatever the row count', async () => {
+    const counting = countingDatabase(database.appUrl, 2);
+    try {
+      const user = corporateUser(0);
+      const caller = { ...(await callerOf(user)), db: counting.db };
+      const statementsFor = async (rowCount: number): Promise<number> => {
+        const command = fixtureCommand({
+          handle: async (session) => ({
+            ...okRow(session),
+            auditedRows: Array.from({ length: rowCount }, () => ({
+              entity: 'fixture_document',
+              entityId: uuidv7(),
+              action: 'insert' as const,
+              branchId: null,
+              fields: [{ field: 'quantity', after: session.input.quantity }],
+            })),
+          }),
+        });
+        counting.reset();
+        await executeCommand(caller, command, body(uuidv7()));
+        return counting.statements();
+      };
+      const one = await statementsFor(1);
+      const fifty = await statementsFor(50);
+      expect(fifty).toBe(one);
+      expect((await counts(user)).audits).toBe(51 * 2);
+    } finally {
+      await counting.end();
     }
   });
 

@@ -2,7 +2,7 @@ import { readSessionSetting, type AppDatabase } from '@loomtiq/db';
 import { ACTOR_TYPES, type ActorType } from '../domain/constants';
 import { AuditSessionError } from '../domain/errors';
 import { isUuid } from '../domain/values';
-import { readAuditSetting } from '../session.sql-escape';
+import { readAuditSessionSettings } from '../session.sql-escape';
 
 export interface OpenAuditSession {
   readonly tenantId: string;
@@ -14,11 +14,8 @@ export interface OpenAuditSession {
 }
 
 export async function readOpenAuditSession(tx: AppDatabase): Promise<OpenAuditSession> {
-  const tenantId = blankToNull(await readSessionSetting(tx, 'app.tenant_id'));
-  const changeSetId = await readAuditSetting(tx, 'app.change_set_id');
-  const actorType = await readAuditSetting(tx, 'app.actor_type');
-  const actorId = await readAuditSetting(tx, 'app.actor_id');
-  const actorLabel = await readAuditSetting(tx, 'app.actor_label');
+  const { tenantId, changeSetId, actorType, actorId, actorLabel, branchIds } =
+    await readAuditSessionSettings(tx);
   if (!tenantId || !isUuid(tenantId)) {
     throw new AuditSessionError('The transaction has no tenant.');
   }
@@ -40,7 +37,7 @@ export async function readOpenAuditSession(tx: AppDatabase): Promise<OpenAuditSe
     actorType: actorType as ActorType,
     actorId,
     actorLabel,
-    branchIds: parseBranchIds(blankToNull(await readSessionSetting(tx, 'app.branch_ids'))),
+    branchIds: parseBranchIds(branchIds),
   };
 }
 

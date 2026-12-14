@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { migrate, uuidv7 } from '@loomtiq/db';
-import { useTestDatabase } from '@loomtiq/testing';
+import { createDatabase, createPool, migrate, uuidv7, type AppDatabase } from '@loomtiq/db';
+import { countingDatabase, useTestDatabase } from '@loomtiq/testing';
 import {
   withScopedTransaction,
   type ScopeResolver,
@@ -10,11 +10,17 @@ import {
 import { auditEntry } from '../../infra/schema';
 import {
   appendAudit,
+  appendAudits,
+  AuditModule,
   currentChangeSetId,
+  denyAllHistoryAuthorizer,
   listRecordHistory,
   withAuditedTransaction,
   type AuditActor,
+  type AuditChange,
 } from '../../src';
+import { AuditDatabaseService } from '../../src/api/audit.module';
+import { AUDIT_HOST_DATABASE } from '../../src/api/tokens';
 import { AuditInputError, AuditSessionError } from '../../src/domain/errors';
 import {
   countEntries,
@@ -352,5 +358,155 @@ describe('audit trail', () => {
         }),
       ),
     ).rejects.toBeInstanceOf(AuditInputError);
+  });
+});
+
+describe('PERF-T02 audit rows of one command', () => {
+  const tenantId = uuidv7();
+  const branchA = uuidv7();
+  const branchB = uuidv7();
+  const actor: AuditActor = { type: 'integrator', id: uuidv7(), label: 'ERP integration' };
+  const auth: VerifiedAuthContext = {
+    tenantId,
+    userId: uuidv7(),
+    assignment: { level: 'corporate' },
+  };
+  const anyBranch = scope();
+
+  beforeEach(async () => {
+    await database.reset();
+  });
+
+  function change(index: number, branchId: string | null = null): AuditChange {
+    return {
+      module: 'master-data',
+      entity: 'style',
+      entityId: uuidv7(),
+      action: 'insert',
+      branchId,
+      fields: [
+        { field: 'code', after: `STY-${index}` },
+        { field: 'name', after: `style_${index}` },
+        { field: 'note', after: null },
+      ],
+    };
+  }
+
+  function changes(count: number, branchId: string | null = null): AuditChange[] {
+    return Array.from({ length: count }, (_, index) => change(index, branchId));
+  }
+
+  async function storedRows(tx: AppDatabase) {
+    return tx.select().from(auditEntry).orderBy(auditEntry.id);
+  }
+
+  it('PERF-T02 TC1 one audit change costs one settings read and one insert', async () => {
+    const counting = countingDatabase(database.appUrl, 2);
+    try {
+      let statements = 0;
+      await withAuditedTransaction(counting.db, auth, anyBranch, actor, async (tx) => {
+        counting.reset();
+        await appendAudit(tx, change(0));
+        statements = counting.statements();
+      });
+      expect(statements).toBe(2);
+    } finally {
+      await counting.end();
+    }
+  });
+
+  it('PERF-T02 TC2 fifty changes cost two statements and store what fifty single appends store', async () => {
+    const counting = countingDatabase(database.appUrl, 2);
+    try {
+      const batch = changes(50);
+      let statements = 0;
+      const rows = await withAuditedTransaction(counting.db, auth, anyBranch, actor, async (tx) => {
+        counting.reset();
+        await appendAudits(tx, batch);
+        statements = counting.statements();
+        for (const change of batch) {
+          await appendAudit(tx, change);
+        }
+        return storedRows(tx);
+      });
+      expect(statements).toBe(2);
+      expect(rows).toHaveLength(300);
+      const withoutId = (list: typeof rows) => list.map((row) => ({ ...row, id: null }));
+      expect(withoutId(rows.slice(0, 150))).toEqual(withoutId(rows.slice(150)));
+    } finally {
+      await counting.end();
+    }
+  });
+
+  it('PERF-T02 TC3 a change outside the session branch list refuses the whole batch and writes no row', async () => {
+    const batch = [
+      change(0, branchA),
+      change(1, branchA),
+      change(2, branchB),
+      change(3, branchA),
+      change(4, branchA),
+    ];
+    await expect(
+      withAuditedTransaction(database.app, auth, scope([branchA]), actor, (tx) =>
+        appendAudits(tx, batch),
+      ),
+    ).rejects.toThrow(new AuditInputError('branchId is outside the session branch list.'));
+    expect(await countEntries(database.adminUrl)).toBe(0);
+  });
+
+  it.each([
+    [
+      'PERF-T02 TC3 a transaction with no tenant keeps its error',
+      'The transaction has no tenant.',
+      (run: (tx: AppDatabase) => Promise<void>) => database.app.transaction(run),
+    ],
+    [
+      'PERF-T02 TC3 a transaction with no change set keeps its error',
+      'The transaction has no change set.',
+      (run: (tx: AppDatabase) => Promise<void>) =>
+        withScopedTransaction(database.app, auth, anyBranch, run),
+    ],
+  ])('%s', async (_name, message, open) => {
+    await expect(open((tx) => appendAudits(tx, [change(0)]))).rejects.toThrow(
+      new AuditSessionError(message),
+    );
+    expect(await countEntries(database.adminUrl)).toBe(0);
+  });
+
+  it('PERF-T02 TC4 twelve hundred changes store all thirty-six hundred rows in order', async () => {
+    const batch = changes(1200);
+    const rows = await withAuditedTransaction(database.app, auth, anyBranch, actor, async (tx) => {
+      await appendAudits(tx, batch);
+      return storedRows(tx);
+    });
+    const expected = batch.flatMap((change) =>
+      change.fields.map((field) => [change.entityId, field.field]),
+    );
+    expect(rows.map((row) => [row.entityId, row.fieldName])).toEqual(expected);
+  });
+
+  it('PERF-T02 TC5 a module given a host pool uses it and leaves it open when closed', async () => {
+    const pool = createPool(database.appUrl, 2);
+    try {
+      const host = { pool, db: createDatabase(pool) };
+      const registered = AuditModule.register({
+        databaseUrl: database.appUrl,
+        authorizer: denyAllHistoryAuthorizer,
+        resolver: anyBranch,
+        ...host,
+      });
+      expect(registered.providers).toContainEqual({ provide: AUDIT_HOST_DATABASE, useValue: host });
+      const hosted = new AuditDatabaseService(database.appUrl, host);
+      expect(hosted.db).toBe(host.db);
+      await hosted.onModuleDestroy();
+      await expect(host.db.select().from(auditEntry).limit(1)).resolves.toEqual([]);
+
+      const owned = new AuditDatabaseService(database.appUrl);
+      await owned.db.select().from(auditEntry).limit(1);
+      await owned.onModuleDestroy();
+      await expect(owned.db.select().from(auditEntry).limit(1)).rejects.toThrow();
+    } finally {
+      await pool.end();
+    }
   });
 });

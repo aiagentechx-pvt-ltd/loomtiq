@@ -1,4 +1,4 @@
-import { appendAudit, type AuditField } from '@loomtiq/audit';
+import { appendAudits, type AuditChange, type AuditField } from '@loomtiq/audit';
 import type { AppDatabase } from '@loomtiq/db';
 import type { AuditedRow, Overwrite } from './pipeline';
 import type { WriteOutcome } from './outcome';
@@ -23,6 +23,7 @@ export async function appendAuditedRows(
   }
   const extras = audit.extras;
   const chosen = extras ? writeOutcome(extras.existing, extras.overwritten.length) : 'created';
+  const changes: AuditChange[] = [];
   for (const [index, row] of audit.rows.entries()) {
     const outcome =
       extras && index === 0 && extras.overwritten.length > 0
@@ -33,7 +34,7 @@ export async function appendAuditedRows(
       extras && index === 0 ? extras.overwritten : [],
     );
     const warning = extras && index === 0 ? whereUsedAudit(extras.whereUsed) : [];
-    await appendAudit(tx, {
+    changes.push({
       module: audit.module,
       entity: row.entity,
       entityId: row.entityId,
@@ -42,6 +43,7 @@ export async function appendAuditedRows(
       fields: [...fields, ...warning, { field: 'write_outcome', after: outcome satisfies WriteOutcome }],
     });
   }
+  await appendAudits(tx, changes);
 }
 
 function whereUsedAudit(hits: readonly WhereUsedHit[]): readonly AuditField[] {
