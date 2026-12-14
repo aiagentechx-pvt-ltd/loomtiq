@@ -24,7 +24,10 @@ const catalogueSchema = z.record(z.string(), z.string());
 const packFolderWithoutTopics = new Set(['i18n']);
 
 /** Each core module's topic list, read from its public entry, by the module's folder name. */
-const moduleEntries = { inventory: 'core/inventory/index.ts' };
+const moduleEntries = {
+  inventory: { entry: 'core/inventory/index.ts', topicsExport: 'inventoryPackTopics' },
+  purchasing: { entry: 'core/purchasing/index.ts', topicsExport: 'purchasingPackTopics' },
+};
 
 const messageKeyField = 'messageKey';
 
@@ -195,9 +198,9 @@ export async function loadTopicsByModule() {
   });
   try {
     const topicsByModule = {};
-    for (const [moduleName, entry] of Object.entries(moduleEntries)) {
+    for (const [moduleName, { entry, topicsExport }] of Object.entries(moduleEntries)) {
       const loaded = await server.ssrLoadModule(`/${entry}`);
-      topicsByModule[moduleName] = loaded.inventoryPackTopics;
+      topicsByModule[moduleName] = loaded[topicsExport];
     }
     return topicsByModule;
   } finally {

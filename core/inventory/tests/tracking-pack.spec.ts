@@ -186,11 +186,13 @@ describe('tracking pack topics', () => {
     ]);
   });
 
-  it('INV-M2-T05 TC5 lists three pack topics', () => {
+  it('INV-M2-T05 TC5 lists every inventory pack topic by file name', () => {
     expect(Object.keys(inventoryPackTopics)).toEqual([
-      'stock-states',
+      'allocation-policy',
       'attribute-definitions',
       'handling-unit-types',
+      'stock-count',
+      'stock-states',
     ]);
   });
 });

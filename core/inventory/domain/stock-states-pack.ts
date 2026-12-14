@@ -1,7 +1,9 @@
 import { stockStateTones } from '@loomtiq/contracts';
 import { z } from 'zod';
+import { allocationPolicyPackSchema } from './allocation-policy';
 import { messageKeySchema } from './message-key';
 import { stockStateKeySchema, stockStateRulesSchema } from './stock-state';
+import { stockCountPackSchema } from './stock-count-pack';
 import { attributeDefinitionsPackSchema, handlingUnitTypesPackSchema } from './tracking-pack';
 
 const stockStateLabelSchema = z.object({
@@ -42,7 +44,9 @@ export const stockStatesPackSchema = z
 
 /** Every pack topic this module reads, by the topic's file name in a pack. */
 export const inventoryPackTopics = {
-  'stock-states': stockStatesPackSchema,
+  'allocation-policy': allocationPolicyPackSchema,
   'attribute-definitions': attributeDefinitionsPackSchema,
   'handling-unit-types': handlingUnitTypesPackSchema,
+  'stock-count': stockCountPackSchema,
+  'stock-states': stockStatesPackSchema,
 };
