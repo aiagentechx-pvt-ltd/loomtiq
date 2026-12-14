@@ -119,6 +119,12 @@ async function stockOnPlace(lineCount: number): Promise<string> {
   return placeId;
 }
 
+/**
+ * TC5 seeds 5,600 stock keys through real receipts before it reads anything; the reads stay well
+ * under a second, but the seeding alone can pass the default 60 s on a loaded machine.
+ */
+const SEED_5600_KEYS_TIMEOUT_MS = 240_000;
+
 describe('CNT-T06 read stock counts', () => {
   beforeEach(async () => {
     await database.reset();
@@ -291,67 +297,71 @@ describe('CNT-T06 read stock counts', () => {
     ).not.toBeNull();
   });
 
-  it('CNT-T06 TC5 sends the same statements for a sheet of 3, 600 and 5,000 lines and for a 5,000-line review', async () => {
-    const ceiling = stockCountLimits.linesCeiling;
-    const factoryPorts = countPorts(ceiling);
-    async function linesReady(keyCount: number) {
-      const placeId = await stockOnPlace(keyCount);
-      const opened = await runOpen(openBody([placeId]), { factoryPorts });
-      return opened.data.stockCountId;
-    }
-
-    function statementReader() {
-      return {
-        ...stockReaderOf(database, clerk()),
-        db: counting.db,
-      };
-    }
-
-    async function statementsOfSheet(keyCount: number): Promise<number> {
-      const stockCountId = await linesReady(keyCount);
-      counting.reset();
-      const sheet = await readStockCountSheet(statementReader(), readPorts, stockCountId);
-      expect(stockCountSheetSchema.safeParse(sheet).success).toBe(true);
-      return counting.statements();
-    }
-
-    async function statementsOfReview(keyCount: number): Promise<number> {
-      const stockCountId = await linesReady(keyCount);
-      const lines = await readStoredLines(database, stockCountId);
-      await recordAllLines({
-        runRecord,
-        stockCountId,
-        lines,
-        counted: qty('1', 'NAR'),
-      });
-      const stored = await readStoredCount(database, stockCountId);
-      if (!stored) {
-        throw new Error(`The stock count ${stockCountId} was not stored.`);
+  it(
+    'CNT-T06 TC5 sends the same statements for a sheet of 3, 600 and 5,000 lines and for a 5,000-line review',
+    async () => {
+      const ceiling = stockCountLimits.linesCeiling;
+      const factoryPorts = countPorts(ceiling);
+      async function linesReady(keyCount: number) {
+        const placeId = await stockOnPlace(keyCount);
+        const opened = await runOpen(openBody([placeId]), { factoryPorts });
+        return opened.data.stockCountId;
       }
-      await runFinish(finishBody(stockCountId, stored.version));
-      counting.reset();
-      const review = await readStockCountReview(statementReader(), readPorts, stockCountId);
-      expect(stockCountReviewSchema.safeParse(review).success).toBe(true);
-      expect(review?.lines.length).toBe(keyCount);
-      return counting.statements();
-    }
 
-    const three = await statementsOfSheet(3);
-    await database.reset();
-    unitCodeOf.clear();
-    await seedStockCountSeries(database);
-    const sixHundred = await statementsOfSheet(600);
-    await database.reset();
-    unitCodeOf.clear();
-    await seedStockCountSeries(database);
-    const fiveThousand = await statementsOfSheet(ceiling);
-    expect(sixHundred).toBe(three);
-    expect(fiveThousand).toBe(three);
+      function statementReader() {
+        return {
+          ...stockReaderOf(database, clerk()),
+          db: counting.db,
+        };
+      }
 
-    await database.reset();
-    unitCodeOf.clear();
-    await seedStockCountSeries(database);
-    const reviewFive = await statementsOfReview(ceiling);
-    expect(reviewFive).toBe(three);
-  });
+      async function statementsOfSheet(keyCount: number): Promise<number> {
+        const stockCountId = await linesReady(keyCount);
+        counting.reset();
+        const sheet = await readStockCountSheet(statementReader(), readPorts, stockCountId);
+        expect(stockCountSheetSchema.safeParse(sheet).success).toBe(true);
+        return counting.statements();
+      }
+
+      async function statementsOfReview(keyCount: number): Promise<number> {
+        const stockCountId = await linesReady(keyCount);
+        const lines = await readStoredLines(database, stockCountId);
+        await recordAllLines({
+          runRecord,
+          stockCountId,
+          lines,
+          counted: qty('1', 'NAR'),
+        });
+        const stored = await readStoredCount(database, stockCountId);
+        if (!stored) {
+          throw new Error(`The stock count ${stockCountId} was not stored.`);
+        }
+        await runFinish(finishBody(stockCountId, stored.version));
+        counting.reset();
+        const review = await readStockCountReview(statementReader(), readPorts, stockCountId);
+        expect(stockCountReviewSchema.safeParse(review).success).toBe(true);
+        expect(review?.lines.length).toBe(keyCount);
+        return counting.statements();
+      }
+
+      const three = await statementsOfSheet(3);
+      await database.reset();
+      unitCodeOf.clear();
+      await seedStockCountSeries(database);
+      const sixHundred = await statementsOfSheet(600);
+      await database.reset();
+      unitCodeOf.clear();
+      await seedStockCountSeries(database);
+      const fiveThousand = await statementsOfSheet(ceiling);
+      expect(sixHundred).toBe(three);
+      expect(fiveThousand).toBe(three);
+
+      await database.reset();
+      unitCodeOf.clear();
+      await seedStockCountSeries(database);
+      const reviewFive = await statementsOfReview(ceiling);
+      expect(reviewFive).toBe(three);
+    },
+    SEED_5600_KEYS_TIMEOUT_MS,
+  );
 });
