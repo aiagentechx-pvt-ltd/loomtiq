@@ -18,7 +18,7 @@ import {
 } from '@loomtiq/write';
 import { stockCountApprove } from '../domain/permissions';
 import { countVariance, splitIntoBatches, stockCountAllows } from '../domain/stock-count';
-import { readBalances } from '../infra/balance-repository';
+import { readOnHandByKey } from '../infra/balance-repository';
 import { findItemCopies } from '../infra/item-copy-repository';
 import {
   findLinesToPost,
@@ -184,11 +184,11 @@ async function postCount(session: Session, factory: PostStockCountFactoryInput) 
   }
   const lines = await findLinesToPost(tx, count.id);
   refuseIfPosterCounted(count, lines, actor.id);
-  const balances = await readBalances(
+  const onHandByKey = await readOnHandByKey(
     tx,
     lines.map((line) => line.stockKeyId),
   );
-  assertFreezeHeld(lines, new Map(balances.map((row) => [row.stockKeyId, row.onHand])));
+  assertFreezeHeld(lines, onHandByKey);
   const variances = await varianceLinesOf(tx, factory, lines);
   const written = await markStockCountPosted(tx, {
     current: count,

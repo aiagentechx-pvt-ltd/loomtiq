@@ -43,3 +43,25 @@ export async function readBalances(
     reserved: row.reserved,
   }));
 }
+
+/**
+ * On-hand per stock key, summed over stripes, from the balance table alone. For large key sets:
+ * joining the keys and items lets row-level security estimates drive the read from every key.
+ */
+export async function readOnHandByKey(
+  tx: AppDatabase,
+  stockKeyIds: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  if (stockKeyIds.length === 0) {
+    return new Map();
+  }
+  const rows = await tx
+    .select({
+      stockKeyId: balance.stockKeyId,
+      onHand: sql<string>`coalesce(sum(${balance.qtyBase}), 0)::text`.mapWith(String),
+    })
+    .from(balance)
+    .where(inArray(balance.stockKeyId, [...stockKeyIds]))
+    .groupBy(balance.stockKeyId);
+  return new Map(rows.map((row) => [row.stockKeyId, row.onHand]));
+}

@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNull, notExists, or, sql, type SQL } from 'dri
 import type { AppDatabase } from '@loomtiq/db';
 import { stampUpdate, type WriteStamp } from '@loomtiq/write';
 import { balance, location, stockKey } from './schema';
+import { findStockKeys } from './stock-key-repository';
 import {
   stockCount,
   stockCountItem,
@@ -283,26 +284,33 @@ export async function findLinesToPost(
   tx: AppDatabase,
   stockCountId: string,
 ): Promise<CountLineToPost[]> {
-  return tx
+  // Lines first, then their keys by id: a join here lets row-level security estimates turn the
+  // key lookup into a per-line scan of every key (25M rows filtered at 5,000 lines).
+  const lines = await tx
     .select({
       id: stockCountLine.id,
       lineNo: stockCountLine.lineNo,
       stockKeyId: stockCountLine.stockKeyId,
-      itemId: stockKey.itemId,
       expectedBase: stockCountLine.expectedBase,
       countedBase: stockCountLine.countedBase,
       countedById: stockCountLine.countedById,
     })
     .from(stockCountLine)
-    .innerJoin(
-      stockKey,
-      and(
-        eq(stockKey.tenantId, stockCountLine.tenantId),
-        eq(stockKey.id, stockCountLine.stockKeyId),
-      ),
-    )
     .where(eq(stockCountLine.stockCountId, stockCountId))
     .orderBy(asc(stockCountLine.lineNo));
+  const keys = await findStockKeys(
+    tx,
+    lines.map((line) => line.stockKeyId),
+  );
+  return lines.map((line) => {
+    const key = keys.get(line.stockKeyId);
+    if (!key) {
+      throw new Error(
+        `Count line ${line.id} names stock key ${line.stockKeyId}, which does not exist.`,
+      );
+    }
+    return { ...line, itemId: key.itemId };
+  });
 }
 
 /** Marks the count posted, only if the stored version is still the one read. */
