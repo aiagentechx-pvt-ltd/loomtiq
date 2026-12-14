@@ -59,7 +59,7 @@ An architecture change needs an ADR here and CTO office approval. Files are `dec
 | [0028](decisions/0028-inventory-tracking-m2.md) | Inventory tracking for M2: lots, one typed attribute table, containers inside containers from pack data, genealogy exact or derived, serials and GS1 scanning | Accepted (CTO office, 5 Dec 2026); amended 7 Dec 2026: one identity with barcode, QR or RFID carriers by configuration, and supplier code aliases |
 | [0029](decisions/0029-stock-count-with-freeze.md) | Stock count with freeze: a count locks its places against movements until it is posted or cancelled | Accepted (CTO office, 14 Dec 2026) |
 | [0031](decisions/0031-supplier-portal.md) | Supplier portal: supplier users in the client's organisation, scoped by the database | Accepted (CTO office, 14 Dec 2026) |
-| [0032](decisions/0032-scope-once-per-request.md) | Resolve the scope once per request, reuse it in the write path, allocate document numbers last | Proposed (needs CTO office acceptance) |
+| [0032](decisions/0032-scope-once-per-request.md) | Resolve the scope once per request, reuse it in the write path, allocate document numbers last | Accepted (CTO office, 14 Dec 2026) |
 
 ## The technical plan
 

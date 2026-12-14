@@ -2,7 +2,7 @@
 
 |           |                                                                                                                                                                                                                                                                        |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status    | **Proposed.** Needs acceptance by the CTO office before merge. The platform code in the database load phase (PERF-T03, T04, T05) starts only after it                                                                                                                  |
+| Status    | **Accepted by the owner and the CTO office, 14 Dec 2026**: D1 to D4 as written, and the default for every question in "Decisions on open questions"                                                                                                                    |
 | Builds on | [ADR-0008](0008-idempotent-commands.md) (idempotent commands), [ADR-0017](0017-effective-dated-org-hierarchy.md) (the scope resolver reads the dated links on every call), [ADR-0025](0025-purchasing-and-goods-receipt.md) (the goods receipt number and its posting) |
 | Changes   | No design file. `platform/write` (`README.md`, `AGENTS.md`) and the API host change in the PERF tasks, not here                                                                                                                                                        |
 | Unblocks  | PERF-T03 (write path), PERF-T04 (request memo), PERF-T05; PERF-T06 and T07 for the goods-receipt posting                                                                                                                                                               |
@@ -66,7 +66,7 @@ What the code does today, checked on `develop`:
 
 ## Decisions on open questions
 
-The defaults below are the planner's recommendation. They become decisions when the CTO office accepts the ADR.
+The CTO office accepted every default below on 14 Dec 2026.
 
 | #   | Question                                                                        | Default                                                                                                                                                                                       | Alternative rejected                                     |
 | --- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
