@@ -22,7 +22,7 @@ const optionalEmail = z
 export const identityCheckMethods = ['id-card-seen', 'video-call', 'known-in-person'] as const;
 
 /** The support desk's record of how it checked who is asking, before it issues a password. */
-const identityCheckSchema = z.object({
+export const identityCheckSchema = z.object({
   checkedBy: z
     .string()
     .trim()
@@ -39,7 +39,7 @@ const identityCheckSchema = z.object({
 
 export type IdentityCheckInput = z.infer<typeof identityCheckSchema>;
 
-const displayName = z
+export const userDisplayName = z
   .string()
   .trim()
   .min(1, 'Name is required.')
@@ -168,7 +168,7 @@ export const createUserSchema = z
   .object({
     employeeCode,
     email: optionalEmail,
-    displayName,
+    displayName: userDisplayName,
     identityCheck: identityCheckSchema,
     assignments: z.array(assignmentSchema),
   })
@@ -179,7 +179,7 @@ export type CreateUserInput = z.infer<typeof createUserSchema>;
 export const updateUserSchema = z
   .object({
     email: optionalEmail,
-    displayName,
+    displayName: userDisplayName,
     version,
     assignments: z.array(assignmentSchema),
     /** When sent, the assignments must match it, as on fulfil. The person page sends it. */
