@@ -100,7 +100,7 @@ async function postUnloading(
 }
 
 /** The file is the `file` part; the request travels as JSON in the `payload` part. */
-function packingListForm(request: unknown, file: File): FormData {
+export function packingListForm(request: unknown, file: File): FormData {
   const form = new FormData();
   form.append('file', file);
   form.append('payload', JSON.stringify(request));
