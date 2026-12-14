@@ -220,7 +220,7 @@ export const stockCountEdit = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
-const stockCountApprove = {
+export const stockCountApprove = {
   module: 'inventory',
   menu: 'stock-count',
   action: 'approve',

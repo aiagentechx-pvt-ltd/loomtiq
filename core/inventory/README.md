@@ -210,6 +210,9 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | finish | `finishCountingCommand`: moves a fully counted `counting` stock count to `review` when no stock has appeared on the scope. Permission `inventory.stock-count.edit` |
 | counted quantity | What the counter found on a count line, stored as entered and in the item's base unit; zero is a count |
 | variance | Counted minus expected, in the item's base unit (`countVariance`) |
+| post a count | `postStockCountCommand`: the in-charge posts a `review` count; it becomes `posted`, the freeze is released, and each non-zero variance becomes an adjustment line. Permission `inventory.stock-count.approve` |
+| count adjustment | An `adjustment` movement with reason `count_variance` that posts the variances of a stock count; a matching line posts nothing |
+| batch | One adjustment of at most `stockCountLimits.adjustmentLinesMax` (500) variance lines, in stock key id order |
 
 ## Raise screen
 
@@ -315,6 +318,10 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | `count_line_not_on_count` | The named line is not on this stock count. The detail names the line id |
 | `count_lines_uncounted` | Finish was asked before every line had a counted quantity. The detail names how many lines are still uncounted and their line numbers |
 | cancel of a counting or review count | `cancelStockCountCommand` sets the count `cancelled` with the reason and turns `freezing` false on its places, so movements on those places can post again. Permission `inventory.stock-count.cancel` |
+| `count_poster_is_counter` | The person posting recorded at least one line of this count; someone who did not count must post it |
+| `insufficient_stock` on posting | A shortage is larger than unreserved stock on that key; the whole post is undone and the count stays in `review`. Release the hold first |
+| the freeze did not hold | On-hand of a counted key no longer equals `expected_base`; posting throws an error naming the key, the expected and the on-hand quantity, and nothing is posted |
+| a big count makes several adjustments | Variances post as adjustments of at most 500 lines each, in one transaction, so a count with more than 500 variances writes more than one movement |
 
 The `stateKey` stock filter is built in SQL by `stockStateCondition` (`infra/stock-queries.ts`), with the meaning of `classifyStockState`: a rule matches when every list it has holds the value, rule k wins when no earlier rule matches, and `unclassified` is no rule matching. A page is one query with a limit, like any other stock page. The board's reservation totals sum only the lines of open requests in the window. The stock search field waits `STOCK_SEARCH_DEBOUNCE_MS` (300) after the last key; the other filters send at once.
 

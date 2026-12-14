@@ -35,3 +35,5 @@ An issue against a request (`application/issue-against-request.ts`) raises no ba
 Lock order: every command that changes a request's holds or state (allocate, cancel, issue against a request) first takes `lockMaterialRequests` (`infra/material-request-repository.ts`, `select … for update` in id order), then the reservations (version-checked writes, by stock key id then reservation id, `compareLockOrder`), then the balances in stock key id order. Allocate looks up the requests of its lines, locks them, and only then plans, so the plan reads what the last command left. An issue audits the request row only when it closes the request.
 
 Opening a stock count takes `FOR UPDATE` on the scope's place rows in id order, then `FOR SHARE` on its balance rows ordered by stock key id then stripe, then reads. Postings take no lock on places or counts and write nothing extra; they lock balances in stock key order. Never change either order, and never lock a place row on the posting path.
+
+A count posts only through `postSinkMovement`, after it is marked posted, in batches of at most 500 lines with ids from `deriveCommandId`.

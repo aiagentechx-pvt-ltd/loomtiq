@@ -292,11 +292,15 @@ export async function insertStockCount(
 export {
   changeStockCountState,
   findCountLines,
+  findLinesToPost,
   findStockWithoutLine,
   findUncountedLines,
   lockStockCount,
+  markStockCountPosted,
   recordCountedLine,
   releaseCountFreeze,
+  setPostedMovements,
   type CountLineRecord,
+  type CountLineToPost,
   type StockCountRecord,
 } from './stock-count-progress-repository';

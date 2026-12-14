@@ -102,7 +102,11 @@ export {
   cancelStockCountCommand,
   type CancelStockCountFactoryInput,
 } from './application/cancel-stock-count';
-export { countVariance, stockCountAllows } from './domain';
+export {
+  postStockCountCommand,
+  type PostStockCountFactoryInput,
+} from './application/post-stock-count';
+export { countVariance, splitIntoBatches, stockCountAllows } from './domain';
 export {
   countablePlaceTypes,
   expandCountScope,

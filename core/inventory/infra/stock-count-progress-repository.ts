@@ -54,6 +54,18 @@ export interface StockCountStateChange {
   readonly cancelReasonCode?: string;
 }
 
+export interface CountLineToPost {
+  readonly id: string;
+  readonly lineNo: number;
+  readonly stockKeyId: string;
+  readonly itemId: string;
+  readonly expectedBase: string;
+  readonly countedBase: string | null;
+  readonly countedById: string | null;
+}
+
+const POSTED_STATE = 'posted';
+
 const countRecordColumns = {
   id: stockCount.id,
   branchId: stockCount.branchId,
@@ -270,6 +282,77 @@ export async function changeStockCountState(
     .where(and(eq(stockCount.id, current.id), eq(stockCount.version, current.version)))
     .returning({ id: stockCount.id });
   return updated.length === 0 ? 'conflict' : 'ok';
+}
+
+/** Every line of the count with the item of its stock key, in one query. */
+export async function findLinesToPost(
+  tx: AppDatabase,
+  stockCountId: string,
+): Promise<CountLineToPost[]> {
+  return tx
+    .select({
+      id: stockCountLine.id,
+      lineNo: stockCountLine.lineNo,
+      stockKeyId: stockCountLine.stockKeyId,
+      itemId: stockKey.itemId,
+      expectedBase: stockCountLine.expectedBase,
+      countedBase: stockCountLine.countedBase,
+      countedById: stockCountLine.countedById,
+    })
+    .from(stockCountLine)
+    .innerJoin(
+      stockKey,
+      and(
+        eq(stockKey.tenantId, stockCountLine.tenantId),
+        eq(stockKey.id, stockCountLine.stockKeyId),
+      ),
+    )
+    .where(eq(stockCountLine.stockCountId, stockCountId))
+    .orderBy(asc(stockCountLine.lineNo));
+}
+
+/** Marks the count posted, only if the stored version is still the one read. */
+export async function markStockCountPosted(
+  tx: AppDatabase,
+  input: {
+    current: StockCountRecord;
+    stamp: WriteStamp;
+    postedOn: string;
+    postedByName: string;
+  },
+): Promise<'conflict' | 'ok'> {
+  const { current, stamp, postedOn, postedByName } = input;
+  const updated = await tx
+    .update(stockCount)
+    .set({
+      state: POSTED_STATE,
+      postedOn,
+      postedAt: stamp.at,
+      postedByName,
+      ...stampUpdate({ ...stamp, version: current.version + 1 }),
+    })
+    .where(and(eq(stockCount.id, current.id), eq(stockCount.version, current.version)))
+    .returning({ id: stockCount.id });
+  return updated.length === 0 ? 'conflict' : 'ok';
+}
+
+/** Stores every posted movement id of the count in one update. */
+export async function setPostedMovements(
+  tx: AppDatabase,
+  input: {
+    stockCountId: string;
+    stamp: WriteStamp;
+    movementIds: readonly string[];
+  },
+): Promise<void> {
+  await tx
+    .update(stockCount)
+    .set({
+      postedMovementIds: [...input.movementIds],
+      updatedBy: input.stamp.actorId,
+      updatedAt: input.stamp.at,
+    })
+    .where(eq(stockCount.id, input.stockCountId));
 }
 
 /** Turns the freeze off on every place of the count, in one statement. */

@@ -37,7 +37,7 @@ export {
   stockCountMaxLines,
   type CountScopePlace,
 } from './stock-count-scope';
-export { countVariance, stockCountAllows } from './stock-count';
+export { countVariance, splitIntoBatches, stockCountAllows } from './stock-count';
 export { receiptStatus, type ReceiptStatus } from './receipt-status';
 export {
   classifyStockState,

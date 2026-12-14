@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { addDecimal, compareDecimal } from '@loomtiq/decimal';
-import { stockCountStates } from '@loomtiq/contracts';
-import { countVariance, stockCountAllows } from '../domain/stock-count';
+import { stockCountLimits, stockCountStates } from '@loomtiq/contracts';
+import { countVariance, splitIntoBatches, stockCountAllows } from '../domain/stock-count';
 
 const COUNT_ACTIONS = ['record', 'finish', 'post', 'cancel'] as const;
 
@@ -45,5 +45,25 @@ describe('stock count progress', () => {
         expect(stockCountAllows(state, action)).toBe(allowedByTable(state, action));
       }
     }
+  });
+
+  it('CNT-T05 TC13 splitIntoBatches gives batches of at most 500 in key order, none for no lines, and every line once', () => {
+    expect(splitIntoBatches([], stockCountLimits.adjustmentLinesMax)).toEqual([]);
+    fc.assert(
+      fc.property(fc.uniqueArray(fc.uuid(), { minLength: 0, maxLength: 1200 }), (stockKeyIds) => {
+        const lines = stockKeyIds.map((stockKeyId) => ({ stockKeyId }));
+        const batches = splitIntoBatches(lines, stockCountLimits.adjustmentLinesMax);
+        const flat = batches.flat();
+        const ordered = [...stockKeyIds].sort((left, right) => left.localeCompare(right));
+        const everyBatchFits = batches.every(
+          (batch) => batch.length > 0 && batch.length <= stockCountLimits.adjustmentLinesMax,
+        );
+        return (
+          (stockKeyIds.length === 0 ? batches.length === 0 : everyBatchFits) &&
+          flat.map((line) => line.stockKeyId).join(' ') === ordered.join(' ') &&
+          new Set(flat.map((line) => line.stockKeyId)).size === stockKeyIds.length
+        );
+      }),
+    );
   });
 });
