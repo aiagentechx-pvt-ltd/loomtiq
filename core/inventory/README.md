@@ -101,6 +101,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | expected quantity | The on-hand base quantity of a stock key when the count opened (`expected_base`); always above zero, never changed afterwards |
 | freeze | A stock count holds its scope against movements while it is `counting` or `review` |
 | frozen place | A scope place whose `freezing` flag is true, so a movement into or out of it is refused with `stock_frozen_by_count` |
+| count sheet | `StockCountScreen`: counted quantities are entered per line, saved in groups of at most 500, then counting is finished; a blind count never shows expected quantities |
 
 ## Raise screen
 
@@ -148,6 +149,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | an issue against a request can't be reversed | The movement has a source document, so `reversal_not_allowed`; return leftovers with `return_production` |
 | a transfer can't be reversed | It names a source document (for example an inspection move), so `reversal_not_allowed`; move the stock back with a new transfer |
 | `stock_frozen_by_count` | A counting or review stock count covers this place for this item; post or cancel the count first. The detail names the count number and the place code |
+| Finish counting stays disabled although every line has a number in the table | A line still has an unsaved draft, or the server never stored a count for that line; save every change first |
+| `count_scope_changed` on finish | Stock appeared on a scope place after the count opened; cancel this count and open a new one. A place created under a frozen place later is not in the scope |
 
 The `stateKey` stock filter is built in SQL by `stockStateCondition` (`infra/stock-queries.ts`), with the meaning of `classifyStockState`: a rule matches when every list it has holds the value, rule k wins when no earlier rule matches, and `unclassified` is no rule matching. A page is one query with a limit, like any other stock page. The board's reservation totals sum only the lines of open requests in the window. The stock search field waits `STOCK_SEARCH_DEBOUNCE_MS` (300) after the last key; the other filters send at once.
 
