@@ -328,7 +328,7 @@ A pack can register **sub-types** (for example apparel `issue_cutting` under `is
 
 ### 6.16 Counting
 
-**Amended by [ADR-0029](decisions/0029-stock-count-with-freeze.md) (proposed).**
+**Amended by [ADR-0029](decisions/0029-stock-count-with-freeze.md) (accepted 14 Dec 2026).**
 
 - A stock count can be ad hoc or blind. Cycle counts (ABC frequency) come later.
 - **A stock count freezes its scope.** The scope is the named `storage`, `staging` and `quality` places and every active place under them, fixed when the count opens, and optionally a list of items. From opening until the count is posted or cancelled (states `counting` and `review`), a movement with a line on a frozen place, for an item in scope, is refused with `stock_frozen_by_count`. Allocation and release are not movements and still work. Two counts may not share a place.
@@ -361,7 +361,7 @@ Every command carries a client-generated `commandId` (UUIDv7).
 | `ReceiveStock`, `PutAway`, `Transfer`, `TransferBetweenBranches`, `MoveHandlingUnit`, `Pack`, `Unpack` |
 | `ChangeStatus`, `IssueToProduction`, `RecordProduction` (consumption and output in one command), `SendToSubcontractor`, `ReceiveFromSubcontractor` |
 | `Ship`, `ReceiveCustomerReturn`, `Adjust`, `Scrap`, `Reverse`, `PostOpeningBalance` (onboarding only) |
-| `OpenCount`, `RecordCount`, `FinishCount`, `PostCount`, `CancelCount` ([ADR-0029](decisions/0029-stock-count-with-freeze.md), proposed; they replace the single `PostCount`) |
+| `OpenCount`, `RecordCount`, `FinishCount`, `PostCount`, `CancelCount` ([ADR-0029](decisions/0029-stock-count-with-freeze.md), accepted; they replace the single `PostCount`) |
 | `Reserve`, `ReleaseReservation`, `Allocate`, `ConfirmPick` |
 
 | Queries |
@@ -390,7 +390,7 @@ Every command carries a client-generated `commandId` (UUIDv7).
 | `version_conflict` | The current version |
 | `idempotency_conflict` | Same `commandId`, different payload |
 | `period_closed` | The closed period |
-| `stock_frozen_by_count` | The stock count, the place and the item that froze the movement ([ADR-0029](decisions/0029-stock-count-with-freeze.md), proposed) |
+| `stock_frozen_by_count` | The stock count, the place and the item that froze the movement ([ADR-0029](decisions/0029-stock-count-with-freeze.md), accepted) |
 
 ## 8. The posting path
 
@@ -401,7 +401,7 @@ This is the critical path. It runs as one database transaction at `READ COMMITTE
 3. **Resolve keys.** Upsert the stock keys the lines need (interned).
 4. **Convert.** Convert each quantity to the base unit, and record the tier and factor on the line.
 5. **Apply balances in a fixed order.** Sort the affected balance keys by ID to rule out deadlocks. Then apply conditional decrements and upsert increments, using the reservation-aware conditions in §6.13. Any decrement that fails its condition aborts the command with `insufficient_stock`, reporting the unreserved available quantity.
-6. **Append.** Check that no stock count freezes the stock (`assertStockNotFrozen`: one read of the freezing counts on the lines' places, with no lock; opening a count locks the balance rows in scope so no posting lands between its snapshot and its freeze; [ADR-0029](decisions/0029-stock-count-with-freeze.md), proposed). Then insert the movement header and its lines. The check sits in the two functions that append, `storeMoveLedger` and `storeInboundLedger`, so every movement passes it.
+6. **Append.** Check that no stock count freezes the stock (`assertStockNotFrozen`: one read of the freezing counts on the lines' places, with no lock; opening a count locks the balance rows in scope so no posting lands between its snapshot and its freeze; [ADR-0029](decisions/0029-stock-count-with-freeze.md), accepted). Then insert the movement header and its lines. The check sits in the two functions that append, `storeMoveLedger` and `storeInboundLedger`, so every movement passes it.
 7. **Side records.** Consume reservations, update serial state, write lot links and valuation entries.
 8. **Publish.** Write the outbox events and the audit rows.
 9. **Commit.**
@@ -434,7 +434,7 @@ Every table has `tenant_id` and forced row-level security (`platform/tenancy`). 
 | `balance` | stock_key_id, stripe, qty_base, qty_secondary, reserved_base, version | Primary key (stock_key_id, stripe) |
 | `balance_snapshot` | snapshot_date, stock_key_id, qty_base, qty_secondary | Partitioned by month |
 | `reservation`, `pick_task` | demand reference, dimension spec, qty, kind, expires_at | |
-| `stock_count`, `stock_count_location`, `stock_count_item`, `stock_count_line` | number, state, blind; count and place; count and item; count, stock key, expected base quantity, counted quantity | Replace `count_document` and `count_line` ([ADR-0029](decisions/0029-stock-count-with-freeze.md), proposed). Posts its variances as adjustments |
+| `stock_count`, `stock_count_location`, `stock_count_item`, `stock_count_line` | number, state, blind; count and place; count and item; count, stock key, expected base quantity, counted quantity | Replace `count_document` and `count_line` ([ADR-0029](decisions/0029-stock-count-with-freeze.md), accepted). Posts its variances as adjustments |
 | `cost_layer`, `valuation_entry` (M4) | | Immutable |
 | `movement_type`, `reason_code`, `attribute_definition`, `hu_type`, `allocation_strategy_config` | | Pack-loaded configuration, versioned per pack |
 

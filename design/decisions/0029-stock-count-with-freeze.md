@@ -1,11 +1,11 @@
 # ADR-0029: Stock count with freeze: a count locks its places against movements until it is posted or cancelled
 
-|           |                                                                                                                                                                                                                                                                                                                     |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status    | **Proposed, 14 Dec 2026; amended the same day** (count size as a setting; the lock cost moved from every posting to opening). Awaits the CTO office. The product owner has taken the recommended default for every question in "Decisions on open questions". Nothing here is built until the CTO office accepts it |
-| Builds on | [ADR-0004](0004-inventory-core.md) (inventory core), [ADR-0008](0008-idempotent-commands.md) (idempotent commands), [ADR-0016](0016-foreign-keys-and-module-boundaries.md) (checked IDs), [ADR-0028](0028-inventory-tracking-m2.md) (the posting path and its movement types)                                       |
-| Changes   | [inventory-design.md](../inventory-design.md) §6.16, §7, §8 and §9, as each decision says. The design is edited in the same change and merges only when this ADR is accepted. The M3 outline loses its count tasks ([inventory M3](../tasks/inventory-m3/README.md))                                                |
-| Unblocks  | The stock count tasks CNT (#435 to #450)                                                                                                                                                                                                                                                                            |
+|           |                                                                                                                                                                                                                                                                                 |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status    | **Accepted by the owner and the CTO office, 14 Dec 2026**: D1 to D10 as written (with the same-day amendment: count size as a pack setting, the lock cost moved from every posting to opening), and the recommended default for every question in "Decisions on open questions" |
+| Builds on | [ADR-0004](0004-inventory-core.md) (inventory core), [ADR-0008](0008-idempotent-commands.md) (idempotent commands), [ADR-0016](0016-foreign-keys-and-module-boundaries.md) (checked IDs), [ADR-0028](0028-inventory-tracking-m2.md) (the posting path and its movement types)   |
+| Changes   | [inventory-design.md](../inventory-design.md) §6.16, §7, §8 and §9, as each decision says. The design is edited in the same change and merges only when this ADR is accepted. The M3 outline loses its count tasks ([inventory M3](../tasks/inventory-m3/README.md))            |
+| Unblocks  | The stock count tasks CNT (#435 to #450)                                                                                                                                                                                                                                        |
 
 ## Context
 
@@ -176,7 +176,7 @@ Reads need `inventory.stock-count.view`. `PostCount` replaces the old `PostCount
 
 ## Decisions on open questions
 
-The product owner took the recommended default for each. The main alternative is listed.
+The product owner took the recommended default for each, and on 14 Dec 2026 the CTO office accepted them. The main alternative is listed.
 
 | #   | Question                       | Default taken                                                                                          | Alternative rejected                                              |
 | --- | ------------------------------ | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
