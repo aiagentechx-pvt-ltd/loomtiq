@@ -25,6 +25,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | status reason | Optional machine token on a stock key (lowercase letters, digits, `_`); different reasons are different keys |
 | owner | Who the stock belongs to: `own`, or consigned/supplied with an `owner_party_id` |
 | interning | A posting creates its stock keys with one `internStockKeysInOrder` call (dedupe, sort by identity text, then `internStockKey`); equal identity text is the same key |
+| posting lookups | What a posting reads before its line loop (`loadPostingLookups`): the stock keys, the item copies and places of the lines and keys, and the unit code of every base unit, one query each however many lines; a line then asks the lookups, which refuse as a per-line read did |
 | attribute definition | A pack entry (`attribute-definitions`) naming one attribute of a lot or handling unit: its code, value type, unit or allowed values, and who may supply it |
 | handling-unit type | A pack entry (`handling-unit-types`) saying how many content keys a kind of handling unit holds, which types it may contain and which attributes it requires |
 | attribute source | Who supplies an attribute's value; one of `stockAttributeSources` (`supplier`, `measured`) |
@@ -125,6 +126,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | A balance differs from the ledger | A write bypassed the posting, or stripes were only partly updated |
 | a simulation seed fails | Rerun the failing seed and path from the error (fast-check prints both), then reduce the step list until the first bad step; never weaken an invariant |
 | a concurrent simulation step deadlocks | Balances were not changed in stock key order; report the seed and path (rule 10), never loosen the check |
+| a posting's statement count grows with its lines | A line read an item, place, key or unit code itself; add it to `loadPostingLookups` and ask the lookups in the line loop (R23). `posting-statements.integration.spec.ts` counts it |
 | concurrent postings deadlock with `40P01` on `stock_key` | Keys were created one line at a time in different orders; a posting must create every key with one `internStockKeysInOrder` call after checks. Balances stay sorted by key id |
 | `attribute_value_invalid` on a decimal | The value has an exponent or too many decimals for the unit, or the unit differs from the definition's `unitCode` |
 | raise refused: no `material_request` number series for the company | The branch's company has no series for document type `material_request`; save one with `saveSeries` (for example template `MR-{seq:5}`) |

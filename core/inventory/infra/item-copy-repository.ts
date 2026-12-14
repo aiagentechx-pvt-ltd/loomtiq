@@ -38,6 +38,21 @@ export async function findItemCopy(tx: AppDatabase, id: string): Promise<ItemCop
   return rows[0] ? itemCopyRecord(rows[0]) : null;
 }
 
+/** Item copies for the given ids; missing ids are absent from the map. */
+export async function findItemCopies(
+  tx: AppDatabase,
+  ids: readonly string[],
+): Promise<ReadonlyMap<string, ItemCopyRecord>> {
+  if (ids.length === 0) {
+    return new Map();
+  }
+  const rows = await tx
+    .select()
+    .from(itemCopy)
+    .where(inArray(itemCopy.id, [...ids]));
+  return new Map(rows.map((row) => [row.id, itemCopyRecord(row)]));
+}
+
 export async function findItemVariantCopy(
   tx: AppDatabase,
   id: string,

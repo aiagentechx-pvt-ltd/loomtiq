@@ -23,9 +23,7 @@ import {
   type MovementLineRecord,
   type MovementRecord,
 } from '../infra/ledger-repository';
-import { findLocation } from '../infra/location-repository';
 import { decreaseBalanceUnreserved, increaseBalance } from '../infra/posting.sql-escape';
-import { findStockKey } from '../infra/stock-key-repository';
 import { refuseMovementLineProblem } from './create-stock';
 import { refuseWith } from './line-support';
 import {
@@ -34,6 +32,7 @@ import {
   type PreparedMove,
 } from './move-stock';
 import type { InventoryPorts } from './ports';
+import { loadPostingLookups, type PostingLookups } from './posting-lookups';
 
 const REVERSAL_KEY = 'reversal';
 const REVERSAL_ONCE_INDEX = 'movement_reversal_once_uidx';
@@ -119,16 +118,16 @@ function checkMirrorLine(
   }
 }
 
-async function loadKeyEnd(
-  session: ReverseSession,
+function loadKeyEnd(
+  lookups: PostingLookups,
   stockKeyId: string,
   movementId: string,
-): Promise<LineEnd & { virtual: boolean }> {
-  const key = await findStockKey(session.tx, stockKeyId);
+): LineEnd & { virtual: boolean } {
+  const key = lookups.stockKey(stockKeyId);
   if (!key) {
     throw new Error(`Movement ${movementId} names stock key ${stockKeyId}, which is not visible.`);
   }
-  const place = await findLocation(session.tx, key.locationId);
+  const place = lookups.location(key.locationId);
   if (!place) {
     throw new Error(`Stock key ${stockKeyId} names a location that is not visible.`);
   }
@@ -141,19 +140,17 @@ async function loadKeyEnd(
   };
 }
 
-async function prepareMirrorLine(
-  session: ReverseSession,
-  prepared: {
-    original: MovementRecord;
-    type: MovementType;
-    line: MovementLineRecord;
-    baseUnit: string;
-  },
-): Promise<PreparedReversalMove> {
-  const { original, type, line, baseUnit } = prepared;
+function prepareMirrorLine(prepared: {
+  original: MovementRecord;
+  type: MovementType;
+  line: MovementLineRecord;
+  baseUnit: string;
+  lookups: PostingLookups;
+}): PreparedReversalMove {
+  const { original, type, line, baseUnit, lookups } = prepared;
   const index = line.lineNumber - 1;
-  const fromEnd = await loadKeyEnd(session, line.toStockKeyId, original.id);
-  const toEnd = await loadKeyEnd(session, line.fromStockKeyId, original.id);
+  const fromEnd = loadKeyEnd(lookups, line.toStockKeyId, original.id);
+  const toEnd = loadKeyEnd(lookups, line.fromStockKeyId, original.id);
   checkMirrorLine(type, original, {
     from: {
       locationId: fromEnd.locationId,
@@ -236,23 +233,18 @@ export async function postReversal(
     throw new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound));
   }
   const type = assertReversible(loaded.movement);
-  const unitIds = [...new Set(loaded.lines.map((line) => line.baseUnitId))];
-  const codes = await context.ports.unitCodes(session.tx, unitIds);
-  const prepared: PreparedReversalMove[] = [];
-  for (const line of loaded.lines) {
-    const baseUnit = codes.get(line.baseUnitId);
+  const lookups = await loadPostingLookups(session.tx, context.ports, {
+    stockKeyIds: loaded.lines.flatMap((line) => [line.fromStockKeyId, line.toStockKeyId]),
+    itemIds: [],
+    locationIds: [],
+  });
+  const prepared = loaded.lines.map((line) => {
+    const baseUnit = lookups.unitCodes.get(line.baseUnitId);
     if (baseUnit === undefined) {
       throw new Error(`Base unit ${line.baseUnitId} has no unit code.`);
     }
-    prepared.push(
-      await prepareMirrorLine(session, {
-        original: loaded.movement,
-        type,
-        line,
-        baseUnit,
-      }),
-    );
-  }
+    return prepareMirrorLine({ original: loaded.movement, type, line, baseUnit, lookups });
+  });
   // Ledger first so a second reversal hits the unique index before balances move.
   let stored: { movementId: string; lineIds: string[] };
   try {

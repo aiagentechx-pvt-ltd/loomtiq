@@ -5,20 +5,14 @@ import { type WriteStamp } from '@loomtiq/write';
 import { type BaseQuantity } from '../domain/base-quantity';
 import { ownerKindSchema, type StockKeyDimensions } from '../domain/stock-key';
 import { readBalances } from '../infra/balance-repository';
-import { findItemCopy, type ItemCopyRecord } from '../infra/item-copy-repository';
 import { insertMovement, insertMovementLines } from '../infra/ledger-repository';
 import { decreaseBalanceUnreserved, increaseBalance } from '../infra/posting.sql-escape';
-import { findLocation, type LocationRecord } from '../infra/location-repository';
 import {
-  findStockKey,
   internStockKeysInOrder,
   requireInternedKeyId,
   type StockKeyRecord,
 } from '../infra/stock-key-repository';
-import { baseQuantityOf, refuse, refuseWith } from './line-support';
-import type { InventoryPorts } from './ports';
-
-const KEY_NOT_FOUND = 'The stock key was not found in this branch.';
+import { refuseWith } from './line-support';
 
 /** Move line after checks, before the destination key is interned. */
 export interface MoveLineDraft {
@@ -44,36 +38,6 @@ export interface MoveSession {
   readonly tx: AppDatabase;
   readonly stamp: WriteStamp;
   readonly actor: { readonly label: string };
-}
-
-/** The from key in this branch and its item copy, or a refusal. */
-async function loadFromStockKey(
-  tx: AppDatabase,
-  lookup: { branchId: string; stockKeyId: string; field: string },
-): Promise<{ key: StockKeyRecord; item: ItemCopyRecord }> {
-  const { branchId, stockKeyId, field } = lookup;
-  const key = await findStockKey(tx, stockKeyId);
-  if (!key || key.branchId !== branchId) {
-    return refuse(`${field}.stockKeyId`, KEY_NOT_FOUND, stockKeyId);
-  }
-  const item = await findItemCopy(tx, key.itemId);
-  if (!item) {
-    throw new Error(`Stock key ${key.id} names an item that is not visible.`);
-  }
-  return { key, item };
-}
-
-/** The entered quantity in the item's base unit. */
-export async function baseQuantityForMove(
-  tx: AppDatabase,
-  ports: InventoryPorts,
-  entered: {
-    quantity: { value: string; unit: string };
-    item: ItemCopyRecord;
-    field: string;
-  },
-): Promise<BaseQuantity> {
-  return baseQuantityOf(tx, ports, entered);
 }
 
 /** Interns every draft's destination once in identity order, then fills the ids. */
@@ -127,19 +91,6 @@ export function dimensionsWithLocation(key: StockKeyRecord, locationId: string):
     ownerKind: ownerKindSchema.parse(key.ownerKind),
     ownerPartyId: key.ownerPartyId,
   };
-}
-
-/** The from key in this branch, its item copy, and the location it sits on. */
-export async function loadStockKeyWithPlace(
-  tx: AppDatabase,
-  lookup: { branchId: string; stockKeyId: string; field: string },
-): Promise<{ key: StockKeyRecord; item: ItemCopyRecord; place: LocationRecord }> {
-  const { key, item } = await loadFromStockKey(tx, lookup);
-  const place = await findLocation(tx, key.locationId);
-  if (!place) {
-    throw new Error(`Stock key ${key.id} names a location that is not visible.`);
-  }
-  return { key, item, place };
 }
 
 /** Takes from the from keys and adds to the to keys, each in stock key order. */

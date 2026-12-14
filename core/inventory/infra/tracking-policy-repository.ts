@@ -1,19 +1,24 @@
-import { eq, sql } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import { trackingPolicy } from './schema';
 
-/** Whether the item needs inspection. Null when it has no policy row. */
-export async function findInspectionRequired(
+/** The inspection flag of each item that has a policy row; items with none are absent. */
+export async function findInspectionRequiredForItems(
   tx: AppDatabase,
-  itemId: string,
-): Promise<boolean | null> {
+  itemIds: readonly string[],
+): Promise<ReadonlyMap<string, boolean>> {
+  if (itemIds.length === 0) {
+    return new Map();
+  }
   const rows = await tx
-    .select({ inspectionRequired: trackingPolicy.inspectionRequired })
+    .select({
+      itemId: trackingPolicy.itemId,
+      inspectionRequired: trackingPolicy.inspectionRequired,
+    })
     .from(trackingPolicy)
-    .where(eq(trackingPolicy.itemId, itemId))
-    .limit(1);
-  return rows[0]?.inspectionRequired ?? null;
+    .where(inArray(trackingPolicy.itemId, [...itemIds]));
+  return new Map(rows.map((row) => [row.itemId, row.inspectionRequired]));
 }
 
 /** Sets the flag, creating the policy row for the item or bumping its version. */

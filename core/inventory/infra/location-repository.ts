@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
 import type { VirtualLocationType } from '../domain/location-type';
@@ -22,12 +22,27 @@ export interface LocationRecord {
 
 export async function findLocation(tx: AppDatabase, id: string): Promise<LocationRecord | null> {
   const rows = await tx.select().from(location).where(eq(location.id, id)).limit(1);
-  const row = rows[0];
-  if (!row) {
-    return null;
+  return rows[0] ? locationRecord(rows[0]) : null;
+}
+
+/** Locations for the given ids; missing ids are absent from the map. */
+export async function findLocations(
+  tx: AppDatabase,
+  ids: readonly string[],
+): Promise<ReadonlyMap<string, LocationRecord>> {
+  if (ids.length === 0) {
+    return new Map();
   }
+  const rows = await tx
+    .select()
+    .from(location)
+    .where(inArray(location.id, [...ids]));
+  return new Map(rows.map((row) => [row.id, locationRecord(row)]));
+}
+
+function locationRecord(row: typeof location.$inferSelect): LocationRecord {
   const {
-    id: locationId,
+    id,
     branchId,
     parentId,
     locationType,
@@ -42,7 +57,7 @@ export async function findLocation(tx: AppDatabase, id: string): Promise<Locatio
     updatedBy,
   } = row;
   return {
-    id: locationId,
+    id,
     branchId,
     parentId,
     locationType,

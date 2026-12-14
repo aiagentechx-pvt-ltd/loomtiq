@@ -5,11 +5,9 @@ import {
   itemRoundModes,
   materialRequestErrors,
 } from '@loomtiq/contracts';
-import type { AppDatabase } from '@loomtiq/db';
 import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import { toBaseQuantity, type BaseQuantity } from '../domain/base-quantity';
 import type { ItemCopyRecord } from '../infra/item-copy-repository';
-import type { InventoryPorts } from './ports';
 
 type InventoryCommandError =
   | (typeof inventoryCommandErrors)[keyof typeof inventoryCommandErrors]
@@ -48,18 +46,16 @@ export function refuseWith(error: InventoryCommandError, field: string, value: s
 }
 
 /** The entered quantity in the item's base unit. A unit with no conversion is refused. */
-export async function baseQuantityOf(
-  tx: AppDatabase,
-  ports: InventoryPorts,
+export function baseQuantityOf(
+  unitCodes: ReadonlyMap<string, string>,
   entered: {
     quantity: { value: string; unit: string };
     item: ItemCopyRecord;
     field: string;
   },
-): Promise<BaseQuantity> {
+): BaseQuantity {
   const { quantity, item, field } = entered;
-  const codes = await ports.unitCodes(tx, [item.baseUnitId]);
-  const baseUnit = codes.get(item.baseUnitId);
+  const baseUnit = unitCodes.get(item.baseUnitId);
   if (baseUnit === undefined) {
     throw new Error(`Item ${item.id} has base unit ${item.baseUnitId}, which has no unit code.`);
   }

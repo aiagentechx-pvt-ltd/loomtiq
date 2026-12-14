@@ -8,21 +8,22 @@ import {
   coreMovementTypes,
   type MovementType,
 } from '../domain/movement-type';
-import { findLocation } from '../infra/location-repository';
-import { refuse, refuseWith } from './line-support';
+import { baseQuantityOf, refuse, refuseWith } from './line-support';
 import type { MoveLineDraft } from './move-stock';
 import {
-  baseQuantityForMove,
   dimensionsWithLocation,
   finishMoveLines,
-  loadStockKeyWithPlace,
   moveBalances,
   storeMoveLedger,
 } from './move-stock';
 import type { InventoryPorts } from './ports';
+import {
+  LOCATION_INACTIVE,
+  LOCATION_NOT_FOUND,
+  loadPostingLookups,
+  type PostingLookups,
+} from './posting-lookups';
 
-const LOCATION_NOT_FOUND = 'The location was not found in this branch.';
-const LOCATION_INACTIVE = 'The location is inactive. Choose an active one.';
 const SAME_LOCATION = 'The from and to locations must differ.';
 
 export interface PlacementContext {
@@ -61,15 +62,15 @@ function refusePlacementProblem(
   return refuse(field, problem.problem, problem.value);
 }
 
-async function loadActiveToPlace(options: {
-  tx: CommandSession<PlacementCommand>['tx'];
+function loadActiveToPlace(options: {
+  lookups: PostingLookups;
   branchId: string;
   fromLocationId: string;
   toLocationId: string;
   field: string;
 }) {
-  const { tx, branchId, fromLocationId, toLocationId, field } = options;
-  const toPlace = await findLocation(tx, toLocationId);
+  const { lookups, branchId, fromLocationId, toLocationId, field } = options;
+  const toPlace = lookups.location(toLocationId);
   if (!toPlace || toPlace.branchId !== branchId) {
     return refuse(`${field}.toLocationId`, LOCATION_NOT_FOUND, toLocationId);
   }
@@ -82,23 +83,27 @@ async function loadActiveToPlace(options: {
   return toPlace;
 }
 
-async function preparePlacement(options: {
+function preparePlacement(options: {
   session: CommandSession<PlacementCommand>;
   context: PlacementContext;
   type: MovementType;
-  placed: { line: PlacementCommand['lines'][number]; index: number };
-}): Promise<MoveLineDraft> {
+  placed: { line: PlacementCommand['lines'][number]; index: number; lookups: PostingLookups };
+}): MoveLineDraft {
   const { session, context, type, placed } = options;
-  const { line, index } = placed;
+  const { line, index, lookups } = placed;
   const field = `lines.${index}`;
-  const { tx, input } = session;
-  const { key, item, place: fromPlace } = await loadStockKeyWithPlace(tx, {
+  const { input } = session;
+  const {
+    key,
+    item,
+    place: fromPlace,
+  } = lookups.stockKeyWithPlace({
     branchId: context.branchId,
     stockKeyId: line.stockKeyId,
     field,
   });
-  const toPlace = await loadActiveToPlace({
-    tx,
+  const toPlace = loadActiveToPlace({
+    lookups,
     branchId: context.branchId,
     fromLocationId: key.locationId,
     toLocationId: line.toLocationId,
@@ -124,7 +129,7 @@ async function preparePlacement(options: {
       problem.problem === 'status_not_allowed' ? `${field}.stockKeyId` : `${field}.toLocationId`;
     return refusePlacementProblem(problemField, problem);
   }
-  const base = await baseQuantityForMove(tx, context.ports, {
+  const base = baseQuantityOf(lookups.unitCodes, {
     quantity: line.quantity,
     item,
     field,
@@ -145,10 +150,15 @@ export async function postPlacement(
   movementTypeKey: string,
 ): Promise<PlaceResult> {
   const type = movementTypeOf(movementTypeKey);
-  const drafts: MoveLineDraft[] = [];
-  for (const [index, line] of session.input.lines.entries()) {
-    drafts.push(await preparePlacement({ session, context, type, placed: { line, index } }));
-  }
+  const { lines } = session.input;
+  const lookups = await loadPostingLookups(session.tx, context.ports, {
+    stockKeyIds: lines.map((line) => line.stockKeyId),
+    itemIds: [],
+    locationIds: lines.map((line) => line.toLocationId),
+  });
+  const drafts = lines.map((line, index) =>
+    preparePlacement({ session, context, type, placed: { line, index, lookups } }),
+  );
   const prepared = await finishMoveLines(session, drafts);
   await moveBalances(session, context.branchId, prepared);
   const source = session.input.sourceDocument ?? null;

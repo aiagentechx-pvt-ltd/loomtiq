@@ -8,8 +8,6 @@ import {
   assertInboundVariantsBelong,
   finishInboundLines,
   increaseInboundBalances,
-  loadActiveItemCopy,
-  loadBranchTargetLocation,
   prepareInboundLineBody,
   refuseMovementLineProblem,
   storeInboundLedger,
@@ -18,6 +16,7 @@ import {
 } from './create-stock';
 import { refuseWith } from './line-support';
 import type { InventoryPorts } from './ports';
+import { loadPostingLookups, type PostingLookups } from './posting-lookups';
 
 type OpeningLine = OpeningBalanceCommand['lines'][number];
 
@@ -36,19 +35,22 @@ function openingMovementType(): MovementType {
   return found;
 }
 
-async function prepareLine(
-  session: CommandSession<OpeningBalanceCommand>,
+function prepareLine(
   context: OpeningContext,
-  placed: { line: OpeningLine; index: number; openingLocationId: string },
-): Promise<InboundLineDraft> {
-  const { line, index, openingLocationId } = placed;
+  placed: {
+    line: OpeningLine;
+    index: number;
+    openingLocationId: string;
+    lookups: PostingLookups;
+  },
+): InboundLineDraft {
+  const { line, index, openingLocationId, lookups } = placed;
   const field = `lines.${index}`;
-  const { tx } = session;
   if (line.unitCost !== undefined) {
     refuseWith(inventoryCommandErrors.notSupportedYet, `${field}.unitCost`, 'unitCost');
   }
-  const item = await loadActiveItemCopy(tx, line.itemId, field);
-  const target = await loadBranchTargetLocation(tx, {
+  const item = lookups.activeItem(line.itemId, field);
+  const target = lookups.branchTargetLocation({
     branchId: context.branchId,
     locationId: line.toLocationId,
   });
@@ -67,8 +69,7 @@ async function prepareLine(
     refuseMovementLineProblem(`${field}.toLocationId`, problem);
   }
   return prepareInboundLineBody({
-    tx,
-    ports: context.ports,
+    unitCodes: lookups.unitCodes,
     field,
     item,
     quantity: line.quantity,
@@ -98,10 +99,15 @@ export async function postOpening(
     field: `lines.${index}`,
   }));
   await assertInboundVariantsBelong(session.tx, openingVariantLines);
-  const drafts: InboundLineDraft[] = [];
-  for (const [index, line] of session.input.lines.entries()) {
-    drafts.push(await prepareLine(session, context, { line, index, openingLocationId }));
-  }
+  const { lines } = session.input;
+  const lookups = await loadPostingLookups(session.tx, context.ports, {
+    stockKeyIds: [],
+    itemIds: lines.map((line) => line.itemId),
+    locationIds: lines.map((line) => line.toLocationId),
+  });
+  const drafts = lines.map((line, index) =>
+    prepareLine(context, { line, index, openingLocationId, lookups }),
+  );
   const prepared = await finishInboundLines(session, drafts);
   const posted = await storeInboundLedger(session, {
     branchId: context.branchId,

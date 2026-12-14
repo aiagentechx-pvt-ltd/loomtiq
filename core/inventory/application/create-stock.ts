@@ -1,6 +1,5 @@
 import {
   inventoryCommandErrors,
-  itemMasterMessages,
   receiveResultSchema,
   stockStatuses,
   type ReceiveResult,
@@ -17,23 +16,15 @@ import { z } from 'zod';
 import { type BaseQuantity } from '../domain/base-quantity';
 import type { MovementLineProblem } from '../domain/movement-type';
 import type { StockKeyDimensions } from '../domain/stock-key';
-import {
-  findItemCopy,
-  findItemVariantCopies,
-  type ItemCopyRecord,
-} from '../infra/item-copy-repository';
+import { findItemVariantCopies, type ItemCopyRecord } from '../infra/item-copy-repository';
 import { insertMovement, insertMovementLines } from '../infra/ledger-repository';
-import { findLocation } from '../infra/location-repository';
 import { increaseBalance } from '../infra/posting.sql-escape';
 import {
   internStockKeysInOrder,
   requireInternedKeyId,
 } from '../infra/stock-key-repository';
 import { baseQuantityOf, refuse, refuseWith } from './line-support';
-import type { InventoryPorts } from './ports';
 
-const LOCATION_NOT_FOUND = 'The location was not found in this branch.';
-const LOCATION_INACTIVE = 'The location is inactive. Choose an active one.';
 const VARIANT_NOT_OF_ITEM = 'The variant does not belong to this item.';
 
 export type StockStatus = (typeof stockStatuses)[number];
@@ -63,37 +54,6 @@ export interface PostedInbound {
   readonly movementId: string;
   readonly lineIds: string[];
   readonly lines: ReceiveResult['lines'];
-}
-
-/** An active item copy, or a refusal naming the field. */
-export async function loadActiveItemCopy(
-  tx: AppDatabase,
-  itemId: string,
-  field: string,
-): Promise<ItemCopyRecord> {
-  const item = await findItemCopy(tx, itemId);
-  if (!item) {
-    return refuse(`${field}.itemId`, itemMasterMessages.itemNotFound, itemId);
-  }
-  if (!item.active) {
-    return refuse(`${field}.itemId`, itemMasterMessages.itemInactive, itemId);
-  }
-  return item;
-}
-
-/** An active physical location on this branch, or a refusal. */
-export async function loadBranchTargetLocation(
-  tx: AppDatabase,
-  lookup: { branchId: string; locationId: string },
-) {
-  const target = await findLocation(tx, lookup.locationId);
-  if (!target || target.branchId !== lookup.branchId) {
-    return refuse('toLocationId', LOCATION_NOT_FOUND, lookup.locationId);
-  }
-  if (!target.active) {
-    return refuse('toLocationId', LOCATION_INACTIVE, lookup.locationId);
-  }
-  return target;
 }
 
 /** Turns a movement-line check failure into a write refusal on the named field. */
@@ -154,9 +114,8 @@ export async function assertInboundVariantsBelong(
 }
 
 /** Converts quantity and returns dimensions for both keys (no insert yet). */
-export async function prepareInboundLineBody(options: {
-  tx: AppDatabase;
-  ports: InventoryPorts;
+export function prepareInboundLineBody(options: {
+  unitCodes: ReadonlyMap<string, string>;
   field: string;
   item: ItemCopyRecord;
   quantity: { value: string; unit: string };
@@ -166,8 +125,8 @@ export async function prepareInboundLineBody(options: {
   statusReason: string | null;
   fromLocationId: string;
   toLocationId: string;
-}): Promise<InboundLineDraft> {
-  const base = await baseQuantityOf(options.tx, options.ports, {
+}): InboundLineDraft {
+  const base = baseQuantityOf(options.unitCodes, {
     quantity: options.quantity,
     item: options.item,
     field: options.field,

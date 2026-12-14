@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
 import { stockKeyIdentityText, type StockKeyDimensions } from '../domain/stock-key';
@@ -28,6 +28,21 @@ export interface StockKeyRecord {
 export async function findStockKey(tx: AppDatabase, id: string): Promise<StockKeyRecord | null> {
   const rows = await tx.select().from(stockKey).where(eq(stockKey.id, id)).limit(1);
   return rows[0] ? toRecord(rows[0]) : null;
+}
+
+/** Stock keys for the given ids; missing ids are absent from the map. */
+export async function findStockKeys(
+  tx: AppDatabase,
+  ids: readonly string[],
+): Promise<ReadonlyMap<string, StockKeyRecord>> {
+  if (ids.length === 0) {
+    return new Map();
+  }
+  const rows = await tx
+    .select()
+    .from(stockKey)
+    .where(inArray(stockKey.id, [...ids]));
+  return new Map(rows.map((row) => [row.id, toRecord(row)]));
 }
 
 export async function internStockKey(

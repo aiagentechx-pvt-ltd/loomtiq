@@ -4,14 +4,12 @@ import { locationTypeSchema } from '../domain/location-type';
 import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
 import { receiptStatus } from '../domain/receipt-status';
 import { ensureVirtualLocation } from '../infra/location-repository';
-import { findInspectionRequired } from '../infra/tracking-policy-repository';
+import { findInspectionRequiredForItems } from '../infra/tracking-policy-repository';
 import {
   asStockStatus,
   assertInboundVariantsBelong,
   finishInboundLines,
   increaseInboundBalances,
-  loadActiveItemCopy,
-  loadBranchTargetLocation,
   prepareInboundLineBody,
   refuseMovementLineProblem,
   storeInboundLedger,
@@ -20,6 +18,7 @@ import {
 } from './create-stock';
 import { refuseWith } from './line-support';
 import type { InventoryPorts } from './ports';
+import { loadPostingLookups, type PostingLookups } from './posting-lookups';
 
 type ReceiveLine = ReceiveCommand['lines'][number];
 
@@ -38,23 +37,29 @@ function receiptMovementType(): MovementType {
   return found;
 }
 
-async function prepareLine(
+function prepareLine(
   session: CommandSession<ReceiveCommand>,
   context: ReceiptContext,
-  placed: { line: ReceiveLine; index: number; supplierLocationId: string },
-): Promise<InboundLineDraft> {
-  const { line, index, supplierLocationId } = placed;
+  placed: {
+    line: ReceiveLine;
+    index: number;
+    supplierLocationId: string;
+    lookups: PostingLookups;
+    inspectionRequired: ReadonlyMap<string, boolean>;
+  },
+): InboundLineDraft {
+  const { line, index, supplierLocationId, lookups, inspectionRequired } = placed;
   const field = `lines.${index}`;
-  const { tx, input } = session;
+  const { input } = session;
   if (line.lot !== undefined || line.handlingUnit !== undefined) {
     refuseWith(inventoryCommandErrors.notSupportedYet, `${field}.lot`, 'lot or handling unit');
   }
-  const item = await loadActiveItemCopy(tx, line.itemId, field);
-  const target = await loadBranchTargetLocation(tx, {
+  const item = lookups.activeItem(line.itemId, field);
+  const target = lookups.branchTargetLocation({
     branchId: context.branchId,
     locationId: line.toLocationId,
   });
-  const receipt = receiptStatus(await findInspectionRequired(tx, item.id));
+  const receipt = receiptStatus(inspectionRequired.get(item.id) ?? null);
   const status = asStockStatus(receipt.status);
   const [problem] = checkMovementLine(receiptMovementType(), {
     from: { locationId: supplierLocationId, locationType: 'supplier', status },
@@ -70,8 +75,7 @@ async function prepareLine(
     refuseMovementLineProblem(`${field}.toLocationId`, problem);
   }
   return prepareInboundLineBody({
-    tx,
-    ports: context.ports,
+    unitCodes: lookups.unitCodes,
     field,
     item,
     quantity: line.quantity,
@@ -103,10 +107,23 @@ export async function postReceipt(
       field: `lines.${index}`,
     })),
   );
-  const drafts: InboundLineDraft[] = [];
-  for (const [index, line] of session.input.lines.entries()) {
-    drafts.push(await prepareLine(session, context, { line, index, supplierLocationId }));
-  }
+  const { lines } = session.input;
+  const itemIds = lines.map((line) => line.itemId);
+  const lookups = await loadPostingLookups(session.tx, context.ports, {
+    stockKeyIds: [],
+    itemIds,
+    locationIds: lines.map((line) => line.toLocationId),
+  });
+  const inspectionRequired = await findInspectionRequiredForItems(session.tx, itemIds);
+  const drafts = lines.map((line, index) =>
+    prepareLine(session, context, {
+      line,
+      index,
+      supplierLocationId,
+      lookups,
+      inspectionRequired,
+    }),
+  );
   const prepared = await finishInboundLines(session, drafts);
   const posted = await storeInboundLedger(session, {
     branchId: context.branchId,

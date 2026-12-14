@@ -10,16 +10,10 @@ import { locationTypeSchema } from '../domain/location-type';
 import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
 import { ownerKindSchema } from '../domain/stock-key';
 import { type StockKeyRecord } from '../infra/stock-key-repository';
-import { refuse, refuseWith } from './line-support';
-import {
-  baseQuantityForMove,
-  finishMoveLines,
-  loadStockKeyWithPlace,
-  moveBalances,
-  storeMoveLedger,
-  type MoveLineDraft,
-} from './move-stock';
+import { baseQuantityOf, refuse, refuseWith } from './line-support';
+import { finishMoveLines, moveBalances, storeMoveLedger, type MoveLineDraft } from './move-stock';
 import type { InventoryPorts } from './ports';
+import { loadPostingLookups, type PostingLookups } from './posting-lookups';
 
 type StatusLine = ChangeStatusCommand['lines'][number];
 
@@ -57,15 +51,15 @@ function dimensionsWith(key: StockKeyRecord, line: StatusLine) {
   };
 }
 
-async function prepareChange(
+function prepareChange(
   session: CommandSession<ChangeStatusCommand>,
   context: StatusChangeContext,
-  placed: { line: StatusLine; index: number },
-): Promise<MoveLineDraft> {
-  const { line, index } = placed;
+  placed: { line: StatusLine; index: number; lookups: PostingLookups },
+): MoveLineDraft {
+  const { line, index, lookups } = placed;
   const field = `lines.${index}`;
-  const { tx, input } = session;
-  const { key, item, place } = await loadStockKeyWithPlace(tx, {
+  const { input } = session;
+  const { key, item, place } = lookups.stockKeyWithPlace({
     branchId: context.branchId,
     stockKeyId: line.stockKeyId,
     field,
@@ -90,7 +84,7 @@ async function prepareChange(
       line.stockKeyId,
     );
   }
-  const base = await baseQuantityForMove(tx, context.ports, {
+  const base = baseQuantityOf(lookups.unitCodes, {
     quantity: line.quantity,
     item,
     field,
@@ -109,10 +103,15 @@ export async function postStatusChange(
   session: CommandSession<ChangeStatusCommand>,
   context: StatusChangeContext,
 ): Promise<MovementResult> {
-  const drafts: MoveLineDraft[] = [];
-  for (const [index, line] of session.input.lines.entries()) {
-    drafts.push(await prepareChange(session, context, { line, index }));
-  }
+  const { lines } = session.input;
+  const lookups = await loadPostingLookups(session.tx, context.ports, {
+    stockKeyIds: lines.map((line) => line.stockKeyId),
+    itemIds: [],
+    locationIds: [],
+  });
+  const drafts = lines.map((line, index) =>
+    prepareChange(session, context, { line, index, lookups }),
+  );
   const prepared = await finishMoveLines(session, drafts);
   await moveBalances(session, context.branchId, prepared);
   const stored = await storeMoveLedger(session, {

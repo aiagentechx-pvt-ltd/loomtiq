@@ -70,7 +70,8 @@ async function lineRow(
       return refuse(`${field}.variantId`, VARIANT_NOT_OF_ITEM, line.variantId);
     }
   }
-  const base = await baseQuantityOf(session.tx, ports, { quantity: line.quantity, item, field });
+  const unitCodes = await ports.unitCodes(session.tx, [item.baseUnitId]);
+  const base = baseQuantityOf(unitCodes, { quantity: line.quantity, item, field });
   return {
     id: uuidv7(),
     itemId: item.id,

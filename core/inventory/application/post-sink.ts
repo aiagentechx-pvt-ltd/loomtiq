@@ -15,17 +15,16 @@ import {
   internStockKeysInOrder,
   requireInternedKeyId,
 } from '../infra/stock-key-repository';
-import { refuse, refuseWith } from './line-support';
+import { baseQuantityOf, refuse, refuseWith } from './line-support';
 import type { PreparedMove } from './move-stock';
 import {
-  baseQuantityForMove,
   dimensionsWithLocation,
-  loadStockKeyWithPlace,
   refuseInsufficientStock,
   storeMoveLedger,
   type MoveSession,
 } from './move-stock';
 import type { InventoryPorts } from './ports';
+import { loadPostingLookups, type PostingLookups } from './posting-lookups';
 
 /** Shared body for scrap, general issue, ship and adjustment. */
 export interface SinkCommand {
@@ -89,7 +88,7 @@ function absoluteQuantity(quantity: { value: string; unit: string }) {
 
 type SinkSession = MoveSession & { readonly input: SinkCommand };
 
-async function prepareSinkLine(options: {
+function prepareSinkLine(options: {
   session: SinkSession;
   context: SinkContext;
   type: MovementType;
@@ -98,13 +97,14 @@ async function prepareSinkLine(options: {
     index: number;
     sinkLocationId: string;
     sinkLocationType: VirtualLocationType;
+    lookups: PostingLookups;
   };
-}): Promise<SinkLineDraft> {
+}): SinkLineDraft {
   const { session, context, type, placed } = options;
-  const { line, index, sinkLocationId, sinkLocationType } = placed;
+  const { line, index, sinkLocationId, sinkLocationType, lookups } = placed;
   const field = `lines.${index}`;
-  const { tx, input } = session;
-  const { key, item, place } = await loadStockKeyWithPlace(tx, {
+  const { input } = session;
+  const { key, item, place } = lookups.stockKeyWithPlace({
     branchId: context.branchId,
     stockKeyId: line.stockKeyId,
     field,
@@ -134,7 +134,7 @@ async function prepareSinkLine(options: {
     return refuse(`${field}.stockKeyId`, problem.problem, problem.value);
   }
   const quantity = absoluteQuantity(line.quantity);
-  const base = await baseQuantityForMove(tx, context.ports, { quantity, item, field });
+  const base = baseQuantityOf(lookups.unitCodes, { quantity, item, field });
   return {
     index,
     quantity,
@@ -216,17 +216,20 @@ export async function postSinkMovement(
     branchId: context.branchId,
     type: sinkLocationType,
   });
-  const drafts: SinkLineDraft[] = [];
-  for (const [index, line] of options.command.lines.entries()) {
-    drafts.push(
-      await prepareSinkLine({
-        session,
-        context,
-        type,
-        placed: { line, index, sinkLocationId, sinkLocationType },
-      }),
-    );
-  }
+  const { lines } = options.command;
+  const lookups = await loadPostingLookups(session.tx, context.ports, {
+    stockKeyIds: lines.map((line) => line.stockKeyId),
+    itemIds: [],
+    locationIds: [],
+  });
+  const drafts = lines.map((line, index) =>
+    prepareSinkLine({
+      session,
+      context,
+      type,
+      placed: { line, index, sinkLocationId, sinkLocationType, lookups },
+    }),
+  );
   const prepared = await finishSinkLines(session, drafts);
   await applySinkBalances(session, context.branchId, prepared);
   const source = options.command.sourceDocument ?? null;

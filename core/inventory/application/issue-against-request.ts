@@ -34,9 +34,9 @@ import {
   type ReleasableReservation,
 } from '../infra/reservation-repository';
 import { baseQuantityOf, refuse, refuseWith } from './line-support';
-import { loadStockKeyWithPlace } from './move-stock';
 import { issueToProductionCommand } from './place-stock';
 import type { InventoryPorts } from './ports';
+import { loadPostingLookups } from './posting-lookups';
 import { compareLockOrder, heldOf, isOpen } from './release-reservations';
 
 const REQUEST_OPEN_STATE = 'open';
@@ -89,6 +89,11 @@ async function issueLinesOf(
     input.lines.map((line) => line.reservationId),
   );
   const byId = new Map(found.map((reservation) => [reservation.id, reservation]));
+  const lookups = await loadPostingLookups(tx, factory.ports, {
+    stockKeyIds: found.map((reservation) => reservation.stockKeyId),
+    itemIds: [],
+    locationIds: [],
+  });
   const lines: IssueLine[] = [];
   for (const [index, line] of input.lines.entries()) {
     const reservation = byId.get(line.reservationId);
@@ -103,12 +108,12 @@ async function issueLinesOf(
       );
     }
     const field = `lines.${index}`;
-    const { item } = await loadStockKeyWithPlace(tx, {
+    const { item } = lookups.stockKeyWithPlace({
       branchId: factory.branchId,
       stockKeyId: reservation.stockKeyId,
       field,
     });
-    const { baseQuantity } = await baseQuantityOf(tx, factory.ports, {
+    const { baseQuantity } = baseQuantityOf(lookups.unitCodes, {
       quantity: line.quantity,
       item,
       field,

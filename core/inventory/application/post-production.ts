@@ -21,22 +21,20 @@ import {
 import {
   asStockStatus,
   assertInboundVariantsBelong,
-  loadActiveItemCopy,
-  loadBranchTargetLocation,
   prepareInboundLineBody,
   refuseMovementLineProblem,
   type InboundLineDraft,
   type PreparedInboundLine,
 } from './create-stock';
+import { baseQuantityOf } from './line-support';
 import {
-  baseQuantityForMove,
   dimensionsWithLocation,
-  loadStockKeyWithPlace,
   refuseInsufficientStock,
   storeMoveLedger,
   type PreparedMove,
 } from './move-stock';
 import type { InventoryPorts } from './ports';
+import { loadPostingLookups, type PostingLookups } from './posting-lookups';
 
 const PRODUCTION_KEY = 'production';
 
@@ -82,7 +80,7 @@ function productionMovementType(): MovementType {
 }
 
 /** WIP at a production location → the branch's consumption sink (INV-T24 shape). */
-async function prepareConsumedLine(
+function prepareConsumedLine(
   session: ProductionSession,
   context: ProductionContext,
   placed: {
@@ -90,11 +88,12 @@ async function prepareConsumedLine(
     index: number;
     consumptionLocationId: string;
     type: MovementType;
+    lookups: PostingLookups;
   },
-): Promise<ConsumedDraft> {
-  const { line, index, consumptionLocationId, type } = placed;
+): ConsumedDraft {
+  const { line, index, consumptionLocationId, type, lookups } = placed;
   const field = `consumed.${index}`;
-  const { key, item, place } = await loadStockKeyWithPlace(session.tx, {
+  const { key, item, place } = lookups.stockKeyWithPlace({
     branchId: context.branchId,
     stockKeyId: line.stockKeyId,
     field,
@@ -113,7 +112,7 @@ async function prepareConsumedLine(
   if (problem) {
     refuseMovementLineProblem(`${field}.stockKeyId`, problem);
   }
-  const base = await baseQuantityForMove(session.tx, context.ports, {
+  const base = baseQuantityOf(lookups.unitCodes, {
     quantity: line.quantity,
     item,
     field,
@@ -130,7 +129,7 @@ async function prepareConsumedLine(
 }
 
 /** Production output virtual source → a physical key (INV-T25 shape). */
-async function prepareProducedLine(
+function prepareProducedLine(
   session: ProductionSession,
   context: ProductionContext,
   placed: {
@@ -141,12 +140,13 @@ async function prepareProducedLine(
     ledgerIndex: number;
     outputLocationId: string;
     type: MovementType;
+    lookups: PostingLookups;
   },
-): Promise<ProducedDraft> {
-  const { line, commandIndex, ledgerIndex, outputLocationId, type } = placed;
+): ProducedDraft {
+  const { line, commandIndex, ledgerIndex, outputLocationId, type, lookups } = placed;
   const field = `produced.${commandIndex}`;
-  const item = await loadActiveItemCopy(session.tx, line.itemId, field);
-  const target = await loadBranchTargetLocation(session.tx, {
+  const item = lookups.activeItem(line.itemId, field);
+  const target = lookups.branchTargetLocation({
     branchId: context.branchId,
     locationId: line.toLocationId,
   });
@@ -164,9 +164,8 @@ async function prepareProducedLine(
   if (problem) {
     refuseMovementLineProblem(`${field}.toLocationId`, problem);
   }
-  const body = await prepareInboundLineBody({
-    tx: session.tx,
-    ports: context.ports,
+  const body = prepareInboundLineBody({
+    unitCodes: lookups.unitCodes,
     field,
     item,
     quantity: line.quantity,
@@ -185,29 +184,31 @@ async function prepareProductionLines(
   context: ProductionContext,
   places: { consumptionLocationId: string; outputLocationId: string; type: MovementType },
 ): Promise<{ consumed: ConsumedDraft[]; produced: ProducedDraft[] }> {
-  const consumed: ConsumedDraft[] = [];
-  for (const [index, line] of session.input.consumed.entries()) {
-    consumed.push(
-      await prepareConsumedLine(session, context, {
-        line,
-        index,
-        consumptionLocationId: places.consumptionLocationId,
-        type: places.type,
-      }),
-    );
-  }
-  const produced: ProducedDraft[] = [];
-  for (const [commandIndex, line] of session.input.produced.entries()) {
-    produced.push(
-      await prepareProducedLine(session, context, {
-        line,
-        commandIndex,
-        ledgerIndex: consumed.length + commandIndex,
-        outputLocationId: places.outputLocationId,
-        type: places.type,
-      }),
-    );
-  }
+  const { consumed: consumedLines, produced: producedLines } = session.input;
+  const lookups = await loadPostingLookups(session.tx, context.ports, {
+    stockKeyIds: consumedLines.map((line) => line.stockKeyId),
+    itemIds: producedLines.map((line) => line.itemId),
+    locationIds: producedLines.map((line) => line.toLocationId),
+  });
+  const consumed = consumedLines.map((line, index) =>
+    prepareConsumedLine(session, context, {
+      line,
+      index,
+      consumptionLocationId: places.consumptionLocationId,
+      type: places.type,
+      lookups,
+    }),
+  );
+  const produced = producedLines.map((line, commandIndex) =>
+    prepareProducedLine(session, context, {
+      line,
+      commandIndex,
+      ledgerIndex: consumed.length + commandIndex,
+      outputLocationId: places.outputLocationId,
+      type: places.type,
+      lookups,
+    }),
+  );
   return { consumed, produced };
 }
 
