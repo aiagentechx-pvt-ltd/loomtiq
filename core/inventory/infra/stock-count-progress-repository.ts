@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNull, notExists, or, sql, type SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampUpdate, type WriteStamp } from '@loomtiq/write';
-import { balance, itemCopy, location, stockKey } from './schema';
+import { balance, location, stockKey } from './schema';
 import {
   stockCount,
   stockCountItem,
@@ -178,34 +178,10 @@ function itemsOfCount(tx: AppDatabase, stockCountId: string) {
     .where(eq(stockCountItem.stockCountId, stockCountId));
 }
 
-function lineMissingOnCount(tx: AppDatabase, stockCountId: string) {
-  return notExists(
-    tx
-      .select({ id: stockCountLine.id })
-      .from(stockCountLine)
-      .where(
-        and(
-          eq(stockCountLine.stockCountId, stockCountId),
-          eq(stockCountLine.stockKeyId, stockKey.id),
-        ),
-      ),
-  );
-}
-
-/**
- * One stock key the snapshot would have taken, on a scope place, with on-hand above zero
- * and no line on this count. Keys left at zero are ignored.
- */
-export async function findStockWithoutLine(
-  tx: AppDatabase,
-  stockCountId: string,
-): Promise<StockWithoutLine | null> {
-  const itemRows = itemsOfCount(tx, stockCountId);
-  const rows = await tx
-    .select({
-      stockKeyId: stockKey.id,
-      placeCode: location.code,
-    })
+/** Stock keys on the count's places that the snapshot would take: on-hand above zero, item in scope. */
+function snapshotEligibleKeys(tx: AppDatabase, stockCountId: string) {
+  return tx
+    .select({ stockKeyId: stockKey.id })
     .from(stockCountLocation)
     .innerJoin(
       stockKey,
@@ -213,18 +189,6 @@ export async function findStockWithoutLine(
         eq(stockKey.tenantId, stockCountLocation.tenantId),
         eq(stockKey.locationId, stockCountLocation.locationId),
       ),
-    )
-    .innerJoin(
-      location,
-      and(
-        eq(location.tenantId, stockCountLocation.tenantId),
-        eq(location.branchId, stockCountLocation.branchId),
-        eq(location.id, stockCountLocation.locationId),
-      ),
-    )
-    .innerJoin(
-      itemCopy,
-      and(eq(itemCopy.tenantId, stockKey.tenantId), eq(itemCopy.id, stockKey.itemId)),
     )
     .innerJoin(
       balance,
@@ -237,15 +201,45 @@ export async function findStockWithoutLine(
     .where(
       and(
         eq(stockCountLocation.stockCountId, stockCountId),
-        or(notExists(itemsOfCount(tx, stockCountId)), inArray(stockKey.itemId, itemRows)),
-        lineMissingOnCount(tx, stockCountId),
+        or(
+          notExists(itemsOfCount(tx, stockCountId)),
+          inArray(stockKey.itemId, itemsOfCount(tx, stockCountId)),
+        ),
       ),
     )
-    .groupBy(stockKey.id, location.path, location.code, itemCopy.code)
-    .having(sql`sum(${balance.qtyBase}) > 0`)
-    .orderBy(asc(location.path), asc(itemCopy.code), asc(stockKey.id))
+    .groupBy(stockKey.id)
+    .having(sql`sum(${balance.qtyBase}) > 0`);
+}
+
+/**
+ * One stock key on a scope place that the snapshot would take but that has no count line, or null.
+ * A set difference, not an anti-join: row-level security makes the planner expect one row, and a
+ * per-key anti-join then scans every line of the count for every key (64 s at 5,000 lines).
+ */
+export async function findStockWithoutLine(
+  tx: AppDatabase,
+  stockCountId: string,
+): Promise<StockWithoutLine | null> {
+  const countedKeys = tx
+    .select({ stockKeyId: stockCountLine.stockKeyId })
+    .from(stockCountLine)
+    .where(eq(stockCountLine.stockCountId, stockCountId));
+  const [missing] = await snapshotEligibleKeys(tx, stockCountId)
+    .except(countedKeys)
+    .orderBy(asc(sql`1`))
     .limit(1);
-  return rows[0] ?? null;
+  if (!missing) {
+    return null;
+  }
+  const [place] = await tx
+    .select({ placeCode: location.code })
+    .from(stockKey)
+    .innerJoin(
+      location,
+      and(eq(location.tenantId, stockKey.tenantId), eq(location.id, stockKey.locationId)),
+    )
+    .where(eq(stockKey.id, missing.stockKeyId));
+  return { stockKeyId: missing.stockKeyId, placeCode: place?.placeCode ?? '' };
 }
 
 /** Line numbers of this count that still have no counted quantity, in line order. */
