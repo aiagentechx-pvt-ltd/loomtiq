@@ -333,7 +333,7 @@ A pack can register **sub-types** (for example apparel `issue_cutting` under `is
 - A stock count can be ad hoc or blind. Cycle counts (ABC frequency) come later.
 - **A stock count freezes its scope.** The scope is the named `storage`, `staging` and `quality` places and every active place under them, fixed when the count opens, and optionally a list of items. From opening until the count is posted or cancelled (states `counting` and `review`), a movement with a line on a frozen place, for an item in scope, is refused with `stock_frozen_by_count`. Allocation and release are not movements and still work. Two counts may not share a place.
 - The expected quantity is the on-hand quantity in base units when the count opens, stored on the count line. Posting checks that it still holds.
-- A variance posts one `adjustment` with the reason `count_variance`. The person who posts must not have counted any line. A variance threshold that needs further approval is a workflow rule, still open (M3-Q6).
+- Variances post as `adjustment` movements with the reason `count_variance`, in batches of at most 500 lines, in one transaction. The count's size is a pack setting (apparel 5,000), separate from the 500-line command limit. The person who posts must not have counted any line. A variance threshold that needs further approval is a workflow rule, still open (M3-Q6).
 
 ### 6.17 Scanning and identifiers
 
@@ -401,7 +401,7 @@ This is the critical path. It runs as one database transaction at `READ COMMITTE
 3. **Resolve keys.** Upsert the stock keys the lines need (interned).
 4. **Convert.** Convert each quantity to the base unit, and record the tier and factor on the line.
 5. **Apply balances in a fixed order.** Sort the affected balance keys by ID to rule out deadlocks. Then apply conditional decrements and upsert increments, using the reservation-aware conditions in §6.13. Any decrement that fails its condition aborts the command with `insufficient_stock`, reporting the unreserved available quantity.
-6. **Append.** Check that no stock count freezes the stock (`assertStockNotFrozen`: lock the lines' place rows with `FOR SHARE` in id order, then read the freezing counts; [ADR-0029](decisions/0029-stock-count-with-freeze.md), proposed). Then insert the movement header and its lines. The check sits in the two functions that append, `storeMoveLedger` and `storeInboundLedger`, so every movement passes it.
+6. **Append.** Check that no stock count freezes the stock (`assertStockNotFrozen`: one read of the freezing counts on the lines' places, with no lock; opening a count locks the balance rows in scope so no posting lands between its snapshot and its freeze; [ADR-0029](decisions/0029-stock-count-with-freeze.md), proposed). Then insert the movement header and its lines. The check sits in the two functions that append, `storeMoveLedger` and `storeInboundLedger`, so every movement passes it.
 7. **Side records.** Consume reservations, update serial state, write lot links and valuation entries.
 8. **Publish.** Write the outbox events and the audit rows.
 9. **Commit.**
@@ -434,7 +434,7 @@ Every table has `tenant_id` and forced row-level security (`platform/tenancy`). 
 | `balance` | stock_key_id, stripe, qty_base, qty_secondary, reserved_base, version | Primary key (stock_key_id, stripe) |
 | `balance_snapshot` | snapshot_date, stock_key_id, qty_base, qty_secondary | Partitioned by month |
 | `reservation`, `pick_task` | demand reference, dimension spec, qty, kind, expires_at | |
-| `stock_count`, `stock_count_location`, `stock_count_item`, `stock_count_line` | number, state, blind; count and place; count and item; count, stock key, expected base quantity, counted quantity | Replace `count_document` and `count_line` ([ADR-0029](decisions/0029-stock-count-with-freeze.md), proposed). Posts one adjustment |
+| `stock_count`, `stock_count_location`, `stock_count_item`, `stock_count_line` | number, state, blind; count and place; count and item; count, stock key, expected base quantity, counted quantity | Replace `count_document` and `count_line` ([ADR-0029](decisions/0029-stock-count-with-freeze.md), proposed). Posts its variances as adjustments |
 | `cost_layer`, `valuation_entry` (M4) | | Immutable |
 | `movement_type`, `reason_code`, `attribute_definition`, `hu_type`, `allocation_strategy_config` | | Pack-loaded configuration, versioned per pack |
 
