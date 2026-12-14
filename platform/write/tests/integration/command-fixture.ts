@@ -1,9 +1,14 @@
 import { pgSchema, uuid } from 'drizzle-orm/pg-core';
+import { Pool } from 'pg';
 import { z } from 'zod';
 import { PermissionCatalogue } from '@loomtiq/auth';
-import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import { createDatabase, uuidv7, type AppDatabase } from '@loomtiq/db';
 import { useTestDatabase, type SeededUser } from '@loomtiq/testing';
-import { withScopedTransaction, type VerifiedAuthContext } from '@loomtiq/tenancy';
+import {
+  withScopedTransaction,
+  type ScopeResolver,
+  type VerifiedAuthContext,
+} from '@loomtiq/tenancy';
 import { findReceipt } from '../../infra/receipt-repository';
 import { commandReceipt } from '../../infra/schema';
 import {
@@ -18,7 +23,7 @@ export const auditProbe = pgSchema('audit').table('audit_entry', {
 });
 
 export const database = useTestDatabase();
-const FIXTURE_KEY = 'write.fixture.edit';
+export const FIXTURE_KEY = 'write.fixture.edit';
 export const OUTER_KEY = 'write.outer.edit';
 export const INNER_KEY = 'write.inner.edit';
 
@@ -89,6 +94,7 @@ export function fixtureCommand(options?: {
   name?: string;
   module?: string;
   permissionKey?: string;
+  permission?: CommandDefinition<FixtureInput, FixtureResult>['permission'];
   resultSchema?: z.ZodType<FixtureResult>;
   handle?: CommandDefinition<FixtureInput, FixtureResult>['handle'];
 }): TrackedFixture {
@@ -98,7 +104,7 @@ export function fixtureCommand(options?: {
   return {
     module: options?.module ?? 'write',
     name: options?.name ?? 'fixture',
-    permission: { kind: 'catalogue', key: permissionKey },
+    permission: options?.permission ?? { kind: 'catalogue', key: permissionKey },
     schema: fixtureSchema,
     commandId: (input) => input.commandId,
     resultSchema: options?.resultSchema ?? resultSchema,
@@ -154,4 +160,44 @@ export function gatedHandle(onSecond?: (session: { input: FixtureInput }) => Pro
       return okRow(session);
     },
   });
+}
+
+/** Passes with no check: for a caller that holds no scope, so the pipeline has to resolve one. */
+export const internalPermission = {
+  kind: 'internal' as const,
+  allow: async (): Promise<void> => undefined,
+};
+
+/**
+ * A pool that holds one connection and gives up after half a second. It is built here, not through
+ * createPool, whose ten-second wait would make a second borrow hang instead of fail.
+ */
+export function poolOfOne(): {
+  caller: (user: SeededUser) => WriteCaller;
+  end: () => Promise<void>;
+} {
+  const pool = new Pool({
+    connectionString: database.appUrl,
+    max: 1,
+    connectionTimeoutMillis: 500,
+  });
+  const borrowing: ScopeResolver = {
+    resolve: async (auth) => {
+      const client = await pool.connect();
+      client.release();
+      return database.resolver.resolve(auth);
+    },
+  };
+  return {
+    caller: (user) => ({
+      db: createDatabase(pool),
+      catalogue,
+      resolver: borrowing,
+      auth: authOf(user),
+      granted: new Set(),
+      scope: null,
+      actor: { type: 'user', id: user.id, label: user.email },
+    }),
+    end: () => pool.end(),
+  };
 }

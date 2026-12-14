@@ -13,7 +13,12 @@ import { appendAuditedRows } from './audit-rows';
 import { WriteError, WriteErrorCode, writeErrorMessage } from './envelope';
 import { assertAllowed, parseWriteBody } from './guard';
 import { payloadHash } from './payload-hash';
-import type { AuditedRow, WriteCaller, WritePermission } from './pipeline';
+import {
+  fixedScopeResolver,
+  type AuditedRow,
+  type WriteCaller,
+  type WritePermission,
+} from './pipeline';
 import type { WriteStamp } from './stamp';
 
 export interface CommandSession<TInput> {
@@ -57,14 +62,15 @@ export async function executeCommand<TInput, TResult>(
 ): Promise<CommandSuccess<TResult>> {
   const auth = verifiedAuthOnly(caller.auth, caller.request);
   const type = `${command.module}.${command.name}`;
+  const scope = await caller.resolver.resolve(auth);
   try {
     return await withAuditedTransaction(
       caller.db,
       auth,
-      caller.resolver,
+      fixedScopeResolver(scope),
       caller.actor,
       async (tx, changeSetId) =>
-        success(await runCommandSteps({ tx, changeSetId, caller, command, body, auth })),
+        success(await runCommandSteps({ tx, changeSetId, caller, command, body, auth, scope })),
       caller.request,
     );
   } catch (error) {
@@ -72,7 +78,7 @@ export async function executeCommand<TInput, TResult>(
     if (error instanceof AuthError) {
       throw error;
     }
-    const recovered = await peerReceipt({ caller, command, body, auth, type });
+    const recovered = await peerReceipt({ caller, command, body, auth, scope, type });
     if (recovered) {
       return recovered;
     }
@@ -87,10 +93,11 @@ async function runCommandSteps<TInput, TResult>(input: {
   command: CommandDefinition<TInput, TResult>;
   body: unknown;
   auth: VerifiedAuthContext;
+  scope: ResolvedScope;
 }): Promise<TResult> {
-  const { tx, changeSetId, caller, command, body, auth } = input;
+  const { tx, changeSetId, caller, command, body, auth, scope } = input;
   const type = `${command.module}.${command.name}`;
-  await assertAllowed({ caller, permission: command.permission, tx, auth });
+  await assertAllowed({ caller, permission: command.permission, tx, auth, scope });
   const parsed = parseWriteBody(command.schema, body);
   const hash = payloadHash(parsed);
   const commandId = command.commandId(parsed);
@@ -98,7 +105,6 @@ async function runCommandSteps<TInput, TResult>(input: {
   if (existing) {
     return replayOrConflict({ command, existing, hash, type }).data;
   }
-  const scope = await caller.resolver.resolve(auth);
   const stamp: WriteStamp = {
     tenantId: auth.tenantId,
     actorId: caller.actor.id,
@@ -108,7 +114,7 @@ async function runCommandSteps<TInput, TResult>(input: {
   const executeNested = <NestedInput, NestedResult>(
     nested: CommandDefinition<NestedInput, NestedResult>,
     nestedBody: unknown,
-  ) => runCommandSteps({ tx, changeSetId, caller, command: nested, body: nestedBody, auth });
+  ) => runCommandSteps({ tx, changeSetId, caller, command: nested, body: nestedBody, auth, scope });
   const handled = await command.handle({
     tx,
     auth,
@@ -135,6 +141,7 @@ async function peerReceipt<TInput, TResult>(input: {
   command: CommandDefinition<TInput, TResult>;
   body: unknown;
   auth: VerifiedAuthContext;
+  scope: ResolvedScope;
   type: string;
 }): Promise<CommandSuccess<TResult> | null> {
   let parsed: TInput;
@@ -146,7 +153,7 @@ async function peerReceipt<TInput, TResult>(input: {
   const row = await withScopedTransaction(
     input.caller.db,
     input.auth,
-    input.caller.resolver,
+    fixedScopeResolver(input.scope),
     (tx) => findReceipt(tx, input.command.commandId(parsed)),
     input.caller.request,
   );

@@ -121,6 +121,15 @@ export interface WriteCaller {
   readonly whereUsed?: WhereUsedRegistry;
 }
 
+/**
+ * A resolver that returns a scope found before the transaction opened, so that no
+ * pool connection is asked for while another is held. The scope always comes from
+ * the write's own `auth`, never from `caller.scope`.
+ */
+export function fixedScopeResolver(scope: ResolvedScope): ScopeResolver {
+  return { resolve: () => Promise.resolve(scope) };
+}
+
 type WriteTxOk = {
   readonly type: 'ok';
   readonly whereUsed: readonly WhereUsedItem[];
@@ -139,12 +148,13 @@ export async function executeWrite<TInput, TRecord extends VersionedRecord>(
   body: unknown,
 ): Promise<{ data: unknown; whereUsed?: readonly WhereUsedItem[] }> {
   const auth = verifiedAuthOnly(caller.auth, caller.request);
+  const scope = await caller.resolver.resolve(auth);
   const result = await withAuditedTransaction(
     caller.db,
     auth,
-    caller.resolver,
+    fixedScopeResolver(scope),
     caller.actor,
-    (tx, changeSetId) => applyWrite({ tx, changeSetId, caller, command, body, auth }),
+    (tx, changeSetId) => applyWrite({ tx, changeSetId, caller, command, body, auth, scope }),
     caller.request,
   );
   if (result.type === 'conflict') {
@@ -163,11 +173,11 @@ async function applyWrite<TInput, TRecord extends VersionedRecord>(input: {
   command: WriteCommand<TInput, TRecord>;
   body: unknown;
   auth: VerifiedAuthContext;
+  scope: ResolvedScope;
 }): Promise<WriteTxResult> {
-  const { tx, changeSetId, caller, command, body, auth } = input;
-  await assertAllowed({ caller, permission: command.permission, tx, auth });
+  const { tx, changeSetId, caller, command, body, auth, scope } = input;
+  await assertAllowed({ caller, permission: command.permission, tx, auth, scope });
   const parsed = parseWriteBody(command.schema, body);
-  const scope = await caller.resolver.resolve(auth);
   const ruled = command.rules ? command.rules(parsed, scope) : { input: parsed, overwritten: [] };
   const expected = command.expectedVersion(ruled.input);
   const existing = expected === null ? null : await command.load(tx, ruled.input);

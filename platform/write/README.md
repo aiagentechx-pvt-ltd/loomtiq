@@ -2,7 +2,7 @@
 
 One command pipeline for every table write.
 
-`executeWrite` runs, in one transaction: permission, zod validation, scope from the session, the module rules hook, the optimistic version check, an optional where-used check, the write, then audit through `withAuditedTransaction`. Success returns `{ data }`. A warning adds `whereUsed`. Failure returns `{ code, message }`, with `fields` for `WRITE-001`, `conflict` for `WRITE-003`, and `whereUsed` for `WRITE-004`.
+`executeWrite` runs, in one transaction: permission, zod validation, scope from the session, the module rules hook, the optimistic version check, an optional where-used check, the write, then audit through `withAuditedTransaction`. The scope is found once, before the transaction opens (one resolve from its own `auth`, never `caller.scope`, which the permission guard also tests against), so a write holds one pool connection. Success returns `{ data }`. A warning adds `whereUsed`. Failure returns `{ code, message }`, with `fields` for `WRITE-001`, `conflict` for `WRITE-003`, and `whereUsed` for `WRITE-004`.
 
 `executeCommand` is for multi-line commands that carry a `commandId` (ADR-0008). It runs permission, validation, then looks up `write.command_receipt`. The same id and payload hash return the stored result with no handler run and no new audit. A different hash or command type fails with `idempotency_conflict` (409). A new id runs the handler, audits its rows, inserts the receipt, and commits. A failure before the receipt leaves nothing, so a corrected retry runs normally. Two callers with the same new id race on the primary key; the loser re-reads the receipt and returns the winner's result.
 
