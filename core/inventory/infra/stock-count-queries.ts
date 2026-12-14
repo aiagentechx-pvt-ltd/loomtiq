@@ -1,6 +1,14 @@
 import { and, asc, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
-import { itemCopy, itemVariantCopy, location, balance, stockKey } from './schema';
+import {
+  findItemCopies,
+  findItemVariantCopies,
+  type ItemCopyRecord,
+  type ItemVariantCopyRecord,
+} from './item-copy-repository';
+import { findLocations, type LocationRecord } from './location-repository';
+import { balance, location } from './schema';
+import { findStockKeys, type StockKeyRecord } from './stock-key-repository';
 import {
   stockCount,
   stockCountItem,
@@ -179,27 +187,45 @@ export function namedPlacesByCount(
     .orderBy(asc(stockCountLocation.stockCountId), asc(location.code));
 }
 
-/** Every line of one count with place, item, variant, balance hold and counted fields. */
-/* eslint-disable max-lines-per-function -- one grouped read for every line size (R23). */
-export function loadStockCountLines(
+interface StockCountLineRecord {
+  readonly id: string;
+  readonly lineNo: number;
+  readonly stockKeyId: string;
+  readonly expectedBase: string;
+  readonly countedValue: string | null;
+  readonly countedUnit: string | null;
+  readonly countedBase: string | null;
+  readonly countedById: string | null;
+  readonly countedByName: string | null;
+  readonly countedAt: Date | null;
+}
+
+interface StockCountLineLookups {
+  readonly keys: ReadonlyMap<string, StockKeyRecord>;
+  readonly places: ReadonlyMap<string, LocationRecord>;
+  readonly items: ReadonlyMap<string, ItemCopyRecord>;
+  readonly variants: ReadonlyMap<string, ItemVariantCopyRecord>;
+  readonly reservedByKey: ReadonlyMap<string, string>;
+}
+
+function uniqueIds(ids: readonly string[]): string[] {
+  return [...new Set(ids)];
+}
+
+function variantIdsOf(keys: readonly StockKeyRecord[]): string[] {
+  return uniqueIds(keys.flatMap((key) => (key.variantId === null ? [] : [key.variantId])));
+}
+
+/** Lines of one count, ordered by line number, with only stock_count_line columns. */
+function findStockCountLineRows(
   tx: AppDatabase,
   stockCountId: string,
-): Promise<StockCountDetailLineRow[]> {
+): Promise<StockCountLineRecord[]> {
   return tx
     .select({
-      countLineId: stockCountLine.id,
+      id: stockCountLine.id,
       lineNo: stockCountLine.lineNo,
-      placeId: location.id,
-      placeCode: location.code,
-      itemId: itemCopy.id,
-      itemCode: itemCopy.code,
-      itemName: itemCopy.name,
-      baseUnitId: itemCopy.baseUnitId,
-      variantId: stockKey.variantId,
-      variantCode: itemVariantCopy.code,
-      variantLabel: itemVariantCopy.label,
-      status: stockKey.status,
-      statusReason: stockKey.statusReason,
+      stockKeyId: stockCountLine.stockKeyId,
       expectedBase: stockCountLine.expectedBase,
       countedValue: stockCountLine.countedValue,
       countedUnit: stockCountLine.countedUnit,
@@ -207,58 +233,107 @@ export function loadStockCountLines(
       countedById: stockCountLine.countedById,
       countedByName: stockCountLine.countedByName,
       countedAt: stockCountLine.countedAt,
-      reservedBase: sql<string>`coalesce(sum(${balance.reservedBase}), 0)::text`.mapWith(String),
     })
     .from(stockCountLine)
-    .innerJoin(
-      stockKey,
-      and(
-        eq(stockKey.tenantId, stockCountLine.tenantId),
-        eq(stockKey.id, stockCountLine.stockKeyId),
-      ),
-    )
-    .innerJoin(
-      location,
-      and(eq(location.tenantId, stockKey.tenantId), eq(location.id, stockKey.locationId)),
-    )
-    .innerJoin(
-      itemCopy,
-      and(eq(itemCopy.tenantId, stockKey.tenantId), eq(itemCopy.id, stockKey.itemId)),
-    )
-    .leftJoin(
-      itemVariantCopy,
-      and(
-        eq(itemVariantCopy.tenantId, stockKey.tenantId),
-        eq(itemVariantCopy.id, stockKey.variantId),
-      ),
-    )
-    .leftJoin(
-      balance,
-      and(eq(balance.tenantId, stockKey.tenantId), eq(balance.stockKeyId, stockKey.id)),
-    )
     .where(eq(stockCountLine.stockCountId, stockCountId))
-    .groupBy(
-      stockCountLine.id,
-      stockCountLine.lineNo,
-      location.id,
-      location.code,
-      itemCopy.id,
-      itemCopy.code,
-      itemCopy.name,
-      itemCopy.baseUnitId,
-      stockKey.variantId,
-      itemVariantCopy.code,
-      itemVariantCopy.label,
-      stockKey.status,
-      stockKey.statusReason,
-      stockCountLine.expectedBase,
-      stockCountLine.countedValue,
-      stockCountLine.countedUnit,
-      stockCountLine.countedBase,
-      stockCountLine.countedById,
-      stockCountLine.countedByName,
-      stockCountLine.countedAt,
-    )
     .orderBy(asc(stockCountLine.lineNo));
 }
-/* eslint-enable max-lines-per-function */
+
+/** Reserved base summed across stripes, keyed by stock key id. */
+async function reservedBaseByStockKey(
+  tx: AppDatabase,
+  stockKeyIds: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  if (stockKeyIds.length === 0) {
+    return new Map();
+  }
+  const rows = await tx
+    .select({
+      stockKeyId: balance.stockKeyId,
+      reservedBase: sql<string>`sum(${balance.reservedBase})::text`.mapWith(String),
+    })
+    .from(balance)
+    .where(inArray(balance.stockKeyId, [...stockKeyIds]))
+    .groupBy(balance.stockKeyId);
+  return new Map(rows.map((row) => [row.stockKeyId, row.reservedBase]));
+}
+
+async function loadStockCountLineLookups(
+  tx: AppDatabase,
+  lines: readonly StockCountLineRecord[],
+): Promise<StockCountLineLookups> {
+  const stockKeyIds = uniqueIds(lines.map((line) => line.stockKeyId));
+  const keys = await findStockKeys(tx, stockKeyIds);
+  const keyRecords = [...keys.values()];
+  const places = await findLocations(tx, uniqueIds(keyRecords.map((key) => key.locationId)));
+  const items = await findItemCopies(tx, uniqueIds(keyRecords.map((key) => key.itemId)));
+  const variants = await findItemVariantCopies(tx, variantIdsOf(keyRecords));
+  const reservedByKey = await reservedBaseByStockKey(tx, stockKeyIds);
+  return { keys, places, items, variants, reservedByKey };
+}
+
+function detailLineOf(
+  line: StockCountLineRecord,
+  lookups: StockCountLineLookups,
+): StockCountDetailLineRow | null {
+  const key = lookups.keys.get(line.stockKeyId);
+  if (!key) {
+    return null;
+  }
+  const place = lookups.places.get(key.locationId);
+  const item = lookups.items.get(key.itemId);
+  if (!place || !item) {
+    return null;
+  }
+  const variant = key.variantId === null ? undefined : lookups.variants.get(key.variantId);
+  return {
+    countLineId: line.id,
+    lineNo: line.lineNo,
+    placeId: place.id,
+    placeCode: place.code,
+    itemId: item.id,
+    itemCode: item.code,
+    itemName: item.name,
+    baseUnitId: item.baseUnitId,
+    variantId: key.variantId,
+    variantCode: variant?.code ?? null,
+    variantLabel: variant?.label ?? null,
+    status: key.status,
+    statusReason: key.statusReason,
+    expectedBase: line.expectedBase,
+    countedValue: line.countedValue,
+    countedUnit: line.countedUnit,
+    countedBase: line.countedBase,
+    countedById: line.countedById,
+    countedByName: line.countedByName,
+    countedAt: line.countedAt,
+    reservedBase: lookups.reservedByKey.get(line.stockKeyId) ?? '0',
+  };
+}
+
+function assembleStockCountLines(
+  lines: readonly StockCountLineRecord[],
+  lookups: StockCountLineLookups,
+): StockCountDetailLineRow[] {
+  const assembled: StockCountDetailLineRow[] = [];
+  for (const line of lines) {
+    const row = detailLineOf(line, lookups);
+    if (row !== null) {
+      assembled.push(row);
+    }
+  }
+  return assembled;
+}
+
+/** Every line of one count with place, item, variant, balance hold and counted fields. */
+export async function loadStockCountLines(
+  tx: AppDatabase,
+  stockCountId: string,
+): Promise<StockCountDetailLineRow[]> {
+  const lines = await findStockCountLineRows(tx, stockCountId);
+  if (lines.length === 0) {
+    return [];
+  }
+  const lookups = await loadStockCountLineLookups(tx, lines);
+  return assembleStockCountLines(lines, lookups);
+}
