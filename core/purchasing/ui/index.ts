@@ -64,6 +64,7 @@ export {
   receivingSamplePeople,
   receivingSampleReasons,
 } from './purchasing-receiving-sample';
+export { SupplierHomeScreen, type SupplierHomeScreenProps } from './supplier-home-screen';
 export {
   SupplierPortalRateLimitedError,
   type SupplierPackingListCommitRequest,
