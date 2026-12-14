@@ -4,6 +4,7 @@ import { uuidv7 } from '@loomtiq/db';
 import { asUser, countingDatabase, useTestDatabase, type CountingDatabase } from '@loomtiq/testing';
 import { executeCommand, type CommandDefinition } from '@loomtiq/write';
 import {
+  adjustCommand,
   changeStatusCommand,
   issueToProductionCommand,
   productionReportCommand,
@@ -37,15 +38,17 @@ const MANY_MOVE_LINES = 20;
 const UNIT = 'NAR';
 
 /**
- * Statements each extra line costs that are not lookups. A new stock key is one select and one
- * insert; a balance change is one statement; the ledger lines are one insert for any count.
+ * Statements each extra line costs that are not lookups. New stock keys are one insert and one
+ * select for any count (PERF-T07), and so are the balances of a posting that only adds stock. A
+ * posting that takes stock changes one balance per key and line; the ledger lines are one insert
+ * for any count.
  */
 const writesPerLine = {
-  receipt: 2 * 2 + 1,
-  transfer: 2 + 2,
-  statusChange: 2 + 2,
-  scrap: 2 + 1,
-  production: 2 + 1 + (2 + 2 + 1),
+  receipt: 0,
+  transfer: 2,
+  statusChange: 2,
+  scrap: 1,
+  production: 1 + 1,
   reversal: 2,
 } as const;
 
@@ -255,6 +258,43 @@ describe('posting statements', () => {
       expect(many - one, `totals ${one} and ${many}`).toBe(extraLines * scenario.writes);
     });
   }
+});
+
+function adjustmentBody(keyIds: readonly string[], signs: (index: number) => '1' | '-1') {
+  return {
+    commandId: uuidv7(),
+    businessDate: '2026-12-04',
+    reasonCode: 'count_variance',
+    lines: keyIds.map((stockKeyId, index) => ({
+      stockKeyId,
+      quantity: qty(signs(index), UNIT),
+    })),
+  };
+}
+
+describe('inbound posting statements', () => {
+  async function adjustmentStatements(lineCount: number, signs: (index: number) => '1' | '-1') {
+    const { keyIds } = await stockOnRack(lineCount);
+    return statementsOf(
+      adjustCommand({ branchId: branchId(), ports }),
+      adjustmentBody(keyIds, signs),
+    );
+  }
+
+  it('PERF-T07 TC5 an adjustment that only adds stock costs the same statements for any line count', async () => {
+    const one = await adjustmentStatements(FEW_LINES, () => '1');
+    const many = await adjustmentStatements(MANY_MOVE_LINES, () => '1');
+
+    expect(many - one, `totals ${one} and ${many}`).toBe(0);
+  });
+
+  it('PERF-T07 TC5 an adjustment that takes and adds stock keeps one balance statement per line', async () => {
+    const alternating = (index: number) => (index % 2 === 0 ? '1' : '-1');
+    const two = await adjustmentStatements(2, alternating);
+    const many = await adjustmentStatements(MANY_MOVE_LINES, alternating);
+
+    expect(many - two, `totals ${two} and ${many}`).toBe((MANY_MOVE_LINES - 2) * 1);
+  });
 });
 
 describe('posting refusals', () => {

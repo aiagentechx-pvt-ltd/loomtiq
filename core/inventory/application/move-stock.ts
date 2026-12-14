@@ -1,12 +1,16 @@
 import { inventoryCommandErrors } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
-import { parseDecimal, plainString } from '@loomtiq/decimal';
+import { addDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
 import { type WriteStamp } from '@loomtiq/write';
 import { type BaseQuantity } from '../domain/base-quantity';
 import { ownerKindSchema, type StockKeyDimensions } from '../domain/stock-key';
 import { readBalances } from '../infra/balance-repository';
 import { insertMovement, insertMovementLines } from '../infra/ledger-repository';
-import { decreaseBalanceUnreserved, increaseBalance } from '../infra/posting.sql-escape';
+import {
+  decreaseBalanceUnreserved,
+  increaseBalance,
+  increaseBalances,
+} from '../infra/posting.sql-escape';
 import {
   internStockKeysInOrder,
   requireInternedKeyId,
@@ -120,6 +124,35 @@ export async function moveBalances(
       await refuseInsufficientStock(session.tx, move);
     }
   }
+}
+
+/**
+ * Raises every named key in one statement, for a posting that only adds stock. Lines on the same
+ * key are summed, and the keys go in stock key order, the lock order of every posting.
+ */
+export async function increaseBalancesTogether(
+  session: { tx: AppDatabase; stamp: WriteStamp },
+  branchId: string,
+  increases: readonly { readonly stockKeyId: string; readonly qtyBase: string }[],
+): Promise<void> {
+  const perKey = new Map<string, { qtyBase: string; lineCount: number }>();
+  for (const { stockKeyId, qtyBase } of increases) {
+    const earlier = perKey.get(stockKeyId);
+    perKey.set(stockKeyId, {
+      qtyBase: earlier ? addDecimal(earlier.qtyBase, qtyBase) : qtyBase,
+      lineCount: (earlier?.lineCount ?? 0) + 1,
+    });
+  }
+  const rows = [...perKey.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([stockKeyId, total]) => ({ stockKeyId, ...total }));
+  await increaseBalances(session.tx, {
+    tenantId: session.stamp.tenantId,
+    branchId,
+    actorId: session.stamp.actorId,
+    at: session.stamp.at,
+    rows,
+  });
 }
 
 export interface LedgerMovementFields {

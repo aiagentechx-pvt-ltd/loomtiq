@@ -18,12 +18,12 @@ import type { MovementLineProblem } from '../domain/movement-type';
 import type { StockKeyDimensions } from '../domain/stock-key';
 import { findItemVariantCopies, type ItemCopyRecord } from '../infra/item-copy-repository';
 import { insertMovement, insertMovementLines } from '../infra/ledger-repository';
-import { increaseBalance } from '../infra/posting.sql-escape';
 import {
   internStockKeysInOrder,
   requireInternedKeyId,
 } from '../infra/stock-key-repository';
 import { baseQuantityOf, refuse, refuseWith } from './line-support';
+import { increaseBalancesTogether } from './move-stock';
 
 const VARIANT_NOT_OF_ITEM = 'The variant does not belong to this item.';
 
@@ -167,25 +167,20 @@ export async function finishInboundLines(
   }));
 }
 
-/** Raises on-hand at each to-key, sorted by key id so two posts cannot deadlock. */
+/** Raises on-hand at every to-key in one statement; two posts cannot deadlock (stock key order). */
 export async function increaseInboundBalances(
   session: { tx: AppDatabase; stamp: WriteStamp },
   branchId: string,
   prepared: readonly PreparedInboundLine[],
 ): Promise<void> {
-  const inKeyOrder = [...prepared].sort((left, right) =>
-    left.toStockKeyId.localeCompare(right.toStockKeyId),
-  );
-  for (const entry of inKeyOrder) {
-    await increaseBalance(session.tx, {
-      tenantId: session.stamp.tenantId,
-      branchId,
+  await increaseBalancesTogether(
+    session,
+    branchId,
+    prepared.map((entry) => ({
       stockKeyId: entry.toStockKeyId,
       qtyBase: entry.base.baseQuantity.value,
-      actorId: session.stamp.actorId,
-      at: session.stamp.at,
-    });
-  }
+    })),
+  );
 }
 
 type NumberedInbound = {

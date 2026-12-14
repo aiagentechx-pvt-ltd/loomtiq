@@ -19,6 +19,7 @@ import { baseQuantityOf, refuse, refuseWith } from './line-support';
 import type { PreparedMove } from './move-stock';
 import {
   dimensionsWithLocation,
+  increaseBalancesTogether,
   refuseInsufficientStock,
   storeMoveLedger,
   type MoveSession,
@@ -167,12 +168,26 @@ async function finishSinkLines(
   });
 }
 
-/** Changes only the physical key's balance; the virtual sink never holds stock. */
+/**
+ * Changes only the physical key's balance; the virtual sink never holds stock. A posting that
+ * only adds stock raises its keys in one statement; any decrease keeps one statement per key.
+ */
 async function applySinkBalances(
   session: MoveSession,
   branchId: string,
   prepared: readonly PreparedSinkMove[],
 ): Promise<void> {
+  if (prepared.every((move) => move.balance === 'increase_to')) {
+    await increaseBalancesTogether(
+      session,
+      branchId,
+      prepared.map((move) => ({
+        stockKeyId: move.toStockKeyId,
+        qtyBase: move.base.baseQuantity.value,
+      })),
+    );
+    return;
+  }
   const common = {
     tenantId: session.stamp.tenantId,
     branchId,

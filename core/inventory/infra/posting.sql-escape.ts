@@ -6,11 +6,13 @@ import type { AppDatabase } from '@loomtiq/db';
  * table and column names are fixed text. Callers run it inside the command's transaction as the
  * application role, so the row-level policies apply.
  *
- * Four statements are raw, and only these four.
+ * Five statements are raw, and only these five.
  *
  * `increaseBalance` is raw because the atomic `qty_base = qty_base + excluded.qty_base` upsert,
  * with its version bump, cannot be written cleanly with the query builder (design 6.13 and 8,
  * step 5). Stripe is always 0 until INV-T04.
+ *
+ * `increaseBalances` is the same upsert for many keys at once, for a posting that only adds stock.
  *
  * `decreaseBalanceUnreserved` is raw because the condition and the update must be one atomic
  * statement, so two callers cannot both take the last stock, with no explicit lock (design 6.13).
@@ -53,6 +55,57 @@ export async function increaseBalance(tx: AppDatabase, input: BalanceIncrease): 
     throw new Error(`The balance of stock key ${input.stockKeyId} was not written.`);
   }
   return row.qty_base;
+}
+
+/** A statement of this many rows stays far under the driver's parameter limit. */
+const MAX_BALANCE_ROWS_PER_STATEMENT = 1000;
+
+interface BalanceIncreaseRow {
+  readonly stockKeyId: string;
+  readonly qtyBase: string;
+  readonly lineCount: number;
+}
+
+export interface BalanceIncreases {
+  readonly tenantId: string;
+  readonly branchId: string;
+  readonly actorId: string;
+  readonly at: Date;
+  /**
+   * One row per stock key, already summed and sorted by stock key id. `lineCount` is how many
+   * lines touched the key: it is the version of a new row and what an existing row's version rises by.
+   */
+  readonly rows: readonly BalanceIncreaseRow[];
+}
+
+/**
+ * Adds to the balances of many stock keys in one statement per 1,000 keys, for a posting that
+ * only adds stock. It is raw for the same reason as `increaseBalance`: the atomic upsert with its
+ * version bump (here by the line count) cannot be written cleanly with the query builder.
+ * PostgreSQL locks the rows of a multi-row upsert in VALUES order, so the caller's stock key id
+ * order is the lock order (ADR-0029 D5). Callers sum per key first: a key twice in one statement
+ * would fail.
+ */
+export async function increaseBalances(tx: AppDatabase, input: BalanceIncreases): Promise<void> {
+  for (let start = 0; start < input.rows.length; start += MAX_BALANCE_ROWS_PER_STATEMENT) {
+    const chunk = input.rows.slice(start, start + MAX_BALANCE_ROWS_PER_STATEMENT);
+    const values = chunk.map(
+      (row) => sql`
+        (${input.tenantId}, ${input.branchId}, ${row.stockKeyId}, 0, ${row.qtyBase}::numeric, 0,
+         ${row.lineCount}, ${input.at}, ${input.actorId}, ${input.at}, ${input.actorId})`,
+    );
+    await tx.execute(sql`
+      insert into inventory.balance
+        (tenant_id, branch_id, stock_key_id, stripe, qty_base, reserved_base, version,
+         created_at, created_by, updated_at, updated_by)
+      values ${sql.join(values, sql`, `)}
+      on conflict (tenant_id, stock_key_id, stripe)
+      do update set qty_base    = inventory.balance.qty_base + excluded.qty_base,
+                    version     = inventory.balance.version + excluded.version,
+                    updated_at  = excluded.updated_at,
+                    updated_by  = excluded.updated_by
+    `);
+  }
 }
 
 export interface BalanceDecrease {
