@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
 import type { StockLine } from '@loomtiq/contracts';
 import { MemoryInventoryReadApi, StockExplorer, type InventoryReadApi } from '@loomtiq/inventory/ui';
@@ -7,6 +7,7 @@ import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
 const firstPageSize = 50;
 const sampleLineCount = 60;
 const headerRowCount = 1;
+const searchPauseMs = 300;
 
 function renderExplorer(
   api: InventoryReadApi,
@@ -200,5 +201,58 @@ describe('stock explorer', () => {
     const table = await stockTable();
     expect(bodyRows(table)).toHaveLength(firstPageSize);
     expect(screen.queryByTitle('Quality pending')).not.toBeInTheDocument();
+  });
+
+  describe('PERF-T08', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('PERF-T08 TC4 typing a search sends one stock request', async () => {
+      vi.useFakeTimers();
+      const api = new MemoryInventoryReadApi();
+      const stockRequests = vi.spyOn(api, 'stock');
+      renderExplorer(api);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(stockRequests).toHaveBeenCalledTimes(1);
+
+      const search = screen.getByLabelText('Search item code or name');
+      for (const typed of ['a', 'ab', 'abc']) {
+        fireEvent.change(search, { target: { value: typed } });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(searchPauseMs - 1);
+        });
+      }
+      expect(stockRequests).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(stockRequests).toHaveBeenCalledTimes(2);
+      expect(stockRequests).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'abc' }));
+    });
+
+    it('PERF-T08 TC4 a changed place filter sends its request at once', async () => {
+      vi.useFakeTimers();
+      const api = new MemoryInventoryReadApi();
+      const stockRequests = vi.spyOn(api, 'stock');
+      renderExplorer(api);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(stockRequests).toHaveBeenCalledTimes(1);
+
+      choose('Location', 'QC-1');
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+
+      expect(stockRequests).toHaveBeenCalledTimes(2);
+      expect(stockRequests).toHaveBeenLastCalledWith(
+        expect.objectContaining({ locationId: expect.any(String) }),
+      );
+    });
   });
 });

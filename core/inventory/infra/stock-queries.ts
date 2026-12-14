@@ -1,6 +1,7 @@
-import { and, asc, eq, gt, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, ilike, inArray, isNotNull, not, or, sql, type SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { physicalLocationTypes } from '../domain/location-type';
+import { unclassifiedStateKey, type StockStateRule } from '../domain/stock-state';
 import {
   balance,
   itemCopy,
@@ -11,13 +12,6 @@ import {
 } from './schema';
 
 const physicalTypes = [...physicalLocationTypes];
-
-export interface StockCandidate {
-  id: string;
-  locationType: string;
-  status: string;
-  statusReason: string | null;
-}
 
 export interface StockLineRow {
   stockKeyId: string;
@@ -49,7 +43,14 @@ function onHandAboveZero(): SQL {
   return sql`coalesce(sum(${balance.qtyBase}), 0) > 0`;
 }
 
+/** Keeps keys whose state, by these rules in order, is `stateKey`. */
+interface StockStateFilter {
+  rules: readonly StockStateRule[];
+  stateKey: string;
+}
+
 interface StockListFilter {
+  state?: StockStateFilter | undefined;
   search?: string | undefined;
   itemId?: string | undefined;
   variantId?: string | undefined;
@@ -57,6 +58,32 @@ interface StockListFilter {
   locationType?: string | undefined;
   status?: string | undefined;
   afterId?: string | undefined;
+}
+
+/** A rule's lists all contain the key's value; a missing list allows anything, a missing reason fails a listed one. */
+function ruleMatches(rule: StockStateRule): SQL {
+  return (
+    and(
+      rule.locationTypes ? inArray(location.locationType, rule.locationTypes) : undefined,
+      rule.statuses ? inArray(stockKey.status, rule.statuses) : undefined,
+      rule.statusReasons
+        ? and(isNotNull(stockKey.statusReason), inArray(stockKey.statusReason, rule.statusReasons))
+        : undefined,
+    ) ?? sql`true`
+  );
+}
+
+/** Same meaning as `classifyStockState`: rule k matches and no earlier rule does; no rule at all is `unclassified`. */
+function stockStateCondition(rules: readonly StockStateRule[], stateKey: string): SQL {
+  const matches = rules.map(ruleMatches);
+  const firstMatches = rules.flatMap((rule, index) =>
+    rule.stateKey === stateKey
+      ? [and(ruleMatches(rule), ...matches.slice(0, index).map((earlier) => not(earlier)))]
+      : [],
+  );
+  const noRuleMatches =
+    stateKey === unclassifiedStateKey ? [and(...matches.map((match) => not(match)))] : [];
+  return or(...firstMatches, ...noRuleMatches) ?? sql`false`;
 }
 
 function stockFilter(filter: StockListFilter): SQL | undefined {
@@ -69,6 +96,7 @@ function stockFilter(filter: StockListFilter): SQL | undefined {
     filter.locationType ? eq(location.locationType, filter.locationType) : undefined,
     filter.status ? eq(stockKey.status, filter.status) : undefined,
     filter.afterId ? gt(stockKey.id, filter.afterId) : undefined,
+    filter.state ? stockStateCondition(filter.state.rules, filter.state.stateKey) : undefined,
     search ? or(ilike(itemCopy.code, `%${search}%`), ilike(itemCopy.name, `%${search}%`)) : undefined,
   );
 }
@@ -77,15 +105,10 @@ function stockFilter(filter: StockListFilter): SQL | undefined {
 async function listPhysicalStockKeys(
   tx: AppDatabase,
   filter: StockListFilter,
-  limit: number | undefined,
-): Promise<StockCandidate[]> {
-  const query = tx
-    .select({
-      id: stockKey.id,
-      locationType: location.locationType,
-      status: stockKey.status,
-      statusReason: stockKey.statusReason,
-    })
+  limit: number,
+): Promise<{ id: string }[]> {
+  return tx
+    .select({ id: stockKey.id })
     .from(stockKey)
     .innerJoin(
       location,
@@ -100,35 +123,17 @@ async function listPhysicalStockKeys(
       and(eq(itemCopy.tenantId, stockKey.tenantId), eq(itemCopy.id, stockKey.itemId)),
     )
     .where(stockFilter(filter))
-    .groupBy(stockKey.id, location.locationType, stockKey.status, stockKey.statusReason)
+    .groupBy(stockKey.id)
     .having(onHandAboveZero())
     .orderBy(asc(stockKey.id))
-    .$dynamic();
-  if (limit === undefined) {
-    return query;
-  }
-  return query.limit(limit);
+    .limit(limit);
 }
 
-/** Stock keys in physical locations with on-hand above zero (for stateKey filtering). */
-export function listStockCandidates(
-  tx: AppDatabase,
-  filter: {
-    search?: string | undefined;
-    itemId?: string | undefined;
-    variantId?: string | undefined;
-    locationId?: string | undefined;
-    locationType?: string | undefined;
-    status?: string | undefined;
-  },
-): Promise<StockCandidate[]> {
-  return listPhysicalStockKeys(tx, filter, undefined);
-}
-
-/** Paged stock keys with on-hand above zero (no stateKey filter). */
+/** Paged stock keys with on-hand above zero, in one query with a limit. */
 export async function pageStockKeyIds(
   tx: AppDatabase,
   filter: {
+    state?: StockStateFilter | undefined;
     search?: string | undefined;
     itemId?: string | undefined;
     variantId?: string | undefined;

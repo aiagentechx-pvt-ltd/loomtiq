@@ -140,7 +140,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | an issue against a request can't be reversed | The movement has a source document, so `reversal_not_allowed`; return leftovers with `return_production` |
 | a transfer can't be reversed | It names a source document (for example an inspection move), so `reversal_not_allowed`; move the stock back with a new transfer |
 
-The `stateKey` stock filter classifies candidate keys in TypeScript after one query, then loads the page. That is fine for the demo; a stored state per line is a later task.
+The `stateKey` stock filter is built in SQL by `stockStateCondition` (`infra/stock-queries.ts`), with the meaning of `classifyStockState`: a rule matches when every list it has holds the value, rule k wins when no earlier rule matches, and `unclassified` is no rule matching. A page is one query with a limit, like any other stock page. The board's reservation totals sum only the lines of open requests in the window. The stock search field waits `STOCK_SEARCH_DEBOUNCE_MS` (300) after the last key; the other filters send at once.
 
 ## HTTP routes
 

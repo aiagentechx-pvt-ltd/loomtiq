@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, lte, sql, type SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { addDecimal, subtractDecimal } from '@loomtiq/decimal';
 import { issuableStatuses, issueSourceLocationTypes } from '../domain/allocate-stock';
@@ -49,8 +49,36 @@ export function stockPoolKey(branchId: string, itemId: string, variantId: string
   return `${branchId}/${itemId}/${variantId ?? ''}`;
 }
 
-/** What each line's reservations hold and have issued, in the item's base unit. */
-function reservationTotals(tx: AppDatabase) {
+/** Open requests whose lines are needed in the window, overdue ones included. */
+function openRequestInWindow(filter: BoardLineFilter): SQL | undefined {
+  return and(
+    eq(materialRequest.state, OPEN_REQUEST_STATE),
+    filter.neededWithinDays === undefined
+      ? undefined
+      : lte(
+          materialRequest.neededBy,
+          sql<string>`(${filter.businessDate}::date + ${filter.neededWithinDays}::int)`,
+        ),
+  );
+}
+
+/** The lines the board can list, so reservations of closed and cancelled requests are never summed. */
+function lineIdsInWindow(tx: AppDatabase, filter: BoardLineFilter) {
+  return tx
+    .select({ id: materialRequestLine.id })
+    .from(materialRequestLine)
+    .innerJoin(
+      materialRequest,
+      and(
+        eq(materialRequest.tenantId, materialRequestLine.tenantId),
+        eq(materialRequest.id, materialRequestLine.materialRequestId),
+      ),
+    )
+    .where(openRequestInWindow(filter));
+}
+
+/** What each listed line's reservations hold and have issued, in the item's base unit. */
+function reservationTotals(tx: AppDatabase, filter: BoardLineFilter) {
   return tx
     .select({
       lineId: reservation.materialRequestLineId,
@@ -60,13 +88,14 @@ function reservationTotals(tx: AppDatabase) {
       consumed: sql<string>`sum(${reservation.consumedBase})::text`.as('consumed'),
     })
     .from(reservation)
+    .where(inArray(reservation.materialRequestLineId, lineIdsInWindow(tx, filter)))
     .groupBy(reservation.materialRequestLineId)
     .as('line_totals');
 }
 
 /** Lines of open requests needed in the window, overdue lines included, in id order, with what each holds. One query. */
 export function loadBoardLines(tx: AppDatabase, filter: BoardLineFilter): Promise<BoardLineRow[]> {
-  const totals = reservationTotals(tx);
+  const totals = reservationTotals(tx, filter);
   const query = tx
     .select({
       lineId: materialRequestLine.id,
@@ -103,13 +132,7 @@ export function loadBoardLines(tx: AppDatabase, filter: BoardLineFilter): Promis
     .leftJoin(totals, eq(totals.lineId, materialRequestLine.id))
     .where(
       and(
-        eq(materialRequest.state, OPEN_REQUEST_STATE),
-        filter.neededWithinDays === undefined
-          ? undefined
-          : lte(
-              materialRequest.neededBy,
-              sql<string>`(${filter.businessDate}::date + ${filter.neededWithinDays}::int)`,
-            ),
+        openRequestInWindow(filter),
         filter.afterId ? gt(materialRequestLine.id, filter.afterId) : undefined,
       ),
     )

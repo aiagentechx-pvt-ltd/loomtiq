@@ -28,6 +28,8 @@ useFixtureDatabase(database);
 const BUSINESS_DATE = '2026-12-10';
 const FIFTY_LINES = 50;
 const ITEMS_IN_FIFTY_LINES = 10;
+const OPEN_LINES = 10;
+const NOISE_RESERVATIONS_PER_REQUEST = 1_000;
 const readPorts = stockReadPorts();
 const reader = () => stockReaderOf(database, clerk());
 
@@ -96,6 +98,27 @@ async function hold(lineId: string, stockKeyId: string, value: string) {
       policyVersion: 1,
       reservedByName: 'Sample Clerk',
     }),
+  );
+}
+
+/** Many reservations on one line, in one statement. */
+async function holdMany(lineId: string, stockKeyId: string, count: number) {
+  const actor = clerk();
+  await asUser(database, actor, (tx) =>
+    tx.insert(reservation).values(
+      Array.from({ length: count }, () => ({
+        tenantId: actor.tenantId,
+        branchId: branchId(),
+        createdBy: actor.id,
+        updatedBy: actor.id,
+        materialRequestLineId: lineId,
+        stockKeyId,
+        reservedBase: '1',
+        policyId: 'policy_a',
+        policyVersion: 1,
+        reservedByName: 'Sample Clerk',
+      })),
+    ),
   );
 }
 
@@ -255,5 +278,39 @@ describe('MRI-T11 allocation board', () => {
     } finally {
       await counting.end();
     }
+  });
+
+  it('PERF-T08 TC3 gives the same rows and figures with thousands of reservations on closed and cancelled requests', async () => {
+    const itemIds: string[] = [];
+    for (let count = 0; count < OPEN_LINES; count += 1) {
+      itemIds.push(await seedItem({ unit: 'KGM' }));
+    }
+    const stockKeyId = await receive(itemIds[0] ?? '', 'storage', '5');
+    const open = await raise({ lines: itemIds.map((itemId) => ({ itemId, value: '2' })) });
+    for (const lineId of open.lineIds) {
+      await hold(lineId, stockKeyId, '1');
+    }
+    const summaryQuery = { businessDate: BUSINESS_DATE, query: { window: 'next_7_days' as const } };
+    const ownRows = (rows: readonly AllocationBoardRow[]) =>
+      rows.filter((row) => row.materialRequestId === open.materialRequestId);
+    const rowsBefore = await readAllRows('next_7_days');
+    const summaryBefore = await readAllocationBoardSummary(reader(), summaryQuery);
+
+    const closed = await raise({ lines: [{ itemId: itemIds[0] ?? '', value: '1' }] });
+    await holdMany(closed.lineIds[0] ?? '', stockKeyId, NOISE_RESERVATIONS_PER_REQUEST);
+    await setRequestState(closed.materialRequestId, { state: 'closed' });
+    const cancelled = await raise({ lines: [{ itemId: itemIds[0] ?? '', value: '1' }] });
+    await holdMany(cancelled.lineIds[0] ?? '', stockKeyId, NOISE_RESERVATIONS_PER_REQUEST);
+    await setRequestState(cancelled.materialRequestId, {
+      state: 'cancelled',
+      cancelReasonCode: 'no_longer_needed',
+    });
+    const rowsAfter = await readAllRows('next_7_days');
+    const summaryAfter = await readAllocationBoardSummary(reader(), summaryQuery);
+
+    expect(ownRows(rowsBefore)).toHaveLength(OPEN_LINES);
+    expect(ownRows(rowsBefore).every((row) => row.allocated.value === '1')).toBe(true);
+    expect(rowsAfter).toEqual(rowsBefore);
+    expect(summaryAfter).toEqual(summaryBefore);
   });
 });

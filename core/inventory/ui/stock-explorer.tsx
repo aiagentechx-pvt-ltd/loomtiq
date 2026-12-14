@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   inventoryReadLimits,
   type StockLine,
@@ -28,6 +28,9 @@ import {
 } from './stock-filters';
 import { StockTable } from './stock-table';
 import { useKnownLocations } from './use-known-locations';
+
+/** How long typing in the search field must pause before stock is asked for. */
+const STOCK_SEARCH_DEBOUNCE_MS = 300;
 
 export interface StockExplorerProps {
   api: InventoryReadApi;
@@ -140,6 +143,20 @@ function seedFilters(
     : noStockFilters;
 }
 
+/** The search text once typing has paused; the other filters need no wait. */
+function useSettledSearch(search: string): string {
+  const [settled, setSettled] = useState(search);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSettled(search);
+    }, STOCK_SEARCH_DEBOUNCE_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [search]);
+  return settled;
+}
+
 function StockExplorerBody({ api, states, initialStateKey }: StockExplorerBodyProps) {
   const t = useMessages();
   const [filters, setFilters] = useState<StockFilterValues>(() =>
@@ -147,9 +164,17 @@ function StockExplorerBody({ api, states, initialStateKey }: StockExplorerBodyPr
   );
   const [openStockKeyId, setOpenStockKeyId] = useState<string | null>(null);
 
+  const settledSearch = useSettledSearch(filters.search);
+  const { locationId, status, stateKey } = filters;
+  // Keyed on the values, so typing in the search field alone does not change what is sent.
+  const sentFilters: StockFilterValues = useMemo(
+    () => ({ search: settledSearch, locationId, status, stateKey }),
+    [settledSearch, locationId, status, stateKey],
+  );
+
   const fetchPage = useCallback(
-    (pageToken: string | undefined) => api.stock(stockQuery(filters, pageToken)),
-    [api, filters],
+    (pageToken: string | undefined) => api.stock(stockQuery(sentFilters, pageToken)),
+    [api, sentFilters],
   );
   const { state, loadMore, retry } = usePagedLoad(fetchPage);
   const locations = useKnownLocations(state);

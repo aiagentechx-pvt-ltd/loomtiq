@@ -14,7 +14,6 @@ import { decodeStockCursor, encodeStockCursor } from '../domain/page-cursor';
 import { classifyStockState, type StockStateRule } from '../domain/stock-state';
 import {
   lastMovementsForKeys,
-  listStockCandidates,
   loadStockLines,
   pageStockKeyIds,
   type StockLineRow,
@@ -122,46 +121,20 @@ async function pageIdsForQuery(input: {
   rules: readonly StockStateRule[];
 }): Promise<{ pageIds: string[]; hasMore: boolean }> {
   const { parsed, afterId, rules, tx } = input;
-  if (parsed.stateKey === undefined) {
-    const found = await pageStockKeyIds(tx, {
-      search: parsed.search,
-      itemId: parsed.itemId,
-      variantId: parsed.variantId,
-      locationId: parsed.locationId,
-      locationType: parsed.locationType,
-      status: parsed.status,
-      afterId,
-      limit: parsed.pageSize + 1,
-    });
-    return {
-      hasMore: found.length > parsed.pageSize,
-      pageIds: found.slice(0, parsed.pageSize),
-    };
-  }
-  const candidates = await listStockCandidates(tx, {
+  const found = await pageStockKeyIds(tx, {
+    state: parsed.stateKey === undefined ? undefined : { rules, stateKey: parsed.stateKey },
     search: parsed.search,
     itemId: parsed.itemId,
     variantId: parsed.variantId,
     locationId: parsed.locationId,
     locationType: parsed.locationType,
     status: parsed.status,
+    afterId,
+    limit: parsed.pageSize + 1,
   });
-  const matching = candidates
-    .filter((candidate) => {
-      const status = statusSchema.parse(candidate.status);
-      return (
-        classifyStockState(rules, {
-          locationType: candidate.locationType,
-          status,
-          statusReason: candidate.statusReason,
-        }) === parsed.stateKey
-      );
-    })
-    .map((candidate) => candidate.id)
-    .filter((id) => afterId === undefined || id > afterId);
   return {
-    hasMore: matching.length > parsed.pageSize,
-    pageIds: matching.slice(0, parsed.pageSize),
+    hasMore: found.length > parsed.pageSize,
+    pageIds: found.slice(0, parsed.pageSize),
   };
 }
 
