@@ -240,7 +240,7 @@ export const stockCountCancel = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
-const stockCountView = {
+export const stockCountView = {
   module: 'inventory',
   menu: 'stock-count',
   action: 'view',

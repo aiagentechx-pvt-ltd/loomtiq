@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import { Client } from 'pg';
 import { permissionKey } from '@loomtiq/auth';
-import { BRANCH_HEADER } from '@loomtiq/contracts';
+import { openStockCountResultSchema, stockCountPaths, BRANCH_HEADER } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { addDecimal, compareDecimal, subtractDecimal } from '@loomtiq/decimal';
 import {
@@ -1086,10 +1086,7 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       expect(held.status).toBe('available');
     }
     for (const line of demoOpeningStockB1.lines) {
-      const held = stockAt(rows, {
-        itemCode: line.itemCode,
-        locationCode: demoOpeningStockB1.locationCode,
-      });
+      const held = stockAt(rows, { itemCode: line.itemCode, locationCode: demoOpeningStockB1.locationCode });
       expect(compareDecimal(held.onHand.value, line.value)).toBe(0);
       expect(held.status).toBe('available');
     }
@@ -1135,6 +1132,32 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     expect(coverageOf('MR-00001')).toEqual({ 'FAB-WOV-01': 'can_allocate', 'BTN-SHELL-01': 'can_allocate' });
     // Thread shows "waiting_on_inspection" instead once its expected receipt is in quarantine.
     expect(coverageOf('MR-00002')).toEqual({ 'ZIP-NYL-01': 'short', 'THR-POLY-01': 'short' });
+  });
+
+  it('CNT-T13 TC1: the store in-charge opens a stock count on Store B1 over HTTP', async () => {
+    const shift = await startShift();
+    const opened = await call({
+      method: 'POST',
+      path: stockCountPaths.counts,
+      bearer: shift.inChargeToken,
+      branch: shift.branch,
+      body: {
+        commandId: uuidv7(),
+        businessDate: shift.seeded.businessDate,
+        locationIds: [locationIdOf(shift, 'STO-B1')],
+        itemIds: [],
+        blind: false,
+      },
+    });
+    if (opened.status !== 200) {
+      throw new Error(
+        `Open stock count refused with ${opened.status}: ${JSON.stringify(opened.body)}`,
+      );
+    }
+    expect(openStockCountResultSchema.parse(opened.body.payload)).toMatchObject({
+      number: 'CNT-00001',
+      lineCount: 1,
+    });
   });
 
   it('MRI-T20 TC2: the store in-charge allocates MR-00001 and the storekeeper issues it, which closes the request', async () => {

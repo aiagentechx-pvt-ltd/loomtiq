@@ -44,6 +44,24 @@ describe('httpWriteFailure', () => {
     expect(mapped.body.message).toBe(entry.message);
   });
 
+  it.each([
+    stockCountErrors.stateNotAllowed,
+    stockCountErrors.scopeOverlap,
+    stockCountErrors.placeNotCountable,
+    stockCountErrors.scopeEmpty,
+    stockCountErrors.scopeTooLarge,
+    stockCountErrors.scopeChanged,
+    stockCountErrors.linesUncounted,
+    stockCountErrors.lineNotOnCount,
+    stockCountErrors.posterCounted,
+  ])('CNT-T07 TC3 maps InventoryRefusal $code to 422 by its code', (entry) => {
+    const refusal = new InventoryRefusal(entry.code, 'stockCountId', entry.message, 'CNT-00001');
+    const mapped = httpWriteFailure(refusal);
+    expect(mapped.status).toBe(422);
+    expect(mapped.body.code).toBe(entry.code);
+    expect(mapped.body.message).toBe(entry.message);
+  });
+
   it('CNT-T02 TC5 maps InventoryRefusal stock_frozen_by_count to 422 by its code', () => {
     const entry = stockCountErrors.stockFrozen;
     const refusal = new InventoryRefusal(

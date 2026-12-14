@@ -18,6 +18,15 @@ const UNPROCESSABLE_REFUSALS = [
   allocationErrors.issueExceedsReservation,
   allocationErrors.noAllocationPolicy,
   stockCountErrors.stockFrozen,
+  stockCountErrors.stateNotAllowed,
+  stockCountErrors.scopeOverlap,
+  stockCountErrors.placeNotCountable,
+  stockCountErrors.scopeEmpty,
+  stockCountErrors.scopeTooLarge,
+  stockCountErrors.scopeChanged,
+  stockCountErrors.linesUncounted,
+  stockCountErrors.lineNotOnCount,
+  stockCountErrors.posterCounted,
 ] as const;
 
 /** Inventory command codes that need a fixed HTTP status (design §7 / INV-T28). */

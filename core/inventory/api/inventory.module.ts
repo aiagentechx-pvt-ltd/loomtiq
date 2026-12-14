@@ -15,6 +15,7 @@ import { AllocationController } from './allocation.controller';
 import { InventoryController } from './inventory.controller';
 import { MaterialRequestController } from './material-request.controller';
 import { MovementController } from './movement.controller';
+import { StockCountController } from './stock-count.controller';
 import { INVENTORY_DEPS, INVENTORY_OWNS_POOL, INVENTORY_POOL } from './tokens';
 import { WriteErrorFilter } from './write-error.filter';
 
@@ -47,6 +48,7 @@ export class InventoryModule {
         InventoryController,
         MovementController,
         MaterialRequestController,
+        StockCountController,
         AllocationController,
       ],
       providers: [

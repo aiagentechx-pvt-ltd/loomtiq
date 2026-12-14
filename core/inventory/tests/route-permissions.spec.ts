@@ -4,6 +4,7 @@ import { AllocationController } from '../api/allocation.controller';
 import { InventoryController } from '../api/inventory.controller';
 import { MaterialRequestController } from '../api/material-request.controller';
 import { MovementController } from '../api/movement.controller';
+import { StockCountController } from '../api/stock-count.controller';
 import { coreMovementTypes } from '../domain/movement-type';
 import { permissions } from '../domain/permissions';
 
@@ -97,6 +98,24 @@ describe('inventory routes check their own action', () => {
     expect(requiredKey(MaterialRequestController.prototype, 'history')).toBe(
       'inventory.material-request.view',
     );
+  });
+
+  it.each([
+    [StockCountController, 'open', 'inventory.stock-count.save'],
+    [StockCountController, 'record', 'inventory.stock-count.edit'],
+    [StockCountController, 'finish', 'inventory.stock-count.edit'],
+    [StockCountController, 'post', 'inventory.stock-count.approve'],
+    [StockCountController, 'cancel', 'inventory.stock-count.cancel'],
+    [StockCountController, 'list', 'inventory.stock-count.view'],
+    [StockCountController, 'sheet', 'inventory.stock-count.view'],
+    [StockCountController, 'review', 'inventory.stock-count.approve'],
+  ] as const)('CNT-T07 TC4 %s.%s requires %s', (controller, method, key) => {
+    expect(requiredKey(controller.prototype, method)).toBe(key);
+    const definition = byKey.get(key);
+    if (definition === undefined) {
+      throw new Error(`missing permission ${key}`);
+    }
+    expect(definition.group).toBe('transaction');
   });
 
   it('INV-T28 TC1 each movement route uses its own type permission key', () => {

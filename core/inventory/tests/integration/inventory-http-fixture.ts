@@ -5,6 +5,7 @@ import { AllocationController } from '../../api/allocation.controller';
 import { InventoryController } from '../../api/inventory.controller';
 import { MaterialRequestController } from '../../api/material-request.controller';
 import { MovementController } from '../../api/movement.controller';
+import { StockCountController } from '../../api/stock-count.controller';
 import type { InventoryRequest } from '../../api/request';
 import { permissions } from '../../domain/permissions';
 import { clerk, ports } from './inventory-fixtures';
@@ -50,6 +51,13 @@ export function allocationController(
   return new AllocationController(inventoryHttpDeps(database, extra));
 }
 
+export function stockCountController(
+  database: TestDatabase,
+  extra: Partial<InventoryDeps> = {},
+): StockCountController {
+  return new StockCountController(inventoryHttpDeps(database, extra));
+}
+
 /** Fake Nest request for controller tests: principal with an optional active branch. */
 export function inventoryHttpRequest(activeBranchId: string | null): InventoryRequest {
   const user = clerk();
@@ -57,6 +65,22 @@ export function inventoryHttpRequest(activeBranchId: string | null): InventoryRe
     accessPrincipal: {
       loginId: user.email,
       permissions: inventoryHttpKeys,
+      auth: { tenantId: user.tenantId, userId: user.id, assignment: user.assignment },
+      activeBranchId,
+    },
+  };
+}
+
+/** Principal with an explicit permission set (HTTP guard or write checks). */
+export function inventoryHttpRequestWithPermissions(
+  activeBranchId: string,
+  permissions: ReadonlySet<string>,
+): InventoryRequest {
+  const user = clerk();
+  return {
+    accessPrincipal: {
+      loginId: user.email,
+      permissions,
       auth: { tenantId: user.tenantId, userId: user.id, assignment: user.assignment },
       activeBranchId,
     },

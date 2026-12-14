@@ -260,6 +260,20 @@ export function cancelBody(
   };
 }
 
+export function postBody(
+  stockCountId: string,
+  expectedVersion: number,
+  overrides: Record<string, unknown> = {},
+) {
+  return {
+    commandId: uuidv7(),
+    businessDate: STOCK_COUNT_BUSINESS_DATE,
+    stockCountId,
+    expectedVersion,
+    ...overrides,
+  };
+}
+
 export async function receiveAt(input: {
   itemId: string;
   locationId: string;
