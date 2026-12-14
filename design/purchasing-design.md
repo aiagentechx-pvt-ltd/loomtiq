@@ -310,7 +310,8 @@ Two lanes, as for inventory: **contract first**, then **screens against an in-me
 | **P6 Real receipt** | Swap the fake port for inventory's `ReceiveStock` (INV-T14); the transaction test; the events | backend | P5, INV-T14 | S |
 | **P7 Put-away and inbound stages** | Put-away screen on inventory stock; the ledger filter by source document; the stage column on the control tower | both | P6, INV-T17 | M |
 | **P8 Gate** | `core/gate` design, gate visit, gate pass with approval levels. **Partly pulled forward** (ADR-0025 amendment, 7 Dec 2026): the inbound visit and the waiting charge (GATE-T00 to GATE-T04, PUR-T30 to PUR-T37). The gate pass and its approval levels stay here | both | P6, `core/approvals` design | L, its own plan |
-| **Later** | `core/quality` consumes the GRN event; supplier portal and sign-in (D27); ERP connectors fill the same commands (D26, ADR-0012); supplier return documents; bin suggestions; dock booking; landed cost and invoice match | | | |
+| **P9 Supplier portal** | Supplier users and their sign-in, the database's supplier scope, the portal reads, and the packing-list and gate-pass screens ([ADR-0031](decisions/0031-supplier-portal.md)) | both | P4, the gate pass | L, its own plan |
+| **Later** | `core/quality` consumes the GRN event; ERP connectors fill the same commands (D26, ADR-0012); supplier return documents; bin suggestions; dock booking; landed cost and invoice match | | | |
 
 Shared hand-edited files (`app.module.ts`, `permissions.ts`, the web route registry) are touched only by single tasks that run alone, as for inventory.
 

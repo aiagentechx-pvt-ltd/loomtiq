@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | **Proposed, 14 Dec 2026.** Needs approval from the CTO office. No supplier-portal implementation task is ready before that |
+| Status | **Accepted by the owner and the CTO office, 14 Dec 2026**: D1 to D9 as written, and the recommended default for every question in "Decisions on open questions" |
 | Builds on | [ADR-0025](0025-purchasing-and-goods-receipt.md) (D27, §6), [ADR-0008](0008-idempotent-commands.md), [ADR-0016](0016-foreign-keys-and-module-boundaries.md), [ADR-0020](0020-menu-model.md), [ADR-0022](0022-branch-step-in-the-product.md), technical plan D30 |
 | Changes | Technical plan D30 ("no portal") for the supplier portal only. A customer portal still needs its own ADR |
 
@@ -219,28 +219,28 @@
 
 ## Decisions on open questions
 
-Each question has a recommended default. The CTO office records its answer in the last column at approval.
+Each question has a recommended default. On 14 Dec 2026 the CTO office accepted every recommended default.
 
 | # | Question | Recommended default | CTO office answer |
 | --- | --- | --- | --- |
-| Q1 | Where a session's supplier comes from | **From the database:** `access.session_party_id()` over `app.user_id`. This means no change to `platform/db`, `platform/tenancy` or `platform/auth`, and nothing in application code can drop the supplier. The alternative is an `app.party_id` setting from the signed-in user's context: it can fail open, or it means making the field required in many files | Pending |
-| Q2 | The exposure D4 accepts: tenant-owned tables (master data, access, settings, files, audit) and other modules' branch tables are protected only by the API guard | **Accept for the first version.** The next hardening step, a database role for supplier sessions with table grants, comes as an ADR amendment before an external security test or a second portal | Pending |
-| Q3 | The brief asked for "a supplier login kind" in IAM | **Keep the kind in access (`app_user.user_kind`); IAM does not change.** Add an IAM kind and claim only when suppliers need their own sign-in or session policy | Pending |
-| Q4 | Supplier login IDs | **`<supplier code>.<name>`, refused when Workforce knows it as an employee code.** A supplier code with characters outside the login pattern is refused, and the message says to change the code | Pending |
-| Q5 | Do supplier users take a seat? | **Yes, a `named-user` seat, with no change to entitlements.** This keeps "seats cannot be bypassed". A cheaper supplier seat is a commercial decision for later | Pending |
-| Q6 | The identity-check method for an invitation | **Reuse the three existing methods.** A buyer usually picks `video-call` or `known-in-person` | Pending |
-| Q7 | How a repeated invitation is recognised (rule 11) | **`executeCommand` with a receipt that stores `{ userId, loginId }` only, never the password; a repeat returns `issued: null`.** If `provisionUser`'s call to `IdentityDirectory.createLogin` cannot run inside a command step, fall back to the way `fulfilAccessRequest` recognises a repeat: the supplier and login ID identify a repeat, and the `commandId` goes on the audit row. The tech lead picks before the invitation task is ready | Pending |
-| Q8 | The invite screen has no mockup | **Draw a small mockup (`ACC-SupplierInvite`) from the Users screen's create dialog.** The invite screen stays blocked until it exists. Meanwhile invitations go through the API | Pending |
-| Q9 | Who issues the gate pass | **The supplier, for its own submitted expected receipt.** Staff can still issue one. Whoever issues first holds the one pass per expected receipt | Pending |
-| Q10 | Can supplier sessions see their own goods-receipt rows? | **Yes, headers and lines,** so open quantities and the tolerance check stay right. The portal does not show them in this version | Pending |
-| Q11 | Rate-limit numbers | **120 a minute per user, 20 writes a minute per user, 600 a minute per address, counted in each process,** as constants in access. Move them to settings if owners want values per tenant | Pending |
-| Q12 | `@Authenticated` routes for supplier users | **Refused unless marked.** Only access's self-service routes are marked. Other modules' `@Authenticated` routes stay refused, and the screens show fallbacks | Pending |
-| Q13 | The portal colour (`#123a5a` in the mockup) | **The nearest existing chrome colour (`ink`), with no kit change.** A new colour would be a `platform/ui` task with its owner | Pending |
-| Q14 | How much of `SUP-Home` to build | **Two tiles from the read, the order table without acceptance tabs or columns, and shipments without factory status** | Pending |
-| Q15 | The packing-list steps bar | **Our five steps, drawn in the mockup's `.steps` style.** The mockup's labels and loading steps are out of scope | Pending |
-| Q16 | Deactivation | **Administrators use the existing Users screen.** Making the supplier inactive in master data blocks all its users at their next request. The Workforce exit consumer skips supplier users | Pending |
-| Q17 | A separate session policy for suppliers (shorter idle time, no "keep me signed in") | **The same as staff for now.** Later through IAM's application-level policy | Pending |
-| Q18 | The cost of the policies | **Measure the inbound board as staff.** If it is more than 20% slower, stop. The fallback is a `supplier_id` column on the child tables | Pending |
-| Q19 | Purchasing's policies call access's `access.session_party_id()`: a cross-module dependency in SQL that ADR-0016 otherwise avoids | **Accept it as the one named exception.** The access migration sorts first, and purchasing's integration tests migrate access first. The alternative, the helper in `platform/tenancy`, would move a query on access's table into platform | Pending |
-| Q20 | A session whose user has no access row reads as staff | **Keep null for an unknown user, and close the case for supplier logins** (D4): the invitation writes the row with the login, and a first sign-in never creates a row for a supplier-shaped login ID. Failing closed would need system callers marked in the session first | Pending |
-| Q21 | Which plan sells the portal | **The existing `portals` feature.** Without it, no invitation and no supplier sign-in. A purchasing-only plan keeps the buyer uploading packing lists | Pending |
+| Q1 | Where a session's supplier comes from | **From the database:** `access.session_party_id()` over `app.user_id`. This means no change to `platform/db`, `platform/tenancy` or `platform/auth`, and nothing in application code can drop the supplier. The alternative is an `app.party_id` setting from the signed-in user's context: it can fail open, or it means making the field required in many files | Accepted (default) |
+| Q2 | The exposure D4 accepts: tenant-owned tables (master data, access, settings, files, audit) and other modules' branch tables are protected only by the API guard | **Accept for the first version.** The next hardening step, a database role for supplier sessions with table grants, comes as an ADR amendment before an external security test or a second portal | Accepted (default) |
+| Q3 | The brief asked for "a supplier login kind" in IAM | **Keep the kind in access (`app_user.user_kind`); IAM does not change.** Add an IAM kind and claim only when suppliers need their own sign-in or session policy | Accepted (default) |
+| Q4 | Supplier login IDs | **`<supplier code>.<name>`, refused when Workforce knows it as an employee code.** A supplier code with characters outside the login pattern is refused, and the message says to change the code | Accepted (default) |
+| Q5 | Do supplier users take a seat? | **Yes, a `named-user` seat, with no change to entitlements.** This keeps "seats cannot be bypassed". A cheaper supplier seat is a commercial decision for later | Accepted (default) |
+| Q6 | The identity-check method for an invitation | **Reuse the three existing methods.** A buyer usually picks `video-call` or `known-in-person` | Accepted (default) |
+| Q7 | How a repeated invitation is recognised (rule 11) | **`executeCommand` with a receipt that stores `{ userId, loginId }` only, never the password; a repeat returns `issued: null`.** If `provisionUser`'s call to `IdentityDirectory.createLogin` cannot run inside a command step, fall back to the way `fulfilAccessRequest` recognises a repeat: the supplier and login ID identify a repeat, and the `commandId` goes on the audit row. The tech lead picks before the invitation task is ready | Accepted (default) |
+| Q8 | The invite screen has no mockup | **Draw a small mockup (`ACC-SupplierInvite`) from the Users screen's create dialog.** The invite screen stays blocked until it exists. Meanwhile invitations go through the API | Accepted (default) |
+| Q9 | Who issues the gate pass | **The supplier, for its own submitted expected receipt.** Staff can still issue one. Whoever issues first holds the one pass per expected receipt | Accepted (default) |
+| Q10 | Can supplier sessions see their own goods-receipt rows? | **Yes, headers and lines,** so open quantities and the tolerance check stay right. The portal does not show them in this version | Accepted (default) |
+| Q11 | Rate-limit numbers | **120 a minute per user, 20 writes a minute per user, 600 a minute per address, counted in each process,** as constants in access. Move them to settings if owners want values per tenant | Accepted (default) |
+| Q12 | `@Authenticated` routes for supplier users | **Refused unless marked.** Only access's self-service routes are marked. Other modules' `@Authenticated` routes stay refused, and the screens show fallbacks | Accepted (default) |
+| Q13 | The portal colour (`#123a5a` in the mockup) | **The nearest existing chrome colour (`ink`), with no kit change.** A new colour would be a `platform/ui` task with its owner | Accepted (default) |
+| Q14 | How much of `SUP-Home` to build | **Two tiles from the read, the order table without acceptance tabs or columns, and shipments without factory status** | Accepted (default) |
+| Q15 | The packing-list steps bar | **Our five steps, drawn in the mockup's `.steps` style.** The mockup's labels and loading steps are out of scope | Accepted (default) |
+| Q16 | Deactivation | **Administrators use the existing Users screen.** Making the supplier inactive in master data blocks all its users at their next request. The Workforce exit consumer skips supplier users | Accepted (default) |
+| Q17 | A separate session policy for suppliers (shorter idle time, no "keep me signed in") | **The same as staff for now.** Later through IAM's application-level policy | Accepted (default) |
+| Q18 | The cost of the policies | **Measure the inbound board as staff.** If it is more than 20% slower, stop. The fallback is a `supplier_id` column on the child tables | Accepted (default) |
+| Q19 | Purchasing's policies call access's `access.session_party_id()`: a cross-module dependency in SQL that ADR-0016 otherwise avoids | **Accept it as the one named exception.** The access migration sorts first, and purchasing's integration tests migrate access first. The alternative, the helper in `platform/tenancy`, would move a query on access's table into platform | Accepted (default) |
+| Q20 | A session whose user has no access row reads as staff | **Keep null for an unknown user, and close the case for supplier logins** (D4): the invitation writes the row with the login, and a first sign-in never creates a row for a supplier-shaped login ID. Failing closed would need system callers marked in the session first | Accepted (default) |
+| Q21 | Which plan sells the portal | **The existing `portals` feature.** Without it, no invitation and no supplier sign-in. A purchasing-only plan keeps the buyer uploading packing lists | Accepted (default) |
