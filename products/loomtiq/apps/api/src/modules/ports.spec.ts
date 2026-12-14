@@ -17,6 +17,7 @@ import {
   loadAllocationPolicy,
   loadApparelStockStates,
   loadPackageWeightRules,
+  loadStockCountRules,
   loadTrackingDefinitions,
 } from './pack-source';
 import { buildModulePorts } from './ports';
@@ -65,9 +66,7 @@ describe('HOST-1 module ports', () => {
       factoryShape(receiveStockCommand({ branchId, ports: ports.inventory })),
     );
     expect(factoryShape(nested[1]?.factory)).toEqual(
-      factoryShape(
-        createInspectionRequestCommand({ branchId, companyId, ports: ports.quality }),
-      ),
+      factoryShape(createInspectionRequestCommand({ branchId, companyId, ports: ports.quality })),
     );
     expect(factoryShape(nested[2]?.factory)).toEqual(
       factoryShape(changeStatusCommand({ branchId, ports: ports.inventory })),
@@ -112,7 +111,9 @@ describe('HOST-1 module ports', () => {
     const pack = stockStatesPackSchema.parse(raw);
     const resolved = loadApparelStockStates();
     expect(resolved.rules).toEqual(pack.rules);
-    expect(resolved.labels.map((label) => label.key)).toEqual(pack.labels.map((label) => label.key));
+    expect(resolved.labels.map((label) => label.key)).toEqual(
+      pack.labels.map((label) => label.key),
+    );
     expect(resolved.labels.some((label) => label.label === 'QC pending')).toBe(true);
   });
 });
@@ -320,6 +321,50 @@ describe('MRI-T19 allocation policy', () => {
   it('MRI-T19 TC3 a file that is not valid JSON stops the load, naming the file', () => {
     const packRoot = apparelPackWithAllocationFile('{ "policies": [');
     expect(() => loadAllocationPolicy(packRoot)).toThrow(/allocation-policy\.json.*JSON/);
+  });
+});
+
+describe('CNT-T13 stock count rules', () => {
+  const packRoots: string[] = [];
+
+  afterAll(() => {
+    packRoots.forEach((packRoot) => rmSync(packRoot, { recursive: true, force: true }));
+  });
+
+  function apparelPackWithStockCountFile(text: string | undefined): string {
+    const packRoot = mkdtempSync(join(tmpdir(), 'stock-count-pack-'));
+    packRoots.push(packRoot);
+    cpSync(DEFAULT_APPAREL_PACK_ROOT, packRoot, { recursive: true });
+    const filePath = join(packRoot, 'inventory', 'stock-count.json');
+    if (text === undefined) {
+      rmSync(filePath);
+    } else {
+      writeFileSync(filePath, text);
+    }
+    return packRoot;
+  }
+
+  const noOneResolves = { resolve: () => Promise.reject(new Error('not used')) };
+
+  it('CNT-T13 TC4 the apparel ports give a count limit of five thousand lines', () => {
+    const ports = buildModulePorts({ db: {} as never, resolver: noOneResolves });
+    expect(ports.inventory.stockCountRules?.()).toEqual({ maxLines: 5000 });
+  });
+
+  it('CNT-T13 TC4 a pack without the file gives inventory no stock count rules port', () => {
+    const apparelPackRoot = apparelPackWithStockCountFile(undefined);
+    const ports = buildModulePorts({ db: {} as never, resolver: noOneResolves, apparelPackRoot });
+    expect(ports.inventory.stockCountRules).toBeUndefined();
+  });
+
+  it('CNT-T13 TC4 a line limit above the ceiling stops the load, naming the file', () => {
+    const packRoot = apparelPackWithStockCountFile(JSON.stringify({ maxLines: 6000 }));
+    expect(() => loadStockCountRules(packRoot)).toThrow(/stock-count\.json.*maxLines/);
+  });
+
+  it('CNT-T13 TC4 a zero line limit stops the load, naming the file', () => {
+    const packRoot = apparelPackWithStockCountFile(JSON.stringify({ maxLines: 0 }));
+    expect(() => loadStockCountRules(packRoot)).toThrow(/stock-count\.json.*maxLines/);
   });
 });
 

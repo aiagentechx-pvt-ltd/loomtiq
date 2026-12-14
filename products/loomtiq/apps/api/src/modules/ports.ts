@@ -11,6 +11,7 @@ import {
   receiveStockCommand,
   type AllocationPolicyPack,
   type InventoryHttpPorts,
+  type StockCountPack,
   transferCommand,
   type TrackingDefinitions,
 } from '@loomtiq/inventory';
@@ -38,6 +39,7 @@ import {
   loadApparelPackageTypes,
   loadApparelStockStates,
   loadPackageWeightRules,
+  loadStockCountRules,
   loadTrackingDefinitions,
   type ResolvedStockStates,
 } from './pack-source';
@@ -63,7 +65,13 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
   const stockStates = loadApparelStockStates(input.apparelPackRoot);
   const trackingDefinitions = loadTrackingDefinitions(input.apparelPackRoot);
   const allocationPolicy = loadAllocationPolicy(input.apparelPackRoot);
-  const inventory = inventoryPorts(stockStates, trackingDefinitions, allocationPolicy);
+  const stockCountRules = loadStockCountRules(input.apparelPackRoot);
+  const inventory = inventoryPorts({
+    stockStates,
+    trackingDefinitions,
+    allocationPolicy,
+    stockCountRules,
+  });
   const packageWeightRules = loadPackageWeightRules(input.apparelPackRoot);
   const quality = qualityPorts(inventory, packageWeightRules);
   const purchasing = purchasingPorts(input, { inventory, quality, packageWeightRules });
@@ -79,17 +87,22 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
   };
 }
 
-function inventoryPorts(
-  stockStates: ResolvedStockStates,
-  trackingDefinitions: TrackingDefinitions,
-  allocationPolicy: AllocationPolicyPack | undefined,
-): InventoryHttpPorts {
+interface InventoryPortSetup {
+  readonly stockStates: ResolvedStockStates;
+  readonly trackingDefinitions: TrackingDefinitions;
+  readonly allocationPolicy: AllocationPolicyPack | undefined;
+  readonly stockCountRules: StockCountPack | undefined;
+}
+
+function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
+  const { stockStates, trackingDefinitions, allocationPolicy, stockCountRules } = setup;
   return {
     unitCodes: readUnitCodes,
     companyOfBranch: companyIdOfBranch,
     stockStates: () => stockStates,
     trackingDefinitions: () => trackingDefinitions,
     ...(allocationPolicy ? { allocationPolicy: () => allocationPolicy } : {}),
+    ...(stockCountRules ? { stockCountRules: () => stockCountRules } : {}),
   };
 }
 

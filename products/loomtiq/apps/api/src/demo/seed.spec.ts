@@ -19,6 +19,7 @@ import {
   demoMaterialRequests,
   demoOpenPurchaseOrder,
   demoOpeningStock,
+  demoOpeningStockB1,
   demoPurchaseOrders,
   demoRoles,
   demoSuppliers,
@@ -336,15 +337,69 @@ describe('HOST-2 demo seed contracts and grants', () => {
       'inventory.allocation.save',
       'inventory.ledger.view',
       'inventory.material-request.view',
+      'inventory.stock-count.approve',
+      'inventory.stock-count.cancel',
+      'inventory.stock-count.save',
+      'inventory.stock-count.view',
       'inventory.stock.view',
     ]);
     expect(keysOf('storekeeper')).toEqual(
       expect.arrayContaining([
         'inventory.material-request.view',
         'inventory.issue-production.save',
+        'inventory.stock-count.view',
+        'inventory.stock-count.edit',
       ]),
     );
     expect(keysOf('storekeeper')).not.toContain('inventory.allocation.save');
+    expect(keysOf('storekeeper')).not.toContain('inventory.stock-count.approve');
+    expect(keysOf('store-in-charge')).not.toContain('inventory.stock-count.edit');
+  });
+
+  it('CNT-T13 TC1 a fresh seed has the count series, Store B1 and opening labels there', () => {
+    expect(NUMBER_SERIES).toContainEqual({
+      documentType: 'stock_count',
+      template: 'CNT-{seq:5}',
+    });
+    expect(demoLocations).toContainEqual({
+      code: 'STO-B1',
+      name: 'Store B1',
+      locationType: 'storage',
+    });
+    const placeCodes = new Set<string>(demoLocations.map((place) => place.code));
+    expect(placeCodes.has(demoOpeningStockB1.locationCode)).toBe(true);
+    const unitByCode = new Map<string, string>(demoItems.map((item) => [item.code, item.unitCode]));
+    expect(
+      openingBalanceCommandSchema.safeParse({
+        commandId: uuidv7(),
+        businessDate: '2026-12-08',
+        lines: demoOpeningStockB1.lines.map((row) => ({
+          itemId: uuidv7(),
+          variantId: null,
+          quantity: { value: row.value, unit: unitByCode.get(row.itemCode) },
+          toLocationId: uuidv7(),
+          status: 'available',
+        })),
+      }).success,
+    ).toBe(true);
+  });
+
+  it('CNT-T13 TC2 the storekeeper counts but does not open or post; the in-charge opens and posts but does not count', () => {
+    const keysOf = (code: string): readonly string[] =>
+      demoRoles.find((role) => role.code === code)?.permissionKeys ?? [];
+    expect(keysOf('storekeeper')).toEqual(
+      expect.arrayContaining(['inventory.stock-count.view', 'inventory.stock-count.edit']),
+    );
+    expect(keysOf('storekeeper')).not.toContain('inventory.stock-count.approve');
+    expect(keysOf('store-in-charge')).toEqual(
+      expect.arrayContaining([
+        'inventory.stock-count.save',
+        'inventory.stock-count.approve',
+        'inventory.stock-count.cancel',
+        'inventory.stock-count.view',
+      ]),
+    );
+    expect(keysOf('store-in-charge')).not.toContain('inventory.stock-count.edit');
   });
 
   it('MRI-T20 TC1: the needed keys include the ones that post opening stock and raise requests', () => {

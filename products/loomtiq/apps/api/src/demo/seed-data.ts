@@ -37,6 +37,7 @@ export const demoLocations = [
   { code: 'QUA-01', name: 'Quarantine bay', locationType: 'quality' as const },
   { code: 'INS-01', name: 'Inspection area', locationType: 'quality' as const },
   { code: 'STO-A1', name: 'Store A1', locationType: 'storage' as const },
+  { code: 'STO-B1', name: 'Store B1', locationType: 'storage' as const },
   { code: 'PRD-01', name: 'Cutting floor', locationType: 'production' as const },
 ] as const;
 
@@ -146,6 +147,7 @@ export const NUMBER_SERIES = [
   { documentType: 'inspection_request', template: 'INSP-{seq:5}' },
   { documentType: 'declared_package', template: 'PKG-{seq:6}' },
   { documentType: 'material_request', template: 'MR-{seq:5}' },
+  { documentType: 'stock_count', template: 'CNT-{seq:5}' },
   { documentType: 'gate_pass', template: 'GP-{seq:5}' },
 ] as const;
 
@@ -157,6 +159,12 @@ export const demoOpeningStock = {
     { itemCode: 'BTN-SHELL-01', value: '600' },
     { itemCode: 'ZIP-NYL-01', value: '100' },
   ],
+} as const;
+
+/** A second store for stock-count demos; no material request names these labels. */
+export const demoOpeningStockB1 = {
+  locationCode: 'STO-B1',
+  lines: [{ itemCode: 'LBL-CARE-01', value: '400' }],
 } as const;
 
 /**
@@ -225,6 +233,8 @@ export const demoRoles = [
       'quality.request.view',
       'quality.inspection-move.save',
       'inventory.transfer.save',
+      'inventory.stock-count.view',
+      'inventory.stock-count.edit',
     ],
   },
   {
@@ -245,6 +255,10 @@ export const demoRoles = [
       'inventory.allocation.cancel',
       'inventory.stock.view',
       'inventory.ledger.view',
+      'inventory.stock-count.save',
+      'inventory.stock-count.approve',
+      'inventory.stock-count.cancel',
+      'inventory.stock-count.view',
     ],
   },
   {

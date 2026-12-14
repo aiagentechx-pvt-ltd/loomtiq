@@ -3,7 +3,7 @@ import { openingBalanceCommand, raiseMaterialRequestCommand } from '@loomtiq/inv
 import { addDaysToBusinessDate } from '@loomtiq/periods';
 import { executeCommand, type WriteCaller } from '@loomtiq/write';
 import type { ModulePorts } from '../modules/ports';
-import { demoItems, demoMaterialRequests, demoOpeningStock } from './seed-data';
+import { demoItems, demoMaterialRequests, demoOpeningStock, demoOpeningStockB1 } from './seed-data';
 
 interface IssueSeedInput {
   readonly ports: ModulePorts;
@@ -34,7 +34,7 @@ function quantityOf(code: string, value: string): { value: string; unit: string 
 export async function seedOpeningStockAndRequests(
   input: IssueSeedInput,
 ): Promise<{ materialRequestIds: string[] }> {
-  await postOpeningStock(input);
+  await postDemoOpeningStock(input);
   const materialRequestIds: string[] = [];
   for (const request of demoMaterialRequests) {
     const raised = await executeCommand(
@@ -58,15 +58,21 @@ export async function seedOpeningStockAndRequests(
   return { materialRequestIds };
 }
 
-async function postOpeningStock(input: IssueSeedInput): Promise<void> {
-  const toLocationId = idOf(input.locationIds, demoOpeningStock.locationCode, 'location');
+async function postOpeningStock(
+  input: IssueSeedInput,
+  opening: {
+    readonly locationCode: string;
+    readonly lines: readonly { readonly itemCode: string; readonly value: string }[];
+  },
+): Promise<void> {
+  const toLocationId = idOf(input.locationIds, opening.locationCode, 'location');
   await executeCommand(
     input.caller,
     openingBalanceCommand({ branchId: input.branchId, ports: input.ports.inventory }),
     {
       commandId: uuidv7(),
       businessDate: input.today,
-      lines: demoOpeningStock.lines.map((line) => ({
+      lines: opening.lines.map((line) => ({
         itemId: idOf(input.itemIds, line.itemCode, 'item'),
         variantId: null,
         quantity: quantityOf(line.itemCode, line.value),
@@ -75,4 +81,9 @@ async function postOpeningStock(input: IssueSeedInput): Promise<void> {
       })),
     },
   );
+}
+
+async function postDemoOpeningStock(input: IssueSeedInput): Promise<void> {
+  await postOpeningStock(input, demoOpeningStock);
+  await postOpeningStock(input, demoOpeningStockB1);
 }

@@ -2,6 +2,10 @@
 
 Semver, see [ADR-0024](../../../design/decisions/0024-pack-format-and-loading.md): renaming or removing a key, or changing what a rule matches, is a major version; adding is a minor one.
 
+## 0.5.0
+
+- Inventory: a stock count may hold at most 5,000 lines.
+
 ## 0.4.0
 
 - Purchasing: a package's measured gross weight may differ from the declared one by 2% over or 2% under. Beyond that a clerk gives one of five reasons: moisture, packing material differs, length differs, supplier declared it wrongly, damaged package.

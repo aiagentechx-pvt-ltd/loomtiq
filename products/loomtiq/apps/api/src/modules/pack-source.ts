@@ -6,9 +6,11 @@ import {
   attributeDefinitionsPackSchema,
   checkTrackingPack,
   handlingUnitTypesPackSchema,
+  stockCountPackSchema,
   stockStatesPackSchema,
   type AllocationPolicyPack,
   type AttributeDefinition,
+  type StockCountPack,
   type StockStateRule,
   type TrackingDefinitions,
 } from '@loomtiq/inventory';
@@ -90,6 +92,7 @@ export function loadApparelStockStates(
 const ATTRIBUTE_DEFINITIONS_FILE = 'attribute-definitions.json';
 const HANDLING_UNIT_TYPES_FILE = 'handling-unit-types.json';
 const ALLOCATION_POLICY_FILE = 'allocation-policy.json';
+const STOCK_COUNT_FILE = 'stock-count.json';
 const PACKAGE_WEIGHT_FILE = 'package-weight.json';
 
 function describeProblems(problems: readonly { path: readonly PropertyKey[]; message: string }[]) {
@@ -156,6 +159,16 @@ export function loadAllocationPolicy(
   packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
 ): AllocationPolicyPack | undefined {
   return readPackTopic(packRoot, inventoryFile(ALLOCATION_POLICY_FILE), allocationPolicyPackSchema);
+}
+
+/**
+ * Reads the pack's stock count line limit. A pack without the file has no rules: the code ceiling
+ * then applies at open.
+ */
+export function loadStockCountRules(
+  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
+): StockCountPack | undefined {
+  return readPackTopic(packRoot, inventoryFile(STOCK_COUNT_FILE), stockCountPackSchema);
 }
 
 /**

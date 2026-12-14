@@ -18,7 +18,7 @@ import { orgScopeResolver } from '@loomtiq/org';
 import { addDaysToBusinessDate } from '@loomtiq/periods';
 import { NEEDED_SEED_KEYS } from '../demo/grants';
 import { seedDemo } from '../demo/seed';
-import { demoOpeningStock, demoRoles } from '../demo/seed-data';
+import { demoOpeningStock, demoOpeningStockB1, demoRoles } from '../demo/seed-data';
 import { registeredPermissions } from '../permissions';
 import { hostUsers, receiptLinesFor, startHostApi } from './host-support';
 
@@ -197,6 +197,7 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       'QUA-01',
       'RCV-01',
       'STO-A1',
+      'STO-B1',
       'opening',
     ]);
     expect(locations.find((row) => row.code === 'QUA-01')?.location_type).toBe('quality'); // PUR-T11 TC1
@@ -1081,6 +1082,14 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     const rows = await readStock(shift, shift.storekeeperToken);
     for (const line of demoOpeningStock.lines) {
       const held = stockAt(rows, { itemCode: line.itemCode, locationCode: demoOpeningStock.locationCode });
+      expect(compareDecimal(held.onHand.value, line.value)).toBe(0);
+      expect(held.status).toBe('available');
+    }
+    for (const line of demoOpeningStockB1.lines) {
+      const held = stockAt(rows, {
+        itemCode: line.itemCode,
+        locationCode: demoOpeningStockB1.locationCode,
+      });
       expect(compareDecimal(held.onHand.value, line.value)).toBe(0);
       expect(held.status).toBe('available');
     }
