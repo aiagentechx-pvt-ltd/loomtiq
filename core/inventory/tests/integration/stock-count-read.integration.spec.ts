@@ -273,6 +273,7 @@ describe('CNT-T06 read stock counts', () => {
     const otherBranch = tenantBranchId(tenant, 1);
     const otherBranchPlace = await seedLocation('storage', 1);
     const branchOne = tenantBranchUser(tenant, 1);
+    await seedStockCountSeries(database, 1);
     const itemOnOther = await seedItem({ unit: 'NAR' });
     await receiveStockAt(itemOnOther, otherBranchPlace, { ...qty('1', 'NAR'), onBranch: 1 });
     const opened = await executeCommand(

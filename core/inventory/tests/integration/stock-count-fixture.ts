@@ -131,9 +131,10 @@ export async function insertStockCount(
 }
 
 /** The home company's number series for stock counts, as `CNT-00001`. */
-export async function seedStockCountSeries(database: TestDatabase): Promise<void> {
+/** The `stock_count` series of the company that owns the tenant's branch at `branchIndex`. */
+export async function seedStockCountSeries(database: TestDatabase, branchIndex = 0): Promise<void> {
   const user = clerk();
-  const companyId = homeTenant(database).branches[0]?.companyId ?? '';
+  const companyId = homeTenant(database).branches[branchIndex]?.companyId ?? '';
   await asUser(database, user, (tx) =>
     saveSeries(tx, {
       tenantId: user.tenantId,
