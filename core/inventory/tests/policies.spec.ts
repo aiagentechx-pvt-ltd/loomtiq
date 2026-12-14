@@ -98,4 +98,21 @@ describe('inventory row level security', () => {
       rowLevelSecuritySql({ schema: 'inventory', table: 'reservation', ownership: 'branch' }),
     );
   });
+
+  it('CNT-T01 TC6 embeds the branch policy for the four stock count tables', () => {
+    const sql = readdirSync(folder)
+      .filter((name) => name.endsWith('.sql'))
+      .map((name) => readFileSync(join(folder, name), 'utf8'))
+      .join('\n');
+    for (const table of [
+      'stock_count',
+      'stock_count_location',
+      'stock_count_item',
+      'stock_count_line',
+    ]) {
+      expect(sql).toContain(
+        rowLevelSecuritySql({ schema: 'inventory', table, ownership: 'branch' }),
+      );
+    }
+  });
 });

@@ -120,6 +120,20 @@
       "when": 1796996473190,
       "tag": "0016_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797261202789,
+      "tag": "0017_stock_count",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797261215412,
+      "tag": "0018_stock_count_row_level_security",
+      "breakpoints": true
     }
   ]
 }

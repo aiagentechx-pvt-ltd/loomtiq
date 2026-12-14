@@ -1,5 +1,5 @@
 {
   "module": "inventory",
   "schema": "inventory",
-  "appendOnlyTables": ["movement", "movement_line"]
+  "appendOnlyTables": ["movement", "movement_line", "stock_count_item"]
 }
