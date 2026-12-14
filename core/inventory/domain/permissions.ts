@@ -200,6 +200,56 @@ export const materialRequestView = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
+export const stockCountSave = {
+  module: 'inventory',
+  menu: 'stock-count',
+  action: 'save',
+  label: 'Open a stock count',
+  group: 'transaction',
+  menuLabel: 'Stock counts',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
+const stockCountEdit = {
+  module: 'inventory',
+  menu: 'stock-count',
+  action: 'edit',
+  label: 'Record a stock count',
+  group: 'transaction',
+  menuLabel: 'Stock counts',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
+const stockCountApprove = {
+  module: 'inventory',
+  menu: 'stock-count',
+  action: 'approve',
+  label: 'Post a stock count',
+  group: 'transaction',
+  menuLabel: 'Stock counts',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
+const stockCountCancel = {
+  module: 'inventory',
+  menu: 'stock-count',
+  action: 'cancel',
+  label: 'Cancel a stock count',
+  group: 'transaction',
+  menuLabel: 'Stock counts',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
+const stockCountView = {
+  module: 'inventory',
+  menu: 'stock-count',
+  action: 'view',
+  label: 'View stock counts',
+  group: 'transaction',
+  menuLabel: 'Stock counts',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
 export const stockView = {
   module: 'inventory',
   menu: 'stock',
@@ -242,6 +292,11 @@ export const permissions = [
   allocationSave,
   allocationCancel,
   materialRequestView,
+  stockCountSave,
+  stockCountEdit,
+  stockCountApprove,
+  stockCountCancel,
+  stockCountView,
   stockView,
   ledgerView,
 ];

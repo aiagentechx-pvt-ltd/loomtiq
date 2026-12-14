@@ -1,8 +1,10 @@
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
+import { saveSeries } from '@loomtiq/numbering';
 import { asUser, type TestDatabase } from '@loomtiq/testing';
 import { stockCount, stockCountItem, stockCountLocation } from '../../infra/stock-count-schema';
 import { location } from '../../infra/schema';
+import { homeTenant } from './branch-fixture';
 import { branchId, clerk } from './inventory-fixtures';
 
 const openedAt = new Date('2026-12-14T08:00:00Z');
@@ -106,6 +108,22 @@ export async function insertStockCount(
     );
   });
   return { id, number };
+}
+
+/** The home company's number series for stock counts, as `CNT-00001`. */
+export async function seedStockCountSeries(database: TestDatabase): Promise<void> {
+  const user = clerk();
+  const companyId = homeTenant(database).branches[0]?.companyId ?? '';
+  await asUser(database, user, (tx) =>
+    saveSeries(tx, {
+      tenantId: user.tenantId,
+      actorId: user.id,
+      companyId,
+      documentType: 'stock_count',
+      prefix: 'CNT',
+      template: 'CNT-{seq:5}',
+    }),
+  );
 }
 
 export async function placeCodeOf(database: TestDatabase, locationId: string): Promise<string> {

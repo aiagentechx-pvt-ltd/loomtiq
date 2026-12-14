@@ -36,6 +36,19 @@ describe('inventory permissions', () => {
     expect(ledgerView.group).toBe('report');
   });
 
+  it('CNT-T03 TC8 lists the five stock count permission keys on the stock-count menu', () => {
+    const keys = permissions.map(permissionKey);
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        'inventory.stock-count.save',
+        'inventory.stock-count.edit',
+        'inventory.stock-count.approve',
+        'inventory.stock-count.cancel',
+        'inventory.stock-count.view',
+      ]),
+    );
+  });
+
   it('INV-T22 TC4 gives every core movement type a unique permission key in the catalogue', () => {
     const catalogueKeys = new Set(permissions.map(permissionKey));
     expect(catalogueKeys.size).toBe(permissions.length);

@@ -30,6 +30,13 @@ export {
 } from './movement-type';
 export { moduleName, postgresSchema } from './name';
 export { permissions, receiptSave } from './permissions';
+export { stockCountPackSchema, type StockCountPack } from './stock-count-pack';
+export {
+  countablePlaceTypes,
+  expandCountScope,
+  stockCountMaxLines,
+  type CountScopePlace,
+} from './stock-count-scope';
 export { receiptStatus, type ReceiptStatus } from './receipt-status';
 export {
   classifyStockState,

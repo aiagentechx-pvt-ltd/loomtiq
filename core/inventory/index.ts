@@ -87,6 +87,18 @@ export {
   type RaiseMaterialRequestFactoryInput,
 } from './application/raise-material-request';
 export {
+  openStockCountCommand,
+  type OpenStockCountFactoryInput,
+} from './application/open-stock-count';
+export {
+  countablePlaceTypes,
+  expandCountScope,
+  stockCountMaxLines,
+  stockCountPackSchema,
+  type CountScopePlace,
+  type StockCountPack,
+} from './domain';
+export {
   cancelMaterialRequestCommand,
   type CancelMaterialRequestFactoryInput,
 } from './application/cancel-material-request';

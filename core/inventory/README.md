@@ -102,6 +102,10 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | freeze | A stock count holds its scope against movements while it is `counting` or `review` |
 | frozen place | A scope place whose `freezing` flag is true, so a movement into or out of it is refused with `stock_frozen_by_count` |
 | count sheet | `StockCountScreen`: counted quantities are entered per line, saved in groups of at most 500, then counting is finished; a blind count never shows expected quantities |
+| open | `openStockCountCommand`: names places (and optionally items), expands the scope, freezes it and stores the expected on-hand of every stock key in the scope. Permission `inventory.stock-count.save` |
+| scope | The named places of a stock count and every active `storage`, `staging` or `quality` place under them by path, fixed when the count opens |
+| snapshot | The stock keys in the scope with on-hand above zero when the count opens, each stored as a count line with that on-hand as `expected_base` |
+| count size | The most lines one stock count may hold: the pack's `maxLines` when the host wired `stockCountRules`, otherwise `stockCountLimits.linesCeiling`, and never above that ceiling |
 
 ## Raise screen
 
@@ -151,6 +155,14 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | `stock_frozen_by_count` | A counting or review stock count covers this place for this item; post or cancel the count first. The detail names the count number and the place code |
 | Finish counting stays disabled although every line has a number in the table | A line still has an unsaved draft, or the server never stored a count for that line; save every change first |
 | `count_scope_changed` on finish | Stock appeared on a scope place after the count opened; cancel this count and open a new one. A place created under a frozen place later is not in the scope |
+| `count_place_not_countable` | A named place is not an active storage, staging or quality place of this branch (wrong type, inactive, unknown, or another branch). The detail names the place code or id |
+| `count_scope_overlap` | Another counting or review stock count already covers one of the scope places, even for other items. The detail names that count number and the place code |
+| `count_scope_empty` | No stock key in the scope has on-hand above zero for the chosen items |
+| `count_scope_too_large` | The scope has more stock keys with on-hand above zero than the count size. The detail names the line count and the limit. Count fewer places or items, or one zone at a time |
+| open refused: item not found | An item id on the open command has no item copy; the detail names the id |
+| open refused: no `stock_count` number series for the company | The branch's company has no series for document type `stock_count`; save one with `saveSeries` (for example template `CNT-{seq:5}`) |
+| open refused: pack limit | The host's `stockCountRules` set `maxLines` below the keys in the scope; a pack value above `stockCountLimits.linesCeiling` is refused when the pack is loaded |
+| a place created under a frozen place after opening is not frozen | The scope is fixed when the count opens (Q18); cancel and open a new count to include the new place |
 
 The `stateKey` stock filter is built in SQL by `stockStateCondition` (`infra/stock-queries.ts`), with the meaning of `classifyStockState`: a rule matches when every list it has holds the value, rule k wins when no earlier rule matches, and `unclassified` is no rule matching. A page is one query with a limit, like any other stock page. The board's reservation totals sum only the lines of open requests in the window. The stock search field waits `STOCK_SEARCH_DEBOUNCE_MS` (300) after the last key; the other filters send at once.
 
