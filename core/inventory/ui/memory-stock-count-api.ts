@@ -96,13 +96,13 @@ export class MemoryStockCountApi implements StockCountApi {
   }
 
   private openNow(command: OpenStockCountCommand): OpenStockCountResult {
-    const overlaps = this.stored.some(
+    const other = this.stored.find(
       (count) =>
         unfinishedStates.includes(count.state) &&
         count.places.some((place) => command.locationIds.includes(place.id)),
     );
-    if (overlaps) {
-      throw this.refusal(stockCountErrors.scopeOverlap, 'locationIds');
+    if (other) {
+      throw this.refusal(stockCountErrors.scopeOverlap, 'locationIds', other.number);
     }
     const found = this.sample.stock.filter(
       (stock) =>
@@ -221,8 +221,12 @@ export class MemoryStockCountApi implements StockCountApi {
     return changeResult(saved, command.commandId);
   }
 
-  private refusal(refusal: { code: string; message: string }, field: string) {
-    return new InventoryCommandFailure({ ...refusal, field });
+  private refusal(
+    refusal: { code: string; message: string },
+    field: string,
+    fieldMessage?: string,
+  ) {
+    return new InventoryCommandFailure({ ...refusal, field, fieldMessage });
   }
 
   private newId(kind: 'line' | 'movement'): string {

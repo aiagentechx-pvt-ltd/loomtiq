@@ -31,12 +31,15 @@ const envelopeSchema = z.object({ ['data']: z.unknown() });
 export class InventoryCommandFailure extends Error {
   readonly code: string;
   readonly field: string | undefined;
+  /** The first refusal field's detail, such as another count's number or a line limit. */
+  readonly fieldMessage: string | undefined;
 
-  constructor(input: { code: string; message: string; field?: string }) {
+  constructor(input: { code: string; message: string; field?: string; fieldMessage?: string }) {
     super(input.message);
     this.name = 'InventoryCommandFailure';
     this.code = input.code;
     this.field = input.field;
+    this.fieldMessage = input.fieldMessage;
   }
 }
 
@@ -72,6 +75,7 @@ async function refuseNonOk(response: Response): Promise<never> {
     code: parsed.data.code,
     message: parsed.data.message,
     field: parsed.data.fields?.[0]?.field,
+    fieldMessage: parsed.data.fields?.[0]?.message,
   });
 }
 

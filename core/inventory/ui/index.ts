@@ -16,10 +16,12 @@ export { materialRequestSample, type MaterialRequestSample } from './material-re
 export type { StockCountApi } from './stock-count-api';
 export { httpStockCountApi } from './http-stock-count-api';
 export { MemoryStockCountApi } from './memory-stock-count-api';
-export { stockCountSample, type StockCountSample } from './stock-count-sample';
+export { stockCountSample, stockCountSampleId, type StockCountSample } from './stock-count-sample';
 export { AllocationBoard, type AllocationBoardProps } from './allocation-board';
 export { IssueScreen, type IssueScreenProps } from './issue-screen';
 export {
   RaiseMaterialRequestScreen,
   type RaiseMaterialRequestScreenProps,
 } from './raise-material-request-screen';
+export { StockCountList, type StockCountListProps } from './stock-count-list';
+export { OpenCountDialog, type OpenCountDialogProps } from './open-count-dialog';
