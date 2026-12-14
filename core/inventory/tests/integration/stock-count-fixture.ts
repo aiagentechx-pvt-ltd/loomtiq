@@ -2,7 +2,12 @@ import { eq } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
 import { saveSeries } from '@loomtiq/numbering';
 import { asUser, type TestDatabase } from '@loomtiq/testing';
-import { stockCount, stockCountItem, stockCountLocation } from '../../infra/stock-count-schema';
+import {
+  stockCount,
+  stockCountItem,
+  stockCountLine,
+  stockCountLocation,
+} from '../../infra/stock-count-schema';
 import { location } from '../../infra/schema';
 import { homeTenant } from './branch-fixture';
 import { branchId, clerk } from './inventory-fixtures';
@@ -123,6 +128,55 @@ export async function seedStockCountSeries(database: TestDatabase): Promise<void
       prefix: 'CNT',
       template: 'CNT-{seq:5}',
     }),
+  );
+}
+
+export async function readStoredCount(database: TestDatabase, id: string) {
+  const rows = await asUser(database, clerk(), (tx) =>
+    tx
+      .select({
+        id: stockCount.id,
+        state: stockCount.state,
+        version: stockCount.version,
+        finishedAt: stockCount.finishedAt,
+        finishedByName: stockCount.finishedByName,
+        cancelReasonCode: stockCount.cancelReasonCode,
+      })
+      .from(stockCount)
+      .where(eq(stockCount.id, id)),
+  );
+  return rows[0];
+}
+
+export async function readStoredLines(database: TestDatabase, stockCountId: string) {
+  return asUser(database, clerk(), (tx) =>
+    tx
+      .select({
+        id: stockCountLine.id,
+        lineNo: stockCountLine.lineNo,
+        stockKeyId: stockCountLine.stockKeyId,
+        countedValue: stockCountLine.countedValue,
+        countedUnit: stockCountLine.countedUnit,
+        countedBase: stockCountLine.countedBase,
+        countedById: stockCountLine.countedById,
+        countedByName: stockCountLine.countedByName,
+        countedAt: stockCountLine.countedAt,
+      })
+      .from(stockCountLine)
+      .where(eq(stockCountLine.stockCountId, stockCountId))
+      .orderBy(stockCountLine.lineNo),
+  );
+}
+
+export async function readStoredPlaces(database: TestDatabase, stockCountId: string) {
+  return asUser(database, clerk(), (tx) =>
+    tx
+      .select({
+        locationId: stockCountLocation.locationId,
+        freezing: stockCountLocation.freezing,
+      })
+      .from(stockCountLocation)
+      .where(eq(stockCountLocation.stockCountId, stockCountId)),
   );
 }
 

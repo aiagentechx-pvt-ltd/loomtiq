@@ -210,7 +210,7 @@ export const stockCountSave = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
-const stockCountEdit = {
+export const stockCountEdit = {
   module: 'inventory',
   menu: 'stock-count',
   action: 'edit',
@@ -230,7 +230,7 @@ const stockCountApprove = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
-const stockCountCancel = {
+export const stockCountCancel = {
   module: 'inventory',
   menu: 'stock-count',
   action: 'cancel',

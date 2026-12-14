@@ -1,0 +1,289 @@
+import { and, asc, eq, inArray, isNull, notExists, or, sql, type SQL } from 'drizzle-orm';
+import type { AppDatabase } from '@loomtiq/db';
+import { stampUpdate, type WriteStamp } from '@loomtiq/write';
+import { balance, itemCopy, location, stockKey } from './schema';
+import {
+  stockCount,
+  stockCountItem,
+  stockCountLine,
+  stockCountLocation,
+} from './stock-count-schema';
+
+export interface StockCountRecord {
+  readonly id: string;
+  readonly branchId: string;
+  readonly number: string;
+  readonly state: string;
+  readonly version: number;
+  readonly updatedAt: Date;
+  readonly updatedBy: string;
+}
+
+export interface CountLineRecord {
+  readonly id: string;
+  readonly stockCountId: string;
+  readonly lineNo: number;
+  readonly stockKeyId: string;
+  readonly itemId: string;
+  readonly countedBase: string | null;
+  readonly countedValue: string | null;
+  readonly countedUnit: string | null;
+}
+
+export interface RecordedCountLine {
+  readonly id: string;
+  readonly countedValue: string;
+  readonly countedUnit: string;
+  readonly countedBase: string;
+  readonly countedByName: string;
+}
+
+export interface StockWithoutLine {
+  readonly stockKeyId: string;
+  readonly placeCode: string;
+}
+
+export interface UncountedLine {
+  readonly lineNo: number;
+}
+
+export interface StockCountStateChange {
+  readonly state: string;
+  readonly finishedAt?: Date;
+  readonly finishedByName?: string;
+  readonly cancelReasonCode?: string;
+}
+
+const countRecordColumns = {
+  id: stockCount.id,
+  branchId: stockCount.branchId,
+  number: stockCount.number,
+  state: stockCount.state,
+  version: stockCount.version,
+  updatedAt: stockCount.updatedAt,
+  updatedBy: stockCount.updatedBy,
+};
+
+/** Holds the count header until the transaction ends. */
+export async function lockStockCount(
+  tx: AppDatabase,
+  stockCountId: string,
+): Promise<StockCountRecord | null> {
+  const [row] = await tx
+    .select(countRecordColumns)
+    .from(stockCount)
+    .where(eq(stockCount.id, stockCountId))
+    .for('update');
+  return row ?? null;
+}
+
+/** Named count lines with the item of each stock key, in one query. */
+export async function findCountLines(
+  tx: AppDatabase,
+  lineIds: readonly string[],
+): Promise<CountLineRecord[]> {
+  if (lineIds.length === 0) {
+    return [];
+  }
+  return tx
+    .select({
+      id: stockCountLine.id,
+      stockCountId: stockCountLine.stockCountId,
+      lineNo: stockCountLine.lineNo,
+      stockKeyId: stockCountLine.stockKeyId,
+      itemId: stockKey.itemId,
+      countedBase: stockCountLine.countedBase,
+      countedValue: stockCountLine.countedValue,
+      countedUnit: stockCountLine.countedUnit,
+    })
+    .from(stockCountLine)
+    .innerJoin(
+      stockKey,
+      and(
+        eq(stockKey.tenantId, stockCountLine.tenantId),
+        eq(stockKey.id, stockCountLine.stockKeyId),
+      ),
+    )
+    .where(inArray(stockCountLine.id, [...lineIds]));
+}
+
+function countedCase(
+  lines: readonly RecordedCountLine[],
+  pick: (line: RecordedCountLine) => SQL | string,
+) {
+  return sql.join(
+    [
+      sql`case ${stockCountLine.id}`,
+      ...lines.map((line) => sql`when ${line.id} then ${pick(line)}`),
+      sql`end`,
+    ],
+    sql` `,
+  );
+}
+
+/** Stores counted quantities on the named lines in one statement. */
+export async function recordCountedLine(
+  tx: AppDatabase,
+  input: {
+    stamp: WriteStamp;
+    stockCountId: string;
+    lines: readonly RecordedCountLine[];
+  },
+): Promise<void> {
+  const { stamp, stockCountId, lines } = input;
+  const first = lines[0];
+  if (!first) {
+    return;
+  }
+  await tx
+    .update(stockCountLine)
+    .set({
+      // Bound values arrive untyped; a quantity column needs the cast, or Postgres reads them as text.
+      countedValue: countedCase(lines, (line) => sql`${line.countedValue}::numeric`),
+      countedUnit: countedCase(lines, (line) => line.countedUnit),
+      countedBase: countedCase(lines, (line) => sql`${line.countedBase}::numeric`),
+      countedById: stamp.actorId,
+      countedByName: first.countedByName,
+      countedAt: stamp.at,
+      ...stampUpdate({ ...stamp, version: stamp.version }),
+      version: sql`${stockCountLine.version} + 1`,
+    })
+    .where(
+      and(
+        eq(stockCountLine.stockCountId, stockCountId),
+        inArray(
+          stockCountLine.id,
+          lines.map((line) => line.id),
+        ),
+      ),
+    );
+}
+
+function itemsOfCount(tx: AppDatabase, stockCountId: string) {
+  return tx
+    .select({ id: stockCountItem.itemId })
+    .from(stockCountItem)
+    .where(eq(stockCountItem.stockCountId, stockCountId));
+}
+
+function lineMissingOnCount(tx: AppDatabase, stockCountId: string) {
+  return notExists(
+    tx
+      .select({ id: stockCountLine.id })
+      .from(stockCountLine)
+      .where(
+        and(
+          eq(stockCountLine.stockCountId, stockCountId),
+          eq(stockCountLine.stockKeyId, stockKey.id),
+        ),
+      ),
+  );
+}
+
+/**
+ * One stock key the snapshot would have taken, on a scope place, with on-hand above zero
+ * and no line on this count. Keys left at zero are ignored.
+ */
+export async function findStockWithoutLine(
+  tx: AppDatabase,
+  stockCountId: string,
+): Promise<StockWithoutLine | null> {
+  const itemRows = itemsOfCount(tx, stockCountId);
+  const rows = await tx
+    .select({
+      stockKeyId: stockKey.id,
+      placeCode: location.code,
+    })
+    .from(stockCountLocation)
+    .innerJoin(
+      stockKey,
+      and(
+        eq(stockKey.tenantId, stockCountLocation.tenantId),
+        eq(stockKey.locationId, stockCountLocation.locationId),
+      ),
+    )
+    .innerJoin(
+      location,
+      and(
+        eq(location.tenantId, stockCountLocation.tenantId),
+        eq(location.branchId, stockCountLocation.branchId),
+        eq(location.id, stockCountLocation.locationId),
+      ),
+    )
+    .innerJoin(
+      itemCopy,
+      and(eq(itemCopy.tenantId, stockKey.tenantId), eq(itemCopy.id, stockKey.itemId)),
+    )
+    .innerJoin(
+      balance,
+      and(
+        eq(balance.tenantId, stockKey.tenantId),
+        eq(balance.branchId, stockKey.branchId),
+        eq(balance.stockKeyId, stockKey.id),
+      ),
+    )
+    .where(
+      and(
+        eq(stockCountLocation.stockCountId, stockCountId),
+        or(notExists(itemsOfCount(tx, stockCountId)), inArray(stockKey.itemId, itemRows)),
+        lineMissingOnCount(tx, stockCountId),
+      ),
+    )
+    .groupBy(stockKey.id, location.path, location.code, itemCopy.code)
+    .having(sql`sum(${balance.qtyBase}) > 0`)
+    .orderBy(asc(location.path), asc(itemCopy.code), asc(stockKey.id))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/** Line numbers of this count that still have no counted quantity, in line order. */
+export async function findUncountedLines(
+  tx: AppDatabase,
+  stockCountId: string,
+): Promise<UncountedLine[]> {
+  return tx
+    .select({ lineNo: stockCountLine.lineNo })
+    .from(stockCountLine)
+    .where(and(eq(stockCountLine.stockCountId, stockCountId), isNull(stockCountLine.countedBase)))
+    .orderBy(asc(stockCountLine.lineNo));
+}
+
+/** Moves the count, only if the stored version is still the one read. */
+export async function changeStockCountState(
+  tx: AppDatabase,
+  input: {
+    current: StockCountRecord;
+    stamp: WriteStamp;
+    next: StockCountStateChange;
+  },
+): Promise<'conflict' | 'ok'> {
+  const { current, stamp, next } = input;
+  const updated = await tx
+    .update(stockCount)
+    .set({
+      state: next.state,
+      ...(next.finishedAt === undefined ? {} : { finishedAt: next.finishedAt }),
+      ...(next.finishedByName === undefined ? {} : { finishedByName: next.finishedByName }),
+      ...(next.cancelReasonCode === undefined ? {} : { cancelReasonCode: next.cancelReasonCode }),
+      ...stampUpdate({ ...stamp, version: current.version + 1 }),
+    })
+    .where(and(eq(stockCount.id, current.id), eq(stockCount.version, current.version)))
+    .returning({ id: stockCount.id });
+  return updated.length === 0 ? 'conflict' : 'ok';
+}
+
+/** Turns the freeze off on every place of the count, in one statement. */
+export async function releaseCountFreeze(
+  tx: AppDatabase,
+  input: { stockCountId: string; stamp: WriteStamp },
+): Promise<void> {
+  await tx
+    .update(stockCountLocation)
+    .set({
+      freezing: false,
+      updatedBy: input.stamp.actorId,
+      updatedAt: input.stamp.at,
+      version: sql`${stockCountLocation.version} + 1`,
+    })
+    .where(eq(stockCountLocation.stockCountId, input.stockCountId));
+}

@@ -91,6 +91,19 @@ export {
   type OpenStockCountFactoryInput,
 } from './application/open-stock-count';
 export {
+  recordCountedQuantitiesCommand,
+  type RecordCountedQuantitiesFactoryInput,
+} from './application/record-counted-quantities';
+export {
+  finishCountingCommand,
+  type FinishCountingFactoryInput,
+} from './application/finish-counting';
+export {
+  cancelStockCountCommand,
+  type CancelStockCountFactoryInput,
+} from './application/cancel-stock-count';
+export { countVariance, stockCountAllows } from './domain';
+export {
   countablePlaceTypes,
   expandCountScope,
   stockCountMaxLines,

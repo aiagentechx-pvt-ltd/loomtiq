@@ -288,3 +288,15 @@ export async function insertStockCount(
     );
   });
 }
+
+export {
+  changeStockCountState,
+  findCountLines,
+  findStockWithoutLine,
+  findUncountedLines,
+  lockStockCount,
+  recordCountedLine,
+  releaseCountFreeze,
+  type CountLineRecord,
+  type StockCountRecord,
+} from './stock-count-progress-repository';
