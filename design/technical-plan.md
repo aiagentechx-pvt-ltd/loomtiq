@@ -62,7 +62,7 @@ Where an ADR decides differently, the entry says so and links the ADR. An ADR al
 | D27 | Testing | Used |
 | D28 | CI | Used |
 | D29 | Hosting | Not used: undecided |
-| D30 | Portals | Not used |
+| D30 | Portals | Not used; a supplier portal is proposed in [ADR-0031](decisions/0031-supplier-portal.md) |
 | D31 | Settings by org level | Used |
 | D32 | Country packs | Changed by [ADR-0002](decisions/0002-tiers-platform-core-editions.md) |
 | D33 | Migration toolkit | Narrowed by [ADR-0006](decisions/0006-greenfield-onboarding.md) |
@@ -301,6 +301,8 @@ Not used: undecided. loomtiq has not chosen where it runs in production. The ope
 ### D30: Portals
 
 Not used. loomtiq has no customer or supplier portal in its plan. If one is added, it needs its own ADR.
+
+**Changed by an ADR.** [ADR-0031](decisions/0031-supplier-portal.md) (proposed) adds a supplier portal. A customer portal still needs its own ADR.
 
 ### D31: Settings at any org level
 
