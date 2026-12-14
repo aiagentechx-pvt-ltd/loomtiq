@@ -111,7 +111,7 @@ A movement can never land between the snapshot and the freeze.
 - The expected quantity of a line is the on-hand quantity in base units when the count opens, stored on the count line. Reserved quantity is not subtracted: counting is of what is physically there.
 - Posting the count checks that the on-hand of each key still equals the expected quantity. If not, it fails with a thrown `Error` naming the key, never a refusal: the freeze did not hold, which is a defect and not a user mistake.
 - A counted quantity is a quantity with its unit (rule 3). The variance is counted minus expected, in base units.
-- **Finish check.** Finishing lists every stock key on a scope place that has no line in the count. Any such key is refused with `count_scope_changed`, naming the key and the place; the user cancels and opens a new count. It costs one read, once per count.
+- **Finish check.** Finishing lists every stock key on a scope place that the snapshot would have taken (an item in the count's list, on-hand above zero) and that has no line in the count. Keys left at zero are ignored. Any such key is refused with `count_scope_changed`, naming the key and the place; the user cancels and opens a new count. It costs one read, once per count.
 - **Rejected:** recomputing the expected quantity at posting from the ledger. It would hide a broken freeze instead of reporting it.
 
 ### D7. States, commands and permissions
