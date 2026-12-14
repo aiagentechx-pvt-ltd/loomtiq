@@ -18,7 +18,7 @@ import type { AppDatabase } from '@loomtiq/db';
 import { uuidv7 } from '@loomtiq/db';
 import { permissionKey, type PermissionCatalogue } from '@loomtiq/auth';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
-import type { UpdatePreferencesInput } from '@loomtiq/contracts';
+import { userKinds, type UpdatePreferencesInput, type UserKind } from '@loomtiq/contracts';
 import type { ActiveFocus, AssignmentRow } from '../domain/selection';
 import {
   appUser,
@@ -53,6 +53,10 @@ export interface UserRecord {
   lastBranchName: string | null;
   /** When a request last moved the user into a branch. */
   lastBranchAt: Date | null;
+  /** Staff, or a supplier user who acts only for `partyId`. */
+  userKind: UserKind;
+  /** The supplier of a supplier user, else null. */
+  partyId: string | null;
 }
 
 export interface AccessStamp {
@@ -1250,12 +1254,23 @@ function toUser(row: typeof appUser.$inferSelect): UserRecord {
     lastBranchCode: row.lastBranchCode,
     lastBranchName: row.lastBranchName,
     lastBranchAt: row.lastBranchAt,
+    userKind: asUserKind(row.userKind),
+    partyId: row.partyId,
     focus: {
       level: row.activeLevel === null ? null : asLevel(row.activeLevel),
       branchId: row.activeBranchId,
       companyId: row.activeCompanyId,
     },
   };
+}
+
+function asUserKind(value: string): UserKind {
+  for (const kind of userKinds) {
+    if (kind === value) {
+      return kind;
+    }
+  }
+  throw new Error(`Unknown user kind ${value}.`);
 }
 
 function asLevel(value: string): AssignmentRow['level'] {

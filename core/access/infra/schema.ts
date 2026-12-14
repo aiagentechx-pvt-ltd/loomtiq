@@ -1,9 +1,16 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { boolean, check, index, jsonb, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { userKinds } from '@loomtiq/contracts';
 import { moduleSchema, standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
 
 /** Postgres schema access. Grants stay in the product, not in IAM. */
 export const access = moduleSchema('access');
+
+/** CHECK `column in ('a', 'b')` from a contract list (our values, never user input). */
+function checkInList(column: SQL, values: readonly string[]): SQL {
+  const list = values.map((value) => `'${value.replaceAll("'", "''")}'`).join(', ');
+  return sql`${column} in (${sql.raw(list)})`;
+}
 
 export const appUser = access.table(
   'app_user',
@@ -37,11 +44,23 @@ export const appUser = access.table(
     lastBranchName: text('last_branch_name'),
     /** When a request last moved the user into a branch. Settles older branch access requests. */
     lastBranchAt: timestamp('last_branch_at', { withTimezone: true, mode: 'date' }),
+    /** Staff, or a supplier user who acts only for one supplier (ADR-0031 D1). */
+    userKind: text('user_kind').notNull().default('staff'),
+    /** The supplier of a supplier user: `master_data.party.id`, a checked id, not a foreign key. */
+    partyId: uuid('party_id'),
   },
   (table) => [
     uniqueIndex('app_user_tenant_id_uidx').on(table.tenantId, table.id),
     uniqueIndex('app_user_tenant_employee_code_key_uidx').on(table.tenantId, table.employeeCodeKey),
     uniqueIndex('app_user_tenant_email_uidx').on(table.tenantId, table.email),
+    check('app_user_kind_chk', checkInList(sql`${table.userKind}`, userKinds)),
+    check(
+      'app_user_party_chk',
+      sql`(${table.userKind} = 'supplier') = (${table.partyId} is not null)`,
+    ),
+    index('app_user_tenant_party_idx')
+      .on(table.tenantId, table.partyId)
+      .where(sql`${table.partyId} is not null`),
     check(
       'app_user_active_scope',
       sql`(

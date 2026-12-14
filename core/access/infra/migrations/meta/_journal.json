@@ -71,6 +71,20 @@
       "when": 1796282421198,
       "tag": "0009_user_preference",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797228605088,
+      "tag": "0010_supplier_user",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797228624443,
+      "tag": "0011_session_party",
+      "breakpoints": true
     }
   ]
 }

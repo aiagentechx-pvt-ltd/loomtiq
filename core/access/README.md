@@ -21,6 +21,9 @@ Integration tests use `@loomtiq/testing` and `createTestIssuer()`. Tokens are ch
 | Term | Meaning |
 | --- | --- |
 | preferences | The signed-in user's My Home arrangement, Quick access, pinned modules and start page (`GET`/`PATCH /auth/preferences`). One `user_preference` row per user; `shellLayout` is refused until ADR-0015 |
+| supplier user | A user whose `user_kind` is `supplier`: a person at a supplier who acts only for that supplier, named by `party_id` (ADR-0031 D1) |
+| user kind | `app_user.user_kind`, `staff` (the default) or `supplier`. A supplier row must carry a `party_id` and a staff row must not (`app_user_party_chk`) |
+| session supplier | The supplier the signed-in user acts for, read by `access.session_party_id()` from `app.tenant_id` and `app.user_id`. Null for staff and for a user id with no row (ADR-0031 D4) |
 
 ## Troubleshooting
 
