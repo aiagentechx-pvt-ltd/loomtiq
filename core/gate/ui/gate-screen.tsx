@@ -7,7 +7,10 @@ import type { ExpectedReceiptChoice, GateApi } from './gate-api';
 import { GateInForm } from './gate-in-form';
 import { OnSiteTable } from './on-site-table';
 
-/** Waiting figures refresh on load, after each action, and on this interval. */
+/**
+ * Waiting figures refresh on load, after each action, and on this interval while the tab is
+ * visible; a hidden tab asks for nothing and refreshes once when it is shown again.
+ */
 export const WAITING_REFRESH_MS = 60_000;
 
 export type LoadWaiting = (
@@ -62,11 +65,15 @@ function useOnSiteLoad(api: GateApi, loadWaiting: LoadWaiting) {
   }, [loadAll]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
+    const refreshWhileVisible = () => {
+      if (document.visibilityState === 'hidden') return;
       void loadAll('quiet');
-    }, WAITING_REFRESH_MS);
+    };
+    const timer = window.setInterval(refreshWhileVisible, WAITING_REFRESH_MS);
+    document.addEventListener('visibilitychange', refreshWhileVisible);
     return () => {
       window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshWhileVisible);
     };
   }, [loadAll]);
 

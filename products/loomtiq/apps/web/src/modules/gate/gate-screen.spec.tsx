@@ -262,4 +262,35 @@ describe('gate screen', () => {
       expect(loadWaiting.mock.calls.length).toBeGreaterThan(afterGateIn);
     });
   });
+
+  it('PERF-T11 TC2 a hidden gate screen asks for nothing', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const api = new MemoryGateApi({ withSampleVisit: true });
+    const onSite = vi.spyOn(api, 'onSite');
+    renderGate({ api });
+    await waitReady();
+    expect(onSite).toHaveBeenCalledTimes(1);
+
+    const setVisibility = (state: 'hidden' | 'visible') => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: state });
+    };
+    setVisibility('hidden');
+    try {
+      await vi.advanceTimersByTimeAsync(3 * WAITING_REFRESH_MS);
+      expect(onSite).toHaveBeenCalledTimes(1);
+
+      setVisibility('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      await waitFor(() => {
+        expect(onSite).toHaveBeenCalledTimes(2);
+      });
+
+      await vi.advanceTimersByTimeAsync(WAITING_REFRESH_MS);
+      await waitFor(() => {
+        expect(onSite).toHaveBeenCalledTimes(3);
+      });
+    } finally {
+      Reflect.deleteProperty(document, 'visibilityState');
+    }
+  });
 });

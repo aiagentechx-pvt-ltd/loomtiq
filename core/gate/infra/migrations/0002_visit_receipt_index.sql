@@ -1,0 +1,1 @@
+CREATE INDEX "gate_visit_expected_receipt_receipt_idx" ON "gate"."gate_visit_expected_receipt" USING btree ("tenant_id","expected_receipt_id");

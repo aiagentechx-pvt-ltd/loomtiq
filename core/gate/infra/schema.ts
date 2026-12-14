@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   foreignKey,
+  index,
   text,
   timestamp,
   unique,
@@ -73,6 +74,7 @@ export const gateVisitExpectedReceipt = gate.table(
     uniqueIndex(EXPECTED_RECEIPT_ON_SITE_INDEX)
       .on(table.tenantId, table.expectedReceiptId)
       .where(sql`${table.onSite}`),
+    index('gate_visit_expected_receipt_receipt_idx').on(table.tenantId, table.expectedReceiptId),
     foreignKey({
       name: 'gate_visit_expected_receipt_visit_fk',
       columns: [table.tenantId, table.branchId, table.gateVisitId],
