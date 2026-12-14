@@ -31,7 +31,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 
 `decideDispositionCommand({ branchId, companyId, businessDate, ports })` releases or rejects a request that is `ready` or `awaiting_decision`. Release moves the held stock to `available`; reject moves it to `blocked` with reason `rejected`. The stock change runs through `ports.changeStockStatus` as a nested command (id from `deriveCommandId`), so the decision and the stock move commit or fail together. A lot with no stock key is only recorded. Needs `quality.disposition.save`.
 
-The routes are `GET quality/worklist`, `GET quality/requests/:requestId`, `GET quality/requests/:requestId/findings` (both `quality.request.view`; the second answers `{ rows: [] }` for a request with no source line or a host with no `receivingFindings` port) and `POST quality/requests/:requestId/disposition`. The branch is the signed-in user's active branch. The worklist has no due date, standard, inspector or concession in the slice, so those columns are fixed and an inspector filter matches nothing.
+The routes are `GET quality/worklist`, `GET quality/requests/:requestId`, `GET quality/requests/:requestId/findings` (both `quality.request.view`; the second answers `{ rows: [] }` for a request with no source line or a host with no `receivingFindings` port) and `POST quality/requests/:requestId/disposition`. The branch is the signed-in user's active branch. The worklist has no due date, standard, inspector or concession in the slice, so those columns are fixed and an inspector filter matches nothing. The rows and the tab counts read through the index `inspection_request_tenant_branch_state_idx` (tenant, branch, state).
 
 ## Moving a lot to inspection
 

@@ -1,5 +1,14 @@
 import { sql, type SQL } from 'drizzle-orm';
-import { check, date, foreignKey, text, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  check,
+  date,
+  foreignKey,
+  index,
+  text,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import {
   dispositionActions,
   dispositionStates,
@@ -58,6 +67,11 @@ export const inspectionRequest = quality.table(
     uniqueIndex('inspection_request_source_line_uidx')
       .on(table.tenantId, table.sourceModule, table.sourceType, table.sourceId, table.sourceLineId)
       .where(sql`${table.sourceLineId} is not null`),
+    index('inspection_request_tenant_branch_state_idx').on(
+      table.tenantId,
+      table.branchId,
+      table.state,
+    ),
     check('inspection_request_kind_chk', checkInList(sql`${table.kind}`, inspectionKinds)),
     check('inspection_request_source_chk', checkInList(sql`${table.source}`, inspectionSources)),
     check(

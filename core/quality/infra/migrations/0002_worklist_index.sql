@@ -1,0 +1,1 @@
+CREATE INDEX "inspection_request_tenant_branch_state_idx" ON "quality"."inspection_request" USING btree ("tenant_id","branch_id","state");
