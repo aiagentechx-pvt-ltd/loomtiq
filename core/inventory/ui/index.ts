@@ -13,6 +13,10 @@ export type { MaterialRequestApi } from './material-request-api';
 export { httpMaterialRequestApi } from './http-material-request-api';
 export { MemoryMaterialRequestApi } from './memory-material-request-api';
 export { materialRequestSample, type MaterialRequestSample } from './material-request-sample';
+export type { StockCountApi } from './stock-count-api';
+export { httpStockCountApi } from './http-stock-count-api';
+export { MemoryStockCountApi } from './memory-stock-count-api';
+export { stockCountSample, type StockCountSample } from './stock-count-sample';
 export { AllocationBoard, type AllocationBoardProps } from './allocation-board';
 export { IssueScreen, type IssueScreenProps } from './issue-screen';
 export {
