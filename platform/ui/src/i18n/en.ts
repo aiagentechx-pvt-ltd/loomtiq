@@ -421,6 +421,8 @@ export const en = {
   'nav.inventory.itemQuality': 'Item quality configuration',
   'nav.inventory.qualityMapping': 'Quality branch mapping',
   'nav.inventory.allocation': 'Allocation board',
+  'nav.inventory.counts': 'Stock counts',
+  'nav.inventory.count': 'Stock count',
   'nav.inventory.issue': 'Issue stock',
   'nav.inventory.raiseRequest': 'Raise material request',
 

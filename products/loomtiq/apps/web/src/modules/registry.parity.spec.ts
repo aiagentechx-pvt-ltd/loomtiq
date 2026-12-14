@@ -58,6 +58,8 @@ describe('route catalogue', () => {
       'inventory.stock.view',
       'inventory.stock.view',
       'inventory.material-request.view',
+      'inventory.stock-count.view',
+      'inventory.stock-count.view',
       'inventory.issue-production.save',
       'inventory.material-request.save',
       'master-data.organisation.view',
@@ -82,6 +84,8 @@ describe('route catalogue', () => {
         'inventory/home',
         'inventory/put-away',
         'inventory/allocation',
+        'inventory/counts',
+        'inventory/count/*',
         'inventory/issue/*',
         'inventory/material-requests/new',
         'purchasing/gate',
@@ -251,5 +255,17 @@ describe('route catalogue', () => {
     expect(route?.parent).toBe('purchasing/inbound');
     expect(route?.ownsFrame).toBe(true);
     expect(route?.nav).toBeUndefined();
+  });
+
+  it('CNT-T12 TC3 registers stock counts list and detail; detail owns its frame', () => {
+    const list = webRoutes.find((item) => item.path === 'inventory/counts');
+    const detail = webRoutes.find((item) => item.path === 'inventory/count/*');
+    expect(list?.permission).toBe('inventory.stock-count.view');
+    expect(list?.nav).toEqual({ group: 'inventory', link: 'counts' });
+    expect(detail?.permission).toBe('inventory.stock-count.view');
+    expect(detail?.href).toBe('inventory/count');
+    expect(detail?.parent).toBe('inventory/counts');
+    expect(detail?.nav).toBeUndefined();
+    expect(detail?.ownsFrame).toBe(true);
   });
 });

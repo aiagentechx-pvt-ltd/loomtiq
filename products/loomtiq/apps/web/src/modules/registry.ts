@@ -241,6 +241,28 @@ export const webRoutes: readonly WebRoute[] = [
     lazy: () => import('./inventory/allocation-board-page'),
   },
   {
+    path: 'inventory/counts',
+    permission: 'inventory.stock-count.view',
+    nav: { group: 'inventory', link: 'counts' },
+    title: {
+      moduleKey: 'nav.inventory',
+      screenKey: 'nav.inventory.counts',
+    },
+    lazy: () => import('./inventory/stock-counts-page'),
+  },
+  {
+    path: 'inventory/count/*',
+    href: 'inventory/count',
+    permission: 'inventory.stock-count.view',
+    parent: 'inventory/counts',
+    title: {
+      moduleKey: 'nav.inventory',
+      screenKey: 'nav.inventory.count',
+    },
+    ownsFrame: true,
+    lazy: () => import('./inventory/stock-count-page'),
+  },
+  {
     path: 'inventory/issue/*',
     href: 'inventory/issue',
     permission: 'inventory.issue-production.save',

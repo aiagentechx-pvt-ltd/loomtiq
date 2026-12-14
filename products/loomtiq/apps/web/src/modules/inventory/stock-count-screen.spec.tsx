@@ -30,8 +30,10 @@ function renderCount(
     canRecord: boolean;
     canReview: boolean;
     canCancel: boolean;
+    movementHref: (movementId: string) => string;
   }> = {},
 ) {
+  const movementHref = props.movementHref;
   return render(
     <UiKitProvider>
       <StockCountScreen
@@ -41,7 +43,7 @@ function renderCount(
         canReview={props.canReview ?? false}
         canCancel={props.canCancel ?? false}
         listHref="/inventory/counts"
-        movementHref={(movementId) => `/inventory/stock?movementId=${movementId}`}
+        {...(movementHref === undefined ? {} : { movementHref })}
       />
     </UiKitProvider>,
   );
@@ -492,6 +494,30 @@ describe('StockCountScreen', () => {
     const movementIds = posted?.movementIds ?? [];
     expect(movementIds.length).toBeGreaterThan(0);
     expect(await screen.findByText('Posted')).toBeInTheDocument();
+    for (const movementId of movementIds) {
+      expect(await screen.findByText(movementId)).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: movementId })).toBeNull();
+    }
+  });
+
+  it('CNT-T11 TC3 renders posted adjustment movement ids as links when movementHref is given', async () => {
+    if (review === undefined) {
+      throw new Error('The sample has no review count.');
+    }
+    const api = new MemoryStockCountApi();
+    const post = vi.spyOn(api, 'post');
+    renderCount(api, {
+      stockCountId: reviewId,
+      canReview: true,
+      movementHref: (movementId) => `/inventory/stock?movementId=${movementId}`,
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Post count' }));
+    await waitFor(() => {
+      expect(post).toHaveBeenCalledTimes(1);
+    });
+    const posted = await post.mock.results[0]?.value;
+    const movementIds = posted?.movementIds ?? [];
+    expect(movementIds.length).toBeGreaterThan(0);
     for (const movementId of movementIds) {
       const link = await screen.findByRole('link', { name: movementId });
       expect(link.getAttribute('href')).toContain(movementId);

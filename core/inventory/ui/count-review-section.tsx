@@ -84,7 +84,7 @@ function PostedAdjustments({
   movementHref,
 }: {
   movementIds: readonly string[];
-  movementHref: (movementId: string) => string;
+  movementHref?: (movementId: string) => string;
 }) {
   const t = useMessages();
   if (movementIds.length === 0) {
@@ -96,9 +96,13 @@ function PostedAdjustments({
       {movementIds.map((movementId, index) => (
         <span key={movementId}>
           {index === 0 ? null : ', '}
-          <a className="lq-code-link" href={movementHref(movementId)}>
-            {movementId}
-          </a>
+          {movementHref === undefined ? (
+            movementId
+          ) : (
+            <a className="lq-code-link" href={movementHref(movementId)}>
+              {movementId}
+            </a>
+          )}
         </span>
       ))}
     </p>
@@ -193,7 +197,7 @@ interface CountReviewBodyProps {
   api: StockCountApi;
   review: StockCountReview;
   canPost: boolean;
-  movementHref: (movementId: string) => string;
+  movementHref?: (movementId: string) => string;
   onChanged: () => void;
 }
 
@@ -231,7 +235,7 @@ export interface CountReviewSectionProps {
   stockCountId: string;
   reloadToken: number;
   canPost: boolean;
-  movementHref: (movementId: string) => string;
+  movementHref?: (movementId: string) => string;
   onChanged: () => void;
 }
 

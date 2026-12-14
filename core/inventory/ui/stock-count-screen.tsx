@@ -28,8 +28,8 @@ export interface StockCountScreenProps {
   canCancel: boolean;
   /** The stock counts list; the host owns routes. */
   listHref: string;
-  /** Opens the stock ledger on a posted adjustment movement; the host owns routes. */
-  movementHref: (movementId: string) => string;
+  /** Opens the stock ledger on a posted adjustment movement; omit when the host has no movement detail route. */
+  movementHref?: (movementId: string) => string;
 }
 
 function stateTone(state: StockCountSheet['state']) {
