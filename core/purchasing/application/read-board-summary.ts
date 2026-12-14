@@ -1,5 +1,5 @@
 import { inboundSummarySchema, type InboundSummary } from '@loomtiq/contracts';
-import { countBoardReceipts } from '../infra/read-queries';
+import { countBoardTiles } from '../infra/read-queries';
 import { boundsOf, businessDateFor } from './arrival-window';
 import { readInScope, type PurchasingReadCaller } from './read-support';
 
@@ -9,15 +9,10 @@ export async function readInboundSummary(caller: PurchasingReadCaller): Promise<
   return readInScope(caller, async (tx) =>
     inboundSummarySchema.parse({
       businessDate,
-      expectedToday: await countBoardReceipts(tx, {
-        stages: ['expected'],
-        ...boundsOf('today', businessDate),
-      }),
-      overdue: await countBoardReceipts(tx, {
-        stages: ['expected'],
-        ...boundsOf('overdue', businessDate),
-      }),
-      unloading: await countBoardReceipts(tx, { stages: ['unloading'] }),
+      ...(await countBoardTiles(tx, {
+        today: boundsOf('today', businessDate),
+        overdue: boundsOf('overdue', businessDate),
+      })),
     }),
   );
 }

@@ -1,0 +1,4 @@
+CREATE INDEX "expected_receipt_line_po_line_idx" ON "purchasing"."expected_receipt_line" USING btree ("tenant_id","purchase_order_line_id");--> statement-breakpoint
+CREATE INDEX "goods_receipt_expected_receipt_idx" ON "purchasing"."goods_receipt" USING btree ("tenant_id","expected_receipt_id");--> statement-breakpoint
+CREATE INDEX "goods_receipt_line_po_line_idx" ON "purchasing"."goods_receipt_line" USING btree ("tenant_id","purchase_order_line_id");--> statement-breakpoint
+CREATE INDEX "goods_receipt_unloading_event_receipt_idx" ON "purchasing"."goods_receipt_unloading_event" USING btree ("tenant_id","goods_receipt_id");

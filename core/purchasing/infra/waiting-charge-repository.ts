@@ -2,7 +2,8 @@ import { and, eq, inArray, ne } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
 import type { UnloadingFact } from '../domain/unloading-state';
-import { goodsReceipt, goodsReceiptUnloadingEvent, goodsReceiptWaitingCharge } from './schema';
+import { goodsReceipt, goodsReceiptWaitingCharge } from './schema';
+import { goodsReceiptUnloadingEvent } from './unloading-schema';
 
 export interface NewWaitingCharge {
   id: string;

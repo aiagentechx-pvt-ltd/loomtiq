@@ -47,7 +47,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Discrepancy:** a counted difference with a reason and a disposition (accept, return, claim, inspect). Damaged and wrong-item lines cannot be accepted.
 - **Tolerance / needs approval:** a count beyond the over or under percent needs a second person with the approve permission (D31).
 - **Business date:** today's date at the branch, a plain `YYYY-MM-DD`. The host supplies it with `businessDateOf`; this module never reads the clock for it.
-- **Inbound summary:** the tile counts (expected today, overdue, unloading). They cover the same branches as the board (the caller's scope) and are dated by the active branch's business date.
+- **Inbound summary:** the tile counts (expected today, overdue, unloading). They cover the same branches as the board (the caller's scope) and are dated by the active branch's business date. The three counts come from one statement (`countBoardTiles`). Reads of goods receipts by expected receipt, of receipt and expected lines by order line, and of unloading events by goods receipt use the `read_indexes` indexes.
 - **Package count:** declared packages counted by their type on the inbound board (`packageCounts`, with `declaredUnitCount` as their total), from one query for the page. The type shows as its key until the pack supplies words.
 - **Late:** decided by the server.
 - **Arrival window:** `overdue`, `today` or `next_7_days` (today through six days after), worked out from the business date of the caller's active branch. A window uses that branch's date even when the read's scope covers other branches.

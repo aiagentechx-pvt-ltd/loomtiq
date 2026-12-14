@@ -23,12 +23,12 @@ import {
   goodsReceipt,
   goodsReceiptDiscrepancy,
   goodsReceiptLine,
-  goodsReceiptUnloadingEvent,
   goodsReceiptWaitingCharge,
   purchaseOrder,
   purchaseOrderLine,
   supplierWaitingTerms,
 } from '../../infra/schema';
+import { goodsReceiptUnloadingEvent } from '../../infra/unloading-schema';
 import {
   expectedReceiptUnit,
   expectedReceiptUnitAttribute,

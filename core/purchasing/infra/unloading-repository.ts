@@ -2,7 +2,8 @@ import { asc, eq } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
 import type { UnloadingAction } from '../domain/unloading-state';
-import { goodsReceipt, goodsReceiptUnloadingEvent } from './schema';
+import { goodsReceipt } from './schema';
+import { goodsReceiptUnloadingEvent } from './unloading-schema';
 
 export interface UnloadingEventRecord {
   action: UnloadingAction;

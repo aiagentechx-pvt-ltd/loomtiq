@@ -1,12 +1,8 @@
 import { and, eq, inArray, min, ne } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { type Money, money } from '@loomtiq/money';
-import {
-  expectedReceipt,
-  goodsReceipt,
-  goodsReceiptUnloadingEvent,
-  goodsReceiptWaitingCharge,
-} from './schema';
+import { expectedReceipt, goodsReceipt, goodsReceiptWaitingCharge } from './schema';
+import { goodsReceiptUnloadingEvent } from './unloading-schema';
 
 export interface RecordedWaitingCharge {
   id: string;

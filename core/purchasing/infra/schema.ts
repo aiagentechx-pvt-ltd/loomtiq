@@ -3,6 +3,7 @@ import {
   check,
   date,
   foreignKey,
+  index,
   integer,
   numeric,
   text,
@@ -19,7 +20,6 @@ import {
   purchaseOrderLineStatuses,
   purchaseOrderStatuses,
   submitterKinds,
-  unloadingActions,
   waitingLimits,
 } from '@loomtiq/contracts';
 import { moduleSchema, standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
@@ -164,6 +164,7 @@ export const expectedReceiptLine = purchasing.table(
       table.expectedReceiptId,
       table.purchaseOrderLineId,
     ),
+    index('expected_receipt_line_po_line_idx').on(table.tenantId, table.purchaseOrderLineId),
     foreignKey({
       name: 'expected_receipt_line_receipt_fk',
       columns: [table.tenantId, table.branchId, table.expectedReceiptId],
@@ -212,6 +213,7 @@ export const goodsReceipt = purchasing.table(
     uniqueIndex('goods_receipt_tenant_number_uidx')
       .on(table.tenantId, table.number)
       .where(sql`${table.number} is not null`),
+    index('goods_receipt_expected_receipt_idx').on(table.tenantId, table.expectedReceiptId),
     foreignKey({
       name: 'goods_receipt_expected_receipt_fk',
       columns: [table.tenantId, table.branchId, table.expectedReceiptId],
@@ -247,6 +249,7 @@ export const goodsReceiptLine = purchasing.table(
       table.goodsReceiptId,
       table.lineNumber,
     ),
+    index('goods_receipt_line_po_line_idx').on(table.tenantId, table.purchaseOrderLineId),
     foreignKey({
       name: 'goods_receipt_line_receipt_fk',
       columns: [table.tenantId, table.branchId, table.goodsReceiptId],
@@ -333,39 +336,6 @@ export const goodsReceiptDiscrepancyPhoto = purchasing.table(
         goodsReceiptDiscrepancy.id,
       ],
     }).onDelete('restrict'),
-  ],
-);
-
-/** Append-only: one row per timer action on a draft receipt. Listed in `migration.json` so the app role cannot update or delete it. */
-export const goodsReceiptUnloadingEvent = purchasing.table(
-  'goods_receipt_unloading_event',
-  {
-    id: uuidV7PrimaryKey(),
-    ...standardColumns(),
-    ...branchScopeColumns(),
-    goodsReceiptId: uuid('goods_receipt_id').notNull(),
-    action: text('action', { enum: unloadingActions }).notNull(),
-    at: timestamp('at', { withTimezone: true, mode: 'date' }).notNull(),
-    /** Set for a pause only. */
-    reason: text('reason'),
-    /** Names kept as text so the screen shows them without a lookup. */
-    byId: uuid('by_id').notNull(),
-    byName: text('by_name').notNull(),
-  },
-  (table) => [
-    foreignKey({
-      name: 'goods_receipt_unloading_event_receipt_fk',
-      columns: [table.tenantId, table.branchId, table.goodsReceiptId],
-      foreignColumns: [goodsReceipt.tenantId, goodsReceipt.branchId, goodsReceipt.id],
-    }).onDelete('restrict'),
-    check(
-      'goods_receipt_unloading_event_action_chk',
-      checkInList(sql`${table.action}`, unloadingActions),
-    ),
-    check(
-      'goods_receipt_unloading_event_reason_chk',
-      sql`(${table.reason} is not null) = (${table.action} = 'pause')`,
-    ),
   ],
 );
 

@@ -134,6 +134,13 @@
       "when": 1797127780722,
       "tag": "0018_gate_pass_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797248297808,
+      "tag": "0019_read_indexes",
+      "breakpoints": true
     }
   ]
 }

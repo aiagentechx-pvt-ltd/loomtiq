@@ -2,7 +2,12 @@ import { defineConfig } from 'drizzle-kit';
 
 export default defineConfig({
   dialect: 'postgresql',
-  schema: ['./schema.ts', './declared-package-schema.ts', './gate-pass-schema.ts'],
+  schema: [
+    './schema.ts',
+    './declared-package-schema.ts',
+    './gate-pass-schema.ts',
+    './unloading-schema.ts',
+  ],
   out: './migrations',
   schemaFilter: ['purchasing'],
   strict: true,

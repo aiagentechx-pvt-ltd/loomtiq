@@ -13,6 +13,7 @@ import {
   ne,
   notExists,
   or,
+  sql,
   sum,
 } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
@@ -138,6 +139,31 @@ export async function countBoardReceipts(tx: AppDatabase, filter: BoardFilter): 
     .from(expectedReceipt)
     .where(boardConditions(tx, filter));
   return row?.receipts ?? 0;
+}
+
+export interface TileBounds {
+  today: BoardFilter;
+  overdue: BoardFilter;
+}
+
+export interface BoardTiles {
+  expectedToday: number;
+  overdue: number;
+  unloading: number;
+}
+
+/** The three inbound tile counts, in one statement. Each tile uses the same conditions as the board. */
+export async function countBoardTiles(tx: AppDatabase, bounds: TileBounds): Promise<BoardTiles> {
+  const tile = (filter: BoardFilter) =>
+    sql<number>`count(*) filter (where ${boardConditions(tx, filter)})`.mapWith(Number);
+  const [row] = await tx
+    .select({
+      expectedToday: tile({ stages: ['expected'], ...bounds.today }),
+      overdue: tile({ stages: ['expected'], ...bounds.overdue }),
+      unloading: tile({ stages: ['unloading'] }),
+    })
+    .from(expectedReceipt);
+  return row ?? { expectedToday: 0, overdue: 0, unloading: 0 };
 }
 
 /** Numbers of the purchase orders on each expected receipt's lines, in line order, in one query. */

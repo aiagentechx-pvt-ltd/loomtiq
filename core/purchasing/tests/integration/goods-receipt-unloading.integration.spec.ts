@@ -9,7 +9,7 @@ import {
   saveGoodsReceiptDraftCommand,
 } from '../../index';
 import { readGoodsReceipt } from '../../application/read-goods-receipt';
-import { goodsReceiptUnloadingEvent } from '../../infra/schema';
+import { goodsReceiptUnloadingEvent } from '../../infra/unloading-schema';
 import {
   callerWith,
   createSeries,
