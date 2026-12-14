@@ -72,10 +72,11 @@ export async function insertStockCount(
   },
 ): Promise<InsertedStockCount> {
   const state = input.state ?? 'counting';
-  const number = input.number ?? 'CNT-00001';
   const onBranch = input.onBranch ?? 0;
   const user = clerk();
   const id = uuidv7();
+  // Outside the CNT-{seq:5} series, so a count the series numbers later never collides with it.
+  const number = input.number ?? `CNT-FIXTURE-${id.slice(-12)}`;
   const firstLocationId = input.locationIds[0];
   if (firstLocationId === undefined) {
     throw new Error('A stock count fixture needs at least one place.');
