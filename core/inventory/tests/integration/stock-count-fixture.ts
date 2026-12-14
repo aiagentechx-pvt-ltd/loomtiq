@@ -10,7 +10,22 @@ import {
 } from '../../infra/stock-count-schema';
 import { location } from '../../infra/schema';
 import { homeTenant } from './branch-fixture';
-import { branchId, clerk } from './inventory-fixtures';
+import { receiveStockCommand } from '../../index';
+import {
+  branchId,
+  clerk,
+  ports,
+  qty,
+  receiveStockAt,
+  runCommand,
+  seedItem,
+} from './inventory-fixtures';
+
+export const STOCK_COUNT_BUSINESS_DATE = '2026-12-14';
+export const COUNT_SAVE = new Set(['inventory.stock-count.save']);
+export const COUNT_EDIT = new Set(['inventory.stock-count.edit']);
+export const COUNT_CANCEL = new Set(['inventory.stock-count.cancel']);
+const RECORD_LINES_MAX = 500;
 
 const openedAt = new Date('2026-12-14T08:00:00Z');
 
@@ -188,4 +203,110 @@ export async function placeCodeOf(database: TestDatabase, locationId: string): P
     throw new Error(`The fixture has no place ${locationId}.`);
   }
   return place.code;
+}
+
+export function openBody(locationIds: readonly string[], overrides: Record<string, unknown> = {}) {
+  return {
+    commandId: uuidv7(),
+    businessDate: STOCK_COUNT_BUSINESS_DATE,
+    locationIds: [...locationIds],
+    itemIds: [],
+    blind: false,
+    ...overrides,
+  };
+}
+
+export function recordBody(
+  stockCountId: string,
+  lines: readonly { countLineId: string; counted: { value: string; unit: string } }[],
+  overrides: Record<string, unknown> = {},
+) {
+  return {
+    commandId: uuidv7(),
+    businessDate: STOCK_COUNT_BUSINESS_DATE,
+    stockCountId,
+    lines: [...lines],
+    ...overrides,
+  };
+}
+
+export function finishBody(
+  stockCountId: string,
+  expectedVersion: number,
+  overrides: Record<string, unknown> = {},
+) {
+  return {
+    commandId: uuidv7(),
+    businessDate: STOCK_COUNT_BUSINESS_DATE,
+    stockCountId,
+    expectedVersion,
+    ...overrides,
+  };
+}
+
+export function cancelBody(
+  stockCountId: string,
+  expectedVersion: number,
+  overrides: Record<string, unknown> = {},
+) {
+  return {
+    commandId: uuidv7(),
+    businessDate: STOCK_COUNT_BUSINESS_DATE,
+    stockCountId,
+    expectedVersion,
+    reasonCode: 'entered_in_error',
+    ...overrides,
+  };
+}
+
+export async function receiveAt(input: {
+  itemId: string;
+  locationId: string;
+  value: string;
+  unit: string;
+}) {
+  const received = await receiveStockAt(
+    input.itemId,
+    input.locationId,
+    qty(input.value, input.unit),
+  );
+  return received.data.lines[0]?.toStockKeyId ?? '';
+}
+
+export async function receiveMany(placeId: string, keyCount: number): Promise<void> {
+  const itemIds: string[] = [];
+  for (let made = 0; made < keyCount; made += 1) {
+    itemIds.push(await seedItem({ unit: 'NAR' }));
+  }
+  for (let start = 0; start < itemIds.length; start += RECORD_LINES_MAX) {
+    const chunk = itemIds.slice(start, start + RECORD_LINES_MAX);
+    await runCommand(receiveStockCommand({ branchId: branchId(), ports }), {
+      commandId: uuidv7(),
+      businessDate: '2026-12-01',
+      sourceDocument: null,
+      lines: chunk.map((itemId) => ({
+        itemId,
+        variantId: null,
+        quantity: qty('1', 'NAR'),
+        toLocationId: placeId,
+      })),
+    });
+  }
+}
+
+export async function recordAllLines(input: {
+  runRecord: (body: unknown) => Promise<unknown>;
+  stockCountId: string;
+  lines: readonly { id: string }[];
+  counted: { value: string; unit: string };
+}) {
+  for (let start = 0; start < input.lines.length; start += RECORD_LINES_MAX) {
+    const chunk = input.lines.slice(start, start + RECORD_LINES_MAX);
+    await input.runRecord(
+      recordBody(
+        input.stockCountId,
+        chunk.map((line) => ({ countLineId: line.id, counted: input.counted })),
+      ),
+    );
+  }
 }

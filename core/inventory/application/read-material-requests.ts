@@ -8,7 +8,6 @@ import {
   type MaterialRequestPage,
   type RequestReservations,
 } from '@loomtiq/contracts';
-import type { AppDatabase } from '@loomtiq/db';
 import { ExactDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
 import { z } from 'zod';
 import { decodeIdCursor, encodeIdCursor } from '../domain/page-cursor';
@@ -22,6 +21,7 @@ import {
   type MaterialRequestHeaderRow,
   type ReservationDetailRow,
 } from '../infra/material-request-queries';
+import { quantityIn, unitCodesOf } from './read-quantities';
 import {
   parseQuery,
   readInScope,
@@ -49,22 +49,6 @@ function headerFields(row: MaterialRequestHeaderRow) {
     raisedAt: row.raisedAt.toISOString(),
     raisedBy: { id: row.raisedById, name: row.raisedByName },
   };
-}
-
-async function unitCodesOf(
-  tx: AppDatabase,
-  ports: InventoryReadPorts,
-  rows: readonly { baseUnitId: string }[],
-) {
-  return ports.unitCodes(tx, [...new Set(rows.map((row) => row.baseUnitId))]);
-}
-
-function quantityIn(codes: ReadonlyMap<string, string>, baseUnitId: string, value: string) {
-  const unit = codes.get(baseUnitId);
-  if (unit === undefined) {
-    throw new Error(`Base unit ${baseUnitId} has no unit code.`);
-  }
-  return { value: plainString(parseDecimal(value)), unit };
 }
 
 /** Requests of the caller's scope, newest first, optionally of one state. */

@@ -8,7 +8,6 @@ import {
   cancelStockCountCommand,
   finishCountingCommand,
   openStockCountCommand,
-  receiveStockCommand,
   recordCountedQuantitiesCommand,
   transferCommand,
 } from '../../index';
@@ -24,7 +23,6 @@ import {
   clerk,
   ports,
   qty,
-  receiveStockAt,
   runCommand,
   seedItem,
   seedLocation,
@@ -32,22 +30,27 @@ import {
   useFixtureDatabase,
 } from './inventory-fixtures';
 import {
+  cancelBody,
+  COUNT_CANCEL,
+  COUNT_EDIT,
+  COUNT_SAVE,
+  finishBody,
+  openBody,
   placeCodeOf,
   readStoredCount,
   readStoredLines,
   readStoredPlaces,
+  receiveAt,
+  receiveMany,
+  recordAllLines,
+  recordBody,
   seedStockCountSeries,
+  STOCK_COUNT_BUSINESS_DATE,
 } from './stock-count-fixture';
 import { availableOwnKey, writeStamp } from './stock-seed';
 
 const database = useTestDatabase();
 useFixtureDatabase(database);
-
-const BUSINESS_DATE = '2026-12-14';
-const COUNT_SAVE = new Set(['inventory.stock-count.save']);
-const COUNT_EDIT = new Set(['inventory.stock-count.edit']);
-const COUNT_CANCEL = new Set(['inventory.stock-count.cancel']);
-const RECORD_LINES_MAX = 500;
 
 const countAudit = pgSchema('audit').table('audit_entry', {
   fieldName: text('field_name').notNull(),
@@ -123,74 +126,6 @@ async function runFinish(
 
 async function runCancel(body: unknown, granted: ReadonlySet<string> = COUNT_CANCEL) {
   return executeCommand(await callerOf(clerk(), granted), cancelCommand(), body);
-}
-
-function openBody(locationIds: readonly string[], overrides: Record<string, unknown> = {}) {
-  return {
-    commandId: uuidv7(),
-    businessDate: BUSINESS_DATE,
-    locationIds: [...locationIds],
-    itemIds: [],
-    blind: false,
-    ...overrides,
-  };
-}
-
-function recordBody(
-  stockCountId: string,
-  lines: readonly { countLineId: string; counted: { value: string; unit: string } }[],
-  overrides: Record<string, unknown> = {},
-) {
-  return {
-    commandId: uuidv7(),
-    businessDate: BUSINESS_DATE,
-    stockCountId,
-    lines: [...lines],
-    ...overrides,
-  };
-}
-
-function finishBody(
-  stockCountId: string,
-  expectedVersion: number,
-  overrides: Record<string, unknown> = {},
-) {
-  return {
-    commandId: uuidv7(),
-    businessDate: BUSINESS_DATE,
-    stockCountId,
-    expectedVersion,
-    ...overrides,
-  };
-}
-
-function cancelBody(
-  stockCountId: string,
-  expectedVersion: number,
-  overrides: Record<string, unknown> = {},
-) {
-  return {
-    commandId: uuidv7(),
-    businessDate: BUSINESS_DATE,
-    stockCountId,
-    expectedVersion,
-    reasonCode: 'entered_in_error',
-    ...overrides,
-  };
-}
-
-async function receiveAt(input: {
-  itemId: string;
-  locationId: string;
-  value: string;
-  unit: string;
-}) {
-  const received = await receiveStockAt(
-    input.itemId,
-    input.locationId,
-    qty(input.value, input.unit),
-  );
-  return received.data.lines[0]?.toStockKeyId ?? '';
 }
 
 async function storedCount(id: string) {
@@ -276,22 +211,6 @@ async function openCountingPlace(input: {
   return { placeId, itemIds, keyIds, opened, lines };
 }
 
-async function recordAllLines(
-  stockCountId: string,
-  lines: readonly { id: string }[],
-  counted: { value: string; unit: string },
-) {
-  for (let start = 0; start < lines.length; start += RECORD_LINES_MAX) {
-    const chunk = lines.slice(start, start + RECORD_LINES_MAX);
-    await runRecord(
-      recordBody(
-        stockCountId,
-        chunk.map((line) => ({ countLineId: line.id, counted })),
-      ),
-    );
-  }
-}
-
 async function insertAppearedStock(itemId: string, locationId: string, qtyBase: string) {
   const user = clerk();
   return asUser(database, user, async (tx) => {
@@ -321,33 +240,12 @@ async function markPosted(stockCountId: string) {
         state: 'posted',
         finishedAt: postedAt,
         finishedByName: 'Sample Counter',
-        postedOn: BUSINESS_DATE,
+        postedOn: STOCK_COUNT_BUSINESS_DATE,
         postedAt,
         postedByName: 'Sample Approver',
       })
       .where(eq(stockCount.id, stockCountId)),
   );
-}
-
-async function receiveMany(placeId: string, keyCount: number): Promise<void> {
-  const itemIds: string[] = [];
-  for (let made = 0; made < keyCount; made += 1) {
-    itemIds.push(await seedItem({ unit: 'NAR' }));
-  }
-  for (let start = 0; start < itemIds.length; start += RECORD_LINES_MAX) {
-    const chunk = itemIds.slice(start, start + RECORD_LINES_MAX);
-    await runCommand(receiveStockCommand({ branchId: branchId(), ports }), {
-      commandId: uuidv7(),
-      businessDate: '2026-12-01',
-      sourceDocument: null,
-      lines: chunk.map((itemId) => ({
-        itemId,
-        variantId: null,
-        quantity: qty('1', 'NAR'),
-        toLocationId: placeId,
-      })),
-    });
-  }
 }
 
 async function statementsOfFinish(keyCount: number): Promise<number> {
@@ -362,7 +260,12 @@ async function statementsOfFinish(keyCount: number): Promise<number> {
   }
   const opened = await runOpen(openBody([placeId]));
   const lines = await storedLines(opened.data.stockCountId);
-  await recordAllLines(opened.data.stockCountId, lines, qty('1', 'NAR'));
+  await recordAllLines({
+    runRecord,
+    stockCountId: opened.data.stockCountId,
+    lines,
+    counted: qty('1', 'NAR'),
+  });
   const stored = await storedCount(opened.data.stockCountId);
   if (!stored) {
     throw new Error(`The stock count ${opened.data.stockCountId} was not stored.`);
@@ -555,7 +458,12 @@ describe('CNT-T04 record, finish and cancel a stock count', () => {
 
   it('CNT-T04 TC5 finishes a fully counted count into review with finished_at set', async () => {
     const arranged = await openCountingPlace({ unit: 'NAR', quantities: ['4', '2'] });
-    await recordAllLines(arranged.opened.data.stockCountId, arranged.lines, qty('1', 'NAR'));
+    await recordAllLines({
+      runRecord,
+      stockCountId: arranged.opened.data.stockCountId,
+      lines: arranged.lines,
+      counted: qty('1', 'NAR'),
+    });
     const before = await storedCount(arranged.opened.data.stockCountId);
     const finished = await runFinish(
       finishBody(arranged.opened.data.stockCountId, before?.version ?? 0),
@@ -603,7 +511,12 @@ describe('CNT-T04 record, finish and cancel a stock count', () => {
       const opened = await runOpen(openBody([placeId]));
       const lines = await storedLines(opened.data.stockCountId);
       if (stage === 'review') {
-        await recordAllLines(opened.data.stockCountId, lines, qty('4', 'NAR'));
+        await recordAllLines({
+          runRecord,
+          stockCountId: opened.data.stockCountId,
+          lines,
+          counted: qty('4', 'NAR'),
+        });
         const counted = await storedCount(opened.data.stockCountId);
         await runFinish(finishBody(opened.data.stockCountId, counted?.version ?? 0));
       }
@@ -622,7 +535,7 @@ describe('CNT-T04 record, finish and cancel a stock count', () => {
       expect(places.every((place) => place.freezing === false)).toBe(true);
       const transferred = await runCommand(transferCommand({ branchId: branchId(), ports }), {
         commandId: uuidv7(),
-        businessDate: BUSINESS_DATE,
+        businessDate: STOCK_COUNT_BUSINESS_DATE,
         lines: [{ stockKeyId: keyId, quantity: qty('1', 'NAR'), toLocationId: destinationId }],
       });
       expect(transferred.data.movementId).toBeTruthy();
@@ -711,7 +624,12 @@ describe('CNT-T04 record, finish and cancel a stock count', () => {
 
   it('CNT-T04 TC12 refuses finish when stock appears on the scope, and allows a zero key or an item outside the list', async () => {
     const appeared = await openCountingPlace({ unit: 'NAR', quantities: ['4'] });
-    await recordAllLines(appeared.opened.data.stockCountId, appeared.lines, qty('4', 'NAR'));
+    await recordAllLines({
+      runRecord,
+      stockCountId: appeared.opened.data.stockCountId,
+      lines: appeared.lines,
+      counted: qty('4', 'NAR'),
+    });
     const extraItem = await seedItem({ unit: 'NAR' });
     const appearedKey = await insertAppearedStock(extraItem, appeared.placeId, '2');
     const appearedPlace = await placeCodeOf(database, appeared.placeId);
@@ -727,7 +645,12 @@ describe('CNT-T04 record, finish and cancel a stock count', () => {
     await receiveAt({ itemId: zeroItem, locationId: zeroPlace, value: '4', unit: 'NAR' });
     const zeroOpened = await runOpen(openBody([zeroPlace]));
     const zeroLines = await storedLines(zeroOpened.data.stockCountId);
-    await recordAllLines(zeroOpened.data.stockCountId, zeroLines, qty('4', 'NAR'));
+    await recordAllLines({
+      runRecord,
+      stockCountId: zeroOpened.data.stockCountId,
+      lines: zeroLines,
+      counted: qty('4', 'NAR'),
+    });
     const zeroExtra = await seedItem({ unit: 'NAR' });
     await insertAppearedStock(zeroExtra, zeroPlace, '0');
     const zeroStored = await storedCount(zeroOpened.data.stockCountId);
@@ -741,7 +664,12 @@ describe('CNT-T04 record, finish and cancel a stock count', () => {
     await receiveAt({ itemId: listedItem, locationId: listedPlace, value: '4', unit: 'NAR' });
     const listedOpened = await runOpen(openBody([listedPlace], { itemIds: [listedItem] }));
     const listedLines = await storedLines(listedOpened.data.stockCountId);
-    await recordAllLines(listedOpened.data.stockCountId, listedLines, qty('4', 'NAR'));
+    await recordAllLines({
+      runRecord,
+      stockCountId: listedOpened.data.stockCountId,
+      lines: listedLines,
+      counted: qty('4', 'NAR'),
+    });
     const outsideItem = await seedItem({ unit: 'NAR' });
     await insertAppearedStock(outsideItem, listedPlace, '3');
     const listedStored = await storedCount(listedOpened.data.stockCountId);
