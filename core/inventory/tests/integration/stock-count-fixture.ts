@@ -1,0 +1,119 @@
+import { eq } from 'drizzle-orm';
+import { uuidv7 } from '@loomtiq/db';
+import { asUser, type TestDatabase } from '@loomtiq/testing';
+import { stockCount, stockCountItem, stockCountLocation } from '../../infra/stock-count-schema';
+import { location } from '../../infra/schema';
+import { branchId, clerk } from './inventory-fixtures';
+
+const openedAt = new Date('2026-12-14T08:00:00Z');
+
+export type StockCountFixtureState = 'counting' | 'review' | 'posted' | 'cancelled';
+
+export interface InsertedStockCount {
+  readonly id: string;
+  readonly number: string;
+}
+
+function freezingOf(state: StockCountFixtureState): boolean {
+  return state === 'counting' || state === 'review';
+}
+
+function stateFields(state: StockCountFixtureState) {
+  if (state === 'review') {
+    return { state, finishedAt: openedAt, finishedByName: 'Sample Counter' };
+  }
+  if (state === 'posted') {
+    return {
+      state,
+      finishedAt: openedAt,
+      finishedByName: 'Sample Counter',
+      postedOn: '2026-12-14',
+      postedAt: openedAt,
+      postedByName: 'Sample Approver',
+    };
+  }
+  if (state === 'cancelled') {
+    return { state, cancelReasonCode: 'entered_in_error' };
+  }
+  return { state };
+}
+
+/** Inserts a count into the T01 tables until opening (T03) exists. */
+export async function insertStockCount(
+  database: TestDatabase,
+  input: {
+    readonly locationIds: readonly string[];
+    readonly state?: StockCountFixtureState;
+    readonly number?: string;
+    readonly itemIds?: readonly string[];
+    readonly onBranch?: 0 | 1;
+  },
+): Promise<InsertedStockCount> {
+  const state = input.state ?? 'counting';
+  const number = input.number ?? 'CNT-00001';
+  const onBranch = input.onBranch ?? 0;
+  const user = clerk();
+  const id = uuidv7();
+  const firstLocationId = input.locationIds[0];
+  if (firstLocationId === undefined) {
+    throw new Error('A stock count fixture needs at least one place.');
+  }
+  await asUser(database, user, async (tx) => {
+    const [place] = await tx
+      .select({ branchId: location.branchId })
+      .from(location)
+      .where(eq(location.id, firstLocationId));
+    if (!place) {
+      throw new Error(`The fixture has no place ${firstLocationId}.`);
+    }
+    const stamp = {
+      tenantId: user.tenantId,
+      branchId: place.branchId ?? branchId(onBranch),
+      createdBy: user.id,
+      updatedBy: user.id,
+    };
+    await tx.insert(stockCount).values({
+      ...stamp,
+      id,
+      number,
+      blind: false,
+      openedOn: '2026-12-14',
+      frozenAt: openedAt,
+      openedByName: 'Sample Clerk',
+      ...stateFields(state),
+    });
+    await tx.insert(stockCountLocation).values(
+      input.locationIds.map((locationId) => ({
+        ...stamp,
+        id: uuidv7(),
+        stockCountId: id,
+        locationId,
+        named: true,
+        freezing: freezingOf(state),
+      })),
+    );
+    const itemIds = input.itemIds ?? [];
+    if (itemIds.length === 0) {
+      return;
+    }
+    await tx.insert(stockCountItem).values(
+      itemIds.map((itemId) => ({
+        ...stamp,
+        id: uuidv7(),
+        stockCountId: id,
+        itemId,
+      })),
+    );
+  });
+  return { id, number };
+}
+
+export async function placeCodeOf(database: TestDatabase, locationId: string): Promise<string> {
+  const [place] = await asUser(database, clerk(), (tx) =>
+    tx.select({ code: location.code }).from(location).where(eq(location.id, locationId)),
+  );
+  if (!place) {
+    throw new Error(`The fixture has no place ${locationId}.`);
+  }
+  return place.code;
+}

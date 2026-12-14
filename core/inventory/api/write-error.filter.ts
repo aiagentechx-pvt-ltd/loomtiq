@@ -3,6 +3,7 @@ import {
   allocationErrors,
   inventoryCommandErrors,
   materialRequestErrors,
+  stockCountErrors,
 } from '@loomtiq/contracts';
 import { WriteError, type WriteFailureBody } from '@loomtiq/write';
 import { InventoryRefusal } from '../application/line-support';
@@ -16,6 +17,7 @@ const UNPROCESSABLE_REFUSALS = [
   allocationErrors.reservationNotOpen,
   allocationErrors.issueExceedsReservation,
   allocationErrors.noAllocationPolicy,
+  stockCountErrors.stockFrozen,
 ] as const;
 
 /** Inventory command codes that need a fixed HTTP status (design §7 / INV-T28). */

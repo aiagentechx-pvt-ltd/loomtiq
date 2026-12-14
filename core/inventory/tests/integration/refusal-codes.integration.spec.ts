@@ -1,6 +1,8 @@
-import { inventoryCommandErrors } from '@loomtiq/contracts';
+import { inventoryCommandErrors, stockCountErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { useTestDatabase } from '@loomtiq/testing';
+import { WriteError } from '@loomtiq/write';
+import { httpWriteFailure } from '../../api/write-error.filter';
 import { InventoryRefusal } from '../../application/line-support';
 import {
   putAwayCommand,
@@ -18,6 +20,8 @@ import {
   unitCodeOf,
   useFixtureDatabase,
 } from './inventory-fixtures';
+import { inventoryHttpRequest, inventoryMovementController } from './inventory-http-fixture';
+import { insertStockCount, placeCodeOf } from './stock-count-fixture';
 
 const database = useTestDatabase();
 useFixtureDatabase(database);
@@ -108,6 +112,38 @@ describe('refusal codes', () => {
       expect((error as InventoryRefusal).refusalCode).toBe(
         inventoryCommandErrors.routeNotAllowed.code,
       );
+    }
+  });
+
+  it('CNT-T02 TC5 maps a frozen transfer route to HTTP 422 with stock_frozen_by_count', async () => {
+    const itemId = await seedItem({ unit: 'NAR' });
+    const storage = await seedLocation('storage');
+    const otherRack = await seedLocation('storage');
+    const received = await receiveStockAt(itemId, storage, qty('4', 'NAR'));
+    const storageKey = received.data.lines[0]?.toStockKeyId ?? '';
+    const counted = await insertStockCount(database, {
+      locationIds: [storage],
+      number: 'CNT-00001',
+    });
+    const placeCode = await placeCodeOf(database, storage);
+    const controller = inventoryMovementController(database);
+    try {
+      await controller.transfer(inventoryHttpRequest(branchId()), {
+        commandId: uuidv7(),
+        businessDate: '2026-12-14',
+        lines: [{ stockKeyId: storageKey, quantity: qty('1', 'NAR'), toLocationId: otherRack }],
+      });
+      expect.fail('expected stock_frozen_by_count');
+    } catch (error) {
+      expect(error).toBeInstanceOf(WriteError);
+      if (!(error instanceof WriteError)) {
+        throw error;
+      }
+      const mapped = httpWriteFailure(error);
+      expect(mapped.status).toBe(422);
+      expect(mapped.body.code).toBe(stockCountErrors.stockFrozen.code);
+      expect(mapped.body.fields?.[0]?.message).toContain(counted.number);
+      expect(mapped.body.fields?.[0]?.message).toContain(placeCode);
     }
   });
 });

@@ -99,6 +99,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | named place | A scope place the user chose (`named` true); the active places under it are scope places too, with `named` false |
 | count line | One stock key to count (`stock_count_line`), with its expected quantity and, once counted, the counted quantity, who counted and when; all counted columns are set together or all null |
 | expected quantity | The on-hand base quantity of a stock key when the count opened (`expected_base`); always above zero, never changed afterwards |
+| freeze | A stock count holds its scope against movements while it is `counting` or `review` |
+| frozen place | A scope place whose `freezing` flag is true, so a movement into or out of it is refused with `stock_frozen_by_count` |
 
 ## Raise screen
 
@@ -145,6 +147,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | release fails with an error naming a stock key and a quantity | The balance holds less reserved than the reservation says; the ledger and the reservations disagree. Report it; never loosen the guard in `unreserveBalance` |
 | an issue against a request can't be reversed | The movement has a source document, so `reversal_not_allowed`; return leftovers with `return_production` |
 | a transfer can't be reversed | It names a source document (for example an inspection move), so `reversal_not_allowed`; move the stock back with a new transfer |
+| `stock_frozen_by_count` | A counting or review stock count covers this place for this item; post or cancel the count first. The detail names the count number and the place code |
 
 The `stateKey` stock filter is built in SQL by `stockStateCondition` (`infra/stock-queries.ts`), with the meaning of `classifyStockState`: a rule matches when every list it has holds the value, rule k wins when no earlier rule matches, and `unclassified` is no rule matching. A page is one query with a limit, like any other stock page. The board's reservation totals sum only the lines of open requests in the window. The stock search field waits `STOCK_SEARCH_DEBOUNCE_MS` (300) after the last key; the other filters send at once.
 
@@ -189,4 +192,4 @@ Host prefix `/v1`. The controller is `@Controller('inventory')`. Commands use th
 | GET | `/allocation-board` | `inventory.material-request.view` |
 | GET | `/allocation-board/summary` | `inventory.material-request.view` |
 
-Register with `InventoryModule.register({ databaseUrl, catalogue, resolver, ports })`. Screens use `httpInventoryReadApi` / `listLocations` / `httpInventoryCommandApi` from `@loomtiq/inventory/ui`. A posting refusal of `insufficient_stock`, `route_not_allowed` or `reversal_not_allowed` is HTTP 422 with the field, and so is `request_not_open`, `reservation_not_open`, `issue_exceeds_reservation` or `no_allocation_policy`; `idempotency_conflict` is 409. The request and allocation routes are in `api/material-request.controller.ts` and `api/allocation.controller.ts`. The board and its summary need the host's optional `businessDateOf` (`InventoryModule.register({ …, businessDateOf })`); without it they refuse with an error naming it, never a guessed date. Proposal asks `inventory.allocation.save`, because it previews what allocate would hold.
+Register with `InventoryModule.register({ databaseUrl, catalogue, resolver, ports })`. Screens use `httpInventoryReadApi` / `listLocations` / `httpInventoryCommandApi` from `@loomtiq/inventory/ui`. A posting refusal of `insufficient_stock`, `route_not_allowed` or `reversal_not_allowed` is HTTP 422 with the field, and so is `request_not_open`, `reservation_not_open`, `issue_exceeds_reservation`, `no_allocation_policy` or `stock_frozen_by_count`; `idempotency_conflict` is 409. The request and allocation routes are in `api/material-request.controller.ts` and `api/allocation.controller.ts`. The board and its summary need the host's optional `businessDateOf` (`InventoryModule.register({ …, businessDateOf })`); without it they refuse with an error naming it, never a guessed date. Proposal asks `inventory.allocation.save`, because it previews what allocate would hold.

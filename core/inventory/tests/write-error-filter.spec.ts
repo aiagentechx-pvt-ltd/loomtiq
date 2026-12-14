@@ -2,6 +2,7 @@ import {
   allocationErrors,
   inventoryCommandErrors,
   materialRequestErrors,
+  stockCountErrors,
 } from '@loomtiq/contracts';
 import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import { httpWriteFailure } from '../api/write-error.filter';
@@ -37,6 +38,20 @@ describe('httpWriteFailure', () => {
 
   it.each(phaseCodes)('MRI-T13 TC3 maps InventoryRefusal $code to 422 by its code', (entry) => {
     const refusal = new InventoryRefusal(entry.code, 'materialRequestId', entry.message, 'x');
+    const mapped = httpWriteFailure(refusal);
+    expect(mapped.status).toBe(422);
+    expect(mapped.body.code).toBe(entry.code);
+    expect(mapped.body.message).toBe(entry.message);
+  });
+
+  it('CNT-T02 TC5 maps InventoryRefusal stock_frozen_by_count to 422 by its code', () => {
+    const entry = stockCountErrors.stockFrozen;
+    const refusal = new InventoryRefusal(
+      entry.code,
+      'lines.0.stockKeyId',
+      entry.message,
+      'count CNT-00001 freezes place STO-A1',
+    );
     const mapped = httpWriteFailure(refusal);
     expect(mapped.status).toBe(422);
     expect(mapped.body.code).toBe(entry.code);

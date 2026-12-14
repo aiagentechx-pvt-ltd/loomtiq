@@ -16,6 +16,7 @@ import {
   requireInternedKeyId,
   type StockKeyRecord,
 } from '../infra/stock-key-repository';
+import { assertStockNotFrozen, freezeLinesOfMoves } from './count-freeze';
 import { refuseWith } from './line-support';
 
 /** Move line after checks, before the destination key is interned. */
@@ -183,6 +184,7 @@ export async function storeMoveLedger(
 }> {
   const { branchId, prepared, fields } = posted;
   const { tx, stamp, actor } = session;
+  await assertStockNotFrozen(tx, freezeLinesOfMoves(prepared));
   const movementId = uuidv7();
   await insertMovement(tx, stamp, {
     id: movementId,

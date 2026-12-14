@@ -4,6 +4,7 @@ import {
   inventoryCommandErrors,
   itemRoundModes,
   materialRequestErrors,
+  stockCountErrors,
 } from '@loomtiq/contracts';
 import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import { toBaseQuantity, type BaseQuantity } from '../domain/base-quantity';
@@ -12,9 +13,10 @@ import type { ItemCopyRecord } from '../infra/item-copy-repository';
 type InventoryCommandError =
   | (typeof inventoryCommandErrors)[keyof typeof inventoryCommandErrors]
   | (typeof materialRequestErrors)[keyof typeof materialRequestErrors]
-  | (typeof allocationErrors)[keyof typeof allocationErrors];
+  | (typeof allocationErrors)[keyof typeof allocationErrors]
+  | (typeof stockCountErrors)[keyof typeof stockCountErrors];
 
-/** Union of every `inventoryCommandErrors[*].code` and `materialRequestErrors[*].code` and `allocationErrors[*].code`. */
+/** Union of every `inventoryCommandErrors[*].code` and `materialRequestErrors[*].code` and `allocationErrors[*].code` and `stockCountErrors[*].code`. */
 export type InventoryRefusalCode = InventoryCommandError['code'];
 
 /**

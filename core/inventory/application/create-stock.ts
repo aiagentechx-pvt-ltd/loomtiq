@@ -22,6 +22,7 @@ import {
   internStockKeysInOrder,
   requireInternedKeyId,
 } from '../infra/stock-key-repository';
+import { assertStockNotFrozen, freezeLinesOfInbound } from './count-freeze';
 import { baseQuantityOf, refuse, refuseWith } from './line-support';
 import { increaseBalancesTogether } from './move-stock';
 
@@ -249,6 +250,7 @@ export async function storeInboundLedger(
   },
 ): Promise<PostedInbound> {
   const { tx, stamp, actor } = session;
+  await assertStockNotFrozen(tx, freezeLinesOfInbound(written.prepared));
   const movementId = uuidv7();
   await insertMovement(tx, stamp, {
     id: movementId,
