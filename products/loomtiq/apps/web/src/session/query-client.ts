@@ -1,5 +1,8 @@
 import { QueryClient } from '@tanstack/react-query';
 
+/** The financial years and the working context change rarely: they are kept this long and not refetched on focus. */
+export const REFERENCE_DATA_STALE_MS = 60_000;
+
 /**
  * Memory-only server cache.
  * Rows live here or in component state under the keyed outlet.

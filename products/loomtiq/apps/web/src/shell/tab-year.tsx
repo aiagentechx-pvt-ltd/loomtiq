@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useEffectEvent, useState } from 'react';
 import { useMessages, type YearSwitcherProps } from '@loomtiq/ui/shell';
 import type { MenuResponse } from '../session/menu';
+import { REFERENCE_DATA_STALE_MS } from '../session/query-client';
 import { useSession } from '../session/session';
 import { readTabYear, writeTabYear, type HeldYear } from '../session/tab-year';
 import { resolveYear } from './year';
@@ -28,6 +29,8 @@ export function useTabYear(): {
     queryKey: ['auth', 'financial-years', branchId],
     queryFn: readYears,
     enabled: session.status === 'ready' && branchId !== null,
+    staleTime: REFERENCE_DATA_STALE_MS,
+    refetchOnWindowFocus: false,
   });
   const [held, setHeld] = useState<HeldYear | null>(() => readTabYear());
   const [switched, setSwitched] = useState<YearSwitcherProps['switched']>(null);

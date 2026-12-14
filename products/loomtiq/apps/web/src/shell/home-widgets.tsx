@@ -9,6 +9,7 @@ import {
 } from '@loomtiq/ui/shell';
 import { useMemo } from 'react';
 import { routeHref, type WebRoute } from '../modules/registry';
+import { REFERENCE_DATA_STALE_MS } from '../session/query-client';
 import { readRecent } from '../session/recent';
 import { useSession } from '../session/session';
 import { usePreference } from './home-preferences';
@@ -37,6 +38,8 @@ export function useWorkingContext() {
     queryKey: ['auth', 'context', session.menu?.activeBranchId ?? null],
     queryFn: readWorkingContext,
     enabled: ready,
+    staleTime: REFERENCE_DATA_STALE_MS,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -119,6 +122,8 @@ function PeriodsWidget() {
     queryKey: ['auth', 'financial-years', branchId],
     queryFn: readYears,
     enabled: session.status === 'ready' && branchId !== null,
+    staleTime: REFERENCE_DATA_STALE_MS,
+    refetchOnWindowFocus: false,
   });
   if (branchId === null) {
     return <PeriodsBody periods={[]} />;
