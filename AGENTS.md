@@ -106,6 +106,9 @@ Every line meets [design/readability-guide.md](design/readability-guide.md), who
 
 Read `platform/ui/DESIGN.md` before building or reviewing a screen. It names the tokens and `--lq-*` variables a screen uses.
 
+- **The kit follows the design.** Where a mockup in `design/screens` shows a component `@loomtiq/ui` lacks, add it to `platform/ui` in its own task and pull request, merged before the screen's (see `platform/ui/AGENTS.md`). Do not use a near-match component in its place, and do not build it inside a module. "The kit has no such component" is not a reason for a screen to differ from its mockup.
+- **Values follow the kit.** Where a mockup's colour, radius, type size or table header differs from `platform/ui/DESIGN.md`, the screen uses the kit's value and the difference is reported to the CTO office, which corrects the mockup or records an exception.
+
 - Before using an antd component, query the installed version: `pnpm antd info|doc|demo|token|semantic <Component> --version 6.6.8 --format json`, or use the `antd` MCP tools.
 - `node_modules/antd/es/<component>/index.d.ts` is the final word on props.
 - `https://ant.design/llms.txt` and `https://ant.design/components/<name>.md` may describe a newer antd.

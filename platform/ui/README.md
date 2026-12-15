@@ -2,7 +2,7 @@
 
 Shared look and components for every loomtiq host. Ant Design 6, AG Grid Community, and the loomtiq theme (light and dark, compact and comfortable; technical plan D21).
 
-This library currently ships the 29 P0 components (shell, master list, simple form, conflict, and deactivate). P1 and P3 components wait until a product needs them.
+This library currently ships the 29 P0 components (shell, master list, simple form, conflict, and deactivate). A component is added when a planned screen mockup draws it (see "The kit follows the design" in `AGENTS.md`).
 
 ## Public entries
 

@@ -269,7 +269,7 @@ antd `Table` headers use the same cell padding as rows, so in comfortable both a
 - `Glyph` (from `@loomtiq/ui/form`) draws a shell glyph by name, so screens never import `glyphs.tsx`. Add a glyph to `glyphs.tsx` and its name to `components/glyph.tsx`.
 - `Button` takes `danger` (outlined in the danger colour, filled with `primary`) and `size="small"` for an action inside a list row; small is `controlHeightSM`, 28px in comfortable and 24px in compact.
 
-Not built yet; each waits for a product that needs it: the page banner, command palette, field message with a 2px status border at rest, the dialog shell (icon tile, object card, a padded header, body and bordered footer: antd 6.6.8 keeps those Modal paddings internal), sized drawers, amount and date fields, attachment upload, block states with the state illustrations, page header variants, filter chips and saved views, view settings, row actions, the line-items grid, the approval trail and the key rail. Grouped rows need AG Grid Enterprise.
+Not built yet; each is added when a planned screen mockup draws it (see "The kit follows the design" in `AGENTS.md`): the page banner, command palette, field message with a 2px status border at rest, the dialog shell (icon tile, object card, a padded header, body and bordered footer: antd 6.6.8 keeps those Modal paddings internal), sized drawers, amount and date fields, attachment upload, block states with the state illustrations, page header variants, filter chips and saved views, view settings, row actions, the line-items grid, the approval trail and the key rail. Grouped rows need AG Grid Enterprise.
 
 ## Iconography
 
