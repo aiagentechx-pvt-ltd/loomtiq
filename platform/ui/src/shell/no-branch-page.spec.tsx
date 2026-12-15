@@ -198,7 +198,7 @@ describe('NoBranchPage', () => {
       },
     });
     expect(screen.getByRole('heading', { name: 'Request not approved' })).toBeTruthy();
-    expect(screen.getByText('The ERP support desk did not assign Riverside plant.')).toBeTruthy();
+    expect(screen.getByText('The support desk did not assign Riverside plant.')).toBeTruthy();
     expect(screen.getByText('18 Nov 2026, 11:15')).toBeTruthy();
     expect(screen.getByText('Processing team access starts on 23/11/2026.')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: /Request again/ }));

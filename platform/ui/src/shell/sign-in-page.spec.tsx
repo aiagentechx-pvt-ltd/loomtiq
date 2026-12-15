@@ -38,12 +38,18 @@ describe('SignInPage, redirect variant (the default)', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy();
     // The redirect asks for no code or password here, so it does not mention them.
     expect(screen.getByText('Use your organisation account to continue.')).toBeTruthy();
-    expect(screen.queryByText('Use your employee code and ERP password.')).toBeNull();
+    expect(screen.queryByText('Use your employee code and password.')).toBeNull();
     expect(
       screen.getByText(
-        "Can't sign in? The ERP support desk sets and resets passwords: extension 4100.",
+        "Can't sign in? The support desk sets and resets passwords: extension 4100.",
       ),
     ).toBeTruthy();
+  });
+
+  it('#541 TC2 shows MES beside the wordmark and never ERP', () => {
+    const { container } = renderPage({ supportContact: 'extension 4100' });
+    expect(container.querySelector('.lq-sign-in-product')?.textContent).toBe('MES');
+    expect(container.textContent).not.toMatch(/\bERP\b/);
   });
 
   it('omits the help line without a support contact', () => {
@@ -94,7 +100,7 @@ describe('SignInPage, form variant states', () => {
   it('default shows both fields and "Sign in"', async () => {
     await renderForm();
     expect(screen.getByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy();
-    expect(screen.getByText('Use your employee code and ERP password.')).toBeTruthy();
+    expect(screen.getByText('Use your employee code and password.')).toBeTruthy();
     const code = screen.getByLabelText('Employee code');
     expect(code.getAttribute('autocomplete')).toBe('username');
     expect(code.getAttribute('inputmode')).toBe('numeric');
@@ -159,7 +165,7 @@ describe('SignInPage, form variant states', () => {
     const alert = screen.getByRole('alert');
     expect(within(alert).getByText('Your access is not active')).toBeTruthy();
     expect(
-      within(alert).getByText('Contact the ERP support desk to have it restored.'),
+      within(alert).getByText('Contact the support desk to have it restored.'),
     ).toBeTruthy();
     expect(screen.getByLabelText('Employee code').getAttribute('aria-invalid')).toBeNull();
   });
@@ -235,15 +241,15 @@ describe('SignInPage notice board and footer', () => {
     renderPage({
       notices: [
         { when: 'Saturday 21/11/2026, 22:00 to 23:30', what: 'Planned maintenance.' },
-        { when: 'Monday 30/11/2026', what: 'October books close.' },
+        { when: 'Monday 30/11/2026', what: 'Stock count in the main store.' },
       ],
     });
-    const board = screen.getByRole('complementary', { name: 'Notices from the ERP support desk' });
+    const board = screen.getByRole('complementary', { name: 'Notices from the support desk' });
     expect(within(board).getByRole('heading', { level: 2 }).textContent).toBe(
-      'From the ERP support desk',
+      'From the support desk',
     );
     expect(within(board).getByText('Saturday 21/11/2026, 22:00 to 23:30')).toBeTruthy();
-    expect(within(board).getByText('October books close.')).toBeTruthy();
+    expect(within(board).getByText('Stock count in the main store.')).toBeTruthy();
   });
 
   it('has no notice board when there are no notices', () => {
