@@ -285,7 +285,7 @@ describe('the exit policy', () => {
   });
 });
 
-describe('ERP access requests', () => {
+describe('Access requests', () => {
   beforeEach(seedOrg);
 
   it('requests access, refuses a second open request, and lists it for the access module', async () => {

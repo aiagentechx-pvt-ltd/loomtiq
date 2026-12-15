@@ -23,6 +23,12 @@ function files(dir: string): string[] {
 }
 
 describe('message catalog', () => {
+  it('#542 TC1 sign-in, workforce and plan text never calls the product an ERP', () => {
+    const productText = Object.entries(en).filter(([key]) => /^(shell|workforce|access\.plan)\./.test(key));
+    const saysErp = productText.filter(([, text]) => /\bERP\b/.test(text)).map(([key]) => key);
+    expect(saysErp).toEqual([]);
+  });
+
   it('resolves every key the source asks for', () => {
     const keys = new Set<string>();
     for (const file of files(srcRoot)) {

@@ -122,7 +122,7 @@ describe('Administration overview', () => {
     expect(within(security).getByText('Off')).toBeTruthy();
     const plan = screen.getByRole('region', { name: 'Plan and usage' });
     expect(within(plan).getByText('LQ-GROWTH')).toBeTruthy();
-    expect(within(plan).getByText('Core ERP, Food operations')).toBeTruthy();
+    expect(within(plan).getByText('Core MES, Food operations')).toBeTruthy();
   });
 
   it('lists the five roles with the most people, most first', async () => {

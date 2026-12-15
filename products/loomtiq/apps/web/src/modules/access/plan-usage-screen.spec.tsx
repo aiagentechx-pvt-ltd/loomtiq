@@ -54,7 +54,7 @@ describe('Plan and usage panel', () => {
     expect(screen.getByText('1 Apr 2026')).toBeTruthy();
     expect(screen.getByText('31 Mar 2027')).toBeTruthy();
     const modules = screen.getByRole('list', { name: 'Modules in your plan' });
-    expect(within(modules).getByText('Core ERP')).toBeTruthy();
+    expect(within(modules).getByText('Core MES')).toBeTruthy();
     expect(within(modules).getByText('Food operations')).toBeTruthy();
     const users = row('Named users');
     expect(within(users).getByText('50')).toBeTruthy();

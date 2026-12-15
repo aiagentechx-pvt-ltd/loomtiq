@@ -154,7 +154,7 @@ describe('employee list', () => {
     renderList(new MemoryEmployeeApi([priya, rohit], options));
     await screen.findByText('104382');
     const toolbar = document.querySelector('.lq-list-toolbar');
-    for (const name of ['Company', 'Home branch', 'Settlement', 'ERP access']) {
+    for (const name of ['Company', 'Home branch', 'Settlement', 'Access']) {
       expect(toolbar).toContainElement(screen.getByRole('combobox', { name }));
       expect(within(toolbar as HTMLElement).getByText(name)).toBeVisible();
     }
@@ -243,24 +243,24 @@ describe('employee list', () => {
     // A menu with nothing in it is not offered.
     expect(screen.queryByRole('button', { name: 'Row actions' })).not.toBeInTheDocument();
     expect(screen.queryByText('Make inactive')).not.toBeInTheDocument();
-    expect(screen.queryByText('Request ERP access')).not.toBeInTheDocument();
+    expect(screen.queryByText('Request access')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'New employee' })).not.toBeInTheDocument();
   });
 
-  it('requests ERP access with a note', async () => {
+  it('requests access with a note', async () => {
     const api = new MemoryEmployeeApi([priya], options);
     renderList(api);
     await screen.findByText('104382');
     fireEvent.click(screen.getByRole('button', { name: 'Row actions' }));
-    fireEvent.click(await screen.findByText('Request ERP access'));
+    fireEvent.click(await screen.findByText('Request access'));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Request ERP access' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Request access' }));
     expect(await within(dialog).findByText('Note is required.')).toBeInTheDocument();
     fireEvent.change(within(dialog).getByRole('textbox', { name: /Intended roles and branches/ }), {
       target: { value: 'Plant manager, Riverside plant' },
     });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Request ERP access' }));
-    expect(await screen.findByText('ERP access requested for Priya Nair.')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Request access' }));
+    expect(await screen.findByText('Access requested for Priya Nair.')).toBeInTheDocument();
     expect(api.get('104382')).toMatchObject({
       data: { accessRequest: { state: 'open', note: 'Plant manager, Riverside plant' } },
     });

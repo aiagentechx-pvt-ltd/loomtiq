@@ -88,7 +88,7 @@ export const userExitEdit = {
   module: 'access',
   menu: 'user-exit',
   action: 'edit',
-  label: 'Block the ERP user of an employee who has left',
+  label: 'Block the sign-in of an employee who has left',
   group: 'setup',
   menuLabel: 'Employee exit',
   moduleLabel: 'Administration',

@@ -38,7 +38,7 @@ const database = useTestDatabase();
 const clientId = 'loomtiq-web';
 const webOrigin = 'http://127.0.0.1:4200';
 
-describe('Workforce exit blocks ERP access', () => {
+describe('Workforce exit blocks access', () => {
   let issuer: TestIssuer;
   let app: INestApplication;
   let baseUrl: string;
