@@ -17,6 +17,7 @@ import {
   expectedReceiptUnit,
   expectedReceiptUnitAttribute,
 } from '../../infra/declared-package-schema';
+import { gatePass } from '../../infra/gate-pass-schema';
 
 /** Who writes and where: the tenant's corporate user at one of its branches. */
 export interface Writer {
@@ -302,6 +303,33 @@ export async function insertWaitingCharge(
     rateCurrency: 'BDT',
     amountAmount: '300.00',
     amountCurrency: 'BDT',
+    ...overrides,
+  });
+  return id;
+}
+
+export const PASS_CODE_A = 'gp-0190a1b2-c3d4-4e5f-8a6b-7c8d9e0f1a2b';
+
+/** A gate pass for an expected receipt; with none given, one is inserted. Number and pass code are the samples unless overridden. */
+export async function insertPass(
+  tx: AppDatabase,
+  writer: Writer,
+  overrides: Partial<typeof gatePass.$inferInsert> = {},
+): Promise<string> {
+  const id = uuidv7();
+  const actor = writer.tenant.users.corporate.id;
+  await tx.insert(gatePass).values({
+    ...stamp(writer),
+    id,
+    expectedReceiptId: overrides.expectedReceiptId ?? (await insertExpectedReceipt(tx, writer)),
+    number: 'GP-00001',
+    passCode: PASS_CODE_A,
+    vehicleRef: 'VEH-0001',
+    driverName: 'Sample Driver',
+    issuedByKind: 'buyer',
+    issuedById: actor,
+    issuedByName: 'Sample Buyer',
+    issuedAt: new Date(),
     ...overrides,
   });
   return id;

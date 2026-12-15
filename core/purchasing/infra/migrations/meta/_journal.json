@@ -141,6 +141,13 @@
       "when": 1797248297808,
       "tag": "0019_read_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797313010786,
+      "tag": "0020_party_scope",
+      "breakpoints": true
     }
   ]
 }
