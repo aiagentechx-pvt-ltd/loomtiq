@@ -14,7 +14,7 @@ import {
   textOrDash,
   useLoaded,
 } from '@loomtiq/ui/form';
-import { PageFrame, useBranchClock, useMessages } from '@loomtiq/ui/shell';
+import { PageFrame, useBranchClock, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { GatePassIssueForm } from './gate-pass-issue-form';
 import type { GatePassApi } from './purchasing-read-api';
 
@@ -23,11 +23,13 @@ export interface GatePassSheetProps {
   expectedReceiptId: string;
   /** Shows the issue form while there is no pass. Without it the sheet is read-only. */
   canIssue?: boolean;
+  /** The crumbs above the title; the buyer's Purchasing / Inbound when not given. */
+  crumbs?: Crumb[];
 }
 
-const sheetCrumbs = [
-  { labelKey: 'nav.purchasing' as const },
-  { labelKey: 'nav.purchasing.inbound' as const },
+const buyerCrumbs: Crumb[] = [
+  { labelKey: 'nav.purchasing' },
+  { labelKey: 'nav.purchasing.inbound' },
 ];
 
 function PassFacts({ sheet }: { sheet: GatePassSheetData }) {
@@ -142,6 +144,7 @@ function GatePassSheetLoad({
   api,
   expectedReceiptId,
   canIssue = false,
+  crumbs = buyerCrumbs,
   notice,
   onReload,
 }: GatePassSheetProps & { notice?: string; onReload: (notice?: string) => void }) {
@@ -151,21 +154,21 @@ function GatePassSheetLoad({
 
   if (loaded.kind === 'loading') {
     return (
-      <PageFrame crumbs={sheetCrumbs} titleKey="purchasing.gatePass.title">
+      <PageFrame crumbs={crumbs} titleKey="purchasing.gatePass.title">
         <LoadingState />
       </PageFrame>
     );
   }
   if (loaded.kind === 'failed') {
     return (
-      <PageFrame crumbs={sheetCrumbs} titleKey="purchasing.gatePass.title">
+      <PageFrame crumbs={crumbs} titleKey="purchasing.gatePass.title">
         <ErrorState titleKey="purchasing.gatePass.error" onRetry={() => onReload()} />
       </PageFrame>
     );
   }
   if (loaded.value === null) {
     return (
-      <PageFrame crumbs={sheetCrumbs} titleKey="purchasing.gatePass.title">
+      <PageFrame crumbs={crumbs} titleKey="purchasing.gatePass.title">
         <EmptyState kind="no-match" titleKey="purchasing.gatePass.notFound" />
       </PageFrame>
     );
@@ -181,7 +184,7 @@ function GatePassSheetLoad({
     </Button>
   ) : undefined;
   return (
-    <PageFrame crumbs={sheetCrumbs} titleKey="purchasing.gatePass.title" actions={printAction}>
+    <PageFrame crumbs={crumbs} titleKey="purchasing.gatePass.title" actions={printAction}>
       {notice ? <InlineAlert tone="warning" title={notice} /> : null}
       {canIssue && !loaded.value.gatePass ? (
         <GatePassIssueForm

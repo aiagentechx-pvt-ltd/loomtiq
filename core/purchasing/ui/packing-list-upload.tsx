@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
 import type {
   PackingListCommitResult,
   PackingListMapping,
@@ -36,9 +36,13 @@ import type { PurchasingPackingListApi } from './purchasing-read-api';
 export interface PackingListUploadProps {
   api: PurchasingPackingListApi;
   suppliers: readonly SelectOption<string>[];
+  /** The one supplier this screen acts for: the picker is hidden and this id is sent. */
+  fixedSupplierId?: string;
   open: boolean;
   onClose: () => void;
   onImported: (result: PackingListCommitResult) => void;
+  /** Told 'check' while a preview shows and 'upload' once it is cleared. */
+  onStage?: (stage: 'upload' | 'check') => void;
 }
 
 type Draft = ReturnType<typeof emptyPackingListDraft>;
@@ -85,23 +89,26 @@ function MappingStep(props: { mapping: PackingListMapping; busy: boolean; onConf
 function HeaderFields(props: {
   draft: Draft;
   suppliers: readonly SelectOption<string>[];
+  fixedSupplierId: string | undefined;
   onDraft: (draft: Draft) => void;
   onDownload: () => void;
 }) {
   const t = useMessages();
   return (
     <>
-      <LookupSelect
-        labelKey="purchasing.packingListUpload.supplier"
-        name="packingListSupplier"
-        required
-        filter
-        value={props.draft.supplierId}
-        options={[...props.suppliers]}
-        onChange={(supplierId) => {
-          props.onDraft({ ...props.draft, supplierId });
-        }}
-      />
+      {props.fixedSupplierId !== undefined ? null : (
+        <LookupSelect
+          labelKey="purchasing.packingListUpload.supplier"
+          name="packingListSupplier"
+          required
+          filter
+          value={props.draft.supplierId}
+          options={[...props.suppliers]}
+          onChange={(supplierId) => {
+            props.onDraft({ ...props.draft, supplierId });
+          }}
+        />
+      )}
       <PlainDateField
         name="packingListArrival"
         labelKey="purchasing.packingListUpload.arrival"
@@ -253,8 +260,10 @@ async function commitPreview(args: {
   return { result: outcome.result };
 }
 
-function useUploadState(suppliers: readonly SelectOption<string>[]) {
-  const [draft, setDraft] = useState<Draft>(() => emptyPackingListDraft(suppliers[0]?.value ?? ''));
+function useUploadState(suppliers: readonly SelectOption<string>[], fixedSupplierId?: string) {
+  const [draft, setDraft] = useState<Draft>(() =>
+    emptyPackingListDraft(fixedSupplierId ?? suppliers[0]?.value ?? ''),
+  );
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<PackingListPreview | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -285,7 +294,7 @@ function useUploadState(suppliers: readonly SelectOption<string>[]) {
 }
 
 function usePackingListUpload(props: PackingListUploadProps) {
-  const state = useUploadState(props.suppliers);
+  const state = useUploadState(props.suppliers, props.fixedSupplierId);
 
   async function previewFile(nextDraft: Draft, nextFile: File) {
     if (!canPreview(nextDraft, nextFile)) {
@@ -349,6 +358,11 @@ export function PackingListUpload(props: PackingListUploadProps) {
   const t = useMessages();
   const fileInputId = useId();
   const upload = usePackingListUpload(props);
+  const { onStage } = props;
+  const showsPreview = upload.preview !== null;
+  useEffect(() => {
+    onStage?.(showsPreview ? 'check' : 'upload');
+  }, [onStage, showsPreview]);
   return (
     <FormDialog
       open={props.open}
@@ -364,6 +378,7 @@ export function PackingListUpload(props: PackingListUploadProps) {
       <HeaderFields
         draft={upload.draft}
         suppliers={props.suppliers}
+        fixedSupplierId={props.fixedSupplierId}
         onDraft={(next) => {
           upload.setDraft(next);
           const currentFile = upload.fileRef.current;
