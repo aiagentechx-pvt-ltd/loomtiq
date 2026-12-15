@@ -1577,7 +1577,8 @@ describe('Session states', () => {
     expect(note.closest('[inert]')).not.toBeNull();
     // A dialog antd portalled out of the app root is covered too, and data calls wait.
     expect(openDialog.closest('[inert]')).not.toBeNull();
-    expect(screen.getByLabelText('Password').closest('[inert]')).toBeNull();
+    // The lock screen's form renders after its heading, so wait for the field.
+    expect((await screen.findByLabelText('Password')).closest('[inert]')).toBeNull();
     expect(onlineManager.isOnline()).toBe(false);
 
     fireEvent.change(await screen.findByLabelText('Password'), { target: { value: 'typo' } });
