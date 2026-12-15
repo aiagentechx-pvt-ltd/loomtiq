@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Administration menu with and without access.plan.view</title>
+<script src="./../_runtime/react.js"></script>
+<script src="./../_runtime/react-dom.js"></script>
+<script src="./../_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 760px; height: 640px; padding: 24px; background: #fafafa; color: #283739; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 22px">
+<h1 style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 600">The Plan and usage link follows one permission</h1>
+<p style="margin: 4px 0 0; font-size: 13px; line-height: 21px; color: #58696c">It is the last link in the Administration screen list. Without <code style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px; color: #283739">access.plan.view</code> the link is not shown.</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 20px">
+<div>
+<div style="display: flex; align-items: center; gap: 8px"><span style="font-size: 13px; line-height: 21px; font-weight: 600">With access.plan.view</span><span style="display: inline-flex; align-items: center; height: 22px; padding: 0 8px; font-size: 12px; line-height: 20px; border-radius: 4px; background: #eafbf5; color: #16634f">Link shown</span></div>
+<div style="font-size: 12px; line-height: 20px; color: #58696c">Corporate administrator</div>
+<div style="height: 400px; margin-top: 8px; overflow: hidden; border: 1px solid #e4e4e4; border-radius: 16px; background: #ffffff"><dc-import name="ScreenNav" active="Plan and usage" plan="{{true}}" hint-size="232px,400px"></dc-import></div>
+</div>
+<div>
+<div style="display: flex; align-items: center; gap: 8px"><span style="font-size: 13px; line-height: 21px; font-weight: 600">Without it</span><span style="display: inline-flex; align-items: center; height: 22px; padding: 0 8px; font-size: 12px; line-height: 20px; border-radius: 4px; background: #f4f7f7; color: #58696c">Link hidden</span></div>
+<div style="font-size: 12px; line-height: 20px; color: #58696c">Branch administrator</div>
+<div style="height: 400px; margin-top: 8px; overflow: hidden; border: 1px solid #e4e4e4; border-radius: 16px; background: #ffffff"><dc-import name="ScreenNav" active="Users" plan="{{false}}" hint-size="232px,400px"></dc-import></div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":760,"height":640}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

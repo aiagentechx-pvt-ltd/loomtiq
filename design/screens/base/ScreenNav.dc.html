@@ -77,6 +77,7 @@ const raw = mod === 'quality' ? quality : mod === 'master-data' ? master : mod =
 ['Transaction date rules', 'DateRules.dc.html'],
 ['Document numbering', 'DocNumbering.dc.html']
 ];
+if (plan && mod === 'administration') raw.push(['Plan and usage', 'PlanUsage.dc.html']);
 const items = raw.map(([label, href, proposed]) => {
 const on = label === a;
 return { label, href, proposed: !!proposed && !on, on, cur: on ? 'page' : undefined, fg: on ? '#0f5f6c' : '#283739', bg: on ? '#e6f4f4' : 'transparent', weight: on ? 600 : 400, ring: on ? 'inset 0 0 0 1px #c5e3e6' : 'none' };

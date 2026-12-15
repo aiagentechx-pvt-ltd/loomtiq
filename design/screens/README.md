@@ -19,7 +19,7 @@ Each page has a desktop version (`<name>.dc.html`) and most have tablet versions
 
 ## Base structure
 
-`base/` holds setup and administration mockups (users, roles, sign-in, organisation, masters, approvals) kept as base structure. They are not the reference: see `base/README.md`.
+`base/` holds setup and administration mockups (users, roles, sign-in, organisation, masters, approvals, menu configuration, form studio, plan and usage) kept as base structure. They are not the reference: see `base/README.md`.
 
 ## Screens
 
