@@ -401,6 +401,7 @@ describe('user and role administration', () => {
       'access.roles.edit',
       'access.roles.save',
       'access.roles.view',
+      'access.supplier-users.save',
       'access.users.edit',
       'access.users.save',
       'access.users.view',
