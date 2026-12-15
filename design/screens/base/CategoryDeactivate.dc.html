@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Deactivate category</title>
+<script src="./../_runtime/react.js"></script>
+<script src="./../_runtime/react-dom.js"></script>
+<script src="./../_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+
+body{margin:0}
+a{color:#146f7e}a:hover{color:#0f5f6c}
+:focus-visible{outline:2px solid #146f7e;outline-offset:2px}
+button{font:inherit;transition:background-color .12s,border-color .12s,color .12s}
+/* admin kit */
+.ax-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.ax-head{flex:none;display:flex;align-items:flex-start;gap:14px;padding:20px 24px 14px}
+.ax-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:#e1f3f4;color:#146f7e}
+.ax-title{display:flex;align-items:center;gap:10px;margin:0;font-size:22px;line-height:30px;font-weight:600;color:#283739}
+.ax-sub{margin:2px 0 0;max-width:760px;font-size:13px;line-height:20px;color:#58696c}
+.ax-actions{display:flex;align-items:center;gap:8px;margin-left:auto;padding-top:4px}
+.ax-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;height:36px;padding:0 14px;font-size:13px;line-height:20px;font-weight:600;white-space:nowrap;color:#283739;background:#ffffff;border:1px solid #d5dede;border-radius:8px;text-decoration:none;cursor:pointer}
+.ax-btn:hover{background:#f4f7f7;border-color:#b9c6c7;color:#283739}
+.ax-btn.pri{color:#ffffff;background:#146f7e;border-color:#146f7e}
+.ax-btn.pri:hover{background:#0f5f6c;border-color:#0f5f6c;color:#ffffff}
+.ax-btn.dgr{color:#ffffff;background:#a3313e;border-color:#a3313e}
+.ax-btn.dgr:hover{background:#8a2833;color:#ffffff}
+.ax-btn.soft{color:#146f7e;background:#e1f3f4;border-color:#e1f3f4}
+.ax-btn.soft:hover{background:#d0ecee;color:#0f5f6c}
+.ax-btn.ghost{background:transparent;border-color:transparent}
+.ax-btn.ghost:hover{background:#e9eeee}
+.ax-btn.sm{height:28px;padding:0 10px;font-size:12px}
+.ax-btn.icon{width:36px;padding:0}
+.ax-btn.icon.sm{width:28px}
+.ax-btn[aria-disabled="true"]{color:#9aa8a9;background:#eef2f2;border-color:#eef2f2;cursor:not-allowed}
+.ax-body{flex:1;min-height:0;overflow:auto;padding:0 24px 24px}
+.ax-body>*{flex-shrink:0}
+.ax-panel{background:#ffffff;border:1px solid #e8eded;border-radius:16px;box-shadow:0 1px 2px rgba(21,39,43,.05),0 6px 20px rgba(21,39,43,.05)}
+.ax-tabs{display:flex;align-items:flex-end;gap:4px;padding:0 16px;border-bottom:1px solid #eef2f2;overflow-x:auto}
+.ax-tab{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 10px;margin-bottom:-1px;font-size:13px;font-weight:600;white-space:nowrap;color:#58696c;text-decoration:none;background:none;border:0;border-bottom:2px solid transparent;cursor:pointer}
+.ax-tab:hover{color:#283739}
+.ax-tab[aria-selected="true"]{color:#146f7e;border-bottom-color:#146f7e}
+.ax-n{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;font-size:11px;font-weight:600;border-radius:9999px;background:#eef2f2;color:#465659;font-variant-numeric:tabular-nums}
+.ax-tab[aria-selected="true"] .ax-n{background:#e1f3f4;color:#146f7e}
+.ax-n.warn{background:#fff3e9;color:#854416}
+.ax-n.err{background:#fff0f0;color:#98343f}
+.ax-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px}
+.ax-search{box-sizing:border-box;display:flex;align-items:center;gap:8px;width:300px;height:36px;padding:0 12px;color:#58696c;background:#f4f7f7;border:1px solid #e4ebeb;border-radius:8px}
+.ax-search:focus-within{background:#ffffff;border-color:#146f7e}
+.ax-search input{flex:1;min-width:0;padding:0;font:inherit;font-size:13px;color:#283739;background:transparent;border:0;outline:none}
+.ax-search:focus-within{outline:2px solid #146f7e;outline-offset:2px}
+.ax-kbd{font-size:11px;line-height:16px;padding:0 5px;color:#58696c;border:1px solid #d5dede;border-radius:4px}
+.ax-filter{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;font-size:13px;white-space:nowrap;color:#283739;background:#ffffff;border:1px dashed #c3cdce;border-radius:9999px;cursor:pointer}
+.ax-filter:hover{border-color:#58696c}
+.ax-filter.on{color:#146f7e;background:#f0f8f9;border:1px solid #9fd3d9}
+.ax-filter b{font-weight:600}
+.ax-clear{padding:0 4px;font-size:13px;font-weight:600;color:#146f7e;background:none;border:0;cursor:pointer}
+.ax-clear:hover{text-decoration:underline}
+.ax-seg{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:#eef2f2}
+.ax-seg a,.ax-seg button{white-space:nowrap;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;font-size:12.5px;font-weight:600;color:#58696c;background:transparent;border:1px solid transparent;border-radius:8px;text-decoration:none;cursor:pointer}
+.ax-seg [aria-checked="true"],.ax-seg [aria-current="true"]{color:#146f7e;background:#ffffff;border-color:#d9e0e0;box-shadow:0 1px 2px rgba(21,39,43,.06)}
+.ax-table{width:100%;border-collapse:collapse;font-size:14px}
+.ax-table th{height:34px;padding:0 12px;font-size:11px;line-height:16px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;text-align:left;white-space:normal;color:#58696c;background:#f9fbfb;border-top:1px solid #eef2f2;border-bottom:1px solid #eef2f2}
+.ax-table td{height:40px;padding:0 12px;border-bottom:1px solid #eef2f2;color:#283739;white-space:normal}
+.ax-table th:first-child,.ax-table td:first-child{padding-left:16px}
+.ax-table th:last-child,.ax-table td:last-child{padding-right:16px}
+.ax-table tbody tr:hover>td{background:#f7fbfb}
+.ax-table tr.sel>td{background:#eef8f9}
+.ax-table tr.sel>td:first-child{box-shadow:inset 3px 0 0 #146f7e}
+.ax-table tr.dim>td{color:#58696c}
+.ax-table .r{text-align:right}
+.ax-group td{height:34px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#58696c;background:#f9fbfb}
+.ax-pill{display:inline-flex;align-items:center;gap:5px;min-height:22px;padding:2px 9px 2px 7px;font-size:12px;line-height:16px;font-weight:600;border-radius:9999px}
+.ax-pill i{flex:none;width:6px;height:6px;border-radius:9999px;background:currentColor}
+.ax-pill.ok{background:#eafbf5;color:#16634f}
+.ax-pill.warn{background:#fff3e9;color:#854416}
+.ax-pill.err{background:#fff0f0;color:#98343f}
+.ax-pill.info{background:#e6f6f7;color:#146f7e}
+.ax-pill.neu{background:#eef2f2;color:#465659}
+.ax-pill.blue{background:#f0f6fc;color:#2c6090}
+.ax-chip{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:22px;padding:0 6px;font-family:'SFMono-Regular',ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:#146f7e;background:#e1f3f4;border-radius:4px;white-space:nowrap}
+.ax-chip.neu{color:#465659;background:#eef2f2}
+.ax-av{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9999px;font-size:12px;font-weight:600;color:#146f7e;background:#e1f3f4}
+.ax-who{display:flex;align-items:center;gap:12px;min-width:0}
+.ax-who b{display:block;font-weight:600;color:#283739;line-height:20px}
+.ax-who small{display:block;font-size:12px;line-height:16px;color:#58696c}
+.ax-muted{font-size:12px;line-height:16px;color:#58696c}
+.ax-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;font-size:13px;color:#58696c}
+.ax-pager{display:inline-flex;align-items:center;gap:6px}
+.ax-banner{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;font-size:13px;line-height:20px;border-radius:12px;border:1px solid}
+.ax-banner.warn{color:#6b4a0f;background:#fff8ec;border-color:#f3dfb8}
+.ax-banner.err{color:#7c2530;background:#fff4f4;border-color:#f4cfd3}
+.ax-banner.info{color:#21525a;background:#eef8f9;border-color:#cbe7ea}
+.ax-banner.neu{color:#465659;background:#f4f7f7;border-color:#e4ebeb}
+.ax-banner b{font-weight:600}
+.ax-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.ax-stat{display:block;padding:14px 16px;background:#ffffff;border:1px solid #e8eded;border-radius:12px;text-decoration:none;color:#58696c;box-shadow:0 1px 2px rgba(21,39,43,.04)}
+.ax-stat b{display:block;margin-top:2px;font-size:22px;line-height:30px;font-weight:600;color:#283739;font-variant-numeric:tabular-nums}
+.ax-stat small{display:block;font-size:12px;line-height:16px;color:#58696c}
+a.ax-stat:hover{border-color:#b9dfe3}
+a.ax-stat:hover b{color:#146f7e}
+.ax-stat.warn{border-color:#f3dfb8;background:#fffcf6}
+.ax-stat.warn b{color:#854416}
+.ax-lbl{font-size:11px;line-height:16px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#58696c}
+.ax-card{background:#ffffff;border:1px solid #e8eded;border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(21,39,43,.04)}
+.ax-card-h{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid #eef2f2}
+.ax-card-h h2,.ax-card-h h3{flex:1;margin:0;font-size:15px;line-height:22px;font-weight:600;color:#283739}
+.ax-card-h p{margin:0;font-size:12px;line-height:18px;color:#58696c}
+.ax-set{display:flex;align-items:center;gap:16px;min-height:60px;padding:10px 20px;border-bottom:1px solid #eef2f2}
+.ax-set:last-child{border-bottom:0}
+.ax-set-t{flex:1;min-width:0}
+.ax-set-t b{display:block;font-weight:600;color:#283739}
+.ax-set-t small{display:block;font-size:12px;line-height:18px;color:#58696c}
+.ax-sw{flex:none;display:inline-flex;align-items:center;box-sizing:border-box;width:36px;height:20px;padding:2px;border-radius:9999px;background:#c3cdce;border:0;cursor:pointer}
+.ax-sw::after{content:"";width:16px;height:16px;border-radius:9999px;background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.ax-sw[aria-checked="true"]{background:#146f7e;justify-content:flex-end}
+.ax-in{box-sizing:border-box;height:36px;padding:0 12px;font:inherit;font-size:14px;color:#283739;background:#ffffff;border:1px solid #c3cdce;border-radius:8px;outline:none}
+.ax-in:hover{border-color:#58696c}
+.ax-in:focus{border-color:#146f7e;box-shadow:0 0 0 3px rgba(20,111,126,.15);outline:2px solid #146f7e;outline-offset:2px}
+.ax-in.bad{border:2px solid #a3313e;padding:0 11px}
+.ax-in.num{width:76px;text-align:right;font-variant-numeric:tabular-nums}
+.ax-sel{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:space-between;gap:8px;height:34px;padding:0 10px;font:inherit;font-size:13px;text-align:left;color:#283739;background:#ffffff;border:1px solid #c3cdce;border-radius:8px;cursor:pointer;white-space:nowrap}
+.ax-sel:hover{border-color:#58696c}
+.ax-sel.changed{border:2px solid #c98a1b;background:#fffaf1;padding:0 9px}
+.ax-field{display:flex;flex-direction:column;gap:6px}
+.ax-field label,.ax-field .ax-fl{font-size:13px;font-weight:600;color:#283739}
+.ax-field label em,.ax-field .ax-fl em{font-style:normal;color:#a3313e}
+.ax-help{margin:0;font-size:12px;line-height:18px;color:#58696c}
+.ax-err{display:flex;align-items:flex-start;gap:6px;margin:0;font-size:12px;line-height:18px;color:#98343f}
+.ax-savebar{flex:none;display:flex;align-items:center;gap:12px;margin:0 24px 16px;padding:10px 12px 10px 16px;color:#ffffff;background:#15272b;border-radius:12px;box-shadow:0 8px 24px rgba(21,39,43,.25)}
+.ax-savebar span{flex:1;font-size:13px}
+.ax-savebar .ax-btn{border-color:#3b4f53;background:#22383c;color:#ffffff}
+.ax-savebar .ax-btn:hover{background:#2c4448}
+.ax-savebar .ax-btn.pri{background:#2bb3c4;border-color:#2bb3c4;color:#0d2125}
+.ax-savebar .ax-btn.pri:hover{background:#4fc4d2}
+.ax-dot{flex:none;width:8px;height:8px;border-radius:9999px}
+.ax-meter{display:block;height:6px;border-radius:9999px;background:#eef2f2;overflow:hidden}
+.ax-meter span{display:block;height:6px;border-radius:9999px;background:#146f7e}
+.ax-link{font-weight:600;text-decoration:none}
+.ax-link:hover{text-decoration:underline}
+.ax-rowact{display:inline-flex;align-items:center;gap:4px;opacity:.9}
+.ax-cb{margin:0;width:16px;height:16px;accent-color:#146f7e;cursor:pointer}
+.ax-sortable{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.ax-sortable.on{color:#146f7e}
+.ax-gcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;padding:16px;background:#f9fbfb}
+.ax-gcard{display:flex;flex-direction:column;background:#ffffff;border:1px solid #e8eded;border-radius:14px;transition:border-color .12s,box-shadow .12s}
+.ax-gcard:hover{border-color:#b9dfe3;box-shadow:0 6px 18px rgba(21,39,43,.08)}
+.ax-gcard.dim{opacity:.65}
+.ax-gcard-top{display:flex;align-items:center;gap:8px;padding:14px 16px 0}
+.ax-gcard h3{margin:10px 16px 0;font-size:15px;line-height:22px;font-weight:600;color:#283739;overflow-wrap:anywhere}
+.ax-gcard .sub{margin:0 16px;font-size:12px;line-height:18px;color:#58696c}
+.ax-gcard dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;margin:12px 16px 14px}
+.ax-gcard dl div{min-width:0}
+.ax-gcard dt{font-size:11px;line-height:16px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#58696c}
+.ax-gcard dd{margin:2px 0 0;font-size:13px;line-height:18px;color:#283739}
+.ax-gcard-f{display:flex;align-items:center;gap:6px;margin-top:auto;padding:8px 10px 8px 16px;border-top:1px solid #eef2f2}
+.ax-yes{display:inline-flex;align-items:center;gap:4px;font-weight:600;color:#16634f}
+.ax-no{display:inline-flex;align-items:center;gap:4px;color:#58696c}
+.ax-menu-btn{display:inline-flex;align-items:center;gap:6px}
+
+.ct-row{display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;border-radius:8px;font-size:13px;color:#283739;cursor:pointer}
+.ct-row:hover{background:#f2f7f7}
+.ct-row[aria-selected="true"]{background:#e6f6f7;color:#146f7e;font-weight:600;box-shadow:inset 3px 0 0 #146f7e}
+.ct-n{margin-left:auto;font-size:12px;color:#58696c;font-variant-numeric:tabular-nums}
+.ax-grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 20px;padding:18px 20px 20px}
+.ax-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px;padding:0 20px 20px}
+.ax-ro{background:#f4f7f7 !important;border-color:#e4ebeb !important;color:#58696c !important}
+.ax-segf{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:#eef2f2;align-self:flex-start}
+.ax-segf span{display:inline-flex;align-items:center;height:28px;padding:0 14px;font-size:13px;font-weight:600;color:#58696c;border:1px solid transparent;border-radius:8px;cursor:pointer}
+.ax-segf span.on{color:#146f7e;background:#ffffff;border-color:#d9e0e0;box-shadow:0 1px 2px rgba(21,39,43,.06)}
+.ax-segf.off{opacity:.5}
+.ax-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.is-focus{outline:2px solid #146f7e;outline-offset:2px}
+.ax-yes svg,.ax-no svg,.ax-pill svg{flex:none}
+.ax-fs{border:0;margin:0;padding:0;min-width:0}
+.ax-fs legend{padding:0;margin-bottom:6px;font-size:13px;font-weight:600;color:#283739}
+.ax-segr{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:#eef2f2;flex-wrap:wrap}
+.ax-segr label{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 12px;font-size:13px;font-weight:600;color:#465659;border:1px solid transparent;border-radius:8px;cursor:pointer}
+.ax-segr input{position:absolute;opacity:0;width:1px;height:1px}
+.ax-segr label.on,.ax-segr label:has(input:checked){color:#146f7e;background:#ffffff;border-color:#d9e0e0;box-shadow:0 1px 2px rgba(21,39,43,.06)}
+.ax-segr label:has(input:focus-visible){outline:2px solid #146f7e;outline-offset:2px}
+.ax-segr.lk{background:#f4f7f7;border:1px dashed #b9c6c7}
+.ax-segr.lk label{cursor:not-allowed;color:#465659}
+.ax-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0;padding:0;list-style:none;font-size:12px;line-height:20px;color:#58696c}
+.ax-crumb li{display:inline-flex;align-items:center;gap:6px}
+.ax-crumb li+li::before{content:"";width:5px;height:5px;border-right:1.5px solid #58696c;border-top:1.5px solid #58696c;transform:rotate(45deg);margin-right:2px}
+.ax-crumb li:last-child{color:#283739}
+.ax-top{flex:none;padding:14px 24px 12px;background:#ffffff;border-bottom:1px solid #e8eded}
+.ax-top-r{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:8px}
+.ax-bar{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;min-height:56px;padding:8px 24px;background:#ffffff;border-top:1px solid #e8eded;font-size:13px;color:#58696c}
+.ax-sys{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;line-height:18px;color:#58696c}
+.ax-sys.on{color:#16634f;font-weight:600}
+.ax-sys.off{color:#854416;font-weight:600}
+.ax-grow{flex:1}
+.ax-tabs2{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:#e9eeee;align-self:flex-start}
+.ax-tabs2 button{display:inline-flex;align-items:center;gap:8px;min-height:30px;padding:0 12px;font:inherit;font-size:13px;font-weight:600;color:#465659;background:transparent;border:1px solid transparent;border-radius:8px;cursor:pointer}
+.ax-tabs2 button[aria-selected="true"]{color:#146f7e;background:#ffffff;border-color:#d9e0e0}
+.ax-card-b{padding:16px 20px 20px}
+.ax-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 20px}
+.ax-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px}
+.ax-tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+.ax-tbl th{padding:6px 12px;height:34px;box-sizing:border-box;text-align:left;font-size:11px;line-height:16px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#58696c;background:#f9fbfb;border-bottom:1px solid #eef2f2}
+.ax-tbl td,.ax-tbl tbody th{padding:5px 12px;border-bottom:1px solid #eef2f2;vertical-align:middle;text-align:left;font-weight:400;text-transform:none;letter-spacing:0;font-size:13px;color:#283739;background:#ffffff}
+.ax-tbl tbody th[scope="row"]{font-weight:600}
+.ax-tbl tbody th[scope="row"] small{display:block;font-weight:400;font-size:12px;line-height:16px;color:#58696c}
+.ax-tbl tr.grp th{height:30px;padding:0 12px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#465659;background:#f4f7f7}
+.ax-tbl tbody tr:hover>td,.ax-tbl tbody tr:hover>th[scope="row"]{background:#f7fbfb}
+.ax-tbl .r{text-align:right}
+.ax-wrap{border:1px solid #e4ebeb;border-radius:12px;overflow:hidden}
+.ax-sel.bad{border:2px solid #a3313e;padding:0 9px}
+.ax-sel.ph span{color:#58696c}
+.ax-sel.lkd{background:#f4f7f7;border-color:#e4ebeb;color:#465659;cursor:not-allowed}
+.ax-sel span{overflow:hidden;text-overflow:ellipsis}
+.ax-used{display:inline-flex;align-items:center;gap:5px;font-weight:600}
+.ax-used.on{color:#16634f}
+.ax-used.off{color:#465659}
+.ax-txtbtn{display:inline-flex;align-items:center;gap:4px;padding:2px 4px;font:inherit;font-size:13px;font-weight:600;color:#146f7e;background:none;border:0;border-radius:4px;cursor:pointer}
+.ax-txtbtn:hover{text-decoration:underline}
+.ax-chg{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:12px;line-height:18px;color:#6b4a0f}
+.ax-sel.changed,.ax-in.changed{border:2px solid #c98a1b;background:#fffaf1}
+.ax-toast{display:flex;align-items:center;gap:10px;margin:8px 16px 0;padding:8px 12px;font-size:13px;color:#21525a;background:#eef8f9;border:1px solid #cbe7ea;border-radius:10px}
+.ax-xrow>td{height:auto;padding:12px 16px 14px 52px;background:#f7fbfb;border-bottom:1px solid #eef2f2}
+.ax-xdl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 20px;margin:0}
+.ax-xdl dt{font-size:11px;line-height:16px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#58696c}
+.ax-xdl dd{margin:2px 0 0;font-size:13px;line-height:18px;color:#283739}
+.ax-states{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.ax-state{display:flex;gap:12px;align-items:flex-start;padding:16px;background:#ffffff;border:1px solid #e8eded;border-radius:12px}
+.ax-state .ico{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;background:#eef2f2;color:#465659}
+.ax-state .ico.err{background:#fff0f0;color:#98343f}
+.ax-state .ico.warn{background:#fff3e9;color:#854416}
+.ax-state .ico.info{background:#e6f6f7;color:#146f7e}
+.ax-state h3{margin:0;font-size:14px;line-height:20px;font-weight:600;color:#283739}
+.ax-state p{margin:2px 0 10px;font-size:13px;line-height:20px;color:#58696c}
+.ax-state .acts{display:flex;flex-wrap:wrap;gap:8px}
+.ax-skel{display:block;height:12px;margin-top:8px;border-radius:6px;background:#e4ebeb}
+.ax-h2{margin:22px 0 10px;font-size:15px;line-height:22px;font-weight:600;color:#283739}
+.ax-hint{margin:0;font-size:12px;line-height:18px;color:#58696c}
+.ax-scrim{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;padding-top:110px;background:rgba(21,39,43,.5)}
+.ax-dlg{box-sizing:border-box;width:520px;padding:20px 24px;background:#ffffff;border-radius:16px;box-shadow:0 6px 16px rgba(0,0,0,.08),0 3px 6px -4px rgba(0,0,0,.12),0 9px 28px 8px rgba(0,0,0,.05)}
+.ax-xlist{margin:12px 0 0;padding:0;list-style:none;border:1px solid #e4ebeb;border-radius:10px}
+.ax-xlist li{display:flex;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid #eef2f2}
+.ax-xlist li:last-child{border-bottom:0}
+.ax-xlist .t{flex:1;min-width:0}
+.ax-xlist small{display:block;font-size:12px;line-height:16px;color:#58696c}
+.ct-row .ax-pill{margin-left:6px}
+.ct-row.off{color:#465659}
+
+</style>
+</helmet>
+<div style="position: relative; box-sizing: border-box; height: 100vh; min-height: 640px; overflow: hidden; display: flex; flex-direction: column; background: #f4f7f7; color: #58696c; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 22px">
+<div style="flex: none; height: 48px; background: #15272b"><dc-import name="AppHeader" branch="Head office" person="Sanjay Rao" initials="SR" hint-size="100%,48px"></dc-import></div>
+<div style="position: relative; flex: 1; min-height: 0; display: flex">
+<div style="flex: none; width: 64px; background: #15272b; overflow: hidden"><dc-import name="ModuleRail" active="master-data" hint-size="64px,852px"></dc-import></div>
+<div style="flex: none; width: 232px; overflow: hidden"><dc-import name="ScreenNav" module="master-data" active="Item categories" hint-size="232px,852px"></dc-import></div>
+<div class="ax-main" aria-hidden="true" inert=""><div class="ax-head"><span class="ax-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg></span><div style="min-width: 0"><h1 class="ax-title">Item categories</h1><p class="ax-sub">Group items within an item type. Asset categories carry the ledgers used for depreciation and sale.</p></div><div class="ax-actions"><button type="button" class="ax-btn" aria-haspopup="menu"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg> Export <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" class="ax-btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg> New category</button></div></div><div style="flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 24px 12px"><div style="flex: 1; min-height: 0; display: flex; gap: 16px"><section aria-label="Categories" class="ax-panel" style="flex: none; width: 360px; display: flex; flex-direction: column; overflow: hidden; align-self: stretch"><div style="display: flex; flex-direction: column; gap: 10px; padding: 14px; border-bottom: 1px solid #eef2f2"><div class="ax-field"><label for="ci-type" style="font-size: 12px">Item type</label><button type="button" id="ci-type" class="ax-sel " aria-haspopup="listbox" aria-label="Item type" style="width:100%;height:34px"><span>IT001 · Feed ingredients</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div><label class="ax-search" for="ci-search" style="width: 330px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg><span class="ax-sr">Search categories</span><input id="ci-search" type="search" placeholder="Search categories"><span class="ax-kbd" aria-hidden="true">/</span></label></div><ul role="tree" aria-label="Categories" style="flex: 1; overflow: auto; margin: 0; padding: 8px; list-style: none"><li role="treeitem" class="ct-row" aria-level="1" aria-selected="false" style="padding-left: 10px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><span class="ax-chip neu" style="min-width: 70px">IT001001</span><span style="min-width:0;overflow-wrap:anywhere">Cereals</span><span class="ct-n">96</span></li><li role="treeitem" class="ct-row" aria-level="2" aria-selected="true" style="padding-left: 30px"><span style="width: 12px"></span><span class="ax-chip" style="min-width: 70px">IT001002</span><span style="min-width:0;overflow-wrap:anywhere">Maize</span><span class="ct-n">18</span></li><li role="treeitem" class="ct-row" aria-level="2" aria-selected="false" style="padding-left: 30px"><span style="width: 12px"></span><span class="ax-chip neu" style="min-width: 70px">IT001003</span><span style="min-width:0;overflow-wrap:anywhere">Broken rice</span><span class="ct-n">6</span></li><li role="treeitem" class="ct-row" aria-level="1" aria-selected="false" style="padding-left: 10px"><span style="width: 12px"></span><span class="ax-chip neu" style="min-width: 70px">IT001004</span><span style="min-width:0;overflow-wrap:anywhere">Oilseed meals</span><span class="ct-n">41</span></li><li role="treeitem" class="ct-row" aria-level="1" aria-selected="false" style="padding-left: 10px"><span style="width: 12px"></span><span class="ax-chip neu" style="min-width: 70px">IT001005</span><span style="min-width:0;overflow-wrap:anywhere">Rice bran</span><span class="ct-n">53</span></li><li role="treeitem" class="ct-row off" aria-level="1" aria-selected="false" style="padding-left: 10px"><span style="width: 12px"></span><span class="ax-chip neu" style="min-width: 70px">IT001006</span><span style="min-width:0;overflow-wrap:anywhere">Mineral mixture</span> <span class="ax-pill neu"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></svg> Inactive</span><span class="ct-n">0</span></li></ul><div style="display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-top: 1px solid #eef2f2"><span class="ax-muted" style="flex: 1">Counts are active items in each category.</span><button type="button" class="ax-btn ghost sm" style="color: #146f7e"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg> Sub-category</button></div></section><div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; overflow: auto; padding-bottom: 8px"><div style="display: flex; align-items: center; gap: 12px; flex-wrap:wrap"><span class="ax-chip">IT001002</span><h2 style="margin: 0; font-size: 18px; line-height: 26px; font-weight: 600; color: #283739">Maize</h2><span class="ax-pill ok"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>Active</span><span class="ax-pill info"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>In use</span><span class="ax-muted">18 active items · <a href="WhereUsed.dc.html" class="ax-link">Where used</a></span></div><section class="ax-card" style="flex: none" aria-labelledby="c-cat"><div class="ax-card-h"><h3 id="c-cat">Category</h3><span class="ax-muted"><em style="font-style: normal; color: #a3313e">*</em> Required</span></div><div class="ax-grid3"><div class="ax-field"><label for="cf-code">Code</label><input id="cf-code" type="text" class="ax-in ax-ro" value="IT001002" style="width: 100%" readonly><p class="ax-help">Item type code and 3 digits, given by the system.</p></div><div class="ax-field"><label for="cf-name">Category name <em aria-hidden="true">*</em></label><input id="cf-name" type="text" class="ax-in is-focus" value="Maize" style="width: 100%"><p class="ax-help">Up to 50 characters, unique within the item type.</p></div><div class="ax-field"><label for="cf-type">Item type</label><input id="cf-type" type="text" class="ax-in ax-ro" value="IT001 · Feed ingredients" style="width: 100%" readonly><p class="ax-help" style="display:flex;gap:6px;align-items:center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Fixed after the category is created, because the code starts with the item type code.</p></div><div class="ax-field"><label for="cf-parent">Parent category <span style="font-weight: 400; color: #58696c">(optional)</span></label><button type="button" id="cf-parent" class="ax-sel " aria-haspopup="listbox" aria-label="Parent category" style="width:100%;height:36px"><span>IT001001 · Cereals</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><p class="ax-help">Active categories of the same item type, not this one or any below it.</p></div><div class="ax-field"><fieldset class="ax-fs"><legend>Is asset <em style="font-style:normal;color:#a3313e" aria-hidden="true">*</em></legend><div class="ax-segr" role="radiogroup" aria-label="Is asset"><label class=""><input type="radio" name="ia">Yes</label><label class="on"><input type="radio" name="ia" checked>No</label></div></fieldset><p class="ax-help">Assets get depreciation and the ledgers below.</p></div><div class="ax-field"><fieldset class="ax-fs" disabled><legend>Depreciation reserve</legend><div class="ax-segr lk" role="radiogroup" aria-label="Depreciation reserve"><label class=""><input type="radio" name="drs" disabled>Yes</label><label class="on"><input type="radio" name="drs" checked disabled><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>No</label></div></fieldset><p class="ax-help">Only for asset categories.</p></div></div></section><section class="ax-card" style="flex: none"><div class="ax-card-h"><h3>Asset ledgers</h3><span class="ax-pill neu"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></svg> Not needed</span></div><div style="padding: 14px 20px 18px"><div class="ax-banner info"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><div style="flex: 1">This category is not an asset, so it has no asset ledgers. Turn on <b>Is asset</b> to set them. Ledgers saved earlier are kept and ignored.</div></div></div></section></div></div></div><div class="ax-bar" role="region" aria-label="Actions" style="margin:0 24px 12px;border:1px solid #e8eded;border-radius:12px"><span class="ax-sys on"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/></svg> Online</span><span class="ax-sys"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg> Last changed 25 Nov 2026, 10:42 by Sanjay Rao</span><span class="ax-grow"></span><a href="WhereUsed.dc.html" class="ax-btn sm"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> Where used</a><a href="CategoryDeactivate.dc.html" class="ax-btn sm"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></svg> Make inactive</a><button type="button" class="ax-btn sm"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg> Save</button></div></div><div class="ax-scrim"><div role="dialog" aria-modal="true" aria-labelledby="cd-t" aria-describedby="cd-d" class="ax-dlg"><div style="display: flex; align-items: flex-start; gap: 12px"><span class="ico" style="display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;background:#fff3e9;color:#854416;flex:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span><h2 id="cd-t" style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; color: #283739; flex: 1; align-self:center">IT001002 Maize cannot be made inactive yet</h2><button type="button" aria-label="Close" class="ax-btn ghost icon sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div><p id="cd-d" style="margin:10px 0 0;color:#283739">It is still in use, so it stays active. Move or deactivate what is listed first, then try again. This is checked again when you confirm, so a record that came into use meanwhile is caught too.</p><ul class="ax-xlist"><li><span class="t">Category of 18 active items<small>Move the items to another category first.</small></span><a href="ItemList.dc.html" class="ax-link">View items</a><span class="ax-pill err"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg> Blocks</span></li><li><span class="t">Parent of 0 active categories<small>No sub-categories are active.</small></span><span class="ax-pill ok"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg> Clear</span></li><li><span class="t">Stock and pending transactions<small>Not checked yet. This is checked once stock records exist.</small></span><span class="ax-pill neu"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg> Not yet</span></li></ul><p style="margin:12px 0 0;color:#58696c;font-size:13px">Categories are never deleted. History is kept, and you can make it active again at any time.</p><div style="display: flex; align-items:center; gap: 8px; margin-top: 20px"><span class="ax-sys"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/></svg> Online · checked 25 Nov 2026, 10:42</span><span class="ax-grow"></span><button type="button" class="ax-btn" aria-disabled="true" title="Not possible while the category is in use"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></svg> Make inactive</button><button type="button" class="ax-btn pri is-focus">Close</button></div></div></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

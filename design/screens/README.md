@@ -17,6 +17,10 @@ Then open `http://localhost:8800/Main.dc.html`. Opening a file straight from dis
 
 Each page has a desktop version (`<name>.dc.html`) and most have tablet versions: `.tl.dc.html` (landscape) and `.tp.dc.html` (portrait). `SUP-Loading.ph.dc.html` is a phone version.
 
+## Base structure
+
+`base/` holds setup and administration mockups (users, roles, sign-in, organisation, masters, approvals) kept as base structure. They are not the reference: see `base/README.md`.
+
 ## Screens
 
 **Overview and system**

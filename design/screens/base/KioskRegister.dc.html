@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Register kiosk</title>
+<script src="./../_runtime/react.js"></script>
+<script src="./../_runtime/react-dom.js"></script>
+<script src="./../_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+body{margin:0}
+a{color:#146f7e}a:hover{color:#2c808a}
+
+
+/* modern refresh, item type page */
+.it-page{background:#f4f7f7}
+.it-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 14px;font:inherit;font-size:13px;line-height:20px;font-weight:600;border-radius:8px;cursor:pointer;white-space:nowrap;color:#283739;background:#ffffff;border:1px solid #7c8e90}
+.it-btn:hover{background:#f4f7f7}
+.it-btn.pri{color:#ffffff;background:#146f7e;border-color:#146f7e}
+.it-btn.pri:hover{background:#0f5f6c}
+.it-btn.ghost{border-color:transparent;background:transparent;color:#283739}
+.it-btn.ghost:hover{background:#e9eeee}
+.it-btn:focus-visible,.it-tab:focus-visible,.m-in:focus-visible,.m-sel:focus-visible,.m-link:focus-visible,.m-ib:focus-visible,.it-chip:focus-visible{outline:2px solid #146f7e;outline-offset:2px}
+.it-crumb{display:flex;align-items:center;gap:6px;margin:0;padding:0;list-style:none;font-size:12px;line-height:20px;color:#58696c}
+.it-crumb li{display:inline-flex;align-items:center;gap:6px}
+.it-crumb li+li::before{content:"";width:5px;height:5px;border-right:1.5px solid #8a999b;border-top:1.5px solid #8a999b;transform:rotate(45deg);margin-right:2px}
+.it-crumb li:last-child{color:#283739}
+.it-mono{display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;border-radius:8px;background:#e1f3f4;color:#146f7e}
+.it-codechip{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:8px;background:#eef2f2;border:1px solid #e4e4e4;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:12px;color:#283739}
+.it-badge{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;font-size:12px;line-height:20px;font-weight:600;border-radius:9999px;white-space:nowrap}
+.it-badge::before{content:"";width:6px;height:6px;border-radius:9999px;background:currentColor}
+.it-badge.ok{background:#eafbf5;color:#16634f}
+.it-badge.warn{background:#fff3e9;color:#854416}
+.it-tabs{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:#e9eeee;align-self:flex-start}
+.it-tab{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;font:inherit;font-size:13px;line-height:20px;font-weight:600;color:#465659;background:transparent;border:1px solid transparent;border-radius:8px;cursor:pointer;white-space:nowrap}
+.it-tab:hover{color:#283739}
+.it-tab[aria-selected="true"]{color:#146f7e;background:#ffffff;border-color:#d9e0e0}
+.it-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:18px;padding:0 6px;border-radius:9999px;font-size:11px;line-height:18px;background:#dde5e5;color:#283739;font-variant-numeric:tabular-nums}
+.it-tab[aria-selected="true"] .it-count{background:#e1f3f4;color:#0f5f6c}
+.it-card{box-sizing:border-box;background:#ffffff;border:1px solid #e4e4e4;border-radius:16px;overflow:hidden}
+.it-card-h{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid #eef1f1}
+.it-card-b{padding:16px 20px 20px}
+.it-step{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;border-radius:8px;background:#e1f3f4;color:#146f7e;font-size:12px;font-weight:600}
+.it-chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;font:inherit;font-size:13px;color:#283739;background:#ffffff;border:1px dashed #7c8e90;border-radius:9999px;cursor:pointer;white-space:nowrap}
+.it-chip b{font-weight:600}
+.it-yes{display:inline-flex;align-items:center;gap:4px;color:#16634f;font-weight:600}
+.it-no{display:inline-flex;align-items:center;gap:4px;color:#58696c}
+/* refreshed base controls */
+.m-in,.m-sel{border-radius:8px;transition:border-color .12s,box-shadow .12s}
+.m-in:hover:not([readonly]):not(:disabled),.m-sel:hover:not([aria-disabled="true"]){border-color:#465659}
+.m-in[readonly]{background:#f4f7f7;border-color:#e4e4e4}
+.m-seg{border:0;border-radius:10px;background:#e9eeee;padding:3px;gap:2px;height:32px;box-sizing:border-box}
+.m-seg label{border:1px solid transparent;border-left:1px solid transparent;border-radius:8px;background:transparent;color:#465659;padding:0 12px;font-weight:600;font-size:12.5px}
+.m-seg label:first-child{border-left:1px solid transparent}
+.m-seg label.on{background:#ffffff;color:#146f7e;border-color:#d9e0e0}
+.m-tbl th{height:40px;box-sizing:border-box;padding:0 12px;font-size:12px;font-weight:600;color:#465659;background:#f7f9f9;border-bottom:1px solid #e4e4e4}
+.m-tbl td{height:36px;box-sizing:border-box;padding:4px 12px;border-bottom:1px solid #eef1f1}
+.m-tbl tbody tr:hover td,.m-tbl tbody tr:hover th[scope="row"]{background:#f7fbfb}
+.m-tbl tbody tr:last-child td,.m-tbl tbody tr:last-child th{border-bottom:0}
+.m-code{font-size:12px}
+.m-link{font-weight:600}
+.m-link:hover{text-decoration:underline}
+.m-ib:hover{background:#e9eeee;color:#283739}
+.m-banner{border-radius:12px;padding:12px 16px}
+
+.it-btn.dgr{color:#ffffff;background:#98343f;border-color:#98343f}
+.it-btn.soft{color:#146f7e;background:#e1f3f4;border-color:#b7e8ee}
+.it-badge.info{background:#f0f6fc;color:#2c6090}
+.it-badge.neu{background:#eef2f2;color:#465659}
+.it-badge.err{background:#fff0f0;color:#98343f}
+.it-view{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:#e9eeee}
+.it-view button{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;font:inherit;font-size:12.5px;font-weight:600;color:#465659;background:transparent;border:1px solid transparent;border-radius:8px;cursor:pointer}
+.it-view button[aria-checked="true"]{color:#146f7e;background:#ffffff;border-color:#d9e0e0}
+.it-view button:focus-visible{outline:2px solid #146f7e;outline-offset:2px}
+.it-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;padding:16px}
+.it-gcard{display:flex;flex-direction:column;background:#ffffff;border:1px solid #e4e4e4;border-radius:16px;transition:border-color .12s}
+.it-gcard:hover{border-color:#a9b5b7}
+.it-gcard-top{display:flex;align-items:flex-start;gap:12px;padding:16px 16px 12px}
+.it-gmono{display:flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border-radius:8px;background:#e1f3f4;color:#146f7e;font-size:14px;font-weight:600}
+.it-gcard-t{font-size:14px;line-height:22px;font-weight:600;color:#283739;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it-gcard-dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:0;padding:0 16px 14px}
+.it-gcard-dl div{min-width:0}
+.it-gcard-dl dt{font-size:12px;line-height:18px;color:#58696c}
+.it-gcard-dl dd{margin:0;font-size:13px;line-height:20px;color:#283739;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it-gcard-f{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:auto;padding:8px 12px;border-top:1px solid #eef1f1}
+</style>
+</helmet>
+<div style="position: relative; box-sizing: border-box; height: 100vh; min-height: 640px; overflow: hidden; display: flex; flex-direction: column; background: #f4f7f7; color: #283739; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 22px">
+<div style="flex: none; height: 48px; background: #15272b"><dc-import name="AppHeader" branch="Head office" person="Sanjay Rao" initials="SR" hint-size="100%,48px"></dc-import></div>
+<div style="flex: 1; min-height: 0; display: flex">
+<div style="flex: none; width: 64px; background: #15272b; overflow: hidden"><dc-import name="ModuleRail" active="admin" hint-size="64px,852px"></dc-import></div>
+<div style="flex: none; width: 232px; overflow: hidden"><dc-import name="ScreenNav" active="Kiosk devices" hint-size="232px,852px"></dc-import></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="flex: none; padding: 16px 24px 14px; background: #ffffff; border-bottom: 1px solid #e4e4e4">
+<nav aria-label="Breadcrumb"><ol class="it-crumb"><li>Administration</li><li>Kiosk devices</li></ol></nav>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; margin-top: 8px"><div style="display: flex; align-items: center; gap: 12px; min-width: 0"><span class="it-mono"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg></span><h1 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; color: #283739">Kiosk devices</h1></div><div style="display: flex; gap: 8px"><button type="button" class="it-btn pri"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>Register kiosk</button></div></div>
+</div>
+<main style="flex: 1; min-height: 0; overflow: auto; padding: 16px 24px 20px">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<p style="margin: 0; max-width: 720px; color: #58696c">Shared devices at a branch where staff sign in with their employee code. A kiosk does not remember who signed in last and does not offer Keep me logged in.</p>
+<section aria-label="Kiosk devices" class="it-card">
+<div role="tablist" aria-label="Kiosk status" class="it-tabs">
+<button type="button" role="tab" aria-selected="true" class="it-tab">Active <span style="color: #58696c">3</span></button>
+<button type="button" role="tab" aria-selected="false" class="it-tab">Inactive <span style="color: #58696c">1</span></button>
+</div>
+<table style="width: 100%; border-collapse: collapse">
+<thead><tr><th scope="col" style="height: 40px; padding: 0 12px; text-align: left; font-size: 12px; line-height: 20px; font-weight: 600; color: #465659; background: #f7f9f9; border-bottom: 1px solid #e4e4e4; white-space: nowrap; padding-left: 20px">Kiosk</th><th scope="col" style="height: 40px; padding: 0 12px; text-align: left; font-size: 12px; line-height: 20px; font-weight: 600; color: #465659; background: #f7f9f9; border-bottom: 1px solid #e4e4e4; white-space: nowrap;">Branch</th><th scope="col" style="height: 40px; padding: 0 12px; text-align: left; font-size: 12px; line-height: 20px; font-weight: 600; color: #465659; background: #f7f9f9; border-bottom: 1px solid #e4e4e4; white-space: nowrap;">Registered</th><th scope="col" style="height: 40px; padding: 0 12px; text-align: left; font-size: 12px; line-height: 20px; font-weight: 600; color: #465659; background: #f7f9f9; border-bottom: 1px solid #e4e4e4; white-space: nowrap;">Last seen</th><th scope="col" style="height: 40px; padding: 0 12px; text-align: left; font-size: 12px; line-height: 20px; font-weight: 600; color: #465659; background: #f7f9f9; border-bottom: 1px solid #e4e4e4; white-space: nowrap;">Status</th><th scope="col" style="height: 40px; padding: 0 12px; text-align: left; font-size: 12px; line-height: 20px; font-weight: 600; color: #465659; background: #f7f9f9; border-bottom: 1px solid #e4e4e4; white-space: nowrap; padding-right: 12px; width: 40px"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Actions</span></th></tr></thead>
+<tbody><tr><td style="height: 44px; padding: 4px 12px; font-size: 13px; line-height: 20px; border-bottom: 1px solid #eef1f1; white-space: nowrap; padding-left: 20px; font-weight: 600">Gate 1 attendance</td><td style="height: 44px; padding: 4px 12px; font-size: 13px; line-height: 20px; border-bottom: 1px solid #eef1f1; white-space: nowrap">Head office</td><td style="height: 44px; padding: 4px 12px; font-size: 13px; line-height: 20px; border-bottom: 1px solid #eef1f1; white-space: nowrap; font-variant-numeric: tabular-nums">02 Nov 2026 10:12</td><td style="height: 44px; padding: 4px 12px; font-size: 13px; line-height: 20px; border-bottom: 1px solid #eef1f1; white-space: nowrap; font-variant-numeric: tabular-nums">23 Nov 2026 08:41</td><td style="height: 44px; padding: 4px 12px; font-size: 13px; line-height: 20px; border-bottom: 1px solid #eef1f1; white-space: nowrap"><span class="it-badge ok">Active</span></td><td style="height: 44px; padding: 4px 12px; font-size: 13px; line-height: 20px; border-bottom: 1px solid #eef1f1; white-space: nowrap; padding-right: 12px; text-align: right"><button type="button" aria-label="Row actions, Gate 1 attendance" style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; color: #58696c; background: none; border: 0; border-radius: 8px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg></button></td></tr><tr><td style="height: 44px; padding: 4px 12px; font-size: 13px; line-height: 20px; border-bottom: 1px solid #eef1f1; white-space: nowrap; padding-left: 20px; font-weight: 600">Hatchery floor</td><td style="height: 44px; padding: 4px 12px; font-size: 13px; line-height: 20px; border-bottom: 1px solid #eef1f1; white-space: nowrap">Sangli hatchery</td><td style="height: 44px; padding: 4px 12px; font-size: 13px; line-height: 20px; border-bottom: 1px solid #eef1f1; white-space: nowrap; font-variant-numeric: tabular-nums">05 Nov 2026 15:30</td><td style="height: 44px; padding: 4px 12px; font-size: 13px; line-height: 20px; border-bottom: 1px solid #eef1f1; white-space: nowrap; font-variant-numeric: tabular-nums">23 Nov 2026 07:58</td><td style="height: 44px; padding: 4px 12px; font-size: 13px; line-height: 20px; border-bottom: 1px solid #eef1f1; white-space: nowrap"><span class="it-badge ok">Active</span></td><td style="height: 44px; padding: 4px 12px; font-size: 13px; line-height: 20px; border-bottom: 1px solid #eef1f1; white-space: nowrap; padding-right: 12px; text-align: right"><button type="button" aria-label="Row actions, Hatchery floor" style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; color: #58696c; background: none; border: 0; border-radius: 8px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg></button></td></tr><tr><td style="height: 44px; padding: 4px 12px; font-size: 13px; line-height: 20px; border-bottom: 1px solid #eef1f1; white-space: nowrap; padding-left: 20px; font-weight: 600">Feed mill weighbridge</td><td style="height: 44px; padding: 4px 12px; font-size: 13px; line-height: 20px; border-bottom: 1px solid #eef1f1; white-space: nowrap">Satara feed mill</td><td style="height: 44px; padding: 4px 12px; font-size: 13px; line-height: 20px; border-bottom: 1px solid #eef1f1; white-space: nowrap; font-variant-numeric: tabular-nums">21 Nov 2026 11:05</td><td style="height: 44px; padding: 4px 12px; font-size: 13px; line-height: 20px; border-bottom: 1px solid #eef1f1; white-space: nowrap; font-variant-numeric: tabular-nums"><span style="color: #58696c">Not seen yet</span></td><td style="height: 44px; padding: 4px 12px; font-size: 13px; line-height: 20px; border-bottom: 1px solid #eef1f1; white-space: nowrap"><span class="it-badge ok">Active</span></td><td style="height: 44px; padding: 4px 12px; font-size: 13px; line-height: 20px; border-bottom: 1px solid #eef1f1; white-space: nowrap; padding-right: 12px; text-align: right"><button type="button" aria-label="Row actions, Feed mill weighbridge" style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; color: #58696c; background: none; border: 0; border-radius: 8px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg></button></td></tr></tbody>
+</table>
+<div style="padding: 8px 20px; font-size: 13px; line-height: 20px; color: #58696c">1–3 of 3 kiosks</div>
+</section>
+</div>
+</main>
+</div>
+</div>
+<sc-if value="{{isForm}}" hint-placeholder-val="{{true}}"><div style="position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding-top: 120px; background: rgba(0,0,0,0.45)">
+<div role="dialog" aria-modal="true" aria-labelledby="kr-t" style="box-sizing: border-box; width: 480px; padding: 20px 24px; background: #ffffff; border-radius: 16px; box-shadow: 0 6px 16px 0 rgba(0,0,0,0.08), 0 3px 6px -4px rgba(0,0,0,0.12), 0 9px 28px 8px rgba(0,0,0,0.05)">
+<div style="display: flex; align-items: flex-start; gap: 12px"><h2 id="kr-t" style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; color: #283739; flex: 1">Register kiosk</h2><button type="button" aria-label="Close" style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; color: #58696c; background: none; border: 0; border-radius: 8px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div>
+<p style="margin: 8px 0 0; color: #58696c">Name the device and pick the branch it sits at. A registration code follows, shown once.</p>
+<div style="display: flex; flex-direction: column; gap: 16px; margin-top: 20px">
+<div><label for="kr-name" style="display: block; margin-bottom: 4px; font-size: 13px; line-height: 20px; color: #283739">Kiosk name <span aria-hidden="true" style="color: #98343f">*</span></label><input id="kr-name" type="text" required value="Breeder farm 2 gate" style="box-sizing: border-box; width: 100%; height: 32px; padding: 0 11px; font: inherit; font-size: 13px; color: #283739; background: #ffffff; border: 1px solid #7c8e90; border-radius: 8px"></div>
+<div><label for="kr-branch" style="display: block; margin-bottom: 4px; font-size: 13px; line-height: 20px; color: #283739">Branch <span aria-hidden="true" style="color: #98343f">*</span></label><button id="kr-branch" type="button" aria-haspopup="listbox" style="box-sizing: border-box; width: 100%; height: 32px; padding: 0 11px; font: inherit; font-size: 13px; color: #283739; background: #ffffff; border: 1px solid #7c8e90; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; text-align: left; cursor: pointer"><span>Breeder farm 2</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#58696c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button></div>
+</div>
+<div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px"><button type="button" class="it-btn">Cancel</button><button type="button" class="it-btn pri">Register kiosk</button></div>
+</div>
+</div>
+</sc-if><sc-if value="{{isCode}}" hint-placeholder-val="{{false}}"><div style="position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding-top: 120px; background: rgba(0,0,0,0.45)">
+<div role="dialog" aria-modal="true" aria-labelledby="kr-t2" style="box-sizing: border-box; width: 480px; padding: 20px 24px; background: #ffffff; border-radius: 16px; box-shadow: 0 6px 16px 0 rgba(0,0,0,0.08), 0 3px 6px -4px rgba(0,0,0,0.12), 0 9px 28px 8px rgba(0,0,0,0.05)">
+<div style="display: flex; align-items: flex-start; gap: 12px"><h2 id="kr-t2" style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; color: #283739; flex: 1">Kiosk registered</h2><button type="button" aria-label="Close" style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; color: #58696c; background: none; border: 0; border-radius: 8px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div>
+<div role="status" style="display: flex; gap: 12px; margin-top: 16px; padding: 12px 16px; border-radius: 8px; border: 1px solid #c7eee2; background: #eafbf5"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#16634f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg><span>Breeder farm 2 gate is registered at Breeder farm 2.</span></div>
+<div style="margin-top: 20px"><div id="kr-code-l" style="font-size: 13px; line-height: 20px; color: #58696c">Registration code</div>
+<div style="display: flex; align-items: center; gap: 12px; margin-top: 4px; padding: 12px 16px; background: #f4f7f7; border: 1px solid #e4e4e4; border-radius: 8px"><output aria-labelledby="kr-code-l" style="flex: 1; font-family: 'SFMono-Regular', Consolas, monospace; font-size: 20px; line-height: 28px; letter-spacing: 0.12em; color: #283739">K7QM-4XRT-92HD</output><button type="button" class="it-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg>Copy</button></div>
+<p style="margin: 8px 0 0; color: #58696c">Copy it now. It will not be shown again.</p></div>
+<div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px"><button type="button" class="it-btn pri">Done</button></div>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"step":{"editor":"enum","options":["form","code"],"default":"form"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = this.props.step ?? 'form';
+return { isForm: s === 'form', isCode: s === 'code' };
+}
+}
+</script>
+</body>
+</html>

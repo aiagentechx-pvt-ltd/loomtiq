@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Employees: reporting managers</title>
+<script src="./../../_runtime/react.js"></script>
+<script src="./../../_runtime/react-dom.js"></script>
+<script src="./../../_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&amp;display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#283739;font-size:14px;line-height:22px}
+a{color:#146f7e}a:hover{color:#2c808a}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 14px;font:inherit;font-size:13px;line-height:20px;font-weight:600;border-radius:8px;cursor:pointer;white-space:nowrap;color:#283739;background:#fff;border:1px solid #7c8e90;text-decoration:none;box-sizing:border-box}
+.b:hover{background:#f4f7f7;color:#283739}.b.p{color:#fff;background:#146f7e;border-color:#146f7e}.b.p:hover{background:#2c808a;color:#fff}.b.g{border-color:transparent;background:transparent}.b.g:hover{background:#eef2f2}.b.d{color:#98343f}
+.b:focus-visible,.in:focus-visible,.lk:focus-visible,.nv a:focus-visible,.tab:focus-visible{outline:2px solid #146f7e;outline-offset:2px}
+.in{box-sizing:border-box;width:100%;height:32px;padding:0 11px;font:inherit;font-size:13px;line-height:20px;color:#283739;background:#fff;border:1px solid #7c8e90;border-radius:8px}
+.in[readonly]{background:#f4f7f7;border-color:#e4e4e4}
+.lab{display:block;margin-bottom:4px;font-size:13px;line-height:20px;font-weight:600}
+.hp{margin:4px 0 0;font-size:12px;line-height:20px;color:#58696c}
+.card{background:#fff;border:1px solid #e4e4e4;border-radius:16px;box-sizing:border-box}
+.bdg{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:8px;font-size:12px;line-height:20px;font-weight:600;white-space:nowrap;box-sizing:border-box}
+.ok{color:#16634f;background:#eafbf5}.wr{color:#854416;background:#fff3e9}.er{color:#98343f;background:#fff0f0}.inf{color:#2c6090;background:#f0f6fc}.nt{color:#58696c;background:#f4f7f7}.chg{color:#74551b;background:#fff7e8}
+.tb{width:100%;border-collapse:collapse;font-size:13px;line-height:20px}.tb th{padding:9px 12px;text-align:left;font-weight:600;color:#58696c;background:#f4f7f7;border-bottom:1px solid #e4e4e4;white-space:nowrap}.tb td{padding:8px 12px;border-bottom:1px solid #e4e4e4;vertical-align:middle}
+.cap{font-size:12px;line-height:20px;color:#58696c}.num{font-variant-numeric:tabular-nums}
+.nv a{display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:8px;color:#283739;text-decoration:none;font-size:13px}.nv a:hover{background:#f4f7f7}.nv a.on{background:#e6ffff;color:#146f7e;font-weight:600}
+.h2{margin:0;font-size:16px;line-height:24px;font-weight:600}.h3{margin:0;font-size:14px;line-height:22px;font-weight:600}
+.lk{padding:0;font:inherit;font-size:13px;line-height:20px;color:#146f7e;background:none;border:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.ck{width:16px;height:16px;accent-color:#146f7e;margin:0;flex:none}
+.tab{height:40px;padding:0 4px;font:inherit;font-size:13px;color:#58696c;background:none;border:0;border-bottom:2px solid transparent;cursor:pointer;display:inline-flex;align-items:center;gap:6px}.tab.on{color:#283739;font-weight:600;border-bottom-color:#146f7e}
+.av{display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:9999px;font-weight:600;font-size:12px;width:32px;height:32px}
+</style>
+</helmet>
+<div style="display:flex;flex-direction:column;background:#fafafa;min-height:1180px">
+<header style="height:48px;background:#15272b;display:flex;align-items:center;gap:16px;padding:0 16px;color:#b0c0c2;box-sizing:border-box;border-bottom:3px solid #e4bd73">
+<div style="display:flex;align-items:center;gap:8px"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="8" fill="none" stroke="#ffffff" stroke-width="2.5"/><circle cx="11" cy="11" r="3" fill="#e4bd73"/></svg><span style="font-size:16px;font-weight:600;color:#ffffff">loomtiq</span><span style="font-size:13px;color:#b0c0c2">MES</span></div>
+<button class="b g" style="color:#ffffff;height:32px;margin-left:8px;border:1px solid #4a5f63" aria-label="Working context: change company, division, branch or year">DMI · Commercial Broiler · 1001 Hyderabad · FY 2026–27 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M4 6l4 4 4-4"/></svg></button>
+<div style="flex:1"></div>
+<button class="b g" aria-label="Search" style="color:#b0c0c2;padding:0 8px"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg></button>
+<button class="b g" aria-label="Notifications, 2 new" style="color:#b0c0c2;padding:0 8px;position:relative"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M4 11V7a4 4 0 018 0v4l1 1.5H3z"/><path d="M6.5 14h3"/></svg><span style="position:absolute;top:2px;right:2px;min-width:16px;height:16px;border-radius:8px;background:#98343f;color:#fff;font-size:10px;line-height:16px;font-weight:600">2</span></button>
+<div style="display:flex;align-items:center;gap:8px"><span class="av" style="background:#2c4a50;color:#ffffff">SR</span><span style="display:flex;flex-direction:column;line-height:16px"><span style="font-size:13px;color:#ffffff;font-weight:600">Sanjay Rao</span><span style="font-size:11px">Administrator</span></span></div>
+</header>
+<div style="display:flex;flex-wrap:wrap;flex:1;align-items:stretch">
+<nav aria-label="Modules" style="flex:0 0 64px;background:#15272b;display:flex;flex-direction:column;gap:4px;padding:8px 0"><a href="#" aria-current="false" style="position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;text-decoration:none;color:#b0c0c2;"><span style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;border:1px solid #4a5f63;font-size:12px;font-weight:600">D</span><span style="font-size:11px;line-height:16px">Home</span></a><a href="#" aria-current="false" style="position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;text-decoration:none;color:#b0c0c2;"><span style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;border:1px solid #4a5f63;font-size:12px;font-weight:600">P</span><span style="font-size:11px;line-height:16px">Purchase</span></a><a href="#" aria-current="false" style="position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;text-decoration:none;color:#b0c0c2;"><span style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;border:1px solid #4a5f63;font-size:12px;font-weight:600">I</span><span style="font-size:11px;line-height:16px">Stock</span></a><a href="#" aria-current="false" style="position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;text-decoration:none;color:#b0c0c2;"><span style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;border:1px solid #4a5f63;font-size:12px;font-weight:600">Q</span><span style="font-size:11px;line-height:16px">Quality</span></a><a href="#" aria-current="page" style="position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;text-decoration:none;color:#ffffff;background:rgba(255,255,255,0.08);"><span style="position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:#e4bd73"></span><span style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;border:1px solid #ffffff;font-size:12px;font-weight:600">H</span><span style="font-size:11px;line-height:16px">HR</span></a><a href="#" aria-current="false" style="position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;text-decoration:none;color:#b0c0c2;"><span style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;border:1px solid #4a5f63;font-size:12px;font-weight:600">A</span><span style="font-size:11px;line-height:16px">Admin</span></a></nav>
+<nav class="nv" aria-label="Screens" style="flex:0 0 232px;box-sizing:border-box;background:#ffffff;border-right:1px solid #e4e4e4;padding:16px 12px;display:flex;flex-direction:column;gap:2px"><div style="padding:12px 12px 4px;font-size:12px;line-height:20px;font-weight:600;color:#58696c">Admin</div><a href="SdUsers.dc.html">Users</a><a href="UserRoleMap.dc.html">User role map</a><a href="#">Roles and permissions</a><a href="#">Menu configuration</a><a href="#">Security</a><a href="#">Audit log</a><div style="padding:12px 12px 4px;font-size:12px;line-height:20px;font-weight:600;color:#58696c">HR</div><a href="ReportingManagers.dc.html" class="on" aria-current="page">Employees</a></nav>
+<main style="flex:999 1 560px;min-width:0;padding:20px 32px 40px;box-sizing:border-box">
+<div style="max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:16px">
+<ol aria-label="Breadcrumb" style="display:flex;align-items:center;gap:6px;margin:0;padding:0;list-style:none;font-size:12px;line-height:20px;color:#58696c"><li style="display:inline-flex;align-items:center;gap:6px;">HR</li><li style="display:inline-flex;align-items:center;gap:6px;color:#283739"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#8a999b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M6 4l4 4-4 4"/></svg>Employees</li></ol>
+<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap">
+<div><h1 style="margin:0;font-size:20px;line-height:28px;font-weight:600">Employees</h1>
+<p style="margin:2px 0 0;font-size:13px;line-height:20px;color:#58696c">Reporting lines are set here because no HR system is connected. Once one is, they come from it and are read only.</p></div>
+<div style="display:flex;gap:8px"><button class="b"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M8 2.5v8M4.5 7L8 10.5 11.5 7M3 13.5h10"/></svg>Export</button><button class="b"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M8 3v10M3 8h10"/></svg>New employee</button></div></div>
+<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start">
+<div class="card" style="flex:999 1 560px;min-width:0;overflow:hidden">
+<div style="display:flex;gap:8px;padding:12px 16px;flex-wrap:wrap;align-items:center;border-bottom:1px solid #e4e4e4">
+<div style="position:relative;flex:1 1 200px;max-width:280px"><span style="position:absolute;left:10px;top:8px;color:#58696c"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg></span><input class="in" aria-label="Search employees" placeholder="Search by name or code" style="padding-left:32px"></div>
+<button class="b">Branch: All <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M4 6l4 4 4-4"/></svg></button><button class="b">Reports to: Anyone <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M4 6l4 4 4-4"/></svg></button></div>
+<div style="display:flex;gap:8px;padding:10px 16px;flex-wrap:wrap" role="group" aria-label="Quick filters"><button class="b" aria-pressed="false" style="height:28px;padding:0 10px;font-weight:400;">All <span class="bdg nt" style="height:18px;padding:0 6px">214</span></button><button class="b" aria-pressed="false" style="height:28px;padding:0 10px;font-weight:400;">No reporting manager <span class="bdg wr" style="height:18px;padding:0 6px">1</span></button><button class="b" aria-pressed="false" style="height:28px;padding:0 10px;font-weight:400;">Changed this month <span class="bdg nt" style="height:18px;padding:0 6px">3</span></button></div>
+<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#e6ffff;border-top:1px solid #b7e8ee;border-bottom:1px solid #b7e8ee">
+<b style="font-size:13px;font-weight:600">3 selected</b><button class="lk">Select all 7 shown</button><button class="lk">Clear</button><div style="flex:1"></div><button class="b p"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3 5h9.5L10 2.5M13 11H3.5L6 13.5"/></svg>Change reporting manager</button></div>
+<div style="overflow-x:auto"><table class="tb" style="min-width:680px"><thead><tr><th><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Select</span></th><th>Employee</th><th>Branch</th><th>Reports to</th><th>Since</th><th>Loomtiq access</th><th><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">History</span></th></tr></thead>
+<tbody><tr style="background:#e6ffff"><td style="width:32px"><input type="checkbox" class="ck" aria-label="Select Ravi Kumar" checked></td>
+<td><div style="display:flex;align-items:center;gap:10px"><span class="av" style="background:#ffffff;color:#146f7e;width:32px;height:32px">RK</span><div style="line-height:18px"><div style="font-weight:600">Ravi Kumar</div><div class="cap num">104417 · Store keeper</div></div></div></td>
+<td>1001 Hyderabad</td><td>Priya Nair</td><td class="num">01/12/2026</td><td><span class="bdg ok">User</span></td>
+<td><button class="lk">History</button></td></tr><tr style="background:#e6ffff"><td style="width:32px"><input type="checkbox" class="ck" aria-label="Select Anita Desai" checked></td>
+<td><div style="display:flex;align-items:center;gap:10px"><span class="av" style="background:#ffffff;color:#146f7e;width:32px;height:32px">AD</span><div style="line-height:18px"><div style="font-weight:600">Anita Desai</div><div class="cap num">104390 · Purchase officer</div></div></div></td>
+<td>1001 Hyderabad</td><td>Priya Nair</td><td class="num">01/04/2026</td><td><span class="bdg ok">User</span></td>
+<td><button class="lk">History</button></td></tr><tr style="background:#e6ffff"><td style="width:32px"><input type="checkbox" class="ck" aria-label="Select Suresh Babu" checked></td>
+<td><div style="display:flex;align-items:center;gap:10px"><span class="av" style="background:#ffffff;color:#146f7e;width:32px;height:32px">SB</span><div style="line-height:18px"><div style="font-weight:600">Suresh Babu</div><div class="cap num">104431 · Store assistant</div></div></div></td>
+<td>1002 Warangal</td><td>Priya Nair</td><td class="num">08/12/2026</td><td><span class="bdg ok">User</span></td>
+<td><button class="lk">History</button></td></tr><tr><td style="width:32px"><input type="checkbox" class="ck" aria-label="Select Lakshmi Reddy"></td>
+<td><div style="display:flex;align-items:center;gap:10px"><span class="av" style="background:#e6ffff;color:#146f7e;width:32px;height:32px">LR</span><div style="line-height:18px"><div style="font-weight:600">Lakshmi Reddy</div><div class="cap num">104355 · Stores auditor</div></div></div></td>
+<td>Corporate office</td><td>Meera Iyer</td><td class="num">01/04/2026</td><td><span class="bdg ok">User</span></td>
+<td><button class="lk">History</button></td></tr><tr><td style="width:32px"><input type="checkbox" class="ck" aria-label="Select Kiran Rao"></td>
+<td><div style="display:flex;align-items:center;gap:10px"><span class="av" style="background:#e6ffff;color:#146f7e;width:32px;height:32px">KR</span><div style="line-height:18px"><div style="font-weight:600">Kiran Rao</div><div class="cap num">104436 · Driver</div></div></div></td>
+<td>1003 Karimnagar</td><td><span class="bdg wr">Not set</span></td><td class="num"><span class="cap">-</span></td><td><span class="bdg inf">Requested</span></td>
+<td><button class="lk">History</button></td></tr><tr><td style="width:32px"><input type="checkbox" class="ck" aria-label="Select Priya Nair"></td>
+<td><div style="display:flex;align-items:center;gap:10px"><span class="av" style="background:#e6ffff;color:#146f7e;width:32px;height:32px">PN</span><div style="line-height:18px"><div style="font-weight:600">Priya Nair</div><div class="cap num">104382 · Regional purchase head</div></div></div></td>
+<td>Corporate office</td><td>Sanjay Rao</td><td class="num">01/04/2026</td><td><span class="bdg ok">User</span></td>
+<td><button class="lk">History</button></td></tr><tr><td style="width:32px"><input type="checkbox" class="ck" aria-label="Select Meera Iyer"></td>
+<td><div style="display:flex;align-items:center;gap:10px"><span class="av" style="background:#e6ffff;color:#146f7e;width:32px;height:32px">MI</span><div style="line-height:18px"><div style="font-weight:600">Meera Iyer</div><div class="cap num">104120 · Finance director</div></div></div></td>
+<td>Corporate office</td><td>Sanjay Rao</td><td class="num">01/04/2026</td><td><span class="bdg ok">User</span></td>
+<td><button class="lk">History</button></td></tr></tbody></table></div>
+<div style="padding:12px 16px" class="cap">Every change is kept in each employee's history and in the audit log.</div></div>
+<aside aria-label="Change reporting manager" style="flex:1 1 360px;max-width:420px;background:#fff;border:1px solid #e4e4e4;border-radius:16px;box-shadow:0 12px 32px rgba(21,39,43,0.16);display:flex;flex-direction:column;align-self:flex-start">
+<div style="display:flex;align-items:center;gap:8px;padding:16px 20px;border-bottom:1px solid #e4e4e4"><div style="flex:1"><h2 class="h2">Change reporting manager</h2><div class="cap">3 employees selected</div></div><button class="b g" aria-label="Close" style="padding:0 6px"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
+<div style="padding:16px 20px;display:flex;flex-direction:column;gap:16px">
+<div style="display:flex;flex-direction:column;gap:6px">
+<div class="cap" style="font-weight:600">Moving from Priya Nair</div>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><span class="bdg nt" style="font-weight:400;color:#283739">Ravi Kumar</span><span class="bdg nt" style="font-weight:400;color:#283739">Anita Desai</span><span class="bdg nt" style="font-weight:400;color:#283739">Suresh Babu</span></div></div>
+<div><label class="lab" for="nm">New reporting manager <span style="color:#98343f">*</span></label>
+<div style="display:flex;align-items:center;gap:10px;height:40px;padding:0 10px;border:1px solid #7c8e90;border-radius:8px"><span class="av" style="background:#e6ffff;color:#146f7e;width:26px;height:26px">VS</span><span style="flex:1;font-size:13px;line-height:18px" id="nm"><b style="font-weight:600">Vikram Shah</b> <span class="num cap">104512 · Purchase manager, Corporate office</span></span><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#58696c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M4 6l4 4 4-4"/></svg></div>
+<p class="hp" style="display:flex;gap:6px;align-items:center;color:#16634f"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3 8.5l3 3 7-7"/></svg>Checked: Vikram Shah does not report to any of these 3, directly or through others.</p></div>
+<div><label class="lab" for="from">Effective from <span style="color:#98343f">*</span></label><input id="from" class="in" value="15/12/2026" style="max-width:180px">
+<p class="hp">Their lines with Priya Nair end on 14/12/2026. It can't be earlier than 08/12/2026, when Suresh Babu's current line started.</p></div>
+<fieldset style="border:1px solid #f7d9c0;background:#fff3e9;border-radius:8px;margin:0;padding:12px 14px;display:flex;flex-direction:column;gap:10px">
+<legend style="padding:0 4px;font-size:13px;font-weight:600;color:#854416;display:flex;align-items:center;gap:6px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M8 2.5l6 11H2z"/><path d="M8 7v3M8 12v.01"/></svg>4 approvals are waiting with Priya Nair</legend>
+<p class="cap" style="margin:0;color:#283739">She approves them as reporting manager: 3 purchase requests from Anita Desai and 1 stock transfer from Ravi Kumar.</p>
+<label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:20px"><input type="radio" name="pend" class="ck" style="margin-top:2px" checked><span><b style="font-weight:600">Move them to Vikram Shah</b><span class="cap" style="display:block">On 15/12/2026. Each request keeps its history.</span></span></label>
+<label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:20px"><input type="radio" name="pend" class="ck" style="margin-top:2px"><span><b style="font-weight:600">Leave them with Priya Nair</b><span class="cap" style="display:block">Only new requests go to Vikram Shah.</span></span></label>
+</fieldset>
+<div class="cap" style="display:flex;flex-direction:column;gap:4px"><span>Users see Vikram Shah on their profile; read only.</span><span>Priya Nair no longer sees them under My team. Suresh Babu's access request moves to Vikram Shah.</span></div>
+</div>
+<div style="display:flex;gap:8px;justify-content:flex-end;padding:14px 20px;border-top:1px solid #e4e4e4"><button class="b g">Cancel</button><button class="b p">Update 3 employees</button></div></aside></div>
+<div class="card" style="padding:18px 20px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px"><h2 class="h3">History: Ravi Kumar, 104417</h2><span class="cap">Opened from History</span></div>
+<table class="tb"><thead><tr><th>Reports to</th><th>From</th><th>To</th><th>Changed by</th><th>Waiting approvals</th></tr></thead><tbody>
+<tr style="background:#fff7e8"><td>Vikram Shah <span class="bdg chg" style="margin-left:6px">Not saved</span></td><td class="num">15/12/2026</td><td><span class="cap">-</span></td><td>Sanjay Rao</td><td>1 moved to Vikram Shah</td></tr>
+<tr><td>Priya Nair</td><td class="num">01/12/2026</td><td class="num">14/12/2026</td><td>Sanjay Rao</td><td><span class="cap">-</span></td></tr>
+</tbody></table></div>
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1180}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

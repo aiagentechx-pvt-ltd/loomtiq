@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One user's access scope</title>
+<script src="./../_runtime/react.js"></script>
+<script src="./../_runtime/react-dom.js"></script>
+<script src="./../_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+body{margin:0}
+a{color:#146f7e}a:hover{color:#0f5f6c}
+
+/* modern refresh */
+:focus-visible{outline:2px solid #146f7e;outline-offset:2px}
+table tbody tr:hover > td{background:#f7fbfb}
+button{transition:background-color .12s,border-color .12s}
+.it-mono{display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;border-radius:8px;background:#e1f3f4;color:#146f7e}
+</style>
+</helmet>
+<div style="box-sizing: border-box; height: 100vh; min-height: 640px; overflow: hidden; display: flex; flex-direction: column; background: #f4f7f7; color: #58696c; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 22px">
+<div style="flex: none; height: 48px; background: #15272b"><dc-import name="AppHeader" branch="Head office" person="Sanjay Rao" initials="SR" hint-size="100%,48px"></dc-import></div>
+<div style="flex: 1; min-height: 0; display: flex">
+<div style="flex: none; width: 64px; background: #15272b; overflow: hidden"><dc-import name="ModuleRail" active="admin" hint-size="64px,852px"></dc-import></div>
+
+<div style="flex: none; width: 232px; overflow: hidden"><dc-import name="ScreenNav" module="administration" active="Users" hint-size="232px,852px"></dc-import></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="flex: none; padding: 16px 24px 12px">
+<nav aria-label="Breadcrumb" style="display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px"><a href="UsersList.dc.html" style="color: #58696c; text-decoration: none">Users</a><span style="opacity: 0.6">›</span><span style="color: #283739; font-weight: 600">104382</span></nav>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 6px">
+<a href="UsersList.dc.html" aria-label="Back to users" style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; color: #58696c; border-radius: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg></a>
+<h1 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; color: #283739">Priya Nair</h1>
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; font-size: 12px; font-weight: 600; border-radius: 9999px; background: #eafbf5; color: #16634f"><span style="width: 6px; height: 6px; border-radius: 9999px; background: #16634f"></span>Active</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; font-size: 12px; font-weight: 600; border-radius: 9999px; background: #fff3e9; color: #854416"><span style="width: 6px; height: 6px; border-radius: 9999px; background: #c98a1b"></span>Unsaved</span>
+<span style="flex: 1"></span>
+<button type="button" style="height: 36px; padding: 0 14px; font: inherit; font-size: 13px; font-weight: 600; color: #283739; background: #ffffff; border: 1px solid #7c8e90; border-radius: 8px; cursor: pointer">Reset password</button>
+<button type="button" style="height: 36px; padding: 0 14px; font: inherit; font-size: 13px; font-weight: 600; color: #283739; background: #ffffff; border: 1px solid #7c8e90; border-radius: 8px; cursor: pointer">Sign out everywhere</button>
+<button type="button" style="height: 36px; padding: 0 14px; font: inherit; font-size: 13px; font-weight: 600; color: #ffffff; background: #146f7e; border: 1px solid #146f7e; border-radius: 8px; cursor: pointer">Save access</button>
+</div>
+</div>
+<main style="flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 16px; align-content: start; padding: 0 24px 20px">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<section style="background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px; padding: 16px 20px">
+<div style="display: flex; align-items: baseline; gap: 8px"><h2 style="flex: 1; margin: 0; font-size: 14px; font-weight: 600; color: #283739">Employment</h2><span style="font-size: 12px">Employee code <span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; color: #283739">104382</span> · Plant manager</span></div>
+<fieldset style="margin: 12px 0 0; padding: 0; border: 0"><legend style="padding: 0; margin-bottom: 8px; font-size: 12px; font-weight: 600">Employment status</legend>
+<div style="display: grid; grid-template-columns: 1fr 1fr 1.2fr 1fr; gap: 6px">
+<label style="display: flex; flex-direction: column; gap: 4px; padding: 9px 10px; border: 2px solid #146f7e; border-radius: 8px; background: #e6ffff; cursor: pointer"><span style="display: flex; align-items: center; gap: 6px; color: #283739; font-weight: 600"><input type="radio" name="emp" checked style="margin: 0; accent-color: #146f7e">Active</span><span style="font-size: 11px; line-height: 16px; color: #16634f">Can sign in</span></label>
+<label style="display: flex; flex-direction: column; gap: 4px; padding: 10px 11px; border: 1px solid #7c8e90; border-radius: 8px; cursor: pointer"><span style="display: flex; align-items: center; gap: 6px; color: #283739; font-weight: 600"><input type="radio" name="emp" style="margin: 0; accent-color: #146f7e">Left</span><span style="font-size: 11px; line-height: 16px; white-space: nowrap; color: #98343f">Blocks sign-in</span></label>
+<label style="display: flex; flex-direction: column; gap: 4px; padding: 10px 11px; border: 1px solid #7c8e90; border-radius: 8px; cursor: pointer"><span style="display: flex; align-items: center; gap: 6px; color: #283739; font-weight: 600"><input type="radio" name="emp" style="margin: 0; accent-color: #146f7e">Terminated</span><span style="font-size: 11px; line-height: 16px; white-space: nowrap; color: #98343f">Blocks sign-in</span></label>
+<label style="display: flex; flex-direction: column; gap: 4px; padding: 10px 11px; border: 1px solid #7c8e90; border-radius: 8px; cursor: pointer"><span style="display: flex; align-items: center; gap: 6px; color: #283739; font-weight: 600"><input type="radio" name="emp" style="margin: 0; accent-color: #146f7e">Inactive</span><span style="font-size: 11px; line-height: 16px; white-space: nowrap; color: #98343f">Blocks sign-in</span></label>
+</div></fieldset>
+<p style="margin: 8px 0 0; font-size: 12px; line-height: 18px">Left, Terminated and Inactive block sign-in from the effective date and end any open session. Every change is written to the audit log.</p>
+</section>
+<section style="background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px; padding: 16px 20px">
+<h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #283739">User class</h2>
+<div role="radiogroup" aria-label="User class" style="display: inline-flex; gap: 2px; margin-top: 12px; padding: 3px; border-radius: 8px; background: #f4f7f7; border: 1px solid #e4e4e4">
+<button type="button" role="radio" aria-checked="{{coOn}}" onClick="{{pickCO}}" style="{{coStyle}}">CO Corporate</button>
+<button type="button" role="radio" aria-checked="{{roOn}}" onClick="{{pickRO}}" style="{{roStyle}}">RO Regional</button>
+<button type="button" role="radio" aria-checked="{{brOn}}" onClick="{{pickBR}}" style="{{brStyle}}">BR Branch</button>
+</div>
+<p style="margin: 8px 0 0; font-size: 13px">{{classText}}</p>
+</section>
+<section style="background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px; padding: 16px 20px">
+<h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #283739">Company and division</h2>
+<sc-if value="{{isCO}}" hint-placeholder-val="{{false}}"><div style="display: flex; align-items: center; gap: 10px; margin-top: 12px"><span style="display: inline-flex; flex: none; white-space: nowrap; align-items: center; height: 22px; padding: 0 8px; font-size: 12px; font-weight: 600; border-radius: 9999px; background: #e6f6f7; color: #146f7e">All companies</span><span style="font-size: 13px">A corporate user reaches every company and division, including ones added later.</span></div></sc-if>
+<sc-if value="{{notCO}}" hint-placeholder-val="{{true}}"><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 12px">
+<fieldset style="margin: 0; padding: 0; border: 0"><legend style="padding: 0; margin-bottom: 6px; font-size: 12px; font-weight: 600">Companies</legend>
+<label style="display: flex; align-items: center; gap: 8px; height: 32px; color: #283739; cursor: pointer"><input type="checkbox" checked style="margin: 0; width: 16px; height: 16px; accent-color: #146f7e"><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px">DMI</span>Demo Industries</label>
+<label style="display: flex; align-items: center; gap: 8px; height: 32px; color: #283739; cursor: pointer"><input type="checkbox" style="margin: 0; width: 16px; height: 16px; accent-color: #146f7e"><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px">DMF</span>Loomtiq Feeds</label>
+</fieldset>
+<fieldset style="margin: 0; padding: 0; border: 0"><legend style="padding: 0; margin-bottom: 6px; font-size: 12px; font-weight: 600">Divisions of DMI</legend>
+<label style="display: flex; align-items: center; gap: 8px; height: 32px; color: #283739; cursor: pointer"><input type="checkbox" checked style="margin: 0; width: 16px; height: 16px; accent-color: #146f7e">Poultry</label>
+<label style="display: flex; align-items: center; gap: 8px; height: 32px; color: #283739; cursor: pointer"><input type="checkbox" checked style="margin: 0; width: 16px; height: 16px; accent-color: #146f7e">Processing</label>
+<label style="display: flex; align-items: center; gap: 8px; height: 32px; color: #283739; cursor: pointer"><input type="checkbox" style="margin: 0; width: 16px; height: 16px; accent-color: #146f7e">Feed</label>
+</fieldset>
+</div></sc-if>
+</section>
+<section style="background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px; padding: 16px 20px">
+<div style="display: flex; align-items: baseline; gap: 8px"><h2 style="flex: 1; margin: 0; font-size: 14px; font-weight: 600; color: #283739">Financial years she can choose</h2><span style="font-size: 12px">In the year chip</span></div>
+<fieldset style="margin: 8px 0 0; padding: 0; border: 0"><legend style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Financial years</legend>
+<label style="display: flex; align-items: center; gap: 10px; height: 34px; color: #283739; cursor: pointer"><input type="checkbox" checked style="margin: 0; width: 16px; height: 16px; accent-color: #146f7e">FY 2026–27<span style="font-size: 12px">01/04/2026 to 31/03/2027</span><span style="flex: 1"></span><span style="display: inline-flex; align-items: center; height: 20px; padding: 0 8px; font-size: 11px; font-weight: 600; border-radius: 9999px; background: #eafbf5; color: #16634f">Current, open</span></label>
+<label style="display: flex; align-items: center; gap: 10px; height: 34px; color: #283739; cursor: pointer"><input type="checkbox" checked style="margin: 0; width: 16px; height: 16px; accent-color: #146f7e">FY 2025–26<span style="font-size: 12px">01/04/2025 to 31/03/2026</span><span style="flex: 1"></span><span style="display: inline-flex; align-items: center; height: 20px; padding: 0 8px; font-size: 11px; font-weight: 600; border-radius: 9999px; background: #eef2f2; color: #465659">Closed, view only</span></label>
+<label style="display: flex; align-items: center; gap: 10px; height: 34px; color: #283739; cursor: pointer"><input type="checkbox" style="margin: 0; width: 16px; height: 16px; accent-color: #146f7e">FY 2024–25<span style="font-size: 12px">01/04/2024 to 31/03/2025</span><span style="flex: 1"></span><span style="display: inline-flex; align-items: center; height: 20px; padding: 0 8px; font-size: 11px; font-weight: 600; border-radius: 9999px; background: #eef2f2; color: #465659">Closed, view only</span></label>
+</fieldset>
+</section>
+</div>
+<div style="display: flex; flex-direction: column; gap: 16px; align-self: start">
+<sc-if value="{{isRO}}" hint-placeholder-val="{{true}}">
+<section style="background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px">
+<div style="padding: 16px 20px 12px; border-bottom: 1px solid #e4e4e4">
+<h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #283739">Regions she covers</h2>
+<p style="margin: 4px 0 0; font-size: 13px">Tick a region zone or a region. A region zone covers every region, zone and branch under it.</p>
+</div>
+<div style="padding: 8px 0">
+<div style="padding: 8px 20px 4px; font-size: 12px; font-weight: 600">Poultry</div>
+<label style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 20px; cursor: pointer"><input type="checkbox" checked style="margin: 0; width: 16px; height: 16px; accent-color: #146f7e"><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px">PW</span><span style="flex: 1; color: #283739">West</span><span style="display: inline-flex; align-items: center; height: 20px; padding: 0 8px; font-size: 11px; font-weight: 600; border-radius: 9999px; background: #f1f4f4; color: #58696c">Region zone</span><span style="width: 84px; text-align: right; font-size: 12px">9 branches</span></label>
+<div style="display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 20px 0 48px; color: #7c8e90"><span aria-hidden="true" style="display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 16px; height: 16px; border-radius: 3px; background: #c3cdce; color: #ffffff"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px">MAH</span><span style="flex: 1">Maharashtra</span><span style="font-size: 12px">Covered by West</span></div>
+<label style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 20px; cursor: pointer"><input type="checkbox" style="margin: 0; width: 16px; height: 16px; accent-color: #146f7e"><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px">PS</span><span style="flex: 1; color: #283739">South</span><span style="display: inline-flex; align-items: center; height: 20px; padding: 0 8px; font-size: 11px; font-weight: 600; border-radius: 9999px; background: #f1f4f4; color: #58696c">Region zone</span><span style="width: 84px; text-align: right; font-size: 12px">5 branches</span></label>
+<div style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 20px 0 48px; background: #e6ffff"><input type="checkbox" aria-label="Karnataka region" checked style="margin: 0; width: 16px; height: 16px; accent-color: #146f7e"><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px">KAR</span><span style="flex: 1; color: #283739">Karnataka</span><span style="display: inline-flex; align-items: center; height: 20px; padding: 0 8px; font-size: 11px; font-weight: 600; border-radius: 9999px; background: #f1f4f4; color: #58696c">Region</span><span style="width: 84px; text-align: right; font-size: 12px">2 branches</span></div>
+<div style="padding: 12px 20px 4px; font-size: 12px; font-weight: 600">Processing</div>
+<label style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 20px; cursor: pointer"><input type="checkbox" style="margin: 0; width: 16px; height: 16px; accent-color: #146f7e"><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px">PRW</span><span style="flex: 1; color: #283739">Processing west</span><span style="display: inline-flex; align-items: center; height: 20px; padding: 0 8px; font-size: 11px; font-weight: 600; border-radius: 9999px; background: #f1f4f4; color: #58696c">Region zone</span><span style="width: 84px; text-align: right; font-size: 12px">3 branches</span></label>
+</div>
+<div style="display: flex; gap: 10px; margin: 0 20px 16px; padding: 10px 12px; background: #e6ffff; border-radius: 8px; font-size: 13px; color: #283739"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#146f7e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>She reaches 11 active branches today. If a ticked unit is reorganised, her branches change from the date it takes effect.</div>
+</section>
+</sc-if>
+<sc-if value="{{isBR}}" hint-placeholder-val="{{false}}">
+<section style="background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px">
+<div style="padding: 16px 20px 12px; border-bottom: 1px solid #e4e4e4">
+<h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #283739">Branches</h2>
+<p style="margin: 4px 0 0; font-size: 13px">Ticked branches appear in her branch menu. The default opens at sign-in while it stays active.</p>
+</div>
+<div style="padding: 8px 0">
+<div style="padding: 8px 20px 4px; font-size: 12px; font-weight: 600">Processing › West › Maharashtra › Pune</div>
+<label style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 20px; cursor: pointer"><input type="checkbox" checked style="margin: 0; width: 16px; height: 16px; accent-color: #146f7e"><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px">1001</span><span style="flex: 1; color: #283739">Pune plant</span><span style="display: inline-flex; align-items: center; height: 22px; padding: 0 8px; font-size: 12px; font-weight: 600; border-radius: 4px; background: #15272b; color: #ffffff">Default</span></label>
+<div style="padding: 12px 20px 4px; font-size: 12px; font-weight: 600">Poultry › West › Maharashtra › Pune</div>
+<label style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 20px; background: #e6ffff; cursor: pointer"><input type="checkbox" checked style="margin: 0; width: 16px; height: 16px; accent-color: #146f7e"><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px">1002</span><span style="flex: 1; color: #283739">Baramati hatchery</span></label>
+<label style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 20px; cursor: pointer"><input type="checkbox" style="margin: 0; width: 16px; height: 16px; accent-color: #146f7e"><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px">1003</span><span style="flex: 1; color: #283739">Daund breeder farm</span></label>
+<div style="padding: 12px 20px 4px; font-size: 12px; font-weight: 600">Poultry › West › Maharashtra › Nashik</div>
+<label style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 20px; cursor: pointer"><input type="checkbox" style="margin: 0; width: 16px; height: 16px; accent-color: #146f7e"><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px">1011</span><span style="flex: 1; color: #283739">Sinnar broiler farm</span></label>
+</div>
+<div style="display: flex; gap: 10px; margin: 0 20px 16px; padding: 10px 12px; background: #e6ffff; border-radius: 8px; font-size: 13px; color: #283739"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#146f7e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>Adding 1002 takes effect at her next branch switch. Every change here is written to the audit log.</div>
+</section>
+</sc-if>
+<sc-if value="{{isCO}}" hint-placeholder-val="{{false}}">
+<section style="background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px; padding: 16px 20px">
+<h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #283739">Everything in the organisation</h2>
+<p style="margin: 4px 0 0; font-size: 13px">Corporate users have no branch or region list. They reach all 2 companies, 3 divisions and 14 active branches, and any added later. Roles still decide what they can do.</p>
+</section>
+</sc-if>
+<section style="background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px; padding: 16px 20px">
+<div style="display: flex; align-items: center"><h2 style="flex: 1; margin: 0; font-size: 14px; font-weight: 600; color: #283739">Roles</h2><a href="RolesMatrix.dc.html" style="font-size: 13px; text-decoration: none">See what each role allows</a></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px">
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; font-size: 13px; color: #283739; background: #f4f7f7; border: 1px solid #e4e4e4; border-radius: 8px">Plant manager</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; font-size: 13px; color: #283739; background: #f4f7f7; border: 1px solid #e4e4e4; border-radius: 8px">Purchase approver</span>
+<button type="button" style="height: 28px; padding: 0 10px; font: inherit; font-size: 13px; color: #146f7e; background: none; border: 1px dashed #7c8e90; border-radius: 8px; cursor: pointer">Add role</button>
+</div>
+</section>
+</div>
+</main>
+</div>
+
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":970}}'>
+class Component extends DCLogic {
+renderVals() {
+const cls = (this.state && this.state.cls) || 'RO';
+const on = 'padding: 0 12px; font-size: 13px; font-weight: 600; line-height: 26px; border-radius: 8px; border: 0; font-family: inherit; cursor: pointer; background: #15272b; color: #ffffff';
+const off = 'padding: 0 12px; font-size: 13px; font-weight: 600; line-height: 26px; border-radius: 8px; border: 0; font-family: inherit; cursor: pointer; background: transparent; color: #58696c';
+const text = {
+CO: 'Corporate users reach every company, division and branch.',
+RO: 'Regional users reach the branches under the region zones or regions ticked on the right.',
+BR: 'Branch users reach only the branches ticked on the right.'
+};
+return {
+coOn: cls === 'CO' ? 'true' : 'false', roOn: cls === 'RO' ? 'true' : 'false', brOn: cls === 'BR' ? 'true' : 'false',
+coStyle: cls === 'CO' ? on : off, roStyle: cls === 'RO' ? on : off, brStyle: cls === 'BR' ? on : off,
+pickCO: () => this.setState({ cls: 'CO' }), pickRO: () => this.setState({ cls: 'RO' }), pickBR: () => this.setState({ cls: 'BR' }),
+isCO: cls === 'CO', isRO: cls === 'RO', isBR: cls === 'BR', notCO: cls !== 'CO',
+classText: text[cls]
+};
+}
+}
+</script>
+</body>
+</html>

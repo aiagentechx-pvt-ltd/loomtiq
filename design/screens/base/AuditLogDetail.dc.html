@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Audit log entry detail</title>
+<script src="./../_runtime/react.js"></script>
+<script src="./../_runtime/react-dom.js"></script>
+<script src="./../_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+body{margin:0}
+a{color:#146f7e}a:hover{color:#0f5f6c}
+:focus-visible{outline:2px solid #146f7e;outline-offset:2px}
+button{font:inherit;transition:background-color .12s,border-color .12s,color .12s}
+/* admin kit */
+.ax-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.ax-head{flex:none;display:flex;align-items:flex-start;gap:14px;padding:20px 24px 14px}
+.ax-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:#e1f3f4;color:#146f7e}
+.ax-title{display:flex;align-items:center;gap:10px;margin:0;font-size:22px;line-height:30px;font-weight:600;color:#283739}
+.ax-sub{margin:2px 0 0;max-width:760px;font-size:13px;line-height:20px;color:#58696c}
+.ax-actions{display:flex;align-items:center;gap:8px;margin-left:auto;padding-top:4px}
+.ax-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;height:36px;padding:0 14px;font-size:13px;line-height:20px;font-weight:600;white-space:nowrap;color:#283739;background:#ffffff;border:1px solid #d5dede;border-radius:8px;text-decoration:none;cursor:pointer}
+.ax-btn:hover{background:#f4f7f7;border-color:#b9c6c7;color:#283739}
+.ax-btn.pri{color:#ffffff;background:#146f7e;border-color:#146f7e}
+.ax-btn.pri:hover{background:#0f5f6c;border-color:#0f5f6c;color:#ffffff}
+.ax-btn.dgr{color:#ffffff;background:#a3313e;border-color:#a3313e}
+.ax-btn.dgr:hover{background:#8a2833;color:#ffffff}
+.ax-btn.soft{color:#146f7e;background:#e1f3f4;border-color:#e1f3f4}
+.ax-btn.soft:hover{background:#d0ecee;color:#0f5f6c}
+.ax-btn.ghost{background:transparent;border-color:transparent}
+.ax-btn.ghost:hover{background:#e9eeee}
+.ax-btn.sm{height:28px;padding:0 10px;font-size:12px}
+.ax-btn.icon{width:36px;padding:0}
+.ax-btn.icon.sm{width:28px}
+.ax-btn[aria-disabled="true"]{color:#9aa8a9;background:#eef2f2;border-color:#eef2f2;cursor:not-allowed}
+.ax-body{flex:1;min-height:0;overflow:auto;padding:0 24px 24px}
+.ax-body>*{flex-shrink:0}
+.ax-panel{background:#ffffff;border:1px solid #e8eded;border-radius:16px;box-shadow:0 1px 2px rgba(21,39,43,.05),0 6px 20px rgba(21,39,43,.05)}
+.ax-tabs{display:flex;align-items:flex-end;gap:4px;padding:0 16px;border-bottom:1px solid #eef2f2;overflow-x:auto}
+.ax-tab{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 10px;margin-bottom:-1px;font-size:13px;font-weight:600;white-space:nowrap;color:#58696c;text-decoration:none;background:none;border:0;border-bottom:2px solid transparent;cursor:pointer}
+.ax-tab:hover{color:#283739}
+.ax-tab[aria-selected="true"]{color:#146f7e;border-bottom-color:#146f7e}
+.ax-n{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;font-size:11px;font-weight:600;border-radius:9999px;background:#eef2f2;color:#465659;font-variant-numeric:tabular-nums}
+.ax-tab[aria-selected="true"] .ax-n{background:#e1f3f4;color:#146f7e}
+.ax-n.warn{background:#fff3e9;color:#854416}
+.ax-n.err{background:#fff0f0;color:#98343f}
+.ax-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px}
+.ax-search{box-sizing:border-box;display:flex;align-items:center;gap:8px;width:300px;height:36px;padding:0 12px;color:#58696c;background:#f4f7f7;border:1px solid #e4ebeb;border-radius:8px}
+.ax-search:focus-within{background:#ffffff;border-color:#146f7e}
+.ax-search input{flex:1;min-width:0;padding:0;font:inherit;font-size:13px;color:#283739;background:transparent;border:0;outline:none}
+.ax-kbd{font-size:11px;line-height:16px;padding:0 5px;color:#7c8e90;border:1px solid #d5dede;border-radius:4px}
+.ax-filter{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;font-size:13px;white-space:nowrap;color:#283739;background:#ffffff;border:1px dashed #c3cdce;border-radius:9999px;cursor:pointer}
+.ax-filter:hover{border-color:#7c8e90}
+.ax-filter.on{color:#146f7e;background:#f0f8f9;border:1px solid #9fd3d9}
+.ax-filter b{font-weight:600}
+.ax-clear{padding:0 4px;font-size:13px;font-weight:600;color:#146f7e;background:none;border:0;cursor:pointer}
+.ax-clear:hover{text-decoration:underline}
+.ax-seg{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:#eef2f2}
+.ax-seg a,.ax-seg button{white-space:nowrap;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;font-size:12.5px;font-weight:600;color:#58696c;background:transparent;border:1px solid transparent;border-radius:8px;text-decoration:none;cursor:pointer}
+.ax-seg [aria-checked="true"],.ax-seg [aria-current="true"]{color:#146f7e;background:#ffffff;border-color:#d9e0e0;box-shadow:0 1px 2px rgba(21,39,43,.06)}
+.ax-table{width:100%;border-collapse:collapse;font-size:14px}
+.ax-table th{height:38px;padding:0 12px;font-size:11px;line-height:16px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;text-align:left;white-space:nowrap;color:#7c8e90;background:#f9fbfb;border-top:1px solid #eef2f2;border-bottom:1px solid #eef2f2}
+.ax-table td{height:56px;padding:0 12px;border-bottom:1px solid #eef2f2;color:#283739;white-space:nowrap}
+.ax-table th:first-child,.ax-table td:first-child{padding-left:16px}
+.ax-table th:last-child,.ax-table td:last-child{padding-right:16px}
+.ax-table tbody tr:hover>td{background:#f7fbfb}
+.ax-table tr.sel>td{background:#eef8f9}
+.ax-table tr.sel>td:first-child{box-shadow:inset 3px 0 0 #146f7e}
+.ax-table tr.dim>td{color:#8a999b}
+.ax-table .r{text-align:right}
+.ax-group td{height:34px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#58696c;background:#f9fbfb}
+.ax-pill{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;font-size:12px;font-weight:600;white-space:nowrap;border-radius:9999px}
+.ax-pill i{flex:none;width:12px;height:12px;border-radius:0;background:currentColor;-webkit-mask:var(--ax-m) center/contain no-repeat;mask:var(--ax-m) center/contain no-repeat}
+.ax-pill.ok i{--ax-m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")}
+.ax-pill.warn i{--ax-m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E")}
+.ax-pill.err i{--ax-m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18'/%3E%3Cpath d='m6 6 12 12'/%3E%3C/svg%3E")}
+.ax-pill.neu i{--ax-m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E")}
+.ax-pill.info i,.ax-pill.blue i{--ax-m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E")}
+:focus-visible{outline:3px solid #146f7e;outline-offset:2px;border-radius:6px}
+.ax-pill.ok{background:#eafbf5;color:#16634f}
+.ax-pill.warn{background:#fff3e9;color:#854416}
+.ax-pill.err{background:#fff0f0;color:#98343f}
+.ax-pill.info{background:#e6f6f7;color:#146f7e}
+.ax-pill.neu{background:#eef2f2;color:#465659}
+.ax-pill.blue{background:#f0f6fc;color:#2c6090}
+.ax-chip{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:22px;padding:0 6px;font-family:'SFMono-Regular',ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:#146f7e;background:#e1f3f4;border-radius:4px;white-space:nowrap}
+.ax-chip.neu{color:#465659;background:#eef2f2}
+.ax-av{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9999px;font-size:12px;font-weight:600;color:#146f7e;background:#e1f3f4}
+.ax-who{display:flex;align-items:center;gap:12px;min-width:0}
+.ax-who b{display:block;font-weight:600;color:#283739;line-height:20px}
+.ax-who small{display:block;font-size:12px;line-height:16px;color:#7c8e90}
+.ax-muted{font-size:12px;line-height:16px;color:#7c8e90}
+.ax-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;font-size:13px;color:#58696c}
+.ax-pager{display:inline-flex;align-items:center;gap:6px}
+.ax-banner{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;font-size:13px;line-height:20px;border-radius:12px;border:1px solid}
+.ax-banner.warn{color:#6b4a0f;background:#fff8ec;border-color:#f3dfb8}
+.ax-banner.err{color:#7c2530;background:#fff4f4;border-color:#f4cfd3}
+.ax-banner.info{color:#21525a;background:#eef8f9;border-color:#cbe7ea}
+.ax-banner.neu{color:#465659;background:#f4f7f7;border-color:#e4ebeb}
+.ax-banner b{font-weight:600}
+.ax-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.ax-stat{display:block;padding:14px 16px;background:#ffffff;border:1px solid #e8eded;border-radius:12px;text-decoration:none;color:#58696c;box-shadow:0 1px 2px rgba(21,39,43,.04)}
+.ax-stat b{display:block;margin-top:2px;font-size:22px;line-height:30px;font-weight:600;color:#283739;font-variant-numeric:tabular-nums}
+.ax-stat small{display:block;font-size:12px;line-height:16px;color:#7c8e90}
+a.ax-stat:hover{border-color:#b9dfe3}
+a.ax-stat:hover b{color:#146f7e}
+.ax-stat.warn{border-color:#f3dfb8;background:#fffcf6}
+.ax-stat.warn b{color:#854416}
+.ax-lbl{font-size:11px;line-height:16px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#7c8e90}
+.ax-card{background:#ffffff;border:1px solid #e8eded;border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(21,39,43,.04)}
+.ax-card-h{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid #eef2f2}
+.ax-card-h h2,.ax-card-h h3{flex:1;margin:0;font-size:15px;line-height:22px;font-weight:600;color:#283739}
+.ax-card-h p{margin:0;font-size:12px;line-height:18px;color:#7c8e90}
+.ax-set{display:flex;align-items:center;gap:16px;min-height:60px;padding:10px 20px;border-bottom:1px solid #eef2f2}
+.ax-set:last-child{border-bottom:0}
+.ax-set-t{flex:1;min-width:0}
+.ax-set-t b{display:block;font-weight:600;color:#283739}
+.ax-set-t small{display:block;font-size:12px;line-height:18px;color:#7c8e90}
+.ax-sw{flex:none;display:inline-flex;align-items:center;box-sizing:border-box;width:36px;height:20px;padding:2px;border-radius:9999px;background:#c3cdce;border:0;cursor:pointer}
+.ax-sw::after{content:"";width:16px;height:16px;border-radius:9999px;background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.ax-sw[aria-checked="true"]{background:#146f7e;justify-content:flex-end}
+.ax-in{box-sizing:border-box;height:36px;padding:0 12px;font:inherit;font-size:14px;color:#283739;background:#ffffff;border:1px solid #c3cdce;border-radius:8px;outline:none}
+.ax-in:hover{border-color:#7c8e90}
+.ax-in:focus{border-color:#146f7e;box-shadow:0 0 0 3px rgba(20,111,126,.15)}
+.ax-in.bad{border:2px solid #a3313e;padding:0 11px}
+.ax-in.num{width:76px;text-align:right;font-variant-numeric:tabular-nums}
+.ax-sel{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:space-between;gap:8px;height:34px;padding:0 10px;font-size:13px;color:#283739;background:#ffffff;border:1px solid #c3cdce;border-radius:8px;cursor:pointer;white-space:nowrap}
+.ax-sel:hover{border-color:#7c8e90}
+.ax-sel.changed{border:2px solid #c98a1b;background:#fffaf1;padding:0 9px}
+.ax-field{display:flex;flex-direction:column;gap:6px}
+.ax-field label,.ax-field .ax-fl{font-size:13px;font-weight:600;color:#283739}
+.ax-field label em,.ax-field .ax-fl em{font-style:normal;color:#a3313e}
+.ax-help{margin:0;font-size:12px;line-height:18px;color:#7c8e90}
+.ax-err{display:flex;align-items:flex-start;gap:6px;margin:0;font-size:12px;line-height:18px;color:#98343f}
+.ax-savebar{flex:none;display:flex;align-items:center;gap:12px;margin:0 24px 16px;padding:10px 12px 10px 16px;color:#ffffff;background:#15272b;border-radius:12px;box-shadow:0 8px 24px rgba(21,39,43,.25)}
+.ax-savebar span{flex:1;font-size:13px}
+.ax-savebar .ax-btn{border-color:#3b4f53;background:#22383c;color:#ffffff}
+.ax-savebar .ax-btn:hover{background:#2c4448}
+.ax-savebar .ax-btn.pri{background:#2bb3c4;border-color:#2bb3c4;color:#0d2125}
+.ax-savebar .ax-btn.pri:hover{background:#4fc4d2}
+.ax-dot{flex:none;width:8px;height:8px;border-radius:9999px}
+.ax-meter{display:block;height:6px;border-radius:9999px;background:#eef2f2;overflow:hidden}
+.ax-meter span{display:block;height:6px;border-radius:9999px;background:#146f7e}
+.ax-link{font-weight:600;text-decoration:none}
+.ax-link:hover{text-decoration:underline}
+.ax-rowact{display:inline-flex;align-items:center;gap:4px;opacity:.9}
+
+</style>
+</helmet>
+<div style="box-sizing: border-box; height: 100vh; min-height: 640px; overflow: hidden; display: flex; flex-direction: column; background: #f4f7f7; color: #58696c; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 22px">
+<div style="flex: none; height: 48px; background: #15272b"><dc-import name="AppHeader" branch="Head office" person="Sanjay Rao" initials="SR" hint-size="100%,48px"></dc-import></div>
+<div style="position: relative; flex: 1; min-height: 0; display: flex">
+<div style="flex: none; width: 64px; background: #15272b; overflow: hidden"><dc-import name="ModuleRail" active="admin" hint-size="64px,852px"></dc-import></div>
+<div style="flex: none; width: 232px; overflow: hidden"><dc-import name="ScreenNav" module="administration" active="Audit log" hint-size="232px,852px"></dc-import></div>
+<div class="ax-main" style="flex-direction: row">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div class="ax-head">
+<span class="ax-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg></span>
+<div style="min-width: 0">
+<h1 class="ax-title">Audit log</h1>
+<p class="ax-sub">Every sign-in, access change and sensitive action. No one can change or delete an entry, administrators included.</p>
+</div>
+<div class="ax-actions"><span class="ax-pill neu" style="align-self: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Read only</span><button type="button" class="ax-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>Export</button></div>
+</div>
+<div class="ax-body" style="display: flex; flex-direction: column; gap: 16px">
+<div class="ax-banner neu"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><div style="flex: 1">Opening an entry shows the fields stored for its kind of event. Three examples are shown here. Entries are kept as written, and no one can change or delete them.</div></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start">
+<article aria-labelledby="ad-t1" class="ax-card" style="display: flex; flex-direction: column">
+<div style="padding: 16px 20px 12px; border-bottom: 1px solid #eef2f2"><span class="ax-pill err">Failed sign-in</span><h2 id="ad-t1" style="margin: 8px 0 0; font-size: 16px; line-height: 24px; font-weight: 600; color: #283739">Wrong password, 5th in a row</h2></div>
+<div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; flex: 1">
+<dl style="display: grid; grid-template-columns: 112px 1fr; gap: 10px 12px; margin: 0; font-size: 13px"><dt class="ax-lbl" style="padding-top: 2px">When</dt><dd style="margin: 0; color: #283739"><span style="font-variant-numeric: tabular-nums">18/11/2026, 08:12:41</span></dd>
+<dt class="ax-lbl" style="padding-top: 2px">Person</dt><dd style="margin: 0; color: #283739"><span class="ax-chip neu">103870</span> Farhan Shaikh</dd>
+<dt class="ax-lbl" style="padding-top: 2px">Failure category</dt><dd style="margin: 0; color: #283739"><span class="ax-pill err">Wrong password</span></dd>
+<dt class="ax-lbl" style="padding-top: 2px">Attempts</dt><dd style="margin: 0; color: #283739">5th in a row. The account was locked.</dd>
+<dt class="ax-lbl" style="padding-top: 2px">From</dt><dd style="margin: 0; color: #283739">Chrome on Windows, <span style="font-family: 'SFMono-Regular',ui-monospace,Menlo,Consolas,monospace">203.0.113.24</span></dd></dl>
+<div class="ax-banner err" style="font-size: 12px; padding: 10px 12px"><div>The password was wrong, so no screen or branch was opened. Other categories: unknown employee code, too many attempts, access not active.</div></div>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 20px; border-top: 1px solid #eef2f2; font-size: 12px; color: #7c8e90"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Read only</span><span style="flex: 1"></span>Entry <span style="font-family: 'SFMono-Regular',ui-monospace,Menlo,Consolas,monospace; color: #283739">2026-11-18-004790</span><button type="button" class="ax-btn ghost icon sm" aria-label="Copy entry number"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></button></div>
+</article>
+<article aria-labelledby="ad-t2" class="ax-card" style="display: flex; flex-direction: column">
+<div style="padding: 16px 20px 12px; border-bottom: 1px solid #eef2f2"><span class="ax-pill blue">Branch change</span><h2 id="ad-t2" style="margin: 8px 0 0; font-size: 16px; line-height: 24px; font-weight: 600; color: #283739">1001 Pune plant to 1002 Baramati hatchery</h2></div>
+<div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; flex: 1">
+<dl style="display: grid; grid-template-columns: 112px 1fr; gap: 10px 12px; margin: 0; font-size: 13px"><dt class="ax-lbl" style="padding-top: 2px">When</dt><dd style="margin: 0; color: #283739"><span style="font-variant-numeric: tabular-nums">18/11/2026, 09:31:05</span></dd>
+<dt class="ax-lbl" style="padding-top: 2px">Person</dt><dd style="margin: 0; color: #283739"><span class="ax-chip neu">104382</span> Priya Nair</dd>
+<dt class="ax-lbl" style="padding-top: 2px">From</dt><dd style="margin: 0; color: #283739">Chrome on Windows, Head office</dd></dl>
+<div class="ax-card" style="box-shadow: none; flex: none">
+<div style="display: grid; grid-template-columns: 1fr 24px 1fr; align-items: center; gap: 8px; padding: 12px 14px">
+<div><div class="ax-lbl">Previous branch</div><div style="margin-top: 4px; color: #283739"><span class="ax-chip neu">1001</span><div style="margin-top: 4px">Pune plant</div></div></div>
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7c8e90" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+<div><div class="ax-lbl">New branch</div><div style="margin-top: 4px; color: #283739"><span class="ax-chip">1002</span><div style="margin-top: 4px">Baramati hatchery</div></div></div>
+</div></div>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 20px; border-top: 1px solid #eef2f2; font-size: 12px; color: #7c8e90"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Read only</span><span style="flex: 1"></span>Entry <span style="font-family: 'SFMono-Regular',ui-monospace,Menlo,Consolas,monospace; color: #283739">2026-11-18-004801</span><button type="button" class="ax-btn ghost icon sm" aria-label="Copy entry number"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></button></div>
+</article>
+<article aria-labelledby="ad-t3" class="ax-card" style="display: flex; flex-direction: column">
+<div style="padding: 16px 20px 12px; border-bottom: 1px solid #eef2f2"><span class="ax-pill neu">User activity</span><h2 id="ad-t3" style="margin: 8px 0 0; font-size: 16px; line-height: 24px; font-weight: 600; color: #283739">Saved GRN27/1001/233</h2></div>
+<div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; flex: 1">
+<dl style="display: grid; grid-template-columns: 112px 1fr; gap: 10px 12px; margin: 0; font-size: 13px"><dt class="ax-lbl" style="padding-top: 2px">When</dt><dd style="margin: 0; color: #283739"><span style="font-variant-numeric: tabular-nums">18/11/2026, 10:42:15</span></dd>
+<dt class="ax-lbl" style="padding-top: 2px">Person</dt><dd style="margin: 0; color: #283739"><span class="ax-chip neu">105620</span> Meena Joshi</dd>
+<dt class="ax-lbl" style="padding-top: 2px">Branch</dt><dd style="margin: 0; color: #283739"><span class="ax-chip neu">1001</span> Pune plant</dd>
+<dt class="ax-lbl" style="padding-top: 2px">Screen</dt><dd style="margin: 0; color: #283739"><a href="GrnForm.dc.html" class="ax-link">Goods receipt note</a></dd>
+<dt class="ax-lbl" style="padding-top: 2px">Transaction reference</dt><dd style="margin: 0; color: #283739"><span style="font-family: 'SFMono-Regular',ui-monospace,Menlo,Consolas,monospace">GRN27/1001/233</span></dd>
+<dt class="ax-lbl" style="padding-top: 2px">Action</dt><dd style="margin: 0; color: #283739"><span class="ax-pill neu">Saved</span></dd></dl>
+<p class="ax-muted" style="margin: 0; font-size: 12px; line-height: 18px">The reference is the document number given on save. It opens the document if the reader may see it.</p>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 20px; border-top: 1px solid #eef2f2; font-size: 12px; color: #7c8e90"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Read only</span><span style="flex: 1"></span>Entry <span style="font-family: 'SFMono-Regular',ui-monospace,Menlo,Consolas,monospace; color: #283739">2026-11-18-004822</span><button type="button" class="ax-btn ghost icon sm" aria-label="Copy entry number"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></button></div>
+</article>
+</div>
+</div>
+</div>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const tone = { sign: 'info', fail: 'err', access: 'warn', ctx: 'blue', work: 'neu' };
+const raw = [
+['18/11/2026', '10:42', '105620', 'Meena Joshi', 'User activity', 'work', 'Saved GRN27/1001/233 at 1001, backdated with relaxation BR27/1001/7'],
+['18/11/2026', '10:05', '101145', 'Arvind Kulkarni', 'Sign-in', 'sign', 'Signed in, Head office'],
+['18/11/2026', '09:58', '100217', 'Sanjay Rao', 'User access change', 'access', 'Plant manager: 2 rights added', 'sel'],
+['18/11/2026', '09:31', '104382', 'Priya Nair', 'Branch change', 'ctx', '1001 Pune plant to 1002 Baramati hatchery'],
+['18/11/2026', '08:55', '104382', 'Priya Nair', 'Session ended', 'fail', 'Signed in on another device'],
+['18/11/2026', '08:12', '103870', 'Farhan Shaikh', 'Failed sign-in', 'fail', 'Wrong password, 5th in a row. Account locked.'],
+['18/11/2026', '07:41', '106011', 'Kavya Reddy', 'Password change', 'access', 'First password replaced'],
+['17/11/2026', '18:30', '104382', 'Priya Nair', 'Financial year change', 'ctx', 'FY 2025–26 to FY 2026–27'],
+['17/11/2026', '18:04', '104382', 'Priya Nair', 'Sign-out', 'sign', 'Signed out'],
+['16/11/2026', '07:02', '102298', 'Rohit Pawar', 'Failed sign-in', 'fail', 'Access not active'],
+['15/11/2026', '14:20', '102298', 'Rohit Pawar', 'Exit restriction', 'fail', 'HR status Left. Blocked at 14:20, 1 session ended.']
+];
+const names = { '18/11/2026': 'Wednesday, 18 November', '17/11/2026': 'Tuesday, 17 November', '16/11/2026': 'Monday, 16 November', '15/11/2026': 'Sunday, 15 November' };
+const rows = [];
+let last = '';
+raw.forEach(([d, time, code, name, activity, t, detail, sel]) => {
+if (d !== last) { rows.push({ day: true, item: false, label: names[d] }); last = d; }
+rows.push({ day: false, item: true, time, code, name, activity, detail, tone: tone[t],
+ini: name.split(' ').map((w) => w[0]).join(''), cls: sel ? 'sel' : '' });
+});
+return { rows };
+}
+}
+</script>
+</body>
+</html>

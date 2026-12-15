@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Goods receipt note form</title>
+<script src="./../_runtime/react.js"></script>
+<script src="./../_runtime/react-dom.js"></script>
+<script src="./../_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+body{margin:0}
+a{color:#146f7e}a:hover{color:#0f5f6c}
+
+/* modern refresh */
+:focus-visible{outline:2px solid #146f7e;outline-offset:2px}
+table tbody tr:hover > td{background:#f7fbfb}
+button{transition:background-color .12s,border-color .12s}
+.it-mono{display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;border-radius:8px;background:#e1f3f4;color:#146f7e}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 16px; color: #58696c; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 20px">
+<sc-if value="{{banner.show}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; padding: 14px 16px; background: {{banner.bg}}; border: 1px solid {{banner.line}}; border-radius: 8px">
+<span aria-hidden="true" style="flex: none; display: inline-flex; margin-top: 2px; color: {{banner.ink}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></span>
+<div style="flex: 1; min-width: 280px"><div style="font-weight: 600; color: #283739">{{banner.title}}</div><div style="margin-top: 2px; color: #283739">{{banner.body}}</div></div>
+<sc-if value="{{banner.actions}}" hint-placeholder-val="{{false}}"><div style="display: flex; gap: 8px"><button type="button" style="height: 36px; padding: 0 14px; font: inherit; font-size: 13px; font-weight: 600; color: #283739; background: #ffffff; border: 1px solid #7c8e90; border-radius: 8px; cursor: pointer">Use 18/11/2026</button><a href="BRRequest.dc.html" style="display: inline-flex; align-items: center; height: 36px; padding: 0 14px; font-size: 13px; font-weight: 600; color: #ffffff; background: #146f7e; border-radius: 8px; text-decoration: none">Request relaxation</a></div></sc-if>
+</div>
+</sc-if>
+<div style="display: flex; gap: 16px; align-items: flex-start">
+<section style="flex: 1; min-width: 0; background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px">
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 16px; padding: 20px">
+<div><div style="margin-bottom: 6px; font-size: 13px; font-weight: 600; color: #283739">Document number</div><div style="display: flex; align-items: center; height: 36px; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px; color: {{numColor}}">{{number}}</div></div>
+<div>
+<label for="docdate" style="display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: #283739">Document date</label>
+<sc-if value="{{editable}}" hint-placeholder-val="{{true}}"><div style="box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 11px; background: #ffffff; border: {{dateBorder}}; border-radius: 8px"><input id="docdate" type="text" value="{{date}}" aria-invalid="{{invalid}}" aria-describedby="docdate-msg" style="flex: 1; min-width: 0; padding: 0; font: inherit; color: #283739; background: transparent; border: 0; outline: none; font-variant-numeric: tabular-nums"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#58696c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"></path><path d="M16 2v4"></path><rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M3 10h18"></path></svg></div></sc-if>
+<sc-if value="{{saved}}" hint-placeholder-val="{{false}}"><div style="display: flex; align-items: center; gap: 8px; height: 36px; color: #283739; font-variant-numeric: tabular-nums">{{date}}<span style="display: inline-flex; align-items: center; height: 20px; padding: 0 6px; font-size: 11px; font-weight: 600; border-radius: 4px; background: #fff3e9; color: #854416">Backdated</span></div></sc-if>
+<sc-if value="{{msg.show}}" hint-placeholder-val="{{false}}"><p id="docdate-msg" style="display: flex; align-items: flex-start; gap: 6px; margin: 6px 0 0; font-size: 12px; line-height: 16px; color: {{msg.color}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 1px"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg><span>{{msg.text}}</span></p></sc-if>
+</div>
+<div><div style="margin-bottom: 6px; font-size: 13px; font-weight: 600; color: #283739">Supplier</div><div style="box-sizing: border-box; display: flex; align-items: center; height: 36px; padding: 0 {{pad}}; background: #ffffff; border: {{fieldBorder}}; border-radius: 8px; color: #283739">Narmada Packaging</div></div>
+<div><div style="margin-bottom: 6px; font-size: 13px; font-weight: 600; color: #283739">Purchase order</div><div style="box-sizing: border-box; display: flex; align-items: center; height: 36px; padding: 0 {{pad}}; background: #ffffff; border: {{fieldBorder}}; border-radius: 8px; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px; color: #283739">PO26/1001/411</div></div>
+<div><div style="margin-bottom: 6px; font-size: 13px; font-weight: 600; color: #283739">Received into</div><div style="box-sizing: border-box; display: flex; align-items: center; height: 36px; padding: 0 {{pad}}; background: #ffffff; border: {{fieldBorder}}; border-radius: 8px; color: #283739"><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px; margin-right: 8px">1001</span>Main godown</div></div>
+<div><div style="margin-bottom: 6px; font-size: 13px; font-weight: 600; color: #283739">Supplier invoice</div><div style="box-sizing: border-box; display: flex; align-items: center; height: 36px; padding: 0 {{pad}}; background: #ffffff; border: {{fieldBorder}}; border-radius: 8px; color: #283739">NP/2026/7781</div></div>
+<div><div style="margin-bottom: 6px; font-size: 13px; font-weight: 600; color: #283739">Invoice date</div><div style="box-sizing: border-box; display: flex; align-items: center; height: 36px; padding: 0 {{pad}}; background: #ffffff; border: {{fieldBorder}}; border-radius: 8px; color: #283739; font-variant-numeric: tabular-nums">13/11/2026</div></div>
+<div><div style="margin-bottom: 6px; font-size: 13px; font-weight: 600; color: #283739">Vehicle</div><div style="box-sizing: border-box; display: flex; align-items: center; height: 36px; padding: 0 {{pad}}; background: #ffffff; border: {{fieldBorder}}; border-radius: 8px; color: #283739">MH 12 QX 4471</div></div>
+</div>
+<table style="width: 100%; border-collapse: collapse; font-size: 14px">
+<thead><tr>
+<th scope="col" style="height: 36px; padding: 0 12px 0 20px; font-size: 12px; font-weight: 600; text-align: left; background: #f4f7f7; border-top: 1px solid #e4e4e4; border-bottom: 1px solid #e4e4e4">Item</th>
+<th scope="col" style="padding: 0 12px; font-size: 12px; font-weight: 600; text-align: right; background: #f4f7f7; border-top: 1px solid #e4e4e4; border-bottom: 1px solid #e4e4e4">Ordered</th>
+<th scope="col" style="padding: 0 12px; font-size: 12px; font-weight: 600; text-align: right; background: #f4f7f7; border-top: 1px solid #e4e4e4; border-bottom: 1px solid #e4e4e4">Received</th>
+<th scope="col" style="padding: 0 12px; font-size: 12px; font-weight: 600; text-align: left; background: #f4f7f7; border-top: 1px solid #e4e4e4; border-bottom: 1px solid #e4e4e4">Unit</th>
+<th scope="col" style="padding: 0 12px; font-size: 12px; font-weight: 600; text-align: right; background: #f4f7f7; border-top: 1px solid #e4e4e4; border-bottom: 1px solid #e4e4e4">Rate (₹)</th>
+<th scope="col" style="padding: 0 20px 0 12px; font-size: 12px; font-weight: 600; text-align: right; background: #f4f7f7; border-top: 1px solid #e4e4e4; border-bottom: 1px solid #e4e4e4">Amount (₹)</th>
+</tr></thead>
+<tbody>
+<sc-for list="{{lines}}" as="l" hint-placeholder-count="3">
+<tr>
+<td style="height: 44px; padding: 0 12px 0 20px; border-bottom: 1px solid #e4e4e4; color: #283739"><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 12px; color: #58696c; margin-right: 8px">{{l.code}}</span>{{l.name}}</td>
+<td style="padding: 0 12px; border-bottom: 1px solid #e4e4e4; text-align: right; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px">{{l.ord}}</td>
+<td style="padding: 0 12px; border-bottom: 1px solid #e4e4e4; text-align: right; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px; color: #283739">{{l.rec}}</td>
+<td style="padding: 0 12px; border-bottom: 1px solid #e4e4e4">{{l.unit}}</td>
+<td style="padding: 0 12px; border-bottom: 1px solid #e4e4e4; text-align: right; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px">{{l.rate}}</td>
+<td style="padding: 0 20px 0 12px; border-bottom: 1px solid #e4e4e4; text-align: right; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px; color: #283739">{{l.amt}}</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+<div style="display: flex; justify-content: flex-end; gap: 24px; padding: 14px 20px"><span>Total before tax</span><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 14px; font-weight: 600; color: #283739">1,18,600.00</span></div>
+</section>
+<sc-if value="{{saved}}" hint-placeholder-val="{{false}}">
+<aside aria-labelledby="rec-title" style="flex: none; width: 320px; background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px">
+<h2 id="rec-title" style="margin: 0; padding: 16px 20px 12px; font-size: 14px; font-weight: 600; color: #283739; border-bottom: 1px solid #e4e4e4">Record</h2>
+<div style="display: grid; grid-template-columns: 120px 1fr; gap: 12px; padding: 16px 20px">
+<span style="font-size: 12px; font-weight: 600">Document date</span><span style="color: #283739; font-variant-numeric: tabular-nums">14/11/2026</span>
+<span style="font-size: 12px; font-weight: 600">Entry date</span><span style="color: #283739; font-variant-numeric: tabular-nums">18/11/2026</span>
+<span style="font-size: 12px; font-weight: 600">Entry time</span><span style="color: #283739; font-variant-numeric: tabular-nums">10:42:15</span>
+<span style="font-size: 12px; font-weight: 600">Created by</span><span style="color: #283739">Meena Joshi, 105620</span>
+<span style="font-size: 12px; font-weight: 600">Approved</span><span style="color: #283739; font-variant-numeric: tabular-nums">18/11/2026, 11:20</span>
+<span style="font-size: 12px; font-weight: 600">Approved by</span><span style="color: #283739">Priya Nair, 104382</span>
+<span style="font-size: 12px; font-weight: 600">Backdated with</span><a href="BRApprove.dc.html" style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px; text-decoration: none">BR26/1001/7</a>
+</div>
+<p style="margin: 0; padding: 0 20px 16px; font-size: 12px; line-height: 16px">Entry date and time are set by the system and can't be edited.</p>
+</aside>
+</sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["future","backdated","outside","relaxed","saved"],"default":"future"},"$preview":{"width":1132,"height":760}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = this.props.state ?? 'future';
+const red = '#98343f', amber = '#854416', green = '#026e2a';
+const dates = { future: '19/11/2026', backdated: '14/11/2026', outside: '28/03/2026', relaxed: '14/11/2026', saved: '14/11/2026' };
+const borders = { future: '2px solid ' + red, outside: '2px solid ' + red, backdated: '2px solid ' + amber, relaxed: '2px solid ' + green, saved: '0' };
+const msgs = {
+future: [red, 'Future-dated transactions are not permitted. Business date is 18/11/2026.'],
+outside: [red, 'The document date is outside the selected financial year, 01/04/2026 to 31/03/2027.'],
+backdated: [amber, 'Backdate relaxation approval is required to proceed.'],
+relaxed: [green, 'Allowed by relaxation BR26/1001/7, valid until 20/11/2026.']
+};
+const banners = {
+future: { show: true, bg: '#fff0f0', line: '#f8d2d5', ink: red, title: 'Fix the document date to save', body: 'Goods receipt notes can’t carry a date after today’s business date.', actions: false },
+outside: { show: true, bg: '#fff0f0', line: '#f8d2d5', ink: red, title: 'This date belongs to FY 2025–26, which is closed', body: 'Use a date in FY 2026–27. Entries in a closed year need the financial reopening process.', actions: false },
+backdated: { show: true, bg: '#fff3e9', line: '#f5d9a3', ink: amber, title: 'Backdating a goods receipt note needs approval', body: '14/11/2026 is 4 days before the business date. Ask your approver for a relaxation, or receive it with today’s date.', actions: true },
+relaxed: { show: true, bg: '#e6ffff', line: '#b7e8ee', ink: '#146f7e', title: 'Relaxation BR26/1001/7 approved by Priya Nair', body: 'For goods receipt notes at 1001 Pune plant, document dates from 14/11/2026, until 20/11/2026. This entry will be marked as backdated.', actions: false },
+saved: { show: false }
+};
+const m = msgs[s];
+const saved = s === 'saved';
+return {
+editable: !saved,
+saved,
+date: dates[s],
+dateBorder: borders[s],
+invalid: s === 'future' || s === 'outside' ? 'true' : 'false',
+msg: m ? { show: true, color: m[0], text: m[1] } : { show: false },
+banner: banners[s],
+number: saved ? 'GRN26/1001/233' : 'Given on save',
+numColor: saved ? '#283739' : '#58696c',
+fieldBorder: saved ? '0' : '1px solid #7c8e90',
+pad: saved ? '0' : '12px',
+lines: [
+{ code: 'IT002000118', name: 'Shrink bag, 250 × 400 mm', ord: '20,000', rec: '20,000', unit: 'Nos', rate: '2.85', amt: '57,000.00' },
+{ code: 'IT002000124', name: 'Corrugated carton, 10 kg', ord: '4,000', rec: '3,600', unit: 'Nos', rate: '14.50', amt: '52,200.00' },
+{ code: 'IT002000131', name: 'Product label, roll of 1,000', ord: '40', rec: '40', unit: 'Roll', rate: '235.00', amt: '9,400.00' }
+]
+};
+}
+}
+</script>
+</body>
+</html>

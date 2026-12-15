@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Approver decides a backdate relaxation</title>
+<script src="./../_runtime/react.js"></script>
+<script src="./../_runtime/react-dom.js"></script>
+<script src="./../_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+body{margin:0}
+a{color:#146f7e}a:hover{color:#0f5f6c}
+
+/* modern refresh */
+:focus-visible{outline:2px solid #146f7e;outline-offset:2px}
+table tbody tr:hover > td{background:#f7fbfb}
+button{transition:background-color .12s,border-color .12s}
+.it-mono{display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;border-radius:8px;background:#e1f3f4;color:#146f7e}
+</style>
+</helmet>
+<div style="box-sizing: border-box; height: 100vh; min-height: 640px; overflow: hidden; display: flex; flex-direction: column; background: #f4f7f7; color: #58696c; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 22px">
+<div style="flex: none; height: 48px; background: #15272b"><dc-import name="AppHeader" branch="Pune plant" person="Priya Nair" initials="PN" hint-size="100%,48px"></dc-import></div>
+<div style="flex: 1; min-height: 0; display: flex">
+<div style="flex: none; width: 64px; background: #15272b; overflow: hidden"><dc-import name="ModuleRail" active="none" hint-size="64px,852px"></dc-import></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="flex: none; padding: 16px 24px 12px">
+<nav aria-label="Breadcrumb" style="display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px"><a href="#" style="color: #58696c; text-decoration: none">My Home</a><span style="opacity: 0.6">›</span><a href="#" style="color: #58696c; text-decoration: none">To do</a><span style="opacity: 0.6">›</span><span style="color: #283739; font-weight: 600">BR26/1001/7</span></nav>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 6px">
+<a href="#" aria-label="Back to My Home" style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; color: #58696c; border-radius: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg></a>
+<h1 style="margin: 0; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 22px; line-height: 32px; font-weight: 600; color: #283739">BR26/1001/7</h1>
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; font-size: 12px; font-weight: 600; border-radius: 9999px; background: #fff3e9; color: #854416"><span style="width: 6px; height: 6px; border-radius: 9999px; background: #c98a1b"></span>Pending</span>
+<span style="flex: 1"></span>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; font: inherit; font-size: 13px; font-weight: 600; color: #283739; background: #ffffff; border: 1px solid #7c8e90; border-radius: 8px; cursor: pointer">Reject<kbd style="display: inline-block; min-width: 18px; box-sizing: border-box; padding: 0 5px; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 11px; line-height: 18px; text-align: center; color: #58696c; background: #f4f7f7; border: 1px solid #e4e4e4; border-radius: 4px">R</kbd></button>
+<a href="DateRelaxed.dc.html" style="display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; font-size: 13px; font-weight: 600; color: #ffffff; background: #146f7e; border-radius: 8px; text-decoration: none">Approve<kbd style="display: inline-block; min-width: 18px; box-sizing: border-box; padding: 0 5px; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 11px; line-height: 18px; text-align: center; color: #ffffff; border: 1px solid #ffffff; opacity: 0.85; border-radius: 4px">A</kbd></a>
+</div>
+<div style="margin-left: 44px; margin-top: 4px; font-size: 13px">Backdate relaxation for a goods receipt note, asked by Meena Joshi on 18/11/2026 at 10:21</div>
+</div>
+<main style="flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-content: start; padding: 0 24px 20px">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<section style="background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px">
+<h2 style="margin: 0; padding: 16px 20px 12px; font-size: 14px; font-weight: 600; color: #283739; border-bottom: 1px solid #e4e4e4">Request</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 20px; padding: 16px 20px">
+<div><div style="font-size: 12px; font-weight: 600">Requested by</div><div style="margin-top: 2px; color: #283739">Meena Joshi, 105620</div><div style="font-size: 13px">Stores officer</div></div>
+<div><div style="font-size: 12px; font-weight: 600">Transaction</div><div style="margin-top: 2px; color: #283739">Goods receipt note</div></div>
+<div><div style="font-size: 12px; font-weight: 600">Branch</div><div style="margin-top: 2px; color: #283739"><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px">1001</span> Pune plant</div></div>
+<div><div style="font-size: 12px; font-weight: 600">Document date needed</div><div style="margin-top: 2px; color: #283739; font-variant-numeric: tabular-nums">14/11/2026</div><div style="font-size: 13px">4 days before the business date</div></div>
+<div><div style="font-size: 12px; font-weight: 600">Business date when asked</div><div style="margin-top: 2px; color: #283739; font-variant-numeric: tabular-nums">18/11/2026</div></div>
+<div><div style="font-size: 12px; font-weight: 600">Valid until</div><div style="margin-top: 2px; color: #283739; font-variant-numeric: tabular-nums">20/11/2026</div></div>
+<div style="grid-column: 1 / -1"><div style="font-size: 12px; font-weight: 600">Reason</div><div style="margin-top: 4px; padding: 10px 12px; color: #283739; background: #f4f7f7; border-radius: 8px">The truck arrived on Saturday 14/11 after the stores office closed. Goods were counted that evening and kept in the main godown.</div></div>
+</div>
+</section>
+<section style="background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px; padding: 16px 20px">
+<h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #283739">If you approve</h2>
+<ul style="margin: 8px 0 0; padding-left: 20px; color: #283739; display: flex; flex-direction: column; gap: 4px">
+<li>Meena can save goods receipt notes at 1001 Pune plant dated from 14/11/2026, until the end of 20/11/2026.</li>
+<li>Only this transaction and branch. Not other people, and not closed periods.</li>
+<li>Each entry made with it is marked backdated and listed in the audit log.</li>
+</ul>
+</section>
+</div>
+<div style="display: flex; flex-direction: column; gap: 16px">
+<section style="background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px; padding: 16px 20px">
+<div style="display: flex; align-items: center"><h2 style="flex: 1; margin: 0; font-size: 14px; font-weight: 600; color: #283739">The draft waiting on this</h2><a href="DateBackdated.dc.html" style="font-size: 13px; text-decoration: none">Open draft</a></div>
+<div style="display: grid; grid-template-columns: 110px 1fr; gap: 8px 12px; margin-top: 12px">
+<span style="font-size: 12px; font-weight: 600">Supplier</span><span style="color: #283739">Narmada Packaging</span>
+<span style="font-size: 12px; font-weight: 600">Against</span><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px; color: #283739">PO26/1001/411</span>
+<span style="font-size: 12px; font-weight: 600">Supplier invoice</span><span style="color: #283739">NP/2026/7781, 13/11/2026</span>
+<span style="font-size: 12px; font-weight: 600">Value</span><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px; color: #283739">₹1,18,600.00</span>
+</div>
+</section>
+<section style="background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px; padding: 16px 20px">
+<label for="br-note" style="display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; color: #283739">Note to Meena</label>
+<textarea id="br-note" rows="3" placeholder="Required if you reject" style="box-sizing: border-box; width: 100%; padding: 8px 12px; font: inherit; color: #283739; background: #ffffff; border: 1px solid #7c8e90; border-radius: 8px; outline: none; resize: none"></textarea>
+</section>
+<section style="background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px; padding: 16px 20px">
+<h2 style="margin: 0 0 12px; font-size: 14px; font-weight: 600; color: #283739">Trail</h2>
+<div style="display: grid; grid-template-columns: 20px 1fr; gap: 4px 10px">
+<span aria-hidden="true" style="width: 10px; height: 10px; margin-top: 5px; border-radius: 9999px; background: #16634f"></span><div><div style="color: #283739">Asked by Meena Joshi</div><div style="font-size: 13px">18/11/2026, 10:21</div></div>
+<span aria-hidden="true" style="width: 10px; height: 10px; margin-top: 5px; border-radius: 9999px; border: 2px solid #c98a1b; box-sizing: border-box"></span><div><div style="color: #283739">Waiting on you</div><div style="font-size: 13px">Plant manager, 1001 Pune plant</div></div>
+</div>
+</section>
+</div>
+</main>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Saving changes to a role</title>
+<script src="./../_runtime/react.js"></script>
+<script src="./../_runtime/react-dom.js"></script>
+<script src="./../_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+body{margin:0}
+a{color:#146f7e}a:hover{color:#0f5f6c}
+
+/* modern refresh */
+:focus-visible{outline:2px solid #146f7e;outline-offset:2px}
+table tbody tr:hover > td{background:#f7fbfb}
+button{transition:background-color .12s,border-color .12s}
+.it-mono{display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;border-radius:8px;background:#e1f3f4;color:#146f7e}
+</style>
+</helmet>
+<div style="box-sizing: border-box; height: 100vh; min-height: 640px; overflow: hidden; display: flex; flex-direction: column; background: #f4f7f7; color: #58696c; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 22px">
+<div style="flex: none; height: 48px; background: #15272b"><dc-import name="AppHeader" branch="Head office" person="Sanjay Rao" initials="SR" hint-size="100%,48px"></dc-import></div>
+<div style="position: relative; flex: 1; min-height: 0; display: flex">
+<div style="flex: none; width: 64px; background: #15272b; overflow: hidden"><dc-import name="ModuleRail" active="admin" hint-size="64px,852px"></dc-import></div>
+
+<div style="flex: none; width: 232px; overflow: hidden"><dc-import name="ScreenNav" module="administration" active="Roles and permissions" hint-size="232px,852px"></dc-import></div>
+<div style="flex: 1; min-width: 0; padding: 20px 24px">
+<h1 style="margin: 0 0 12px; font-size: 20px; line-height: 28px; font-weight: 600; color: #283739">Roles and permissions</h1>
+<div style="display: flex; gap: 16px">
+<div style="width: 236px; height: 400px; background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px"></div>
+<div style="flex: 1; height: 640px; background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px; padding: 16px 20px"><h2 style="margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; color: #283739">Plant manager</h2></div>
+</div>
+</div>
+
+
+<div aria-hidden="true" style="position: absolute; inset: 0; background: rgb(12 22 38 / 0.36)"></div>
+<div role="dialog" aria-modal="true" aria-labelledby="rs-title" style="position: absolute; top: 96px; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: 540px; background: #ffffff; border-radius: 8px; box-shadow: 0 8px 24px -4px rgb(12 22 38 / 0.16), 0 2px 6px -2px rgb(12 22 38 / 0.10)">
+<div style="padding: 24px 24px 0">
+<h2 id="rs-title" style="margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; color: #283739">Save 2 changes to Plant manager?</h2>
+<p style="margin: 8px 0 0; color: #283739">This changes what 6 people can do. Anyone signed in gets it on their next screen; their menus refresh straight away.</p>
+</div>
+<div style="margin: 16px 24px 0; border: 1px solid #e4e4e4; border-radius: 8px">
+<div style="display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid #e4e4e4"><span style="color: #283739">Purchase order</span><span style="display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; font-size: 12px; font-weight: 600; border-radius: 9999px; background: #eafbf5; color: #16634f">Adds approve or reject</span></div>
+<div style="display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 10px 16px"><span style="color: #283739">Purchase register</span><span style="display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; font-size: 12px; font-weight: 600; border-radius: 9999px; background: #eafbf5; color: #16634f">Adds export</span></div>
+</div>
+<div style="margin: 16px 24px 0">
+<div style="margin-bottom: 6px; font-size: 13px; font-weight: 600; color: #283739">People affected</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<span style="height: 26px; padding: 0 8px; font-size: 13px; line-height: 26px; color: #283739; background: #f4f7f7; border-radius: 8px">Priya Nair, 1001</span>
+<span style="height: 26px; padding: 0 8px; font-size: 13px; line-height: 26px; color: #283739; background: #f4f7f7; border-radius: 8px">Suresh Patil, 1002</span>
+<span style="height: 26px; padding: 0 8px; font-size: 13px; line-height: 26px; color: #283739; background: #f4f7f7; border-radius: 8px">Anita Gaikwad, 1003</span>
+<span style="height: 26px; padding: 0 8px; font-size: 13px; line-height: 26px; color: #146f7e; background: #f4f7f7; border-radius: 8px">3 more</span>
+</div>
+</div>
+<p style="margin: 16px 24px 0; font-size: 13px">Written to the audit log as a user access change, with the rights before and after.</p>
+<div style="display: flex; justify-content: flex-end; gap: 8px; padding: 20px 24px 24px">
+<a href="RolesMatrix.dc.html" style="display: inline-flex; align-items: center; height: 36px; padding: 0 14px; font-size: 13px; font-weight: 600; color: #283739; background: #ffffff; border: 1px solid #7c8e90; border-radius: 8px; text-decoration: none">Keep editing</a>
+<button type="button" style="height: 36px; padding: 0 14px; font: inherit; font-size: 13px; font-weight: 600; color: #ffffff; background: #146f7e; border: 1px solid #146f7e; border-radius: 8px; cursor: pointer">Save for 6 people</button>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

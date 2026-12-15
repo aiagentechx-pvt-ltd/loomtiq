@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Item categories</title>
+<script src="./../_runtime/react.js"></script>
+<script src="./../_runtime/react-dom.js"></script>
+<script src="./../_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+body{margin:0}
+a{color:#146f7e}a:hover{color:#0f5f6c}
+:focus-visible{outline:2px solid #146f7e;outline-offset:2px}
+button{font:inherit;transition:background-color .12s,border-color .12s,color .12s}
+/* admin kit */
+.ax-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.ax-head{flex:none;display:flex;align-items:flex-start;gap:14px;padding:20px 24px 14px}
+.ax-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:#e1f3f4;color:#146f7e}
+.ax-title{display:flex;align-items:center;gap:10px;margin:0;font-size:22px;line-height:30px;font-weight:600;color:#283739}
+.ax-sub{margin:2px 0 0;max-width:760px;font-size:13px;line-height:20px;color:#58696c}
+.ax-actions{display:flex;align-items:center;gap:8px;margin-left:auto;padding-top:4px}
+.ax-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;height:36px;padding:0 14px;font-size:13px;line-height:20px;font-weight:600;white-space:nowrap;color:#283739;background:#ffffff;border:1px solid #d5dede;border-radius:8px;text-decoration:none;cursor:pointer}
+.ax-btn:hover{background:#f4f7f7;border-color:#b9c6c7;color:#283739}
+.ax-btn.pri{color:#ffffff;background:#146f7e;border-color:#146f7e}
+.ax-btn.pri:hover{background:#0f5f6c;border-color:#0f5f6c;color:#ffffff}
+.ax-btn.dgr{color:#ffffff;background:#a3313e;border-color:#a3313e}
+.ax-btn.dgr:hover{background:#8a2833;color:#ffffff}
+.ax-btn.soft{color:#146f7e;background:#e1f3f4;border-color:#e1f3f4}
+.ax-btn.soft:hover{background:#d0ecee;color:#0f5f6c}
+.ax-btn.ghost{background:transparent;border-color:transparent}
+.ax-btn.ghost:hover{background:#e9eeee}
+.ax-btn.sm{height:28px;padding:0 10px;font-size:12px}
+.ax-btn.icon{width:36px;padding:0}
+.ax-btn.icon.sm{width:28px}
+.ax-btn[aria-disabled="true"]{color:#9aa8a9;background:#eef2f2;border-color:#eef2f2;cursor:not-allowed}
+.ax-body{flex:1;min-height:0;overflow:auto;padding:0 24px 24px}
+.ax-body>*{flex-shrink:0}
+.ax-panel{background:#ffffff;border:1px solid #e8eded;border-radius:16px;box-shadow:0 1px 2px rgba(21,39,43,.05),0 6px 20px rgba(21,39,43,.05)}
+.ax-tabs{display:flex;align-items:flex-end;gap:4px;padding:0 16px;border-bottom:1px solid #eef2f2;overflow-x:auto}
+.ax-tab{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 10px;margin-bottom:-1px;font-size:13px;font-weight:600;white-space:nowrap;color:#58696c;text-decoration:none;background:none;border:0;border-bottom:2px solid transparent;cursor:pointer}
+.ax-tab:hover{color:#283739}
+.ax-tab[aria-selected="true"]{color:#146f7e;border-bottom-color:#146f7e}
+.ax-n{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;font-size:11px;font-weight:600;border-radius:9999px;background:#eef2f2;color:#465659;font-variant-numeric:tabular-nums}
+.ax-tab[aria-selected="true"] .ax-n{background:#e1f3f4;color:#146f7e}
+.ax-n.warn{background:#fff3e9;color:#854416}
+.ax-n.err{background:#fff0f0;color:#98343f}
+.ax-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px}
+.ax-search{box-sizing:border-box;display:flex;align-items:center;gap:8px;width:300px;height:36px;padding:0 12px;color:#58696c;background:#f4f7f7;border:1px solid #e4ebeb;border-radius:8px}
+.ax-search:focus-within{background:#ffffff;border-color:#146f7e}
+.ax-search input{flex:1;min-width:0;padding:0;font:inherit;font-size:13px;color:#283739;background:transparent;border:0;outline:none}
+.ax-kbd{font-size:11px;line-height:16px;padding:0 5px;color:#7c8e90;border:1px solid #d5dede;border-radius:4px}
+.ax-filter{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;font-size:13px;white-space:nowrap;color:#283739;background:#ffffff;border:1px dashed #c3cdce;border-radius:9999px;cursor:pointer}
+.ax-filter:hover{border-color:#7c8e90}
+.ax-filter.on{color:#146f7e;background:#f0f8f9;border:1px solid #9fd3d9}
+.ax-filter b{font-weight:600}
+.ax-clear{padding:0 4px;font-size:13px;font-weight:600;color:#146f7e;background:none;border:0;cursor:pointer}
+.ax-clear:hover{text-decoration:underline}
+.ax-seg{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:#eef2f2}
+.ax-seg a,.ax-seg button{white-space:nowrap;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;font-size:12.5px;font-weight:600;color:#58696c;background:transparent;border:1px solid transparent;border-radius:8px;text-decoration:none;cursor:pointer}
+.ax-seg [aria-checked="true"],.ax-seg [aria-current="true"]{color:#146f7e;background:#ffffff;border-color:#d9e0e0;box-shadow:0 1px 2px rgba(21,39,43,.06)}
+.ax-table{width:100%;border-collapse:collapse;font-size:14px}
+.ax-table th{height:38px;padding:0 12px;font-size:11px;line-height:16px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;text-align:left;white-space:nowrap;color:#7c8e90;background:#f9fbfb;border-top:1px solid #eef2f2;border-bottom:1px solid #eef2f2}
+.ax-table td{height:56px;padding:0 12px;border-bottom:1px solid #eef2f2;color:#283739;white-space:nowrap}
+.ax-table th:first-child,.ax-table td:first-child{padding-left:16px}
+.ax-table th:last-child,.ax-table td:last-child{padding-right:16px}
+.ax-table tbody tr:hover>td{background:#f7fbfb}
+.ax-table tr.sel>td{background:#eef8f9}
+.ax-table tr.sel>td:first-child{box-shadow:inset 3px 0 0 #146f7e}
+.ax-table tr.dim>td{color:#8a999b}
+.ax-table .r{text-align:right}
+.ax-group td{height:34px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#58696c;background:#f9fbfb}
+.ax-pill{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;font-size:12px;font-weight:600;white-space:nowrap;border-radius:9999px}
+.ax-pill i{flex:none;width:12px;height:12px;border-radius:0;background:currentColor;-webkit-mask:var(--ax-m) center/contain no-repeat;mask:var(--ax-m) center/contain no-repeat}
+.ax-pill.ok i{--ax-m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")}
+.ax-pill.warn i{--ax-m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E")}
+.ax-pill.err i{--ax-m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18'/%3E%3Cpath d='m6 6 12 12'/%3E%3C/svg%3E")}
+.ax-pill.neu i{--ax-m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E")}
+.ax-pill.info i{--ax-m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E")}
+.ax-pill.blue i{--ax-m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E")}
+:focus-visible{outline:3px solid #146f7e;outline-offset:2px;border-radius:6px}
+.ax-table tbody tr:focus-within>td{background:#eef8f9}
+.dense .ax-table td{height:44px}
+.dense .ax-who .ax-av{width:28px;height:28px;font-size:11px}
+.floor .ax-table td{height:60px;font-size:16px}
+.floor .ax-btn{min-height:48px;font-size:15px}
+.floor .ax-cb{width:22px;height:22px}
+.ax-state{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:56px 24px 64px}
+.ax-state .ax-icon{width:56px;height:56px;border-radius:16px}
+.ax-state h3{margin:6px 0 0;font-size:17px;line-height:24px;font-weight:600;color:#283739}
+.ax-state p{margin:0;max-width:440px;font-size:14px;line-height:22px;color:#58696c}
+.ax-state .acts{display:flex;gap:8px;margin-top:8px}
+.ax-skel{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,#eef2f2 0%,#f7f9f9 50%,#eef2f2 100%);background-size:200% 100%;animation:ax-sh 1.4s linear infinite}
+@keyframes ax-sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.ax-net{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#58696c;white-space:nowrap}
+.ax-net i{width:8px;height:8px;border-radius:9999px;background:#1f9d6e}
+.ax-net.off i{background:#a3313e}
+.ax-toast{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;color:#ffffff;background:#15272b;border-radius:12px;box-shadow:0 8px 24px rgba(21,39,43,.25);font-size:13px}
+.ax-toast button{padding:4px 10px;font-weight:600;color:#7fdbe6;background:none;border:0;border-radius:6px;cursor:pointer}
+.ax-pill.ok{background:#eafbf5;color:#16634f}
+.ax-pill.warn{background:#fff3e9;color:#854416}
+.ax-pill.err{background:#fff0f0;color:#98343f}
+.ax-pill.info{background:#e6f6f7;color:#146f7e}
+.ax-pill.neu{background:#eef2f2;color:#465659}
+.ax-pill.blue{background:#f0f6fc;color:#2c6090}
+.ax-chip{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:22px;padding:0 6px;font-family:'SFMono-Regular',ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:#146f7e;background:#e1f3f4;border-radius:4px;white-space:nowrap}
+.ax-chip.neu{color:#465659;background:#eef2f2}
+.ax-av{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9999px;font-size:12px;font-weight:600;color:#146f7e;background:#e1f3f4}
+.ax-who{display:flex;align-items:center;gap:12px;min-width:0}
+.ax-who b{display:block;font-weight:600;color:#283739;line-height:20px}
+.ax-who small{display:block;font-size:12px;line-height:16px;color:#7c8e90}
+.ax-muted{font-size:12px;line-height:16px;color:#7c8e90}
+.ax-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;font-size:13px;color:#58696c}
+.ax-pager{display:inline-flex;align-items:center;gap:6px}
+.ax-banner{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;font-size:13px;line-height:20px;border-radius:12px;border:1px solid}
+.ax-banner.warn{color:#6b4a0f;background:#fff8ec;border-color:#f3dfb8}
+.ax-banner.err{color:#7c2530;background:#fff4f4;border-color:#f4cfd3}
+.ax-banner.info{color:#21525a;background:#eef8f9;border-color:#cbe7ea}
+.ax-banner.neu{color:#465659;background:#f4f7f7;border-color:#e4ebeb}
+.ax-banner b{font-weight:600}
+.ax-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.ax-stat{display:block;padding:14px 16px;background:#ffffff;border:1px solid #e8eded;border-radius:12px;text-decoration:none;color:#58696c;box-shadow:0 1px 2px rgba(21,39,43,.04)}
+.ax-stat b{display:block;margin-top:2px;font-size:22px;line-height:30px;font-weight:600;color:#283739;font-variant-numeric:tabular-nums}
+.ax-stat small{display:block;font-size:12px;line-height:16px;color:#7c8e90}
+a.ax-stat:hover{border-color:#b9dfe3}
+a.ax-stat:hover b{color:#146f7e}
+.ax-stat.warn{border-color:#f3dfb8;background:#fffcf6}
+.ax-stat.warn b{color:#854416}
+.ax-lbl{font-size:11px;line-height:16px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#7c8e90}
+.ax-card{background:#ffffff;border:1px solid #e8eded;border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(21,39,43,.04)}
+.ax-card-h{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid #eef2f2}
+.ax-card-h h2,.ax-card-h h3{flex:1;margin:0;font-size:15px;line-height:22px;font-weight:600;color:#283739}
+.ax-card-h p{margin:0;font-size:12px;line-height:18px;color:#7c8e90}
+.ax-set{display:flex;align-items:center;gap:16px;min-height:60px;padding:10px 20px;border-bottom:1px solid #eef2f2}
+.ax-set:last-child{border-bottom:0}
+.ax-set-t{flex:1;min-width:0}
+.ax-set-t b{display:block;font-weight:600;color:#283739}
+.ax-set-t small{display:block;font-size:12px;line-height:18px;color:#7c8e90}
+.ax-sw{flex:none;display:inline-flex;align-items:center;box-sizing:border-box;width:36px;height:20px;padding:2px;border-radius:9999px;background:#c3cdce;border:0;cursor:pointer}
+.ax-sw::after{content:"";width:16px;height:16px;border-radius:9999px;background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.ax-sw[aria-checked="true"]{background:#146f7e;justify-content:flex-end}
+.ax-in{box-sizing:border-box;height:36px;padding:0 12px;font:inherit;font-size:14px;color:#283739;background:#ffffff;border:1px solid #c3cdce;border-radius:8px;outline:none}
+.ax-in:hover{border-color:#7c8e90}
+.ax-in:focus{border-color:#146f7e;box-shadow:0 0 0 3px rgba(20,111,126,.15)}
+.ax-in.bad{border:2px solid #a3313e;padding:0 11px}
+.ax-in.num{width:76px;text-align:right;font-variant-numeric:tabular-nums}
+.ax-sel{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:space-between;gap:8px;height:34px;padding:0 10px;font-size:13px;color:#283739;background:#ffffff;border:1px solid #c3cdce;border-radius:8px;cursor:pointer;white-space:nowrap}
+.ax-sel:hover{border-color:#7c8e90}
+.ax-sel.changed{border:2px solid #c98a1b;background:#fffaf1;padding:0 9px}
+.ax-field{display:flex;flex-direction:column;gap:6px}
+.ax-field label,.ax-field .ax-fl{font-size:13px;font-weight:600;color:#283739}
+.ax-field label em,.ax-field .ax-fl em{font-style:normal;color:#a3313e}
+.ax-help{margin:0;font-size:12px;line-height:18px;color:#7c8e90}
+.ax-err{display:flex;align-items:flex-start;gap:6px;margin:0;font-size:12px;line-height:18px;color:#98343f}
+.ax-savebar{flex:none;display:flex;align-items:center;gap:12px;margin:0 24px 16px;padding:10px 12px 10px 16px;color:#ffffff;background:#15272b;border-radius:12px;box-shadow:0 8px 24px rgba(21,39,43,.25)}
+.ax-savebar span{flex:1;font-size:13px}
+.ax-savebar .ax-btn{border-color:#3b4f53;background:#22383c;color:#ffffff}
+.ax-savebar .ax-btn:hover{background:#2c4448}
+.ax-savebar .ax-btn.pri{background:#2bb3c4;border-color:#2bb3c4;color:#0d2125}
+.ax-savebar .ax-btn.pri:hover{background:#4fc4d2}
+.ax-dot{flex:none;width:8px;height:8px;border-radius:9999px}
+.ax-meter{display:block;height:6px;border-radius:9999px;background:#eef2f2;overflow:hidden}
+.ax-meter span{display:block;height:6px;border-radius:9999px;background:#146f7e}
+.ax-link{font-weight:600;text-decoration:none}
+.ax-link:hover{text-decoration:underline}
+.ax-rowact{display:inline-flex;align-items:center;gap:4px;opacity:.9}
+.ax-cb{margin:0;width:16px;height:16px;accent-color:#146f7e;cursor:pointer}
+.ax-sortable{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.ax-sortable.on{color:#146f7e}
+.ax-gcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;padding:16px;background:#f9fbfb}
+.ax-gcard{display:flex;flex-direction:column;background:#ffffff;border:1px solid #e8eded;border-radius:14px;transition:border-color .12s,box-shadow .12s}
+.ax-gcard:hover{border-color:#b9dfe3;box-shadow:0 6px 18px rgba(21,39,43,.08)}
+.ax-gcard.dim{opacity:.65}
+.ax-gcard-top{display:flex;align-items:center;gap:8px;padding:14px 16px 0}
+.ax-gcard h3{margin:10px 16px 0;font-size:15px;line-height:22px;font-weight:600;color:#283739;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ax-gcard .sub{margin:0 16px;font-size:12px;line-height:18px;color:#7c8e90}
+.ax-gcard dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin:12px 16px 14px}
+.ax-gcard dl div{min-width:0}
+.ax-gcard dt{font-size:11px;line-height:16px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#8a999b}
+.ax-gcard dd{margin:2px 0 0;font-size:13px;line-height:18px;color:#283739;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ax-gcard-f{display:flex;align-items:center;gap:6px;margin-top:auto;padding:8px 10px 8px 16px;border-top:1px solid #eef2f2}
+.ax-yes{display:inline-flex;align-items:center;gap:4px;font-weight:600;color:#16634f}
+.ax-no{display:inline-flex;align-items:center;gap:4px;color:#8a999b}
+.ax-menu-btn{display:inline-flex;align-items:center;gap:6px}
+
+.ct-row{display:flex;align-items:center;gap:8px;height:38px;padding:0 10px;border-radius:8px;font-size:13px;color:#283739;cursor:pointer}
+.ct-row:hover{background:#f2f7f7}
+.ct-row[aria-selected="true"]{background:#e6f6f7;color:#146f7e;font-weight:600;box-shadow:inset 3px 0 0 #146f7e}
+.ct-n{margin-left:auto;font-size:12px;color:#7c8e90;font-variant-numeric:tabular-nums}
+.ax-grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 20px;padding:18px 20px 20px}
+.ax-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px;padding:0 20px 20px}
+.ax-ro{background:#f4f7f7 !important;border-color:#e4ebeb !important;color:#58696c !important}
+.ax-segf{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:#eef2f2;align-self:flex-start}
+.ax-segf span{display:inline-flex;align-items:center;height:28px;padding:0 14px;font-size:13px;font-weight:600;color:#58696c;border:1px solid transparent;border-radius:8px;cursor:pointer}
+.ax-segf span.on{color:#146f7e;background:#ffffff;border-color:#d9e0e0;box-shadow:0 1px 2px rgba(21,39,43,.06)}
+.ax-segf.off{opacity:.5}
+
+</style>
+</helmet>
+<div style="box-sizing: border-box; height: 100vh; min-height: 640px; overflow: hidden; display: flex; flex-direction: column; background: #f4f7f7; color: #58696c; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 22px">
+<div style="flex: none; height: 48px; background: #15272b"><dc-import name="AppHeader" branch="Head office" person="Sanjay Rao" initials="SR" hint-size="100%,48px"></dc-import></div>
+<div style="position: relative; flex: 1; min-height: 0; display: flex">
+<div style="flex: none; width: 64px; background: #15272b; overflow: hidden"><dc-import name="ModuleRail" active="master-data" hint-size="64px,852px"></dc-import></div>
+<div style="flex: none; width: 232px; overflow: hidden"><dc-import name="ScreenNav" module="master-data" active="Item categories" hint-size="232px,852px"></dc-import></div>
+<div class="ax-main">
+<div class="ax-head">
+<span class="ax-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 2.004 0L20.7 7"/></svg></span>
+<div style="min-width: 0">
+<h1 class="ax-title">Item categories</h1>
+<p class="ax-sub">Group items within an item type. Asset categories carry the ledgers used for depreciation and sale.</p>
+</div>
+<div class="ax-actions"><button type="button" class="ax-btn" aria-haspopup="menu"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>Export<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" class="ax-btn pri"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>New category</button></div>
+</div>
+<div style="flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 24px 12px">
+<sc-if value="{{yes}}" hint-placeholder-val="{{true}}"><div style="flex: 1; min-height: 0; display: flex; gap: 16px">
+<section aria-label="Categories" class="ax-panel" style="flex: none; width: 340px; display: flex; flex-direction: column; overflow: hidden; align-self: stretch">
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 14px; border-bottom: 1px solid #eef2f2">
+<div class="ax-field"><span class="ax-fl" style="font-size: 12px">Item type</span><button type="button" class="ax-sel" style="width: 100%; height: 36px">IT010 · Capital goods<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+<label class="ax-search" style="width: 312px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Search categories</span><input type="search" placeholder="Search categories"><span class="ax-kbd">/</span></label>
+</div>
+<ul role="tree" aria-label="Categories" style="flex: 1; overflow: auto; margin: 0; padding: 8px; list-style: none"><li role="treeitem" class="ct-row" aria-level="1" aria-selected="false" style="padding-left: 10px"><span style="width: 12px"></span><span class="ax-chip neu" style="min-width: 70px">IT010001</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Buildings</span><span class="ct-n">4</span></li><li role="treeitem" class="ct-row" aria-level="1" aria-selected="false" style="padding-left: 10px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><span class="ax-chip neu" style="min-width: 70px">IT010002</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Plant and machinery</span><span class="ct-n">21</span></li><li role="treeitem" class="ct-row" aria-level="2" aria-selected="true" style="padding-left: 30px"><span style="width: 12px"></span><span class="ax-chip" style="min-width: 70px">IT010003</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Feed mill machinery</span><span class="ct-n">9</span></li><li role="treeitem" class="ct-row" aria-level="2" aria-selected="false" style="padding-left: 30px"><span style="width: 12px"></span><span class="ax-chip neu" style="min-width: 70px">IT010004</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Hatchery equipment</span><span class="ct-n">12</span></li><li role="treeitem" class="ct-row" aria-level="1" aria-selected="false" style="padding-left: 10px"><span style="width: 12px"></span><span class="ax-chip neu" style="min-width: 70px">IT010005</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Vehicles</span><span class="ct-n">11</span></li><li role="treeitem" class="ct-row" aria-level="1" aria-selected="false" style="padding-left: 10px"><span style="width: 12px"></span><span class="ax-chip neu" style="min-width: 70px">IT010006</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Computers and printers</span><span class="ct-n">14</span></li><li role="treeitem" class="ct-row" aria-level="1" aria-selected="false" style="padding-left: 10px"><span style="width: 12px"></span><span class="ax-chip neu" style="min-width: 70px">IT010007</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Furniture</span><span class="ct-n">8</span></li></ul>
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid #eef2f2"><span class="ax-muted" style="flex: 1">Counts are items in each category.</span><button type="button" class="ax-btn ghost sm" style="color: #146f7e"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Sub-category</button></div>
+</section>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; overflow: auto; padding-bottom: 8px">
+<div style="display: flex; align-items: center; gap: 12px"><span class="ax-chip">IT010003</span><h2 style="margin: 0; font-size: 18px; line-height: 26px; font-weight: 600; color: #283739">Feed mill machinery</h2><span class="ax-pill ok"><i></i>Active</span><span class="ax-muted">9 items · <a href="WhereUsed.dc.html" class="ax-link">Where used</a></span></div>
+<section class="ax-card" style="flex: none"><div class="ax-card-h"><h3>Category</h3><span class="ax-muted"><em style="font-style: normal; color: #a3313e">*</em> Required</span></div><div class="ax-grid3"><div class="ax-field"><span class="ax-fl">Code</span><input type="text" class="ax-in ax-ro" value="IT010003" style="width: 100%" readonly></div><div class="ax-field"><span class="ax-fl">Category name <em>*</em></span><input type="text" class="ax-in" value="Feed mill machinery" style="width: 100%"></div><div class="ax-field"><span class="ax-fl">Item type</span><input type="text" class="ax-in ax-ro" value="IT010 · Capital goods" style="width: 100%" readonly><p class="ax-help">Fixed once the category has items.</p></div><div class="ax-field"><span class="ax-fl">Parent category <span style="font-weight: 400; color: #8a999b">(optional)</span></span><button type="button" class="ax-sel" style="width: 100%; height: 36px"><span style="overflow: hidden; text-overflow: ellipsis">IT010002 · Plant and machinery</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><p class="ax-help">Only categories of the same item type.</p></div><div class="ax-field"><span class="ax-fl">Is asset <em>*</em></span><div class="ax-segf" role="radiogroup"><span class="on" role="radio" aria-checked="true">Yes</span><span class="" role="radio" aria-checked="false">No</span></div><p class="ax-help">Assets get depreciation and the ledgers below.</p></div><div class="ax-field"><span class="ax-fl">Depreciation reserve <em>*</em></span><div class="ax-segf" role="radiogroup"><span class="on" role="radio" aria-checked="true">Yes</span><span class="" role="radio" aria-checked="false">No</span></div></div></div></section>
+<section class="ax-card" style="flex: none"><div class="ax-card-h"><h3>Asset ledgers</h3></div><p class="ax-help" style="padding: 14px 20px 6px; font-size: 13px">Set at company level. A branch can override them, as on item types.</p><div class="ax-grid2" style="padding-top: 12px"><div class="ax-field"><span class="ax-fl">Asset account <em>*</em></span><button type="button" class="ax-sel" style="width: 100%; height: 36px"><span style="overflow: hidden; text-overflow: ellipsis">1201000004 · Plant and machinery</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><p class="ax-help">Ledgers of group type AG</p></div><div class="ax-field"><span class="ax-fl">Depreciation reserve <em>*</em></span><button type="button" class="ax-sel" style="width: 100%; height: 36px"><span style="overflow: hidden; text-overflow: ellipsis">2104000004 · Depreciation reserve, plant and machinery</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><p class="ax-help">Ledgers of group type LG</p></div><div class="ax-field"><span class="ax-fl">Depreciation <em>*</em></span><button type="button" class="ax-sel" style="width: 100%; height: 36px"><span style="overflow: hidden; text-overflow: ellipsis">5101000004 · Depreciation, plant and machinery</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><p class="ax-help">Expenditure ledgers</p></div><div class="ax-field"><span class="ax-fl">Profit on sale <em>*</em></span><button type="button" class="ax-sel" style="width: 100%; height: 36px"><span style="overflow: hidden; text-overflow: ellipsis">4301000002 · Profit on sale of assets</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><p class="ax-help">Income or expenditure ledgers</p></div><div class="ax-field"><span class="ax-fl">Loss on sale <em>*</em></span><button type="button" class="ax-sel" style="width: 100%; height: 36px"><span style="overflow: hidden; text-overflow: ellipsis">5301000002 · Loss on sale of assets</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><p class="ax-help">Income or expenditure ledgers</p></div><div class="ax-field"><span class="ax-fl">Pre-operating expenses <span style="font-weight: 400; color: #8a999b">(optional)</span></span><button type="button" class="ax-sel" style="width: 100%; height: 36px"><span style="overflow: hidden; text-overflow: ellipsis">5309000001 · Pre-operating expenses</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><p class="ax-help">Expenditure ledgers</p></div><div class="ax-field"><span class="ax-fl">Discard loss <span style="font-weight: 400; color: #8a999b">(optional)</span></span><button type="button" class="ax-sel" style="width: 100%; height: 36px"><span style="overflow: hidden; text-overflow: ellipsis">5301000003 · Loss on discarded assets</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><p class="ax-help">Expenditure ledgers</p></div></div></section>
+</div>
+</div></sc-if>
+<sc-if value="{{no}}" hint-placeholder-val="{{false}}"><div style="flex: 1; min-height: 0; display: flex; gap: 16px">
+<section aria-label="Categories" class="ax-panel" style="flex: none; width: 340px; display: flex; flex-direction: column; overflow: hidden; align-self: stretch">
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 14px; border-bottom: 1px solid #eef2f2">
+<div class="ax-field"><span class="ax-fl" style="font-size: 12px">Item type</span><button type="button" class="ax-sel" style="width: 100%; height: 36px">IT001 · Agricultural products<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+<label class="ax-search" style="width: 312px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Search categories</span><input type="search" placeholder="Search categories"><span class="ax-kbd">/</span></label>
+</div>
+<ul role="tree" aria-label="Categories" style="flex: 1; overflow: auto; margin: 0; padding: 8px; list-style: none"><li role="treeitem" class="ct-row" aria-level="1" aria-selected="false" style="padding-left: 10px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><span class="ax-chip neu" style="min-width: 70px">IT001001</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Grains</span><span class="ct-n">96</span></li><li role="treeitem" class="ct-row" aria-level="2" aria-selected="true" style="padding-left: 30px"><span style="width: 12px"></span><span class="ax-chip" style="min-width: 70px">IT001002</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Maize</span><span class="ct-n">18</span></li><li role="treeitem" class="ct-row" aria-level="2" aria-selected="false" style="padding-left: 30px"><span style="width: 12px"></span><span class="ax-chip neu" style="min-width: 70px">IT001003</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Bajra</span><span class="ct-n">6</span></li><li role="treeitem" class="ct-row" aria-level="1" aria-selected="false" style="padding-left: 10px"><span style="width: 12px"></span><span class="ax-chip neu" style="min-width: 70px">IT001004</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Oilseed meals</span><span class="ct-n">41</span></li><li role="treeitem" class="ct-row" aria-level="1" aria-selected="false" style="padding-left: 10px"><span style="width: 12px"></span><span class="ax-chip neu" style="min-width: 70px">IT001005</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Vegetables</span><span class="ct-n">53</span></li><li role="treeitem" class="ct-row" aria-level="1" aria-selected="false" style="padding-left: 10px; opacity: .55"><span style="width: 12px"></span><span class="ax-chip neu" style="min-width: 70px">IT001006</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Spices</span><span class="ct-n">0</span></li></ul>
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid #eef2f2"><span class="ax-muted" style="flex: 1">Counts are items in each category.</span><button type="button" class="ax-btn ghost sm" style="color: #146f7e"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Sub-category</button></div>
+</section>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; overflow: auto; padding-bottom: 8px">
+<div style="display: flex; align-items: center; gap: 12px"><span class="ax-chip">IT001002</span><h2 style="margin: 0; font-size: 18px; line-height: 26px; font-weight: 600; color: #283739">Maize</h2><span class="ax-pill ok"><i></i>Active</span><span class="ax-muted">18 items · <a href="WhereUsed.dc.html" class="ax-link">Where used</a></span></div>
+<section class="ax-card" style="flex: none"><div class="ax-card-h"><h3>Category</h3><span class="ax-muted"><em style="font-style: normal; color: #a3313e">*</em> Required</span></div><div class="ax-grid3"><div class="ax-field"><span class="ax-fl">Code</span><input type="text" class="ax-in ax-ro" value="IT001002" style="width: 100%" readonly></div><div class="ax-field"><span class="ax-fl">Category name <em>*</em></span><input type="text" class="ax-in" value="Maize" style="width: 100%"></div><div class="ax-field"><span class="ax-fl">Item type</span><input type="text" class="ax-in ax-ro" value="IT001 · Agricultural products" style="width: 100%" readonly><p class="ax-help">Fixed once the category has items.</p></div><div class="ax-field"><span class="ax-fl">Parent category <span style="font-weight: 400; color: #8a999b">(optional)</span></span><button type="button" class="ax-sel" style="width: 100%; height: 36px"><span style="overflow: hidden; text-overflow: ellipsis">IT001001 · Grains</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><p class="ax-help">Only categories of the same item type.</p></div><div class="ax-field"><span class="ax-fl">Is asset <em>*</em></span><div class="ax-segf" role="radiogroup"><span class="" role="radio" aria-checked="false">Yes</span><span class="on" role="radio" aria-checked="true">No</span></div><p class="ax-help">Assets get depreciation and the ledgers below.</p></div><div class="ax-field"><span class="ax-fl">Depreciation reserve</span><div class="ax-segf off" role="radiogroup"><span class="" role="radio" aria-checked="false">Yes</span><span class="on" role="radio" aria-checked="true">No</span></div><p class="ax-help">Only for asset categories.</p></div></div></section>
+<section class="ax-card" style="flex: none"><div class="ax-card-h"><h3>Asset ledgers</h3><span class="ax-pill neu">Not needed</span></div><div style="padding: 14px 20px 6px"><div class="ax-banner info"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><div style="flex: 1">This category isn’t an asset, so it has no asset ledgers. Turn on <b>Is asset</b> to set them.</div></div></div><div class="ax-grid2" style="padding-top: 12px"><div class="ax-field"><span class="ax-fl">Asset account</span><button type="button" class="ax-sel" style="width: 100%; height: 36px; opacity: .55; cursor: not-allowed" aria-disabled="true"><span style="color: #8a999b">Select a ledger</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><p class="ax-help">Ledgers of group type AG</p></div><div class="ax-field"><span class="ax-fl">Depreciation reserve</span><button type="button" class="ax-sel" style="width: 100%; height: 36px; opacity: .55; cursor: not-allowed" aria-disabled="true"><span style="color: #8a999b">Select a ledger</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><p class="ax-help">Ledgers of group type LG</p></div><div class="ax-field"><span class="ax-fl">Depreciation</span><button type="button" class="ax-sel" style="width: 100%; height: 36px; opacity: .55; cursor: not-allowed" aria-disabled="true"><span style="color: #8a999b">Select a ledger</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><p class="ax-help">Expenditure ledgers</p></div><div class="ax-field"><span class="ax-fl">Profit on sale</span><button type="button" class="ax-sel" style="width: 100%; height: 36px; opacity: .55; cursor: not-allowed" aria-disabled="true"><span style="color: #8a999b">Select a ledger</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><p class="ax-help">Income or expenditure ledgers</p></div><div class="ax-field"><span class="ax-fl">Loss on sale</span><button type="button" class="ax-sel" style="width: 100%; height: 36px; opacity: .55; cursor: not-allowed" aria-disabled="true"><span style="color: #8a999b">Select a ledger</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><p class="ax-help">Income or expenditure ledgers</p></div><div class="ax-field"><span class="ax-fl">Pre-operating expenses <span style="font-weight: 400; color: #8a999b">(optional)</span></span><button type="button" class="ax-sel" style="width: 100%; height: 36px; opacity: .55; cursor: not-allowed" aria-disabled="true"><span style="color: #8a999b">Select a ledger</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><p class="ax-help">Expenditure ledgers</p></div><div class="ax-field"><span class="ax-fl">Discard loss <span style="font-weight: 400; color: #8a999b">(optional)</span></span><button type="button" class="ax-sel" style="width: 100%; height: 36px; opacity: .55; cursor: not-allowed" aria-disabled="true"><span style="color: #8a999b">Select a ledger</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><p class="ax-help">Expenditure ledgers</p></div></div></section>
+</div>
+</div></sc-if>
+</div>
+<div class="ax-savebar" role="region" aria-label="Actions" style="background: #ffffff; color: #58696c; border: 1px solid #e8eded; box-shadow: 0 1px 2px rgba(21,39,43,.05)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>No unsaved changes</span><a href="WhereUsed.dc.html" class="ax-btn sm" style="background: #ffffff; color: #283739; border-color: #d5dede">Where used</a><a href="CategoryDeactivate.dc.html" class="ax-btn sm" style="background: #ffffff; color: #283739; border-color: #d5dede"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>Make inactive</a><button type="button" class="ax-btn pri sm" style="background: #146f7e; border-color: #146f7e; color: #ffffff">Save</button></div>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"asset":{"editor":"enum","options":["yes","no"],"default":"yes"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const a = this.props.asset ?? 'yes';
+return { yes: a === 'yes', no: a === 'no' };
+}
+}
+</script>
+</body>
+</html>

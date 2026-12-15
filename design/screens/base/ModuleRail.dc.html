@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Loomtiq module rail</title>
+<script src="./../_runtime/react.js"></script>
+<script src="./../_runtime/react-dom.js"></script>
+<script src="./../_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+body{margin:0}
+.rb:hover{color:#ffffff !important}
+.rb:focus-visible{outline:2px solid #ffffff;outline-offset:-2px}
+</style>
+</helmet>
+<nav aria-label="Modules" style="box-sizing: border-box; width: 64px; height: 100vh; min-height: 560px; display: flex; flex-direction: column; padding: 8px 6px 10px; background: #15272b; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+<ul style="display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none">
+<li><button type="button" class="rb" aria-current="{{curM}}" style="box-sizing: border-box; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 48px; padding: 0; font: inherit; border: 0; border-radius: 10px; cursor: pointer; color: {{fgM}}; background: {{bgM}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5v14a9 3 0 0 0 18 0V5"></path><path d="M3 12a9 3 0 0 0 18 0"></path></svg><span style="font-size: 10px; line-height: 12px; font-weight: 600">Master</span></button></li>
+<li><button type="button" class="rb" style="box-sizing: border-box; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 48px; padding: 0; font: inherit; border: 0; border-radius: 10px; cursor: pointer; color: #b0c0c2; background: transparent"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10a4 4 0 0 1-8 0"></path><path d="M3.103 6.034h17.794"></path><path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z"></path></svg><span style="font-size: 10px; line-height: 12px; font-weight: 600">Sales</span></button></li>
+<li><button type="button" class="rb" aria-current="{{curP}}" style="box-sizing: border-box; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 48px; padding: 0; font: inherit; border: 0; border-radius: 10px; cursor: pointer; color: {{fgP}}; background: {{bgP}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"></circle><circle cx="19" cy="21" r="1"></circle><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"></path></svg><span style="font-size: 10px; line-height: 12px; font-weight: 600">Purchase</span></button></li>
+<li><button type="button" class="rb" style="box-sizing: border-box; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 48px; padding: 0; font: inherit; border: 0; border-radius: 10px; cursor: pointer; color: #b0c0c2; background: transparent"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"></path><path d="M6.453 15h11.094"></path><path d="M8.5 2h7"></path></svg><span style="font-size: 10px; line-height: 12px; font-weight: 600">Prod</span></button></li>
+<li><button type="button" class="rb" style="box-sizing: border-box; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 48px; padding: 0; font: inherit; border: 0; border-radius: 10px; cursor: pointer; color: #b0c0c2; background: transparent"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 18V6"></path></svg><span style="font-size: 10px; line-height: 12px; font-weight: 600">Breeder</span></button></li>
+<li><button type="button" class="rb" aria-current="{{curQ}}" style="box-sizing: border-box; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 48px; padding: 0; font: inherit; border: 0; border-radius: 10px; cursor: pointer; color: {{fgQ}}; background: {{bgQ}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg><span style="font-size: 10px; line-height: 12px; font-weight: 600">Quality</span></button></li>
+<li><button type="button" class="rb" style="box-sizing: border-box; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 48px; padding: 0; font: inherit; border: 0; border-radius: 10px; cursor: pointer; color: #b0c0c2; background: transparent"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"></path><path d="M12 22V12"></path><path d="m3.3 7 8.7 5 8.7-5"></path></svg><span style="font-size: 10px; line-height: 12px; font-weight: 600">Stock</span></button></li>
+<li><button type="button" class="rb" aria-current="{{curF}}" style="box-sizing: border-box; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 48px; padding: 0; font: inherit; border: 0; border-radius: 10px; cursor: pointer; color: {{fgF}}; background: {{bgF}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"></rect><circle cx="12" cy="12" r="2"></circle><path d="M6 12h.01M18 12h.01"></path></svg><span style="font-size: 10px; line-height: 12px; font-weight: 600">Finance</span></button></li>
+</ul>
+<ul style="margin: auto 0 0; padding: 0">
+<li style="list-style: none"><button type="button" class="rb" aria-current="{{curA}}" style="box-sizing: border-box; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 48px; padding: 0; font: inherit; border: 0; border-radius: 10px; cursor: pointer; color: {{fgA}}; background: {{bgA}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg><span style="font-size: 10px; line-height: 12px; font-weight: 600">Admin</span></button></li>
+</ul>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["admin","master-data","quality","purchasing","finance","none"],"default":"admin"},"$preview":{"width":64,"height":848}}'>
+class Component extends DCLogic {
+renderVals() {
+const a = this.props.active ?? 'admin';
+const v = (on) => ({ cur: on ? 'page' : undefined, fg: on ? '#ffffff' : '#b0c0c2', bg: on ? '#1a7f8c' : 'transparent' });
+const A = v(a === 'admin'), M = v(a === 'master-data'), Q = v(a === 'quality'), P = v(a === 'purchasing'), F = v(a === 'finance');
+return {
+curA: A.cur, fgA: A.fg, bgA: A.bg,
+curM: M.cur, fgM: M.fg, bgM: M.bg,
+curQ: Q.cur, fgQ: Q.fg, bgQ: Q.bg,
+curP: P.cur, fgP: P.fg, bgP: P.bg,
+curF: F.cur, fgF: F.fg, bgF: F.bg
+};
+}
+}
+</script>
+</body>
+</html>
