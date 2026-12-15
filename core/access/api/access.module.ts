@@ -39,6 +39,7 @@ import { NoticeController } from './notice.controller';
 import { PLAN_DEPS, PlanController } from './plan.controller';
 import { PolicyController } from './policy.controller';
 import { SecurityEventsController } from './security-events.controller';
+import { SupplierUsersController } from './supplier-users.controller';
 
 const accessLogger = new Logger('access');
 
@@ -126,6 +127,8 @@ export class AccessModule {
       identity: options.identity,
       ...(options.onUserDeactivated ? { onUserDeactivated: options.onUserDeactivated } : {}),
       ...(options.units ? { units: options.units } : {}),
+      ...(options.suppliers ? { suppliers: options.suppliers } : {}),
+      ...(options.supplierPortal ? { supplierPortal: options.supplierPortal } : {}),
       businessToday: options.businessToday,
       ...(options.accessRequestMarker
         ? {
@@ -156,6 +159,7 @@ export class AccessModule {
         PlanController,
         PolicyController,
         SecurityEventsController,
+        SupplierUsersController,
       ],
       providers: [
         { provide: ACCESS_DEPS, useValue: deps },

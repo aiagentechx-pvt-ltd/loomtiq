@@ -21,6 +21,21 @@ export const usersSave = {
   moduleLabel: 'Administration',
 } as const satisfies PermissionDefinition;
 
+/**
+ * A buyer invites a person at a supplier. Unlike the other user keys it needs no corporate
+ * assignment: `guard` in admin.ts asks for one, and the invitation checks the key and the buyer's
+ * branch scope instead (ADR-0031 D3).
+ */
+export const supplierUsersSave = {
+  module: 'access',
+  menu: 'supplier-users',
+  action: 'save',
+  label: 'Invite supplier users',
+  group: 'setup',
+  menuLabel: 'Supplier users',
+  moduleLabel: 'Administration',
+} as const satisfies PermissionDefinition;
+
 /** Changing a user's details or role assignments, and deactivating or reactivating a user. */
 export const usersEdit = {
   module: 'access',
@@ -194,6 +209,7 @@ export const permissions = [
   usersView,
   usersSave,
   usersEdit,
+  supplierUsersSave,
   rolesView,
   rolesSave,
   rolesEdit,

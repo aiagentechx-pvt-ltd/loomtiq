@@ -31,6 +31,8 @@ export const securityEventMessages = {
   'securityEvent.field.employee_code': 'Employee code',
   'securityEvent.field.display_name': 'Name',
   'securityEvent.field.email': 'Email',
+  'securityEvent.field.user_kind': 'Kind of user',
+  'securityEvent.field.party_id': 'Supplier',
   'securityEvent.field.active': 'Active',
   'securityEvent.field.default_branch_id': 'Default branch',
   'securityEvent.field.active_level': 'Working level',

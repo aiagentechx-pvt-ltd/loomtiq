@@ -19,9 +19,6 @@
     "max-lines": {
       "count": 1
     },
-    "max-lines-per-function": {
-      "count": 1
-    },
     "no-restricted-syntax": {
       "count": 11
     }

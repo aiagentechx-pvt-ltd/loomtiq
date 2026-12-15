@@ -96,6 +96,15 @@ describe('security event vocabulary', () => {
     }
   });
 
+  it('SUP-A04 TC1 a supplier invitation is the user-created event and its new fields have labels', () => {
+    const rule = securityEventRules.find((item) => item.key === 'user-created');
+    // The rule reads the app_user insert whatever its fields, so user_kind and party_id need no new rule.
+    expect(rule).toMatchObject({ module: 'access', entity: 'app_user', actions: ['insert'] });
+    expect(rule?.fields).toBeUndefined();
+    expect(securityEventFieldLabel('user_kind')).toBe('Kind of user');
+    expect(securityEventFieldLabel('party_id')).toBe('Supplier');
+  });
+
   it('fills a message template, leaving an unknown name as written', () => {
     expect(securityEventMessage('securityEvent.userCreated', { actor: 'E-1' })).toBe(
       'User created by E-1',

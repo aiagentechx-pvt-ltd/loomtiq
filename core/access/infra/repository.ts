@@ -122,6 +122,8 @@ export async function insertUser(
     email: null,
     displayName: input.displayName ?? input.loginId,
     active: input.active ?? true,
+    userKind: 'staff',
+    partyId: null,
     createdBy: input.userId,
     updatedBy: input.userId,
     activeLevel: null,
@@ -848,10 +850,15 @@ export async function insertAdminUser(
     email: string | null;
     displayName: string;
     defaultBranchId?: string | null;
+    /** Staff unless a supplier is invited; a supplier user always has its party. */
+    userKind?: UserKind;
+    partyId?: string | null;
     stamp: WriteStamp;
   },
 ): Promise<UserRecord> {
   await tx.insert(appUser).values({
+    userKind: input.userKind ?? 'staff',
+    partyId: input.partyId ?? null,
     defaultBranchId: input.defaultBranchId ?? null,
     id: input.id,
     employeeCode: input.employeeCode,
