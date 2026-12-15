@@ -30,6 +30,7 @@ import {
   type WorkingContext,
 } from '@loomtiq/contracts';
 import type { AccessPrincipal, MenuResponse } from '../application/principal';
+import { PartyAllowed } from './party-allowed';
 
 interface HttpReply {
   setHeader(name: string, value: string | readonly string[]): void;
@@ -91,6 +92,7 @@ export class AccessController {
 
   @Post('refresh')
   @Authenticated()
+  @PartyAllowed()
   refresh(@Req() request: AccessHttpRequest): { accessExpiresAt: string | null } {
     const principal = request.accessPrincipal;
     if (!principal) {
@@ -101,6 +103,7 @@ export class AccessController {
 
   @Get('menu')
   @Authenticated()
+  @PartyAllowed()
   menu(@Req() request: AccessHttpRequest): MenuResponse {
     const principal = request.accessPrincipal;
     if (!principal) {
@@ -111,6 +114,7 @@ export class AccessController {
 
   @Get('context')
   @Authenticated()
+  @PartyAllowed()
   async context(@Req() request: AccessHttpRequest): Promise<{ data: WorkingContext }> {
     const principal = request.accessPrincipal;
     if (!principal) {
@@ -122,6 +126,7 @@ export class AccessController {
   /** The branches the signed-in user may work in, for the branch chooser. */
   @Get('branches')
   @Authenticated()
+  @PartyAllowed()
   async branches(@Req() request: AccessHttpRequest): Promise<{ data: AuthorisedBranch[] }> {
     return { data: await this.sessions.branches(signedIn(request)) };
   }
@@ -129,6 +134,7 @@ export class AccessController {
   /** Which no-branch screen the signed-in user sees. */
   @Get('branch-access')
   @Authenticated()
+  @PartyAllowed()
   async branchAccess(@Req() request: AccessHttpRequest): Promise<{ data: BranchAccess }> {
     return { data: await this.sessions.branchAccess(signedIn(request)) };
   }
@@ -147,6 +153,7 @@ export class AccessController {
   /** The signed-in user's own profile. */
   @Get('profile')
   @Authenticated()
+  @PartyAllowed()
   async profile(@Req() request: AccessHttpRequest): Promise<{ data: Profile }> {
     return { data: await this.sessions.profile(signedIn(request)) };
   }
@@ -155,6 +162,7 @@ export class AccessController {
   @Patch('default-branch')
   @HttpCode(HttpStatus.NO_CONTENT)
   @Authenticated()
+  @PartyAllowed()
   setDefaultBranch(@Req() request: AccessHttpRequest, @Body() body: unknown): Promise<void> {
     return this.sessions.setDefaultBranch(signedIn(request), body);
   }
@@ -162,6 +170,7 @@ export class AccessController {
   /** The signed-in user's own preferences. */
   @Get('preferences')
   @Authenticated()
+  @PartyAllowed()
   async preferences(
     @Req() request: AccessHttpRequest,
   ): Promise<{ ['data']: UserPreferences }> {
@@ -172,6 +181,7 @@ export class AccessController {
   @Patch('preferences')
   @HttpCode(HttpStatus.OK)
   @Authenticated()
+  @PartyAllowed()
   async updatePreferences(
     @Req() request: AccessHttpRequest,
     @Body() body: unknown,
@@ -183,6 +193,7 @@ export class AccessController {
   @Post('sessions/end-others')
   @HttpCode(HttpStatus.OK)
   @Authenticated()
+  @PartyAllowed()
   async endOtherSessions(
     @Req() request: AccessHttpRequest,
   ): Promise<{ data: EndOtherSessionsResult }> {
@@ -192,6 +203,7 @@ export class AccessController {
   /** The password rules in force for the user's customer. */
   @Get('password-rules')
   @Authenticated()
+  @PartyAllowed()
   passwordRules(@Req() request: AccessHttpRequest): Promise<{ data: PasswordRules }> {
     return this.sessions.passwordRules(signedIn(request));
   }
@@ -200,6 +212,7 @@ export class AccessController {
   @Post('change-password')
   @HttpCode(HttpStatus.NO_CONTENT)
   @Authenticated()
+  @PartyAllowed()
   changePassword(@Req() request: AccessHttpRequest, @Body() body: unknown): Promise<void> {
     return this.sessions.changePassword(
       signedIn(request),
@@ -222,6 +235,7 @@ export class AccessController {
   @Post('session/activity')
   @HttpCode(HttpStatus.NO_CONTENT)
   @Authenticated()
+  @PartyAllowed()
   activity(@Req() request: AccessHttpRequest): Promise<void> {
     return this.sessions.activity(signedIn(request));
   }
@@ -240,6 +254,7 @@ export class AccessController {
    */
   @Post('active-branch')
   @Authenticated()
+  @PartyAllowed()
   switchBranch(@Req() request: AccessHttpRequest, @Body() body: unknown): Promise<MenuResponse> {
     const principal = request.accessPrincipal;
     if (!principal) {

@@ -57,6 +57,7 @@ import {
   type BranchNameReader,
 } from './working-context';
 import { readBranchAccess, sendBranchAccessRequest } from './branch-access';
+import { PartyRateLimit } from './party-rate-limit';
 import { pendingOrgScopeResolver } from '../domain/resolver';
 import {
   assessSession,
@@ -175,6 +176,7 @@ const BRANCH_HEADER_NAME = BRANCH_HEADER.toLowerCase();
 export interface AccessHttpRequest {
   /** The peer address, for the throttle on a wrong current password. */
   ip?: string;
+  method?: string;
   headers: {
     'user-agent'?: string | string[];
     authorization?: string | string[];
@@ -219,12 +221,14 @@ function refuseUnlessActive(assessment: SessionAssessment): void {
 export class AccessService {
   readonly catalogue: PermissionCatalogue;
   private readonly clock: () => Date;
+  private readonly partyLimit: PartyRateLimit;
   private readonly policies: SessionPolicyReader;
   private readonly lifecycle: SessionDeps;
 
   constructor(@Inject(ACCESS_DEPS) private readonly deps: AccessDeps) {
     this.catalogue = deps.catalogue;
     this.clock = deps.now ?? (() => new Date());
+    this.partyLimit = new PartyRateLimit(this.clock);
     this.policies = new SessionPolicyReader(deps.identity, this.clock);
     this.lifecycle = {
       db: deps.db,
@@ -232,6 +236,23 @@ export class AccessService {
       resolver: deps.resolver,
       now: this.clock,
     };
+  }
+
+  /** Public for the guard, which refuses a supplier user a key outside this list. Undefined means none. */
+  get supplierRouteKeys(): readonly string[] | undefined {
+    return this.deps.supplierPortal?.routeKeys;
+  }
+
+  /**
+   * Counts one request of a supplier user. Returns the seconds to wait (the `Retry-After`) when a
+   * limit is passed, else null.
+   */
+  limitParty(principal: AccessPrincipal, request: AccessHttpRequest): number | null {
+    return this.partyLimit.admit({
+      userId: principal.userId,
+      write: request.method !== 'GET' && request.method !== 'HEAD',
+      address: request.ip,
+    });
   }
 
   get webOrigin(): string {

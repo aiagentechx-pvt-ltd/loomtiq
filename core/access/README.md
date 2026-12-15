@@ -25,6 +25,7 @@ A supplier user (`user_kind` `supplier`) signs in like staff, through the same I
 - `AccessPrincipal.party` and `MenuResponse.user.party` hold the supplier's id, code and name (null for staff).
 - `toMenu` keeps, for a user with a party, only the menus that hold a key in `supplierPortal.routeKeys`.
 - A first sign-in whose login ID starts with a supplier's code (`<code>.<name>`, code matched ignoring case) is refused with `AUTH-010` and creates no user: the invitation makes supplier users.
+- **The guard** (`api/access.guard.ts`) refuses a supplier user on a permissioned route whose key is not in `supplierPortal.routeKeys` (none passed means none allowed) and on an `@Authenticated` route without `@PartyAllowed()` (`api/party-allowed.ts`). It then limits the user: 120 requests, 20 writes (not GET or HEAD) a minute, and 600 a minute per `request.ip` (`domain/party-request-limits.ts`, `application/party-rate-limit.ts`, fixed windows in memory, at most 10 000 keys, clock `AccessDeps.now`). A limit is a 429 `rate_limited` with `Retry-After`. Staff are never limited.
 - Reactivating a supplier user skips the Workforce check; staff reactivation is unchanged.
 
 ## Glossary
@@ -41,3 +42,5 @@ A supplier user (`user_kind` `supplier`) signs in like staff, through the same I
 | Symptom | Likely cause |
 | --- | --- |
 | My Home layout not saved | `PATCH /auth/preferences` failed (network or WRITE-001), or the API was still answering 404 before this table existed |
+| 403 for a supplier user on a staff route | The key is not in `supplierPortal.routeKeys`, or an `@Authenticated` route lacks `@PartyAllowed()`. The guard refuses it with a missing-permission error naming the key. Staff are not affected |
+| 429 `rate_limited` for a supplier user | More than 120 requests or 20 writes a minute for the user, or 600 a minute from one address (`request.ip`), counted per process. `Retry-After` gives the seconds left. Wait, then retry |
