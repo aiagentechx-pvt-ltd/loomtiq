@@ -37,3 +37,5 @@ Lock order: every command that changes a request's holds or state (allocate, can
 Opening a stock count takes `FOR UPDATE` on the scope's place rows in id order, then `FOR SHARE` on its balance rows ordered by stock key id then stripe, then reads. Postings take no lock on places or counts and write nothing extra; they lock balances in stock key order. Never change either order, and never lock a place row on the posting path.
 
 A count posts only through `postSinkMovement`, after it is marked posted, in batches of at most 500 lines with ids from `deriveCommandId`.
+
+Stock count reads over a whole count (the finish check, the sheet and review lines, the lines to post and their on-hand) use one driving query plus `inArray(pk, ids)` lookups or a set difference, never one wide join. Row-level security makes the planner expect one row per table, and a wide join then turns quadratic at thousands of lines (64 s measured at 5,000; see #531). Keep them that way.

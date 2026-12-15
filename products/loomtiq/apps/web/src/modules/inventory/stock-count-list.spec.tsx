@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { stockCountErrors, stockCountLimits } from '@loomtiq/contracts';
@@ -181,8 +181,9 @@ describe('Stock counts list', () => {
     renderList(api, true, loadManyPlaces);
 
     const dialog = await openDialog();
+    // By label and fireEvent: 51 role queries and pointer sequences take tens of seconds in jsdom.
     for (let index = 0; index < overLimit; index += 1) {
-      await userEvent.click(within(dialog).getByRole('checkbox', { name: `Place STO-${index}` }));
+      fireEvent.click(within(dialog).getByLabelText(`Place STO-${index}`));
     }
     await userEvent.click(within(dialog).getByRole('button', { name: 'Open count' }));
 
