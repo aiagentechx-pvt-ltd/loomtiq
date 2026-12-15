@@ -72,6 +72,7 @@ describe('which plan feature covers each module', () => {
       activeBranchId: null,
       accessExpiresAt: null,
       features: new Set(features),
+      party: null,
     });
     const modulesOf = (features: string[]) =>
       new Set(toMenu(principal(features), catalogue).menus.map((item) => item.module));

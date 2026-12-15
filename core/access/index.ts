@@ -42,6 +42,12 @@ export {
   featureForModule,
   isModuleMapped,
 } from './application/module-plan';
+export type {
+  SupplierDirectory,
+  SupplierIdentity,
+  SupplierParty,
+  SupplierPortal,
+} from './application/suppliers';
 export { type UnitDescription, type UnitDirectory } from './application/units';
 export { moduleName, postgresSchema } from './domain/name';
 export {

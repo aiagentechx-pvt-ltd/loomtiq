@@ -16,6 +16,17 @@ The browser session cookie is a sealed `{ sessionId, tenantId, userId }`. Refres
 
 Integration tests use `@loomtiq/testing` and `createTestIssuer()`. Tokens are checked with `createLocalJWKSet(issuer.jwks())`.
 
+## Supplier users
+
+A supplier user (`user_kind` `supplier`) signs in like staff, through the same IAM login, but is judged on its supplier and not on Workforce.
+
+- `establish` and the locked-session path of `unlock` call `SupplierDirectory.supplierOf` on every request. They refuse with `AUTH-010` unless the supplier is found and active and the tenant's plan holds the `portals` feature.
+- The host passes the port as `suppliers` and the key lists as `supplierPortal` (`routeKeys`, `roleKeys`) in `AccessModule.register`. Both are optional. Without `suppliers` every supplier user is refused; staff are not affected.
+- `AccessPrincipal.party` and `MenuResponse.user.party` hold the supplier's id, code and name (null for staff).
+- `toMenu` keeps, for a user with a party, only the menus that hold a key in `supplierPortal.routeKeys`.
+- A first sign-in whose login ID starts with a supplier's code (`<code>.<name>`, code matched ignoring case) is refused with `AUTH-010` and creates no user: the invitation makes supplier users.
+- Reactivating a supplier user skips the Workforce check; staff reactivation is unchanged.
+
 ## Glossary
 
 | Term | Meaning |

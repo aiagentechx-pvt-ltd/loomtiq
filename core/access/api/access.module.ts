@@ -27,6 +27,7 @@ import type { AccessRequestMarker, AdminDeps, UserDeactivatedHook } from '../app
 import type { BusinessToday } from '../application/business-date';
 import type { BranchContextReader, BranchNameReader } from '../application/working-context';
 import type { IdentityDirectory } from '../application/identity';
+import type { SupplierDirectory, SupplierPortal } from '../application/suppliers';
 import type { UnitDirectory } from '../application/units';
 import type { PlanDeps } from '../application/plan';
 import { pendingOrgScopeResolver } from '../domain/resolver';
@@ -58,6 +59,10 @@ export interface AccessModuleOptions {
   onUserDeactivated?: UserDeactivatedHook;
   /** Checks a regional assignment's unit. Without it, such an assignment is refused. */
   units?: UnitDirectory;
+  /** Finds a supplier user's supplier. Without it every supplier user is refused. */
+  suppliers?: SupplierDirectory;
+  /** The key lists of the supplier portal, from the host. Without them a supplier user has no menu. */
+  supplierPortal?: SupplierPortal;
   /** Today's business date for the signed-in user. Required: the host builds it from org. */
   businessToday: BusinessToday;
   /** Names and the financial year for `GET /auth/context`. The host builds it from org and periods. */
@@ -88,6 +93,8 @@ export class AccessModule {
       report: (message) => {
         accessLogger.error(message);
       },
+      ...(options.suppliers ? { suppliers: options.suppliers } : {}),
+      ...(options.supplierPortal ? { supplierPortal: options.supplierPortal } : {}),
       ...(options.branchContext ? { branchContext: options.branchContext } : {}),
       ...(options.branchNames ? { branchNames: options.branchNames } : {}),
       db,

@@ -56,6 +56,7 @@ describe('AccessGuard', () => {
     activeBranchId: null,
     accessExpiresAt: null,
     features: new Set(['core', 'food-ops']),
+    party: null,
   };
 
   function guard(): { guard: AccessGuard; authenticate: ReturnType<typeof vi.fn> } {

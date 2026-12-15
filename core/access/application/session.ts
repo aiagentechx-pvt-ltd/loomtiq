@@ -45,6 +45,13 @@ import type { BusinessToday } from './business-date';
 import { allowedFeatures, catalogueModules } from './module-plan';
 import { takeSeat } from './seats';
 import {
+  activeSupplier,
+  supplierCodeOf,
+  type SupplierDirectory,
+  type SupplierIdentity,
+  type SupplierPortal,
+} from './suppliers';
+import {
   emptyBranchContext,
   type BranchContextReader,
   type BranchNameReader,
@@ -153,6 +160,10 @@ export interface AccessDeps {
   branchNames?: BranchNameReader;
   /** IAM, for the password rules, the change of password, the session policy and the unlock check. */
   identity: IdentityDirectory;
+  /** Finds a supplier user's supplier. Without it every supplier user is refused. */
+  suppliers?: SupplierDirectory;
+  /** The key lists of the supplier portal. Without them a supplier user has no menu. */
+  supplierPortal?: SupplierPortal;
   /** Says what went wrong where the sign-in carries on regardless. The host sends it to its log. */
   report?: (message: string) => void;
   /** The clock every session time is read from. Tests set it; the default is the system clock. */
@@ -553,7 +564,7 @@ export class AccessService {
       principal.accessExpiresAt,
       request,
     );
-    return toMenu(refreshed, this.deps.catalogue);
+    return this.menuOf(refreshed);
   }
 
   /** `GET /auth/password-rules`. */
@@ -715,7 +726,11 @@ export class AccessService {
   }
 
   menu(principal: AccessPrincipal): MenuResponse {
-    return toMenu(principal, this.deps.catalogue);
+    return this.menuOf(principal);
+  }
+
+  private menuOf(principal: AccessPrincipal): MenuResponse {
+    return toMenu(principal, this.deps.catalogue, this.deps.supplierPortal?.routeKeys);
   }
 
   private async authenticateBearer(
@@ -845,11 +860,16 @@ export class AccessService {
     if (open.assessment.state === 'locked') {
       // An employee Workforce has made inactive is refused before IAM is asked, as every other route does,
       // so they cannot unlock (and leave an audit row) before the exit consumer has run.
-      const workforce = await this.accessTx(open.parsed, (tx) =>
-        employeeAccessState(tx, open.user.employeeCode),
-      );
-      if (!open.user.active || (workforce !== 'active' && workforce !== 'no-master')) {
-        throw new AuthError(AuthErrorCode.accountInactive, 'This user is inactive.');
+      // A supplier user skips Workforce and is judged on its supplier instead.
+      if (open.user.userKind === 'supplier') {
+        await this.supplierIdentity(open.parsed, open.user);
+      } else {
+        const workforce = await this.accessTx(open.parsed, (tx) =>
+          employeeAccessState(tx, open.user.employeeCode),
+        );
+        if (!open.user.active || (workforce !== 'active' && workforce !== 'no-master')) {
+          throw new AuthError(AuthErrorCode.accountInactive, 'This user is inactive.');
+        }
       }
       const checked = await this.deps.identity.checkUnlockPassword({
         organizationId: open.parsed.tenantId,
@@ -869,7 +889,7 @@ export class AccessService {
     }
     // The session is judged again: an unlock another request made first is not a failure, and a
     // session that ended meanwhile is refused here.
-    return toMenu(await this.authenticateSession(sessionCookie), this.deps.catalogue);
+    return this.menuOf(await this.authenticateSession(sessionCookie));
   }
 
   private async rotate(parsed: {
@@ -933,9 +953,13 @@ export class AccessService {
     if (!user.active) {
       throw new AuthError(AuthErrorCode.accountInactive, 'This user is inactive.');
     }
-    // An employee Workforce has made inactive is refused now, without waiting for the exit consumer.
-    // The error is the one an administrator's deactivation gives, so it does not say who blocked.
-    if (workforce !== 'active' && workforce !== 'no-master') {
+    let party: SupplierIdentity | null = null;
+    if (user.userKind === 'supplier') {
+      // A supplier user skips Workforce: it is judged on its supplier, and refused when that check fails.
+      party = await this.supplierIdentity(identity, user, request);
+    } else if (workforce !== 'active' && workforce !== 'no-master') {
+      // An employee Workforce has made inactive is refused now, without waiting for the exit consumer.
+      // The error is the one an administrator's deactivation gives, so it does not say who blocked.
       throw new AuthError(AuthErrorCode.accountInactive, 'This user is inactive.');
     }
     let assignments = await this.accessTx(identity, (tx) => listAssignments(tx, identity.userId), {
@@ -1025,7 +1049,27 @@ export class AccessService {
       activeBranchId: selected.activeBranchId,
       accessExpiresAt,
       features,
+      party,
     };
+  }
+
+  /**
+   * The supplier of a supplier user, read on every request. Refused with AUTH-010, like a deactivation,
+   * unless the port is wired, the supplier is found and active, and the plan holds the portals
+   * feature. Anything missing refuses: it never lets a supplier user through as staff.
+   */
+  private async supplierIdentity(
+    identity: { tenantId: string; userId: string },
+    user: UserRecord,
+    request?: UntrustedRequestScope,
+  ): Promise<SupplierIdentity> {
+    const found = user.active
+      ? await this.accessTx(identity, (tx) => activeSupplier(tx, this.deps, user), { request })
+      : null;
+    if (!found) {
+      throw new AuthError(AuthErrorCode.accountInactive, 'This user is inactive.');
+    }
+    return { id: found.id, code: found.code, name: found.name };
   }
 
   /**
@@ -1038,9 +1082,17 @@ export class AccessService {
   private async readOrCreateUser(
     identity: { tenantId: string; userId: string; loginId: string },
     request?: UntrustedRequestScope,
-  ): Promise<{ user: UserRecord; workforce: EmployeeAccessState }> {
+  ): Promise<{ user: UserRecord; workforce: EmployeeAccessState | null }> {
     const withHr = async (tx: AppDatabase, found: UserRecord | null) =>
-      found ? { user: found, workforce: await employeeAccessState(tx, found.employeeCode) } : null;
+      found
+        ? {
+            user: found,
+            workforce:
+              found.userKind === 'supplier'
+                ? null
+                : await employeeAccessState(tx, found.employeeCode),
+          }
+        : null;
     const existing = await this.accessTx(
       identity,
       async (tx) => withHr(tx, await findUser(tx, identity.userId)),
@@ -1055,6 +1107,8 @@ export class AccessService {
       }
       return existing;
     }
+    // A login that starts with a supplier's code never makes a user here: the invitation does (ADR-0031 D4).
+    await this.refuseSupplierLogin(identity, request);
     // A person who first signs in takes a seat like any other new user. When the plan has none
     // left, the user is made inactive and refused, so nobody gets a login past the limit.
     const today = await this.deps.businessToday(
@@ -1108,6 +1162,23 @@ export class AccessService {
         );
       }
       return raced;
+    }
+  }
+
+  private async refuseSupplierLogin(
+    identity: { tenantId: string; userId: string; loginId: string },
+    request?: UntrustedRequestScope,
+  ): Promise<void> {
+    const code = supplierCodeOf(identity.loginId);
+    const suppliers = this.deps.suppliers;
+    if (code === null || !suppliers) {
+      return;
+    }
+    const supplier = await this.accessTx(identity, (tx) => suppliers.supplierByCode(tx, code), {
+      request,
+    });
+    if (supplier) {
+      throw new AuthError(AuthErrorCode.accountInactive, 'This user is inactive.');
     }
   }
 

@@ -123,6 +123,7 @@ describe('change password and sign-in events', () => {
       activeBranchId: null,
       accessExpiresAt: null,
       features: new Set(),
+      party: null,
       sessionId,
     };
   }

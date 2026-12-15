@@ -1,4 +1,5 @@
 import type { MenuGrant, PermissionCatalogue } from '@loomtiq/auth';
+import type { SupplierIdentity } from './suppliers';
 import { moduleAllowed } from './module-plan';
 import type { ResolvedScope, ScopeAssignment, VerifiedAuthContext } from '@loomtiq/tenancy';
 
@@ -18,10 +19,18 @@ export interface AccessPrincipal {
   sessionId?: string | null;
   /** The plan features that cover the modules this user could reach, read on this request. */
   features: ReadonlySet<string>;
+  /** The supplier of a supplier user, else null. */
+  party: SupplierIdentity | null;
 }
 
 export interface MenuResponse {
-  user: { id: string; loginId: string; displayName: string; tenantId: string };
+  user: {
+    id: string;
+    loginId: string;
+    displayName: string;
+    tenantId: string;
+    party: SupplierIdentity | null;
+  };
   activeBranchId: string | null;
   assignment: ScopeAssignment | null;
   branches: readonly string[];
@@ -29,13 +38,22 @@ export interface MenuResponse {
   accessExpiresAt: string | null;
 }
 
-export function toMenu(principal: AccessPrincipal, catalogue: PermissionCatalogue): MenuResponse {
+/**
+ * A supplier user sees only the menus that hold one of `portalKeys` (none when the host passed none),
+ * whatever else its role holds. A staff menu is unchanged.
+ */
+export function toMenu(
+  principal: AccessPrincipal,
+  catalogue: PermissionCatalogue,
+  portalKeys: readonly string[] = [],
+): MenuResponse {
   return {
     user: {
       id: principal.userId,
       loginId: principal.loginId,
       displayName: principal.displayName,
       tenantId: principal.tenantId,
+      party: principal.party,
     },
     activeBranchId: principal.activeBranchId,
     assignment: principal.auth?.assignment ?? null,
@@ -43,7 +61,14 @@ export function toMenu(principal: AccessPrincipal, catalogue: PermissionCatalogu
     // A module outside the plan is hidden here and refused by the guard (ADR-0020 layer 2).
     menus: catalogue
       .menus(principal.permissions)
-      .filter((menu) => moduleAllowed(menu.module, principal.features)),
+      .filter((menu) => moduleAllowed(menu.module, principal.features))
+      .filter((menu) => !principal.party || holdsPortalKey(menu, portalKeys)),
     accessExpiresAt: principal.accessExpiresAt?.toISOString() ?? null,
   };
+}
+
+function holdsPortalKey(menu: MenuGrant, portalKeys: readonly string[]): boolean {
+  return menu.actions.some((action) =>
+    portalKeys.includes(`${menu.module}.${menu.menu}.${action}`),
+  );
 }

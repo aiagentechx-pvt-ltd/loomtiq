@@ -113,3 +113,10 @@ A cookie session is `active`, `locked` or `expired`, judged from the clock and t
 - **Which request counts** is `decideBranchAccess` in `domain/branch-access.ts`: the newest request when it is waiting (only one may wait, so hiding it would leave the user unable to ask), when it was sent after the user last moved into a branch, or when it is approved and its branch is still in the user's list. Keep that rule there, with its unit tests.
 - **One waiting request** is held by the partial unique index `branch_access_request_waiting_uidx`, so two sends at once give one row and one `alreadyWaiting`. Asking again after a decline is a new row; rows are never deleted.
 - The support desk's side (list and answer) is not built.
+
+## Supplier users
+
+- A supplier user (`userKind` `supplier`) skips `employeeAccessState`. Instead `establish` and the locked-session path of `unlock` call `SupplierDirectory.supplierOf` and the `portals` plan check (`activeSupplier`, `application/suppliers.ts`), and refuse with `AUTH-010` unless both pass. Never loosen either check, and never loosen the Workforce check for staff.
+- The check fails closed: no `suppliers` port means every supplier user is refused. Do not add a fallback that treats a supplier user as staff.
+- `readOrCreateUser` never makes a user for a login ID that starts with a supplier's code (`supplierByCode`); only the invitation does.
+- Access names no purchasing key: the host passes `supplierPortal.routeKeys`. `toMenu` shows a supplier user only menus holding one of them.

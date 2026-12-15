@@ -1012,7 +1012,8 @@ function exitBlockCommand(
  * Reactivation also enables the IAM login an employee exit disabled. It is refused
  * while Workforce does not show the employee as active, because the session check would
  * refuse the user anyway. A tenant with no employee master is allowed, as it is at
- * sign-in. The IAM call is last, so a failure rolls the reactivation back.
+ * sign-in. A supplier user skips the Workforce check (ADR-0031). The IAM call is last, so a
+ * failure rolls the reactivation back.
  */
 function reactivateUserCommand(
   deps: AdminDeps,
@@ -1031,12 +1032,15 @@ function reactivateUserCommand(
       if (!session.existing) {
         return 'conflict';
       }
-      const workforce = await employeeAccessState(session.tx, session.existing.employeeCode);
-      if (workforce !== 'active' && workforce !== 'no-master') {
-        throw fieldError(
-          'employee',
-          'Make the employee active in Workforce before reactivating the user.',
-        );
+      // A supplier user has no Workforce record: its supplier is checked at every request instead.
+      if (session.existing.userKind !== 'supplier') {
+        const workforce = await employeeAccessState(session.tx, session.existing.employeeCode);
+        if (workforce !== 'active' && workforce !== 'no-master') {
+          throw fieldError(
+            'employee',
+            'Make the employee active in Workforce before reactivating the user.',
+          );
+        }
       }
       // Coming back into service is a new grant of access, so every unit is checked as on create.
       await assertAssignableUnits(units, session.tx, session.existing.assignments);

@@ -36,6 +36,7 @@ function guardFor(granted: readonly string[]): AccessGuard {
     activeBranchId: null,
     accessExpiresAt: null,
     features: new Set(['core', 'food-ops']),
+    party: null,
   };
   const sessions = {
     authenticate: () => Promise.resolve(principal),
