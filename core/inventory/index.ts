@@ -162,6 +162,11 @@ export {
   type ReverseMovementFactoryInput,
 } from './application/reverse-movement';
 export { inventory } from './infra';
+export { findOrCreateLots, type LotToStore, type StoredLot } from './infra/lot-repository';
+export {
+  appendAttributeValues,
+  type AttributeValueToAppend,
+} from './infra/attribute-value-repository';
 export { readAllocationProposal } from './application/read-allocation-proposal';
 export type { AllocationPorts } from './application/allocation-plan';
 export { readAllocationBoard } from './application/read-allocation-board';

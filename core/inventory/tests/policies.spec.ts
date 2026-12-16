@@ -3,6 +3,13 @@ import { join } from 'node:path';
 import { rowLevelSecuritySql } from '@loomtiq/tenancy';
 
 const folder = join(process.cwd(), 'infra/migrations');
+
+function readMigrations(): string {
+  return readdirSync(folder)
+    .filter((name) => name.endsWith('.sql'))
+    .map((name) => readFileSync(join(folder, name), 'utf8'))
+    .join('\n');
+}
 const tenantTables = ['item_copy', 'item_variant_copy'];
 
 describe('inventory row level security', () => {
@@ -114,5 +121,19 @@ describe('inventory row level security', () => {
         rowLevelSecuritySql({ schema: 'inventory', table, ownership: 'branch' }),
       );
     }
+  });
+
+  it('INV-M2-T08 TC6 embeds the tenant policy for lot and attribute_value', () => {
+    const migrations = readMigrations();
+    expect(migrations).toContain(
+      rowLevelSecuritySql({ schema: 'inventory', table: 'lot', ownership: 'tenant' }),
+    );
+    expect(migrations).toContain(
+      rowLevelSecuritySql({
+        schema: 'inventory',
+        table: 'attribute_value',
+        ownership: 'tenant',
+      }),
+    );
   });
 });

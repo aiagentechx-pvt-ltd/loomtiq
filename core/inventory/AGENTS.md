@@ -4,7 +4,9 @@ Work only in this module. Domain code does not import Nest, Drizzle, or another 
 
 `item_copy` and `item_variant_copy` are written only by `applyItemChange` (and the later backfill), never by hand. The master item tables live in `core/master-data`; do not import `@loomtiq/master-data` here.
 
-Only the posting path creates stock keys. A posting creates its stock keys with one `internStockKeysInOrder` call, after every line is checked; never one line at a time (one insert and one select for all of them). Lot, serial, handling-unit, segment and party ids on a key are checked ids until their tables and foreign keys arrive. An inbound variant must belong to the line's item (`assertInboundVariantsBelong`); otherwise the write would hit `stock_key_variant_fk`.
+Only the posting path creates stock keys. A posting creates its stock keys with one `internStockKeysInOrder` call, after every line is checked; never one line at a time (one insert and one select for all of them). The lot id on a key is a foreign key to that item's lot (`stock_key_lot_fk`). Serial, handling-unit, segment and party ids on a key are checked ids until their tables and foreign keys arrive. An inbound variant must belong to the line's item (`assertInboundVariantsBelong`); otherwise the write would hit `stock_key_variant_fk`.
+
+Only `infra/lot-repository.ts` writes `lot` (`findOrCreateLots`). Only `infra/attribute-value-repository.ts` writes `attribute_value` (`appendAttributeValues`). Attribute values are append-only: the application role may insert, never update or delete.
 
 A posting reads its lookups once, before the line loop; never read inside the loop (R23). `loadPostingLookups` (`application/posting-lookups.ts`) reads the stock keys, items, places and base unit codes in one query each, and its getters refuse with the field, message and value the per-line reads gave.
 

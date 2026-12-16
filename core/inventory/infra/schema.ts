@@ -14,14 +14,16 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { itemMasterLimits, itemRoundModes, stockStatuses } from '@loomtiq/contracts';
+import {
+  inventoryCommandLimits,
+  itemMasterLimits,
+  itemRoundModes,
+  stockStatuses,
+} from '@loomtiq/contracts';
 import { moduleSchema, standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
 import { quantityColumn } from '@loomtiq/quantity/columns';
 import { branchScopeColumns } from '@loomtiq/tenancy';
-import {
-  locationTypes,
-  virtualLocationTypes,
-} from '../domain/location-type';
+import { locationTypes, virtualLocationTypes } from '../domain/location-type';
 import { coreMovementTypes } from '../domain/movement-type';
 import { ownerKinds } from '../domain/stock-key';
 
@@ -35,7 +37,6 @@ const movementTypeKeys = coreMovementTypes.map((type) => type.key);
 function conversionFactorColumn(name: string) {
   return numeric(name, { precision: 28, scale: 12, mode: 'string' });
 }
-
 
 /** Postgres schema inventory. Stock and the master-data copies stock joins. */
 export const inventory = moduleSchema('inventory');
@@ -130,11 +131,7 @@ export const location = inventory.table(
       table.branchId,
       sql`lower(${table.path})`,
     ),
-    index('location_tenant_branch_parent_idx').on(
-      table.tenantId,
-      table.branchId,
-      table.parentId,
-    ),
+    index('location_tenant_branch_parent_idx').on(table.tenantId, table.branchId, table.parentId),
     uniqueIndex('location_one_per_branch_type_uidx')
       .on(table.tenantId, table.branchId, table.locationType)
       .where(checkInList(sql`${table.locationType}`, onePerBranchTypes)),
@@ -149,8 +146,52 @@ export const location = inventory.table(
 );
 
 /**
- * One stored combination where stock is held. Lot, serial, handling unit and
- * segment columns are nullable for now; their foreign keys arrive with those tables.
+ * A lot of one item. The code is unique for that item in the tenant, so two
+ * origins that share a code are still one lot. `origin_party_id` is a checked
+ * id with no foreign key.
+ */
+export const lot = inventory.table(
+  'lot',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    itemId: uuid('item_id').notNull(),
+    code: text('code').notNull(),
+    /** Checked id of who made or numbered the lot. No foreign key. */
+    originPartyId: uuid('origin_party_id'),
+    originLotCode: text('origin_lot_code'),
+    manufactureDate: date('manufacture_date', { mode: 'string' }),
+    expiryDate: date('expiry_date', { mode: 'string' }),
+    retestDate: date('retest_date', { mode: 'string' }),
+  },
+  (table) => [
+    unique('lot_tenant_id_uk').on(table.tenantId, table.id),
+    unique('lot_tenant_item_id_uk').on(table.tenantId, table.itemId, table.id),
+    unique('lot_tenant_item_code_uk').on(table.tenantId, table.itemId, table.code),
+    foreignKey({
+      name: 'lot_item_fk',
+      columns: [table.tenantId, table.itemId],
+      foreignColumns: [itemCopy.tenantId, itemCopy.id],
+    }).onDelete('restrict'),
+    check(
+      'lot_code_chk',
+      sql`char_length(${table.code}) between 1 and ${sql.raw(String(inventoryCommandLimits.referenceLength))}`,
+    ),
+    check(
+      'lot_origin_lot_code_chk',
+      sql`${table.originLotCode} is null or char_length(${table.originLotCode}) between 1 and ${sql.raw(String(inventoryCommandLimits.referenceLength))}`,
+    ),
+    check(
+      'lot_manufacture_expiry_chk',
+      sql`${table.manufactureDate} is null or ${table.expiryDate} is null or ${table.manufactureDate} <= ${table.expiryDate}`,
+    ),
+  ],
+);
+
+/**
+ * One stored combination where stock is held. A lot id, when set, is a foreign
+ * key to that item's lot. Serial, handling unit and segment stay nullable until
+ * their foreign keys arrive.
  */
 export const stockKey = inventory.table(
   'stock_key',
@@ -161,7 +202,7 @@ export const stockKey = inventory.table(
     itemId: uuid('item_id').notNull(),
     variantId: uuid('variant_id'),
     locationId: uuid('location_id').notNull(),
-    /** FK arrives with the lot table (M2). */
+    /** This item's lot (`stock_key_lot_fk`). Null when the key carries no lot. */
     lotId: uuid('lot_id'),
     /** FK arrives with the serial table (M2). */
     serialId: uuid('serial_id'),
@@ -211,6 +252,11 @@ export const stockKey = inventory.table(
       name: 'stock_key_location_fk',
       columns: [table.tenantId, table.branchId, table.locationId],
       foreignColumns: [location.tenantId, location.branchId, location.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'stock_key_lot_fk',
+      columns: [table.tenantId, table.itemId, table.lotId],
+      foreignColumns: [lot.tenantId, lot.itemId, lot.id],
     }).onDelete('restrict'),
     check('stock_key_status_chk', checkInList(sql`${table.status}`, stockStatuses)),
     check(

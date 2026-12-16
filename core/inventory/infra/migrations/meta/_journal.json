@@ -141,6 +141,20 @@
       "when": 1797448097937,
       "tag": "0019_tracking_dimensions",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797453678173,
+      "tag": "0020_lot_and_attribute_value",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797453705194,
+      "tag": "0021_lot_and_attribute_value_row_level_security",
+      "breakpoints": true
     }
   ]
 }

@@ -11,7 +11,7 @@ const attributeCodeSchema = stockStateKeySchema;
 const handlingUnitTypeKeySchema = stockStateKeySchema;
 
 const attributeOwners = ['lot', 'handling_unit'] as const;
-const attributeValueTypes = ['text', 'decimal', 'date', 'boolean', 'enumerated'] as const;
+export const attributeValueTypes = ['text', 'decimal', 'date', 'boolean', 'enumerated'] as const;
 
 const allowedValueSchema = z.object({
   value: z.string().min(1, 'Value must not be empty.'),

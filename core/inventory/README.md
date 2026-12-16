@@ -21,7 +21,10 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | requestable item | An active item copy a material request may ask for; the raise screen lists it with its code, name and base unit code |
 | needed-by date | The business date by which the requested stock should arrive at the production place |
 | raised | The business date and person name recorded when the material request was created |
-| stock key | One stored combination of item, variant, location, status, status reason, owner and optional lot, serial, handling unit and segment |
+| stock key | One stored combination of item, variant, location, status, status reason, owner and optional lot, serial, handling unit and segment. The lot id, when set, is a foreign key to that item's lot |
+| lot | The batch an item is stocked in. Its code is unique for that item in the tenant. Inventory's lot is not quality's inspection lot, which is a different record |
+| origin party | Who made or numbered the lot (`origin_party_id`): a checked party id, with no foreign key. Null when the origin is unknown or our own. The same item and code are one lot even when the origin differs |
+| origin lot code | The origin's own lot code (`origin_lot_code`), stored when it differs from ours |
 | status reason | Optional machine token on a stock key (lowercase letters, digits, `_`); different reasons are different keys |
 | owner | Who the stock belongs to: `own`, or consigned/supplied with an `owner_party_id` |
 | interning | A posting creates its stock keys with one `internStockKeysInOrder` call (dedupe, sort by identity text, one multi-row insert with `onConflictDoNothing`, then one select matched by identity text); equal identity text is the same key |
@@ -29,6 +32,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | attribute definition | A pack entry (`attribute-definitions`) naming one attribute of a lot or handling unit: its code, value type, unit or allowed values, and who may supply it |
 | handling-unit type | A pack entry (`handling-unit-types`) saying how many content keys a kind of handling unit holds, which types it may contain, which attributes it requires, and optionally which attribute codes it carries (when omitted, every handling-unit attribute the pack defines; when `attributes` is set, every `requiredAttributes` code must be listed there) |
 | attribute source | Who supplies an attribute's value; one of `stockAttributeSources` (`supplier`, `measured`) |
+| attribute value | One typed value of an attribute on exactly one lot or one handling unit (`attribute_value`), with its source and an optional reason. Append-only: a later value is a new row, and the application role never updates or deletes one |
+| supplier versus measured | `supplier` is the value the origin stated; `measured` is the value we recorded. Both are stored as their own attribute-value rows, and neither row is rewritten |
 | attribute problem | One attribute value that breaks its definition, named by its place in the sent list and its code: `attribute_not_defined`, `attribute_source_not_allowed` or `attribute_value_invalid` (`checkAttributeValues`) |
 | balance | Stored on-hand and reserved quantity at a stock key, in the item's base unit; a stored sum of the ledger |
 | stripe | Integer slice of a busy key's balance (default 0); `readBalances` sums stripes |
