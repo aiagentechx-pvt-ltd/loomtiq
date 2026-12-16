@@ -678,6 +678,12 @@
 }
 
 /* Hidden visually, kept for screen readers. */
+/* The KpiTile icon well draws its glyph at one size, whatever size the glyph has on its own. */
+.lq-kpi-well > svg {
+  width: 20px;
+  height: 20px;
+}
+
 .lq-sr-only {
   position: absolute;
   width: 1px;

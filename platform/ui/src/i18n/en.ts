@@ -1757,6 +1757,8 @@ export const en = {
   'form.quantity.unit': 'Unit for {label}',
   'form.metric.used': '{percent}% used',
   'form.metric.done': '{percent}% done',
+  'form.kpi.deltaUp': 'Up',
+  'form.kpi.deltaDown': 'Down',
 
   'inventory.title': 'Stock',
   'inventory.subtitle': 'Every stock line with one clear state. Select a line to see its history.',

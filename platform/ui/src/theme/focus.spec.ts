@@ -22,6 +22,10 @@ describe('kit stylesheets', () => {
     }
   });
 
+  it('#543 TC3 draws the KpiTile icon at 20px inside its well', () => {
+    expect(focusCss).toMatch(/\.lq-kpi-well > svg \{\s*width: 20px;\s*height: 20px;\s*\}/);
+  });
+
   it('draws an invalid field and a changed-field label in the scheme colours', () => {
     expect(focusCss).toMatch(
       /\.lq-field-invalid \.ant-input \{\s*border: 2px solid var\(--lq-negative\);/,

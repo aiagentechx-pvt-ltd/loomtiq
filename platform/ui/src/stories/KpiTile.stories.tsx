@@ -10,9 +10,42 @@ export const Link: Story = { args: { label: 'Open tasks', value: '21', href: '#t
 export const Meter: Story = {
   args: {
     label: 'Rolls loaded',
-    value: '40 / 120',
+    value: '40',
+    suffix: '/ 120',
     detail: '33% · 80 to go',
     meter: { percent: 33, measure: 'done' },
+  },
+};
+export const DeltaUp: Story = {
+  args: {
+    label: 'GRNs confirmed same day',
+    value: '78%',
+    delta: { direction: 'up', text: '6 pts', tone: 'positive' },
+  },
+};
+export const DeltaDown: Story = {
+  args: {
+    label: 'Supplier OTIF',
+    value: '82%',
+    delta: { direction: 'down', text: '3 pts', tone: 'negative' },
+  },
+};
+export const ValueNegative: Story = {
+  args: {
+    label: 'Older than 180 days',
+    value: '9.4%',
+    valueTone: 'negative',
+    delta: { direction: 'up', text: '1.2 pts', tone: 'negative' },
+  },
+};
+export const WithIcon: Story = {
+  args: {
+    label: 'Rolls loaded',
+    value: '40',
+    suffix: '/ 120',
+    icon: 'tray-check',
+    meter: { percent: 33, measure: 'done' },
+    detail: '33% · 80 to go',
   },
 };
 export const Grid: Story = {

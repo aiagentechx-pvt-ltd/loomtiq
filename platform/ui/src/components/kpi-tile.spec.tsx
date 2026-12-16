@@ -1,14 +1,25 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
+import { theme } from 'antd';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Density } from '../theme/palette';
 import { UiKitProvider } from '../provider/ui-provider';
+import { buildTheme } from '../theme/themes';
 import { KpiTile, KpiTiles } from './kpi-tile';
 
 afterEach(cleanup);
 
-const wrap = (node: React.ReactNode, scheme: 'light' | 'dark' = 'light') =>
-  render(<UiKitProvider colorScheme={scheme}>{node}</UiKitProvider>);
+const wrap = (
+  node: React.ReactNode,
+  scheme: 'light' | 'dark' = 'light',
+  density: Density = 'compact',
+) =>
+  render(
+    <UiKitProvider colorScheme={scheme} density={density}>
+      {node}
+    </UiKitProvider>,
+  );
 
 describe('KpiTile', () => {
   it('INV-T10 TC1 is one button named by its label and value, and Enter and click call it once each', async () => {
@@ -155,6 +166,67 @@ describe('KpiTile', () => {
     expect(
       screen.getByRole('link', { name: /Rolls loaded.*40 \/ 120.*33% done/ }),
     ).toBeInTheDocument();
+  });
+
+  it.each(['compact', 'comfortable', 'spacious'] as const)(
+    '#543 TC1 draws the value at 24px in %s density',
+    (density) => {
+      wrap(<KpiTile label="Open tasks" value="21" detail="6 urgent" />, 'light', density);
+      expect(screen.getByText('21').parentElement).toHaveStyle({ fontSize: '24px' });
+    },
+  );
+
+  it('#543 TC2 draws delta with a hidden direction word and a tone colour, not colour alone', () => {
+    wrap(
+      <KpiTiles>
+        <KpiTile
+          label="GRNs confirmed"
+          value="78%"
+          delta={{ direction: 'up', text: '6 pts', tone: 'positive' }}
+        />
+        <KpiTile
+          label="Supplier OTIF"
+          value="82%"
+          delta={{ direction: 'down', text: '3 pts', tone: 'negative' }}
+        />
+      </KpiTiles>,
+    );
+    expect(screen.getByText('▲')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByText('▼')).toHaveAttribute('aria-hidden', 'true');
+    const upLine = screen.getByText(/6 pts/);
+    const downLine = screen.getByText(/3 pts/);
+    expect(within(upLine).getByText('Up')).toHaveClass('lq-sr-only');
+    expect(within(downLine).getByText('Down')).toHaveClass('lq-sr-only');
+    expect(upLine).toHaveTextContent('6 pts');
+    expect(downLine).toHaveTextContent('3 pts');
+    const token = theme.getDesignToken(buildTheme('light', 'compact'));
+    expect(upLine).toHaveStyle({ color: token.colorSuccessText });
+    expect(downLine).toHaveStyle({ color: token.colorErrorText });
+  });
+
+  it('#543 TC3 draws suffix, a negative value and an icon well beside the label', () => {
+    const { container } = wrap(
+      <KpiTiles>
+        <KpiTile label="Plain" value="98.1%" />
+        <KpiTile
+          label="Rolls loaded"
+          value="40"
+          suffix="/ 120"
+          valueTone="negative"
+          icon="tray-check"
+        />
+      </KpiTiles>,
+    );
+    const token = theme.getDesignToken(buildTheme('light', 'compact'));
+    expect(screen.getByText('98.1%').parentElement).toHaveStyle({ color: token.colorText });
+    expect(screen.getByText('40').parentElement).toHaveStyle({
+      fontSize: '24px',
+      color: token.colorErrorText,
+    });
+    expect(screen.getByText('/ 120')).toHaveStyle({ color: token.colorTextSecondary });
+    const wells = container.querySelectorAll('.lq-kpi-well');
+    expect(wells).toHaveLength(1);
+    expect(wells[0]?.querySelector('svg')).not.toBeNull();
   });
 
   it.each(['light', 'dark'] as const)('KIT-T01 TC7 has no axe violations in %s', async (scheme) => {
