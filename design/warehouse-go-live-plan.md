@@ -2,7 +2,7 @@
 
 Owner's scope, 16 Dec 2026. A warehouse client goes live on the inward flow, from purchase order to rack-located, issue-ready stock (the customer's process pack, steps P01 to P17 and gates G1 to G5).
 
-**Status: draft for the owner.** Nothing here is an issue yet. Each lane becomes ready tasks after the owner says yes to this plan and answers §6.
+**Status: accepted by the owner, 16 Dec 2026, with the answers in §6.** Each lane becomes ready tasks in the order of §4.
 
 ## 1. Scope
 
@@ -84,15 +84,15 @@ One heavy job at a time. After the owner's yes:
 3. Lane B after T12; F10 and the floor flows after T14.
 4. Lane D printing, lane E rack minimum, then the gates in lane G.
 
-The remaining kit and parity work (#544, #547, #548, #551–#556, #559–#562) moves behind lanes A to E, except a kit part a client screen needs.
+The remaining kit and parity work (#544, #547, #548, #551–#556, #559–#562) runs beside lanes A to E, interleaved one heavy job at a time (§6, answer 4).
 
 ## 5. Not checked
 
-Effort in days is not estimated here. The handheld model and the Zebra printer models are not known yet.
+Effort in days is not estimated here. The Zebra printer models are not known yet.
 
-## 6. Questions for the owner
+## 6. Owner's answers (16 Dec 2026)
 
-1. Cones: on day one, no inspection, a visual pass or fail, or a weight check against the declared weight?
-2. Zebra printers: network (LAN) desk printers, mobile Bluetooth printers, or both?
-3. Handheld model: a Zebra TC-series scanner types a scan into the field as a keyboard does (no native code). Which model, and is the camera a fallback only?
-4. Does this plan go ahead of the remaining kit and parity work, and what is the go-live date? And on the shared inventory migration journal: lane A's schema chain first, then GBR's INT-T05?
+1. **Cones:** a weight check on day one: carton or cone weight against the declared weight, with the package-weight check that already exists. No inspection screen for cones.
+2. **Zebra printers:** models not known yet. Lane D designs for network desk printers first (the server sends ZPL to port 9100). Bluetooth printers paired with the handheld are the next step.
+3. **Handhelds:** Zebra TC26 and TC21 Android handhelds with the built-in scanner, and the Zebra DS2208 desk scanner, as in the reference application the owner gave. Phase 1 configures DataWedge for keystroke output, so a scan arrives as typed text and Enter in the field app's scan field: no native module. The camera (`expo-camera`) stays as the fallback for phones. DataWedge intent output (a native module) is a later option if keystroke output is not enough.
+4. **Order:** both. The client lanes and the remaining kit and screen-parity work run side by side, because the client also needs screens that match the mockups. Kit tasks interleave with the client lanes, one heavy job at a time. On the shared inventory migration journal, lane A's schema chain goes before GBR's INT-T05 unless the owner changes it.
