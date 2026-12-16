@@ -111,6 +111,12 @@ export {
   type ApprovalTrailStepKind,
   type ApprovalTrailStepState,
 } from '../components/approval-trail';
+export {
+  LineItems,
+  type LineItemsColumn,
+  type LineItemsColumnKind,
+  type LineItemsProps,
+} from './line-items';
 export { LoadMore } from './load-more';
 export { RecordHistory, type RecordHistoryProps, type RecordHistoryRow } from './record-history';
 export { memoryPage } from './memory-page';

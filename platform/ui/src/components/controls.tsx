@@ -83,6 +83,9 @@ export interface CheckboxProps {
   children?: ReactNode;
   /** Names a box that has no visible text beside it, such as a cell in a matrix. */
   'aria-label'?: string;
+  /** The id of a line that names what is wrong, such as an inline cell error. */
+  'aria-describedby'?: string;
+  'aria-invalid'?: boolean;
   checked: boolean;
   disabled?: boolean;
   onChange?: (checked: boolean) => void;
@@ -91,6 +94,8 @@ export interface CheckboxProps {
 export function Checkbox({
   children,
   'aria-label': ariaLabel,
+  'aria-describedby': ariaDescribedBy,
+  'aria-invalid': ariaInvalid,
   checked,
   disabled,
   onChange,
@@ -98,6 +103,8 @@ export function Checkbox({
   return (
     <AntCheckbox
       aria-label={ariaLabel}
+      aria-describedby={ariaDescribedBy}
+      aria-invalid={ariaInvalid || undefined}
       checked={checked}
       disabled={disabled}
       onChange={(event) => onChange?.(event.target.checked)}
@@ -109,15 +116,29 @@ export function Checkbox({
 
 export interface InputProps {
   'aria-label': string;
+  'aria-describedby'?: string;
+  'aria-invalid'?: boolean;
   value?: string;
   disabled?: boolean;
+  status?: '' | 'error';
   onChange?: (value: string) => void;
 }
 
-export function Input({ 'aria-label': ariaLabel, value, disabled, onChange }: InputProps) {
+export function Input({
+  'aria-label': ariaLabel,
+  'aria-describedby': ariaDescribedBy,
+  'aria-invalid': ariaInvalid,
+  value,
+  disabled,
+  status,
+  onChange,
+}: InputProps) {
   return (
     <AntInput
       aria-label={ariaLabel}
+      aria-describedby={ariaDescribedBy}
+      aria-invalid={ariaInvalid || undefined}
+      status={status}
       value={value}
       disabled={disabled}
       onChange={(event) => onChange?.(event.target.value)}
@@ -132,9 +153,12 @@ export interface SelectOption<T extends string> {
 
 export interface SelectProps<T extends string> {
   'aria-label': string;
+  'aria-describedby'?: string;
+  'aria-invalid'?: boolean;
   value?: T;
   options: readonly SelectOption<T>[];
   disabled?: boolean;
+  status?: '' | 'error';
   /** `filled` in filter bars and toolbars, outlined everywhere else. */
   variant?: 'outlined' | 'filled';
   /** Type to narrow a long list of options by their label. */
@@ -144,9 +168,12 @@ export interface SelectProps<T extends string> {
 
 export function Select<T extends string>({
   'aria-label': ariaLabel,
+  'aria-describedby': ariaDescribedBy,
+  'aria-invalid': ariaInvalid,
   value,
   options,
   disabled,
+  status,
   variant,
   searchable,
   onChange,
@@ -157,6 +184,9 @@ export function Select<T extends string>({
     <AntSelect<T>
       id={id}
       aria-label={ariaLabel}
+      aria-describedby={ariaDescribedBy}
+      aria-invalid={ariaInvalid || undefined}
+      status={status}
       value={value}
       options={[...options]}
       disabled={disabled}

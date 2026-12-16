@@ -48,6 +48,8 @@ const controls = [
   'StatusRows',
   'ApprovalTrail',
   'MasterDetail',
+  'LineItems',
+  'DataGrid',
 ] as const;
 
 /** Shell screens outside the P0 list. */

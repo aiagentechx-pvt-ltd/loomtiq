@@ -223,6 +223,22 @@
   height: 100%;
 }
 
+.lq-grid .ag-row.lq-grid-row-highlight {
+  background: var(--lq-primary-soft);
+}
+
+.lq-grid .ag-row.lq-grid-row-highlight .ag-cell {
+  background: transparent;
+}
+
+.lq-grid .ag-grid-pinned-bottom-rows .lq-grid-row-totals,
+.lq-grid .ag-grid-pinned-bottom-rows .lq-grid-row-totals .ag-cell,
+.lq-grid .ag-row-pinned.lq-grid-row-totals,
+.lq-grid .ag-row-pinned.lq-grid-row-totals .ag-cell {
+  background: var(--lq-inset);
+  font-weight: var(--lq-font-weight-label);
+}
+
 .lq-grid-pager {
   display: flex;
   align-items: center;
@@ -1404,6 +1420,49 @@
 
 .lq-plan-table tbody th {
   font-weight: normal;
+}
+
+.lq-line-items {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.lq-line-items th,
+.lq-line-items td {
+  padding: 8px 12px;
+  text-align: start;
+  vertical-align: top;
+  border-bottom: 1px solid var(--lq-border);
+  font-variant-numeric: tabular-nums;
+}
+
+.lq-line-items thead th {
+  height: 36px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lq-table-header-text);
+  background: var(--lq-table-header);
+}
+
+.lq-line-items .ant-input,
+.lq-line-items .ant-select {
+  width: 100%;
+}
+
+.lq-line-items-cell-error {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--lq-negative);
+}
+
+.lq-line-items-actions-cell {
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.lq-line-items-bar {
+  margin-top: 12px;
 }
 
 /* Branch requests: a person, then short cells. Below 640px each row is a short stack. */

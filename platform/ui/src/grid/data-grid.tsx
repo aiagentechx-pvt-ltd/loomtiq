@@ -1,15 +1,11 @@
 import { AgGridReact, type AgGridReactProps } from 'ag-grid-react';
 import { useEffect, useMemo, useState } from 'react';
-import type { ColDef, SortModelItem } from 'ag-grid-community';
-import { translate } from '../i18n/translate';
+import type { SortModelItem } from 'ag-grid-community';
+import { fillLastColumn } from './fill-last-column';
+import { useGridRowPresentation } from './data-grid-rows';
 import { useBranchClock, useMessages, useUiKit } from '../provider/use-ui';
-import {
-  lqGridTheme,
-  gridBodyLayout,
-  gridPageSizes,
-  gridSelectionWidth,
-  type GridPageSize,
-} from '../theme/grid';
+import { lqGridTheme, gridBodyLayout, gridPageSizes, type GridPageSize } from '../theme/grid';
+import { dataGridSelection } from './data-grid-selection';
 import { densityMetrics } from '../theme/themes';
 import { lqColumnTypes } from './column-types';
 import { registerGridModules } from './register';
@@ -41,6 +37,10 @@ export interface DataGridProps<T> extends Omit<AgGridReactProps<T>, 'rowData' | 
   onSortModelChange?: (model: SortModelItem[]) => void;
   onFilterModelChange?: (model: Record<string, unknown> | null) => void;
   onSelectedChange?: (rows: T[]) => void;
+  /** One row pinned to the bottom, drawn on the inset fill as a totals line. */
+  totalsRow?: T;
+  /** The data row with this id is filled with the primary-soft colour. It is not a selection. */
+  highlightRowId?: string;
 }
 
 /** A reload shorter than this shows nothing, so a fast sort or page step does not flash. */
@@ -81,8 +81,16 @@ export function DataGrid<T>({
   defaultColDef,
   rowHeight: rowHeightProp,
   headerHeight: headerHeightProp,
+  totalsRow,
+  highlightRowId,
   ...rest
 }: DataGridProps<T>) {
+  const {
+    rowClassRules: rowClassRulesProp,
+    getRowClass: getRowClassProp,
+    pinnedBottomRowData: pinnedBottomRowDataProp,
+    ...gridRest
+  } = rest;
   const { timeZone } = useBranchClock();
   const t = useMessages();
   const { colorScheme, density } = useUiKit();
@@ -137,24 +145,7 @@ export function DataGrid<T>({
     [server],
   );
 
-  const selection = showSelection
-    ? {
-        rowSelection: {
-          mode: 'multiRow' as const,
-          checkboxes: true,
-          headerCheckbox: true,
-          enableClickSelection: false,
-        },
-        selectionColumnDef: {
-          width: gridSelectionWidth,
-          maxWidth: gridSelectionWidth,
-          minWidth: gridSelectionWidth,
-          pinned: 'left' as const,
-          headerName: translate('grid.selectRow'),
-          suppressHeaderMenuButton: true,
-        },
-      }
-    : {};
+  const selection = dataGridSelection(showSelection);
 
   const resolvedRows = server?.mode === 'page' ? pageRows : (rows ?? []);
   const pagerPage = paging?.page ?? page;
@@ -171,6 +162,20 @@ export function DataGrid<T>({
   const sizes = paging?.onPageSizeChange
     ? gridPageSizes
     : [paging?.pageSize ?? server?.pageSize ?? 25];
+
+  const resolvedColumnDefs = useMemo(() => {
+    const filled = fillLastColumn(columnDefs);
+    return filled ? [...filled] : filled;
+  }, [columnDefs]);
+
+  const { rowClassRules, getRowClass } = useGridRowPresentation({
+    highlightRowId,
+    rowClassRulesProp,
+    getRowClassProp,
+    totalsPinned: totalsRow !== undefined,
+  });
+
+  const pinnedBottomRowData = totalsRow !== undefined ? [totalsRow] : pinnedBottomRowDataProp;
 
   const infinite = server?.mode === 'infinite';
   const body = gridBodyLayout({
@@ -193,7 +198,10 @@ export function DataGrid<T>({
       <AgGridReact<T>
         theme={gridTheme}
         columnTypes={lqColumnTypes(timeZone)}
-        columnDefs={columnDefs as ColDef<T>[] | undefined}
+        columnDefs={resolvedColumnDefs}
+        rowClassRules={rowClassRules}
+        getRowClass={getRowClass}
+        pinnedBottomRowData={pinnedBottomRowData}
         defaultColDef={{
           ...defaultColDef,
           ...(serverOrdered ? { comparator: () => 0 } : {}),
@@ -211,7 +219,7 @@ export function DataGrid<T>({
         animateRows
         suppressCellFocus={false}
         {...selection}
-        {...rest}
+        {...gridRest}
         onSortChanged={(event) => {
           if (!onSortModelChange) {
             return;
