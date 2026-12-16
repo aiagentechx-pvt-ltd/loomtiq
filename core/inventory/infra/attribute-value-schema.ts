@@ -4,6 +4,7 @@ import { inventoryCommandLimits, stockAttributeSources } from '@loomtiq/contract
 import { standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
 import { quantityColumn } from '@loomtiq/quantity/columns';
 import { attributeValueTypes } from '../domain/tracking-pack';
+import { handlingUnit } from './handling-unit-schema';
 import { checkInList, inventory, lot } from './schema';
 
 const attributeCodePattern = `'^[a-z0-9_]{1,${inventoryCommandLimits.codeLength}}$'`;
@@ -53,7 +54,7 @@ function attributeValueColumnsMatch(table: AttributeValueColumns): SQL {
 /**
  * One typed attribute value on a lot or a handling unit. Append-only: a later
  * value is a new row. Exactly one of lot and handling unit is set. The
- * handling-unit foreign key arrives with that table.
+ * handling-unit foreign key on `handling_unit`.
  */
 export const attributeValue = inventory.table(
   'attribute_value',
@@ -61,7 +62,7 @@ export const attributeValue = inventory.table(
     id: uuidV7PrimaryKey(),
     ...standardColumns(),
     lotId: uuid('lot_id'),
-    /** Set when the value is on a handling unit. The foreign key arrives with that table. */
+    /** This tenant's handling unit (`attribute_value_handling_unit_fk`). */
     handlingUnitId: uuid('handling_unit_id'),
     attributeCode: text('attribute_code').notNull(),
     valueType: text('value_type').notNull(),
@@ -78,6 +79,11 @@ export const attributeValue = inventory.table(
       name: 'attribute_value_lot_fk',
       columns: [table.tenantId, table.lotId],
       foreignColumns: [lot.tenantId, lot.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'attribute_value_handling_unit_fk',
+      columns: [table.tenantId, table.handlingUnitId],
+      foreignColumns: [handlingUnit.tenantId, handlingUnit.id],
     }).onDelete('restrict'),
     index('attribute_value_tenant_lot_idx').on(table.tenantId, table.lotId),
     index('attribute_value_tenant_handling_unit_idx').on(table.tenantId, table.handlingUnitId),

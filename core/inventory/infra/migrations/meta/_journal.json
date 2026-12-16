@@ -155,6 +155,20 @@
       "when": 1797453705194,
       "tag": "0021_lot_and_attribute_value_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797455553034,
+      "tag": "0022_handling_unit",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797455589679,
+      "tag": "0023_handling_unit_row_level_security",
+      "breakpoints": true
     }
   ]
 }

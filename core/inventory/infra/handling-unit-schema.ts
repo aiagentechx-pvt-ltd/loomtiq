@@ -1,0 +1,42 @@
+import { sql } from 'drizzle-orm';
+import { check, foreignKey, index, text, unique, uuid } from 'drizzle-orm/pg-core';
+import { inventoryCommandLimits } from '@loomtiq/contracts';
+import { standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
+import { inventory } from './inventory-pg';
+
+/**
+ * A roll, carton, pallet or other physical carrier. Its code is unique in the
+ * tenant. `type_key` matches the pack; nesting uses `parent_handling_unit_id`.
+ */
+export const handlingUnit = inventory.table(
+  'handling_unit',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    code: text('code').notNull(),
+    typeKey: text('type_key').notNull(),
+    parentHandlingUnitId: uuid('parent_handling_unit_id'),
+  },
+  (table) => [
+    unique('handling_unit_tenant_id_uk').on(table.tenantId, table.id),
+    unique('handling_unit_tenant_code_uk').on(table.tenantId, table.code),
+    foreignKey({
+      name: 'handling_unit_parent_fk',
+      columns: [table.tenantId, table.parentHandlingUnitId],
+      foreignColumns: [table.tenantId, table.id],
+    }).onDelete('restrict'),
+    index('handling_unit_tenant_parent_idx').on(table.tenantId, table.parentHandlingUnitId),
+    check(
+      'handling_unit_code_chk',
+      sql`char_length(${table.code}) between 1 and ${sql.raw(String(inventoryCommandLimits.referenceLength))}`,
+    ),
+    check(
+      'handling_unit_type_key_chk',
+      sql`${table.typeKey} ~ '^[a-z0-9_]{1,${sql.raw(String(inventoryCommandLimits.codeLength))}}$'`,
+    ),
+    check(
+      'handling_unit_parent_not_self_chk',
+      sql`${table.parentHandlingUnitId} is null or ${table.parentHandlingUnitId} <> ${table.id}`,
+    ),
+  ],
+);

@@ -136,4 +136,11 @@ describe('inventory row level security', () => {
       }),
     );
   });
+
+  it('INV-M2-T10 TC4 embeds the tenant policy for handling_unit', () => {
+    const migrations = readMigrations();
+    expect(migrations).toContain(
+      rowLevelSecuritySql({ schema: 'inventory', table: 'handling_unit', ownership: 'tenant' }),
+    );
+  });
 });

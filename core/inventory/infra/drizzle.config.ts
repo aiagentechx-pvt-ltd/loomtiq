@@ -4,6 +4,8 @@ export default defineConfig({
   dialect: 'postgresql',
   schema: [
     './schema.ts',
+    './handling-unit-schema.ts',
+    './movement-schema.ts',
     './attribute-value-schema.ts',
     './material-request-schema.ts',
     './stock-count-schema.ts',
