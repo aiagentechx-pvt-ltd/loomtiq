@@ -124,6 +124,30 @@ describe('module boundaries', () => {
     expect(result.output).toMatch(/runtime:mobile|only depend on libs/i);
   });
 
+  it('F03 TC1 an app file importing @loomtiq/ui or @loomtiq/db fails lint', async () => {
+    const ui = await lintText(
+      'products/loomtiq/apps/mobile/src/forbidden-ui.sample.ts',
+      "import { en } from '@loomtiq/ui';\nexport const value = en;\n",
+    );
+    expect(ui.status).not.toBe(0);
+    expect(ui.output).toMatch(/runtime:web|only depend on libs/i);
+
+    const db = await lintText(
+      'products/loomtiq/apps/mobile/src/forbidden-db.sample.ts',
+      "import { uuidv7 } from '@loomtiq/db';\nexport const value = uuidv7;\n",
+    );
+    expect(db.status).not.toBe(0);
+    expect(db.output).toMatch(/runtime:server|only depend on libs/i);
+  });
+
+  it('F03 TC2 importing @loomtiq/contracts lints clean', async () => {
+    const result = await lintText(
+      'products/loomtiq/apps/mobile/src/allowed-contracts.sample.ts',
+      "import { workingContextSchema } from '@loomtiq/contracts';\nexport const value = workingContextSchema;\n",
+    );
+    expect(result.status).toBe(0);
+  });
+
   it('fails lint on raw SQL outside an escape hatch and allows the health hatch', async () => {
     const forbidden = await lintText(
       'products/loomtiq/apps/api/src/forbidden-sql.sample.ts',
