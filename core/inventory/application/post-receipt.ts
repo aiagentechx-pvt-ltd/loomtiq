@@ -1,4 +1,4 @@
-import { inventoryCommandErrors, type ReceiveCommand } from '@loomtiq/contracts';
+import { type ReceiveCommand } from '@loomtiq/contracts';
 import { type CommandSession } from '@loomtiq/write';
 import { locationTypeSchema } from '../domain/location-type';
 import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
@@ -16,7 +16,7 @@ import {
   type InboundLineDraft,
   type PostedInbound,
 } from './create-stock';
-import { refuseWith } from './line-support';
+import { refuseLotOrHandlingUnit } from './line-support';
 import type { InventoryPorts } from './ports';
 import { loadPostingLookups, type PostingLookups } from './posting-lookups';
 
@@ -51,9 +51,7 @@ function prepareLine(
   const { line, index, supplierLocationId, lookups, inspectionRequired } = placed;
   const field = `lines.${index}`;
   const { input } = session;
-  if (line.lot !== undefined || line.handlingUnit !== undefined) {
-    refuseWith(inventoryCommandErrors.notSupportedYet, `${field}.lot`, 'lot or handling unit');
-  }
+  refuseLotOrHandlingUnit(field, line);
   const item = lookups.activeItem(line.itemId, field);
   const target = lookups.branchTargetLocation({
     branchId: context.branchId,

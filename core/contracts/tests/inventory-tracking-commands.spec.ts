@@ -1,0 +1,174 @@
+import {
+  handlingUnitInputSchema,
+  inventoryCommandErrors,
+  inventoryCommandLimits,
+  inventoryCommandMessages,
+  lotInputSchema,
+} from '../src/inventory-commands';
+import {
+  recordAttributesCommandSchema,
+  setTrackingDimensionsSchema,
+  trackingErrors,
+  trackingMessages,
+} from '../src/inventory-tracking-commands';
+
+const id = '0199b2a0-7c31-7abc-8def-000000000010';
+const partyId = '0199b2a0-7c31-7abc-8def-000000000011';
+
+type Failure = { error?: { issues: { path: PropertyKey[]; message: string }[] } };
+
+const issuesOf = (result: Failure) => result.error?.issues ?? [];
+const issuePaths = (result: Failure) => issuesOf(result).map((issue) => issue.path.join('.'));
+const issueMessages = (result: Failure) => issuesOf(result).map((issue) => issue.message);
+
+const measuredAttribute = (index: number) => ({
+  code: `attr_${index}`,
+  value: '1',
+  source: 'measured' as const,
+});
+
+describe('inventory tracking contracts', () => {
+  it('INV-M2-T02 TC1 accepts a full lot, defaults code-only fields, and refuses bad dates and attributes', () => {
+    const fullLot = {
+      code: 'LOT-1',
+      originPartyId: partyId,
+      originLotCode: 'SUP-99',
+      manufactureDate: '2026-01-01',
+      expiryDate: '2026-12-31',
+      retestDate: '2026-06-01',
+      attributes: [{ code: 'moisture', value: '0.5', source: 'measured' as const }],
+    };
+    expect(lotInputSchema.parse(fullLot)).toEqual(fullLot);
+
+    expect(lotInputSchema.parse({ code: 'LOT-2' })).toEqual({
+      code: 'LOT-2',
+      originPartyId: null,
+      originLotCode: null,
+      manufactureDate: null,
+      expiryDate: null,
+      retestDate: null,
+      attributes: [],
+    });
+
+    const reversedDates = lotInputSchema.safeParse({
+      code: 'LOT-3',
+      manufactureDate: '2026-12-31',
+      expiryDate: '2026-01-01',
+    });
+    expect(issuePaths(reversedDates)).toContain('expiryDate');
+    expect(issueMessages(reversedDates)).toContain(inventoryCommandMessages.lotDatesReversed);
+
+    const tooManyAttributes = lotInputSchema.safeParse({
+      code: 'LOT-4',
+      attributes: Array.from({ length: inventoryCommandLimits.attributesMax + 1 }, (_, index) =>
+        measuredAttribute(index),
+      ),
+    });
+    expect(issueMessages(tooManyAttributes)).toContain(inventoryCommandMessages.attributesTooMany);
+
+    const repeatedAttribute = lotInputSchema.safeParse({
+      code: 'LOT-5',
+      attributes: [
+        { code: 'shade', value: 'A', source: 'measured' as const },
+        { code: 'shade', value: 'B', source: 'measured' as const },
+      ],
+    });
+    expect(issueMessages(repeatedAttribute)).toContain(inventoryCommandMessages.attributeRepeated);
+
+    const badDate = lotInputSchema.safeParse({ code: 'LOT-6', expiryDate: '2026-13-01' });
+    expect(issuePaths(badDate)).toContain('expiryDate');
+  });
+
+  it('INV-M2-T02 TC2 refuses a handling unit without a code and a parent without typeKey', () => {
+    expect(handlingUnitInputSchema.safeParse({ typeKey: 'pallet' }).success).toBe(false);
+    expect(handlingUnitInputSchema.safeParse({ code: null, typeKey: 'pallet' }).success).toBe(
+      false,
+    );
+
+    expect(handlingUnitInputSchema.parse({ code: 'HU-1', typeKey: 'carton' })).toEqual({
+      code: 'HU-1',
+      typeKey: 'carton',
+      parent: null,
+      attributes: [],
+    });
+
+    const missingParentType = handlingUnitInputSchema.safeParse({
+      code: 'HU-2',
+      typeKey: 'carton',
+      parent: { code: 'PLT-1' },
+    });
+    expect(issuePaths(missingParentType).some((path) => path.startsWith('parent'))).toBe(true);
+  });
+
+  it('INV-M2-T02 TC3 refuses expiry without lot tracking and drops an unknown serial flag', () => {
+    const invalidPolicy = setTrackingDimensionsSchema.safeParse({
+      commandId: id,
+      itemId: id,
+      lotTracked: false,
+      expiryRequired: true,
+      handlingUnitTracked: false,
+    });
+    expect(issuePaths(invalidPolicy)).toContain('expiryRequired');
+    expect(issueMessages(invalidPolicy)).toContain(trackingMessages.expiryNeedsLot);
+
+    const parsed = setTrackingDimensionsSchema.parse({
+      commandId: id,
+      itemId: id,
+      lotTracked: true,
+      expiryRequired: true,
+      handlingUnitTracked: true,
+      serialTracked: true,
+    });
+    expect(parsed).toEqual({
+      commandId: id,
+      itemId: id,
+      lotTracked: true,
+      expiryRequired: true,
+      handlingUnitTracked: true,
+    });
+    expect(parsed).not.toHaveProperty('serialTracked');
+  });
+
+  it('INV-M2-T02 TC4 refuses record-attributes without values, for serial targets, or with supplier source', () => {
+    const base = {
+      commandId: id,
+      target: { kind: 'lot' as const, id },
+      reasonCode: 'receipt',
+    };
+
+    const noValues = recordAttributesCommandSchema.safeParse({ ...base, attributes: [] });
+    expect(issueMessages(noValues)).toContain(trackingMessages.attributesRequired);
+
+    const serialTarget = recordAttributesCommandSchema.safeParse({
+      ...base,
+      target: { kind: 'serial', id },
+      attributes: [measuredAttribute(0)],
+    });
+    expect(issuePaths(serialTarget).some((path) => path.includes('kind'))).toBe(true);
+
+    const supplierSource = recordAttributesCommandSchema.safeParse({
+      ...base,
+      attributes: [{ code: 'shade', value: 'A', source: 'supplier' as const }],
+    });
+    expect(issueMessages(supplierSource)).toContain(trackingMessages.measuredOnly);
+
+    expect(
+      recordAttributesCommandSchema.parse({
+        ...base,
+        attributes: [measuredAttribute(0)],
+      }),
+    ).toEqual({
+      commandId: id,
+      target: { kind: 'lot', id },
+      reasonCode: 'receipt',
+      attributes: [measuredAttribute(0)],
+    });
+  });
+
+  it('INV-M2-T02 TC6 keeps tracking error codes distinct from each other and from inventory command errors', () => {
+    const trackingCodes = Object.values(trackingErrors).map((entry) => entry.code);
+    const inventoryCodes = Object.values(inventoryCommandErrors).map((entry) => entry.code);
+    const allCodes = [...trackingCodes, ...inventoryCodes];
+    expect(new Set(allCodes).size).toBe(allCodes.length);
+  });
+});

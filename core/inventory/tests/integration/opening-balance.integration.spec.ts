@@ -201,6 +201,39 @@ describe('opening balance', () => {
     expect(await balanceOf(posted.lines[0]?.toStockKeyId ?? '')).toBe('3.000000');
   });
 
+  it('INV-M2-T02b TC1 refuses an opening line with a lot or a handling unit and stores nothing', async () => {
+    const itemId = await seedItem({ unit: 'NAR' });
+    const rack = await seedLocation('storage');
+    const line = openingLine({ itemId, toLocationId: rack, quantity: qty('10', 'NAR') });
+    await expect(
+      postOpening(openingBody([{ ...line, lot: { code: 'LOT-1' } }])),
+    ).rejects.toMatchObject({
+      fields: [
+        {
+          field: 'lines.0.lot',
+          message: expect.stringContaining('not supported yet'),
+        },
+      ],
+    });
+    expect(await countRows(movement)).toBe(0);
+    expect(await countRows(stockKey)).toBe(0);
+    expect(await countRows(balance)).toBe(0);
+
+    await expect(
+      postOpening(openingBody([{ ...line, handlingUnit: { code: 'HU-1', typeKey: 'type_box' } }])),
+    ).rejects.toMatchObject({
+      fields: [
+        {
+          field: 'lines.0.handlingUnit',
+          message: expect.stringContaining('not supported yet'),
+        },
+      ],
+    });
+    expect(await countRows(movement)).toBe(0);
+    expect(await countRows(stockKey)).toBe(0);
+    expect(await countRows(balance)).toBe(0);
+  });
+
   it('INV-T35 TC4b refuses a variant of another item on opening and stores nothing', async () => {
     const itemId = await seedItem({ unit: 'NAR' });
     const otherItemId = await seedItem({ unit: 'NAR' });
