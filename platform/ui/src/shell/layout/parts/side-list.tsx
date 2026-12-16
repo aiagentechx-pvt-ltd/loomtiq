@@ -2,6 +2,7 @@ import { ConfigProvider, Menu, theme, Typography } from 'antd';
 import type { MessageKey } from '../../../i18n/en';
 import { useMessages, useUiKit } from '../../../provider/use-ui';
 import { shellRegionThemes } from '../../../theme/themes';
+import { navScreenAccessibleName, navScreenMenuLabel } from '../../nav-count';
 import type { NavLink } from '../../nav-types';
 import type { DerivedNav } from '../nav-model';
 import { Monogram } from '../monogram';
@@ -22,13 +23,13 @@ export function ScreenMenu({ nav, grouped, collapsed, selectedKey, onPick }: Scr
   const t = useMessages();
   const { colorScheme } = useUiKit();
   const screenItem = (link: NavLink, translate: Translate) => {
-    const label = translate(link.labelKey);
+    const name = translate(link.labelKey);
     return {
       key: link.key,
       'aria-current': link.key === selectedKey ? ('page' as const) : undefined,
-      icon: collapsed ? <Monogram text={label} /> : undefined,
-      // Hidden only inside the folded list, so the collapsed-item tooltip still shows the label.
-      label: <span className="lq-frame-screen-label">{label}</span>,
+      icon: collapsed ? <Monogram text={name} /> : undefined,
+      label: navScreenMenuLabel(link, translate),
+      title: collapsed ? navScreenAccessibleName(link, translate) : undefined,
     };
   };
   const sections = grouped ? nav.module?.sections : undefined;

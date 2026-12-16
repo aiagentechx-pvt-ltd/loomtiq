@@ -65,9 +65,11 @@ const controls = [
 /** Shell screens outside the P0 list. */
 const screens = [
   'ChooseBranchPage',
+  'ConnectionState',
   'LayoutScreen',
   'MyHome',
   'MyProfile',
+  'NavCount',
   'NoBranchPage',
   'SessionTimeoutDialog',
   'SignInPage',

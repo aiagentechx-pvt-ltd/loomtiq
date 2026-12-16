@@ -89,6 +89,7 @@ export { AccessDenied, NotFound, UnexpectedError } from './shell/status-pages';
 export {
   AppShell,
   type AppShellProps,
+  type ShellConnectionState,
   NotificationMenu,
   type NotificationMenuProps,
   type NotificationRow,

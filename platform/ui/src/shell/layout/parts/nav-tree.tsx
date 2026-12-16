@@ -1,6 +1,8 @@
 import { Menu, theme } from 'antd';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useMessages } from '../../../provider/use-ui';
+import type { MessageKey } from '../../../i18n/en';
+import { navScreenMenuLabel } from '../../nav-count';
 import type { NavLink } from '../../nav-types';
 import { moduleIcons } from '../../glyphs';
 import { Monogram } from '../monogram';
@@ -25,6 +27,29 @@ function Strong({ children }: { children: string }) {
   return <span style={{ fontWeight: token.fontWeightStrong }}>{children}</span>;
 }
 
+function navTreeScreenItem(
+  link: NavLink,
+  selectedKey: string | undefined,
+  translate: (key: MessageKey) => string,
+) {
+  const plain = translate(link.labelKey);
+  const hasCount = link.count !== undefined && link.count > 0;
+  const selected = link.key === selectedKey;
+  let label: ReactNode;
+  if (hasCount) {
+    label = navScreenMenuLabel(link, translate, { emphasizeName: selected });
+  } else if (selected) {
+    label = <Strong>{plain}</Strong>;
+  } else {
+    label = plain;
+  }
+  return {
+    key: link.key,
+    label,
+    'aria-current': link.key === selectedKey ? ('page' as const) : undefined,
+  };
+}
+
 /**
  * Every module as a branch that opens on its sections and screens. One branch is open at a time,
  * so the list stays short: the current module to start with.
@@ -46,11 +71,7 @@ export function NavTree({
       setOpenKeys([moduleKey(current)]);
     }
   }, [current]);
-  const screenItem = (link: NavLink) => ({
-    key: link.key,
-    label: link.key === selectedKey ? <Strong>{t(link.labelKey)}</Strong> : t(link.labelKey),
-    'aria-current': link.key === selectedKey ? ('page' as const) : undefined,
-  });
+  const screenItem = (link: NavLink) => navTreeScreenItem(link, selectedKey, t);
   const items = nav.modules.map((module) => {
     const label = t(module.labelKey);
     const Icon = module.iconKey ? moduleIcons[module.iconKey] : undefined;

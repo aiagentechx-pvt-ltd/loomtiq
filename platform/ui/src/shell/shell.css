@@ -272,6 +272,18 @@
   background: var(--lq-chrome-marker);
 }
 
+.lq-nav-rail-item {
+  position: relative;
+  display: block;
+}
+
+.lq-nav-rail-item > .lq-nav-count-badge {
+  position: absolute;
+  top: 2px;
+  inset-inline-end: 0;
+  pointer-events: none;
+}
+
 /* Shell frame regions (ShellFrame). DOM order follows the visual order for both navigation sides. */
 .lq-frame {
   display: flex;
