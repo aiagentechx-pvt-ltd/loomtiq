@@ -7,6 +7,8 @@ export interface PurchasingCommandOptions {
   readonly companyId: string;
   readonly ports: PurchasingPorts;
   readonly granted: ReadonlySet<string>;
+  /** The supplier the signed-in user acts for; absent or null for our staff. */
+  readonly partyId?: string | null;
   /** The host's business date of a branch; the draft and discard commands stamp it, never the body. */
   readonly businessDateOf?: (branchId: string) => Promise<string>;
 }

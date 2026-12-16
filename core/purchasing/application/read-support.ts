@@ -16,6 +16,8 @@ export interface PurchasingReadCaller {
   readonly auth: VerifiedAuthContext;
   readonly resolver: ScopeResolver;
   readonly ports: PurchasingPorts;
+  /** The supplier the signed-in user acts for; absent or null for our staff. */
+  readonly partyId?: string | null;
   /** The caller's active branch; the board and the summary are worked out at its business date. */
   readonly activeBranchId: string | null;
   /** The host's source of a branch's business date. Without it, the board and the summary are refused. */

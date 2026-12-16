@@ -40,6 +40,7 @@ import { assertBranchInScope, invalid, notFound, refuseWith, versionConflict } f
 import type { PurchasingCommandOptions } from './options';
 import { typedAttributeValue } from './package-attribute-check';
 import { assertQuantityDecimals } from './quantity-decimals';
+import { assertOwnSupplier, submitterOf } from './supplier-party';
 
 const EXPECTED_RECEIPT_NUMBER = 'expected_receipt';
 const DECLARED_PACKAGE_NUMBER = 'declared_package';
@@ -75,6 +76,7 @@ async function checkSupplierAndLines(
   tx: AppDatabase,
   input: SaveExpectedReceiptInput,
 ): Promise<void> {
+  assertOwnSupplier(options.partyId, input.supplierId);
   const suppliers = await options.ports.lookupSuppliers(tx, [input.supplierId]);
   if (suppliers.get(input.supplierId)?.active !== true) {
     refuseWith(purchasingCommandErrors.supplierInactive, 'supplierId');
@@ -142,6 +144,7 @@ async function insertReceiptOrRefuse(
   input: {
     receipt: Parameters<typeof insertExpectedReceipt>[1]['receipt'];
     lines: readonly NewExpectedReceiptLine[];
+    submittedBy: Parameters<typeof insertExpectedReceipt>[1]['submittedBy'];
     stamp: WriteStamp;
   },
 ): Promise<void> {
@@ -220,6 +223,7 @@ export function saveExpectedReceiptCommand(
           replaces: input.replaces,
         },
         lines,
+        submittedBy: submitterOf(options.partyId),
         stamp,
       });
       await storeDeclaredPackages(options, tx, {

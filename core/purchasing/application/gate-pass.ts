@@ -7,7 +7,6 @@ import {
   type expectedReceiptStatuses,
   type GatePassResult,
   type IssueGatePassInput,
-  type submitterKinds,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { allocate } from '@loomtiq/numbering';
@@ -21,14 +20,12 @@ import {
 } from '../infra/gate-pass-repository';
 import { assertBranchInScope, notFound, refuseWith } from './errors';
 import type { PurchasingCommandOptions } from './options';
+import { assertOwnReceipt, submitterOf } from './supplier-party';
 
 const SUBMITTED = 'submitted' satisfies (typeof expectedReceiptStatuses)[number];
 const GATE_PASS_NUMBER = 'gate_pass';
 const PASS_CODE_PREFIX = 'gp-';
 const EXPECTED_RECEIPT_FIELD = 'expectedReceiptId';
-
-/** Every principal is our staff today, recorded with the word expected receipts already use for them (Q4). A supplier principal will record `supplier` when the portal exists. */
-const STAFF_ISSUER_KIND: (typeof submitterKinds)[number] = 'buyer';
 
 /** The unique index decides a race between two issues, so no read-then-write check is made. */
 async function insertPassOrRefuse(tx: AppDatabase, pass: NewGatePass): Promise<string> {
@@ -79,6 +76,7 @@ export function issueGatePassCommand(
       if (!receipt || receipt.branchId !== options.branchId) {
         throw notFound('Expected receipt', input.expectedReceiptId);
       }
+      assertOwnReceipt(options.partyId, receipt);
       if (receipt.status !== SUBMITTED) {
         refuseWith(
           gatePassErrors.expectedReceiptNotSubmitted,
@@ -99,7 +97,7 @@ export function issueGatePassCommand(
         vehicleRef: input.vehicleRef,
         driverName: input.driverName,
         sealRef: input.sealRef,
-        issuedBy: { kind: STAFF_ISSUER_KIND, id: actor.id, name: actor.label },
+        issuedBy: { kind: submitterOf(options.partyId), id: actor.id, name: actor.label },
         stamp,
       };
       const gatePassId = await insertPassOrRefuse(tx, pass);

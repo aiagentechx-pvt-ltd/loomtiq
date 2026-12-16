@@ -19,6 +19,7 @@ export function reader(request: PurchasingRequest, deps: PurchasingDeps): Purcha
     auth: signedIn(request).auth,
     resolver: deps.resolver,
     ports: deps.ports,
+    partyId: signedIn(request).partyId,
     activeBranchId: signedIn(request).activeBranchId,
     ...(deps.businessDateOf ? { businessDateOf: deps.businessDateOf } : {}),
     ...(deps.now ? { now: deps.now } : {}),
@@ -47,6 +48,7 @@ export async function commandOptions(
     companyId: await deps.ports.companyOfBranch(principal.auth, branchId),
     ports: deps.ports,
     granted: principal.permissions,
+    partyId: principal.partyId,
     ...(deps.businessDateOf ? { businessDateOf: deps.businessDateOf } : {}),
   };
 }

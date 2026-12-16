@@ -7,6 +7,7 @@ export interface PurchasingRequest {
     permissions: ReadonlySet<string>;
     auth: VerifiedAuthContext | null;
     activeBranchId: string | null;
+    party?: { id: string } | null;
   };
 }
 
@@ -15,6 +16,7 @@ export interface SignedIn {
   permissions: ReadonlySet<string>;
   auth: VerifiedAuthContext;
   activeBranchId: string | null;
+  partyId: string | null;
 }
 
 export function signedIn(request: PurchasingRequest): SignedIn {
@@ -27,6 +29,7 @@ export function signedIn(request: PurchasingRequest): SignedIn {
     permissions: principal.permissions,
     auth: principal.auth,
     activeBranchId: principal.activeBranchId,
+    partyId: principal.party?.id ?? null,
   };
 }
 

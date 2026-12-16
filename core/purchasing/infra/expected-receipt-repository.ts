@@ -1,5 +1,5 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import type { expectedReceiptStatuses } from '@loomtiq/contracts';
+import type { expectedReceiptStatuses, submitterKinds } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import { expectedReceipt, expectedReceiptLine } from './schema';
@@ -13,6 +13,7 @@ export const EXPECTED_RECEIPT_LIVE_SUPPLIER_DOCUMENT_INDEX =
 export interface ExpectedReceiptRecord {
   id: string;
   branchId: string;
+  supplierId: string;
   status: string;
   version: number;
   updatedAt: Date;
@@ -59,6 +60,7 @@ export async function insertExpectedReceipt(
   input: {
     receipt: NewExpectedReceipt;
     lines: readonly NewExpectedReceiptLine[];
+    submittedBy: (typeof submitterKinds)[number];
     stamp: WriteStamp;
   },
 ): Promise<void> {
@@ -67,7 +69,7 @@ export async function insertExpectedReceipt(
     ...stamp,
     ...input.receipt,
     status: 'draft',
-    submittedBy: 'buyer',
+    submittedBy: input.submittedBy,
   });
   await tx.insert(expectedReceiptLine).values(
     input.lines.map((line) => ({
