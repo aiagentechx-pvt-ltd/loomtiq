@@ -97,6 +97,8 @@ antd `Table` headers use the same cell padding as rows, so in comfortable both a
 ## Typography
 
 - One family, Nunito (self-hosted as `@fontsource-variable/nunito`), set in the `fontFamily` token and `--lq-font`. The CSS family name is `Nunito Variable`, with `Nunito` and the system stack as fallbacks.
+- Four scripts, Sinhala, Tamil, Bengali and Devanagari, fall through to Noto Sans (`@fontsource-variable/noto-sans-sinhala`, `-tamil`, `-bengali`, `-devanagari`), listed after Nunito in the `fontFamily` token. Latin text stays Nunito. Fontsource declares each face with `unicode-range`, so the browser downloads a script's font only when a page shows that script. `UiKitProvider` imports the four `wght.css` files; a screen imports nothing.
+- `.lq-truncate` cuts one line with an ellipsis (`white-space: nowrap`, `text-overflow: ellipsis`) and sets line height 1.7, so the marks above and below these scripts are not clipped by the hidden overflow. Use it for a table cell or a label that must stay on one line. The `ScriptFonts` story shows a label, a button and a cut cell in each script.
 - Weights are 400, 600, 700, 800 and 900. There is no 500.
   - 400: body text and quiet secondary copy.
   - 600 (`--lq-font-weight-label`): labels, table headers and field names in the UI chrome.

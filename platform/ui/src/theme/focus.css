@@ -4067,3 +4067,13 @@
     padding: 0;
   }
 }
+
+/* One line cut with an ellipsis. The tall line height keeps the marks above and below Sinhala, Tamil, Bengali and Devanagari letters inside the clipped box. */
+.lq-truncate {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.7;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

@@ -21,8 +21,9 @@ export const tableHeader = {
   dark: '#0A7EA4',
 } as const;
 
+// Nunito first keeps Latin text in Nunito; the Noto faces cover Sinhala, Tamil, Bengali and Devanagari.
 export const fontFamily =
-  '"Nunito Variable", "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  '"Nunito Variable", "Nunito", "Noto Sans Sinhala Variable", "Noto Sans Tamil Variable", "Noto Sans Bengali Variable", "Noto Sans Devanagari Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 
 export const fontFamilyCode =
   "'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace";

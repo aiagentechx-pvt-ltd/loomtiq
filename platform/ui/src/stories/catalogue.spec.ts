@@ -62,6 +62,7 @@ const controls = [
   'Steps',
   'ProcessLane',
   'StepDots',
+  'ScriptFonts',
 ] as const;
 
 /** Shell screens outside the P0 list. */
