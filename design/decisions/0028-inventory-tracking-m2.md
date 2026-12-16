@@ -240,7 +240,7 @@ Status: **Accepted by the CTO office, 7 Dec 2026.** The owner directed on 6 Dec 
 **Decision.**
 
 **A1. One identity, several carriers.** Amends D4 and D11.
-- Every tracked thing has one loomtiq code, unique per tenant: package, roll, carton and pallet (handling units), lot and location.
+- Every tracked thing has one loomtiq code, unique per tenant: package, roll, carton and pallet (handling units), lot and location. **Clarified by the CTO office, 16 Dec 2026:** a lot's code is unique per tenant and item, as D3 says; the other codes stay unique per tenant.
 - Barcode (Code 128, GS1-128), QR (including GS1 Digital Link) and RFID (EPC) are only carriers of that code.
 - Core logic never depends on the carrier.
 
