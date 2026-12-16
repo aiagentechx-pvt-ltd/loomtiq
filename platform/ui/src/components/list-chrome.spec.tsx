@@ -10,6 +10,36 @@ afterEach(cleanup);
 const wrap = (node: React.ReactNode) =>
   render(<UiKitProvider colorScheme="light">{node}</UiKitProvider>);
 
+/** One report field: the period, named by the given accessible name. */
+function periodField(ariaLabel: string) {
+  return (
+    <ReportFilterField labelKey="reportFilters.story.period">
+      <Select
+        aria-label={ariaLabel}
+        variant="filled"
+        value="90"
+        options={[{ value: '90', label: 'Last 90 days' }]}
+        onChange={() => {}}
+      />
+    </ReportFilterField>
+  );
+}
+
+/** One report field: the buyer. */
+function buyerField() {
+  return (
+    <ReportFilterField labelKey="reportFilters.story.buyer">
+      <Select
+        aria-label={t('reportFilters.story.buyer')}
+        variant="filled"
+        value="all"
+        options={[{ value: 'all', label: 'All buyers' }]}
+        onChange={() => {}}
+      />
+    </ReportFilterField>
+  );
+}
+
 describe('ReportFilters', () => {
   it('#553 TC1 takes labelled fields and actions, and Export is a default button', () => {
     const onExport = vi.fn();
@@ -26,24 +56,8 @@ describe('ReportFilters', () => {
           { key: 'run', label: t('reportFilters.story.run'), primary: true, onClick: onRun },
         ]}
       >
-        <ReportFilterField labelKey="reportFilters.story.period">
-          <Select
-            aria-label="Date range"
-            variant="filled"
-            value="90"
-            options={[{ value: '90', label: 'Last 90 days' }]}
-            onChange={() => {}}
-          />
-        </ReportFilterField>
-        <ReportFilterField labelKey="reportFilters.story.buyer">
-          <Select
-            aria-label={t('reportFilters.story.buyer')}
-            variant="filled"
-            value="all"
-            options={[{ value: 'all', label: 'All buyers' }]}
-            onChange={() => {}}
-          />
-        </ReportFilterField>
+        {periodField('Date range')}
+        {buyerField()}
       </ReportFilters>,
     );
 
@@ -61,27 +75,9 @@ describe('ReportFilters', () => {
     wrap(
       <ReportFilters
         actions={[{ key: 'run', label: t('reportFilters.story.run'), onClick: () => {} }]}
-        fields={
-          <ReportFilterField labelKey="reportFilters.story.period">
-            <Select
-              aria-label={t('reportFilters.story.period')}
-              variant="filled"
-              value="90"
-              options={[{ value: '90', label: 'Last 90 days' }]}
-              onChange={() => {}}
-            />
-          </ReportFilterField>
-        }
+        fields={periodField(t('reportFilters.story.period'))}
       >
-        <ReportFilterField labelKey="reportFilters.story.buyer">
-          <Select
-            aria-label={t('reportFilters.story.buyer')}
-            variant="filled"
-            value="all"
-            options={[{ value: 'all', label: 'All buyers' }]}
-            onChange={() => {}}
-          />
-        </ReportFilterField>
+        {buyerField()}
       </ReportFilters>,
     );
     expect(screen.getByRole('combobox', { name: t('reportFilters.story.period') })).toBeTruthy();
