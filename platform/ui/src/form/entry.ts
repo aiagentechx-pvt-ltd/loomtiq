@@ -98,6 +98,13 @@ export { StackedMeter, type StackedMeterSegment } from '../components/stacked-me
 export { FactList, type FactListEntry } from '../components/fact-list';
 export { PrintDocument, type PrintDocumentProps } from '../components/print-document';
 export { Steps } from '../components/steps';
+export { StatusRows, type StatusRowsRow } from '../components/status-rows';
+export {
+  ApprovalTrail,
+  type ApprovalTrailStep,
+  type ApprovalTrailStepKind,
+  type ApprovalTrailStepState,
+} from '../components/approval-trail';
 export { LoadMore } from './load-more';
 export { RecordHistory, type RecordHistoryProps, type RecordHistoryRow } from './record-history';
 export { memoryPage } from './memory-page';

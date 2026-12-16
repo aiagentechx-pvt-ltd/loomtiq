@@ -39,7 +39,15 @@ const p0 = [
 const patterns = ['EntityForm', 'ListPage', 'SaveConflict'] as const;
 
 /** Kit controls with their own looks (gradient/AI Button stories stay out: branding). */
-const controls = ['KpiTile', 'FactList', 'StackedMeter', 'ScanField', 'RecordHistory'] as const;
+const controls = [
+  'KpiTile',
+  'FactList',
+  'StackedMeter',
+  'ScanField',
+  'RecordHistory',
+  'StatusRows',
+  'ApprovalTrail',
+] as const;
 
 /** Shell screens outside the P0 list. */
 const screens = [

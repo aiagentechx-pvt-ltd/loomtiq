@@ -3418,6 +3418,71 @@
   page: a4-document;
 }
 
+.lq-status-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lq-status-rows-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lq-status-rows-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lq-status-rows-label {
+  font-size: 13px;
+  color: var(--lq-text);
+}
+
+.lq-status-rows-detail {
+  margin: 0;
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+}
+
+.lq-status-rows-chip {
+  flex: none;
+}
+
+.lq-approval-trail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lq-approval-trail-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.lq-approval-trail-lead {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lq-text);
+}
+
+.lq-approval-trail-sub {
+  margin: 0;
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
 @page a4-document {
   size: A4 portrait;
   margin: 12mm;
