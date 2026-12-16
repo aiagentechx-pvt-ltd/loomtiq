@@ -331,6 +331,7 @@ export default tseslint.config(
       'core/contracts/**/*.ts',
       'platform/decimal/**/*.ts',
       'platform/i18n/**/*.ts',
+      'platform/tokens/**/*.ts',
       'platform/money/**/*.ts',
       'platform/quantity/**/*.ts',
       'products/loomtiq/apps/web/**/*.ts',
@@ -380,6 +381,26 @@ export default tseslint.config(
             {
               regex: String.raw`^(?!\.).+`,
               message: '@loomtiq/i18n imports nothing outside itself.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // @loomtiq/tokens is shared by the web kit and the field app, so it imports nothing outside itself.
+    files: ['platform/tokens/src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            publicEntryOnly,
+            jobsWrapperOnly,
+            serverOnlyEntries,
+            {
+              regex: String.raw`^(?!\.).+`,
+              message: '@loomtiq/tokens imports nothing outside itself.',
             },
           ],
         },

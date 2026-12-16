@@ -8,7 +8,7 @@ import {
   type Density,
   type ToneName,
 } from './palette';
-import { motion } from './motion';
+import { fontWeightHeading, fontWeightLabel, motion } from '@loomtiq/tokens';
 import { shellMetrics } from './shell-metrics';
 import { densityMetrics, siderCollapsedWidth } from './themes';
 
@@ -34,8 +34,8 @@ export function extraTokens(scheme: ColorScheme, density: Density) {
     colorInverse: c.inverse,
     colorInverseText: c.onInverse,
     colorInverseTextSecondary: c.onInverseSecondary,
-    fontWeightLabel: '600',
-    fontWeightHeading: '800',
+    fontWeightLabel,
+    fontWeightHeading,
     siderCollapsedWidth: `${siderCollapsedWidth}px`,
     headerHeight: `${shellMetrics.headerHeight}px`,
     gridRowHeight: `${m.gridRowHeight}px`,

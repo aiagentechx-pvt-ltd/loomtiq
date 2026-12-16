@@ -1,0 +1,23 @@
+{
+  "name": "platform-tokens",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "platform/tokens/src",
+  "tags": [
+    "tier:platform",
+    "product:platform",
+    "module:tokens",
+    "type:application",
+    "runtime:universal"
+  ],
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "cache": true,
+      "options": {
+        "cwd": "platform/tokens"
+      },
+      "outputs": ["{projectRoot}/dist"]
+    }
+  }
+}

@@ -2,9 +2,9 @@
 
 Read technical plan D21 before changing theme code. Read `DESIGN.md` before building or reviewing a screen.
 
-- loomtiq theme values live only in `src/theme/palette.ts`.
+- Raw colour, type and motion values live in `@loomtiq/tokens`; `src/theme/palette.ts`, `palette-fills.ts` and `motion.ts` re-export them.
+- Values antd has no token for are `--lq-*` variables in `src/theme/extra.ts`; antd mapping is in `src/theme/themes.ts`.
 - Themes come from `buildTheme(scheme, density)`.
-- Values antd has no token for are `--lq-*` variables from `src/theme/extra.ts`.
 - Do not hard-code the derived 1–10 palette steps.
 - The shell layout is one object (`src/shell/layout/config.ts`). Read and change the saved layout with `useLayout()`; the Layout and colours screen edits a draft through `useLayoutDraft()`. Do not mount a second `UiKitProvider` at the app root: `LayoutProvider` already does. Add a preset as data in `layoutPresets`, not as code.
 - When antd is bumped in the root `package.json`, the CLI follows on its own: `tools/antd/run.mjs` reads the version from there. Update the version in the root `AGENTS.md` Ant Design paragraph and in `.claude/skills/antd/SKILL.md`.

@@ -57,6 +57,7 @@
       "@loomtiq/support": ["core/support/index.ts"],
       "@loomtiq/tenancy": ["platform/tenancy/src/index.ts"],
       "@loomtiq/testing": ["platform/testing/src/index.ts"],
+      "@loomtiq/tokens": ["platform/tokens/src/index.ts"],
       "@loomtiq/ui": ["platform/ui/src/index.ts"],
       "@loomtiq/ui/form": ["platform/ui/src/form/entry.ts"],
       "@loomtiq/ui/grid": ["platform/ui/src/grid/index.ts"],
