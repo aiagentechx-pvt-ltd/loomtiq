@@ -78,7 +78,8 @@ describe('message catalog', () => {
             key.startsWith('grid.') ||
             key.startsWith('page.') ||
             key.startsWith('status.') ||
-            key.startsWith('action.'))
+            key.startsWith('action.') ||
+            key.startsWith('reportFilters.'))
         ) {
           keys.add(key);
         }

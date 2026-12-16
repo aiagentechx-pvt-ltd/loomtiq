@@ -51,8 +51,12 @@ export {
 } from '../components/fields';
 export {
   BulkActionBar,
+  type BulkBarAction,
   ColumnChooser,
   FilterBar,
+  ReportFilterField,
+  ReportFilters,
+  type ReportFilterAction,
   StatusTabs,
   CountTabs,
   RowMenu,

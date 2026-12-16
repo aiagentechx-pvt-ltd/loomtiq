@@ -239,6 +239,8 @@ antd `Table` headers use the same cell padding as rows, so in comfortable both a
 - Text fields turn browser autofill off: codes and names are business data, and the browser must not offer what was typed elsewhere. Password fields keep their `autoComplete` value.
 
 - A filter that narrows the whole page, such as the company a list belongs to, sits in `.lq-page-filter`, at most 360px wide. (`.lq-filter-row` is the filter bar inside a table card.)
+- `ReportFilters` and `ReportFilterField` (from `@loomtiq/ui`): a wrapping row of labelled fields for MIS-style pages, then action buttons aligned to the field baseline. Each field is a visible label over a kit control passed as `children`. `actions` lists `{ key, label, onClick, primary?, export? }`; at most one `primary`, and Export is a default button (`export` or not primary). Fields come as `children`, `fields`, or both.
+- `BulkActionBar`: when rows are selected it shows how many, optional `leading` (such as a disposition select and Apply), Deactivate and Export selected when those props are on, optional `actions` (`{ key, label, onClick, primary?, disabled? }`) where the label may include the count, such as "Retry selected (4)", then Clear. It draws nothing when `count` is 0.
 
 ## Lists, drawers and buttons
 

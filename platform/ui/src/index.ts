@@ -56,6 +56,7 @@ export {
 } from './components/fields';
 export {
   BulkActionBar,
+  type BulkBarAction,
   Breadcrumbs,
   type Crumb,
   ColumnChooser,
@@ -65,6 +66,9 @@ export {
   type MasterListProps,
   PageHeader,
   type PageHeaderProps,
+  ReportFilterField,
+  ReportFilters,
+  type ReportFilterAction,
   StatusTabs,
   CountTabs,
   RowMenu,

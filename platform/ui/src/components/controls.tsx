@@ -153,8 +153,10 @@ export interface SelectOption<T extends string> {
 
 export interface SelectProps<T extends string> {
   'aria-label': string;
+  'aria-labelledby'?: string;
   'aria-describedby'?: string;
   'aria-invalid'?: boolean;
+  id?: string;
   value?: T;
   options: readonly SelectOption<T>[];
   disabled?: boolean;
@@ -168,8 +170,10 @@ export interface SelectProps<T extends string> {
 
 export function Select<T extends string>({
   'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
   'aria-describedby': ariaDescribedBy,
   'aria-invalid': ariaInvalid,
+  id: idProp,
   value,
   options,
   disabled,
@@ -179,11 +183,13 @@ export function Select<T extends string>({
   onChange,
 }: SelectProps<T>) {
   // Its own id: antd falls back to one shared id in tests, which breaks other labels on the page.
-  const id = useId();
+  const generatedId = useId();
+  const id = idProp ?? generatedId;
   return (
     <AntSelect<T>
       id={id}
       aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy}
       aria-describedby={ariaDescribedBy}
       aria-invalid={ariaInvalid || undefined}
       status={status}

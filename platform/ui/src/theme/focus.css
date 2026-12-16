@@ -197,6 +197,31 @@
   color: var(--lq-text-secondary);
 }
 
+.lq-report-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.lq-report-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(100%, 200px);
+  font-size: 13px;
+}
+
+.lq-report-filter-label {
+  font-size: 13px;
+  font-weight: var(--lq-font-weight-label);
+  color: var(--lq-text-secondary);
+}
+
+.lq-report-filter-action {
+  align-self: flex-end;
+}
+
 .lq-list-tool {
   color: var(--lq-text-secondary);
 }
@@ -213,6 +238,12 @@
 .lq-bulk-bar > p {
   margin: 0 8px 0 0;
   font-weight: 600;
+}
+
+.lq-bulk-bar-leading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .lq-row-actions {
