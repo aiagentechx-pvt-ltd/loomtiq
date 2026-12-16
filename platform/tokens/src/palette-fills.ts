@@ -7,6 +7,15 @@ export const buttonFills = {
   dangerActive: '#73212D',
 } as const;
 
+/**
+ * The tonal button's hover and pressed fills: primarySoft a step and two steps toward the primary,
+ * each still 4.5:1 for the colorPrimaryText label.
+ */
+export const tonalButtonFills = {
+  light: { hover: '#D5F3F5', pressed: '#C9EBED' },
+  dark: { hover: '#20464D', pressed: '#265057' },
+} as const;
+
 export const tableHeader = {
   light: '#00789B',
   dark: '#0A7EA4',

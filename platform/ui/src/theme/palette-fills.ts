@@ -1,1 +1,1 @@
-export { buttonFills } from '@loomtiq/tokens';
+export { buttonFills, tonalButtonFills } from '@loomtiq/tokens';

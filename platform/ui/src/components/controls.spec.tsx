@@ -1,9 +1,15 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { UiKitProvider } from '../provider/ui-provider';
 import { ReviewDialog } from './dialogs';
 import { Button, Checkbox, Code, Input, Select, Tabs } from './controls';
 
 afterEach(cleanup);
+
+function renderInKit(node: ReactNode) {
+  return render(<UiKitProvider timeZone="Asia/Kolkata">{node}</UiKitProvider>);
+}
 
 describe('controls', () => {
   it('draws a code as plain text with the kit code class', () => {
@@ -23,6 +29,17 @@ describe('controls', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it('#560 TC2 keeps the primary fill when kind is tonal', () => {
+    renderInKit(
+      <Button primary kind="tonal">
+        Confirm GRN
+      </Button>,
+    );
+    const button = screen.getByRole('button', { name: 'Confirm GRN' });
+    expect(button.className).toContain('ant-btn-primary');
+    expect(button.className).not.toContain('ant-btn-variant-filled');
   });
 
   it('passes the checked state, not the event', () => {

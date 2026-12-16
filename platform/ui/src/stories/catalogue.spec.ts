@@ -40,6 +40,7 @@ const patterns = ['EntityForm', 'ListPage', 'SaveConflict'] as const;
 
 /** Kit controls with their own looks (gradient/AI Button stories stay out: branding). */
 const controls = [
+  'Button',
   'KpiTile',
   'FactList',
   'StackedMeter',

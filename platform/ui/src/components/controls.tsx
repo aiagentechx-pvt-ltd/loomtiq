@@ -13,7 +13,9 @@ import { useUiKit } from '../provider/use-ui';
 import { IconCheckSmall, IconGrid } from '../shell/glyphs';
 import { IconPencil, IconRows } from '../shell/glyphs-kit';
 import { loomtiqTheme, type ToneName } from '../theme/palette';
+import { tonalButtonFills } from '../theme/palette-fills';
 import { busyButton } from './busy';
+import { antButtonType, buttonLookStyle } from './button-look';
 
 // Bare controls for places a labelled field does not fit. The props stay narrow so screens never
 // depend on Ant Design's API.
@@ -21,8 +23,11 @@ import { busyButton } from './busy';
 export interface ButtonProps {
   children: ReactNode;
   primary?: boolean;
-  /** A lighter button than the default outline, for a low-weight action inside a control or a list. */
-  kind?: 'text' | 'link';
+  /**
+   * A lighter button than the default outline, for a low-weight action inside a control or a list.
+   * `tonal` is a soft-filled secondary action; `primary` wins over `kind`.
+   */
+  kind?: 'text' | 'link' | 'tonal';
   disabled?: boolean;
   /** A glyph before the label. */
   icon?: 'edit';
@@ -55,17 +60,28 @@ export function Button({
   busy = false,
   onClick,
 }: ButtonProps) {
-  // An outlined danger button draws its text and border in the scheme's error text colour. antd
-  // takes them from the danger fill, which dark keeps at the light value for white labels.
-  const negative = loomtiqTheme[useUiKit().colorScheme].negative;
+  const { colorScheme } = useUiKit();
+  const { token } = theme.useToken();
+  const tonal = kind === 'tonal' && !primary;
   return (
     <AntButton
-      type={primary ? 'primary' : (kind ?? 'default')}
+      type={antButtonType(primary, kind)}
+      color={tonal ? 'primary' : undefined}
+      variant={tonal ? 'filled' : undefined}
       danger={danger}
       size={size}
-      style={
-        danger && !primary && !disabled ? { color: negative, borderColor: negative } : undefined
-      }
+      style={buttonLookStyle({
+        primary,
+        danger,
+        disabled,
+        tonal,
+        colors: {
+          negative: loomtiqTheme[colorScheme].negative,
+          primaryText: token.colorPrimaryText,
+          tonalHover: tonalButtonFills[colorScheme].hover,
+          tonalPressed: tonalButtonFills[colorScheme].pressed,
+        },
+      })}
       disabled={disabled}
       icon={icon === 'edit' ? <IconPencil /> : undefined}
       aria-current={ariaCurrent}

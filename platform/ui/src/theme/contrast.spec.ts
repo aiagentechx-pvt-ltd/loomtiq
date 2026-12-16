@@ -7,6 +7,7 @@ import { contrastRatio } from './contrast';
 import { extraCssVariables } from './extra';
 import {
   buttonFills,
+  tonalButtonFills,
   chromeColourIds,
   chromeSet,
   loomtiqTheme,
@@ -228,6 +229,13 @@ function buildPairs(scheme: ColorScheme, density: Density): Pair[] {
   for (const [fillName, fill] of Object.entries(buttonFills)) {
     text(`Label on ${fillName} button`, '#FFFFFF', fill);
   }
+  text('Tonal button label on its fill', t.colorPrimaryText, t.colorPrimaryBg);
+  text('Tonal button label on its hover fill', t.colorPrimaryText, tonalButtonFills[scheme].hover);
+  text(
+    'Tonal button label on its pressed fill',
+    t.colorPrimaryText,
+    tonalButtonFills[scheme].pressed,
+  );
   // antd derives the default button's hover and pressed colours from the primary hover and active.
   const defaultHover = button.defaultHoverColor ?? button.colorPrimaryHover ?? t.colorPrimaryHover;
   const defaultActive =
