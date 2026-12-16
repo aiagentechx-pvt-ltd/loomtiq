@@ -8,7 +8,13 @@ import {
   type Density,
   type ToneName,
 } from './palette';
-import { fontWeightHeading, fontWeightLabel, motion } from '@loomtiq/tokens';
+import {
+  fontWeightEmphasis,
+  fontWeightFigure,
+  fontWeightHeading,
+  fontWeightLabel,
+  motion,
+} from '@loomtiq/tokens';
 import { shellMetrics } from './shell-metrics';
 import { densityMetrics, siderCollapsedWidth } from './themes';
 
@@ -35,6 +41,8 @@ export function extraTokens(scheme: ColorScheme, density: Density) {
     colorInverseText: c.onInverse,
     colorInverseTextSecondary: c.onInverseSecondary,
     fontWeightLabel,
+    fontWeightEmphasis,
+    fontWeightFigure,
     fontWeightHeading,
     siderCollapsedWidth: `${siderCollapsedWidth}px`,
     headerHeight: `${shellMetrics.headerHeight}px`,
@@ -120,6 +128,8 @@ export function extraCssVariables(scheme: ColorScheme, density: Density): CSSPro
     '--lq-color-inverse-text': t.colorInverseText,
     '--lq-color-inverse-text-secondary': t.colorInverseTextSecondary,
     '--lq-font-weight-label': t.fontWeightLabel,
+    '--lq-font-weight-emphasis': t.fontWeightEmphasis,
+    '--lq-font-weight-figure': t.fontWeightFigure,
     '--lq-font-weight-heading': t.fontWeightHeading,
     '--lq-sider-collapsed-width': t.siderCollapsedWidth,
     '--lq-header-height': t.headerHeight,

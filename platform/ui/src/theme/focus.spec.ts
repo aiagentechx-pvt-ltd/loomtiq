@@ -20,6 +20,20 @@ describe('kit stylesheets', () => {
     }
   });
 
+  it('#559 TC1 emits emphasis and figure weights from the provider in every scheme and density', () => {
+    for (const scheme of ['light', 'dark'] as const) {
+      for (const density of ['compact', 'comfortable', 'spacious'] as const) {
+        const vars = extraCssVariables(scheme, density) as Record<string, string>;
+        expect(vars['--lq-font-weight-emphasis']).toBe('700');
+        expect(vars['--lq-font-weight-figure']).toBe('900');
+      }
+    }
+    expect(variablesIn(focusCss)).toContain('--lq-font-weight-figure');
+    expect(focusCss).toMatch(
+      /\.lq-scan-result-word \{[^}]*font-weight: var\(--lq-font-weight-figure\)/,
+    );
+  });
+
   it('read only variables the provider sets', () => {
     const used = [...variablesIn(focusCss), ...variablesIn(shellCss)];
     expect(used.length).toBeGreaterThan(0);

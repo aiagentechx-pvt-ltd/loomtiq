@@ -3691,7 +3691,7 @@
 .lq-scan-result-word {
   margin: 0;
   font-size: 26px;
-  font-weight: var(--lq-font-weight-heading);
+  font-weight: var(--lq-font-weight-figure);
   line-height: 1.1;
   color: inherit;
 }

@@ -97,7 +97,12 @@ antd `Table` headers use the same cell padding as rows, so in comfortable both a
 ## Typography
 
 - One family, Nunito (self-hosted as `@fontsource-variable/nunito`), set in the `fontFamily` token and `--lq-font`. The CSS family name is `Nunito Variable`, with `Nunito` and the system stack as fallbacks.
-- Weights are 400, 600 and 800 (`--lq-font-weight-label` is 600 for labels; `--lq-font-weight-heading` and `fontWeightStrong` are 800 for headings). There is no 500. Ask for 600 or 800.
+- Weights are 400, 600, 700, 800 and 900. There is no 500.
+  - 400: body text and quiet secondary copy.
+  - 600 (`--lq-font-weight-label`): labels, table headers and field names in the UI chrome.
+  - 700 (`--lq-font-weight-emphasis`): emphasised labels where the mockup needs more weight than a label but less than a heading.
+  - 800 (`--lq-font-weight-heading`, `fontWeightStrong`): headings, step titles and strong inline emphasis.
+  - 900 (`--lq-font-weight-figure`): KPI values, the scan result word and other large figures.
 - Roles:
   - body: `fontSize` 14
   - controls, tables and menus: 13, set per component (Button, Input, Select, Table, Menu)

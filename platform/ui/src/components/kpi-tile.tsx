@@ -167,12 +167,11 @@ function KpiTileFigure({
         flexWrap: 'wrap',
         gap: 6,
         fontSize: KPI_VALUE_FONT_SIZE,
-        fontWeight: token.fontWeightStrong,
         fontVariantNumeric: 'tabular-nums',
         color: valueTone === 'negative' ? token.colorErrorText : token.colorText,
       }}
     >
-      <span>{value}</span>
+      <span style={{ fontWeight: 'var(--lq-font-weight-figure)' }}>{value}</span>
       {suffix ? (
         <span
           style={{

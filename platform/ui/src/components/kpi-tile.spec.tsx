@@ -22,6 +22,11 @@ const wrap = (
   );
 
 describe('KpiTile', () => {
+  it('#559 TC2 draws the value at the figure weight', () => {
+    wrap(<KpiTile label="Open tasks" value="21" detail="6 urgent" />);
+    expect(screen.getByText('21')).toHaveStyle({ fontWeight: 'var(--lq-font-weight-figure)' });
+  });
+
   it('INV-T10 TC1 is one button named by its label and value, and Enter and click call it once each', async () => {
     const onOpen = vi.fn();
     const user = userEvent.setup();
