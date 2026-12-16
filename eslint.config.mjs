@@ -207,6 +207,10 @@ const moduleBoundaries = (allow) => [
         sourceTag: 'runtime:server',
         onlyDependOnLibsWithTags: ['runtime:server', 'runtime:universal'],
       },
+      {
+        sourceTag: 'runtime:mobile',
+        onlyDependOnLibsWithTags: ['runtime:mobile', 'runtime:universal'],
+      },
     ],
   },
 ];

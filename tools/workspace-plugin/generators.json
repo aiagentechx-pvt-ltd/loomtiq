@@ -4,6 +4,11 @@
       "factory": "./src/generators/module/generator.ts",
       "schema": "./src/generators/module/schema.json",
       "description": "Scaffold a product module with domain, application, infra, api, tests, index.ts, README.md, and AGENTS.md."
+    },
+    "@loomtiq/platform-library": {
+      "factory": "./src/generators/platform-library/generator.ts",
+      "schema": "./src/generators/platform-library/schema.json",
+      "description": "Scaffold a platform library under platform/<name> with universal or mobile runtime tags."
     }
   }
 }

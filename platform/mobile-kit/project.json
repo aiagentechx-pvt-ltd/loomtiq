@@ -1,0 +1,23 @@
+{
+  "name": "platform-mobile-kit",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "platform/mobile-kit/src",
+  "tags": [
+    "tier:platform",
+    "product:platform",
+    "module:mobile-kit",
+    "type:application",
+    "runtime:mobile"
+  ],
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "cache": true,
+      "options": {
+        "cwd": "platform/mobile-kit"
+      },
+      "outputs": ["{projectRoot}/dist"]
+    }
+  }
+}
