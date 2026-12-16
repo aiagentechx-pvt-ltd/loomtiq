@@ -35,6 +35,7 @@ Each page has a desktop version (`<name>.dc.html`) and most have tablet versions
 - `AUTH-Verify` — AUTH-02 two-step check
 - `AUTH-Workspace` — AUTH-03 choose plant
 - `AUTH-Floor` — AUTH-04 floor device sign-in (badge)
+- `ACC-SupplierInvite` — ACC-01 invite a supplier user (buyer)
 
 **Supplier portal and gate passes**
 
