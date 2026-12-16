@@ -231,8 +231,6 @@
   background: transparent;
 }
 
-.lq-grid .ag-grid-pinned-bottom-rows .lq-grid-row-totals,
-.lq-grid .ag-grid-pinned-bottom-rows .lq-grid-row-totals .ag-cell,
 .lq-grid .ag-row-pinned.lq-grid-row-totals,
 .lq-grid .ag-row-pinned.lq-grid-row-totals .ag-cell {
   background: var(--lq-inset);
