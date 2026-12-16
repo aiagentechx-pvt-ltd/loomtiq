@@ -1,3 +1,4 @@
+import { missingRequiredAtReceipt } from '../domain/attribute-values';
 import {
   checkAttributeValues,
   attributeDefinitionsPackSchema,
@@ -54,6 +55,30 @@ function problemsOf(
 }
 
 describe('attribute values', () => {
+  it('INV-M2-T09 names lot attributes required at receipt that the list omits', () => {
+    const required = attributeDefinitionsPackSchema.parse({
+      attributes: [
+        define('attr_a', { valueType: 'text', requiredAtReceipt: true, appliesTo: ['lot'] }),
+        define('attr_b', { valueType: 'text', requiredAtReceipt: true, appliesTo: ['lot'] }),
+        define('attr_c', { valueType: 'text', requiredAtReceipt: false, appliesTo: ['lot'] }),
+      ],
+    }).attributes;
+    expect(missingRequiredAtReceipt(required, ['attr_a'])).toEqual(['attr_b']);
+    expect(missingRequiredAtReceipt(required, ['attr_b', 'attr_a'])).toEqual([]);
+    expect(missingRequiredAtReceipt(definitions, ['attr_text'])).toEqual([]);
+  });
+
+  it('INV-M2-T09 accepts a decimal the quantity column can hold', () => {
+    expect(
+      problemsOf({
+        code: 'attr_decimal',
+        value: '10000000000000',
+        unit: 'KGM',
+        source: 'supplier',
+      }),
+    ).toEqual([]);
+  });
+
   it('INV-M2-T05b TC1 accepts one good value of each type on a lot and on a handling unit', () => {
     expect(checkAttributeValues(definitions, { target: 'lot', values: good })).toEqual([]);
     expect(checkAttributeValues(definitions, { target: 'handling_unit', values: good })).toEqual(
@@ -82,6 +107,7 @@ describe('attribute values', () => {
       { code: 'attr_choice', value: 'two' },
       { code: 'attr_text', value: 'x', unit: 'KGM' },
       { code: 'attr_text', value: '' },
+      { code: 'attr_decimal', value: '100000000000000', unit: 'KGM' },
     ];
     invalid.forEach((value) => {
       expect(problemsOf({ ...value, source: 'supplier' })).toEqual(['attribute_value_invalid']);

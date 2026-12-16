@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { trackingErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, useTestDatabase } from '@loomtiq/testing';
 import { openingBalanceCommand } from '../../index';
@@ -27,10 +28,7 @@ import {
 const database = useTestDatabase();
 useFixtureDatabase(database);
 
-function openingBody(
-  lines: unknown[],
-  overrides: Record<string, unknown> = {},
-) {
+function openingBody(lines: unknown[], overrides: Record<string, unknown> = {}) {
   return {
     commandId: uuidv7(),
     businessDate: '2026-12-03',
@@ -136,7 +134,9 @@ describe('opening balance', () => {
     const other = await seedItem({ unit: 'KGM' });
     await expect(
       postOpening(
-        openingBody([openingLine({ itemId: other, toLocationId: rack, quantity: qty('1', 'NAR') })]),
+        openingBody([
+          openingLine({ itemId: other, toLocationId: rack, quantity: qty('1', 'NAR') }),
+        ]),
       ),
     ).rejects.toMatchObject({
       fields: [{ field: 'lines.0.quantity' }],
@@ -154,7 +154,9 @@ describe('opening balance', () => {
     const dock = await seedLocation('receiving');
     const before = await countRows(movement);
     await expect(
-      postOpening(openingBody([openingLine({ itemId, toLocationId: dock, quantity: qty('1', 'NAR') })])),
+      postOpening(
+        openingBody([openingLine({ itemId, toLocationId: dock, quantity: qty('1', 'NAR') })]),
+      ),
     ).rejects.toMatchObject({
       fields: [{ field: 'lines.0.toLocationId' }],
     });
@@ -208,12 +210,8 @@ describe('opening balance', () => {
     await expect(
       postOpening(openingBody([{ ...line, lot: { code: 'LOT-1' } }])),
     ).rejects.toMatchObject({
-      fields: [
-        {
-          field: 'lines.0.lot',
-          message: expect.stringContaining('not supported yet'),
-        },
-      ],
+      refusalCode: trackingErrors.lotNotTracked.code,
+      fields: [{ field: 'lines.0.lot' }],
     });
     expect(await countRows(movement)).toBe(0);
     expect(await countRows(stockKey)).toBe(0);
@@ -285,10 +283,9 @@ describe('opening balance', () => {
     expect(openings).toHaveLength(1);
     await expect(
       postOpening(
-        openingBody(
-          [openingLine({ itemId, toLocationId: homeRack, quantity: qty('9', 'NAR') })],
-          { commandId: body.commandId },
-        ),
+        openingBody([openingLine({ itemId, toLocationId: homeRack, quantity: qty('9', 'NAR') })], {
+          commandId: body.commandId,
+        }),
       ),
     ).rejects.toMatchObject({ code: 'idempotency_conflict' });
   });

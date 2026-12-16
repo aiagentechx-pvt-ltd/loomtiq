@@ -6,22 +6,14 @@ import {
   type SourceDocument,
 } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
-import {
-  WriteError,
-  WriteErrorCode,
-  writeErrorMessage,
-  type WriteStamp,
-} from '@loomtiq/write';
+import { WriteError, WriteErrorCode, writeErrorMessage, type WriteStamp } from '@loomtiq/write';
 import { z } from 'zod';
 import { type BaseQuantity } from '../domain/base-quantity';
 import type { MovementLineProblem } from '../domain/movement-type';
 import type { StockKeyDimensions } from '../domain/stock-key';
 import { findItemVariantCopies, type ItemCopyRecord } from '../infra/item-copy-repository';
 import { insertMovement, insertMovementLines } from '../infra/ledger-repository';
-import {
-  internStockKeysInOrder,
-  requireInternedKeyId,
-} from '../infra/stock-key-repository';
+import { internStockKeysInOrder, requireInternedKeyId } from '../infra/stock-key-repository';
 import { assertStockNotFrozen, freezeLinesOfInbound } from './count-freeze';
 import { baseQuantityOf, refuse, refuseWith } from './line-support';
 import { increaseBalancesTogether } from './move-stock';
@@ -51,10 +43,17 @@ export interface PreparedInboundLine extends InboundLineDraft {
   readonly toStockKeyId: string;
 }
 
+interface MadeLotAudit {
+  readonly id: string;
+  readonly code: string;
+  readonly itemId: string;
+}
+
 export interface PostedInbound {
   readonly movementId: string;
   readonly lineIds: string[];
   readonly lines: ReceiveResult['lines'];
+  readonly lotsMade: readonly MadeLotAudit[];
 }
 
 /** Turns a movement-line check failure into a write refusal on the named field. */
@@ -70,6 +69,7 @@ function inboundOwnDimensions(input: {
   branchId: string;
   itemId: string;
   variantId: string | null;
+  lotId: string | null;
   status: StockStatus;
   statusReason: string | null;
 }): Omit<StockKeyDimensions, 'locationId'> {
@@ -77,7 +77,7 @@ function inboundOwnDimensions(input: {
     branchId: input.branchId,
     itemId: input.itemId,
     variantId: input.variantId,
-    lotId: null,
+    lotId: input.lotId,
     serialId: null,
     handlingUnitId: null,
     segmentId: null,
@@ -121,6 +121,7 @@ export function prepareInboundLineBody(options: {
   item: ItemCopyRecord;
   quantity: { value: string; unit: string };
   variantId: string | null;
+  lotId: string | null;
   branchId: string;
   status: StockStatus;
   statusReason: string | null;
@@ -136,6 +137,7 @@ export function prepareInboundLineBody(options: {
     branchId: options.branchId,
     itemId: options.item.id,
     variantId: options.variantId,
+    lotId: options.lotId,
     status: options.status,
     statusReason: options.statusReason,
   });
@@ -274,6 +276,7 @@ export async function storeInboundLedger(
     movementId,
     lineIds: numbered.map(({ lineId }) => lineId),
     lines: inboundResultLines(numbered),
+    lotsMade: [],
   };
 }
 
@@ -317,6 +320,16 @@ export function inboundCommandOutcome(options: {
           ...(options.auditFields ?? []),
         ],
       },
+      ...options.posted.lotsMade.map((made) => ({
+        entity: 'lot' as const,
+        entityId: made.id,
+        action: 'insert' as const,
+        branchId: null,
+        fields: [
+          { field: 'code', after: made.code },
+          { field: 'item_id', after: made.itemId },
+        ],
+      })),
     ],
   };
 }

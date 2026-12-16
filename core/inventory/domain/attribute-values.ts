@@ -1,5 +1,6 @@
 import { signedQuantitySchema, type StockAttribute } from '@loomtiq/contracts';
-import { isKnownUnit, unitDecimals } from '@loomtiq/quantity';
+import { fixedDecimal } from '@loomtiq/decimal';
+import { isKnownUnit, QUANTITY_PRECISION, QUANTITY_SCALE, unitDecimals } from '@loomtiq/quantity';
 import { z } from 'zod';
 import type { AttributeDefinition, HandlingUnitType } from './tracking-pack';
 
@@ -29,6 +30,22 @@ function decimalDigitsAfterPoint(value: string): number {
   return value.split('.')[1]?.length ?? 0;
 }
 
+/**
+ * The contract allows 20 integer digits. The column is NUMERIC(20,6), so a value
+ * padded to 6 decimal places can overflow it. That is an invalid value, not a database error.
+ */
+function fitsQuantityColumn(value: string): boolean {
+  try {
+    fixedDecimal(value, QUANTITY_PRECISION, QUANTITY_SCALE, 'Attribute value');
+    return true;
+  } catch (error) {
+    if (error instanceof RangeError) {
+      return false;
+    }
+    throw error;
+  }
+}
+
 function isValidDecimal(definition: AttributeDefinition, attribute: StockAttribute): boolean {
   const { unitCode } = definition;
   if (unitCode === undefined || !isKnownUnit(unitCode) || attribute.unit !== unitCode) {
@@ -36,7 +53,8 @@ function isValidDecimal(definition: AttributeDefinition, attribute: StockAttribu
   }
   return (
     decimalValueSchema.safeParse(attribute.value).success &&
-    decimalDigitsAfterPoint(attribute.value) <= unitDecimals(unitCode)
+    decimalDigitsAfterPoint(attribute.value) <= unitDecimals(unitCode) &&
+    fitsQuantityColumn(attribute.value)
   );
 }
 
@@ -120,5 +138,19 @@ export function checkAttributeValues(
       handlingUnitTypes,
     });
     return problem === null ? [] : [{ index, attributeCode: attribute.code, problem }];
+  });
+}
+
+/** Lot attribute codes required at receipt that `sentCodes` does not include, in definition order. */
+export function missingRequiredAtReceipt(
+  definitions: readonly AttributeDefinition[],
+  sentCodes: readonly string[],
+): string[] {
+  const sent = new Set(sentCodes);
+  return definitions.flatMap((definition) => {
+    if (!definition.requiredAtReceipt || !definition.appliesTo.includes('lot')) {
+      return [];
+    }
+    return sent.has(definition.code) ? [] : [definition.code];
   });
 }

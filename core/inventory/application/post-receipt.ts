@@ -16,7 +16,7 @@ import {
   type InboundLineDraft,
   type PostedInbound,
 } from './create-stock';
-import { refuseLotOrHandlingUnit } from './line-support';
+import { lotIdOf, resolveInboundLots } from './inbound-lots';
 import type { InventoryPorts } from './ports';
 import { loadPostingLookups, type PostingLookups } from './posting-lookups';
 
@@ -46,12 +46,12 @@ function prepareLine(
     supplierLocationId: string;
     lookups: PostingLookups;
     inspectionRequired: ReadonlyMap<string, boolean>;
+    lotId: string | null;
   },
 ): InboundLineDraft {
-  const { line, index, supplierLocationId, lookups, inspectionRequired } = placed;
+  const { line, index, supplierLocationId, lookups, inspectionRequired, lotId } = placed;
   const field = `lines.${index}`;
   const { input } = session;
-  refuseLotOrHandlingUnit(field, line);
   const item = lookups.activeItem(line.itemId, field);
   const target = lookups.branchTargetLocation({
     branchId: context.branchId,
@@ -78,6 +78,7 @@ function prepareLine(
     item,
     quantity: line.quantity,
     variantId: line.variantId,
+    lotId,
     branchId: context.branchId,
     status,
     statusReason: receipt.statusReason,
@@ -113,6 +114,7 @@ export async function postReceipt(
     locationIds: lines.map((line) => line.toLocationId),
   });
   const inspectionRequired = await findInspectionRequiredForItems(session.tx, itemIds);
+  const resolved = await resolveInboundLots(session, context.ports.trackingDefinitions(), lines);
   const drafts = lines.map((line, index) =>
     prepareLine(session, context, {
       line,
@@ -120,6 +122,7 @@ export async function postReceipt(
       supplierLocationId,
       lookups,
       inspectionRequired,
+      lotId: lotIdOf(resolved.lotIds, index),
     }),
   );
   const prepared = await finishInboundLines(session, drafts);
@@ -133,5 +136,5 @@ export async function postReceipt(
     prepared,
   });
   await increaseInboundBalances(session, context.branchId, prepared);
-  return posted;
+  return { ...posted, lotsMade: resolved.lotsMade };
 }

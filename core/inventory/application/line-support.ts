@@ -49,14 +49,8 @@ export function refuseWith(error: InventoryCommandError, field: string, value: s
   throw new InventoryRefusal(error.code, field, error.message, value);
 }
 
-/** Refused at the field that was sent, until posting stores the lot or handling unit. */
-export function refuseLotOrHandlingUnit(
-  field: string,
-  line: { readonly lot?: unknown; readonly handlingUnit?: unknown },
-): void {
-  if (line.lot !== undefined) {
-    refuseWith(inventoryCommandErrors.notSupportedYet, `${field}.lot`, 'lot');
-  }
+/** Refused at the field that was sent, until posting stores the handling unit. */
+export function refuseHandlingUnit(field: string, line: { readonly handlingUnit?: unknown }): void {
   if (line.handlingUnit !== undefined) {
     refuseWith(inventoryCommandErrors.notSupportedYet, `${field}.handlingUnit`, 'handlingUnit');
   }

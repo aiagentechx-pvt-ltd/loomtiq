@@ -237,6 +237,9 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | Symptom | Likely cause |
 | --- | --- |
 | `tracking_change_strands_stock` | On-hand stock would be left without a lot or handling unit this change requires, or would keep one the policy no longer uses. Move or scrap that stock until its balance is zero |
+| `lot_required` | The item is tracked by lot and the receipt or opening line names no lot. The field is `lines.<n>.lot` |
+| `lot_mismatch` | The line states an origin or a date that is not the one stored on that lot, including a value where the stored lot has none. The field is `lines.<n>.lot` and the origin or date |
+| `attribute_required` | A lot made on this receipt is missing an attribute required at receipt. The field is `lines.<n>.lot.attributes` and the detail is the attribute code |
 | setting tracking dimensions refused outside corporate scope | The policy is one row for the whole tenant. Only a caller whose scope covers every branch (a corporate assignment) may set it. The refusal is at `itemId`, before any write |
 | An item is missing in inventory | The listener was not registered for the tenant, or the backfill has not run |
 | A stock line is missing | On-hand is zero, the key is on a virtual location, or it sits on another branch |
@@ -289,6 +292,9 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | Symptom                                                                      | Likely cause                                                                                                                                                                                                                                  |
 | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `tracking_change_strands_stock` | On-hand stock would be left without a lot or handling unit this change requires, or would keep one the policy no longer uses. Move or scrap that stock until its balance is zero |
+| `lot_required` | The item is tracked by lot and the receipt or opening line names no lot. The field is `lines.<n>.lot` |
+| `lot_mismatch` | The line states an origin or a date that is not the one stored on that lot, including a value where the stored lot has none. The field is `lines.<n>.lot` and the origin or date |
+| `attribute_required` | A lot made on this receipt is missing an attribute required at receipt. The field is `lines.<n>.lot.attributes` and the detail is the attribute code |
 | setting tracking dimensions refused outside corporate scope | The policy is one row for the whole tenant. Only a caller whose scope covers every branch (a corporate assignment) may set it. The refusal is at `itemId`, before any write |
 | An item is missing in inventory                                              | The listener was not registered for the tenant, or the backfill has not run                                                                                                                                                                   |
 | A stock line is missing                                                      | On-hand is zero, the key is on a virtual location, or it sits on another branch                                                                                                                                                               |
