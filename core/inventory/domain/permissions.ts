@@ -144,7 +144,7 @@ export const trackingPolicySave = {
   module: 'inventory',
   menu: 'tracking-policy',
   action: 'save',
-  label: 'Set the inspection rule of an item',
+  label: 'Set the tracking policy of an item',
   group: 'transaction',
   menuLabel: 'Tracking policy',
   moduleLabel: 'Inventory',

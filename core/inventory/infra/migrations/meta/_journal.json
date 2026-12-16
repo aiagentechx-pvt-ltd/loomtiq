@@ -134,6 +134,13 @@
       "when": 1797261215412,
       "tag": "0018_stock_count_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797448097937,
+      "tag": "0019_tracking_dimensions",
+      "breakpoints": true
     }
   ]
 }

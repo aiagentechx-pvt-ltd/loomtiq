@@ -5,6 +5,7 @@ import {
   itemRoundModes,
   materialRequestErrors,
   stockCountErrors,
+  trackingErrors,
 } from '@loomtiq/contracts';
 import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import { toBaseQuantity, type BaseQuantity } from '../domain/base-quantity';
@@ -14,9 +15,10 @@ type InventoryCommandError =
   | (typeof inventoryCommandErrors)[keyof typeof inventoryCommandErrors]
   | (typeof materialRequestErrors)[keyof typeof materialRequestErrors]
   | (typeof allocationErrors)[keyof typeof allocationErrors]
-  | (typeof stockCountErrors)[keyof typeof stockCountErrors];
+  | (typeof stockCountErrors)[keyof typeof stockCountErrors]
+  | (typeof trackingErrors)[keyof typeof trackingErrors];
 
-/** Union of every `inventoryCommandErrors[*].code` and `materialRequestErrors[*].code` and `allocationErrors[*].code` and `stockCountErrors[*].code`. */
+/** Union of every `inventoryCommandErrors[*].code` and `materialRequestErrors[*].code` and `allocationErrors[*].code` and `stockCountErrors[*].code` and `trackingErrors[*].code`. */
 export type InventoryRefusalCode = InventoryCommandError['code'];
 
 /**

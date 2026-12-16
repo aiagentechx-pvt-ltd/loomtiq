@@ -358,7 +358,8 @@ export const movementLine = inventory.table(
 );
 
 /**
- * Tracking policy, version 0 (inventory design 6.1): only the inspection flag.
+ * Tracking policy for one item (ADR-0028). Inspection and the tracking dimensions.
+ * An expiry date can be required only when the item is tracked by lot.
  * The standard `version` is the row version.
  */
 export const trackingPolicy = inventory.table(
@@ -368,6 +369,9 @@ export const trackingPolicy = inventory.table(
     ...standardColumns(),
     itemId: uuid('item_id').notNull(),
     inspectionRequired: boolean('inspection_required').notNull().default(false),
+    lotTracked: boolean('lot_tracked').notNull().default(false),
+    expiryRequired: boolean('expiry_required').notNull().default(false),
+    handlingUnitTracked: boolean('handling_unit_tracked').notNull().default(false),
   },
   (table) => [
     unique('tracking_policy_tenant_id_uk').on(table.tenantId, table.id),
@@ -377,5 +381,9 @@ export const trackingPolicy = inventory.table(
       columns: [table.tenantId, table.itemId],
       foreignColumns: [itemCopy.tenantId, itemCopy.id],
     }).onDelete('restrict'),
+    check(
+      'tracking_policy_expiry_needs_lot_chk',
+      sql`${table.expiryRequired} = false or ${table.lotTracked} = true`,
+    ),
   ],
 );
