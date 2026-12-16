@@ -172,6 +172,7 @@ export { Glyph, type GlyphName } from '../components/glyph';
 export { newCommandId } from '../commands/command-id';
 export { useIntentCommandId } from '../commands/use-intent-command-id';
 export { uploadFile, type UploadFileResult, type UploadStep } from '../files/upload-file';
+export { PhotoCapture, type PhotoCaptureProps } from '../files/photo-capture';
 export { downloadFile, type DownloadFile } from '../files/download-file';
 export { Barcode, type BarcodeProps } from '../barcode/barcode';
 export { QrCode, type QrCodeProps } from '../barcode/qr-code';

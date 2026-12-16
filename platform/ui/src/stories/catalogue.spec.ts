@@ -45,6 +45,7 @@ const controls = [
   'StackedMeter',
   'ScanField',
   'ScanResult',
+  'PhotoCapture',
   'ActivityList',
   'Checklist',
   'DisabledReason',
