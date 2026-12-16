@@ -1925,7 +1925,8 @@ export const en = {
   'inventory.raise.error.place': 'Choose a production place.',
   'inventory.raise.error.neededBy': 'Choose a date that is not before today.',
   'inventory.raise.error.noteTooLong': 'A note is at most {max} characters.',
-  'inventory.raise.error.duplicate': 'An item is on more than one line. Keep one line for each item.',
+  'inventory.raise.error.duplicate':
+    'An item is on more than one line. Keep one line for each item.',
   'inventory.raise.error.tooManyLines': 'A request has at most {max} lines.',
   'inventory.raise.error.noLines': 'Add at least one line.',
   'inventory.raise.error.item': 'Choose an item.',

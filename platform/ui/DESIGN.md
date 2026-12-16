@@ -22,9 +22,9 @@ Product code does not import `antd`. Use the components and controls that `@loom
 
 1. **Content leads, decoration follows.** Calm neutral surfaces, restrained category colour, compact labels, explicit status text.
 2. **Colour organises, words decide.** A tone groups information. It never carries a state on its own. Every status has a visible word.
-4. **Same screen in light and dark.** Dark swaps semantic colours. Information, actions and structure stay the same.
-5. **Flat by default.** Cards rest flat on a hairline border. Only floating things (menus, popovers, dialogs, toasts) get a shadow.
-6. **Dense, not cramped.** The type scale suits data-heavy screens: 13px controls and tables, 14px body.
+3. **Same screen in light and dark.** Dark swaps semantic colours. Information, actions and structure stay the same.
+4. **Flat by default.** Cards rest flat on a hairline border. Only floating things (menus, popovers, dialogs, toasts) get a shadow.
+5. **Dense, not cramped.** The type scale suits data-heavy screens: 13px controls and tables, 14px body.
 
 ## Content
 
@@ -60,7 +60,6 @@ Product code does not import `antd`. Use the components and controls that `@loom
 - Popups, dialogs and drawers sit on `colorBgElevated`: the surface in light and the muted colour in dark. `--lq-negative` is the error text colour, used for the invalid-field border.
 - `--lq-border` is the hairline between resting regions and `--lq-muted` the quiet fill, for plain CSS. `--lq-primary-soft` is the selected fill. `--lq-warning` on `--lq-warning-soft` is a warning note, and `--lq-negative` on `--lq-negative-soft` an error summary. `--lq-control-border` outlines a plain control and `--lq-disabled` is disabled content.
 - No `--lq-*` extra is named `--lq-color-<antd token>`. With the `lq` prefix, antd declares that name on its own components.
-
 
 ## Themes
 
@@ -252,7 +251,6 @@ antd `Table` headers use the same cell padding as rows, so in comfortable both a
 - `MasterDetail`, `MasterDetailList` and `MasterDetailPanel` (from `@loomtiq/ui/form`): a table or list and the open record in one flat card (`.lq-master-detail`). The list grows; the panel is 360–440px with a hairline between. Under 760px the panel stacks under the list. The page header and its actions stay outside. The panel is named by its heading (`headingId` or `ariaLabelledBy`). Pass a ref to `MasterDetail` and call `focusPanelHeading` when a row is selected; Escape in the panel calls `onClose` so the screen returns focus to the row.
 - A record form in a drawer sits in `.lq-drawer-form`; a titled group of fields is a `fieldset.lq-form-section`, set apart by a hairline. `.lq-avatar` (the `Avatar` component) is a person's initials, never a status: a neutral circle, or with `seed` the person's identity colour (see Colour).
 
-
 ## Shared pieces from the C1–C3 pages
 
 - `InlineAlert` (from `@loomtiq/ui/form`): an alert that stays until dealt with. A 600 title, at most one supporting line, one action (a link, or a bordered button with `button`) before the dismiss control, and no dismiss control unless `onDismiss` is given. A problem is `role="alert"`, the other tones `role="status"`.
@@ -285,19 +283,19 @@ Not built yet; each is added when a planned screen mockup draws it (see "The kit
 
 The kit's own values fail the repo's 4.5:1 text and 3:1 non-text contrast tests in places. The theme uses a value from the kit's palette that passes. A contrast threshold is never lowered to make a kit value fit.
 
-| Where                            | Design / kit                                                                                                           | Theme                                                                                    | Why                                                                                                                                            |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Primary (buttons, focus, rail)   | `#2580A5`                                                                                                              | `#1B6688` (design link), same button fills in dark                                       | Design primary is 4.46:1 for white labels and 3.71:1 as text on the light rail hover. Link colour holds both.                                  |
-| Control border                   | `#C9D3DB`                                                                                                              | `#858F97`                                                                                | Design outline is 1.52:1 on white / canvas; non-text pairs need 3:1.                                                                            |
-| Danger button fill               | `#A3262A` (design error text)                                                                                          | `#A3262A`, same in dark                                                                  | White on the fill holds 4.5:1.                                                                                                                 |
-| Disabled text, light             | secondary `#5B6873`                                                                                                    | `#5B6873`                                                                                | Holds 4.5:1 on white and on `colorBgContainerDisabled`.                                                                                        |
-| Disabled text, dark              | —                                                                                                                      | `#9AADB6`                                                                                | Holds 4.5:1 on `colorBgContainerDisabled`.                                                                                                     |
-| Info colour                      | `#1B6688` on `#E3F1F8`                                                                                                 | same                                                                                     | Design info pair.                                                                                                                              |
-| Changed field                    | warning pair                                                                                                           | warning soft / strong                                                                    | Design has no separate changed-field colour.                                                                                                   |
-| `colorPrimaryBorder`             | primary tint                                                                                                           | the primary colour                                                                       | Light tints fail 3:1. The tint stays as `--lq-primary-tint`.                                                                                   |
-| Focus ring on chrome             | primary                                                                                                                | the chrome set's `textActive`                                                            | Primary is faint on dark chrome.                                                                                                               |
-| Table header                     | `#00789B`                                                                                                              | `--lq-table-header` (dark `#0B5A70`), text `--lq-table-header-text`                      | antd has no token for the design table header.                                                                                                 |
-| Dark seeds                       | palette dark primary and status seeds                                                                                  | antd-derived values locked in `theme.contract.spec.ts`                                   | antd's dark algorithm derives seeds; seed keys cannot be set back. They pass contrast.                                                         |
+| Where                          | Design / kit                          | Theme                                                               | Why                                                                                                           |
+| ------------------------------ | ------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Primary (buttons, focus, rail) | `#2580A5`                             | `#1B6688` (design link), same button fills in dark                  | Design primary is 4.46:1 for white labels and 3.71:1 as text on the light rail hover. Link colour holds both. |
+| Control border                 | `#C9D3DB`                             | `#858F97`                                                           | Design outline is 1.52:1 on white / canvas; non-text pairs need 3:1.                                          |
+| Danger button fill             | `#A3262A` (design error text)         | `#A3262A`, same in dark                                             | White on the fill holds 4.5:1.                                                                                |
+| Disabled text, light           | secondary `#5B6873`                   | `#5B6873`                                                           | Holds 4.5:1 on white and on `colorBgContainerDisabled`.                                                       |
+| Disabled text, dark            | —                                     | `#9AADB6`                                                           | Holds 4.5:1 on `colorBgContainerDisabled`.                                                                    |
+| Info colour                    | `#1B6688` on `#E3F1F8`                | same                                                                | Design info pair.                                                                                             |
+| Changed field                  | warning pair                          | warning soft / strong                                               | Design has no separate changed-field colour.                                                                  |
+| `colorPrimaryBorder`           | primary tint                          | the primary colour                                                  | Light tints fail 3:1. The tint stays as `--lq-primary-tint`.                                                  |
+| Focus ring on chrome           | primary                               | the chrome set's `textActive`                                       | Primary is faint on dark chrome.                                                                              |
+| Table header                   | `#00789B`                             | `--lq-table-header` (dark `#0B5A70`), text `--lq-table-header-text` | antd has no token for the design table header.                                                                |
+| Dark seeds                     | palette dark primary and status seeds | antd-derived values locked in `theme.contract.spec.ts`              | antd's dark algorithm derives seeds; seed keys cannot be set back. They pass contrast.                        |
 
 `contrast.spec.ts` holds the contrast pairs for both schemes. It reads the header and side menu tokens through the real provider nesting. Do not remove or reclassify a pair to make a value pass.
 
