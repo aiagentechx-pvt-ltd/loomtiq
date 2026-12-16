@@ -23,7 +23,7 @@ type PurchasingCommandError =
   | (typeof packingListErrors)[keyof typeof packingListErrors]
   | (typeof packageWeightErrors)[keyof typeof packageWeightErrors]
   | (typeof gatePassErrors)[keyof typeof gatePassErrors]
-  | (typeof supplierPortalErrors)['supplierNotYours'];
+  | (typeof supplierPortalErrors)['supplierNotYours' | 'notASupplierUser'];
 
 /** Union of every `purchasingCommandErrors[*].code`. */
 export type PurchasingRefusalCode = PurchasingCommandError['code'];
