@@ -359,6 +359,14 @@ export default tseslint.config(
     },
   },
   {
+    // The message catalogue is one list of every visible word, so its length is not a readability
+    // finding; it moved here from platform/ui with its suppression (F01a).
+    files: ['platform/i18n/src/en.ts'],
+    rules: {
+      'max-lines': 'off',
+    },
+  },
+  {
     // @loomtiq/i18n is shared by the web kit and the field app, so it imports nothing outside itself.
     files: ['platform/i18n/src/**/*.ts'],
     rules: {

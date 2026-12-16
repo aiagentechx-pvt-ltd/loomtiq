@@ -2296,11 +2296,6 @@
       "count": 1
     }
   },
-  "platform/i18n/src/en.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
   "platform/ui/src/list/list-page.tsx": {
     "id-denylist": {
       "count": 1
