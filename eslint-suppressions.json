@@ -1273,9 +1273,6 @@
   "platform/iam/src/ensure-client.ts": {
     "id-denylist": {
       "count": 3
-    },
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "platform/iam/src/login.ts": {

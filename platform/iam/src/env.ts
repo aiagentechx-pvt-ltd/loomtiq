@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
+import { readNativeClient, type NativeClient } from './native-redirect.js';
 
 const postgresUrl = z
   .string()
@@ -283,6 +284,8 @@ export type IamSeed = {
 
 export type IamEnv = z.infer<typeof baseSchema> & {
   seed: IamSeed | null;
+  /** Null when `IAM_NATIVE_CLIENT_ID` is unset: this deployment has no native client. */
+  nativeClient: NativeClient | null;
 };
 
 export class EnvironmentSettingsError extends Error {
@@ -290,6 +293,22 @@ export class EnvironmentSettingsError extends Error {
     super(`Invalid environment settings:\n${details}`);
     this.name = 'EnvironmentSettingsError';
   }
+}
+
+/** Optional native public client. A missing id means there is none. */
+function nativeClientOf(source: NodeJS.ProcessEnv, webClientId: string): NativeClient | null {
+  const read = readNativeClient(
+    source.IAM_NATIVE_CLIENT_ID,
+    source.IAM_NATIVE_REDIRECT_URIS,
+    webClientId,
+  );
+  if (read.status === 'invalid') {
+    throw new EnvironmentSettingsError(read.detail);
+  }
+  if (read.status === 'absent') {
+    return null;
+  }
+  return read.client;
 }
 
 function formatIssues(issues: readonly { path: PropertyKey[]; message: string }[]): string {
@@ -358,6 +377,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): IamEnv {
   if (!parsed.success) {
     throw new EnvironmentSettingsError(formatIssues(parsed.error.issues));
   }
+  const nativeClient = nativeClientOf(source, parsed.data.IAM_WEB_CLIENT_ID);
   if (
     parsed.data.NODE_ENV === 'production' &&
     (source.IAM_TRUSTED_PROXY_HOPS === undefined || source.IAM_TRUSTED_PROXY_HOPS === '')
@@ -367,7 +387,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): IamEnv {
     );
   }
   if (parsed.data.NODE_ENV !== 'development') {
-    return { ...parsed.data, seed: null };
+    return { ...parsed.data, nativeClient, seed: null };
   }
   const seed = seedSchema.safeParse({
     IAM_SEED_LOGIN_ID: source.IAM_SEED_LOGIN_ID,
@@ -381,6 +401,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): IamEnv {
   }
   return {
     ...parsed.data,
+    nativeClient,
     seed: {
       loginId: seed.data.IAM_SEED_LOGIN_ID,
       password: seed.data.IAM_SEED_PASSWORD,

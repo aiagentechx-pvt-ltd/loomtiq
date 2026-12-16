@@ -210,6 +210,8 @@ function iamEnv(env: AppEnv): IamEnv {
     IAM_TRUSTED_ORIGINS: [env.AUTH_WEB_ORIGIN],
     IAM_TRUSTED_PROXY_HOPS: 0,
     IAM_ENVIRONMENT_LABEL: null,
+    // This process calls createAuth only. It does not register OAuth clients.
+    nativeClient: null,
     seed: null,
   };
 }

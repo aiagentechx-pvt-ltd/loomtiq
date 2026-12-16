@@ -55,6 +55,14 @@ async function loginIdForUser(db: IamDatabase, userId: string): Promise<string> 
   return loginId;
 }
 
+function trustedClientIds(env: IamEnv): Set<string> {
+  const clientIds = new Set<string>([env.IAM_WEB_CLIENT_ID]);
+  if (env.nativeClient) {
+    clientIds.add(env.nativeClient.clientId);
+  }
+  return clientIds;
+}
+
 export function createAuth(db: IamDatabase, env: IamEnv) {
   return betterAuth({
     appName: 'iam',
@@ -122,7 +130,7 @@ export function createAuth(db: IamDatabase, env: IamEnv) {
             allowedScopes: [...scopes],
           },
         ],
-        cachedTrustedClients: new Set([env.IAM_WEB_CLIENT_ID]),
+        cachedTrustedClients: trustedClientIds(env),
         advertisedMetadata: {
           scopes_supported: [...scopes],
           claims_supported: [...claimsSupported],

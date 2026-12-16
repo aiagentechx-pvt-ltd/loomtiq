@@ -17,11 +17,15 @@ import {
 import { addOrganizationHost } from './host.js';
 import { account, login, organization, organizationHost, session } from './schema.js';
 import { revokeUser } from './revoke-user.js';
+import { ensureNativeClient } from './ensure-client.js';
 import { startIam } from './server.js';
 import { externalAdminUrl, testDatabaseName } from './test-database.js';
 
 const secret = 'local-only-iam-secret-change-me-now';
 const audience = 'http://localhost:3000';
+const nativeClientId = 'loomtiq-field';
+const nativeRedirectUri = 'com.loomtiq.field:/oauth/callback';
+const unregisteredNativeRedirectUri = 'com.loomtiq.other:/oauth/callback';
 const seedCode = 'EMP-0001';
 const forbiddenClaims = ['role', 'roles', 'permission', 'permissions', 'branch', 'company'];
 
@@ -41,6 +45,8 @@ describe('iam oidc', () => {
       BETTER_AUTH_SECRET: secret,
       IAM_BASE_URL: base,
       IAM_WEB_CLIENT_ID: 'loomtiq-web',
+      IAM_NATIVE_CLIENT_ID: nativeClientId,
+      IAM_NATIVE_REDIRECT_URIS: nativeRedirectUri,
       IAM_DISPLAY_NAME: 'loomtiq',
       IAM_WEB_REDIRECT_URIS: `${base}/oidc-callback`,
       IAM_WEB_POST_LOGOUT_REDIRECT_URIS: `${base}/signed-out`,
@@ -194,6 +200,18 @@ describe('iam oidc', () => {
       redirectUri: `${base}/oidc-callback`,
       issuer: issuer.href,
       jwks: createRemoteJWKSet(new URL(jwksUri)),
+    };
+  }
+
+  async function nativeOidc() {
+    const context = await oidc();
+    return {
+      ...context,
+      client: {
+        client_id: nativeClientId,
+        token_endpoint_auth_method: 'none',
+      },
+      redirectUri: nativeRedirectUri,
     };
   }
 
@@ -893,6 +911,152 @@ describe('iam oidc', () => {
     });
     expect(email.status).toBe(404);
   });
+
+  it('F04 TC4 a code and PKCE with the API audience issues an access token and a refresh token', async () => {
+    const tokens = await passwordLogin(await nativeOidc());
+    expect(tokens.accessToken.split('.').length).toBe(3);
+    expect(tokens.refreshToken.length > 0).toBe(true);
+  });
+
+  it('F04 TC5 an exchange without a code verifier is refused', async () => {
+    const context = await nativeOidc();
+    const signedIn = await passwordLogin(context);
+    const codeChallenge = await oauth.calculatePKCECodeChallenge(
+      oauth.generateRandomCodeVerifier(),
+    );
+    const state = oauth.generateRandomState();
+    const authorizationEndpoint = context.as.authorization_endpoint;
+    if (!authorizationEndpoint) {
+      throw new Error('discovery document is missing authorization_endpoint');
+    }
+    const authorizationUrl = new URL(authorizationEndpoint);
+    authorizationUrl.searchParams.set('client_id', context.client.client_id);
+    authorizationUrl.searchParams.set('redirect_uri', context.redirectUri);
+    authorizationUrl.searchParams.set('response_type', 'code');
+    authorizationUrl.searchParams.set('scope', 'openid offline_access');
+    authorizationUrl.searchParams.set('code_challenge', codeChallenge);
+    authorizationUrl.searchParams.set('code_challenge_method', 'S256');
+    authorizationUrl.searchParams.set('state', state);
+    authorizationUrl.searchParams.set('resource', audience);
+    const callback = await followUntil(
+      context.base,
+      new Map(signedIn.jar),
+      authorizationUrl,
+      (url) => url.pathname === '/sign-in' || url.href.startsWith(context.redirectUri),
+    );
+    expect(callback.href.startsWith(context.redirectUri)).toBe(true);
+    const callbackParams = oauth.validateAuthResponse(
+      context.as,
+      context.client,
+      callback.searchParams,
+      state,
+    );
+    const exchanged = await oauth.authorizationCodeGrantRequest(
+      context.as,
+      context.client,
+      oauth.None(),
+      callbackParams,
+      context.redirectUri,
+      oauth.nopkce,
+      { additionalParameters: { resource: audience }, [oauth.allowInsecureRequests]: true },
+    );
+    expect(exchanged.ok).toBe(false);
+    const body: unknown = await exchanged.json();
+    expect(isErrorBody(body) ? body.error : '').toBe('invalid_request');
+  });
+
+  it('F04 TC6 a refresh returns a new refresh token and the old one is refused', async () => {
+    const context = await nativeOidc();
+    const tokens = await passwordLogin(context);
+    const refreshed = await oauth.refreshTokenGrantRequest(
+      context.as,
+      context.client,
+      oauth.None(),
+      tokens.refreshToken,
+      { additionalParameters: { resource: audience }, [oauth.allowInsecureRequests]: true },
+    );
+    const rotated = await oauth.processRefreshTokenResponse(context.as, context.client, refreshed);
+    if (!rotated.refresh_token || !rotated.access_token) {
+      throw new Error('refresh did not return an access token and a refresh token');
+    }
+    expect(rotated.access_token.split('.').length).toBe(3);
+    expect(rotated.refresh_token === tokens.refreshToken).toBe(false);
+    const replay = await oauth.refreshTokenGrantRequest(
+      context.as,
+      context.client,
+      oauth.None(),
+      tokens.refreshToken,
+      { additionalParameters: { resource: audience }, [oauth.allowInsecureRequests]: true },
+    );
+    expect(replay.ok).toBe(false);
+    const replayBody: unknown = await replay.json();
+    expect(isErrorBody(replayBody) ? replayBody.error : '').toBe('invalid_grant');
+  });
+
+  it('F04 TC7 an unregistered redirect is refused', async () => {
+    const context = await nativeOidc();
+    const authorizationEndpoint = context.as.authorization_endpoint;
+    if (!authorizationEndpoint) {
+      throw new Error('discovery document is missing authorization_endpoint');
+    }
+    const codeChallenge = await oauth.calculatePKCECodeChallenge(
+      oauth.generateRandomCodeVerifier(),
+    );
+    const authorizationUrl = new URL(authorizationEndpoint);
+    authorizationUrl.searchParams.set('client_id', nativeClientId);
+    authorizationUrl.searchParams.set('redirect_uri', unregisteredNativeRedirectUri);
+    authorizationUrl.searchParams.set('response_type', 'code');
+    authorizationUrl.searchParams.set('scope', 'openid');
+    authorizationUrl.searchParams.set('code_challenge', codeChallenge);
+    authorizationUrl.searchParams.set('code_challenge_method', 'S256');
+    authorizationUrl.searchParams.set('state', 'unregistered');
+    // No session. The provider checks the redirect before it sends the browser
+    // to sign-in. A navigation is required: Node fetch sets sec-fetch-mode: cors,
+    // and the provider then returns JSON with an empty Location.
+    const location = await navigationLocation(authorizationUrl);
+    expect(location.startsWith(unregisteredNativeRedirectUri)).toBe(false);
+    expect(location.includes('invalid_redirect')).toBe(true);
+    expect(location.includes('code=')).toBe(false);
+  });
+
+  it('F04 TC8 the web client still issues an access token and a refresh token', async () => {
+    const tokens = await passwordLogin(await oidc());
+    expect(tokens.accessToken.split('.').length).toBe(3);
+    expect(tokens.refreshToken.length > 0).toBe(true);
+  });
+
+  it('F04 TC9 after the native id is cleared the old client cannot start an authorization', async () => {
+    const port = await freePort();
+    const nextBase = `http://127.0.0.1:${port}`;
+    // A fresh server. The provider caches a trusted client in memory, so the
+    // server already running would keep the enabled copy after the row changes.
+    const cleared = await startIam({
+      ...running.env,
+      IAM_PORT: port,
+      IAM_BASE_URL: nextBase,
+      nativeClient: null,
+    });
+    try {
+      const codeChallenge = await oauth.calculatePKCECodeChallenge(
+        oauth.generateRandomCodeVerifier(),
+      );
+      const authorizationUrl = new URL(`${nextBase}/api/auth/oauth2/authorize`);
+      authorizationUrl.searchParams.set('client_id', nativeClientId);
+      authorizationUrl.searchParams.set('redirect_uri', nativeRedirectUri);
+      authorizationUrl.searchParams.set('response_type', 'code');
+      authorizationUrl.searchParams.set('scope', 'openid');
+      authorizationUrl.searchParams.set('code_challenge', codeChallenge);
+      authorizationUrl.searchParams.set('code_challenge_method', 'S256');
+      authorizationUrl.searchParams.set('state', 'cleared-native');
+      const location = await navigationLocation(authorizationUrl);
+      expect(location.startsWith(nativeRedirectUri)).toBe(false);
+      expect(location.includes('client_disabled')).toBe(true);
+      expect(location.includes('code=')).toBe(false);
+    } finally {
+      await cleared.close();
+      await ensureNativeClient(running.auth, running.env);
+    }
+  });
 });
 
 function createdUserStamp(): string {
@@ -1160,6 +1324,40 @@ type Called = {
   location: string | null;
   cacheControl: string | null;
 };
+
+/**
+ * A browser navigation to `url`. Node fetch sends `sec-fetch-mode: cors`, and
+ * the provider then answers JSON with no Location header.
+ */
+function navigationLocation(url: URL): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const req = httpRequest(
+      {
+        host: '127.0.0.1',
+        port: Number(url.port),
+        method: 'GET',
+        path: `${url.pathname}${url.search}`,
+        headers: { host: url.host, accept: 'text/html' },
+      },
+      (res) => {
+        res.resume();
+        resolve(headerText(res.headers.location));
+      },
+    );
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+function headerText(header: string | string[] | undefined): string {
+  if (typeof header === 'string') {
+    return header;
+  }
+  if (header === undefined) {
+    return '';
+  }
+  return header[0] ?? '';
+}
 
 /**
  * Calls the server at `connectBase` with a chosen Host header, so one listener can

@@ -156,6 +156,74 @@ describe('loadEnv', () => {
     expect(() => loadEnv({ ...rest, NODE_ENV: 'development' })).toThrow(/IAM_SEED_LOGIN_ID/);
   });
 
+  it('F04 TC1 both settings unset registers no native client', () => {
+    expect(loadEnv(base).nativeClient).toBeNull();
+    expect(
+      loadEnv({ ...base, IAM_NATIVE_CLIENT_ID: ' ', IAM_NATIVE_REDIRECT_URIS: '' }).nativeClient,
+    ).toBeNull();
+    expect(
+      loadEnv({
+        ...base,
+        IAM_NATIVE_REDIRECT_URIS: 'com.loomtiq.field:/oauth/callback',
+      }).nativeClient,
+    ).toBeNull();
+  });
+
+  it('F04 TC2 an id without redirect URIs stops start-up', () => {
+    expect(() => loadEnv({ ...base, IAM_NATIVE_CLIENT_ID: 'loomtiq-field' })).toThrow(
+      /IAM_NATIVE_REDIRECT_URIS/,
+    );
+    expect(() =>
+      loadEnv({ ...base, IAM_NATIVE_CLIENT_ID: 'loomtiq-field', IAM_NATIVE_REDIRECT_URIS: '  ' }),
+    ).toThrow(/IAM_NATIVE_REDIRECT_URIS/);
+    expect(() =>
+      loadEnv({ ...base, IAM_NATIVE_CLIENT_ID: 'loomtiq-field', IAM_NATIVE_REDIRECT_URIS: ' , ' }),
+    ).toThrow(/IAM_NATIVE_REDIRECT_URIS/);
+  });
+
+  it('F04 TC3 an https or javascript redirect is refused, naming the value', () => {
+    const refused = [
+      'https://app.example/callback',
+      'javascript:alert(1)',
+      'http://127.0.0.1/callback',
+      'data:text/plain',
+      'loomtiq://callback',
+      'com.loomtiq.field:/oauth/callback#frag',
+      'loomtiq://user:pass@field/callback',
+    ];
+    for (const uri of refused) {
+      expect(() =>
+        loadEnv({
+          ...base,
+          IAM_NATIVE_CLIENT_ID: 'loomtiq-field',
+          IAM_NATIVE_REDIRECT_URIS: uri,
+        }),
+      ).toThrow(uri);
+    }
+  });
+
+  it('accepts custom-scheme redirects when the native client id is set', () => {
+    const env = loadEnv({
+      ...base,
+      IAM_NATIVE_CLIENT_ID: ' loomtiq-field ',
+      IAM_NATIVE_REDIRECT_URIS: 'com.loomtiq.field:/oauth/callback, loomtiq://field/oauth/callback',
+    });
+    expect(env.nativeClient).toEqual({
+      clientId: 'loomtiq-field',
+      redirectUris: ['com.loomtiq.field:/oauth/callback', 'loomtiq://field/oauth/callback'],
+    });
+  });
+
+  it('refuses a native client id that matches the web client', () => {
+    expect(() =>
+      loadEnv({
+        ...base,
+        IAM_NATIVE_CLIENT_ID: 'loomtiq-web',
+        IAM_NATIVE_REDIRECT_URIS: 'com.loomtiq.field:/oauth/callback',
+      }),
+    ).toThrow(/IAM_NATIVE_CLIENT_ID/);
+  });
+
   it('does not require the seed outside development', () => {
     const {
       IAM_SEED_LOGIN_ID: _loginId,
