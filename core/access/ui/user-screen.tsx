@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ColDef } from 'ag-grid-community';
 import { z } from 'zod';
 import {
@@ -137,10 +137,15 @@ export interface IssuedView {
 export function IdentityCheckFields({
   draft,
   disabled,
+  errors,
+  children,
   onChange,
 }: {
   draft: IdentityCheckDraft;
   disabled: boolean;
+  errors?: { method?: string; checkedBy?: string };
+  /** An extra row after the two fields, such as when the check was made. */
+  children?: ReactNode;
   onChange: (next: IdentityCheckDraft) => void;
 }) {
   return (
@@ -154,6 +159,7 @@ export function IdentityCheckFields({
           value={draft.checkedBy}
           disabled={disabled}
           required
+          error={errors?.checkedBy}
           onChange={(value) => onChange({ ...draft, checkedBy: value })}
         />
         <label className="lq-select-field">
@@ -170,6 +176,12 @@ export function IdentityCheckFields({
           />
         </label>
       </div>
+      {errors?.method ? (
+        <p role="alert" className="lq-field-error">
+          {errors.method}
+        </p>
+      ) : null}
+      {children}
     </fieldset>
   );
 }

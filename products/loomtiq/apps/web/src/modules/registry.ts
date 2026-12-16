@@ -348,11 +348,15 @@ export const webRoutes: readonly WebRoute[] = [
     permission: 'access.users.view',
     corporateOnly: true,
     nav: { group: 'administration', link: 'users' },
-    title: {
-      moduleKey: 'nav.administration',
-      screenKey: 'nav.administration.users',
-    },
+    title: { moduleKey: 'nav.administration', screenKey: 'nav.administration.users' },
     lazy: () => import('./access/users-page'),
+  },
+  {
+    path: 'administration/supplier-invite',
+    permission: 'access.supplier-users.save',
+    nav: { group: 'administration', link: 'supplier-invite' },
+    title: { moduleKey: 'nav.administration', screenKey: 'nav.administration.supplierInvite' },
+    lazy: () => import('./access/supplier-invite-page'),
   },
   {
     path: 'administration/roles',

@@ -68,6 +68,7 @@ describe('route catalogue', () => {
       'workforce.employee.view',
       'access.users.view',
       'access.users.view',
+      'access.supplier-users.save',
       'access.roles.view',
       'access.policy.view',
       'master-data.org-unit.view',

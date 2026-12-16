@@ -89,3 +89,9 @@ export { MyTicketsScreen, type MyTicketsScreenProps } from './my-tickets-screen'
 export { HelpdeskPanel, type HelpdeskPanelProps } from './helpdesk-panel';
 export { RaiseTicketForm, type RaiseTicketFormProps } from './raise-ticket-form';
 export { TicketDetailScreen, type TicketDetailScreenProps } from './ticket-detail-screen';
+export {
+  SupplierInviteDialog,
+  type SupplierChoice,
+  type SupplierInviteApi,
+  type SupplierInviteDialogProps,
+} from './supplier-invite-dialog';
