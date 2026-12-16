@@ -2361,6 +2361,75 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Choices drawn as tiles: one pick or several toggles. Focus ring is on `.lq-choice-tile` above. */
+.lq-choice-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.lq-choice-tiles > .lq-choice-tile {
+  display: flex;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.lq-choice-tile-body {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 12px;
+  font: inherit;
+  font-size: 13px;
+  line-height: inherit;
+  text-align: start;
+  color: var(--lq-text);
+  cursor: pointer;
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-border);
+  border-radius: 8px;
+}
+
+.lq-choice-tiles-large .lq-choice-tile-body {
+  min-height: 72px;
+}
+
+.lq-choice-tile-body:hover:not(:disabled) {
+  background: var(--lq-hover);
+}
+
+.lq-choice-tile-body:disabled {
+  color: var(--lq-disabled);
+  cursor: not-allowed;
+}
+
+.lq-root .lq-choice-tile > .lq-choice-tile-body:focus-visible {
+  outline: none;
+}
+
+.lq-choice-tile-body[aria-checked='true'],
+.lq-choice-tile-body[aria-pressed='true'] {
+  background: var(--lq-primary-soft);
+  border-color: var(--lq-primary);
+}
+
+.lq-choice-tile-icon {
+  color: var(--lq-primary);
+}
+
+.lq-choice-tile-title {
+  font-weight: 600;
+}
+
+.lq-choice-tile-description {
+  color: var(--lq-text-secondary);
+  font-size: 12px;
+}
+
 /* A list shown as cards: the same rows, a few labelled values each (Users, Cards view). */
 .lq-card-grid {
   display: grid;
@@ -2418,6 +2487,13 @@
   font-size: 13px;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.lq-record-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
 }
 
 /* A record's code (`Code`, the grid's code column): the body font in tabular figures, no colour of its own. */

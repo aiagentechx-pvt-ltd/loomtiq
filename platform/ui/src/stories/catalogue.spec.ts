@@ -54,6 +54,8 @@ const controls = [
   'MasterDetail',
   'LineItems',
   'DataGrid',
+  'ChoiceTiles',
+  'RecordCard',
 ] as const;
 
 /** Shell screens outside the P0 list. */
