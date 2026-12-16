@@ -46,6 +46,8 @@ const controls = [
   'ScanField',
   'ScanResult',
   'ActivityList',
+  'Checklist',
+  'DisabledReason',
   'RecordHistory',
   'StatusRows',
   'ApprovalTrail',

@@ -1,0 +1,32 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { DisabledReason } from '../components/disabled-reason';
+
+const meta = {
+  title: 'DisabledReason',
+  component: DisabledReason,
+} satisfies Meta<typeof DisabledReason>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Secondary: Story = {
+  args: {
+    reason: 'Post to ERP needs a confirmed GRN.',
+    children: 'Post to ERP',
+  },
+};
+
+export const Primary: Story = {
+  args: {
+    primary: true,
+    reason: 'Mark loaded unlocks when all four checks are done.',
+    children: 'Mark loaded',
+  },
+};
+
+export const IssueGatePass: Story = {
+  args: {
+    primary: true,
+    reason: 'Issue gate pass needs every check done and a seal on the truck.',
+    children: 'Issue gate pass',
+  },
+};

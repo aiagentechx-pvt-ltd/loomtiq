@@ -70,6 +70,17 @@ describe('kit stylesheets', () => {
     );
   });
 
+  it('#547 TC2 beats antd disabled fill with a dashed ink edge on DisabledReason', () => {
+    const rule = /\.lq-root \.lq-disabled-reason button\.ant-btn:disabled \{([^}]*)\}/.exec(
+      focusCss,
+    );
+    expect(rule).toBeTruthy();
+    const body = rule?.[1] ?? '';
+    expect(body).toContain('--ant-btn-border-style: dashed');
+    expect(body).toContain('border-style: dashed');
+    expect(body).toContain('border-color: var(--lq-disabled)');
+  });
+
   it('SP-T02 TC3 draws a plan table header in the table header colours, bold, with no hex value', () => {
     expect(focusCss).toMatch(
       /\.lq-plan-table thead th \{[^}]*font-weight: 600;[^}]*color: var\(--lq-table-header-text\);[^}]*background: var\(--lq-table-header\);/,

@@ -104,6 +104,8 @@ export { StackedMeter, type StackedMeterSegment } from '../components/stacked-me
 export { FactList, type FactListEntry } from '../components/fact-list';
 export { PrintDocument, type PrintDocumentProps } from '../components/print-document';
 export { Steps } from '../components/steps';
+export { Checklist, type ChecklistRow, type ChecklistState } from '../components/checklist';
+export { DisabledReason, type DisabledReasonProps } from '../components/disabled-reason';
 export { StatusRows, type StatusRowsRow } from '../components/status-rows';
 export {
   ApprovalTrail,
