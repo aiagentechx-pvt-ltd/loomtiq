@@ -76,7 +76,7 @@ describe('kit stylesheets', () => {
     );
     expect(rule).toBeTruthy();
     const body = rule?.[1] ?? '';
-    expect(body).toContain('--ant-btn-border-style: dashed');
+    expect(body).toContain('--lq-btn-border-style: dashed');
     expect(body).toContain('border-style: dashed');
     expect(body).toContain('border-color: var(--lq-disabled)');
   });
