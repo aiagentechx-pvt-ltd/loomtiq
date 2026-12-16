@@ -255,7 +255,16 @@ describe('#111 purchasing package types', () => {
 
   it('#111 only attributes a supplier may state are offered on a package', () => {
     const codes = purchasing.packageTypes().flatMap((type) => type.attributes.map((a) => a.code));
-    expect(new Set(codes)).toEqual(new Set(['actual_length', 'actual_width', 'shade_band']));
+    expect(new Set(codes)).toEqual(
+      new Set([
+        'actual_length',
+        'actual_width',
+        'shade_band',
+        'cone_type',
+        'cones_per_package',
+        'weight_per_cone',
+      ]),
+    );
   });
 
   it('INV-M2-T05c TC2 lists only attributes a type carries when the pack names them', () => {
@@ -266,6 +275,9 @@ describe('#111 purchasing package types', () => {
       }
       if (type.key === 'carton') {
         return { ...type, attributes: ['shade_band'] };
+      }
+      if (type.key === 'cone') {
+        return { ...type, attributes: undefined };
       }
       return type;
     });
@@ -281,7 +293,25 @@ describe('#111 purchasing package types', () => {
     ).toEqual(['shade_band']);
     expect(
       packageTypes.find((type) => type.typeKey === 'cone')?.attributes.map((a) => a.code),
-    ).toEqual(['actual_length', 'actual_width', 'shade_band']);
+    ).toEqual([
+      'cone_type',
+      'cones_per_package',
+      'weight_per_cone',
+      'actual_length',
+      'actual_width',
+      'shade_band',
+    ]);
+  });
+
+  it('PACK-T04 TC2 roll packages offer no cone attribute; carton and cone offer the three package-level ones', () => {
+    const coneCodes = ['cone_type', 'cones_per_package', 'weight_per_cone'];
+    const coneCodeSet = new Set(coneCodes);
+    const packageTypes = purchasing.packageTypes();
+    const codesOf = (typeKey: string) =>
+      packageTypes.find((type) => type.typeKey === typeKey)?.attributes.map((a) => a.code) ?? [];
+    expect(codesOf('roll').some((code) => coneCodeSet.has(code))).toBe(false);
+    expect(codesOf('carton')).toEqual(coneCodes);
+    expect(codesOf('cone')).toEqual(coneCodes);
   });
 });
 
