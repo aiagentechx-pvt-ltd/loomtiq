@@ -2299,7 +2299,7 @@
       "count": 1
     }
   },
-  "platform/ui/src/i18n/en.ts": {
+  "platform/i18n/src/en.ts": {
     "max-lines": {
       "count": 1
     }

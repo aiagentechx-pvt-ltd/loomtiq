@@ -34,7 +34,7 @@ Product code does not import `antd`. Use the components and controls that `@loom
 - Keep units and precision explicit. Show an unavailable value as unavailable, never as zero.
 - Money and numbers follow the tenant's locale: grouping and symbols come from `Intl` for the locale the screen is given (`en` groups `386,400.00`; `en-IN` groups `3,86,400.00`). Format money with `formatMoney` from `@loomtiq/money`, never through a JavaScript number. Dates are `DD/MM/YYYY`; format them with the helpers in `src/datetime/format.ts`.
 - Fields have persistent labels. Never use a placeholder as the label.
-- All visible copy is a key in `src/i18n/en.ts`.
+- All visible copy is a key in `platform/i18n/src/en.ts`.
 
 ## Colour
 

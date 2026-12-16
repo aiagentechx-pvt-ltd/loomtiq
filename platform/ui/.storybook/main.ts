@@ -20,7 +20,9 @@ const config: StorybookConfig = {
         alias: [
           { find: '@loomtiq/ui/form', replacement: source('../src/form/entry.ts') },
           { find: '@loomtiq/ui/grid', replacement: source('../src/grid/index.ts') },
+          { find: '@loomtiq/i18n', replacement: source('../../i18n/src/index.ts') },
           { find: '@loomtiq/ui/shell', replacement: source('../src/shell/entry.ts') },
+          { find: '@loomtiq/ui', replacement: source('../src/index.ts') },
           {
             find: '@loomtiq/ui/layout-screen',
             replacement: source('../src/shell/layout/screen/entry.ts'),

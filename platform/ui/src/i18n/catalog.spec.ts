@@ -3,6 +3,18 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { en, type MessageKey } from './en';
+import { translate } from './translate';
+import {
+  en as catalogueEn,
+  translate as catalogueTranslate,
+  type MessageKey as CatalogueMessageKey,
+} from '@loomtiq/i18n';
+import {
+  en as shellEn,
+  translate as shellTranslate,
+  type MessageKey as ShellMessageKey,
+} from '../shell/entry';
+import { en as uiEn, translate as uiTranslate, type MessageKey as UiMessageKey } from '../index';
 
 const srcRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -23,8 +35,27 @@ function files(dir: string): string[] {
 }
 
 describe('message catalog', () => {
+  it('F01a TC1 ui and shell re-exports match the catalogue package', () => {
+    expect(uiEn).toBe(catalogueEn);
+    expect(shellEn).toBe(catalogueEn);
+    expect(en).toBe(catalogueEn);
+    expect(uiTranslate).toBe(catalogueTranslate);
+    expect(shellTranslate).toBe(catalogueTranslate);
+    expect(translate).toBe(catalogueTranslate);
+
+    const sameKey: MessageKey = 'shell.skip';
+    const uiKey: UiMessageKey = sameKey;
+    const catalogueKey: CatalogueMessageKey = sameKey;
+    const shellKey: ShellMessageKey = sameKey;
+    expect(uiKey).toBe(catalogueKey);
+    expect(shellKey).toBe(catalogueKey);
+    expect(catalogueEn[sameKey]).toBe('Skip to content');
+  });
+
   it('#542 TC1 sign-in, workforce and plan text never calls the product an ERP', () => {
-    const productText = Object.entries(en).filter(([key]) => /^(shell|workforce|access\.plan)\./.test(key));
+    const productText = Object.entries(en).filter(([key]) =>
+      /^(shell|workforce|access\.plan)\./.test(key),
+    );
     const saysErp = productText.filter(([, text]) => /\bERP\b/.test(text)).map(([key]) => key);
     expect(saysErp).toEqual([]);
   });

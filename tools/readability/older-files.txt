@@ -1438,6 +1438,8 @@ platform/ui/src/grid/register.ts
 platform/ui/src/grid/server-row-adapter.spec.ts
 platform/ui/src/grid/server-row-adapter.ts
 platform/ui/src/i18n/catalog.spec.ts
+platform/i18n/src/en.ts
+platform/i18n/src/translate.ts
 platform/ui/src/i18n/en.ts
 platform/ui/src/i18n/translate.ts
 platform/ui/src/index.ts

@@ -18,6 +18,7 @@
       "@loomtiq/finance-core": ["core/finance-core/index.ts"],
       "@loomtiq/gate": ["core/gate/index.ts"],
       "@loomtiq/gate/ui": ["core/gate/ui/index.ts"],
+      "@loomtiq/i18n": ["platform/i18n/src/index.ts"],
       "@loomtiq/iam": ["platform/iam/src/index.ts"],
       "@loomtiq/inventory": ["core/inventory/index.ts"],
       "@loomtiq/inventory/ui": ["core/inventory/ui/index.ts"],

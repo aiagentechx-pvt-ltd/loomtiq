@@ -59,6 +59,10 @@ export const webAliases = [
     replacement: source('../../../../platform/decimal/src/index.ts'),
   },
   {
+    find: /^@loomtiq\/i18n$/,
+    replacement: source('../../../../platform/i18n/src/index.ts'),
+  },
+  {
     find: /^@loomtiq\/write\/envelope$/,
     replacement: source('../../../../platform/write/src/envelope.ts'),
   },

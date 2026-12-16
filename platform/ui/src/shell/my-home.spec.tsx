@@ -9,17 +9,20 @@ import type { HomeLayout, HomeWidget, WidgetSpan } from './home/model';
 import { greetingKey, MyHome, type HomeGreeting } from './my-home';
 
 // Fixture widgets are named A to D, so region and button names read as the plan writes them.
-vi.mock('../i18n/en', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../i18n/en')>();
+vi.mock('@loomtiq/i18n', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@loomtiq/i18n')>();
+  const en = {
+    ...actual.en,
+    'test.widget.a': 'A',
+    'test.widget.b': 'B',
+    'test.widget.c': 'C',
+    'test.widget.d': 'D',
+  };
   return {
     ...actual,
-    en: {
-      ...actual.en,
-      'test.widget.a': 'A',
-      'test.widget.b': 'B',
-      'test.widget.c': 'C',
-      'test.widget.d': 'D',
-    },
+    en,
+    translate: (key: keyof typeof en, values?: Record<string, string | number>) =>
+      actual.formatMessage(en[key], values),
   };
 });
 
