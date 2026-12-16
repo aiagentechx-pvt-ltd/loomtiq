@@ -205,7 +205,7 @@ const receiveLineSchema = z.object({
 });
 
 /** Existing stock that leaves its place (issue, ship, scrap). Not the on-hand read row. */
-const commandStockLineSchema = z.object({
+export const commandStockLineSchema = z.object({
   stockKeyId: id,
   quantity: positiveQuantity,
 });

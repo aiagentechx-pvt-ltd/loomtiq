@@ -666,6 +666,26 @@ export {
 } from './inventory-commands';
 
 export {
+  handlingUnitErrors,
+  handlingUnitMessages,
+  handlingUnitPaths,
+  moveHandlingUnitsCommandSchema,
+  moveHandlingUnitsResultSchema,
+  nestHandlingUnitCommandSchema,
+  nestHandlingUnitResultSchema,
+  packCommandSchema,
+  packResultSchema,
+  unpackCommandSchema,
+  type MoveHandlingUnitsCommand,
+  type MoveHandlingUnitsResult,
+  type NestHandlingUnitCommand,
+  type NestHandlingUnitResult,
+  type PackCommand,
+  type PackResult,
+  type UnpackCommand,
+} from './inventory-handling-unit-commands';
+
+export {
   cancelMaterialRequestCommandSchema,
   cancelMaterialRequestResultSchema,
   materialRequestErrors,
