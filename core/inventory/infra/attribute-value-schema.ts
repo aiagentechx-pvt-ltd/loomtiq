@@ -53,8 +53,7 @@ function attributeValueColumnsMatch(table: AttributeValueColumns): SQL {
 
 /**
  * One typed attribute value on a lot or a handling unit. Append-only: a later
- * value is a new row. Exactly one of lot and handling unit is set. The
- * handling-unit foreign key on `handling_unit`.
+ * value is a new row. Exactly one of lot and handling unit is set.
  */
 export const attributeValue = inventory.table(
   'attribute_value',

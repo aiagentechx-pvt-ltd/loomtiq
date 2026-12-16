@@ -92,7 +92,6 @@ async function prepareParentAndChild(
 ): Promise<PreparedHandlingUnit> {
   const stored = await findOrCreateHandlingUnits(tx, writeStamp(user), [
     unitToStore('PALLET-1', 'type_box'),
-    unitToStore('CARTON-1', 'type_box'),
   ]);
   const parentId = requireUnit(stored, 'PALLET-1').id;
   const childStored = await findOrCreateHandlingUnits(tx, writeStamp(user), [
