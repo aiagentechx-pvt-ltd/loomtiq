@@ -107,7 +107,7 @@ export const loomtiqTheme: Record<ColorScheme, SchemeColours> = {
       rose: { base: '#F78587', strong: '#98343F', soft: '#FFF0F0', border: '#F8D2D5' },
       indigo: { base: '#8B9DCC', strong: '#4D5F91', soft: '#F0F3FA', border: '#DDE3F0' },
     },
-    chart: ['#35B3C7', '#AD97D8', '#F8A269', '#6CDCC0'],
+    chart: ['#146F7E', '#68518C', '#854416', '#16634F'],
     avatars: [
       { solid: '#1D4ED8', ring: '#DBEAFE' },
       { solid: '#0F766E', ring: '#CCFBF1' },

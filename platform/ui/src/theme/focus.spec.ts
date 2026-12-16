@@ -20,6 +20,21 @@ describe('kit stylesheets', () => {
     }
   });
 
+  it('#561 TC3 lists chart series 5 and 6 in every scheme and density', () => {
+    for (const scheme of ['light', 'dark'] as const) {
+      for (const density of ['compact', 'comfortable', 'spacious'] as const) {
+        const vars = extraCssVariables(scheme, density) as Record<string, string>;
+        expect(vars['--lq-chart-series-5'], `${scheme} ${density} series 5`).toMatch(
+          /^#[0-9A-F]{6}$/i,
+        );
+        expect(vars['--lq-chart-series-6'], `${scheme} ${density} series 6`).toMatch(
+          /^#[0-9A-F]{6}$/i,
+        );
+        expect(vars['--lq-chart-series-7']).toBeUndefined();
+      }
+    }
+  });
+
   it('#559 TC1 emits emphasis and figure weights from the provider in every scheme and density', () => {
     for (const scheme of ['light', 'dark'] as const) {
       for (const density of ['compact', 'comfortable', 'spacious'] as const) {

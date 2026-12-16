@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import {
+  chartSeriesColours,
   chromeSet,
   loomtiqTheme,
   fontFamily,
@@ -71,6 +72,7 @@ export function chromeVars(set: ChromeSet): Record<`--lq-chrome-${string}`, stri
 function appendSchemeExtras(
   vars: Record<string, string>,
   c: (typeof loomtiqTheme)[ColorScheme],
+  scheme: ColorScheme,
 ): void {
   for (const name of toneNames) {
     const tone = c.tones[name];
@@ -79,7 +81,7 @@ function appendSchemeExtras(
     vars[`--lq-tone-${name}-soft`] = tone.soft;
     vars[`--lq-tone-${name}-border`] = tone.border;
   }
-  c.chart.forEach((colour, i) => {
+  chartSeriesColours[scheme].forEach((colour, i) => {
     vars[`--lq-chart-series-${i + 1}`] = colour;
   });
   c.avatars.forEach((colour, i) => {
@@ -141,6 +143,6 @@ export function extraCssVariables(scheme: ColorScheme, density: Density): CSSPro
     '--lq-motion-ease': motion.ease,
     '--lq-motion-ease-exit': motion.easeExit,
   };
-  appendSchemeExtras(vars, c);
+  appendSchemeExtras(vars, c, scheme);
   return vars as CSSProperties;
 }

@@ -329,6 +329,13 @@ function buildPairs(scheme: ColorScheme, density: Density): Pair[] {
   c.avatars.forEach((colour, i) => {
     text(`Initials on avatar ${i + 1}`, c.onAvatar, colour.solid);
   });
+  for (const series of [1, 2, 3, 4, 5, 6]) {
+    nonText(
+      `#561 TC1 chart series ${series} on surface`,
+      extras[`--lq-chart-series-${series}`] ?? '',
+      c.surface,
+    );
+  }
   text('Selected segment', segmented.itemSelectedColor ?? '', segmented.itemSelectedBg ?? '');
   text('Unselected segment', segmented.itemColor ?? '', segmented.trackBg ?? '');
   text('Body on an elevated popup', t.colorText, t.colorBgElevated);
