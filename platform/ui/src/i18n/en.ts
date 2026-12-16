@@ -2553,6 +2553,10 @@ export const en = {
   'purchasing.supplierPortal.crumb': 'Supplier portal',
   'scan.label': 'Scan a code',
   'scan.hint': 'Scan the code, or type it and press Enter.',
+  'scanResult.undo': 'Undo',
+  'scanResult.lastScans': 'Last scans',
+  'scanResult.lastScansEmpty': 'No scans yet this session. The newest appears at the top.',
+  'activityList.empty': 'Nothing yet',
 } as const;
 
 export type MessageKey = keyof typeof en;

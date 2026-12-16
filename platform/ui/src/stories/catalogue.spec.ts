@@ -44,6 +44,8 @@ const controls = [
   'FactList',
   'StackedMeter',
   'ScanField',
+  'ScanResult',
+  'ActivityList',
   'RecordHistory',
   'StatusRows',
   'ApprovalTrail',

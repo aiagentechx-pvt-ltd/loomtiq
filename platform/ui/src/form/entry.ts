@@ -159,3 +159,15 @@ export { downloadFile, type DownloadFile } from '../files/download-file';
 export { Barcode, type BarcodeProps } from '../barcode/barcode';
 export { QrCode, type QrCodeProps } from '../barcode/qr-code';
 export { ScanField, type ScanFieldProps } from '../barcode/scan-field';
+export {
+  ScanResult,
+  type ScanResultLastScan,
+  type ScanResultProps,
+  type ScanResultTone,
+  type ScanResultUndo,
+} from '../barcode/scan-result';
+export {
+  ActivityList,
+  type ActivityListProps,
+  type ActivityListRow,
+} from '../components/activity-list';

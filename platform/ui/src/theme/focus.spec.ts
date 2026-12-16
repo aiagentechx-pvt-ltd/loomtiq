@@ -11,6 +11,15 @@ function variablesIn(css: string): string[] {
 }
 
 describe('kit stylesheets', () => {
+  it('#546 TC1 emits --lq-font-weight-heading from the provider in every scheme and density', () => {
+    for (const scheme of ['light', 'dark'] as const) {
+      for (const density of ['compact', 'comfortable', 'spacious'] as const) {
+        const vars = extraCssVariables(scheme, density) as Record<string, string>;
+        expect(vars['--lq-font-weight-heading']).toBe('800');
+      }
+    }
+  });
+
   it('read only variables the provider sets', () => {
     const used = [...variablesIn(focusCss), ...variablesIn(shellCss)];
     expect(used.length).toBeGreaterThan(0);
@@ -48,6 +57,16 @@ describe('kit stylesheets', () => {
     );
     expect(shellCss).toMatch(
       /\.lq-root \.ant-dropdown-menu-item:has\(\.lq-menu-submit:focus-visible\) \{\s*outline: 2px solid var\(--lq-color-focus-ring\);/,
+    );
+  });
+
+  it('#546 TC1 keeps the scan result word on the tone colour, not --lq-text on the copy block', () => {
+    expect(focusCss).toMatch(/\.lq-scan-result-copy \{[^}]*\}/);
+    expect(focusCss).not.toMatch(/\.lq-scan-result-copy \{[^}]*color: var\(--lq-text\)/);
+    expect(focusCss).toMatch(/\.lq-scan-result-word \{[^}]*color: inherit/);
+    expect(focusCss).toMatch(/\.lq-scan-result-detail \{[^}]*color: var\(--lq-text\)/);
+    expect(focusCss).toMatch(
+      /\.lq-scan-result\[data-tone='ok'\] \{[^}]*color: var\(--lq-tone-blue-strong\)/,
     );
   });
 
