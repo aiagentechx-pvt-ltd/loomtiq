@@ -1,4 +1,6 @@
 import {
+  inviteSupplierUserResultSchema,
+  supplierUserPaths,
   temporaryPasswordIssueSchema,
   type RoleData,
   type RolePeopleData,
@@ -22,15 +24,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-/** Reads an API answer: `data` on success, or the write failure envelope. */
-export async function readResult<T>(response: Response): Promise<AdminResult<T>> {
-  let body: unknown = null;
+async function bodyOf(response: Response): Promise<unknown> {
   try {
-    body = await response.json();
+    return await response.json();
   } catch {
-    body = null;
+    return null;
   }
-  if (response.ok && isRecord(body) && 'data' in body) {
+}
+
+function resultOf<T>(ok: boolean, body: unknown): AdminResult<T> {
+  if (ok && isRecord(body) && 'data' in body) {
     return { ok: true, data: body.data as T };
   }
   const parsed = writeFailureSchema.safeParse(body);
@@ -46,15 +49,16 @@ export async function readResult<T>(response: Response): Promise<AdminResult<T>>
   return { ok: false, failure: { code: 'WRITE-001', message: 'The request is not valid.' } };
 }
 
+/** Reads an API answer: `data` on success, or the write failure envelope. */
+export async function readResult<T>(response: Response): Promise<AdminResult<T>> {
+  return resultOf<T>(response.ok, await bodyOf(response));
+}
+
 /** The issued password sits beside `data` in the body. It is read here and kept nowhere else. */
 async function readIssued(response: Response): Promise<TemporaryPasswordIssue | null> {
-  try {
-    const body: unknown = await response.clone().json();
-    const parsed = isRecord(body) ? temporaryPasswordIssueSchema.safeParse(body.issued) : null;
-    return parsed?.success ? parsed.data : null;
-  } catch {
-    return null;
-  }
+  const body = await bodyOf(response.clone());
+  const parsed = isRecord(body) ? temporaryPasswordIssueSchema.safeParse(body.issued) : null;
+  return parsed?.success ? parsed.data : null;
 }
 
 function queryString(query: AdminListQuery): string {
@@ -122,6 +126,19 @@ export function createHttpAdminApi(): UserAdminApi & RoleAdminApi {
         return { ok: false, failure: { code: 'WRITE-001', message: 'The request is not valid.' } };
       }
       return { ok: true, data: issued };
+    },
+    async inviteSupplierUser(body) {
+      const response = await send(supplierUserPaths.invite, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      // The result is the body itself, with `issued` inside it, not under `data`.
+      const answer = await bodyOf(response);
+      const sent = inviteSupplierUserResultSchema.safeParse(answer);
+      return sent.success
+        ? { ok: true, ['data']: sent.data }
+        : resultOf<never>(response.ok, answer);
     },
     async updateUser(id, body) {
       return readResult<UserData>(

@@ -156,6 +156,10 @@ function userApi(options?: {
       options?.onCreate ??
       vi.fn(async () => ({ ok: true as const, data: { user: ada, issued: ISSUED } })),
     resetPassword: vi.fn(async () => ({ ok: true as const, data: ISSUED })),
+    inviteSupplierUser: vi.fn(async () => ({
+      ok: false as const,
+      failure: { code: 'WRITE-001', message: 'Not used here.' },
+    })),
     updateUser: options?.onUpdate ?? vi.fn(async () => ({ ok: true as const, data: ada })),
     deactivateUser:
       options?.onDeactivate ??

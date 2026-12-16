@@ -1,6 +1,6 @@
 export { accessScreenActions } from './actions';
 export { AdminOverview, type AdminOverviewProps, type OverviewTarget } from './admin-overview';
-export { createHttpAdminApi } from './http-admin-api';
+export { createHttpAdminApi, readResult } from './http-admin-api';
 export type {
   AdminFailure,
   AdminListQuery,

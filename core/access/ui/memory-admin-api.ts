@@ -1,4 +1,6 @@
+import { z } from 'zod';
 import type {
+  InviteSupplierUserResult,
   RoleData,
   RolePeopleData,
   TemporaryPasswordIssue,
@@ -14,6 +16,8 @@ import type {
   RoleAdminApi,
   UserAdminApi,
 } from './admin-api';
+
+const invitedSchema = z.object({ commandId: z.string(), loginId: z.string() });
 
 /** Sample data for stories. Not exported from the module's index. */
 const SAMPLE_USERS: readonly [string, string, string | null][] = [
@@ -121,6 +125,7 @@ const ISSUED: TemporaryPasswordIssue = {
 export class MemoryAdminApi implements UserAdminApi, RoleAdminApi {
   readonly users = SAMPLE_USERS.map((_, index) => user(index));
   readonly roles = SAMPLE_ROLES.map((_, index) => role(index));
+  private readonly invited = new Map<string, { body: string; result: InviteSupplierUserResult }>();
 
   /** `permissions` is the catalogue the role matrix draws. */
   constructor(private readonly permissions: PermissionChoice[] = []) {}
@@ -183,6 +188,35 @@ export class MemoryAdminApi implements UserAdminApi, RoleAdminApi {
 
   async resetPassword(): Promise<AdminResult<TemporaryPasswordIssue>> {
     return { ok: true, data: ISSUED };
+  }
+
+  /** Answers as the API does: the first call of a command issues a password, a repeat does not. */
+  async inviteSupplierUser(body: unknown): Promise<AdminResult<InviteSupplierUserResult>> {
+    const sent = invitedSchema.safeParse(body);
+    if (!sent.success) {
+      return { ok: false, failure: { code: 'WRITE-001', message: 'The request is not valid.' } };
+    }
+    const text = JSON.stringify(body);
+    const earlier = this.invited.get(sent.data.commandId);
+    if (earlier) {
+      return earlier.body === text
+        ? { ok: true, ['data']: { ...earlier.result, issued: null } }
+        : {
+            ok: false,
+            failure: {
+              code: 'idempotency_conflict',
+              message: 'This command id was already used with different content.',
+            },
+          };
+    }
+    const result = {
+      commandId: sent.data.commandId,
+      userId: id('c0', this.invited.size + 1),
+      loginId: sent.data.loginId,
+      issued: ISSUED,
+    };
+    this.invited.set(sent.data.commandId, { body: text, result });
+    return { ok: true, ['data']: result };
   }
 
   async updateUser(userId: string): Promise<AdminResult<UserData>> {
