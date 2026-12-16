@@ -55,9 +55,23 @@ describe('Steps', () => {
     const [done] = screen.getAllByRole('listitem');
 
     expect(screen.getByRole('list').querySelector('[role="img"]')).toBeNull();
-    expect(document.querySelectorAll('[aria-hidden="true"]')).toHaveLength(3);
+    expect(screen.getByRole('list').querySelectorAll('[aria-hidden="true"]')).toHaveLength(4);
     expect(done).toHaveTextContent('Gate in');
     expect(done).toHaveTextContent('Done');
+  });
+
+  it('#552 TC2 keeps state words and aria-current on the pill look', () => {
+    render(
+      <UiKitProvider>
+        <Steps look="pills" steps={receivingSteps} />
+      </UiKitProvider>,
+    );
+
+    expect(screen.getByText('Done')).toHaveClass('lq-sr-only');
+    expect(screen.getByText('Current')).toHaveClass('lq-sr-only');
+    expect(screen.getByText('Waiting')).toHaveClass('lq-sr-only');
+    expect(screen.getByText('Unload and scan')).toHaveAttribute('aria-current', 'step');
+    expect(document.querySelectorAll('[aria-current]')).toHaveLength(1);
   });
 
   it.each(['light', 'dark'] as const)('#85 TC3 has no axe violations in %s', async (scheme) => {
@@ -67,4 +81,30 @@ describe('Steps', () => {
 
     expect(results.violations).toEqual([]);
   });
+
+  it('#552 pill done tick is hidden from screen readers', () => {
+    render(
+      <UiKitProvider>
+        <Steps look="pills" steps={receivingSteps} />
+      </UiKitProvider>,
+    );
+
+    const doneLabel = screen.getByText('Gate in');
+    expect(doneLabel.closest('li')?.querySelector('svg')).toHaveAttribute('aria-hidden');
+  });
+
+  it.each(['light', 'dark'] as const)(
+    '#552 pill look has no axe violations in %s',
+    async (scheme) => {
+      const { container } = render(
+        <UiKitProvider colorScheme={scheme}>
+          <Steps look="pills" steps={receivingSteps} />
+        </UiKitProvider>,
+      );
+
+      const results = await axe.run(container, { resultTypes: ['violations'] });
+
+      expect(results.violations).toEqual([]);
+    },
+  );
 });

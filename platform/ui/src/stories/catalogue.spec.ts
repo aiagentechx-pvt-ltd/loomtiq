@@ -56,6 +56,9 @@ const controls = [
   'DataGrid',
   'ChoiceTiles',
   'RecordCard',
+  'Steps',
+  'ProcessLane',
+  'StepDots',
 ] as const;
 
 /** Shell screens outside the P0 list. */

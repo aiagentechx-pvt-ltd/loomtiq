@@ -1647,6 +1647,7 @@ export const en = {
   'status.stepDone': 'Done',
   'status.stepCurrent': 'Current',
   'status.stepWaiting': 'Waiting',
+  'status.stepOf': 'Step {current} of {total}',
   'checklist.state.done': 'Done',
   'checklist.state.warning': 'Warning',
   'checklist.state.pending': 'Pending',
