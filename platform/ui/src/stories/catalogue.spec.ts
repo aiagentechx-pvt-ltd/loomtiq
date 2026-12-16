@@ -47,6 +47,7 @@ const controls = [
   'RecordHistory',
   'StatusRows',
   'ApprovalTrail',
+  'MasterDetail',
 ] as const;
 
 /** Shell screens outside the P0 list. */

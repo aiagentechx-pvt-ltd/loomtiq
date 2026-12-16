@@ -633,6 +633,60 @@
   font-weight: 600;
 }
 
+/* A table or list beside the open record in one flat card; stacks under 760px. */
+.lq-master-detail {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.lq-master-detail[hidden] {
+  display: none;
+}
+
+.lq-master-detail-list {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.lq-master-detail-list > .lq-list-card {
+  border: 0;
+  border-radius: 0;
+}
+
+.lq-master-detail-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  flex: 0 0 clamp(360px, 38vw, 440px);
+  min-width: 0;
+  padding: 16px 20px 20px;
+  border-inline-start: 1px solid var(--lq-border);
+}
+
+.lq-master-detail-panel .lq-heading-row > h2 {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+@media (max-width: 760px) {
+  .lq-master-detail {
+    flex-direction: column;
+  }
+
+  .lq-master-detail-panel {
+    flex: none;
+    width: auto;
+    border-inline-start: 0;
+    border-top: 1px solid var(--lq-border);
+  }
+}
+
 .lq-nav-item {
   display: flex;
   align-items: center;

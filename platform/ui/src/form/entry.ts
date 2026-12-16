@@ -19,6 +19,12 @@ export {
   type StackProps,
 } from '../components/patterns';
 export {
+  MasterDetail,
+  MasterDetailList,
+  MasterDetailPanel,
+  type MasterDetailHandle,
+} from '../components/master-detail';
+export {
   EntityForm,
   type ChangedMark,
   type EntityFormHandle,

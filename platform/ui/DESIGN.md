@@ -249,6 +249,7 @@ antd `Table` headers use the same cell padding as rows, so in comfortable both a
 - `Button` takes `kind`: `text` or `link` for low-weight actions inside a control or a list.
 - `ReviewDialog` re-provides the kit inside its body too, so a review's lists, chips and notes use the kit classes.
 - A fixed list beside the record on view sits with it in one flat card (`.lq-split-card`): `.lq-nav-item` rows with `aria-current` on the open one, and `.lq-nav-count` for a count beside the name.
+- `MasterDetail`, `MasterDetailList` and `MasterDetailPanel` (from `@loomtiq/ui/form`): a table or list and the open record in one flat card (`.lq-master-detail`). The list grows; the panel is 360–440px with a hairline between. Under 760px the panel stacks under the list. The page header and its actions stay outside. The panel is named by its heading (`headingId` or `ariaLabelledBy`). Pass a ref to `MasterDetail` and call `focusPanelHeading` when a row is selected; Escape in the panel calls `onClose` so the screen returns focus to the row.
 - A record form in a drawer sits in `.lq-drawer-form`; a titled group of fields is a `fieldset.lq-form-section`, set apart by a hairline. `.lq-avatar` (the `Avatar` component) is a person's initials, never a status: a neutral circle, or with `seed` the person's identity colour (see Colour).
 
 
