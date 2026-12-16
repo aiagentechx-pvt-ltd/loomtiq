@@ -1,7 +1,9 @@
 import {
   checkAttributeValues,
   attributeDefinitionsPackSchema,
+  handlingUnitTypesPackSchema,
   type AttributeDefinition,
+  type HandlingUnitType,
 } from '../domain';
 
 const sources = ['supplier', 'measured'];
@@ -84,6 +86,44 @@ describe('attribute values', () => {
     invalid.forEach((value) => {
       expect(problemsOf({ ...value, source: 'supplier' })).toEqual(['attribute_value_invalid']);
     });
+  });
+
+  it('INV-M2-T05c TC3 refuses an attribute the handling-unit type does not list', () => {
+    const handlingUnitTypes: HandlingUnitType[] = handlingUnitTypesPackSchema.parse({
+      types: [
+        {
+          key: 'type_box',
+          messageKey: 'pack.type.box',
+          maxContentKeys: 1,
+          attributes: ['attr_text'],
+        },
+      ],
+    }).types;
+
+    expect(
+      checkAttributeValues(definitions, {
+        target: 'handling_unit',
+        handlingUnitTypeKey: 'type_box',
+        handlingUnitTypes,
+        values: [{ code: 'attr_decimal', value: '1.000000', unit: 'KGM', source: 'measured' }],
+      }),
+    ).toEqual([{ index: 0, attributeCode: 'attr_decimal', problem: 'attribute_not_defined' }]);
+    expect(
+      checkAttributeValues(definitions, {
+        target: 'handling_unit',
+        handlingUnitTypeKey: 'type_box',
+        handlingUnitTypes,
+        values: [{ code: 'attr_text', value: 'ok', source: 'supplier' }],
+      }),
+    ).toEqual([]);
+    expect(
+      checkAttributeValues(definitions, {
+        target: 'handling_unit',
+        handlingUnitTypeKey: 'type_missing',
+        handlingUnitTypes,
+        values: [{ code: 'attr_decimal', value: '1.000000', unit: 'KGM', source: 'measured' }],
+      }),
+    ).toEqual([{ index: 0, attributeCode: 'attr_decimal', problem: 'attribute_not_defined' }]);
   });
 
   it('INV-M2-T05b TC3 gives one problem per bad value with its index', () => {

@@ -18,6 +18,7 @@ import {
   loadApparelStockStates,
   loadPackageWeightRules,
   loadStockCountRules,
+  loadApparelPackageTypes,
   loadTrackingDefinitions,
 } from './pack-source';
 import { buildModulePorts } from './ports';
@@ -255,6 +256,32 @@ describe('#111 purchasing package types', () => {
   it('#111 only attributes a supplier may state are offered on a package', () => {
     const codes = purchasing.packageTypes().flatMap((type) => type.attributes.map((a) => a.code));
     expect(new Set(codes)).toEqual(new Set(['actual_length', 'actual_width', 'shade_band']));
+  });
+
+  it('INV-M2-T05c TC2 lists only attributes a type carries when the pack names them', () => {
+    const trackingDefinitions = loadTrackingDefinitions();
+    const handlingUnitTypes = trackingDefinitions.handlingUnitTypes.map((type) => {
+      if (type.key === 'roll') {
+        return { ...type, attributes: ['actual_length'] };
+      }
+      if (type.key === 'carton') {
+        return { ...type, attributes: ['shade_band'] };
+      }
+      return type;
+    });
+    const packageTypes = loadApparelPackageTypes(
+      { attributes: trackingDefinitions.attributes, handlingUnitTypes },
+      DEFAULT_APPAREL_PACK_ROOT,
+    );
+    expect(
+      packageTypes.find((type) => type.typeKey === 'roll')?.attributes.map((a) => a.code),
+    ).toEqual(['actual_length']);
+    expect(
+      packageTypes.find((type) => type.typeKey === 'carton')?.attributes.map((a) => a.code),
+    ).toEqual(['shade_band']);
+    expect(
+      packageTypes.find((type) => type.typeKey === 'cone')?.attributes.map((a) => a.code),
+    ).toEqual(['actual_length', 'actual_width', 'shade_band']);
   });
 });
 

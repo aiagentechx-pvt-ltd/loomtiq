@@ -1,13 +1,16 @@
 import { signedQuantitySchema, type StockAttribute } from '@loomtiq/contracts';
 import { isKnownUnit, unitDecimals } from '@loomtiq/quantity';
 import { z } from 'zod';
-import type { AttributeDefinition } from './tracking-pack';
+import type { AttributeDefinition, HandlingUnitType } from './tracking-pack';
 
 export type AttributeTarget = 'lot' | 'handling_unit';
 
 export interface AttributeValuesInput {
   readonly target: AttributeTarget;
   readonly values: readonly StockAttribute[];
+  /** When the target is a handling unit, the type key limits values only when that type's `attributes` array is present. */
+  readonly handlingUnitTypeKey?: string;
+  readonly handlingUnitTypes?: readonly HandlingUnitType[];
 }
 
 /** One attribute value that breaks its definition, by its place in the sent list. */
@@ -58,11 +61,40 @@ function isValidValue(definition: AttributeDefinition, attribute: StockAttribute
   }
 }
 
-function problemOf(
-  definition: AttributeDefinition | undefined,
-  target: AttributeTarget,
-  attribute: StockAttribute,
-): AttributeValueProblem['problem'] | null {
+function typeListsAttribute(
+  typeKey: string | undefined,
+  attributeCode: string,
+  handlingUnitTypes: readonly HandlingUnitType[],
+): boolean {
+  if (typeKey === undefined) {
+    return true;
+  }
+  const type = handlingUnitTypes.find((candidate) => candidate.key === typeKey);
+  if (type === undefined) {
+    return false;
+  }
+  if (type.attributes === undefined) {
+    return true;
+  }
+  return type.attributes.includes(attributeCode);
+}
+
+interface AttributeValueCheck {
+  readonly definition: AttributeDefinition | undefined;
+  readonly target: AttributeTarget;
+  readonly attribute: StockAttribute;
+  readonly handlingUnitTypeKey: string | undefined;
+  readonly handlingUnitTypes: readonly HandlingUnitType[];
+}
+
+function problemOf(check: AttributeValueCheck): AttributeValueProblem['problem'] | null {
+  const { definition, target, attribute, handlingUnitTypeKey, handlingUnitTypes } = check;
+  if (
+    target === 'handling_unit' &&
+    !typeListsAttribute(handlingUnitTypeKey, attribute.code, handlingUnitTypes)
+  ) {
+    return 'attribute_not_defined';
+  }
   if (definition === undefined || !definition.appliesTo.includes(target)) {
     return 'attribute_not_defined';
   }
@@ -75,11 +107,18 @@ function problemOf(
 /** Every attribute value that breaks the pack's definitions, in sent order; empty when all fit. */
 export function checkAttributeValues(
   definitions: readonly AttributeDefinition[],
-  { target, values }: AttributeValuesInput,
+  input: AttributeValuesInput,
 ): AttributeValueProblem[] {
+  const { target, values, handlingUnitTypeKey, handlingUnitTypes = [] } = input;
   const definitionsByCode = new Map(definitions.map((definition) => [definition.code, definition]));
   return values.flatMap((attribute, index) => {
-    const problem = problemOf(definitionsByCode.get(attribute.code), target, attribute);
+    const problem = problemOf({
+      definition: definitionsByCode.get(attribute.code),
+      target,
+      attribute,
+      handlingUnitTypeKey,
+      handlingUnitTypes,
+    });
     return problem === null ? [] : [{ index, attributeCode: attribute.code, problem }];
   });
 }

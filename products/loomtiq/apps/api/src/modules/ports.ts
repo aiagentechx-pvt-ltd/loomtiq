@@ -127,6 +127,8 @@ function checkPackageAttributes(
   const invalid = checkAttributeValues(packages.trackingDefinitions.attributes, {
     target: 'handling_unit',
     values: attributes,
+    handlingUnitTypeKey: typeKey,
+    handlingUnitTypes: packages.trackingDefinitions.handlingUnitTypes,
   }).map(({ attributeCode }) => ({ attributeCode, problem: 'invalid' as const }));
   const declaredCodes = new Set(attributes.map((attribute) => attribute.code));
   const missing = type.attributes
