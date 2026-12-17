@@ -49,11 +49,18 @@ interface MadeLotAudit {
   readonly itemId: string;
 }
 
+interface MadeUnitAudit {
+  readonly id: string;
+  readonly code: string;
+  readonly typeKey: string;
+}
+
 export interface PostedInbound {
   readonly movementId: string;
   readonly lineIds: string[];
   readonly lines: ReceiveResult['lines'];
   readonly lotsMade: readonly MadeLotAudit[];
+  readonly unitsMade: readonly MadeUnitAudit[];
 }
 
 /** Turns a movement-line check failure into a write refusal on the named field. */
@@ -70,6 +77,7 @@ function inboundOwnDimensions(input: {
   itemId: string;
   variantId: string | null;
   lotId: string | null;
+  handlingUnitId: string | null;
   status: StockStatus;
   statusReason: string | null;
 }): Omit<StockKeyDimensions, 'locationId'> {
@@ -79,7 +87,7 @@ function inboundOwnDimensions(input: {
     variantId: input.variantId,
     lotId: input.lotId,
     serialId: null,
-    handlingUnitId: null,
+    handlingUnitId: input.handlingUnitId,
     segmentId: null,
     status: input.status,
     statusReason: input.statusReason,
@@ -122,6 +130,7 @@ export function prepareInboundLineBody(options: {
   quantity: { value: string; unit: string };
   variantId: string | null;
   lotId: string | null;
+  handlingUnitId: string | null;
   branchId: string;
   status: StockStatus;
   statusReason: string | null;
@@ -138,6 +147,7 @@ export function prepareInboundLineBody(options: {
     itemId: options.item.id,
     variantId: options.variantId,
     lotId: options.lotId,
+    handlingUnitId: options.handlingUnitId,
     status: options.status,
     statusReason: options.statusReason,
   });
@@ -277,6 +287,7 @@ export async function storeInboundLedger(
     lineIds: numbered.map(({ lineId }) => lineId),
     lines: inboundResultLines(numbered),
     lotsMade: [],
+    unitsMade: [],
   };
 }
 
@@ -328,6 +339,16 @@ export function inboundCommandOutcome(options: {
         fields: [
           { field: 'code', after: made.code },
           { field: 'item_id', after: made.itemId },
+        ],
+      })),
+      ...options.posted.unitsMade.map((made) => ({
+        entity: 'handling_unit' as const,
+        entityId: made.id,
+        action: 'insert' as const,
+        branchId: null,
+        fields: [
+          { field: 'code', after: made.code },
+          { field: 'type_key', after: made.typeKey },
         ],
       })),
     ],

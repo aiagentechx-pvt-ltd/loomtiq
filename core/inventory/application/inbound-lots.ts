@@ -23,7 +23,7 @@ import {
   findTrackingDimensionsForItems,
   type TrackingDimensions,
 } from '../infra/tracking-policy-repository';
-import { refuseHandlingUnit, refuseWith } from './line-support';
+import { refuseWith } from './line-support';
 
 const UNTRACKED: TrackingDimensions = {
   lotTracked: false,
@@ -45,7 +45,6 @@ type StatedLotFact = (typeof STATED_LOT_FACTS)[number];
 interface InboundLotLine {
   readonly itemId: string;
   readonly lot?: LotInput;
-  readonly handlingUnit?: unknown;
 }
 
 interface MadeLot {
@@ -113,7 +112,6 @@ function refuseInboundLotShape(
 ): void {
   for (const [index, line] of lines.entries()) {
     const field = `lines.${index}`;
-    refuseHandlingUnit(field, line);
     const policy = policyOf(policies, line.itemId);
     refuseLotPresence(field, line, policy);
     if (line.lot !== undefined) {
@@ -145,7 +143,7 @@ function refuseLotFacts(field: string, lot: LotInput, policy: TrackingDimensions
   }
 }
 
-function trackingErrorOf(problem: AttributeValueProblem['problem']) {
+export function trackingErrorOf(problem: AttributeValueProblem['problem']) {
   if (problem === 'attribute_not_defined') {
     return trackingErrors.attributeNotDefined;
   }
@@ -155,7 +153,7 @@ function trackingErrorOf(problem: AttributeValueProblem['problem']) {
   return trackingErrors.attributeValueInvalid;
 }
 
-function shownAttributeValue(
+export function shownAttributeValue(
   problem: AttributeValueProblem,
   values: readonly StockAttribute[],
 ): string {
@@ -323,7 +321,7 @@ function rowsOfLine(placed: {
   }
   return line.lot.attributes.map((attribute, attributeIndex) =>
     attributeRow({
-      lotId,
+      owner: { lotId, handlingUnitId: null },
       definition: definitionOf(definitions, attribute.code),
       attribute,
       field: `lines.${index}.lot.attributes.${attributeIndex}`,
@@ -331,7 +329,7 @@ function rowsOfLine(placed: {
   );
 }
 
-function definitionOf(
+export function definitionOf(
   definitions: readonly AttributeDefinition[],
   code: string,
 ): AttributeDefinition {
@@ -342,17 +340,17 @@ function definitionOf(
   return found;
 }
 
-function attributeRow(placed: {
-  lotId: string;
+/** One value row for a lot or a handling unit; the owner ids come from stored rows. */
+export function attributeRow(placed: {
+  owner: Pick<AttributeValueToAppend, 'lotId' | 'handlingUnitId'>;
   definition: AttributeDefinition;
   attribute: StockAttribute;
   field: string;
 }): AttributeValueToAppend {
-  const { lotId, definition, attribute, field } = placed;
+  const { owner, definition, attribute, field } = placed;
   const columns = valueColumns(definition, attribute, field);
   return {
-    lotId,
-    handlingUnitId: null,
+    ...owner,
     attributeCode: attribute.code,
     valueType: definition.valueType,
     source: attribute.source,

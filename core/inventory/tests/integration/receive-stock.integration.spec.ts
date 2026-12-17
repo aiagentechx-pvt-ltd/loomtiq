@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { trackingErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, useTestDatabase } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
@@ -216,12 +217,8 @@ describe('receive stock', () => {
         handlingUnit: { code: 'HU-1', typeKey: 'type_box' },
       };
       await expect(receive(receiptBody([withHandlingUnit]))).rejects.toMatchObject({
-        fields: [
-          {
-            field: 'lines.0.handlingUnit',
-            message: expect.stringContaining('not supported yet'),
-          },
-        ],
+        refusalCode: trackingErrors.handlingUnitNotTracked.code,
+        fields: [{ field: 'lines.0.handlingUnit', message: expect.stringContaining('HU-1') }],
       });
       await expectNothingStored();
     });

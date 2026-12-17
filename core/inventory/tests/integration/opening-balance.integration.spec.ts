@@ -220,12 +220,8 @@ describe('opening balance', () => {
     await expect(
       postOpening(openingBody([{ ...line, handlingUnit: { code: 'HU-1', typeKey: 'type_box' } }])),
     ).rejects.toMatchObject({
-      fields: [
-        {
-          field: 'lines.0.handlingUnit',
-          message: expect.stringContaining('not supported yet'),
-        },
-      ],
+      refusalCode: trackingErrors.handlingUnitNotTracked.code,
+      fields: [{ field: 'lines.0.handlingUnit', message: expect.stringContaining('HU-1') }],
     });
     expect(await countRows(movement)).toBe(0);
     expect(await countRows(stockKey)).toBe(0);

@@ -1,7 +1,9 @@
-import { and, eq, or, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, or, type SQL } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
+import { readOnHandByKey } from './balance-repository';
 import { handlingUnit } from './handling-unit-schema';
+import { stockKey } from './schema';
 
 /** A handling unit to find by code, or to insert when that code is new. */
 export interface HandlingUnitToStore {
@@ -125,4 +127,60 @@ export async function findOrCreateHandlingUnits(
     .from(handlingUnit)
     .where(and(eq(handlingUnit.tenantId, stamp.tenantId), codesMatch(ordered)));
   return storedByCode(ordered, rows, madeIds);
+}
+
+/**
+ * Locks the units in id order, before any balance. A single-table query: Drizzle's
+ * `for('update', { of })` writes a schema-qualified OF that PostgreSQL refuses.
+ */
+export async function lockHandlingUnits(
+  tx: AppDatabase,
+  handlingUnitIds: readonly string[],
+): Promise<void> {
+  if (handlingUnitIds.length === 0) {
+    return;
+  }
+  await tx
+    .select({ id: handlingUnit.id })
+    .from(handlingUnit)
+    .where(inArray(handlingUnit.id, [...handlingUnitIds]))
+    .orderBy(asc(handlingUnit.id))
+    .for('update');
+}
+
+/** A stock key directly in a unit whose on-hand is not zero, and its place. */
+export interface HandlingUnitContentKey {
+  readonly stockKeyId: string;
+  readonly handlingUnitId: string;
+  readonly locationId: string;
+}
+
+/** A decimal string with no digit from 1 to 9 is zero. */
+const NON_ZERO = /[1-9]/;
+
+/** One read of the units' keys, then one on-hand lookup; no join that grows with the lines. */
+export async function readHandlingUnitContents(
+  tx: AppDatabase,
+  handlingUnitIds: readonly string[],
+): Promise<HandlingUnitContentKey[]> {
+  if (handlingUnitIds.length === 0) {
+    return [];
+  }
+  const keys = await tx
+    .select({
+      stockKeyId: stockKey.id,
+      handlingUnitId: stockKey.handlingUnitId,
+      locationId: stockKey.locationId,
+    })
+    .from(stockKey)
+    .where(inArray(stockKey.handlingUnitId, [...handlingUnitIds]));
+  const onHand = await readOnHandByKey(
+    tx,
+    keys.map((key) => key.stockKeyId),
+  );
+  return keys.flatMap(({ stockKeyId, handlingUnitId, locationId }) =>
+    handlingUnitId !== null && NON_ZERO.test(onHand.get(stockKeyId) ?? '0')
+      ? [{ stockKeyId, handlingUnitId, locationId }]
+      : [],
+  );
 }

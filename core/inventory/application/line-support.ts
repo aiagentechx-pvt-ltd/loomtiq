@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   allocationErrors,
+  handlingUnitErrors,
   inventoryCommandErrors,
   itemRoundModes,
   materialRequestErrors,
@@ -16,9 +17,10 @@ type InventoryCommandError =
   | (typeof materialRequestErrors)[keyof typeof materialRequestErrors]
   | (typeof allocationErrors)[keyof typeof allocationErrors]
   | (typeof stockCountErrors)[keyof typeof stockCountErrors]
-  | (typeof trackingErrors)[keyof typeof trackingErrors];
+  | (typeof trackingErrors)[keyof typeof trackingErrors]
+  | (typeof handlingUnitErrors)[keyof typeof handlingUnitErrors];
 
-/** Union of every `inventoryCommandErrors[*].code` and `materialRequestErrors[*].code` and `allocationErrors[*].code` and `stockCountErrors[*].code` and `trackingErrors[*].code`. */
+/** Union of every `inventoryCommandErrors[*].code` and `materialRequestErrors[*].code` and `allocationErrors[*].code` and `stockCountErrors[*].code` and `trackingErrors[*].code` and `handlingUnitErrors[*].code`. */
 export type InventoryRefusalCode = InventoryCommandError['code'];
 
 /**
@@ -47,13 +49,6 @@ export function refuse(field: string, message: string, value: string): never {
 /** A coded refusal from `inventoryCommandErrors`; carries `refusalCode` for the filter. */
 export function refuseWith(error: InventoryCommandError, field: string, value: string): never {
   throw new InventoryRefusal(error.code, field, error.message, value);
-}
-
-/** Refused at the field that was sent, until posting stores the handling unit. */
-export function refuseHandlingUnit(field: string, line: { readonly handlingUnit?: unknown }): void {
-  if (line.handlingUnit !== undefined) {
-    refuseWith(inventoryCommandErrors.notSupportedYet, `${field}.handlingUnit`, 'handlingUnit');
-  }
 }
 
 /** The entered quantity in the item's base unit. A unit with no conversion is refused. */

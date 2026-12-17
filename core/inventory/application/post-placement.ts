@@ -1,4 +1,4 @@
-import { inventoryCommandErrors, stockStatuses } from '@loomtiq/contracts';
+import { handlingUnitErrors, inventoryCommandErrors, stockStatuses } from '@loomtiq/contracts';
 import type { PlaceResult, SourceDocument } from '@loomtiq/contracts';
 import type { CommandSession } from '@loomtiq/write';
 import { z } from 'zod';
@@ -83,6 +83,13 @@ function loadActiveToPlace(options: {
   return toPlace;
 }
 
+/** A placement never splits a handling unit (ADR-0028 D5); the whole unit moves instead. */
+function refuseHandlingUnitStock(handlingUnitId: string | null, field: string): void {
+  if (handlingUnitId !== null) {
+    refuseWith(handlingUnitErrors.moveRequired, `${field}.stockKeyId`, handlingUnitId);
+  }
+}
+
 function preparePlacement(options: {
   session: CommandSession<PlacementCommand>;
   context: PlacementContext;
@@ -102,6 +109,7 @@ function preparePlacement(options: {
     stockKeyId: line.stockKeyId,
     field,
   });
+  refuseHandlingUnitStock(key.handlingUnitId, field);
   const toPlace = loadActiveToPlace({
     lookups,
     branchId: context.branchId,

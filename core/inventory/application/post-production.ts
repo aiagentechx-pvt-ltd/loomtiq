@@ -164,6 +164,7 @@ function prepareProducedLine(
     quantity: line.quantity,
     variantId: line.variantId,
     lotId: null,
+    handlingUnitId: null,
     branchId: context.branchId,
     status,
     statusReason: null,
