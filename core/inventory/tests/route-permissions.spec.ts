@@ -78,6 +78,7 @@ describe('inventory routes check their own action', () => {
     [InventoryController, 'items', 'inventory.material-request.save'],
     [MaterialRequestController, 'cancel', 'inventory.material-request.cancel'],
     [MaterialRequestController, 'issue', 'inventory.issue-production.save'],
+    [MaterialRequestController, 'issueUnits', 'inventory.issue-production.save'],
     [MaterialRequestController, 'list', 'inventory.material-request.view'],
     [MaterialRequestController, 'one', 'inventory.material-request.view'],
     [MaterialRequestController, 'reservations', 'inventory.material-request.view'],

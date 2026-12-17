@@ -136,6 +136,11 @@ export {
   type IssueAgainstRequestFactoryInput,
 } from './application/issue-against-request';
 export {
+  issueUnitsAgainstRequestCommand,
+  WHOLE_UNIT_ISSUE_POLICY,
+  type IssueUnitsAgainstRequestFactoryInput,
+} from './application/issue-units-against-request';
+export {
   releaseReservationsCommand,
   type ReleaseReservationsFactoryInput,
 } from './application/release-reservations';

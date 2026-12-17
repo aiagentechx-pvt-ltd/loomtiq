@@ -67,7 +67,7 @@ function postedLineOf(posted: PlaceResult, index: number): PlaceResult['lines'][
   return line;
 }
 
-function requestRowOf(request: MaterialRequestRecord, state: string): AuditedRow {
+export function requestRowOf(request: MaterialRequestRecord, state: string): AuditedRow {
   return {
     entity: 'material_request',
     entityId: request.id,
@@ -195,7 +195,7 @@ async function everyLineIssued(tx: AppDatabase, request: MaterialRequestRecord):
 }
 
 /** Closes the request when every line is issued; says whether it did. */
-async function closeWhenIssued(
+export async function closeWhenIssued(
   tx: AppDatabase,
   request: MaterialRequestRecord,
   stamp: WriteStamp,

@@ -1236,3 +1236,11 @@ export {
   type SupplierPortalHome,
   type UserKind,
 } from './supplier-portal';
+export {
+  issueUnitsAgainstRequestCommandSchema,
+  issueUnitsAgainstRequestResultSchema,
+  unitIssueMessages,
+  unitIssuePaths,
+  type IssueUnitsAgainstRequestCommand,
+  type IssueUnitsAgainstRequestResult,
+} from './inventory-unit-issue';
