@@ -57,6 +57,7 @@ export {
   userExitEdit,
 } from './domain/permissions';
 export { countUsers, listActiveUserIds } from './infra/repository';
+export { pushTokensForUsers, type PushToken } from './infra/push-device-repository';
 export {
   bootstrapOwnersOf,
   grantedKeysOf,

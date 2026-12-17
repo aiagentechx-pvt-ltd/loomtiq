@@ -12,6 +12,7 @@ const tables = [
   'password_issue',
   'branch_access_request',
   'user_preference',
+  'push_device',
 ];
 
 describe('access row level security', () => {

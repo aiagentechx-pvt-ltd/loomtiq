@@ -2,7 +2,7 @@
 
 Sign-in, browser sessions, and permission grants for loomtiq. Postgres schema `access`.
 
-Tables: `app_user` (id is the IAM subject), `role`, `role_permission`, `scope_assignment`, `browser_session`, `password_issue`, `branch_access_request`, `user_preference`. They are tenant-owned. Each migration that adds a table appends `rowLevelSecuritySql({ ownership: 'tenant' })` from `@loomtiq/tenancy`. Add a new migration for later changes. Do not regenerate `0000` without putting that policy back.
+Tables: `app_user` (id is the IAM subject), `role`, `role_permission`, `scope_assignment`, `browser_session`, `password_issue`, `branch_access_request`, `user_preference`, `push_device`. They are tenant-owned. Each migration that adds a table appends `rowLevelSecuritySql({ ownership: 'tenant' })` from `@loomtiq/tenancy`. Add a new migration for later changes. Do not regenerate `0000` without putting that policy back.
 
 Queries use `withScopedTransaction`. The client cannot set tenant, company, or branch. Before a grant is loaded, the server passes a corporate assignment so the wrapper can set `app.tenant_id`. Each stored assignment is resolved on its own, outside that read. The api passes `orgScopeResolver` from `@loomtiq/org`, which reads `org.branch.company_id`. `pendingOrgScopeResolver` remains the default only when a caller does not pass a resolver. It returns the branch id for a branch grant and does not expand company or corporate.
 
@@ -38,11 +38,22 @@ A supplier user (`user_kind` `supplier`) signs in like staff, through the same I
 - Refusals, in order: the supplier is found, active, and the plan holds `portals` (`party_not_active_supplier`); the login ID starts with the supplier's code and a dot, ignoring case (`login_id_needs_supplier_code`); Workforce does not know the login ID as an employee code (`login_id_is_employee_code`); the role is active and holds only `supplierPortal.roleKeys` (`supplier_role_too_wide`, naming the first extra key); every branch is in the buyer's scope (`AUTH-006`); the login ID is free; a named-user seat is free (`ENT-001`). Each coded refusal answers `WRITE-001` status 400 with the contract's code and message and the field and value in `fields`.
 - The seat, the user (`user_kind` `supplier`, `party_id`), one branch assignment per branch, the first password issue and the audit rows are one transaction with the receipt. A failure after IAM made the login removes it. The `user-created` audit row carries `user_kind` and `party_id`.
 
+## Device push tokens
+
+`POST /v1/access/push-devices` (register) and `POST /v1/access/push-devices/unregister` (`pushDevicePaths`, `api/push-device.controller.ts`, `application/push-device.ts`). Signed in with no key, not `@PartyAllowed()`, so a supplier user is refused. Both take a `commandId`.
+
+- **Whose token.** Always the session's user id. A `userId` in the body is stripped by the write pipeline and never read.
+- **Register** is an upsert on `(tenant_id, device_install_id)`: the same install id again replaces the token, app version and platform, and moves the device to the caller if another person held it. A replay with the same `commandId` returns the stored result and writes nothing.
+- **Unregister** deletes the caller's row (a token is not a master or a posted document). A device that now belongs to someone else, or has no row, is left alone and answers `removed: false`; the command still audits one `delete` row, with `removed` false.
+- **Audit** lists the person, device install id, platform and app version. The token is a credential and is never audited.
+- **`pushTokensForUsers(tx, userIds)`** (`infra/push-device-repository.ts`, exported from `index.ts`) reads the tokens of several people in one query, for the host that sends the notification.
+
 ## Glossary
 
 | Term | Meaning |
 | --- | --- |
 | preferences | The signed-in user's My Home arrangement, Quick access, pinned modules and start page (`GET`/`PATCH /auth/preferences`). One `user_preference` row per user; `shellLayout` is refused until ADR-0015 |
+| push device | One install of the field app that a person signed in on: `push_device`, keyed by `device_install_id`, holding the person's push token |
 | supplier user | A user whose `user_kind` is `supplier`: a person at a supplier who acts only for that supplier, named by `party_id` (ADR-0031 D1) |
 | user kind | `app_user.user_kind`, `staff` (the default) or `supplier`. A supplier row must carry a `party_id` and a staff row must not (`app_user_party_chk`) |
 | session supplier | The supplier the signed-in user acts for, read by `access.session_party_id()` from `app.tenant_id` and `app.user_id`. Null for staff and for a user id with no row (ADR-0031 D4) |
@@ -59,5 +70,7 @@ A supplier user (`user_kind` `supplier`) signs in like staff, through the same I
 | 400 on `employeeCode` or `loginId` on an invitation | The login ID is already in IAM or on another user |
 | 409 `ENT-001` on an invitation | No named-user seat is left in the plan |
 | My Home layout not saved | `PATCH /auth/preferences` failed (network or WRITE-001), or the API was still answering 404 before this table existed |
+| Push token not stored after sign-in | `POST /v1/access/push-devices` was refused (400 on `token` over 4096 characters, `deviceInstallId` not a UUID or `commandId` not a UUIDv7), or the user is a supplier user (403) |
+| Another person's token replaced mine | The same install id was registered by them: one row per install, and the last sign-in on the device owns it |
 | 403 for a supplier user on a staff route | The key is not in `supplierPortal.routeKeys`, or an `@Authenticated` route lacks `@PartyAllowed()`. The guard refuses it with a missing-permission error naming the key. Staff are not affected |
 | 429 `rate_limited` for a supplier user | More than 120 requests or 20 writes a minute for the user, or 600 a minute from one address (`request.ip`), counted per process. `Retry-After` gives the seconds left. Wait, then retry |

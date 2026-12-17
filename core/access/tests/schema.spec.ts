@@ -6,6 +6,7 @@ import {
   branchAccessRequest,
   browserSession,
   passwordIssue,
+  pushDevice,
   role,
   rolePermission,
   scopeAssignment,
@@ -23,6 +24,7 @@ describe('access schema', () => {
       passwordIssue,
       branchAccessRequest,
       userPreference,
+      pushDevice,
     ]) {
       expect(getTableConfig(table).schema).toBe(postgresSchema);
     }
@@ -33,5 +35,6 @@ describe('access schema', () => {
     expect(getTableName(passwordIssue)).toBe('password_issue');
     expect(getTableName(branchAccessRequest)).toBe('branch_access_request');
     expect(getTableName(userPreference)).toBe('user_preference');
+    expect(getTableName(pushDevice)).toBe('push_device');
   });
 });

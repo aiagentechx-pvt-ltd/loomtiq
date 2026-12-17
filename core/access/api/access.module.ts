@@ -38,6 +38,7 @@ import { EntitlementErrorFilter } from './entitlement-error.filter';
 import { NoticeController } from './notice.controller';
 import { PLAN_DEPS, PlanController } from './plan.controller';
 import { PolicyController } from './policy.controller';
+import { PushDeviceController } from './push-device.controller';
 import { SecurityEventsController } from './security-events.controller';
 import { SupplierUsersController } from './supplier-users.controller';
 
@@ -158,6 +159,7 @@ export class AccessModule {
         NoticeController,
         PlanController,
         PolicyController,
+        PushDeviceController,
         SecurityEventsController,
         SupplierUsersController,
       ],
