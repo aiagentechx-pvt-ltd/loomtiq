@@ -33,22 +33,20 @@ import {
   unpackSave,
 } from '../domain/permissions';
 import type { InventoryDeps } from './deps';
-import { refuseSourceDocumentOverHttp, signedInWithBranch, type InventoryRequest } from './request';
+import {
+  refuseSourceDocumentOverHttp,
+  routeOf,
+  signedInWithBranch,
+  type InventoryRequest,
+} from './request';
 import { INVENTORY_DEPS } from './tokens';
 import { writeCaller, writePorts } from './write-session';
 import { WriteErrorFilter } from './write-error.filter';
 
-/** The host serves `/v1` and this controller `inventory`; the contract paths carry both. */
-const CONTRACT_PREFIX = '/v1/inventory/';
-
-function routeOf(contractPath: string): string {
-  if (!contractPath.startsWith(CONTRACT_PREFIX)) {
-    throw new Error(`Inventory path ${contractPath} is not under ${CONTRACT_PREFIX}.`);
-  }
-  return contractPath.slice(CONTRACT_PREFIX.length);
-}
-
-/** Handling-unit and tracking command routes, at the contract's paths. */
+/**
+ * The Phase 1 handling-unit commands, and the tracking commands that make an item kept in units
+ * and measure its units, at the contract's paths.
+ */
 // Bound here, not only globally: in the full API every module registers a global
 // WriteError filter and another module's wins, which would hide inventory's refusal codes.
 @UseFilters(new WriteErrorFilter())

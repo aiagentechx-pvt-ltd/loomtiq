@@ -105,7 +105,11 @@ async function receive(
       },
     ],
   });
-  return received.data.lines[0]?.toStockKeyId ?? '';
+  const [line] = received.data.lines;
+  if (line === undefined) {
+    throw new Error(`The receipt for ${box?.code ?? 'loose stock'} returned no line.`);
+  }
+  return line.toStockKeyId;
 }
 
 const unitsMove = (handlingUnitId: string, toLocationId: string) => ({
@@ -145,7 +149,11 @@ describe('handling-unit http', () => {
       handlingUnit: { kind: 'existing', handlingUnitId: second.id },
       lines: [{ stockKeyId: firstKey, quantity: nar('4') }],
     });
-    const packedKey = packResultSchema.parse(packed.data).lines[0]?.toStockKeyId ?? '';
+    const [packedLine] = packResultSchema.parse(packed.data).lines;
+    if (packedLine === undefined) {
+      throw new Error('The pack returned no line.');
+    }
+    const packedKey = packedLine.toStockKeyId;
 
     const unpacked = await units().unpack(request(), {
       commandId: uuidv7(),
@@ -257,9 +265,8 @@ describe('handling-unit http', () => {
       (error: unknown) => error,
     );
 
-    expect(refused).toBeInstanceOf(WriteError);
     if (!(refused instanceof WriteError)) {
-      return;
+      throw new Error(`Expected a refusal with ${code}, got ${String(refused)}.`);
     }
     const mapped = httpWriteFailure(refused);
     expect(mapped.status).toBe(422);

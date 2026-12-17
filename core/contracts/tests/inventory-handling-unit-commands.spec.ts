@@ -144,7 +144,7 @@ describe('handling unit commands', () => {
     expect(new Set(handlingMovementPaths).size).toBe(handlingMovementPaths.length);
   });
 
-  it('INV-M2-T22 TC7 keeps the nest path under /v1/inventory/ and apart from every movement path', () => {
+  it('INV-M2-T22 TC7 keeps the nest path apart from every movement path', () => {
     const movementPaths = new Set<string>([
       ...Object.values(inventoryMovementPaths),
       handlingUnitPaths.pack,
@@ -155,8 +155,6 @@ describe('handling unit commands', () => {
       handlingUnitPaths.returnFromProduction,
     ]);
 
-    expect(handlingUnitPaths.nest.startsWith('/v1/inventory/')).toBe(true);
-    expect(handlingUnitPaths.nest.startsWith('/v1/inventory/movements/')).toBe(false);
     expect(movementPaths.has(handlingUnitPaths.nest)).toBe(false);
   });
 

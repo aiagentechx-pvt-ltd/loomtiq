@@ -427,10 +427,10 @@ Host prefix `/v1`. The controller is `@Controller('inventory')`. Commands use th
 | POST   | `/stock-counts/finish`                               | `inventory.stock-count.edit`        |
 | POST   | `/stock-counts/post`                                 | `inventory.stock-count.approve`     |
 | POST   | `/stock-counts/cancel`                               | `inventory.stock-count.cancel`      |
-
-The handling-unit and tracking routes (`HandlingUnitController`) take their paths from `handlingUnitPaths` and `trackingCommandPaths` in `@loomtiq/contracts`; the client is `httpHandlingUnitApi` (`ui/http-handling-unit-api.ts`). Every `trackingErrors` and `handlingUnitErrors` refusal is HTTP 422 with its code.
 | GET    | `/stock-counts`                                      | `inventory.stock-count.view`        |
 | GET    | `/stock-counts/:stockCountId/sheet`                  | `inventory.stock-count.view`        |
 | GET    | `/stock-counts/:stockCountId/review`                | `inventory.stock-count.approve`     |
+
+The handling-unit and tracking routes (`HandlingUnitController`) take their paths from `handlingUnitPaths` and `trackingCommandPaths` in `@loomtiq/contracts`; the client is `httpHandlingUnitApi` (`ui/http-handling-unit-api.ts`). Every `trackingErrors` and `handlingUnitErrors` refusal is HTTP 422 with its code.
 
 Register with `InventoryModule.register({ databaseUrl, catalogue, resolver, ports })`. Screens use `httpInventoryReadApi` / `listLocations` / `httpInventoryCommandApi` from `@loomtiq/inventory/ui`. A posting refusal of `insufficient_stock`, `route_not_allowed` or `reversal_not_allowed` is HTTP 422 with the field, and so is `request_not_open`, `reservation_not_open`, `issue_exceeds_reservation`, `no_allocation_policy` or `stock_frozen_by_count`; every other `stockCountErrors` code is HTTP 422 as well, including `count_scope_overlap`, `count_scope_too_large`, `count_scope_changed` and `count_place_not_countable`; `idempotency_conflict` is 409. The request and allocation routes are in `api/material-request.controller.ts` and `api/allocation.controller.ts`. Stock count routes are in `api/stock-count.controller.ts`. The board and its summary need the host's optional `businessDateOf` (`InventoryModule.register({ …, businessDateOf })`); without it they refuse with an error naming it, never a guessed date. Proposal asks `inventory.allocation.save`, because it previews what allocate would hold.
