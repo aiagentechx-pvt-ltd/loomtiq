@@ -70,6 +70,12 @@ export {
 } from './application/create-location';
 export { packCommand, unpackCommand, type PackStockFactoryInput } from './application/pack-stock';
 export {
+  issueHandlingUnitsToProductionCommand,
+  putAwayHandlingUnitsCommand,
+  returnHandlingUnitsFromProductionCommand,
+  transferHandlingUnitsCommand,
+} from './application/move-handling-units';
+export {
   issueToProductionCommand,
   putAwayCommand,
   returnFromProductionCommand,

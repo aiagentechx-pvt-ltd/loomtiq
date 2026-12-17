@@ -1,7 +1,7 @@
-import { and, asc, eq, inArray, or, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { compareDecimal } from '@loomtiq/decimal';
-import { stampInsert, type WriteStamp } from '@loomtiq/write';
+import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import { MAX_CONTAINMENT_CHAIN } from '../domain/tracking-pack';
 import { readOnHandByKey } from './balance-repository';
 import { handlingUnit } from './handling-unit-schema';
@@ -196,6 +196,37 @@ export async function lockHandlingUnits(
     .where(inArray(handlingUnit.id, [...handlingUnitIds]))
     .orderBy(asc(handlingUnit.id))
     .for('no key update');
+}
+
+/**
+ * Sets the parent of locked units in one statement: only `parent_handling_unit_id` changes, never
+ * `branch_id` (a unit moves only inside its branch). Each row's version goes up by one.
+ */
+export async function setHandlingUnitParent(
+  tx: AppDatabase,
+  stamp: WriteStamp,
+  change: {
+    readonly handlingUnitIds: readonly string[];
+    readonly parentHandlingUnitId: string | null;
+  },
+): Promise<void> {
+  if (change.handlingUnitIds.length === 0) {
+    return;
+  }
+  const updated = await tx
+    .update(handlingUnit)
+    .set({
+      parentHandlingUnitId: change.parentHandlingUnitId,
+      ...stampUpdate(stamp),
+      version: sql`${handlingUnit.version} + 1`,
+    })
+    .where(inArray(handlingUnit.id, [...change.handlingUnitIds]))
+    .returning({ id: handlingUnit.id });
+  if (updated.length !== change.handlingUnitIds.length) {
+    throw new Error(
+      `Handling units ${change.handlingUnitIds.join(', ')} were locked, but ${updated.length} were updated.`,
+    );
+  }
 }
 
 /** A handling unit and the unit it sits in. */

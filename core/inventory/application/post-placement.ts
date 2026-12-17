@@ -6,8 +6,10 @@ import { locationTypeSchema } from '../domain/location-type';
 import {
   checkMovementLine,
   coreMovementTypes,
+  type MovementLineProblem,
   type MovementType,
 } from '../domain/movement-type';
+import type { LocationRecord } from '../infra/location-repository';
 import { baseQuantityOf, refuse, refuseWith } from './line-support';
 import type { MoveLineDraft } from './move-stock';
 import {
@@ -44,7 +46,7 @@ export interface PlacementCommand {
   }[];
 }
 
-function movementTypeOf(key: string): MovementType {
+export function movementTypeOf(key: string): MovementType {
   const found = coreMovementTypes.find((type) => type.key === key);
   if (!found) {
     throw new Error(`The core movement types have no "${key}" type.`);
@@ -52,7 +54,7 @@ function movementTypeOf(key: string): MovementType {
   return found;
 }
 
-function refusePlacementProblem(
+export function refusePlacementProblem(
   field: string,
   problem: { problem: string; value: string },
 ): never {
@@ -62,7 +64,7 @@ function refusePlacementProblem(
   return refuse(field, problem.problem, problem.value);
 }
 
-function loadActiveToPlace(options: {
+export function loadActiveToPlace(options: {
   lookups: PostingLookups;
   branchId: string;
   fromLocationId: string;
@@ -94,6 +96,34 @@ function refuseHandlingUnitStock(
   }
 }
 
+/** The first route, status or source document problem of moving stock between places, status kept. */
+export function placementProblem(
+  type: MovementType,
+  move: {
+    readonly from: LocationRecord;
+    readonly to: LocationRecord;
+    readonly status: string;
+    readonly sourceDocumentType: string | null;
+  },
+): MovementLineProblem | undefined {
+  const status = z.enum(stockStatuses).parse(move.status);
+  const [problem] = checkMovementLine(type, {
+    from: {
+      locationId: move.from.id,
+      locationType: locationTypeSchema.parse(move.from.locationType),
+      status,
+    },
+    to: {
+      locationId: move.to.id,
+      locationType: locationTypeSchema.parse(move.to.locationType),
+      status,
+    },
+    reasonCode: null,
+    sourceDocumentType: move.sourceDocumentType,
+  });
+  return problem;
+}
+
 function preparePlacement(options: {
   session: CommandSession<PlacementCommand>;
   context: PlacementContext;
@@ -121,19 +151,10 @@ function preparePlacement(options: {
     toLocationId: line.toLocationId,
     field,
   });
-  const fromStatus = z.enum(stockStatuses).parse(key.status);
-  const [problem] = checkMovementLine(type, {
-    from: {
-      locationId: fromPlace.id,
-      locationType: locationTypeSchema.parse(fromPlace.locationType),
-      status: fromStatus,
-    },
-    to: {
-      locationId: toPlace.id,
-      locationType: locationTypeSchema.parse(toPlace.locationType),
-      status: fromStatus,
-    },
-    reasonCode: null,
+  const problem = placementProblem(type, {
+    from: fromPlace,
+    to: toPlace,
+    status: key.status,
     sourceDocumentType: input.sourceDocument?.type ?? null,
   });
   if (problem) {

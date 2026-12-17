@@ -158,13 +158,16 @@ export function refuseMovesIntoUnitsElsewhereOrFull(
   moves: readonly MoveIntoPlacedKey[],
   handlingUnitTypes: readonly HandlingUnitType[],
 ): void {
+  // Stock this posting takes away does not hold a tree in place: a reversal of a whole-unit move,
+  // or an adjustment or count that empties the old place in the same posting, may refill another.
+  const emptied = keysEmptiedBy(trees.contents, moves);
   refuseUnitsAtAnotherPlace(
     moves.map((move) => ({ toDimensions: { locationId: move.toLocationId } })),
     {
       units: moves.map((move) =>
         move.toHandlingUnitId === null ? null : unitOf(trees, move.toHandlingUnitId),
       ),
-      trees,
+      trees: { ...trees, contents: trees.contents.filter((key) => !emptied.has(key.stockKeyId)) },
       refusedField: (index) => `lines.${index}.stockKeyId`,
     },
   );
