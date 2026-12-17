@@ -1,8 +1,7 @@
 import { and, count, eq } from 'drizzle-orm';
-import { pgSchema, text, uuid } from 'drizzle-orm/pg-core';
 import { handlingUnitErrors, inventoryCommandErrors, trackingErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import { asUser, useTestDatabase } from '@loomtiq/testing';
+import { asUser, auditEntryProbe, useTestDatabase } from '@loomtiq/testing';
 import type { CommandDefinition } from '@loomtiq/write';
 import {
   packCommand,
@@ -46,12 +45,6 @@ const GRANTED = new Set([
 const database = useTestDatabase();
 const { storedUnit } = unitReads(database);
 useFixtureDatabase(database);
-
-const auditEntry = pgSchema('audit').table('audit_entry', {
-  entityId: uuid('entity_id').notNull(),
-  entity: text('entity').notNull(),
-  fieldName: text('field_name').notNull(),
-});
 
 const packPorts = {
   ...ports,
@@ -243,8 +236,10 @@ describe('pack and unpack', () => {
     const unitAudit = await asUser(database, clerk(), (tx) =>
       tx
         .select()
-        .from(auditEntry)
-        .where(and(eq(auditEntry.entity, 'handling_unit'), eq(auditEntry.entityId, box.id))),
+        .from(auditEntryProbe)
+        .where(
+          and(eq(auditEntryProbe.entity, 'handling_unit'), eq(auditEntryProbe.entityId, box.id)),
+        ),
     );
     expect(unitAudit.map((row) => row.fieldName)).toEqual(
       expect.arrayContaining(['code', 'type_key', 'parent_handling_unit_id']),

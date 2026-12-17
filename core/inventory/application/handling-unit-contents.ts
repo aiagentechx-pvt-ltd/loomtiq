@@ -302,7 +302,8 @@ export interface UnitNest {
   readonly parentHandlingUnitId: string;
 }
 
-function sitsInside(
+/** True when the unit is the ancestor or sits somewhere inside it in the trees read. */
+export function sitsInside(
   units: ReadonlyMap<string, HandlingUnitNode>,
   handlingUnitId: string,
   ancestorId: string,

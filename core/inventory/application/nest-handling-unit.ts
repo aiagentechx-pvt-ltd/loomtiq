@@ -16,6 +16,7 @@ import {
   refuseNestAtAnotherPlace,
   refuseNestIntoFullTree,
   refuseUnitsUnknownOrElsewhere,
+  sitsInside,
   type NamedUnit,
   type UnitTrees,
 } from './handling-unit-contents';
@@ -26,6 +27,7 @@ const UNIT_NOT_FOUND = 'The handling unit was not found.';
 const PARENT_NOT_FOUND = 'The parent handling unit was not found.';
 const PARENT_TYPE_UNKNOWN = 'The parent handling unit has a type the pack does not know.';
 const ALREADY_THERE = 'The handling unit already sits there.';
+const INSIDE_ITSELF = 'The parent sits inside the handling unit.';
 const UNITS_CHANGED = 'The handling units changed while this waited. Try again.';
 
 export interface NestHandlingUnitFactoryInput {
@@ -88,6 +90,11 @@ function refuseNestProblems(
   }
   if (parent === null) {
     return;
+  }
+  // The pack refuses type cycles, but a pack edited after units were nested could allow one;
+  // a loop has no outermost unit, so the tree lock would skip it.
+  if (sitsInside(trees.units, parent.id, unit.id)) {
+    refuse('parentHandlingUnitId', INSIDE_ITSELF, parent.code);
   }
   refuseTypeNotAllowed(ports, unit, parent);
   const placed = { handlingUnitId: unit.id, parentHandlingUnitId: parent.id };

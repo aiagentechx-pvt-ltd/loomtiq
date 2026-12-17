@@ -218,6 +218,16 @@ describe('nest a handling unit in another', () => {
 
   it.each([
     {
+      name: 'an unknown parent',
+      body: async () => ({
+        handlingUnitId: (await storedUnit('B2')).id,
+        parentHandlingUnitId: uuidv7(),
+      }),
+      field: 'parentHandlingUnitId',
+      refusal: undefined,
+      message: 'The parent handling unit was not found.',
+    },
+    {
       name: 'an unknown unit',
       body: async () => ({ handlingUnitId: uuidv7(), parentHandlingUnitId: null }),
       field: 'handlingUnitId',
