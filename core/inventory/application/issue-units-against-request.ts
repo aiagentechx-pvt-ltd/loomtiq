@@ -1,5 +1,4 @@
 import {
-  handlingUnitErrors,
   issueUnitsAgainstRequestCommandSchema,
   issueUnitsAgainstRequestResultSchema,
   materialRequestErrors,
@@ -10,7 +9,6 @@ import { permissionKey } from '@loomtiq/auth';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { deriveCommandId, type CommandDefinition } from '@loomtiq/write';
 import { issueProductionSave } from '../domain/permissions';
-import { findHandlingUnits } from '../infra/handling-unit-repository';
 import { findMovementWithLines } from '../infra/ledger-repository';
 import {
   lockMaterialRequests,
@@ -19,6 +17,7 @@ import {
 import { loadRequestLines, type RequestLineRow } from '../infra/material-request-queries';
 import { insertReservations, type NewReservation } from '../infra/reservation-repository';
 import { reservationInsertRowOf } from './allocate-stock';
+import { refuseUnitsUnknownOrElsewhere } from './handling-unit-contents';
 import {
   closeWhenIssued,
   notFound,
@@ -91,22 +90,20 @@ async function unitLinesOfBody(
   const requestLines = new Map(
     (await loadRequestLines(tx, [context.request.id])).map((line) => [line.lineId, line]),
   );
-  const units = await findHandlingUnits(
+  await refuseUnitsUnknownOrElsewhere(
     tx,
-    input.lines.map((line) => line.handlingUnitId),
+    input.lines.map((line, index) => ({
+      handlingUnitId: line.handlingUnitId,
+      field: `lines.${index}.handlingUnitId`,
+      notFoundMessage: UNIT_NOT_FOUND,
+    })),
+    context.branchId,
   );
   const unitLines = new Map<string, UnitLine>();
   for (const [index, { requestLineId, handlingUnitId }] of input.lines.entries()) {
     const requestLine = requestLines.get(requestLineId);
     if (requestLine === undefined) {
       return refuse(`lines.${index}.requestLineId`, LINE_NOT_ON_REQUEST, requestLineId);
-    }
-    const unit = units.get(handlingUnitId);
-    if (unit === undefined) {
-      return refuse(`lines.${index}.handlingUnitId`, UNIT_NOT_FOUND, handlingUnitId);
-    }
-    if (unit.branchId !== context.branchId) {
-      refuseWith(handlingUnitErrors.notHere, `lines.${index}.handlingUnitId`, handlingUnitId);
     }
     unitLines.set(handlingUnitId, { index, requestLine });
   }
