@@ -205,6 +205,21 @@ export const signInEventEdit = {
   internal: true,
 } as const satisfies PermissionDefinition;
 
+/**
+ * System key: held by the api host when a push provider reports a token dead, so the device row
+ * that held it is removed. No role can carry it.
+ */
+export const pushDeviceEdit = {
+  module: 'access',
+  menu: 'push-device',
+  action: 'edit',
+  label: 'Remove push tokens the push service refused',
+  group: 'setup',
+  menuLabel: 'Push devices',
+  moduleLabel: 'Administration',
+  internal: true,
+} as const satisfies PermissionDefinition;
+
 export const permissions = [
   usersView,
   usersSave,
@@ -223,4 +238,5 @@ export const permissions = [
   noticesSave,
   noticesEdit,
   signInEventEdit,
+  pushDeviceEdit,
 ];

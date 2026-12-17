@@ -31,3 +31,5 @@ export type { LogFn } from './providers/logging';
 export { FakeProvider } from './providers/fake';
 export { WhatsAppCloudProvider } from './providers/whatsapp-cloud';
 export type { WhatsAppCloudConfig } from './providers/whatsapp-cloud';
+export { FcmProvider } from './providers/fcm';
+export type { FcmConfig, FcmServiceAccount } from './providers/fcm';

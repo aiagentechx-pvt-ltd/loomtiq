@@ -44,3 +44,7 @@ A new purpose adds its own internal key to the owning module's `permissions`, a 
 - A client `X-Request-Id` is kept only when it matches `^[A-Za-z0-9._-]{8,128}$`; anything else is replaced by a UUID.
 - Every line carries `request_id`, and `tenant_id` and `user_id` once the access guard has verified the caller. They are read from the guard's verified auth, never from a header.
 - Never log a query string, a token, a password or a request body. The request line has the method, path, status and duration only.
+
+## Push provider
+
+`src/push/` builds the push channel's provider for `@loomtiq/notify`. `FCM_SERVICE_ACCOUNT_JSON` (the JSON itself or the path of a secret file that holds it) and `FCM_PROJECT_ID` (required when the account is set) are checked by zod at start-up in `env.ts`; a bad account is reported by name and never echoes its text. `loadEnv` puts the result in `env.fcm` and drops the raw values. With no account, `createPushProvider` returns the fake sender, so local runs and CI need nothing. With one, it returns `FcmProvider`, whose `onDeadToken` hook calls `deadPushTokenRemover` (system purpose `push token removal`, internal key `access.push-device.edit`) to remove the refused token through `@loomtiq/access`. `AppModule` registers the provider under the `PUSH_PROVIDER` symbol; the task that first sends push messages exports it and injects it.

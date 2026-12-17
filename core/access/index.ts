@@ -53,11 +53,13 @@ export { moduleName, postgresSchema } from './domain/name';
 export {
   allocationBackfillEdit,
   permissions,
+  pushDeviceEdit,
   signInEventEdit,
   userExitEdit,
 } from './domain/permissions';
 export { countUsers, listActiveUserIds } from './infra/repository';
 export { pushTokensForUsers, type PushToken } from './infra/push-device-repository';
+export { removeDeadPushTokens } from './application/push-device-removal';
 export {
   bootstrapOwnersOf,
   grantedKeysOf,

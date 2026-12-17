@@ -1,9 +1,12 @@
 import { listRecordHistory, withAuditedTransaction } from '@loomtiq/audit';
-import { PermissionCatalogue } from '@loomtiq/auth';
+import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { useTestDatabase } from '@loomtiq/testing';
 import { withScopedTransaction, type ScopeResolver } from '@loomtiq/tenancy';
+import type { WriteCaller } from '@loomtiq/write';
 import type { AdminPrincipal } from '../../application/admin';
+import { removeDeadPushTokens } from '../../application/push-device-removal';
+import { permissions, pushDeviceEdit } from '../../domain/permissions';
 import { registerPushDevice, unregisterPushDevice } from '../../application/push-device';
 import { pushTokensForUsers } from '../../infra/push-device-repository';
 import { appUser, pushDevice } from '../../infra/schema';
@@ -275,5 +278,60 @@ describe('device push tokens (PUSH-T01)', () => {
       status: 403,
     });
     expect(await scoped(tenantId, (tx) => tx.select().from(pushDevice))).toEqual([]);
+  });
+});
+
+describe('dead push token removal (PUSH-T02)', () => {
+  const catalogue = new PermissionCatalogue();
+  catalogue.register(permissions);
+
+  function systemCaller(tenantId: string): WriteCaller {
+    const actorId = uuidv7();
+    return {
+      db: database.app,
+      catalogue,
+      resolver,
+      auth: { tenantId, userId: actorId, assignment: { level: 'corporate' } },
+      granted: new Set([permissionKey(pushDeviceEdit)]),
+      scope: { branchIds: [], companyIds: [] },
+      actor: { type: 'system', id: actorId, label: 'system: push token removal' },
+    };
+  }
+
+  beforeEach(async () => {
+    await database.reset();
+  });
+
+  it('PUSH-T02 TC3 removes the device whose token the push service refused, and keeps the others', async () => {
+    const tenantId = uuidv7();
+    const userId = await seedUser(tenantId, 'E-ASHA');
+    await registerPushDevice(deps, personAt(tenantId, userId), registration({ token: 'dead' }));
+    await registerPushDevice(deps, personAt(tenantId, userId), registration({ token: 'alive' }));
+
+    const removed = await removeDeadPushTokens(systemCaller(tenantId), ['dead']);
+
+    expect(removed).toBe(1);
+    expect((await tokensOf(tenantId, [userId])).map((row) => row.token)).toEqual(['alive']);
+  });
+
+  it('PUSH-T02 TC3 a token that is already gone removes nothing and does not fail', async () => {
+    const tenantId = uuidv7();
+    const userId = await seedUser(tenantId, 'E-ASHA');
+    await registerPushDevice(deps, personAt(tenantId, userId), registration({ token: 'alive' }));
+
+    expect(await removeDeadPushTokens(systemCaller(tenantId), ['unknown'])).toBe(0);
+    expect(await tokensOf(tenantId, [userId])).toHaveLength(1);
+  });
+
+  it('PUSH-T02 TC3 removal stays inside the tenant of the message', async () => {
+    const tenantA = uuidv7();
+    const tenantB = uuidv7();
+    const inA = await seedUser(tenantA, 'E-ASHA');
+    const inB = await seedUser(tenantB, 'E-RAVI');
+    await registerPushDevice(deps, personAt(tenantA, inA), registration({ token: 'same' }));
+    await registerPushDevice(deps, personAt(tenantB, inB), registration({ token: 'same' }));
+
+    expect(await removeDeadPushTokens(systemCaller(tenantA), ['same'])).toBe(1);
+    expect(await tokensOf(tenantB, [inB])).toHaveLength(1);
   });
 });

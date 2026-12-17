@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { issuerFromBaseUrl } from '@loomtiq/auth';
 import { z } from 'zod';
+import { checkFcm, FCM_KEYS, fcmShape, resolveFcm, type FcmSettings } from './push/fcm-settings';
 import {
   checkFileStorage,
   FILE_STORAGE_KEYS,
@@ -114,14 +115,20 @@ const envSchema = z
      */
     ACCESS_BOOTSTRAP_OWNER: z.enum(['true', 'false']).default('false'),
     ...fileStorageShape,
+    ...fcmShape,
   })
-  .superRefine(checkFileStorage);
+  .superRefine(checkFileStorage)
+  .superRefine(checkFcm);
 
 type ParsedEnv = z.infer<typeof envSchema>;
 
 export interface AppEnv extends Omit<
   ParsedEnv,
-  'AUTH_SESSION_KEY' | 'TRUSTED_PROXY_HOPS' | 'ACCESS_BOOTSTRAP_OWNER' | keyof RawFileStorage
+  | 'AUTH_SESSION_KEY'
+  | 'TRUSTED_PROXY_HOPS'
+  | 'ACCESS_BOOTSTRAP_OWNER'
+  | keyof RawFileStorage
+  | (typeof FCM_KEYS)[number]
 > {
   /** See `TRUSTED_PROXY_HOPS`. A test that builds an `AppEnv` by hand may leave it out: no proxy is trusted. */
   TRUSTED_PROXY_HOPS?: number;
@@ -138,6 +145,8 @@ export interface AppEnv extends Omit<
    * to `AppModule.register`; without both, the host uses local files with a throwaway signing key.
    */
   fileStorage?: FileStorageSettings;
+  /** Set when `FCM_SERVICE_ACCOUNT_JSON` is. Absent means the push channel uses the fake sender. */
+  fcm?: FcmSettings;
 }
 
 export class EnvironmentSettingsError extends Error {
@@ -174,6 +183,10 @@ function blankToUndefined(value: string | undefined): string | undefined {
   return value === '' ? undefined : value;
 }
 
+function optionalFcm(fcm: FcmSettings | undefined): { fcm?: FcmSettings } {
+  return fcm ? { fcm } : {};
+}
+
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
   const parsed = envSchema.safeParse({
     NODE_ENV: source.NODE_ENV,
@@ -192,6 +205,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     TRUSTED_PROXY_HOPS: blankToUndefined(source.TRUSTED_PROXY_HOPS),
     ACCESS_BOOTSTRAP_OWNER: blankToUndefined(source.ACCESS_BOOTSTRAP_OWNER),
     ...Object.fromEntries(FILE_STORAGE_KEYS.map((name) => [name, blankToUndefined(source[name])])),
+    ...Object.fromEntries(FCM_KEYS.map((name) => [name, blankToUndefined(source[name])])),
   });
   if (!parsed.success) {
     const details = parsed.error.issues
@@ -209,12 +223,15 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
   }
   const { AUTH_SESSION_KEY, ...rest } = parsed.data;
   const app = Object.fromEntries(
-    Object.entries(rest).filter(([name]) => !FILE_STORAGE_KEYS.includes(name as never)),
-  ) as Omit<typeof rest, keyof RawFileStorage>;
+    Object.entries(rest).filter(
+      ([name]) => !FILE_STORAGE_KEYS.includes(name as never) && !FCM_KEYS.includes(name as never),
+    ),
+  ) as Omit<typeof rest, keyof RawFileStorage | (typeof FCM_KEYS)[number]>;
   return {
     ...app,
     iamIssuer: issuerFromBaseUrl(rest.IAM_BASE_URL),
     sessionKey: AUTH_SESSION_KEY,
     fileStorage: resolveFileStorage(rest),
+    ...optionalFcm(resolveFcm(rest)),
   };
 }

@@ -120,3 +120,25 @@ export async function pushTokensForUsers(
     .where(inArray(pushDevice.userId, [...userIds]))
     .orderBy(asc(pushDevice.userId), asc(pushDevice.deviceInstallId));
 }
+
+/** A device row removed because its token was refused. */
+export interface RemovedPushDevice {
+  readonly id: string;
+  readonly userId: string;
+  readonly deviceInstallId: string;
+}
+
+/** Removes every device that holds one of these tokens, whoever it belongs to. */
+export async function deletePushDevicesByToken(
+  tx: AppDatabase,
+  tokens: readonly string[],
+): Promise<RemovedPushDevice[]> {
+  return tx
+    .delete(pushDevice)
+    .where(inArray(pushDevice.token, [...tokens]))
+    .returning({
+      id: pushDevice.id,
+      userId: pushDevice.userId,
+      deviceInstallId: pushDevice.deviceInstallId,
+    });
+}
