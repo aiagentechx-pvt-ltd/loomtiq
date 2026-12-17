@@ -204,6 +204,9 @@ const clerkPermissionKeys = [
   'purchasing.goods-receipt.save',
   'purchasing.goods-receipt.view',
   'inventory.receipt.save',
+  // Measure a roll or carton at receipt, and put received stock in a carton or on a pallet.
+  'inventory.attribute.save',
+  'inventory.pack.save',
   'inventory.stock.view',
   'inventory.ledger.view',
   'quality.request.view',
@@ -237,6 +240,10 @@ export const demoRoles = [
       'inventory.transfer.save',
       'inventory.stock-count.view',
       'inventory.stock-count.edit',
+      'inventory.pack.save',
+      'inventory.unpack.save',
+      'inventory.handling-unit.save',
+      'inventory.attribute.save',
     ],
   },
   {

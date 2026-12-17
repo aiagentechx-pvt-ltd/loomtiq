@@ -168,6 +168,29 @@ describe('HOST-2 demo seed contracts and grants', () => {
     expect(unknown).toEqual([]);
   });
 
+  it('HOST-M2 TC1: the receiving clerk can measure and pack, and the storekeeper can also unpack and nest', () => {
+    const keysOf = (code: string) =>
+      demoRoles.find((role) => role.code === code)?.permissionKeys ?? [];
+    expect(keysOf('receiving-clerk')).toEqual(
+      expect.arrayContaining(['inventory.attribute.save', 'inventory.pack.save']),
+    );
+    expect(keysOf('storekeeper')).toEqual(
+      expect.arrayContaining([
+        'inventory.pack.save',
+        'inventory.unpack.save',
+        'inventory.handling-unit.save',
+        'inventory.attribute.save',
+      ]),
+    );
+  });
+
+  it('HOST-M2 TC2: no working role may set tracking dimensions', () => {
+    const holders = demoRoles.filter((role) =>
+      role.permissionKeys.some((key) => key === 'inventory.tracking-policy.save'),
+    );
+    expect(holders).toEqual([]);
+  });
+
   it('DEMO-T05 TC1: the gate guard holds exactly the gate keys and the expected-receipt view, all registered', () => {
     const guard = demoRoles.find((role) => role.code === 'gate-guard');
     expect(guard?.name).toBe('Gate guard');
