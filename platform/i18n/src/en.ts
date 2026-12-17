@@ -2635,6 +2635,8 @@ export const en = {
   'floor.startup.device': 'This device could not open secure storage or the sign-in browser: {reason}',
   'push.vehicle_arrived.title': 'Vehicle at the gate',
   'push.vehicle_arrived.body': 'Vehicle {vehicle} has checked in. Get ready to receive.',
+  'push.inspection_requested.title': 'Inspection requested',
+  'push.inspection_requested.body': 'Request {number} is waiting for inspection.',
 } as const;
 
 export type MessageKey = keyof typeof en;

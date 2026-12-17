@@ -9,6 +9,7 @@ import {
 } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import { decideDispositionCommand } from '../../application/decide-disposition';
+import type { InspectionRequested } from '../../application/ports';
 import { insertInspectionRequest } from '../../infra/request-repository';
 import { disposition, inspectionRequest } from '../../infra/schema';
 import {
@@ -192,6 +193,31 @@ describe('inspection request', () => {
     };
     const next = await create(clerk(), requestBody({ sourceDocument: otherLine }));
     expect((await storedRequest(next.data.requestId))?.number).toBe('INSP-00002');
+  });
+
+  it('PUSH-T04c TC1 tells the inspectors once after the request commits, not on a refusal or a replay', async () => {
+    const told: InspectionRequested[] = [];
+    const inspectionRequested = async (request: InspectionRequested) => {
+      told.push(request);
+    };
+    const body = requestBody();
+
+    const { data: created } = await create(clerk(), body, { inspectionRequested });
+    await create(clerk(), body, { inspectionRequested });
+    await expect(
+      create(clerk(), requestBody({ sourceDocument: body.sourceDocument }), {
+        inspectionRequested,
+      }),
+    ).rejects.toMatchObject({ fields: [{ field: 'sourceDocument' }] });
+
+    expect(told).toEqual([
+      {
+        tenantId: home().id,
+        branchId: branchOf(home(), 0).id,
+        requestId: created.requestId,
+        number: 'INSP-00001',
+      },
+    ]);
   });
 
   it('QA-T02 TC3 returns the first result for a retry with the same command id', async () => {

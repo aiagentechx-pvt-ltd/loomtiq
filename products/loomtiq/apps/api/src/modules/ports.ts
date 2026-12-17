@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { permissionKey } from '@loomtiq/auth';
 import type { StockAttribute } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
@@ -34,7 +35,12 @@ import {
   type PackageWeightRules,
   type PurchasingPorts,
 } from '@loomtiq/purchasing';
-import { createInspectionRequestCommand, type QualityPorts } from '@loomtiq/quality';
+import {
+  createInspectionRequestCommand,
+  inspectionMoveSave,
+  type InspectionRequested,
+  type QualityPorts,
+} from '@loomtiq/quality';
 import { isActiveUnit, readUnitCodes, readUnitsByCodes } from '@loomtiq/reference';
 import {
   loadAllocationPolicy,
@@ -78,7 +84,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     stockCountRules,
   });
   const packageWeightRules = loadPackageWeightRules(input.apparelPackRoot);
-  const quality = qualityPorts(inventory, packageWeightRules);
+  const quality = qualityPorts(inventory, { packageWeightRules, floorPush: input.floorPush });
   const purchasing = purchasingPorts(input, { inventory, quality, packageWeightRules });
   const itemListeners = new ItemChangeListeners();
   itemListeners.register(applyItemChange);
@@ -221,11 +227,44 @@ function gatePorts(floorPush: ModulePortsInput['floorPush']): GatePorts {
   };
 }
 
+/** The people who move material to inspection at a branch hear about each new request. */
+const INSPECTION_REQUESTED_PERMISSION = permissionKey(inspectionMoveSave);
+
+const pushLogger = new Logger('floor-push');
+
+/** Runs after the command committed: a failed push is logged and changes nothing. */
+async function pushQuietly(push: Promise<void>, about: string): Promise<void> {
+  try {
+    await push;
+  } catch (error) {
+    pushLogger.warn(`Floor push for ${about} failed: ${String(error)}`);
+  }
+}
+
 function qualityPorts(
   inventory: InventoryHttpPorts,
-  packageWeightRules: PackageWeightRules | undefined,
+  setup: {
+    readonly packageWeightRules: PackageWeightRules | undefined;
+    readonly floorPush: ModulePortsInput['floorPush'];
+  },
 ): QualityPorts {
+  const { packageWeightRules, floorPush } = setup;
   return {
+    ...(floorPush && {
+      inspectionRequested: (request: InspectionRequested) =>
+        pushQuietly(
+          floorPush({
+            tenantId: request.tenantId,
+            branchId: request.branchId,
+            permissionKey: INSPECTION_REQUESTED_PERMISSION,
+            eventKey: 'inspection_requested',
+            eventId: request.requestId,
+            variables: { number: request.number },
+            screen: 'quality.worklist',
+          }),
+          `inspection request ${request.requestId}`,
+        ),
+    }),
     lookupItems: namedItems,
     lookupSuppliers: namedParties,
     lookupStockLocationType: readStockKeyLocationType,

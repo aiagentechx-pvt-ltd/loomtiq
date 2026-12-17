@@ -12,7 +12,13 @@ export {
   moveToInspectionCommand,
   type MoveToInspectionFactoryInput,
 } from './application/move-to-inspection';
-export type { NamedRecord, NestedCall, QualityPorts, StockPlace } from './application/ports';
+export type {
+  InspectionRequested,
+  NamedRecord,
+  NestedCall,
+  QualityPorts,
+  StockPlace,
+} from './application/ports';
 export {
   dispositionSave,
   inspectionMoveSave,

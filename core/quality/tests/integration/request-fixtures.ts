@@ -148,12 +148,16 @@ export function requestBody(overrides: Partial<CreateInspectionRequestInput> = {
   };
 }
 
-export async function create(user: SeededUser, body: unknown) {
+export async function create(
+  user: SeededUser,
+  body: unknown,
+  extraPorts: Pick<QualityPorts, 'inspectionRequested'> = {},
+) {
   const branch = branchOf(home(), 0);
   const command = createInspectionRequestCommand({
     branchId: branch.id,
     companyId: branch.companyId,
-    ports,
+    ports: { ...ports, ...extraPorts },
   });
   return executeCommand(await callerOf(user), command, body);
 }

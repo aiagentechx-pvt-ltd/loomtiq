@@ -542,3 +542,51 @@ describe('PUSH-T04b vehicle arrived', () => {
     expect(en['push.vehicle_arrived.body']).toContain('{vehicle}');
   });
 });
+
+describe('PUSH-T04c inspection requested', () => {
+  function portsPushingTo(push: (event: FloorPushEvent) => Promise<void>) {
+    return buildModulePorts({
+      db: {} as never,
+      resolver: { resolve: () => Promise.reject(new Error('not used')) },
+      floorPush: push,
+    });
+  }
+  const request = {
+    tenantId: '01900000-0000-7000-8000-0000000000a1',
+    branchId: '01900000-0000-7000-8000-0000000000b1',
+    requestId: '01900000-0000-7000-8000-0000000000f1',
+    number: 'INSP-00007',
+  };
+
+  it('PUSH-T04c TC2 pushes the new request to the people who move material to inspection', async () => {
+    const events: FloorPushEvent[] = [];
+
+    await portsPushingTo((event) => {
+      events.push(event);
+      return Promise.resolve();
+    }).quality.inspectionRequested?.(request);
+
+    expect(events).toEqual([
+      {
+        tenantId: request.tenantId,
+        branchId: request.branchId,
+        permissionKey: 'quality.inspection-move.save',
+        eventKey: 'inspection_requested',
+        eventId: request.requestId,
+        variables: { number: 'INSP-00007' },
+        screen: 'quality.worklist',
+      },
+    ]);
+  });
+
+  it('PUSH-T04c TC2 a failed push does not reach the command that made the request', async () => {
+    const ports = portsPushingTo(() => Promise.reject(new Error('push down')));
+
+    await expect(ports.quality.inspectionRequested?.(request)).resolves.toBeUndefined();
+  });
+
+  it('PUSH-T04c TC3 the catalogue has the inspection-requested title and body', () => {
+    expect(en['push.inspection_requested.title']).toBe('Inspection requested');
+    expect(en['push.inspection_requested.body']).toContain('{number}');
+  });
+});
