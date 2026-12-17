@@ -22,6 +22,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   plugins: [
     'expo-dev-client',
+    './plugins/with-short-cmake-path',
     [
       'expo-build-properties',
       {

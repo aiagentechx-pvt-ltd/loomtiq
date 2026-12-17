@@ -27,6 +27,32 @@ Use JDK 17 for that window. JDK 21 is installed as the system `JAVA_HOME`; do no
 
 `expo-build-properties` 58.0.12 sets compile SDK 37, target SDK 37 and build-tools 37.0.0. It has no NDK field (the schema rejects unknown keys). React Native 0.88.2 already pins NDK `27.1.12297006` in its Gradle version catalog, which is the NDK this app builds with.
 
+## Build on this machine
+
+These are the steps that installed the field app on the Pixel_6a emulator.
+
+1. Install dependencies into this checkout, which has its own `node_modules` directory:
+
+```bash
+pnpm install --frozen-lockfile --offline
+```
+
+That install reused the local store and finished in 2 minutes 21 seconds. Platform 37, Build-Tools 37.0.0 and NDK 27.1.12297006 were already in the SDK, so Gradle did not download them.
+
+2. Start the Pixel_6a emulator. Its system image is `android-36` / `google_apis_playstore` / `x86_64` (Android 16). A saved snapshot quit during boot, so start a cold boot and wait until `adb devices` lists `emulator-5554` and `adb shell getprop sys.boot_completed` prints `1`:
+
+```bash
+emulator -avd Pixel_6a -no-snapshot-load
+```
+
+3. Run `pnpm exec nx run mobile:run-android`. The target sets `JAVA_HOME` to JDK 17 for that process only. `app.config.ts` applies `plugins/with-short-cmake-path.ts`, an Expo config plugin that adds one block to the generated `android/build.gradle`. The block sets the `expo-modules-core` CMake `buildStagingDirectory` to `<home>/lq-cxx/expo-modules-core`. Running prebuild again does not add the block twice. The plugin never writes into `node_modules`: pnpm hard-links those files from its store, so a write there would change every install on the machine.
+
+`emulator` is not on `PATH` here; start it as `"$ANDROID_HOME/emulator/emulator.exe" -avd Pixel_6a -no-snapshot-load`. `expo run:android` stays running as the Metro server after it installs the app; stop it with Ctrl+C when you are done.
+
+Clearing `android/app/.cxx` and the `expo-modules-core` `.cxx` directory did not stop Ninja reporting `manifest 'build.ninja' still dirty after 100 tries`. Mapping the checkout to `L:` with `subst` did not either: CMake rewrote the build directory back to the long `D:` path. The short CMake directory is what let the build finish.
+
+First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds (313 tasks: 127 ran, 154 came from the cache, 32 were up to date) and the whole command about 9 minutes. Gradle downloaded nothing it did not already have. A second build with no clean took 31 to 42 seconds (7 tasks ran, 306 were up to date) and reinstalled the app.
+
 ## Glossary
 
 | Term            | Meaning                                                                  |
@@ -36,8 +62,9 @@ Use JDK 17 for that window. JDK 21 is installed as the system `JAVA_HOME`; do no
 
 ## Troubleshooting
 
-| Symptom                                | Cause and fix                                                                                                                                    |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Gradle fails with a licence error      | `sdkmanager --licenses` did not run. Accept licences with the commands above, then run `run-android` again.                                      |
-| `Unsupported class file major version` | The build used JDK 21. Run `nx run mobile:run-android` so the target sets JDK 17, or set `JAVA_HOME` to the JDK 17 folder in that terminal only. |
-| SDK Platform 37 does not download      | The network or the SDK manager blocked it. Install Platform 37, Build-Tools 37.0.0 and NDK 27.1.12297006 from Android Studio, then run again.    |
+| Symptom                                     | Cause and fix                                                                                                                                                                                                                            |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gradle fails with a licence error           | `sdkmanager --licenses` did not run. Accept licences with the commands above, then run `run-android` again.                                                                                                                              |
+| `Unsupported class file major version`      | The build used JDK 21. Run `nx run mobile:run-android` so the target sets JDK 17, or set `JAVA_HOME` to the JDK 17 folder in that terminal only.                                                                                         |
+| SDK Platform 37 does not download           | The network or the SDK manager blocked it. Install Platform 37, Build-Tools 37.0.0 and NDK 27.1.12297006 from Android Studio, then run again.                                                                                            |
+| Ninja: manifest still dirty after 100 tries | The CMake build directory is inside the long pnpm path. Run `expo prebuild` again so `plugins/with-short-cmake-path.ts` puts a short `buildStagingDirectory` under the user home into `android/build.gradle`. Never edit `node_modules`. |
