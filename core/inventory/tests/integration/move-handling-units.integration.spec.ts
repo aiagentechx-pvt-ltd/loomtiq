@@ -1,25 +1,20 @@
-import { and, asc, count, eq } from 'drizzle-orm';
-import { jsonb, pgSchema, text, uuid } from 'drizzle-orm/pg-core';
+import { asc, count, eq } from 'drizzle-orm';
 import {
   handlingUnitErrors,
   inventoryCommandErrors,
   inventoryCommandLimits,
 } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import { asUser, useTestDatabase } from '@loomtiq/testing';
+import { asUser, auditEntryProbe, useTestDatabase } from '@loomtiq/testing';
 import {
   issueHandlingUnitsToProductionCommand,
   putAwayHandlingUnitsCommand,
-  receiveStockCommand,
   returnHandlingUnitsFromProductionCommand,
   reverseMovementCommand,
   scrapCommand,
   setInspectionRequiredCommand,
-  setTrackingDimensionsCommand,
   transferHandlingUnitsCommand,
-  type PlaceStockFactoryInput,
 } from '../../index';
-import { handlingUnitTypesPackSchema } from '../../domain';
 import { handlingUnit } from '../../infra/handling-unit-schema';
 import { movement, movementLine, stockKey } from '../../infra/schema';
 import {
@@ -27,77 +22,34 @@ import {
   branchId,
   clerk,
   countRows,
-  ports,
   runCommand,
-  seedItem,
   seedLocation,
   unitCodeOf,
   useFixtureDatabase,
 } from './inventory-fixtures';
+import {
+  DAY,
+  factoryAt,
+  nar,
+  pallet,
+  receiveAt,
+  refusalMatcher,
+  unitItem,
+  unitReads,
+  type Parent,
+} from './handling-unit-fixtures';
 
-const DAY = '2026-12-17';
 const LARGE_MOVE_TIMEOUT_MS = 180_000;
 const linesMax = inventoryCommandLimits.linesMax;
 
 const database = useTestDatabase();
 useFixtureDatabase(database);
-
-const auditEntry = pgSchema('audit').table('audit_entry', {
-  entityId: uuid('entity_id').notNull(),
-  entity: text('entity').notNull(),
-  action: text('action').notNull(),
-  fieldName: text('field_name').notNull(),
-  beforeValue: jsonb('before_value'),
-  afterValue: jsonb('after_value'),
-});
-
-const unitPorts = {
-  ...ports,
-  trackingDefinitions: () => ({
-    attributes: [],
-    handlingUnitTypes: handlingUnitTypesPackSchema.parse({
-      types: [
-        {
-          key: 'type_pallet',
-          messageKey: 'pack.pallet',
-          maxContentKeys: 0,
-          mayContain: ['type_box'],
-        },
-        { key: 'type_box', messageKey: 'pack.box', maxContentKeys: 5 },
-        { key: 'type_carton', messageKey: 'pack.carton', maxContentKeys: linesMax },
-      ],
-    }).types,
-  }),
-};
+const { storedUnit, parentUpdatesOf } = unitReads(database);
 
 type MoveFactory = typeof transferHandlingUnitsCommand;
-type Parent = { code: string; typeKey: string } | null;
 interface UnitLine {
   handlingUnitId: string;
   toLocationId: string;
-}
-
-const pallet = (code: string): Parent => ({ code, typeKey: 'type_pallet' });
-const nar = (value: string) => ({ value, unit: 'NAR' });
-
-function factoryAt(branch: 0 | 1 = 0): PlaceStockFactoryInput {
-  return { branchId: branchId(branch), ports: unitPorts };
-}
-
-async function unitItem(lotTracked = false) {
-  const itemId = await seedItem({ unit: 'NAR' });
-  const policy = { lotTracked, expiryRequired: false, handlingUnitTracked: true };
-  await runCommand(setTrackingDimensionsCommand, { commandId: uuidv7(), itemId, ...policy });
-  return itemId;
-}
-
-function receiveAt(branch: 0 | 1, lines: unknown[]) {
-  return runCommand(receiveStockCommand(factoryAt(branch)), {
-    commandId: uuidv7(),
-    businessDate: DAY,
-    sourceDocument: null,
-    lines,
-  });
 }
 
 /** Receives 10 into a box, maybe on a pallet, and returns the box's stock key. */
@@ -152,14 +104,6 @@ function theRow<Row>(rows: readonly Row[], named: string): Row {
   return row;
 }
 
-const storedUnit = async (code: string) =>
-  theRow(
-    await asUser(database, clerk(), (tx) =>
-      tx.select().from(handlingUnit).where(eq(handlingUnit.code, code)),
-    ),
-    `handling unit ${code}`,
-  );
-
 const keyRow = async (stockKeyId: string) =>
   theRow(
     await asUser(database, clerk(), (tx) =>
@@ -176,22 +120,6 @@ const movementTypeOf = async (movementId: string) =>
     `movement ${movementId}`,
   ).type;
 
-async function parentUpdatesOf(handlingUnitId: string) {
-  return asUser(database, clerk(), (tx) =>
-    tx
-      .select({ before: auditEntry.beforeValue, after: auditEntry.afterValue })
-      .from(auditEntry)
-      .where(
-        and(
-          eq(auditEntry.entity, 'handling_unit'),
-          eq(auditEntry.entityId, handlingUnitId),
-          eq(auditEntry.action, 'update'),
-          eq(auditEntry.fieldName, 'parent_handling_unit_id'),
-        ),
-      ),
-  );
-}
-
 async function snapshot() {
   const parents = await asUser(database, clerk(), (tx) =>
     tx
@@ -200,7 +128,7 @@ async function snapshot() {
       .orderBy(asc(handlingUnit.code)),
   );
   const [audits] = await asUser(database, clerk(), (tx) =>
-    tx.select({ total: count() }).from(auditEntry),
+    tx.select({ total: count() }).from(auditEntryProbe),
   );
   return {
     parents,
@@ -441,18 +369,12 @@ describe('move whole handling units', () => {
       refusal: inventoryCommandErrors.routeNotAllowed.code,
     },
   ])('INV-M2-T14 TC5 refuses $name at its field', async (refused) => {
-    const { command, lines, field, refusal } = refused;
-    // Rows without a refusal code are told apart by their message, so each can fail on its own.
-    const message = 'message' in refused ? refused.message : undefined;
+    const { command, lines } = refused;
     const setup = await refusalSetup();
     const body = await lines(setup);
     const before = await snapshot();
-    await expect(move(command, body)).rejects.toMatchObject({
-      ...(refusal === undefined ? {} : { refusalCode: refusal }),
-      fields: [
-        { field, ...(message === undefined ? {} : { message: expect.stringContaining(message) }) },
-      ],
-    });
+    // Rows without a refusal code are told apart by their message, so each can fail on its own.
+    await expect(move(command, body)).rejects.toMatchObject(refusalMatcher(refused));
     expect(await snapshot()).toEqual(before);
   });
 

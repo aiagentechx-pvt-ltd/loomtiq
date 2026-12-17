@@ -4,6 +4,7 @@ import { addDecimal, compareDecimal } from '@loomtiq/decimal';
 import type { WriteStamp } from '@loomtiq/write';
 import type { HandlingUnitType } from '../domain/tracking-pack';
 import {
+  findHandlingUnits,
   lockHandlingUnits,
   readHandlingUnitContents,
   readNestedUnits,
@@ -17,7 +18,7 @@ import {
   type PreparedInboundLine,
 } from './create-stock';
 import { lineUnitOf, type LineUnit } from './inbound-handling-units';
-import { refuseWith } from './line-support';
+import { refuse, refuseWith } from './line-support';
 import type { PostingLookups } from './posting-lookups';
 
 /** A line's target place, before or after its key is interned. */
@@ -110,6 +111,24 @@ export async function lockAndReadUnitContents(
     outermostOf: outermostByUnit(units),
     contents: await readHandlingUnitContents(tx, [...units.keys()]),
   };
+}
+
+/**
+ * The trees were walked up before their outermost units were locked, so a nest committed in
+ * between leaves a stale parent: every unit read must still have the parent it was read with.
+ * The refusal names the command's field and message.
+ */
+export async function refuseChangedTrees(
+  tx: AppDatabase,
+  trees: UnitTrees,
+  refusal: { readonly field: string; readonly message: string },
+): Promise<void> {
+  const current = await findHandlingUnits(tx, [...trees.units.keys()]);
+  for (const unit of trees.units.values()) {
+    if (current.get(unit.id)?.parentHandlingUnitId !== unit.parentHandlingUnitId) {
+      refuse(refusal.field, refusal.message, unit.code);
+    }
+  }
 }
 
 /** The handling unit a stored key names, or null. */
@@ -242,6 +261,69 @@ export function refuseUnitsAtAnotherPlace(
     }
     placeOfTree.set(treeId, place);
   }
+}
+
+const NEST_PARENT_FIELD = 'parentHandlingUnitId';
+
+/** A unit and the parent it is about to go into. */
+export interface UnitNest {
+  readonly handlingUnitId: string;
+  readonly parentHandlingUnitId: string;
+}
+
+function sitsInside(
+  units: ReadonlyMap<string, HandlingUnitNode>,
+  handlingUnitId: string,
+  ancestorId: string,
+): boolean {
+  let currentId: string | null = handlingUnitId;
+  for (let step = 0; currentId !== null && step <= units.size; step += 1) {
+    if (currentId === ancestorId) {
+      return true;
+    }
+    currentId = units.get(currentId)?.parentHandlingUnitId ?? null;
+  }
+  return false;
+}
+
+/** The keys the parent's tree holds once the unit is in it: its whole tree plus the unit's subtree. */
+function keysAfterNest(trees: UnitTrees, nest: UnitNest): HandlingUnitContentKey[] {
+  const treeId = outermostOfUnit(trees, nest.parentHandlingUnitId).id;
+  return trees.contents.filter(
+    (key) =>
+      outermostOfUnit(trees, key.handlingUnitId).id === treeId ||
+      sitsInside(trees.units, key.handlingUnitId, nest.handlingUnitId),
+  );
+}
+
+/**
+ * A unit and its parent's tree that both hold stock must hold it at one place (ADR-0028 D5);
+ * an empty tree has none. Refused at `parentHandlingUnitId`.
+ */
+export function refuseNestAtAnotherPlace(trees: UnitTrees, nest: UnitNest): void {
+  const places = new Set(keysAfterNest(trees, nest).map((key) => key.locationId));
+  if (places.size > 1) {
+    refuseWith(
+      handlingUnitErrors.notHere,
+      NEST_PARENT_FIELD,
+      unitOf(trees, nest.handlingUnitId).code,
+    );
+  }
+}
+
+/**
+ * The parent's whole tree plus the unit's subtree may not hold more distinct non-zero keys than
+ * `linesMax` (ADR-0028 D6); the refusal names the outermost unit. `maxContentKeys` counts only
+ * keys directly in a unit, so a nest never changes it.
+ */
+export function refuseNestIntoFullTree(trees: UnitTrees, nest: UnitNest): void {
+  const outermost = outermostOfUnit(trees, nest.parentHandlingUnitId);
+  const count = keysAfterNest(trees, nest).length;
+  refuseOverLimit(
+    NEST_PARENT_FIELD,
+    { code: outermost.code, count },
+    inventoryCommandLimits.linesMax,
+  );
 }
 
 /**

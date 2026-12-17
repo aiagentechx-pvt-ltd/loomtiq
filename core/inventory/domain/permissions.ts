@@ -150,6 +150,16 @@ export const unpackSave = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
+export const handlingUnitSave = {
+  module: 'inventory',
+  menu: 'handling-unit',
+  action: 'save',
+  label: 'Put handling units in one another',
+  group: 'transaction',
+  menuLabel: 'Handling units',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
 export const locationSave = {
   module: 'inventory',
   menu: 'location',
@@ -317,6 +327,7 @@ export const permissions = [
   reversalSave,
   packSave,
   unpackSave,
+  handlingUnitSave,
   locationSave,
   trackingPolicySave,
   attributeSave,

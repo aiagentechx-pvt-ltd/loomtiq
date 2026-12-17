@@ -1,3 +1,4 @@
+export { auditEntryProbe } from './audit-probe';
 export {
   countingDatabase,
   countingResolver,

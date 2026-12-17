@@ -13,7 +13,11 @@ import {
   type HandlingUnitContentKey,
   type HandlingUnitNode,
 } from '../infra/handling-unit-repository';
-import { lockAndReadUnitContents, type UnitTrees } from './handling-unit-contents';
+import {
+  lockAndReadUnitContents,
+  refuseChangedTrees,
+  type UnitTrees,
+} from './handling-unit-contents';
 import { baseQuantityOf, refuse, refuseWith } from './line-support';
 import {
   dimensionsWithLocation,
@@ -81,19 +85,6 @@ async function refuseUnknownOrElsewhere(
     }
     if (unit.branchId !== branchId) {
       refuseWith(handlingUnitErrors.notHere, `lines.${index}.handlingUnitId`, handlingUnitId);
-    }
-  }
-}
-
-/**
- * The trees were walked up before their outermost units were locked, so a nest committed in
- * between leaves a stale parent: every unit read must still have the parent it was read with.
- */
-async function refuseChangedTrees(tx: AppDatabase, trees: UnitTrees): Promise<void> {
-  const current = await findHandlingUnits(tx, [...trees.units.keys()]);
-  for (const unit of trees.units.values()) {
-    if (current.get(unit.id)?.parentHandlingUnitId !== unit.parentHandlingUnitId) {
-      refuse('lines', UNITS_CHANGED, unit.code);
     }
   }
 }
@@ -214,7 +205,7 @@ async function lockMovingKeys(
     tx,
     lines.map((line) => line.handlingUnitId),
   );
-  await refuseChangedTrees(tx, trees);
+  await refuseChangedTrees(tx, trees, { field: 'lines', message: UNITS_CHANGED });
   const moving = movingKeysOf(trees, lines);
   const linesMax = inventoryCommandLimits.linesMax;
   if (moving.length > linesMax) {

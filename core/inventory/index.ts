@@ -77,6 +77,10 @@ export {
   transferHandlingUnitsCommand,
 } from './application/move-handling-units';
 export {
+  nestHandlingUnitCommand,
+  type NestHandlingUnitFactoryInput,
+} from './application/nest-handling-unit';
+export {
   issueToProductionCommand,
   putAwayCommand,
   returnFromProductionCommand,

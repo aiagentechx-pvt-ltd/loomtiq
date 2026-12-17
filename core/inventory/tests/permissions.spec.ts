@@ -2,6 +2,7 @@ import { permissionKey } from '@loomtiq/auth';
 import { coreMovementTypes } from '../domain/movement-type';
 import {
   attributeSave,
+  handlingUnitSave,
   ledgerView,
   packSave,
   permissions,
@@ -72,5 +73,10 @@ describe('inventory permissions', () => {
       expect.arrayContaining(['inventory.pack.save', 'inventory.unpack.save']),
     );
     expect([packSave.group, unpackSave.group]).toEqual(['transaction', 'transaction']);
+  });
+
+  it('INV-M2-T14b TC8 lists putting handling units in one another as a transaction', () => {
+    expect(permissions.map(permissionKey)).toContain('inventory.handling-unit.save');
+    expect(handlingUnitSave.group).toBe('transaction');
   });
 });

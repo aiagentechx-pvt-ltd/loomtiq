@@ -28,6 +28,7 @@ import {
   unitCodeOf,
   useFixtureDatabase,
 } from './inventory-fixtures';
+import { unitReads } from './handling-unit-fixtures';
 
 const DAY = '2026-12-17';
 const RED = { code: 'attr_a', value: 'red', source: 'supplier' };
@@ -43,6 +44,7 @@ const GRANTED = new Set([
 ]);
 
 const database = useTestDatabase();
+const { storedUnit } = unitReads(database);
 useFixtureDatabase(database);
 
 const auditEntry = pgSchema('audit').table('audit_entry', {
@@ -159,16 +161,6 @@ async function looseKey(itemId: string, placeId: string, crateCode: string): Pro
   const crateKey = await receiveInto({ itemId, placeId }, { code: crateCode });
   const { data: unpacked } = await unpack([{ stockKeyId: crateKey, quantity: '10' }]);
   return firstKeyOf(unpacked);
-}
-
-async function storedUnit(code: string) {
-  const [row] = await asUser(database, clerk(), (tx) =>
-    tx.select().from(handlingUnit).where(eq(handlingUnit.code, code)),
-  );
-  if (row === undefined) {
-    throw new Error(`No handling unit ${code} is stored.`);
-  }
-  return row;
 }
 
 async function keyRow(stockKeyId: string) {
