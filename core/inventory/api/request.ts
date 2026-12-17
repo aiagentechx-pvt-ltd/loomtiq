@@ -1,5 +1,7 @@
 import { AuthError, AuthErrorCode } from '@loomtiq/auth';
 import type { VerifiedAuthContext } from '@loomtiq/tenancy';
+import { z } from 'zod';
+import { refuse } from '../application/line-support';
 
 export interface InventoryRequest {
   accessPrincipal?: {
@@ -24,7 +26,10 @@ export function signedInWithBranch(request: InventoryRequest): SignedIn {
     throw new AuthError(AuthErrorCode.unauthenticated, 'Sign in to use inventory.');
   }
   if (principal.activeBranchId === null) {
-    throw new AuthError(AuthErrorCode.outsideScope, 'Choose a branch before you post or view stock.');
+    throw new AuthError(
+      AuthErrorCode.outsideScope,
+      'Choose a branch before you post or view stock.',
+    );
   }
   return {
     loginId: principal.loginId,
@@ -32,4 +37,17 @@ export function signedInWithBranch(request: InventoryRequest): SignedIn {
     auth: principal.auth,
     branchId: principal.activeBranchId,
   };
+}
+
+const bodyNamingSourceDocument = z.object({ sourceDocument: z.object({ type: z.string() }) });
+
+/**
+ * Only a nested command may give a transfer a source document; over HTTP it would label a plain
+ * move as serving a document.
+ */
+export function refuseSourceDocumentOverHttp(body: unknown): void {
+  const named = bodyNamingSourceDocument.safeParse(body);
+  if (named.success) {
+    refuse('sourceDocument', 'source_document_not_allowed', named.data.sourceDocument.type);
+  }
 }

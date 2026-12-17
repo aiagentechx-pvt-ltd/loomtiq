@@ -9,6 +9,7 @@ export {
   InventoryCommandFailure,
   type InventoryCommandApi,
 } from './http-inventory-command-api';
+export { httpHandlingUnitApi, type HandlingUnitApi } from './http-handling-unit-api';
 export type { MaterialRequestApi } from './material-request-api';
 export { httpMaterialRequestApi } from './http-material-request-api';
 export { MemoryMaterialRequestApi } from './memory-material-request-api';

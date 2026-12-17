@@ -394,6 +394,15 @@ Host prefix `/v1`. The controller is `@Controller('inventory')`. Commands use th
 | POST   | `/movements/reversal`                                | `inventory.reversal.save`           |
 | POST   | `/locations`                                         | `inventory.location.save`           |
 | POST   | `/tracking-policy`                                   | `inventory.tracking-policy.save`    |
+| POST   | `/tracking-policy/dimensions`                        | `inventory.tracking-policy.save`    |
+| POST   | `/attributes`                                        | `inventory.attribute.save`          |
+| POST   | `/movements/pack`                                    | `inventory.pack.save`               |
+| POST   | `/movements/unpack`                                  | `inventory.unpack.save`             |
+| POST   | `/movements/put-away-handling-units`                 | `inventory.put-away.save`           |
+| POST   | `/movements/transfer-handling-units`                 | `inventory.transfer.save`           |
+| POST   | `/movements/issue-handling-units-to-production`      | `inventory.issue-production.save`   |
+| POST   | `/movements/return-handling-units-from-production`   | `inventory.return-production.save`  |
+| POST   | `/handling-units/nest`                               | `inventory.handling-unit.save`      |
 | GET    | `/stock-state-labels`                                | `inventory.stock.view`              |
 | GET    | `/stock-summary`                                     | `inventory.stock.view`              |
 | GET    | `/stock`                                             | `inventory.stock.view`              |
@@ -418,6 +427,8 @@ Host prefix `/v1`. The controller is `@Controller('inventory')`. Commands use th
 | POST   | `/stock-counts/finish`                               | `inventory.stock-count.edit`        |
 | POST   | `/stock-counts/post`                                 | `inventory.stock-count.approve`     |
 | POST   | `/stock-counts/cancel`                               | `inventory.stock-count.cancel`      |
+
+The handling-unit and tracking routes (`HandlingUnitController`) take their paths from `handlingUnitPaths` and `trackingCommandPaths` in `@loomtiq/contracts`; the client is `httpHandlingUnitApi` (`ui/http-handling-unit-api.ts`). Every `trackingErrors` and `handlingUnitErrors` refusal is HTTP 422 with its code.
 | GET    | `/stock-counts`                                      | `inventory.stock-count.view`        |
 | GET    | `/stock-counts/:stockCountId/sheet`                  | `inventory.stock-count.view`        |
 | GET    | `/stock-counts/:stockCountId/review`                | `inventory.stock-count.approve`     |

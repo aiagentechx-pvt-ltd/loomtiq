@@ -20,6 +20,8 @@ export const handlingUnitPaths = {
   transfer: '/v1/inventory/movements/transfer-handling-units',
   issueToProduction: '/v1/inventory/movements/issue-handling-units-to-production',
   returnFromProduction: '/v1/inventory/movements/return-handling-units-from-production',
+  /** Not a movement (ADR-0028 D6), so not under `movements/`. */
+  nest: '/v1/inventory/handling-units/nest',
   parent: '/v1/inventory/handling-units/parent',
 } as const;
 

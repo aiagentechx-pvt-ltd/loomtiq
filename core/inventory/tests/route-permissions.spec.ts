@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { permissionKey, REQUIRED_PERMISSION } from '@loomtiq/auth';
 import { AllocationController } from '../api/allocation.controller';
+import { HandlingUnitController } from '../api/handling-unit.controller';
 import { InventoryController } from '../api/inventory.controller';
 import { MaterialRequestController } from '../api/material-request.controller';
 import { MovementController } from '../api/movement.controller';
@@ -130,5 +131,20 @@ describe('inventory routes check their own action', () => {
       used.add(type.permissionKey);
     }
     expect(used.size).toBe(movementRoutes.length);
+  });
+
+  it.each([
+    ['setTrackingDimensions', 'inventory.tracking-policy.save'],
+    ['recordAttributes', 'inventory.attribute.save'],
+    ['pack', 'inventory.pack.save'],
+    ['unpack', 'inventory.unpack.save'],
+    ['putAwayUnits', 'inventory.put-away.save'],
+    ['transferUnits', 'inventory.transfer.save'],
+    ['issueUnitsToProduction', 'inventory.issue-production.save'],
+    ['returnUnitsFromProduction', 'inventory.return-production.save'],
+    ['nest', 'inventory.handling-unit.save'],
+  ] as const)('INV-M2-T22 TC4 %s requires %s, a transaction permission', (method, key) => {
+    expect(requiredKey(HandlingUnitController.prototype, method)).toBe(key);
+    expect(byKey.get(key)?.group).toBe('transaction');
   });
 });

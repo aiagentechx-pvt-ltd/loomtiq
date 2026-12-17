@@ -15,7 +15,7 @@ import { branchId, clerk, ports, runCommand, seedItem } from './inventory-fixtur
 export const DAY = '2026-12-17';
 
 /** A pallet holds boxes and cartons but no stock directly; a box holds 5 keys, a carton `linesMax`. */
-const unitPorts = {
+export const unitPorts = {
   ...ports,
   trackingDefinitions: () => ({
     attributes: [],
