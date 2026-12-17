@@ -19,6 +19,11 @@ export async function usersHoldingPermissionAtBranch(
   permissionKey: string,
   place: BranchPlace,
 ): Promise<string[]> {
+  // An empty `in ()` is not valid SQL, so no units means no unit condition.
+  const unitHolders =
+    place.unitIds.length === 0
+      ? []
+      : [and(eq(scopeAssignment.level, 'unit'), inArray(scopeAssignment.unitId, place.unitIds))];
   const rows = await tx
     .selectDistinct({ userId: scopeAssignment.userId })
     .from(scopeAssignment)
@@ -35,13 +40,7 @@ export async function usersHoldingPermissionAtBranch(
         eq(scopeAssignment.level, 'corporate'),
         and(eq(scopeAssignment.level, 'branch'), eq(scopeAssignment.branchId, place.branchId)),
         and(eq(scopeAssignment.level, 'company'), eq(scopeAssignment.companyId, place.companyId)),
-        // An empty `in ()` is not valid SQL, so no units means no unit condition.
-        place.unitIds.length === 0
-          ? undefined
-          : and(
-              eq(scopeAssignment.level, 'unit'),
-              inArray(scopeAssignment.unitId, [...place.unitIds]),
-            ),
+        ...unitHolders,
       ),
     )
     .orderBy(scopeAssignment.userId);

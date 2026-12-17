@@ -104,18 +104,24 @@ describe('floor push (PUSH-T04a)', () => {
 });
 
 describe('units above a branch (PUSH-T04e)', () => {
-  it('PUSH-T04e TC3 takes every unit on the path up from the branch, without the branch', () => {
-    const branchId = '019e0000-0000-7000-8000-0000000b0001';
-    const path = [
-      { id: branchId },
-      { id: '019e0000-0000-7000-8000-0000000c0001' },
-      { id: '019e0000-0000-7000-8000-0000000c0002' },
-    ];
+  const branchId = '019e0000-0000-7000-8000-0000000b0001';
+  const regionId = '019e0000-0000-7000-8000-0000000c0001';
 
-    expect(unitIdsAboveBranch(path, branchId)).toEqual([
-      '019e0000-0000-7000-8000-0000000c0001',
-      '019e0000-0000-7000-8000-0000000c0002',
-    ]);
-    expect(unitIdsAboveBranch([], branchId)).toEqual([]);
+  it('PUSH-T04e TC3 reads the path on the branch business date at the clock time, without the branch', async () => {
+    const at = new Date('2026-12-16T20:00:00Z');
+    const asked: { at?: Date; asOf?: string } = {};
+    const reads = {
+      businessToday: async (_branch: string, when: Date) => {
+        asked.at = when;
+        return '2026-12-17';
+      },
+      unitPath: async (_branch: string, asOf: string) => {
+        asked.asOf = asOf;
+        return [{ id: branchId }, { id: regionId }];
+      },
+    };
+
+    expect(await unitIdsAboveBranch({ branchId, at }, reads)).toEqual([regionId]);
+    expect(asked).toEqual({ at, asOf: '2026-12-17' });
   });
 });

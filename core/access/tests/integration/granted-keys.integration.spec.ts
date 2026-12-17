@@ -44,7 +44,7 @@ describe('usersHoldingPermissionAtBranch (PUSH-T04a)', () => {
     await applyOrgSeed(database.adminUrl, database.fixture);
   });
 
-  it('PUSH-T04a TC1 PUSH-T04e TC2 finds the active holders whose assignment covers the branch, each once; no units, no unit holders', async () => {
+  it('PUSH-T04a TC1 PUSH-T04e TC2 finds the active holders whose assignment covers the branch, each once, and no unit holder when no unit is above it', async () => {
     const home = database.fixture.tenants[0];
     const away = database.fixture.tenants[1];
     if (!home || !away) {
