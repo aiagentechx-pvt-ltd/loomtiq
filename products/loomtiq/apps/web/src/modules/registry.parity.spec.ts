@@ -5,6 +5,7 @@ import { en } from '@loomtiq/ui';
 import { navigationFor } from '../shell/navigation';
 import type { MenuResponse } from '../session/menu';
 import { webRoutes } from './registry';
+import { supplierRoutes } from './supplier-routes';
 
 /**
  * The public `@loomtiq/master-data` entry loads Nest and `@loomtiq/auth`.
@@ -75,7 +76,11 @@ describe('route catalogue', () => {
       'master-data.cost-centre.view',
       'access.plan.view',
       'support.tickets.view',
+      'purchasing.supplier-portal.view',
+      'purchasing.supplier-portal.view',
+      'purchasing.supplier-portal.view',
     ]);
+    // The portal permission is listed once for each of the three supplier routes.
     for (const route of webRoutes) {
       expect(keys.has(route.permission)).toBe(true);
     }
@@ -96,6 +101,9 @@ describe('route catalogue', () => {
         'purchasing/receiving/*',
         'purchasing/labels/*',
         'purchasing/gate-pass/*',
+        'purchasing/supplier',
+        'purchasing/supplier/packing-list',
+        'purchasing/supplier/gate-pass/*',
         'quality/worklist',
         'quality/requests/*',
       ].includes(item.path),
@@ -268,5 +276,16 @@ describe('route catalogue', () => {
     expect(detail?.parent).toBe('inventory/counts');
     expect(detail?.nav).toBeUndefined();
     expect(detail?.ownsFrame).toBe(true);
+  });
+
+  it('SUP-W03 TC3 lists the three supplier routes, the gate pass owning its frame', () => {
+    expect(
+      supplierRoutes.map((route) => [route.path, route.ownsFrame === true, route.parent ?? null]),
+    ).toEqual([
+      ['purchasing/supplier', false, null],
+      ['purchasing/supplier/packing-list', false, 'purchasing/supplier'],
+      ['purchasing/supplier/gate-pass/*', true, 'purchasing/supplier'],
+    ]);
+    expect(webRoutes.slice(-3)).toEqual(supplierRoutes);
   });
 });

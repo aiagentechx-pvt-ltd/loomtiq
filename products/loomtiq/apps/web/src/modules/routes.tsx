@@ -6,7 +6,7 @@ import {
   type LazyExoticComponent,
   type ComponentType,
 } from 'react';
-import { Outlet, useNavigate, useSearchParams, type RouteObject } from 'react-router';
+import { Navigate, Outlet, useNavigate, useSearchParams, type RouteObject } from 'react-router';
 import {
   AccessDenied,
   ChooseBranchPage,
@@ -20,6 +20,7 @@ import {
   type SignInNotice,
   type SignInState,
 } from '@loomtiq/ui/shell';
+import { partyRouteAllowed } from './supplier-routes';
 import { allows, allowsScreen, assignmentAllows, routeAllowed, type WebRoute } from './registry';
 import { useSession, type SignedOutReason } from '../session/session';
 import { takeSignedOut } from '../session/sign-out-notice';
@@ -27,6 +28,8 @@ import { useChosenBranch } from '../session/use-chosen-branch';
 import { useHomePreferences } from '../shell/home-preferences';
 import { homeGreeting } from '../shell/home-view';
 import { homeWidgets, useWorkingContext } from '../shell/home-widgets';
+import { partyFrame } from '../shell/party-frame';
+import { PartyLayout } from '../shell/party-layout';
 import { RouteError } from '../shell/route-error';
 import { buildStatusBar, buildSupportEmail } from '../shell/build-info';
 import { idleMinutesOf, ShellLayout, SignOutForm, submitSignOut } from '../shell/layout';
@@ -186,7 +189,14 @@ function SessionGate() {
   return <Outlet />;
 }
 
+/** A supplier user starts at the portal home; the staff home widgets are not for them. */
 function Home({ routes }: { routes: readonly WebRoute[] }) {
+  const { status, menu } = useSession();
+  const frame = status === 'ready' && menu ? partyFrame(menu) : null;
+  return frame ? <Navigate to={frame.home} replace /> : <StaffHome routes={routes} />;
+}
+
+function StaffHome({ routes }: { routes: readonly WebRoute[] }) {
   const session = useSession();
   // Until it answers, and if it fails, the greeting comes from the menu.
   const context = useWorkingContext();
@@ -220,6 +230,7 @@ function GuardedRoute({ route }: { route: WebRoute }) {
     session.status !== 'ready' ||
     !session.menu ||
     !routeAllowed(session.menu, route) ||
+    !partyRouteAllowed(session.menu, route) ||
     !assignmentAllows(route, session.menu.assignment?.level)
   ) {
     return <AccessDenied code="AUTH-005" />;
@@ -258,6 +269,15 @@ function NotFoundRoute() {
   return <NotFoundPage onHome={() => void navigate('/')} />;
 }
 
+/** The shell, in a supplier user's colours when the session is one. */
+function PartyShell({ routes }: { routes: readonly WebRoute[] }) {
+  return (
+    <PartyLayout>
+      <ShellLayout routes={routes} />
+    </PartyLayout>
+  );
+}
+
 export function buildRoutes(routes: readonly WebRoute[]): RouteObject[] {
   return [
     {
@@ -266,7 +286,7 @@ export function buildRoutes(routes: readonly WebRoute[]): RouteObject[] {
       errorElement: <RouteError />,
       children: [
         {
-          element: <ShellLayout routes={routes} />,
+          element: <PartyShell routes={routes} />,
           children: [
             {
               index: true,

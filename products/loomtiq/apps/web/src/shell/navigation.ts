@@ -1,5 +1,6 @@
 import type { NavGroup } from '@loomtiq/ui/shell';
 import { assignmentAllows, routeAllowed, type WebRoute } from '../modules/registry';
+import { partyRouteAllowed } from '../modules/supplier-routes';
 import type { MenuResponse } from '../session/menu';
 
 /**
@@ -9,7 +10,7 @@ import type { MenuResponse } from '../session/menu';
  */
 export function navigationFor(menu: MenuResponse, routes: readonly WebRoute[]): NavGroup[] {
   const allowed = routes
-    .filter((route) => routeAllowed(menu, route))
+    .filter((route) => routeAllowed(menu, route) && partyRouteAllowed(menu, route))
     .filter((route) => assignmentAllows(route, menu.assignment?.level));
 
   const groups: NavGroup[] = [];

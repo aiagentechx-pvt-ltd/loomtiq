@@ -28,7 +28,8 @@ export function useTabYear(): {
   const query = useQuery({
     queryKey: ['auth', 'financial-years', branchId],
     queryFn: readYears,
-    enabled: session.status === 'ready' && branchId !== null,
+    // A supplier is refused the read, and the route does not exist for it.
+    enabled: session.status === 'ready' && branchId !== null && !session.menu?.user.party,
     staleTime: REFERENCE_DATA_STALE_MS,
     refetchOnWindowFocus: false,
   });

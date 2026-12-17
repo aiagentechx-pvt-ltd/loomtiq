@@ -31,6 +31,7 @@ import { OutletBoundary } from './boundary';
 import { usePreference } from './home-preferences';
 import { navigationFor } from './navigation';
 import { OptionalPart } from './optional-part';
+import { partyFrame, shellProducts } from './party-frame';
 import { recentFor } from './recent-view';
 import { branchName, knownBranchName, roleLabel, toScopeSwitcher } from './scope-view';
 import { ScreenYearProvider, useTabYear } from './tab-year';
@@ -263,6 +264,7 @@ export function ShellLayout({ routes }: { routes: readonly WebRoute[] }) {
   const userKey = user ? `${user.tenantId}:${user.id}` : null;
   const pins = usePreference(userKey, 'pinnedModules');
   useStartOn(userKey, routes);
+  const party = session.menu ? partyFrame(session.menu) : null;
   if (session.status !== 'ready' || !session.menu) {
     return null;
   }
@@ -309,9 +311,10 @@ export function ShellLayout({ routes }: { routes: readonly WebRoute[] }) {
       <SignOutForm />
       <SessionOverlays menu={menu} onStayed={() => setStayed(true)} />
       <AppShell
-        products={[{ id: 'loomtiq', labelKey: 'shell.product.loomtiq', current: true }]}
+        products={shellProducts(party)}
         scope={{
           ...toScopeSwitcher(menu, wide, session.goneBranchIds),
+          ...party?.scope,
           dirty: session.dirty,
           onSaveDirty: session.saveDirty,
           onChange: (branchId) => void session.switchBranch(branchId),
@@ -322,7 +325,7 @@ export function ShellLayout({ routes }: { routes: readonly WebRoute[] }) {
         userRole={role ? t(role) : ''}
         userCode={menu.user.loginId}
         onOpenProfile={() => void navigate('/profile')}
-        navigation={[homeGroup, ...navigationFor(menu, routes)]}
+        navigation={[...(party ? [] : [homeGroup]), ...navigationFor(menu, routes)]}
         flags={{}}
         // A step page has no menu link of its own, so its parent's link stays highlighted.
         selectedKey={
