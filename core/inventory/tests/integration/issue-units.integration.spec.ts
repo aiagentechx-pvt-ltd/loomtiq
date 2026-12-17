@@ -62,7 +62,7 @@ const kgm = (value: string) => ({ value, unit: 'KGM' });
 /** The specs share one database, so every unit code is new: a code names one unit per tenant. */
 const freshCode = (prefix: string) => `${prefix}-${uuidv7().slice(-12)}`;
 
-async function rollItem(onHold = false) {
+async function rollItem() {
   const itemId = await seedItem({ unit: 'KGM' });
   const policy = { lotTracked: false, expiryRequired: false, handlingUnitTracked: true };
   await runCommand(
@@ -70,13 +70,17 @@ async function rollItem(onHold = false) {
     { commandId: uuidv7(), itemId, ...policy },
     GRANTED,
   );
-  if (onHold) {
-    await runCommand(setInspectionRequiredCommand, {
-      commandId: uuidv7(),
-      itemId,
-      inspectionRequired: true,
-    });
-  }
+  return itemId;
+}
+
+/** A roll item whose receipts are held for inspection, so its rolls cannot be issued. */
+async function heldRollItem() {
+  const itemId = await rollItem();
+  await runCommand(setInspectionRequiredCommand, {
+    commandId: uuidv7(),
+    itemId,
+    inspectionRequired: true,
+  });
   return itemId;
 }
 
@@ -213,13 +217,13 @@ describe('issue whole units against a material request', () => {
     readonly lineId: string;
     readonly otherRequestLineId: string;
     readonly rolls: Record<'own' | 'otherItem' | 'otherBranch' | 'held' | 'onPallet', string>;
-    readonly palletRollParent: string;
+    readonly palletId: string;
   }
 
   async function refusalSetup(): Promise<RefusalSetup> {
     const itemId = await rollItem();
     const otherItem = await rollItem();
-    const heldItem = await rollItem(true);
+    const heldItem = await heldRollItem();
     const store = await seedLocation('storage');
     const elsewhere = await seedLocation('storage', 1);
     const palletCode = freshCode('P1');
@@ -247,7 +251,7 @@ describe('issue whole units against a material request', () => {
       lineId: request.lineIds[0] ?? '',
       otherRequestLineId: other.lineIds[0] ?? '',
       rolls,
-      palletRollParent: palletParent,
+      palletId: palletParent,
     };
   }
 
@@ -259,7 +263,7 @@ describe('issue whole units against a material request', () => {
         handlingUnitId: setup.rolls.otherItem,
       }),
       field: 'lines.0.handlingUnitId',
-      code: undefined,
+      reason: { message: 'The handling unit holds another item than the request line.' },
     },
     {
       name: 'a roll of another branch',
@@ -268,7 +272,7 @@ describe('issue whole units against a material request', () => {
         handlingUnitId: setup.rolls.otherBranch,
       }),
       field: 'lines.0.handlingUnitId',
-      code: handlingUnitErrors.notHere.code,
+      reason: { refusalCode: handlingUnitErrors.notHere.code },
     },
     {
       name: 'a held roll',
@@ -277,16 +281,16 @@ describe('issue whole units against a material request', () => {
         handlingUnitId: setup.rolls.held,
       }),
       field: 'lines.0.handlingUnitId',
-      code: undefined,
+      reason: { message: 'status_not_allowed' },
     },
     {
       name: 'the pallet a roll sits on',
       line: (setup: RefusalSetup) => ({
         requestLineId: setup.lineId,
-        handlingUnitId: setup.palletRollParent,
+        handlingUnitId: setup.palletId,
       }),
       field: 'lines',
-      code: undefined,
+      reason: { message: 'Issue the units that hold the stock' },
     },
     {
       name: 'a line of another request',
@@ -295,20 +299,21 @@ describe('issue whole units against a material request', () => {
         handlingUnitId: setup.rolls.own,
       }),
       field: 'lines.0.requestLineId',
-      code: undefined,
+      reason: { message: 'The request line is not on this material request.' },
     },
   ])(
     'INV-M2-T23b TC3 refuses $name at its field, nothing stored',
-    async ({ line, field, code }) => {
+    async ({ line, field, reason }) => {
       const setup = await refusalSetup();
       const before = await reservationsOf(setup.lineId);
 
       await expect(
         issueUnits({ materialRequestId: setup.requestId, lines: [line(setup)] }),
-      ).rejects.toMatchObject({
-        ...(code === undefined ? {} : { refusalCode: code }),
-        fields: [expect.objectContaining({ field })],
-      });
+      ).rejects.toMatchObject(
+        'refusalCode' in reason
+          ? { refusalCode: reason.refusalCode, fields: [expect.objectContaining({ field })] }
+          : { fields: [{ field, message: expect.stringContaining(reason.message) }] },
+      );
       expect(await reservationsOf(setup.lineId)).toEqual(before);
     },
   );
@@ -384,11 +389,11 @@ describe('issue whole units against a material request', () => {
       () => null,
       (error: unknown) => error,
     );
-    expect(refused).toBeInstanceOf(WriteError);
-    if (refused instanceof WriteError) {
-      const mapped = httpWriteFailure(refused);
-      expect(mapped.status).toBe(422);
-      expect(mapped.body.code).toBe(materialRequestErrors.requestNotOpen.code);
+    if (!(refused instanceof WriteError)) {
+      throw new Error(`Expected request_not_open, got ${String(refused)}.`);
     }
+    const mapped = httpWriteFailure(refused);
+    expect(mapped.status).toBe(422);
+    expect(mapped.body.code).toBe(materialRequestErrors.requestNotOpen.code);
   });
 });

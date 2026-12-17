@@ -8,14 +8,7 @@ import {
 } from '@loomtiq/contracts';
 import { permissionKey } from '@loomtiq/auth';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
-import {
-  WriteError,
-  WriteErrorCode,
-  deriveCommandId,
-  writeErrorMessage,
-  type AuditedRow,
-  type CommandDefinition,
-} from '@loomtiq/write';
+import { deriveCommandId, type CommandDefinition } from '@loomtiq/write';
 import { issueProductionSave } from '../domain/permissions';
 import { findHandlingUnits } from '../infra/handling-unit-repository';
 import { findMovementWithLines } from '../infra/ledger-repository';
@@ -25,14 +18,19 @@ import {
 } from '../infra/material-request-repository';
 import { loadRequestLines, type RequestLineRow } from '../infra/material-request-queries';
 import { insertReservations, type NewReservation } from '../infra/reservation-repository';
-import { closeWhenIssued, requestRowOf } from './issue-against-request';
+import { reservationInsertRowOf } from './allocate-stock';
+import {
+  closeWhenIssued,
+  notFound,
+  REQUEST_CLOSED_STATE,
+  REQUEST_OPEN_STATE,
+  requestRowOf,
+} from './issue-against-request';
 import { refuse, refuseWith } from './line-support';
 import { issueHandlingUnitsToProductionCommand } from './move-handling-units';
 import type { InventoryPorts } from './ports';
 import { loadPostingLookups } from './posting-lookups';
 
-const REQUEST_OPEN_STATE = 'open';
-const REQUEST_CLOSED_STATE = 'closed';
 const NESTED_STEP = 'issue_handling_units';
 const UNIT_NOT_FOUND = 'The handling unit was not found.';
 const LINE_NOT_ON_REQUEST = 'The request line is not on this material request.';
@@ -60,10 +58,6 @@ interface IssuedKey {
   readonly baseQuantity: string;
 }
 
-function notFound(): WriteError {
-  return new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound));
-}
-
 async function lockOpenRequest(
   tx: AppDatabase,
   branchId: string,
@@ -79,12 +73,21 @@ async function lockOpenRequest(
   return request;
 }
 
-/** Each body line's request line, and each unit known and of this branch, before any unit lock. */
-async function requestLinesOfBody(
+/** A named unit's body line: its position (for refusal fields) and its request line. */
+interface UnitLine {
+  readonly index: number;
+  readonly requestLine: RequestLineRow;
+}
+
+/**
+ * Each named unit's request line, by unit id, with every unit known and of this branch, before
+ * any unit lock.
+ */
+async function unitLinesOfBody(
   tx: AppDatabase,
   input: IssueUnitsAgainstRequestCommand,
   context: { readonly request: MaterialRequestRecord; readonly branchId: string },
-): Promise<RequestLineRow[]> {
+): Promise<Map<string, UnitLine>> {
   const requestLines = new Map(
     (await loadRequestLines(tx, [context.request.id])).map((line) => [line.lineId, line]),
   );
@@ -92,7 +95,8 @@ async function requestLinesOfBody(
     tx,
     input.lines.map((line) => line.handlingUnitId),
   );
-  return input.lines.map(({ requestLineId, handlingUnitId }, index) => {
+  const unitLines = new Map<string, UnitLine>();
+  for (const [index, { requestLineId, handlingUnitId }] of input.lines.entries()) {
     const requestLine = requestLines.get(requestLineId);
     if (requestLine === undefined) {
       return refuse(`lines.${index}.requestLineId`, LINE_NOT_ON_REQUEST, requestLineId);
@@ -104,14 +108,39 @@ async function requestLinesOfBody(
     if (unit.branchId !== context.branchId) {
       refuseWith(handlingUnitErrors.notHere, `lines.${index}.handlingUnitId`, handlingUnitId);
     }
-    return requestLine;
-  });
+    unitLines.set(handlingUnitId, { index, requestLine });
+  }
+  return unitLines;
+}
+
+/** The body line of the unit a moved line came from; a unit nobody named sat inside a named one. */
+function unitLineOf(
+  unitLines: ReadonlyMap<string, UnitLine>,
+  moved: { readonly lineId: string; readonly handlingUnitId: string | undefined },
+): UnitLine & { readonly handlingUnitId: string } {
+  if (moved.handlingUnitId === undefined) {
+    throw new Error(`Moved line ${moved.lineId} names no handling unit.`);
+  }
+  const unitLine = unitLines.get(moved.handlingUnitId);
+  if (unitLine === undefined) {
+    return refuse('lines', NESTED_UNITS, moved.handlingUnitId);
+  }
+  return { ...unitLine, handlingUnitId: moved.handlingUnitId };
+}
+
+function refuseOtherItem(
+  key: { readonly itemId: string; readonly variantId: string | null } | undefined,
+  unitLine: UnitLine & { readonly handlingUnitId: string },
+): void {
+  const { requestLine } = unitLine;
+  if (key?.itemId !== requestLine.itemId || key.variantId !== requestLine.variantId) {
+    refuse(`lines.${unitLine.index}.handlingUnitId`, OTHER_ITEM, unitLine.handlingUnitId);
+  }
 }
 
 /**
- * Matches each moved key to the body line of its unit. A key of a unit nobody named sat inside a
- * named one, and a key of another item than its request line is refused; either refusal rolls
- * the whole command back, the nested move included.
+ * Reads the posted movement back and counts each moved key on its unit's request line. A refusal
+ * here rolls the whole command back, the nested move included.
  */
 async function issuedKeysOf(
   tx: AppDatabase,
@@ -119,8 +148,7 @@ async function issuedKeysOf(
   moved: {
     readonly movementId: string;
     readonly unitOfLine: ReadonlyMap<string, string>;
-    readonly body: IssueUnitsAgainstRequestCommand;
-    readonly requestLines: readonly RequestLineRow[];
+    readonly unitLines: ReadonlyMap<string, UnitLine>;
   },
 ): Promise<IssuedKey[]> {
   const stored = await findMovementWithLines(tx, moved.movementId);
@@ -132,21 +160,15 @@ async function issuedKeysOf(
     itemIds: [],
     locationIds: [],
   });
-  const indexOfUnit = new Map(moved.body.lines.map((line, index) => [line.handlingUnitId, index]));
   return stored.lines.map((line) => {
-    const handlingUnitId = moved.unitOfLine.get(line.id) ?? '';
-    const index = indexOfUnit.get(handlingUnitId);
-    const requestLine = index === undefined ? undefined : moved.requestLines[index];
-    if (index === undefined || requestLine === undefined) {
-      return refuse('lines', NESTED_UNITS, handlingUnitId);
-    }
-    const key = lookups.stockKey(line.fromStockKeyId);
-    if (key?.itemId !== requestLine.itemId || key.variantId !== requestLine.variantId) {
-      refuse(`lines.${index}.handlingUnitId`, OTHER_ITEM, handlingUnitId);
-    }
+    const unitLine = unitLineOf(moved.unitLines, {
+      lineId: line.id,
+      handlingUnitId: moved.unitOfLine.get(line.id),
+    });
+    refuseOtherItem(lookups.stockKey(line.fromStockKeyId), unitLine);
     return {
-      requestLine,
-      handlingUnitId,
+      requestLine: unitLine.requestLine,
+      handlingUnitId: unitLine.handlingUnitId,
       fromStockKeyId: line.fromStockKeyId,
       toStockKeyId: line.toStockKeyId,
       baseQuantity: line.baseQuantity,
@@ -155,7 +177,10 @@ async function issuedKeysOf(
 }
 
 /** One reservation per key, issued in full at once, so its request line's issued total counts it. */
-function reservationOf(issued: IssuedKey, context: { branchId: string; actorName: string }) {
+function reservationOf(
+  issued: IssuedKey,
+  context: { branchId: string; actorName: string },
+): NewReservation {
   return {
     id: uuidv7(),
     branchId: context.branchId,
@@ -166,22 +191,6 @@ function reservationOf(issued: IssuedKey, context: { branchId: string; actorName
     policyId: WHOLE_UNIT_ISSUE_POLICY.id,
     policyVersion: WHOLE_UNIT_ISSUE_POLICY.version,
     reservedByName: context.actorName,
-  } satisfies NewReservation;
-}
-
-function reservationRowOf(reservation: ReturnType<typeof reservationOf>): AuditedRow {
-  return {
-    entity: 'reservation',
-    entityId: reservation.id,
-    action: 'insert',
-    branchId: reservation.branchId,
-    fields: [
-      { field: 'material_request_line_id', before: null, after: reservation.materialRequestLineId },
-      { field: 'stock_key_id', before: null, after: reservation.stockKeyId },
-      { field: 'reserved_base', before: null, after: reservation.reservedBase },
-      { field: 'consumed_base', before: null, after: reservation.consumedBase },
-      { field: 'policy_id', before: null, after: reservation.policyId },
-    ],
   };
 }
 
@@ -231,7 +240,7 @@ export function issueUnitsAgainstRequestCommand(
         refuse('branch', 'The branch is outside your scope.', factory.branchId);
       }
       const request = await lockOpenRequest(tx, factory.branchId, input.materialRequestId);
-      const requestLines = await requestLinesOfBody(tx, input, {
+      const unitLines = await unitLinesOfBody(tx, input, {
         request,
         branchId: factory.branchId,
       });
@@ -247,8 +256,7 @@ export function issueUnitsAgainstRequestCommand(
       const issued = await issuedKeysOf(tx, factory.ports, {
         movementId: posted.movementId,
         unitOfLine: new Map(posted.lines.map((line) => [line.lineId, line.handlingUnitId])),
-        body: input,
-        requestLines,
+        unitLines,
       });
       const reservations = issued.map((key) =>
         reservationOf(key, { branchId: factory.branchId, actorName: actor.label }),
@@ -264,7 +272,7 @@ export function issueUnitsAgainstRequestCommand(
           lines: await resultLinesOf(tx, factory.ports, issued),
         },
         auditedRows: [
-          ...reservations.map(reservationRowOf),
+          ...reservations.map(reservationInsertRowOf),
           ...(closing ? [requestRowOf(request, requestState)] : []),
         ],
       };
