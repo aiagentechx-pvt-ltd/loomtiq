@@ -1,0 +1,30 @@
+{
+  "name": "platform-mobile-ui",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "platform/mobile-ui/src",
+  "tags": [
+    "tier:platform",
+    "product:platform",
+    "module:mobile-ui",
+    "type:application",
+    "runtime:mobile"
+  ],
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "cache": true,
+      "options": {
+        "cwd": "platform/mobile-ui"
+      },
+      "outputs": ["{projectRoot}/dist"]
+    },
+    "test": {
+      "command": "jest --config jest.config.ts --watchAll=false --ci",
+      "cache": true,
+      "options": {
+        "cwd": "platform/mobile-ui"
+      }
+    }
+  }
+}

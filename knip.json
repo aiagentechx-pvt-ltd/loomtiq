@@ -65,7 +65,7 @@
     ]
   },
   "jest": {
-    "config": ["products/loomtiq/apps/mobile/jest.config.ts"]
+    "config": ["products/loomtiq/apps/mobile/jest.config.ts", "platform/mobile-ui/jest.config.ts"]
   },
   "ignoreIssues": {
     "tools/readability/nx-eslint-plugin.mjs": ["duplicates"]

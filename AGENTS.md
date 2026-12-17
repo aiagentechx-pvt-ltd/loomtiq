@@ -26,6 +26,7 @@ These apply to people and AI assistants alike. Each one protects something speci
 7. **History never changes.** No deletes on masters and no updates to posted documents. A merged migration is never edited: add a new one.
 8. **Nothing about a country, an industry or a client in platform or core code.** It belongs in a pack (data) or an edition module. User-facing text goes through the translation catalogue.
 9. **Screens use `@loomtiq/ui` only.** Don't import `antd` directly in core or edition code, and don't override `.ant-*` styles.
+   Field-app screens use `@loomtiq/mobile-ui` only, never `react-native` view components outside it, the same way web screens use `@loomtiq/ui`.
 10. **Never weaken a control to make a test pass.** Validation at trust boundaries, error handling that prevents data loss, security checks and accessibility are not optional.
 
 11. **Commands are idempotent.** Every command contract has a required `commandId` (a UUIDv7 the client makes once per user intent and reuses on every retry). `platform/write` keeps a receipt in the same transaction: the same id and payload return the stored result; the same id with a different payload fails with `idempotency_conflict`. Connectors derive the id from the external document number ([ADR-0008](design/decisions/0008-idempotent-commands.md)).

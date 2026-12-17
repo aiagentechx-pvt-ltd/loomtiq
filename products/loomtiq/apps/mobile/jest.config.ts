@@ -3,6 +3,8 @@ const config = {
   testMatch: ['<rootDir>/src/**/*.spec.tsx'],
   moduleNameMapper: {
     '^@loomtiq/i18n$': '<rootDir>/../../../../platform/i18n/src/index.ts',
+    '^@loomtiq/tokens$': '<rootDir>/../../../../platform/tokens/src/index.ts',
+    '^@loomtiq/mobile-ui$': '<rootDir>/../../../../platform/mobile-ui/src/index.ts',
   },
 };
 

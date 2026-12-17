@@ -1,12 +1,16 @@
 import { StatusBar } from 'expo-status-bar';
-import { Text, View } from 'react-native';
-import { translate } from '@loomtiq/i18n';
+import { useState } from 'react';
+import { FloorFrame, MobileUiProvider, ScanDock } from '@loomtiq/mobile-ui';
 
 export function App() {
+  const [lastCode, setLastCode] = useState<string>();
+
   return (
-    <View>
+    <MobileUiProvider>
       <StatusBar />
-      <Text>{translate('shell.header.brand')}</Text>
-    </View>
+      <FloorFrame titleKey="shell.header.brand" statusKey="shell.connection.online">
+        <ScanDock onScan={setLastCode} lastCode={lastCode} />
+      </FloorFrame>
+    </MobileUiProvider>
   );
 }

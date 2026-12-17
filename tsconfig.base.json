@@ -26,6 +26,7 @@
       "@loomtiq/master-data": ["core/master-data/index.ts"],
       "@loomtiq/migration": ["platform/migration/src/index.ts"],
       "@loomtiq/mobile-kit": ["platform/mobile-kit/src/index.ts"],
+      "@loomtiq/mobile-ui": ["platform/mobile-ui/src/index.ts"],
       "@loomtiq/money": ["platform/money/src/index.ts"],
       "@loomtiq/money/columns": ["platform/money/src/columns.ts"],
       "@loomtiq/notify": ["platform/notify/src/index.ts"],

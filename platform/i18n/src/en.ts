@@ -107,6 +107,7 @@ export const en = {
   'shell.nav.moduleWaiting': '{name}, {count} waiting',
   'shell.connection.offlineChip': 'Offline · {count} waiting',
   'shell.connection.sending': 'Sending {count}',
+  'shell.connection.online': 'Online',
   'shell.connection.offlineBanner.title': 'Offline. Changes are kept on this device.',
   'shell.connection.offlineBanner.body':
     'They send when the connection is back. Keep working; nothing else to do.',
@@ -2608,6 +2609,7 @@ export const en = {
   'photoCapture.uploading': 'Uploading…',
   'scan.label': 'Scan a code',
   'scan.hint': 'Scan the code, or type it and press Enter.',
+  'scan.keyboard': 'Keyboard',
   'scanResult.undo': 'Undo',
   'scanResult.lastScans': 'Last scans',
   'scanResult.lastScansEmpty': 'No scans yet this session. The newest appears at the top.',
