@@ -176,6 +176,39 @@ export const noticesEdit = {
   moduleLabel: 'Administration',
 } as const satisfies PermissionDefinition;
 
+/** The floor devices screen: listing devices. */
+export const devicesView = {
+  module: 'access',
+  menu: 'devices',
+  action: 'view',
+  label: 'View floor devices',
+  group: 'setup',
+  menuLabel: 'Floor devices',
+  moduleLabel: 'Administration',
+} as const satisfies PermissionDefinition;
+
+/** Enrolling a floor device. */
+export const devicesSave = {
+  module: 'access',
+  menu: 'devices',
+  action: 'save',
+  label: 'Enrol floor devices',
+  group: 'setup',
+  menuLabel: 'Floor devices',
+  moduleLabel: 'Administration',
+} as const satisfies PermissionDefinition;
+
+/** Revoking a floor device. */
+export const devicesEdit = {
+  module: 'access',
+  menu: 'devices',
+  action: 'edit',
+  label: 'Revoke floor devices',
+  group: 'setup',
+  menuLabel: 'Floor devices',
+  moduleLabel: 'Administration',
+} as const satisfies PermissionDefinition;
+
 /**
  * The read-only security audit log. It is a report screen, so the key has no save or edit.
  * Its module is `audit`, not `access`, because the log is the tenant's, not the user administration's.
@@ -237,6 +270,9 @@ export const permissions = [
   noticesView,
   noticesSave,
   noticesEdit,
+  devicesView,
+  devicesSave,
+  devicesEdit,
   signInEventEdit,
   pushDeviceEdit,
 ];

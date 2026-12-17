@@ -392,6 +392,9 @@ describe('user and role administration', () => {
       principal(uuidv7(), uuidv7()),
     );
     expect(listed.data.map((item) => item.key).sort()).toEqual([
+      'access.devices.edit',
+      'access.devices.save',
+      'access.devices.view',
       'access.notices.edit',
       'access.notices.save',
       'access.notices.view',

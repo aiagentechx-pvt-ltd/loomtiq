@@ -26,13 +26,14 @@ import {
 import type { AccessRequestMarker, AdminDeps, UserDeactivatedHook } from '../application/admin';
 import type { BusinessToday } from '../application/business-date';
 import type { BranchContextReader, BranchNameReader } from '../application/working-context';
-import type { IdentityDirectory } from '../application/identity';
+import type { FloorDirectory, IdentityDirectory } from '../application/identity';
 import type { SupplierDirectory, SupplierPortal } from '../application/suppliers';
 import type { UnitDirectory } from '../application/units';
 import type { PlanDeps } from '../application/plan';
 import { pendingOrgScopeResolver } from '../domain/resolver';
 import { AccessController } from './access.controller';
 import { AccessGuard } from './access.guard';
+import { DeviceController } from './device.controller';
 import { AuthErrorFilter } from './auth-error.filter';
 import { EntitlementErrorFilter } from './entitlement-error.filter';
 import { NoticeController } from './notice.controller';
@@ -57,6 +58,8 @@ export interface AccessModuleOptions {
   db?: AppDatabase;
   pool?: Pool;
   identity: IdentityDirectory;
+  /** Floor devices, badges and PINs at IAM. Without it every device route is refused. */
+  floor?: FloorDirectory;
   /** Runs inside every user deactivation. Default: nothing. */
   onUserDeactivated?: UserDeactivatedHook;
   /** Checks a regional assignment's unit. Without it, such an assignment is refused. */
@@ -126,6 +129,7 @@ export class AccessModule {
       catalogue: options.catalogue,
       resolver: deps.resolver,
       identity: options.identity,
+      ...(options.floor ? { floor: options.floor } : {}),
       ...(options.onUserDeactivated ? { onUserDeactivated: options.onUserDeactivated } : {}),
       ...(options.units ? { units: options.units } : {}),
       ...(options.suppliers ? { suppliers: options.suppliers } : {}),
@@ -156,6 +160,7 @@ export class AccessModule {
       controllers: [
         AccessController,
         AdminController,
+        DeviceController,
         NoticeController,
         PlanController,
         PolicyController,

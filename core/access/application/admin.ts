@@ -69,7 +69,7 @@ import {
   usersView,
 } from '../domain/permissions';
 import type { BusinessToday } from './business-date';
-import { IdentityDirectoryError, type IdentityDirectory } from './identity';
+import { IdentityDirectoryError, type FloorDirectory, type IdentityDirectory } from './identity';
 import { assertSeatFree, takeSeat } from './seats';
 import { scopeBranchIds } from './scope-branches';
 import type { SupplierDirectory, SupplierPortal } from './suppliers';
@@ -161,6 +161,8 @@ export interface AdminDeps {
   readonly suppliers?: SupplierDirectory;
   /** The key list a supplier role may hold, from the host. Without it a supplier role may hold none. */
   readonly supplierPortal?: SupplierPortal;
+  /** Floor devices, badges and PINs at IAM. Without it every device route is refused (fail closed). */
+  readonly floor?: FloorDirectory;
 }
 
 /** Closes a Workforce access request after its user exists. Idempotent: a request already fulfilled is success. */

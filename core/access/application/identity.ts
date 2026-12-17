@@ -226,6 +226,82 @@ export interface IdentityDirectory {
   acknowledgeSignInEvents(ids: readonly string[]): Promise<void>;
 }
 
+/** A floor device as IAM keeps it. The credential is not part of it. */
+export interface FloorDeviceRecord {
+  id: string;
+  branchId: string;
+  locationLabel: string | null;
+  state: 'active' | 'revoked';
+  enrolledAt: Date;
+  revokedAt: Date | null;
+  lastSeenAt: Date | null;
+  version: number;
+  updatedAt: Date;
+  updatedBy: string;
+}
+
+/** A device at enrolment. The credential is shown once and never stored in a readable form. */
+export interface EnrolledFloorDevice extends FloorDeviceRecord {
+  deviceCredential: string;
+}
+
+/** What `FloorDirectory.revokeDevice` found: the device revoked, a newer version than expected, or no such device. */
+export type RevokeDeviceOutcome =
+  | { status: 'revoked'; device: FloorDeviceRecord }
+  | { status: 'stale'; current: FloorDeviceRecord }
+  | { status: 'not-found' };
+
+/** A person's floor badge. The QR payload is shown once. */
+export interface IssuedFloorBadge {
+  userId: string;
+  issuedAt: Date;
+  expiresAt: Date | null;
+  qrPayload: string;
+}
+
+/** A temporary PIN. It is shown once to the caller and never stored in a readable form. */
+export interface IssuedFloorPin {
+  temporaryPin: string;
+  expiresAt: Date;
+}
+
+/**
+ * Floor sign-in at IAM: devices, badges and PINs. A separate optional port, so a directory that
+ * knows nothing of the floor still compiles. The organisation is always the caller's tenant.
+ */
+export interface FloorDirectory {
+  enrolDevice(input: {
+    organizationId: string;
+    branchId: string;
+    locationLabel: string | null;
+    enrolledBy: string;
+  }): Promise<EnrolledFloorDevice>;
+  listDevices(input: {
+    organizationId: string;
+    state: 'active' | 'revoked' | 'all';
+  }): Promise<FloorDeviceRecord[]>;
+  /** The version check and the revoke are one step in IAM. */
+  revokeDevice(input: {
+    organizationId: string;
+    id: string;
+    expectedVersion: number;
+    revokedBy: string;
+  }): Promise<RevokeDeviceOutcome>;
+  /** Issues a badge, or replaces the one the person holds. */
+  issueBadge(input: {
+    organizationId: string;
+    userId: string;
+    issuedBy: string;
+  }): Promise<IssuedFloorBadge>;
+  /** Safe to repeat. */
+  revokeBadge(input: { organizationId: string; userId: string; revokedBy: string }): Promise<void>;
+  issuePin(input: {
+    organizationId: string;
+    userId: string;
+    identityCheck: IdentityCheckRecord;
+  }): Promise<IssuedFloorPin>;
+}
+
 /**
  * IAM refused a password change. `busy` means too many password checks were running: try again. `current-password` says only that the current password was not
  * accepted (a wrong one and a throttled attempt look the same). `rules` lists every rule not met.

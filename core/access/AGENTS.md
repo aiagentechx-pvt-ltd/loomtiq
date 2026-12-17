@@ -125,3 +125,12 @@ A cookie session is `active`, `locked` or `expired`, judged from the clock and t
 ## Supplier users on the guard
 
 Mark a route `@PartyAllowed()` only when a supplier user needs it (the shell's self-service routes), never an administration route. Other modules' `@Authenticated` routes stay refused for suppliers.
+
+## Floor devices
+
+`GET` and `POST /v1/access/devices` and `POST /v1/access/devices/:id/revoke` (`api/device.controller.ts`, `application/devices.ts`, keys `access.devices.{view,save,edit}`, entity `floor_device`). Floor devices live in IAM and are reached only through `FloorDirectory` (`application/identity.ts`), passed as `floor` in `AccessModule.register` and in `AdminDeps`. It is a separate optional port: `IdentityDirectory` gains no method. It also names the badge and PIN methods that later tasks call.
+
+- **No port, no route.** Without `floor` every device route answers `WRITE-002` after the key and corporate checks. Never fall back to a default.
+- Enrol and revoke are commands (`executeCommand`), each with a `commandId`. The organisation is the signed-in tenant. A branch must be in the caller's scope (`AUTH-006` otherwise).
+- **The credential is shown once.** The receipt and the audit row hold the device without it. A repeat of an enrolment returns the same device with `deviceCredential: null`. A device IAM made that the transaction did not keep is revoked again.
+- `branchId` is a client scope key that the write pipeline strips, so inside the pipeline the enrolment carries it as `deviceBranchId` (`domain/devices.ts`).

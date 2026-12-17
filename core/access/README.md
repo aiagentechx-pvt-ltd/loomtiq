@@ -74,3 +74,16 @@ A supplier user (`user_kind` `supplier`) signs in like staff, through the same I
 | Another person's token replaced mine | The same install id was registered by them: one row per install, and the last sign-in on the device owns it |
 | 403 for a supplier user on a staff route | The key is not in `supplierPortal.routeKeys`, or an `@Authenticated` route lacks `@PartyAllowed()`. The guard refuses it with a missing-permission error naming the key. Staff are not affected |
 | 429 `rate_limited` for a supplier user | More than 120 requests or 20 writes a minute for the user, or 600 a minute from one address (`request.ip`), counted per process. `Retry-After` gives the seconds left. Wait, then retry |
+
+## Floor devices
+
+A corporate administrator lists, enrols and revokes floor devices (`access.devices.view`, `.save`, `.edit`). The devices are kept by IAM; the host passes the port as `floor` in `AccessModule.register`. It is optional. Without it every device route fails closed with `WRITE-002`, whatever the caller holds.
+
+- Enrolment answers the device credential once. A repeat with the same `commandId` returns the stored device with `deviceCredential: null` and makes no second device; the same id with other content is `idempotency_conflict`. Revoke with a stale `version` is `WRITE-003`.
+- The audit entity is `floor_device`. The row names the branch and label, never the credential.
+
+| Symptom | Cause |
+| --- | --- |
+| 404 `WRITE-002` on every `/access/devices` route | The host did not pass `floor` |
+| 403 `AUTH-006` on enrolment | The branch is outside the caller's scope |
+| An enrolment answered `deviceCredential: null` | That `commandId` was used before; the credential is shown once. Revoke the device and enrol again |
