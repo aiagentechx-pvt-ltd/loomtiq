@@ -1,5 +1,3 @@
-import type { AuthorizationBrowser, TokenVault } from './sign-in/ports';
-
 /** Public API for @loomtiq/mobile-kit. */
 export const platformLibraryName = 'mobile-kit' as const;
 
@@ -18,11 +16,5 @@ export type {
   TokenVault,
 } from './sign-in/ports';
 
-// Device modules import Expo. Loading them with the entry would pull native modules into the Node unit tests.
-export function createSecureTokenVault(): Promise<TokenVault> {
-  return import('./device/secure-token-vault').then((device) => device.createSecureTokenVault());
-}
-
-export function createAuthorizationBrowser(): Promise<AuthorizationBrowser> {
-  return import('./device/auth-browser').then((device) => device.createAuthorizationBrowser());
-}
+// The device adapters (secure storage, the sign-in browser) are in @loomtiq/mobile-kit/device: they
+// import Expo native modules, which the Node unit tests of this entry must not load.

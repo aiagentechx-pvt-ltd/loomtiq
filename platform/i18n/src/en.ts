@@ -2628,6 +2628,7 @@ export const en = {
   'floor.home.signedIn': 'You are signed in',
   'floor.startup.title': 'loomtiq cannot start',
   'floor.startup.setting': 'The setting {setting} is missing or invalid.',
+  'floor.startup.device': 'This device could not open secure storage or the sign-in browser: {reason}',
 } as const;
 
 export type MessageKey = keyof typeof en;

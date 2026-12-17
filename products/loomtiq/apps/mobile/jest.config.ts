@@ -7,6 +7,7 @@ const config = {
     '^@loomtiq/i18n$': '<rootDir>/../../../../platform/i18n/src/index.ts',
     '^@loomtiq/tokens$': '<rootDir>/../../../../platform/tokens/src/index.ts',
     '^@loomtiq/mobile-kit$': '<rootDir>/../../../../platform/mobile-kit/src/index.ts',
+    '^@loomtiq/mobile-kit/device$': '<rootDir>/../../../../platform/mobile-kit/src/device/index.ts',
     '^@loomtiq/mobile-ui$': '<rootDir>/../../../../platform/mobile-ui/src/index.ts',
   },
 };
