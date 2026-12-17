@@ -66,6 +66,13 @@ Like the employee-code endpoint, it ends in `setSessionCookie`, so the provider'
 
 If either fails, fall back to the system browser on an IAM page that takes the badge token and PIN as typed fields (a DataWedge scan types into a focused field), with the camera and NFC readers in the app handing the token over by deep link. The fallback needs its own amendment.
 
+**A1.5 Spike result, 17 Dec 2026 (IAM-SP1, #609): the default holds; the fallback is not needed.**
+- With the installed provider, a plain authorise request (PKCE, no cookies, no browser `Accept`) answers 200 JSON whose `url` carries the signed request (`sig`, the original `state`).
+- A sign-in that posts that signed query as `oauth_query` answers 200 JSON whose `url` is the custom-scheme redirect with the `code` and the original `state`.
+- The code exchanges for tokens with the PKCE verifier. A wrong verifier, a reused code and a changed state (`invalid_signature`) are refused.
+- The floor endpoint must require a non-empty signed query: without one, a sign-in answers a session and no code.
+- `platform/iam/src/floor-flow-spike.integration.spec.ts` keeps this as a regression test against provider upgrades. React Native `fetch` is checked in KIT-02.
+
 **Alternatives.**
 
 | Option | Why not |

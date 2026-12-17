@@ -54,3 +54,14 @@ pnpm exec nx integration-test iam
 ```
 
 CI runs this target when the project is affected (`nx affected -t integration-test`). On CI the test uses the Postgres service and creates a separate `iam` database. Set `IAM_TEST_DATABASE_NAME` to use another name, so parallel worktrees on one server do not share a database. Without `IAM_TEST_DATABASE_URL` or `MIGRATION_DATABASE_URL`, it starts a Testcontainers Postgres 16 container.
+
+## Floor sign-in spike
+
+**A1 confirmed** (ADR-0023 A1.4). `floor-flow-spike.integration.spec.ts` shows that the installed better-auth OAuth provider lets an app finish an authorisation request without a browser. The spike used the native client `loomtiq-field` and the existing employee-code endpoint in place of the floor endpoint.
+
+- **Start.** A plain `GET` of the authorize URL (PKCE, `redirect: 'manual'`, no cookies, no `Accept: text/html`) answers `200` with JSON `{ "redirect": true, "url": "/sign-in?...&sig=..." }`. There is no `Location` header and no `Set-Cookie`. The `url` holds the request's signed query: the original `state`, `exp` and `sig`. The app keeps that query and does not open the page. With an HTML `Accept` header the same request is a browser redirect, which is why the app must not send one.
+- **Finish.** `POST /api/auth/sign-in/employee-code` with the signed query as `oauth_query` in the JSON body and no cookies answers `200` with JSON `{ "redirect": true, "url": "com.loomtiq.field:/oauth/callback?code=...&state=<original state>&iss=..." }`. The code redirect is in the body, so a non-browser caller reads it directly. The answer also sets the session cookie, but the flow did not need one from the start request.
+- **Tokens.** The code, with the right verifier at `/api/auth/oauth2/token`, returns access and refresh tokens. A wrong verifier is refused, and a reused code is refused.
+- **Tampering.** A changed `state` in `oauth_query` breaks the signature: `400 {"error":"invalid_signature"}`.
+
+Not proven here: the behaviour of React Native `fetch` (Android may follow redirects despite `manual`; the authorize answer is JSON, so there is nothing to follow, but KIT-02 must check it on the emulator). The floor endpoint must send `oauth_query` the same way, and must end in the same session-setting call as the employee-code endpoint.
