@@ -13,7 +13,7 @@ export interface BrandHeaderProps {
 
 /** The launcher's dark header: logo tile, the product name, then where this device stands. */
 export function BrandHeader({ unitCode, gateName }: BrandHeaderProps) {
-  const { colours, t } = useMobileUi();
+  const { colours, chrome, t } = useMobileUi();
   return (
     <View
       style={{
@@ -23,7 +23,7 @@ export function BrandHeader({ unitCode, gateName }: BrandHeaderProps) {
         paddingTop: 10,
         paddingBottom: 14,
         paddingHorizontal: 16,
-        backgroundColor: colours.primary,
+        backgroundColor: chrome.bg,
       }}
     >
       <LogoTile />
@@ -39,7 +39,7 @@ export function BrandHeader({ unitCode, gateName }: BrandHeaderProps) {
         >
           {t('floor.brand')}
         </Text>
-        <Text style={{ marginTop: 2, fontSize: SUBTITLE_SIZE, color: colours.primaryBorder }}>
+        <Text style={{ marginTop: 2, fontSize: SUBTITLE_SIZE, color: chrome.text }}>
           {t('floor.header.subtitle', { unit: unitCode, gate: gateName })}
         </Text>
       </View>

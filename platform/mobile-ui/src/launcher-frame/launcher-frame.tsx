@@ -37,7 +37,7 @@ export function LauncherFrame({
 
   return (
     <View style={{ flex: 1, backgroundColor: colours.chromeBg }}>
-      <View style={{ flex: 1, paddingTop: systemBarHeight, backgroundColor: colours.canvas }}>
+      <View style={{ flex: 1, paddingTop: systemBarHeight, backgroundColor: colours.muted }}>
         <View
           style={{
             height: STATUS_STRIP_HEIGHT,

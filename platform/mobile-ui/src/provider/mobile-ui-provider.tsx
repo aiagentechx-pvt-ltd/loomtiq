@@ -1,9 +1,11 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { translate } from '@loomtiq/i18n';
-import { floorDensity, loomtiqTheme } from '@loomtiq/tokens';
+import { chromeSet, floorDensity, loomtiqTheme } from '@loomtiq/tokens';
 
 const mobileUi = {
   colours: loomtiqTheme.light,
+  /** The floor header: the teal chrome set, as AUTH-Floor draws it. */
+  chrome: chromeSet('teal', 'light'),
   density: floorDensity,
   t: translate,
 };

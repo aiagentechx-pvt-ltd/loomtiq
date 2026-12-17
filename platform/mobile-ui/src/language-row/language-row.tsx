@@ -7,6 +7,7 @@ const CHIP_RADIUS = 12;
 const CHIP_GAP = 6;
 const CHIP_FONT_SIZE = 13;
 const CHIP_BORDER = 1.5;
+const CHIP_PADDING = 14;
 
 export interface LanguageRowProps {
   /** One chip per language that has a catalogue. */
@@ -31,8 +32,8 @@ export function LanguageRow({ locales, selectedCode }: LanguageRowProps) {
             accessibilityRole="radio"
             accessibilityState={{ selected }}
             style={{
-              flex: 1,
               minHeight: CHIP_HEIGHT,
+              paddingHorizontal: CHIP_PADDING,
               alignItems: 'center',
               justifyContent: 'center',
               borderRadius: CHIP_RADIUS,

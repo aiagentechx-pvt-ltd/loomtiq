@@ -24,7 +24,7 @@ export function NoticeLine({ messageKey, values }: NoticeLineProps) {
         style={{
           flex: 1,
           fontSize: NOTICE_FONT_SIZE,
-          fontWeight: '700',
+          fontWeight: '600',
           lineHeight: NOTICE_LINE_HEIGHT,
           color: colours.secondary,
         }}
