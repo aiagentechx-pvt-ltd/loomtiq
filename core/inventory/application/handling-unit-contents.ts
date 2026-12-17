@@ -20,7 +20,7 @@ import { lineUnitOf, type LineUnit } from './inbound-handling-units';
 import { refuseWith } from './line-support';
 import type { PostingLookups } from './posting-lookups';
 
-/** An inbound line's target, before or after its key is interned. */
+/** A line's target place, before or after its key is interned. */
 interface InboundTarget {
   readonly toDimensions: { readonly locationId: string };
 }
@@ -66,7 +66,11 @@ export async function finishInboundUnitLines(
 ): Promise<PreparedInboundLine[]> {
   const unitIds = units.flatMap((unit) => (unit === null ? [] : [unit.id]));
   const trees = await lockAndReadUnitContents(session.tx, unitIds);
-  refuseUnitsAtAnotherPlace(drafts, { units, trees });
+  refuseUnitsAtAnotherPlace(drafts, {
+    units,
+    trees,
+    refusedField: (index) => `lines.${index}.handlingUnit.code`,
+  });
   const prepared = await finishInboundLines(session, drafts);
   const additions = prepared.flatMap(({ toStockKeyId }, index) => {
     const unit = lineUnitOf(units, index);
@@ -177,15 +181,20 @@ function outermostOfUnit(trees: UnitTrees, handlingUnitId: string): HandlingUnit
 }
 
 /**
- * A tree holding stock at another place, or two lines putting it in two places, is refused;
- * an empty tree has no place. The contents were read under row-level security, and they hold
- * all of a tree's stock because a unit or parent of another branch was already refused.
+ * A tree holding stock at another place, or two lines putting it in two places, is refused at
+ * the field the caller names for the line; an empty tree has no place. The contents were read
+ * under row-level security, and they hold all of a tree's stock because a unit or parent of
+ * another branch was already refused.
  */
-function refuseUnitsAtAnotherPlace(
+export function refuseUnitsAtAnotherPlace(
   drafts: readonly InboundTarget[],
-  lineUnits: { readonly units: readonly LineUnit[]; readonly trees: UnitTrees },
+  lineUnits: {
+    readonly units: readonly LineUnit[];
+    readonly trees: UnitTrees;
+    readonly refusedField: (index: number) => string;
+  },
 ): void {
-  const { units, trees } = lineUnits;
+  const { units, trees, refusedField } = lineUnits;
   const placeOfTree = new Map<string, string>();
   for (const key of trees.contents) {
     placeOfTree.set(outermostOfUnit(trees, key.handlingUnitId).id, key.locationId);
@@ -198,7 +207,7 @@ function refuseUnitsAtAnotherPlace(
     const treeId = outermostOfUnit(trees, unit.id).id;
     const place = placeOfTree.get(treeId) ?? toDimensions.locationId;
     if (place !== toDimensions.locationId) {
-      refuseWith(handlingUnitErrors.notHere, `lines.${index}.handlingUnit.code`, unit.code);
+      refuseWith(handlingUnitErrors.notHere, refusedField(index), unit.code);
     }
     placeOfTree.set(treeId, place);
   }

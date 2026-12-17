@@ -130,6 +130,26 @@ export const reversalSave = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
+export const packSave = {
+  module: 'inventory',
+  menu: 'pack',
+  action: 'save',
+  label: 'Pack stock into a handling unit',
+  group: 'transaction',
+  menuLabel: 'Pack',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
+export const unpackSave = {
+  module: 'inventory',
+  menu: 'unpack',
+  action: 'save',
+  label: 'Unpack stock from a handling unit',
+  group: 'transaction',
+  menuLabel: 'Unpack',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
 export const locationSave = {
   module: 'inventory',
   menu: 'location',
@@ -295,6 +315,8 @@ export const permissions = [
   openingBalanceSave,
   productionSave,
   reversalSave,
+  packSave,
+  unpackSave,
   locationSave,
   trackingPolicySave,
   attributeSave,

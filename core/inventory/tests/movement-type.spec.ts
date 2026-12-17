@@ -397,3 +397,41 @@ describe('inspection move rules', () => {
     ).toEqual(['source_document_not_allowed']);
   });
 });
+
+describe('pack and unpack movement types', () => {
+  const inPlace: MovementLine = {
+    from: { locationId: 'bin-1', locationType: 'storage', status: 'quality_hold' },
+    to: { locationId: 'bin-1', locationType: 'storage', status: 'quality_hold' },
+    reasonCode: null,
+    sourceDocumentType: null,
+  };
+
+  it.each(['pack', 'unpack'])(
+    'INV-M2-T13 TC9 %s keeps the place and the status, takes no reason and does not value stock',
+    (key) => {
+      const type = typeNamed(key);
+      expect(problemNames(type, inPlace)).toEqual([]);
+      expect(
+        problemNames(type, { ...inPlace, to: { ...inPlace.to, locationId: 'bin-2' } }),
+      ).toEqual(['location_must_stay']);
+      expect(
+        problemNames(type, { ...inPlace, to: { ...inPlace.to, status: 'available' } }),
+      ).toEqual(['status_must_stay']);
+      expect(problemNames(type, { ...inPlace, reasonCode: 'rush' })).toEqual([
+        'reason_not_allowed',
+      ]);
+      expect(
+        problemNames(type, {
+          ...inPlace,
+          from: { ...inPlace.from, locationType: 'supplier' },
+          to: { ...inPlace.to, locationType: 'supplier' },
+        }),
+      ).toEqual(['route_not_allowed']);
+      expect(type).toMatchObject({
+        affectsValuation: false,
+        reversible: true,
+        permissionKey: `inventory.${key}.save`,
+      });
+    },
+  );
+});

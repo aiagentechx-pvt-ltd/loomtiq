@@ -107,8 +107,9 @@ function refuseInboundUnitShape(
     const field = `lines.${index}`;
     refuseUnitPresence(field, line, policyOf(policies, line.itemId));
     if (line.handlingUnit !== undefined) {
-      refuseUnitParentAndType(field, line.handlingUnit, definitions.handlingUnitTypes);
-      refuseBadUnitAttributes(field, line.handlingUnit, definitions);
+      const unitField = `${field}.handlingUnit`;
+      refuseUnitParentAndType(unitField, line.handlingUnit, definitions.handlingUnitTypes);
+      refuseBadUnitAttributes(unitField, line.handlingUnit, definitions);
     }
   }
 }
@@ -130,40 +131,34 @@ function refuseUnitPresence(
   }
 }
 
-function refuseUnitParentAndType(
-  field: string,
+/** Refuses an unknown type and a wrong parent; `unitField` is the unit's own field. */
+export function refuseUnitParentAndType(
+  unitField: string,
   handlingUnit: HandlingUnitInput,
   types: readonly HandlingUnitType[],
 ): void {
   if (!types.some((type) => type.key === handlingUnit.typeKey)) {
-    refuse(`${field}.handlingUnit.typeKey`, HANDLING_UNIT_TYPE_UNKNOWN, handlingUnit.typeKey);
+    refuse(`${unitField}.typeKey`, HANDLING_UNIT_TYPE_UNKNOWN, handlingUnit.typeKey);
   }
   const { parent } = handlingUnit;
   if (parent === null) {
     return;
   }
   if (parent.code === handlingUnit.code) {
-    refuse(`${field}.handlingUnit.parent.code`, handlingUnitMessages.ownParent, parent.code);
+    refuse(`${unitField}.parent.code`, handlingUnitMessages.ownParent, parent.code);
   }
   const parentType = types.find((type) => type.key === parent.typeKey);
   if (parentType === undefined) {
-    return refuse(
-      `${field}.handlingUnit.parent.typeKey`,
-      HANDLING_UNIT_TYPE_UNKNOWN,
-      parent.typeKey,
-    );
+    return refuse(`${unitField}.parent.typeKey`, HANDLING_UNIT_TYPE_UNKNOWN, parent.typeKey);
   }
   if (!parentType.mayContain.includes(handlingUnit.typeKey)) {
-    refuseWith(
-      handlingUnitErrors.nestingNotAllowed,
-      `${field}.handlingUnit.parent`,
-      parent.typeKey,
-    );
+    refuseWith(handlingUnitErrors.nestingNotAllowed, `${unitField}.parent`, parent.typeKey);
   }
 }
 
-function refuseBadUnitAttributes(
-  field: string,
+/** Refuses an attribute value the unit's type or its definition does not allow. */
+export function refuseBadUnitAttributes(
+  unitField: string,
   handlingUnit: HandlingUnitInput,
   definitions: TrackingDefinitions,
 ): void {
@@ -178,7 +173,7 @@ function refuseBadUnitAttributes(
   }
   refuseWith(
     trackingErrorOf(problem.problem),
-    `${field}.handlingUnit.attributes.${problem.index}`,
+    `${unitField}.attributes.${problem.index}`,
     shownAttributeValue(problem, handlingUnit.attributes),
   );
 }

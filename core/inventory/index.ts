@@ -68,6 +68,7 @@ export {
   createLocationCommand,
   type CreateLocationFactoryInput,
 } from './application/create-location';
+export { packCommand, unpackCommand, type PackStockFactoryInput } from './application/pack-stock';
 export {
   issueToProductionCommand,
   putAwayCommand,
