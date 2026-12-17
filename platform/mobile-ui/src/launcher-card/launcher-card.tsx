@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { useMobileUi } from '../provider/mobile-ui-provider';
+import { KitText } from '../kit-text/kit-text';
 
 const CARD_RADIUS = 16;
 const CARD_PADDING = 14;
@@ -26,7 +27,7 @@ export function LauncherCard({ children }: LauncherCardProps) {
         backgroundColor: colours.surface,
       }}
     >
-      <Text
+      <KitText
         style={{
           fontSize: EYEBROW_SIZE,
           fontWeight: '900',
@@ -36,7 +37,7 @@ export function LauncherCard({ children }: LauncherCardProps) {
         }}
       >
         {t('floor.signIn.eyebrow')}
-      </Text>
+      </KitText>
       {children}
     </View>
   );

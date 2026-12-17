@@ -1,7 +1,8 @@
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import type { MessageKey, MessageValues } from '@loomtiq/i18n';
 import { ShieldGlyph } from '../glyphs/glyphs';
 import { useMobileUi } from '../provider/mobile-ui-provider';
+import { KitText } from '../kit-text/kit-text';
 
 const NOTICE_GAP = 8;
 const NOTICE_FONT_SIZE = 12;
@@ -20,7 +21,7 @@ export function NoticeLine({ messageKey, values }: NoticeLineProps) {
       <View style={{ marginTop: 1 }}>
         <ShieldGlyph />
       </View>
-      <Text
+      <KitText
         style={{
           flex: 1,
           fontSize: NOTICE_FONT_SIZE,
@@ -30,7 +31,7 @@ export function NoticeLine({ messageKey, values }: NoticeLineProps) {
         }}
       >
         {t(messageKey, values)}
-      </Text>
+      </KitText>
     </View>
   );
 }

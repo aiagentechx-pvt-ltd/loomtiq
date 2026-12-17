@@ -1,5 +1,6 @@
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { useMobileUi } from '../provider/mobile-ui-provider';
+import { KitText } from '../kit-text/kit-text';
 import { LogoTile } from '../glyphs/glyphs';
 
 const HEADER_GAP = 12;
@@ -28,7 +29,7 @@ export function BrandHeader({ unitCode, gateName }: BrandHeaderProps) {
     >
       <LogoTile />
       <View style={{ flex: 1 }}>
-        <Text
+        <KitText
           accessibilityRole="header"
           style={{
             fontSize: TITLE_SIZE,
@@ -38,10 +39,10 @@ export function BrandHeader({ unitCode, gateName }: BrandHeaderProps) {
           }}
         >
           {t('floor.brand')}
-        </Text>
-        <Text style={{ marginTop: 2, fontSize: SUBTITLE_SIZE, color: chrome.text }}>
+        </KitText>
+        <KitText style={{ marginTop: 2, fontSize: SUBTITLE_SIZE, color: chrome.text }}>
           {t('floor.header.subtitle', { unit: unitCode, gate: gateName })}
-        </Text>
+        </KitText>
       </View>
     </View>
   );

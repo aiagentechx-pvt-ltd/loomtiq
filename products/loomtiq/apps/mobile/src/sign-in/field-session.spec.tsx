@@ -90,10 +90,19 @@ it('F05b-2 TC1 the launcher header shows the product, unit and gate from the set
   expect(screen.getByText('Unit P03 · Main gate · Shared device')).toBeTruthy();
 });
 
-it('F05b-2 TC2 the launcher language row shows English alone, selected', async () => {
+it('I18N-floor TC1 the launcher language row offers five languages with English selected', async () => {
   await renderSession(fakeSession({}));
   expect(await screen.findByRole('radio', { name: 'English', selected: true })).toBeTruthy();
-  expect(screen.getAllByRole('radio')).toHaveLength(1);
+  expect(screen.getAllByRole('radio')).toHaveLength(5);
+});
+
+it('I18N-floor TC4 pressing a language on the launcher changes its words', async () => {
+  await renderSession(fakeSession({}));
+  await fireEvent.press(await screen.findByRole('radio', { name: 'বাংলা' }));
+  expect(
+    await screen.findByText(translate('floor.signIn.passwordAction', undefined, 'bn')),
+  ).toBeTruthy();
+  expect(screen.getByRole('radio', { name: 'বাংলা', selected: true })).toBeTruthy();
 });
 
 it('F05b-2 TC3 the bottom action reads the password wording and the notice shows the idle minutes', async () => {

@@ -1,6 +1,7 @@
-import { Text, type TextStyle } from 'react-native';
+import type { TextStyle } from 'react-native';
 import type { MessageKey, MessageValues } from '@loomtiq/i18n';
 import { useMobileUi, type MobileUi } from '../provider/mobile-ui-provider';
+import { KitText } from '../kit-text/kit-text';
 
 export type MessageTextVariant = 'title' | 'body' | 'support';
 
@@ -34,11 +35,11 @@ function variantStyle({ colours, density }: MobileUi, variant: MessageTextVarian
 export function MessageText({ messageKey, values, variant = 'body' }: MessageTextProps) {
   const ui = useMobileUi();
   return (
-    <Text
+    <KitText
       accessibilityRole={variant === 'title' ? 'header' : undefined}
       style={variantStyle(ui, variant)}
     >
       {ui.t(messageKey, values)}
-    </Text>
+    </KitText>
   );
 }

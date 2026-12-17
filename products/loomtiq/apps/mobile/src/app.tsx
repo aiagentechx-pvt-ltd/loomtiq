@@ -6,6 +6,7 @@ import { createAuthorizationBrowser, createSecureTokenVault } from '@loomtiq/mob
 import { MobileUiProvider } from '@loomtiq/mobile-ui';
 import { readSettings, type AppSettings } from './settings';
 import { FieldSession } from './sign-in/field-session';
+import { useFieldLanguage } from './language/use-field-language';
 import { StartupError } from './sign-in/startup-error';
 
 function openSession(settings: AppSettings): SignInSession {
@@ -42,9 +43,13 @@ function SignedInApp({ settings }: { settings: AppSettings }) {
 
 export function App() {
   const result = readSettings(Constants.expoConfig?.extra);
+  const language = useFieldLanguage();
 
+  if (!language.ready) {
+    return null;
+  }
   return (
-    <MobileUiProvider>
+    <MobileUiProvider initialLocale={language.initialLocale} onLocaleChange={language.keepLocale}>
       <StatusBar />
       {result.ok ? (
         <SignedInApp settings={result.settings} />

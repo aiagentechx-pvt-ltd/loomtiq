@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StatusBar, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StatusBar, View } from 'react-native';
 import type { MessageKey } from '@loomtiq/i18n';
 import { useMobileUi } from '../provider/mobile-ui-provider';
+import { KitText } from '../kit-text/kit-text';
 import { STATUS_STRIP_FONT_SIZE, floorFrameStyles } from './floor-frame-styles';
 
 export interface FloorAction {
@@ -32,17 +33,17 @@ export function FloorFrame({ titleKey, statusKey, actions = [], children }: Floo
     <View style={styles.root}>
       <View style={styles.page}>
         <View style={styles.statusStrip}>
-          <Text style={{ fontSize: STATUS_STRIP_FONT_SIZE, color: colours.chromeText }}>
+          <KitText style={{ fontSize: STATUS_STRIP_FONT_SIZE, color: colours.chromeText }}>
             {t(statusKey)}
-          </Text>
+          </KitText>
         </View>
         <View style={styles.appBar}>
-          <Text
+          <KitText
             accessibilityRole="header"
             style={{ fontSize: density.fontSize, color: colours.chromeTextActive }}
           >
             {t(titleKey)}
-          </Text>
+          </KitText>
         </View>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           {children}
@@ -56,9 +57,9 @@ export function FloorFrame({ titleKey, statusKey, actions = [], children }: Floo
                 onPress={action.onPress}
                 style={styles.action}
               >
-                <Text style={{ fontSize: density.fontSize, color: colours.chromeTextActive }}>
+                <KitText style={{ fontSize: density.fontSize, color: colours.chromeTextActive }}>
                   {t(action.labelKey)}
-                </Text>
+                </KitText>
               </Pressable>
             ))}
           </View>

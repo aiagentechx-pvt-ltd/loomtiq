@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { Platform, ScrollView, StatusBar, Text, View } from 'react-native';
+import { Platform, ScrollView, StatusBar, View } from 'react-native';
 import { useMobileUi } from '../provider/mobile-ui-provider';
+import { KitText } from '../kit-text/kit-text';
 
 const STATUS_STRIP_HEIGHT = 28;
 const STATUS_STRIP_FONT_SIZE = 11;
@@ -48,10 +49,10 @@ export function LauncherFrame({
             backgroundColor: colours.chromeBg,
           }}
         >
-          <Text style={stripText}>{t('floor.status.unit', { unit: unitCode })}</Text>
-          <Text style={stripText}>
+          <KitText style={stripText}>{t('floor.status.unit', { unit: unitCode })}</KitText>
+          <KitText style={stripText}>
             {t(connection === 'online' ? 'shell.connection.online' : 'shell.connection.offline')}
-          </Text>
+          </KitText>
         </View>
         {header}
         <ScrollView

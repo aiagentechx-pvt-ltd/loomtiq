@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 import type { AvailableLocale } from '@loomtiq/i18n';
 import { useMobileUi } from '../provider/mobile-ui-provider';
+import { fontFamilyFor } from '../provider/font-family';
 
 const CHIP_HEIGHT = 44;
 const CHIP_RADIUS = 12;
@@ -13,10 +14,12 @@ export interface LanguageRowProps {
   /** One chip per language that has a catalogue. */
   locales: readonly AvailableLocale[];
   selectedCode: string;
+  /** Called with the code of the chip a person presses. */
+  onSelect: (code: string) => void;
 }
 
-/** A row of equal-width language chips. Switching language is not wired yet, so a chip only shows. */
-export function LanguageRow({ locales, selectedCode }: LanguageRowProps) {
+/** A row of equal-width language chips; pressing one picks that language. Each name is drawn in its own script's font. */
+export function LanguageRow({ locales, selectedCode, onSelect }: LanguageRowProps) {
   const { colours, t } = useMobileUi();
   return (
     <View
@@ -31,6 +34,7 @@ export function LanguageRow({ locales, selectedCode }: LanguageRowProps) {
             key={code}
             accessibilityRole="radio"
             accessibilityState={{ selected }}
+            onPress={() => onSelect(code)}
             style={{
               minHeight: CHIP_HEIGHT,
               paddingHorizontal: CHIP_PADDING,
@@ -45,7 +49,7 @@ export function LanguageRow({ locales, selectedCode }: LanguageRowProps) {
             <Text
               style={{
                 fontSize: CHIP_FONT_SIZE,
-                fontWeight: '800',
+                fontFamily: fontFamilyFor(code, '800'),
                 color: selected ? colours.chromeTextActive : colours.text,
               }}
             >

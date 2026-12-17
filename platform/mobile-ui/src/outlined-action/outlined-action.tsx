@@ -1,7 +1,8 @@
-import { Pressable, Text } from 'react-native';
+import { Pressable } from 'react-native';
 import type { MessageKey } from '@loomtiq/i18n';
 import { KeyGlyph } from '../glyphs/glyphs';
 import { useMobileUi } from '../provider/mobile-ui-provider';
+import { KitText } from '../kit-text/kit-text';
 
 const ACTION_RADIUS = 14;
 const ACTION_GAP = 10;
@@ -34,9 +35,9 @@ export function OutlinedAction({ labelKey, onPress }: OutlinedActionProps) {
       }}
     >
       <KeyGlyph />
-      <Text style={{ fontSize: ACTION_FONT_SIZE, fontWeight: '900', color: colours.text }}>
+      <KitText style={{ fontSize: ACTION_FONT_SIZE, fontWeight: '900', color: colours.text }}>
         {t(labelKey)}
-      </Text>
+      </KitText>
     </Pressable>
   );
 }

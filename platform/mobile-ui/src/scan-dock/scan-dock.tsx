@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ElementRef } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 import { useMobileUi } from '../provider/mobile-ui-provider';
+import { KitText } from '../kit-text/kit-text';
 import { scanDockStyles } from './scan-dock-styles';
 
 export interface ScanDockProps {
@@ -17,7 +18,7 @@ export interface ScanDockProps {
  */
 export function ScanDock({ onScan, lastCode }: ScanDockProps) {
   const ui = useMobileUi();
-  const { t } = ui;
+  const { t, fontFamily } = ui;
   const styles = scanDockStyles(ui);
   const inputRef = useRef<ElementRef<typeof TextInput>>(null);
   const [text, setText] = useState('');
@@ -41,7 +42,7 @@ export function ScanDock({ onScan, lastCode }: ScanDockProps) {
 
   return (
     <View style={styles.dock}>
-      <Text style={styles.label}>{t('scan.label')}</Text>
+      <KitText style={styles.label}>{t('scan.label')}</KitText>
       <View style={styles.row}>
         <TextInput
           ref={inputRef}
@@ -54,21 +55,21 @@ export function ScanDock({ onScan, lastCode }: ScanDockProps) {
           autoCorrect={false}
           autoCapitalize="none"
           accessibilityLabel={t('scan.label')}
-          style={styles.field}
+          style={[styles.field, { fontFamily: fontFamily('400') }]}
         />
         <Pressable
           accessibilityRole="button"
           onPress={() => setKeyboardShown(true)}
           style={styles.keyboardButton}
         >
-          <Text style={styles.keyboardLabel}>{t('scan.keyboard')}</Text>
+          <KitText style={styles.keyboardLabel}>{t('scan.keyboard')}</KitText>
         </Pressable>
       </View>
-      <Text style={styles.hint}>{t('scan.hint')}</Text>
+      <KitText style={styles.hint}>{t('scan.hint')}</KitText>
       {lastCode !== undefined && (
-        <Text style={styles.label}>
+        <KitText style={styles.label}>
           {t('scanResult.lastScans')}: {lastCode}
-        </Text>
+        </KitText>
       )}
     </View>
   );

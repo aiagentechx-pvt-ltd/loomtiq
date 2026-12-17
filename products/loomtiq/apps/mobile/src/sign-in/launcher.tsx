@@ -8,11 +8,9 @@ import {
   MessageText,
   NoticeLine,
   OutlinedAction,
+  useMobileUi,
 } from '@loomtiq/mobile-ui';
 import type { AppSettings } from '../settings';
-
-/** The language the catalogue speaks until switching language is built. */
-const SELECTED_LOCALE = 'en';
 
 export interface LauncherProps {
   device: Pick<AppSettings, 'deviceUnitCode' | 'deviceGateName' | 'deviceIdleMinutes'>;
@@ -38,6 +36,7 @@ export function Launcher({
   tapCardRow,
   recentUsers,
 }: LauncherProps) {
+  const { locale, setLocale } = useMobileUi();
   const pressSignIn = () => {
     if (!waiting) {
       onSignIn();
@@ -62,7 +61,7 @@ export function Launcher({
         </>
       }
     >
-      <LanguageRow locales={availableLocales} selectedCode={SELECTED_LOCALE} />
+      <LanguageRow locales={availableLocales} selectedCode={locale} onSelect={setLocale} />
       {failed && <MessageText messageKey="shell.signIn.failed" />}
       {signInCard && <LauncherCard>{signInCard}</LauncherCard>}
       {tapCardRow}

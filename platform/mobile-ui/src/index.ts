@@ -1,5 +1,11 @@
 /** Public API for @loomtiq/mobile-ui. */
-export { MobileUiProvider, useMobileUi, type MobileUi } from './provider/mobile-ui-provider';
+export {
+  MobileUiProvider,
+  useMobileUi,
+  type MobileUi,
+  type MobileUiProviderProps,
+} from './provider/mobile-ui-provider';
+export { fontFamilyFor } from './provider/font-family';
 export { FloorFrame, type FloorAction, type FloorFrameProps } from './floor-frame/floor-frame';
 export { ScanDock, type ScanDockProps } from './scan-dock/scan-dock';
 export {
