@@ -85,3 +85,15 @@ export {
 } from './sign-in-attempts.js';
 export { HashPoolBusyError } from './password-hash.js';
 export { checkUnlockPassword, type UnlockCheckInput, type UnlockCheckResult } from './unlock.js';
+export {
+  enrolDevice,
+  findDeviceByCredential,
+  FloorDeviceError,
+  listDevices,
+  readDevice,
+  revokeDevice,
+  type EnrolDeviceInput,
+  type FloorDevice,
+  type FloorDeviceState,
+  type RevokeDeviceInput,
+} from './floor-device.js';

@@ -50,6 +50,13 @@
       "when": 1795413291027,
       "tag": "0006_iam_session_keep_signed_in",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797530083287,
+      "tag": "0007_iam_floor_device",
+      "breakpoints": true
     }
   ]
 }

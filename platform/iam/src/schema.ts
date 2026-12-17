@@ -234,6 +234,35 @@ export const notice = iamSchema.table(
 );
 
 /**
+ * Floor devices: one row per enrolled device, for one customer and one branch. `branch_id` has no
+ * foreign key because the product owns branches. Only the SHA-256 hash of the credential is kept.
+ * A device is never deleted: revoking sets `revoked_at`. Every query filters on `organization_id`
+ * except the credential lookup, which the unique hash makes safe. This schema has no row-level security.
+ */
+export const floorDevice = iamSchema.table(
+  'floor_device',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    branchId: uuid('branch_id').notNull(),
+    locationLabel: text('location_label'),
+    credentialHash: text('credential_hash').notNull(),
+    enrolledAt: timestamp('enrolled_at', { withTimezone: true }).defaultNow().notNull(),
+    enrolledBy: text('enrolled_by').notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    revokedBy: text('revoked_by'),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+    version: integer('version').notNull(),
+  },
+  (table) => [
+    index('floor_device_organization_idx').on(table.organizationId, table.revokedAt),
+    uniqueIndex('floor_device_credential_hash_idx').on(table.credentialHash),
+  ],
+);
+
+/**
  * The hashes a person used before, newest last, so a password cannot come back within
  * `password.historyCount` changes. Hashes only. Every query filters on `user_id` and `organization_id`.
  */

@@ -55,6 +55,12 @@ pnpm exec nx integration-test iam
 
 CI runs this target when the project is affected (`nx affected -t integration-test`). On CI the test uses the Postgres service and creates a separate `iam` database. Set `IAM_TEST_DATABASE_NAME` to use another name, so parallel worktrees on one server do not share a database. Without `IAM_TEST_DATABASE_URL` or `MIGRATION_DATABASE_URL`, it starts a Testcontainers Postgres 16 container.
 
+## Floor devices
+
+`floor-device.ts`, table `iam.floor_device` (migration 0007): one row per floor device, enrolled to a customer and a branch (`branch_id` has no foreign key: the product owns branches). `enrolDevice` returns the credential once, as base64url text of 24 random bytes (192 bits), and stores only its SHA-256 hash. A fast hash is enough because a random secret of at least 128 bits cannot be guessed, and the check runs on every floor request. `listDevices` (active, revoked or all), `readDevice` and `revokeDevice` filter on the organisation. `revokeDevice` sets `revoked_at` in the same statement as the version check, returns `'conflict'` for a stale version, and returns an already revoked device unchanged. `findDeviceByCredential` hashes the credential and reads by the unique hash, and gives null for an unknown or a revoked one. Nothing is deleted. There is no HTTP route: the calls are in-process.
+
+Hook for IAM-D05: revoking a device must also end its sessions. That is not built here; `revokeDevice` is where IAM-D05 adds it.
+
 ## Floor sign-in spike
 
 **A1 confirmed** (ADR-0023 A1.4). `floor-flow-spike.integration.spec.ts` shows that the installed better-auth OAuth provider lets an app finish an authorisation request without a browser. The spike used the native client `loomtiq-field` and the existing employee-code endpoint in place of the floor endpoint.
