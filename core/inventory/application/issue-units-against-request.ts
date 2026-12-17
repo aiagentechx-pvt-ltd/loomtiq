@@ -7,7 +7,12 @@ import {
 } from '@loomtiq/contracts';
 import { permissionKey } from '@loomtiq/auth';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
-import { deriveCommandId, type CommandDefinition } from '@loomtiq/write';
+import {
+  deriveCommandId,
+  type AuditedRow,
+  type CommandDefinition,
+  type WriteStamp,
+} from '@loomtiq/write';
 import { issueProductionSave } from '../domain/permissions';
 import { findMovementWithLines } from '../infra/ledger-repository';
 import {
@@ -15,7 +20,11 @@ import {
   type MaterialRequestRecord,
 } from '../infra/material-request-repository';
 import { loadRequestLines, type RequestLineRow } from '../infra/material-request-queries';
-import { insertReservations, type NewReservation } from '../infra/reservation-repository';
+import {
+  findReleasableReservationsOfRequest,
+  insertReservations,
+  type NewReservation,
+} from '../infra/reservation-repository';
 import { reservationInsertRowOf } from './allocate-stock';
 import { refuseUnitsUnknownOrElsewhere } from './handling-unit-contents';
 import {
@@ -29,8 +38,11 @@ import { refuse, refuseWith } from './line-support';
 import { issueHandlingUnitsToProductionCommand } from './move-handling-units';
 import type { InventoryPorts } from './ports';
 import { loadPostingLookups } from './posting-lookups';
+import { isOpen, releaseOpenReservations } from './release-reservations';
 
 const NESTED_STEP = 'issue_handling_units';
+/** Why a hold still open when the request closes is let go. */
+const LEFTOVER_HOLD_REASON = 'request_issued';
 const UNIT_NOT_FOUND = 'The handling unit was not found.';
 const LINE_NOT_ON_REQUEST = 'The request line is not on this material request.';
 const OTHER_ITEM = 'The handling unit holds another item than the request line.';
@@ -173,6 +185,27 @@ async function issuedKeysOf(
   });
 }
 
+/**
+ * Rolls can cover a line that also holds loose stock (allocation reserves loose stock only). When
+ * the rolls close the request, every hold still open is let go, as cancel does, so no stock stays
+ * reserved for a closed request.
+ */
+async function releaseLeftoverHolds(
+  tx: AppDatabase,
+  request: MaterialRequestRecord,
+  stamp: WriteStamp,
+): Promise<AuditedRow[]> {
+  const found = await findReleasableReservationsOfRequest(tx, request.id);
+  const { auditedRows } = await releaseOpenReservations(tx, {
+    stamp,
+    reasonCode: LEFTOVER_HOLD_REASON,
+    branchId: request.branchId,
+    reservations: found.filter(isOpen),
+    conflictField: 'materialRequestId',
+  });
+  return auditedRows;
+}
+
 /** One reservation per key, issued in full at once, so its request line's issued total counts it. */
 function reservationOf(
   issued: IssuedKey,
@@ -260,6 +293,7 @@ export function issueUnitsAgainstRequestCommand(
       );
       await insertReservations(tx, { stamp, reservations });
       const closing = await closeWhenIssued(tx, request, stamp);
+      const releasedRows = closing ? await releaseLeftoverHolds(tx, request, stamp) : [];
       const requestState = closing ? REQUEST_CLOSED_STATE : REQUEST_OPEN_STATE;
       return {
         result: {
@@ -270,6 +304,7 @@ export function issueUnitsAgainstRequestCommand(
         },
         auditedRows: [
           ...reservations.map(reservationInsertRowOf),
+          ...releasedRows,
           ...(closing ? [requestRowOf(request, requestState)] : []),
         ],
       };

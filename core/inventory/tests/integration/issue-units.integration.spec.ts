@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { handlingUnitErrors, materialRequestErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, useTestDatabase } from '@loomtiq/testing';
@@ -6,6 +6,8 @@ import { WriteError } from '@loomtiq/write';
 import { httpWriteFailure } from '../../api/write-error.filter';
 import {
   issueUnitsAgainstRequestCommand,
+  readAllocationBoard,
+  unpackCommand,
   raiseMaterialRequestCommand,
   receiveStockCommand,
   setInspectionRequiredCommand,
@@ -13,6 +15,7 @@ import {
 } from '../../index';
 import { handlingUnitTypesPackSchema } from '../../domain';
 import { handlingUnit } from '../../infra/handling-unit-schema';
+import { stockKey } from '../../infra/schema';
 import { findReservationsOfLine } from '../../infra/reservation-repository';
 import {
   balanceOf,
@@ -26,7 +29,8 @@ import {
   useFixtureDatabase,
 } from './inventory-fixtures';
 import { inventoryHttpRequest, materialRequestController } from './inventory-http-fixture';
-import { stockReadPorts } from './stock-read-fixture';
+import { allocate, reservedAt } from './allocation-fixtures';
+import { stockReaderOf, stockReadPorts } from './stock-read-fixture';
 
 const database = useTestDatabase();
 useFixtureDatabase(database);
@@ -37,6 +41,7 @@ const GRANTED = new Set([
   'inventory.receipt.save',
   'inventory.material-request.save',
   'inventory.issue-production.save',
+  'inventory.unpack.save',
 ]);
 
 const rollPorts = {
@@ -215,6 +220,8 @@ describe('issue whole units against a material request', () => {
   interface RefusalSetup {
     readonly requestId: string;
     readonly lineId: string;
+    /** The line for the held item, so the held roll is refused for its status, not its item. */
+    readonly heldLineId: string;
     readonly otherRequestLineId: string;
     readonly rolls: Record<'own' | 'otherItem' | 'otherBranch' | 'held' | 'onPallet', string>;
     readonly palletId: string;
@@ -249,6 +256,7 @@ describe('issue whole units against a material request', () => {
     return {
       requestId: request.materialRequestId,
       lineId: request.lineIds[0] ?? '',
+      heldLineId: request.lineIds[1] ?? '',
       otherRequestLineId: other.lineIds[0] ?? '',
       rolls,
       palletId: palletParent,
@@ -277,7 +285,7 @@ describe('issue whole units against a material request', () => {
     {
       name: 'a held roll',
       line: (setup: RefusalSetup) => ({
-        requestLineId: setup.lineId,
+        requestLineId: setup.heldLineId,
         handlingUnitId: setup.rolls.held,
       }),
       field: 'lines.0.handlingUnitId',
@@ -395,5 +403,75 @@ describe('issue whole units against a material request', () => {
     const mapped = httpWriteFailure(refused);
     expect(mapped.status).toBe(422);
     expect(mapped.body.code).toBe(materialRequestErrors.requestNotOpen.code);
+  });
+
+  /** Loose stock of a roll item: part of a roll unpacked onto a key with no unit. */
+  async function looseOf(itemId: string, placeId: string, value: string): Promise<string> {
+    const rollId = await receiveRoll({ itemId, placeId, code: 'L', value });
+    const [rollKey] = await asUser(database, clerk(), (tx) =>
+      tx
+        .select({ id: stockKey.id })
+        .from(stockKey)
+        // A receipt also leaves the unit on its supplier-side key; take the one at the place.
+        .where(and(eq(stockKey.handlingUnitId, rollId), eq(stockKey.locationId, placeId))),
+    );
+    if (rollKey === undefined) {
+      throw new Error(`Roll ${rollId} has no stock key.`);
+    }
+    const unpacked = await runCommand(
+      unpackCommand({ branchId: branchId(), ports: rollPorts }),
+      {
+        commandId: uuidv7(),
+        businessDate: DAY,
+        lines: [{ stockKeyId: rollKey.id, quantity: kgm(value) }],
+      },
+      GRANTED,
+    );
+    const [line] = unpacked.data.lines;
+    if (line === undefined) {
+      throw new Error('The unpack returned no line.');
+    }
+    return line.toStockKeyId;
+  }
+
+  it('INV-M2-T23b TC6 lets go of a loose hold left open when the rolls close the request', async () => {
+    const itemId = await rollItem();
+    const store = await seedLocation('storage');
+    const looseKey = await looseOf(itemId, store, '10');
+    const first = await receiveRoll({ itemId, placeId: store, code: 'R1', value: '50' });
+    const second = await receiveRoll({ itemId, placeId: store, code: 'R2', value: '50' });
+    const request = await raise([{ itemId, value: '60' }]);
+    const lineId = request.lineIds[0] ?? '';
+    await allocate([lineId]);
+    expect(await reservedAt(database, looseKey)).toBe('10.000000');
+
+    const { data: issued } = await issueUnits({
+      materialRequestId: request.materialRequestId,
+      lines: [
+        { requestLineId: lineId, handlingUnitId: first },
+        { requestLineId: lineId, handlingUnitId: second },
+      ],
+    });
+
+    expect(issued.requestState).toBe('closed');
+    expect(await reservedAt(database, looseKey)).toBe('0.000000');
+    const stillHeld = (await reservationsOf(lineId)).filter(
+      (row) => row.reservedBase !== row.consumedBase && row.releasedBase === '0.000000',
+    );
+    expect(stillHeld).toEqual([]);
+  });
+
+  it('INV-M2-T23a TC2 shows no free stock on the board for an item kept only in rolls', async () => {
+    const itemId = await rollItem();
+    await receiveRoll({ itemId, placeId: await seedLocation('storage'), code: 'R1', value: '50' });
+    const request = await raise([{ itemId, value: '20' }]);
+
+    const page = await readAllocationBoard(stockReaderOf(database, clerk()), stockReadPorts(), {
+      businessDate: DAY,
+      query: { window: 'all', pageSize: 100 },
+    });
+
+    const row = page.rows.find((candidate) => candidate.requestLineId === request.lineIds[0]);
+    expect(row?.availableToAllocate).toEqual(kgm('0'));
   });
 });

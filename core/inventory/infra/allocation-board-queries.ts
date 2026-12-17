@@ -152,6 +152,10 @@ export async function loadItemStock(
   const rows = await loadAllocationCandidates(tx, filter);
   const stock = new Map<string, ItemStock>();
   for (const row of rows) {
+    // Stock in a handling unit is never reserved (INV-M2-T23a): it is issued as a whole unit.
+    if (row.handlingUnitId !== null) {
+      continue;
+    }
     const key = stockPoolKey(row.branchId, row.itemId, row.variantId);
     const known = stock.get(key) ?? { free: ZERO, waiting: ZERO };
     const unreserved = subtractDecimal(row.onHand, row.reserved);
