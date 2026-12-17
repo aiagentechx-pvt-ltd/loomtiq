@@ -16,7 +16,7 @@ import type { AppDatabase } from '@loomtiq/db';
 import type { SystemEnv } from '../system/system-caller';
 
 /** The audit and session actor id of floor push reads. Never change it. */
-const FLOOR_PUSH_ACTOR_ID = '019e0000-0000-7000-8000-0000000e2202';
+export const FLOOR_PUSH_ACTOR_ID = '019e0000-0000-7000-8000-0000000e2202';
 
 /** The notify message type of every floor push; its route sends through the push channel only. */
 export const FLOOR_PUSH_MESSAGE_TYPE = 'floor_push';
@@ -75,7 +75,8 @@ export interface BranchTreeReads {
   ) => Promise<readonly { readonly id: string }[]>;
 }
 
-function orgTreeReads(tx: AppDatabase): BranchTreeReads {
+/** The organisation module's reads, inside the push's system transaction. */
+export function orgTreeReads(tx: AppDatabase): BranchTreeReads {
   return {
     businessToday: (branchId, at) => businessToday(tx, branchId, at),
     unitPath: (branchId, asOf) => unitPathAsOfTx(tx, branchId, asOf),
