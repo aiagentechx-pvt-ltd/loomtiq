@@ -1,17 +1,20 @@
 # Field app
 
-Expo development build for Android. It opens on a sign-in launcher (the password route: one Sign in button that opens IAM's page for employee code and password). Once signed in, the home shows who is signed in and a Sign out button. A saved session survives an app restart; a refused refresh returns to the launcher. Badge, PIN and idle sign-out come later.
+Expo development build for Android. It opens on a sign-in launcher laid out as `design/screens/AUTH-Floor.dc.html`: status strip, brand header, language row, then a bottom button that starts the password route (it opens IAM's page for employee code and password). The badge card, tap-card row and recent users are slots that draw nothing until their features exist. Once signed in, the home shows who is signed in and a Sign out button. A saved session survives an app restart; a refused refresh returns to the launcher. Badge, PIN and idle sign-out come later.
 
 ## Settings
 
 `app.config.ts` puts the settings in the Expo config `extra`, and `src/settings.ts` checks them with zod at start-up. A missing or invalid one shows a start-up error screen that names it.
 
-| Setting                             | Source                                                                                                    |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `EXPO_PUBLIC_IAM_ISSUER`            | Environment, at bundle time. IAM's issuer URL.                                                            |
-| `EXPO_PUBLIC_IAM_NATIVE_CLIENT_ID`  | Environment. Equals IAM's `IAM_NATIVE_CLIENT_ID`.                                                         |
-| `iamRedirectUri` in `app.config.ts` | `com.loomtiq.field:/oauth/callback`, built from the scheme. Must be listed in `IAM_NATIVE_REDIRECT_URIS`. |
-| `EXPO_PUBLIC_IAM_API_AUDIENCE`      | Environment. Equals IAM's `IAM_API_AUDIENCE`.                                                             |
+| Setting                             | Source                                                                                                      |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `EXPO_PUBLIC_IAM_ISSUER`            | Environment, at bundle time. IAM's issuer URL.                                                              |
+| `EXPO_PUBLIC_IAM_NATIVE_CLIENT_ID`  | Environment. Equals IAM's `IAM_NATIVE_CLIENT_ID`.                                                           |
+| `iamRedirectUri` in `app.config.ts` | `com.loomtiq.field:/oauth/callback`, built from the scheme. Must be listed in `IAM_NATIVE_REDIRECT_URIS`.   |
+| `EXPO_PUBLIC_IAM_API_AUDIENCE`      | Environment. Equals IAM's `IAM_API_AUDIENCE`.                                                               |
+| `EXPO_PUBLIC_UNIT_CODE`             | Environment. The unit this device serves, such as `P03`. Shown in the status strip and header.              |
+| `EXPO_PUBLIC_GATE_NAME`             | Environment. The gate this device sits at, such as `Main gate`. Shown in the header.                        |
+| `EXPO_PUBLIC_IDLE_MINUTES`          | Environment. Whole minutes, above zero. Shown in the shared-device line; the idle sign-out itself is later. |
 
 The home shows the employee code, read from the access token's `login_id` claim: the token carries no display name.
 
@@ -68,11 +71,12 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 
 ## Glossary
 
-| Term            | Meaning                                                                  |
-| --------------- | ------------------------------------------------------------------------ |
-| Field app       | This Expo development build, Android only.                               |
-| Redirect scheme | `com.loomtiq.field`, the custom scheme the native sign-in redirect uses. |
-| Launcher        | The signed-out screen with the Sign in button.                           |
+| Term            | Meaning                                                                   |
+| --------------- | ------------------------------------------------------------------------- |
+| Field app       | This Expo development build, Android only.                                |
+| Redirect scheme | `com.loomtiq.field`, the custom scheme the native sign-in redirect uses.  |
+| Launcher        | The signed-out screen: header, language row and the typed sign-in button. |
+| Slot            | A launcher prop that draws nothing until its feature gives it content.    |
 
 ## Troubleshooting
 

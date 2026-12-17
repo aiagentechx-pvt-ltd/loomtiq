@@ -4,6 +4,16 @@ import { SignInError, type SignInSession } from '@loomtiq/mobile-kit';
 import { MobileUiProvider } from '@loomtiq/mobile-ui';
 import { FieldSession } from './field-session';
 
+const settings = {
+  iamIssuer: 'http://localhost:4000',
+  iamNativeClientId: 'loomtiq-field',
+  iamRedirectUri: 'com.loomtiq.field:/oauth/callback',
+  iamApiAudience: 'loomtiq-api',
+  deviceUnitCode: 'P03',
+  deviceGateName: 'Main gate',
+  deviceIdleMinutes: 10,
+};
+
 function accessTokenFor(employeeCode: string): string {
   const payload = btoa(JSON.stringify({ login_id: employeeCode }));
   return `header.${payload}.signature`;
@@ -21,7 +31,7 @@ function fakeSession(overrides: Partial<SignInSession>): SignInSession {
 async function renderSession(session: SignInSession) {
   await render(
     <MobileUiProvider>
-      <FieldSession session={session} />
+      <FieldSession session={session} settings={settings} />
     </MobileUiProvider>,
   );
 }
@@ -29,14 +39,14 @@ async function renderSession(session: SignInSession) {
 it('F05b TC1 the launcher button text comes from the catalogue and starts the kit sign-in', async () => {
   const session = fakeSession({});
   await renderSession(session);
-  await fireEvent.press(await screen.findByText(translate('shell.signIn')));
+  await fireEvent.press(await screen.findByText(translate('floor.signIn.passwordAction')));
   expect(session.signIn).toHaveBeenCalledTimes(1);
 });
 
 it('F05b TC1 a second press while the browser is open does not start another sign-in', async () => {
   const session = fakeSession({ signIn: jest.fn().mockReturnValue(new Promise(() => undefined)) });
   await renderSession(session);
-  const button = await screen.findByText(translate('shell.signIn'));
+  const button = await screen.findByText(translate('floor.signIn.passwordAction'));
   await fireEvent.press(button);
   await fireEvent.press(button);
   expect(session.signIn).toHaveBeenCalledTimes(1);
@@ -52,7 +62,7 @@ it('F05b TC2 when signed in the home shows the person and a Sign out action', as
   ).toBeTruthy();
   await fireEvent.press(screen.getByText(translate('shell.user.signOut')));
   expect(session.signOut).toHaveBeenCalledTimes(1);
-  expect(await screen.findByText(translate('shell.signIn'))).toBeTruthy();
+  expect(await screen.findByText(translate('floor.signIn.passwordAction'))).toBeTruthy();
 });
 
 it('F05b TC5 a refused refresh at start-up returns to the launcher', async () => {
@@ -60,7 +70,7 @@ it('F05b TC5 a refused refresh at start-up returns to the launcher', async () =>
     accessToken: jest.fn().mockRejectedValue(new SignInError('signed-out', 'signed out')),
   });
   await renderSession(session);
-  expect(await screen.findByText(translate('shell.signIn'))).toBeTruthy();
+  expect(await screen.findByText(translate('floor.signIn.passwordAction'))).toBeTruthy();
   expect(screen.queryByText(translate('shell.user.signOut'))).toBeNull();
 });
 
@@ -69,7 +79,35 @@ it('F05b a sign-in that did not finish says so on the launcher', async () => {
     signIn: jest.fn().mockRejectedValue(new SignInError('browser-closed', 'closed')),
   });
   await renderSession(session);
-  await fireEvent.press(await screen.findByText(translate('shell.signIn')));
+  await fireEvent.press(await screen.findByText(translate('floor.signIn.passwordAction')));
   await act(async () => undefined);
   expect(await screen.findByText(translate('shell.signIn.failed'))).toBeTruthy();
+});
+
+it('F05b-2 TC1 the launcher header shows the product, unit and gate from the settings', async () => {
+  await renderSession(fakeSession({}));
+  expect(await screen.findByText('Loomtiq Floor')).toBeTruthy();
+  expect(screen.getByText('Unit P03 · Main gate · Shared device')).toBeTruthy();
+});
+
+it('F05b-2 TC2 the launcher language row shows English alone, selected', async () => {
+  await renderSession(fakeSession({}));
+  expect(await screen.findByRole('radio', { name: 'English', selected: true })).toBeTruthy();
+  expect(screen.getAllByRole('radio')).toHaveLength(1);
+});
+
+it('F05b-2 TC3 the bottom action reads the password wording and the notice shows the idle minutes', async () => {
+  await renderSession(fakeSession({}));
+  expect(await screen.findByText('Type employee ID and password')).toBeTruthy();
+  expect(
+    screen.getByText(
+      'Shared device: signs you out after 10 min idle. Your scans stay saved if the network drops.',
+    ),
+  ).toBeTruthy();
+});
+
+it('F05b-2 TC3 a feature that is off draws no card, tap row or recent users', async () => {
+  await renderSession(fakeSession({}));
+  expect(await screen.findByText('Type employee ID and password')).toBeTruthy();
+  expect(screen.queryByText(translate('floor.signIn.eyebrow'))).toBeNull();
 });

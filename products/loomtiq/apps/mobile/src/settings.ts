@@ -1,11 +1,14 @@
 import { z } from 'zod';
 
-/** The settings the sign-in needs, keyed by the Expo config `extra` field that carries each. */
+/** The settings the sign-in and the launcher need, keyed by the Expo config `extra` field that carries each. */
 const settingsSchema = z.object({
   iamIssuer: z.string().url(),
   iamNativeClientId: z.string().min(1),
   iamRedirectUri: z.string().min(1),
   iamApiAudience: z.string().min(1),
+  deviceUnitCode: z.string().min(1),
+  deviceGateName: z.string().min(1),
+  deviceIdleMinutes: z.coerce.number().int().positive(),
 });
 
 export type AppSettings = z.infer<typeof settingsSchema>;
@@ -16,6 +19,9 @@ const settingNames = {
   iamNativeClientId: 'EXPO_PUBLIC_IAM_NATIVE_CLIENT_ID',
   iamRedirectUri: 'iamRedirectUri in app.config.ts',
   iamApiAudience: 'EXPO_PUBLIC_IAM_API_AUDIENCE',
+  deviceUnitCode: 'EXPO_PUBLIC_UNIT_CODE',
+  deviceGateName: 'EXPO_PUBLIC_GATE_NAME',
+  deviceIdleMinutes: 'EXPO_PUBLIC_IDLE_MINUTES',
 } as const satisfies Record<keyof AppSettings, string>;
 
 const WHOLE_CONFIG_NAME = 'extra in app.config.ts';

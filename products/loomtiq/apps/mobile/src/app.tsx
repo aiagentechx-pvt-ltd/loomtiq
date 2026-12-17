@@ -36,7 +36,7 @@ function SignedInApp({ settings }: { settings: AppSettings }) {
     openSession(settings).then(setSession);
   }, [settings]);
 
-  return session ? <FieldSession session={session} /> : null;
+  return session ? <FieldSession session={session} settings={settings} /> : null;
 }
 
 export function App() {

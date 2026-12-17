@@ -20,6 +20,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     iamNativeClientId: process.env.EXPO_PUBLIC_IAM_NATIVE_CLIENT_ID,
     iamRedirectUri: redirectUri,
     iamApiAudience: process.env.EXPO_PUBLIC_IAM_API_AUDIENCE,
+    deviceUnitCode: process.env.EXPO_PUBLIC_UNIT_CODE,
+    deviceGateName: process.env.EXPO_PUBLIC_GATE_NAME,
+    deviceIdleMinutes: process.env.EXPO_PUBLIC_IDLE_MINUTES,
   },
   android: {
     package: redirectScheme,

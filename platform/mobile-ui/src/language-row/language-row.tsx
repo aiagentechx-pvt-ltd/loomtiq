@@ -1,0 +1,58 @@
+import { Pressable, Text, View } from 'react-native';
+import type { AvailableLocale } from '@loomtiq/i18n';
+import { useMobileUi } from '../provider/mobile-ui-provider';
+
+const CHIP_HEIGHT = 44;
+const CHIP_RADIUS = 12;
+const CHIP_GAP = 6;
+const CHIP_FONT_SIZE = 13;
+const CHIP_BORDER = 1.5;
+
+export interface LanguageRowProps {
+  /** One chip per language that has a catalogue. */
+  locales: readonly AvailableLocale[];
+  selectedCode: string;
+}
+
+/** A row of equal-width language chips. Switching language is not wired yet, so a chip only shows. */
+export function LanguageRow({ locales, selectedCode }: LanguageRowProps) {
+  const { colours, t } = useMobileUi();
+  return (
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={t('floor.language.label')}
+      style={{ flexDirection: 'row', gap: CHIP_GAP }}
+    >
+      {locales.map(({ code, nativeName }) => {
+        const selected = code === selectedCode;
+        return (
+          <Pressable
+            key={code}
+            accessibilityRole="radio"
+            accessibilityState={{ selected }}
+            style={{
+              flex: 1,
+              minHeight: CHIP_HEIGHT,
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: CHIP_RADIUS,
+              borderWidth: CHIP_BORDER,
+              borderColor: selected ? colours.primary : colours.border,
+              backgroundColor: selected ? colours.primary : colours.surface,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: CHIP_FONT_SIZE,
+                fontWeight: '800',
+                color: selected ? colours.chromeTextActive : colours.text,
+              }}
+            >
+              {nativeName}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}

@@ -3,6 +3,7 @@ import type { SignInSession } from '@loomtiq/mobile-kit';
 import { FloorFrame } from '@loomtiq/mobile-ui';
 import { Home } from '../home/home';
 import { signedInPersonFrom, type SignedInPerson } from '../home/signed-in-person';
+import type { AppSettings } from '../settings';
 import { Launcher } from './launcher';
 
 type Phase =
@@ -21,7 +22,13 @@ async function currentPerson(session: SignInSession): Promise<SignedInPerson> {
   return person;
 }
 
-export function FieldSession({ session }: { session: SignInSession }) {
+export function FieldSession({
+  session,
+  settings,
+}: {
+  session: SignInSession;
+  settings: AppSettings;
+}) {
   const [phase, setPhase] = useState<Phase>({ name: 'checking' });
 
   // A saved session survives a restart; a refused refresh or an empty vault lands on the launcher.
@@ -57,5 +64,7 @@ export function FieldSession({ session }: { session: SignInSession }) {
   if (phase.name === 'signedIn') {
     return <Home person={phase.person} onSignOut={signOut} />;
   }
-  return <Launcher onSignIn={signIn} waiting={phase.waiting} failed={phase.failed} />;
+  return (
+    <Launcher device={settings} onSignIn={signIn} waiting={phase.waiting} failed={phase.failed} />
+  );
 }
