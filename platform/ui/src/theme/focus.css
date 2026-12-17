@@ -1602,6 +1602,125 @@
   flex: none;
 }
 
+.lq-stacked-meter-group {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* A swatch, a word and an optional value for each part of a chart or meter. */
+.lq-chart-legend {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12px;
+  list-style: none;
+}
+
+.lq-chart-legend > li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lq-chart-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 2px;
+}
+
+.lq-chart-swatch-marker {
+  flex: none;
+}
+
+.lq-chart-legend-value {
+  color: var(--lq-text-secondary);
+}
+
+/* Rows of a label, a bar, a value and a share. The bar repeats the text. */
+.lq-bar-list {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+}
+
+.lq-bar-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(110px, 170px) 1fr auto auto;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.lq-bar-track {
+  display: block;
+  height: 18px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--lq-muted);
+}
+
+.lq-bar-track > i {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--lq-primary);
+}
+
+.lq-bar-track > i[data-tone='neutral'] {
+  background: var(--lq-text-secondary);
+}
+
+.lq-bar-value {
+  min-width: 56px;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.lq-bar-share {
+  min-width: 40px;
+  color: var(--lq-text-secondary);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* Lines or columns over a category axis. The text table beside the drawing is for screen readers. */
+.lq-trend-chart {
+  position: relative;
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lq-trend-chart svg text {
+  fill: var(--lq-text-secondary);
+  font-size: 11px;
+}
+
+.lq-trend-grid {
+  stroke: var(--lq-border);
+  stroke-width: 1;
+}
+
+.lq-trend-target {
+  stroke: var(--lq-warning);
+  stroke-width: 1.5;
+}
+
+.lq-trend-chart svg .lq-trend-target-label {
+  fill: var(--lq-warning);
+  font-weight: 700;
+}
+
 .lq-org-screen {
   display: flex;
   flex-direction: column;

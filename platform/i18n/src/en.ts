@@ -1816,6 +1816,10 @@ export const en = {
   'form.metric.done': '{percent}% done',
   'form.kpi.deltaUp': 'Up',
   'form.kpi.deltaDown': 'Down',
+  'form.barList.share': '{percent}%',
+  'form.chart.other': 'Other',
+  'form.chartLegend.label': 'Legend',
+  'form.trendChart.category': 'Category',
   'chip.direction.in': 'In',
   'chip.direction.out': 'Out',
 

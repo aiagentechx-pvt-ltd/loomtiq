@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UiKitProvider } from '../provider/ui-provider';
+import { loomtiqTheme } from '../theme/palette';
 import { StackedMeter } from './stacked-meter';
 
 afterEach(cleanup);
@@ -55,5 +56,38 @@ describe('StackedMeter', () => {
       ),
     ).toThrow(/110/);
     consoleError.mockRestore();
+  });
+
+  it('#544 TC3 draws the neutral tone in the secondary text grey', () => {
+    wrap(
+      <StackedMeter
+        segments={[
+          { tone: 'neutral', label: 'In QC', percent: 20 },
+          { tone: 'teal', label: 'Available', percent: 50 },
+        ]}
+      />,
+    );
+    const fills = screen
+      .getByRole('img', { name: 'In QC, Available' })
+      .querySelectorAll(':scope > span');
+    expect(fills[0]).toHaveStyle({ backgroundColor: loomtiqTheme.light.secondary.toLowerCase() });
+    expect(fills[1]).toHaveStyle({
+      backgroundColor: loomtiqTheme.light.tones.teal.base.toLowerCase(),
+    });
+  });
+
+  it('#544 TC3 shows a legend with each word and value when asked', () => {
+    wrap(
+      <StackedMeter
+        legend
+        segments={[
+          { tone: 'teal', label: 'Available', percent: 62, value: '62%' },
+          { tone: 'neutral', label: 'Gap', percent: 5, value: '5%' },
+        ]}
+      />,
+    );
+    const legend = screen.getByRole('list', { name: 'Legend' });
+    expect(legend).toHaveTextContent('Available62%');
+    expect(legend).toHaveTextContent('Gap5%');
   });
 });

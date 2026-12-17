@@ -112,6 +112,10 @@ export {
 } from '../components/feedback';
 export { KpiTile, KpiTiles } from '../components/kpi-tile';
 export { StackedMeter, type StackedMeterSegment } from '../components/stacked-meter';
+export { BarList, type BarListRow } from '../components/bar-list';
+export { ChartLegend, type ChartLegendItem, type SwatchTone } from '../components/chart-legend';
+export { TrendChart, type TrendChartProps, type TrendTarget } from '../components/trend-chart';
+export type { TrendSeries } from '../components/trend-chart-data';
 export { FactList, type FactListEntry } from '../components/fact-list';
 export {
   ChoiceTiles,
