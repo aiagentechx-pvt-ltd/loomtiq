@@ -1,5 +1,5 @@
 export type ColorScheme = 'light' | 'dark';
-export type Density = 'compact' | 'comfortable' | 'spacious';
+export type Density = 'compact' | 'comfortable' | 'spacious' | 'floor';
 export type ToneName = 'cyan' | 'orange' | 'violet' | 'amber' | 'teal' | 'blue' | 'rose' | 'indigo';
 export interface Tone {
   base: string;

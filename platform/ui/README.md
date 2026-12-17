@@ -18,7 +18,7 @@ Wrap screens in `UiKitProvider`. `timeZone` is the branch IANA zone. Dates on sc
 `UiKitProvider` also takes:
 
 - `colorScheme`: `light`, `dark` or `system`. The default is `system`, which follows the operating system.
-- `density`: `compact`, `comfortable` or `spacious`. The default is `compact`.
+- `density`: `compact`, `comfortable`, `spacious` or `floor`. The default is `compact`.
 
 The design rules are in `DESIGN.md`.
 

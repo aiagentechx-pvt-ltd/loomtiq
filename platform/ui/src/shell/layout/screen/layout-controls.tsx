@@ -2,7 +2,12 @@ import { Flex, Radio, theme } from 'antd';
 import { createContext, useContext, useId, type ReactElement, type ReactNode } from 'react';
 import type { MessageKey } from '../../../i18n/en';
 import { useMessages } from '../../../provider/use-ui';
-import { chromeColourIds, chromeSet, type ChromeColour } from '../../../theme/palette';
+import {
+  chromeColourIds,
+  chromeSet,
+  type ChromeColour,
+  type Density,
+} from '../../../theme/palette';
 import { type LayoutConfig, type PresetKey } from '../config';
 import { availablePresets } from '../available-presets';
 import { useLayoutDraft, useSchemeOf } from '../layout-provider';
@@ -251,8 +256,16 @@ function Swatches({
   );
 }
 
+/** The densities a person may pick for themselves. Floor is for a screen that opts in. */
+const userDensities: readonly Density[] = ['compact', 'comfortable', 'spacious'];
+
+export interface LayoutControlsProps {
+  /** The densities to offer. A screen that allows floor density adds it here. */
+  densities?: readonly Density[];
+}
+
 /** The column of controls that edits the layout draft. */
-export function LayoutControls(): ReactElement {
+export function LayoutControls({ densities = userDensities }: LayoutControlsProps): ReactElement {
   const t = useMessages();
   const { token } = theme.useToken();
   const { draft, preset, set, choose } = useLayoutDraft();
@@ -391,11 +404,10 @@ export function LayoutControls(): ReactElement {
           label={t('shell.layout.group.density')}
           value={draft.density}
           onChange={(density) => set({ density })}
-          options={[
-            { value: 'compact', label: t('shell.layout.density.compact') },
-            { value: 'comfortable', label: t('shell.layout.density.comfortable') },
-            { value: 'spacious', label: t('shell.layout.density.spacious') },
-          ]}
+          options={densities.map((value) => ({
+            value,
+            label: t(`shell.layout.density.${value}`),
+          }))}
         />
       </Section>
     </Flex>

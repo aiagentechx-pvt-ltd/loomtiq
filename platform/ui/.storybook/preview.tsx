@@ -4,7 +4,7 @@ import { UiKitProvider } from '../src/provider/ui-provider';
 interface UiKitParameters {
   timeZone?: string;
   colorScheme?: 'light' | 'dark' | 'system';
-  density?: 'compact' | 'comfortable' | 'spacious';
+  density?: 'compact' | 'comfortable' | 'spacious' | 'floor';
 }
 
 const preview: Preview = {
@@ -33,6 +33,7 @@ const preview: Preview = {
           { value: 'compact', title: 'Compact' },
           { value: 'comfortable', title: 'Comfortable' },
           { value: 'spacious', title: 'Spacious' },
+          { value: 'floor', title: 'Floor' },
         ],
         dynamicTitle: true,
       },
@@ -50,7 +51,9 @@ const preview: Preview = {
         uiKit.colorScheme ?? (context.globals.colorScheme === 'dark' ? 'dark' : 'light');
       const density =
         uiKit.density ??
-        (context.globals.density === 'comfortable' || context.globals.density === 'spacious'
+        (context.globals.density === 'comfortable' ||
+        context.globals.density === 'spacious' ||
+        context.globals.density === 'floor'
           ? context.globals.density
           : 'compact');
       return (

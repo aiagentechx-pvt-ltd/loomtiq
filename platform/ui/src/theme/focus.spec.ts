@@ -13,7 +13,7 @@ function variablesIn(css: string): string[] {
 describe('kit stylesheets', () => {
   it('#546 TC1 emits --lq-font-weight-heading from the provider in every scheme and density', () => {
     for (const scheme of ['light', 'dark'] as const) {
-      for (const density of ['compact', 'comfortable', 'spacious'] as const) {
+      for (const density of ['compact', 'comfortable', 'spacious', 'floor'] as const) {
         const vars = extraCssVariables(scheme, density) as Record<string, string>;
         expect(vars['--lq-font-weight-heading']).toBe('800');
       }
@@ -22,7 +22,7 @@ describe('kit stylesheets', () => {
 
   it('#561 TC3 lists chart series 5 and 6 in every scheme and density', () => {
     for (const scheme of ['light', 'dark'] as const) {
-      for (const density of ['compact', 'comfortable', 'spacious'] as const) {
+      for (const density of ['compact', 'comfortable', 'spacious', 'floor'] as const) {
         const vars = extraCssVariables(scheme, density) as Record<string, string>;
         expect(vars['--lq-chart-series-5'], `${scheme} ${density} series 5`).toMatch(
           /^#[0-9A-F]{6}$/i,
@@ -37,7 +37,7 @@ describe('kit stylesheets', () => {
 
   it('#559 TC1 emits emphasis and figure weights from the provider in every scheme and density', () => {
     for (const scheme of ['light', 'dark'] as const) {
-      for (const density of ['compact', 'comfortable', 'spacious'] as const) {
+      for (const density of ['compact', 'comfortable', 'spacious', 'floor'] as const) {
         const vars = extraCssVariables(scheme, density) as Record<string, string>;
         expect(vars['--lq-font-weight-emphasis']).toBe('700');
         expect(vars['--lq-font-weight-figure']).toBe('900');

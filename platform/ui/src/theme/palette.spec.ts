@@ -86,7 +86,7 @@ describe('chrome colour sets', () => {
   it('SP-T02 TC1 gives the table header its own fill and text in each scheme and density', () => {
     const fills = { light: '#00789B', dark: '#0B5A70' };
     for (const scheme of ['light', 'dark'] as const) {
-      for (const density of ['compact', 'comfortable', 'spacious'] as const) {
+      for (const density of ['compact', 'comfortable', 'spacious', 'floor'] as const) {
         const variables: Record<string, unknown> = { ...extraCssVariables(scheme, density) };
         expect(variables['--lq-table-header']).toBe(fills[scheme]);
         expect(variables['--lq-table-header-text']).toBe('#FFFFFF');

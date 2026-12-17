@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { en, type MessageKey } from '../../../i18n/en';
 import { contrastRatio } from '../../../theme/contrast';
 import { extraTokens } from '../../../theme/extra';
-import { chromeColourIds, chromeSet } from '../../../theme/palette';
+import { chromeColourIds, chromeSet, type Density } from '../../../theme/palette';
 import { buildTheme } from '../../../theme/themes';
 import { availablePresets } from '../available-presets';
 import type { LayoutConfig, LayoutPatch } from '../config';
@@ -33,7 +33,7 @@ function memoryStorage() {
 // The controls were tested from the rail-and-screen-list frame: the default until ADR-0015.
 const classicPatch: LayoutPatch = { nav: 'A', tabs: false, topColour: 'ink', railColour: 'ink' };
 
-function setup(initialLayout?: LayoutPatch) {
+function setup(initialLayout?: LayoutPatch, densities?: readonly Density[]) {
   const storage = memoryStorage();
   const ref: { api?: ReturnType<typeof useLayoutDraft> } = {};
   function Probe() {
@@ -42,7 +42,7 @@ function setup(initialLayout?: LayoutPatch) {
   }
   render(
     <LayoutProvider storage={storage} initialLayout={{ ...classicPatch, ...initialLayout }}>
-      <LayoutControls />
+      <LayoutControls densities={densities} />
       <Probe />
     </LayoutProvider>,
   );
@@ -98,6 +98,18 @@ describe('LayoutControls', () => {
     for (const row of availableRows) {
       expect(en[row.nameKey].length, row.nameKey).toBeGreaterThan(0);
     }
+  });
+
+  it('#562 TC1 offers floor density only where a screen allows it', () => {
+    setup();
+    expect(
+      group(groupNames.density).queryByRole('radio', { name: en['shell.layout.density.floor'] }),
+    ).toBeNull();
+    cleanup();
+    setup(undefined, ['compact', 'comfortable', 'spacious', 'floor']);
+    expect(
+      group(groupNames.density).getByRole('radio', { name: en['shell.layout.density.floor'] }),
+    ).toBeTruthy();
   });
 
   it('picks a density', async () => {

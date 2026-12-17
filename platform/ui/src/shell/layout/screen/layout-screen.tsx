@@ -8,7 +8,7 @@ import type { LayoutConfig } from '../config';
 import { useLayoutDraft } from '../layout-provider';
 import { navLayouts } from '../nav-layouts';
 import { preloadNavParts } from '../parts';
-import { colourNameKeys, LayoutControls } from './layout-controls';
+import { colourNameKeys, LayoutControls, type LayoutControlsProps } from './layout-controls';
 import { LayoutPreview } from './layout-preview';
 import type { PreviewScreen } from './sample';
 
@@ -28,7 +28,7 @@ const editable = ({
 const previewScreens: readonly PreviewScreen[] = ['home', 'list', 'form'];
 
 /** Edits a draft of the shell's layout against a live preview, then saves, resets or undoes. */
-export function LayoutScreen(): ReactElement {
+export function LayoutScreen({ densities }: LayoutControlsProps): ReactElement {
   const t = useMessages();
   const { token } = theme.useToken();
   const wide = Grid.useBreakpoint().lg === true;
@@ -167,7 +167,7 @@ export function LayoutScreen(): ReactElement {
       {holder}
       <Flex vertical={!wide} gap={token.sizeLG} align={wide ? 'flex-start' : 'stretch'}>
         <div style={wide ? { flex: `0 0 ${controlsWidth}px`, width: controlsWidth } : undefined}>
-          <LayoutControls />
+          <LayoutControls densities={densities} />
         </div>
         <Flex vertical gap={token.size} style={{ flex: 1, minWidth: 0 }}>
           <Flex align="center" justify="space-between" wrap gap={token.sizeSM}>

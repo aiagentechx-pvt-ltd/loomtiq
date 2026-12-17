@@ -8,6 +8,7 @@ import {
   type ChromeColour,
   type ColorScheme,
   type Density,
+  floorDensity,
 } from './palette';
 import { motion } from './motion';
 import { shellMetrics } from './shell-metrics';
@@ -18,6 +19,12 @@ export const densityMetrics: Record<
     controlHeight: number;
     controlHeightSM: number;
     controlHeightLG: number;
+    /** The base text size: the page text, the button label and the form label's size. */
+    fontSize: number;
+    /** Button and form label text. */
+    controlFontSize: number;
+    /** Padding and margin tokens, or null to keep antd's. */
+    spacing: number | null;
     /** Text in fields, select options, table cells and grid cells. */
     dataFontSize: number;
     gridRowHeight: number;
@@ -30,6 +37,9 @@ export const densityMetrics: Record<
     controlHeight: 32,
     controlHeightSM: 24,
     controlHeightLG: 40,
+    fontSize: 14,
+    controlFontSize: 13,
+    spacing: null,
     dataFontSize: 13,
     gridRowHeight: 36,
     gridHeaderHeight: 40,
@@ -41,6 +51,9 @@ export const densityMetrics: Record<
     controlHeight: 36,
     controlHeightSM: 28,
     controlHeightLG: 40,
+    fontSize: 14,
+    controlFontSize: 13,
+    spacing: null,
     dataFontSize: 14,
     gridRowHeight: 44,
     gridHeaderHeight: 36,
@@ -51,11 +64,28 @@ export const densityMetrics: Record<
     controlHeight: 48,
     controlHeightSM: 36,
     controlHeightLG: 60,
+    fontSize: 14,
+    controlFontSize: 13,
+    spacing: null,
     dataFontSize: 13,
     gridRowHeight: 56,
     gridHeaderHeight: 52,
     gridCellPadding: 16,
     tableCellPaddingBlock: 18,
+  },
+  // Factory floor screens: 48 controls, 18 text, black on white (Status-System, Floor).
+  floor: {
+    controlHeight: floorDensity.controlHeight,
+    controlHeightSM: floorDensity.controlHeightSM,
+    controlHeightLG: floorDensity.controlHeightLG,
+    fontSize: floorDensity.fontSize,
+    controlFontSize: floorDensity.fontSize,
+    spacing: floorDensity.spacing,
+    dataFontSize: floorDensity.fontSize,
+    gridRowHeight: floorDensity.rowHeight,
+    gridHeaderHeight: floorDensity.headerHeight,
+    gridCellPadding: floorDensity.spacing,
+    tableCellPaddingBlock: floorDensity.cellPaddingBlock,
   },
 };
 
@@ -253,7 +283,7 @@ function coreTheme(
 
       fontFamily,
       fontFamilyCode,
-      fontSize: 14,
+      fontSize: metrics.fontSize,
       fontSizeHeading1: 20,
       fontSizeHeading2: 16,
       fontSizeHeading3: 14,
@@ -264,6 +294,7 @@ function coreTheme(
       controlHeight: metrics.controlHeight,
       controlHeightSM: metrics.controlHeightSM,
       controlHeightLG: metrics.controlHeightLG,
+      ...(metrics.spacing === null ? {} : { padding: metrics.spacing, margin: metrics.spacing }),
       wireframe: false,
       motion: options.motion ?? true,
       motionDurationFast: `${motion.fast / 1000}s`,
@@ -274,7 +305,7 @@ function coreTheme(
     },
     components: {
       Button: {
-        contentFontSize: 13,
+        contentFontSize: metrics.controlFontSize,
         fontWeight: 600,
         primaryShadow: 'none',
         defaultShadow: 'none',
@@ -341,7 +372,7 @@ function coreTheme(
       Dropdown: { borderRadiusLG: 8, borderRadiusSM: 8 },
       Popover: { borderRadiusLG: 8 },
       Tooltip: { borderRadius: 8, fontSize: 12 },
-      Form: { labelFontSize: 13, verticalLabelPadding: '0 0 6px' },
+      Form: { labelFontSize: metrics.controlFontSize, verticalLabelPadding: '0 0 6px' },
       Checkbox: { borderRadiusSM: 4 },
       Breadcrumb: { fontSize: 13, separatorMargin: 6 },
       Progress: { lineBorderRadius: 2 },

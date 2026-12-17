@@ -367,7 +367,7 @@ afterEach(() => {
 
 describe.each(
   (['light', 'dark'] as const).flatMap((scheme) =>
-    (['compact', 'spacious'] as const).map((density) => [scheme, density] as const),
+    (['compact', 'spacious', 'floor'] as const).map((density) => [scheme, density] as const),
   ),
 )('contrast contract (%s, %s)', (scheme, density) => {
   it('keeps text at 4.5:1 and non-text at 3:1, with one decorative exception', () => {

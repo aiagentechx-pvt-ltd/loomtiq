@@ -1608,6 +1608,7 @@ export const en = {
   'shell.layout.density.compact': 'Compact',
   'shell.layout.density.comfortable': 'Comfortable',
   'shell.layout.density.spacious': 'Spacious',
+  'shell.layout.density.floor': 'Floor',
   'shell.layout.colour.ink': 'Ink',
   'shell.layout.colour.teal': 'Teal',
   'shell.layout.colour.cloud': 'Cloud',
