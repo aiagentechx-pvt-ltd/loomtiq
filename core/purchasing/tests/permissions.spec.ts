@@ -18,6 +18,8 @@ describe('purchasing permissions', () => {
       'purchasing.goods-receipt.view',
       'purchasing.supplier-terms.save',
       'purchasing.gate-pass.save',
+      'purchasing.supplier-portal.view',
+      'purchasing.supplier-portal.save',
     ]);
     expect(new Set(keys).size).toBe(keys.length);
     for (const definition of permissions) {

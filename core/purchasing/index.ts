@@ -60,8 +60,11 @@ export {
   permissions,
   purchaseOrderApprove,
   purchaseOrderSave,
+  supplierPortalSave,
+  supplierPortalView,
   supplierTermsSave,
 } from './domain/permissions';
+export { supplierPortalRouteKeys, supplierRoleKeys } from './domain/supplier-portal-keys';
 export { purchasing } from './infra';
 export { recordPackageWeightCommand } from './application/package-weighing';
 export { readPackageWeightReasons } from './application/read-package-weight-reasons';

@@ -102,6 +102,11 @@ A purchase order is saved (draft, no number), then confirmed (number, version 2)
 | `POST goods-receipts/:id/discard`                                             | `purchasing.goods-receipt.cancel`    |
 | `POST gate-passes`                                                            | `purchasing.gate-pass.save`          |
 | `GET expected-receipts/:id/gate-pass`, `GET gate-passes/lookup?code=`         | `purchasing.expected-receipt.view`   |
+| `GET supplier-portal/home`, `GET supplier-portal/packing-lists/template`      | `purchasing.supplier-portal.view`    |
+| `GET supplier-portal/expected-receipts/:id/gate-pass`                         | `purchasing.supplier-portal.view`    |
+| `POST supplier-portal/packing-lists/preview` (multipart)                      | `purchasing.supplier-portal.save`    |
+| `POST supplier-portal/packing-lists` (multipart)                              | `purchasing.supplier-portal.save`    |
+| `POST supplier-portal/gate-passes`                                            | `purchasing.supplier-portal.save`    |
 | `POST goods-receipts/:id/package-weights`                                     | `purchasing.goods-receipt.save`      |
 | `GET goods-receipts/:id/packages`, `GET package-weight-reasons`               | `purchasing.goods-receipt.view`      |
 | `GET purchase-orders/:id/history`                                             | `purchasing.purchase-order.view`     |
