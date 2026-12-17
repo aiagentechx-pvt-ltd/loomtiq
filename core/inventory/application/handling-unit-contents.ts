@@ -20,80 +20,95 @@ interface InboundTarget {
   readonly toDimensions: { readonly locationId: string };
 }
 
+/** The units the lines put stock into, and each unit's content keys. */
+interface UnitContents {
+  readonly units: readonly LineUnit[];
+  readonly contents: readonly HandlingUnitContentKey[];
+}
+
 /**
- * Places the units, interns every key, then checks room; the units are locked before any balance.
+ * Locks the units and reads their content keys before any balance, checks their place,
+ * interns every key, then refuses a unit that would be full.
  * Use it in place of `finishInboundLines` on a posting whose lines may name a unit.
  */
 export async function finishInboundUnitLines(
   session: { readonly tx: AppDatabase; readonly stamp: WriteStamp },
   drafts: readonly InboundLineDraft[],
-  room: { readonly units: readonly LineUnit[]; readonly types: readonly HandlingUnitType[] },
+  {
+    units,
+    handlingUnitTypes,
+  }: {
+    readonly units: readonly LineUnit[];
+    readonly handlingUnitTypes: readonly HandlingUnitType[];
+  },
 ): Promise<PreparedInboundLine[]> {
-  const contents = await placeInboundUnits(session.tx, drafts, room.units);
+  const contents = await lockAndReadUnitContents(session.tx, units);
+  refuseUnitsAtAnotherPlace(drafts, { units, contents });
   const prepared = await finishInboundLines(session, drafts);
-  refuseOverfilledUnits(prepared, { ...room, contents });
+  refuseFullUnits(prepared, { units, contents, handlingUnitTypes });
   return prepared;
 }
 
-/**
- * Locks the units this posting adds to (before any balance) and reads their contents once.
- * A unit holding stock at another place, or two lines putting it in two places, is refused.
- * An empty unit has no place.
- */
-async function placeInboundUnits(
+/** Locks the units this posting adds to, in id order, and reads their content keys once. */
+async function lockAndReadUnitContents(
   tx: AppDatabase,
-  drafts: readonly InboundTarget[],
   units: readonly LineUnit[],
 ): Promise<readonly HandlingUnitContentKey[]> {
   const unitIds = [...new Set(units.flatMap((unit) => (unit === null ? [] : [unit.id])))];
-  unitIds.sort();
   await lockHandlingUnits(tx, unitIds);
-  const contents = await readHandlingUnitContents(tx, unitIds);
+  return readHandlingUnitContents(tx, unitIds);
+}
+
+/**
+ * A unit holding stock at another place, or two lines putting it in two places, is refused;
+ * an empty unit has no place. The contents were read under row-level security, and they hold
+ * all of a unit's stock because a unit of another branch was already refused: the caller has
+ * the unit's branch in scope.
+ */
+function refuseUnitsAtAnotherPlace(
+  drafts: readonly InboundTarget[],
+  unitContents: UnitContents,
+): void {
   const placeOfUnit = new Map<string, string>();
-  for (const key of contents) {
+  for (const key of unitContents.contents) {
     placeOfUnit.set(key.handlingUnitId, key.locationId);
   }
   for (const [index, { toDimensions }] of drafts.entries()) {
-    const unit = lineUnitOf(units, index);
-    const toLocationId = toDimensions.locationId;
+    const unit = lineUnitOf(unitContents.units, index);
     if (unit === null) {
       continue;
     }
+    const toLocationId = toDimensions.locationId;
     const place = placeOfUnit.get(unit.id) ?? toLocationId;
     if (place !== toLocationId) {
       refuseWith(handlingUnitErrors.notHere, `lines.${index}.handlingUnit.code`, unit.code);
     }
     placeOfUnit.set(unit.id, place);
   }
-  return contents;
 }
 
 /**
  * After keys are interned, before the ledger: distinct non-zero keys directly in each
  * unit plus the new ones may not pass the type's `maxContentKeys` or `linesMax`.
  */
-function refuseOverfilledUnits(
+function refuseFullUnits(
   prepared: readonly (InboundTarget & { readonly toStockKeyId: string })[],
-  room: {
-    readonly units: readonly LineUnit[];
-    readonly contents: readonly HandlingUnitContentKey[];
-    readonly types: readonly HandlingUnitType[];
-  },
+  unitContents: UnitContents & { readonly handlingUnitTypes: readonly HandlingUnitType[] },
 ): void {
   const keysOfUnit = new Map<string, Set<string>>();
-  for (const key of room.contents) {
+  for (const key of unitContents.contents) {
     const keys = keysOfUnit.get(key.handlingUnitId) ?? new Set<string>();
     keysOfUnit.set(key.handlingUnitId, keys.add(key.stockKeyId));
   }
   for (const [index, { toStockKeyId }] of prepared.entries()) {
-    const unit = lineUnitOf(room.units, index);
+    const unit = lineUnitOf(unitContents.units, index);
     if (unit === null) {
       continue;
     }
     const keys = (keysOfUnit.get(unit.id) ?? new Set<string>()).add(toStockKeyId);
     keysOfUnit.set(unit.id, keys);
     const limit = Math.min(
-      contentKeyLimit(room.types, unit.typeKey),
+      contentKeyLimit(unitContents.handlingUnitTypes, unit.typeKey),
       inventoryCommandLimits.linesMax,
     );
     if (keys.size > limit) {

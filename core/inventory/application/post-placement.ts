@@ -84,9 +84,13 @@ function loadActiveToPlace(options: {
 }
 
 /** A placement never splits a handling unit (ADR-0028 D5); the whole unit moves instead. */
-function refuseHandlingUnitStock(handlingUnitId: string | null, field: string): void {
+function refuseHandlingUnitStock(
+  handlingUnitId: string | null,
+  stockKeyId: string,
+  field: string,
+): void {
   if (handlingUnitId !== null) {
-    refuseWith(handlingUnitErrors.moveRequired, `${field}.stockKeyId`, handlingUnitId);
+    refuseWith(handlingUnitErrors.moveRequired, `${field}.stockKeyId`, stockKeyId);
   }
 }
 
@@ -109,7 +113,7 @@ function preparePlacement(options: {
     stockKeyId: line.stockKeyId,
     field,
   });
-  refuseHandlingUnitStock(key.handlingUnitId, field);
+  refuseHandlingUnitStock(key.handlingUnitId, line.stockKeyId, field);
   const toPlace = loadActiveToPlace({
     lookups,
     branchId: context.branchId,

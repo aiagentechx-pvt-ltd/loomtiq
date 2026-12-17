@@ -19,10 +19,7 @@ import {
   type AttributeValueToAppend,
 } from '../infra/attribute-value-repository';
 import { findOrCreateLots, type LotToStore, type StoredLot } from '../infra/lot-repository';
-import {
-  findTrackingDimensionsForItems,
-  type TrackingDimensions,
-} from '../infra/tracking-policy-repository';
+import type { TrackingDimensions } from '../infra/tracking-policy-repository';
 import { refuseWith } from './line-support';
 
 const UNTRACKED: TrackingDimensions = {
@@ -72,19 +69,22 @@ interface LotSession {
   readonly stamp: WriteStamp;
 }
 
+/** The pack definitions and each item's tracking policy, read once per posting. */
+export interface InboundTracking {
+  readonly definitions: TrackingDefinitions;
+  readonly policies: ReadonlyMap<string, TrackingDimensions>;
+}
+
 /**
- * Reads tracking once, refuses lines that cannot post, finds or makes every lot,
- * then appends the stated attribute values. Lot ids come from the stored rows.
+ * Refuses lines that cannot post, finds or makes every lot, then appends the
+ * stated attribute values. Lot ids come from the stored rows.
  */
 export async function resolveInboundLots(
   session: LotSession,
-  definitions: TrackingDefinitions,
+  tracking: InboundTracking,
   lines: readonly InboundLotLine[],
 ): Promise<ResolvedInboundLots> {
-  const policies = await findTrackingDimensionsForItems(
-    session.tx,
-    lines.map((line) => line.itemId),
-  );
+  const { definitions, policies } = tracking;
   refuseInboundLotShape(lines, policies, definitions.attributes);
   const stored = await findOrCreateLots(session.tx, session.stamp, lotsToStore(lines));
   refuseJoinedLotFacts(lines, stored);
@@ -98,7 +98,7 @@ export async function resolveInboundLots(
   return { lotIds, lotsMade: madeLots(stored) };
 }
 
-function policyOf(
+export function policyOf(
   policies: ReadonlyMap<string, TrackingDimensions>,
   itemId: string,
 ): TrackingDimensions {

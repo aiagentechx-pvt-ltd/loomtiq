@@ -200,6 +200,7 @@ const refusalCases = [
     unit: { code: 'U9', typeKey: 'type_crate' },
     code: undefined,
     field: 'lines.0.handlingUnit.typeKey',
+    message: 'type_crate',
   },
   {
     label: 'a stored unit of another type',
@@ -302,21 +303,56 @@ describe('receipt and opening balance into handling units', () => {
       refusalCode: handlingUnitErrors.notHere.code,
       fields: [{ field: 'lines.1.handlingUnit.code' }],
     });
+    expect(await storedCounts()).toEqual(before);
+  });
+
+  it('INV-M2-T11 TC2 refuses a unit that belongs to another branch', async () => {
+    const itemId = await trackedItem({ lot: false, unit: true });
+    const homeBin = await seedLocation('storage');
+    const otherBranchBin = await seedLocation('storage', 1);
+    const { data: received } = await receive([inboundLine(itemId, homeBin, { unit: box('U9') })]);
+    const stockKeyId = toKeyOf(received.lines);
+    await runCommand(scrapCommand({ branchId: branchId(), ports: unitPorts }), {
+      commandId: uuidv7(),
+      businessDate: BUSINESS_DATE,
+      reasonCode: 'write_off',
+      lines: [{ stockKeyId, quantity: TEN }],
+    });
+    expect(await balanceOf(stockKeyId)).toBe('0.000000');
+    const before = await storedCounts();
+
+    await expect(
+      runCommand(receiveStockCommand({ branchId: branchId(1), ports: unitPorts }), {
+        commandId: uuidv7(),
+        businessDate: BUSINESS_DATE,
+        sourceDocument: null,
+        lines: [inboundLine(itemId, otherBranchBin, { unit: box('U9') })],
+      }),
+    ).rejects.toMatchObject({
+      refusalCode: handlingUnitErrors.notHere.code,
+      fields: [{ field: 'lines.0.handlingUnit.code', message: expect.stringContaining('U9') }],
+    });
+    expect(await storedCounts()).toEqual(before);
+  });
+
+  it('INV-M2-T11 TC3 refuses a second line that makes a new unit with another type', async () => {
+    const itemId = await trackedItem({ lot: false, unit: true });
+    const bin = await seedLocation('storage');
     await expect(
       receive([
-        inboundLine(itemId, placeA, { lot: 'L1', unit: box('U4') }),
-        inboundLine(itemId, placeA, { lot: 'L1', unit: { code: 'U4', typeKey: 'type_bag' } }),
+        inboundLine(itemId, bin, { unit: box('U4') }),
+        inboundLine(itemId, bin, { unit: { code: 'U4', typeKey: 'type_bag' } }),
       ]),
     ).rejects.toMatchObject({
       refusalCode: handlingUnitErrors.typeMismatch.code,
       fields: [{ field: 'lines.1.handlingUnit.typeKey' }],
     });
-    expect(await storedCounts()).toEqual(before);
+    expect(await storedCounts()).toEqual({ units: 0, values: 0, movements: 0, keys: 0 });
   });
 
   it.each(refusalCases)(
     'INV-M2-T11 TC3 refuses $label at its field and stores nothing',
-    async ({ tracked, unit, code, field }) => {
+    async ({ tracked, unit, code, field, message }) => {
       const itemId = await trackedItem({ lot: false, unit: tracked });
       const bin = await seedLocation('storage');
       const setupItemId = await trackedItem({ lot: false, unit: true });
@@ -324,7 +360,12 @@ describe('receipt and opening balance into handling units', () => {
       const before = await storedCounts();
       await expect(receive([inboundLine(itemId, bin, { unit })])).rejects.toMatchObject({
         ...(code === undefined ? {} : { refusalCode: code }),
-        fields: [{ field }],
+        fields: [
+          {
+            field,
+            ...(message === undefined ? {} : { message: expect.stringContaining(message) }),
+          },
+        ],
       });
       expect(await storedCounts()).toEqual(before);
     },

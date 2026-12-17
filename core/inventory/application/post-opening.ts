@@ -3,6 +3,7 @@ import { type CommandSession } from '@loomtiq/write';
 import { locationTypeSchema } from '../domain/location-type';
 import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
 import { ensureVirtualLocation } from '../infra/location-repository';
+import { findTrackingDimensionsForItems } from '../infra/tracking-policy-repository';
 import {
   asStockStatus,
   assertInboundVariantsBelong,
@@ -15,7 +16,7 @@ import {
 } from './create-stock';
 import { lineUnitOf, resolveInboundUnits, type LineUnit } from './inbound-handling-units';
 import { lotIdOf, resolveInboundLots } from './inbound-lots';
-import { finishInboundUnitLines } from './handling-unit-room';
+import { finishInboundUnitLines } from './handling-unit-contents';
 import { refuseWith } from './line-support';
 import type { InventoryPorts } from './ports';
 import { loadPostingLookups, type PostingLookups } from './posting-lookups';
@@ -112,14 +113,19 @@ export async function postOpening(
   await assertInboundVariantsBelong(session.tx, openingVariantLines);
   const { lines } = session.input;
   refuseUnsupportedOpeningCost(lines);
+  const itemIds = lines.map((line) => line.itemId);
   const lookups = await loadPostingLookups(session.tx, context.ports, {
     stockKeyIds: [],
-    itemIds: lines.map((line) => line.itemId),
+    itemIds,
     locationIds: lines.map((line) => line.toLocationId),
   });
-  const definitions = context.ports.trackingDefinitions();
-  const resolved = await resolveInboundLots(session, definitions, lines);
-  const { units, unitsMade } = await resolveInboundUnits(session, definitions, lines);
+  const tracking = {
+    definitions: context.ports.trackingDefinitions(),
+    policies: await findTrackingDimensionsForItems(session.tx, itemIds),
+  };
+  const resolved = await resolveInboundLots(session, tracking, lines);
+  const unitSession = { tx: session.tx, stamp: session.stamp, branchId: context.branchId };
+  const { units, unitsMade } = await resolveInboundUnits(unitSession, tracking, lines);
   const drafts = lines.map((line, index) =>
     prepareLine(context, {
       line,
@@ -130,8 +136,8 @@ export async function postOpening(
       unit: lineUnitOf(units, index),
     }),
   );
-  const types = definitions.handlingUnitTypes;
-  const prepared = await finishInboundUnitLines(session, drafts, { units, types });
+  const handlingUnitTypes = tracking.definitions.handlingUnitTypes;
+  const prepared = await finishInboundUnitLines(session, drafts, { units, handlingUnitTypes });
   const posted = await storeInboundLedger(session, {
     branchId: context.branchId,
     movementType: OPENING_BALANCE_KEY,

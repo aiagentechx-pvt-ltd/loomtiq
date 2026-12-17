@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, or, type SQL } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import { compareDecimal } from '@loomtiq/decimal';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
 import { readOnHandByKey } from './balance-repository';
 import { handlingUnit } from './handling-unit-schema';
@@ -155,9 +156,6 @@ export interface HandlingUnitContentKey {
   readonly locationId: string;
 }
 
-/** A decimal string with no digit from 1 to 9 is zero. */
-const NON_ZERO = /[1-9]/;
-
 /** One read of the units' keys, then one on-hand lookup; no join that grows with the lines. */
 export async function readHandlingUnitContents(
   tx: AppDatabase,
@@ -179,7 +177,7 @@ export async function readHandlingUnitContents(
     keys.map((key) => key.stockKeyId),
   );
   return keys.flatMap(({ stockKeyId, handlingUnitId, locationId }) =>
-    handlingUnitId !== null && NON_ZERO.test(onHand.get(stockKeyId) ?? '0')
+    handlingUnitId !== null && compareDecimal(onHand.get(stockKeyId) ?? '0', '0') !== 0
       ? [{ stockKeyId, handlingUnitId, locationId }]
       : [],
   );

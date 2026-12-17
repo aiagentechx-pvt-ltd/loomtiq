@@ -16,11 +16,15 @@ import {
   findOrCreateHandlingUnits,
   type StoredHandlingUnit,
 } from '../infra/handling-unit-repository';
+import type { TrackingDimensions } from '../infra/tracking-policy-repository';
 import {
-  findTrackingDimensionsForItems,
-  type TrackingDimensions,
-} from '../infra/tracking-policy-repository';
-import { attributeRow, definitionOf, shownAttributeValue, trackingErrorOf } from './inbound-lots';
+  attributeRow,
+  definitionOf,
+  policyOf,
+  shownAttributeValue,
+  trackingErrorOf,
+  type InboundTracking,
+} from './inbound-lots';
 import { refuse, refuseWith } from './line-support';
 
 const HANDLING_UNIT_TYPE_UNKNOWN = 'The handling unit type is not one of the pack types.';
@@ -49,52 +53,77 @@ export function lineUnitOf(units: readonly LineUnit[], index: number): LineUnit 
 }
 
 /**
- * Reads tracking once, refuses lines that cannot post, finds or makes every unit,
+ * Refuses lines that cannot post, finds or makes every unit in the posting's branch,
  * then appends the stated attribute values. Unit ids come from the stored rows.
  */
 export async function resolveInboundUnits(
-  session: { readonly tx: AppDatabase; readonly stamp: WriteStamp },
-  definitions: TrackingDefinitions,
+  session: { readonly tx: AppDatabase; readonly stamp: WriteStamp; readonly branchId: string },
+  tracking: InboundTracking,
   lines: readonly InboundUnitLine[],
 ): Promise<ResolvedInboundUnits> {
-  const policies = await findTrackingDimensionsForItems(
-    session.tx,
-    lines.map((line) => line.itemId),
-  );
-  for (const [index, line] of lines.entries()) {
-    refuseUnitShape(`lines.${index}`, line, { policy: policies.get(line.itemId), definitions });
-  }
+  const { definitions, policies } = tracking;
+  refuseInboundUnitShape(lines, policies, definitions);
   const stored = await findOrCreateHandlingUnits(
     session.tx,
     session.stamp,
     lines.flatMap(({ handlingUnit }) =>
       handlingUnit === undefined
         ? []
-        : [{ code: handlingUnit.code, typeKey: handlingUnit.typeKey, parentHandlingUnitId: null }],
+        : [
+            {
+              branchId: session.branchId,
+              code: handlingUnit.code,
+              typeKey: handlingUnit.typeKey,
+              parentHandlingUnitId: null,
+            },
+          ],
     ),
   );
-  const units = lines.map((line, index) => storedUnitOf(stored, line, index));
+  const units = lines.map((line, index) =>
+    storedUnitOf(stored, { line, index, branchId: session.branchId }),
+  );
   refuseMissingRequiredAttributes(lines, stored, definitions.handlingUnitTypes);
   await appendAttributeValues(session.tx, session.stamp, attributeRows(lines, units, definitions));
   return { units, unitsMade: [...stored.values()].filter((unit) => unit.made) };
 }
 
-function refuseUnitShape(
+function refuseInboundUnitShape(
+  lines: readonly InboundUnitLine[],
+  policies: ReadonlyMap<string, TrackingDimensions>,
+  definitions: TrackingDefinitions,
+): void {
+  for (const [index, line] of lines.entries()) {
+    const field = `lines.${index}`;
+    refuseUnitPresence(field, line, policyOf(policies, line.itemId));
+    if (line.handlingUnit !== undefined) {
+      refuseUnitParentAndType(field, line.handlingUnit, definitions.handlingUnitTypes);
+      refuseBadUnitAttributes(field, line.handlingUnit, definitions);
+    }
+  }
+}
+
+function refuseUnitPresence(
   field: string,
   line: InboundUnitLine,
-  tracking: { policy: TrackingDimensions | undefined; definitions: TrackingDefinitions },
+  policy: TrackingDimensions,
 ): void {
-  const { handlingUnit } = line;
-  const tracked = tracking.policy?.handlingUnitTracked ?? false;
-  if (handlingUnit === undefined) {
-    if (tracked) {
-      refuseWith(trackingErrors.handlingUnitRequired, `${field}.handlingUnit`, line.itemId);
-    }
-    return;
+  if (policy.handlingUnitTracked && line.handlingUnit === undefined) {
+    refuseWith(trackingErrors.handlingUnitRequired, `${field}.handlingUnit`, line.itemId);
   }
-  if (!tracked) {
-    refuseWith(trackingErrors.handlingUnitNotTracked, `${field}.handlingUnit`, handlingUnit.code);
+  if (!policy.handlingUnitTracked && line.handlingUnit !== undefined) {
+    refuseWith(
+      trackingErrors.handlingUnitNotTracked,
+      `${field}.handlingUnit`,
+      line.handlingUnit.code,
+    );
   }
+}
+
+function refuseUnitParentAndType(
+  field: string,
+  handlingUnit: HandlingUnitInput,
+  types: readonly HandlingUnitType[],
+): void {
   if (handlingUnit.parent !== null) {
     refuseWith(
       inventoryCommandErrors.notSupportedYet,
@@ -102,31 +131,42 @@ function refuseUnitShape(
       handlingUnit.parent.code,
     );
   }
-  const { attributes, handlingUnitTypes } = tracking.definitions;
-  if (!handlingUnitTypes.some((type) => type.key === handlingUnit.typeKey)) {
+  if (!types.some((type) => type.key === handlingUnit.typeKey)) {
     refuse(`${field}.handlingUnit.typeKey`, HANDLING_UNIT_TYPE_UNKNOWN, handlingUnit.typeKey);
-  }
-  const [problem] = checkAttributeValues(attributes, {
-    target: 'handling_unit',
-    values: handlingUnit.attributes,
-    handlingUnitTypeKey: handlingUnit.typeKey,
-    handlingUnitTypes,
-  });
-  if (problem !== undefined) {
-    refuseWith(
-      trackingErrorOf(problem.problem),
-      `${field}.handlingUnit.attributes.${problem.index}`,
-      shownAttributeValue(problem, handlingUnit.attributes),
-    );
   }
 }
 
-/** A stored unit of another type, or a second line naming a new code with another type, is refused. */
+function refuseBadUnitAttributes(
+  field: string,
+  handlingUnit: HandlingUnitInput,
+  definitions: TrackingDefinitions,
+): void {
+  const [problem] = checkAttributeValues(definitions.attributes, {
+    target: 'handling_unit',
+    values: handlingUnit.attributes,
+    handlingUnitTypeKey: handlingUnit.typeKey,
+    handlingUnitTypes: definitions.handlingUnitTypes,
+  });
+  if (problem === undefined) {
+    return;
+  }
+  refuseWith(
+    trackingErrorOf(problem.problem),
+    `${field}.handlingUnit.attributes.${problem.index}`,
+    shownAttributeValue(problem, handlingUnit.attributes),
+  );
+}
+
+/**
+ * A unit belongs to the branch it was made in: a posting in another branch is refused here,
+ * before any lock. A stored unit of another type, or a second line naming a new code with
+ * another type, is refused too.
+ */
 function storedUnitOf(
   stored: ReadonlyMap<string, StoredHandlingUnit>,
-  line: InboundUnitLine,
-  index: number,
+  placed: { line: InboundUnitLine; index: number; branchId: string },
 ): LineUnit {
+  const { line, index, branchId } = placed;
   if (line.handlingUnit === undefined) {
     return null;
   }
@@ -134,6 +174,9 @@ function storedUnitOf(
   const unit = stored.get(code);
   if (!unit) {
     throw new Error(`Handling unit ${code} was not returned.`);
+  }
+  if (unit.branchId !== branchId) {
+    refuseWith(handlingUnitErrors.notHere, `lines.${index}.handlingUnit.code`, code);
   }
   if (unit.typeKey !== typeKey) {
     refuseWith(handlingUnitErrors.typeMismatch, `lines.${index}.handlingUnit.typeKey`, typeKey);
@@ -161,9 +204,12 @@ function refuseMissingRequiredAttributes(
       continue;
     }
     checked.add(handlingUnit.code);
+    if (stored.get(handlingUnit.code)?.made !== true) {
+      continue;
+    }
     const required = types.find((type) => type.key === handlingUnit.typeKey)?.requiredAttributes;
     const missing = required?.find((code) => !sentByCode.get(handlingUnit.code)?.has(code));
-    if (stored.get(handlingUnit.code)?.made === true && missing !== undefined) {
+    if (missing !== undefined) {
       refuseWith(
         trackingErrors.attributeRequired,
         `lines.${index}.handlingUnit.attributes`,
