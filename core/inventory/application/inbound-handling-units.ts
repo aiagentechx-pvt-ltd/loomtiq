@@ -304,6 +304,7 @@ function attributeRows(
         definition: definitionOf(definitions.attributes, attribute.code),
         attribute,
         field: `lines.${index}.handlingUnit.attributes.${attributeIndex}`,
+        reasonCode: null,
       }),
     );
   });

@@ -325,6 +325,7 @@ function rowsOfLine(placed: {
       definition: definitionOf(definitions, attribute.code),
       attribute,
       field: `lines.${index}.lot.attributes.${attributeIndex}`,
+      reasonCode: null,
     }),
   );
 }
@@ -346,15 +347,17 @@ export function attributeRow(placed: {
   definition: AttributeDefinition;
   attribute: StockAttribute;
   field: string;
+  /** Null at receipt and opening; a measured value later states why it was recorded. */
+  reasonCode: string | null;
 }): AttributeValueToAppend {
-  const { owner, definition, attribute, field } = placed;
+  const { owner, definition, attribute, field, reasonCode } = placed;
   const columns = valueColumns(definition, attribute, field);
   return {
     ...owner,
     attributeCode: attribute.code,
     valueType: definition.valueType,
     source: attribute.source,
-    reasonCode: null,
+    reasonCode,
     ...columns,
   };
 }

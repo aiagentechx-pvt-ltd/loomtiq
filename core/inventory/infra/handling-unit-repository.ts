@@ -201,6 +201,7 @@ export async function lockHandlingUnits(
 /** A handling unit and the unit it sits in. */
 export interface HandlingUnitNode {
   readonly id: string;
+  readonly branchId: string;
   readonly code: string;
   readonly typeKey: string;
   readonly parentHandlingUnitId: string | null;
@@ -208,6 +209,7 @@ export interface HandlingUnitNode {
 
 const nodeColumns = {
   id: handlingUnit.id,
+  branchId: handlingUnit.branchId,
   code: handlingUnit.code,
   typeKey: handlingUnit.typeKey,
   parentHandlingUnitId: handlingUnit.parentHandlingUnitId,
@@ -246,6 +248,21 @@ async function walkTree(
     level = walk.nextIds(fresh, new Set(found.keys()));
   }
   return found;
+}
+
+/** One query for the units with these ids, by id. An unknown id, or another tenant's, is absent. */
+export async function findHandlingUnits(
+  tx: AppDatabase,
+  handlingUnitIds: readonly string[],
+): Promise<Map<string, HandlingUnitNode>> {
+  if (handlingUnitIds.length === 0) {
+    return new Map();
+  }
+  const rows = await tx
+    .select(nodeColumns)
+    .from(handlingUnit)
+    .where(inArray(handlingUnit.id, [...handlingUnitIds]));
+  return new Map(rows.map((row) => [row.id, row]));
 }
 
 /** Reads the units and every unit above them. */

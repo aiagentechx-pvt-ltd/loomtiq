@@ -1,6 +1,7 @@
 import { permissionKey } from '@loomtiq/auth';
 import { coreMovementTypes } from '../domain/movement-type';
 import {
+  attributeSave,
   ledgerView,
   permissions,
   receiptSave,
@@ -55,5 +56,10 @@ describe('inventory permissions', () => {
     for (const type of coreMovementTypes) {
       expect(catalogueKeys.has(type.permissionKey), type.key).toBe(true);
     }
+  });
+
+  it('INV-M2-T12 TC7 lists the measured attribute permission as a transaction', () => {
+    expect(permissions.map(permissionKey)).toContain('inventory.attribute.save');
+    expect(attributeSave.group).toBe('transaction');
   });
 });

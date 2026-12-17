@@ -1,4 +1,4 @@
-import { and, eq, or, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, or, type SQL } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
 import { lot } from './schema';
@@ -162,4 +162,19 @@ export async function findOrCreateLots(
     .from(lot)
     .where(and(eq(lot.tenantId, stamp.tenantId), pairsMatch(ordered)));
   return storedByItemAndCode(ordered, rows, madeIds);
+}
+
+/** One query for the lots with these ids, by id. An unknown id, or another tenant's, is absent. */
+export async function findLots(
+  tx: AppDatabase,
+  lotIds: readonly string[],
+): Promise<Map<string, StoredLot>> {
+  if (lotIds.length === 0) {
+    return new Map();
+  }
+  const rows = await tx
+    .select()
+    .from(lot)
+    .where(inArray(lot.id, [...lotIds]));
+  return new Map(rows.map((row) => [row.id, toStoredLot(row, false)]));
 }

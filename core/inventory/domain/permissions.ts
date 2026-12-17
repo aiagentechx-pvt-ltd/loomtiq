@@ -150,6 +150,16 @@ export const trackingPolicySave = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
+export const attributeSave = {
+  module: 'inventory',
+  menu: 'attribute',
+  action: 'save',
+  label: 'Record measured attribute values',
+  group: 'transaction',
+  menuLabel: 'Attributes',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
 export const materialRequestSave = {
   module: 'inventory',
   menu: 'material-request',
@@ -287,6 +297,7 @@ export const permissions = [
   reversalSave,
   locationSave,
   trackingPolicySave,
+  attributeSave,
   materialRequestSave,
   materialRequestCancel,
   allocationSave,
