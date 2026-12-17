@@ -1,0 +1,3 @@
+ALTER TABLE "inventory"."handling_unit" ADD COLUMN "branch_id" uuid NOT NULL;--> statement-breakpoint
+CREATE INDEX "handling_unit_tenant_branch_idx" ON "inventory"."handling_unit" USING btree ("tenant_id","branch_id");--> statement-breakpoint
+CREATE INDEX "stock_key_tenant_handling_unit_idx" ON "inventory"."stock_key" USING btree ("tenant_id","handling_unit_id") WHERE "inventory"."stock_key"."handling_unit_id" is not null;

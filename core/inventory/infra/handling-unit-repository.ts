@@ -5,6 +5,7 @@ import { handlingUnit } from './handling-unit-schema';
 
 /** A handling unit to find by code, or to insert when that code is new. */
 export interface HandlingUnitToStore {
+  branchId: string;
   code: string;
   typeKey: string;
   parentHandlingUnitId: string | null;
@@ -13,6 +14,7 @@ export interface HandlingUnitToStore {
 /** The stored handling unit, and whether this call inserted it. */
 export interface StoredHandlingUnit {
   id: string;
+  branchId: string;
   code: string;
   typeKey: string;
   parentHandlingUnitId: string | null;
@@ -48,6 +50,7 @@ function newHandlingUnitRow(stamp: WriteStamp, entry: HandlingUnitToStore) {
   return {
     id: uuidv7(),
     ...stampInsert(stamp),
+    branchId: entry.branchId,
     code: entry.code,
     typeKey: entry.typeKey,
     parentHandlingUnitId: entry.parentHandlingUnitId,
@@ -69,6 +72,7 @@ function codesMatch(entries: readonly HandlingUnitToStore[]): SQL {
 function toStoredUnit(row: typeof handlingUnit.$inferSelect, made: boolean): StoredHandlingUnit {
   return {
     id: row.id,
+    branchId: row.branchId,
     code: row.code,
     typeKey: row.typeKey,
     parentHandlingUnitId: row.parentHandlingUnitId,
@@ -98,7 +102,8 @@ function storedByCode(
 
 /**
  * Finds each handling unit by code, or inserts it. One code is one unit: a repeat
- * in the same call is not inserted again, and a conflict leaves the stored row.
+ * in the same call is not inserted again, and a conflict leaves the stored row,
+ * with the branch it was made in.
  */
 export async function findOrCreateHandlingUnits(
   tx: AppDatabase,

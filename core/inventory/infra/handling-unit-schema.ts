@@ -2,17 +2,21 @@ import { sql } from 'drizzle-orm';
 import { check, foreignKey, index, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { inventoryCommandLimits } from '@loomtiq/contracts';
 import { standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
+import { branchScopeColumns } from '@loomtiq/tenancy';
 import { inventory } from './inventory-pg';
 
 /**
  * A roll, carton, pallet or other physical carrier. Its code is unique in the
  * tenant. `type_key` matches the pack; nesting uses `parent_handling_unit_id`.
+ * `branch_id` names `org.branch` (checked id, not a foreign key): the unit sits in one
+ * branch, set when it is made and never updated here.
  */
 export const handlingUnit = inventory.table(
   'handling_unit',
   {
     id: uuidV7PrimaryKey(),
     ...standardColumns(),
+    ...branchScopeColumns(),
     code: text('code').notNull(),
     typeKey: text('type_key').notNull(),
     parentHandlingUnitId: uuid('parent_handling_unit_id'),
@@ -26,6 +30,7 @@ export const handlingUnit = inventory.table(
       foreignColumns: [table.tenantId, table.id],
     }).onDelete('restrict'),
     index('handling_unit_tenant_parent_idx').on(table.tenantId, table.parentHandlingUnitId),
+    index('handling_unit_tenant_branch_idx').on(table.tenantId, table.branchId),
     check(
       'handling_unit_code_chk',
       sql`char_length(${table.code}) between 1 and ${sql.raw(String(inventoryCommandLimits.referenceLength))}`,

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
   asUser,
@@ -27,10 +27,14 @@ const home = () => homeTenant(database);
 
 function unitToStore(
   code: string,
-  typeKey = 'type_box',
-  parentHandlingUnitId: string | null = null,
+  options: { typeKey?: string; parentHandlingUnitId?: string | null; branchId?: string } = {},
 ): HandlingUnitToStore {
-  return { code, typeKey, parentHandlingUnitId };
+  return {
+    branchId: options.branchId ?? tenantBranchId(home(), 0),
+    code,
+    typeKey: options.typeKey ?? 'type_box',
+    parentHandlingUnitId: options.parentHandlingUnitId ?? null,
+  };
 }
 
 function requireUnit(
@@ -57,6 +61,7 @@ function handlingUnitRow(
   return {
     id: input.id ?? uuidv7(),
     ...stampInsert(writeStamp(user)),
+    branchId: tenantBranchId(home(), 0),
     code: input.code,
     typeKey: input.typeKey ?? 'type_box',
     parentHandlingUnitId: input.parentHandlingUnitId ?? null,
@@ -90,12 +95,10 @@ async function prepareParentAndChild(
   tx: AppDatabase,
   user: SeededUser,
 ): Promise<PreparedHandlingUnit> {
-  const stored = await findOrCreateHandlingUnits(tx, writeStamp(user), [
-    unitToStore('PALLET-1', 'type_box'),
-  ]);
+  const stored = await findOrCreateHandlingUnits(tx, writeStamp(user), [unitToStore('PALLET-1')]);
   const parentId = requireUnit(stored, 'PALLET-1').id;
   const childStored = await findOrCreateHandlingUnits(tx, writeStamp(user), [
-    unitToStore('CARTON-1', 'type_box', parentId),
+    unitToStore('CARTON-1', { parentHandlingUnitId: parentId }),
   ]);
   return { parentId, childId: requireUnit(childStored, 'CARTON-1').id };
 }
@@ -107,7 +110,7 @@ defineTenantIsolation({
   ownership: 'tenant',
   insertOwn: async (tx, tenant) => {
     const stored = await findOrCreateHandlingUnits(tx, writeStamp(tenant.users.corporate), [
-      unitToStore(`iso_${uuidv7().slice(-6)}`),
+      unitToStore(`iso_${uuidv7().slice(-6)}`, { branchId: tenantBranchId(tenant, 0) }),
     ]);
     const code = [...stored.keys()][0];
     if (!code) {
@@ -129,7 +132,7 @@ defineTenantIsolation({
       version: 1,
     };
     const stored = await findOrCreateHandlingUnits(tx, stamp, [
-      unitToStore(`nest_${uuidv7().slice(-6)}`),
+      unitToStore(`nest_${uuidv7().slice(-6)}`, { branchId: row.branchId }),
     ]);
     const parentCode = [...stored.keys()][0];
     if (!parentCode) {
@@ -146,7 +149,7 @@ defineTenantIsolation({
   },
   insertForeign: async (tx, _actor, victim) => {
     await findOrCreateHandlingUnits(tx, writeStamp(victim.users.corporate), [
-      unitToStore(`for_${uuidv7().slice(-6)}`),
+      unitToStore(`for_${uuidv7().slice(-6)}`, { branchId: tenantBranchId(victim, 0) }),
     ]);
   },
 });
@@ -160,9 +163,9 @@ describe('inventory handling unit table', () => {
     const user = home().users.corporate;
     const stored = await asUser(database, user, async (tx) => {
       const stamp = writeStamp(user);
-      const first = await findOrCreateHandlingUnits(tx, stamp, [unitToStore('ROLL-A', 'type_box')]);
+      const first = await findOrCreateHandlingUnits(tx, stamp, [unitToStore('ROLL-A')]);
       const second = await findOrCreateHandlingUnits(tx, stamp, [
-        unitToStore('ROLL-A', 'type_carton'),
+        unitToStore('ROLL-A', { typeKey: 'type_carton' }),
       ]);
       const other = await findOrCreateHandlingUnits(tx, stamp, [unitToStore('ROLL-B')]);
       const rows = await tx.select({ id: handlingUnit.id }).from(handlingUnit);
@@ -180,6 +183,42 @@ describe('inventory handling unit table', () => {
     expect(stored.count).toBe(2);
     expect(stored.other.made).toBe(true);
     expect(stored.other.id).not.toBe(stored.first.id);
+  });
+
+  it('INV-M2-T10b TC1 keeps the branch a unit was made in when the code is stored again for another branch', async () => {
+    const user = home().users.corporate;
+    const firstBranchId = tenantBranchId(home(), 0);
+    const secondBranchId = tenantBranchId(home(), 1);
+    const stamp = writeStamp(user);
+    const stored = await asUser(database, user, async (tx) => {
+      const first = await findOrCreateHandlingUnits(tx, stamp, [
+        unitToStore('ROLL-B1', { branchId: firstBranchId }),
+      ]);
+      const again = await findOrCreateHandlingUnits(tx, stamp, [
+        unitToStore('ROLL-B1', { branchId: secondBranchId }),
+      ]);
+      const rows = await tx
+        .select({ branchId: handlingUnit.branchId })
+        .from(handlingUnit)
+        .where(eq(handlingUnit.code, 'ROLL-B1'));
+      return { first: requireUnit(first, 'ROLL-B1'), again: requireUnit(again, 'ROLL-B1'), rows };
+    });
+    expect(stored.first.branchId).toBe(firstBranchId);
+    expect(stored.again.made).toBe(false);
+    expect(stored.again.branchId).toBe(firstBranchId);
+    expect(stored.rows).toEqual([{ branchId: firstBranchId }]);
+  });
+
+  it('INV-M2-T10b TC2 refuses a unit with no branch', async () => {
+    const user = home().users.corporate;
+    await expectPostgres('23502', () =>
+      asUser(database, user, (tx) =>
+        tx.insert(handlingUnit).values({
+          ...handlingUnitRow(user, { code: 'NO-BRANCH' }),
+          branchId: sql<string>`null`,
+        }),
+      ),
+    );
   });
 
   const brokenRules: ReadonlyArray<{

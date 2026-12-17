@@ -169,6 +169,13 @@
       "when": 1797455589679,
       "tag": "0023_handling_unit_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797464621539,
+      "tag": "0024_dusty_swordsman",
+      "breakpoints": true
     }
   ]
 }

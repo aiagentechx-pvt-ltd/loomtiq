@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   boolean,
   check,
   date,
@@ -171,6 +172,13 @@ export const lot = inventory.table(
   ],
 );
 
+/** Keys without a handling unit cost nothing: every posting that names a unit reads its keys here. */
+function stockKeyHandlingUnitIndex(tenantId: AnyPgColumn, handlingUnitId: AnyPgColumn) {
+  return index('stock_key_tenant_handling_unit_idx')
+    .on(tenantId, handlingUnitId)
+    .where(sql`${handlingUnitId} is not null`);
+}
+
 /**
  * One stored combination where stock is held. A lot id, when set, is a foreign
  * key to that item's lot. A handling unit id is a foreign key to that tenant's
@@ -221,6 +229,7 @@ export const stockKey = inventory.table(
       .nullsNotDistinct(),
     index('stock_key_item_variant_idx').on(table.tenantId, table.itemId, table.variantId),
     index('stock_key_location_idx').on(table.tenantId, table.locationId),
+    stockKeyHandlingUnitIndex(table.tenantId, table.handlingUnitId),
     foreignKey({
       name: 'stock_key_item_fk',
       columns: [table.tenantId, table.itemId],
