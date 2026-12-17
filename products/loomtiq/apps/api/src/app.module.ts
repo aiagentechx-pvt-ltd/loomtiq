@@ -51,6 +51,7 @@ import { SettingsModule } from './settings/settings.module';
 import { HealthController } from './health/health.controller';
 import { APP_ENV, HealthService } from './health/health.service';
 import { openIamDirectory } from './identity/iam-directory';
+import { floorPushProvider } from './push/floor-push';
 import { createPushProvider, deadPushTokenRemover } from './push/push-provider';
 import { accessRequestMarker } from './system/access-request-marker';
 import { EmploymentExitConsumer } from './system/employment-exit-consumer';
@@ -71,7 +72,7 @@ export const EMPLOYMENT_EXIT_WORKER = Symbol('EMPLOYMENT_EXIT_WORKER');
 export const EMPLOYMENT_EXIT_CONSUMER = Symbol('EMPLOYMENT_EXIT_CONSUMER');
 export const SIGN_IN_EVENT_DRAIN = Symbol('SIGN_IN_EVENT_DRAIN');
 export const SIGN_IN_EVENT_WORKER = Symbol('SIGN_IN_EVENT_WORKER');
-/** The push channel's provider for `@loomtiq/notify`: FCM when configured, the fake sender otherwise. Exported by the task that first injects it. */
+/** The push channel's provider for `@loomtiq/notify`: FCM when configured, the fake sender otherwise. */
 const PUSH_PROVIDER = Symbol('PUSH_PROVIDER');
 
 /** A named-user seat is given back in the deactivation's own transaction, then the caller's hook runs. */
@@ -314,6 +315,7 @@ export class AppModule {
             deadPushTokenRemover({ db: ops.db, catalogue, resolver: scope.resolver }),
           ),
         },
+        floorPushProvider(PUSH_PROVIDER, { db: ops.db, catalogue, resolver: scope.resolver }),
         { provide: APP_ENV, useValue: env },
         { provide: IAM_POOL, useValue: iam.pool },
         { provide: OPS_POOL, useValue: ops.pool },

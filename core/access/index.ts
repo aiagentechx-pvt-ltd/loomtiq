@@ -60,6 +60,7 @@ export {
 export { countUsers, listActiveUserIds } from './infra/repository';
 export { pushTokensForUsers, type PushToken } from './infra/push-device-repository';
 export { removeDeadPushTokens } from './application/push-device-removal';
+export { usersHoldingPermissionAtBranch, type BranchPlace } from './infra/permission-holders';
 export {
   bootstrapOwnersOf,
   grantedKeysOf,
