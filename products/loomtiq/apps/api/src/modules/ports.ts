@@ -1,3 +1,4 @@
+import { permissionKey } from '@loomtiq/auth';
 import type { StockAttribute } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { ScopeResolver } from '@loomtiq/tenancy';
@@ -15,7 +16,7 @@ import {
   transferCommand,
   type TrackingDefinitions,
 } from '@loomtiq/inventory';
-import { findGateArrivals, type GatePorts } from '@loomtiq/gate';
+import { findGateArrivals, type GatePorts, type VehicleArrival } from '@loomtiq/gate';
 import {
   ItemChangeListeners,
   readItemsByCodes,
@@ -25,6 +26,7 @@ import {
 } from '@loomtiq/master-data';
 import { companyIdOfBranch, readBranch, type OrgCaller } from '@loomtiq/org';
 import {
+  goodsReceiptSave,
   readExpectedReceiptsByIds,
   readPackageWeightFindings,
   type PackageAttributeProblem,
@@ -43,12 +45,15 @@ import {
   loadTrackingDefinitions,
   type ResolvedStockStates,
 } from './pack-source';
+import type { FloorPushEvent } from '../push/floor-push';
 
 export interface ModulePortsInput {
   readonly db: AppDatabase;
   readonly resolver: ScopeResolver;
   /** Override the apparel pack root in tests. */
   readonly apparelPackRoot?: string;
+  /** Tells the people who act on a floor event (`createFloorPush`). Left out, nobody is told. */
+  readonly floorPush?: (event: FloorPushEvent) => Promise<void>;
 }
 
 export interface ModulePorts {
@@ -80,7 +85,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
   return {
     inventory,
     purchasing,
-    gate: gatePorts(),
+    gate: gatePorts(input.floorPush),
     quality,
     itemListeners,
     isActiveUnit,
@@ -187,8 +192,23 @@ function purchasingPorts(
   };
 }
 
-function gatePorts(): GatePorts {
+/** The people who receive goods at a branch hear when a vehicle checks in at its gate. */
+const VEHICLE_ARRIVED_PERMISSION = permissionKey(goodsReceiptSave);
+
+function gatePorts(floorPush: ModulePortsInput['floorPush']): GatePorts {
   return {
+    ...(floorPush && {
+      vehicleArrived: (arrival: VehicleArrival) =>
+        floorPush({
+          tenantId: arrival.tenantId,
+          branchId: arrival.branchId,
+          permissionKey: VEHICLE_ARRIVED_PERMISSION,
+          eventKey: 'vehicle_arrived',
+          eventId: arrival.gateVisitId,
+          variables: { vehicle: arrival.vehicleRef },
+          screen: 'gate.arrivals',
+        }),
+    }),
     lookupExpectedReceipts: async (tx, ids) => {
       const rows = await readExpectedReceiptsByIds(tx, ids);
       return new Map(

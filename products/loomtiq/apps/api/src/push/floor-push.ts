@@ -1,4 +1,3 @@
-import type { Provider } from '@nestjs/common';
 import { pushTokensForUsers, usersHoldingPermissionAtBranch } from '@loomtiq/access';
 import { en, translatedCatalogues, type MessageKey } from '@loomtiq/i18n';
 import {
@@ -136,7 +135,7 @@ const catalogueTemplates: TemplateRepository = {
  * and an in-process idempotency store (a repeated event in this process sends nothing new; push
  * is best-effort, the floor worklists stay the record).
  */
-function createFloorPush(
+export function createFloorPush(
   env: SystemEnv,
   pushProvider: ChannelProvider,
 ): (event: FloorPushEvent) => Promise<void> {
@@ -149,16 +148,4 @@ function createFloorPush(
   });
   return (event) =>
     sendFloorPush({ notifier, recipients: (pushed) => recipientsOf(env, pushed) }, event);
-}
-
-/** Injects `sendFloorPush` bound to the host. Exported by the first event task that injects it (#602-#604). */
-const FLOOR_PUSH = Symbol('FLOOR_PUSH');
-
-/** The Nest provider of `FLOOR_PUSH`, built on the push channel's provider token. */
-export function floorPushProvider(pushProviderToken: symbol, env: SystemEnv): Provider {
-  return {
-    provide: FLOOR_PUSH,
-    inject: [pushProviderToken],
-    useFactory: (push: ChannelProvider) => createFloorPush(env, push),
-  };
 }

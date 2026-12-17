@@ -5,11 +5,13 @@ import {
   HttpCode,
   HttpStatus,
   Inject,
+  Logger,
   Param,
   Post,
   Req,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
+import { recordGateInSchema } from '@loomtiq/contracts';
 import {
   executeCommand,
   WriteError,
@@ -31,6 +33,8 @@ import type { GateDeps } from './deps';
 import { activeBranch, signedIn, type GateRequest, type SignedIn } from './request';
 import { GATE_DEPS } from './tokens';
 
+const gateLogger = new Logger('gate');
+
 /** Gate routes. Each holds a `gate.visit.<action>` key; a command runs at the active branch. */
 @Controller('gate')
 export class GateController {
@@ -45,11 +49,36 @@ export class GateController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(gateVisitSave))
   async recordGateIn(@Req() request: GateRequest, @Body() body: unknown) {
-    return this.runCommand(
+    const written = await this.runCommand(
       request,
       (branchId) => recordGateInCommand({ branchId, ports: this.deps.ports }),
       body,
     );
+    // The command accepted the body, so it parses.
+    const { vehicleRef } = recordGateInSchema.parse(body);
+    await this.tellVehicleArrived(request, { gateVisitId: written.data.gateVisitId, vehicleRef });
+    return written;
+  }
+
+  /** The gate-in has committed; a failed notice must not turn it into an error. */
+  private async tellVehicleArrived(
+    request: GateRequest,
+    visit: { readonly gateVisitId: string; readonly vehicleRef: string },
+  ): Promise<void> {
+    const principal = signedIn(request);
+    const { gateVisitId, vehicleRef } = visit;
+    try {
+      await this.deps.ports.vehicleArrived?.({
+        tenantId: principal.auth.tenantId,
+        branchId: activeBranch(principal),
+        gateVisitId,
+        vehicleRef,
+      });
+    } catch (error) {
+      gateLogger.warn(
+        `Vehicle-arrived notice for gate visit ${gateVisitId} failed: ${String(error)}`,
+      );
+    }
   }
 
   @Post('visits/:id/gate-out')

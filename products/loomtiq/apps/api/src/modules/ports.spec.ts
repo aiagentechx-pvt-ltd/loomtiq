@@ -6,6 +6,7 @@ import {
   stockStatesPackSchema,
   transferCommand,
 } from '@loomtiq/inventory';
+import { en } from '@loomtiq/i18n';
 import { readItemsByCodes, readPartiesByCodes } from '@loomtiq/master-data';
 import { createInspectionRequestCommand } from '@loomtiq/quality';
 import { readUnitsByCodes } from '@loomtiq/reference';
@@ -22,6 +23,7 @@ import {
   loadTrackingDefinitions,
 } from './pack-source';
 import { buildModulePorts } from './ports';
+import type { FloorPushEvent } from '../push/floor-push';
 
 describe('HOST-1 module ports', () => {
   it('HOST-1 TC3 nested adapters pass the call branch, company and command', async () => {
@@ -491,5 +493,52 @@ describe('RCV-T18 package weight rules', () => {
       ports.quality.receivingFindings?.({} as never, { module, type, id, lineId: id });
     expect(await answer('purchasing', 'expected_receipt')).toEqual([]);
     expect(await answer('inventory', 'goods_receipt')).toEqual([]);
+  });
+});
+
+describe('PUSH-T04b vehicle arrived', () => {
+  it('PUSH-T04b TC2 sends the vehicle-arrived push to the receivers of the branch', async () => {
+    const events: FloorPushEvent[] = [];
+    const ports = buildModulePorts({
+      db: {} as never,
+      resolver: { resolve: () => Promise.reject(new Error('not used')) },
+      floorPush: (event) => {
+        events.push(event);
+        return Promise.resolve();
+      },
+    });
+
+    await ports.gate.vehicleArrived?.({
+      tenantId: '01900000-0000-7000-8000-0000000000a1',
+      branchId: '01900000-0000-7000-8000-0000000000b1',
+      gateVisitId: '01900000-0000-7000-8000-0000000000e1',
+      vehicleRef: 'TRK-4471',
+    });
+
+    expect(events).toEqual([
+      {
+        tenantId: '01900000-0000-7000-8000-0000000000a1',
+        branchId: '01900000-0000-7000-8000-0000000000b1',
+        permissionKey: 'purchasing.goods-receipt.save',
+        eventKey: 'vehicle_arrived',
+        eventId: '01900000-0000-7000-8000-0000000000e1',
+        variables: { vehicle: 'TRK-4471' },
+        screen: 'gate.arrivals',
+      },
+    ]);
+  });
+
+  it('PUSH-T04b TC2 without a floor push the gate tells nobody', () => {
+    const ports = buildModulePorts({
+      db: {} as never,
+      resolver: { resolve: () => Promise.reject(new Error('not used')) },
+    });
+
+    expect(ports.gate.vehicleArrived).toBeUndefined();
+  });
+
+  it('PUSH-T04b TC3 the catalogue has the vehicle-arrived title and body', () => {
+    expect(en['push.vehicle_arrived.title']).toBe('Vehicle at the gate');
+    expect(en['push.vehicle_arrived.body']).toContain('{vehicle}');
   });
 });

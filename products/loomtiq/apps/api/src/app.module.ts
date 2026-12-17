@@ -51,7 +51,7 @@ import { SettingsModule } from './settings/settings.module';
 import { HealthController } from './health/health.controller';
 import { APP_ENV, HealthService } from './health/health.service';
 import { openIamDirectory } from './identity/iam-directory';
-import { floorPushProvider } from './push/floor-push';
+import { createFloorPush } from './push/floor-push';
 import { createPushProvider, deadPushTokenRemover } from './push/push-provider';
 import { accessRequestMarker } from './system/access-request-marker';
 import { EmploymentExitConsumer } from './system/employment-exit-consumer';
@@ -72,8 +72,6 @@ export const EMPLOYMENT_EXIT_WORKER = Symbol('EMPLOYMENT_EXIT_WORKER');
 export const EMPLOYMENT_EXIT_CONSUMER = Symbol('EMPLOYMENT_EXIT_CONSUMER');
 export const SIGN_IN_EVENT_DRAIN = Symbol('SIGN_IN_EVENT_DRAIN');
 export const SIGN_IN_EVENT_WORKER = Symbol('SIGN_IN_EVENT_WORKER');
-/** The push channel's provider for `@loomtiq/notify`: FCM when configured, the fake sender otherwise. */
-const PUSH_PROVIDER = Symbol('PUSH_PROVIDER');
 
 /** A named-user seat is given back in the deactivation's own transaction, then the caller's hook runs. */
 function withSeatRelease(extra: UserDeactivatedHook | undefined): UserDeactivatedHook {
@@ -139,9 +137,13 @@ export class AppModule {
     whereUsed.register(financeCoreWhereUsedProviders);
     const scope = scopeFor(env, options.access?.resolver);
     const ops = opsDatabase(env, scope);
+    const system = { db: ops.db, catalogue, resolver: scope.resolver };
+    // FCM when configured, the fake sender otherwise; a token FCM refuses is removed.
+    const push = createPushProvider(env.fcm, deadPushTokenRemover(system));
     const modulePorts = buildModulePorts({
       db: ops.db,
       resolver: scope.resolver,
+      floorPush: createFloorPush(system, push),
       ...(options.apparelPackRoot ? { apparelPackRoot: options.apparelPackRoot } : {}),
     });
     const iam = options.access?.identity
@@ -308,14 +310,6 @@ export class AppModule {
               options.signInEvents?.intervalMs ?? SIGN_IN_EVENT_POLL_MS,
             )
           : []),
-        {
-          provide: PUSH_PROVIDER,
-          useValue: createPushProvider(
-            env.fcm,
-            deadPushTokenRemover({ db: ops.db, catalogue, resolver: scope.resolver }),
-          ),
-        },
-        floorPushProvider(PUSH_PROVIDER, { db: ops.db, catalogue, resolver: scope.resolver }),
         { provide: APP_ENV, useValue: env },
         { provide: IAM_POOL, useValue: iam.pool },
         { provide: OPS_POOL, useValue: ops.pool },
