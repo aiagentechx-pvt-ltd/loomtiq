@@ -13,6 +13,22 @@ pnpm exec nx test platform-i18n
 | Needs native review (all four languages) | Keys                                     |
 | ---------------------------------------- | ---------------------------------------- |
 | bn, hi, ta, si                           | `floor.brand`                            |
+| bn, hi, ta, si                           | `floor.enrol.title`                      |
+| bn, hi, ta, si                           | `floor.enrol.hint`                       |
+| bn, hi, ta, si                           | `floor.enrol.confirm`                    |
+| bn, hi, ta, si                           | `floor.enrol.mismatch`                   |
+| bn, hi, ta, si                           | `floor.enrol.done`                       |
+| bn, hi, ta, si                           | `floor.nfc.title`                        |
+| bn, hi, ta, si                           | `floor.nfc.hint`                         |
+| bn, hi, ta, si                           | `floor.nfc.unavailable`                  |
+| bn, hi, ta, si                           | `floor.pin.title`                        |
+| bn, hi, ta, si                           | `floor.pin.wrong`                        |
+| bn, hi, ta, si                           | `floor.pin.tryLater`                     |
+| bn, hi, ta, si                           | `floor.pin.notActive`                    |
+| bn, hi, ta, si                           | `floor.recent.title`                     |
+| bn, hi, ta, si                           | `floor.signIn.pinAction`                 |
+| bn, hi, ta, si                           | `floor.signIn.scanHint`                  |
+| bn, hi, ta, si                           | `floor.signIn.scanTitle`                 |
 | bn, hi, ta, si                           | `floor.header.subtitle`                  |
 | bn, hi, ta, si                           | `floor.home.signedIn`                    |
 | bn, hi, ta, si                           | `floor.language.label`                   |

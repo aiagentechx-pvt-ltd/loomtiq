@@ -3,6 +3,11 @@ import type { Catalogue } from './catalogue';
 /** Sinhala, machine-drafted. Needs native review before go-live. */
 export const si: Catalogue = {
   'floor.brand': 'Loomtiq Floor',
+  'floor.enrol.title': 'ඔබේ PIN එක සකසන්න',
+  'floor.enrol.hint': 'ඔබට මතක තබා ගත හැකි PIN එකක් තෝරන්න. කිසිවෙකුට නොකියන්න.',
+  'floor.enrol.confirm': 'PIN එක නැවත ඇතුළත් කරන්න',
+  'floor.enrol.mismatch': 'PIN දෙක ගැළපෙන්නේ නැහැ.',
+  'floor.enrol.done': 'PIN එක සුරැකිණි',
   'floor.header.subtitle': 'ඒකකය {unit} · {gate} · හවුල් උපාංගය',
   'floor.home.signedIn': 'ඔබ පුරනය වී ඇත',
   'floor.language.label': 'භාෂාව',
@@ -10,6 +15,17 @@ export const si: Catalogue = {
   'floor.signIn.idleNotice':
     'හවුල් උපාංගය: මිනිත්තු {minutes}ක් අක්‍රිය වූ විට ඔබව ඉවත් කරයි. ජාලය බිඳ වැටුණත් ඔබගේ ස්කෑන් සුරැකිව පවතී.',
   'floor.signIn.passwordAction': 'සේවක හැඳුනුම්පත සහ මුරපදය ඇතුළත් කරන්න',
+  'floor.nfc.title': 'නැතහොත් ඔබේ හැඳුනුම්පත් කාඩ්පත ස්පර්ශ කරන්න',
+  'floor.nfc.hint': 'දුරකථනයේ පිටුපසට තබා ගන්න',
+  'floor.nfc.unavailable': 'මෙම උපාංගයේ NFC නැහැ',
+  'floor.pin.title': 'ඔබේ PIN එක ඇතුළත් කරන්න',
+  'floor.pin.wrong': 'වැරදි PIN. නැවත උත්සාහ කරන්න.',
+  'floor.pin.tryLater': 'වැරදි වාර ගණන වැඩියි. පසුව නැවත උත්සාහ කරන්න.',
+  'floor.pin.notActive': 'ඔබේ ප්‍රවේශය සක්‍රිය නැහැ. ඔබේ අධීක්ෂකගෙන් අසන්න.',
+  'floor.recent.title': 'මෙම උපාංගයේ මෑත · ස්පර්ශ කර, ඉන්පසු PIN',
+  'floor.signIn.pinAction': 'සේවක හැඳුනුම්පත සහ PIN ටයිප් කරන්න',
+  'floor.signIn.scanHint': 'ඔබේ බැජයේ QR රාමුව තුළ තබා ගන්න. මුරපදයක් අවශ්‍ය නැහැ.',
+  'floor.signIn.scanTitle': 'ඔබේ හැඳුනුම් බැජය ස්කෑන් කරන්න',
   'floor.startup.device':
     'මෙම උපාංගයට ආරක්ෂිත ගබඩාව හෝ පුරනය වීමේ බ්‍රවුසරය විවෘත කළ නොහැකි විය: {reason}',
   'floor.startup.setting': '{setting} සැකසුම නොමැත හෝ වලංගු නැත.',
