@@ -9,6 +9,7 @@ const settingsSchema = z.object({
   deviceUnitCode: z.string().min(1),
   deviceGateName: z.string().min(1),
   deviceIdleMinutes: z.coerce.number().int().positive(),
+  apiBaseUrl: z.string().url(),
 });
 
 export type AppSettings = z.infer<typeof settingsSchema>;
@@ -22,6 +23,7 @@ const settingNames = {
   deviceUnitCode: 'EXPO_PUBLIC_UNIT_CODE',
   deviceGateName: 'EXPO_PUBLIC_GATE_NAME',
   deviceIdleMinutes: 'EXPO_PUBLIC_IDLE_MINUTES',
+  apiBaseUrl: 'EXPO_PUBLIC_API_BASE_URL',
 } as const satisfies Record<keyof AppSettings, string>;
 
 const WHOLE_CONFIG_NAME = 'extra in app.config.ts';

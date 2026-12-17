@@ -23,9 +23,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     deviceUnitCode: process.env.EXPO_PUBLIC_UNIT_CODE,
     deviceGateName: process.env.EXPO_PUBLIC_GATE_NAME,
     deviceIdleMinutes: process.env.EXPO_PUBLIC_IDLE_MINUTES,
+    apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL,
   },
   android: {
     package: redirectScheme,
+    // The real file stays out of the repo: see "Push notifications" in README.md.
+    googleServicesFile: process.env.EXPO_PUBLIC_GOOGLE_SERVICES_FILE,
     adaptiveIcon: {
       foregroundImage: './assets/images/adaptive-icon.png',
       backgroundColor: '#ffffff',
@@ -33,6 +36,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   plugins: [
     'expo-dev-client',
+    'expo-notifications',
     './plugins/with-short-cmake-path',
     [
       'expo-build-properties',

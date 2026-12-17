@@ -8,6 +8,7 @@ const complete = {
   deviceUnitCode: 'P03',
   deviceGateName: 'Main gate',
   deviceIdleMinutes: 10,
+  apiBaseUrl: 'http://localhost:3000',
 };
 
 it('F05b TC3 complete settings are read as they are', () => {
@@ -43,6 +44,7 @@ it.each([
   ['deviceUnitCode', 'EXPO_PUBLIC_UNIT_CODE'],
   ['deviceGateName', 'EXPO_PUBLIC_GATE_NAME'],
   ['deviceIdleMinutes', 'EXPO_PUBLIC_IDLE_MINUTES'],
+  ['apiBaseUrl', 'EXPO_PUBLIC_API_BASE_URL'],
 ])('F05b-2 a missing %s is named by %s', (field, settingName) => {
   expect(readSettings({ ...complete, [field]: undefined })).toEqual({ ok: false, settingName });
 });

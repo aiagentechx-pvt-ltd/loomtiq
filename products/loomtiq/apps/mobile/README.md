@@ -17,6 +17,7 @@ The language row switches between English, বাংলা, हिन्दी, 
 | `EXPO_PUBLIC_UNIT_CODE`             | Environment. The unit this device serves, such as `P03`. Shown in the status strip and header.              |
 | `EXPO_PUBLIC_GATE_NAME`             | Environment. The gate this device sits at, such as `Main gate`. Shown in the header.                        |
 | `EXPO_PUBLIC_IDLE_MINUTES`          | Environment. Whole minutes, above zero. Shown in the shared-device line; the idle sign-out itself is later. |
+| `EXPO_PUBLIC_API_BASE_URL`          | Environment. The API origin the app registers its push token with, such as `http://10.0.2.2:3000`.          |
 
 The home shows the employee code, read from the access token's `login_id` claim: the token carries no display name.
 
@@ -31,6 +32,18 @@ pnpm exec nx run mobile:run-android
 `build` is `expo export --platform android`. It bundles for CI and does not run Gradle. `run-android` is for this machine: the target sets `JAVA_HOME` to `C:\Program Files\Eclipse Adoptium\jdk-17.0.17.10-hotspot` for its own process, writes the Android SDK licence, and runs `expo run:android`.
 
 The redirect scheme is `com.loomtiq.field`, the same custom scheme as `com.loomtiq.field:/oauth/callback`.
+
+## Push notifications
+
+After sign-in the app asks for notification permission (Android 13 and later), gets the native FCM token, and registers it with the API for this person and device. The token is replaced when it changes and removed at sign-out, before the session is cleared. The notification channel is `floor-alerts` (high importance, default sound and vibration). A tap opens the screen named in the message's `data.screen`; a screen the app does not have opens the home (`src/push/open-screen.ts`). The install id is kept in `expo-secure-store` under `push.installId`. A refused permission is remembered under `push.permissionAsked`, so the prompt is not shown on every start.
+
+Before go-live, add the Firebase file:
+
+1. In the Firebase console, add an Android app with package `com.loomtiq.field` and download `google-services.json`.
+2. Keep it outside the repository and set `EXPO_PUBLIC_GOOGLE_SERVICES_FILE` to its path when you build (`app.config.ts` reads it into `android.googleServicesFile`). Never commit it.
+3. Build the development build again: the file is read at prebuild.
+
+Without the file the app runs, but registers no token.
 
 ## Android SDK by hand
 
@@ -88,4 +101,5 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | `Unsupported class file major version`                   | The build used JDK 21. Run `nx run mobile:run-android` so the target sets JDK 17, or set `JAVA_HOME` to the JDK 17 folder in that terminal only.                                                                                         |
 | SDK Platform 37 does not download                        | The network or the SDK manager blocked it. Install Platform 37, Build-Tools 37.0.0 and NDK 27.1.12297006 from Android Studio, then run again.                                                                                            |
 | Ninja: manifest still dirty after 100 tries              | The CMake build directory is inside the long pnpm path. Run `expo prebuild` again so `plugins/with-short-cmake-path.ts` puts a short `buildStagingDirectory` under the user home into `android/build.gradle`. Never edit `node_modules`. |
+| The log says `Default FirebaseApp is not initialized`    | No `google-services.json` was set at build time. Follow Push notifications above, then build again.                                                                                                                                      |
 | The app opens on "The setting ... is missing or invalid" | The named setting is not set when Metro bundles the app. Set it in the environment, then restart Metro with `--clear`.                                                                                                                   |

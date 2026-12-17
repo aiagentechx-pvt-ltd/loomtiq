@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { translate } from '@loomtiq/i18n';
-import { SignInError, type SignInSession } from '@loomtiq/mobile-kit';
+import { SignInError, type PushRegistration, type SignInSession } from '@loomtiq/mobile-kit';
 import { MobileUiProvider } from '@loomtiq/mobile-ui';
 import { FieldSession } from './field-session';
 
@@ -12,6 +12,7 @@ const settings = {
   deviceUnitCode: 'P03',
   deviceGateName: 'Main gate',
   deviceIdleMinutes: 10,
+  apiBaseUrl: 'http://localhost:3000',
 };
 
 function accessTokenFor(employeeCode: string): string {
@@ -28,10 +29,18 @@ function fakeSession(overrides: Partial<SignInSession>): SignInSession {
   };
 }
 
-async function renderSession(session: SignInSession) {
+function fakePush(): PushRegistration {
+  return {
+    start: jest.fn().mockResolvedValue(undefined),
+    stop: jest.fn().mockResolvedValue(undefined),
+  };
+}
+
+async function renderSession(session: SignInSession, push: PushRegistration = fakePush()) {
+  const openPush = () => push;
   await render(
     <MobileUiProvider>
-      <FieldSession session={session} settings={settings} />
+      <FieldSession session={session} settings={settings} openPush={openPush} />
     </MobileUiProvider>,
   );
 }
@@ -119,4 +128,64 @@ it('F05b-2 TC3 a feature that is off draws no card, tap row or recent users', as
   await renderSession(fakeSession({}));
   expect(await screen.findByText('Type employee ID and password')).toBeTruthy();
   expect(screen.queryByText(translate('floor.signIn.eyebrow'))).toBeNull();
+});
+
+it('PUSH-T03 TC1 push starts once someone is signed in and not on the launcher', async () => {
+  const push = fakePush();
+  await renderSession(fakeSession({}), push);
+  expect(await screen.findByText(translate('floor.signIn.passwordAction'))).toBeTruthy();
+  expect(push.start).not.toHaveBeenCalled();
+
+  const signedIn = fakePush();
+  await renderSession(
+    fakeSession({ accessToken: jest.fn().mockResolvedValue(accessTokenFor('E0042')) }),
+    signedIn,
+  );
+  expect(
+    await screen.findByText(translate('shell.signIn.employeeCode', { code: 'E0042' })),
+  ).toBeTruthy();
+  expect(signedIn.start).toHaveBeenCalledTimes(1);
+});
+
+it('PUSH-T03 TC2 sign-out removes the push token before the session is cleared', async () => {
+  const order: string[] = [];
+  const push = fakePush();
+  push.stop = jest.fn().mockImplementation(async () => {
+    order.push('push stopped');
+  });
+  const session = fakeSession({
+    accessToken: jest.fn().mockResolvedValue(accessTokenFor('E0042')),
+    signOut: jest.fn().mockImplementation(async () => {
+      order.push('session cleared');
+      return { signedOut: true, revokeFailed: false };
+    }),
+  });
+  await renderSession(session, push);
+  await fireEvent.press(await screen.findByText(translate('shell.user.signOut')));
+  expect(await screen.findByText(translate('floor.signIn.passwordAction'))).toBeTruthy();
+  expect(order).toEqual(['push stopped', 'session cleared']);
+});
+
+it('PUSH-T03 TC3 a tap naming an unknown screen leaves the signed-in person on home', async () => {
+  let openScreen: (screen: string | undefined) => void = () => undefined;
+  const session = fakeSession({
+    accessToken: jest.fn().mockResolvedValue(accessTokenFor('E0042')),
+  });
+  await render(
+    <MobileUiProvider>
+      <FieldSession
+        session={session}
+        settings={settings}
+        openPush={(open) => {
+          openScreen = open;
+          return fakePush();
+        }}
+      />
+    </MobileUiProvider>,
+  );
+  expect(
+    await screen.findByText(translate('shell.signIn.employeeCode', { code: 'E0042' })),
+  ).toBeTruthy();
+  await act(async () => openScreen('gate-pass'));
+  expect(screen.getByText(translate('shell.signIn.employeeCode', { code: 'E0042' }))).toBeTruthy();
 });
