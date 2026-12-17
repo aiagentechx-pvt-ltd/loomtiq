@@ -12,6 +12,8 @@ export type {
   AuthorizationBrowser,
   AuthorizationRedirect,
   AuthorizationSecrets,
+  DeviceCredential,
+  DeviceCredentialStore,
   StoredSession,
   TokenVault,
 } from './sign-in/ports';

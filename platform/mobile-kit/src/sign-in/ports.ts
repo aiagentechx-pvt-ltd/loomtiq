@@ -35,3 +35,16 @@ export interface AuthorizationBrowser {
   createSecrets(): Promise<AuthorizationSecrets>;
   open(authorizationUrl: string, redirectUri: string): Promise<AuthorizationRedirect>;
 }
+
+/** What an enrolled device sends to prove itself. It outlives a person's sign-in. */
+export interface DeviceCredential {
+  deviceId: string;
+  secret: string;
+}
+
+/** The only store the device credential is written to. */
+export interface DeviceCredentialStore {
+  read(): Promise<DeviceCredential | null>;
+  write(credential: DeviceCredential): Promise<void>;
+  clear(): Promise<void>;
+}
