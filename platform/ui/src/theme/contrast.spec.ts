@@ -351,6 +351,8 @@ function buildPairs(scheme: ColorScheme, density: Density): Pair[] {
   }
   nonText('#544 TC3 neutral meter segment on the track', c.secondary, c.muted);
   nonText('#544 TC1 bar list bar on the track', c.primary, c.muted);
+  nonText('#544 TC2 target line on the chart surface', c.warning, c.surface);
+  text('#544 TC2 target label on the chart surface', c.warning, c.surface);
   text('Selected segment', segmented.itemSelectedColor ?? '', segmented.itemSelectedBg ?? '');
   text('Unselected segment', segmented.itemColor ?? '', segmented.trackBg ?? '');
   text('Body on an elevated popup', t.colorText, t.colorBgElevated);
