@@ -414,6 +414,7 @@ Host prefix `/v1`. The controller is `@Controller('inventory')`. Commands use th
 | POST   | `/material-requests`                                 | `inventory.material-request.save`   |
 | POST   | `/material-requests/cancel`                          | `inventory.material-request.cancel` |
 | POST   | `/material-requests/issue`                           | `inventory.issue-production.save`   |
+| POST   | `/material-requests/issue-units`                     | `inventory.issue-production.save`   |
 | GET    | `/material-requests`                                 | `inventory.material-request.view`   |
 | GET    | `/material-requests/:materialRequestId`              | `inventory.material-request.view`   |
 | GET    | `/material-requests/:materialRequestId/reservations` | `inventory.material-request.view`   |
