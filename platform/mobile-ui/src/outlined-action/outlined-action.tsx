@@ -8,6 +8,7 @@ const ACTION_RADIUS = 14;
 const ACTION_GAP = 10;
 const ACTION_BORDER = 1.5;
 const ACTION_FONT_SIZE = 16;
+const ACTION_TEXT_PADDING = 8;
 
 export interface OutlinedActionProps {
   labelKey: MessageKey;
@@ -35,7 +36,17 @@ export function OutlinedAction({ labelKey, onPress }: OutlinedActionProps) {
       }}
     >
       <KeyGlyph />
-      <KitText style={{ fontSize: ACTION_FONT_SIZE, fontWeight: '900', color: colours.text }}>
+      {/* Long labels (Sinhala, Tamil) wrap inside the button instead of running past its edge. */}
+      <KitText
+        style={{
+          flexShrink: 1,
+          paddingVertical: ACTION_TEXT_PADDING,
+          textAlign: 'center',
+          fontSize: ACTION_FONT_SIZE,
+          fontWeight: '900',
+          color: colours.text,
+        }}
+      >
         {t(labelKey)}
       </KitText>
     </Pressable>
