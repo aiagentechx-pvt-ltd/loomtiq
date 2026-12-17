@@ -14,7 +14,13 @@ import { decreaseBalanceUnreserved, increaseBalance } from '../infra/posting.sql
 import {
   internStockKeysInOrder,
   requireInternedKeyId,
+  type StockKeyRecord,
 } from '../infra/stock-key-repository';
+import {
+  lockAndReadUnitContents,
+  refuseMovesIntoUnitsElsewhereOrFull,
+  type MoveIntoPlacedKey,
+} from './handling-unit-contents';
 import { baseQuantityOf, refuse, refuseWith } from './line-support';
 import type { PreparedMove } from './move-stock';
 import {
@@ -57,7 +63,7 @@ interface SinkLineDraft {
   readonly index: number;
   readonly quantity: { readonly value: string; readonly unit: string };
   readonly base: PreparedMove['base'];
-  readonly physicalKeyId: string;
+  readonly physicalKey: Pick<StockKeyRecord, 'id' | 'locationId' | 'handlingUnitId'>;
   readonly sinkDimensions: StockKeyDimensions;
   readonly outbound: boolean;
 }
@@ -65,6 +71,26 @@ interface SinkLineDraft {
 interface PreparedSinkMove extends PreparedMove {
   /** Only the physical key changes balance; the virtual side holds none. */
   readonly balance: 'decrease_from' | 'increase_to';
+  readonly physicalKey: SinkLineDraft['physicalKey'];
+}
+
+/** The units the posting adds to: only an inbound line's physical key gains stock. */
+function unitsAddedTo(drafts: readonly SinkLineDraft[]): string[] {
+  const unitIds = drafts.flatMap((draft) =>
+    draft.outbound ? [] : (draft.physicalKey.handlingUnitId ?? []),
+  );
+  return [...new Set(unitIds)];
+}
+
+function movesIntoPlacedKeys(prepared: readonly PreparedSinkMove[]): MoveIntoPlacedKey[] {
+  return prepared.map((move) => ({
+    index: move.index,
+    fromStockKeyId: move.fromStockKeyId,
+    toStockKeyId: move.toStockKeyId,
+    toHandlingUnitId: move.balance === 'increase_to' ? move.physicalKey.handlingUnitId : null,
+    toLocationId: move.physicalKey.locationId,
+    baseQuantity: move.base.baseQuantity.value,
+  }));
 }
 
 function movementTypeOf(key: string): MovementType {
@@ -140,7 +166,7 @@ function prepareSinkLine(options: {
     index,
     quantity,
     base,
-    physicalKeyId: key.id,
+    physicalKey: key,
     sinkDimensions: dimensionsWithLocation(key, sinkLocationId),
     outbound,
   };
@@ -161,9 +187,10 @@ async function finishSinkLines(
       index: draft.index,
       quantity: draft.quantity,
       base: draft.base,
-      fromStockKeyId: draft.outbound ? draft.physicalKeyId : sinkStockKeyId,
-      toStockKeyId: draft.outbound ? sinkStockKeyId : draft.physicalKeyId,
+      fromStockKeyId: draft.outbound ? draft.physicalKey.id : sinkStockKeyId,
+      toStockKeyId: draft.outbound ? sinkStockKeyId : draft.physicalKey.id,
       balance: draft.outbound ? ('decrease_from' as const) : ('increase_to' as const),
+      physicalKey: draft.physicalKey,
     };
   });
 }
@@ -217,8 +244,9 @@ async function applySinkBalances(
 }
 
 /**
- * Posts stock to a virtual sink (or from adjustment): keys, then balances on the physical
- * side only, then the ledger, in one transaction.
+ * Posts stock to a virtual sink (or from adjustment): units, keys, then balances on the physical
+ * side only, then the ledger, in one transaction. A key in a unit gains stock only at the unit's
+ * place and within its room (ADR-0028 D5, D6).
  */
 export async function postSinkMovement(
   session: SinkSession,
@@ -245,7 +273,13 @@ export async function postSinkMovement(
       placed: { line, index, sinkLocationId, sinkLocationType, lookups },
     }),
   );
+  const trees = await lockAndReadUnitContents(session.tx, unitsAddedTo(drafts));
   const prepared = await finishSinkLines(session, drafts);
+  refuseMovesIntoUnitsElsewhereOrFull(
+    trees,
+    movesIntoPlacedKeys(prepared),
+    context.ports.trackingDefinitions().handlingUnitTypes,
+  );
   await applySinkBalances(session, context.branchId, prepared);
   const source = options.command.sourceDocument ?? null;
   const stored = await storeMoveLedger(session, {

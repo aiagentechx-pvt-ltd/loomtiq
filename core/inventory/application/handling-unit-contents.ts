@@ -143,6 +143,34 @@ export function refuseMovesIntoFullUnits(
   });
 }
 
+/** A move into a stored key, with the place that key sits at. */
+export interface MoveIntoPlacedKey extends MoveIntoUnit {
+  readonly toLocationId: string;
+}
+
+/**
+ * After the units are locked, for a posting that adds to stored keys (adjustment, count,
+ * reversal): a to-unit whose tree holds stock at another place is refused first (ADR-0028 D5),
+ * then a to-key new to a full unit (D6), both at `lines.<n>.stockKeyId`. Moves are in line order.
+ */
+export function refuseMovesIntoUnitsElsewhereOrFull(
+  trees: UnitTrees,
+  moves: readonly MoveIntoPlacedKey[],
+  handlingUnitTypes: readonly HandlingUnitType[],
+): void {
+  refuseUnitsAtAnotherPlace(
+    moves.map((move) => ({ toDimensions: { locationId: move.toLocationId } })),
+    {
+      units: moves.map((move) =>
+        move.toHandlingUnitId === null ? null : unitOf(trees, move.toHandlingUnitId),
+      ),
+      trees,
+      refusedField: (index) => `lines.${index}.stockKeyId`,
+    },
+  );
+  refuseMovesIntoFullUnits(trees, moves, handlingUnitTypes);
+}
+
 function keysEmptiedBy(
   contents: readonly HandlingUnitContentKey[],
   moves: readonly MoveIntoUnit[],
