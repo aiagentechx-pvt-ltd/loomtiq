@@ -10,5 +10,5 @@
     "types": ["node", "react"]
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "app.config.ts", "jest.config.ts"],
-  "exclude": ["dist", "android", ".expo", "src/**/*.spec.tsx"]
+  "exclude": ["dist", "android", ".expo", "src/**/*.spec.ts", "src/**/*.spec.tsx"]
 }

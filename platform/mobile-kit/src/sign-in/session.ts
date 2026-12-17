@@ -415,7 +415,9 @@ async function postForm(
         accept: 'application/json',
         'content-type': 'application/x-www-form-urlencoded',
       },
-      body,
+      // A string body: React Native's fetch types do not accept URLSearchParams, and older
+      // React Native versions sent it wrongly. The content type above is set explicitly.
+      body: body.toString(),
     });
   } catch {
     throw new SignInError(

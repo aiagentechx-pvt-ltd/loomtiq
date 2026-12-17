@@ -1,6 +1,19 @@
 # Field app
 
-Empty Expo development build for Android. The root screen shows the product name from the translation catalogue (`shell.header.brand` in `@loomtiq/i18n`).
+Expo development build for Android. It opens on a sign-in launcher (the password route: one Sign in button that opens IAM's page for employee code and password). Once signed in, the home shows who is signed in and a Sign out button. A saved session survives an app restart; a refused refresh returns to the launcher. Badge, PIN and idle sign-out come later.
+
+## Settings
+
+`app.config.ts` puts the settings in the Expo config `extra`, and `src/settings.ts` checks them with zod at start-up. A missing or invalid one shows a start-up error screen that names it.
+
+| Setting                             | Source                                                                                                    |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `EXPO_PUBLIC_IAM_ISSUER`            | Environment, at bundle time. IAM's issuer URL.                                                            |
+| `EXPO_PUBLIC_IAM_NATIVE_CLIENT_ID`  | Environment. Equals IAM's `IAM_NATIVE_CLIENT_ID`.                                                         |
+| `iamRedirectUri` in `app.config.ts` | `com.loomtiq.field:/oauth/callback`, built from the scheme. Must be listed in `IAM_NATIVE_REDIRECT_URIS`. |
+| `EXPO_PUBLIC_IAM_API_AUDIENCE`      | Environment. Equals IAM's `IAM_API_AUDIENCE`.                                                             |
+
+The home shows the employee code, read from the access token's `login_id` claim: the token carries no display name.
 
 ```bash
 pnpm exec nx run mobile:lint
@@ -59,12 +72,14 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | --------------- | ------------------------------------------------------------------------ |
 | Field app       | This Expo development build, Android only.                               |
 | Redirect scheme | `com.loomtiq.field`, the custom scheme the native sign-in redirect uses. |
+| Launcher        | The signed-out screen with the Sign in button.                           |
 
 ## Troubleshooting
 
-| Symptom                                     | Cause and fix                                                                                                                                                                                                                            |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Gradle fails with a licence error           | `sdkmanager --licenses` did not run. Accept licences with the commands above, then run `run-android` again.                                                                                                                              |
-| `Unsupported class file major version`      | The build used JDK 21. Run `nx run mobile:run-android` so the target sets JDK 17, or set `JAVA_HOME` to the JDK 17 folder in that terminal only.                                                                                         |
-| SDK Platform 37 does not download           | The network or the SDK manager blocked it. Install Platform 37, Build-Tools 37.0.0 and NDK 27.1.12297006 from Android Studio, then run again.                                                                                            |
-| Ninja: manifest still dirty after 100 tries | The CMake build directory is inside the long pnpm path. Run `expo prebuild` again so `plugins/with-short-cmake-path.ts` puts a short `buildStagingDirectory` under the user home into `android/build.gradle`. Never edit `node_modules`. |
+| Symptom                                                  | Cause and fix                                                                                                                                                                                                                            |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gradle fails with a licence error                        | `sdkmanager --licenses` did not run. Accept licences with the commands above, then run `run-android` again.                                                                                                                              |
+| `Unsupported class file major version`                   | The build used JDK 21. Run `nx run mobile:run-android` so the target sets JDK 17, or set `JAVA_HOME` to the JDK 17 folder in that terminal only.                                                                                         |
+| SDK Platform 37 does not download                        | The network or the SDK manager blocked it. Install Platform 37, Build-Tools 37.0.0 and NDK 27.1.12297006 from Android Studio, then run again.                                                                                            |
+| Ninja: manifest still dirty after 100 tries              | The CMake build directory is inside the long pnpm path. Run `expo prebuild` again so `plugins/with-short-cmake-path.ts` puts a short `buildStagingDirectory` under the user home into `android/build.gradle`. Never edit `node_modules`. |
+| The app opens on "The setting ... is missing or invalid" | The named setting is not set when Metro bundles the app. Set it in the environment, then restart Metro with `--clear`.                                                                                                                   |

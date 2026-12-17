@@ -2614,6 +2614,11 @@ export const en = {
   'scanResult.lastScans': 'Last scans',
   'scanResult.lastScansEmpty': 'No scans yet this session. The newest appears at the top.',
   'activityList.empty': 'Nothing yet',
+  'floor.signIn.support': 'Cannot sign in? Ask the support desk to set or reset your password.',
+  'floor.signIn.sharedDevice': 'Shared device. Sign out when you leave it.',
+  'floor.home.signedIn': 'You are signed in',
+  'floor.startup.title': 'loomtiq cannot start',
+  'floor.startup.setting': 'The setting {setting} is missing or invalid.',
 } as const;
 
 export type MessageKey = keyof typeof en;
