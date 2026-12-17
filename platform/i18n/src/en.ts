@@ -1815,6 +1815,8 @@ export const en = {
   'form.metric.done': '{percent}% done',
   'form.kpi.deltaUp': 'Up',
   'form.kpi.deltaDown': 'Down',
+  'chip.direction.in': 'In',
+  'chip.direction.out': 'Out',
 
   'inventory.title': 'Stock',
   'inventory.subtitle': 'Every stock line with one clear state. Select a line to see its history.',

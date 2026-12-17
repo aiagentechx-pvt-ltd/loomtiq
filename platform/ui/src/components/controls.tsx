@@ -15,6 +15,7 @@ import { IconPencil, IconRows } from '../shell/glyphs-kit';
 import { loomtiqTheme, type ToneName } from '../theme/palette';
 import { tonalButtonFills } from '../theme/palette-fills';
 import { busyButton } from './busy';
+import { StatusShapeMark, type StatusShape } from './chips';
 import { antButtonType, buttonLookStyle } from './button-look';
 
 // Bare controls for places a labelled field does not fit. The props stay narrow so screens never
@@ -280,13 +281,15 @@ export interface StatusChipProps {
   dot?: boolean | ToneName;
   /** A check before the word, for a state that is settled, such as Active. Instead of a dot. */
   icon?: 'check';
+  /** A shape before the word as a second cue next to colour. It replaces `dot`. The word stays. */
+  shape?: StatusShape;
 }
 
 /**
  * A status as a word on its tone's pale fill. The tone groups. The word decides, so
  * the chip always carries text.
  */
-export function StatusChip({ tone, children, dot = false, icon }: StatusChipProps) {
+export function StatusChip({ tone, children, dot = false, icon, shape }: StatusChipProps) {
   const { token } = theme.useToken();
   // From context, not `--lq-tone-*`: a chip in a drawer or popover is portalled outside the provider.
   const tones = loomtiqTheme[useUiKit().colorScheme].tones;
@@ -299,11 +302,12 @@ export function StatusChip({ tone, children, dot = false, icon }: StatusChipProp
       variant="filled"
       style={{
         ...primary,
-        ...(dot || icon ? { display: 'inline-flex', alignItems: 'center', gap: 6 } : {}),
+        ...(dot || icon || shape ? { display: 'inline-flex', alignItems: 'center', gap: 6 } : {}),
       }}
     >
       {icon === 'check' ? <IconCheckSmall /> : null}
-      {dot ? (
+      {shape ? <StatusShapeMark shape={shape} /> : null}
+      {dot && !shape ? (
         <span
           aria-hidden="true"
           style={{

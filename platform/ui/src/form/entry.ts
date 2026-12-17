@@ -98,6 +98,13 @@ export {
   type TabsProps,
 } from '../components/controls';
 export {
+  DirectionChip,
+  ToneChip,
+  type DirectionChipProps,
+  type StatusShape,
+  type ToneChipProps,
+} from '../components/chips';
+export {
   InlineAlert,
   type InlineAlertProps,
   type InlineAlertTone,

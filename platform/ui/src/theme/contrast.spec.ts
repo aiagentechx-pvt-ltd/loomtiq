@@ -298,6 +298,19 @@ function buildPairs(scheme: ColorScheme, density: Density): Pair[] {
   nonText('Alert icon on its error fill', t.colorError, flatten(t.colorErrorBg, c.surface));
   nonText('Alert icon on its info fill', t.colorInfo, flatten(t.colorInfoBg, c.surface));
   nonText('Alert icon on its success fill', t.colorSuccess, flatten(t.colorSuccessBg, c.surface));
+  // A status shape is drawn in the chip's text colour, on the chip's fill.
+  for (const tone of ['Success', 'Warning', 'Error', 'Info', 'Primary'] as const) {
+    nonText(
+      `#555 TC2 ${tone} status shape on its chip fill`,
+      t[`color${tone}Text`],
+      flatten(t[`color${tone}Bg`], c.surface),
+    );
+  }
+  nonText(
+    '#555 TC2 Neutral status shape on its chip fill',
+    t.colorText,
+    flatten(t.colorFillTertiary, c.surface),
+  );
 
   // The decorative divider is not a control boundary. It is the only pair allowed under 3:1.
   pairs.push({

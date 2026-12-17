@@ -287,6 +287,20 @@ antd `Table` headers use the same cell padding as rows, so in comfortable both a
 - `RecordCard` (from `@loomtiq/ui/form`): one record on a hub or worklist — title, optional subtitle, a caller-supplied status node (usually `StatusChip`), a `FactList` from `facts`, and an `actions` slot. At most one `Button` with `primary` in `actions`. Without `href` the card is plain; with `href`, only the title is a link and actions stay separate buttons.
 - `PrintDocument` (from `@loomtiq/ui/form`): one A4 document as an `article.lq-print-document` named by `ariaLabel`, with a 2px border in the text colour on screen. In print it fills an A4 portrait page (`@page a4-document`, 12mm margin) and hides the frame header, screens, chrome, breadcrumb, page heading, footer and skip link, as the label sheet does. Print is started by the caller.
 - `StatusChip` takes `dot` for the C3 status dot: `true` uses the tone's category colour (success teal, warning amber, error rose, info blue, primary cyan), or name a tone (Sent back is `warning` with `dot="orange"`). The `primary` tone is for a posted or completed state. The word stays with the caller.
+- `StatusChip` takes `shape` as a second cue beside the colour, from Status-System: a small inline `svg` with `aria-hidden` in the chip's text colour, before the word. The word always stays; the shape never replaces it. A shape replaces `dot`. Use one status-to-shape map on every screen:
+
+  | Status word | `tone` | `shape` | Means |
+  | --- | --- | --- | --- |
+  | OK | `success` | `circle` | Done and correct |
+  | Warning | `warning` | `triangle` | A person should look |
+  | Defect | `error` | `diamond` | The material or record is wrong |
+  | Stopped | `error` | `octagon` | Cannot continue until someone acts |
+  | In progress | `primary` | `square` | Someone or something is on it |
+  | Idle | `neutral` | `dashed` | Waiting, nothing started |
+
+  Defect and Stopped share the error tone, so only the shape and the word tell them apart. Each shape holds 3:1 on its chip fill in both schemes (`contrast.spec.ts`). The `info` tone has no shape. The caller supplies the word.
+- `ToneChip` (from `@loomtiq/ui/form`): a category in a palette `tone` (indigo, violet, teal, cyan, orange, rose, blue, amber), `-strong` text on `-soft` with `-border`. It has no dot and no shape, so it never reads as a status. The caller supplies the word. Keep to five tones on a screen.
+- `DirectionChip` (from `@loomtiq/ui/form`): `direction` `in` or `out`, shown as "In" or "Out" with an arrow, in neutral colours. It is not a status and takes no tone.
 - Toasts (`UndoToast`, `StatusToast`) are 13px on the inverse surface, padded 10 16.
 - `ChipTabs` (from `@loomtiq/ui/form`): a row of chips that switch what a card shows, such as a queue's kinds or a period, each with an optional count. It is a tablist: the selected chip is on `--lq-primary-soft` with the primary text and border, only it is in the Tab order, and the arrow keys, Home and End move between chips.
 - `Glyph` (from `@loomtiq/ui/form`) draws a shell glyph by name, so screens never import `glyphs.tsx`. Add a glyph to `glyphs.tsx` and its name to `components/glyph.tsx`.

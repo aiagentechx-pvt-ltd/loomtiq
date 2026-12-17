@@ -62,6 +62,9 @@ const controls = [
   'Steps',
   'ProcessLane',
   'StepDots',
+  'StatusChip',
+  'ToneChip',
+  'DirectionChip',
   'ScriptFonts',
 ] as const;
 
