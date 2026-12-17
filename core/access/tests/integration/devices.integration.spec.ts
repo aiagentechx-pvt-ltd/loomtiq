@@ -1,8 +1,11 @@
+import { eq } from 'drizzle-orm';
+import { jsonb, pgSchema, uuid } from 'drizzle-orm/pg-core';
 import { listRecordHistory, withAuditedTransaction } from '@loomtiq/audit';
 import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
 import { uuidv7 } from '@loomtiq/db';
 import { useTestDatabase } from '@loomtiq/testing';
-import type { ScopeResolver } from '@loomtiq/tenancy';
+import { withScopedTransaction, type ScopeResolver } from '@loomtiq/tenancy';
+import type { DeviceData } from '@loomtiq/contracts';
 import type { AdminDeps, AdminPrincipal } from '../../application/admin';
 import { enrolDevice, listDevices, revokeDevice } from '../../application/devices';
 import type {
@@ -16,6 +19,11 @@ import { devicesEdit, devicesSave, devicesView, permissions } from '../../domain
 import { PRODUCT_KEY } from '../product-key';
 
 const database = useTestDatabase();
+
+const receiptProbe = pgSchema('write').table('command_receipt', {
+  commandId: uuid('command_id').primaryKey(),
+  result: jsonb('result'),
+});
 
 const BRANCH = uuidv7();
 const OTHER_BRANCH = uuidv7();
@@ -40,7 +48,8 @@ describe('floor devices (ACC-A01)', () => {
     const { deps, floor } = setup();
     const tenantId = uuidv7();
     const actor = principal(tenantId);
-    const enrolled = await enrolDevice(deps, actor, enrolment({ locationLabel: 'Cutting hall' }));
+    const body = enrolment({ locationLabel: 'Cutting hall' });
+    const enrolled = await enrolDevice(deps, actor, body);
     const device = enrolled.data;
     expect(device).toMatchObject({
       branchId: BRANCH,
@@ -60,6 +69,8 @@ describe('floor devices (ACC-A01)', () => {
       ]),
     );
     expect(JSON.stringify(history.items)).not.toContain(credential);
+    const receipt = await receiptResult(tenantId, body.commandId);
+    expect(JSON.stringify(receipt)).not.toContain(credential);
     expect(floor.enrolledBy).toBe('EMP-1');
   });
 
@@ -198,6 +209,86 @@ describe('floor devices (ACC-A01)', () => {
     ).rejects.toMatchObject({ code: 'idempotency_conflict' });
   });
 
+  // A label with a NUL byte passes the contract, then fails the audit and receipt writes in the
+  // transaction, after IAM made the device.
+  const unsavable = { locationLabel: 'a\u0000b' };
+
+  it('ACC-A01 TC5 revokes the new device when the enrolment fails after IAM made it', async () => {
+    const { deps, floor } = setup();
+    const tenantId = uuidv7();
+    await expect(enrolDevice(deps, principal(tenantId), enrolment(unsavable))).rejects.toThrow();
+    expect(floor.count(tenantId)).toBe(1);
+    expect(floor.countActive(tenantId)).toBe(0);
+  });
+
+  it('ACC-A01 TC5 reports a surplus device that could not be revoked, and keeps the original error', async () => {
+    const { deps, floor, reports } = setup();
+    const tenantId = uuidv7();
+    floor.failNextRevoke(new Error('IAM is down'));
+    const failure = await enrolDevice(deps, principal(tenantId), enrolment(unsavable)).catch(
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(Error);
+    expect(String(failure)).not.toContain('IAM is down');
+    expect(floor.countActive(tenantId)).toBe(1);
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toContain('IAM is down');
+    expect(reports[0]).toContain('could not be saved (');
+  });
+
+  it('ACC-A01 TC5 answers the stored device, and revokes its own, when another call with the command id wins', async () => {
+    const { deps, floor, reports } = setup();
+    const tenantId = uuidv7();
+    const actor = principal(tenantId);
+    const body = enrolment();
+    const won: { device?: DeviceData } = {};
+    floor.onNextEnrol(async () => {
+      won.device = (await enrolDevice(deps, actor, body)).data;
+    });
+
+    const answer = (await enrolDevice(deps, actor, body)).data;
+
+    expect(won.device).toBeDefined();
+    expect(answer).toMatchObject({ id: won.device?.id, deviceCredential: null });
+    expect(floor.count(tenantId)).toBe(2);
+    expect(floor.countActive(tenantId)).toBe(1);
+    expect(reports).toEqual([]);
+  });
+
+  it('ACC-A01 TC5 answers the stored device when the winner is found and the surplus revoke fails', async () => {
+    const { deps, floor, reports } = setup();
+    const tenantId = uuidv7();
+    const actor = principal(tenantId);
+    const body = enrolment();
+    floor.onNextEnrol(async () => {
+      await enrolDevice(deps, actor, body);
+      floor.failNextRevoke(new Error('IAM is down'));
+    });
+
+    const answer = (await enrolDevice(deps, actor, body)).data;
+
+    expect(answer.deviceCredential).toBeNull();
+    expect(reports).toHaveLength(1);
+    expect(floor.countActive(tenantId)).toBe(2);
+  });
+
+  it('ACC-A01 TC4 refuses a second revoke of a device that is already revoked, naming its old version', async () => {
+    const { deps } = setup();
+    const tenantId = uuidv7();
+    const actor = principal(tenantId);
+    const device = (await enrolDevice(deps, actor, enrolment())).data;
+    await revokeDevice(deps, actor, {
+      id: device.id,
+      body: { commandId: uuidv7(), version: 1 },
+    });
+
+    await expect(
+      revokeDevice(deps, actor, { id: device.id, body: { commandId: uuidv7(), version: 1 } }),
+    ).rejects.toMatchObject({ code: 'WRITE-003', conflict: { version: 2 } });
+    const history = await historyFor(tenantId, actor, device.id);
+    expect(history.items.filter((item) => item.fieldName === 'state')).toHaveLength(2);
+  });
+
   it('ACC-A01 TC6 refuses a branch outside the caller scope and enrols nothing', async () => {
     const { deps, floor } = setup();
     const tenantId = uuidv7();
@@ -234,9 +325,26 @@ describe('floor devices (ACC-A01)', () => {
     };
   }
 
-  function setup(): { deps: AdminDeps; floor: FakeFloor } {
+  function setup(): { deps: AdminDeps; floor: FakeFloor; reports: string[] } {
     const floor = new FakeFloor();
-    return { deps: { ...hostDeps(), floor }, floor };
+    const reports: string[] = [];
+    const report = (message: string) => reports.push(message);
+    return { deps: { ...hostDeps(), floor, report }, floor, reports };
+  }
+
+  function receiptResult(tenantId: string, commandId: string) {
+    return withScopedTransaction(
+      database.app,
+      { tenantId, userId: uuidv7(), assignment: { level: 'corporate' } },
+      resolver,
+      async (tx) => {
+        const [row] = await tx
+          .select({ result: receiptProbe.result })
+          .from(receiptProbe)
+          .where(eq(receiptProbe.commandId, commandId));
+        return row?.result;
+      },
+    );
   }
 
   function principal(tenantId: string, granted: ReadonlySet<string> = everything): AdminPrincipal {
@@ -273,6 +381,17 @@ class FakeFloor implements FloorDirectory {
     { organizationId: string; record: EnrolledFloorDevice }
   >();
   enrolledBy: string | null = null;
+  private revokeFailure: Error | null = null;
+  private beforeEnrol: (() => Promise<void>) | null = null;
+
+  failNextRevoke(error: Error): void {
+    this.revokeFailure = error;
+  }
+
+  /** Runs once, inside the next enrolment, before IAM makes the device. */
+  onNextEnrol(run: () => Promise<void>): void {
+    this.beforeEnrol = run;
+  }
 
   credentialOf(id: string): string {
     return this.rows.get(id)?.record.deviceCredential ?? '';
@@ -294,12 +413,15 @@ class FakeFloor implements FloorDirectory {
     }
   }
 
-  enrolDevice(input: {
+  async enrolDevice(input: {
     organizationId: string;
     branchId: string;
     locationLabel: string | null;
     enrolledBy: string;
   }): Promise<EnrolledFloorDevice> {
+    const before = this.beforeEnrol;
+    this.beforeEnrol = null;
+    await before?.();
     this.enrolledBy = input.enrolledBy;
     const record: EnrolledFloorDevice = {
       id: uuidv7(),
@@ -315,7 +437,7 @@ class FakeFloor implements FloorDirectory {
       deviceCredential: `credential-${uuidv7()}`,
     };
     this.rows.set(record.id, { organizationId: input.organizationId, record });
-    return Promise.resolve({ ...record });
+    return { ...record };
   }
 
   listDevices(input: {
@@ -335,9 +457,18 @@ class FakeFloor implements FloorDirectory {
     expectedVersion: number;
     revokedBy: string;
   }): Promise<RevokeDeviceOutcome> {
+    if (this.revokeFailure) {
+      const failure = this.revokeFailure;
+      this.revokeFailure = null;
+      return Promise.reject(failure);
+    }
     const row = this.rows.get(input.id);
     if (row?.organizationId !== input.organizationId) {
       return Promise.resolve({ status: 'not-found' });
+    }
+    // As IAM does: a device that is already revoked is answered as it is, whatever the version.
+    if (row.record.state === 'revoked') {
+      return Promise.resolve({ status: 'revoked', device: this.plain(row.record) });
     }
     if (row.record.version !== input.expectedVersion) {
       return Promise.resolve({ status: 'stale', current: this.plain(row.record) });

@@ -102,12 +102,12 @@ export async function enrolDevice(
       )
     ).data;
   } catch (error) {
-    await revokeSurplus(deps, principal, made.device);
+    await revokeSurplus(deps, principal, { device: made.device, because: error });
     throw error;
   }
   if (made.device && made.device.id !== stored.id) {
     // Another call with this command id committed first: its device stands, and this one is surplus.
-    await revokeSurplus(deps, principal, made.device);
+    await revokeSurplus(deps, principal, { device: made.device, because: null });
     return { ['data']: { ...stored, deviceCredential: null } };
   }
   return { ['data']: { ...stored, deviceCredential: made.device?.deviceCredential ?? null } };
@@ -192,6 +192,16 @@ function revokeCommand(
     handle: async ({ auth, input }) => {
       let outcome: RevokeDeviceOutcome;
       try {
+        // IAM answers an already revoked device as it is, whatever version was sent, so a second
+        // revoke that names the old version looks like a success. Read the device first.
+        const held = await floor.listDevices({ organizationId: auth.tenantId, state: 'all' });
+        const current = held.find((device) => device.id === input.deviceId);
+        if (!current) {
+          throw notFound();
+        }
+        if (current.state === 'revoked' || current.version !== input.version) {
+          throw staleVersion(current);
+        }
         outcome = await floor.revokeDevice({
           organizationId: auth.tenantId,
           id: input.deviceId,
@@ -199,13 +209,17 @@ function revokeCommand(
           revokedBy: loginId,
         });
       } catch (error) {
-        throw mapIdentity(error);
+        throw error instanceof WriteError ? error : mapIdentity(error);
       }
       if (outcome.status === 'not-found') {
         throw notFound();
       }
       if (outcome.status === 'stale') {
         throw staleVersion(outcome.current);
+      }
+      // A revoke that this call did is one version newer than the one it named.
+      if (outcome.device.version !== input.version + 1) {
+        throw staleVersion(outcome.device);
       }
       const device = toData(outcome.device);
       return { result: device, auditedRows: [auditRow('update', device)] };
@@ -224,29 +238,40 @@ function staleVersion(current: FloorDeviceRecord): WriteError {
   });
 }
 
-/** Revokes a device the transaction did not keep. A failure is reported so an operator can finish it. */
+/**
+ * Revokes a device the transaction did not keep. It never throws, so the caller's own answer stands:
+ * a failure is reported, with the error that made the device surplus, for an operator to finish.
+ */
 async function revokeSurplus(
   deps: AdminDeps,
   principal: AdminPrincipal,
-  device: EnrolledFloorDevice | undefined,
+  surplus: { device: EnrolledFloorDevice | undefined; because: unknown },
 ): Promise<void> {
+  const { device, because } = surplus;
   if (!device || !principal.auth || !deps.floor) {
     return;
   }
+  let failure: string | null = null;
   try {
-    await deps.floor.revokeDevice({
+    const outcome = await deps.floor.revokeDevice({
       organizationId: principal.auth.tenantId,
       id: device.id,
       expectedVersion: device.version,
       revokedBy: principal.loginId,
     });
+    failure = outcome.status === 'revoked' ? null : `IAM answered ${outcome.status}`;
   } catch (error) {
-    const message = `The enrolment could not be saved, and its new device ${device.id} could not be revoked. Revoke it in IAM.`;
-    deps.report?.(
-      `${message} Revoking failed: ${error instanceof Error ? error.message : String(error)}`,
-    );
-    throw new Error(message, { cause: error });
+    failure = messageOf(error);
   }
+  if (failure !== null) {
+    deps.report?.(
+      `The enrolment could not be saved${because === null ? '' : ` (${messageOf(because)})`}, and its new device ${device.id} could not be revoked: ${failure}. Revoke it in IAM.`,
+    );
+  }
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 function toData(record: FloorDeviceRecord): DeviceData {
