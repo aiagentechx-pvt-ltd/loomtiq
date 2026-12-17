@@ -5,7 +5,11 @@
     "rootDir": "src",
     "module": "commonjs",
     "noEmit": false,
-    "declaration": true
+    "declaration": true,
+    "paths": {
+      "@loomtiq/i18n": ["platform/i18n/dist/index.d.ts"],
+      "@loomtiq/tokens": ["platform/tokens/dist/index.d.ts"]
+    }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"],
   "exclude": ["**/*.spec.ts", "**/*.spec.tsx", "dist"]
