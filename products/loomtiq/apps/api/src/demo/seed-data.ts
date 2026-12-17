@@ -3,6 +3,8 @@
  * its name says so. Places are in Bangladesh. Money is BDT.
  */
 
+import { supplierRoleKeys } from '@loomtiq/purchasing';
+
 export const demoOrganisation = {
   code: 'LOOM-DEMO',
   name: 'Loomtiq Demo Mills',
@@ -285,5 +287,11 @@ export const demoRoles = [
       'purchasing.expected-receipt.save',
       'purchasing.gate-pass.save',
     ],
+  },
+  {
+    code: 'supplier-dispatch',
+    name: 'Supplier dispatch',
+    // A supplier user sends packing lists and issues gate passes, and holds nothing else (ADR-0031 D3).
+    permissionKeys: supplierRoleKeys,
   },
 ] as const;

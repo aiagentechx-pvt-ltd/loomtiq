@@ -28,7 +28,7 @@ import { GateModule } from '@loomtiq/gate';
 import { InventoryModule } from '@loomtiq/inventory';
 import { WorkforceModule } from '@loomtiq/workforce';
 import { MasterDataModule } from '@loomtiq/master-data';
-import { PurchasingModule } from '@loomtiq/purchasing';
+import { PurchasingModule, supplierPortalRouteKeys, supplierRoleKeys } from '@loomtiq/purchasing';
 import { QualityModule } from '@loomtiq/quality';
 import { SupportModule } from '@loomtiq/support';
 import { ReferenceModule } from '@loomtiq/reference';
@@ -47,6 +47,7 @@ import { bootstrapOwnerEnabled, type AppEnv } from './env';
 import { FilesModule } from './files/files.module';
 import { storageFromEnv, type FileStorage } from './files/storage';
 import { buildModulePorts } from './modules/ports';
+import { supplierDirectory } from './modules/supplier-directory';
 import { SettingsModule } from './settings/settings.module';
 import { HealthController } from './health/health.controller';
 import { APP_ENV, HealthService } from './health/health.service';
@@ -182,6 +183,8 @@ export class AppModule {
             assignable: (tx, unitIds) => assignableScopeUnits(tx, unitIds, new Date()),
             describe: describeScopeUnits,
           },
+          suppliers: supplierDirectory(),
+          supplierPortal: { routeKeys: supplierPortalRouteKeys, roleKeys: supplierRoleKeys },
           ...(scope.pool && scope.db ? { pool: scope.pool, db: scope.db } : {}),
         }),
         OrgModule.register({

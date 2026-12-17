@@ -25,3 +25,9 @@ Prepares one demo tenant for the receiving → inspection flow.
 ## Logs
 
 The API writes JSON logs to stdout, one line per response with `request_id`, `tenant_id`, `user_id`, `method`, `path` (no query string), `status` and `duration_ms`. Every response has an `X-Request-Id` header: send one (8 to 128 letters, digits, `.`, `_` or `-`) to follow your own request, otherwise the API makes one. Quote it when reporting a problem and search the logs for `request_id`.
+
+## Supplier portal
+
+`src/modules/supplier-directory.ts` gives access its `SupplierDirectory` over master data's party reads (role `supplier` only), and `AccessModule.register` passes `supplierPortal` with purchasing's `supplierPortalRouteKeys` and `supplierRoleKeys`. The demo seed makes the role `supplier-dispatch` (exactly `supplierRoleKeys`) and no people. Invite the demo supplier user on the Invite supplier user page as `SUP-BG-02.dispatch`, for supplier `SUP-BG-02` at the demo branch (`SUP-BG-02` has an open order, which the invite page's supplier list needs). A tenant with no plan row has every feature on; one with a plan row needs the `portals` feature for supplier users to sign in.
+
+The portal's address rate limit counts `request.ip` under `TRUSTED_PROXY_HOPS`. The API refuses to start without it. Set `0` only when nothing is in front of the API; behind a load balancer set the number of hops, or every supplier shares one address bucket (see `core/access/AGENTS.md` and `.env.example`).
