@@ -40,6 +40,7 @@ export {
   permissions,
   postgresSchema,
   receiptSave,
+  stockCountApprove,
   receiptStatus,
   stockStatesPackSchema,
   stockStateRulesSchema,
@@ -134,7 +135,7 @@ export {
   releaseReservationsCommand,
   type ReleaseReservationsFactoryInput,
 } from './application/release-reservations';
-export type { InventoryPorts } from './application/ports';
+export type { CountAwaitingReview, InventoryPorts } from './application/ports';
 export type { InventoryReadPorts, InventoryReader } from './application/read-deps';
 export { readLedger } from './application/read-ledger';
 export {

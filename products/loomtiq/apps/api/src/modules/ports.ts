@@ -11,7 +11,9 @@ import {
   readStockKeyLocationType,
   readStockKeyPlaces,
   receiveStockCommand,
+  stockCountApprove,
   type AllocationPolicyPack,
+  type CountAwaitingReview,
   type InventoryHttpPorts,
   type StockCountPack,
   transferCommand,
@@ -82,6 +84,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     trackingDefinitions,
     allocationPolicy,
     stockCountRules,
+    floorPush: input.floorPush,
   });
   const packageWeightRules = loadPackageWeightRules(input.apparelPackRoot);
   const quality = qualityPorts(inventory, { packageWeightRules, floorPush: input.floorPush });
@@ -99,15 +102,34 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
 }
 
 interface InventoryPortSetup {
+  readonly floorPush: ModulePortsInput['floorPush'];
   readonly stockStates: ResolvedStockStates;
   readonly trackingDefinitions: TrackingDefinitions;
   readonly allocationPolicy: AllocationPolicyPack | undefined;
   readonly stockCountRules: StockCountPack | undefined;
 }
 
+/** The people who approve stock counts at a branch hear when a count waits for review. */
+const COUNT_REVIEW_PERMISSION = permissionKey(stockCountApprove);
+
 function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
-  const { stockStates, trackingDefinitions, allocationPolicy, stockCountRules } = setup;
+  const { stockStates, trackingDefinitions, allocationPolicy, stockCountRules, floorPush } = setup;
   return {
+    ...(floorPush && {
+      countAwaitingReview: (count: CountAwaitingReview) =>
+        pushQuietly(
+          floorPush({
+            tenantId: count.tenantId,
+            branchId: count.branchId,
+            permissionKey: COUNT_REVIEW_PERMISSION,
+            eventKey: 'count_awaiting_review',
+            eventId: count.stockCountId,
+            variables: { number: count.number },
+            screen: 'inventory.count-review',
+          }),
+          `stock count ${count.stockCountId}`,
+        ),
+    }),
     unitCodes: readUnitCodes,
     companyOfBranch: companyIdOfBranch,
     stockStates: () => stockStates,

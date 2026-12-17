@@ -12,7 +12,7 @@ import {
   transferCommand,
 } from '../../index';
 import { InventoryRefusal } from '../../application/line-support';
-import type { InventoryPorts } from '../../application/ports';
+import type { CountAwaitingReview, InventoryPorts } from '../../application/ports';
 import { internStockKey } from '../../infra/stock-key-repository';
 import { balance } from '../../infra/schema';
 import { stockCount } from '../../infra/stock-count-schema';
@@ -88,8 +88,8 @@ function recordCommand() {
   return recordCountedQuantitiesCommand({ branchId: branchId(), ports });
 }
 
-function finishCommand() {
-  return finishCountingCommand({ branchId: branchId() });
+function finishCommand(ports?: Pick<InventoryPorts, 'countAwaitingReview'>) {
+  return finishCountingCommand({ branchId: branchId(), ...(ports && { ports }) });
 }
 
 function cancelCommand() {
@@ -114,12 +114,16 @@ async function runRecord(
 
 async function runFinish(
   body: unknown,
-  options: { granted?: ReadonlySet<string>; db?: CountingDatabase['db'] } = {},
+  options: {
+    granted?: ReadonlySet<string>;
+    db?: CountingDatabase['db'];
+    ports?: Pick<InventoryPorts, 'countAwaitingReview'>;
+  } = {},
 ) {
   const caller = await callerOf(clerk(), options.granted ?? COUNT_EDIT);
   return executeCommand(
     options.db === undefined ? caller : { ...caller, db: options.db },
-    finishCommand(),
+    finishCommand(options.ports),
     body,
   );
 }
@@ -475,6 +479,33 @@ describe('CNT-T04 record, finish and cancel a stock count', () => {
     expect(stored?.finishedByName).toBe(clerk().email);
     const audits = await auditOfCount(arranged.opened.data.stockCountId);
     expect(audits.some((row) => row.fieldName === 'write_outcome')).toBe(true);
+  });
+
+  it('PUSH-T04d TC1 tells the count approvers once after the finish commits, not on a replay or a refusal', async () => {
+    const told: CountAwaitingReview[] = [];
+    const countAwaitingReview = async (count: CountAwaitingReview) => {
+      told.push(count);
+    };
+    const arranged = await openCountingPlace({ unit: 'NAR', quantities: ['4'] });
+    const stockCountId = arranged.opened.data.stockCountId;
+    await recordAllLines({
+      runRecord,
+      stockCountId,
+      lines: arranged.lines,
+      counted: qty('4', 'NAR'),
+    });
+    const before = await storedCount(stockCountId);
+    const body = finishBody(stockCountId, before?.version ?? 0);
+
+    await runFinish(body, { ports: { countAwaitingReview } });
+    await runFinish(body, { ports: { countAwaitingReview } });
+    await expect(
+      runFinish(finishBody(stockCountId, before?.version ?? 0), { ports: { countAwaitingReview } }),
+    ).rejects.toBeDefined();
+
+    expect(told).toEqual([
+      { tenantId: clerk().tenantId, branchId: branchId(), stockCountId, number: 'CNT-00001' },
+    ]);
   });
 
   it('CNT-T04 TC6 refuses finish with two uncounted lines, and refuses a stale version', async () => {

@@ -88,7 +88,7 @@ export class StockCountController {
     const principal = signedInWithBranch(request);
     return executeCommand(
       await writeCaller(principal, this.deps),
-      finishCountingCommand({ branchId: principal.branchId }),
+      finishCountingCommand({ branchId: principal.branchId, ports: this.deps.ports }),
       body,
     );
   }

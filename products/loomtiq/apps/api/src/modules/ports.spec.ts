@@ -496,17 +496,27 @@ describe('RCV-T18 package weight rules', () => {
   });
 });
 
+/** Module ports whose floor push is the given function. */
+function portsPushingTo(push: (event: FloorPushEvent) => Promise<void>) {
+  return buildModulePorts({
+    db: {} as never,
+    resolver: { resolve: () => Promise.reject(new Error('not used')) },
+    floorPush: push,
+  });
+}
+
+/** A floor push that keeps every event it is given. */
+function collecting(events: FloorPushEvent[]) {
+  return (event: FloorPushEvent) => {
+    events.push(event);
+    return Promise.resolve();
+  };
+}
+
 describe('PUSH-T04b vehicle arrived', () => {
   it('PUSH-T04b TC2 sends the vehicle-arrived push to the receivers of the branch', async () => {
     const events: FloorPushEvent[] = [];
-    const ports = buildModulePorts({
-      db: {} as never,
-      resolver: { resolve: () => Promise.reject(new Error('not used')) },
-      floorPush: (event) => {
-        events.push(event);
-        return Promise.resolve();
-      },
-    });
+    const ports = portsPushingTo(collecting(events));
 
     await ports.gate.vehicleArrived?.({
       tenantId: '01900000-0000-7000-8000-0000000000a1',
@@ -544,13 +554,6 @@ describe('PUSH-T04b vehicle arrived', () => {
 });
 
 describe('PUSH-T04c inspection requested', () => {
-  function portsPushingTo(push: (event: FloorPushEvent) => Promise<void>) {
-    return buildModulePorts({
-      db: {} as never,
-      resolver: { resolve: () => Promise.reject(new Error('not used')) },
-      floorPush: push,
-    });
-  }
   const request = {
     tenantId: '01900000-0000-7000-8000-0000000000a1',
     branchId: '01900000-0000-7000-8000-0000000000b1',
@@ -561,10 +564,7 @@ describe('PUSH-T04c inspection requested', () => {
   it('PUSH-T04c TC2 pushes the new request to the people who move material to inspection', async () => {
     const events: FloorPushEvent[] = [];
 
-    await portsPushingTo((event) => {
-      events.push(event);
-      return Promise.resolve();
-    }).quality.inspectionRequested?.(request);
+    await portsPushingTo(collecting(events)).quality.inspectionRequested?.(request);
 
     expect(events).toEqual([
       {
@@ -588,5 +588,38 @@ describe('PUSH-T04c inspection requested', () => {
   it('PUSH-T04c TC3 the catalogue has the inspection-requested title and body', () => {
     expect(en['push.inspection_requested.title']).toBe('Inspection requested');
     expect(en['push.inspection_requested.body']).toContain('{number}');
+  });
+});
+
+describe('PUSH-T04d count awaiting review', () => {
+  const count = {
+    tenantId: '01900000-0000-7000-8000-0000000000a1',
+    branchId: '01900000-0000-7000-8000-0000000000b1',
+    stockCountId: '01900000-0000-7000-8000-0000000000c9',
+    number: 'CNT-00012',
+  };
+
+  it('PUSH-T04d TC2 pushes the count to the people who approve counts at the branch', async () => {
+    const events: FloorPushEvent[] = [];
+    const ports = portsPushingTo(collecting(events));
+
+    await ports.inventory.countAwaitingReview?.(count);
+
+    expect(events).toEqual([
+      {
+        tenantId: count.tenantId,
+        branchId: count.branchId,
+        permissionKey: 'inventory.stock-count.approve',
+        eventKey: 'count_awaiting_review',
+        eventId: count.stockCountId,
+        variables: { number: 'CNT-00012' },
+        screen: 'inventory.count-review',
+      },
+    ]);
+  });
+
+  it('PUSH-T04d TC3 the catalogue has the count-review title and body', () => {
+    expect(en['push.count_awaiting_review.title']).toBe('Count ready for review');
+    expect(en['push.count_awaiting_review.body']).toContain('{number}');
   });
 });

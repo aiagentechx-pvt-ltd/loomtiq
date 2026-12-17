@@ -4,7 +4,20 @@ import type { StockCountPack } from '../domain/stock-count-pack';
 import type { TrackingDefinitions } from '../domain/tracking-pack';
 
 /** What inventory needs from other modules. The host wires each member; inventory imports no peer. */
+/** A stock count whose counting finished: it waits for someone to review its variances. */
+export interface CountAwaitingReview {
+  readonly tenantId: string;
+  readonly branchId: string;
+  readonly stockCountId: string;
+  readonly number: string;
+}
+
 export interface InventoryPorts {
+  /**
+   * Tells the people who approve counts at the branch that a count waits for review, after the
+   * finish commits. Best effort; never on a replay. Without it nobody is told.
+   */
+  readonly countAwaitingReview?: (count: CountAwaitingReview) => Promise<void>;
   /** Unit id to unit code, for the ids asked. An unknown id is absent. */
   readonly unitCodes: (
     tx: AppDatabase,

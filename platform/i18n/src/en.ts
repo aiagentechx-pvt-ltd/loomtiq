@@ -2637,6 +2637,8 @@ export const en = {
   'push.vehicle_arrived.body': 'Vehicle {vehicle} has checked in. Get ready to receive.',
   'push.inspection_requested.title': 'Inspection requested',
   'push.inspection_requested.body': 'Request {number} is waiting for inspection.',
+  'push.count_awaiting_review.title': 'Count ready for review',
+  'push.count_awaiting_review.body': 'Stock count {number} is counted and waits for your review.',
 } as const;
 
 export type MessageKey = keyof typeof en;
