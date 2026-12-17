@@ -1,6 +1,6 @@
 import { and, count, eq } from 'drizzle-orm';
 import { pgSchema, text, uuid } from 'drizzle-orm/pg-core';
-import { handlingUnitErrors, inventoryCommandErrors, trackingErrors } from '@loomtiq/contracts';
+import { handlingUnitErrors, trackingErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, useTestDatabase } from '@loomtiq/testing';
 import {
@@ -224,10 +224,10 @@ const refusalCases = [
     field: 'lines.0.handlingUnit.attributes.0',
   },
   {
-    label: 'a parent',
+    label: 'a parent whose type may not contain it',
     tracked: true,
     unit: box('U9', { parent: { code: 'P1', typeKey: 'type_box' } }),
-    code: inventoryCommandErrors.notSupportedYet.code,
+    code: handlingUnitErrors.nestingNotAllowed.code,
     field: 'lines.0.handlingUnit.parent',
   },
 ];

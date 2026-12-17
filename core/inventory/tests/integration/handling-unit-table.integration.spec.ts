@@ -27,13 +27,13 @@ const home = () => homeTenant(database);
 
 function unitToStore(
   code: string,
-  options: { typeKey?: string; parentHandlingUnitId?: string | null; branchId?: string } = {},
+  options: { typeKey?: string; parentCode?: string | null; branchId?: string } = {},
 ): HandlingUnitToStore {
   return {
     branchId: options.branchId ?? tenantBranchId(home(), 0),
     code,
     typeKey: options.typeKey ?? 'type_box',
-    parentHandlingUnitId: options.parentHandlingUnitId ?? null,
+    parentCode: options.parentCode ?? null,
   };
 }
 
@@ -95,12 +95,14 @@ async function prepareParentAndChild(
   tx: AppDatabase,
   user: SeededUser,
 ): Promise<PreparedHandlingUnit> {
-  const stored = await findOrCreateHandlingUnits(tx, writeStamp(user), [unitToStore('PALLET-1')]);
-  const parentId = requireUnit(stored, 'PALLET-1').id;
-  const childStored = await findOrCreateHandlingUnits(tx, writeStamp(user), [
-    unitToStore('CARTON-1', { parentHandlingUnitId: parentId }),
+  const stored = await findOrCreateHandlingUnits(tx, writeStamp(user), [
+    unitToStore('CARTON-1', { parentCode: 'PALLET-1' }),
+    unitToStore('PALLET-1'),
   ]);
-  return { parentId, childId: requireUnit(childStored, 'CARTON-1').id };
+  return {
+    parentId: requireUnit(stored, 'PALLET-1').id,
+    childId: requireUnit(stored, 'CARTON-1').id,
+  };
 }
 
 defineTenantIsolation({

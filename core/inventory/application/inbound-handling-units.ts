@@ -1,6 +1,6 @@
 import {
   handlingUnitErrors,
-  inventoryCommandErrors,
+  handlingUnitMessages,
   trackingErrors,
   type HandlingUnitInput,
 } from '@loomtiq/contracts';
@@ -14,6 +14,7 @@ import {
 } from '../infra/attribute-value-repository';
 import {
   findOrCreateHandlingUnits,
+  type HandlingUnitToStore,
   type StoredHandlingUnit,
 } from '../infra/handling-unit-repository';
 import type { TrackingDimensions } from '../infra/tracking-policy-repository';
@@ -28,6 +29,8 @@ import {
 import { refuse, refuseWith } from './line-support';
 
 const HANDLING_UNIT_TYPE_UNKNOWN = 'The handling unit type is not one of the pack types.';
+const HANDLING_UNIT_IN_ANOTHER_PARENT =
+  'The handling unit already exists outside this parent; only nesting changes its parent.';
 
 /** A receipt or opening line, as far as handling-unit resolution needs to see it. */
 interface InboundUnitLine {
@@ -66,18 +69,7 @@ export async function resolveInboundUnits(
   const stored = await findOrCreateHandlingUnits(
     session.tx,
     session.stamp,
-    lines.flatMap(({ handlingUnit }) =>
-      handlingUnit === undefined
-        ? []
-        : [
-            {
-              branchId: session.branchId,
-              code: handlingUnit.code,
-              typeKey: handlingUnit.typeKey,
-              parentHandlingUnitId: null,
-            },
-          ],
-    ),
+    unitsToStore(lines, session.branchId),
   );
   const units = lines.map((line, index) =>
     storedUnitOf(stored, { line, index, branchId: session.branchId }),
@@ -85,6 +77,25 @@ export async function resolveInboundUnits(
   refuseMissingRequiredAttributes(lines, stored, definitions.handlingUnitTypes);
   await appendAttributeValues(session.tx, session.stamp, attributeRows(lines, units, definitions));
   return { units, unitsMade: [...stored.values()].filter((unit) => unit.made) };
+}
+
+/** Parents first: the first entry of a code wins, so a named parent is made with no parent. */
+function unitsToStore(lines: readonly InboundUnitLine[], branchId: string): HandlingUnitToStore[] {
+  const named = lines.flatMap(({ handlingUnit }) =>
+    handlingUnit === undefined ? [] : [handlingUnit],
+  );
+  const parents = named.flatMap(({ parent }) =>
+    parent === null
+      ? []
+      : [{ branchId, code: parent.code, typeKey: parent.typeKey, parentCode: null }],
+  );
+  const units = named.map(({ code, typeKey, parent }) => ({
+    branchId,
+    code,
+    typeKey,
+    parentCode: parent?.code ?? null,
+  }));
+  return [...parents, ...units];
 }
 
 function refuseInboundUnitShape(
@@ -124,15 +135,30 @@ function refuseUnitParentAndType(
   handlingUnit: HandlingUnitInput,
   types: readonly HandlingUnitType[],
 ): void {
-  if (handlingUnit.parent !== null) {
-    refuseWith(
-      inventoryCommandErrors.notSupportedYet,
-      `${field}.handlingUnit.parent`,
-      handlingUnit.parent.code,
-    );
-  }
   if (!types.some((type) => type.key === handlingUnit.typeKey)) {
     refuse(`${field}.handlingUnit.typeKey`, HANDLING_UNIT_TYPE_UNKNOWN, handlingUnit.typeKey);
+  }
+  const { parent } = handlingUnit;
+  if (parent === null) {
+    return;
+  }
+  if (parent.code === handlingUnit.code) {
+    refuse(`${field}.handlingUnit.parent.code`, handlingUnitMessages.ownParent, parent.code);
+  }
+  const parentType = types.find((type) => type.key === parent.typeKey);
+  if (parentType === undefined) {
+    return refuse(
+      `${field}.handlingUnit.parent.typeKey`,
+      HANDLING_UNIT_TYPE_UNKNOWN,
+      parent.typeKey,
+    );
+  }
+  if (!parentType.mayContain.includes(handlingUnit.typeKey)) {
+    refuseWith(
+      handlingUnitErrors.nestingNotAllowed,
+      `${field}.handlingUnit.parent`,
+      parent.typeKey,
+    );
   }
 }
 
@@ -160,7 +186,7 @@ function refuseBadUnitAttributes(
 /**
  * A unit belongs to the branch it was made in: a posting in another branch is refused here,
  * before any lock. A stored unit of another type, or a second line naming a new code with
- * another type, is refused too.
+ * another type, is refused too, and so is a named parent that does not hold the unit.
  */
 function storedUnitOf(
   stored: ReadonlyMap<string, StoredHandlingUnit>,
@@ -170,18 +196,54 @@ function storedUnitOf(
   if (line.handlingUnit === undefined) {
     return null;
   }
-  const { code, typeKey } = line.handlingUnit;
-  const unit = stored.get(code);
-  if (!unit) {
-    throw new Error(`Handling unit ${code} was not returned.`);
-  }
+  const { code, typeKey, parent } = line.handlingUnit;
+  const unit = returnedUnit(stored, code);
   if (unit.branchId !== branchId) {
     refuseWith(handlingUnitErrors.notHere, `lines.${index}.handlingUnit.code`, code);
   }
   if (unit.typeKey !== typeKey) {
     refuseWith(handlingUnitErrors.typeMismatch, `lines.${index}.handlingUnit.typeKey`, typeKey);
   }
+  if (parent !== null) {
+    refuseWrongParent(unit, { parent: returnedUnit(stored, parent.code), named: parent, placed });
+  }
   return { id: unit.id, code: unit.code, typeKey: unit.typeKey };
+}
+
+function returnedUnit(
+  stored: ReadonlyMap<string, StoredHandlingUnit>,
+  code: string,
+): StoredHandlingUnit {
+  const unit = stored.get(code);
+  if (!unit) {
+    throw new Error(`Handling unit ${code} was not returned.`);
+  }
+  return unit;
+}
+
+/**
+ * A parent of another branch or type is refused. A parent is set only on a unit made here;
+ * a stored unit with no parent or another one is refused, naming its current parent's id.
+ */
+function refuseWrongParent(
+  unit: StoredHandlingUnit,
+  nesting: {
+    parent: StoredHandlingUnit;
+    named: { readonly code: string; readonly typeKey: string };
+    placed: { index: number; branchId: string };
+  },
+): void {
+  const { parent, named, placed } = nesting;
+  const field = `lines.${placed.index}.handlingUnit.parent`;
+  if (parent.branchId !== placed.branchId) {
+    refuseWith(handlingUnitErrors.notHere, `${field}.code`, named.code);
+  }
+  if (parent.typeKey !== named.typeKey) {
+    refuseWith(handlingUnitErrors.typeMismatch, `${field}.typeKey`, named.typeKey);
+  }
+  if (unit.parentHandlingUnitId !== parent.id) {
+    refuse(field, HANDLING_UNIT_IN_ANOTHER_PARENT, unit.parentHandlingUnitId ?? 'none');
+  }
 }
 
 /** A unit made here needs each required attribute on at least one of the lines that name it. */
@@ -199,24 +261,31 @@ function refuseMissingRequiredAttributes(
     }
   }
   const checked = new Set<string>();
-  for (const [index, { handlingUnit }] of lines.entries()) {
-    if (handlingUnit === undefined || checked.has(handlingUnit.code)) {
+  for (const { code, typeKey, field } of namedUnits(lines)) {
+    const firstNamed = !checked.has(code);
+    checked.add(code);
+    if (!firstNamed || stored.get(code)?.made !== true) {
       continue;
     }
-    checked.add(handlingUnit.code);
-    if (stored.get(handlingUnit.code)?.made !== true) {
-      continue;
-    }
-    const required = types.find((type) => type.key === handlingUnit.typeKey)?.requiredAttributes;
-    const missing = required?.find((code) => !sentByCode.get(handlingUnit.code)?.has(code));
+    const required = types.find((type) => type.key === typeKey)?.requiredAttributes;
+    const missing = required?.find((attributeCode) => !sentByCode.get(code)?.has(attributeCode));
     if (missing !== undefined) {
-      refuseWith(
-        trackingErrors.attributeRequired,
-        `lines.${index}.handlingUnit.attributes`,
-        missing,
-      );
+      refuseWith(trackingErrors.attributeRequired, field, missing);
     }
   }
+}
+
+/** Each line's unit, then its parent, with the field a missing attribute is refused at. */
+function namedUnits(lines: readonly InboundUnitLine[]) {
+  return lines.flatMap(({ handlingUnit }, index) => {
+    if (handlingUnit === undefined) {
+      return [];
+    }
+    const { code, typeKey, parent } = handlingUnit;
+    const unit = { code, typeKey, field: `lines.${index}.handlingUnit.attributes` };
+    const parentField = `lines.${index}.handlingUnit.parent`;
+    return parent === null ? [unit] : [unit, { ...parent, field: parentField }];
+  });
 }
 
 function attributeRows(

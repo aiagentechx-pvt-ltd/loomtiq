@@ -25,6 +25,12 @@ import {
 } from '../infra/ledger-repository';
 import { decreaseBalanceUnreserved, increaseBalance } from '../infra/posting.sql-escape';
 import { refuseMovementLineProblem } from './create-stock';
+import {
+  handlingUnitOfKey,
+  lockAndReadUnitContents,
+  refuseMovesIntoFullUnits,
+  type MoveIntoUnit,
+} from './handling-unit-contents';
 import { refuseWith } from './line-support';
 import {
   refuseInsufficientStock,
@@ -223,7 +229,30 @@ async function applyReversalBalances(
   }
 }
 
-/** Posts a mirror movement that nets the original to zero. */
+/**
+ * Locks the units the mirror lines add to and refuses a unit or tree that would be full.
+ * Only a physical to-key gains stock, so only its unit is checked for room.
+ */
+async function refuseMirrorIntoFullUnits(
+  session: ReverseSession,
+  prepared: readonly PreparedReversalMove[],
+  checked: { readonly lookups: PostingLookups; readonly ports: InventoryPorts },
+): Promise<void> {
+  const moves: MoveIntoUnit[] = prepared.map((move) => ({
+    index: move.index,
+    fromStockKeyId: move.fromStockKeyId,
+    toStockKeyId: move.toStockKeyId,
+    toHandlingUnitId: move.balanceTo ? handlingUnitOfKey(checked.lookups, move.toStockKeyId) : null,
+    baseQuantity: move.base.baseQuantity.value,
+  }));
+  const trees = await lockAndReadUnitContents(
+    session.tx,
+    moves.flatMap((move) => move.toHandlingUnitId ?? []),
+  );
+  refuseMovesIntoFullUnits(trees, moves, checked.ports.trackingDefinitions().handlingUnitTypes);
+}
+
+/** Posts a mirror movement that nets the original to zero; a to-key new to its unit must fit it. */
 export async function postReversal(
   session: ReverseSession,
   context: ReverseContext,
@@ -245,6 +274,7 @@ export async function postReversal(
     }
     return prepareMirrorLine({ original: loaded.movement, type, line, baseUnit, lookups });
   });
+  await refuseMirrorIntoFullUnits(session, prepared, { lookups, ports: context.ports });
   // Ledger first so a second reversal hits the unique index before balances move.
   let stored: { movementId: string; lineIds: string[] };
   try {

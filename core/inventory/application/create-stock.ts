@@ -53,6 +53,7 @@ interface MadeUnitAudit {
   readonly id: string;
   readonly code: string;
   readonly typeKey: string;
+  readonly parentHandlingUnitId: string | null;
 }
 
 export interface PostedInbound {
@@ -349,6 +350,7 @@ export function inboundCommandOutcome(options: {
         fields: [
           { field: 'code', after: made.code },
           { field: 'type_key', after: made.typeKey },
+          { field: 'parent_handling_unit_id', after: made.parentHandlingUnitId },
         ],
       })),
     ],

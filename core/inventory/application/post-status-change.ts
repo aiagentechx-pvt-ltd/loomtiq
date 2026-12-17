@@ -10,6 +10,11 @@ import { locationTypeSchema } from '../domain/location-type';
 import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
 import { ownerKindSchema } from '../domain/stock-key';
 import { type StockKeyRecord } from '../infra/stock-key-repository';
+import {
+  handlingUnitOfKey,
+  lockAndReadUnitContents,
+  refuseMovesIntoFullUnits,
+} from './handling-unit-contents';
 import { baseQuantityOf, refuse, refuseWith } from './line-support';
 import { finishMoveLines, moveBalances, storeMoveLedger, type MoveLineDraft } from './move-stock';
 import type { InventoryPorts } from './ports';
@@ -98,7 +103,10 @@ function prepareChange(
   };
 }
 
-/** Changes the status of stock in place: keys, then balances, then the ledger, in one transaction. */
+/**
+ * Changes the status of stock in place: units, keys, balances, then the ledger, in one
+ * transaction. A to-key new to its unit must fit it (ADR-0028 D6).
+ */
 export async function postStatusChange(
   session: CommandSession<ChangeStatusCommand>,
   context: StatusChangeContext,
@@ -112,7 +120,23 @@ export async function postStatusChange(
   const drafts = lines.map((line, index) =>
     prepareChange(session, context, { line, index, lookups }),
   );
+  const trees = await lockAndReadUnitContents(
+    session.tx,
+    drafts.flatMap(({ toDimensions }) => toDimensions.handlingUnitId ?? []),
+  );
   const prepared = await finishMoveLines(session, drafts);
+  refuseMovesIntoFullUnits(
+    trees,
+    prepared.map((move) => ({
+      index: move.index,
+      fromStockKeyId: move.fromStockKeyId,
+      toStockKeyId: move.toStockKeyId,
+      // The status changes in place: the to-key keeps the from-key's unit.
+      toHandlingUnitId: handlingUnitOfKey(lookups, move.fromStockKeyId),
+      baseQuantity: move.base.baseQuantity.value,
+    })),
+    context.ports.trackingDefinitions().handlingUnitTypes,
+  );
   await moveBalances(session, context.branchId, prepared);
   const stored = await storeMoveLedger(session, {
     branchId: context.branchId,

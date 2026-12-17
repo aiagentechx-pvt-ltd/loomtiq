@@ -1,11 +1,15 @@
 import { handlingUnitErrors, inventoryCommandLimits } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
+import { addDecimal, compareDecimal } from '@loomtiq/decimal';
 import type { WriteStamp } from '@loomtiq/write';
 import type { HandlingUnitType } from '../domain/tracking-pack';
 import {
   lockHandlingUnits,
   readHandlingUnitContents,
+  readNestedUnits,
+  readUnitsAndParents,
   type HandlingUnitContentKey,
+  type HandlingUnitNode,
 } from '../infra/handling-unit-repository';
 import {
   finishInboundLines,
@@ -14,21 +18,39 @@ import {
 } from './create-stock';
 import { lineUnitOf, type LineUnit } from './inbound-handling-units';
 import { refuseWith } from './line-support';
+import type { PostingLookups } from './posting-lookups';
 
 /** An inbound line's target, before or after its key is interned. */
 interface InboundTarget {
   readonly toDimensions: { readonly locationId: string };
 }
 
-/** The units the lines put stock into, and each unit's content keys. */
-interface UnitContents {
-  readonly units: readonly LineUnit[];
+/** Every unit in the trees a posting adds to, the outermost unit of each, and their content keys. */
+export interface UnitTrees {
+  readonly units: ReadonlyMap<string, HandlingUnitNode>;
+  readonly outermostOf: ReadonlyMap<string, HandlingUnitNode>;
   readonly contents: readonly HandlingUnitContentKey[];
 }
 
+/** A stock key a line adds to a unit, and the field a refusal names. */
+interface UnitAddition {
+  readonly field: string;
+  readonly handlingUnitId: string;
+  readonly stockKeyId: string;
+}
+
+/** A line that takes base quantity from one key and adds it to another, maybe in a unit. */
+export interface MoveIntoUnit {
+  readonly index: number;
+  readonly fromStockKeyId: string;
+  readonly toStockKeyId: string;
+  readonly toHandlingUnitId: string | null;
+  readonly baseQuantity: string;
+}
+
 /**
- * Locks the units and reads their content keys before any balance, checks their place,
- * interns every key, then refuses a unit that would be full.
+ * Locks the units' trees and reads their content keys before any balance, checks their place,
+ * interns every key, then refuses a unit or tree that would be full.
  * Use it in place of `finishInboundLines` on a posting whose lines may name a unit.
  */
 export async function finishInboundUnitLines(
@@ -42,78 +64,205 @@ export async function finishInboundUnitLines(
     readonly handlingUnitTypes: readonly HandlingUnitType[];
   },
 ): Promise<PreparedInboundLine[]> {
-  const contents = await lockAndReadUnitContents(session.tx, units);
-  refuseUnitsAtAnotherPlace(drafts, { units, contents });
+  const unitIds = units.flatMap((unit) => (unit === null ? [] : [unit.id]));
+  const trees = await lockAndReadUnitContents(session.tx, unitIds);
+  refuseUnitsAtAnotherPlace(drafts, { units, trees });
   const prepared = await finishInboundLines(session, drafts);
-  refuseFullUnits(prepared, { units, contents, handlingUnitTypes });
+  const additions = prepared.flatMap(({ toStockKeyId }, index) => {
+    const unit = lineUnitOf(units, index);
+    return unit === null
+      ? []
+      : [
+          {
+            field: `lines.${index}.handlingUnit`,
+            handlingUnitId: unit.id,
+            stockKeyId: toStockKeyId,
+          },
+        ];
+  });
+  refuseFullUnits(trees, additions, { handlingUnitTypes, emptiedKeyIds: new Set() });
   return prepared;
 }
 
-/** Locks the units this posting adds to, in id order, and reads their content keys once. */
-async function lockAndReadUnitContents(
+/**
+ * Walks up to each outermost unit and locks those, then walks down and locks the units nested
+ * in them, each group in id order: a unit another posting nested meanwhile is seen once the lock
+ * is held. Then reads the trees' content keys once. Every posting that adds to a unit uses this.
+ */
+export async function lockAndReadUnitContents(
   tx: AppDatabase,
-  units: readonly LineUnit[],
-): Promise<readonly HandlingUnitContentKey[]> {
-  const unitIds = [...new Set(units.flatMap((unit) => (unit === null ? [] : [unit.id])))];
-  await lockHandlingUnits(tx, unitIds);
-  return readHandlingUnitContents(tx, unitIds);
+  handlingUnitIds: readonly string[],
+): Promise<UnitTrees> {
+  const upward = await readUnitsAndParents(tx, handlingUnitIds);
+  const outermostIds = [...upward.values()]
+    .filter((unit) => unit.parentHandlingUnitId === null)
+    .map((unit) => unit.id);
+  await lockHandlingUnits(tx, outermostIds);
+  const nested = await readNestedUnits(tx, outermostIds);
+  await lockHandlingUnits(tx, [...nested.keys()]);
+  const units = new Map([...upward, ...nested]);
+  return {
+    units,
+    outermostOf: outermostByUnit(units),
+    contents: await readHandlingUnitContents(tx, [...units.keys()]),
+  };
+}
+
+/** The handling unit a stored key names, or null. */
+export function handlingUnitOfKey(lookups: PostingLookups, stockKeyId: string): string | null {
+  return lookups.stockKey(stockKeyId)?.handlingUnitId ?? null;
 }
 
 /**
- * A unit holding stock at another place, or two lines putting it in two places, is refused;
- * an empty unit has no place. The contents were read under row-level security, and they hold
- * all of a unit's stock because a unit of another branch was already refused: the caller has
- * the unit's branch in scope.
+ * After the units are locked, before the ledger: a to-key new to its unit must fit the unit and
+ * its tree. A from-key this posting takes whole no longer counts.
+ */
+export function refuseMovesIntoFullUnits(
+  trees: UnitTrees,
+  moves: readonly MoveIntoUnit[],
+  handlingUnitTypes: readonly HandlingUnitType[],
+): void {
+  const additions = moves.flatMap((move) =>
+    move.toHandlingUnitId === null
+      ? []
+      : [
+          {
+            field: `lines.${move.index}.stockKeyId`,
+            handlingUnitId: move.toHandlingUnitId,
+            stockKeyId: move.toStockKeyId,
+          },
+        ],
+  );
+  refuseFullUnits(trees, additions, {
+    handlingUnitTypes,
+    emptiedKeyIds: keysEmptiedBy(trees.contents, moves),
+  });
+}
+
+function keysEmptiedBy(
+  contents: readonly HandlingUnitContentKey[],
+  moves: readonly MoveIntoUnit[],
+): Set<string> {
+  const taken = new Map<string, string>();
+  for (const { fromStockKeyId, baseQuantity } of moves) {
+    taken.set(fromStockKeyId, addDecimal(taken.get(fromStockKeyId) ?? '0', baseQuantity));
+  }
+  const emptied = contents.filter((key) => {
+    const takenBase = taken.get(key.stockKeyId);
+    return takenBase !== undefined && compareDecimal(takenBase, key.onHand) >= 0;
+  });
+  return new Set(emptied.map((key) => key.stockKeyId));
+}
+
+function outermostByUnit(
+  units: ReadonlyMap<string, HandlingUnitNode>,
+): Map<string, HandlingUnitNode> {
+  const outermost = new Map<string, HandlingUnitNode>();
+  for (const unit of units.values()) {
+    let top = unit;
+    for (let step = 0; step < units.size && top.parentHandlingUnitId !== null; step += 1) {
+      top = units.get(top.parentHandlingUnitId) ?? top;
+    }
+    outermost.set(unit.id, top);
+  }
+  return outermost;
+}
+
+function outermostOfUnit(trees: UnitTrees, handlingUnitId: string): HandlingUnitNode {
+  const outermost = trees.outermostOf.get(handlingUnitId);
+  if (outermost === undefined) {
+    throw new Error(`Handling unit ${handlingUnitId} was not read with its tree.`);
+  }
+  return outermost;
+}
+
+/**
+ * A tree holding stock at another place, or two lines putting it in two places, is refused;
+ * an empty tree has no place. The contents were read under row-level security, and they hold
+ * all of a tree's stock because a unit or parent of another branch was already refused.
  */
 function refuseUnitsAtAnotherPlace(
   drafts: readonly InboundTarget[],
-  unitContents: UnitContents,
+  lineUnits: { readonly units: readonly LineUnit[]; readonly trees: UnitTrees },
 ): void {
-  const placeOfUnit = new Map<string, string>();
-  for (const key of unitContents.contents) {
-    placeOfUnit.set(key.handlingUnitId, key.locationId);
+  const { units, trees } = lineUnits;
+  const placeOfTree = new Map<string, string>();
+  for (const key of trees.contents) {
+    placeOfTree.set(outermostOfUnit(trees, key.handlingUnitId).id, key.locationId);
   }
   for (const [index, { toDimensions }] of drafts.entries()) {
-    const unit = lineUnitOf(unitContents.units, index);
+    const unit = lineUnitOf(units, index);
     if (unit === null) {
       continue;
     }
-    const toLocationId = toDimensions.locationId;
-    const place = placeOfUnit.get(unit.id) ?? toLocationId;
-    if (place !== toLocationId) {
+    const treeId = outermostOfUnit(trees, unit.id).id;
+    const place = placeOfTree.get(treeId) ?? toDimensions.locationId;
+    if (place !== toDimensions.locationId) {
       refuseWith(handlingUnitErrors.notHere, `lines.${index}.handlingUnit.code`, unit.code);
     }
-    placeOfUnit.set(unit.id, place);
+    placeOfTree.set(treeId, place);
   }
 }
 
 /**
- * After keys are interned, before the ledger: distinct non-zero keys directly in each
- * unit plus the new ones may not pass the type's `maxContentKeys` or `linesMax`.
+ * Distinct non-zero keys directly in a unit may not pass its type's `maxContentKeys`, and those
+ * in its whole tree may not pass `linesMax`. A key already in the unit adds nothing.
  */
 function refuseFullUnits(
-  prepared: readonly (InboundTarget & { readonly toStockKeyId: string })[],
-  unitContents: UnitContents & { readonly handlingUnitTypes: readonly HandlingUnitType[] },
+  trees: UnitTrees,
+  additions: readonly UnitAddition[],
+  limits: {
+    readonly handlingUnitTypes: readonly HandlingUnitType[];
+    readonly emptiedKeyIds: ReadonlySet<string>;
+  },
 ): void {
   const keysOfUnit = new Map<string, Set<string>>();
-  for (const key of unitContents.contents) {
-    const keys = keysOfUnit.get(key.handlingUnitId) ?? new Set<string>();
-    keysOfUnit.set(key.handlingUnitId, keys.add(key.stockKeyId));
+  const keysOfTree = new Map<string, Set<string>>();
+  for (const key of trees.contents) {
+    if (!limits.emptiedKeyIds.has(key.stockKeyId)) {
+      keysIn(keysOfUnit, key.handlingUnitId).add(key.stockKeyId);
+      keysIn(keysOfTree, outermostOfUnit(trees, key.handlingUnitId).id).add(key.stockKeyId);
+    }
   }
-  for (const [index, { toStockKeyId }] of prepared.entries()) {
-    const unit = lineUnitOf(unitContents.units, index);
-    if (unit === null) {
+  for (const { field, handlingUnitId, stockKeyId } of additions) {
+    const unitKeys = keysIn(keysOfUnit, handlingUnitId);
+    if (unitKeys.has(stockKeyId)) {
       continue;
     }
-    const keys = (keysOfUnit.get(unit.id) ?? new Set<string>()).add(toStockKeyId);
-    keysOfUnit.set(unit.id, keys);
-    const limit = Math.min(
-      contentKeyLimit(unitContents.handlingUnitTypes, unit.typeKey),
+    const unit = unitOf(trees, handlingUnitId);
+    const outermost = outermostOfUnit(trees, handlingUnitId);
+    const unitLimit = contentKeyLimit(limits.handlingUnitTypes, unit.typeKey);
+    refuseOverLimit(field, { code: unit.code, count: unitKeys.add(stockKeyId).size }, unitLimit);
+    const treeCount = keysIn(keysOfTree, outermost.id).add(stockKeyId).size;
+    refuseOverLimit(
+      field,
+      { code: outermost.code, count: treeCount },
       inventoryCommandLimits.linesMax,
     );
-    if (keys.size > limit) {
-      refuseWith(handlingUnitErrors.full, `lines.${index}.handlingUnit`, `${keys.size} > ${limit}`);
-    }
+  }
+}
+
+function keysIn(keysByUnit: Map<string, Set<string>>, handlingUnitId: string): Set<string> {
+  const keys = keysByUnit.get(handlingUnitId) ?? new Set<string>();
+  keysByUnit.set(handlingUnitId, keys);
+  return keys;
+}
+
+function unitOf(trees: UnitTrees, handlingUnitId: string): HandlingUnitNode {
+  const unit = trees.units.get(handlingUnitId);
+  if (unit === undefined) {
+    throw new Error(`Handling unit ${handlingUnitId} was not read with its tree.`);
+  }
+  return unit;
+}
+
+function refuseOverLimit(
+  field: string,
+  held: { readonly code: string; readonly count: number },
+  limit: number,
+): void {
+  if (held.count > limit) {
+    refuseWith(handlingUnitErrors.full, field, `${held.code}: ${held.count} > ${limit}`);
   }
 }
 

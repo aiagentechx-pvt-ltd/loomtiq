@@ -5,7 +5,7 @@ import { messageKeySchema } from './message-key';
 import { stockStateKeySchema } from './stock-state';
 
 /** ADR-0028 D6: the longest chain of handling-unit types, one inside the next. */
-const MAX_CONTAINMENT_CHAIN = 5;
+export const MAX_CONTAINMENT_CHAIN = 5;
 
 const attributeCodeSchema = stockStateKeySchema;
 const handlingUnitTypeKeySchema = stockStateKeySchema;

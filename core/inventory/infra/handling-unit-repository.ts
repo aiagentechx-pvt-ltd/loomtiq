@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, or, type SQL } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { compareDecimal } from '@loomtiq/decimal';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
+import { MAX_CONTAINMENT_CHAIN } from '../domain/tracking-pack';
 import { readOnHandByKey } from './balance-repository';
 import { handlingUnit } from './handling-unit-schema';
 import { stockKey } from './schema';
@@ -11,7 +12,8 @@ export interface HandlingUnitToStore {
   branchId: string;
   code: string;
   typeKey: string;
-  parentHandlingUnitId: string | null;
+  /** The unit it is made inside. That code must be in the same call, with no parent of its own. */
+  parentCode: string | null;
 }
 
 /** The stored handling unit, and whether this call inserted it. */
@@ -34,7 +36,11 @@ function compareCode(left: HandlingUnitToStore, right: HandlingUnitToStore): num
   return 0;
 }
 
-/** First code wins. Insert order is code, so two callers cannot deadlock. */
+/**
+ * First code wins. Parents are inserted before the units that name them, so each batch is by code
+ * but the outer batch comes first. Two postings that make crossing trees of new codes can still
+ * deadlock; PostgreSQL reports that as 40P01 and the write pipeline retries or refuses.
+ */
 function dedupedUnits(units: readonly HandlingUnitToStore[]): HandlingUnitToStore[] {
   const seen = new Set<string>();
   const kept: HandlingUnitToStore[] = [];
@@ -49,15 +55,35 @@ function dedupedUnits(units: readonly HandlingUnitToStore[]): HandlingUnitToStor
   return kept;
 }
 
-function newHandlingUnitRow(stamp: WriteStamp, entry: HandlingUnitToStore) {
+function newHandlingUnitRow(
+  stamp: WriteStamp,
+  entry: HandlingUnitToStore,
+  parents: ReadonlyMap<string, StoredHandlingUnit>,
+) {
   return {
     id: uuidv7(),
     ...stampInsert(stamp),
     branchId: entry.branchId,
     code: entry.code,
     typeKey: entry.typeKey,
-    parentHandlingUnitId: entry.parentHandlingUnitId,
+    parentHandlingUnitId: parentIdOf(entry, parents),
   };
+}
+
+function parentIdOf(
+  entry: HandlingUnitToStore,
+  parents: ReadonlyMap<string, StoredHandlingUnit>,
+): string | null {
+  if (entry.parentCode === null) {
+    return null;
+  }
+  const parent = parents.get(entry.parentCode);
+  if (!parent) {
+    throw new Error(
+      `Handling unit ${entry.code} names parent ${entry.parentCode}, not in the call.`,
+    );
+  }
+  return parent.id;
 }
 
 function codesMatch(entries: readonly HandlingUnitToStore[]): SQL {
@@ -105,8 +131,9 @@ function storedByCode(
 
 /**
  * Finds each handling unit by code, or inserts it. One code is one unit: a repeat
- * in the same call is not inserted again, and a conflict leaves the stored row,
- * with the branch it was made in.
+ * in the same call is not inserted again (the first entry wins), and a conflict leaves
+ * the stored row, with the branch and parent it was made with. Units with no parent go
+ * first, so a unit made here is inserted with its parent's id; a stored unit keeps its own.
  */
 export async function findOrCreateHandlingUnits(
   tx: AppDatabase,
@@ -114,25 +141,47 @@ export async function findOrCreateHandlingUnits(
   units: readonly HandlingUnitToStore[],
 ): Promise<ReadonlyMap<string, StoredHandlingUnit>> {
   const ordered = dedupedUnits(units);
-  if (ordered.length === 0) {
+  const outer = await storeUnits(tx, stamp, {
+    entries: ordered.filter((entry) => entry.parentCode === null),
+    parents: new Map(),
+  });
+  const inner = await storeUnits(tx, stamp, {
+    entries: ordered.filter((entry) => entry.parentCode !== null),
+    parents: outer,
+  });
+  return new Map([...outer, ...inner]);
+}
+
+async function storeUnits(
+  tx: AppDatabase,
+  stamp: WriteStamp,
+  batch: {
+    entries: readonly HandlingUnitToStore[];
+    parents: ReadonlyMap<string, StoredHandlingUnit>;
+  },
+): Promise<ReadonlyMap<string, StoredHandlingUnit>> {
+  const { entries, parents } = batch;
+  if (entries.length === 0) {
     return new Map();
   }
   const inserted = await tx
     .insert(handlingUnit)
-    .values(ordered.map((entry) => newHandlingUnitRow(stamp, entry)))
+    .values(entries.map((entry) => newHandlingUnitRow(stamp, entry, parents)))
     .onConflictDoNothing({ target: [handlingUnit.tenantId, handlingUnit.code] })
     .returning({ id: handlingUnit.id });
   const madeIds = new Set(inserted.map((row) => row.id));
   const rows = await tx
     .select()
     .from(handlingUnit)
-    .where(and(eq(handlingUnit.tenantId, stamp.tenantId), codesMatch(ordered)));
-  return storedByCode(ordered, rows, madeIds);
+    .where(and(eq(handlingUnit.tenantId, stamp.tenantId), codesMatch(entries)));
+  return storedByCode(entries, rows, madeIds);
 }
 
 /**
  * Locks the units in id order, before any balance. A single-table query: Drizzle's
  * `for('update', { of })` writes a schema-qualified OF that PostgreSQL refuses.
+ * `no key update`, not `update`: a child or attribute value inserted earlier in the posting
+ * holds a key-share lock on the unit, which `update` would wait on in another posting.
  */
 export async function lockHandlingUnits(
   tx: AppDatabase,
@@ -146,14 +195,90 @@ export async function lockHandlingUnits(
     .from(handlingUnit)
     .where(inArray(handlingUnit.id, [...handlingUnitIds]))
     .orderBy(asc(handlingUnit.id))
-    .for('update');
+    .for('no key update');
 }
 
-/** A stock key directly in a unit whose on-hand is not zero, and its place. */
+/** A handling unit and the unit it sits in. */
+export interface HandlingUnitNode {
+  readonly id: string;
+  readonly code: string;
+  readonly typeKey: string;
+  readonly parentHandlingUnitId: string | null;
+}
+
+const nodeColumns = {
+  id: handlingUnit.id,
+  code: handlingUnit.code,
+  typeKey: handlingUnit.typeKey,
+  parentHandlingUnitId: handlingUnit.parentHandlingUnitId,
+};
+
+function refuseDeeperTree(level: number, unitIds: readonly string[]): void {
+  if (level > MAX_CONTAINMENT_CHAIN) {
+    throw new Error(
+      `Handling units ${unitIds.join(', ')} sit deeper than ${MAX_CONTAINMENT_CHAIN} levels.`,
+    );
+  }
+}
+
+/** Which column a level is matched on, and the ids the next level starts from. */
+interface TreeWalk {
+  readonly matchedOn: typeof handlingUnit.id | typeof handlingUnit.parentHandlingUnitId;
+  readonly nextIds: (fresh: readonly HandlingUnitNode[], found: ReadonlySet<string>) => string[];
+}
+
+/** One query per level of the tree, at most five; a deeper tree throws. */
+async function walkTree(
+  tx: AppDatabase,
+  handlingUnitIds: readonly string[],
+  walk: TreeWalk,
+): Promise<Map<string, HandlingUnitNode>> {
+  const found = new Map<string, HandlingUnitNode>();
+  let level = [...new Set(handlingUnitIds)];
+  for (let depth = 1; level.length > 0; depth += 1) {
+    refuseDeeperTree(depth, level);
+    const rows = await tx
+      .select(nodeColumns)
+      .from(handlingUnit)
+      .where(inArray(walk.matchedOn, level));
+    const fresh = rows.filter((row) => !found.has(row.id));
+    fresh.forEach((row) => found.set(row.id, row));
+    level = walk.nextIds(fresh, new Set(found.keys()));
+  }
+  return found;
+}
+
+/** Reads the units and every unit above them. */
+export function readUnitsAndParents(
+  tx: AppDatabase,
+  handlingUnitIds: readonly string[],
+): Promise<Map<string, HandlingUnitNode>> {
+  return walkTree(tx, handlingUnitIds, {
+    matchedOn: handlingUnit.id,
+    nextIds: (fresh, found) =>
+      [...new Set(fresh.flatMap((row) => row.parentHandlingUnitId ?? []))].filter(
+        (id) => !found.has(id),
+      ),
+  });
+}
+
+/** Reads every unit nested in the given ones. */
+export function readNestedUnits(
+  tx: AppDatabase,
+  handlingUnitIds: readonly string[],
+): Promise<Map<string, HandlingUnitNode>> {
+  return walkTree(tx, handlingUnitIds, {
+    matchedOn: handlingUnit.parentHandlingUnitId,
+    nextIds: (fresh) => fresh.map((row) => row.id),
+  });
+}
+
+/** A stock key directly in a unit whose on-hand is not zero, its place and its on-hand. */
 export interface HandlingUnitContentKey {
   readonly stockKeyId: string;
   readonly handlingUnitId: string;
   readonly locationId: string;
+  readonly onHand: string;
 }
 
 /** One read of the units' keys, then one on-hand lookup; no join that grows with the lines. */
@@ -176,9 +301,10 @@ export async function readHandlingUnitContents(
     tx,
     keys.map((key) => key.stockKeyId),
   );
-  return keys.flatMap(({ stockKeyId, handlingUnitId, locationId }) =>
-    handlingUnitId !== null && compareDecimal(onHand.get(stockKeyId) ?? '0', '0') !== 0
-      ? [{ stockKeyId, handlingUnitId, locationId }]
-      : [],
-  );
+  return keys.flatMap(({ stockKeyId, handlingUnitId, locationId }) => {
+    const keyOnHand = onHand.get(stockKeyId) ?? '0';
+    return handlingUnitId !== null && compareDecimal(keyOnHand, '0') !== 0
+      ? [{ stockKeyId, handlingUnitId, locationId, onHand: keyOnHand }]
+      : [];
+  });
 }
