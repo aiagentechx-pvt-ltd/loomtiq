@@ -10,6 +10,7 @@ import {
   FLOOR_PUSH_MESSAGE_TYPE,
   PUSH_PAYLOAD_FIELD,
   sendFloorPush,
+  unitIdsAboveBranch,
   type FloorPushEvent,
 } from './floor-push';
 
@@ -99,5 +100,22 @@ describe('floor push (PUSH-T04a)', () => {
     const { deps } = harness('Vehicle {{vehicle}} at {{gate}}');
 
     await expect(sendFloorPush(deps, event)).rejects.toThrow('template_variable_missing:gate');
+  });
+});
+
+describe('units above a branch (PUSH-T04e)', () => {
+  it('PUSH-T04e TC3 takes every unit on the path up from the branch, without the branch', () => {
+    const branchId = '019e0000-0000-7000-8000-0000000b0001';
+    const path = [
+      { id: branchId },
+      { id: '019e0000-0000-7000-8000-0000000c0001' },
+      { id: '019e0000-0000-7000-8000-0000000c0002' },
+    ];
+
+    expect(unitIdsAboveBranch(path, branchId)).toEqual([
+      '019e0000-0000-7000-8000-0000000c0001',
+      '019e0000-0000-7000-8000-0000000c0002',
+    ]);
+    expect(unitIdsAboveBranch([], branchId)).toEqual([]);
   });
 });

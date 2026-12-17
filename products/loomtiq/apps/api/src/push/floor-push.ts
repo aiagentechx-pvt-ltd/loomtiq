@@ -10,7 +10,7 @@ import {
   type Template,
   type TemplateRepository,
 } from '@loomtiq/notify';
-import { companyIdOfBranch } from '@loomtiq/org';
+import { businessToday, companyIdOfBranch, unitPathAsOfTx } from '@loomtiq/org';
 import { withScopedTransaction } from '@loomtiq/tenancy';
 import type { SystemEnv } from '../system/system-caller';
 
@@ -65,8 +65,24 @@ export async function sendFloorPush(deps: FloorPushDeps, event: FloorPushEvent):
   }
 }
 
-/** The holders of the event's permission at its branch, and their device tokens, read as the system. */
-async function recipientsOf(env: SystemEnv, event: FloorPushEvent): Promise<Map<string, string[]>> {
+/** The org units a branch sits under, from its path up to the root, without the branch itself. */
+export function unitIdsAboveBranch(
+  path: readonly { readonly id: string }[],
+  branchId: string,
+): string[] {
+  return path.filter((node) => node.id !== branchId).map((node) => node.id);
+}
+
+/**
+ * The holders of the event's permission at its branch, and their device tokens, read as the
+ * system. A unit assignment counts when the branch sits under that unit on the branch's business
+ * date today, as the scope resolver judges it (ADR-0017 decision 3).
+ */
+async function recipientsOf(
+  env: SystemEnv,
+  event: FloorPushEvent,
+  now: () => Date,
+): Promise<Map<string, string[]>> {
   const auth = {
     tenantId: event.tenantId,
     userId: FLOOR_PUSH_ACTOR_ID,
@@ -74,9 +90,12 @@ async function recipientsOf(env: SystemEnv, event: FloorPushEvent): Promise<Map<
   };
   const tokens = await withScopedTransaction(env.db, auth, env.resolver, async (tx) => {
     const companyId = await companyIdOfBranch(tx, event.branchId);
+    const asOf = await businessToday(tx, event.branchId, now());
+    const path = await unitPathAsOfTx(tx, event.branchId, asOf);
     const userIds = await usersHoldingPermissionAtBranch(tx, event.permissionKey, {
       branchId: event.branchId,
       companyId,
+      unitIds: unitIdsAboveBranch(path, event.branchId),
     });
     return userIds.length === 0 ? [] : pushTokensForUsers(tx, userIds);
   });
@@ -138,6 +157,7 @@ const catalogueTemplates: TemplateRepository = {
 export function createFloorPush(
   env: SystemEnv,
   pushProvider: ChannelProvider,
+  now: () => Date,
 ): (event: FloorPushEvent) => Promise<void> {
   const notifier = createNotifier({
     providers: { push: pushProvider },
@@ -147,5 +167,5 @@ export function createFloorPush(
     routes: { [FLOOR_PUSH_MESSAGE_TYPE]: { channels: ['push'] } },
   });
   return (event) =>
-    sendFloorPush({ notifier, recipients: (pushed) => recipientsOf(env, pushed) }, event);
+    sendFloorPush({ notifier, recipients: (pushed) => recipientsOf(env, pushed, now) }, event);
 }

@@ -44,7 +44,7 @@ describe('usersHoldingPermissionAtBranch (PUSH-T04a)', () => {
     await applyOrgSeed(database.adminUrl, database.fixture);
   });
 
-  it('PUSH-T04a TC1 finds the active holders whose assignment covers the branch, each once', async () => {
+  it('PUSH-T04a TC1 PUSH-T04e TC2 finds the active holders whose assignment covers the branch, each once; no units, no unit holders', async () => {
     const home = database.fixture.tenants[0];
     const away = database.fixture.tenants[1];
     if (!home || !away) {
@@ -54,13 +54,13 @@ describe('usersHoldingPermissionAtBranch (PUSH-T04a)', () => {
     const branchId = uuidv7();
     const companyId = uuidv7();
     const unitId = uuidv7();
-    const place = { branchId, companyId };
+    const place = { branchId, companyId, unitIds: [] };
     const holder = (code: string, scope: Scope, keys: readonly string[] = [key]) =>
       insertHolder({ tenantId: home.id, code, scope, keys });
 
     const atBranch = await holder('B-1', { level: 'branch', branchId });
     const atCompany = await holder('C-1', { level: 'company', companyId });
-    // Org-unit assignments are not counted yet (#605).
+    // Without the units above the branch, a unit assignment does not count.
     await holder('U-1', { level: 'unit', unitId });
     const corporate = await holder('T-1', { level: 'corporate' });
     await holder('B-2', { level: 'branch', branchId: uuidv7() });
@@ -79,6 +79,31 @@ describe('usersHoldingPermissionAtBranch (PUSH-T04a)', () => {
     );
 
     expect(holders).toEqual([atBranch, atCompany, corporate].sort());
+  });
+
+  it('PUSH-T04e TC1 finds the active holders assigned at an org unit the branch sits under', async () => {
+    const home = database.fixture.tenants[0];
+    if (!home) {
+      throw new Error('the fixture needs a tenant');
+    }
+    const key = 'gate.check-in.save';
+    const regionId = uuidv7();
+    const zoneId = uuidv7();
+    const place = { branchId: uuidv7(), companyId: uuidv7(), unitIds: [zoneId, regionId] };
+    const holder = (code: string, unitId: string) =>
+      insertHolder({ tenantId: home.id, code, scope: { level: 'unit', unitId }, keys: [key] });
+
+    const inRegion = await holder('U-1', regionId);
+    const inZone = await holder('U-2', zoneId);
+    await holder('U-3', uuidv7());
+    const inactive = await holder('U-4', regionId);
+    await adminSql('update access.app_user set active = false where id = $1', [inactive]);
+
+    const holders = await readAs(home.users.corporate, (tx) =>
+      usersHoldingPermissionAtBranch(tx, key, place),
+    );
+
+    expect(holders).toEqual([inRegion, inZone].sort());
   });
 });
 

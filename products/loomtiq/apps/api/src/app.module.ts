@@ -144,7 +144,7 @@ export class AppModule {
     const modulePorts = buildModulePorts({
       db: ops.db,
       resolver: scope.resolver,
-      floorPush: createFloorPush(system, push),
+      floorPush: createFloorPush(system, push, () => new Date()),
       ...(options.apparelPackRoot ? { apparelPackRoot: options.apparelPackRoot } : {}),
     });
     const iam = options.access?.identity
