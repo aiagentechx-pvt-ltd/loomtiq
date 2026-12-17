@@ -11,8 +11,7 @@ import { handlingUnitTypesPackSchema } from '../../domain';
 import { handlingUnit } from '../../infra/handling-unit-schema';
 import { branchId, clerk, ports, runCommand, seedItem } from './inventory-fixtures';
 
-/** Shared by the handling-unit specs (move, nest, pack): neutral types and audit reads. */
-
+/** The business date of every posting in the handling-unit specs (move, nest, pack). */
 export const DAY = '2026-12-17';
 
 /** A pallet holds boxes and cartons but no stock directly; a box holds 5 keys, a carton `linesMax`. */

@@ -6,20 +6,17 @@ import {
   type NestHandlingUnitCommand,
   type NestHandlingUnitResult,
 } from '@loomtiq/contracts';
-import type { AppDatabase } from '@loomtiq/db';
 import type { CommandDefinition } from '@loomtiq/write';
 import { handlingUnitSave } from '../domain/permissions';
-import {
-  findHandlingUnits,
-  setHandlingUnitParent,
-  type HandlingUnitNode,
-} from '../infra/handling-unit-repository';
+import { setHandlingUnitParent, type HandlingUnitNode } from '../infra/handling-unit-repository';
 import { assertBranchInScope } from './create-stock';
 import {
   lockAndReadUnitContents,
   refuseChangedTrees,
   refuseNestAtAnotherPlace,
   refuseNestIntoFullTree,
+  refuseUnitsUnknownOrElsewhere,
+  type NamedUnit,
   type UnitTrees,
 } from './handling-unit-contents';
 import { refuse, refuseWith } from './line-support';
@@ -37,34 +34,22 @@ export interface NestHandlingUnitFactoryInput {
   readonly ports: InventoryPorts;
 }
 
-/** An unknown unit or parent, or one of another branch, is refused before any lock. */
-async function refuseUnknownOrElsewhere(
-  tx: AppDatabase,
-  input: NestHandlingUnitCommand,
-  branchId: string,
-): Promise<void> {
-  const { handlingUnitId, parentHandlingUnitId } = input;
-  const found = await findHandlingUnits(tx, [
-    handlingUnitId,
-    ...(parentHandlingUnitId === null ? [] : [parentHandlingUnitId]),
-  ]);
-  const unit = found.get(handlingUnitId);
-  if (unit === undefined) {
-    return refuse('handlingUnitId', UNIT_NOT_FOUND, handlingUnitId);
+/** The unit, and the parent when one is named, each with the field a refusal names. */
+function namedUnitsOf(input: NestHandlingUnitCommand): NamedUnit[] {
+  const unit = {
+    handlingUnitId: input.handlingUnitId,
+    field: 'handlingUnitId',
+    notFoundMessage: UNIT_NOT_FOUND,
+  };
+  if (input.parentHandlingUnitId === null) {
+    return [unit];
   }
-  if (unit.branchId !== branchId) {
-    refuseWith(handlingUnitErrors.notHere, 'handlingUnitId', handlingUnitId);
-  }
-  if (parentHandlingUnitId === null) {
-    return;
-  }
-  const parent = found.get(parentHandlingUnitId);
-  if (parent === undefined) {
-    return refuse('parentHandlingUnitId', PARENT_NOT_FOUND, parentHandlingUnitId);
-  }
-  if (parent.branchId !== branchId) {
-    refuseWith(handlingUnitErrors.notHere, 'parentHandlingUnitId', parentHandlingUnitId);
-  }
+  const parent = {
+    handlingUnitId: input.parentHandlingUnitId,
+    field: 'parentHandlingUnitId',
+    notFoundMessage: PARENT_NOT_FOUND,
+  };
+  return [unit, parent];
 }
 
 function refuseTypeNotAllowed(
@@ -128,7 +113,7 @@ export function nestHandlingUnitCommand(
     handle: async ({ input, tx, stamp, scope }) => {
       assertBranchInScope(scope, factory.branchId);
       const { handlingUnitId, parentHandlingUnitId } = input;
-      await refuseUnknownOrElsewhere(tx, input, factory.branchId);
+      await refuseUnitsUnknownOrElsewhere(tx, namedUnitsOf(input), factory.branchId);
       const trees = await lockAndReadUnitContents(
         tx,
         parentHandlingUnitId === null ? [handlingUnitId] : [handlingUnitId, parentHandlingUnitId],

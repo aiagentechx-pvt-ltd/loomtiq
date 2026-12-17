@@ -8,7 +8,6 @@ import type { AppDatabase } from '@loomtiq/db';
 import type { CommandSession } from '@loomtiq/write';
 import type { MovementType } from '../domain/movement-type';
 import {
-  findHandlingUnits,
   setHandlingUnitParent,
   type HandlingUnitContentKey,
   type HandlingUnitNode,
@@ -16,6 +15,7 @@ import {
 import {
   lockAndReadUnitContents,
   refuseChangedTrees,
+  refuseUnitsUnknownOrElsewhere,
   type UnitTrees,
 } from './handling-unit-contents';
 import { baseQuantityOf, refuse, refuseWith } from './line-support';
@@ -66,27 +66,6 @@ interface MoveChecks {
   readonly lookups: PostingLookups;
   readonly branchId: string;
   readonly sourceDocumentType: string | null;
-}
-
-/** An unknown unit, or one of another branch, is refused before any lock. */
-async function refuseUnknownOrElsewhere(
-  tx: AppDatabase,
-  lines: readonly UnitLine[],
-  branchId: string,
-): Promise<void> {
-  const found = await findHandlingUnits(
-    tx,
-    lines.map((line) => line.handlingUnitId),
-  );
-  for (const [index, { handlingUnitId }] of lines.entries()) {
-    const unit = found.get(handlingUnitId);
-    if (unit === undefined) {
-      return refuse(`lines.${index}.handlingUnitId`, UNIT_NOT_FOUND, handlingUnitId);
-    }
-    if (unit.branchId !== branchId) {
-      refuseWith(handlingUnitErrors.notHere, `lines.${index}.handlingUnitId`, handlingUnitId);
-    }
-  }
 }
 
 function ancestorsOf(units: ReadonlyMap<string, HandlingUnitNode>, unitId: string): string[] {
@@ -200,7 +179,15 @@ async function lockMovingKeys(
   lines: readonly UnitLine[],
   branchId: string,
 ): Promise<{ trees: UnitTrees; moving: MovingKey[] }> {
-  await refuseUnknownOrElsewhere(tx, lines, branchId);
+  await refuseUnitsUnknownOrElsewhere(
+    tx,
+    lines.map((line, index) => ({
+      handlingUnitId: line.handlingUnitId,
+      field: `lines.${index}.handlingUnitId`,
+      notFoundMessage: UNIT_NOT_FOUND,
+    })),
+    branchId,
+  );
   const trees = await lockAndReadUnitContents(
     tx,
     lines.map((line) => line.handlingUnitId),

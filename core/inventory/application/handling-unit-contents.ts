@@ -113,6 +113,37 @@ export async function lockAndReadUnitContents(
   };
 }
 
+/** A unit a command names, the field a refusal names, and the message when it is unknown. */
+export interface NamedUnit {
+  readonly handlingUnitId: string;
+  readonly field: string;
+  readonly notFoundMessage: string;
+}
+
+/**
+ * Before any lock: every named unit must exist and belong to the posting branch. An unknown unit
+ * gets a plain refusal; one of another branch gets `handling_unit_not_here` (one branch per unit).
+ */
+export async function refuseUnitsUnknownOrElsewhere(
+  tx: AppDatabase,
+  named: readonly NamedUnit[],
+  branchId: string,
+): Promise<void> {
+  const found = await findHandlingUnits(
+    tx,
+    named.map((unit) => unit.handlingUnitId),
+  );
+  for (const { handlingUnitId, field, notFoundMessage } of named) {
+    const unit = found.get(handlingUnitId);
+    if (unit === undefined) {
+      return refuse(field, notFoundMessage, handlingUnitId);
+    }
+    if (unit.branchId !== branchId) {
+      refuseWith(handlingUnitErrors.notHere, field, handlingUnitId);
+    }
+  }
+}
+
 /**
  * The trees were walked up before their outermost units were locked, so a nest committed in
  * between leaves a stale parent: every unit read must still have the parent it was read with.

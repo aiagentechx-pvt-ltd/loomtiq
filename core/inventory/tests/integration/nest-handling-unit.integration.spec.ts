@@ -293,9 +293,12 @@ describe('nest a handling unit in another', () => {
     });
 
     const boxLine = moved.lines.find((line) => line.handlingUnitId === box.id);
-    expect(boxLine).toMatchObject({ fromStockKeyId: boxKey });
+    if (boxLine === undefined) {
+      throw new Error(`The pallet's move has no line for box ${box.code}.`);
+    }
+    expect(boxLine.fromStockKeyId).toBe(boxKey);
     expect(await balanceOf(boxKey)).toBe('0.000000');
-    expect(await balanceOf(boxLine?.toStockKeyId ?? '')).toBe('10.000000');
+    expect(await balanceOf(boxLine.toStockKeyId)).toBe('10.000000');
   });
 
   it('INV-M2-T14b TC7 refuses units of another branch, nothing stored', async () => {
