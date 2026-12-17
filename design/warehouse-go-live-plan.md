@@ -34,7 +34,9 @@ Merged: HOST-4, INV-M2-T05, T05b, PACK-T01, PACK-T02. The apparel pack already h
 
 1. **Contracts, CTO office approves:** INV-M2-T02 (lots and attribute values), T02b, T03 (pack, unpack, move, nest handling units), T04 (handling-unit view, scan).
 2. **Pack data:** yarn attributes for cones (count, dye lot, weight per cone, cones per carton) in `packs/industry/apparel/inventory/attribute-definitions.json`.
-3. **Schema chain, strictly one at a time:** T07 → T08 → T09 → T10 → T11 → T12 → T13 → T14, then T18 (tracked reads) and T20 (barcode resolver). T06 (GS1 parser) beside it.
+3. **Schema chain, strictly one at a time:** T07 → T08 → T09 → T10 → T10b (#589: a handling unit belongs to one branch; stock keys indexed by unit) → T11 → T11b → T12 → T13 → T14, then T18 (tracked reads) and T20 (barcode resolver). T06 (GS1 parser) beside it. T11c (#590) keeps a unit in one place on adjustments, count postings and reversals.
+   - **Go-live dependency (17 Dec 2026):** from T11 on, issue to production, put-away, transfer and return refuse stock that sits in a handling unit (ADR-0028 D5). Fabric rolls are units, so fabric cannot be issued to production until **T13 (unpack) or T14 (move units)** is merged. Both are Phase 1, not later. Until then allocation skips unit stock (#591), so nothing is reserved that cannot be issued.
+   - **A unit belongs to one branch** (decided 17 Dec 2026, from the T11 review): set when the unit is made, never changed until T14 moves it. A receipt naming a unit of another branch is refused (`handling_unit_not_here`).
 4. **Next, not Phase 1:** genealogy, serials, trace (T15–T17, T19).
 
 **Coordination:** INT-T05 (GBR) changes the same inventory migration journal. One order for both machines (§6 question 4).
