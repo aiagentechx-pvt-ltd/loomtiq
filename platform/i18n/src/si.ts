@@ -18,6 +18,7 @@ export const si: Catalogue = {
   'floor.nfc.title': 'නැතහොත් ඔබේ හැඳුනුම්පත් කාඩ්පත ස්පර්ශ කරන්න',
   'floor.nfc.hint': 'දුරකථනයේ පිටුපසට තබා ගන්න',
   'floor.nfc.unavailable': 'මෙම උපාංගයේ NFC නැහැ',
+  'floor.pin.delete': 'අවසාන ඉලක්කම මකන්න',
   'floor.pin.title': 'ඔබේ PIN එක ඇතුළත් කරන්න',
   'floor.pin.wrong': 'වැරදි PIN. නැවත උත්සාහ කරන්න.',
   'floor.pin.tryLater': 'වැරදි වාර ගණන වැඩියි. පසුව නැවත උත්සාහ කරන්න.',

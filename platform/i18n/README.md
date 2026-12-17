@@ -21,6 +21,7 @@ pnpm exec nx test platform-i18n
 | bn, hi, ta, si                           | `floor.nfc.title`                        |
 | bn, hi, ta, si                           | `floor.nfc.hint`                         |
 | bn, hi, ta, si                           | `floor.nfc.unavailable`                  |
+| bn, hi, ta, si                           | `floor.pin.delete`                       |
 | bn, hi, ta, si                           | `floor.pin.title`                        |
 | bn, hi, ta, si                           | `floor.pin.wrong`                        |
 | bn, hi, ta, si                           | `floor.pin.tryLater`                     |

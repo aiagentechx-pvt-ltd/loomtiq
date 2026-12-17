@@ -18,6 +18,7 @@ export const hi: Catalogue = {
   'floor.nfc.title': 'या अपना आईडी कार्ड टैप करें',
   'floor.nfc.hint': 'इसे फ़ोन के पीछे लगाकर रखें',
   'floor.nfc.unavailable': 'इस डिवाइस में NFC नहीं है',
+  'floor.pin.delete': 'आख़िरी अंक मिटाएँ',
   'floor.pin.title': 'अपना पिन लिखें',
   'floor.pin.wrong': 'गलत पिन। फिर कोशिश करें।',
   'floor.pin.tryLater': 'बहुत बार गलत हुआ। कुछ देर बाद फिर कोशिश करें।',

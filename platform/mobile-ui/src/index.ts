@@ -8,6 +8,7 @@ export {
 export { fontFamilyFor } from './provider/font-family';
 export { FloorFrame, type FloorAction, type FloorFrameProps } from './floor-frame/floor-frame';
 export { ScanDock, type ScanDockProps } from './scan-dock/scan-dock';
+export { PinPad, type PinPadProps } from './pin-pad/pin-pad';
 export {
   MessageText,
   type MessageTextProps,

@@ -18,6 +18,7 @@ export const bn: Catalogue = {
   'floor.nfc.title': 'অথবা আপনার আইডি কার্ড ছোঁয়ান',
   'floor.nfc.hint': 'ফোনের পেছনে ধরে রাখুন',
   'floor.nfc.unavailable': 'এই ডিভাইসে NFC নেই',
+  'floor.pin.delete': 'শেষ সংখ্যাটি মুছুন',
   'floor.pin.title': 'আপনার পিন লিখুন',
   'floor.pin.wrong': 'ভুল পিন। আবার চেষ্টা করুন।',
   'floor.pin.tryLater': 'অনেকবার ভুল হয়েছে। পরে আবার চেষ্টা করুন।',

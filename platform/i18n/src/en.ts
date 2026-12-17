@@ -2677,6 +2677,7 @@ export const en = {
   'floor.nfc.title': 'Or tap your ID card',
   'floor.nfc.hint': 'Hold it to the back of the phone',
   'floor.nfc.unavailable': 'This device has no NFC',
+  'floor.pin.delete': 'Delete last digit',
   'floor.pin.title': 'Enter your PIN',
   'floor.pin.wrong': 'Wrong PIN. Try again.',
   'floor.pin.tryLater': 'Too many wrong tries. Try again later.',

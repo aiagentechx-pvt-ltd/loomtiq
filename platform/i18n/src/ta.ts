@@ -19,6 +19,7 @@ export const ta: Catalogue = {
   'floor.nfc.title': 'அல்லது உங்கள் அடையாள அட்டையைத் தொடவும்',
   'floor.nfc.hint': 'தொலைபேசியின் பின்புறத்தில் வைத்திருங்கள்',
   'floor.nfc.unavailable': 'இந்த சாதனத்தில் NFC இல்லை',
+  'floor.pin.delete': 'கடைசி இலக்கத்தை நீக்கு',
   'floor.pin.title': 'உங்கள் பின்னை உள்ளிடவும்',
   'floor.pin.wrong': 'தவறான பின். மீண்டும் முயலவும்.',
   'floor.pin.tryLater': 'பல முறை தவறாகிவிட்டது. பிறகு மீண்டும் முயலவும்.',
