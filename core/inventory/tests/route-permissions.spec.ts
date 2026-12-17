@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { permissionKey, REQUIRED_PERMISSION } from '@loomtiq/auth';
 import { AllocationController } from '../api/allocation.controller';
 import { HandlingUnitController } from '../api/handling-unit.controller';
+import { WriteErrorFilter } from '../api/write-error.filter';
 import { InventoryController } from '../api/inventory.controller';
 import { MaterialRequestController } from '../api/material-request.controller';
 import { MovementController } from '../api/movement.controller';
@@ -147,5 +148,12 @@ describe('inventory routes check their own action', () => {
   ] as const)('INV-M2-T22 TC4 %s requires %s, a transaction permission', (method, key) => {
     expect(requiredKey(HandlingUnitController.prototype, method)).toBe(key);
     expect(byKey.get(key)?.group).toBe('transaction');
+  });
+
+  it("INV-M2-T22 TC4 binds inventory's WriteErrorFilter on the handling-unit controller", () => {
+    // Without it the API's global filter answers, and clients lose the refusal codes.
+    const filters: unknown[] =
+      Reflect.getMetadata('__exceptionFilters__', HandlingUnitController) ?? [];
+    expect(filters.some((filter) => filter instanceof WriteErrorFilter)).toBe(true);
   });
 });

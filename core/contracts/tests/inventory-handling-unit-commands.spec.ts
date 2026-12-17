@@ -12,7 +12,7 @@ import {
   nestHandlingUnitCommandSchema,
   packCommandSchema,
 } from '../src/inventory-handling-unit-commands';
-import { trackingErrors } from '../src/inventory-tracking-commands';
+import { trackingCommandPaths, trackingErrors } from '../src/inventory-tracking-commands';
 
 const id = '0199b2a0-7c31-7abc-8def-000000000010';
 const secondId = '0199b2a0-7c31-7abc-8def-000000000011';
@@ -153,8 +153,11 @@ describe('handling unit commands', () => {
       handlingUnitPaths.transfer,
       handlingUnitPaths.issueToProduction,
       handlingUnitPaths.returnFromProduction,
+      handlingUnitPaths.parent,
+      ...Object.values(trackingCommandPaths),
     ]);
 
+    expect(handlingUnitPaths.nest.startsWith('/v1/inventory/')).toBe(true);
     expect(movementPaths.has(handlingUnitPaths.nest)).toBe(false);
   });
 
