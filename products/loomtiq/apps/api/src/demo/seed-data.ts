@@ -286,6 +286,8 @@ export const demoRoles = [
       'purchasing.expected-receipt.view',
       'purchasing.expected-receipt.save',
       'purchasing.gate-pass.save',
+      // A buyer invites the people at its suppliers (ADR-0031 D3).
+      'access.supplier-users.save',
     ],
   },
   {
