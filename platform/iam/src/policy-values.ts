@@ -36,6 +36,16 @@ export interface PolicyValues {
   };
   throttle: { attempts: number; windowMinutes: number };
   mfa: { requiredForPrivileged: boolean };
+  /** Digits in a floor PIN. */
+  pin: { length: number };
+  floor: {
+    /** Shows the people who signed in recently on a shared screen. */
+    recentShown: boolean;
+    recentCount: number;
+    /** Offers sign-in with the employee code and a PIN. */
+    codePinAllowed: boolean;
+  };
+  badge: { lifetimeDays: number };
 }
 
 interface IntegerField {
@@ -84,6 +94,11 @@ export const POLICY_FIELDS = {
   'throttle.attempts': { kind: 'integer', default: 5, min: 1, max: 20 },
   'throttle.windowMinutes': { kind: 'integer', default: 15, min: 1, max: 1440 },
   'mfa.requiredForPrivileged': { kind: 'boolean', default: false },
+  'pin.length': { kind: 'integer', default: 4, min: 4, max: 6 },
+  'floor.recentShown': { kind: 'boolean', default: true },
+  'floor.recentCount': { kind: 'integer', default: 3, min: 1, max: 6 },
+  'floor.codePinAllowed': { kind: 'boolean', default: true },
+  'badge.lifetimeDays': { kind: 'integer', default: 365, min: 1, max: 3650 },
 } as const satisfies Record<string, FieldDefinition>;
 
 export type PolicyField = keyof typeof POLICY_FIELDS;
@@ -208,5 +223,12 @@ export function policyValuesOf(resolved: ResolvedPolicy): PolicyValues {
       windowMinutes: number('throttle.windowMinutes'),
     },
     mfa: { requiredForPrivileged: flag('mfa.requiredForPrivileged') },
+    pin: { length: number('pin.length') },
+    floor: {
+      recentShown: flag('floor.recentShown'),
+      recentCount: number('floor.recentCount'),
+      codePinAllowed: flag('floor.codePinAllowed'),
+    },
+    badge: { lifetimeDays: number('badge.lifetimeDays') },
   };
 }

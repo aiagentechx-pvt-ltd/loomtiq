@@ -101,6 +101,35 @@ describe('policy storage (integration)', () => {
     expect(after.level.version).toBe(2);
   });
 
+  it('#613 TC3 resolves the floor values set at mobile level with source application', async () => {
+    const org = await makeOrganization();
+    const saved = await save(
+      org,
+      'mobile',
+      {
+        'pin.length': 6,
+        'floor.recentShown': false,
+        'floor.recentCount': 5,
+        'floor.codePinAllowed': false,
+        'badge.lifetimeDays': 90,
+      },
+      0,
+    );
+    expect(saved).not.toBe('conflict');
+    const mobile = await resolvePolicy(db, org, 'mobile');
+    expect(mobile.resolved['pin.length']).toEqual({ value: 6, source: 'application' });
+    expect(mobile.resolved['floor.recentShown']).toEqual({ value: false, source: 'application' });
+    expect(mobile.resolved['floor.recentCount']).toEqual({ value: 5, source: 'application' });
+    expect(mobile.resolved['floor.codePinAllowed']).toEqual({
+      value: false,
+      source: 'application',
+    });
+    expect(mobile.resolved['badge.lifetimeDays']).toEqual({ value: 90, source: 'application' });
+    expect(mobile.values.pin).toEqual({ length: 6 });
+    const web = await resolvePolicy(db, org, 'web');
+    expect(web.resolved['pin.length']).toEqual({ value: 4, source: 'default' });
+  });
+
   it('refuses a stale version, and a first save that lost the race', async () => {
     const stale = await save(orgA, null, { warnSeconds: 45 }, 0);
     expect(stale).toBe('conflict');

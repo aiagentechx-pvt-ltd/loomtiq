@@ -33,6 +33,9 @@ export const policyRanges = {
   'password.temporaryHours': { min: 1, max: 168 },
   'throttle.attempts': { min: 1, max: 20 },
   'throttle.windowMinutes': { min: 1, max: 1440 },
+  'pin.length': { min: 4, max: 6 },
+  'floor.recentCount': { min: 1, max: 6 },
+  'badge.lifetimeDays': { min: 1, max: 3650 },
 } as const;
 
 type RangedField = keyof typeof policyRanges;
@@ -88,6 +91,22 @@ export const policyValuesPatchSchema = z
       .strict()
       .optional(),
     mfa: z.object({ requiredForPrivileged: flag }).strict().optional(),
+    pin: z
+      .object({ length: ranged('pin.length') })
+      .strict()
+      .optional(),
+    floor: z
+      .object({
+        recentShown: flag,
+        recentCount: ranged('floor.recentCount'),
+        codePinAllowed: flag,
+      })
+      .strict()
+      .optional(),
+    badge: z
+      .object({ lifetimeDays: ranged('badge.lifetimeDays') })
+      .strict()
+      .optional(),
   })
   .strict()
   .superRefine((values, context) => {
