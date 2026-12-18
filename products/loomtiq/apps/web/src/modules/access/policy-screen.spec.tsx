@@ -32,6 +32,11 @@ function view(
       'throttle.attempts': { value: 5, source: 'default' },
       'throttle.windowMinutes': { value: 15, source: 'default' },
       'mfa.requiredForPrivileged': { value: true, source: 'default' },
+      'pin.length': { value: 4, source: 'default' },
+      'floor.recentShown': { value: true, source: 'default' },
+      'floor.recentCount': { value: 3, source: 'default' },
+      'floor.codePinAllowed': { value: true, source: 'default' },
+      'badge.lifetimeDays': { value: 365, source: 'customer' },
       ...overrides,
     },
   };
@@ -95,11 +100,76 @@ describe('Security settings screen', () => {
     expect(await screen.findByRole('heading', { name: 'Security settings' })).toBeTruthy();
     await ready();
     const legends = [...document.querySelectorAll('legend')].map((legend) => legend.textContent);
-    expect(legends).toEqual(['Password rules', 'Sessions', 'Wrong passwords', 'Two-step sign-in']);
+    expect(legends).toEqual([
+      'Password rules',
+      'Sessions',
+      'Wrong passwords',
+      'Two-step sign-in',
+      'Floor sign-in',
+    ]);
     expect(within(row('idleMinutes')).getByText('Set for all applications')).toBeTruthy();
     expect(within(row('absoluteHours')).getByText('Default')).toBeTruthy();
     expect(within(row('idleMinutes')).getByText('minutes')).toBeTruthy();
     expect(numberInput('Sign out after no activity for').value).toBe('30');
+  });
+
+  it('ACC-P01 TC1 shows the five floor sign-in values with their ranges and sources', async () => {
+    renderScreen(makeApi());
+    await ready();
+    const group = within(screen.getByRole('group', { name: 'Floor sign-in' }));
+    expect(group.getAllByRole('group')).toHaveLength(5);
+    expect(numberInput('PIN length').value).toBe('4');
+    expect(within(row('pin.length')).getByText('digits')).toBeTruthy();
+    expect(within(row('pin.length')).getByText('Default')).toBeTruthy();
+    expect(numberInput('Recent people shown').value).toBe('3');
+    expect(within(row('floor.recentCount')).getByText('people')).toBeTruthy();
+    expect(numberInput('A badge works for').value).toBe('365');
+    expect(within(row('badge.lifetimeDays')).getByText('days')).toBeTruthy();
+    expect(within(row('badge.lifetimeDays')).getByText('Set for all applications')).toBeTruthy();
+    expect(
+      (
+        within(row('floor.recentShown')).getByRole('checkbox', {
+          name: 'Show recent people on the sign-in screen',
+        }) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
+    expect(
+      within(row('floor.codePinAllowed')).getByRole('checkbox', {
+        name: 'Allow employee code and PIN',
+      }),
+    ).toBeTruthy();
+  });
+
+  it('ACC-P01 TC2 shows the range message for a PIN length of 7 and does not save', async () => {
+    const api = makeApi();
+    renderScreen(api);
+    await ready();
+    setNumber('PIN length', '7');
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('Enter a whole number from 4 to 6.')).toBeTruthy();
+    expect(api.savePolicy).not.toHaveBeenCalled();
+  });
+
+  it('ACC-P01 TC3 sets idle and absolute for the field app level', async () => {
+    const api = makeApi();
+    renderScreen(api);
+    await ready();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Field app' }));
+    await waitFor(() => {
+      expect(api.readPolicy).toHaveBeenLastCalledWith('mobile');
+    });
+    await screen.findByText('Set for this application');
+    setNumber('Sign out after no activity for', '10');
+    setNumber('Sign out after a session of', '8');
+    fireEvent.click(saveButton());
+    await waitFor(() => {
+      expect(api.savePolicy).toHaveBeenCalledTimes(1);
+    });
+    expect(api.savePolicy).toHaveBeenCalledWith({
+      application: 'mobile',
+      version: 7,
+      values: { idleMinutes: 10, absoluteHours: 8 },
+    });
   });
 
   it('previews the password rules people are asked for', async () => {

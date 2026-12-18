@@ -143,6 +143,42 @@ const POLICY_GROUPS: readonly PolicyGroup[] = [
       },
     ],
   },
+  {
+    headingKey: 'access.policy.group.floor',
+    fields: [
+      {
+        name: 'pin.length',
+        labelKey: 'access.policy.field.pin.length',
+        kind: 'number',
+        range: policyRanges['pin.length'],
+        unitKey: 'access.policy.unit.digits',
+      },
+      {
+        name: 'floor.recentShown',
+        labelKey: 'access.policy.field.floor.recentShown',
+        kind: 'boolean',
+      },
+      {
+        name: 'floor.recentCount',
+        labelKey: 'access.policy.field.floor.recentCount',
+        kind: 'number',
+        range: policyRanges['floor.recentCount'],
+        unitKey: 'access.policy.unit.people',
+      },
+      {
+        name: 'floor.codePinAllowed',
+        labelKey: 'access.policy.field.floor.codePinAllowed',
+        kind: 'boolean',
+      },
+      {
+        name: 'badge.lifetimeDays',
+        labelKey: 'access.policy.field.badge.lifetimeDays',
+        kind: 'number',
+        range: policyRanges['badge.lifetimeDays'],
+        unitKey: 'access.policy.unit.days',
+      },
+    ],
+  },
 ];
 
 const FIELD_NAMES = POLICY_GROUPS.flatMap((group) => group.fields.map((field) => field.name));

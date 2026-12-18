@@ -35,6 +35,11 @@ const customerLevel: PolicyView = {
     'throttle.attempts': entry(5),
     'throttle.windowMinutes': entry(15),
     'mfa.requiredForPrivileged': entry(false),
+    'pin.length': entry(4),
+    'floor.recentShown': entry(true),
+    'floor.recentCount': entry(3),
+    'floor.codePinAllowed': entry(true),
+    'badge.lifetimeDays': entry(365, 'customer'),
   },
 };
 
