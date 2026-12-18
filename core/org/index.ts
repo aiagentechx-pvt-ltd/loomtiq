@@ -16,6 +16,7 @@ export {
   readCompany,
   type OrgCaller,
 } from './application/records';
+export { readBranchNames, type BranchNameRecord } from './application/branch-names';
 export { companyIdOfBranch } from './application/company-of-branch';
 export { orgScopeResolver } from './application/scope-resolver';
 export {

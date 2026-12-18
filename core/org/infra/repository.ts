@@ -154,6 +154,23 @@ export async function findVisibleBranch(tx: AppDatabase, id: string): Promise<Br
   return branchIds.includes(row.id) ? row : null;
 }
 
+/** The branches among `ids` that the session branch list includes. An empty list sends no query. */
+export async function listVisibleBranchesById(
+  tx: AppDatabase,
+  ids: readonly string[],
+): Promise<BranchRecord[]> {
+  if (ids.length === 0) {
+    return [];
+  }
+  const sessionBranchIds = await sessionIds(tx, 'app.branch_ids');
+  const visibleIds = ids.filter((id) => sessionBranchIds.includes(id));
+  if (visibleIds.length === 0) {
+    return [];
+  }
+  const rows = await tx.select().from(branch).where(inArray(branch.id, visibleIds));
+  return rows.map(toBranch);
+}
+
 export async function insertCompany(
   tx: AppDatabase,
   input: {

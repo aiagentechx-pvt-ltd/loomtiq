@@ -59,3 +59,17 @@ Legal-company details are one zod value, `legalCompanySchema` in `@loomtiq/contr
 25. A company assignment with view sees only its own companies. A branch assignment is denied on this screen even with the key. Writes require corporate and the save or edit key. Row "Edit" stays visible for a viewer; the form is read-only.
 26. Branch code and name are stored exactly as typed. Code uniqueness is case-insensitive (`unique (tenant_id, lower(code))`). The name is not unique, so there is no `lower(name)` index. `org.branch.company_id` stays the only link and stays `NOT NULL`. Address is nullable and has no default, so seed rows stay null. Create and update require an address. Latitude and longitude are optional. Code is at most 40, name 200, and address 1000.
 27. Export and customs codes stay on the shared legal-company value. They are optional on a branch and null when omitted. `snapshotLegalCompany` is unchanged. Deactivate does not ask where-used: this module has no branch dependents to count. Export is not on this screen. Create, update, status, and move audit rows store the branch id as `branchId`. The History button stays hidden. Corporate chooses the company on this page because the shell switcher selects a branch.
+
+## Glossary
+
+| Term               | Meaning                                                                                                                                      |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Branch name record | `BranchNameRecord`: a branch's code, name, active flag and visible division, from `readBranchNames`. An org type, not a wire contract        |
+| Visible division   | The first division above a branch that is not hidden and has a code and a name, on the branch's own business date. `null` when there is none |
+
+## Troubleshooting
+
+| Symptom                                                                       | Cause                                                                                                                                        |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `readBranchNames` throws `ScopedRecordNotFoundError` for a branch that exists | The id is outside the caller's assignment or in another tenant. Org answers not-found for both                                               |
+| A branch shows no division                                                    | The branch sits under a hidden default division, the division has no code or name, or its link starts after the branch's business date today |
