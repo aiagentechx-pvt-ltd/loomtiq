@@ -99,6 +99,13 @@ export {
   type RevokeDeviceInput,
 } from './floor-device.js';
 export {
+  listRecent,
+  noteRecent,
+  type ListRecentInput,
+  type NoteRecentInput,
+  type RecentPerson,
+} from './floor-recent.js';
+export {
   BadgeError,
   findBadgeUser,
   issueBadge,

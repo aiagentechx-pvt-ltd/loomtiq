@@ -12,6 +12,7 @@ import {
   uniqueIndex,
   unique,
   check,
+  primaryKey,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
@@ -297,6 +298,29 @@ export const badge = iamSchema.table(
       .on(table.userId)
       .where(sql`"revoked_at" is null`),
     index('badge_organization_user_idx').on(table.organizationId, table.userId),
+  ],
+);
+
+/**
+ * Who signed in on a floor device, one row per device and person, with the time of the latest
+ * sign-in. It holds no role and no credential. It is not the session table: sessions are deleted at
+ * sign-out. Every query filters on the device's `organization_id`, through `floor_device`. This
+ * schema has no row-level security.
+ */
+export const floorRecent = iamSchema.table(
+  'floor_recent',
+  {
+    deviceId: uuid('device_id')
+      .notNull()
+      .references(() => floorDevice.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    lastSignedInAt: timestamp('last_signed_in_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.deviceId, table.userId] }),
+    index('floor_recent_device_last_idx').on(table.deviceId, table.lastSignedInAt),
   ],
 );
 

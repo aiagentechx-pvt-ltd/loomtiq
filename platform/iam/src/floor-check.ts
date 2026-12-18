@@ -1,8 +1,8 @@
 import { and, eq } from 'drizzle-orm';
-import { z } from 'zod';
 import { hashBadgePayload, findBadgeUser } from './badge.js';
 import { throttleAddress } from './client-address.js';
 import { findDeviceByCredential, hashFloorCredential } from './floor-device.js';
+import { isRecentOnDevice } from './floor-recent.js';
 import { findLoginUserId, loginKeyOf, type Iam } from './login.js';
 import { HashPoolBusyError } from './password-hash.js';
 import { verifyPinHash } from './pin.js';
@@ -22,6 +22,9 @@ import {
 const NO_ORGANISATION = '00000000-0000-0000-0000-000000000000';
 /** A person that does not exist, so an unknown person still costs the same read as a known one. */
 const NO_PERSON = '00000000-0000-0000-0000-000000000000';
+
+/** A tile may be a few places below what the device shows: a newer sign-in can push someone off it before they tap. */
+const RECENT_WINDOW_FACTOR = 2;
 
 /** One of the three ways the floor names a person. */
 export type FloorPerson = { badgeToken: string } | { employeeCode: string } | { userId: string };
@@ -98,7 +101,7 @@ async function findPersonUserId(
   if ('employeeCode' in person) {
     return findLoginUserId(iam, { organizationId, loginId: person.employeeCode });
   }
-  return z.uuid().safeParse(person.userId).success ? person.userId : null;
+  return person.userId;
 }
 
 /** What an unknown person is counted under: a known one is counted under their login key. */
@@ -118,8 +121,8 @@ function unknownPersonCategory(person: FloorPerson): FailureCategory {
 
 /**
  * The refusal for a way in the customer has switched off, or null. `codePinAllowed` governs only the
- * code. A user id is a tile from the recent list, so it needs `recentShown`; restricting it to people
- * who were recent on that device comes with IAM-D06 (#631).
+ * code. A user id is a tile from the recent list, so it needs `recentShown`; that it is on the
+ * device's own list is checked after, in `checkFloorCredential`.
  */
 function wayInRefusal(person: FloorPerson, floor: FloorPolicy): FailureCategory | null {
   if ('employeeCode' in person && !floor.codePinAllowed) {
@@ -299,13 +302,26 @@ export async function checkFloorCredential(
       category: 'unknown-device',
     });
   }
+  const deviceKey = attemptKey(secret, device.organizationId, `device:${device.id}`);
+  const deviceSource = { organizationId: device.organizationId, accountKey: deviceKey, ...client };
   const notAllowed = wayInRefusal(input.person, floor);
   if (notAllowed) {
-    const deviceKey = attemptKey(secret, device.organizationId, `device:${device.id}`);
+    return recordRefusal(iam, { source: deviceSource, throttle, category: notAllowed });
+  }
+  // A tile is only for someone who signed in on this device lately, so no PIN is checked for any other id.
+  if (
+    'userId' in input.person &&
+    !(await isRecentOnDevice(iam.db, {
+      organizationId: device.organizationId,
+      deviceId: device.id,
+      userId: input.person.userId,
+      window: floor.recentCount * RECENT_WINDOW_FACTOR,
+    }))
+  ) {
     return recordRefusal(iam, {
-      source: { organizationId: device.organizationId, accountKey: deviceKey, ...client },
+      source: deviceSource,
       throttle,
-      category: notAllowed,
+      category: 'recent-not-allowed',
     });
   }
   const scope = {

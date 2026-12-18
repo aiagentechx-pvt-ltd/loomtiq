@@ -5,13 +5,14 @@ import { issueBadge } from './badge.js';
 import type { IamDatabase } from './db.js';
 import { loadEnv } from './env.js';
 import { enrolDevice, revokeDevice } from './floor-device.js';
+import { noteRecent } from './floor-recent.js';
 import { checkFloorCredential, type FloorPerson } from './floor-check.js';
 import { openIntegrationDatabase } from './integration-database.js';
 import type { Iam } from './login.js';
 import { configureHashPool, observeHashChecks, SCRYPT_COST } from './password-hash.js';
 import { issuePin } from './pin.js';
 import { resolvePolicy, savePolicyLevel } from './policy.js';
-import { login, organization, pinCredential, signInAttempt, user } from './schema.js';
+import { floorRecent, login, organization, pinCredential, signInAttempt, user } from './schema.js';
 
 const secret = 'local-only-iam-secret-change-me-now';
 const SCRYPT_TEST_TIMEOUT_MS = 60_000;
@@ -85,6 +86,13 @@ describe('floor credential check (integration)', () => {
     return { id: device.id, credential };
   }
 
+  /** Puts the person on the device's recent list, as the sign-in endpoint does after a sign-in. */
+  async function markRecent(device: { id: string }, person: { userId: string }) {
+    expect(
+      await noteRecent(db, { organizationId: orgA, deviceId: device.id, userId: person.userId }),
+    ).toBe(true);
+  }
+
   async function setPolicy(
     organizationId: string,
     patch: Record<string, number | boolean>,
@@ -151,6 +159,7 @@ describe('floor credential check (integration)', () => {
     async () => {
       const device = await makeDevice(orgA);
       const person = await makePerson(orgA);
+      await markRecent(device, person);
       const ip = nextIp();
       expect(
         await check(device.credential, ip)({ badgeToken: person.badgeToken }, person.pin),
@@ -188,6 +197,7 @@ describe('floor credential check (integration)', () => {
     async () => {
       const device = await makeDevice(orgA);
       const person = await makePerson(orgA);
+      await markRecent(device, person);
       const { temporaryPin } = await issuePin(db, {
         organizationId: orgA,
         userId: person.userId,
@@ -214,6 +224,7 @@ describe('floor credential check (integration)', () => {
       expect((await resolvePolicy(db, orgA, 'mobile')).values.throttle.attempts).toBe(limit);
       const device = await makeDevice(orgA);
       const person = await makePerson(orgA);
+      await markRecent(device, person);
       const ip = nextIp();
       for (let guess = 0; guess < limit; guess += 1) {
         expect(
@@ -250,6 +261,7 @@ describe('floor credential check (integration)', () => {
     async () => {
       const device = await makeDevice(orgA);
       const person = await makePerson(orgA);
+      await markRecent(device, person);
       const revoked = await makeDevice(orgA);
       expect(
         await revokeDevice(db, {
@@ -322,6 +334,7 @@ describe('floor credential check (integration)', () => {
       expect((await resolvePolicy(db, orgA, 'mobile')).values.floor.recentShown).toBe(false);
       const device = await makeDevice(orgA);
       const person = await makePerson(orgA);
+      await markRecent(device, person);
       const ip = nextIp();
       const costs = await hashChecksOf(async () => {
         expect(await check(device.credential, ip)({ userId: person.userId }, person.pin)).toEqual({
@@ -351,7 +364,83 @@ describe('floor credential check (integration)', () => {
       expect(await check(device.credential, ip)({ userId: 'not-a-uuid' }, person.pin)).toEqual({
         status: 'wrong',
       });
-      expect((await attemptsFrom(ip)).map((row) => row.category)).toEqual(['unknown-code']);
+      expect((await attemptsFrom(ip)).map((row) => row.category)).toEqual(['recent-not-allowed']);
+    },
+    SCRYPT_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    'IAM-D06 accepts a tile only within twice the shown count, and a disabled newer person does not count',
+    async () => {
+      await setPolicy(orgA, { 'floor.recentCount': 1 });
+      const device = await makeDevice(orgA);
+      const [oldest, middle, newest, disabled] = [
+        await makePerson(orgA),
+        await makePerson(orgA),
+        await makePerson(orgA),
+        await makePerson(orgA),
+      ];
+      const minutesAgo = [oldest, middle, newest, disabled];
+      for (const [index, person] of minutesAgo.entries()) {
+        await markRecent(device, person);
+        await db
+          .update(floorRecent)
+          .set({ lastSignedInAt: new Date(Date.now() - (minutesAgo.length - index) * 60_000) })
+          .where(eq(floorRecent.userId, person.userId));
+      }
+      // The disabled person is the newest, so with them counted the middle one would be third.
+      await db
+        .update(login)
+        .set({ disabledAt: new Date() })
+        .where(eq(login.userId, disabled.userId));
+      const ip = nextIp();
+      const costs = await hashChecksOf(async () => {
+        expect(await check(device.credential, ip)({ userId: oldest.userId }, oldest.pin)).toEqual({
+          status: 'wrong',
+        });
+      });
+      expect(costs).toEqual({});
+      expect((await attemptsFrom(ip)).map((row) => row.category)).toEqual(['recent-not-allowed']);
+      expect(await check(device.credential)({ userId: middle.userId }, middle.pin)).toMatchObject({
+        status: 'ok',
+      });
+      expect(await check(device.credential)({ userId: newest.userId }, newest.pin)).toMatchObject({
+        status: 'ok',
+      });
+    },
+    SCRYPT_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    'IAM-D06 refuses a tile for someone who is not on the device recent list, with no PIN check',
+    async () => {
+      const device = await makeDevice(orgA);
+      const otherDevice = await makeDevice(orgA);
+      const person = await makePerson(orgA);
+      await markRecent(otherDevice, person);
+      const ip = nextIp();
+      const costs = await hashChecksOf(async () => {
+        expect(await check(device.credential, ip)({ userId: person.userId }, person.pin)).toEqual({
+          status: 'wrong',
+        });
+        expect(await check(device.credential, ip)({ userId: randomUUID() }, person.pin)).toEqual({
+          status: 'wrong',
+        });
+      });
+      expect(costs).toEqual({});
+      const rows = await attemptsFrom(ip);
+      expect(
+        rows.map((row) => [row.outcome, row.category, row.organizationId, row.userId]),
+      ).toEqual([
+        ['failure', 'recent-not-allowed', orgA, null],
+        ['failure', 'recent-not-allowed', orgA, null],
+      ]);
+      // Both are counted under the device, not under the person, so they do not slow the person down.
+      expect(new Set(rows.map((row) => row.accountKey)).size).toBe(1);
+      await markRecent(device, person);
+      expect(await check(device.credential)({ userId: person.userId }, person.pin)).toMatchObject({
+        status: 'ok',
+      });
     },
     SCRYPT_TEST_TIMEOUT_MS,
   );
@@ -361,6 +450,7 @@ describe('floor credential check (integration)', () => {
     async () => {
       const device = await makeDevice(orgA);
       const person = await makePerson(orgA);
+      await markRecent(device, person);
       await db.update(login).set({ disabledAt: new Date() }).where(eq(login.userId, person.userId));
       const rightIp = nextIp();
       const wrongIp = nextIp();
@@ -392,15 +482,15 @@ describe('floor credential check (integration)', () => {
   );
 
   it(
-    'IAM-F01 TC6 does the same reads and writes for an unknown badge, code and person and a wrong PIN',
+    'IAM-F01 TC6 does the same reads and writes for an unknown badge and code and a wrong PIN, by code and by tile',
     async () => {
       const device = await makeDevice(orgA);
       const person = await makePerson(orgA);
+      await markRecent(device, person);
       const cases: [string, FloorPerson, string][] = [
         ['unknown-badge', { badgeToken: 'lq1.not-a-real-badge' }, 'unknown-badge'],
         ['unknown-code', { employeeCode: 'NOBODY-9' }, 'unknown-code'],
         ['wrong-pin', { employeeCode: person.code }, 'wrong-pin'],
-        ['unknown-user', { userId: randomUUID() }, 'unknown-code'],
         ['wrong-pin-tile', { userId: person.userId }, 'wrong-pin'],
       ];
       const shapes = [];
@@ -439,6 +529,7 @@ describe('floor credential check (integration)', () => {
       await setPolicy(orgA, { 'throttle.attempts': 1 }, null);
       const device = await makeDevice(orgA);
       const person = await makePerson(orgA);
+      await markRecent(device, person);
       const ip = nextIp();
       await check(device.credential, ip)({ userId: person.userId }, 'x-wrong');
       const costs = await hashChecksOf(async () => {
@@ -474,6 +565,10 @@ describe('floor credential check (integration)', () => {
     async () => {
       const deviceB = await makeDevice(orgB);
       const person = await makePerson(orgA);
+      // Put on the list directly, as no call would: the person lookup must still stay in the organisation.
+      await db
+        .insert(floorRecent)
+        .values({ deviceId: deviceB.id, userId: person.userId, lastSignedInAt: new Date() });
       const codeIp = nextIp();
       const tileIp = nextIp();
       expect(
@@ -484,8 +579,13 @@ describe('floor credential check (integration)', () => {
       ).toEqual({ status: 'wrong' });
       for (const ip of [codeIp, tileIp]) {
         expect(
-          (await attemptsFrom(ip)).map((row) => [row.organizationId, row.outcome, row.userId]),
-        ).toEqual([[orgB, 'failure', null]]);
+          (await attemptsFrom(ip)).map((row) => [
+            row.organizationId,
+            row.outcome,
+            row.userId,
+            row.category,
+          ]),
+        ).toEqual([[orgB, 'failure', null, 'unknown-code']]);
       }
     },
     SCRYPT_TEST_TIMEOUT_MS,
@@ -496,6 +596,7 @@ describe('floor credential check (integration)', () => {
     async () => {
       const device = await makeDevice(orgA);
       const person = await makePerson(orgA);
+      await markRecent(device, person);
       await setPolicy(orgA, { 'throttle.attempts': 20 }, null);
       configureHashPool(1, 0);
       const ips = Array.from({ length: 4 }, nextIp);
