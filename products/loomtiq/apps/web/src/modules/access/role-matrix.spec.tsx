@@ -514,4 +514,194 @@ describe('role matrix screen', () => {
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
     expect(box('Employee', 'Save')).toBeEnabled();
   });
+
+  async function confirmedSave(roleApi: RoleAdminApi, attempt = 1) {
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => {
+      expect(roleApi.listRolePeople).toHaveBeenCalledTimes(attempt);
+    });
+    // A closed dialog lingers in the test DOM while it leaves and a reopened one starts hidden,
+    // so take the newest confirm text rather than a button by its accessible name.
+    const confirmTexts = await screen.findAllByText(/^Save for/);
+    fireEvent.click(confirmTexts[confirmTexts.length - 1]);
+  }
+
+  function savedReply(saved: RoleData) {
+    return { ok: true as const, ['data']: saved };
+  }
+
+  const approved = [...plant.permissionKeys, 'workforce.separation.approve'];
+
+  it('PERF-F12 TC1 a permission save does not reload the roles', async () => {
+    const saved = { ...plant, version: 4, permissionKeys: approved, userCount: 0 };
+    const roleApi = api({ updateRole: vi.fn(async () => savedReply(saved)) });
+    renderScreen(roleApi, editRoles);
+    await ready();
+    fireEvent.click(box('Separation', 'Approve or reject'));
+    await confirmedSave(roleApi);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    });
+    expect(roleApi.listRoles).toHaveBeenCalledTimes(2);
+    const list = screen.getByRole('navigation', { name: 'Roles' });
+    const names = within(list)
+      .getAllByRole('button')
+      .map((item) => item.textContent);
+    expect(names).toEqual([
+      expect.stringMatching(/Plant manager.*6 users/),
+      expect.stringMatching(/Stores officer.*21 users/),
+      expect.stringMatching(/Old auditor.*0 users/),
+    ]);
+  });
+
+  it('PERF-F12 TC2 the next save sends the version the first save returned', async () => {
+    const saved = { ...plant, version: 4, permissionKeys: approved };
+    const updateRole = vi.fn(async () => savedReply(saved));
+    const roleApi = api({ updateRole });
+    renderScreen(roleApi, editRoles);
+    await ready();
+    fireEvent.click(box('Separation', 'Approve or reject'));
+    await confirmedSave(roleApi);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    });
+    fireEvent.click(box('Headcount', 'Export'));
+    await confirmedSave(roleApi, 2);
+    await waitFor(() => {
+      expect(updateRole).toHaveBeenCalledTimes(2);
+    });
+    expect(updateRole).toHaveBeenLastCalledWith(PLANT_ID, expect.objectContaining({ version: 4 }));
+  });
+
+  it('PERF-F12 TC3 a conflict on save neither replaces nor reloads the roles', async () => {
+    const roleApi = api({
+      updateRole: vi.fn(async () => ({
+        ok: false as const,
+        failure: {
+          code: 'WRITE-003',
+          message: 'Changed.',
+          conflict: {
+            version: 4,
+            changedBy: { type: 'user' as const, displayName: 'Suresh Patil' },
+            changedAt: '2026-10-26T05:00:00.000Z',
+            server: {},
+          },
+        },
+      })),
+    });
+    renderScreen(roleApi, editRoles);
+    await ready();
+    fireEvent.click(box('Employee', 'Edit'));
+    await confirmedSave(roleApi);
+    await screen.findByRole('alert');
+    expect(roleApi.listRoles).toHaveBeenCalledTimes(2);
+    const list = screen.getByRole('navigation', { name: 'Roles' });
+    expect(within(list).getByRole('button', { name: /Plant manager.*6 users/ })).toBeVisible();
+  });
+
+  it('PERF-F12 TC6 a save after a reload of a changed role reads the roles again', async () => {
+    let changedElsewhere = false;
+    const changed = { ...plant, active: false, version: 4 };
+    const all = () => [changedElsewhere ? changed : plant, stores, retired];
+    const conflict = {
+      ok: false as const,
+      failure: {
+        code: 'WRITE-003',
+        message: 'Changed.',
+        conflict: {
+          version: 4,
+          changedBy: { type: 'user' as const, displayName: 'Suresh Patil' },
+          changedAt: '2026-10-26T05:00:00.000Z',
+          server: {},
+        },
+      },
+    };
+    const updateRole = vi
+      .fn()
+      .mockImplementationOnce(async () => {
+        changedElsewhere = true;
+        return conflict;
+      })
+      .mockImplementation(async () => savedReply({ ...changed, version: 5 }));
+    const roleApi = api({
+      updateRole,
+      listRoles: vi.fn(async (query) =>
+        page(all().filter((item) => item.active === (query.status === 'active'))),
+      ),
+      getRole: vi.fn(async (id) => {
+        const found = all().find((item) => item.id === id);
+        return found
+          ? { ok: true as const, ['data']: found }
+          : { ok: false as const, failure: { code: 'WRITE-002', message: 'Not found.' } };
+      }),
+    });
+    renderScreen(roleApi, editRoles);
+    await ready();
+    fireEvent.click(box('Employee', 'Edit'));
+    await confirmedSave(roleApi);
+    fireEvent.click(await screen.findByRole('button', { name: 'Reload role' }));
+    await waitFor(() => {
+      expect(roleApi.getRole).toHaveBeenCalledTimes(2);
+    });
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Employee, Edit' }));
+    await confirmedSave(roleApi, 2);
+    await waitFor(() => {
+      expect(roleApi.listRoles).toHaveBeenCalledTimes(4);
+    });
+    expect(updateRole).toHaveBeenLastCalledWith(PLANT_ID, expect.objectContaining({ version: 4 }));
+    const inactive = await roleApi.listRoles({
+      page: 1,
+      pageSize: 100,
+      sortField: 'name',
+      sortDirection: 'asc',
+      status: 'inactive',
+    });
+    expect(inactive.ok && inactive.data.rows.map((row) => row.id)).toContain(PLANT_ID);
+  });
+
+  it('PERF-F12 TC4 create, deactivate and reactivate read the roles again', async () => {
+    const roleApi = api();
+    renderScreen(roleApi, editRoles);
+    await ready();
+    fireEvent.click(screen.getByRole('button', { name: 'New role' }));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Code' }), {
+      target: { value: 'auditor' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Auditor' },
+    });
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Headcount, View' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create role' }));
+    await waitFor(() => {
+      expect(roleApi.listRoles).toHaveBeenCalledTimes(4);
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /Plant manager/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Deactivate role' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Deactivate role' }));
+    await waitFor(() => {
+      expect(roleApi.listRoles).toHaveBeenCalledTimes(6);
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Old auditor/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Reactivate role' }));
+    await waitFor(() => {
+      expect(roleApi.listRoles).toHaveBeenCalledTimes(8);
+    });
+  });
+
+  it('PERF-F12 TC5 a saved role found in neither list reads the roles again', async () => {
+    const others = [stores, retired];
+    const roleApi = api({
+      listRoles: vi.fn(async (query) =>
+        page(others.filter((item) => item.active === (query.status === 'active'))),
+      ),
+    });
+    renderScreen(roleApi, editRoles);
+    await ready();
+    fireEvent.click(box('Separation', 'Approve or reject'));
+    await confirmedSave(roleApi);
+    await waitFor(() => {
+      expect(roleApi.listRoles).toHaveBeenCalledTimes(4);
+    });
+  });
 });

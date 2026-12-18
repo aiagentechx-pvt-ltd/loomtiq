@@ -56,6 +56,27 @@ const ROLE_PAGE = {
   sortDirection: 'asc' as const,
 };
 
+/**
+ * The lists with the saved role in its place, or null when the list row is missing or is not the
+ * version the save started from (the role changed since the lists were read).
+ */
+function withSavedRole(roles: Roles | null, saved: RoleData, sentVersion: number): Roles | null {
+  if (!roles) {
+    return null;
+  }
+  const swap = (rows: RoleData[]) =>
+    rows.map((row) => (row.id === saved.id ? { ...saved, userCount: row.userCount } : row));
+  const listed = (rows: RoleData[]) =>
+    rows.some((row) => row.id === saved.id && row.version === sentVersion);
+  if (listed(roles.active)) {
+    return { ...roles, active: swap(roles.active) };
+  }
+  if (listed(roles.inactive)) {
+    return { ...roles, inactive: swap(roles.inactive) };
+  }
+  return null;
+}
+
 function userCountLabel(count: number): string {
   return count === 1
     ? translate('access.matrix.oneUser')
@@ -94,6 +115,8 @@ export function RoleScreen({
   const [generation, setGeneration] = useState(0);
   const seed = useRef<{ keys: string[]; code: string; name: string } | null>(null);
   const afterSave = useRef<Exit | null>(null);
+  const rolesRef = useRef(roles);
+  rolesRef.current = roles;
   const onDirtyRef = useRef(onDirtyChange);
   onDirtyRef.current = onDirtyChange;
 
@@ -289,7 +312,12 @@ export function RoleScreen({
       afterSave.current = null;
       setRecord({ ...result.data, userCount: record.userCount });
       setKeys(result.data.permissionKeys);
-      setReload((value) => value + 1);
+      const swapped = withSavedRole(rolesRef.current, result.data, parsed.data.version);
+      if (swapped) {
+        setRoles(swapped);
+      } else {
+        setReload((value) => value + 1);
+      }
       finish(exit);
       return;
     }
