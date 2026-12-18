@@ -109,6 +109,12 @@ export {
   type RevokeBadgeInput,
 } from './badge.js';
 export {
+  checkFloorCredential,
+  type FloorCheckInput,
+  type FloorCheckResult,
+  type FloorPerson,
+} from './floor-check.js';
+export {
   assertPinLength,
   generatePin,
   issuePin,

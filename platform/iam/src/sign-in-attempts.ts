@@ -8,6 +8,11 @@ export type AttemptOutcome = 'success' | 'failure' | 'throttled';
 /** Why an attempt failed, kept for the security audit log. The person at the sign-in page is told none of it. */
 export type FailureCategory =
   | 'unknown-code'
+  | 'unknown-badge'
+  | 'unknown-device'
+  | 'wrong-pin'
+  | 'code-pin-not-allowed'
+  | 'recent-not-allowed'
   | 'wrong-password'
   | 'wrong-current-password'
   | 'wrong-unlock-password'
