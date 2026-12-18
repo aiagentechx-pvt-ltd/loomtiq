@@ -23,6 +23,20 @@ export const DEFAULT_POOL_SETTINGS: IamPoolSettings = {
   idleTimeoutMs: DEFAULT_IDLE_TIMEOUT_MS,
 };
 
+/** Names the pool in the log line, so an operator can tell it from the product's pool. */
+const POOL_NAME = 'iam';
+
+/**
+ * An idle `pg` client emits `error` on the pool when the database restarts or the network drops.
+ * With no listener Node reports it as an unhandled error and the process exits. The pool drops
+ * that client and connects again on the next query. The log line never holds the connection string.
+ */
+function logIdleClientErrors(pool: Pool): void {
+  pool.on('error', (error: Error) => {
+    process.stderr.write(`[${POOL_NAME}] idle pool client error message=${error.message}\n`);
+  });
+}
+
 export function createDatabase(
   connectionString: string,
   settings: IamPoolSettings = DEFAULT_POOL_SETTINGS,
@@ -33,6 +47,7 @@ export function createDatabase(
     connectionTimeoutMillis: settings.connectionTimeoutMs,
     idleTimeoutMillis: settings.idleTimeoutMs,
   });
+  logIdleClientErrors(pool);
   const db = drizzle(pool, { schema: iamTables });
   return { pool, db };
 }
