@@ -4,6 +4,7 @@ import { useId, type ComponentProps, type ReactNode, type Ref } from 'react';
 import type { MessageKey } from '../i18n/en';
 import { branchCalendarDateToUtc, formatBranchDate } from '../datetime/format';
 import { useBranchClock, useMessages } from '../provider/use-ui';
+import { useServerSearch } from './server-search';
 import { NumberControl } from './number-stepper';
 
 function FieldChrome({
@@ -401,6 +402,10 @@ export interface LookupSelectProps {
   value?: string;
   options: LookupOption[];
   loading?: boolean;
+  /** Server search: `options` are what the server returned for the text. See `Select`. */
+  onSearch?: (text: string) => void;
+  hasMore?: boolean;
+  onLoadMore?: () => void;
   required?: boolean;
   optional?: boolean;
   disabled?: boolean;
@@ -449,6 +454,9 @@ export function LookupSelect(props: LookupSelectProps) {
     value,
     options,
     loading,
+    onSearch,
+    hasMore,
+    onLoadMore,
     required,
     optional,
     disabled,
@@ -458,6 +466,13 @@ export function LookupSelect(props: LookupSelectProps) {
     onBlur,
     filter = false,
   } = props;
+  const serverSearch = useServerSearch({
+    value: value || undefined,
+    options,
+    onSearch,
+    hasMore,
+    onLoadMore,
+  });
   const t = useMessages();
   const generated = useId();
   const id = idProp ?? generated;
@@ -480,9 +495,13 @@ export function LookupSelect(props: LookupSelectProps) {
         status={invalid ? 'error' : ''}
         value={value || undefined}
         options={options}
+        {...serverSearch?.props}
         style={{ width: '100%' }}
         onBlur={onBlur}
-        onChange={(next) => onChange?.(next)}
+        onChange={(next) => {
+          if (serverSearch?.takeLoadMore(next)) return;
+          onChange?.(next);
+        }}
       />
       <input type="hidden" name={name} value={value ?? ''} />
       <LookupSelectNotes hintId={hintId} hint={hint} loading={loading} restrictedCount={restrictedCount} t={t} />

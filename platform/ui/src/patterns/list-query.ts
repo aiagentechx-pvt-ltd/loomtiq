@@ -1,8 +1,7 @@
 import type { ColDef } from 'ag-grid-community';
 import { gridPageSizes, type GridPageSize } from '../theme/grid';
 
-/** Wait after the last keystroke before a list search is sent to the server. */
-export const LIST_SEARCH_DEBOUNCE_MS = 300;
+export { LIST_SEARCH_DEBOUNCE_MS } from './search-debounce';
 
 export interface ListRequest {
   status: 'active' | 'inactive';
