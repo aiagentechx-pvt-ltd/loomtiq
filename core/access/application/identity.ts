@@ -137,6 +137,8 @@ export interface SignInEventData {
   userId: string | null;
   ip: string;
   userAgent: string | null;
+  /** The floor device the attempt came from. Absent or null for a sign-in that is not from a device. */
+  deviceId?: string | null;
 }
 
 /** The sign-ins to end: the refresh tokens as the product's sessions held them. */

@@ -20,6 +20,7 @@ const signInEventSchema = z.object({
   subject: z.uuid().nullable(),
   ip: z.string().max(64),
   userAgent: z.string().max(400).nullable(),
+  deviceId: z.uuid().nullable(),
 });
 
 type SignInEventInput = z.infer<typeof signInEventSchema>;
@@ -53,6 +54,7 @@ export async function recordSignInEvent(
     subject: event.userId,
     ip: event.ip,
     userAgent: event.userAgent,
+    deviceId: event.deviceId ?? null,
   };
   try {
     await executeWrite(caller, signInEventCommand(), input);
@@ -108,6 +110,9 @@ function signInEventCommand(): WriteCommand<SignInEventInput, SignInEventRecord>
           ...(record.input.userAgent === null
             ? []
             : [{ field: 'user_agent', after: record.input.userAgent }]),
+          ...(record.input.deviceId === null
+            ? []
+            : [{ field: 'device_id', after: record.input.deviceId }]),
         ],
       },
     ],

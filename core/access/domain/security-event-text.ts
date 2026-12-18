@@ -53,6 +53,7 @@ export const securityEventMessages = {
   'securityEvent.field.hr_status': 'Workforce status',
   'securityEvent.field.blocked_at': 'Blocked at',
   'securityEvent.field.category': 'Reason',
+  'securityEvent.field.device_id': 'Device',
   'securityEvent.field.channel': 'Channel',
   'securityEvent.value.reason.first': 'First password',
   'securityEvent.value.reason.reset': 'Reset',
