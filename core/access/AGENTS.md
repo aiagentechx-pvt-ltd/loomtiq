@@ -134,3 +134,11 @@ Mark a route `@PartyAllowed()` only when a supplier user needs it (the shell's s
 - Enrol and revoke are commands (`executeCommand`), each with a `commandId`. The organisation is the signed-in tenant. A branch must be in the caller's scope (`AUTH-006` otherwise).
 - **The credential is shown once.** The receipt and the audit row hold the device without it. A repeat of an enrolment returns the same device with `deviceCredential: null`. A device IAM made that the transaction did not keep is revoked again.
 - `branchId` is a client scope key that the write pipeline strips, so inside the pipeline the enrolment carries it as `deviceBranchId` (`domain/devices.ts`).
+
+## Floor badges
+
+`POST /v1/access/badges` and `POST /v1/access/badges/revoke` (`api/badge.controller.ts`, `application/badges.ts`, keys `access.badges.{view,save,edit}`, entity `badge`). Badges live in IAM behind the same optional `FloorDirectory` port as devices; without it both routes answer `WRITE-002`.
+
+- Issue and revoke are commands (`executeCommand`) with a `commandId`. `userId` is a client scope key that the pipeline strips, so inside it the person travels as `personId` (`domain/badges.ts`). The person is read with row-level security on, so another tenant's user is not found.
+- **The QR text is shown once.** The receipt and audit rows hold the badge without it. A badge IAM made that the transaction did not keep is revoked again; a failure of that revoke goes to `report`.
+- Whether a person holds a badge is IAM's state, read with `FloorDirectory.readBadge` (never from the audit history, which is a record, not state). A second issue of a held badge writes the old badge's revoke row before the new issue row; a revoke of no badge is `WRITE-002`.

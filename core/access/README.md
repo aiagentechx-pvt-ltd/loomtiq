@@ -87,3 +87,17 @@ A corporate administrator lists, enrols and revokes floor devices (`access.devic
 | 404 `WRITE-002` on every `/access/devices` route | The host did not pass `floor` |
 | 403 `AUTH-006` on enrolment | The branch is outside the caller's scope |
 | An enrolment answered `deviceCredential: null` | That `commandId` was used before; the credential is shown once. Revoke the device and enrol again |
+
+## Floor badges
+
+A corporate administrator issues and revokes a person's floor badge (`access.badges.save`, `.edit`; `.view` is for the list screen). `POST /v1/access/badges` issues, or replaces, and `POST /v1/access/badges/revoke` revokes; both take a `commandId` and the person's `userId`, who must be a user of the caller's tenant. Without the `floor` port both fail closed with `WRITE-002`.
+
+- The QR text is in the issue answer once. A repeat of the same `commandId` returns the same badge with `qrPayload: null` and makes no second badge. The receipt and the audit row never hold it.
+- The audit entity is `badge`, keyed by the person. An issue is an `insert` row (person, issue time, expiry). A second issue, when IAM says the person holds a badge (`readBadge`), first writes an `update` row that revokes the old badge. IAM keeps one badge per person.
+- A revoke of a person who holds no badge is `WRITE-002`.
+
+| Symptom | Cause |
+| --- | --- |
+| 404 `WRITE-002` on issue | The host did not pass `floor`, or the person is not a user of this customer |
+| 404 `WRITE-002` on revoke | The person holds no badge: none was issued, or it is already revoked |
+| An issue answered `qrPayload: null` | That `commandId` was used before; the QR text is shown once. Issue a new badge |

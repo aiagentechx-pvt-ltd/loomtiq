@@ -1,10 +1,7 @@
-import { eq } from 'drizzle-orm';
-import { jsonb, pgSchema, uuid } from 'drizzle-orm/pg-core';
-import { listRecordHistory, withAuditedTransaction } from '@loomtiq/audit';
 import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
 import { uuidv7 } from '@loomtiq/db';
 import { useTestDatabase } from '@loomtiq/testing';
-import { withScopedTransaction, type ScopeResolver } from '@loomtiq/tenancy';
+import type { ScopeResolver } from '@loomtiq/tenancy';
 import type { DeviceData } from '@loomtiq/contracts';
 import type { AdminDeps, AdminPrincipal } from '../../application/admin';
 import { enrolDevice, listDevices, revokeDevice } from '../../application/devices';
@@ -12,18 +9,17 @@ import type {
   EnrolledFloorDevice,
   FloorDeviceRecord,
   FloorDirectory,
-  IdentityDirectory,
   RevokeDeviceOutcome,
 } from '../../application/identity';
 import { devicesEdit, devicesSave, devicesView, permissions } from '../../domain/permissions';
-import { PRODUCT_KEY } from '../product-key';
+import {
+  corporateAdministrator,
+  hostDepsWithoutFloor,
+  readHistory,
+  readReceiptResult,
+} from './floor-test-support';
 
 const database = useTestDatabase();
-
-const receiptProbe = pgSchema('write').table('command_receipt', {
-  commandId: uuid('command_id').primaryKey(),
-  result: jsonb('result'),
-});
 
 const BRANCH = uuidv7();
 const OTHER_BRANCH = uuidv7();
@@ -315,14 +311,7 @@ describe('floor devices (ACC-A01)', () => {
   });
 
   function hostDeps(): AdminDeps {
-    return {
-      db: database.app,
-      catalogue,
-      resolver,
-      identity: unusedIdentity,
-      productKey: PRODUCT_KEY,
-      businessToday: () => Promise.resolve('2026-12-17'),
-    };
+    return hostDepsWithoutFloor(database.app, catalogue, resolver);
   }
 
   function setup(): { deps: AdminDeps; floor: FakeFloor; reports: string[] } {
@@ -333,40 +322,20 @@ describe('floor devices (ACC-A01)', () => {
   }
 
   function receiptResult(tenantId: string, commandId: string) {
-    return withScopedTransaction(
-      database.app,
-      { tenantId, userId: uuidv7(), assignment: { level: 'corporate' } },
-      resolver,
-      async (tx) => {
-        const [row] = await tx
-          .select({ result: receiptProbe.result })
-          .from(receiptProbe)
-          .where(eq(receiptProbe.commandId, commandId));
-        return row?.result;
-      },
-    );
+    return readReceiptResult(database.app, resolver, { tenantId, commandId });
   }
 
   function principal(tenantId: string, granted: ReadonlySet<string> = everything): AdminPrincipal {
-    return {
-      loginId: 'EMP-1',
-      permissions: granted,
-      auth: { tenantId, userId: uuidv7(), assignment: { level: 'corporate' } },
-      scope: { branchIds: [BRANCH], companyIds: [] },
-    };
+    return corporateAdministrator(tenantId, granted, BRANCH);
   }
 
   function historyFor(tenantId: string, actor: AdminPrincipal, entityId: string) {
-    return withAuditedTransaction(
-      database.app,
-      { tenantId, userId: actor.auth?.userId ?? '', assignment: { level: 'corporate' } },
-      resolver,
-      { type: 'user', id: actor.auth?.userId ?? '', label: 'EMP-1' },
-      (tx) =>
-        listRecordHistory(tx, { module: 'access', entity: 'floor_device', entityId, limit: 50 }, [
-          BRANCH,
-        ]),
-    );
+    return readHistory(database.app, resolver, {
+      tenantId,
+      actor,
+      entity: 'floor_device',
+      entityId,
+    });
   }
 });
 
@@ -483,6 +452,10 @@ class FakeFloor implements FloorDirectory {
     return Promise.resolve({ status: 'revoked', device: this.plain(row.record) });
   }
 
+  readBadge(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
+
   issueBadge(): Promise<never> {
     return Promise.reject(new Error('not used'));
   }
@@ -516,31 +489,3 @@ class FakeFloor implements FloorDirectory {
     };
   }
 }
-
-const notUsed = () => Promise.reject(new Error('not used'));
-
-/** These tests never reach IAM's login side. */
-const unusedIdentity: IdentityDirectory = {
-  createLogin: notUsed,
-  issueTemporaryPassword: notUsed,
-  updateLogin: notUsed,
-  discardLogin: notUsed,
-  revokeSessions: notUsed,
-  disableLogin: notUsed,
-  enableLogin: notUsed,
-  findLoginUserId: notUsed,
-  readPolicy: notUsed,
-  savePolicy: notUsed,
-  listNotices: notUsed,
-  readNotice: notUsed,
-  createNotice: notUsed,
-  saveNotice: notUsed,
-  changePassword: notUsed,
-  checkUnlockPassword: notUsed,
-  takeSignInEvents: notUsed,
-  acknowledgeSignInEvents: notUsed,
-  readPasswordChangedAt: notUsed,
-  countOtherSessions: notUsed,
-  endOtherSessions: notUsed,
-  endSignIns: notUsed,
-};

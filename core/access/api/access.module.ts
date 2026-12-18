@@ -33,6 +33,7 @@ import type { PlanDeps } from '../application/plan';
 import { pendingOrgScopeResolver } from '../domain/resolver';
 import { AccessController } from './access.controller';
 import { AccessGuard } from './access.guard';
+import { BadgeController } from './badge.controller';
 import { DeviceController } from './device.controller';
 import { AuthErrorFilter } from './auth-error.filter';
 import { EntitlementErrorFilter } from './entitlement-error.filter';
@@ -160,6 +161,7 @@ export class AccessModule {
       controllers: [
         AccessController,
         AdminController,
+        BadgeController,
         DeviceController,
         NoticeController,
         PlanController,

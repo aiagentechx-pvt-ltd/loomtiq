@@ -287,6 +287,11 @@ export interface FloorDirectory {
     expectedVersion: number;
     revokedBy: string;
   }): Promise<RevokeDeviceOutcome>;
+  /** The badge the person holds now, without its QR text, or null when they hold none. */
+  readBadge(input: {
+    organizationId: string;
+    userId: string;
+  }): Promise<{ issuedAt: Date; expiresAt: Date | null } | null>;
   /** Issues a badge, or replaces the one the person holds. */
   issueBadge(input: {
     organizationId: string;

@@ -209,6 +209,39 @@ export const devicesEdit = {
   moduleLabel: 'Administration',
 } as const satisfies PermissionDefinition;
 
+/** The floor badges: reading them. */
+const badgesView = {
+  module: 'access',
+  menu: 'badges',
+  action: 'view',
+  label: 'View floor badges',
+  group: 'setup',
+  menuLabel: 'Floor badges',
+  moduleLabel: 'Administration',
+} as const satisfies PermissionDefinition;
+
+/** Issuing a floor badge, or replacing the one a person holds. */
+export const badgesSave = {
+  module: 'access',
+  menu: 'badges',
+  action: 'save',
+  label: 'Issue floor badges',
+  group: 'setup',
+  menuLabel: 'Floor badges',
+  moduleLabel: 'Administration',
+} as const satisfies PermissionDefinition;
+
+/** Revoking a floor badge. */
+export const badgesEdit = {
+  module: 'access',
+  menu: 'badges',
+  action: 'edit',
+  label: 'Revoke floor badges',
+  group: 'setup',
+  menuLabel: 'Floor badges',
+  moduleLabel: 'Administration',
+} as const satisfies PermissionDefinition;
+
 /**
  * The read-only security audit log. It is a report screen, so the key has no save or edit.
  * Its module is `audit`, not `access`, because the log is the tenant's, not the user administration's.
@@ -273,6 +306,9 @@ export const permissions = [
   devicesView,
   devicesSave,
   devicesEdit,
+  badgesView,
+  badgesSave,
+  badgesEdit,
   signInEventEdit,
   pushDeviceEdit,
 ];
