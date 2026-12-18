@@ -5,6 +5,7 @@ import {
   issueBadgeSchema,
   issuedPinSchema,
   issuePinSchema,
+  personFloorStateSchema,
   revokeBadgeSchema,
   revokeDeviceSchema,
 } from '../src/floor-admin';
@@ -88,5 +89,16 @@ describe('floor admin contract', () => {
     expect(
       deviceDataSchema.safeParse({ ...device, deviceCredential: 'secret' }).data,
     ).not.toHaveProperty('deviceCredential');
+  });
+
+  it('ACC-U02 contract: a person floor state carries the live badge or null and the PIN state, never a credential', () => {
+    const badge = { userId, issuedAt: '2026-12-18T09:00:00.000Z', expiresAt: null };
+    expect(personFloorStateSchema.safeParse({ badge, pin: 'must-change' }).success).toBe(true);
+    expect(personFloorStateSchema.safeParse({ badge: null, pin: 'none' }).success).toBe(true);
+    expect(personFloorStateSchema.safeParse({ badge: null, pin: 'unknown' }).success).toBe(false);
+    expect(
+      personFloorStateSchema.safeParse({ badge: { ...badge, qrPayload: 'lq1.x' }, pin: 'set' }).data
+        ?.badge,
+    ).not.toHaveProperty('qrPayload');
   });
 });

@@ -93,3 +93,16 @@ export const issuedPinSchema = z.object({
 });
 
 export type IssuedPin = z.infer<typeof issuedPinSchema>;
+
+/** Where a person's floor PIN stands: none issued, a temporary one to change at the next floor sign-in, or their own. */
+export const pinStateSchema = z.enum(['none', 'must-change', 'set']);
+
+export type PinState = z.infer<typeof pinStateSchema>;
+
+/** `GET /access/people/:userId/floor`: the person's live badge (null when they hold none) and PIN state, never a credential. */
+export const personFloorStateSchema = z.object({
+  badge: badgeDataSchema.nullable(),
+  pin: pinStateSchema,
+});
+
+export type PersonFloorState = z.infer<typeof personFloorStateSchema>;

@@ -352,6 +352,8 @@ export {
   issuedBadgeSchema,
   issuedPinSchema,
   issuePinSchema,
+  personFloorStateSchema,
+  pinStateSchema,
   revokeBadgeSchema,
   revokeDeviceSchema,
   type BadgeData,
@@ -364,6 +366,8 @@ export {
   type IssuedBadge,
   type IssuedPin,
   type IssuePinInput,
+  type PersonFloorState,
+  type PinState,
   type RevokeBadgeInput,
   type RevokeDeviceInput,
 } from './floor-admin';
