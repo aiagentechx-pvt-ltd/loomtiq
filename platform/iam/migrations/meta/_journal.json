@@ -71,6 +71,13 @@
       "when": 1797569547985,
       "tag": "0009_iam_pin_credential",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797571765674,
+      "tag": "0010_iam_session_device",
+      "breakpoints": true
     }
   ]
 }

@@ -85,6 +85,7 @@ export {
 } from './sign-in-attempts.js';
 export { HashPoolBusyError } from './password-hash.js';
 export { checkUnlockPassword, type UnlockCheckInput, type UnlockCheckResult } from './unlock.js';
+export { endSessionsOnDevice, type EndSessionsOnDeviceInput } from './device-sessions.js';
 export {
   enrolDevice,
   findDeviceByCredential,

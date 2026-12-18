@@ -48,8 +48,13 @@ export const session = iamSchema.table(
     activeOrganizationId: text('active_organization_id'),
     // The "Keep me logged in" choice made at the sign-in that created this session.
     keepSignedIn: boolean('keep_signed_in').default(false).notNull(),
+    // The floor device the sign-in was made on; null for a browser sign-in.
+    deviceId: uuid('device_id'),
   },
-  (table) => [index('session_userId_idx').on(table.userId)],
+  (table) => [
+    index('session_userId_idx').on(table.userId),
+    index('session_deviceId_idx').on(table.deviceId),
+  ],
 );
 
 export const account = iamSchema.table(

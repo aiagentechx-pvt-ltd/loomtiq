@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, asc, desc, eq, isNotNull, isNull, type SQL } from 'drizzle-orm';
 import type { IamDatabase } from './db.js';
+import { endSessionsOnDevice } from './device-sessions.js';
 import { floorDevice, organization } from './schema.js';
 
 /** 128 bits is the least a guess-proof secret needs; 24 bytes is 192 bits. */
@@ -125,8 +126,16 @@ export async function listDevices(
   return rows.map(toDevice);
 }
 
+async function readRevoked(
+  db: Pick<IamDatabase, 'select'>,
+  input: RevokeDeviceInput,
+): Promise<FloorDevice | null> {
+  const current = await readDevice(db, input.organizationId, input.id);
+  return current?.revokedAt ? current : null;
+}
+
 export async function readDevice(
-  db: IamDatabase,
+  db: Pick<IamDatabase, 'select'>,
   organizationId: string,
   id: string,
 ): Promise<FloorDevice | null> {
@@ -140,34 +149,37 @@ export async function readDevice(
 /**
  * Revokes one device and returns it, or `'conflict'` when it is not at `expectedVersion` or does
  * not belong to the organisation. The version check and the write are one statement. A device
- * that is already revoked is returned as it is, with nothing changed.
- * Ending the device's sessions belongs to IAM-D05, which hooks in here.
+ * that is already revoked is returned as it is, with nothing changed. Either way its sessions are
+ * ended, in the same transaction as the write: a failure leaves the device active, so a retry works.
  */
 export async function revokeDevice(
   db: IamDatabase,
   input: RevokeDeviceInput,
 ): Promise<FloorDevice | 'conflict'> {
-  const [row] = await db
-    .update(floorDevice)
-    .set({
-      revokedAt: new Date(),
-      revokedBy: input.revokedBy,
-      version: input.expectedVersion + 1,
-    })
-    .where(
-      and(
-        eq(floorDevice.organizationId, input.organizationId),
-        eq(floorDevice.id, input.id),
-        eq(floorDevice.version, input.expectedVersion),
-        isNull(floorDevice.revokedAt),
-      ),
-    )
-    .returning();
-  if (row) {
-    return toDevice(row);
-  }
-  const current = await readDevice(db, input.organizationId, input.id);
-  return current?.revokedAt ? current : 'conflict';
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(floorDevice)
+      .set({
+        revokedAt: new Date(),
+        revokedBy: input.revokedBy,
+        version: input.expectedVersion + 1,
+      })
+      .where(
+        and(
+          eq(floorDevice.organizationId, input.organizationId),
+          eq(floorDevice.id, input.id),
+          eq(floorDevice.version, input.expectedVersion),
+          isNull(floorDevice.revokedAt),
+        ),
+      )
+      .returning();
+    const revoked = row ? toDevice(row) : await readRevoked(tx, input);
+    if (!revoked) {
+      return 'conflict';
+    }
+    await endSessionsOnDevice(tx, { organizationId: input.organizationId, deviceId: revoked.id });
+    return revoked;
+  });
 }
 
 /**
