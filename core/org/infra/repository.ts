@@ -482,6 +482,34 @@ export async function listVisibleCompanyOptions(
     .orderBy(asc(company.code));
 }
 
+/** The active branches in the session's scope that belong to the given companies, by company code then branch code. */
+export async function listVisibleActiveBranchOptions(
+  tx: AppDatabase,
+  companyIds: readonly string[],
+): Promise<readonly { id: string; code: string; name: string; companyId: string }[]> {
+  const branchIds = await sessionIds(tx, 'app.branch_ids');
+  if (branchIds.length === 0 || companyIds.length === 0) {
+    return [];
+  }
+  return tx
+    .select({
+      id: branch.id,
+      code: branch.code,
+      name: branch.name,
+      companyId: branch.companyId,
+    })
+    .from(branch)
+    .innerJoin(company, eq(company.id, branch.companyId))
+    .where(
+      and(
+        inArray(branch.id, branchIds),
+        inArray(branch.companyId, [...companyIds]),
+        eq(branch.active, true),
+      ),
+    )
+    .orderBy(asc(company.code), asc(branch.code));
+}
+
 export interface BranchLabel {
   id: string;
   code: string;

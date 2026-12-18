@@ -18,6 +18,10 @@ export {
 } from './application/records';
 export { readBranchNames, type BranchNameRecord } from './application/branch-names';
 export { companyIdOfBranch } from './application/company-of-branch';
+export {
+  listCompaniesWithActiveBranches,
+  type CompanyBranchOptions,
+} from './application/company-branch-options';
 export { orgScopeResolver } from './application/scope-resolver';
 export {
   createBranchSetting,
