@@ -714,10 +714,8 @@ export function UserScreen({
         fields,
       });
       setFailure(null);
-      setGeneration((value) => value + 1);
       return false;
     }
-    setConflict(null);
     setFailure(
       presentFailure(result.failure, ['employeeCode', 'email', 'displayName']) as WriteFailure,
     );
@@ -749,7 +747,7 @@ export function UserScreen({
     setFormDirty(false);
     setAssignmentsDirty(false);
     onDirtyRef.current?.(false);
-    if (conflict) {
+    if (conflict && !leaving) {
       setGeneration((value) => value + 1);
       onLeavingStay?.();
       return;
