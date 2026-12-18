@@ -1264,6 +1264,8 @@ export const en = {
   'access.policy.preview.minLength': 'At least {count} characters',
   'access.policy.preview.history': 'Not one of their last {count} passwords',
   'access.policy.preview.none': 'No password rules.',
+  'access.policy.nothingHere':
+    'Nothing is set per application for this app yet. The customer values apply.',
   'access.policy.error.whole': 'Enter a whole number, 0 or more.',
   'access.policy.error.range': 'Enter a whole number from {min} to {max}.',
   'access.policy.error.summary': 'Some values need attention.',

@@ -60,7 +60,10 @@ interface BooleanField {
   readonly default: boolean;
 }
 
-type FieldDefinition = IntegerField | BooleanField;
+type FieldDefinition = (IntegerField | BooleanField) & {
+  /** The application levels that read this value. The customer level reads every value. */
+  readonly applications: readonly PolicyApplication[];
+};
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -73,32 +76,45 @@ const HOUR_MS = 60 * 60 * 1000;
  * that read them are built. Single session and "Keep me logged in" follow the plan.
  */
 export const POLICY_FIELDS = {
-  idleMinutes: { kind: 'integer', default: 5, min: 1, max: 480 },
-  absoluteHours: { kind: 'integer', default: 12, min: 1, max: 24 },
-  warnSeconds: { kind: 'integer', default: 60, min: 15, max: 300 },
-  singleSessionPerChannel: { kind: 'boolean', default: true },
-  keepSignedInAllowed: { kind: 'boolean', default: true },
-  rememberEmployeeAllowed: { kind: 'boolean', default: true },
-  'password.minLength': { kind: 'integer', default: PASSWORD_POLICY.minLength, min: 8, max: 64 },
-  'password.upper': { kind: 'boolean', default: false },
-  'password.lower': { kind: 'boolean', default: false },
-  'password.digit': { kind: 'boolean', default: false },
-  'password.special': { kind: 'boolean', default: false },
-  'password.historyCount': { kind: 'integer', default: 0, min: 0, max: 24 },
+  idleMinutes: { kind: 'integer', default: 5, min: 1, max: 480, applications: [] },
+  absoluteHours: { kind: 'integer', default: 12, min: 1, max: 24, applications: [] },
+  warnSeconds: { kind: 'integer', default: 60, min: 15, max: 300, applications: [] },
+  singleSessionPerChannel: { kind: 'boolean', default: true, applications: [] },
+  keepSignedInAllowed: { kind: 'boolean', default: true, applications: [] },
+  rememberEmployeeAllowed: { kind: 'boolean', default: true, applications: [] },
+  'password.minLength': {
+    kind: 'integer',
+    default: PASSWORD_POLICY.minLength,
+    min: 8,
+    max: 64,
+    applications: [],
+  },
+  'password.upper': { kind: 'boolean', default: false, applications: [] },
+  'password.lower': { kind: 'boolean', default: false, applications: [] },
+  'password.digit': { kind: 'boolean', default: false, applications: [] },
+  'password.special': { kind: 'boolean', default: false, applications: [] },
+  'password.historyCount': { kind: 'integer', default: 0, min: 0, max: 24, applications: [] },
   'password.temporaryHours': {
     kind: 'integer',
     default: PASSWORD_POLICY.temporaryPasswordTtlMs / HOUR_MS,
     min: 1,
     max: 168,
+    applications: ['mobile'],
   },
-  'throttle.attempts': { kind: 'integer', default: 5, min: 1, max: 20 },
-  'throttle.windowMinutes': { kind: 'integer', default: 15, min: 1, max: 1440 },
-  'mfa.requiredForPrivileged': { kind: 'boolean', default: false },
-  'pin.length': { kind: 'integer', default: 4, min: 4, max: 6 },
-  'floor.recentShown': { kind: 'boolean', default: true },
-  'floor.recentCount': { kind: 'integer', default: 3, min: 1, max: 6 },
-  'floor.codePinAllowed': { kind: 'boolean', default: true },
-  'badge.lifetimeDays': { kind: 'integer', default: 365, min: 1, max: 3650 },
+  'throttle.attempts': { kind: 'integer', default: 5, min: 1, max: 20, applications: [] },
+  'throttle.windowMinutes': { kind: 'integer', default: 15, min: 1, max: 1440, applications: [] },
+  'mfa.requiredForPrivileged': { kind: 'boolean', default: false, applications: [] },
+  'pin.length': { kind: 'integer', default: 4, min: 4, max: 6, applications: ['mobile'] },
+  'floor.recentShown': { kind: 'boolean', default: true, applications: ['mobile'] },
+  'floor.recentCount': { kind: 'integer', default: 3, min: 1, max: 6, applications: ['mobile'] },
+  'floor.codePinAllowed': { kind: 'boolean', default: true, applications: ['mobile'] },
+  'badge.lifetimeDays': {
+    kind: 'integer',
+    default: 365,
+    min: 1,
+    max: 3650,
+    applications: ['mobile'],
+  },
 } as const satisfies Record<string, FieldDefinition>;
 
 export type PolicyField = keyof typeof POLICY_FIELDS;
@@ -124,6 +140,12 @@ export interface PolicyIssue {
 
 export function isPolicyField(name: string): name is PolicyField {
   return Object.hasOwn(POLICY_FIELDS, name);
+}
+
+/** Whether a check reads the value at this level. The customer level (`null`) reads every value. */
+export function isReadAt(field: PolicyField, application: PolicyApplication | null): boolean {
+  const definition: FieldDefinition = POLICY_FIELDS[field];
+  return application === null || definition.applications.includes(application);
 }
 
 export function rangeMessage(field: PolicyField): string {

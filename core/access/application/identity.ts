@@ -352,6 +352,8 @@ export class IdentityDirectoryError extends Error {
       | 'text'
       | 'validTo',
     message: string,
+    /** One message per value the refusal is about. Without them, `field` carries the message. */
+    readonly valueIssues: readonly { field: string; message: string }[] = [],
   ) {
     super(message);
     this.name = 'IdentityDirectoryError';

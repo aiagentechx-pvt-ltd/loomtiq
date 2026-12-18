@@ -2,6 +2,7 @@ import { POLICY_APPLICATIONS, POLICY_FIELDS } from '@loomtiq/iam';
 import {
   applications,
   flattenPolicyPatch,
+  policyFieldApplications,
   policyRanges,
   updatePolicySchema,
 } from '@loomtiq/contracts';
@@ -28,6 +29,19 @@ describe('policy contract and IAM agree', () => {
         max: definition.max,
       });
     }
+  });
+
+  it('#659 TC2 on the application levels that read each value', () => {
+    const inIam = Object.fromEntries(
+      Object.entries(POLICY_FIELDS).map(([name, definition]) => [
+        name,
+        [...definition.applications],
+      ]),
+    );
+    const inContract = Object.fromEntries(
+      Object.entries(policyFieldApplications).map(([name, levels]) => [name, [...levels]]),
+    );
+    expect(inContract).toEqual(inIam);
   });
 
   it('on every value name: the contract accepts exactly the names IAM holds', () => {

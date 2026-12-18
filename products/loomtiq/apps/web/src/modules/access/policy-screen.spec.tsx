@@ -32,7 +32,7 @@ function view(
       'throttle.attempts': { value: 5, source: 'default' },
       'throttle.windowMinutes': { value: 15, source: 'default' },
       'mfa.requiredForPrivileged': { value: true, source: 'default' },
-      'pin.length': { value: 4, source: 'default' },
+      'pin.length': { value: 4, source: application ? 'application' : 'default' },
       'floor.recentShown': { value: true, source: 'default' },
       'floor.recentCount': { value: 3, source: 'default' },
       'floor.codePinAllowed': { value: true, source: 'default' },
@@ -150,7 +150,7 @@ describe('Security settings screen', () => {
     expect(api.savePolicy).not.toHaveBeenCalled();
   });
 
-  it('ACC-P01 TC3 sets idle and absolute for the field app level', async () => {
+  it('#659 TC7 sets floor values for the field app level', async () => {
     const api = makeApi();
     renderScreen(api);
     await ready();
@@ -159,8 +159,8 @@ describe('Security settings screen', () => {
       expect(api.readPolicy).toHaveBeenLastCalledWith('mobile');
     });
     await screen.findByText('Set for this application');
-    setNumber('Sign out after no activity for', '10');
-    setNumber('Sign out after a session of', '8');
+    setNumber('PIN length', '6');
+    setNumber('Recent people shown', '5');
     fireEvent.click(saveButton());
     await waitFor(() => {
       expect(api.savePolicy).toHaveBeenCalledTimes(1);
@@ -168,7 +168,52 @@ describe('Security settings screen', () => {
     expect(api.savePolicy).toHaveBeenCalledWith({
       application: 'mobile',
       version: 7,
-      values: { idleMinutes: 10, absoluteHours: 8 },
+      values: { pin: { length: 6 }, floor: { recentCount: 5 } },
+    });
+  });
+
+  it('#659 TC3 shows every group for the customer, the floor group and the temporary-hours row for the Mobile app and a note for the Web app', async () => {
+    const api = makeApi();
+    renderScreen(api);
+    await ready();
+    const legends = () =>
+      [...document.querySelectorAll('legend')].map((legend) => legend.textContent);
+    expect(legends()).toHaveLength(5);
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'Field app' }));
+    await screen.findByText('Set for this application');
+    expect(legends()).toEqual(['Password rules', 'Floor sign-in']);
+    expect(row('password.temporaryHours')).toBeTruthy();
+    expect(document.querySelectorAll('[data-field^="password."]')).toHaveLength(1);
+    expect(screen.queryByRole('group', { name: 'Minimum length' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Your new password needs' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Web app' }));
+    expect(
+      await screen.findByText(
+        'Nothing is set per application for this app yet. The customer values apply.',
+      ),
+    ).toBeTruthy();
+    expect(legends()).toEqual([]);
+    expect(document.querySelectorAll('[data-field]')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Save settings' })).toBeNull();
+  });
+
+  it('#659 TC4 saves only the changed floor value on the Mobile app tab', async () => {
+    const api = makeApi();
+    renderScreen(api);
+    await ready();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Field app' }));
+    await screen.findByText('Set for this application');
+    setNumber('Recent people shown', '5');
+    fireEvent.click(saveButton());
+    await waitFor(() => {
+      expect(api.savePolicy).toHaveBeenCalledTimes(1);
+    });
+    expect(api.savePolicy).toHaveBeenCalledWith({
+      application: 'mobile',
+      version: 7,
+      values: { floor: { recentCount: 5 } },
     });
   });
 
@@ -193,7 +238,7 @@ describe('Security settings screen', () => {
       expect(api.readPolicy).toHaveBeenLastCalledWith('mobile');
     });
     expect(await screen.findByText('Set for this application')).toBeTruthy();
-    expect(within(row('keepSignedInAllowed')).getByText('Set for all applications')).toBeTruthy();
+    expect(within(row('badge.lifetimeDays')).getByText('Set for all applications')).toBeTruthy();
   });
 
   it('drops a slow answer for a level that is no longer shown', async () => {
@@ -213,11 +258,11 @@ describe('Security settings screen', () => {
     await act(async () => {
       answerWeb({
         ok: true,
-        data: view('web', { idleMinutes: { value: 99, source: 'application' } }),
+        data: view('web', { 'pin.length': { value: 6, source: 'application' } }),
       });
       await Promise.resolve();
     });
-    expect(numberInput('Sign out after no activity for').value).toBe('30');
+    expect(numberInput('PIN length').value).toBe('4');
   });
 
   it('saves only the changed values, nested, with the version read', async () => {
@@ -264,18 +309,18 @@ describe('Security settings screen', () => {
     const api = makeApi();
     renderScreen(api);
     await ready();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Web app' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Field app' }));
     await screen.findByText('Set for this application');
     fireEvent.click(
-      within(row('idleMinutes')).getByRole('button', { name: 'Use the all-applications value' }),
+      within(row('pin.length')).getByRole('button', { name: 'Use the all-applications value' }),
     );
-    expect(within(row('idleMinutes')).getByText('Inherited after saving')).toBeTruthy();
+    expect(within(row('pin.length')).getByText('Inherited after saving')).toBeTruthy();
     fireEvent.click(saveButton());
     await waitFor(() => {
       expect(api.savePolicy).toHaveBeenCalledWith({
-        application: 'web',
+        application: 'mobile',
         version: 7,
-        values: { idleMinutes: null },
+        values: { pin: { length: null } },
       });
     });
   });

@@ -11,9 +11,10 @@ import {
   type ActionGrant,
   type ChipTone,
 } from '@loomtiq/ui/form';
-import { policyRanges, type ApplicationId } from '@loomtiq/contracts';
+import type { ApplicationId } from '@loomtiq/contracts';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { presentFailure } from './failure';
+import { groupsAt, type PolicyField } from './policy-groups';
 import type {
   PolicyApi,
   PolicyApplication,
@@ -21,167 +22,6 @@ import type {
   PolicySource,
   PolicyView,
 } from './policy-api';
-
-interface PolicyField {
-  name: string;
-  labelKey: MessageKey;
-  kind: 'number' | 'boolean';
-  /** Inclusive whole-number range, shared with the policy API. */
-  range?: { readonly min: number; readonly max: number };
-  /** Shown after a number, as the "Security settings" design does. */
-  unitKey?: MessageKey;
-}
-
-interface PolicyGroup {
-  headingKey: MessageKey;
-  fields: readonly PolicyField[];
-}
-
-/** Every value in `PolicyValues`, in the order of the "Security settings" design. */
-const POLICY_GROUPS: readonly PolicyGroup[] = [
-  {
-    headingKey: 'access.policy.group.password',
-    fields: [
-      {
-        name: 'password.minLength',
-        labelKey: 'access.policy.field.password.minLength',
-        kind: 'number',
-        range: policyRanges['password.minLength'],
-        unitKey: 'access.policy.unit.characters',
-      },
-      { name: 'password.upper', labelKey: 'access.policy.field.password.upper', kind: 'boolean' },
-      { name: 'password.lower', labelKey: 'access.policy.field.password.lower', kind: 'boolean' },
-      { name: 'password.digit', labelKey: 'access.policy.field.password.digit', kind: 'boolean' },
-      {
-        name: 'password.special',
-        labelKey: 'access.policy.field.password.special',
-        kind: 'boolean',
-      },
-      {
-        name: 'password.historyCount',
-        labelKey: 'access.policy.field.password.historyCount',
-        kind: 'number',
-        range: policyRanges['password.historyCount'],
-        unitKey: 'access.policy.unit.passwords',
-      },
-      {
-        name: 'password.temporaryHours',
-        labelKey: 'access.policy.field.password.temporaryHours',
-        kind: 'number',
-        range: policyRanges['password.temporaryHours'],
-        unitKey: 'access.policy.unit.hours',
-      },
-    ],
-  },
-  {
-    headingKey: 'access.policy.group.session',
-    fields: [
-      {
-        name: 'idleMinutes',
-        labelKey: 'access.policy.field.idleMinutes',
-        kind: 'number',
-        range: policyRanges.idleMinutes,
-        unitKey: 'access.policy.unit.minutes',
-      },
-      {
-        name: 'absoluteHours',
-        labelKey: 'access.policy.field.absoluteHours',
-        kind: 'number',
-        range: policyRanges.absoluteHours,
-        unitKey: 'access.policy.unit.hours',
-      },
-      {
-        name: 'warnSeconds',
-        labelKey: 'access.policy.field.warnSeconds',
-        kind: 'number',
-        range: policyRanges.warnSeconds,
-        unitKey: 'access.policy.unit.seconds',
-      },
-      {
-        name: 'singleSessionPerChannel',
-        labelKey: 'access.policy.field.singleSessionPerChannel',
-        kind: 'boolean',
-      },
-      {
-        name: 'keepSignedInAllowed',
-        labelKey: 'access.policy.field.keepSignedInAllowed',
-        kind: 'boolean',
-      },
-      {
-        name: 'rememberEmployeeAllowed',
-        labelKey: 'access.policy.field.rememberEmployeeAllowed',
-        kind: 'boolean',
-      },
-    ],
-  },
-  {
-    headingKey: 'access.policy.group.throttle',
-    fields: [
-      {
-        name: 'throttle.attempts',
-        labelKey: 'access.policy.field.throttle.attempts',
-        kind: 'number',
-        range: policyRanges['throttle.attempts'],
-        unitKey: 'access.policy.unit.wrongPasswords',
-      },
-      {
-        name: 'throttle.windowMinutes',
-        labelKey: 'access.policy.field.throttle.windowMinutes',
-        kind: 'number',
-        range: policyRanges['throttle.windowMinutes'],
-        unitKey: 'access.policy.unit.minutes',
-      },
-    ],
-  },
-  {
-    headingKey: 'access.policy.group.mfa',
-    fields: [
-      {
-        name: 'mfa.requiredForPrivileged',
-        labelKey: 'access.policy.field.mfa.requiredForPrivileged',
-        kind: 'boolean',
-      },
-    ],
-  },
-  {
-    headingKey: 'access.policy.group.floor',
-    fields: [
-      {
-        name: 'pin.length',
-        labelKey: 'access.policy.field.pin.length',
-        kind: 'number',
-        range: policyRanges['pin.length'],
-        unitKey: 'access.policy.unit.digits',
-      },
-      {
-        name: 'floor.recentShown',
-        labelKey: 'access.policy.field.floor.recentShown',
-        kind: 'boolean',
-      },
-      {
-        name: 'floor.recentCount',
-        labelKey: 'access.policy.field.floor.recentCount',
-        kind: 'number',
-        range: policyRanges['floor.recentCount'],
-        unitKey: 'access.policy.unit.people',
-      },
-      {
-        name: 'floor.codePinAllowed',
-        labelKey: 'access.policy.field.floor.codePinAllowed',
-        kind: 'boolean',
-      },
-      {
-        name: 'badge.lifetimeDays',
-        labelKey: 'access.policy.field.badge.lifetimeDays',
-        kind: 'number',
-        range: policyRanges['badge.lifetimeDays'],
-        unitKey: 'access.policy.unit.days',
-      },
-    ],
-  },
-];
-
-const FIELD_NAMES = POLICY_GROUPS.flatMap((group) => group.fields.map((field) => field.name));
 
 const SOURCE: Record<PolicySource, { key: MessageKey; tone: ChipTone }> = {
   application: { key: 'access.policy.source.application', tone: 'info' },
@@ -293,6 +133,7 @@ export function PolicyScreen({
   const summaryRef = useRef<HTMLParagraphElement>(null);
   const request = useRef(0);
   const application = level === CUSTOMER ? null : level;
+  const groups = groupsAt(application);
   const readOnly = !canEdit;
   const dirty = Object.keys(draft).length > 0;
   const onDirtyRef = useRef(onDirtyChange);
@@ -393,7 +234,7 @@ export function PolicyScreen({
       return false;
     }
     const found: Record<string, string> = {};
-    for (const group of POLICY_GROUPS) {
+    for (const group of groupsAt(application)) {
       for (const field of group.fields) {
         if (field.name in draft && fieldProblem(field, draft[field.name] ?? null)) {
           found[field.name] = field.range
@@ -431,18 +272,19 @@ export function PolicyScreen({
         await read();
         return false;
       }
+      const shownNames = groups.flatMap((group) => group.fields.map((field) => field.name));
       const presented = presentFailure(
         {
           ...failure,
           fields: failure.fields?.map((field) => ({ ...field, field: rowName(field.field) })),
         },
-        FIELD_NAMES,
+        shownNames,
       );
       setErrors(
         Object.fromEntries((presented.fields ?? []).map((field) => [field.field, field.message])),
       );
       const unplaced = (failure.fields ?? []).some(
-        (field) => !FIELD_NAMES.includes(rowName(field.field)),
+        (field) => !shownNames.includes(rowName(field.field)),
       );
       // The generic summary is enough only when every message is shown on its row.
       refuse(
@@ -480,6 +322,9 @@ export function PolicyScreen({
     );
   } else {
     const { view } = load;
+    const showsPassword = groups.some((group) =>
+      group.fields.some((field) => field.name === 'password.minLength'),
+    );
     const ownSource: PolicySource = application ? 'application' : 'customer';
     const current = (name: string): number | boolean | undefined => {
       const pending = draft[name];
@@ -499,125 +344,132 @@ export function PolicyScreen({
         ? [t('access.policy.preview.history', { count: history })]
         : []),
     ];
-    body = (
-      <form
-        noValidate
-        aria-label={t('access.policy.title')}
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
-        }}
-      >
-        <div className="lq-policy-columns">
-          <div className="lq-policy-groups">
-            {POLICY_GROUPS.map((group) => (
-              <fieldset key={group.headingKey} className="lq-policy-card">
-                <legend>{t(group.headingKey)}</legend>
-                {group.fields.map((field) => {
-                  const entry = view.values[field.name];
-                  const label = t(field.labelKey);
-                  const changed = field.name in draft;
-                  const removing = changed && draft[field.name] === null;
-                  const shown = current(field.name);
-                  const source = entry ? SOURCE[entry.source] : null;
-                  const canInherit = !readOnly && entry?.source === ownSource && !removing;
-                  return (
-                    <div
-                      key={field.name}
-                      role="group"
-                      aria-label={label}
-                      data-field={field.name}
-                      className={changed ? 'lq-policy-row lq-changed' : 'lq-policy-row'}
-                    >
-                      {!entry ? (
-                        <p className="lq-section-note">
-                          {label}: {t('access.policy.unavailable')}
-                        </p>
-                      ) : field.kind === 'number' ? (
-                        <div className="lq-policy-number">
-                          <NumberField
-                            name={field.name}
-                            id={field.name}
-                            labelKey={field.labelKey}
-                            value={typeof shown === 'number' && !Number.isNaN(shown) ? shown : null}
-                            readOnly={readOnly || removing}
-                            error={errors[field.name]}
-                            onChange={(value) => {
-                              change(field.name, value ?? Number.NaN);
-                            }}
-                          />
-                          {field.unitKey ? (
-                            <span className="lq-policy-unit">{t(field.unitKey)}</span>
-                          ) : null}
-                        </div>
-                      ) : (
-                        <Checkbox
-                          checked={shown === true}
-                          disabled={readOnly || removing}
-                          onChange={(checked) => {
-                            change(field.name, checked);
-                          }}
-                        >
-                          {label}
-                        </Checkbox>
-                      )}
-                      {field.kind === 'boolean' && errors[field.name] ? (
-                        <p role="alert">{errors[field.name]}</p>
-                      ) : null}
-                      <div className="lq-policy-source">
-                        {removing ? (
-                          <span className="lq-changed-label">
-                            {t('access.policy.inheritOnSave')}
-                          </span>
-                        ) : changed ? (
-                          <span className="lq-changed-label">{t('conflict.changed')}</span>
-                        ) : source ? (
-                          <StatusChip tone={source.tone}>{t(source.key)}</StatusChip>
-                        ) : null}
-                        {canInherit ? (
-                          <Button
-                            kind="link"
-                            onClick={() => {
-                              change(field.name, null);
+    body =
+      groups.length === 0 ? (
+        <p className="lq-section-note">{t('access.policy.nothingHere')}</p>
+      ) : (
+        <form
+          noValidate
+          aria-label={t('access.policy.title')}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+        >
+          <div className="lq-policy-columns">
+            <div className="lq-policy-groups">
+              {groups.map((group) => (
+                <fieldset key={group.headingKey} className="lq-policy-card">
+                  <legend>{t(group.headingKey)}</legend>
+                  {group.fields.map((field) => {
+                    const entry = view.values[field.name];
+                    const label = t(field.labelKey);
+                    const changed = field.name in draft;
+                    const removing = changed && draft[field.name] === null;
+                    const shown = current(field.name);
+                    const source = entry ? SOURCE[entry.source] : null;
+                    const canInherit = !readOnly && entry?.source === ownSource && !removing;
+                    return (
+                      <div
+                        key={field.name}
+                        role="group"
+                        aria-label={label}
+                        data-field={field.name}
+                        className={changed ? 'lq-policy-row lq-changed' : 'lq-policy-row'}
+                      >
+                        {!entry ? (
+                          <p className="lq-section-note">
+                            {label}: {t('access.policy.unavailable')}
+                          </p>
+                        ) : field.kind === 'number' ? (
+                          <div className="lq-policy-number">
+                            <NumberField
+                              name={field.name}
+                              id={field.name}
+                              labelKey={field.labelKey}
+                              value={
+                                typeof shown === 'number' && !Number.isNaN(shown) ? shown : null
+                              }
+                              readOnly={readOnly || removing}
+                              error={errors[field.name]}
+                              onChange={(value) => {
+                                change(field.name, value ?? Number.NaN);
+                              }}
+                            />
+                            {field.unitKey ? (
+                              <span className="lq-policy-unit">{t(field.unitKey)}</span>
+                            ) : null}
+                          </div>
+                        ) : (
+                          <Checkbox
+                            checked={shown === true}
+                            disabled={readOnly || removing}
+                            onChange={(checked) => {
+                              change(field.name, checked);
                             }}
                           >
-                            {t(
-                              application
-                                ? 'access.policy.useCustomer'
-                                : 'access.policy.useDefault',
-                            )}
-                          </Button>
+                            {label}
+                          </Checkbox>
+                        )}
+                        {field.kind === 'boolean' && errors[field.name] ? (
+                          <p role="alert">{errors[field.name]}</p>
                         ) : null}
+                        <div className="lq-policy-source">
+                          {removing ? (
+                            <span className="lq-changed-label">
+                              {t('access.policy.inheritOnSave')}
+                            </span>
+                          ) : changed ? (
+                            <span className="lq-changed-label">{t('conflict.changed')}</span>
+                          ) : source ? (
+                            <StatusChip tone={source.tone}>{t(source.key)}</StatusChip>
+                          ) : null}
+                          {canInherit ? (
+                            <Button
+                              kind="link"
+                              onClick={() => {
+                                change(field.name, null);
+                              }}
+                            >
+                              {t(
+                                application
+                                  ? 'access.policy.useCustomer'
+                                  : 'access.policy.useDefault',
+                              )}
+                            </Button>
+                          ) : null}
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </fieldset>
-            ))}
+                    );
+                  })}
+                </fieldset>
+              ))}
+            </div>
+            {showsPassword ? (
+              <aside aria-label={t('access.policy.preview.title')} className="lq-policy-preview">
+                <h2>{t('access.policy.preview.title')}</h2>
+                <h3>{t('access.policy.preview.intro')}</h3>
+                {preview.length === 0 ? (
+                  <p className="lq-section-note">{t('access.policy.preview.none')}</p>
+                ) : (
+                  <ul aria-label={t('access.policy.preview.intro')} className="lq-check-list">
+                    {preview.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                )}
+              </aside>
+            ) : null}
           </div>
-          <aside aria-label={t('access.policy.preview.title')} className="lq-policy-preview">
-            <h2>{t('access.policy.preview.title')}</h2>
-            <h3>{t('access.policy.preview.intro')}</h3>
-            {preview.length === 0 ? (
-              <p className="lq-section-note">{t('access.policy.preview.none')}</p>
-            ) : (
-              <ul aria-label={t('access.policy.preview.intro')} className="lq-check-list">
-                {preview.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            )}
-          </aside>
-        </div>
-      </form>
-    );
+        </form>
+      );
   }
 
   return (
     <>
       <div style={HEADER}>
         {showHeader ? <h1>{t('access.policy.title')}</h1> : <span />}
-        {readOnly ? null : (
+        {readOnly || groups.length === 0 ? null : (
           <div className="lq-actions">
             <Button disabled={!dirty || saving} onClick={reset}>
               {t('access.policy.discard')}

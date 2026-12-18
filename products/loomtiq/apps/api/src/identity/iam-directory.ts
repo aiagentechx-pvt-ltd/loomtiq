@@ -255,6 +255,15 @@ function asDirectoryError(error: unknown): unknown {
         return new IdentityDirectoryError('application', error.message);
       case 'value-invalid':
         return new IdentityDirectoryError('values', error.message);
+      case 'value-not-read':
+        return new IdentityDirectoryError(
+          'values',
+          error.message,
+          error.fields.map((field) => ({
+            field: `values.${field}`,
+            message: 'This value is not used at this level; set it for the customer.',
+          })),
+        );
     }
   }
   if (!(error instanceof IdentityError)) {

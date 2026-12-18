@@ -311,6 +311,7 @@ export {
   applicationListSchema,
   applications,
   flattenPolicyPatch,
+  policyFieldApplications,
   policyQuerySchema,
   policyRanges,
   policySourceSchema,

@@ -78,27 +78,58 @@ describe('policy storage (integration)', () => {
   });
 
   it('resolves application, then customer, then default, and a null removes an override', async () => {
-    const customer = await save(orgA, null, { idleMinutes: 15, absoluteHours: 8 }, 0);
+    const customer = await save(
+      orgA,
+      null,
+      { idleMinutes: 15, absoluteHours: 8, 'floor.recentCount': 2 },
+      0,
+    );
     expect(customer).not.toBe('conflict');
-    const application = await save(orgA, 'web', { idleMinutes: 30 }, 0);
+    const application = await save(orgA, 'mobile', { 'floor.recentCount': 5 }, 0);
     expect(application).not.toBe('conflict');
 
-    const web = await resolvePolicy(db, orgA, 'web');
-    expect(web.resolved.idleMinutes).toEqual({ value: 30, source: 'application' });
-    expect(web.resolved.absoluteHours).toEqual({ value: 8, source: 'customer' });
-    expect(web.resolved.warnSeconds).toEqual({ value: 60, source: 'default' });
-    expect(web.values.idleMinutes).toBe(30);
-
     const mobile = await resolvePolicy(db, orgA, 'mobile');
-    expect(mobile.resolved.idleMinutes).toEqual({ value: 15, source: 'customer' });
-    expect(mobile.level.version).toBe(0);
+    expect(mobile.resolved['floor.recentCount']).toEqual({ value: 5, source: 'application' });
+    expect(mobile.resolved.absoluteHours).toEqual({ value: 8, source: 'customer' });
+    expect(mobile.resolved.warnSeconds).toEqual({ value: 60, source: 'default' });
+    expect(mobile.values.floor.recentCount).toBe(5);
 
-    const level = await readPolicyLevel(db, orgA, 'web');
-    const removed = await save(orgA, 'web', { idleMinutes: null }, level.version);
+    const web = await resolvePolicy(db, orgA, 'web');
+    expect(web.resolved['floor.recentCount']).toEqual({ value: 2, source: 'customer' });
+    expect(web.resolved.idleMinutes).toEqual({ value: 15, source: 'customer' });
+    expect(web.level.version).toBe(0);
+
+    const level = await readPolicyLevel(db, orgA, 'mobile');
+    const removed = await save(orgA, 'mobile', { 'floor.recentCount': null }, level.version);
     expect(removed).not.toBe('conflict');
-    const after = await resolvePolicy(db, orgA, 'web');
-    expect(after.resolved.idleMinutes).toEqual({ value: 15, source: 'customer' });
+    const after = await resolvePolicy(db, orgA, 'mobile');
+    expect(after.resolved['floor.recentCount']).toEqual({ value: 2, source: 'customer' });
     expect(after.level.version).toBe(2);
+  });
+
+  it('#659 TC1 refuses a value no check reads at the level, and saves one that is read', async () => {
+    const org = await makeOrganization();
+    for (const application of ['web', 'mobile']) {
+      await expect(save(org, application, { idleMinutes: 20 }, 0)).rejects.toMatchObject({
+        code: 'value-not-read',
+        fields: ['idleMinutes'],
+      });
+      await expect(save(org, application, { 'password.minLength': 12 }, 0)).rejects.toMatchObject({
+        code: 'value-not-read',
+        fields: ['password.minLength'],
+      });
+    }
+    expect((await readPolicyLevel(db, org, 'web')).version).toBe(0);
+    expect((await readPolicyLevel(db, org, 'mobile')).version).toBe(0);
+
+    const mobile = await save(org, 'mobile', { 'pin.length': 6 }, 0);
+    expect(mobile).not.toBe('conflict');
+    const customer = await save(org, null, { 'pin.length': 5 }, 0);
+    expect(customer).not.toBe('conflict');
+    expect((await resolvePolicy(db, org, 'mobile')).values.pin.length).toBe(6);
+
+    const removed = await save(org, 'web', { idleMinutes: null }, 0);
+    expect(removed).not.toBe('conflict');
   });
 
   it('#613 TC3 resolves the floor values set at mobile level with source application', async () => {

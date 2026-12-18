@@ -106,6 +106,21 @@ describe('PIN storage (integration)', () => {
     ).rejects.toBeInstanceOf(PinError);
   });
 
+  it('#659 TC6 saves the temporary-hours value at the mobile level, and a PIN issue uses it for its expiry', async () => {
+    const userId = await makePerson(orgA);
+    const saved = await savePolicyLevel(db, {
+      organizationId: orgA,
+      application: 'mobile',
+      patch: { 'password.temporaryHours': 2 },
+      expectedVersion: 0,
+      updatedBy: 'admin-1',
+    });
+    expect(saved).not.toBe('conflict');
+    const issued = await issue(orgA, userId);
+    const row = await storedRow(userId);
+    expect(issued.expiresAt.getTime()).toBe((row?.issuedAt.getTime() ?? 0) + 2 * 60 * 60 * 1000);
+  });
+
   it('IAM-D04 TC3 stops the old PIN and sets must-change when a new one is issued', async () => {
     const userId = await makePerson(orgA);
     const first = await issue(orgA, userId);

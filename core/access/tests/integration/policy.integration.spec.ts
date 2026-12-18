@@ -98,16 +98,20 @@ describe('sign-in and session policy', () => {
     const { deps } = setup();
     const tenantId = uuidv7();
     const actor = principal(tenantId);
-    await updatePolicy(deps, actor, { application: null, values: { idleMinutes: 15 }, version: 0 });
+    await updatePolicy(deps, actor, {
+      application: null,
+      values: { floor: { recentCount: 2 } },
+      version: 0,
+    });
     await updatePolicy(deps, actor, {
       application: 'mobile',
-      values: { idleMinutes: 30 },
+      values: { floor: { recentCount: 4 } },
       version: 0,
     });
     const customer = await getPolicy(deps, actor, {});
     const mobile = await getPolicy(deps, actor, { application: 'mobile' });
-    expect(customer.data.values.idleMinutes).toEqual({ value: 15, source: 'customer' });
-    expect(mobile.data.values.idleMinutes).toEqual({ value: 30, source: 'application' });
+    expect(customer.data.values['floor.recentCount']).toEqual({ value: 2, source: 'customer' });
+    expect(mobile.data.values['floor.recentCount']).toEqual({ value: 4, source: 'application' });
     expect(mobile.data.version).toBe(1);
   });
 

@@ -19,7 +19,11 @@ import {
 } from '@loomtiq/testing';
 import { permissions as accessPermissions } from '@loomtiq/access';
 import { applicationListSchema, policyViewSchema } from '@loomtiq/contracts';
-import { createEmployee, permissions as workforcePermissions, type WorkforceWriteDeps } from '@loomtiq/workforce';
+import {
+  createEmployee,
+  permissions as workforcePermissions,
+  type WorkforceWriteDeps,
+} from '@loomtiq/workforce';
 import { permissions as masterDataPermissions } from '@loomtiq/master-data';
 import { orgScopeResolver } from '@loomtiq/org';
 import { AppModule } from '../app.module';
@@ -204,36 +208,55 @@ describe('sign-in and session policy routes', () => {
 
     const customer = await call('PATCH', '/v1/access/policy', bearer, {
       application: null,
-      values: { idleMinutes: 15, password: { minLength: 12 } },
+      values: { idleMinutes: 15, password: { minLength: 12 }, floor: { recentCount: 2 } },
       version: 0,
     });
     expect(customer.status).toBe(200);
     expect(policyViewSchema.parse(customer.body.data).version).toBe(1);
 
-    const web = await call('PATCH', '/v1/access/policy', bearer, {
-      application: 'web',
-      values: { idleMinutes: 30 },
+    const mobile = await call('PATCH', '/v1/access/policy', bearer, {
+      application: 'mobile',
+      values: { floor: { recentCount: 4 } },
       version: 0,
     });
-    expect(web.status).toBe(200);
-    const webView = policyViewSchema.parse(
-      (await call('GET', '/v1/access/policy?application=web', bearer)).body.data,
+    expect(mobile.status).toBe(200);
+    const mobileView = policyViewSchema.parse(
+      (await call('GET', '/v1/access/policy?application=mobile', bearer)).body.data,
     );
-    expect(webView.values.idleMinutes).toEqual({ value: 30, source: 'application' });
-    expect(webView.values['password.minLength']).toEqual({ value: 12, source: 'customer' });
-    expect(webView.values.warnSeconds).toEqual({ value: 60, source: 'default' });
+    expect(mobileView.values['floor.recentCount']).toEqual({ value: 4, source: 'application' });
+    expect(mobileView.values['password.minLength']).toEqual({ value: 12, source: 'customer' });
+    expect(mobileView.values.warnSeconds).toEqual({ value: 60, source: 'default' });
 
     const removed = await call('PATCH', '/v1/access/policy', bearer, {
-      application: 'web',
-      values: { idleMinutes: null },
+      application: 'mobile',
+      values: { floor: { recentCount: null } },
       version: 1,
     });
     expect(removed.status).toBe(200);
     const after = policyViewSchema.parse(
-      (await call('GET', '/v1/access/policy?application=web', bearer)).body.data,
+      (await call('GET', '/v1/access/policy?application=mobile', bearer)).body.data,
     );
     expect(after.version).toBe(2);
-    expect(after.values.idleMinutes).toEqual({ value: 15, source: 'customer' });
+    expect(after.values['floor.recentCount']).toEqual({ value: 2, source: 'customer' });
+  });
+
+  it('#659 TC5 refuses a value that nothing reads at an application level, and saves nothing', async () => {
+    const bearer = await makeAdmin();
+    const refused = await call('PATCH', '/v1/access/policy', bearer, {
+      application: 'web',
+      values: { idleMinutes: 20 },
+      version: 0,
+    });
+    expect(refused.status).toBe(400);
+    expect(refused.body).toMatchObject({
+      code: 'WRITE-001',
+      fields: [{ field: 'values.idleMinutes', message: expect.any(String) }],
+    });
+    const web = policyViewSchema.parse(
+      (await call('GET', '/v1/access/policy?application=web', bearer)).body.data,
+    );
+    expect(web.version).toBe(0);
+    expect(web.values.idleMinutes).toEqual({ value: 5, source: 'default' });
   });
 
   it('refuses values out of range, a stale version, and an unknown application', async () => {

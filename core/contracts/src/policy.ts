@@ -38,6 +38,34 @@ export const policyRanges = {
   'badge.lifetimeDays': { min: 1, max: 3650 },
 } as const;
 
+/**
+ * The application levels that read each value. The customer level reads every value, so it is not
+ * listed. IAM holds the same lists; a test in the api keeps the two equal.
+ */
+export const policyFieldApplications = {
+  idleMinutes: [],
+  absoluteHours: [],
+  warnSeconds: [],
+  singleSessionPerChannel: [],
+  keepSignedInAllowed: [],
+  rememberEmployeeAllowed: [],
+  'password.minLength': [],
+  'password.upper': [],
+  'password.lower': [],
+  'password.digit': [],
+  'password.special': [],
+  'password.historyCount': [],
+  'password.temporaryHours': ['mobile'],
+  'throttle.attempts': [],
+  'throttle.windowMinutes': [],
+  'mfa.requiredForPrivileged': [],
+  'pin.length': ['mobile'],
+  'floor.recentShown': ['mobile'],
+  'floor.recentCount': ['mobile'],
+  'floor.codePinAllowed': ['mobile'],
+  'badge.lifetimeDays': ['mobile'],
+} as const satisfies Record<string, readonly ApplicationId[]>;
+
 type RangedField = keyof typeof policyRanges;
 
 /** One issue, and so one `fields` entry, however a number misses its range. `null` removes the override. */

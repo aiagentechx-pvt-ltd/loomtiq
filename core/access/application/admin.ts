@@ -1843,7 +1843,10 @@ export function notFound(): WriteError {
 export function mapIdentity(error: unknown): Error {
   if (error instanceof IdentityDirectoryError) {
     return new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-      fields: [{ field: error.field, message: error.message }],
+      fields:
+        error.valueIssues.length > 0
+          ? [...error.valueIssues]
+          : [{ field: error.field, message: error.message }],
     });
   }
   return error instanceof Error ? error : new Error('The identity provider failed.');
