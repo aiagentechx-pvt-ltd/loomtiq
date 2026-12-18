@@ -99,3 +99,24 @@ export function decodeItemCursor(token: string | undefined): ItemCursor | undefi
     return refusePageToken();
   }
 }
+
+const lineNumberPattern = /^[1-9][0-9]*$/;
+
+/** `movement_line.line_number` is an int4 column. */
+const LINE_NUMBER_MAX = 2147483647;
+
+/** Keyset cursor for the lines of one movement: base64url of the last line number. */
+export function encodeLineNumberCursor(lineNumber: number): string {
+  return Buffer.from(String(lineNumber)).toString('base64url');
+}
+
+export function decodeLineNumberCursor(token: string | undefined): number | undefined {
+  if (token === undefined) {
+    return undefined;
+  }
+  const text = Buffer.from(token, 'base64url').toString();
+  if (!lineNumberPattern.test(text) || Number(text) > LINE_NUMBER_MAX) {
+    return refusePageToken();
+  }
+  return Number(text);
+}

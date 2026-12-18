@@ -54,3 +54,5 @@ Opening a stock count takes `FOR UPDATE` on the scope's place rows in id order, 
 A count posts only through `postSinkMovement`, after it is marked posted, in batches of at most 500 lines with ids from `deriveCommandId`.
 
 Stock count reads over a whole count (the finish check, the sheet and review lines, the lines to post and their on-hand) use one driving query plus `inArray(pk, ids)` lookups or a set difference, never one wide join. Row-level security makes the planner expect one row per table, and a wide join then turns quadratic at thousands of lines (64 s measured at 5,000; see #531). Keep them that way.
+
+The movement read (`application/read-movement.ts`) pages one movement's lines by line number with one driving query on `movement_line` and `inArray` lookups for keys, places, items and variants (`infra/movement-queries.ts`), never a join of `movement_line` to anything (#531).

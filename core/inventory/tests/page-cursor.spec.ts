@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { WriteError, WriteErrorCode } from '@loomtiq/write';
 import {
   decodeItemCursor,
+  decodeLineNumberCursor,
   decodeLedgerCursor,
   decodeStockCursor,
   encodeItemCursor,
+  encodeLineNumberCursor,
   encodeLedgerCursor,
   encodeStockCursor,
 } from '../domain/page-cursor';
@@ -70,4 +72,21 @@ describe('page cursors', () => {
       }
     }
   });
+
+  it('INV-MV02 TC8 encodes and decodes a line number cursor', () => {
+    expect(decodeLineNumberCursor(encodeLineNumberCursor(50))).toBe(50);
+    expect(decodeLineNumberCursor(undefined)).toBeUndefined();
+  });
+
+  it.each(['0', '-3', '1.5', '1e3', 'abc', '', '2147483648', '99999999999999999999'])(
+    'INV-MV02 TC8 refuses the line number page token %j',
+    (text) => {
+      expect(() => decodeLineNumberCursor(Buffer.from(text).toString('base64url'))).toThrowError(
+        expect.objectContaining({
+          code: WriteErrorCode.invalid,
+          fields: [{ field: 'pageToken', message: expect.any(String) }],
+        }),
+      );
+    },
+  );
 });
