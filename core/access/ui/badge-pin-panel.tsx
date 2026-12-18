@@ -37,6 +37,16 @@ export function BadgePinPanel({ userKind, ...person }: BadgePinPanelProps) {
   return <StaffBadgePinPanel {...person} />;
 }
 
+/** The last state read failed: the panel still shows what it had, with a way to read again. */
+function RefreshFailed({ onRetry }: { onRetry: () => void }) {
+  const t = useMessages();
+  return (
+    <p role="alert">
+      {t('access.floor.refreshFailed')} <Button onClick={onRetry}>{t('list.error.retry')}</Button>
+    </p>
+  );
+}
+
 function StaffBadgePinPanel({
   api,
   userId,
@@ -44,7 +54,6 @@ function StaffBadgePinPanel({
   active,
   grants,
 }: Omit<BadgePinPanelProps, 'userKind'>) {
-  const t = useMessages();
   const { load, read } = useFloorState(api, userId);
   const [shown, setShown] = useState<ShownSecret | null>(null);
   const badgeHeading = useRef<HTMLHeadingElement>(null);
@@ -66,12 +75,7 @@ function StaffBadgePinPanel({
   if (load.kind === 'ready') {
     body = (
       <>
-        {load.stale ? (
-          <p role="alert">
-            {t('access.floor.refreshFailed')}{' '}
-            <Button onClick={() => void read()}>{t('list.error.retry')}</Button>
-          </p>
-        ) : null}
+        {load.stale ? <RefreshFailed onRetry={() => void read()} /> : null}
         <BadgeSection
           {...section}
           key={`badge:${userId}`}
