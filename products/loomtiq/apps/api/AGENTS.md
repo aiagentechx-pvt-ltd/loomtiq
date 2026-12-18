@@ -50,3 +50,7 @@ A new purpose adds its own internal key to the owning module's `permissions`, a 
 ## Push provider
 
 `src/push/` builds the push channel's provider for `@loomtiq/notify`. `FCM_SERVICE_ACCOUNT_JSON` (the JSON itself or the path of a secret file that holds it) and `FCM_PROJECT_ID` (required when the account is set) are checked by zod at start-up in `env.ts`; a bad account is reported by name and never echoes its text. `loadEnv` puts the result in `env.fcm` and drops the raw values. With no account, `createPushProvider` returns the fake sender, so local runs and CI need nothing. With one, it returns `FcmProvider`, whose `onDeadToken` hook calls `deadPushTokenRemover` (system purpose `push token removal`, internal key `access.push-device.edit`) to remove the refused token through `@loomtiq/access`. `AppModule` registers the provider under the `PUSH_PROVIDER` symbol; the task that first sends push messages exports it and injects it.
+
+## Request scope
+
+`src/scope/request-scope.ts` wraps the product resolver once in `scopeFor`, so one HTTP request reads each tenant, user and assignment scope once, and the next request reads again. `AppModule.configure` runs every route inside `runWithRequestScope`. `OrgModule` keeps the plain resolver (a branch created in a request must show at once), and the exit and sign-in workers keep theirs. Never cache a scope across requests.

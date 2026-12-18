@@ -4,6 +4,8 @@ import {
   Logger,
   Module,
   type DynamicModule,
+  type MiddlewareConsumer,
+  type NestModule,
   type OnApplicationShutdown,
   type OnModuleDestroy,
   type Provider,
@@ -57,6 +59,7 @@ import { createPushProvider, deadPushTokenRemover } from './push/push-provider';
 import { accessRequestMarker } from './system/access-request-marker';
 import { EmploymentExitConsumer } from './system/employment-exit-consumer';
 import { EmploymentExitWorker, EXIT_POLL_MS } from './system/employment-exit-worker';
+import { requestScopedResolver, requestScopeMiddleware } from './scope/request-scope';
 import { productTenants } from './system/product-tenants';
 import {
   SIGN_IN_EVENT_ACTOR_ID,
@@ -128,7 +131,12 @@ export interface AppModuleOptions {
 }
 
 @Module({})
-export class AppModule {
+export class AppModule implements NestModule {
+  /** Every route runs in its own request scope, so a scope is read once per request. */
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(requestScopeMiddleware).forRoutes('{*path}');
+  }
+
   static register(env: AppEnv, options: AppModuleOptions = {}): DynamicModule {
     const onUserDeactivated = withSeatRelease(options.onUserDeactivated);
     const catalogue = new PermissionCatalogue();
@@ -191,7 +199,8 @@ export class AppModule {
         OrgModule.register({
           databaseUrl: env.DATABASE_URL,
           catalogue,
-          resolver: scope.resolver,
+          // Org keeps the plain resolver: a branch created in a request must show in the same request.
+          resolver: scope.plainResolver,
           sites: siteLedger,
           ...(scope.pool && scope.db ? { pool: scope.pool, db: scope.db } : {}),
         }),
@@ -329,18 +338,20 @@ export class AppModule {
 /**
  * The product resolver reads org.branch.company_id. A caller that injects a
  * resolver (tests) keeps its own pool. Otherwise this pool is the access
- * pool, and the resolver closes with it.
+ * pool, and the resolver closes with it. `resolver` reads each scope once per request;
+ * `plainResolver` reads it every time, for org.
  */
 function scopeFor(
   env: AppEnv,
   injected: ScopeResolver | undefined,
-): { resolver: ScopeResolver; pool?: Pool; db?: AppDatabase } {
+): { resolver: ScopeResolver; plainResolver: ScopeResolver; pool?: Pool; db?: AppDatabase } {
   if (injected) {
-    return { resolver: injected };
+    return { resolver: requestScopedResolver(injected), plainResolver: injected };
   }
   const pool = createPool(env.DATABASE_URL);
   const db = createDatabase(pool);
-  return { resolver: orgScopeResolver(db), pool, db };
+  const plainResolver = orgScopeResolver(db);
+  return { resolver: requestScopedResolver(plainResolver), plainResolver, pool, db };
 }
 
 /**
