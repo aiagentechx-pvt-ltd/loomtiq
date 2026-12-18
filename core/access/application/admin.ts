@@ -1585,6 +1585,7 @@ export function toUserData(
     userClass: userClassOf(own.map((row) => row.level)),
     defaultBranchId: user.defaultBranchId,
     accessState: accessStateOf(user, employee),
+    userKind: user.userKind,
     lastSignInAt: user.lastSignInAt?.toISOString() ?? null,
     employee: employee
       ? {

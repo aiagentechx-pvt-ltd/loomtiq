@@ -90,6 +90,16 @@ describe('WEB-W01 badge and PIN panel in the user drawer', () => {
     expect(mayIssueFloorSecrets([PIN_SAVE])).toBe(true);
   });
 
+  it('#660 TC3 shows the supplier note in the drawer of a supplier user', async () => {
+    vi.mocked(adminApi.getUser).mockResolvedValueOnce({
+      ok: true as const,
+      ['data']: { ...person, userKind: 'supplier' as const },
+    });
+    renderDrawer([USERS, BADGE_SAVE], USER_ID);
+    expect(await screen.findByText(/Supplier users sign in on the supplier portal/)).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'ID badges' })).toBeNull();
+  });
+
   it('WEB-W01 TC2 leaves the panel out of the new person drawer', async () => {
     renderDrawer([USERS, BADGE_SAVE], 'new');
     expect(await screen.findByRole('dialog')).toBeTruthy();

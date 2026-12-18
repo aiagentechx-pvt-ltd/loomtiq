@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { UserData } from '@loomtiq/contracts';
 import { EntityDrawer, type ActionGrant } from '@loomtiq/ui/form';
 import type { BadgePinApi } from './badge-pin-api';
 import { BadgePinPanel } from './badge-pin-panel';
@@ -39,13 +40,14 @@ function Demo({ edit: initial, floor = false }: { edit: string | null; floor?: b
   const [api] = useState(() => new MemoryAdminApi());
   const [edit, setEdit] = useState(initial);
   const personExtra = floor
-    ? (person: { id: string; displayName: string; active: boolean }) => (
+    ? (person: Pick<UserData, 'id' | 'displayName' | 'active' | 'userKind'>) => (
         <BadgePinPanel
           key={person.id}
           api={floorApi}
           userId={person.id}
           personName={person.displayName}
           active={person.active}
+          userKind={person.userKind}
           grants={floorAdministrator}
         />
       )

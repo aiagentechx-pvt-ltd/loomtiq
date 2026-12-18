@@ -252,7 +252,7 @@ export interface UserScreenProps {
   onLeavingStay?: () => void;
   onLeavingLeave?: () => void;
   /** Host content shown in the drawer under an existing person, never under a new one. */
-  personExtra?: (person: { id: string; displayName: string; active: boolean }) => ReactNode;
+  personExtra?: (person: Pick<UserData, 'id' | 'displayName' | 'active' | 'userKind'>) => ReactNode;
 }
 
 function emptyAssignment(): DraftAssignment {

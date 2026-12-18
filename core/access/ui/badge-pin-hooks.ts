@@ -3,6 +3,7 @@ import type { PersonFloorState } from '@loomtiq/contracts';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import type { AdminResult } from './admin-api';
 import type { BadgePinApi } from './badge-pin-api';
+import { presentFailure } from './failure';
 
 /** `stale` marks a state kept from before a refresh that failed. */
 export type FloorLoad =
@@ -66,7 +67,7 @@ export function useRequest() {
     try {
       const result = await request();
       if (!result.ok) {
-        setError(result.failure.message);
+        setError(presentFailure(result.failure, []).message);
         onRefused?.(result.failure.code);
         return null;
       }

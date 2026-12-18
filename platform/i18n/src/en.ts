@@ -1189,6 +1189,8 @@ export const en = {
   'access.badges.issued.title': 'Badge issued',
   'access.badges.error.issue': 'The badge was not issued. Try again.',
   'access.badges.error.revoke': 'The badge was not revoked. Try again.',
+  'access.floor.supplier':
+    'Supplier users sign in on the supplier portal. They have no floor badge or PIN.',
   'access.floor.for': 'For {name}.',
   'access.floor.loadFailed': 'The badge and PIN state could not be loaded.',
   'access.badges.description': 'The badge a person scans at a shared floor device to sign in.',

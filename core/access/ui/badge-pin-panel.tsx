@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Button, ErrorState, LoadingState, Stack, type ActionGrant } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
+import type { UserKind } from '@loomtiq/contracts';
 import type { BadgePinApi } from './badge-pin-api';
 import { useFloorState, type ShownSecret } from './badge-pin-hooks';
 import { SecretDialog } from './badge-pin-secret-dialog';
@@ -14,6 +15,8 @@ export interface BadgePinPanelProps {
   /** An inactive person gets no PIN: the server refuses it. */
   active: boolean;
   grants: readonly ActionGrant[];
+  /** A supplier user has no floor badge or PIN. Undefined, as the server may send it, means staff. */
+  userKind: UserKind | undefined;
 }
 
 function allows(grants: readonly ActionGrant[], menu: 'badges' | 'pins', action: string): boolean {
@@ -26,7 +29,21 @@ function allows(grants: readonly ActionGrant[], menu: 'badges' | 'pins', action:
  * A person's floor badge and PIN: the state of each, issue and revoke. The QR text and the PIN show
  * once, in a dialog that stays up whatever the state read does, and are never read back.
  */
-export function BadgePinPanel({ api, userId, personName, active, grants }: BadgePinPanelProps) {
+export function BadgePinPanel({ userKind, ...person }: BadgePinPanelProps) {
+  const t = useMessages();
+  if (userKind === 'supplier') {
+    return <p className="lq-section-note">{t('access.floor.supplier')}</p>;
+  }
+  return <StaffBadgePinPanel {...person} />;
+}
+
+function StaffBadgePinPanel({
+  api,
+  userId,
+  personName,
+  active,
+  grants,
+}: Omit<BadgePinPanelProps, 'userKind'>) {
   const t = useMessages();
   const { load, read } = useFloorState(api, userId);
   const [shown, setShown] = useState<ShownSecret | null>(null);

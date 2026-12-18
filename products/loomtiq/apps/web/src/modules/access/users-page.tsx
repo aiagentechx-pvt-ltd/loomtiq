@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
+import type { UserData } from '@loomtiq/contracts';
 import { BadgePinPanel, createHttpBadgePinApi, type BadgePinApi } from '@loomtiq/access/ui';
 import type { ActionGrant } from '@loomtiq/ui/form';
 import { useSession } from '../../session/session';
@@ -18,7 +19,9 @@ export function mayIssueFloorSecrets(grants: readonly ActionGrant[]): boolean {
 export function floorPanelFor(
   grants: readonly ActionGrant[],
   api: BadgePinApi,
-): ((person: { id: string; displayName: string; active: boolean }) => ReactNode) | undefined {
+):
+  | ((person: Pick<UserData, 'id' | 'displayName' | 'active' | 'userKind'>) => ReactNode)
+  | undefined {
   if (!mayIssueFloorSecrets(grants)) {
     return undefined;
   }
@@ -29,6 +32,7 @@ export function floorPanelFor(
       userId={person.id}
       personName={person.displayName}
       active={person.active}
+      userKind={person.userKind}
       grants={grants}
     />
   );

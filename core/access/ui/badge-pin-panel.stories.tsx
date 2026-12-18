@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { PersonFloorState } from '@loomtiq/contracts';
+import type { PersonFloorState, UserKind } from '@loomtiq/contracts';
 import type { ActionGrant } from '@loomtiq/ui/form';
 import type { BadgePinApi } from './badge-pin-api';
 import { BadgePinPanel } from './badge-pin-panel';
@@ -50,10 +50,12 @@ function Demo({
   start,
   grants,
   active = true,
+  userKind,
 }: {
   start: PersonFloorState;
   grants: readonly ActionGrant[];
   active?: boolean;
+  userKind?: UserKind;
 }) {
   const [api] = useState(() => fakeApi(start));
   return (
@@ -63,6 +65,7 @@ function Demo({
       personName="Priya Nair"
       active={active}
       grants={grants}
+      userKind={userKind}
     />
   );
 }
@@ -82,6 +85,7 @@ const args = {
   personName: 'Priya Nair',
   active: true,
   grants: administrator,
+  userKind: undefined,
 };
 
 /** No badge and no PIN yet: both can be issued. Issue to see the shown-once dialog. */
@@ -136,4 +140,10 @@ export const InactivePerson: Story = {
       active={false}
     />
   ),
+};
+
+/** A supplier user: a short note, no badge, no PIN and no button. */
+export const SupplierUser: Story = {
+  args,
+  render: () => <Demo start={noneYet} grants={administrator} userKind="supplier" />,
 };

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PersonFloorState } from '@loomtiq/contracts';
+import type { PersonFloorState, UserKind } from '@loomtiq/contracts';
 import { UiKitProvider } from '@loomtiq/ui/shell';
 import { BadgePinPanel, type BadgePinApi } from '@loomtiq/access/ui';
 
@@ -51,15 +51,20 @@ function makeApi(start: PersonFloorState = NOTHING): BadgePinApi {
   };
 }
 
-function renderPanel(api: BadgePinApi, grants = ADMIN, active = true) {
+function renderPanel(
+  api: BadgePinApi,
+  grants = ADMIN,
+  person: { active?: boolean; userKind?: UserKind } = {},
+) {
   return render(
     <UiKitProvider timeZone="UTC">
       <BadgePinPanel
         api={api}
         userId={USER_ID}
         personName="Priya Nair"
-        active={active}
+        active={person.active ?? true}
         grants={grants}
+        userKind={person.userKind}
       />
     </UiKitProvider>,
   );
@@ -214,13 +219,58 @@ describe('ACC-U02 badge and PIN panel', () => {
   });
 
   it('#658 TC1 offers no PIN and no new badge for an inactive person but keeps badge revoke', async () => {
-    renderPanel(makeApi({ badge: ACTIVE_BADGE, pin: 'none' }), ADMIN, false);
+    renderPanel(makeApi({ badge: ACTIVE_BADGE, pin: 'none' }), ADMIN, { active: false });
     expect(await screen.findByText('Reactivate the user before issuing a PIN.')).toBeTruthy();
     expect(screen.getByText('Reactivate the user before issuing a badge.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Issue temporary PIN' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Replace badge' })).toBeNull();
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
     expect(screen.getByRole('button', { name: 'Revoke badge' })).toBeTruthy();
+  });
+
+  it('#660 TC5 offers no Issue badge button for an inactive person with no badge', async () => {
+    renderPanel(makeApi(), ADMIN, { active: false });
+    expect(await screen.findByText('Reactivate the user before issuing a badge.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Issue badge' })).toBeNull();
+  });
+
+  it('#660 TC3 shows a supplier user a note and no badge or PIN action', async () => {
+    const api = makeApi({ badge: ACTIVE_BADGE, pin: 'set' });
+    renderPanel(api, ADMIN, { userKind: 'supplier' });
+    expect(
+      await screen.findByText(
+        'Supplier users sign in on the supplier portal. They have no floor badge or PIN.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Issue badge' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Issue temporary PIN' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Revoke badge' })).toBeNull();
+    expect(screen.queryByText('Reactivate the user before issuing a PIN.')).toBeNull();
+    expect(api.readFloorState).not.toHaveBeenCalled();
+  });
+
+  it('#660 TC3 shows an inactive supplier user the note and not the reactivate advice', async () => {
+    renderPanel(makeApi(), ADMIN, { active: false, userKind: 'supplier' });
+    expect(await screen.findByText(/Supplier users sign in on the supplier portal/)).toBeTruthy();
+    expect(screen.queryByText('Reactivate the user before issuing a badge.')).toBeNull();
+  });
+
+  it('#660 TC4 shows the field message of a refused PIN issue instead of the top message', async () => {
+    const api = makeApi();
+    vi.mocked(api.issuePin).mockResolvedValue({
+      ok: false,
+      failure: {
+        code: 'WRITE-001',
+        message: 'The request is not valid.',
+        fields: [{ field: 'user', message: 'Reactivate the user before issuing a PIN.' }],
+      },
+    });
+    renderPanel(api);
+    fireEvent.click(await screen.findByRole('radio', { name: 'Video call' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Issue temporary PIN' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe('Reactivate the user before issuing a PIN.');
+    expect(screen.queryByText('The request is not valid.')).toBeNull();
   });
 
   it('#658 TC1 offers the PIN for an active person', async () => {
@@ -284,6 +334,7 @@ describe('ACC-U02 badge and PIN panel', () => {
           personName="Ravi Kulkarni"
           active
           grants={ADMIN}
+          userKind={undefined}
         />
       </UiKitProvider>,
     );
