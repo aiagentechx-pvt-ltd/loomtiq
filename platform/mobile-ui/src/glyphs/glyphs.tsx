@@ -149,3 +149,62 @@ export function ShieldGlyph() {
     </View>
   );
 }
+
+// The mockup draws the NFC mark on a 24px grid shown at 30px: a dot with two pairs of quarter-ring
+// arcs (top-left and bottom-right) around it, 2px stroke.
+const NFC_SIZE = 30;
+const NFC_SCALE = NFC_SIZE / 24;
+const NFC_STROKE = 2 * NFC_SCALE;
+const NFC_DOT = 3 * NFC_SCALE;
+const NFC_ARC_RADII = [7, 4];
+// One border side draws the quarter centred on that side; turning the ring back 45deg puts the
+// top quarter between nine and twelve o'clock and the bottom one between three and six.
+const NFC_ARC_TURN = '-45deg';
+
+export function NfcGlyph() {
+  const { colours } = useMobileUi();
+  const centre = NFC_SIZE / 2;
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ width: NFC_SIZE, height: NFC_SIZE }}
+    >
+      <View
+        style={{
+          position: 'absolute',
+          left: centre - NFC_DOT / 2,
+          top: centre - NFC_DOT / 2,
+          width: NFC_DOT,
+          height: NFC_DOT,
+          borderRadius: NFC_DOT / 2,
+          backgroundColor: colours.primary,
+        }}
+      />
+      {NFC_ARC_RADII.map((radius) => {
+        const diameter = radius * 2 * NFC_SCALE;
+        const ring = {
+          position: 'absolute',
+          left: centre - diameter / 2,
+          top: centre - diameter / 2,
+          width: diameter,
+          height: diameter,
+          borderRadius: diameter / 2,
+          borderWidth: NFC_STROKE,
+          borderColor: 'transparent',
+        } as const;
+        return (
+          <View
+            key={`arcs-${radius}`}
+            style={{
+              ...ring,
+              borderTopColor: colours.primary,
+              borderBottomColor: colours.primary,
+              transform: [{ rotate: NFC_ARC_TURN }],
+            }}
+          />
+        );
+      })}
+    </View>
+  );
+}
