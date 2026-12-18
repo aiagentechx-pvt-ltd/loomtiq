@@ -75,6 +75,7 @@ describe('route catalogue', () => {
       'master-data.org-unit.view',
       'master-data.cost-centre.view',
       'access.plan.view',
+      'access.devices.view',
       'support.tickets.view',
       'purchasing.supplier-portal.view',
       'purchasing.supplier-portal.view',

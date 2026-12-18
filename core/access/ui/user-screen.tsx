@@ -22,6 +22,7 @@ import {
   LookupSelect,
   SaveConflictView,
   Select,
+  Stack,
   TextField,
   UnsavedChangesGuard,
   type ActionGrant,
@@ -250,6 +251,8 @@ export interface UserScreenProps {
   leaving?: boolean;
   onLeavingStay?: () => void;
   onLeavingLeave?: () => void;
+  /** Host content shown in the drawer under an existing person, never under a new one. */
+  personExtra?: (person: { id: string; displayName: string }) => ReactNode;
 }
 
 function emptyAssignment(): DraftAssignment {
@@ -363,6 +366,7 @@ export function UserScreen({
   leaving = false,
   onLeavingStay,
   onLeavingLeave,
+  personExtra,
 }: UserScreenProps) {
   const actions = accessScreenActions(grants, 'users');
   const [record, setRecord] = useState<UserData | null>(null);
@@ -992,6 +996,15 @@ export function UserScreen({
       )}
     </div>
   );
+  const extra = mode === 'edit' && record && personExtra ? personExtra(record) : null;
+  const drawerBody = extra ? (
+    <Stack>
+      {form}
+      {extra}
+    </Stack>
+  ) : (
+    form
+  );
 
   return (
     <>
@@ -1049,10 +1062,10 @@ export function UserScreen({
               void formRef.current?.submit();
             }}
           >
-            {form}
+            {drawerBody}
           </SaveConflictView>
         ) : (
-          form
+          drawerBody
         )}
       </EntityDrawer>
       <UnsavedChangesGuard

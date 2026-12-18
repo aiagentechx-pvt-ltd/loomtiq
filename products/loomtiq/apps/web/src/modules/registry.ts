@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 import type { Crumb, MessageKey } from '@loomtiq/ui/shell';
 import type { MenuResponse, ScopeAssignment } from '../session/menu';
-import { supplierRoutes } from './supplier-routes';
+import { trailingRoutes } from './floor-routes';
 
 export interface WebRoute {
   path: string;
@@ -414,19 +414,5 @@ export const webRoutes: readonly WebRoute[] = [
     },
     lazy: () => import('./access/plan-page'),
   },
-  {
-    // The person's own tickets and one ticket (`/helpdesk/tickets/<id>`). Reached from the footer
-    // Helpdesk menu, not the rail. Not under `/support`, which the dev server sends to the API.
-    path: 'helpdesk/tickets/*',
-    href: 'helpdesk/tickets',
-    permission: 'support.tickets.view',
-    nav: { group: 'support', link: 'my-tickets' },
-    title: {
-      moduleKey: 'support.helpdesk',
-      screenKey: 'support.view.mine',
-    },
-    ownsFrame: true,
-    lazy: () => import('./access/my-tickets-page'),
-  },
-  ...supplierRoutes,
+  ...trailingRoutes,
 ];

@@ -6,12 +6,20 @@ import {
   UserScreen,
   accessScreenActions,
   createHttpAdminApi,
+  type UserScreenProps,
 } from '@loomtiq/access/ui';
 import { useSession } from '../../session/session';
 import { PageActions } from '../../shell/layout';
 
 /** Shared route shell for the user and role screens. */
-export function AccessAdminPage({ kind }: { kind: 'users' | 'roles' }) {
+export function AccessAdminPage({
+  kind,
+  personExtra,
+}: {
+  kind: 'users' | 'roles';
+  /** Shown in the user drawer under an existing person. */
+  personExtra?: UserScreenProps['personExtra'];
+}) {
   const session = useSession();
   const setSessionDirty = session.setDirty;
   const [params, setParams] = useSearchParams();
@@ -81,7 +89,11 @@ export function AccessAdminPage({ kind }: { kind: 'users' | 'roles' }) {
           </Button>
         </PageActions>
       ) : null}
-      {kind === 'users' ? <UserScreen {...screenProps} /> : <RoleScreen {...screenProps} />}
+      {kind === 'users' ? (
+        <UserScreen {...screenProps} personExtra={personExtra} />
+      ) : (
+        <RoleScreen {...screenProps} />
+      )}
     </>
   );
 }
