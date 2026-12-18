@@ -4,6 +4,7 @@ export type {
   BranchContext,
   BranchContextReader,
   BranchName,
+  BranchNameListReader,
   BranchNameReader,
 } from './application/working-context';
 export {

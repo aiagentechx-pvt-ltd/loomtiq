@@ -50,6 +50,14 @@ A supplier user (`user_kind` `supplier`) signs in like staff, through the same I
 - **Audit** lists the person, device install id, platform and app version. The token is a credential and is never audited.
 - **`pushTokensForUsers(tx, userIds)`** (`infra/push-device-repository.ts`, exported from `index.ts`) reads the tokens of several people in one query, for the host that sends the notification.
 
+## Branch names
+
+`GET /auth/branches` reads names through the `branchNameList` option of `AccessModule.register` (`BranchNameListReader`, exported from `index.ts`): one call per distinct winning assignment, so a company-level assignment reaching five branches is one read. A branch reached by a branch-level and a company-level assignment is read under the branch-level one. Without the option, the older `branchNames` reader is called once per branch.
+
+| Symptom | Cause |
+| --- | --- |
+| `GET /auth/branches` fails with "gave no answer for branch ..." | The list reader left a requested id out of its answer |
+
 ## Glossary
 
 | Term | Meaning |

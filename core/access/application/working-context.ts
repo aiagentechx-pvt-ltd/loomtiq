@@ -36,6 +36,15 @@ export type BranchNameReader = (
   branchId: string,
 ) => Promise<BranchName>;
 
+/**
+ * Reads the code and name of several branches with the caller's scope in one call (the caller's
+ * assignment must reach every id). It answers each id once; access refuses an answer that omits one.
+ */
+export type BranchNameListReader = (
+  caller: BusinessDateCaller,
+  branchIds: readonly string[],
+) => Promise<readonly BranchName[]>;
+
 /** Used when the host gives no reader: no names are known, so the home page shows none. */
 export const emptyBranchContext: BranchContext = {
   company: null,

@@ -15,8 +15,8 @@ import { WriteError } from '@loomtiq/write';
 import { branchAccessSchema } from '@loomtiq/contracts';
 import type { IdentityDirectory } from '../../application/identity';
 import { permissions as accessPermissions } from '../../domain/permissions';
-import { AccessService, type AccessRuntime } from '../../application/session';
-import type { BranchNameReader } from '../../application/working-context';
+import { AccessService, type AccessDeps, type AccessRuntime } from '../../application/session';
+import type { BranchNameListReader, BranchNameReader } from '../../application/working-context';
 import { appUser, branchAccessRequest, role, scopeAssignment } from '../../infra/schema';
 import { PRODUCT_KEY } from '../product-key';
 
@@ -27,6 +27,8 @@ const database = useTestDatabase();
 describe('Branch access for a user with no branch', () => {
   let issuer: TestIssuer;
   let sessions: AccessService;
+  let listSessions: AccessService;
+  let deps: AccessDeps;
   /** What the org module would hold, by tenant and branch id. */
   const names = new Map<string, { tenantId: string; code: string; name: string }>();
   /** When set, every name read fails, as an org outage would. */
@@ -47,6 +49,9 @@ describe('Branch access for a user with no branch', () => {
     }
     return { id: branchId, active: true, code: found.code, name: found.name, division: null };
   };
+
+  const branchNameList: BranchNameListReader = (caller, branchIds) =>
+    Promise.all(branchIds.map((branchId) => branchNames(caller, branchId)));
 
   beforeAll(async () => {
     issuer = await createTestIssuer();
@@ -78,7 +83,7 @@ describe('Branch access for a user with no branch', () => {
       endSessionEndpoint: `${iss}/end`,
       jwksUri: `${iss}/jwks`,
     };
-    sessions = new AccessService({
+    deps = {
       db: database.app,
       productKey: PRODUCT_KEY,
       runtime,
@@ -107,7 +112,6 @@ describe('Branch access for a user with no branch', () => {
           ),
       },
       businessToday: () => Promise.resolve('2026-11-23'),
-      branchNames,
       identity: {
         readPolicy: () =>
           Promise.resolve({
@@ -119,7 +123,9 @@ describe('Branch access for a user with no branch', () => {
             values: {},
           }),
       } as unknown as IdentityDirectory,
-    });
+    };
+    sessions = new AccessService({ ...deps, branchNames });
+    listSessions = new AccessService({ ...deps, branchNames, branchNameList });
   });
 
   beforeEach(async () => {
@@ -138,12 +144,12 @@ describe('Branch access for a user with no branch', () => {
   }
 
   /** A signed-in user with no grant at all: the first sign-in makes their access row. */
-  async function newUser(tenantId = uuidv7()) {
+  async function newUser(tenantId = uuidv7(), service: AccessService = sessions) {
     const userId = uuidv7();
     const loginId = `E-${userId}`;
     const token = await issuer.issueAccessToken({ id: userId, tenantId, loginId });
     const principal = (branch?: string) =>
-      sessions.authenticate({
+      service.authenticate({
         headers: {
           authorization: `Bearer ${token}`,
           ...(branch ? { 'x-loomtiq-branch': branch } : {}),
@@ -155,8 +161,8 @@ describe('Branch access for a user with no branch', () => {
       userId,
       loginId,
       principal,
-      read: async () => sessions.branchAccess(await principal()),
-      send: async (body: unknown) => sessions.requestBranchAccess(await principal(), body),
+      read: async () => service.branchAccess(await principal()),
+      send: async (body: unknown) => service.requestBranchAccess(await principal(), body),
     };
   }
 
@@ -464,5 +470,40 @@ describe('Branch access for a user with no branch', () => {
       tx.select().from(appUser).where(eq(appUser.id, other.userId)),
     );
     expect(rows[0]?.lastBranchId).toBeNull();
+  });
+
+  describe('PERF-F02 TC6 the list reader gives the same branch access', () => {
+    it('PERF-F02 TC6 reads the same state for a user with no branch, and a user who lost one', async () => {
+      const single = await newUser();
+      const list = await newUser(uuidv7(), listSessions);
+      expect(branchAccessSchema.parse(await list.read())).toEqual(await single.read());
+      const lostSingle = await workThenLose(single, '1001');
+      const lostList = await workThenLose(list, '1001');
+      for (const [user, lost] of [
+        [single, lostSingle],
+        [list, lostList],
+      ] as const) {
+        expect(await user.read()).toEqual({
+          state: 'withdrawn',
+          lostBranch: { id: lost, code: '1001', name: 'Branch 1001' },
+          request: null,
+        });
+      }
+    });
+
+    it('PERF-F02 TC6 sends a request for a user with no branch, and refuses one with a branch', async () => {
+      const single = await newUser();
+      const list = await newUser(uuidv7(), listSessions);
+      const body = { branchText: 'Riverside plant', note: 'I joined the processing team.' };
+      const { request: sent } = await single.send(body);
+      const { request: listSent } = await list.send(body);
+      const withoutIdentity = (request: typeof sent) => ({ ...request, id: null, sentAt: null });
+      expect(withoutIdentity(listSent)).toEqual(withoutIdentity(sent));
+      const withBranch = await newUser(uuidv7(), listSessions);
+      await give(withBranch, '1001');
+      expect(await fieldsOf(withBranch.send({ branchText: 'Oakdale' }))).toEqual([
+        { field: 'branchText', message: 'access.branchAccess.error.notNeeded' },
+      ]);
+    });
   });
 });

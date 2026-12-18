@@ -25,7 +25,11 @@ import {
 } from '../application/session';
 import type { AccessRequestMarker, AdminDeps, UserDeactivatedHook } from '../application/admin';
 import type { BusinessToday } from '../application/business-date';
-import type { BranchContextReader, BranchNameReader } from '../application/working-context';
+import type {
+  BranchContextReader,
+  BranchNameListReader,
+  BranchNameReader,
+} from '../application/working-context';
 import type { FloorDirectory, IdentityDirectory } from '../application/identity';
 import type { SupplierDirectory, SupplierPortal } from '../application/suppliers';
 import type { UnitDirectory } from '../application/units';
@@ -77,6 +81,8 @@ export interface AccessModuleOptions {
   branchContext?: BranchContextReader;
   /** Code and name of a branch, for `GET /auth/branches`. The host builds it from org. */
   branchNames?: BranchNameReader;
+  /** The same names read once per winning assignment. Preferred over `branchNames` when both are given. */
+  branchNameList?: BranchNameListReader;
   /**
    * Builds the function that marks a Workforce access request fulfilled, from this module's own database
    * handle. The host supplies it because it holds the system caller (api AGENTS.md). Without it
@@ -105,6 +111,7 @@ export class AccessModule {
       ...(options.supplierPortal ? { supplierPortal: options.supplierPortal } : {}),
       ...(options.branchContext ? { branchContext: options.branchContext } : {}),
       ...(options.branchNames ? { branchNames: options.branchNames } : {}),
+      ...(options.branchNameList ? { branchNameList: options.branchNameList } : {}),
       db,
       runtime: options.runtime,
       catalogue: options.catalogue,

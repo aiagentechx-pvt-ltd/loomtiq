@@ -54,6 +54,8 @@ import {
 import {
   emptyBranchContext,
   type BranchContextReader,
+  type BranchName,
+  type BranchNameListReader,
   type BranchNameReader,
 } from './working-context';
 import { readBranchAccess, sendBranchAccessRequest } from './branch-access';
@@ -68,6 +70,7 @@ import {
 import {
   focusOf,
   defaultBranchOf,
+  groupByWinningAssignment,
   listBranches,
   selectActive,
   selectRequested,
@@ -159,6 +162,8 @@ export interface AccessDeps {
   branchContext?: BranchContextReader;
   /** Code and name of a branch, for `GET /auth/branches`. Without it nothing is listed. */
   branchNames?: BranchNameReader;
+  /** Names of several branches in one call, for `GET /auth/branches`. Preferred over `branchNames`. */
+  branchNameList?: BranchNameListReader;
   /** IAM, for the password rules, the change of password, the session policy and the unlock check. */
   identity: IdentityDirectory;
   /** Finds a supplier user's supplier. Without it every supplier user is refused. */
@@ -195,6 +200,20 @@ interface OpenSession {
   policy: SessionPolicy;
   assessment: SessionAssessment;
   who: SessionSubject;
+}
+
+/** Reads a list of ids with the single reader, one call per id. Removed when hosts give the list reader. */
+function singleNamesAsList(read: BranchNameReader | undefined): BranchNameListReader | undefined {
+  if (!read) {
+    return undefined;
+  }
+  return async (caller, branchIds) => {
+    const found: BranchName[] = [];
+    for (const branchId of branchIds) {
+      found.push(await read(caller, branchId));
+    }
+    return found;
+  };
 }
 
 function signedInElsewhere(): AuthError {
@@ -456,7 +475,7 @@ export class AccessService {
    */
   async branches(principal: AccessPrincipal): Promise<AuthorisedBranch[]> {
     const identity = { tenantId: principal.tenantId, userId: principal.userId };
-    const read = this.deps.branchNames;
+    const read = this.deps.branchNameList ?? singleNamesAsList(this.deps.branchNames);
     const user = await this.accessTx(identity, (tx) => findUser(tx, identity.userId));
     if (!user) {
       throw new AuthError(AuthErrorCode.sessionEnded, 'The sign-in session is no longer valid.');
@@ -470,15 +489,23 @@ export class AccessService {
     // The scope reaches inactive branches too (their records stay readable). They are not offered, and
     // never chosen as the default.
     const offered: Omit<AuthorisedBranch, 'isDefault'>[] = [];
-    for (const id of ids) {
-      const winner = winningAssignment(assignments, scopes, id);
-      if (!winner) {
-        continue;
-      }
-      const auth = verifiedAuthOnly({ ...identity, assignment: toScopeAssignment(winner) });
-      const name = await read({ db: this.deps.db, auth, resolver: this.deps.resolver }, id);
-      if (name.active) {
-        offered.push({ id, code: name.code, name: name.name, division: name.division });
+    for (const group of groupByWinningAssignment(assignments, scopes, ids)) {
+      const auth = verifiedAuthOnly({
+        ...identity,
+        assignment: toScopeAssignment(group.assignment),
+      });
+      const names = await read(
+        { db: this.deps.db, auth, resolver: this.deps.resolver },
+        group.branchIds,
+      );
+      for (const id of group.branchIds) {
+        const name = names.find((found) => found.id === id);
+        if (!name) {
+          throw new Error(`The branch name reader gave no answer for branch ${id}.`);
+        }
+        if (name.active) {
+          offered.push({ id, code: name.code, name: name.name, division: name.division });
+        }
       }
     }
     const defaultId = defaultBranchOf(
