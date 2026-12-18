@@ -1,7 +1,7 @@
-import { and, asc, eq, inArray, isNull, notExists, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampUpdate, type WriteStamp } from '@loomtiq/write';
-import { balance, location, stockKey } from './schema';
+import { location, stockKey } from './schema';
 import { findStockKeys } from './stock-key-repository';
 import {
   stockCount,
@@ -9,6 +9,7 @@ import {
   stockCountLine,
   stockCountLocation,
 } from './stock-count-schema';
+import { snapshotEligibleKeys, type CountScopeFilter } from './stock-count-snapshot';
 
 export interface StockCountRecord {
   readonly id: string;
@@ -172,44 +173,20 @@ export async function recordCountedLine(
     );
 }
 
-function itemsOfCount(tx: AppDatabase, stockCountId: string) {
-  return tx
+/** The places and items the count was opened on, as the scope its snapshot was taken from. */
+async function scopeOfCount(tx: AppDatabase, stockCountId: string): Promise<CountScopeFilter> {
+  const places = await tx
+    .select({ id: stockCountLocation.locationId })
+    .from(stockCountLocation)
+    .where(eq(stockCountLocation.stockCountId, stockCountId));
+  const items = await tx
     .select({ id: stockCountItem.itemId })
     .from(stockCountItem)
     .where(eq(stockCountItem.stockCountId, stockCountId));
-}
-
-/** Stock keys on the count's places that the snapshot would take: on-hand above zero, item in scope. */
-function snapshotEligibleKeys(tx: AppDatabase, stockCountId: string) {
-  return tx
-    .select({ stockKeyId: stockKey.id })
-    .from(stockCountLocation)
-    .innerJoin(
-      stockKey,
-      and(
-        eq(stockKey.tenantId, stockCountLocation.tenantId),
-        eq(stockKey.locationId, stockCountLocation.locationId),
-      ),
-    )
-    .innerJoin(
-      balance,
-      and(
-        eq(balance.tenantId, stockKey.tenantId),
-        eq(balance.branchId, stockKey.branchId),
-        eq(balance.stockKeyId, stockKey.id),
-      ),
-    )
-    .where(
-      and(
-        eq(stockCountLocation.stockCountId, stockCountId),
-        or(
-          notExists(itemsOfCount(tx, stockCountId)),
-          inArray(stockKey.itemId, itemsOfCount(tx, stockCountId)),
-        ),
-      ),
-    )
-    .groupBy(stockKey.id)
-    .having(sql`sum(${balance.qtyBase}) > 0`);
+  return {
+    locationIds: places.map((place) => place.id),
+    itemIds: items.map((item) => item.id),
+  };
 }
 
 /**
@@ -225,7 +202,11 @@ export async function findStockWithoutLine(
     .select({ stockKeyId: stockCountLine.stockKeyId })
     .from(stockCountLine)
     .where(eq(stockCountLine.stockCountId, stockCountId));
-  const [missing] = await snapshotEligibleKeys(tx, stockCountId)
+  const scope = await scopeOfCount(tx, stockCountId);
+  if (scope.locationIds.length === 0) {
+    return null;
+  }
+  const [missing] = await snapshotEligibleKeys(tx, scope)
     .except(countedKeys)
     .orderBy(asc(sql`1`))
     .limit(1);

@@ -11,14 +11,15 @@ import {
   stockCountLine,
   stockCountLocation,
 } from './stock-count-schema';
+import {
+  keysWithOnHand,
+  scopeWhere,
+  snapshotEligibleKeys,
+  type CountScopeFilter,
+} from './stock-count-snapshot';
 
 const STOCK_COUNT_INSERT_CHUNK = 1000;
 const COUNTING_STATE = 'counting';
-
-export interface CountScopeFilter {
-  readonly locationIds: readonly string[];
-  readonly itemIds: readonly string[];
-}
 
 export interface StockToCount {
   readonly stockKeyId: string;
@@ -50,18 +51,6 @@ export interface NewStockCountLine {
   readonly lineNo: number;
   readonly stockKeyId: string;
   readonly expectedBase: string;
-}
-
-function scopeWhere(scope: CountScopeFilter) {
-  const places = inArray(stockKey.locationId, [...scope.locationIds]);
-  if (scope.itemIds.length === 0) {
-    return places;
-  }
-  return and(places, inArray(stockKey.itemId, [...scope.itemIds]));
-}
-
-function keysWithOnHand() {
-  return sql`sum(${balance.qtyBase}) > 0`;
 }
 
 function onHandSum() {
@@ -99,16 +88,7 @@ export async function countStockToCount(tx: AppDatabase, scope: CountScopeFilter
   if (scope.locationIds.length === 0) {
     return 0;
   }
-  const rows = await tx
-    .select({ stockKeyId: stockKey.id })
-    .from(stockKey)
-    .innerJoin(
-      balance,
-      and(eq(balance.tenantId, stockKey.tenantId), eq(balance.stockKeyId, stockKey.id)),
-    )
-    .where(scopeWhere(scope))
-    .groupBy(stockKey.id)
-    .having(keysWithOnHand());
+  const rows = await snapshotEligibleKeys(tx, scope);
   return rows.length;
 }
 
