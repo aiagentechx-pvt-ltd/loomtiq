@@ -26,6 +26,8 @@ export interface AttemptSource {
   accountKey: string;
   ip: string;
   userAgent: string | null;
+  /** The enrolled floor device the attempt came from. Never part of a throttle count. */
+  deviceId?: string;
   /** The browser holds a live known-device entry for this account: the per-account counter does not delay it. */
   knownDevice?: boolean;
 }
@@ -177,6 +179,7 @@ export async function beginAttempt(
       accountKey: source.accountKey,
       ip: source.ip,
       userAgent: source.userAgent?.slice(0, 400) ?? null,
+      deviceId: source.deviceId ?? null,
       outcome: 'failure',
       occurredAt: now,
     })
@@ -199,6 +202,7 @@ export async function recordSuccess(
     accountKey: source.accountKey,
     ip: source.ip,
     userAgent: source.userAgent?.slice(0, 400) ?? null,
+    deviceId: source.deviceId ?? null,
     userId,
     outcome: 'success',
     occurredAt: now,
@@ -279,6 +283,8 @@ export interface PendingSignInEvent {
   userId: string | null;
   ip: string;
   userAgent: string | null;
+  /** The floor device the attempt came from, or null for a browser. */
+  deviceId: string | null;
 }
 
 /**
@@ -337,6 +343,7 @@ export async function takeSignInEvents(
               userId: row.userId,
               ip: row.ip,
               userAgent: row.userAgent,
+              deviceId: row.deviceId,
             },
           ]
         : [],

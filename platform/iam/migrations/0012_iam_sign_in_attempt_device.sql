@@ -1,0 +1,1 @@
+ALTER TABLE "iam"."sign_in_attempt" ADD COLUMN "device_id" uuid;

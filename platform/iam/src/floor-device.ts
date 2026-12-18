@@ -183,10 +183,11 @@ export async function revokeDevice(
 }
 
 /**
- * The active device that holds the credential, or null for an unknown or revoked one. Both do the
- * same work: one hash and one read by the unique hash.
+ * The device that holds the credential, revoked or not, or null for an unknown one. One hash and
+ * one read by the unique hash. The sign-in check uses it so an attempt from a revoked device reaches
+ * its customer's security log; everything else wants `findDeviceByCredential`.
  */
-export async function findDeviceByCredential(
+export async function findDeviceByCredentialIncludingRevoked(
   db: IamDatabase,
   credential: string,
 ): Promise<FloorDevice | null> {
@@ -194,5 +195,17 @@ export async function findDeviceByCredential(
     .select()
     .from(floorDevice)
     .where(eq(floorDevice.credentialHash, hashFloorCredential(credential)));
-  return row && row.revokedAt === null ? toDevice(row) : null;
+  return row ? toDevice(row) : null;
+}
+
+/**
+ * The active device that holds the credential, or null for an unknown or revoked one. Both do the
+ * same work: one hash and one read by the unique hash.
+ */
+export async function findDeviceByCredential(
+  db: IamDatabase,
+  credential: string,
+): Promise<FloorDevice | null> {
+  const device = await findDeviceByCredentialIncludingRevoked(db, credential);
+  return device && device.revokedAt === null ? device : null;
 }

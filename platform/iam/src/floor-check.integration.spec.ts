@@ -6,6 +6,7 @@ import type { IamDatabase } from './db.js';
 import { loadEnv } from './env.js';
 import { enrolDevice, revokeDevice } from './floor-device.js';
 import { noteRecent } from './floor-recent.js';
+import { attemptKey, takeSignInEvents } from './sign-in-attempts.js';
 import { checkFloorCredential, type FloorPerson } from './floor-check.js';
 import { openIntegrationDatabase } from './integration-database.js';
 import type { Iam } from './login.js';
@@ -285,16 +286,77 @@ describe('floor credential check (integration)', () => {
         expect([unknown, gone]).toEqual([{ status: 'wrong' }, { status: 'wrong' }]);
       });
       expect(costs).toEqual({});
-      for (const ip of [unknownIp, revokedIp]) {
-        const rows = await attemptsFrom(ip);
-        expect(rows.map((row) => [row.outcome, row.category, row.organizationId])).toEqual([
-          ['failure', 'unknown-device', null],
-        ]);
-      }
+      // An unknown credential belongs to nobody; a revoked one is its customer's.
+      const rowFields = (row: typeof signInAttempt.$inferSelect | undefined) => [
+        row?.outcome,
+        row?.category,
+        row?.organizationId,
+        row?.deviceId,
+      ];
+      expect((await attemptsFrom(unknownIp)).map(rowFields)).toEqual([
+        ['failure', 'unknown-device', null, null],
+      ]);
+      expect((await attemptsFrom(revokedIp)).map(rowFields)).toEqual([
+        ['failure', 'unknown-device', orgA, revoked.id],
+      ]);
       // The same person still signs in on a live device: nothing was counted against them.
       expect(await check(device.credential)({ userId: person.userId }, person.pin)).toMatchObject({
         status: 'ok',
       });
+    },
+    SCRYPT_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    'IAM-D07 the floor check puts the device id on every attempt it begins for a known device',
+    async () => {
+      const device = await makeDevice(orgA);
+      const person = await makePerson(orgA);
+      await markRecent(device, person);
+      await setPolicy(orgA, { 'floor.codePinAllowed': false });
+      const ips = [nextIp(), nextIp(), nextIp(), nextIp()];
+      await check(device.credential, ips[0])({ badgeToken: person.badgeToken }, 'wrong-pin');
+      await check(device.credential, ips[1])({ badgeToken: person.badgeToken }, person.pin);
+      await check(device.credential, ips[2])({ employeeCode: person.code }, person.pin);
+      await check(device.credential, ips[3])({ userId: randomUUID() }, person.pin);
+      const rows = (await Promise.all(ips.map(attemptsFrom))).flat();
+      expect(rows.map((row) => [row.category, row.deviceId])).toEqual([
+        ['wrong-pin', device.id],
+        [null, device.id],
+        ['code-pin-not-allowed', device.id],
+        ['recent-not-allowed', device.id],
+      ]);
+    },
+    SCRYPT_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "IAM-D07 a revoked device's attempt reaches its customer's security log",
+    async () => {
+      const device = await makeDevice(orgA);
+      const person = await makePerson(orgA);
+      expect(
+        await revokeDevice(db, {
+          organizationId: orgA,
+          id: device.id,
+          expectedVersion: 1,
+          revokedBy: 'admin-1',
+        }),
+      ).not.toBe('conflict');
+      const ip = nextIp();
+      const costs = await hashChecksOf(async () => {
+        expect(
+          await check(device.credential, ip)({ badgeToken: person.badgeToken }, person.pin),
+        ).toEqual({ status: 'wrong' });
+      });
+      expect(costs).toEqual({});
+      const [row] = await attemptsFrom(ip);
+      expect(row?.accountKey).toBe(attemptKey(secret, orgA, `device:${device.id}`));
+      const events = await takeSignInEvents(db, { limit: 100, organizationIds: [orgA] });
+      expect(
+        events.map((event) => [event.organizationId, event.category, event.deviceId, event.ip]),
+      ).toEqual([[orgA, 'unknown-device', device.id, ip]]);
+      expect(await takeSignInEvents(db, { limit: 100, organizationIds: [orgB] })).toEqual([]);
     },
     SCRYPT_TEST_TIMEOUT_MS,
   );

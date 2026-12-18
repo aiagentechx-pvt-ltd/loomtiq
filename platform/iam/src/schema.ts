@@ -386,6 +386,8 @@ export const signInAttempt = iamSchema.table(
     accountKey: text('account_key').notNull(),
     ip: text('ip').notNull(),
     userAgent: text('user_agent'),
+    /** The floor device the attempt came from, or null for a browser. */
+    deviceId: uuid('device_id'),
     userId: uuid('user_id').references(() => user.id, { onDelete: 'set null' }),
     outcome: text('outcome').notNull(),
     category: text('category'),

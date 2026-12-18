@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { hashBadgePayload, findBadgeUser } from './badge.js';
 import { throttleAddress } from './client-address.js';
-import { findDeviceByCredential, hashFloorCredential } from './floor-device.js';
+import { findDeviceByCredentialIncludingRevoked, hashFloorCredential } from './floor-device.js';
 import { isRecentOnDevice } from './floor-recent.js';
 import { findLoginUserId, loginKeyOf, type Iam } from './login.js';
 import { HashPoolBusyError } from './password-hash.js';
@@ -192,6 +192,7 @@ async function recordRefusal(iam: Iam, refusal: Refusal): Promise<FloorCheckResu
 /** What every step of one check needs: who asks, from where, and the customer's throttle. */
 interface FloorCheckScope {
   organizationId: string;
+  deviceId: string;
   secret: string;
   client: { ip: string; userAgent: string | null };
   throttle: Throttle;
@@ -207,6 +208,7 @@ function personSource(
   return {
     organizationId: scope.organizationId,
     accountKey: attemptKey(scope.secret, scope.organizationId, loginKey),
+    deviceId: scope.deviceId,
     ...scope.client,
   };
 }
@@ -285,7 +287,7 @@ export async function checkFloorCredential(
 ): Promise<FloorCheckResult> {
   const secret = (await iam.auth.$context).secret;
   const client = { ip: throttleAddress(input.client.ip), userAgent: input.client.userAgent };
-  const device = await findDeviceByCredential(iam.db, input.deviceCredential);
+  const device = await findDeviceByCredentialIncludingRevoked(iam.db, input.deviceCredential);
   const organizationId = device?.organizationId ?? NO_ORGANISATION;
   // The throttle is the customer's, as for passwords; the floor values are the mobile level's.
   const { throttle } = (await resolvePolicy(iam.db, organizationId, null)).values;
@@ -303,7 +305,16 @@ export async function checkFloorCredential(
     });
   }
   const deviceKey = attemptKey(secret, device.organizationId, `device:${device.id}`);
-  const deviceSource = { organizationId: device.organizationId, accountKey: deviceKey, ...client };
+  const deviceSource = {
+    organizationId: device.organizationId,
+    accountKey: deviceKey,
+    deviceId: device.id,
+    ...client,
+  };
+  if (device.revokedAt !== null) {
+    // Refused as an unknown device, but kept in the customer's log with the device it came from.
+    return recordRefusal(iam, { source: deviceSource, throttle, category: 'unknown-device' });
+  }
   const notAllowed = wayInRefusal(input.person, floor);
   if (notAllowed) {
     return recordRefusal(iam, { source: deviceSource, throttle, category: notAllowed });
@@ -326,6 +337,7 @@ export async function checkFloorCredential(
   }
   const scope = {
     organizationId: device.organizationId,
+    deviceId: device.id,
     secret,
     client,
     throttle,
