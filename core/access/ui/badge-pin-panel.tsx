@@ -11,6 +11,8 @@ export interface BadgePinPanelProps {
   /** A host shows another person by rendering the panel with `key={userId}`, so nothing carries over. */
   userId: string;
   personName: string;
+  /** An inactive person gets no PIN: the server refuses it. */
+  active: boolean;
   grants: readonly ActionGrant[];
 }
 
@@ -24,7 +26,7 @@ function allows(grants: readonly ActionGrant[], menu: 'badges' | 'pins', action:
  * A person's floor badge and PIN: the state of each, issue and revoke. The QR text and the PIN show
  * once, in a dialog that stays up whatever the state read does, and are never read back.
  */
-export function BadgePinPanel({ api, userId, personName, grants }: BadgePinPanelProps) {
+export function BadgePinPanel({ api, userId, personName, active, grants }: BadgePinPanelProps) {
   const t = useMessages();
   const { load, read } = useFloorState(api, userId);
   const [shown, setShown] = useState<ShownSecret | null>(null);
@@ -61,6 +63,7 @@ export function BadgePinPanel({ api, userId, personName, grants }: BadgePinPanel
           badge={load.state.badge}
           canIssue={allows(grants, 'badges', 'save')}
           canRevoke={allows(grants, 'badges', 'edit')}
+          active={active}
         />
         <PinSection
           {...section}
@@ -68,6 +71,7 @@ export function BadgePinPanel({ api, userId, personName, grants }: BadgePinPanel
           headingRef={pinHeading}
           pin={load.state.pin}
           canIssue={allows(grants, 'pins', 'save')}
+          active={active}
         />
       </>
     );

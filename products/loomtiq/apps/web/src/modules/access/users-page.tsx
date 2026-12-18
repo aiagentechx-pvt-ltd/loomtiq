@@ -18,7 +18,7 @@ export function mayIssueFloorSecrets(grants: readonly ActionGrant[]): boolean {
 export function floorPanelFor(
   grants: readonly ActionGrant[],
   api: BadgePinApi,
-): ((person: { id: string; displayName: string }) => ReactNode) | undefined {
+): ((person: { id: string; displayName: string; active: boolean }) => ReactNode) | undefined {
   if (!mayIssueFloorSecrets(grants)) {
     return undefined;
   }
@@ -28,6 +28,7 @@ export function floorPanelFor(
       api={api}
       userId={person.id}
       personName={person.displayName}
+      active={person.active}
       grants={grants}
     />
   );

@@ -51,10 +51,16 @@ function makeApi(start: PersonFloorState = NOTHING): BadgePinApi {
   };
 }
 
-function renderPanel(api: BadgePinApi, grants = ADMIN) {
+function renderPanel(api: BadgePinApi, grants = ADMIN, active = true) {
   return render(
     <UiKitProvider timeZone="UTC">
-      <BadgePinPanel api={api} userId={USER_ID} personName="Priya Nair" grants={grants} />
+      <BadgePinPanel
+        api={api}
+        userId={USER_ID}
+        personName="Priya Nair"
+        active={active}
+        grants={grants}
+      />
     </UiKitProvider>,
   );
 }
@@ -188,6 +194,22 @@ describe('ACC-U02 badge and PIN panel', () => {
     expect(await screen.findByText(PIN)).toBeTruthy();
   });
 
+  it('#658 TC1 offers no PIN and no new badge for an inactive person but keeps badge revoke', async () => {
+    renderPanel(makeApi({ badge: ACTIVE_BADGE, pin: 'none' }), ADMIN, false);
+    expect(await screen.findByText('Reactivate the user before issuing a PIN.')).toBeTruthy();
+    expect(screen.getByText('Reactivate the user before issuing a badge.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Issue temporary PIN' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Replace badge' })).toBeNull();
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Revoke badge' })).toBeTruthy();
+  });
+
+  it('#658 TC1 offers the PIN for an active person', async () => {
+    renderPanel(makeApi());
+    expect(await screen.findByRole('button', { name: 'Issue temporary PIN' })).toBeTruthy();
+    expect(screen.queryByText('Reactivate the user before issuing a PIN.')).toBeNull();
+  });
+
   it('ACC-U02 TC2 still shows the QR text when the state read after the issue fails', async () => {
     const api = makeApi();
     renderPanel(api);
@@ -237,7 +259,13 @@ describe('ACC-U02 badge and PIN panel', () => {
 
     view.rerender(
       <UiKitProvider timeZone="UTC">
-        <BadgePinPanel api={api} userId={OTHER_ID} personName="Ravi Kulkarni" grants={ADMIN} />
+        <BadgePinPanel
+          api={api}
+          userId={OTHER_ID}
+          personName="Ravi Kulkarni"
+          active
+          grants={ADMIN}
+        />
       </UiKitProvider>,
     );
     await waitFor(() => {

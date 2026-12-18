@@ -46,9 +46,25 @@ function fakeApi(start: PersonFloorState): BadgePinApi {
   };
 }
 
-function Demo({ start, grants }: { start: PersonFloorState; grants: readonly ActionGrant[] }) {
+function Demo({
+  start,
+  grants,
+  active = true,
+}: {
+  start: PersonFloorState;
+  grants: readonly ActionGrant[];
+  active?: boolean;
+}) {
   const [api] = useState(() => fakeApi(start));
-  return <BadgePinPanel api={api} userId={USER_ID} personName="Priya Nair" grants={grants} />;
+  return (
+    <BadgePinPanel
+      api={api}
+      userId={USER_ID}
+      personName="Priya Nair"
+      active={active}
+      grants={grants}
+    />
+  );
 }
 
 const noneYet: PersonFloorState = { badge: null, pin: 'none' };
@@ -64,6 +80,7 @@ const args = {
   api: fakeApi(noneYet),
   userId: USER_ID,
   personName: 'Priya Nair',
+  active: true,
   grants: administrator,
 };
 
@@ -105,6 +122,18 @@ export const ViewOnly: Story = {
     <Demo
       start={{ badge: { userId: USER_ID, issuedAt: NOW, expiresAt: null }, pin: 'set' }}
       grants={viewOnly}
+    />
+  ),
+};
+
+/** An inactive person: the badge can still be revoked, and the PIN says to reactivate first. */
+export const InactivePerson: Story = {
+  args,
+  render: () => (
+    <Demo
+      start={{ badge: { userId: USER_ID, issuedAt: NOW, expiresAt: null }, pin: 'none' }}
+      grants={administrator}
+      active={false}
     />
   ),
 };

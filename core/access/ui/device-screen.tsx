@@ -8,7 +8,7 @@ import {
   Stack,
   type ActionGrant,
 } from '@loomtiq/ui/form';
-import { PageFrame, useBranchClock, useMessages } from '@loomtiq/ui/shell';
+import { PageFrame, useBranchClock, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { accessScreenActions } from './actions';
 import type { AssignmentPlace } from './admin-api';
 import type { DeviceApi } from './device-api';
@@ -20,6 +20,12 @@ import { summariseDevices } from './device-model';
 import { DeviceSteps } from './device-steps';
 import { DeviceTiles } from './device-tiles';
 import { usePlaces } from './use-places';
+
+/** The route owns its frame, so the screen names where it sits. */
+const DEVICE_CRUMBS: Crumb[] = [
+  { labelKey: 'nav.administration' },
+  { labelKey: 'access.devices.title' },
+];
 
 export interface DeviceScreenProps {
   api: DeviceApi;
@@ -220,7 +226,7 @@ function DeviceFrame({ canEnrol, onEnrol, activeCount, onHelp, children }: Devic
   const t = useMessages();
   return (
     <PageFrame
-      crumbs={[]}
+      crumbs={DEVICE_CRUMBS}
       titleKey="access.devices.title"
       subtitle={t('access.devices.subtitle')}
       icon="monitor"

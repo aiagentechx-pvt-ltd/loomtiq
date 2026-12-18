@@ -100,17 +100,25 @@ function useBadgeState(badge: PersonFloorState['badge'], revokedHere: boolean) {
   return { stateText, tone: 'success' } satisfies { stateText: string; tone: ChipTone };
 }
 
+/** Why nothing can be issued: the person is inactive. */
+function InactiveNote({ show, labelKey }: { show: boolean; labelKey: MessageKey }) {
+  const t = useMessages();
+  return show ? <p className="lq-section-note">{t(labelKey)}</p> : null;
+}
+
 export function BadgeSection({
   personName,
   badge,
   canIssue,
   canRevoke,
+  active,
   ...section
 }: SectionProps & {
   personName: string;
   badge: PersonFloorState['badge'];
   canIssue: boolean;
   canRevoke: boolean;
+  active: boolean;
 }) {
   const t = useMessages();
   const actions = useBadgeActions(section);
@@ -127,8 +135,9 @@ export function BadgeSection({
       description={t('access.badges.description')}
     >
       {request.error && !actions.confirming ? <p role="alert">{request.error}</p> : null}
+      <InactiveNote show={canIssue && !active} labelKey="access.badges.inactive" />
       <ButtonRow>
-        {canIssue ? (
+        {canIssue && active ? (
           <Button primary disabled={request.busy} onClick={() => void actions.issue()}>
             {t(badge ? 'access.badges.replace' : 'access.badges.issue')}
           </Button>
@@ -189,8 +198,9 @@ function usePinActions({ api, userId, onChanged, onShow }: SectionProps) {
 export function PinSection({
   pin,
   canIssue,
+  active,
   ...section
-}: SectionProps & { pin: PinState; canIssue: boolean }) {
+}: SectionProps & { pin: PinState; canIssue: boolean; active: boolean }) {
   const t = useMessages();
   const { request, method, setMethod, issue } = usePinActions(section);
 
@@ -203,7 +213,8 @@ export function PinSection({
       description={t('access.pins.description')}
     >
       {request.error ? <p role="alert">{request.error}</p> : null}
-      {canIssue ? (
+      <InactiveNote show={canIssue && !active} labelKey="access.pins.inactive" />
+      {canIssue && active ? (
         <>
           <IdentityCheckChoice method={method} onChange={setMethod} />
           <ButtonRow>

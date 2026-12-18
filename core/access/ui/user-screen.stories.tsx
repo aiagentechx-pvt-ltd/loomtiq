@@ -39,12 +39,13 @@ function Demo({ edit: initial, floor = false }: { edit: string | null; floor?: b
   const [api] = useState(() => new MemoryAdminApi());
   const [edit, setEdit] = useState(initial);
   const personExtra = floor
-    ? (person: { id: string; displayName: string }) => (
+    ? (person: { id: string; displayName: string; active: boolean }) => (
         <BadgePinPanel
           key={person.id}
           api={floorApi}
           userId={person.id}
           personName={person.displayName}
+          active={person.active}
           grants={floorAdministrator}
         />
       )

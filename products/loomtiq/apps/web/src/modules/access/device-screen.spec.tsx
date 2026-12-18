@@ -162,6 +162,14 @@ describe('ACC-U01 devices screen', () => {
     expect(await screen.findByText('No shared devices yet')).toBeTruthy();
   });
 
+  it('#658 TC1 shows the Administration and Shared devices crumbs', async () => {
+    renderScreen(makeApi());
+    await gridRow(ACTIVE_ID);
+    const trail = screen.getByRole('navigation');
+    expect(within(trail).getByText('Administration')).toBeTruthy();
+    expect(within(trail).getByText('Shared devices')).toBeTruthy();
+  });
+
   it('ACC-U01 TC2 shows the credential once with a copy action and a warning, and drops it on Done', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });

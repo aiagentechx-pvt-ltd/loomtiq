@@ -1185,6 +1185,8 @@ export const en = {
     'The latest badge and PIN state could not be loaded. What shows may be out of date.',
   'access.badges.replayed':
     'This badge was already issued and its code cannot be shown again. Replace the badge to get a new code.',
+  'access.pins.inactive': 'Reactivate the user before issuing a PIN.',
+  'access.badges.inactive': 'Reactivate the user before issuing a badge.',
   'access.pins.replayed': 'This PIN was already issued and cannot be shown again. Issue a new PIN.',
   'access.policy.title': 'Security settings',
   'access.policy.save': 'Save settings',
