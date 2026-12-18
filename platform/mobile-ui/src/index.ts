@@ -21,4 +21,5 @@ export { LauncherFrame, type LauncherFrameProps } from './launcher-frame/launche
 export { NoticeLine, type NoticeLineProps } from './notice-line/notice-line';
 export { OutlinedAction, type OutlinedActionProps } from './outlined-action/outlined-action';
 export { TapCardRow, type TapCardRowProps } from './tap-card-row/tap-card-row';
+export { RecentTiles, type RecentPerson, type RecentTilesProps } from './recent-tiles/recent-tiles';
 export { ViewfinderCard, type ViewfinderCardProps } from './viewfinder-card/viewfinder-card';
