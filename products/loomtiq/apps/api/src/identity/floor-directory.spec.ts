@@ -110,7 +110,7 @@ describe('API-A01 floor directory over IAM', () => {
   it('API-A01 TC2 a revoked device carries the time and person of the revoke', async () => {
     const revoked = device({ version: 2, revokedAt: REVOKED_AT, revokedBy: 'ADM-2' });
     const floor = createFloorDirectory(
-      operations({ revokeDevice: () => Promise.resolve(revoked) }),
+      operations({ revokeDevice: () => Promise.resolve({ status: 'revoked', device: revoked }) }),
     );
     await expect(floor.revokeDevice(revokeInput)).resolves.toEqual({
       status: 'revoked',
@@ -120,6 +120,19 @@ describe('API-A01 floor directory over IAM', () => {
         updatedAt: REVOKED_AT,
         updatedBy: 'ADM-2',
       }),
+    });
+  });
+
+  it("#657 TC2 a device that another call revoked first answers stale with that call's device", async () => {
+    const winner = device({ version: 2, revokedAt: REVOKED_AT, revokedBy: 'ADM-2' });
+    const floor = createFloorDirectory(
+      operations({
+        revokeDevice: () => Promise.resolve({ status: 'already-revoked', device: winner }),
+      }),
+    );
+    await expect(floor.revokeDevice(revokeInput)).resolves.toEqual({
+      status: 'stale',
+      current: expect.objectContaining({ state: 'revoked', version: 2, updatedBy: 'ADM-2' }),
     });
   });
 

@@ -73,8 +73,12 @@ export function createFloorDirectory(operations: FloorOperations): FloorDirector
     revokeDevice: (input) =>
       translated(async () => {
         const revoked = await operations.revokeDevice(input);
+        if (revoked !== 'conflict' && revoked.status === 'revoked') {
+          return { status: 'revoked', device: deviceRecord(revoked.device) };
+        }
+        // Another call revoked it first: the loser of a race is stale, not a second success.
         if (revoked !== 'conflict') {
-          return { status: 'revoked', device: deviceRecord(revoked) };
+          return { status: 'stale', current: deviceRecord(revoked.device) };
         }
         // IAM answers a stale version and a missing device alike, so read to tell them apart.
         const current = await operations.readDevice(input);

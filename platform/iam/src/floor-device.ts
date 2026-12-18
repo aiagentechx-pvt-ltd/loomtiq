@@ -48,6 +48,15 @@ export interface RevokeDeviceInput {
   revokedBy: string;
 }
 
+/**
+ * What a revoke did. `revoked`: this call revoked the device. `already-revoked`: another call
+ * revoked it first, so the device is returned as that call left it.
+ */
+export interface RevokeDeviceResult {
+  status: 'revoked' | 'already-revoked';
+  device: FloorDevice;
+}
+
 /** A new credential: base64url text of random bytes. */
 export function newFloorCredential(): string {
   return randomBytes(FLOOR_CREDENTIAL_BYTES).toString('base64url');
@@ -147,15 +156,17 @@ export async function readDevice(
 }
 
 /**
- * Revokes one device and returns it, or `'conflict'` when it is not at `expectedVersion` or does
- * not belong to the organisation. The version check and the write are one statement. A device
- * that is already revoked is returned as it is, with nothing changed. Either way its sessions are
- * ended, in the same transaction as the write: a failure leaves the device active, so a retry works.
+ * Revokes one device, or returns `'conflict'` when it is not at `expectedVersion` or does not
+ * belong to the organisation. The version check and the write are one statement. The answer says
+ * whether this call did the revoke (`revoked`) or the device was already revoked (`already-revoked`,
+ * returned as it is, with nothing changed), so the loser of two concurrent revokes can tell. Either
+ * way its sessions are ended, in the same transaction as the write: a failure leaves the device
+ * active, so a retry works.
  */
 export async function revokeDevice(
   db: IamDatabase,
   input: RevokeDeviceInput,
-): Promise<FloorDevice | 'conflict'> {
+): Promise<RevokeDeviceResult | 'conflict'> {
   return db.transaction(async (tx) => {
     const [row] = await tx
       .update(floorDevice)
@@ -173,13 +184,28 @@ export async function revokeDevice(
         ),
       )
       .returning();
-    const revoked = row ? toDevice(row) : await readRevoked(tx, input);
-    if (!revoked) {
-      return 'conflict';
+    const result = await revokeResult(tx, input, row);
+    if (result === 'conflict') {
+      return result;
     }
-    await endSessionsOnDevice(tx, { organizationId: input.organizationId, deviceId: revoked.id });
-    return revoked;
+    await endSessionsOnDevice(tx, {
+      organizationId: input.organizationId,
+      deviceId: result.device.id,
+    });
+    return result;
   });
+}
+
+async function revokeResult(
+  db: Pick<IamDatabase, 'select'>,
+  input: RevokeDeviceInput,
+  updated: typeof floorDevice.$inferSelect | undefined,
+): Promise<RevokeDeviceResult | 'conflict'> {
+  if (updated) {
+    return { status: 'revoked', device: toDevice(updated) };
+  }
+  const earlier = await readRevoked(db, input);
+  return earlier ? { status: 'already-revoked', device: earlier } : 'conflict';
 }
 
 /**

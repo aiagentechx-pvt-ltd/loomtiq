@@ -285,6 +285,28 @@ describe('floor devices (ACC-A01)', () => {
     expect(history.items.filter((item) => item.fieldName === 'state')).toHaveLength(2);
   });
 
+  it('#657 TC3 refuses the loser of a concurrent revoke as WRITE-003 and writes no second audit row', async () => {
+    const { deps, floor } = setup();
+    const tenantId = uuidv7();
+    const actor = principal(tenantId);
+    const device = (await enrolDevice(deps, actor, enrolment())).data;
+    // The other administrator's revoke lands after this caller's pre-check and before its own.
+    floor.onNextRevoke(async () => {
+      await floor.revokeDevice({
+        organizationId: tenantId,
+        id: device.id,
+        expectedVersion: 1,
+        revokedBy: 'EMP-2',
+      });
+    });
+
+    await expect(
+      revokeDevice(deps, actor, { id: device.id, body: { commandId: uuidv7(), version: 1 } }),
+    ).rejects.toMatchObject({ code: 'WRITE-003', conflict: { version: 2 } });
+    const history = await historyFor(tenantId, actor, device.id);
+    expect(history.items.filter((item) => item.fieldName === 'state')).toHaveLength(1);
+  });
+
   it('ACC-A01 TC6 refuses a branch outside the caller scope and enrols nothing', async () => {
     const { deps, floor } = setup();
     const tenantId = uuidv7();
@@ -353,6 +375,7 @@ class FakeFloor implements FloorDirectory {
   enrolledBy: string | null = null;
   private revokeFailure: Error | null = null;
   private beforeEnrol: (() => Promise<void>) | null = null;
+  private beforeRevoke: (() => Promise<void>) | null = null;
 
   failNextRevoke(error: Error): void {
     this.revokeFailure = error;
@@ -361,6 +384,11 @@ class FakeFloor implements FloorDirectory {
   /** Runs once, inside the next enrolment, before IAM makes the device. */
   onNextEnrol(run: () => Promise<void>): void {
     this.beforeEnrol = run;
+  }
+
+  /** Runs once, inside the next revoke, after the caller's own pre-check and before IAM answers. */
+  onNextRevoke(run: () => Promise<void>): void {
+    this.beforeRevoke = run;
   }
 
   credentialOf(id: string): string {
@@ -421,27 +449,28 @@ class FakeFloor implements FloorDirectory {
     );
   }
 
-  revokeDevice(input: {
+  async revokeDevice(input: {
     organizationId: string;
     id: string;
     expectedVersion: number;
     revokedBy: string;
   }): Promise<RevokeDeviceOutcome> {
+    const before = this.beforeRevoke;
+    this.beforeRevoke = null;
+    await before?.();
     if (this.revokeFailure) {
       const failure = this.revokeFailure;
       this.revokeFailure = null;
-      return Promise.reject(failure);
+      throw failure;
     }
     const row = this.rows.get(input.id);
     if (row?.organizationId !== input.organizationId) {
-      return Promise.resolve({ status: 'not-found' });
+      return { status: 'not-found' };
     }
-    // As IAM does: a device that is already revoked is answered as it is, whatever the version.
-    if (row.record.state === 'revoked') {
-      return Promise.resolve({ status: 'revoked', device: this.plain(row.record) });
-    }
-    if (row.record.version !== input.expectedVersion) {
-      return Promise.resolve({ status: 'stale', current: this.plain(row.record) });
+    // As the host adapter does: IAM says a device that another call already revoked is
+    // 'already-revoked', whatever the version, and the adapter answers that as stale.
+    if (row.record.state === 'revoked' || row.record.version !== input.expectedVersion) {
+      return { status: 'stale', current: this.plain(row.record) };
     }
     Object.assign(row.record, {
       state: 'revoked',
@@ -450,7 +479,7 @@ class FakeFloor implements FloorDirectory {
       updatedAt: new Date(),
       updatedBy: input.revokedBy,
     });
-    return Promise.resolve({ status: 'revoked', device: this.plain(row.record) });
+    return { status: 'revoked', device: this.plain(row.record) };
   }
 
   readBadge(): Promise<never> {

@@ -97,6 +97,7 @@ export {
   type FloorDevice,
   type FloorDeviceState,
   type RevokeDeviceInput,
+  type RevokeDeviceResult,
 } from './floor-device.js';
 export {
   listRecent,

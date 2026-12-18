@@ -192,8 +192,8 @@ function revokeCommand(
     handle: async ({ auth, input }) => {
       let outcome: RevokeDeviceOutcome;
       try {
-        // IAM answers an already revoked device as it is, whatever version was sent, so a second
-        // revoke that names the old version looks like a success. Read the device first.
+        // Read the device first: a revoked or changed device is refused here, and the floor port's
+        // stale answer covers a revoke that another call wins after this read.
         const held = await floor.listDevices({ organizationId: auth.tenantId, state: 'all' });
         const current = held.find((device) => device.id === input.deviceId);
         if (!current) {
@@ -259,7 +259,11 @@ async function revokeSurplus(
       expectedVersion: device.version,
       revokedBy: principal.loginId,
     });
-    failure = outcome.status === 'revoked' ? null : `IAM answered ${outcome.status}`;
+    // A stale answer for a device that is revoked now means another call already ended it.
+    const ended =
+      outcome.status === 'revoked' ||
+      (outcome.status === 'stale' && outcome.current.state === 'revoked');
+    failure = ended ? null : `IAM answered ${outcome.status}`;
   } catch (error) {
     failure = messageOf(error);
   }

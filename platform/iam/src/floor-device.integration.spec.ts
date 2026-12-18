@@ -131,15 +131,34 @@ describe('floor device storage (integration)', () => {
       expectedVersion: 1,
       revokedBy: 'admin-1',
     });
-    expect(first).not.toBe('conflict');
+    expect(first).toMatchObject({ status: 'revoked' });
     const second = await revokeDevice(db, {
       organizationId: orgA,
       id: device.id,
       expectedVersion: 1,
       revokedBy: 'admin-2',
     });
-    expect(second).toEqual(first);
-    expect(await readDevice(db, orgA, device.id)).toEqual(first);
+    expect(second).toEqual({
+      status: 'already-revoked',
+      device: await readDevice(db, orgA, device.id),
+    });
+    expect(second).toMatchObject({ device: { revokedBy: 'admin-1', version: 2 } });
+  });
+
+  it('#657 TC1 tells the loser of two concurrent revokes that the device was already revoked', async () => {
+    const { device } = await enrol(orgA);
+    const revokeAs = (revokedBy: string) =>
+      revokeDevice(db, { organizationId: orgA, id: device.id, expectedVersion: 1, revokedBy });
+
+    const results = await Promise.all([revokeAs('admin-1'), revokeAs('admin-2')]);
+
+    const statuses = results.map((result) => (result === 'conflict' ? result : result.status));
+    expect(statuses.sort()).toEqual(['already-revoked', 'revoked']);
+    const stored = await readDevice(db, orgA, device.id);
+    expect(stored?.version).toBe(2);
+    for (const result of results) {
+      expect(result).toMatchObject({ device: stored });
+    }
   });
 
   it('IAM-D02 TC6 lists only the devices of the organisation, by state', async () => {
