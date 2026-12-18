@@ -142,3 +142,12 @@ Mark a route `@PartyAllowed()` only when a supplier user needs it (the shell's s
 - Issue and revoke are commands (`executeCommand`) with a `commandId`. `userId` is a client scope key that the pipeline strips, so inside it the person travels as `personId` (`domain/badges.ts`). The person is read with row-level security on, so another tenant's user is not found.
 - **The QR text is shown once.** The receipt and audit rows hold the badge without it. A badge IAM made that the transaction did not keep is revoked again by its `badgeId`, compare-and-revoke, so a later badge is never touched. A failed revoke, and a revoke that leaves the person with no badge because the failed issue had replaced the one they held, go to `report` (never with the QR text).
 - Whether a person holds a badge is IAM's state, read with `FloorDirectory.readBadge` (never from the audit history, which is a record, not state). A second issue of a held badge writes the old badge's revoke row before the new issue row; a revoke of no badge is `WRITE-002`.
+
+## Temporary PINs
+
+`POST /v1/access/pins/issue` (`api/pin.controller.ts`, `application/pins.ts`, key `access.pins.save`, corporate assignment only, entity `pin_issue`). The PIN lives in IAM behind the optional `FloorDirectory` port; without it, or for an unknown person or another tenant's, the route answers `WRITE-002`.
+
+- A command (`executeCommand`) with a `commandId`; `userId` travels as `personId` inside the pipeline. The person must be active (`fieldError('user', ...)` otherwise) and not a supplier user: floor PINs are for staff.
+- **The PIN is shown once.** The receipt and the audit row hold who, the check method, the time and the expiry, never the PIN. A replay answers `temporaryPin: null`. A PIN made by a call that did not commit (it lost a race on the command id) is answered null and reported.
+- **Accepted risk.** IAM commits on its own connection and the port cannot revoke a PIN. If the audit transaction fails after IAM issued it, the person holds a PIN that was never shown and has no audit row; `report` names the person and the reason (never the PIN), and the person must change it at first use. Issue a new PIN.
+- The rule `pin-issue` puts the audit row in the `password-change` activity.

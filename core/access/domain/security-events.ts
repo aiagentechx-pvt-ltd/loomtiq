@@ -22,7 +22,8 @@ export interface SecurityEventRule extends EventRule {
  *   removed, and a role's rights (`permission_keys`, whole, before and after). The per-key
  *   `role_permission` rows say the same thing again, so they are not events.
  * - A password change is the support desk issuing a temporary password (`password_issue`), or the
- *   employee changing their own (`password_change`).
+ *   employee changing their own (`password_change`). The support desk issuing a temporary floor
+ *   PIN (`pin_issue`) is the same activity: the PIN is a credential.
  * - A sign-in (`sign_in`) and a failed one (`failed_sign_in`, with its category, for a code that
  *   does not exist as well as one that does) are recorded by IAM and written here by the api host.
  * - An exit restriction is the audit row `blockExitedUser` writes.
@@ -84,6 +85,15 @@ export const securityEventRules: readonly SecurityEventRule[] = [
     activity: 'password-change',
     module: 'access',
     entity: 'password_issue',
+    actions: ['insert'],
+    excludeFields: ['write_outcome'],
+    subject: { field: 'user_id' },
+  },
+  {
+    key: 'pin-issue',
+    activity: 'password-change',
+    module: 'access',
+    entity: 'pin_issue',
     actions: ['insert'],
     excludeFields: ['write_outcome'],
     subject: { field: 'user_id' },

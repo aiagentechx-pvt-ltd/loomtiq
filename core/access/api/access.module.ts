@@ -38,6 +38,7 @@ import { DeviceController } from './device.controller';
 import { AuthErrorFilter } from './auth-error.filter';
 import { EntitlementErrorFilter } from './entitlement-error.filter';
 import { NoticeController } from './notice.controller';
+import { PinController } from './pin.controller';
 import { PLAN_DEPS, PlanController } from './plan.controller';
 import { PolicyController } from './policy.controller';
 import { PushDeviceController } from './push-device.controller';
@@ -164,6 +165,7 @@ export class AccessModule {
         BadgeController,
         DeviceController,
         NoticeController,
+        PinController,
         PlanController,
         PolicyController,
         PushDeviceController,

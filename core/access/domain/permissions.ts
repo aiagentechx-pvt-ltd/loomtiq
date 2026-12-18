@@ -242,6 +242,17 @@ export const badgesEdit = {
   moduleLabel: 'Administration',
 } as const satisfies PermissionDefinition;
 
+/** Issuing a temporary floor PIN for a person, after an identity check. */
+export const pinsSave = {
+  module: 'access',
+  menu: 'pins',
+  action: 'save',
+  label: 'Issue temporary PINs',
+  group: 'setup',
+  menuLabel: 'Floor PINs',
+  moduleLabel: 'Administration',
+} as const satisfies PermissionDefinition;
+
 /**
  * The read-only security audit log. It is a report screen, so the key has no save or edit.
  * Its module is `audit`, not `access`, because the log is the tenant's, not the user administration's.
@@ -309,6 +320,7 @@ export const permissions = [
   badgesView,
   badgesSave,
   badgesEdit,
+  pinsSave,
   signInEventEdit,
   pushDeviceEdit,
 ];

@@ -6,6 +6,7 @@ import { listRecordHistory, withAuditedTransaction } from '@loomtiq/audit';
 import type { PermissionCatalogue } from '@loomtiq/auth';
 import type { AdminDeps, AdminPrincipal } from '../../application/admin';
 import type { IdentityDirectory } from '../../application/identity';
+import { insertUser } from '../../infra/repository';
 import { PRODUCT_KEY } from '../product-key';
 
 const receiptProbe = pgSchema('write').table('command_receipt', {
@@ -112,4 +113,25 @@ export function readHistory(
     { type: 'user', id: actor.auth?.userId ?? '', label: 'EMP-1' },
     (tx) => listRecordHistory(tx, { module: 'access', entity, entityId, limit: 50 }, branchIds),
   );
+}
+
+/** A scope resolver whose every scope is the one given branch. */
+export function singleBranchResolver(branchId: string): ScopeResolver {
+  return { resolve: () => Promise.resolve({ branchIds: [branchId], companyIds: [] }) };
+}
+
+/** A user of the given tenant, made as the tenant's corporate administrator would see it. */
+export async function seedPerson(
+  db: AppDatabase,
+  resolver: ScopeResolver,
+  tenantId: string,
+): Promise<string> {
+  const userId = uuidv7();
+  await withScopedTransaction(
+    db,
+    { tenantId, userId, assignment: { level: 'corporate' } },
+    resolver,
+    (tx) => insertUser(tx, { tenantId, userId, loginId: `P-${userId}`, displayName: 'Person' }),
+  );
+  return userId;
 }

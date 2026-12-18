@@ -308,10 +308,14 @@ export interface FloorDirectory {
     badgeId: string;
     revokedBy: string;
   }): Promise<'revoked' | 'not-live'>;
+  /**
+   * Issues a temporary PIN, replacing any PIN the person holds; the person must set their own at
+   * the next floor sign-in.
+   */
   issuePin(input: {
     organizationId: string;
     userId: string;
-    identityCheck: IdentityCheckRecord;
+    issuedBy: string;
   }): Promise<IssuedFloorPin>;
 }
 

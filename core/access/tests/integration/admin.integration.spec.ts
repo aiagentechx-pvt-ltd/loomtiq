@@ -401,6 +401,7 @@ describe('user and role administration', () => {
       'access.notices.edit',
       'access.notices.save',
       'access.notices.view',
+      'access.pins.save',
       'access.plan.view',
       'access.policy.edit',
       'access.policy.view',

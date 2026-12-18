@@ -101,3 +101,17 @@ A corporate administrator issues and revokes a person's floor badge (`access.bad
 | 404 `WRITE-002` on issue | The host did not pass `floor`, or the person is not a user of this customer |
 | 404 `WRITE-002` on revoke | The person holds no badge: none was issued, or it is already revoked |
 | An issue answered `qrPayload: null` | That `commandId` was used before; the QR text is shown once. Issue a new badge |
+
+## Temporary PINs
+
+A corporate administrator issues a temporary floor PIN for a person (`access.pins.save`, corporate assignment only). `POST /v1/access/pins/issue` takes a `commandId`, the person's `userId` and an `identityCheck` with the check `method`. The person must be an active staff user of the caller's tenant. Without the `floor` port, or for a person of another tenant or an unknown one, it answers `WRITE-002`.
+
+- The PIN is in the answer once. A repeat of the same `commandId` returns the same record with `temporaryPin: null` and makes no second PIN. The receipt and the audit row never hold it.
+- The audit entity is `pin_issue`, keyed by the person: who checked, the check method, the time and the expiry. It is the password-change activity in the security audit log.
+- A new issue for the same person replaces the earlier PIN: the last one works.
+
+| Symptom | Cause |
+| --- | --- |
+| 404 `WRITE-002` on issue | The host did not pass `floor`, or the person is not a user of this customer |
+| 400 `WRITE-001` on field `user` | The person is inactive (reactivate them first) or is a supplier user |
+| An issue answered `temporaryPin: null` | That `commandId` was used before, or another call with it committed first; the PIN is shown once. Issue a new PIN |
