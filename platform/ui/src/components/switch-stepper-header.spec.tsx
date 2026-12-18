@@ -45,7 +45,10 @@ function StepperHarness(props: Partial<NumberFieldProps>) {
       step={2}
       {...props}
       value={value}
-      onChange={setValue}
+      onChange={(next) => {
+        setValue(next);
+        props.onChange?.(next);
+      }}
     />
   );
 }
@@ -153,6 +156,96 @@ describe('NumberField stepper', () => {
   });
 });
 
+/** A screen's way: the range message comes from the value the field reported. */
+function ScreenHarness({ onChange }: { onChange: (value: number | null) => void }) {
+  const [value, setValue] = useState<number | null>(10);
+  const outOfRange = value !== null && (value < 8 || value > 12);
+  return (
+    <NumberField
+      labelKey="form.field.quantity"
+      name="length"
+      stepper
+      min={8}
+      max={12}
+      value={value}
+      error={outOfRange ? 'Enter 8 to 12.' : undefined}
+      onChange={(next) => {
+        setValue(next);
+        onChange(next);
+      }}
+    />
+  );
+}
+
+describe('KIT-09 NumberField stepper limits', () => {
+  it('KIT-09 TC1 reports a typed value outside the range unchanged and shows the screen error', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    wrap(<ScreenHarness onChange={onChange} />);
+    const input = screen.getByRole('spinbutton');
+    expect(screen.queryByText('Enter 8 to 12.')).not.toBeInTheDocument();
+    await user.clear(input);
+    await user.type(input, '13');
+    await user.tab();
+    expect(onChange).toHaveBeenLastCalledWith(13);
+    expect(input).toHaveValue('13');
+    expect(input).toHaveAttribute('aria-valuenow', '13');
+    expect(screen.getByText('Enter 8 to 12.')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['read-only', { readOnly: true }],
+    ['derived', { derived: true }],
+  ])('KIT-09 TC2 does not step a %s stepper with the arrow keys', async (_name, props) => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    wrap(<StepperHarness {...props} onChange={onChange} />);
+    screen.getByRole('spinbutton').focus();
+    await user.keyboard('{ArrowUp}{ArrowDown}');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('KIT-09 TC2 does not step past a limit with the arrow keys, even from outside the range', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    wrap(<StepperHarness value={13} onChange={onChange} />);
+    screen.getByRole('spinbutton').focus();
+    await user.keyboard('{ArrowUp}');
+    expect(onChange).not.toHaveBeenCalled();
+    await user.keyboard('{ArrowDown}');
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(11);
+  });
+
+  it('KIT-09 TC2 steps ten steps with Shift and without float drift', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    wrap(<StepperHarness value={0.1} min={0} max={5} step={0.2} onChange={onChange} />);
+    screen.getByRole('spinbutton').focus();
+    await user.keyboard('{ArrowUp}');
+    expect(onChange).toHaveBeenLastCalledWith(0.3);
+    await user.keyboard('{Shift>}{ArrowUp}{/Shift}');
+    expect(onChange).toHaveBeenLastCalledWith(2.3);
+  });
+
+  it('KIT-09 TC2 turns + off at max and - off at min', () => {
+    wrap(<StepperHarness value={12} />);
+    expect(screen.getByRole('button', { name: 'Increase Quantity' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Decrease Quantity' })).toBeEnabled();
+    cleanup();
+    wrap(<StepperHarness value={8} />);
+    expect(screen.getByRole('button', { name: 'Decrease Quantity' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Increase Quantity' })).toBeEnabled();
+  });
+
+  it('KIT-09 TC3 exposes a spinbutton with min, max and now', () => {
+    wrap(<StepperHarness />);
+    const input = screen.getByRole('spinbutton');
+    expect(input).toHaveAttribute('aria-valuemin', '8');
+    expect(input).toHaveAttribute('aria-valuemax', '12');
+    expect(input).toHaveAttribute('aria-valuenow', '10');
+  });
+});
+
 describe('KIT-07 TC4 accessibility', () => {
   const states: Record<string, ReactNode> = {
     'switch on': <SwitchField labelKey="form.field.title" checked hint="A hint." />,
@@ -166,6 +259,7 @@ describe('KIT-07 TC4 accessibility', () => {
     'stepper with unit': <StepperHarness unitKey="unit.symbol.MTR" />,
     'stepper read-only': <StepperHarness readOnly />,
     'stepper error': <StepperHarness error="Out of range." />,
+    'stepper out of range': <StepperHarness value={13} error="Enter 8 to 12." />,
   };
 
   it.each(Object.keys(states))('has no axe violations for %s', async (name) => {

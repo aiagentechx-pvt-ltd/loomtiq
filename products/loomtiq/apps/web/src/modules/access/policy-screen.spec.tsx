@@ -352,6 +352,25 @@ describe('Security settings screen', () => {
     expect(api.savePolicy).not.toHaveBeenCalled();
   });
 
+  it('KIT-09 TC1 states the range on the stepper, stops + at the maximum and keeps a typed value out of range', async () => {
+    renderScreen(makeApi());
+    await ready();
+    const input = numberInput('Minimum length');
+    expect(input.getAttribute('aria-valuemin')).toBe('8');
+    expect(input.getAttribute('aria-valuemax')).toBe('64');
+    setNumber('Minimum length', '64');
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Increase Minimum length' }).disabled,
+    ).toBe(true);
+    setNumber('Minimum length', '65');
+    fireEvent.blur(input);
+    expect(input.value).toBe('65');
+    expect(input.getAttribute('aria-valuenow')).toBe('65');
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('Enter a whole number from 8 to 64.')).toBeTruthy();
+    expect(input.value).toBe('65');
+  });
+
   it('shows a server message on the value it names, without the values. prefix', async () => {
     const api = makeApi({
       savePolicy: vi.fn<PolicyApi['savePolicy']>().mockResolvedValue({

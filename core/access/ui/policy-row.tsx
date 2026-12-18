@@ -40,11 +40,7 @@ interface RowControlProps {
   onChange: (value: PolicyValue) => void;
 }
 
-/**
- * A stepper with its unit for a number, a switch for a yes or no. The stepper gets no `min` or `max`:
- * the kit's input would quietly pull a typed 481 back to 480, and the range message on save would
- * never show.
- */
+/** A stepper with its unit for a number, a switch for a yes or no. */
 function RowControl({ field, shown, frozen, error, onChange }: RowControlProps) {
   const t = useMessages();
   const id = `policy-${field.name}`;
@@ -69,6 +65,8 @@ function RowControl({ field, shown, frozen, error, onChange }: RowControlProps) 
       name={field.name}
       labelKey={field.labelKey}
       stepper
+      min={field.range?.min}
+      max={field.range?.max}
       unitKey={field.unitKey}
       value={typeof shown === 'number' && !Number.isNaN(shown) ? shown : null}
       readOnly={frozen}
