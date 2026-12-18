@@ -1,8 +1,13 @@
 import { and, eq } from 'drizzle-orm';
-import { pgSchema, text, uuid } from 'drizzle-orm/pg-core';
 import { itemMasterMessages } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import { asUser, expectPostgres, useTestDatabase, type SeededUser } from '@loomtiq/testing';
+import {
+  asUser,
+  auditEntryProbe,
+  expectPostgres,
+  useTestDatabase,
+  type SeededUser,
+} from '@loomtiq/testing';
 import { executeCommand, stampInsert, type CommandDefinition } from '@loomtiq/write';
 import {
   applyItemChange,
@@ -29,12 +34,6 @@ import {
 
 const database = useTestDatabase();
 useFixtureDatabase(database);
-
-const policyAudit = pgSchema('audit').table('audit_entry', {
-  fieldName: text('field_name').notNull(),
-  entityId: uuid('entity_id').notNull(),
-  entity: text('entity').notNull(),
-});
 
 describe('tracking dimensions', () => {
   beforeEach(async () => {
@@ -114,9 +113,11 @@ describe('tracking dimensions', () => {
 
     const audits = await asUser(database, clerk(), (tx) =>
       tx
-        .select({ fieldName: policyAudit.fieldName })
-        .from(policyAudit)
-        .where(and(eq(policyAudit.entity, 'tracking_policy'), eq(policyAudit.entityId, itemId))),
+        .select({ fieldName: auditEntryProbe.fieldName })
+        .from(auditEntryProbe)
+        .where(
+          and(eq(auditEntryProbe.entity, 'tracking_policy'), eq(auditEntryProbe.entityId, itemId)),
+        ),
     );
     expect(audits.map((row) => row.fieldName)).toEqual(
       expect.arrayContaining(['lot_tracked', 'expiry_required', 'handling_unit_tracked']),

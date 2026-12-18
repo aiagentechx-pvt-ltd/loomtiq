@@ -1,7 +1,6 @@
 import { and, eq } from 'drizzle-orm';
-import { jsonb, pgSchema, text, uuid } from 'drizzle-orm/pg-core';
 import { uuidv7 } from '@loomtiq/db';
-import { asUser, useTestDatabase } from '@loomtiq/testing';
+import { asUser, auditEntryProbe, useTestDatabase } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import {
   allocateCommand,
@@ -33,14 +32,6 @@ useFixtureDatabase(database);
 const withAllocation = new Set(['inventory.allocation.save']);
 const withCancel = new Set(['inventory.material-request.cancel']);
 const withIssue = new Set(['inventory.issue-production.save']);
-
-const auditProbe = pgSchema('audit').table('audit_entry', {
-  entityId: uuid('entity_id').notNull(),
-  entity: text('entity').notNull(),
-  action: text('action').notNull(),
-  fieldName: text('field_name').notNull(),
-  afterValue: jsonb('after_value'),
-});
 
 /** Each call opens its own connection, so two calls made together really overlap. */
 async function allocateAs(requestLineIds: readonly string[]) {
@@ -100,14 +91,14 @@ async function reservationsOfLine(requestLineId: string) {
 async function requestStateAudits(requestId: string) {
   return asUser(database, clerk(), (tx) =>
     tx
-      .select({ afterValue: auditProbe.afterValue })
-      .from(auditProbe)
+      .select({ afterValue: auditEntryProbe.afterValue })
+      .from(auditEntryProbe)
       .where(
         and(
-          eq(auditProbe.entityId, requestId),
-          eq(auditProbe.entity, 'material_request'),
-          eq(auditProbe.action, 'update'),
-          eq(auditProbe.fieldName, 'state'),
+          eq(auditEntryProbe.entityId, requestId),
+          eq(auditEntryProbe.entity, 'material_request'),
+          eq(auditEntryProbe.action, 'update'),
+          eq(auditEntryProbe.fieldName, 'state'),
         ),
       ),
   );

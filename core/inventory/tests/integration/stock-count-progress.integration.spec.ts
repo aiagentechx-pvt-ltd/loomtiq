@@ -1,8 +1,13 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { pgSchema, text, uuid, jsonb } from 'drizzle-orm/pg-core';
 import { inventoryCommandErrors, stockCountErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import { asUser, countingDatabase, useTestDatabase, type CountingDatabase } from '@loomtiq/testing';
+import {
+  asUser,
+  auditEntryProbe,
+  countingDatabase,
+  useTestDatabase,
+  type CountingDatabase,
+} from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import {
   cancelStockCountCommand,
@@ -51,15 +56,6 @@ import { availableOwnKey, writeStamp } from './stock-seed';
 
 const database = useTestDatabase();
 useFixtureDatabase(database);
-
-const countAudit = pgSchema('audit').table('audit_entry', {
-  fieldName: text('field_name').notNull(),
-  entityId: uuid('entity_id').notNull(),
-  entity: text('entity').notNull(),
-  action: text('action').notNull(),
-  beforeValue: jsonb('before_value').$type<unknown>(),
-  afterValue: jsonb('after_value').$type<unknown>(),
-});
 
 let counting: CountingDatabase;
 
@@ -151,15 +147,18 @@ async function auditOfLines(lineIds: readonly string[]) {
   return asUser(database, clerk(), (tx) =>
     tx
       .select({
-        fieldName: countAudit.fieldName,
-        entityId: countAudit.entityId,
+        fieldName: auditEntryProbe.fieldName,
+        entityId: auditEntryProbe.entityId,
         // As text: Drizzle's jsonb column parses the driver's string again, so '3.000000' would read as 3.
-        beforeValue: sql<string | null>`${countAudit.beforeValue} #>> '{}'`,
-        afterValue: sql<string | null>`${countAudit.afterValue} #>> '{}'`,
+        beforeValue: sql<string | null>`${auditEntryProbe.beforeValue} #>> '{}'`,
+        afterValue: sql<string | null>`${auditEntryProbe.afterValue} #>> '{}'`,
       })
-      .from(countAudit)
+      .from(auditEntryProbe)
       .where(
-        and(eq(countAudit.entity, 'stock_count_line'), inArray(countAudit.entityId, [...lineIds])),
+        and(
+          eq(auditEntryProbe.entity, 'stock_count_line'),
+          inArray(auditEntryProbe.entityId, [...lineIds]),
+        ),
       ),
   );
 }
@@ -167,9 +166,11 @@ async function auditOfLines(lineIds: readonly string[]) {
 async function auditOfCount(stockCountId: string) {
   return asUser(database, clerk(), (tx) =>
     tx
-      .select({ fieldName: countAudit.fieldName, action: countAudit.action })
-      .from(countAudit)
-      .where(and(eq(countAudit.entity, 'stock_count'), eq(countAudit.entityId, stockCountId))),
+      .select({ fieldName: auditEntryProbe.fieldName, action: auditEntryProbe.action })
+      .from(auditEntryProbe)
+      .where(
+        and(eq(auditEntryProbe.entity, 'stock_count'), eq(auditEntryProbe.entityId, stockCountId)),
+      ),
   );
 }
 

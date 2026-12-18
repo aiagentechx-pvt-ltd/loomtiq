@@ -1,9 +1,9 @@
 import { eq } from 'drizzle-orm';
-import { jsonb, pgSchema, text, uuid } from 'drizzle-orm/pg-core';
 import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
   asUser,
+  auditEntryProbe,
   useTestDatabase,
   type SeededBranch,
   type SeededTenant,
@@ -134,16 +134,13 @@ export function storeGateOut(
   });
 }
 
-const auditProbe = pgSchema('audit').table('audit_entry', {
-  entityId: uuid('entity_id').notNull(),
-  fieldName: text('field_name').notNull(),
-  afterValue: jsonb('after_value'),
-});
-
 /** What the audit rows of one record say each field became. */
 export function auditedValues(user: SeededUser, entityId: string) {
   return readAs(user, async (tx) => {
-    const rows = await tx.select().from(auditProbe).where(eq(auditProbe.entityId, entityId));
+    const rows = await tx
+      .select()
+      .from(auditEntryProbe)
+      .where(eq(auditEntryProbe.entityId, entityId));
     return new Map(rows.map((row) => [row.fieldName, row.afterValue]));
   });
 }

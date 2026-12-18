@@ -1,8 +1,7 @@
 import { and, count, eq } from 'drizzle-orm';
-import { pgSchema, text, uuid } from 'drizzle-orm/pg-core';
 import { handlingUnitErrors, trackingErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import { asUser, useTestDatabase } from '@loomtiq/testing';
+import { asUser, auditEntryProbe, useTestDatabase } from '@loomtiq/testing';
 import {
   issueToProductionCommand,
   openingBalanceCommand,
@@ -32,13 +31,6 @@ import {
 
 const database = useTestDatabase();
 useFixtureDatabase(database);
-
-const auditEntry = pgSchema('audit').table('audit_entry', {
-  entity: text('entity').notNull(),
-  entityId: uuid('entity_id').notNull(),
-  action: text('action').notNull(),
-  fieldName: text('field_name').notNull(),
-});
 
 const BUSINESS_DATE = '2026-12-06';
 const TEN = { value: '10', unit: 'NAR' };
@@ -164,13 +156,13 @@ function toKeyOf(lines: readonly { toStockKeyId: string }[], index = 0): string 
 async function expectAuditedOnce(unitId: string): Promise<void> {
   const rows = await asUser(database, clerk(), (tx) =>
     tx
-      .select({ fieldName: auditEntry.fieldName })
-      .from(auditEntry)
+      .select({ fieldName: auditEntryProbe.fieldName })
+      .from(auditEntryProbe)
       .where(
         and(
-          eq(auditEntry.entity, 'handling_unit'),
-          eq(auditEntry.entityId, unitId),
-          eq(auditEntry.action, 'insert'),
+          eq(auditEntryProbe.entity, 'handling_unit'),
+          eq(auditEntryProbe.entityId, unitId),
+          eq(auditEntryProbe.action, 'insert'),
         ),
       ),
   );

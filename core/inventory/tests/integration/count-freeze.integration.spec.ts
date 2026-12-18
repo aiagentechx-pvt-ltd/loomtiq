@@ -1,10 +1,15 @@
 import { count, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { jsonb, pgSchema, text, uuid } from 'drizzle-orm/pg-core';
 import { stockCountErrors } from '@loomtiq/contracts';
 import { createPool, uuidv7 } from '@loomtiq/db';
 import { withScopedTransaction } from '@loomtiq/tenancy';
-import { asUser, countingDatabase, useTestDatabase, type CountingDatabase } from '@loomtiq/testing';
+import {
+  asUser,
+  auditEntryProbe,
+  countingDatabase,
+  useTestDatabase,
+  type CountingDatabase,
+} from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import {
   adjustCommand,
@@ -63,14 +68,6 @@ const BUSINESS_DATE = '2026-12-14';
 const FEW_LINES = 1;
 const MANY_LINES = 50;
 const TRANSFER_WRITES_PER_LINE = 2;
-
-const auditProbe = pgSchema('audit').table('audit_entry', {
-  entityId: uuid('entity_id').notNull(),
-  entity: text('entity').notNull(),
-  action: text('action').notNull(),
-  fieldName: text('field_name').notNull(),
-  afterValue: jsonb('after_value'),
-});
 
 let counting: CountingDatabase;
 
@@ -189,7 +186,7 @@ async function snapshotStock() {
   const movements = await countRows(movement);
   const lines = await countRows(movementLine);
   const audits = await asUser(database, clerk(), (tx) =>
-    tx.select({ total: count() }).from(auditProbe),
+    tx.select({ total: count() }).from(auditEntryProbe),
   );
   return {
     balances: balances.map((row) => `${row.stockKeyId}:${row.qtyBase}:${row.reservedBase}`).sort(),

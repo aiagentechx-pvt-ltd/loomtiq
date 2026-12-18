@@ -1,8 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import { pgSchema, text, uuid } from 'drizzle-orm/pg-core';
 import { stockCountErrors, stockCountLimits } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import { asUser, useTestDatabase } from '@loomtiq/testing';
+import { asUser, auditEntryProbe, useTestDatabase } from '@loomtiq/testing';
 import { deriveCommandId, executeCommand } from '@loomtiq/write';
 import {
   finishCountingCommand,
@@ -47,13 +46,6 @@ const LARGE_TEST_TIMEOUT_MS = 180_000;
 const VARIANCE_LINE_COUNT_TC9 = 1200;
 const MATCHING_LINE_COUNT_TC9 = 3800;
 const FIRST_BATCH_NUMBER = 1;
-
-const countAudit = pgSchema('audit').table('audit_entry', {
-  fieldName: text('field_name').notNull(),
-  entityId: uuid('entity_id').notNull(),
-  entity: text('entity').notNull(),
-  action: text('action').notNull(),
-});
 
 beforeAll(async () => {
   await seedStockCountSeries(database);
@@ -198,9 +190,9 @@ async function linesOfMovements(movementIds: readonly string[]) {
 async function auditOf(entity: string, entityId: string) {
   return asUser(database, clerk(), (tx) =>
     tx
-      .select({ fieldName: countAudit.fieldName, action: countAudit.action })
-      .from(countAudit)
-      .where(and(eq(countAudit.entity, entity), eq(countAudit.entityId, entityId))),
+      .select({ fieldName: auditEntryProbe.fieldName, action: auditEntryProbe.action })
+      .from(auditEntryProbe)
+      .where(and(eq(auditEntryProbe.entity, entity), eq(auditEntryProbe.entityId, entityId))),
   );
 }
 
