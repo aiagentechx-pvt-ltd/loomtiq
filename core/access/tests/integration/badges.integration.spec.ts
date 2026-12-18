@@ -268,14 +268,14 @@ describe('floor badges (ACC-A02)', () => {
     expect(reports[0]).not.toContain(floor.qrTextOf(personId));
   });
 
-  it('ACC-A02 TC5 answers the stored badge, and revokes its own, when another call with the command id wins', async () => {
+  it('ACC-A02 TC5 answers the stored badge and leaves the winner badge live when another call with the command id issues second', async () => {
     const { deps, floor, reports } = setup();
     const tenantId = uuidv7();
     const actor = principal(tenantId);
     const personId = await seedPerson(tenantId);
     const body = issuing(personId);
     const won: { qrPayload?: string | null } = {};
-    floor.onNextIssue(async () => {
+    floor.onNextIssueMade(async () => {
       won.qrPayload = (await issueBadge(deps, actor, body)).data.qrPayload;
     });
 
@@ -284,7 +284,8 @@ describe('floor badges (ACC-A02)', () => {
     expect(won.qrPayload).toBeTruthy();
     expect(answer.qrPayload).toBeNull();
     expect(floor.issuedCount).toBe(2);
-    expect(floor.holds(personId)).toBe(false);
+    expect(floor.holds(personId)).toBe(true);
+    expect(floor.qrTextOf(personId)).toBe(won.qrPayload);
     expect(reports).toEqual([]);
   });
 
@@ -294,7 +295,7 @@ describe('floor badges (ACC-A02)', () => {
     const actor = principal(tenantId);
     const personId = await seedPerson(tenantId);
     const body = issuing(personId);
-    floor.onNextIssue(async () => {
+    floor.onNextIssueMade(async () => {
       await issueBadge(deps, actor, body);
       floor.failNextRevoke(new Error('IAM is down'));
     });
@@ -303,7 +304,43 @@ describe('floor badges (ACC-A02)', () => {
 
     expect(answer.qrPayload).toBeNull();
     expect(reports).toHaveLength(1);
+    expect(reports[0]).toContain('IAM is down');
     expect(floor.holds(personId)).toBe(true);
+  });
+
+  it('ACC-A02 TC5 leaves a later badge live when a failed issue is undone', async () => {
+    const { deps, floor, reports } = setup();
+    const tenantId = uuidv7();
+    const actor = principal(tenantId);
+    const personId = await seedPerson(tenantId);
+    const later: { qrPayload?: string | null } = {};
+    floor.breakNextIssue();
+    floor.onNextIssueMade(async () => {
+      later.qrPayload = (await issueBadge(deps, actor, issuing(personId))).data.qrPayload;
+    });
+
+    await expect(issueBadge(deps, actor, issuing(personId))).rejects.toThrow(RangeError);
+
+    expect(floor.qrTextOf(personId)).toBe(later.qrPayload);
+    expect(reports).toEqual([]);
+  });
+
+  it('ACC-A02 TC5 reports that a failed second issue left the person with no badge, without any QR text', async () => {
+    const { deps, floor, reports } = setup();
+    const tenantId = uuidv7();
+    const actor = principal(tenantId);
+    const personId = await seedPerson(tenantId);
+    const first = (await issueBadge(deps, actor, issuing(personId))).data;
+    floor.breakNextIssue();
+
+    await expect(issueBadge(deps, actor, issuing(personId))).rejects.toThrow(RangeError);
+
+    expect(floor.holds(personId)).toBe(false);
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toContain('hold none');
+    expect(reports[0]).not.toContain(first.qrPayload ?? 'no-qr-text');
+    const history = await historyFor(tenantId, actor, personId);
+    expect(history.items.filter((item) => item.after === 'revoked')).toHaveLength(0);
   });
 
   it('ACC-A02 refuses unknown fields, a missing command id and a person that is not an id', async () => {
@@ -362,16 +399,18 @@ function issuing(userId: string) {
   return { commandId: uuidv7(), userId };
 }
 
-/** IAM's badge store, in memory: one badge per person, a new one replaces the old. */
+/** IAM's badge store, in memory: one live badge per person, a new one replaces it. */
 class FakeFloor implements FloorDirectory {
-  private readonly held = new Map<string, string>();
-  private readonly live = new Map<string, { issuedAt: Date; expiresAt: Date | null }>();
+  private readonly live = new Map<
+    string,
+    { badgeId: string; qrPayload: string; issuedAt: Date; expiresAt: Date | null }
+  >();
   issuedBy: string | null = null;
   revokedBy: string | null = null;
   issuedCount = 0;
   revokeCount = 0;
   private revokeFailure: Error | null = null;
-  private beforeIssue: (() => Promise<void>) | null = null;
+  private afterIssue: (() => Promise<void>) | null = null;
   private brokenIssue = false;
 
   failNextRevoke(error: Error): void {
@@ -383,30 +422,34 @@ class FakeFloor implements FloorDirectory {
     this.brokenIssue = true;
   }
 
-  /** Runs once, inside the next issue, before IAM makes the badge. */
-  onNextIssue(run: () => Promise<void>): void {
-    this.beforeIssue = run;
+  /** Runs once, inside the next issue, after IAM made the badge and before it answers. */
+  onNextIssueMade(run: () => Promise<void>): void {
+    this.afterIssue = run;
   }
 
   qrTextOf(userId: string): string {
-    return this.held.get(userId) ?? '';
+    return this.live.get(userId)?.qrPayload ?? '';
   }
 
   /** IAM ends the badge itself, for example when it expires. */
   expireOutsideCommands(userId: string): void {
-    this.held.delete(userId);
     this.live.delete(userId);
   }
 
   holds(userId: string): boolean {
-    return this.held.has(userId);
+    return this.live.has(userId);
   }
 
   readBadge(input: {
     organizationId: string;
     userId: string;
-  }): Promise<{ issuedAt: Date; expiresAt: Date | null } | null> {
-    return Promise.resolve(this.live.get(input.userId) ?? null);
+  }): Promise<{ badgeId: string; issuedAt: Date; expiresAt: Date | null } | null> {
+    const badge = this.live.get(input.userId);
+    return Promise.resolve(
+      badge
+        ? { badgeId: badge.badgeId, issuedAt: badge.issuedAt, expiresAt: badge.expiresAt }
+        : null,
+    );
   }
 
   async issueBadge(input: {
@@ -414,33 +457,44 @@ class FakeFloor implements FloorDirectory {
     userId: string;
     issuedBy: string;
   }): Promise<IssuedFloorBadge> {
-    const before = this.beforeIssue;
-    this.beforeIssue = null;
-    await before?.();
     this.issuedBy = input.issuedBy;
     this.issuedCount += 1;
     const issuedAt = this.brokenIssue
       ? new Date(Number.NaN)
       : new Date(FIRST_ISSUE_TIME + this.issuedCount * ONE_MINUTE);
     this.brokenIssue = false;
-    const qrPayload = `badge-${uuidv7()}`;
-    const expiresAt = new Date(FIRST_ISSUE_TIME + this.issuedCount * ONE_MINUTE + LIFETIME);
-    this.held.set(input.userId, qrPayload);
-    this.live.set(input.userId, { issuedAt, expiresAt });
-    return { userId: input.userId, issuedAt, expiresAt, qrPayload };
+    const badge = {
+      badgeId: uuidv7(),
+      userId: input.userId,
+      issuedAt,
+      expiresAt: new Date(FIRST_ISSUE_TIME + this.issuedCount * ONE_MINUTE + LIFETIME),
+      qrPayload: `badge-${uuidv7()}`,
+    };
+    this.live.set(input.userId, badge);
+    const after = this.afterIssue;
+    this.afterIssue = null;
+    await after?.();
+    return { ...badge };
   }
 
-  revokeBadge(input: { organizationId: string; userId: string; revokedBy: string }): Promise<void> {
+  revokeBadge(input: {
+    organizationId: string;
+    badgeId: string;
+    revokedBy: string;
+  }): Promise<'revoked' | 'not-live'> {
     if (this.revokeFailure) {
       const failure = this.revokeFailure;
       this.revokeFailure = null;
       return Promise.reject(failure);
     }
+    const holder = [...this.live.entries()].find(([, badge]) => badge.badgeId === input.badgeId);
+    if (!holder) {
+      return Promise.resolve('not-live');
+    }
     this.revokeCount += 1;
     this.revokedBy = input.revokedBy;
-    this.held.delete(input.userId);
-    this.live.delete(input.userId);
-    return Promise.resolve();
+    this.live.delete(holder[0]);
+    return Promise.resolve('revoked');
   }
 
   enrolDevice(): Promise<never> {

@@ -95,14 +95,21 @@ export function hostDepsWithoutFloor(
 export function readHistory(
   db: AppDatabase,
   resolver: ScopeResolver,
-  request: { tenantId: string; actor: AdminPrincipal; entity: string; entityId: string },
+  request: {
+    tenantId: string;
+    actor: AdminPrincipal;
+    entity: string;
+    entityId: string;
+    /** The branches the record's audit rows carry. Empty reads the rows that name no branch. */
+    branchIds?: readonly string[];
+  },
 ) {
-  const { tenantId, actor, entity, entityId } = request;
+  const { tenantId, actor, entity, entityId, branchIds = [] } = request;
   return withAuditedTransaction(
     db,
     { tenantId, userId: actor.auth?.userId ?? '', assignment: { level: 'corporate' } },
     resolver,
     { type: 'user', id: actor.auth?.userId ?? '', label: 'EMP-1' },
-    (tx) => listRecordHistory(tx, { module: 'access', entity, entityId, limit: 50 }, []),
+    (tx) => listRecordHistory(tx, { module: 'access', entity, entityId, limit: 50 }, branchIds),
   );
 }

@@ -334,6 +334,7 @@ describe('floor devices (ACC-A01)', () => {
       tenantId,
       actor,
       entity: 'floor_device',
+      branchIds: [BRANCH],
       entityId,
     });
   }
@@ -460,7 +461,7 @@ class FakeFloor implements FloorDirectory {
     return Promise.reject(new Error('not used'));
   }
 
-  revokeBadge(): Promise<void> {
+  revokeBadge(): Promise<never> {
     return Promise.reject(new Error('not used'));
   }
 

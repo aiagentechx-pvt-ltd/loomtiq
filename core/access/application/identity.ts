@@ -253,6 +253,7 @@ export type RevokeDeviceOutcome =
 
 /** A person's floor badge. The QR payload is shown once. */
 export interface IssuedFloorBadge {
+  badgeId: string;
   userId: string;
   issuedAt: Date;
   expiresAt: Date | null;
@@ -291,15 +292,22 @@ export interface FloorDirectory {
   readBadge(input: {
     organizationId: string;
     userId: string;
-  }): Promise<{ issuedAt: Date; expiresAt: Date | null } | null>;
+  }): Promise<{ badgeId: string; issuedAt: Date; expiresAt: Date | null } | null>;
   /** Issues a badge, or replaces the one the person holds. */
   issueBadge(input: {
     organizationId: string;
     userId: string;
     issuedBy: string;
   }): Promise<IssuedFloorBadge>;
-  /** Safe to repeat. */
-  revokeBadge(input: { organizationId: string; userId: string; revokedBy: string }): Promise<void>;
+  /**
+   * Revokes that badge only if it is still the one its person holds: `not-live` when it was
+   * revoked, expired or replaced already. Safe to repeat.
+   */
+  revokeBadge(input: {
+    organizationId: string;
+    badgeId: string;
+    revokedBy: string;
+  }): Promise<'revoked' | 'not-live'>;
   issuePin(input: {
     organizationId: string;
     userId: string;

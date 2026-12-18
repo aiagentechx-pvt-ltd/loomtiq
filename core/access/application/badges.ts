@@ -31,6 +31,13 @@ import type { FloorDirectory, IssuedFloorBadge } from './identity';
 const SAVE_BADGES = permissionKey(badgesSave);
 const EDIT_BADGES = permissionKey(badgesEdit);
 
+/** What one issue made at IAM, kept outside the transaction so a failed one can be undone. */
+interface MadeBadge {
+  badge?: IssuedFloorBadge;
+  /** IAM replaced a badge the person held, so a revoke of the new one leaves them with none. */
+  replacedHeld?: boolean;
+}
+
 /** The issue answer. The QR text is null when the command id was used before: it is shown once. */
 export type IssueBadgeResult = BadgeData & { qrPayload: string | null };
 
@@ -51,7 +58,7 @@ export async function issueBadge(
   if (!parsed.success) {
     throw invalid(parsed.error.issues);
   }
-  const made: { badge?: IssuedFloorBadge } = {};
+  const made: MadeBadge = {};
   let stored: BadgeData;
   try {
     stored = (
@@ -62,12 +69,12 @@ export async function issueBadge(
       )
     ).data;
   } catch (error) {
-    await revokeSurplus(deps, principal, { badge: made.badge, because: error });
+    await revokeSurplus(deps, principal, { made, because: error });
     throw error;
   }
   if (made.badge && made.badge.issuedAt.toISOString() !== stored.issuedAt) {
     // Another call with this command id committed first: its badge stands, and this one is surplus.
-    await revokeSurplus(deps, principal, { badge: made.badge, because: null });
+    await revokeSurplus(deps, principal, { made, because: null });
     return { ['data']: { ...stored, qrPayload: null } };
   }
   return { ['data']: { ...stored, qrPayload: made.badge?.qrPayload ?? null } };
@@ -103,7 +110,7 @@ function requireFloor(deps: AdminDeps): FloorDirectory {
 function issueCommand(
   floor: FloorDirectory,
   loginId: string,
-  made: { badge?: IssuedFloorBadge },
+  made: MadeBadge,
 ): CommandDefinition<BadgeCommandBody, BadgeData> {
   return {
     module: 'access',
@@ -114,7 +121,8 @@ function issueCommand(
     resultSchema: badgeDataSchema,
     handle: async ({ auth, input, tx }) => {
       await requirePerson(tx, input.personId);
-      const replaced = await holdsLiveBadge(floor, auth.tenantId, input.personId);
+      const replaced = (await readLiveBadge(floor, auth.tenantId, input.personId)) !== null;
+      made.replacedHeld = replaced;
       try {
         made.badge = await floor.issueBadge({
           organizationId: auth.tenantId,
@@ -150,17 +158,23 @@ function revokeCommand(
       await requirePerson(tx, input.personId);
       // IAM answers a person with no badge as a success, so a second revoke with a new command id
       // would look done. Ask IAM whether a badge is held.
-      if (!(await holdsLiveBadge(floor, auth.tenantId, input.personId))) {
+      const live = await readLiveBadge(floor, auth.tenantId, input.personId);
+      if (!live) {
         throw notFound();
       }
+      let outcome: 'revoked' | 'not-live';
       try {
-        await floor.revokeBadge({
+        outcome = await floor.revokeBadge({
           organizationId: auth.tenantId,
-          userId: input.personId,
+          badgeId: live.badgeId,
           revokedBy: loginId,
         });
       } catch (error) {
         throw mapIdentity(error);
+      }
+      // Another caller ended or replaced that badge since it was read.
+      if (outcome === 'not-live') {
+        throw notFound();
       }
       const revokedAt = stamp.at.toISOString();
       return {
@@ -178,45 +192,48 @@ async function requirePerson(tx: AppDatabase, personId: string): Promise<void> {
   }
 }
 
-/** Whether IAM says the person holds a badge now. */
-async function holdsLiveBadge(
-  floor: FloorDirectory,
-  organizationId: string,
-  personId: string,
-): Promise<boolean> {
+/** The badge IAM says the person holds now, or null. */
+async function readLiveBadge(floor: FloorDirectory, organizationId: string, personId: string) {
   try {
-    return (await floor.readBadge({ organizationId, userId: personId })) !== null;
+    return await floor.readBadge({ organizationId, userId: personId });
   } catch (error) {
     throw mapIdentity(error);
   }
 }
 
 /**
- * Revokes a badge the transaction did not keep. It never throws, so the caller's own answer stands:
- * a failure is reported, with the error that made the badge surplus, for an operator to finish.
+ * Revokes the badge this call made, by its id, and only if it is still the live one: a badge that a
+ * later call issued is never touched. It never throws, so the caller's own answer stands. It reports,
+ * for an operator to finish, a revoke that failed, and a revoke that left the person with no badge
+ * because the failed issue had replaced the one they held (the audit still says that one is active).
  */
 async function revokeSurplus(
   deps: AdminDeps,
   principal: AdminPrincipal,
-  surplus: { badge: IssuedFloorBadge | undefined; because: unknown },
+  surplus: { made: MadeBadge; because: unknown },
 ): Promise<void> {
-  const { badge, because } = surplus;
+  const { made, because } = surplus;
+  const badge = made.badge;
   if (!badge || !principal.auth || !deps.floor) {
     return;
   }
-  let failure: string | null = null;
+  const cause = because === null ? '' : ` (${messageOf(because)})`;
+  let outcome: 'revoked' | 'not-live';
   try {
-    await deps.floor.revokeBadge({
+    outcome = await deps.floor.revokeBadge({
       organizationId: principal.auth.tenantId,
-      userId: badge.userId,
+      badgeId: badge.badgeId,
       revokedBy: principal.loginId,
     });
   } catch (error) {
-    failure = messageOf(error);
-  }
-  if (failure !== null) {
     deps.report?.(
-      `The badge could not be saved${because === null ? '' : ` (${messageOf(because)})`}, and the new badge of person ${badge.userId} could not be revoked: ${failure}. Revoke it in IAM.`,
+      `The badge could not be saved${cause}, and the new badge ${badge.badgeId} of person ${badge.userId} could not be revoked: ${messageOf(error)}. Revoke it in IAM.`,
+    );
+    return;
+  }
+  if (outcome === 'revoked' && made.replacedHeld) {
+    deps.report?.(
+      `The badge could not be saved${cause}. The new badge ${badge.badgeId} of person ${badge.userId} was revoked, but it had replaced the badge the person held, so they hold none now while the audit log still shows the old one as active. Issue a new badge.`,
     );
   }
 }
