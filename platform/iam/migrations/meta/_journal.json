@@ -57,6 +57,13 @@
       "when": 1797530083287,
       "tag": "0007_iam_floor_device",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797566095297,
+      "tag": "0008_iam_badge",
+      "breakpoints": true
     }
   ]
 }

@@ -97,3 +97,14 @@ export {
   type FloorDeviceState,
   type RevokeDeviceInput,
 } from './floor-device.js';
+export {
+  BadgeError,
+  findBadgeUser,
+  issueBadge,
+  readBadge,
+  revokeBadge,
+  type IssuedBadge,
+  type IssueBadgeInput,
+  type LiveBadge,
+  type RevokeBadgeInput,
+} from './badge.js';

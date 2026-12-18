@@ -263,6 +263,39 @@ export const floorDevice = iamSchema.table(
 );
 
 /**
+ * A person's floor badge. Only the SHA-256 of the QR text is stored. The partial unique index
+ * allows one badge per person that has not been revoked; an expired one still holds the place until
+ * it is replaced. A badge is never deleted. Every query filters on `organization_id` except the
+ * revoke inside `issueBadge`, which clears all of the person's rows because the per-user unique index
+ * needs that. This schema has no row-level security.
+ */
+export const badge = iamSchema.table(
+  'badge',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull(),
+    issuedAt: timestamp('issued_at', { withTimezone: true }).defaultNow().notNull(),
+    issuedBy: text('issued_by').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    revokedBy: text('revoked_by'),
+  },
+  (table) => [
+    uniqueIndex('badge_token_hash_idx').on(table.tokenHash),
+    uniqueIndex('badge_one_active_per_user_idx')
+      .on(table.userId)
+      .where(sql`"revoked_at" is null`),
+    index('badge_organization_user_idx').on(table.organizationId, table.userId),
+  ],
+);
+
+/**
  * The hashes a person used before, newest last, so a password cannot come back within
  * `password.historyCount` changes. Hashes only. Every query filters on `user_id` and `organization_id`.
  */

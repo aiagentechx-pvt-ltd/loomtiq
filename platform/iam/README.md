@@ -61,6 +61,10 @@ CI runs this target when the project is affected (`nx affected -t integration-te
 
 Hook for IAM-D05: revoking a device must also end its sessions. That is not built here; `revokeDevice` is where IAM-D05 adds it.
 
+## Floor badges
+
+`badge.ts`, table `iam.badge` (migration 0008): one badge per person. `issueBadge` returns the QR text once, as `lq1.` plus base64url text of 24 random bytes (192 bits), and stores only the SHA-256 of the whole text; the text holds nothing about the person (never the employee code). In one transaction it locks the person's login row, revokes the person's unrevoked badge and inserts the new one with `expires_at` from the policy value `badge.lifetimeDays`, so two issues at once run one after the other and the partial unique index (one row per person where `revoked_at is null`) backs that up. It returns `badgeId`, `userId`, `issuedAt`, `expiresAt` and `qrPayload`, the shape `core/access` expects (`IssuedFloorBadge`). `readBadge` answers the live badge (`badgeId`, `issuedAt`, `expiresAt`) or null. `revokeBadge` is compare-and-revoke by `badgeId`: `'revoked'` only if that badge is still live, `'not-live'` when it was revoked, expired, replaced or is another organisation's. `findBadgeUser` takes the scanned text as `token` and returns `{ userId, badgeId }` for a live badge of that organisation whose login is not disabled, and null otherwise; every miss does one hash and one read by the unique hash. A badge is never deleted. There is no HTTP route: the calls are in-process.
+
 ## Floor sign-in spike
 
 **A1 confirmed** (ADR-0023 A1.4). `floor-flow-spike.integration.spec.ts` shows that the installed better-auth OAuth provider lets an app finish an authorisation request without a browser. The spike used the native client `loomtiq-field` and the existing employee-code endpoint in place of the floor endpoint.
