@@ -95,3 +95,5 @@ export {
   type SupplierInviteApi,
   type SupplierInviteDialogProps,
 } from './supplier-invite-dialog';
+export { createHttpDeviceApi, type DeviceApi, type EnrolledDeviceAnswer } from './device-api';
+export { DeviceScreen, type DeviceScreenProps } from './device-screen';
