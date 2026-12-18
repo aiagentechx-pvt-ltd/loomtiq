@@ -1,0 +1,84 @@
+import { useRef, useState } from 'react';
+import { Button, ErrorState, LoadingState, Stack, type ActionGrant } from '@loomtiq/ui/form';
+import { useMessages } from '@loomtiq/ui/shell';
+import type { BadgePinApi } from './badge-pin-api';
+import { useFloorState, type ShownSecret } from './badge-pin-hooks';
+import { SecretDialog } from './badge-pin-secret-dialog';
+import { BadgeSection, PinSection } from './badge-pin-sections';
+
+export interface BadgePinPanelProps {
+  api: BadgePinApi;
+  /** A host shows another person by rendering the panel with `key={userId}`, so nothing carries over. */
+  userId: string;
+  personName: string;
+  grants: readonly ActionGrant[];
+}
+
+function allows(grants: readonly ActionGrant[], menu: 'badges' | 'pins', action: string): boolean {
+  return grants.some(
+    (grant) => grant.module === 'access' && grant.menu === menu && grant.actions.includes(action),
+  );
+}
+
+/**
+ * A person's floor badge and PIN: the state of each, issue and revoke. The QR text and the PIN show
+ * once, in a dialog that stays up whatever the state read does, and are never read back.
+ */
+export function BadgePinPanel({ api, userId, personName, grants }: BadgePinPanelProps) {
+  const t = useMessages();
+  const { load, read } = useFloorState(api, userId);
+  const [shown, setShown] = useState<ShownSecret | null>(null);
+  const badgeHeading = useRef<HTMLHeadingElement>(null);
+  const pinHeading = useRef<HTMLHeadingElement>(null);
+  const section = { api, userId, onChanged: read, onShow: setShown };
+  // A secret issued for another person is never drawn for this one.
+  const secret = shown?.userId === userId ? shown : null;
+
+  function closeSecret() {
+    const heading = secret?.kind === 'pin' ? pinHeading : badgeHeading;
+    setShown(null);
+    heading.current?.focus();
+  }
+
+  let body = <LoadingState />;
+  if (load.kind === 'failed') {
+    body = <ErrorState titleKey="access.floor.loadFailed" onRetry={() => void read()} />;
+  }
+  if (load.kind === 'ready') {
+    body = (
+      <>
+        {load.stale ? (
+          <p role="alert">
+            {t('access.floor.refreshFailed')}{' '}
+            <Button onClick={() => void read()}>{t('list.error.retry')}</Button>
+          </p>
+        ) : null}
+        <BadgeSection
+          {...section}
+          key={`badge:${userId}`}
+          headingRef={badgeHeading}
+          personName={personName}
+          badge={load.state.badge}
+          canIssue={allows(grants, 'badges', 'save')}
+          canRevoke={allows(grants, 'badges', 'edit')}
+        />
+        <PinSection
+          {...section}
+          key={`pin:${userId}`}
+          headingRef={pinHeading}
+          pin={load.state.pin}
+          canIssue={allows(grants, 'pins', 'save')}
+        />
+      </>
+    );
+  }
+
+  return (
+    <Stack>
+      {body}
+      {secret ? (
+        <SecretDialog secret={secret} personName={personName} onClose={closeSecret} />
+      ) : null}
+    </Stack>
+  );
+}

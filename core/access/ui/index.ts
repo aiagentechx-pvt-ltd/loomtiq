@@ -97,3 +97,10 @@ export {
 } from './supplier-invite-dialog';
 export { createHttpDeviceApi, type DeviceApi, type EnrolledDeviceAnswer } from './device-api';
 export { DeviceScreen, type DeviceScreenProps } from './device-screen';
+export {
+  createHttpBadgePinApi,
+  type BadgePinApi,
+  type IssuedBadgeAnswer,
+  type IssuedPinAnswer,
+} from './badge-pin-api';
+export { BadgePinPanel, type BadgePinPanelProps } from './badge-pin-panel';
