@@ -55,8 +55,9 @@ export function createDatabase(pool: Pool): AppDatabase {
   return drizzle(pool);
 }
 
-export async function pingDatabase(connectionString: string): Promise<boolean> {
-  const pool = ignoreAdminShutdown(
+/** One small pool for health checks. A host creates it once and pings on it any number of times. */
+export function createProbePool(connectionString: string): Pool {
+  return ignoreAdminShutdown(
     new Pool({
       connectionString,
       max: 1,
@@ -64,10 +65,21 @@ export async function pingDatabase(connectionString: string): Promise<boolean> {
       idleTimeoutMillis: IDLE_TIMEOUT_MS,
     }),
   );
+}
+
+/** Never throws and leaves the pool open, so the next ping reuses its connection. */
+export async function pingPool(pool: Pool): Promise<boolean> {
   try {
-    return await selectOne(drizzle(pool));
+    return await selectOne(createDatabase(pool));
   } catch {
     return false;
+  }
+}
+
+export async function pingDatabase(connectionString: string): Promise<boolean> {
+  const pool = createProbePool(connectionString);
+  try {
+    return await pingPool(pool);
   } finally {
     await pool.end();
   }

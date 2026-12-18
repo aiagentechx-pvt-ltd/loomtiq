@@ -4,8 +4,10 @@ export { moduleSchema } from './schema';
 export {
   createDatabase,
   createPool,
+  createProbePool,
   ignoreAdminShutdown,
   pingDatabase,
+  pingPool,
   type AppDatabase,
 } from './client';
 export {
