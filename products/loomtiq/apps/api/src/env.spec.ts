@@ -42,6 +42,30 @@ describe('loadEnv', () => {
     );
   });
 
+  it.each([
+    [undefined, 10],
+    ['25', 25],
+    ['1', 1],
+    ['100', 100],
+  ])('PERF-T13 TC4 DATABASE_POOL_MAX %s gives a pool of %s', (setting, expected) => {
+    expect(loadEnv(validSource({ DATABASE_POOL_MAX: setting })).DATABASE_POOL_MAX).toBe(expected);
+  });
+
+  it.each(['0', 'x', '101', '2.5'])(
+    'PERF-T13 TC4 DATABASE_POOL_MAX %s refuses start naming the variable',
+    (setting) => {
+      expect(() => loadEnv(validSource({ DATABASE_POOL_MAX: setting }))).toThrow(
+        /DATABASE_POOL_MAX/,
+      );
+    },
+  );
+
+  it('PERF-T13 TC3 BACKGROUND_WORKERS is on unless set to off, and refuses other values', () => {
+    expect(loadEnv(validSource()).BACKGROUND_WORKERS).toBe('on');
+    expect(loadEnv(validSource({ BACKGROUND_WORKERS: 'off' })).BACKGROUND_WORKERS).toBe('off');
+    expect(() => loadEnv(validSource({ BACKGROUND_WORKERS: 'no' }))).toThrow(/BACKGROUND_WORKERS/);
+  });
+
   it('refuses to start in production without an explicit proxy hop count, and accepts 0 set on purpose', () => {
     const production = validSource({
       NODE_ENV: 'production',

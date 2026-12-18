@@ -32,8 +32,20 @@ The API writes JSON logs to stdout, one line per response with `request_id`, `te
 
 The portal's address rate limit counts `request.ip` under `TRUSTED_PROXY_HOPS`. The API refuses to start without it. Set `0` only when nothing is in front of the API; behind a load balancer set the number of hops, or every supplier shares one address bucket (see `core/access/AGENTS.md` and `.env.example`).
 
+## Environment
+
+| Variable             | Default | Meaning                                                                                                                               |
+| -------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_POOL_MAX`  | `10`    | Most connections the main pool opens in one replica, a whole number from 1 to 100. A bad value stops start-up and names the variable. |
+| `BACKGROUND_WORKERS` | `on`    | `off` on an extra replica: the employment-exit and sign-in event workers do not start there. Run them on one replica only.            |
+
+The workers read the tenant lists (IAM's organisations, and those with a user) at most once every 5 minutes (`TENANT_LIST_REFRESH_MS`). A tenant that signs its first user in is picked up within that time.
+
 ## Troubleshooting
 
-| Symptom                                                                | Cause and fix                                                                                                                                                                                                                       |
-| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A reorganisation (a branch moved) reaches a user on their next request | The host reads each tenant, user and assignment scope once per request (`src/scope/request-scope.ts`) and never across requests. Nothing to clear: the request that was already running keeps its answer, the next one reads again. |
+| Symptom                                                                       | Cause and fix                                                                                                                                                                                                                       |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A reorganisation (a branch moved) reaches a user on their next request        | The host reads each tenant, user and assignment scope once per request (`src/scope/request-scope.ts`) and never across requests. Nothing to clear: the request that was already running keeps its answer, the next one reads again. |
+| The API stops at start with `DATABASE_POOL_MAX` or `BACKGROUND_WORKERS` named | The value is not a whole number from 1 to 100, or not `on` or `off`. Correct it, or remove it for the default.                                                                                                                      |
+| Employment exits or sign-in events are not processed on a replica             | `BACKGROUND_WORKERS=off` is set there. Another replica must run the workers.                                                                                                                                                        |
+| A new tenant's sign-in events wait a few minutes                              | The workers keep the tenant list for 5 minutes. Wait, or restart the worker replica.                                                                                                                                                |

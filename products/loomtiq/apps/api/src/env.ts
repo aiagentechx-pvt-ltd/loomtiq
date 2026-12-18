@@ -109,6 +109,10 @@ const envSchema = z
     AUTH_SESSION_KEY: sessionKey,
     /** Reverse proxies in front of the api that add to X-Forwarded-For. 0 (the default): none, the socket's address is the client's. */
     TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+    /** Most connections the main pool opens per replica. */
+    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+    /** `off` on an extra replica: no employment-exit or sign-in event worker starts there. */
+    BACKGROUND_WORKERS: z.enum(['on', 'off']).default('on'),
     /**
      * When `true`, the first user who signs in becomes the owner (same one-user-no-role rule as
      * development). Set for the first production sign-in, then remove it.
@@ -126,12 +130,18 @@ export interface AppEnv extends Omit<
   ParsedEnv,
   | 'AUTH_SESSION_KEY'
   | 'TRUSTED_PROXY_HOPS'
+  | 'DATABASE_POOL_MAX'
+  | 'BACKGROUND_WORKERS'
   | 'ACCESS_BOOTSTRAP_OWNER'
   | keyof RawFileStorage
   | (typeof FCM_KEYS)[number]
 > {
   /** See `TRUSTED_PROXY_HOPS`. A test that builds an `AppEnv` by hand may leave it out: no proxy is trusted. */
   TRUSTED_PROXY_HOPS?: number;
+  /** See `DATABASE_POOL_MAX`. A hand-built `AppEnv` may leave it out: 10. */
+  DATABASE_POOL_MAX?: number;
+  /** See `BACKGROUND_WORKERS`. A hand-built `AppEnv` may leave it out: the workers run. */
+  BACKGROUND_WORKERS?: 'on' | 'off';
   /**
    * See `ACCESS_BOOTSTRAP_OWNER`. A test that builds an `AppEnv` by hand may leave it out: bootstrap
    * stays off unless `NODE_ENV` is development.
@@ -203,6 +213,8 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     AUTH_WEB_ORIGIN: source.AUTH_WEB_ORIGIN,
     AUTH_SESSION_KEY: source.AUTH_SESSION_KEY,
     TRUSTED_PROXY_HOPS: blankToUndefined(source.TRUSTED_PROXY_HOPS),
+    DATABASE_POOL_MAX: blankToUndefined(source.DATABASE_POOL_MAX),
+    BACKGROUND_WORKERS: blankToUndefined(source.BACKGROUND_WORKERS),
     ACCESS_BOOTSTRAP_OWNER: blankToUndefined(source.ACCESS_BOOTSTRAP_OWNER),
     ...Object.fromEntries(FILE_STORAGE_KEYS.map((name) => [name, blankToUndefined(source[name])])),
     ...Object.fromEntries(FCM_KEYS.map((name) => [name, blankToUndefined(source[name])])),

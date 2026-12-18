@@ -1,13 +1,9 @@
 import {
-  Inject,
-  Injectable,
   Logger,
   Module,
   type DynamicModule,
   type MiddlewareConsumer,
   type NestModule,
-  type OnApplicationShutdown,
-  type OnModuleDestroy,
   type Provider,
 } from '@nestjs/common';
 import type { Pool } from 'pg';
@@ -60,6 +56,14 @@ import { accessRequestMarker } from './system/access-request-marker';
 import { EmploymentExitConsumer } from './system/employment-exit-consumer';
 import { EmploymentExitWorker, EXIT_POLL_MS } from './system/employment-exit-worker';
 import { requestScopedResolver, requestScopeMiddleware } from './scope/request-scope';
+import {
+  IAM_POOL,
+  IamPoolShutdown,
+  OPS_OWNS_POOL,
+  OPS_POOL,
+  OpsPoolShutdown,
+} from './pool-shutdown';
+import { cachedTenantList, TENANT_LIST_REFRESH_MS } from './system/cached-tenants';
 import { productTenants } from './system/product-tenants';
 import {
   SIGN_IN_EVENT_ACTOR_ID,
@@ -68,9 +72,11 @@ import {
   SignInEventWorker,
 } from './system/sign-in-events';
 
-export const IAM_POOL = Symbol('IAM_POOL');
-const OPS_POOL = Symbol('OPS_POOL');
-const OPS_OWNS_POOL = Symbol('OPS_OWNS_POOL');
+/**
+ * The exit pass holds its claim transaction and borrows one more connection for each scope read;
+ * the sign-in pass uses one. Two is exactly enough: never set it lower.
+ */
+const WORKER_POOL_MAX = 2;
 
 export const EMPLOYMENT_EXIT_WORKER = Symbol('EMPLOYMENT_EXIT_WORKER');
 export const EMPLOYMENT_EXIT_CONSUMER = Symbol('EMPLOYMENT_EXIT_CONSUMER');
@@ -158,7 +164,12 @@ export class AppModule implements NestModule {
     const iam = options.access?.identity
       ? { directory: options.access.identity, floor: undefined, pool: null, tenantIds: undefined }
       : openIamDirectory(env);
-    const tenants = options.employmentExit?.tenants ?? iam.tenantIds;
+    // The exit worker reads a cached list; the sign-in drain caches its own, after the user counts.
+    const organisations = options.employmentExit?.tenants ?? iam.tenantIds;
+    const tenants =
+      options.employmentExit?.tenants ??
+      (iam.tenantIds && cachedTenantList(iam.tenantIds, TENANT_LIST_REFRESH_MS, Date.now));
+    const workersOn = env.BACKGROUND_WORKERS !== 'off';
     const fileStorage = options.files?.storage ?? storageFromEnv(env);
     return {
       module: AppModule,
@@ -222,6 +233,7 @@ export class AppModule implements NestModule {
           databaseUrl: env.DATABASE_URL,
           authorizer: denyAllHistoryAuthorizer,
           resolver: scope.resolver,
+          ...(scope.pool && scope.db ? { pool: scope.pool, db: scope.db } : {}),
         }),
         FilesModule.register({
           databaseUrl: env.DATABASE_URL,
@@ -299,7 +311,7 @@ export class AppModule implements NestModule {
       ],
       controllers: [HealthController],
       providers: [
-        ...(tenants
+        ...(workersOn && tenants
           ? exitProviders(
               env,
               catalogue,
@@ -310,7 +322,8 @@ export class AppModule implements NestModule {
               onUserDeactivated,
             )
           : []),
-        ...((options.signInEvents || !options.access?.identity) &&
+        ...(workersOn &&
+        (options.signInEvents || !options.access?.identity) &&
         (options.signInEvents?.tenants ?? tenants)
           ? signInEventProviders(
               env,
@@ -318,7 +331,7 @@ export class AppModule implements NestModule {
               options.access?.resolver,
               iam.directory,
               options.signInEvents?.tenants ?? {
-                organisations: tenants as () => Promise<readonly string[]>,
+                organisations: organisations as () => Promise<readonly string[]>,
               },
               options.signInEvents?.intervalMs ?? SIGN_IN_EVENT_POLL_MS,
             )
@@ -348,7 +361,7 @@ function scopeFor(
   if (injected) {
     return { resolver: requestScopedResolver(injected), plainResolver: injected };
   }
-  const pool = createPool(env.DATABASE_URL);
+  const pool = createPool(env.DATABASE_URL, env.DATABASE_POOL_MAX);
   const db = createDatabase(pool);
   const plainResolver = orgScopeResolver(db);
   return { resolver: requestScopedResolver(plainResolver), plainResolver, pool, db };
@@ -383,7 +396,7 @@ function exitProviders(
   options: AppModuleOptions,
   onUserDeactivated: UserDeactivatedHook,
 ): Provider[] {
-  const pool = createPool(env.DATABASE_URL);
+  const pool = createPool(env.DATABASE_URL, WORKER_POOL_MAX);
   const db = createDatabase(pool);
   const consumer = new EmploymentExitConsumer({
     db,
@@ -421,12 +434,16 @@ function signInEventProviders(
     (() => Promise<readonly string[]>) | { organisations: () => Promise<readonly string[]> },
   intervalMs: number,
 ): Provider[] {
-  const pool = createPool(env.DATABASE_URL);
+  const pool = createPool(env.DATABASE_URL, WORKER_POOL_MAX);
   const db = createDatabase(pool);
   const tenants =
     typeof tenantSource === 'function'
       ? tenantSource
-      : productTenants(db, SIGN_IN_EVENT_ACTOR_ID, tenantSource.organisations);
+      : cachedTenantList(
+          productTenants(db, SIGN_IN_EVENT_ACTOR_ID, tenantSource.organisations),
+          TENANT_LIST_REFRESH_MS,
+          Date.now,
+        );
   const drain = new SignInEventDrain(
     { db, catalogue, resolver: injectedResolver ?? orgScopeResolver(db) },
     identity,
@@ -445,29 +462,3 @@ function signInEventProviders(
 }
 
 const signInEventLogger = new Logger('sign-in-events');
-
-/**
- * Closes the IAM pool at application shutdown, which Nest runs after every
- * `onModuleDestroy`. The exit worker waits for its event in flight there, and that
- * event may still be calling IAM.
- */
-@Injectable()
-class IamPoolShutdown implements OnApplicationShutdown {
-  constructor(@Inject(IAM_POOL) private readonly pool: Pool | null) {}
-
-  onApplicationShutdown(): Promise<void> {
-    return this.pool?.end() ?? Promise.resolve();
-  }
-}
-
-@Injectable()
-class OpsPoolShutdown implements OnModuleDestroy {
-  constructor(
-    @Inject(OPS_POOL) private readonly pool: Pool,
-    @Inject(OPS_OWNS_POOL) private readonly ownsPool: boolean,
-  ) {}
-
-  onModuleDestroy(): Promise<void> {
-    return this.ownsPool ? this.pool.end() : Promise.resolve();
-  }
-}
