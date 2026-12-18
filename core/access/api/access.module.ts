@@ -79,9 +79,9 @@ export interface AccessModuleOptions {
   businessToday: BusinessToday;
   /** Names and the financial year for `GET /auth/context`. The host builds it from org and periods. */
   branchContext?: BranchContextReader;
-  /** Code and name of a branch, for `GET /auth/branches`. The host builds it from org. */
+  /** Code and name of a branch, for the branch label. The host builds it from org. */
   branchNames?: BranchNameReader;
-  /** The same names read once per winning assignment. Preferred over `branchNames` when both are given. */
+  /** The same names read once per winning assignment. Without it nothing is listed. */
   branchNameList?: BranchNameListReader;
   /**
    * Builds the function that marks a Workforce access request fulfilled, from this module's own database

@@ -54,7 +54,6 @@ import {
 import {
   emptyBranchContext,
   type BranchContextReader,
-  type BranchName,
   type BranchNameListReader,
   type BranchNameReader,
 } from './working-context';
@@ -160,9 +159,9 @@ export interface AccessDeps {
   businessToday: BusinessToday;
   /** Names and the financial year for `GET /auth/context`. Without it those parts are null. */
   branchContext?: BranchContextReader;
-  /** Code and name of a branch, for `GET /auth/branches`. Without it nothing is listed. */
+  /** Code and name of a branch, for the branch label. */
   branchNames?: BranchNameReader;
-  /** Names of several branches in one call, for `GET /auth/branches`. Preferred over `branchNames`. */
+  /** Names of several branches in one call, for `GET /auth/branches`. Without it nothing is listed. */
   branchNameList?: BranchNameListReader;
   /** IAM, for the password rules, the change of password, the session policy and the unlock check. */
   identity: IdentityDirectory;
@@ -200,20 +199,6 @@ interface OpenSession {
   policy: SessionPolicy;
   assessment: SessionAssessment;
   who: SessionSubject;
-}
-
-/** Reads a list of ids with the single reader, one call per id. Removed when hosts give the list reader. */
-function singleNamesAsList(read: BranchNameReader | undefined): BranchNameListReader | undefined {
-  if (!read) {
-    return undefined;
-  }
-  return async (caller, branchIds) => {
-    const found: BranchName[] = [];
-    for (const branchId of branchIds) {
-      found.push(await read(caller, branchId));
-    }
-    return found;
-  };
 }
 
 function signedInElsewhere(): AuthError {
@@ -475,7 +460,7 @@ export class AccessService {
    */
   async branches(principal: AccessPrincipal): Promise<AuthorisedBranch[]> {
     const identity = { tenantId: principal.tenantId, userId: principal.userId };
-    const read = this.deps.branchNameList ?? singleNamesAsList(this.deps.branchNames);
+    const read = this.deps.branchNameList;
     const user = await this.accessTx(identity, (tx) => findUser(tx, identity.userId));
     if (!user) {
       throw new AuthError(AuthErrorCode.sessionEnded, 'The sign-in session is no longer valid.');

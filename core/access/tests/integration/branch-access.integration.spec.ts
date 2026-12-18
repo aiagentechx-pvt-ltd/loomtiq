@@ -27,7 +27,6 @@ const database = useTestDatabase();
 describe('Branch access for a user with no branch', () => {
   let issuer: TestIssuer;
   let sessions: AccessService;
-  let listSessions: AccessService;
   let deps: AccessDeps;
   /** What the org module would hold, by tenant and branch id. */
   const names = new Map<string, { tenantId: string; code: string; name: string }>();
@@ -124,8 +123,7 @@ describe('Branch access for a user with no branch', () => {
           }),
       } as unknown as IdentityDirectory,
     };
-    sessions = new AccessService({ ...deps, branchNames });
-    listSessions = new AccessService({ ...deps, branchNames, branchNameList });
+    sessions = new AccessService({ ...deps, branchNames, branchNameList });
   });
 
   beforeEach(async () => {
@@ -470,40 +468,5 @@ describe('Branch access for a user with no branch', () => {
       tx.select().from(appUser).where(eq(appUser.id, other.userId)),
     );
     expect(rows[0]?.lastBranchId).toBeNull();
-  });
-
-  describe('PERF-F02 TC6 the list reader gives the same branch access', () => {
-    it('PERF-F02 TC6 reads the same state for a user with no branch, and a user who lost one', async () => {
-      const single = await newUser();
-      const list = await newUser(uuidv7(), listSessions);
-      expect(branchAccessSchema.parse(await list.read())).toEqual(await single.read());
-      const lostSingle = await workThenLose(single, '1001');
-      const lostList = await workThenLose(list, '1001');
-      for (const [user, lost] of [
-        [single, lostSingle],
-        [list, lostList],
-      ] as const) {
-        expect(await user.read()).toEqual({
-          state: 'withdrawn',
-          lostBranch: { id: lost, code: '1001', name: 'Branch 1001' },
-          request: null,
-        });
-      }
-    });
-
-    it('PERF-F02 TC6 sends a request for a user with no branch, and refuses one with a branch', async () => {
-      const single = await newUser();
-      const list = await newUser(uuidv7(), listSessions);
-      const body = { branchText: 'Riverside plant', note: 'I joined the processing team.' };
-      const { request: sent } = await single.send(body);
-      const { request: listSent } = await list.send(body);
-      const withoutIdentity = (request: typeof sent) => ({ ...request, id: null, sentAt: null });
-      expect(withoutIdentity(listSent)).toEqual(withoutIdentity(sent));
-      const withBranch = await newUser(uuidv7(), listSessions);
-      await give(withBranch, '1001');
-      expect(await fieldsOf(withBranch.send({ branchText: 'Oakdale' }))).toEqual([
-        { field: 'branchText', message: 'access.branchAccess.error.notNeeded' },
-      ]);
-    });
   });
 });

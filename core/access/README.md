@@ -52,7 +52,7 @@ A supplier user (`user_kind` `supplier`) signs in like staff, through the same I
 
 ## Branch names
 
-`GET /auth/branches` reads names through the `branchNameList` option of `AccessModule.register` (`BranchNameListReader`, exported from `index.ts`): one call per distinct winning assignment, so a company-level assignment reaching five branches is one read. A branch reached by a branch-level and a company-level assignment is read under the branch-level one. Without the option, the older `branchNames` reader is called once per branch.
+`GET /auth/branches` reads names through the `branchNameList` option of `AccessModule.register` (`BranchNameListReader`, exported from `index.ts`): one call per distinct winning assignment, so a company-level assignment reaching five branches is one read. A branch reached by a branch-level and a company-level assignment is read under the branch-level one. Without the option nothing is listed. The `branchNames` option is read only for the branch label.
 
 | Symptom | Cause |
 | --- | --- |

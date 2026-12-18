@@ -35,7 +35,6 @@ const database = useTestDatabase();
 describe('GET /auth/branches: the branches a user may work in', () => {
   let issuer: TestIssuer;
   let sessions: AccessService;
-  let listSessions: AccessService;
   let deps: AccessDeps;
   /** What the org module would hold: every branch of every tenant, so a leak would show. */
   const names = new Map<
@@ -43,7 +42,6 @@ describe('GET /auth/branches: the branches a user may work in', () => {
     { code: string; name: string; division?: { id: string; name: string } }
   >();
   const inactive = new Set<string>();
-  const reads: { branchId: string; level: string; assignedBranch: string | null }[] = [];
   const listReads: {
     branchIds: readonly string[];
     level: string;
@@ -102,14 +100,7 @@ describe('GET /auth/branches: the branches a user may work in', () => {
     return branchIds.map(lookup);
   };
 
-  const branchNames: BranchNameReader = async (caller, branchId) => {
-    reads.push({
-      branchId,
-      level: caller.auth.assignment.level,
-      assignedBranch: assignedBranchOf(caller),
-    });
-    return lookup(branchId);
-  };
+  const branchNames: BranchNameReader = async (_caller, branchId) => lookup(branchId);
 
   beforeAll(async () => {
     issuer = await createTestIssuer();
@@ -182,15 +173,13 @@ describe('GET /auth/branches: the branches a user may work in', () => {
           }),
       } as unknown as IdentityDirectory,
     };
-    sessions = new AccessService({ ...deps, branchNames });
-    listSessions = new AccessService({ ...deps, branchNameList });
+    sessions = new AccessService({ ...deps, branchNames, branchNameList });
   });
 
   beforeEach(async () => {
     await database.reset();
     names.clear();
     inactive.clear();
-    reads.length = 0;
     listReads.length = 0;
     companyBranches.clear();
   });
@@ -265,9 +254,9 @@ describe('GET /auth/branches: the branches a user may work in', () => {
     for (const branch of listed) {
       expect(authorisedBranchSchema.parse(branch)).toEqual(branch);
     }
-    expect(reads.length).toBeGreaterThan(0);
-    for (const read of reads.filter((entry) => entry.level === 'branch')) {
-      expect(read.assignedBranch).toBe(read.branchId);
+    expect(listReads.length).toBeGreaterThan(0);
+    for (const read of listReads.filter((entry) => entry.level === 'branch')) {
+      expect(read.branchIds).toEqual([read.assignedBranch]);
     }
   });
 
@@ -277,7 +266,7 @@ describe('GET /auth/branches: the branches a user may work in', () => {
     expect((await mine.list()).map((branch) => branch.code)).toEqual(['A1']);
     expect((await theirs.list()).map((branch) => branch.code)).toEqual(['Z1', 'Z2']);
     // The reader was only ever asked about the caller's own branches.
-    const asked = new Set(reads.map((entry) => entry.branchId));
+    const asked = new Set(listReads.flatMap((entry) => [...entry.branchIds]));
     expect([...asked].every((id) => mine.ids.includes(id) || theirs.ids.includes(id))).toBe(true);
   });
 
@@ -407,7 +396,7 @@ describe('GET /auth/branches: the branches a user may work in', () => {
       const { person, ids, companyId } = await companyUser(['B3', 'B1', 'B5', 'B2', 'B4']);
       inactive.add(ids[2] ?? '');
       listReads.length = 0;
-      const listed = await person.list(listSessions);
+      const listed = await person.list();
       expect(listReads).toHaveLength(1);
       expect([...(listReads[0]?.branchIds ?? [])].sort()).toEqual([...ids].sort());
       expect(listReads[0]?.level).toBe('company');
@@ -418,7 +407,7 @@ describe('GET /auth/branches: the branches a user may work in', () => {
     it('PERF-F02 TC2 three branch assignments are three reads, each under its own assignment', async () => {
       const person = await userWith(uuidv7(), [{ code: 'B1' }, { code: 'B2' }, { code: 'B3' }]);
       listReads.length = 0;
-      const listed = await person.list(listSessions);
+      const listed = await person.list();
       expect(listed.map((branch) => branch.code)).toEqual(['B1', 'B2', 'B3']);
       expect(listReads).toHaveLength(3);
       for (const read of listReads) {
@@ -432,7 +421,7 @@ describe('GET /auth/branches: the branches a user may work in', () => {
       const [shared] = ids;
       await grant(person, { branchId: shared ?? '' });
       listReads.length = 0;
-      const listed = await person.list(listSessions);
+      const listed = await person.list();
       expect(listed.map((branch) => branch.code)).toEqual(['B1', 'B2', 'B3']);
       expect(listReads).toHaveLength(2);
       const branchRead = listReads.find((read) => read.level === 'branch');
@@ -452,12 +441,10 @@ describe('GET /auth/branches: the branches a user may work in', () => {
       await expect(person.list(service)).rejects.toThrow(first ?? '');
     });
 
-    it('PERF-F02 TC5 the single reader is still asked once per branch', async () => {
+    it('PERF-F04 TC1 with only the single reader no branch is listed', async () => {
       const { person } = await companyUser(['B1', 'B2', 'B3']);
-      reads.length = 0;
-      const listed = await person.list(sessions);
-      expect(listed.map((branch) => branch.code)).toEqual(['B1', 'B2', 'B3']);
-      expect(reads).toHaveLength(3);
+      const singleOnly = new AccessService({ ...deps, branchNames });
+      expect(await person.list(singleOnly)).toEqual([]);
       expect(listReads).toHaveLength(0);
     });
 
