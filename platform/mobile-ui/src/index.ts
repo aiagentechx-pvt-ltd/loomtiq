@@ -20,3 +20,4 @@ export { LauncherCard, type LauncherCardProps } from './launcher-card/launcher-c
 export { LauncherFrame, type LauncherFrameProps } from './launcher-frame/launcher-frame';
 export { NoticeLine, type NoticeLineProps } from './notice-line/notice-line';
 export { OutlinedAction, type OutlinedActionProps } from './outlined-action/outlined-action';
+export { ViewfinderCard, type ViewfinderCardProps } from './viewfinder-card/viewfinder-card';
