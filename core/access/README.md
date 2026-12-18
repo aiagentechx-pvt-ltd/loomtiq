@@ -10,6 +10,8 @@ The development owner grant (role, permission grants, and corporate assignment) 
 
 The browser session cookie is a sealed `{ sessionId, tenantId, userId }`. Refresh and id tokens stay encrypted in `browser_session`. A refresh locks that row and rotates only when the locked expiry is still inside the lead. Sign-out is `POST /auth/logout`. Vite proxies `/auth` to the api so the cookie is on the web origin.
 
+A settled cookie request from a staff user with one assignment (bootstrap off, no token refresh, no branch change) calls the scope resolver five times (PERF-T05): four scoped transactions (the session with its user, the user with the Workforce check, the assignments, and the role, its permission keys and the plan features together) and one resolve per assignment. Each further assignment adds one resolve; a branch change, the bootstrap top-up and a supplier user each add their own read. The users are counted, in a sixth, only when `bootstrapOwner` is on and the user has no assignment. `tests/integration/session-path-count.integration.spec.ts` pins the count; if it rises, a read was added in its own transaction.
+
 `NODE_ENV=development` grants the first user in a tenant the corporate role `owner` and the catalogue as it was at that moment. Later users are not granted it. Production does not.
 
 `grantedKeysOf(tx, userId)` and `bootstrapOwnersOf(tx)` are small host-facing readers (HOST-2): the demo seed builds its write context from the signed-in owner's real grants, and finds that owner after the first development sign-in.

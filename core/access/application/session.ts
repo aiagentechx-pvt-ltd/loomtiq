@@ -42,7 +42,7 @@ import {
   type WorkingContext,
 } from '@loomtiq/contracts';
 import type { BusinessToday } from './business-date';
-import { allowedFeatures, catalogueModules } from './module-plan';
+import { allowedFeaturesIn, catalogueModules } from './module-plan';
 import { takeSeat } from './seats';
 import {
   activeSupplier,
@@ -806,10 +806,10 @@ export class AccessService {
     } catch {
       throw new AuthError(AuthErrorCode.unauthenticated, 'Sign in is required.');
     }
-    const session = await this.accessTx(parsed, (tx) =>
-      findSession(tx, parsed.sessionId, parsed.userId),
-    );
-    const user = await this.accessTx(parsed, (tx) => findUser(tx, parsed.userId));
+    const { session, user } = await this.accessTx(parsed, async (tx) => ({
+      session: await findSession(tx, parsed.sessionId, parsed.userId),
+      user: await findUser(tx, parsed.userId),
+    }));
     if (!session) {
       if (user && !user.active) {
         throw new AuthError(AuthErrorCode.accountInactive, 'This user is inactive.');
@@ -986,8 +986,11 @@ export class AccessService {
     let assignments = await this.accessTx(identity, (tx) => listAssignments(tx, identity.userId), {
       request,
     });
-    const population = await this.accessTx(identity, (tx) => countUsers(tx), { request });
-    if (this.deps.runtime.bootstrapOwner && assignments.length === 0 && population === 1) {
+    if (
+      this.deps.runtime.bootstrapOwner &&
+      assignments.length === 0 &&
+      (await this.accessTx(identity, (tx) => countUsers(tx), { request })) === 1
+    ) {
       try {
         await grantBootstrapOwner(this.deps, identity, request);
       } catch (error) {
@@ -1031,16 +1034,24 @@ export class AccessService {
       );
     }
     const roleId = selected.roleId;
-    const activeRole = roleId
-      ? await this.accessTx(identity, (tx) => findRole(tx, roleId), { request, assignment })
-      : null;
-    const granted =
-      activeRole?.active === true
-        ? await this.accessTx(identity, (tx) => permissionKeys(tx, activeRole.id), {
-            request,
-            assignment,
-          })
-        : new Set<string>();
+    const { granted, features } = await this.accessTx(
+      identity,
+      async (tx) => {
+        const activeRole = roleId ? await findRole(tx, roleId) : null;
+        return {
+          granted:
+            activeRole?.active === true
+              ? await permissionKeys(tx, activeRole.id)
+              : new Set<string>(),
+          features: await allowedFeaturesIn(
+            tx,
+            this.deps.productKey,
+            catalogueModules(this.deps.catalogue).keys(),
+          ),
+        };
+      },
+      { request, assignment },
+    );
     const permissions = new Set([...granted].filter((key) => this.deps.catalogue.has(key)));
     const auth = assignment
       ? verifiedAuthOnly(
@@ -1052,12 +1063,6 @@ export class AccessService {
     if (auth && scope) {
       assertAssignmentInScope(auth, scope);
     }
-    const features = await allowedFeatures(
-      this.deps,
-      identity,
-      assignment,
-      catalogueModules(this.deps.catalogue).keys(),
-    );
     return {
       tenantId: identity.tenantId,
       userId: identity.userId,
