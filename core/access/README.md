@@ -115,3 +115,12 @@ A corporate administrator issues a temporary floor PIN for a person (`access.pin
 | 404 `WRITE-002` on issue | The host did not pass `floor`, or the person is not a user of this customer |
 | 400 `WRITE-001` on field `user` | The person is inactive (reactivate them first) or is a supplier user |
 | An issue answered `temporaryPin: null` | That `commandId` was used before, or another call with it committed first; the PIN is shown once. Issue a new PIN |
+
+## A person's floor state
+
+`GET /v1/access/people/:userId/floor` answers `{ badge, pin }` for one person: the badge they hold now (`userId`, `issuedAt`, `expiresAt`) or `null`, and the PIN state, `none`, `must-change` (a temporary PIN waiting for the person to change it) or `set`. A corporate administrator with `access.badges.save` or `access.pins.save` may read it. The answer never holds the QR text or the PIN.
+
+| Symptom | Cause |
+| --- | --- |
+| 404 `WRITE-002` | The host did not pass `floor`, the id is not a UUID, or the person is not a user of this customer |
+| 403 `AUTH-005` | The caller holds neither floor key, or is not at corporate scope |

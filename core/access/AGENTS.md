@@ -151,3 +151,11 @@ Mark a route `@PartyAllowed()` only when a supplier user needs it (the shell's s
 - **The PIN is shown once.** The receipt and the audit row hold who, the check method, the time and the expiry, never the PIN. A replay answers `temporaryPin: null`. A PIN made by a call that did not commit (it lost a race on the command id) is answered null and reported.
 - **Accepted risk.** IAM commits on its own connection and the port cannot revoke a PIN. If the audit transaction fails after IAM issued it, the person holds a PIN that was never shown and has no audit row; `report` names the person and the reason (never the PIN), and the person must change it at first use. Issue a new PIN.
 - The rule `pin-issue` puts the audit row in the `password-change` activity.
+
+## A person's floor state
+
+`GET /v1/access/people/:userId/floor` (`api/floor-state.controller.ts`, `application/floor-state.ts`) answers `{ badge, pin }`: the badge the person holds now (`readBadge`) or null, and the PIN state (`readPinState`: `none`, `must-change` or `set`). It is a read, so there is no `executeCommand` and no audit row.
+
+- The key is `access.badges.save` **or** `access.pins.save`, with a corporate assignment; there is no separate view key. The route is `@Authenticated()` because `@RequirePermission` takes one key; `readPersonFloorState` makes the key check, so never drop it. Skipping the guard's plan check is safe only because `access` is always reachable (`ALWAYS_REACHABLE` in `module-plan.ts`); revisit this route if that changes.
+- Fails closed: without `floor` it answers `WRITE-002`, and so for another tenant's person (found with `findUser` under row-level security, before IAM is asked).
+- The answer never holds the QR text or the PIN, and is `Cache-Control: no-store`.

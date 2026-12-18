@@ -37,6 +37,7 @@ import { BadgeController } from './badge.controller';
 import { DeviceController } from './device.controller';
 import { AuthErrorFilter } from './auth-error.filter';
 import { EntitlementErrorFilter } from './entitlement-error.filter';
+import { FloorStateController } from './floor-state.controller';
 import { NoticeController } from './notice.controller';
 import { PinController } from './pin.controller';
 import { PLAN_DEPS, PlanController } from './plan.controller';
@@ -164,6 +165,7 @@ export class AccessModule {
         AdminController,
         BadgeController,
         DeviceController,
+        FloorStateController,
         NoticeController,
         PinController,
         PlanController,

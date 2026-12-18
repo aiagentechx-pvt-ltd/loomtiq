@@ -1,3 +1,5 @@
+import type { PinState } from '@loomtiq/contracts';
+
 /** The support desk's record of how it checked who is asking, before it issues a password. */
 export interface IdentityCheckRecord {
   checkedBy: string;
@@ -317,6 +319,8 @@ export interface FloorDirectory {
     userId: string;
     issuedBy: string;
   }): Promise<IssuedFloorPin>;
+  /** Where the person's PIN stands: none, a temporary one to change at the next floor sign-in, or their own. */
+  readPinState(input: { organizationId: string; userId: string }): Promise<PinState>;
 }
 
 /**

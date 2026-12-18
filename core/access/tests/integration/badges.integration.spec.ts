@@ -512,4 +512,8 @@ class FakeFloor implements FloorDirectory {
   issuePin(): Promise<never> {
     return Promise.reject(new Error('not used'));
   }
+
+  readPinState(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
 }
