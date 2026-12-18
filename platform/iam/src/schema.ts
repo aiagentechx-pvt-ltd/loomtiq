@@ -296,6 +296,30 @@ export const badge = iamSchema.table(
 );
 
 /**
+ * A person's floor PIN: one row per person, replaced when a new one is issued. Only the scrypt hash
+ * is stored (the same scheme as passwords). `must_change` is set by an issue and cleared when the
+ * person sets their own PIN; `expires_at` bounds a temporary one. Every query filters on
+ * `organization_id`. This schema has no row-level security.
+ */
+export const pinCredential = iamSchema.table(
+  'pin_credential',
+  {
+    userId: uuid('user_id')
+      .primaryKey()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    hash: text('hash').notNull(),
+    mustChange: boolean('must_change').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    issuedAt: timestamp('issued_at', { withTimezone: true }).notNull(),
+    issuedBy: text('issued_by').notNull(),
+  },
+  (table) => [index('pin_credential_organization_idx').on(table.organizationId)],
+);
+
+/**
  * The hashes a person used before, newest last, so a password cannot come back within
  * `password.historyCount` changes. Hashes only. Every query filters on `user_id` and `organization_id`.
  */

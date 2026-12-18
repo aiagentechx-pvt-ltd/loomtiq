@@ -64,6 +64,13 @@
       "when": 1797566095297,
       "tag": "0008_iam_badge",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797569547985,
+      "tag": "0009_iam_pin_credential",
+      "breakpoints": true
     }
   ]
 }

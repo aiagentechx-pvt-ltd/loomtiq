@@ -108,3 +108,14 @@ export {
   type LiveBadge,
   type RevokeBadgeInput,
 } from './badge.js';
+export {
+  assertPinLength,
+  generatePin,
+  issuePin,
+  PinError,
+  readPinState,
+  verifyPinHash,
+  type IssuedPin,
+  type IssuePinInput,
+  type PinState,
+} from './pin.js';
