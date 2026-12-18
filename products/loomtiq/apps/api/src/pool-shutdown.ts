@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { Pool } from 'pg';
 
+export const HEALTH_POOL = Symbol('HEALTH_POOL');
 export const IAM_POOL = Symbol('IAM_POOL');
 export const OPS_POOL = Symbol('OPS_POOL');
 export const OPS_OWNS_POOL = Symbol('OPS_OWNS_POOL');
@@ -34,5 +35,15 @@ export class OpsPoolShutdown implements OnModuleDestroy {
 
   onModuleDestroy(): Promise<void> {
     return this.ownsPool ? this.pool.end() : Promise.resolve();
+  }
+}
+
+@Injectable()
+export class HealthPoolShutdown implements OnModuleDestroy {
+  constructor(@Inject(HEALTH_POOL) private readonly pool: Pool) {}
+
+  /** A second close of the app (a test's afterAll after its own close) must not end the pool twice. */
+  onModuleDestroy(): Promise<void> {
+    return this.pool.ended ? Promise.resolve() : this.pool.end();
   }
 }
