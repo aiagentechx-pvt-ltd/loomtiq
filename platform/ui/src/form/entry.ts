@@ -41,12 +41,14 @@ export {
   NumberField,
   PlainDateField,
   ReadOnlyField,
+  SwitchField,
   TextField,
   type DateFieldProps,
   type LookupOption,
   type LookupSelectProps,
   type NumberFieldProps,
   type PlainDateFieldProps,
+  type SwitchFieldProps,
   type TextFieldProps,
 } from '../components/fields';
 export {

@@ -1328,6 +1328,8 @@ export const en = {
   'form.lookup.restricted':
     '{count} options are hidden because they are restricted to other companies.',
   'form.number.derived': 'Calculated',
+  'form.number.decrease': 'Decrease {field}',
+  'form.number.increase': 'Increase {field}',
   'conflict.banner': 'Your save was not applied. Updated by {name} · {when}.',
   'conflict.changed': 'Changed',
   'conflict.yours': 'Your edits',

@@ -47,6 +47,7 @@ const controls = [
   'BarList',
   'TrendChart',
   'ChartLegend',
+  'SwitchField',
   'ScanField',
   'ScanResult',
   'PhotoCapture',

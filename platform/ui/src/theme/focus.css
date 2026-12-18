@@ -949,6 +949,53 @@
   margin: 0;
 }
 
+/* Switch field: label and hint on the left, the switch on the right. */
+.lq-switch-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.lq-switch-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.lq-switch-label {
+  margin-bottom: 0;
+}
+
+.lq-switch-hint {
+  margin-top: 0;
+}
+
+/* Number field in stepper mode: a compact value between the − and + buttons, then the unit. */
+.lq-number-stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lq-number-stepper-input.ant-input-number {
+  width: 56px;
+}
+
+.lq-number-stepper-text {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.lq-number-step {
+  min-width: 32px;
+  padding-inline: 0;
+  background: var(--lq-muted);
+}
+
+.lq-number-unit {
+  color: var(--lq-text-secondary);
+}
+
 .lq-form,
 .lq-record-section {
   display: flex;

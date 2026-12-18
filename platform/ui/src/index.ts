@@ -51,6 +51,8 @@ export {
   type LookupSelectProps,
   NumberField,
   type NumberFieldProps,
+  SwitchField,
+  type SwitchFieldProps,
   TextField,
   type TextFieldProps,
 } from './components/fields';

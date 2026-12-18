@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import type { MessageKey, MessageValues } from '../i18n/en';
 import { useMessages } from '../provider/use-ui';
 import { IconBoxTile, IconMonitorTile, IconWarehouse } from './glyphs';
+import { IconShieldTile } from './glyphs-kit';
 import { IconPanel } from './icons';
 import { PageChromePortal, useAsideClaim, useShellSlots } from './layout/slots';
 import { Breadcrumbs, PageHeader, type Crumb } from './page';
@@ -13,6 +14,7 @@ const PAGE_TILES = {
   warehouse: IconWarehouse,
   box: IconBoxTile,
   monitor: IconMonitorTile,
+  shield: IconShieldTile,
 } as const;
 
 export interface PageFrameProps {
