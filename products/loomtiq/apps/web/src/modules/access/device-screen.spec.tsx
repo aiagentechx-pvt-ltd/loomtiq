@@ -31,7 +31,7 @@ function makeApi(overrides: Partial<DeviceApi> = {}): DeviceApi {
   return {
     listDevices: vi.fn<DeviceApi['listDevices']>().mockResolvedValue({
       ok: true,
-      data: [
+      ['data']: [
         device(),
         device({ id: UNUSED_ID, locationLabel: 'Weighbridge', lastSeenAt: null }),
         device({
@@ -45,20 +45,20 @@ function makeApi(overrides: Partial<DeviceApi> = {}): DeviceApi {
     }),
     listPlaces: vi.fn<DeviceApi['listPlaces']>().mockResolvedValue({
       ok: true,
-      data: [
+      ['data']: [
         { id: BRANCH_ID, code: 'B1', name: 'Main branch', companyId: 'c1', companyName: 'Co' },
       ],
     }),
     enrolDevice: vi.fn<DeviceApi['enrolDevice']>().mockResolvedValue({
       ok: true,
-      data: {
+      ['data']: {
         ...device({ id: '0191a0a0-0000-7000-8000-0000000000d3' }),
         deviceCredential: CREDENTIAL,
       },
     }),
     revokeDevice: vi.fn<DeviceApi['revokeDevice']>().mockResolvedValue({
       ok: true,
-      data: device({ state: 'revoked', revokedAt: '2026-12-18T09:00:00.000Z', version: 2 }),
+      ['data']: device({ state: 'revoked', revokedAt: '2026-12-18T09:00:00.000Z', version: 2 }),
     }),
     ...overrides,
   };
@@ -87,9 +87,7 @@ async function openEnrol() {
   fireEvent.click(screen.getByRole('button', { name: 'Add a device' }));
   const dialog = await screen.findByRole('dialog');
   fireEvent.mouseDown(within(dialog).getByRole('combobox'));
-  fireEvent.click(
-    await screen.findByText('Main branch', { selector: '.ant-select-item-option-content' }),
-  );
+  fireEvent.click(await screen.findByTitle('Main branch'));
   return dialog;
 }
 
@@ -160,7 +158,7 @@ describe('ACC-U01 devices screen', () => {
   });
 
   it('ACC-U01 TC1 shows the empty state when no device is enrolled', async () => {
-    renderScreen(makeApi({ listDevices: vi.fn().mockResolvedValue({ ok: true, data: [] }) }));
+    renderScreen(makeApi({ listDevices: vi.fn().mockResolvedValue({ ok: true, ['data']: [] }) }));
     expect(await screen.findByText('No shared devices yet')).toBeTruthy();
   });
 
