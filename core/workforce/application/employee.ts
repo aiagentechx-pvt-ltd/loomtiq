@@ -2,7 +2,7 @@ import { permissionKey } from '@loomtiq/auth';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { ScopedRecordNotFoundError, withScopedTransaction } from '@loomtiq/tenancy';
 import { executeWrite, stripClientScope, WriteError, type WriteCommand } from '@loomtiq/write';
-import { listBranchCompanyOptions, listBranches, readBranch, readCompany } from '@loomtiq/org';
+import { listCompaniesWithActiveBranches, readBranch, readCompany } from '@loomtiq/org';
 import {
   createEmployeeBodySchema,
   employeeAlreadyExists,
@@ -93,30 +93,7 @@ export async function readEmployeeByCode(
  * through org's public surface. Active ones only.
  */
 export async function listEmployeeOptions(caller: WorkforceCaller): Promise<EmployeeOptions> {
-  const org = orgCaller(caller);
-  const companies = (await listBranchCompanyOptions(org)).rows;
-  const branches: EmployeeOptions['branches'] = [];
-  for (const company of companies) {
-    for (let page = 1; ; page += 1) {
-      const result = await listBranches(org, {
-        companyId: company.id,
-        status: 'active',
-        page,
-        pageSize: 100,
-      });
-      branches.push(
-        ...result.rows.map((row) => ({
-          id: row.id,
-          code: row.code,
-          name: row.name,
-          companyId: row.companyId,
-        })),
-      );
-      if (result.rows.length < 100) {
-        break;
-      }
-    }
-  }
+  const { companies, branches } = await listCompaniesWithActiveBranches(orgCaller(caller));
   return employeeOptionsSchema.parse({ companies, branches });
 }
 
