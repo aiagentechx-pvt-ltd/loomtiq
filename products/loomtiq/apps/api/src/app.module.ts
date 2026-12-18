@@ -40,7 +40,7 @@ import {
 import { PRODUCT_KEY, SITE_RESOURCE } from './plan-resources';
 import { registeredPermissions } from './permissions';
 import { orgBusinessToday, plainDateIn } from './business-date';
-import { orgBranchContext, orgBranchName } from './branch-context';
+import { orgBranchContext, orgBranchName, orgBranchNameList } from './branch-context';
 import { bootstrapOwnerEnabled, type AppEnv } from './env';
 import { FilesModule } from './files/files.module';
 import { storageFromEnv, type FileStorage } from './files/storage';
@@ -193,6 +193,7 @@ export class AppModule implements NestModule {
           businessToday: orgBusinessToday(),
           branchContext: orgBranchContext(orgBusinessToday()),
           branchNames: orgBranchName(),
+          branchNameList: orgBranchNameList(),
           accessRequestMarker: accessRequestMarker,
           ...(iam.floor ? { floor: iam.floor } : {}),
           ...options.access,

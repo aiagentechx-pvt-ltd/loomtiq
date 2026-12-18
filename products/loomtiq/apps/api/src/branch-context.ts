@@ -1,8 +1,19 @@
 import { listPeriods, PeriodError, resolvePeriod } from '@loomtiq/periods';
 import { withScopedTransaction } from '@loomtiq/tenancy';
-import type { BranchContextReader, BranchNameReader, BusinessToday } from '@loomtiq/access';
+import type {
+  BranchContextReader,
+  BranchNameListReader,
+  BranchNameReader,
+  BusinessToday,
+} from '@loomtiq/access';
 import type { WorkingContext } from '@loomtiq/contracts';
-import { branchTimeZone, readBranch, readCompany, unitPathAsOf } from '@loomtiq/org';
+import {
+  branchTimeZone,
+  readBranch,
+  readBranchNames,
+  readCompany,
+  unitPathAsOf,
+} from '@loomtiq/org';
 import { plainDateIn } from './business-date';
 
 type FinancialYear = NonNullable<WorkingContext['financialYear']>;
@@ -60,7 +71,7 @@ export function orgBranchContext(businessToday: BusinessToday): BranchContextRea
 }
 
 /**
- * The code, name and division of a branch the caller's assignment reaches, for `GET /auth/branches`. The division is read as `GET /auth/context` reads it, on today's business date at the branch. Two reads per branch: the branch and its unit path.
+ * The code, name and division of a branch the caller's assignment reaches. The division is read as `GET /auth/context` reads it, on today's business date at the branch. Two reads per branch: the branch and its unit path. `branchLabel` reads one branch this way; `GET /auth/branches` reads many through `orgBranchNameList`.
  */
 export function orgBranchName(now: () => Date = () => new Date()): BranchNameReader {
   return async (caller, branchId) => {
@@ -75,6 +86,24 @@ export function orgBranchName(now: () => Date = () => new Date()): BranchNameRea
       active: branch.active,
       division: division ? { id: division.id, name: division.name } : null,
     };
+  };
+}
+
+/**
+ * The code, name and division of many branches the caller's assignment reaches, for
+ * `GET /auth/branches`. Org reads them together, so the cost does not grow with the number of
+ * branches; each answer is the one `orgBranchName` gives for that branch.
+ */
+export function orgBranchNameList(now: () => Date = () => new Date()): BranchNameListReader {
+  return async (caller, branchIds) => {
+    const records = await readBranchNames(caller, branchIds, now);
+    return records.map((record) => ({
+      id: record.id,
+      code: record.code,
+      name: record.name,
+      active: record.active,
+      division: record.division,
+    }));
   };
 }
 
