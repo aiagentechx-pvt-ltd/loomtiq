@@ -1300,16 +1300,38 @@
   overflow: hidden;
 }
 
-.lq-policy-card > legend {
-  float: left;
-  width: 100%;
-  padding: 16px 20px 12px;
-  font-size: 14px;
+.lq-policy-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+}
+
+.lq-policy-card-head h2 {
+  margin: 0;
+  font-size: 15px;
   font-weight: 600;
 }
 
+.lq-policy-card-head p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+}
+
+.lq-policy-card-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--lq-primary);
+  background: var(--lq-primary-tint);
+  border-radius: 8px;
+}
+
 .lq-policy-row {
-  clear: both;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1323,32 +1345,45 @@
   margin: 0;
 }
 
-.lq-policy-number {
-  display: flex;
-  align-items: flex-end;
-  gap: 10px;
+/* A value's field takes the whole row: label and help on the left, the control on the right. */
+.lq-policy-field {
+  flex: 1 1 100%;
   min-width: 0;
 }
 
-.lq-policy-number > :first-child {
-  flex: none;
-  width: 240px;
+.lq-policy-field > .lq-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 16px;
+  align-items: center;
 }
 
-.lq-policy-number label {
-  display: block;
-  margin-bottom: 6px;
-  font-size: 14px;
+.lq-policy-field > .lq-field > .lq-field-label {
+  grid-column: 1;
+  margin: 0;
+}
+
+.lq-policy-field > .lq-field > .lq-field-hint {
+  grid-column: 1;
+  margin: 0;
+}
+
+.lq-policy-field > .lq-field > .lq-number-stepper {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.lq-policy-field > .lq-field > .lq-field-error {
+  grid-column: 1 / -1;
+}
+
+.lq-policy-always {
+  flex: 1 1 280px;
+  min-width: 0;
 }
 
 .lq-policy-source .lq-changed-label {
   font-size: 13px;
-}
-
-.lq-policy-unit {
-  padding-bottom: 6px;
-  font-size: 13px;
-  color: var(--lq-text-secondary);
 }
 
 .lq-policy-source {
@@ -1356,7 +1391,6 @@
   flex: none;
   align-items: center;
   gap: 8px;
-  margin-inline-start: auto;
 }
 
 .lq-policy-preview {
@@ -1375,9 +1409,34 @@
 }
 
 .lq-policy-preview > h3 {
-  margin: 0 0 12px;
+  margin: 16px 0 12px;
   font-size: 13px;
   font-weight: 600;
+  color: var(--lq-text-secondary);
+}
+
+.lq-policy-mask {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  letter-spacing: 3px;
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-control-border);
+  border-radius: 8px;
+}
+
+.lq-policy-savebar {
+  align-items: center;
+  margin-top: 16px;
+  padding: 10px 16px;
+  border: 1px solid var(--lq-border);
+  border-radius: 12px;
+}
+
+.lq-policy-savebar > span {
+  flex: 1;
+  font-size: 13px;
   color: var(--lq-text-secondary);
 }
 

@@ -1261,11 +1261,42 @@ export const en = {
   'access.policy.someoneElse': 'Someone else',
   'access.policy.conflict':
     '{name} changed these settings while you were editing. Their values are loaded and your changes are still marked: save to apply yours.',
-  'access.policy.preview.title': 'What people see',
+  'access.policy.subtitle':
+    'Rules for passwords, sessions and wrong passwords.',
+  'access.policy.group.password.note': 'What a new password must contain',
+  'access.policy.group.session.note': 'How long people stay signed in',
+  'access.policy.group.throttle.note': 'Protects accounts from guessing',
+  'access.policy.group.mfa.note':
+    'Saved for when two-step sign-in arrives. Not checked at sign-in yet.',
+  'access.policy.group.floor.note': 'How people sign in on a shared floor device',
+  'access.policy.help.password.minLength':
+    'Longer passwords are harder to guess.',
+  'access.policy.help.password.upper': 'Any capital letter',
+  'access.policy.help.password.lower': 'Any small letter',
+  'access.policy.help.password.digit': 'Any digit',
+  'access.policy.help.password.special': 'Like @ # $ %',
+  'access.policy.help.warnSeconds': 'A countdown shows before the session locks.',
+  'access.policy.help.singleSessionPerChannel':
+    'Signing in again in the web app ends the earlier web session.',
+  'access.policy.help.throttle.attempts': 'Sign-in pauses for the time below, then opens again.',
+  'access.policy.alwaysOn': 'Always on',
+  'access.policy.alwaysOn.reuseCurrent': 'Cannot reuse the current password',
+  'access.policy.alwaysOn.temporaryFirst': 'First password is temporary',
+  'access.policy.alwaysOn.temporaryFirst.note':
+    'A single-use password from the support desk, changed at first sign-in.',
+  'access.policy.alwaysOn.auditAttempts': 'Every sign-in attempt goes to the audit log',
+  'access.policy.footer.label': 'Settings changes',
+  'access.policy.footer.clean': 'No unsaved changes',
+  'access.policy.footer.dirty': 'Unsaved changes: {count}',
+  'access.policy.preview.title': 'Live preview',
+  'access.policy.preview.subtitle': 'The checklist people see when they set a password',
+  'access.policy.preview.field': 'New password',
   'access.policy.preview.intro': 'Your new password needs',
   'access.policy.preview.minLength': 'At least {count} characters',
   'access.policy.preview.history': 'Not one of their last {count} passwords',
-  'access.policy.preview.none': 'No password rules.',
+  'access.policy.preview.notCurrent': 'Not your current password',
+  'access.policy.preview.help':
+    'Passwords are stored as salted hashes, never in a form that can be read back.',
   'access.policy.nothingHere':
     'Nothing is set per application for this app yet. The customer values apply.',
   'access.policy.error.whole': 'Enter a whole number, 0 or more.',

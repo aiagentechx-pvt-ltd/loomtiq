@@ -379,6 +379,7 @@ export const webRoutes: readonly WebRoute[] = [
       moduleKey: 'nav.administration',
       screenKey: 'nav.administration.security',
     },
+    ownsFrame: true,
     lazy: () => import('./access/policy-page'),
   },
   {

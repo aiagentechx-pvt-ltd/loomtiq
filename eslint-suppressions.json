@@ -312,17 +312,11 @@
     }
   },
   "core/access/ui/policy-screen.tsx": {
-    "max-lines": {
-      "count": 1
-    },
     "max-lines-per-function": {
-      "count": 4
-    },
-    "no-nested-ternary": {
-      "count": 3
+      "count": 2
     },
     "sonarjs/cognitive-complexity": {
-      "count": 3
+      "count": 2
     }
   },
   "core/access/ui/raise-ticket-form.tsx": {

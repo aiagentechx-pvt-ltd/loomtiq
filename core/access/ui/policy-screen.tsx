@@ -1,33 +1,21 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Button,
-  Checkbox,
   ErrorState,
   LoadingState,
-  NumberField,
-  StatusChip,
   Tabs,
   UnsavedChangesGuard,
   type ActionGrant,
-  type ChipTone,
 } from '@loomtiq/ui/form';
 import type { ApplicationId } from '@loomtiq/contracts';
-import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import { PageHeader, useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { presentFailure } from './failure';
-import { groupsAt, type PolicyField } from './policy-groups';
-import type {
-  PolicyApi,
-  PolicyApplication,
-  PolicyPatchValues,
-  PolicySource,
-  PolicyView,
-} from './policy-api';
-
-const SOURCE: Record<PolicySource, { key: MessageKey; tone: ChipTone }> = {
-  application: { key: 'access.policy.source.application', tone: 'info' },
-  customer: { key: 'access.policy.source.customer', tone: 'success' },
-  default: { key: 'access.policy.source.default', tone: 'neutral' },
-};
+import { fieldProblem, nestValues, rowName, type Draft } from './policy-draft';
+import { groupsAt } from './policy-groups';
+import { PolicyCard } from './policy-card';
+import { PolicyPreview, passwordRuleLines } from './policy-preview';
+import { PolicyRow } from './policy-row';
+import { PolicySaveBar } from './policy-save-bar';
+import type { PolicyApi, PolicyApplication, PolicySource, PolicyView } from './policy-api';
 
 /** Application names come from the API in English, so they are translated by id. */
 const APPLICATION_KEY: Readonly<Record<string, MessageKey>> = {
@@ -39,14 +27,6 @@ const CUSTOMER = 'customer';
 
 /** The customer, or one application. */
 type Level = ApplicationId | typeof CUSTOMER;
-
-const HEADER: CSSProperties = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  gap: 8,
-};
 
 export interface PolicyScreenProps {
   api: PolicyApi;
@@ -64,42 +44,6 @@ type Load =
   | { kind: 'loading' }
   | { kind: 'failed'; code: string | null }
   | { kind: 'ready'; view: PolicyView };
-
-/** A changed value, or null to remove this level's override so the level above applies. */
-type Draft = Record<string, number | boolean | null>;
-
-function fieldProblem(field: PolicyField, value: number | boolean | null): boolean {
-  if (field.kind !== 'number' || typeof value !== 'number') {
-    return false;
-  }
-  // An emptied number field is NaN, which is not a whole number either.
-  if (!Number.isInteger(value)) {
-    return true;
-  }
-  const { min, max } = field.range ?? { min: 0, max: Number.MAX_SAFE_INTEGER };
-  return value < min || value > max;
-}
-
-/** `{ 'password.minLength': 10 }` becomes `{ password: { minLength: 10 } }`, as `PolicyValues` is nested. */
-function nestValues(draft: Draft): PolicyPatchValues {
-  const nested: Record<string, unknown> = {};
-  for (const [name, value] of Object.entries(draft)) {
-    const [head, tail] = name.split('.', 2) as [string, string | undefined];
-    if (tail === undefined) {
-      nested[head] = value;
-    } else {
-      const group = (nested[head] ?? {}) as Record<string, unknown>;
-      group[tail] = value;
-      nested[head] = group;
-    }
-  }
-  return nested as PolicyPatchValues;
-}
-
-/** The API names a refused value by its request path, such as `values.password.minLength`. */
-function rowName(field: string): string {
-  return field.startsWith('values.') ? field.slice('values.'.length) : field;
-}
 
 /** The sign-in and session policy, per customer and per application, with where each value comes from. */
 export function PolicyScreen({
@@ -330,20 +274,6 @@ export function PolicyScreen({
       const pending = draft[name];
       return name in draft && pending !== null ? pending : view.values[name]?.value;
     };
-    const minLength = current('password.minLength');
-    const history = current('password.historyCount');
-    const preview: string[] = [
-      ...(typeof minLength === 'number' && Number.isInteger(minLength)
-        ? [t('access.policy.preview.minLength', { count: minLength })]
-        : []),
-      ...(current('password.upper') === true ? [t('access.policy.field.password.upper')] : []),
-      ...(current('password.lower') === true ? [t('access.policy.field.password.lower')] : []),
-      ...(current('password.digit') === true ? [t('access.policy.field.password.digit')] : []),
-      ...(current('password.special') === true ? [t('access.policy.field.password.special')] : []),
-      ...(typeof history === 'number' && history > 0
-        ? [t('access.policy.preview.history', { count: history })]
-        : []),
-    ];
     body =
       groups.length === 0 ? (
         <p className="lq-section-note">{t('access.policy.nothingHere')}</p>
@@ -359,107 +289,31 @@ export function PolicyScreen({
           <div className="lq-policy-columns">
             <div className="lq-policy-groups">
               {groups.map((group) => (
-                <fieldset key={group.headingKey} className="lq-policy-card">
-                  <legend>{t(group.headingKey)}</legend>
-                  {group.fields.map((field) => {
-                    const entry = view.values[field.name];
-                    const label = t(field.labelKey);
-                    const changed = field.name in draft;
-                    const removing = changed && draft[field.name] === null;
-                    const shown = current(field.name);
-                    const source = entry ? SOURCE[entry.source] : null;
-                    const canInherit = !readOnly && entry?.source === ownSource && !removing;
-                    return (
-                      <div
-                        key={field.name}
-                        role="group"
-                        aria-label={label}
-                        data-field={field.name}
-                        className={changed ? 'lq-policy-row lq-changed' : 'lq-policy-row'}
-                      >
-                        {!entry ? (
-                          <p className="lq-section-note">
-                            {label}: {t('access.policy.unavailable')}
-                          </p>
-                        ) : field.kind === 'number' ? (
-                          <div className="lq-policy-number">
-                            <NumberField
-                              name={field.name}
-                              id={field.name}
-                              labelKey={field.labelKey}
-                              value={
-                                typeof shown === 'number' && !Number.isNaN(shown) ? shown : null
-                              }
-                              readOnly={readOnly || removing}
-                              error={errors[field.name]}
-                              onChange={(value) => {
-                                change(field.name, value ?? Number.NaN);
-                              }}
-                            />
-                            {field.unitKey ? (
-                              <span className="lq-policy-unit">{t(field.unitKey)}</span>
-                            ) : null}
-                          </div>
-                        ) : (
-                          <Checkbox
-                            checked={shown === true}
-                            disabled={readOnly || removing}
-                            onChange={(checked) => {
-                              change(field.name, checked);
-                            }}
-                          >
-                            {label}
-                          </Checkbox>
-                        )}
-                        {field.kind === 'boolean' && errors[field.name] ? (
-                          <p role="alert">{errors[field.name]}</p>
-                        ) : null}
-                        <div className="lq-policy-source">
-                          {removing ? (
-                            <span className="lq-changed-label">
-                              {t('access.policy.inheritOnSave')}
-                            </span>
-                          ) : changed ? (
-                            <span className="lq-changed-label">{t('conflict.changed')}</span>
-                          ) : source ? (
-                            <StatusChip tone={source.tone}>{t(source.key)}</StatusChip>
-                          ) : null}
-                          {canInherit ? (
-                            <Button
-                              kind="link"
-                              onClick={() => {
-                                change(field.name, null);
-                              }}
-                            >
-                              {t(
-                                application
-                                  ? 'access.policy.useCustomer'
-                                  : 'access.policy.useDefault',
-                              )}
-                            </Button>
-                          ) : null}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </fieldset>
+                <PolicyCard
+                  key={group.headingKey}
+                  headingKey={group.headingKey}
+                  customerLevel={application === null}
+                >
+                  {group.fields.map((field) => (
+                    <PolicyRow
+                      key={field.name}
+                      field={field}
+                      entry={view.values[field.name]}
+                      shown={current(field.name)}
+                      changed={field.name in draft}
+                      removing={draft[field.name] === null}
+                      readOnly={readOnly}
+                      error={errors[field.name]}
+                      ownSource={ownSource}
+                      onChange={(value) => {
+                        change(field.name, value);
+                      }}
+                    />
+                  ))}
+                </PolicyCard>
               ))}
             </div>
-            {showsPassword ? (
-              <aside aria-label={t('access.policy.preview.title')} className="lq-policy-preview">
-                <h2>{t('access.policy.preview.title')}</h2>
-                <h3>{t('access.policy.preview.intro')}</h3>
-                {preview.length === 0 ? (
-                  <p className="lq-section-note">{t('access.policy.preview.none')}</p>
-                ) : (
-                  <ul aria-label={t('access.policy.preview.intro')} className="lq-check-list">
-                    {preview.map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
-                )}
-              </aside>
-            ) : null}
+            {showsPassword ? <PolicyPreview lines={passwordRuleLines(current, t)} /> : null}
           </div>
         </form>
       );
@@ -467,19 +321,9 @@ export function PolicyScreen({
 
   return (
     <>
-      <div style={HEADER}>
-        {showHeader ? <h1>{t('access.policy.title')}</h1> : <span />}
-        {readOnly || groups.length === 0 ? null : (
-          <div className="lq-actions">
-            <Button disabled={!dirty || saving} onClick={reset}>
-              {t('access.policy.discard')}
-            </Button>
-            <Button primary disabled={!dirty || saving} onClick={() => void save()}>
-              {t('access.policy.save')}
-            </Button>
-          </div>
-        )}
-      </div>
+      {showHeader ? (
+        <PageHeader titleKey="access.policy.title" scopeNote={t('access.policy.subtitle')} />
+      ) : null}
       {message ? (
         <p role="status" className="lq-section-note">
           {message}
@@ -499,6 +343,14 @@ export function PolicyScreen({
         />
       </div>
       {body}
+      {readOnly || groups.length === 0 ? null : (
+        <PolicySaveBar
+          changeCount={Object.keys(draft).length}
+          saving={saving}
+          onSave={() => void save()}
+          onDiscard={reset}
+        />
+      )}
       <UnsavedChangesGuard
         open={pendingLevel !== null && !saving}
         record={levels.find((item) => item.key === level)?.label ?? ''}

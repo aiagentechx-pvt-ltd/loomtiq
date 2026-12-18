@@ -99,7 +99,9 @@ describe('Security settings screen', () => {
     renderScreen(makeApi());
     expect(await screen.findByRole('heading', { name: 'Security settings' })).toBeTruthy();
     await ready();
-    const legends = [...document.querySelectorAll('legend')].map((legend) => legend.textContent);
+    const legends = [...document.querySelectorAll('fieldset h2')].map(
+      (legend) => legend.textContent,
+    );
     expect(legends).toEqual([
       'Password rules',
       'Sessions',
@@ -127,14 +129,12 @@ describe('Security settings screen', () => {
     expect(within(row('badge.lifetimeDays')).getByText('days')).toBeTruthy();
     expect(within(row('badge.lifetimeDays')).getByText('Set for all applications')).toBeTruthy();
     expect(
-      (
-        within(row('floor.recentShown')).getByRole('checkbox', {
-          name: 'Show recent people on the sign-in screen',
-        }) as HTMLInputElement
-      ).checked,
-    ).toBe(true);
+      within(row('floor.recentShown'))
+        .getByRole('switch', { name: 'Show recent people on the sign-in screen' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
     expect(
-      within(row('floor.codePinAllowed')).getByRole('checkbox', {
+      within(row('floor.codePinAllowed')).getByRole('switch', {
         name: 'Allow employee code and PIN',
       }),
     ).toBeTruthy();
@@ -177,7 +177,7 @@ describe('Security settings screen', () => {
     renderScreen(api);
     await ready();
     const legends = () =>
-      [...document.querySelectorAll('legend')].map((legend) => legend.textContent);
+      [...document.querySelectorAll('fieldset h2')].map((legend) => legend.textContent);
     expect(legends()).toHaveLength(5);
 
     fireEvent.click(await screen.findByRole('tab', { name: 'Field app' }));
@@ -272,7 +272,7 @@ describe('Security settings screen', () => {
     setNumber('Sign out after no activity for', '45');
     setNumber('Minimum length', '12');
     fireEvent.click(
-      screen.getByRole('checkbox', { name: 'At least one special character, like @ # $' }),
+      screen.getByRole('switch', { name: 'At least one special character, like @ # $' }),
     );
     expect(within(row('idleMinutes')).getByText('Changed')).toBeTruthy();
     fireEvent.click(saveButton());
@@ -291,7 +291,7 @@ describe('Security settings screen', () => {
     const api = makeApi();
     renderScreen(api);
     await ready();
-    const special = screen.getByRole('checkbox', {
+    const special = screen.getByRole('switch', {
       name: 'At least one special character, like @ # $',
     });
     fireEvent.click(special);
@@ -556,7 +556,7 @@ describe('Security settings screen', () => {
       ),
     ).toBeTruthy();
     expect(
-      screen.queryByRole('checkbox', { name: 'Ask privileged roles for a second step' }),
+      screen.queryByRole('switch', { name: 'Ask privileged roles for a second step' }),
     ).toBeNull();
   });
 
@@ -579,9 +579,9 @@ describe('Security settings screen', () => {
     expect(within(row('idleMinutes')).getByText('Set for all applications')).toBeTruthy();
     expect(
       (
-        screen.getByRole('checkbox', {
+        screen.getByRole('switch', {
           name: 'At least one special character, like @ # $',
-        }) as HTMLInputElement
+        }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
   });

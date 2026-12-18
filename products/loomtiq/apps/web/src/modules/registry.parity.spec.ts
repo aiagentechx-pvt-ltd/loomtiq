@@ -248,6 +248,12 @@ describe('route catalogue', () => {
     expect(detail?.ownsFrame).toBe(true);
   });
 
+  it('#656 TC8 registers the security settings route as a page that draws its own frame', () => {
+    const route = webRoutes.find((item) => item.path === 'administration/security');
+    expect(route?.permission).toBe('access.policy.view');
+    expect(route?.ownsFrame).toBe(true);
+  });
+
   it('#74 TC3 registers the labels route for expected-receipt view; print hides the shell via .lq-label-sheet', () => {
     const route = webRoutes.find((item) => item.path === 'purchasing/labels/*');
     expect(route?.permission).toBe('purchasing.expected-receipt.view');
