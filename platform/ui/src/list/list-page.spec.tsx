@@ -582,3 +582,71 @@ describe('PERF-F11 replace a saved row', () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('KIT-08 first query takes its sort from the column definitions', () => {
+  const sortedByName: ListPageProps<Item>['columns'] = [
+    { field: 'code', filter: false },
+    { field: 'name', filter: false, sort: 'asc' },
+  ];
+
+  function renderSorted(columns: ListPageProps<Item>['columns']) {
+    const load = vi.fn((_request: ListRequest) => Promise.resolve(itemsResponse));
+    const page = (replaceRow?: { row: Item; token: number }) => (
+      <UiKitProvider timeZone="Asia/Kolkata">
+        <ListPage<Item>
+          titleKey="list.entity.Notes"
+          entityKey="list.entity.notes"
+          recordKey="list.entity.note"
+          showHeader={false}
+          actions={actions}
+          columns={columns}
+          codeOf={(row) => row.code}
+          load={load}
+          replaceRow={replaceRow}
+        />
+      </UiKitProvider>
+    );
+    const view = render(page({ row: savedItem, token: 0 }));
+    return { load, replace: (next: { row: Item; token: number }) => view.rerender(page(next)) };
+  }
+
+  async function settle() {
+    await act(async () => {
+      await Promise.resolve();
+    });
+  }
+
+  it('KIT-08 TC1 a column sorted ascending on name is what the first load asks for', async () => {
+    const { load } = renderSorted(sortedByName);
+    await settle();
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledWith(
+      expect.objectContaining({ sortField: 'name', sortDirection: 'asc' }),
+    );
+  });
+
+  it('KIT-08 TC1 a descending column and a column id give the direction and the id', async () => {
+    const { load } = renderSorted([{ colId: 'fullName', field: 'name', sort: 'desc' }]);
+    await settle();
+    expect(load).toHaveBeenCalledWith(
+      expect.objectContaining({ sortField: 'fullName', sortDirection: 'desc' }),
+    );
+  });
+
+  it('KIT-08 TC2 with no column sorted the first load asks for code ascending', async () => {
+    const { load } = renderSorted([{ field: 'code' }, { field: 'name' }]);
+    await settle();
+    expect(load).toHaveBeenCalledWith(
+      expect.objectContaining({ sortField: 'code', sortDirection: 'asc' }),
+    );
+  });
+
+  it('KIT-08 TC3 a saved row on a list sorted by name is swapped without a load', async () => {
+    const { load, replace } = renderSorted(sortedByName);
+    await settle();
+    replace({ row: { ...savedItem, code: 'N-009' }, token: 1 });
+    await settle();
+    expect(screen.getByText('N-009 Old name')).toBeInTheDocument();
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+});

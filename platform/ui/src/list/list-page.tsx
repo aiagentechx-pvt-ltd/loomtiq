@@ -17,7 +17,9 @@ import type { MessageKey } from '../i18n/en';
 import { canEditRow, type ScreenActions } from '../patterns/actions';
 import {
   canReplaceInPlace,
+  columnId,
   initialListQuery,
+  initialSortFrom,
   LIST_SEARCH_DEBOUNCE_MS,
   listBody,
   listQueryReducer,
@@ -124,13 +126,6 @@ interface RowMenuContext<T extends { id: string }> {
   onDeactivate: (row: T, trigger: HTMLElement | null) => void;
   onReactivate: (row: T, trigger: HTMLElement | null) => void;
   onWhere: (row: T, trigger: HTMLElement | null) => void;
-}
-
-function columnId<T>(column: ColDef<T>): string {
-  if (column.colId) {
-    return column.colId;
-  }
-  return typeof column.field === 'string' ? column.field : '';
 }
 
 function rowMenuItems<T extends { id: string }>(options: {
@@ -265,7 +260,9 @@ export function ListPage<T extends { id: string }>({
   whereUsed,
 }: ListPageProps<T>) {
   const t = useMessages();
-  const [query, setQuery] = useState<ListQueryState>(() => initialListQuery());
+  const [query, setQuery] = useState<ListQueryState>(() =>
+    initialListQuery(initialSortFrom(columns)),
+  );
   const [searchText, setSearchText] = useState('');
   const [rows, setRows] = useState<T[]>([]);
   const [total, setTotal] = useState(0);

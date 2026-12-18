@@ -1,3 +1,4 @@
+import type { ColDef } from 'ag-grid-community';
 import { gridPageSizes, type GridPageSize } from '../theme/grid';
 
 /** Wait after the last keystroke before a list search is sent to the server. */
@@ -39,14 +40,42 @@ export type ListQueryAction =
   | { type: 'filters'; columnFilters: Record<string, string> }
   | { type: 'clear' };
 
-export function initialListQuery(sortField = 'code'): ListQueryState {
+export interface ListSort {
+  field: string;
+  direction: 'asc' | 'desc';
+}
+
+const DEFAULT_LIST_SORT: ListSort = { field: 'code', direction: 'asc' };
+
+export function columnId<T>(column: ColDef<T>): string {
+  if (column.colId) {
+    return column.colId;
+  }
+  return typeof column.field === 'string' ? column.field : '';
+}
+
+/**
+ * The sort the grid shows before anyone clicks a header: the first column whose definition sets
+ * `sort`. AG Grid sends no sort-changed event for it, so the first request must start from it.
+ */
+export function initialSortFrom<T>(columns: readonly ColDef<T>[]): ListSort {
+  for (const column of columns) {
+    const field = columnId(column);
+    if (field.length > 0 && (column.sort === 'asc' || column.sort === 'desc')) {
+      return { field, direction: column.sort };
+    }
+  }
+  return DEFAULT_LIST_SORT;
+}
+
+export function initialListQuery(sort: ListSort = DEFAULT_LIST_SORT): ListQueryState {
   return {
     status: 'active',
     search: '',
     page: 1,
     pageSize: 25,
-    sortField,
-    sortDirection: 'asc',
+    sortField: sort.field,
+    sortDirection: sort.direction,
     columnFilters: {},
   };
 }

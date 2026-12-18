@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canReplaceInPlace,
   initialListQuery,
+  initialSortFrom,
   LIST_SEARCH_DEBOUNCE_MS,
   listBody,
   listQueryReducer,
@@ -130,6 +131,27 @@ describe('list query', () => {
       field: 'code',
       direction: 'asc',
     });
+  });
+});
+
+describe('KIT-08 initialSortFrom', () => {
+  it('KIT-08 TC1 takes the first sorted column, by its colId before its field', () => {
+    expect(
+      initialSortFrom([
+        { field: 'code' },
+        { field: 'displayName', sort: 'asc' },
+        { field: 'email', sort: 'desc' },
+      ]),
+    ).toEqual({ field: 'displayName', direction: 'asc' });
+    expect(initialSortFrom([{ colId: 'fullName', field: 'name', sort: 'desc' }])).toEqual({
+      field: 'fullName',
+      direction: 'desc',
+    });
+  });
+
+  it('KIT-08 TC2 keeps code ascending when no column is sorted or a sorted one has no name', () => {
+    expect(initialSortFrom([{ field: 'name' }])).toEqual({ field: 'code', direction: 'asc' });
+    expect(initialSortFrom([{ sort: 'asc' }])).toEqual({ field: 'code', direction: 'asc' });
   });
 });
 
