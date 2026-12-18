@@ -129,7 +129,7 @@ describe('inventory read contract', () => {
 describe('location list', () => {
   it('DEMO-C1 TC8 reads from the path the location command writes to, and accepts an empty list', () => {
     expect(inventoryReadPaths.locations).toBe(inventoryCommandPaths.location);
-    expect(locationListSchema.parse({ rows: [] }).rows).toEqual([]);
+    expect(locationListSchema.parse({ rows: [], nextPageToken: null }).rows).toEqual([]);
   });
 });
 

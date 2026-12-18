@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pageSize, pageToken } from './inventory-read';
 
 /**
  * The levels of the organisational hierarchy, root first (ADR-0017). A cost centre is not a level: it is mapped to any unit.
@@ -46,6 +47,7 @@ export const unitLimits = {
   name: 200,
   address: 1000,
   reason: 200,
+  search: 100,
 } as const;
 
 /** The code of a division, region zone, region or zone. Hidden default units have none. */
@@ -169,9 +171,15 @@ export type UnitTreeQuery = z.infer<typeof unitTreeQuerySchema>;
 export const unitParentOptionsQuerySchema = z.object({
   level: z.enum(parentOptionLevels),
   asOf: isoDate.optional(),
+  /** Only parents that sit under this company. */
+  companyId: z.uuid().optional(),
+  /** Part of the code or the name, any case. */
+  search: z.string().trim().min(1).max(unitLimits.search).optional(),
+  pageSize,
+  pageToken: pageToken.optional(),
 });
 
-export type UnitParentOptionsQuery = z.infer<typeof unitParentOptionsQuerySchema>;
+export type UnitParentOptionsQuery = z.input<typeof unitParentOptionsQuerySchema>;
 
 export const unitNodeSchema = z.object({
   id: z.uuid(),
@@ -216,6 +224,7 @@ export const unitParentOptionsSchema = z.object({
   level: z.enum(parentOptionLevels),
   parentLevel: z.enum(unitLevels),
   rows: z.array(unitParentOptionSchema),
+  nextPageToken: z.string().nullable(),
 });
 
 export type UnitParentOptions = z.infer<typeof unitParentOptionsSchema>;

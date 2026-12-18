@@ -8,6 +8,7 @@ export const inventoryReadLimits = {
   pageSizeMax: 500,
   pageSizeDefault: 50,
   scanLengthMax: 200,
+  searchLengthMax: 100,
 } as const;
 
 /** One place for the endpoint paths, so the screens and the API cannot drift apart. */
@@ -224,8 +225,19 @@ export const locationRowSchema = z.object({
   type: z.string(),
   path: z.string(),
 });
-export const locationListQuerySchema = z.object({ type: z.string().optional() });
-export const locationListSchema = z.object({ rows: z.array(locationRowSchema) });
+export const locationListQuerySchema = z.object({
+  /** One location type, or several joined by commas ("storage,staging"). An unknown type matches nothing. */
+  type: z.string().min(1).optional(),
+  /** Part of the code or the name, any case. */
+  search: z.string().trim().min(1).max(inventoryReadLimits.searchLengthMax).optional(),
+  pageSize,
+  pageToken: pageToken.optional(),
+});
+export type LocationListQuery = z.input<typeof locationListQuerySchema>;
+export const locationListSchema = z.object({
+  rows: z.array(locationRowSchema),
+  nextPageToken: z.string().nullable(),
+});
 export type LocationRow = z.infer<typeof locationRowSchema>;
 export type LocationList = z.infer<typeof locationListSchema>;
 

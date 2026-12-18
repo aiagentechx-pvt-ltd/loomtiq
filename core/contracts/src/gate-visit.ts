@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pageSize, pageToken } from './inventory-read';
 import { id, person } from './purchasing-refs';
 
 export const gateLimits = {
@@ -35,7 +36,12 @@ export const gateVisitSchema = z.object({
     .max(gateLimits.expectedReceiptsPerVisitMax),
 });
 
-export const onSiteVisitsSchema = z.object({ rows: z.array(gateVisitSchema) });
+export const onSiteVisitsQuerySchema = z.object({ pageSize, pageToken: pageToken.optional() });
+export type OnSiteVisitsQuery = z.input<typeof onSiteVisitsQuerySchema>;
+export const onSiteVisitsSchema = z.object({
+  rows: z.array(gateVisitSchema),
+  nextPageToken: z.string().nullable(),
+});
 
 export type GateVisit = z.infer<typeof gateVisitSchema>;
 export type OnSiteVisits = z.infer<typeof onSiteVisitsSchema>;

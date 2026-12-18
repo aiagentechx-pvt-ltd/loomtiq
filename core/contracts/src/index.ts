@@ -648,6 +648,7 @@ export {
   type LedgerQuery,
   type LedgerRow,
   type LocationList,
+  type LocationListQuery,
   type LocationRow,
   type Quantity,
   type ScanQuery,
@@ -1151,10 +1152,12 @@ export {
   gateMessages,
   gateReadPaths,
   gateVisitSchema,
+  onSiteVisitsQuerySchema,
   onSiteVisitsSchema,
   vehicleRef,
   type GateVisit,
   type OnSiteVisits,
+  type OnSiteVisitsQuery,
 } from './gate-visit';
 
 export {
