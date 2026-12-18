@@ -13,9 +13,13 @@ vi.mock('../grid/data-grid', () => ({
   DataGrid: ({
     paging,
     onSelectedChange,
+    onFilterModelChange,
     context,
+    rows,
   }: {
-    paging?: { page: number; onPageChange: (page: number) => void };
+    onFilterModelChange?: (model: Record<string, unknown>) => void;
+    rows?: Record<string, string>[];
+    paging?: { page: number; total: number; onPageChange: (page: number) => void };
     onSelectedChange?: (rows: { id: string; code: string }[]) => void;
     context?: { showWhere?: boolean };
   }) => (
@@ -26,7 +30,16 @@ vi.mock('../grid/data-grid', () => ({
       <button type="button" onClick={() => onSelectedChange?.([{ id: '1', code: 'N-001' }])}>
         Select note
       </button>
+      <button type="button" onClick={() => onFilterModelChange?.({ code: { filter: 'N' } })}>
+        Filter code
+      </button>
+      <span data-testid="total">{paging?.total}</span>
       <span>{context?.showWhere ? 'where-on' : 'where-off'}</span>
+      {rows?.map((row) => (
+        <p key={row.id} data-testid="row">
+          {row.code} {row.name}
+        </p>
+      ))}
     </div>
   ),
 }));
@@ -412,5 +425,160 @@ describe('list page options', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getAllByText('In use')).toHaveLength(1);
+  });
+});
+
+type Item = { id: string; code: string; name: string };
+
+const savedItem: Item = { id: '1', code: 'N-001', name: 'Old name' };
+const itemRows: Item[] = [savedItem, { id: '2', code: 'N-002', name: 'Second' }];
+const itemsResponse: ListResponse<Item> = {
+  rows: itemRows,
+  total: 12,
+  activeCount: 5,
+  inactiveCount: 1,
+};
+
+describe('PERF-F11 replace a saved row', () => {
+  function renderItems(
+    replaceRow?: { row: Item; token: number },
+    props: Partial<ListPageProps<Item>> = {},
+    answer: (call: number) => Promise<ListResponse<Item>> = () => Promise.resolve(itemsResponse),
+  ) {
+    const load = vi.fn((_request: ListRequest) => answer(load.mock.calls.length));
+    const page = (next?: { row: Item; token: number }) => (
+      <UiKitProvider timeZone="Asia/Kolkata">
+        <ListPage<Item>
+          titleKey="list.entity.Notes"
+          entityKey="list.entity.notes"
+          recordKey="list.entity.note"
+          showHeader={false}
+          actions={actions}
+          columns={[
+            { field: 'code', filter: false },
+            { field: 'name', filter: false },
+          ]}
+          codeOf={(row) => row.code}
+          nameOf={(row) => row.name}
+          load={load}
+          replaceRow={next}
+          {...props}
+        />
+      </UiKitProvider>
+    );
+    const view = render(page(replaceRow));
+    return { load, replace: (next: { row: Item; token: number }) => view.rerender(page(next)) };
+  }
+
+  async function settle() {
+    await act(async () => {
+      await Promise.resolve();
+    });
+  }
+
+  const renamed: Item = { id: '1', code: 'N-001', name: 'New name' };
+
+  // The grid mock has no sort control, so the sorted column is the default one (code), unchanged here.
+  it('PERF-F11 TC1 a saved row with an unchanged sorted value is swapped without a load', async () => {
+    const { load, replace } = renderItems({ row: savedItem, token: 0 });
+    await settle();
+    replace({ row: renamed, token: 1 });
+    await settle();
+    expect(screen.getByText('N-001 New name')).toBeInTheDocument();
+    expect(screen.queryByText('N-001 Old name')).not.toBeInTheDocument();
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('PERF-F11 TC2 a changed sorted value loads again', async () => {
+    const { load, replace } = renderItems({ row: savedItem, token: 0 });
+    await settle();
+    replace({ row: { ...renamed, code: 'N-009' }, token: 1 });
+    await settle();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['search text', 'search'],
+    ['a screen filter', 'screen'],
+    ['a column filter', 'column'],
+  ])('PERF-F11 TC3 %s loads again', async (_name, kind) => {
+    const { load, replace } = renderItems(
+      { row: savedItem, token: 0 },
+      kind === 'screen' ? { filtersActive: true } : {},
+    );
+    await settle();
+    if (kind === 'search') {
+      vi.useFakeTimers();
+      fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), { target: { value: 'N' } });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(LIST_SEARCH_DEBOUNCE_MS);
+      });
+      vi.useRealTimers();
+    }
+    if (kind === 'column') {
+      fireEvent.click(screen.getByRole('button', { name: 'Filter code' }));
+      await settle();
+    }
+    const before = load.mock.calls.length;
+    replace({ row: renamed, token: 1 });
+    await settle();
+    expect(load).toHaveBeenCalledTimes(before + 1);
+  });
+
+  it('PERF-F11 TC4 a row not on the page loads again', async () => {
+    const { load, replace } = renderItems({ row: savedItem, token: 0 });
+    await settle();
+    replace({ row: { id: '9', code: 'N-009', name: 'Elsewhere' }, token: 1 });
+    await settle();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('PERF-F11 TC5 a sorted column with no field loads again', async () => {
+    const { load, replace } = renderItems(
+      { row: savedItem, token: 0 },
+      { columns: [{ colId: 'code', valueGetter: (params) => params.data?.code }] },
+    );
+    await settle();
+    replace({ row: renamed, token: 1 });
+    await settle();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('PERF-F11 TC6 totals, tab counts and the selection stay', async () => {
+    const { load, replace } = renderItems({ row: savedItem, token: 0 });
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'Select note' }));
+    replace({ row: renamed, token: 1 });
+    await settle();
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('tab', { name: 'Active 5' })).toBeInTheDocument();
+    expect(screen.getByTestId('total')).toHaveTextContent('12');
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Deactivate note New name (N-001)')).toBeInTheDocument();
+  });
+
+  it('PERF-F11 TC4 a replace while a load is pending loads again and shows the second answer', async () => {
+    const { load, replace } = renderItems({ row: savedItem, token: 0 }, {}, (call) =>
+      call === 1
+        ? new Promise<ListResponse<Item>>(() => {})
+        : Promise.resolve({
+            ...itemsResponse,
+            rows: [{ ...savedItem, name: 'Second answer' }],
+          }),
+    );
+    replace({ row: renamed, token: 1 });
+    await settle();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(screen.getByText('N-001 Second answer')).toBeInTheDocument();
+  });
+
+  it('PERF-F11 TC7 a re-render with the same token changes nothing', async () => {
+    const { load, replace } = renderItems({ row: savedItem, token: 0 });
+    await settle();
+    replace({ row: renamed, token: 0 });
+    await settle();
+    expect(screen.getByText('N-001 Old name')).toBeInTheDocument();
+    expect(load).toHaveBeenCalledTimes(1);
   });
 });

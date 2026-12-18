@@ -16,6 +16,7 @@ import { DataGrid } from '../grid/data-grid';
 import type { MessageKey } from '../i18n/en';
 import { canEditRow, type ScreenActions } from '../patterns/actions';
 import {
+  canReplaceInPlace,
   initialListQuery,
   LIST_SEARCH_DEBOUNCE_MS,
   listBody,
@@ -61,6 +62,14 @@ export interface ListPageProps<T extends { id: string }> {
   /** The row's name, so a confirm names the record ("Deactivate branch Riverside plant (RIV)"). */
   nameOf?: (row: T) => string;
   reloadToken?: number;
+  /**
+   * A saved row to show without a refetch. When `token` changes the page swaps the row with the
+   * same id in place, only if that is safe: the row is on the loaded page, no search, column or
+   * screen filter is set, and the sorted column's value is unchanged. Otherwise it refetches like
+   * `reloadToken`. Totals, tab counts and the selection are not touched. A save that changes the
+   * row's status, or anything in `requestKey`, must bump `reloadToken` instead.
+   */
+  replaceRow?: { row: T; token: number };
   /**
    * Refetch when this changes even if the query does not.
    * The branch list passes the chosen company.
@@ -238,6 +247,7 @@ export function ListPage<T extends { id: string }>({
   codeOf,
   nameOf,
   reloadToken = 0,
+  replaceRow,
   requestKey = '',
   filters,
   filtersActive = false,
@@ -293,6 +303,34 @@ export function ListPage<T extends { id: string }>({
     }
   }
 
+  const [seenReplaceToken, setSeenReplaceToken] = useState(replaceRow?.token);
+  const [replaceRefetches, setReplaceRefetches] = useState(0);
+  const filtered =
+    filtersActive || searchText.trim().length > 0 || Object.keys(query.columnFilters).length > 0;
+  if (replaceRow && replaceRow.token !== seenReplaceToken) {
+    // Decided during render, like the request key above, so a refetch starts in the same pass.
+    setSeenReplaceToken(replaceRow.token);
+    const sortedColumn = columns.find((column) => columnId(column) === query.sortField);
+    const replaceable =
+      loaded &&
+      !loading &&
+      !error &&
+      canReplaceInPlace({
+        rows,
+        replacement: replaceRow.row,
+        // The loaded query's search lags the box by the debounce, so both are checked.
+        filtered: filtered || query.search !== '',
+        sortField: typeof sortedColumn?.field === 'string' ? sortedColumn.field : undefined,
+      });
+    if (replaceable) {
+      const swap = (row: T) => (row.id === replaceRow.row.id ? replaceRow.row : row);
+      setRows((current) => current.map(swap));
+      setSelected((current) => current.map(swap));
+    } else {
+      setReplaceRefetches((count) => count + 1);
+    }
+  }
+
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -319,7 +357,7 @@ export function ListPage<T extends { id: string }>({
     return () => {
       cancelled = true;
     };
-  }, [query, reloadToken, requestKey]);
+  }, [query, reloadToken, requestKey, replaceRefetches]);
 
   useEffect(() => {
     setSelected([]);
@@ -333,8 +371,6 @@ export function ListPage<T extends { id: string }>({
     return () => clearTimeout(timer);
   }, [searchText]);
 
-  const filtered =
-    filtersActive || searchText.trim().length > 0 || Object.keys(query.columnFilters).length > 0;
   const resolvedBody = listBody({
     loading,
     loaded,

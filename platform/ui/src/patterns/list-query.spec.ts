@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canReplaceInPlace,
   initialListQuery,
   LIST_SEARCH_DEBOUNCE_MS,
   listBody,
@@ -129,5 +130,32 @@ describe('list query', () => {
       field: 'code',
       direction: 'asc',
     });
+  });
+});
+
+describe('PERF-F11 canReplaceInPlace', () => {
+  const rows = [
+    { id: '1', name: 'Alpha', note: 'a' },
+    { id: '2', name: 'Beta', note: 'b' },
+  ];
+  const base = {
+    rows,
+    replacement: { id: '1', name: 'Alpha', note: 'changed' },
+    filtered: false,
+    sortField: 'name',
+  };
+
+  it('allows a row on the page whose sorted value is unchanged', () => {
+    expect(canReplaceInPlace(base)).toBe(true);
+  });
+
+  it.each([
+    ['a changed sorted value', { replacement: { id: '1', name: 'Zed', note: 'a' } }],
+    ['a row not on the page', { replacement: { id: '9', name: 'Alpha', note: 'a' } }],
+    ['an active filter', { filtered: true }],
+    ['a sorted column with no field', { sortField: undefined }],
+    ['a dotted field path', { sortField: 'owner.name' }],
+  ])('refuses %s', (_name, change) => {
+    expect(canReplaceInPlace({ ...base, ...change })).toBe(false);
   });
 });

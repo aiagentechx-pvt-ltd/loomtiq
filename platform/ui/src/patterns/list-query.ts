@@ -159,3 +159,25 @@ export function sortFromModel(
   }
   return { field: first.colId, direction: first.sort };
 }
+
+/**
+ * A saved row can replace the one on the page without a refetch when the page cannot change:
+ * the row is on it, nothing filters the list, and the sorted column's value is unchanged.
+ * `sortField` is the row property behind the sorted column; without one, or with a dotted path
+ * that a plain property read cannot follow, the order is unknown.
+ */
+export function canReplaceInPlace<T extends { id: string }>(input: {
+  rows: readonly T[];
+  replacement: T;
+  filtered: boolean;
+  sortField: string | undefined;
+}): boolean {
+  const { rows, replacement, filtered, sortField } = input;
+  const current = rows.find((row) => row.id === replacement.id);
+  if (!current || filtered || sortField === undefined || sortField.includes('.')) {
+    return false;
+  }
+  const before: unknown = Reflect.get(current, sortField);
+  const after: unknown = Reflect.get(replacement, sortField);
+  return Object.is(before, after);
+}
