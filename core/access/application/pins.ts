@@ -1,14 +1,11 @@
 import type { AuditField } from '@loomtiq/audit';
 import { permissionKey } from '@loomtiq/auth';
 import { issuePinSchema, issuedPinSchema, type IssuePinInput } from '@loomtiq/contracts';
-import type { AppDatabase } from '@loomtiq/db';
 import { executeCommand, type AuditedRow, type CommandDefinition } from '@loomtiq/write';
 import { z } from 'zod';
 import { pinsSave } from '../domain/permissions';
-import { findUser } from '../infra/repository';
 import {
   caller,
-  fieldError,
   guard,
   invalid,
   mapIdentity,
@@ -16,6 +13,7 @@ import {
   type AdminDeps,
   type AdminPrincipal,
 } from './admin';
+import { requireStaffPerson } from './floor-person';
 import type { FloorDirectory, IssuedFloorPin } from './identity';
 
 const SAVE_PINS = permissionKey(pinsSave);
@@ -140,7 +138,7 @@ function issueCommand(
     commandId: (input) => input.commandId,
     resultSchema: pinReceiptSchema,
     handle: async ({ auth, input, tx, stamp, afterCommit }) => {
-      await requireStaffPerson(tx, input.personId);
+      await requireStaffPerson(tx, input.personId, 'PIN');
       let issued: IssuedFloorPin;
       try {
         issued = await floor.issuePin({
@@ -167,23 +165,6 @@ function issueCommand(
       };
     },
   };
-}
-
-/**
- * The person must be an active staff user of the caller's tenant: row-level security hides every
- * other tenant, and floor PINs are not for suppliers.
- */
-async function requireStaffPerson(tx: AppDatabase, personId: string): Promise<void> {
-  const person = await findUser(tx, personId);
-  if (!person) {
-    throw notFound();
-  }
-  if (!person.active) {
-    throw fieldError('user', 'Reactivate the user before issuing a PIN.');
-  }
-  if (person.userKind === 'supplier') {
-    throw fieldError('user', 'Floor PINs are for staff, not supplier users.');
-  }
 }
 
 /** The audit row names the person, who checked, the check method and the time. The PIN is never audited. */

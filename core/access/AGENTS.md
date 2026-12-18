@@ -141,6 +141,7 @@ Mark a route `@PartyAllowed()` only when a supplier user needs it (the shell's s
 
 - Issue and revoke are commands (`executeCommand`) with a `commandId`. `userId` is a client scope key that the pipeline strips, so inside it the person travels as `personId` (`domain/badges.ts`). The person is read with row-level security on, so another tenant's user is not found.
 - **The QR text is shown once.** The receipt and audit rows hold the badge without it. A badge IAM made that the transaction did not keep is revoked again by its `badgeId`, compare-and-revoke, so a later badge is never touched. A failed revoke, and a revoke that leaves the person with no badge because the failed issue had replaced the one they held, go to `report` (never with the QR text).
+- An issue needs an active staff person: `requireStaffPerson` (`application/floor-person.ts`, shared with the PIN issue) refuses an inactive person or a supplier user with `fieldError('user', ...)`. A revoke only needs the person to exist, so an inactive person's badge can still be ended.
 - Whether a person holds a badge is IAM's state, read with `FloorDirectory.readBadge` (never from the audit history, which is a record, not state). A second issue of a held badge writes the old badge's revoke row before the new issue row; a revoke of no badge is `WRITE-002`.
 
 ## Temporary PINs

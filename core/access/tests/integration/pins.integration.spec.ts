@@ -111,7 +111,7 @@ describe('floor PINs (ACC-A03)', () => {
     });
     await expect(issuePin(deps, actor, issuing(supplierId))).rejects.toMatchObject({
       code: 'WRITE-001',
-      fields: [{ field: 'user' }],
+      fields: [{ field: 'user', message: 'Floor PINs are for staff, not supplier users.' }],
     });
     expect(floor.issuedCount).toBe(0);
   });

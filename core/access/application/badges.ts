@@ -26,6 +26,7 @@ import {
   type AdminDeps,
   type AdminPrincipal,
 } from './admin';
+import { requireStaffPerson } from './floor-person';
 import type { FloorDirectory, IssuedFloorBadge } from './identity';
 
 const SAVE_BADGES = permissionKey(badgesSave);
@@ -120,7 +121,7 @@ function issueCommand(
     commandId: (input) => input.commandId,
     resultSchema: badgeDataSchema,
     handle: async ({ auth, input, tx }) => {
-      await requirePerson(tx, input.personId);
+      await requireStaffPerson(tx, input.personId, 'badge');
       const replaced = (await readLiveBadge(floor, auth.tenantId, input.personId)) !== null;
       made.replacedHeld = replaced;
       try {
@@ -185,7 +186,10 @@ function revokeCommand(
   };
 }
 
-/** The person must be a user of the caller's tenant: row-level security hides every other. */
+/**
+ * The person must be a user of the caller's tenant: row-level security hides every other. A revoke
+ * checks nothing more, so a badge that was issued can always be ended, even for an inactive person.
+ */
 async function requirePerson(tx: AppDatabase, personId: string): Promise<void> {
   if (!(await findUser(tx, personId))) {
     throw notFound();

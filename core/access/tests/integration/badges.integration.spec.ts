@@ -6,7 +6,7 @@ import type { AdminDeps, AdminPrincipal } from '../../application/admin';
 import { issueBadge, revokeBadge } from '../../application/badges';
 import type { FloorDirectory, IssuedFloorBadge } from '../../application/identity';
 import { badgesEdit, badgesSave, permissions } from '../../domain/permissions';
-import { insertUser } from '../../infra/repository';
+import { insertAdminUser, insertUser } from '../../infra/repository';
 import {
   corporateAdministrator,
   hostDepsWithoutFloor,
@@ -111,6 +111,38 @@ describe('floor badges (ACC-A02)', () => {
       code: 'WRITE-002',
     });
     expect(floor.issuedCount).toBe(0);
+  });
+
+  it('#654 TC1 refuses an inactive person and a supplier user, and issues nothing', async () => {
+    const { deps, floor } = setup();
+    const tenantId = uuidv7();
+    const actor = principal(tenantId);
+    const inactiveId = await seedInactivePerson(tenantId);
+    const supplierId = await seedSupplierUser(tenantId);
+
+    await expect(issueBadge(deps, actor, issuing(inactiveId))).rejects.toMatchObject({
+      code: 'WRITE-001',
+      fields: [{ field: 'user', message: 'Reactivate the user before issuing a badge.' }],
+    });
+    await expect(issueBadge(deps, actor, issuing(supplierId))).rejects.toMatchObject({
+      code: 'WRITE-001',
+      fields: [{ field: 'user', message: 'Floor badges are for staff, not supplier users.' }],
+    });
+    expect(floor.issuedCount).toBe(0);
+  });
+
+  it('#654 TC2 still revokes the badge of a person who is inactive now', async () => {
+    const { deps, floor } = setup();
+    const tenantId = uuidv7();
+    const actor = principal(tenantId);
+    const inactiveId = await seedInactivePerson(tenantId);
+    floor.hold(inactiveId);
+
+    const revoked = (await revokeBadge(deps, actor, issuing(inactiveId))).data;
+
+    expect(revoked.userId).toBe(inactiveId);
+    expect(floor.holds(inactiveId)).toBe(false);
+    expect(floor.revokeCount).toBe(1);
   });
 
   it('ACC-A02 TC4 refuses a caller without the key, and a caller outside the corporate scope', async () => {
@@ -385,6 +417,37 @@ describe('floor badges (ACC-A02)', () => {
     return userId;
   }
 
+  async function seedInactivePerson(tenantId: string): Promise<string> {
+    const userId = uuidv7();
+    await withScopedTransaction(
+      database.app,
+      { tenantId, userId, assignment: { level: 'corporate' } },
+      resolver,
+      (tx) => insertUser(tx, { tenantId, userId, loginId: `GONE-${userId}`, active: false }),
+    );
+    return userId;
+  }
+
+  async function seedSupplierUser(tenantId: string): Promise<string> {
+    const userId = uuidv7();
+    await withScopedTransaction(
+      database.app,
+      { tenantId, userId, assignment: { level: 'corporate' } },
+      resolver,
+      (tx) =>
+        insertAdminUser(tx, {
+          id: userId,
+          employeeCode: `SUP-${userId}`,
+          email: null,
+          displayName: 'Supplier user',
+          userKind: 'supplier',
+          partyId: uuidv7(),
+          stamp: { tenantId, actorId: userId, at: new Date(), version: 1 },
+        }),
+    );
+    return userId;
+  }
+
   const receiptResult = (tenantId: string, commandId: string) =>
     readReceiptResult(database.app, resolver, { tenantId, commandId });
 
@@ -438,6 +501,16 @@ class FakeFloor implements FloorDirectory {
 
   holds(userId: string): boolean {
     return this.live.has(userId);
+  }
+
+  /** Puts a live badge on a person without an issue call, for a test that starts from a held badge. */
+  hold(userId: string): void {
+    this.live.set(userId, {
+      badgeId: uuidv7(),
+      qrPayload: `badge-${uuidv7()}`,
+      issuedAt: new Date(FIRST_ISSUE_TIME),
+      expiresAt: null,
+    });
   }
 
   readBadge(input: {
