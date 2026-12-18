@@ -148,7 +148,7 @@ export class AppModule {
       ...(options.apparelPackRoot ? { apparelPackRoot: options.apparelPackRoot } : {}),
     });
     const iam = options.access?.identity
-      ? { directory: options.access.identity, pool: null, tenantIds: undefined }
+      ? { directory: options.access.identity, floor: undefined, pool: null, tenantIds: undefined }
       : openIamDirectory(env);
     const tenants = options.employmentExit?.tenants ?? iam.tenantIds;
     const fileStorage = options.files?.storage ?? storageFromEnv(env);
@@ -175,6 +175,7 @@ export class AppModule {
           branchContext: orgBranchContext(orgBusinessToday()),
           branchNames: orgBranchName(),
           accessRequestMarker: accessRequestMarker,
+          ...(iam.floor ? { floor: iam.floor } : {}),
           ...options.access,
           resolver: scope.resolver,
           identity: iam.directory,

@@ -22,6 +22,7 @@ A new purpose adds its own internal key to the owning module's `permissions`, a 
 - The employee's current Workforce status decides, not the event's: an exit Workforce has undone before the consumer ran is only marked processed.
 - Shutdown: the worker calls `consumer.stop()`, which ends the pass after the event in flight, waits for that event, then closes the consumer's pool. The IAM pool closes in `onApplicationShutdown`, after every `onModuleDestroy`, so it outlives the worker.
 - Tenants come from IAM organisations (`listOrganizationIds`), because the product tables show nothing until a tenant is set. A test that injects its own identity passes `employmentExit.tenants`, or gets no consumer.
+- A host or spec that injects `access.identity` gets no floor, so the device, badge, PIN and floor-state routes answer `WRITE-002` unless it also passes `access.floor`.
 
 ## Seats, sites and the access-request mark
 

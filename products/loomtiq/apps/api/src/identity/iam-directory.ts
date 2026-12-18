@@ -36,15 +36,19 @@ import {
 import {
   IdentityDirectoryError,
   PasswordChangeRefusedError,
+  type FloorDirectory,
   type IdentityDirectory,
   type PolicyLevelData,
 } from '@loomtiq/access';
 import type { Pool } from 'pg';
 import type { AppEnv } from '../env';
+import { createFloorDirectory, iamFloorOperations } from './floor-directory';
 
 /** Opens IAM only for in-process login changes. The product database stays separate. */
 export function openIamDirectory(env: AppEnv): {
   directory: IdentityDirectory;
+  /** Floor devices, badges and PINs, over the same IAM database. */
+  floor: FloorDirectory;
   pool: Pool;
   /** Every tenant id. A tenant is an IAM organisation: the product tables hide other tenants' rows. */
   tenantIds: () => Promise<string[]>;
@@ -53,6 +57,7 @@ export function openIamDirectory(env: AppEnv): {
   const iam: Iam = { auth: createAuth(db, iamEnv(env)), db };
   return {
     pool,
+    floor: createFloorDirectory(iamFloorOperations(iam)),
     tenantIds: () => listOrganizationIds(iam.db),
     directory: {
       async createLogin(input) {
