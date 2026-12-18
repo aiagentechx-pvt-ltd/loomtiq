@@ -3,10 +3,17 @@ import { useId, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { MessageKey, MessageValues } from '../i18n/en';
 import { useMessages } from '../provider/use-ui';
-import { IconBoxTile, IconWarehouse } from './glyphs';
+import { IconBoxTile, IconMonitorTile, IconWarehouse } from './glyphs';
 import { IconPanel } from './icons';
 import { PageChromePortal, useAsideClaim, useShellSlots } from './layout/slots';
 import { Breadcrumbs, PageHeader, type Crumb } from './page';
+
+/** The glyph of each page tile a screen may ask for. */
+const PAGE_TILES = {
+  warehouse: IconWarehouse,
+  box: IconBoxTile,
+  monitor: IconMonitorTile,
+} as const;
 
 export interface PageFrameProps {
   crumbs: Crumb[];
@@ -18,7 +25,7 @@ export interface PageFrameProps {
   /** One line under the title. */
   subtitle?: string;
   /** A teal tile with a glyph before the title, and the title at the size of a record page. */
-  icon?: 'warehouse' | 'box';
+  icon?: keyof typeof PAGE_TILES;
   actions?: ReactNode;
   /** Context for the page, shown in the shell's side panel. Not shown outside the shell. */
   aside?: { titleKey: MessageKey; content: ReactNode };
@@ -83,7 +90,7 @@ export function PageFrame({
         <div className={icon ? 'lq-page-heading lq-page-heading-tile' : 'lq-page-heading'}>
           {icon ? (
             <span className="lq-page-tile" aria-hidden="true">
-              {icon === 'box' ? <IconBoxTile /> : <IconWarehouse />}
+              <PageTile icon={icon} />
             </span>
           ) : null}
           {icon || subtitle ? (
@@ -110,4 +117,9 @@ export function PageFrame({
       {slots && aside && owner ? createPortal(aside.content, slots.asideBody) : null}
     </div>
   );
+}
+
+function PageTile({ icon }: { icon: keyof typeof PAGE_TILES }) {
+  const Drawn = PAGE_TILES[icon];
+  return <Drawn />;
 }

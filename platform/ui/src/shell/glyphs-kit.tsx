@@ -138,6 +138,28 @@ export const IconWarehouse = glyph(
   1.5,
 );
 
+/** A monitor, for a shared device's row. */
+export const IconMonitor = glyph(
+  <>
+    <rect width="20" height="14" x="2" y="3" rx="2" />
+    <path d="M8 21h8" />
+    <path d="M12 17v4" />
+  </>,
+  16,
+  2,
+);
+
+/** A monitor, for the devices page's tile. */
+export const IconMonitorTile = glyph(
+  <>
+    <rect width="20" height="14" x="2" y="3" rx="2" />
+    <path d="M8 21h8" />
+    <path d="M12 17v4" />
+  </>,
+  20,
+  1.5,
+);
+
 /** A box, for a record page's tile. */
 export const IconBoxTile = glyph(
   <>

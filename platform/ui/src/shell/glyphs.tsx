@@ -5,6 +5,7 @@ export {
   IconBoxTile,
   IconLock,
   IconLogOut,
+  IconMonitorTile,
   IconPassword,
   IconPin,
   IconUser,
