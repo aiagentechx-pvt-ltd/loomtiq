@@ -386,6 +386,7 @@ export function UserScreen({
   const [assignmentsDirty, setAssignmentsDirty] = useState(false);
   const [closing, setClosing] = useState(false);
   const [reload, setReload] = useState(0);
+  const [replacement, setReplacement] = useState<{ row: UserData; token: number } | undefined>();
   const [generation, setGeneration] = useState(0);
   const baseline = useRef<UserData | null>(null);
   const draftsRef = useRef(drafts);
@@ -655,9 +656,12 @@ export function UserScreen({
       setFormDirty(false);
       setAssignmentsDirty(false);
       onDirtyRef.current?.(false);
-      setReload((value) => value + 1);
       if (closeOnSuccess) {
+        const saved = result.data;
+        setReplacement((previous) => ({ row: saved, token: (previous?.token ?? 0) + 1 }));
         onEdit(null);
+      } else {
+        setReload((value) => value + 1);
       }
       return true;
     }
@@ -1017,6 +1021,7 @@ export function UserScreen({
         columns={columns}
         actions={actions}
         reloadToken={reload}
+        replaceRow={replacement}
         codeOf={(row) => row.employeeCode}
         load={load}
         onCreate={

@@ -85,6 +85,7 @@ A supplier user (`user_kind` `supplier`) signs in like staff, through the same I
 | 403 for a supplier user on a staff route | The key is not in `supplierPortal.routeKeys`, or an `@Authenticated` route lacks `@PartyAllowed()`. The guard refuses it with a missing-permission error naming the key. Staff are not affected |
 | 429 `rate_limited` for a supplier user | More than 120 requests or 20 writes a minute for the user, or 600 a minute from one address (`request.ip`), counted per process. `Retry-After` gives the seconds left. Wait, then retry |
 | Role list shows an old name or user count after a permission save | The save swaps the saved role into the list without reading it again; the list keeps that row's user count, since the save response has none. Create, deactivate and reactivate read the lists again, so reload the page for other changes |
+| User list shows an old email after a save | The save swaps the saved user into the list without reading it again. A change to the sorted column (name), a search, a filter, a create or a status change reads the list again. Reload the page for other changes |
 
 ## Floor devices
 

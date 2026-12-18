@@ -232,6 +232,25 @@ describe('user and role administration', () => {
     expect(rows.map((row) => row.id)).toEqual([data.id]);
   });
 
+  it('PERF-F13 TC1 the saved user equals the listed user', async () => {
+    const tenantId = uuidv7();
+    const actorId = uuidv7();
+    const roleId = await seedRole(tenantId, actorId, manageUsers);
+    await seedUser(tenantId, actorId, `${actorId}@example.com`, roleId);
+    const deps = adminDeps(new FakeDirectory());
+    const actor = principal(tenantId, actorId);
+    const created = await createUser(deps, actor, userBody('EMP-1', roleId));
+    const account = created['data'] as { id: string; version: number };
+    const updated = await updateUser(deps, actor, account.id, {
+      ...userBody('EMP-1', roleId),
+      version: account.version,
+      email: 'saved.user@example.com',
+    });
+    const listed = await listUserDirectory(deps, actor, { search: 'EMP-1', page: 1, pageSize: 25 });
+    expect(listed['data'].rows).toHaveLength(1);
+    expect(updated['data']).toEqual(listed['data'].rows[0]);
+  });
+
   it('removes the new login when the user row cannot be saved', async () => {
     const tenantId = uuidv7();
     const actorId = uuidv7();
