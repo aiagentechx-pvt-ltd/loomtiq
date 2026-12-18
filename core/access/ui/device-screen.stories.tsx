@@ -1,12 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { DeviceData } from '@loomtiq/contracts';
-import type { AssignmentPlace } from './admin-api';
-import type { DeviceApi } from './device-api';
+import type { DeviceApi, DevicePlace } from './device-api';
 import { DeviceScreen } from './device-screen';
 
 const MINUTE_MS = 60_000;
 
-const places: AssignmentPlace[] = [
+const places: DevicePlace[] = [
   {
     id: '0191a0a0-0000-7000-8000-000000000001',
     code: 'HO',
@@ -16,15 +15,15 @@ const places: AssignmentPlace[] = [
   },
   {
     id: '0191a0a0-0000-7000-8000-000000000002',
-    code: 'SH',
-    name: 'Sangli hatchery',
+    code: 'NS',
+    name: 'North site',
     companyId: 'c1',
     companyName: 'Main company',
   },
   {
     id: '0191a0a0-0000-7000-8000-000000000003',
-    code: 'SF',
-    name: 'Satara feed mill',
+    code: 'SS',
+    name: 'South site',
     companyId: 'c1',
     companyName: 'Main company',
   },
@@ -50,8 +49,8 @@ function ago(minutes: number): string {
 
 const devices: DeviceData[] = [
   device(0, { locationLabel: 'Gate 1 attendance', lastSeenAt: ago(18) }),
-  device(1, { locationLabel: 'Hatchery floor', lastSeenAt: ago(75) }),
-  device(2, { locationLabel: 'Feed mill weighbridge', enrolledAt: '2026-11-21T05:35:00.000Z' }),
+  device(1, { locationLabel: 'Line 2', lastSeenAt: ago(75) }),
+  device(2, { locationLabel: 'Weighbridge', enrolledAt: '2026-11-21T05:35:00.000Z' }),
   device(3, {
     locationLabel: 'Old dispatch desk',
     state: 'revoked',

@@ -30,7 +30,7 @@ describe('floor device storage (integration)', () => {
     return id;
   }
 
-  const enrol = (organizationId: string, locationLabel: string | null = 'Cutting floor') =>
+  const enrol = (organizationId: string, locationLabel: string | null = 'Hall 2') =>
     enrolDevice(db, {
       organizationId,
       branchId: randomUUID(),

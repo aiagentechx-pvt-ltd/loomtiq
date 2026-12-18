@@ -275,6 +275,8 @@ export interface ReviewDialogProps {
   busy?: boolean;
   /** Holds the confirm button back, for example while the content is still loading. */
   confirmDisabled?: boolean;
+  /** For content shown once, such as a new credential: a click outside or Esc keeps the dialog open, so only its buttons and close icon end it. */
+  keepOpenOnOutside?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -288,6 +290,7 @@ export function ReviewDialog({
   confirmLabel,
   busy = false,
   confirmDisabled = false,
+  keepOpenOnOutside = false,
   onConfirm,
   onCancel,
 }: ReviewDialogProps) {
@@ -296,6 +299,7 @@ export function ReviewDialog({
       open={open}
       title={title}
       onCancel={onCancel}
+      {...(keepOpenOnOutside ? { mask: { closable: false }, keyboard: false } : {})}
       footer={[
         <Button key="cancel" onClick={onCancel}>
           {cancelLabel}

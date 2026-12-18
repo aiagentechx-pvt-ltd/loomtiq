@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import type { DeviceData } from '@loomtiq/contracts';
 import {
   Button,
@@ -10,12 +10,12 @@ import {
 } from '@loomtiq/ui/form';
 import { PageFrame, useBranchClock, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { accessScreenActions } from './actions';
-import type { AssignmentPlace } from './admin-api';
-import type { DeviceApi } from './device-api';
+import type { DeviceApi, DevicePlace } from './device-api';
 import { DeviceBrowser } from './device-browser';
+import { useDeviceChanges } from './device-changes';
 import { deviceTitle } from './device-display';
 import { DeviceDialogs } from './device-dialogs';
-import type { ShownCredential } from './device-credential-dialog';
+import { useDeviceList, type Load } from './device-list-state';
 import { summariseDevices } from './device-model';
 import { DeviceSteps } from './device-steps';
 import { DeviceTiles } from './device-tiles';
@@ -32,87 +32,14 @@ export interface DeviceScreenProps {
   grants: readonly ActionGrant[];
 }
 
-type Load =
-  | { kind: 'loading' }
-  | { kind: 'failed'; code: string | null }
-  | { kind: 'ready'; devices: DeviceData[] };
-
-function useDeviceList(api: DeviceApi) {
-  const [load, setLoad] = useState<Load>({ kind: 'loading' });
-  const request = useRef(0);
-  const read = useCallback(async () => {
-    request.current += 1;
-    const mine = request.current;
-    setLoad({ kind: 'loading' });
-    try {
-      const result = await api.listDevices();
-      if (mine === request.current) {
-        setLoad(
-          result.ok
-            ? { kind: 'ready', devices: result.data }
-            : { kind: 'failed', code: result.failure.code },
-        );
-      }
-    } catch {
-      if (mine === request.current) {
-        setLoad({ kind: 'failed', code: null });
-      }
-    }
-  }, [api]);
-  useEffect(() => {
-    void read();
-  }, [read]);
-  return { load, read, setLoad };
-}
-
-/** What the screen shows after an action: a message, the credential once, and which dialog is open. */
-function useDeviceChanges(
-  read: () => Promise<void>,
-  setLoad: (update: (load: Load) => Load) => void,
-) {
-  const t = useMessages();
-  const [message, setMessage] = useState<string | null>(null);
-  const [credential, setCredential] = useState<ShownCredential | null>(null);
-  const [enrolling, setEnrolling] = useState(false);
-  const [revoking, setRevoking] = useState<DeviceData | null>(null);
-
-  function showRevoked(device: DeviceData) {
-    setLoad((current) =>
-      current.kind === 'ready'
-        ? { ...current, devices: current.devices.map((d) => (d.id === device.id ? device : d)) }
-        : current,
-    );
-    setRevoking(null);
-    setMessage(t('access.devices.revoked'));
-  }
-
-  function showEnrolled(placeLabel: string, value: string | null) {
-    setEnrolling(false);
-    setCredential(value ? { placeLabel, value } : null);
-    void read();
-  }
-
-  return {
-    message,
-    setMessage,
-    credential,
-    setCredential,
-    enrolling,
-    setEnrolling,
-    revoking,
-    setRevoking,
-    showRevoked,
-    showEnrolled,
-  };
-}
-
 /** Lists the shared floor devices, enrols one and revokes one. The credential shows once. */
 export function DeviceScreen({ api, grants }: DeviceScreenProps) {
   const actions = useMemo(() => accessScreenActions(grants, 'devices'), [grants]);
-  const { load, read, setLoad } = useDeviceList(api);
-  const { places, branchName, labelOf } = usePlaces(api);
-  const changes = useDeviceChanges(read, setLoad);
+  const { load, read, refresh, change, refreshFailed } = useDeviceList(api);
+  const places = usePlaces(api);
+  const changes = useDeviceChanges(refresh, change);
   const [helpOpen, setHelpOpen] = useState(false);
+  const pageRef = useRef<HTMLDivElement>(null);
   const activeCount =
     load.kind === 'ready' ? load.devices.filter((device) => device.state === 'active').length : 0;
 
@@ -128,49 +55,109 @@ export function DeviceScreen({ api, grants }: DeviceScreenProps) {
         setHelpOpen((open) => !open);
       }}
     >
-      <Stack>
-        {changes.message ? <p role="status">{changes.message}</p> : null}
-        <DeviceBody
-          load={load}
-          onRetry={() => void read()}
-          places={places}
-          branchName={branchName}
-          canRevoke={actions.update}
-          onRevoke={(device) => {
-            changes.setMessage(null);
-            changes.setRevoking(device);
-          }}
-        />
-        {helpOpen ? <RevokeHelp /> : null}
-        <DeviceSteps />
-      </Stack>
-      <DeviceDialogs
+      <div ref={pageRef} tabIndex={-1}>
+        <Stack>
+          {changes.message ? <p role="status">{changes.message}</p> : null}
+          {places.placesFailed ? <PlacesFailed onRetry={places.retryPlaces} /> : null}
+          {refreshFailed && load.kind === 'ready' ? (
+            <RefreshFailed onRetry={() => void refresh()} />
+          ) : null}
+          <DeviceBody
+            load={load}
+            onRetry={() => void read()}
+            places={places.places}
+            branchName={places.branchName}
+            canRevoke={actions.update}
+            onRevoke={(device) => {
+              changes.setMessage(null);
+              changes.setRevoking(device);
+            }}
+          />
+          {helpOpen ? <RevokeHelp /> : null}
+          <DeviceSteps />
+        </Stack>
+      </div>
+      <ScreenDialogs
         api={api}
         places={places}
-        labelOf={labelOf}
-        enrolling={changes.enrolling}
-        credential={changes.credential}
-        revoking={changes.revoking}
-        onEnrolClose={() => {
-          changes.setEnrolling(false);
+        changes={changes}
+        onRevokeClosed={() => {
+          keepFocusOnPage(pageRef.current);
         }}
-        onEnrolled={changes.showEnrolled}
-        onCredentialClose={() => {
-          changes.setCredential(null);
-        }}
-        onRevokeClose={() => {
-          changes.setRevoking(null);
-        }}
-        onRevoked={changes.showRevoked}
       />
     </DeviceFrame>
+  );
+}
+
+interface ScreenDialogsProps {
+  api: DeviceApi;
+  places: ReturnType<typeof usePlaces>;
+  changes: ReturnType<typeof useDeviceChanges>;
+  onRevokeClosed: () => void;
+}
+
+/** Wires the three dialogs to what the screen holds. */
+function ScreenDialogs({ api, places, changes, onRevokeClosed }: ScreenDialogsProps) {
+  return (
+    <DeviceDialogs
+      api={api}
+      places={places.activePlaces}
+      labelOf={places.labelOf}
+      enrolling={changes.enrolling}
+      credential={changes.credential}
+      revoking={changes.revoking}
+      onEnrolClose={changes.closeEnrol}
+      enrolIntent={changes.enrolIntent}
+      onEnrolled={changes.showEnrolled}
+      onCredentialClose={() => {
+        changes.setCredential(null);
+      }}
+      onRevokeClose={() => {
+        changes.setRevoking(null);
+      }}
+      onRevoked={changes.showRevoked}
+      onRevokeStale={changes.showStale}
+      onRevokeClosed={onRevokeClosed}
+    />
+  );
+}
+
+/** A revoked device leaves its row, so the control that opened the dialog is gone: focus goes to the screen's content instead of the top of the page. */
+function keepFocusOnPage(page: HTMLElement | null) {
+  if (page && !page.contains(document.activeElement)) {
+    page.focus();
+  }
+}
+
+/** The list was read again after a change and the read failed: what is shown may be out of date. */
+function RefreshFailed({ onRetry }: { onRetry: () => void }) {
+  const t = useMessages();
+  return (
+    <InlineAlert
+      tone="warning"
+      title={t('access.devices.error.refresh')}
+      action={{ label: t('list.error.retry'), onClick: onRetry }}
+    />
+  );
+}
+
+/** The branches did not load: naming a device by its branch and adding one both need them. */
+function PlacesFailed({ onRetry }: { onRetry: () => void }) {
+  const t = useMessages();
+  return (
+    <InlineAlert
+      tone="error"
+      title={t('access.devices.error.places')}
+      description={t('access.devices.error.placesHint')}
+      action={{ label: t('list.error.retry'), onClick: onRetry }}
+    />
   );
 }
 
 interface DeviceBodyProps {
   load: Load;
   onRetry: () => void;
-  places: readonly AssignmentPlace[];
+  places: readonly DevicePlace[];
   branchName: (branchId: string) => string;
   canRevoke: boolean;
   onRevoke: (device: DeviceData) => void;

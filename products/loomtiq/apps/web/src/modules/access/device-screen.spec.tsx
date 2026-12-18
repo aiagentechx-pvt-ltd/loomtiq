@@ -1,127 +1,29 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DeviceData } from '@loomtiq/contracts';
-import { UiKitProvider } from '@loomtiq/ui/shell';
-import { DeviceScreen, type DeviceApi } from '@loomtiq/access/ui';
-import { settleGrid, stubGridViewport } from '../../test/grid-layout';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import type { DeviceApi } from '@loomtiq/access/ui';
+import {
+  ACTIVE_ID,
+  BRANCH_ID,
+  CREDENTIAL,
+  REVOKED_ID,
+  UNUSED_ID,
+  VIEW_ONLY,
+  device,
+  gridRow,
+  installDeviceScreenHarness,
+  makeApi,
+  openEnrol,
+  openRevoke,
+  renderScreen,
+} from './device-screen-fixtures';
 
-const FULL = [{ module: 'access', menu: 'devices', actions: ['view', 'save', 'edit'] }];
-const VIEW_ONLY = [{ module: 'access', menu: 'devices', actions: ['view'] }];
-const BRANCH_ID = '0191a0a0-0000-7000-8000-000000000001';
-const CREDENTIAL = 'FLR-7K2M-Q9XP-4TDA';
-const ACTIVE_ID = '0191a0a0-0000-7000-8000-0000000000d1';
-const REVOKED_ID = '0191a0a0-0000-7000-8000-0000000000d2';
-const UNUSED_ID = '0191a0a0-0000-7000-8000-0000000000d4';
-
-function device(overrides: Partial<DeviceData> = {}): DeviceData {
-  return {
-    id: ACTIVE_ID,
-    branchId: BRANCH_ID,
-    locationLabel: 'Cutting floor',
-    state: 'active',
-    enrolledAt: '2026-11-02T04:30:00.000Z',
-    revokedAt: null,
-    lastSeenAt: '2026-12-18T08:42:00.000Z',
-    version: 1,
-    ...overrides,
-  };
-}
-
-function makeApi(overrides: Partial<DeviceApi> = {}): DeviceApi {
-  return {
-    listDevices: vi.fn<DeviceApi['listDevices']>().mockResolvedValue({
-      ok: true,
-      ['data']: [
-        device(),
-        device({ id: UNUSED_ID, locationLabel: 'Weighbridge', lastSeenAt: null }),
-        device({
-          id: REVOKED_ID,
-          locationLabel: 'Dispatch',
-          state: 'revoked',
-          lastSeenAt: null,
-          version: 2,
-        }),
-      ],
-    }),
-    listPlaces: vi.fn<DeviceApi['listPlaces']>().mockResolvedValue({
-      ok: true,
-      ['data']: [
-        { id: BRANCH_ID, code: 'B1', name: 'Main branch', companyId: 'c1', companyName: 'Co' },
-      ],
-    }),
-    enrolDevice: vi.fn<DeviceApi['enrolDevice']>().mockResolvedValue({
-      ok: true,
-      ['data']: {
-        ...device({ id: '0191a0a0-0000-7000-8000-0000000000d3' }),
-        deviceCredential: CREDENTIAL,
-      },
-    }),
-    revokeDevice: vi.fn<DeviceApi['revokeDevice']>().mockResolvedValue({
-      ok: true,
-      ['data']: device({ state: 'revoked', revokedAt: '2026-12-18T09:00:00.000Z', version: 2 }),
-    }),
-    ...overrides,
-  };
-}
-
-function renderScreen(api: DeviceApi, grants = FULL) {
-  return render(
-    <UiKitProvider timeZone="UTC">
-      <DeviceScreen api={api} grants={grants} />
-    </UiKitProvider>,
-  );
-}
-
-async function gridRow(id: string): Promise<HTMLElement> {
-  return waitFor(() => {
-    const row = document.querySelector<HTMLElement>(`[row-id="${id}"]`);
-    if (!row) {
-      throw new Error(`no row ${id}`);
-    }
-    return row;
-  });
-}
-
-async function openEnrol() {
-  await gridRow(ACTIVE_ID);
-  fireEvent.click(screen.getByRole('button', { name: 'Add a device' }));
-  const dialog = await screen.findByRole('dialog');
-  fireEvent.mouseDown(within(dialog).getByRole('combobox'));
-  fireEvent.click(await screen.findByTitle('Main branch'));
-  return dialog;
-}
-
-async function openRevoke(place: string) {
-  await gridRow(ACTIVE_ID);
-  fireEvent.click(screen.getByRole('button', { name: `Row actions for ${place}` }));
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Revoke device' }));
-  return screen.findByRole('dialog');
-}
-
-beforeAll(() => {
-  stubGridViewport();
-});
-
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(new Date('2026-12-18T09:00:00.000Z'));
-});
-
-afterEach(async () => {
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-  await settleGrid();
-});
-
-afterAll(() => {
-  vi.unstubAllGlobals();
-});
+installDeviceScreenHarness();
 
 describe('ACC-U01 devices screen', () => {
   it('ACC-U01 TC1 lists branch, place, state and last seen, with the four counts and the tabs', async () => {
     renderScreen(makeApi());
     const row = await gridRow(ACTIVE_ID);
-    expect(within(row).getByText('Cutting floor')).toBeTruthy();
+    expect(within(row).getByText('Line 2')).toBeTruthy();
     expect(within(row).getByText('Main branch')).toBeTruthy();
     expect(within(row).getByText('18 minutes ago')).toBeTruthy();
     expect(within(row).getByText('Active')).toBeTruthy();
@@ -129,7 +31,7 @@ describe('ACC-U01 devices screen', () => {
     expect(within(unused).getAllByText('Not used yet').length).toBeGreaterThan(0);
     expect(screen.getByRole('tab', { name: 'Active 2' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Inactive 1' })).toBeTruthy();
-    expect(screen.getByText('Across 1 branches')).toBeTruthy();
+    expect(screen.getByText('Across 1 branch')).toBeTruthy();
     expect(screen.getByText('Last sign-in 08:42')).toBeTruthy();
     expect(screen.getByText('2 devices')).toBeTruthy();
   });
@@ -177,14 +79,14 @@ describe('ACC-U01 devices screen', () => {
     renderScreen(api);
     const dialog = await openEnrol();
     fireEvent.change(within(dialog).getByLabelText('Where it is kept', { exact: false }), {
-      target: { value: 'Cutting floor' },
+      target: { value: 'Line 2' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add a device' }));
 
     expect(await screen.findByText(CREDENTIAL)).toBeTruthy();
     expect(vi.mocked(api.enrolDevice).mock.calls[0]?.[0]).toMatchObject({
       branchId: BRANCH_ID,
-      locationLabel: 'Cutting floor',
+      locationLabel: 'Line 2',
     });
     expect(screen.getByRole('alert').textContent).toContain('Shown once');
     fireEvent.click(screen.getByRole('button', { name: 'Copy code' }));
@@ -202,8 +104,8 @@ describe('ACC-U01 devices screen', () => {
   it('ACC-U01 TC3 asks before revoking, names the device and updates the list', async () => {
     const api = makeApi();
     renderScreen(api);
-    const dialog = await openRevoke('Cutting floor');
-    expect(within(dialog).getByText(/Main branch, Cutting floor/)).toBeTruthy();
+    const dialog = await openRevoke('Line 2');
+    expect(within(dialog).getByText(/Main branch, Line 2/)).toBeTruthy();
     expect(api.revokeDevice).not.toHaveBeenCalled();
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Revoke device' }));
@@ -215,17 +117,27 @@ describe('ACC-U01 devices screen', () => {
     expect(screen.getByRole('tab', { name: 'Inactive 2' })).toBeTruthy();
   });
 
-  it('ACC-U01 TC4 shows the failure message and leaves the list as it was', async () => {
+  it('ACC-U01 TC4 takes the server version from a stale revoke, names who changed it and keeps the device active', async () => {
     const api = makeApi({
       revokeDevice: vi.fn<DeviceApi['revokeDevice']>().mockResolvedValue({
         ok: false,
-        failure: { code: 'WRITE-003', message: 'Someone else changed this device.' },
+        failure: {
+          code: 'WRITE-003',
+          message: 'Someone else changed this device.',
+          conflict: {
+            version: 2,
+            changedBy: { type: 'user', displayName: 'Asha Rao' },
+            changedAt: '2026-12-18T08:55:00.000Z',
+            server: device({ version: 2, lastSeenAt: '2026-12-18T08:50:00.000Z' }),
+          },
+        },
       }),
     });
     renderScreen(api);
-    const dialog = await openRevoke('Cutting floor');
+    const dialog = await openRevoke('Line 2');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Revoke device' }));
-    expect(await within(dialog).findByText('Someone else changed this device.')).toBeTruthy();
+    expect(await within(dialog).findByText(/Asha Rao changed this device/)).toBeTruthy();
+    expect(within(await gridRow(ACTIVE_ID)).getByText('10 minutes ago')).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Active 2' })).toBeTruthy();
     expect(screen.queryByText('The device was revoked.')).toBeNull();
   });
@@ -248,12 +160,12 @@ describe('ACC-U01 devices screen', () => {
     renderScreen(makeApi());
     await gridRow(ACTIVE_ID);
     const enrolButton = screen.getByRole('button', { name: 'Add a device' });
-    const menuButton = screen.getByRole('button', { name: 'Row actions for Cutting floor' });
+    const menuButton = screen.getByRole('button', { name: 'Row actions for Line 2' });
     for (const button of [enrolButton, menuButton]) {
       expect(button.tagName).toBe('BUTTON');
       expect(button.getAttribute('tabindex')).not.toBe('-1');
     }
-    const dialog = await openRevoke('Cutting floor');
+    const dialog = await openRevoke('Line 2');
     expect(dialog.getAttribute('aria-modal')).toBe('true');
     expect(document.activeElement && dialog.contains(document.activeElement)).toBe(true);
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeTruthy();

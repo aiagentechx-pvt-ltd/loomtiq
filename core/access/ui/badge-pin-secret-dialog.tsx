@@ -38,6 +38,7 @@ export function SecretDialog({
       cancelLabel={t('access.devices.done')}
       confirmLabel={t('access.devices.copy')}
       confirmDisabled={secret.value === null}
+      keepOpenOnOutside
       onCancel={onClose}
       onConfirm={() => void copy()}
     >

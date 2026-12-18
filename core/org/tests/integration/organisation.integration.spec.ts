@@ -287,6 +287,7 @@ describe('organisation setup', () => {
           name: item.name,
           companyId: item.companyId,
           companyName: companyName(item.companyId),
+          active: true,
         })),
     );
 

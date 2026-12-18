@@ -124,6 +124,25 @@ describe('ACC-U02 badge and PIN panel', () => {
     expect(screen.queryByText(QR_TEXT)).toBeNull();
   });
 
+  it('#661 TC3 keeps the badge code on screen when the backdrop is clicked or Esc is pressed', async () => {
+    renderPanel(makeApi());
+    fireEvent.click(await screen.findByRole('button', { name: 'Issue badge' }));
+    expect(await screen.findByText(QR_TEXT)).toBeTruthy();
+    const wrap = screen.getByRole('dialog').parentElement;
+    if (!wrap) {
+      throw new Error('the dialog has no wrap');
+    }
+    fireEvent.mouseDown(wrap);
+    fireEvent.mouseUp(wrap);
+    fireEvent.click(wrap);
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape', keyCode: 27 });
+    expect(screen.getByText(QR_TEXT)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => {
+      expect(screen.queryByText(QR_TEXT)).toBeNull();
+    });
+  });
+
   it('ACC-U02 TC3 keeps the PIN button off until an identity check is chosen, then shows the PIN once', async () => {
     const api = makeApi();
     renderPanel(api);

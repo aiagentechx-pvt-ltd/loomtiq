@@ -15,7 +15,7 @@ const branchId = '0199b2a0-7c31-7abc-8def-000000000002';
 const userId = '0199b2a0-7c31-7abc-8def-000000000003';
 const versionFourId = '3f2b8c1e-5d4a-4b6c-9e7f-1a2b3c4d5e6f';
 
-const enrolBody = { commandId, branchId, locationLabel: 'Cutting floor' };
+const enrolBody = { commandId, branchId, locationLabel: 'Hall 2' };
 const device = {
   id: userId,
   branchId,

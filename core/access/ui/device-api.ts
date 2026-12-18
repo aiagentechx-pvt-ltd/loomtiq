@@ -9,6 +9,9 @@ import {
 import { writeFailureSchema } from '@loomtiq/write/envelope';
 import type { AdminFailure, AdminResult, AssignmentPlace } from './admin-api';
 
+/** A branch as the device screen sees it. An inactive one is named in the list but not offered for a new device. */
+export type DevicePlace = AssignmentPlace & { active?: boolean };
+
 /** A repeat of an enrolment answers with the device and no credential: it is shown once only. */
 const enrolledDeviceAnswerSchema = deviceDataSchema.extend({
   deviceCredential: z.string().min(1).nullable(),
@@ -19,8 +22,8 @@ export type EnrolledDeviceAnswer = z.infer<typeof enrolledDeviceAnswerSchema>;
 export interface DeviceApi {
   /** Every device of the customer, revoked ones included. */
   listDevices(): Promise<AdminResult<DeviceData[]>>;
-  /** The branches an administrator may enrol a device at. */
-  listPlaces(): Promise<AdminResult<AssignmentPlace[]>>;
+  /** The branches in the administrator's scope, inactive ones included. */
+  listPlaces(): Promise<AdminResult<DevicePlace[]>>;
   enrolDevice(body: EnrolDeviceInput): Promise<AdminResult<EnrolledDeviceAnswer>>;
   revokeDevice(id: string, body: RevokeDeviceInput): Promise<AdminResult<DeviceData>>;
 }
@@ -59,6 +62,7 @@ const placesAnswerSchema = z.array(
     name: z.string(),
     companyId: z.string(),
     companyName: z.string(),
+    active: z.boolean().optional(),
   }),
 );
 

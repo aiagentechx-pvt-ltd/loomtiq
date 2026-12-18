@@ -36,6 +36,7 @@ export function DeviceCredentialDialog({
       title={t('access.devices.enrol.done.title')}
       cancelLabel={t('access.devices.done')}
       confirmLabel={t('access.devices.copy')}
+      keepOpenOnOutside
       onCancel={onClose}
       onConfirm={() => void copy()}
     >

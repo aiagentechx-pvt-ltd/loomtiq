@@ -1,6 +1,7 @@
-import type { DeviceData } from '@loomtiq/contracts';
+import { deviceDataSchema, type DeviceData } from '@loomtiq/contracts';
 import { branchPlainDate } from '@loomtiq/ui/form';
 import type { MessageKey } from '@loomtiq/ui/shell';
+import type { AdminFailure } from './admin-api';
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -95,4 +96,21 @@ export function filterDevices(
     const haystack = `${device.locationLabel ?? ''} ${branchName(device.branchId)}`.toLowerCase();
     return haystack.includes(needle);
   });
+}
+
+/** What a stale write (WRITE-003) says: the device as it is now and who changed it. */
+export interface StaleDevice {
+  device: DeviceData;
+  changedBy: string;
+}
+
+/** The device the server holds, from a WRITE-003 refusal about `deviceId`. Null for any other failure, a body that is not a device, or a different device. */
+export function staleDeviceOf(failure: AdminFailure, deviceId: string): StaleDevice | null {
+  if (failure.code !== 'WRITE-003' || !failure.conflict) {
+    return null;
+  }
+  const server = deviceDataSchema.safeParse(failure.conflict.server);
+  return server.success && server.data.id === deviceId
+    ? { device: server.data, changedBy: failure.conflict.changedBy.displayName }
+    : null;
 }

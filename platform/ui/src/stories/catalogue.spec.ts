@@ -62,6 +62,7 @@ const controls = [
   'ChoiceTiles',
   'RecordCard',
   'ReportFilters',
+  'ReviewDialog',
   'Steps',
   'ProcessLane',
   'StepDots',

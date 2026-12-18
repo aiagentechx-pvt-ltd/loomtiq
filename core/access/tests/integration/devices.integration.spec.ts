@@ -44,12 +44,12 @@ describe('floor devices (ACC-A01)', () => {
     const { deps, floor } = setup();
     const tenantId = uuidv7();
     const actor = principal(tenantId);
-    const body = enrolment({ locationLabel: 'Cutting hall' });
+    const body = enrolment({ locationLabel: 'Hall 2' });
     const enrolled = await enrolDevice(deps, actor, body);
     const device = enrolled.data;
     expect(device).toMatchObject({
       branchId: BRANCH,
-      locationLabel: 'Cutting hall',
+      locationLabel: 'Hall 2',
       state: 'active',
       version: 1,
     });
@@ -61,7 +61,7 @@ describe('floor devices (ACC-A01)', () => {
     expect(changes).toEqual(
       expect.arrayContaining([
         ['branch_id', null, BRANCH],
-        ['location_label', null, 'Cutting hall'],
+        ['location_label', null, 'Hall 2'],
       ]),
     );
     expect(JSON.stringify(history.items)).not.toContain(credential);

@@ -500,6 +500,7 @@ export async function listVisibleBranchLabels(tx: AppDatabase): Promise<BranchLa
       name: branch.name,
       companyId: branch.companyId,
       companyName: company.name,
+      active: branch.active,
     })
     .from(branch)
     .innerJoin(company, eq(company.id, branch.companyId))

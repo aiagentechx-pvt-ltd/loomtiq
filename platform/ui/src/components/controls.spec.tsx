@@ -124,4 +124,51 @@ describe('controls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
     expect(onCancel).toHaveBeenCalledOnce();
   });
+
+  describe('review dialog outside close', () => {
+    function renderReview(keepOpenOnOutside: boolean) {
+      const onCancel = vi.fn();
+      render(
+        <ReviewDialog
+          open
+          title="Code issued"
+          cancelLabel="Done"
+          confirmLabel="Copy code"
+          keepOpenOnOutside={keepOpenOnOutside}
+          onConfirm={vi.fn()}
+          onCancel={onCancel}
+        >
+          <p>K7QM</p>
+        </ReviewDialog>,
+      );
+      return onCancel;
+    }
+
+    function clickMask() {
+      const mask = screen.getByRole('dialog').parentElement;
+      if (!mask) {
+        throw new Error('the dialog has no wrap');
+      }
+      fireEvent.mouseDown(mask);
+      fireEvent.mouseUp(mask);
+      fireEvent.click(mask);
+    }
+
+    it('closes on a mask click and on Esc by default', () => {
+      const onCancel = renderReview(false);
+      clickMask();
+      expect(onCancel).toHaveBeenCalledOnce();
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape', keyCode: 27 });
+      expect(onCancel).toHaveBeenCalledTimes(2);
+    });
+
+    it('stays open on a mask click and on Esc when keepOpenOnOutside is set, and still closes on Done', () => {
+      const onCancel = renderReview(true);
+      clickMask();
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape', keyCode: 27 });
+      expect(onCancel).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      expect(onCancel).toHaveBeenCalledOnce();
+    });
+  });
 });

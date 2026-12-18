@@ -151,7 +151,7 @@ export function BadgeSection({
       <ConfirmDialog
         open={actions.confirming}
         titleKey="access.badges.revokeConfirm.title"
-        body={`${personName}. ${t('access.badges.revokeConfirm.body')}`}
+        body={t('access.badges.revokeConfirm.body', { person: personName })}
         danger
         confirmKey="access.badges.revoke"
         busy={request.busy}

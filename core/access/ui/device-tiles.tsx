@@ -20,7 +20,12 @@ export function DeviceTiles({
       <KpiTile
         label={t('access.devices.kpi.active')}
         value={String(summary.activeCount)}
-        detail={t('access.devices.kpi.activeDetail', { count: summary.branchCount })}
+        detail={t(
+          summary.branchCount === 1
+            ? 'access.devices.kpi.activeDetail.one'
+            : 'access.devices.kpi.activeDetail.other',
+          { count: summary.branchCount },
+        )}
       />
       <KpiTile
         label={t('access.devices.kpi.seenToday')}

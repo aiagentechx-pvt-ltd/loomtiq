@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { DeviceData } from '@loomtiq/contracts';
 import { CountTabs, EmptyState, FilterBar, LookupSelect, ViewToggle } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import type { AssignmentPlace } from './admin-api';
+import type { DevicePlace } from './device-api';
 import { DeviceCards } from './device-cards';
 import { DeviceGrid } from './device-grid';
 import { filterDevices, type DeviceSummary, type DeviceTab } from './device-model';
@@ -12,7 +12,7 @@ type DeviceView = 'table' | 'cards';
 const ANY_BRANCH = 'all';
 
 interface ToolbarProps {
-  places: readonly AssignmentPlace[];
+  places: readonly DevicePlace[];
   text: string;
   onText: (text: string) => void;
   branchId: string;
@@ -58,7 +58,7 @@ function DeviceToolbar({ places, text, onText, branchId, onBranch, view, onView 
 export interface DeviceBrowserProps {
   devices: readonly DeviceData[];
   summary: DeviceSummary;
-  places: readonly AssignmentPlace[];
+  places: readonly DevicePlace[];
   branchName: (branchId: string) => string;
   now: Date;
   canRevoke: boolean;

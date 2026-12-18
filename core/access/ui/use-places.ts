@@ -1,32 +1,56 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { DeviceData } from '@loomtiq/contracts';
-import type { AssignmentPlace } from './admin-api';
-import type { DeviceApi } from './device-api';
+import { useMessages } from '@loomtiq/ui/shell';
+import type { DeviceApi, DevicePlace } from './device-api';
 
 /** The branches an administrator may name, and how a device or branch id reads on screen. */
 export function usePlaces(api: DeviceApi) {
-  const [places, setPlaces] = useState<AssignmentPlace[]>([]);
+  const t = useMessages();
+  const [places, setPlaces] = useState<DevicePlace[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let cancelled = false;
+    const loadFailed = () => {
+      if (!cancelled) {
+        setFailed(true);
+      }
+    };
     api
       .listPlaces()
       .then((result) => {
-        if (!cancelled && result.ok) {
+        if (cancelled) {
+          return;
+        }
+        if (result.ok) {
           setPlaces(result.data);
+        } else {
+          loadFailed();
         }
       })
-      .catch(() => {
-        // Without branches the enrol dialog offers none, and the list shows the branch id.
-      });
+      .catch(loadFailed);
     return () => {
       cancelled = true;
     };
-  }, [api]);
+  }, [api, attempt]);
+  const retry = useCallback(() => {
+    setFailed(false);
+    setAttempt((count) => count + 1);
+  }, []);
   const branchName = useCallback(
     (id: string) => places.find((place) => place.id === id)?.name ?? id,
     [places],
   );
-  const labelOf = (device: DeviceData | undefined) =>
-    device ? [branchName(device.branchId), device.locationLabel].filter(Boolean).join(', ') : '';
-  return { places, branchName, labelOf };
+  /** A new device goes to an active branch. Inactive ones stay in `places` so old devices keep their branch name. */
+  const activePlaces = useMemo(() => places.filter((place) => place.active !== false), [places]);
+  const labelOf = (device: DeviceData | undefined) => {
+    if (!device) {
+      return '';
+    }
+    const branch = branchName(device.branchId);
+    return device.locationLabel
+      ? t('access.devices.place', { branch, place: device.locationLabel })
+      : branch;
+  };
+  return { places, activePlaces, branchName, labelOf, placesFailed: failed, retryPlaces: retry };
 }

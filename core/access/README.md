@@ -87,6 +87,8 @@ A corporate administrator lists, enrols and revokes floor devices (`access.devic
 | 404 `WRITE-002` on every `/access/devices` route | The host did not pass `floor` |
 | 403 `AUTH-006` on enrolment | The branch is outside the caller's scope |
 | An enrolment answered `deviceCredential: null` | That `commandId` was used before; the credential is shown once. Revoke the device and enrol again |
+| The Devices screen says a device "was added earlier" and shows no code | The screen sent the same enrolment again after a lost answer and got `deviceCredential: null`. The code cannot be shown again: revoke the device and add it again |
+| A revoke says someone else changed the device | `WRITE-003`. The screen takes the device from `conflict.server` into the list. If it is still active, revoke again; if it is revoked, there is nothing left to do |
 
 ## Floor badges
 

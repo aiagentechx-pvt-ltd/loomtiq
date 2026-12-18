@@ -1094,7 +1094,7 @@ export const en = {
   'access.devices.revoke': 'Revoke device',
   'access.devices.revokeConfirm.title': 'Revoke this device?',
   'access.devices.revokeConfirm.body':
-    'It stops working at once. Anyone signed in on it is signed out.',
+    '{device}. It stops working at once. Anyone signed in on it is signed out.',
   'access.devices.revoked': 'The device was revoked.',
   'access.devices.empty': 'No shared devices yet',
   'access.devices.column.state': 'State',
@@ -1104,12 +1104,15 @@ export const en = {
   'access.devices.copy': 'Copy code',
   'access.devices.copied': 'Copied',
   'access.devices.copyFailed': 'The code could not be copied. Select it and copy it by hand.',
-  'access.devices.error.enrol': 'The device was not added. Try again.',
-  'access.devices.error.revoke': 'The device was not revoked. Try again.',
+  'access.devices.error.enrol':
+    'The answer did not arrive, so the device may already be added. Try again without changing anything, or close this and check the list first.',
+  'access.devices.error.revoke':
+    'The answer did not arrive, so the device may already be revoked. Try again: revoking twice does no harm.',
   'access.devices.subtitle':
     'Shared devices at a branch where staff sign in with their badge and PIN. A device keeps only the names of recent people, never their credentials.',
   'access.devices.kpi.active': 'Active devices',
-  'access.devices.kpi.activeDetail': 'Across {count} branches',
+  'access.devices.kpi.activeDetail.one': 'Across 1 branch',
+  'access.devices.kpi.activeDetail.other': 'Across {count} branches',
   'access.devices.kpi.seenToday': 'Seen today',
   'access.devices.kpi.seenTodayDetail': 'Last sign-in {time}',
   'access.devices.kpi.seenTodayNone': 'No sign-in yet today',
@@ -1147,6 +1150,16 @@ export const en = {
     'Say where the device is kept and pick its branch. A device code follows, shown once.',
   'access.devices.enrol.done.title': 'Device added',
   'access.devices.enrol.done.body': '{place} is added.',
+  'access.devices.enrol.replayed':
+    '{place} was added earlier and its code cannot be shown again. Revoke the device and add it again to get a new code.',
+  'access.devices.conflict':
+    '{name} changed this device while you were looking at it. The list now shows their version.',
+  'access.devices.place': '{branch}, {place}',
+  'access.devices.error.locationTooLong': 'Use at most {limit} characters.',
+  'access.devices.error.refresh': 'The list could not be refreshed, so it may be out of date.',
+  'access.devices.error.places': 'The branches could not be loaded.',
+  'access.devices.error.placesHint':
+    'Without them a device cannot be added or named by its branch.',
   'access.devices.done': 'Done',
   'access.devices.revokeConfirm.final':
     'A revoked device cannot be turned back on. To use it again, add it as a new device.',
@@ -1159,7 +1172,7 @@ export const en = {
   'access.badges.revoke': 'Revoke badge',
   'access.badges.revokeConfirm.title': 'Revoke this badge?',
   'access.badges.revokeConfirm.body':
-    'The badge stops working at once. A replacement can be issued later.',
+    '{person}. The badge stops working at once. A replacement can be issued later.',
   'access.badges.revoked': 'The badge was revoked.',
   'access.pins.title': 'Temporary PIN',
   'access.pins.issue': 'Issue temporary PIN',
