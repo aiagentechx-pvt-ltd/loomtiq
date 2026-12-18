@@ -1,7 +1,7 @@
 export { createAuth } from './auth.js';
 export type { IamAuth } from './auth.js';
-export { createDatabase } from './db.js';
-export type { IamDatabase } from './db.js';
+export { createDatabase, DEFAULT_POOL_SETTINGS } from './db.js';
+export type { IamDatabase, IamPoolSettings } from './db.js';
 export { loadEnv } from './env.js';
 export type { IamEnv } from './env.js';
 export { listOrganizationIds } from './organization.js';

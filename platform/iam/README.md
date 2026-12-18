@@ -29,6 +29,14 @@ Optional `IAM_NATIVE_CLIENT_ID` registers a second public client for a native ap
 
 Development only: `IAM_SEED_LOGIN_ID` (an employee code), `IAM_SEED_PASSWORD`, `IAM_SEED_ORG_SLUG`, and optional `IAM_SEED_ORG_NAME` and `IAM_SEED_HOSTS` (default `localhost,127.0.0.1`) create one customer, its host names, and one login. The seeded password is a normal one, not a temporary password. Changing it does not update a user that already exists. There is no provisioning API.
 
+Database pool settings. All three are optional whole numbers; a bad value stops IAM at start and the error names the setting and the value. Only the IAM service and `provision-first-owner` read them; the API's in-process IAM pool uses the defaults.
+
+| Setting                        | Default | Range          | Meaning                                                                                                                       |
+| ------------------------------ | ------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `IAM_DB_POOL_MAX`              | 10      | 1 to 100       | Most connections the pool opens.                                                                                              |
+| `IAM_DB_CONNECTION_TIMEOUT_MS` | 10000   | 100 to 120000  | How long a request waits for a free connection, and for opening a new one (connect and sign-in to Postgres), before it fails. |
+| `IAM_DB_IDLE_TIMEOUT_MS`       | 10000   | 100 to 3600000 | How long an idle connection stays open.                                                                                       |
+
 ## First install
 
 On a new production database, create the first customer and login once, then let that person become the Access owner at first sign-in:

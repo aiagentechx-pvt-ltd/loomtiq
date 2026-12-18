@@ -5,6 +5,7 @@ import {
   countOtherSessions,
   createAuth,
   createDatabase,
+  DEFAULT_POOL_SETTINGS,
   createLogin,
   createNotice,
   disableLogin,
@@ -217,6 +218,7 @@ function iamEnv(env: AppEnv): IamEnv {
     IAM_ENVIRONMENT_LABEL: null,
     // This process calls createAuth only. It does not register OAuth clients.
     nativeClient: null,
+    dbPool: DEFAULT_POOL_SETTINGS,
     seed: null,
   };
 }

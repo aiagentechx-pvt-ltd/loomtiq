@@ -128,7 +128,7 @@ export type RunningIam = {
 };
 
 export async function startIam(env: IamEnv): Promise<RunningIam> {
-  const { pool, db } = createDatabase(env.IAM_DATABASE_URL);
+  const { pool, db } = createDatabase(env.IAM_DATABASE_URL, env.dbPool);
   try {
     await migrateIam(db);
     const auth = createAuth(db, env);
