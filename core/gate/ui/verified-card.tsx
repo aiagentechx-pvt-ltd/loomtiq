@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { branchPlainDate, formatPlainDate, InlineAlert, Stack, StatusChip } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import type { VerifiedPass } from './arrival-scan';
@@ -16,8 +17,15 @@ const timingChip = {
   late: { tone: 'warning', labelKey: 'gate.verified.late' },
 } as const;
 
-/** The verified gate pass: what it says, how it stands against today, and the checks not connected yet. */
-export function VerifiedCard({ verified }: { verified: VerifiedPass }) {
+/** The verified gate pass: what it says, how it stands against today, and its check chips (plate photo and RFID are not connected yet). */
+export function VerifiedCard({
+  verified,
+  extraChips,
+}: {
+  verified: VerifiedPass;
+  /** Chips for a check that is connected, such as the seal. They sit between the plate photo and RFID chips. */
+  extraChips?: ReactNode;
+}) {
   const t = useMessages();
   const { timeZone } = useBranchClock();
   const { sheet, pass, choice } = verified;
@@ -48,6 +56,7 @@ export function VerifiedCard({ verified }: { verified: VerifiedPass }) {
         <li>
           <StatusChip tone="neutral">{t('gate.verified.platePhoto')}</StatusChip>
         </li>
+        {extraChips ? <li>{extraChips}</li> : null}
         <li>
           <StatusChip tone="neutral">{t('gate.verified.rfidCount')}</StatusChip>
         </li>

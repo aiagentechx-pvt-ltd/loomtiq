@@ -62,7 +62,10 @@ export function createGateSample(): {
 }
 
 /** The sheet of a gate pass for the sample receipt, signed by the supplier portal. */
-export function createGatePassSheet(expectedArrivalDate: string): GatePassSheet {
+export function createGatePassSheet(
+  expectedArrivalDate: string,
+  sealRef: string | null = null,
+): GatePassSheet {
   const { choice } = createGateSample();
   return {
     expectedReceipt: {
@@ -82,7 +85,7 @@ export function createGatePassSheet(expectedArrivalDate: string): GatePassSheet 
       passCode: gateSamplePassCode,
       vehicleRef: 'TRK-4471',
       driverName: 'Rahul K',
-      sealRef: null,
+      sealRef,
       issuedBy: { kind: 'supplier', id: gateSampleIds.supplier, name: 'First Supplier' },
       issuedAt: '2026-12-01T06:00:00.000Z',
     },

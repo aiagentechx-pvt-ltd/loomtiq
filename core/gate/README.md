@@ -44,7 +44,7 @@ Both commands refuse with AUTH-006 when no branch is active. The reads need none
 nothing and refreshes once when it is shown again. Visit links are found by expected receipt through
 `gate_visit_expected_receipt_receipt_idx` (tenant, expected receipt), a full index beside the partial unique one.
 
-The gate-in card has a scan field only when the page passes `findGatePass` to `GateScreen`. A scanned gate pass code (`gatePassCode`) calls it: a pass for a `submitted` expected receipt shows the verified card (with an On time, Early or Late chip by date), replaces any ticked receipts with its one receipt (adding it when it is outside the loaded choices), hides the receipt picker and fills vehicle and driver; a pass for any other status, no pass, or a failed lookup shows a message and leaves the form alone. Any other text is matched to an expected receipt number among the choices, ignoring case; that receipt is ticked and the picker shows. Every field stays editable, and the gate-in command is unchanged.
+The gate-in card has a scan field only when the page passes `findGatePass` to `GateScreen`. A scanned gate pass code (`gatePassCode`) calls it: a pass for a `submitted` expected receipt shows the verified card (with an On time, Early or Late chip by date), replaces any ticked receipts with its one receipt (adding it when it is outside the loaded choices), hides the receipt picker, fills vehicle and driver, and clears the seal field so the guard types the seal on the vehicle (the card's seal chip compares it with the pass's seal); a pass for any other status, no pass, or a failed lookup shows a message and leaves the form alone. Any other text is matched to an expected receipt number among the choices, ignoring case; that receipt is ticked and the picker shows. Every field stays editable. `GateScreen` also takes `weightUnits` (a `LookupOption` list of mass units for the two gross weights; without it the weight fields are off with a reason line) and `weightTolerance` (`{ percent }`, a decimal string from 0 to 100; without it, or when invalid, the variance line shows no verdict). The host passes neither yet.
 
 ## Troubleshooting
 
@@ -59,6 +59,9 @@ The gate-in card has a scan field only when the page passes `findGatePass` to `G
 | Gate-out refused with `gate_visit_already_out`        | The vehicle already has a gate-out; a retry with a new command id lands here    |
 | Gate-out refused with `gate_visit_not_found`          | The id is unknown, out of the caller's scope, or the visit is in another branch |
 | A visit is missing from the on-site list              | It has a gate-out, or the caller cannot see its branch                          |
+| Weight fields are off with a reason                   | The host passes no `weightUnits`                                                |
+| No verdict on the variance                            | No `weightTolerance` is set, or the one passed is not a decimal from 0 to 100   |
+| Variance not compared                                 | The two weights are in different units                                          |
 | A vehicle is missing from the first 50 on site        | The list is paged, newest gate-in first: use `pageToken` or "Load more"         |
 | On-site read refused with WRITE-001 on `pageToken`    | The token is not one the server gave: pass `nextPageToken` back unchanged       |
 | Arrivals miss a receipt that was at the gate          | The caller cannot see that branch, or the receipt was never linked to a visit   |

@@ -8,6 +8,7 @@ import { UiKitProvider } from '@loomtiq/ui/shell';
 import type { VerifiedPass } from './arrival-scan';
 import { createGatePassSheet } from './gate-sample';
 import { VerifiedCard } from './verified-card';
+import { SealChip } from './visit-detail-fields';
 
 const BRANCH_ZONE = 'Asia/Dhaka';
 
@@ -108,6 +109,43 @@ describe('verified card', () => {
     }
     expect(screen.getByText(/guard's phone is not available/)).not.toBeNull();
   });
+
+  it('#727 puts the seal chip between the plate photo and RFID count chips, each in its own list item', () => {
+    render(
+      createElement(UiKitProvider, {
+        timeZone: BRANCH_ZONE,
+        colorScheme: 'light',
+        children: createElement(VerifiedCard, {
+          verified: verifiedOf(createGatePassSheet('2026-12-19')),
+          extraChips: createElement(SealChip, { typed: 'SL-1', passSealRef: 'SL-1' }),
+        }),
+      }),
+    );
+    const items = screen.getAllByRole('listitem').map((item) => item.textContent);
+    expect(items).toEqual([
+      'Plate photo: not connected',
+      'Seal SL-1 matches',
+      'RFID count: not connected',
+    ]);
+  });
+
+  it.each(['light', 'dark'] as const)(
+    '#727 has no axe violations with the seal chip in %s',
+    async (scheme) => {
+      const { container } = render(
+        createElement(UiKitProvider, {
+          timeZone: BRANCH_ZONE,
+          colorScheme: scheme,
+          children: createElement(VerifiedCard, {
+            verified: verifiedOf(createGatePassSheet('2026-12-19')),
+            extraChips: createElement(SealChip, { typed: 'SL-1', passSealRef: 'SL-9' }),
+          }),
+        }),
+      );
+      const results = await axe.run(container, { resultTypes: ['violations'] });
+      expect(results.violations).toEqual([]);
+    },
+  );
 
   it.each(['light', 'dark'] as const)('#726 TC10 has no axe violations in %s', async (scheme) => {
     const { container } = renderCard(createGatePassSheet('2026-12-19'), scheme);

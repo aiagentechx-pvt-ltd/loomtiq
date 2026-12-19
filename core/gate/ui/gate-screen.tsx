@@ -8,6 +8,7 @@ import {
   PlanTableCard,
   SectionCard,
   Stack,
+  type LookupOption,
 } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import type { FindGatePass } from './arrival-scan';
@@ -15,6 +16,7 @@ import type { ExpectedReceiptChoice, GateApi } from './gate-api';
 import { GateInForm } from './gate-in-form';
 import { OnSiteTable } from './on-site-table';
 import { PostingBanner, type PostingIssue } from './posting-banner';
+import type { GateWeightTolerance } from './weight-variance';
 
 /**
  * Waiting figures refresh on load, after each action, and on this interval while the tab is
@@ -32,6 +34,10 @@ export interface GateScreenProps {
   loadWaiting: LoadWaiting;
   /** The host's gate pass lookup; without it the form has no scan field. */
   findGatePass?: FindGatePass;
+  /** Mass units for the two gross weights; the host passes none yet, so the weight fields are off. */
+  weightUnits?: readonly LookupOption[];
+  /** The vehicle weight tolerance; the host passes none yet, so the variance shows no verdict. */
+  weightTolerance?: GateWeightTolerance;
   canRecordGateIn: boolean;
   canRecordGateOut: boolean;
   /** Gate-ins that did not post to the connected system; the host passes none yet. */
@@ -241,6 +247,8 @@ export function GateScreen({
   expectedReceiptChoices,
   loadWaiting,
   findGatePass,
+  weightUnits,
+  weightTolerance,
   canRecordGateIn,
   canRecordGateOut,
   postingIssues,
@@ -263,6 +271,8 @@ export function GateScreen({
                 api={api}
                 choices={expectedReceiptChoices}
                 findGatePass={findGatePass}
+                weightUnits={weightUnits}
+                weightTolerance={weightTolerance}
                 onRecorded={refresh}
               />
             ) : null

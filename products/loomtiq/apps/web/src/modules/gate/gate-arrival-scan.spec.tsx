@@ -2,7 +2,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GatePassSheet } from '@loomtiq/contracts';
 import {
+  createGatePassSheet,
   createGateSample,
+  gateSamplePassCode,
   GateScreen,
   MemoryGateApi,
   type ExpectedReceiptChoice,
@@ -201,5 +203,49 @@ describe('gate arrival scan', () => {
       screen.queryByRole('textbox', { name: 'Gate pass or expected receipt' }),
     ).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /^Vehicle/ })).toBeInTheDocument();
+  });
+
+  describe('#727 seal check', () => {
+    const passSeal = 'SL-220931';
+
+    async function scanSealedPass() {
+      renderGate(async () => createGatePassSheet('2026-12-14', passSeal));
+      await scan(gateSamplePassCode);
+      await screen.findByText(/^Gate pass GP-00001 verified/);
+    }
+
+    function typeSeal(value: string) {
+      fireEvent.change(screen.getByRole('textbox', { name: /^Seal no\./ }), { target: { value } });
+    }
+
+    it('#727 TC8 leaves the seal field empty after a scan and compares what the guard types', async () => {
+      await scanSealedPass();
+      expect(screen.getByRole('textbox', { name: /^Seal no\./ })).toHaveValue('');
+      expect(screen.getByText('Seal not entered')).toBeInTheDocument();
+
+      typeSeal('SL-1');
+      expect(screen.getByText(`Seal differs from the gate pass (${passSeal})`)).toBeInTheDocument();
+
+      typeSeal(passSeal);
+      expect(screen.getByText(`Seal ${passSeal} matches`)).toBeInTheDocument();
+    });
+
+    it('#727 TC8 clears a typed seal when a pass is scanned again', async () => {
+      await scanSealedPass();
+      typeSeal('SL-1');
+      await scan(gateSamplePassCode);
+
+      await waitFor(() => {
+        expect(screen.getByRole('textbox', { name: /^Seal no\./ })).toHaveValue('');
+      });
+    });
+
+    it('#727 TC8 shows no seal chip before a pass is verified', async () => {
+      renderGate(async () => null);
+      await screen.findByRole('heading', { name: 'Vehicles on site' });
+      typeSeal('SL-1');
+
+      expect(screen.queryByText(/^Seal (not entered|differs|\S+ matches)/)).not.toBeInTheDocument();
+    });
   });
 });

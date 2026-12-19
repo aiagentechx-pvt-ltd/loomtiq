@@ -10,10 +10,18 @@ const sample = createGateSample();
 /** The Storybook toolbar's default branch time zone. */
 const STORY_TIME_ZONE = 'Asia/Kolkata';
 
+const SAMPLE_SEAL = 'SL-220931';
+
+/** Mass units the host will pass once it wires the weight fields. */
+const WEIGHT_UNITS = [
+  { value: 'KGM', label: 'kg' },
+  { value: 'TNE', label: 't' },
+];
+
 /** The sample pass is for today at the branch, so its chip reads On time. */
 const findSamplePass = async (code: string) =>
   code === gateSamplePassCode
-    ? createGatePassSheet(branchPlainDate(new Date(), STORY_TIME_ZONE))
+    ? createGatePassSheet(branchPlainDate(new Date(), STORY_TIME_ZONE), SAMPLE_SEAL)
     : null;
 
 /** A fresh api per story, so one story's gate-ins never show in another. */
@@ -60,5 +68,28 @@ export const ScanAPass: Story = {
       name: 'Gate pass or expected receipt',
     });
     await userEvent.type(field, `${gateSamplePassCode}{Enter}`);
+  },
+};
+
+/** Details typed with both weights: the seal matches the pass and the variance line shows +60 kg (+0.4%). */
+export const DetailsAndVariance: Story = {
+  render: (args) => (
+    <GateScreen
+      {...args}
+      api={newApi()}
+      weightUnits={WEIGHT_UNITS}
+      weightTolerance={{ percent: '1' }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const scan = await canvas.findByRole('textbox', { name: 'Gate pass or expected receipt' });
+    await userEvent.type(scan, `${gateSamplePassCode}{Enter}`);
+    await userEvent.type(await canvas.findByRole('textbox', { name: /^Driver phone/ }), '555 0142');
+    await userEvent.type(canvas.getByRole('textbox', { name: /^Container no\./ }), 'MSKU1234567');
+    await userEvent.type(canvas.getByRole('textbox', { name: /^Seal no\./ }), SAMPLE_SEAL);
+    await userEvent.type(canvas.getByRole('textbox', { name: /^Invoice no\./ }), 'INV-77');
+    await userEvent.type(canvas.getByRole('textbox', { name: /^Gross weight/ }), '14820');
+    await userEvent.type(canvas.getByRole('textbox', { name: /^Invoice gross weight/ }), '14760');
   },
 };

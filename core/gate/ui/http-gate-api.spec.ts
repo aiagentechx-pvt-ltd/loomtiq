@@ -122,4 +122,54 @@ describe('http gate api', () => {
     expect(out.ok).toBe(true);
     expect(fetchImpl.mock.calls[2]?.[0]).toBe(`/v1/gate/visits/${gateSampleIds.visit}/gate-out`);
   });
+
+  it('#727 TC9 sends the details in the gate-in body and parses them on the visit', async () => {
+    const sample = createGateSample();
+    const command = recordGateInSchema.parse({
+      commandId,
+      businessDate,
+      vehicleRef: 'TRK-3',
+      driverName: 'Driver',
+      expectedReceiptIds: [sample.choice.expectedReceiptId],
+      details: {
+        sealRef: 'SL-220931',
+        grossWeight: { value: '14820', unit: 'KGM' },
+        invoiceGrossWeight: { value: '14760', unit: 'KGM' },
+      },
+    });
+    // The server stores a weight as numeric(20, 6) and reads it back with six decimals.
+    const stored = {
+      ...sample.visit,
+      details: {
+        sealRef: 'SL-220931',
+        grossWeight: { value: '14820.000000', unit: 'KGM' },
+        invoiceGrossWeight: { value: '14760.000000', unit: 'KGM' },
+      },
+    };
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(
+      reply({
+        ['data']: {
+          commandId,
+          gateVisitId: gateSampleIds.visit,
+          gateInAt: '2026-12-01T07:00:00.000Z',
+          gateOutAt: null,
+        },
+      }),
+    );
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: stored }));
+
+    const api = httpGateApi(fetchImpl);
+    await api.recordGateIn(command);
+    const visit = await api.visit(gateSampleIds.visit);
+
+    const body: unknown = JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body));
+    expect(body).toMatchObject({
+      details: { sealRef: 'SL-220931', grossWeight: { value: '14820', unit: 'KGM' } },
+    });
+    expect(visit?.details).toMatchObject({
+      sealRef: 'SL-220931',
+      invoiceGrossWeight: { value: '14760.000000', unit: 'KGM' },
+    });
+  });
 });
