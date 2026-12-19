@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { pageSize, pageToken } from './inventory-read';
+import { queryText } from './query-text';
 
 /**
  * The levels of the organisational hierarchy, root first (ADR-0017). A cost centre is not a level: it is mapped to any unit.
@@ -174,7 +175,7 @@ export const unitParentOptionsQuerySchema = z.object({
   /** Only parents that sit under this company. */
   companyId: z.uuid().optional(),
   /** Part of the code or the name, any case. */
-  search: z.string().trim().min(1).max(unitLimits.search).optional(),
+  search: queryText('search').trim().min(1).max(unitLimits.search).optional(),
   pageSize,
   pageToken: pageToken.optional(),
 });

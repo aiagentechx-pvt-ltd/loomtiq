@@ -164,6 +164,10 @@ export async function readStockLine(
   ports: InventoryReadPorts,
   stockKeyId: string,
 ): Promise<StockLine | null> {
+  // Not an id: no such line (Postgres would refuse the value with a 500).
+  if (!z.uuid().safeParse(stockKeyId).success) {
+    return null;
+  }
   const { rules } = ports.stockStates();
   return readInScope(reader, async (tx) => {
     const rows = await linesForIds({ tx, ports, stockKeyIds: [stockKeyId], rules });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { queryText } from './query-text';
 
 /** Rule 3: quantities are decimal strings with their unit, never JavaScript numbers. */
 export const inventoryReadLimits = {
@@ -162,13 +163,13 @@ export const stockSummaryQuerySchema = z.object({ locationId: id.optional() });
 export type StockSummaryQuery = z.infer<typeof stockSummaryQuerySchema>;
 
 export const stockQuerySchema = z.object({
-  search: z.string().optional(),
+  search: queryText('search').optional(),
   itemId: id.optional(),
   variantId: id.optional(),
   locationId: id.optional(),
-  locationType: z.string().min(1).optional(),
+  locationType: queryText('locationType').min(1).optional(),
   status: z.enum(stockStatuses).optional(),
-  stateKey: z.string().optional(),
+  stateKey: queryText('stateKey').optional(),
   pageSize,
   pageToken: pageToken.optional(),
 });
@@ -181,7 +182,7 @@ export const ledgerQuerySchema = z
     itemId: id.optional(),
     from: businessDate.optional(),
     to: businessDate.optional(),
-    movementType: z.string().optional(),
+    movementType: queryText('movementType').optional(),
     pageSize,
     pageToken: pageToken.optional(),
   })
@@ -227,9 +228,9 @@ export const locationRowSchema = z.object({
 });
 export const locationListQuerySchema = z.object({
   /** One location type, or several joined by commas ("storage,staging"). An unknown type matches nothing. */
-  type: z.string().min(1).optional(),
+  type: queryText('type').min(1).optional(),
   /** Part of the code or the name, any case. */
-  search: z.string().trim().min(1).max(inventoryReadLimits.searchLengthMax).optional(),
+  search: queryText('search').trim().min(1).max(inventoryReadLimits.searchLengthMax).optional(),
   pageSize,
   pageToken: pageToken.optional(),
 });
@@ -257,7 +258,7 @@ export type HandlingUnitView = z.infer<typeof handlingUnitViewSchema>;
 
 /** As the scanner sent it, group separator included; never trimmed. */
 export const scanQuerySchema = z.object({
-  scanned: z.string().min(1).max(inventoryReadLimits.scanLengthMax),
+  scanned: queryText('scanned').min(1).max(inventoryReadLimits.scanLengthMax),
 });
 
 export type ScanQuery = z.infer<typeof scanQuerySchema>;

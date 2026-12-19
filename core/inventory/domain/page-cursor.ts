@@ -1,7 +1,22 @@
 import { z } from 'zod';
+import { itemMasterLimits } from '@loomtiq/contracts';
 import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 
-const uuidPattern = /^[0-9a-f-]{36}$/i;
+/** The page writes `toISOString()`: UTC to the millisecond. Year 0000 is refused: Postgres has no year 0. */
+const postedAtSchema = z.iso
+  .datetime({ precision: 3 })
+  .refine((instant) => !instant.startsWith('0000-'));
+
+function parseCursorJson<Cursor>(schema: z.ZodType<Cursor>, token: string): Cursor {
+  let decoded: unknown;
+  try {
+    decoded = JSON.parse(Buffer.from(token, 'base64url').toString());
+  } catch {
+    return refusePageToken();
+  }
+  const parsed = schema.safeParse(decoded);
+  return parsed.success ? parsed.data : refusePageToken();
+}
 
 export function refusePageToken(): never {
   throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
@@ -18,11 +33,8 @@ export function decodeStockCursor(token: string | undefined): string | undefined
   if (token === undefined) {
     return undefined;
   }
-  const stockKeyId = Buffer.from(token, 'base64url').toString();
-  if (!uuidPattern.test(stockKeyId)) {
-    return refusePageToken();
-  }
-  return stockKeyId;
+  const parsed = z.uuid().safeParse(Buffer.from(token, 'base64url').toString());
+  return parsed.success ? parsed.data : refusePageToken();
 }
 
 /** The same keyset cursor for any list ordered by one id, such as material requests. */
@@ -44,29 +56,13 @@ export function encodeLedgerCursor(cursor: LedgerCursor): string {
   return Buffer.from(JSON.stringify(cursor)).toString('base64url');
 }
 
+const ledgerCursorSchema = z.object({ postedAt: postedAtSchema, lineId: z.uuid() });
+
 export function decodeLedgerCursor(token: string | undefined): LedgerCursor | undefined {
   if (token === undefined) {
     return undefined;
   }
-  try {
-    const parsed: unknown = JSON.parse(Buffer.from(token, 'base64url').toString());
-    if (typeof parsed !== 'object' || parsed === null) {
-      return refusePageToken();
-    }
-    if (!('postedAt' in parsed) || !('lineId' in parsed)) {
-      return refusePageToken();
-    }
-    const { postedAt, lineId } = parsed;
-    if (typeof postedAt !== 'string' || typeof lineId !== 'string') {
-      return refusePageToken();
-    }
-    if (Number.isNaN(Date.parse(postedAt)) || !uuidPattern.test(lineId)) {
-      return refusePageToken();
-    }
-    return { postedAt, lineId };
-  } catch {
-    return refusePageToken();
-  }
+  return parseCursorJson(ledgerCursorSchema, token);
 }
 
 export interface ItemCursor {
@@ -79,26 +75,19 @@ export function encodeItemCursor(cursor: ItemCursor): string {
   return Buffer.from(JSON.stringify(cursor)).toString('base64url');
 }
 
+const itemCursorSchema = z.object({
+  code: z
+    .string()
+    .max(itemMasterLimits.codeLength)
+    .refine((code) => !code.includes('\u0000')),
+  itemId: z.uuid(),
+});
+
 export function decodeItemCursor(token: string | undefined): ItemCursor | undefined {
   if (token === undefined) {
     return undefined;
   }
-  try {
-    const parsed: unknown = JSON.parse(Buffer.from(token, 'base64url').toString());
-    if (typeof parsed !== 'object' || parsed === null) {
-      return refusePageToken();
-    }
-    if (!('code' in parsed) || !('itemId' in parsed)) {
-      return refusePageToken();
-    }
-    const { code, itemId } = parsed;
-    if (typeof code !== 'string' || typeof itemId !== 'string' || !uuidPattern.test(itemId)) {
-      return refusePageToken();
-    }
-    return { code, itemId };
-  } catch {
-    return refusePageToken();
-  }
+  return parseCursorJson(itemCursorSchema, token);
 }
 
 export interface LocationCursor {
@@ -160,11 +149,7 @@ export interface MovementCursor {
   readonly movementId: string;
 }
 
-/** The page writes `toISOString()`: UTC to the millisecond. Year 0000 is refused: Postgres has no year 0. */
-const movementCursorSchema = z.object({
-  postedAt: z.iso.datetime({ precision: 3 }).refine((instant) => !instant.startsWith('0000-')),
-  movementId: z.uuid(),
-});
+const movementCursorSchema = z.object({ postedAt: postedAtSchema, movementId: z.uuid() });
 
 /** Keyset cursor for movement pages: base64url JSON of the last posted instant and movement id. */
 export function encodeMovementCursor(cursor: MovementCursor): string {
