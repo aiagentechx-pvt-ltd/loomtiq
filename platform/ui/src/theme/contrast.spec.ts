@@ -424,6 +424,7 @@ function buildPairs(scheme: ColorScheme, density: Density): Pair[] {
     t.colorSuccessText,
     t.colorBgContainer,
   );
+  text('KIT-12d TC4 done pill label on its fill', t.colorSuccessText, t.colorSuccessBg);
   return pairs;
 }
 

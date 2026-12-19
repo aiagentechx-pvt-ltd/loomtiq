@@ -8,11 +8,11 @@ const receivingSteps = [
 ] as const;
 
 const packingSteps = [
-  { key: 'choose', label: '1 · Choose POs', state: 'done' },
-  { key: 'packages', label: '2 · Packages by PO line & item', state: 'current' },
-  { key: 'labels', label: '3 · Labels', state: 'waiting' },
-  { key: 'load', label: '4 · Load vehicle', state: 'waiting' },
-  { key: 'gate', label: '5 · Gate pass', state: 'waiting' },
+  { key: 'choose', label: 'Choose POs', state: 'done' },
+  { key: 'packages', label: 'Packages by PO line & item', state: 'current' },
+  { key: 'labels', label: 'Labels', state: 'waiting' },
+  { key: 'load', label: 'Load vehicle', state: 'waiting' },
+  { key: 'gate', label: 'Gate pass', state: 'waiting' },
 ] as const;
 
 const meta = {

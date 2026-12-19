@@ -105,13 +105,37 @@ function MarkerSteps({ steps }: { steps: readonly StepEntry[] }) {
   );
 }
 
-function PillSteps({ steps }: { steps: readonly StepEntry[] }) {
+function PillLabel({
+  label,
+  state,
+  position,
+}: {
+  label: string;
+  state: StepState;
+  position: number;
+}) {
   const message = useMessages();
+  return (
+    <>
+      <span className="lq-sr-only">{message(stateWord[state])}</span>
+      <span
+        aria-current={state === 'current' ? 'step' : undefined}
+        style={{ flex: 1, display: 'inline-flex', alignItems: 'center', gap: STEP_GAP }}
+      >
+        <span aria-hidden="true">{`${position} \u00b7 `}</span>
+        {label}
+        {state === 'done' ? <Tick /> : null}
+      </span>
+    </>
+  );
+}
+
+function PillSteps({ steps }: { steps: readonly StepEntry[] }) {
   const { token } = theme.useToken();
   const pillFill: Record<StepState, CSSProperties> = {
     done: {
-      background: token.colorPrimaryBg,
-      color: token.colorPrimaryText,
+      background: token.colorSuccessBg,
+      color: token.colorSuccessText,
     },
     current: {
       // Dark colorPrimary is too light for white text; the button fill stays #146F7E in both schemes.
@@ -137,7 +161,7 @@ function PillSteps({ steps }: { steps: readonly StepEntry[] }) {
         width: '100%',
       }}
     >
-      {steps.map(({ key, label, state }) => (
+      {steps.map(({ key, label, state }, index) => (
         <li
           key={key}
           style={{
@@ -154,14 +178,7 @@ function PillSteps({ steps }: { steps: readonly StepEntry[] }) {
             ...pillFill[state],
           }}
         >
-          <span className="lq-sr-only">{message(stateWord[state])}</span>
-          <span
-            aria-current={state === 'current' ? 'step' : undefined}
-            style={{ flex: 1, display: 'inline-flex', alignItems: 'center', gap: STEP_GAP }}
-          >
-            {label}
-            {state === 'done' ? <Tick /> : null}
-          </span>
+          <PillLabel label={label} state={state} position={index + 1} />
         </li>
       ))}
     </ol>

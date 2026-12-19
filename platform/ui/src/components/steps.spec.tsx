@@ -1,7 +1,10 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
+import { theme } from 'antd';
+import type { ReactNode } from 'react';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { UiKitProvider } from '../provider/ui-provider';
+import { buttonFills } from '../theme/palette-fills';
 import { Steps } from './steps';
 
 afterEach(cleanup);
@@ -107,4 +110,79 @@ describe('Steps', () => {
       expect(results.violations).toEqual([]);
     },
   );
+});
+
+function TokenProbe({
+  onToken,
+}: {
+  onToken: (token: ReturnType<typeof theme.useToken>['token']) => void;
+}): ReactNode {
+  onToken(theme.useToken().token);
+  return null;
+}
+
+const drawPills = (scheme: 'light' | 'dark' = 'light') => {
+  let token: ReturnType<typeof theme.useToken>['token'] | undefined;
+  render(
+    <UiKitProvider colorScheme={scheme}>
+      <TokenProbe onToken={(value) => (token = value)} />
+      <Steps look="pills" steps={receivingSteps} />
+    </UiKitProvider>,
+  );
+  if (!token) {
+    throw new Error('The theme token was not read');
+  }
+  return token;
+};
+
+const pillOf = (label: string) => {
+  const item = screen.getByText(label).closest('li');
+  if (!item) {
+    throw new Error(`No pill holds "${label}"`);
+  }
+  return item;
+};
+
+describe('Steps pills', () => {
+  it.each(['light', 'dark'] as const)(
+    'KIT-12d TC1 draws a done pill with the success pair in %s',
+    (scheme) => {
+      const token = drawPills(scheme);
+
+      const done = pillOf('Gate in');
+      expect(done).toHaveStyle({
+        backgroundColor: token.colorSuccessBg,
+        color: token.colorSuccessText,
+      });
+    },
+  );
+
+  it('KIT-12d TC2 numbers every pill label and keeps the number out of the spoken name', () => {
+    drawPills();
+
+    const items = screen.getAllByRole('listitem');
+
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Done1 \u00b7 Gate in',
+      'Current2 \u00b7 Unload and scan',
+      'Waiting3 \u00b7 Putaway',
+    ]);
+    for (const item of items) {
+      expect(item.querySelector('[aria-hidden="true"]')).toHaveTextContent(/^\d \u00b7$/);
+    }
+    expect(screen.getByText('Done')).toHaveClass('lq-sr-only');
+  });
+
+  it('KIT-12d TC3 leaves the current and waiting pills on their own fills', () => {
+    const token = drawPills();
+
+    expect(pillOf('Unload and scan')).toHaveStyle({
+      backgroundColor: buttonFills.primary,
+      color: token.colorTextLightSolid,
+    });
+    expect(pillOf('Putaway')).toHaveStyle({
+      backgroundColor: token.colorFillTertiary,
+      color: token.colorTextSecondary,
+    });
+  });
 });
