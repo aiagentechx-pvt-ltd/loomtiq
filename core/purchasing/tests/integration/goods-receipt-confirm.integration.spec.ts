@@ -7,6 +7,7 @@ import {
   discardGoodsReceiptDraftCommand,
   saveGoodsReceiptDraftCommand,
 } from '../../index';
+import { readPurchaseOrder } from '../../application/read-purchase-order';
 import { goodsReceipt, goodsReceiptLine, purchaseOrderLine } from '../../infra/schema';
 import {
   ALL_KEYS,
@@ -18,6 +19,7 @@ import {
   leftBehind,
   optionsFor,
   readAs,
+  readerFor,
 } from './command-fixture';
 import { awaitingQc, FakeInventory } from './fake-inventory';
 import { addWeighing, declaredPackageIds, submitWithPackages } from './package-weight-fixture';
@@ -166,6 +168,35 @@ describe('purchasing goods receipt confirm', () => {
     ]);
     await confirm(damagedId, inventory);
     expect(inventory.receiveCalls[1]?.lines[0]?.quantity).toEqual({ value: '8', unit: 'EA' });
+  });
+
+  it('#752 TC2 posts the counted quantity for a short claim, and the order line stays open by the shortfall', async () => {
+    const lineIds = await placeOrder(directory, parties);
+    const id = await saveDraft(lineIds, [
+      {
+        countedQuantity: { value: '6.5', unit: 'EA' },
+        discrepancies: [discrepancy('short', '3.5', 'claim')],
+      },
+      {},
+    ]);
+    await confirm(id, inventory, { user: approver() });
+    expect(inventory.receiveCalls[0]?.lines[0]?.quantity).toEqual({ value: '6.5', unit: 'EA' });
+    const { lines } = await storedReceipt(id);
+    expect(lines[0]?.acceptedValue).toBe('6.500000');
+    const orderRows = await readAs(home().user, (tx) =>
+      tx
+        .select()
+        .from(purchaseOrderLine)
+        .where(eq(purchaseOrderLine.id, lineIds[0] ?? '')),
+    );
+    const order = await readPurchaseOrder(
+      readerFor(home().user, directory),
+      orderRows[0]?.purchaseOrderId ?? '',
+    );
+    expect(order.lines[0]).toMatchObject({
+      receivedQuantity: { value: '6.5', unit: 'EA' },
+      openQuantity: { value: '3.5', unit: 'EA' },
+    });
   });
 
   it('PUR-T04 TC5 does not call inventory when nothing is accepted', async () => {

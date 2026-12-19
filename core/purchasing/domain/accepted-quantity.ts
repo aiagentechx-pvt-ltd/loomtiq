@@ -9,14 +9,21 @@ export interface DiscrepancyLine {
 
 const removedDispositions: readonly string[] = ['return', 'claim'];
 
+/** A short discrepancy is goods that never arrived, so they are not in the counted quantity. */
 function isRemoved(discrepancy: DiscrepancyLine): boolean {
+  if (discrepancy.kind === 'short') {
+    return false;
+  }
   return (
     unpostedDiscrepancyKinds.some((kind) => kind === discrepancy.kind) ||
     removedDispositions.includes(discrepancy.disposition)
   );
 }
 
-/** The counted quantity less the goods that are damaged, wrong, returned or claimed. Never below zero. */
+/**
+ * The counted quantity less the goods that are damaged, wrong, or excess and returned or claimed.
+ * Short goods never reached the count, so nothing is taken off for them. Never below zero.
+ */
 export function acceptedQuantity(
   counted: string,
   discrepancies: readonly DiscrepancyLine[],
