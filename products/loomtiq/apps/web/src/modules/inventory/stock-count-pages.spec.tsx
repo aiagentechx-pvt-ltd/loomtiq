@@ -142,6 +142,23 @@ describe('stock count pages', () => {
     expect(await screen.findByRole('button', { name: 'Cancel count' })).toBeInTheDocument();
   });
 
+  it('INV-MV07 TC3 links each posted movement to its encoded movement page', async () => {
+    class TwoMovementsApi extends MemoryStockCountApi {
+      override async review(stockCountId: string) {
+        const review = await super.review(stockCountId);
+        return { ...review, postedMovementIds: ['movement a', 'movement/b'] };
+      }
+    }
+    session.grants = [viewRight, approveRight];
+    store.api = new TwoMovementsApi();
+    renderAt(`/inventory/count/${stockCountSampleId('count', 3)}`);
+
+    const first = await screen.findByRole('link', { name: 'movement a' });
+    expect(first.getAttribute('href')).toBe('/inventory/movement/movement%20a');
+    const second = screen.getByRole('link', { name: 'movement/b' });
+    expect(second.getAttribute('href')).toBe('/inventory/movement/movement%2Fb');
+  });
+
   it('CNT-T12 TC2 denies the count page without the view right', async () => {
     store.api = new MemoryStockCountApi();
     renderAt(`/inventory/count/${stockCountSampleId('count', 1)}`);

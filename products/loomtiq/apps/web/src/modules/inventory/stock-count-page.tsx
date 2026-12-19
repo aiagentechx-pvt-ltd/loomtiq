@@ -53,6 +53,7 @@ function CountFrame({
         canReview={canReview}
         canCancel={canCancel}
         listHref={COUNTS_HREF}
+        movementHref={(movementId) => `/inventory/movement/${encodeURIComponent(movementId)}`}
       />
     </PageFrame>
   );

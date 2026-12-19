@@ -61,6 +61,8 @@ describe('route catalogue', () => {
       'inventory.material-request.view',
       'inventory.stock-count.view',
       'inventory.stock-count.view',
+      'inventory.ledger.view',
+      'inventory.ledger.view',
       'inventory.issue-production.save',
       'inventory.material-request.save',
       'master-data.organisation.view',
@@ -281,6 +283,19 @@ describe('route catalogue', () => {
     expect(detail?.permission).toBe('inventory.stock-count.view');
     expect(detail?.href).toBe('inventory/count');
     expect(detail?.parent).toBe('inventory/counts');
+    expect(detail?.nav).toBeUndefined();
+    expect(detail?.ownsFrame).toBe(true);
+  });
+
+  it('INV-MV07 TC2 registers the movements list and detail; both own their frame', () => {
+    const list = webRoutes.find((item) => item.path === 'inventory/movements');
+    const detail = webRoutes.find((item) => item.path === 'inventory/movement/*');
+    expect(list?.permission).toBe('inventory.ledger.view');
+    expect(list?.nav).toEqual({ group: 'inventory', link: 'movements' });
+    expect(list?.ownsFrame).toBe(true);
+    expect(detail?.permission).toBe('inventory.ledger.view');
+    expect(detail?.href).toBe('inventory/movement');
+    expect(detail?.parent).toBe('inventory/movements');
     expect(detail?.nav).toBeUndefined();
     expect(detail?.ownsFrame).toBe(true);
   });

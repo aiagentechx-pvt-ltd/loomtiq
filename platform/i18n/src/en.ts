@@ -433,6 +433,8 @@ export const en = {
   'nav.inventory.allocation': 'Allocation board',
   'nav.inventory.counts': 'Stock counts',
   'nav.inventory.count': 'Stock count',
+  'nav.inventory.movements': 'Movements',
+  'nav.inventory.movement': 'Movement',
   'nav.inventory.issue': 'Issue stock',
   'nav.inventory.raiseRequest': 'Raise material request',
 

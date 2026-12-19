@@ -92,6 +92,8 @@ function MovementFrame({ listHref, children }: { listHref: string; children: Rea
   const crumbs: Crumb[] = [
     { labelKey: 'nav.inventory' },
     { label: t('inventory.movement.toList'), href: listHref },
+    // The page itself is the last crumb, so the list crumb before it is a link back.
+    { labelKey: 'inventory.movement.title' },
   ];
   return (
     <PageFrame crumbs={crumbs} titleKey="inventory.movement.title">
