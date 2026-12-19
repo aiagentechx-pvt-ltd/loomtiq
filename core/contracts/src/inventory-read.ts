@@ -22,6 +22,7 @@ export const inventoryReadPaths = {
   locations: '/v1/inventory/locations',
   handlingUnit: '/v1/inventory/handling-units/{handlingUnitId}',
   scan: '/v1/inventory/scan',
+  putAwayQueue: '/v1/inventory/put-away-queue',
 } as const;
 
 export const ledgerQueryNeedsOneTarget =

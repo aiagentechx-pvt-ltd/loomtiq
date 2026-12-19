@@ -866,6 +866,18 @@ export {
 } from './inventory-allocation-board';
 
 export {
+  putAwayBuckets,
+  putAwayQueueLimits,
+  putAwayQueuePageSchema,
+  putAwayQueueQuerySchema,
+  putAwayQueueRowSchema,
+  type PutAwayBucket,
+  type PutAwayQueuePage,
+  type PutAwayQueueQuery,
+  type PutAwayQueueRow,
+} from './inventory-put-away-queue';
+
+export {
   createItemSchema,
   createItemVariantSchema,
   itemChangeSchema,
