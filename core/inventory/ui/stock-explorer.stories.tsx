@@ -1,0 +1,49 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { userEvent, within } from 'storybook/test';
+import type { StockPage } from '@loomtiq/contracts';
+import { MemoryInventoryReadApi } from './memory-inventory-read-api';
+import { StockExplorer } from './stock-explorer';
+
+/** Answers every stock search with the given result, so a story can show a state the sample has not. */
+class FixedStockApi extends MemoryInventoryReadApi {
+  constructor(private readonly answer: () => Promise<StockPage>) {
+    super();
+  }
+
+  override stock(): Promise<StockPage> {
+    return this.answer();
+  }
+}
+
+const meta = {
+  title: 'Inventory/Stock explorer',
+  component: StockExplorer,
+  args: { api: new MemoryInventoryReadApi() },
+} satisfies Meta<typeof StockExplorer>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Stock lines with their state, quantity and place; Load more fetches the next page. */
+export const Ready: Story = {};
+
+/** A line is opened: the drawer shows its fields, attributes and ledger. */
+export const LineOpened: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const [firstLine] = await canvas.findAllByRole('button', { name: 'ITEM-100' });
+    if (firstLine === undefined) {
+      throw new Error('The explorer shows no ITEM-100 line to open.');
+    }
+    await userEvent.click(firstLine);
+  },
+};
+
+/** No stock has been received yet. */
+export const Empty: Story = {
+  args: { api: new FixedStockApi(() => Promise.resolve({ rows: [], nextPageToken: null })) },
+};
+
+/** The read failed; Try again loads it again. */
+export const Failed: Story = {
+  args: { api: new FixedStockApi(() => Promise.reject(new Error('The read failed.'))) },
+};
