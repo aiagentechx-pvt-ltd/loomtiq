@@ -40,6 +40,8 @@ describe('the pre-commit check (#767)', () => {
     writeFileSync(join(repo, 'eslint.config.mjs'), LINT_CONFIG);
     writeFileSync(join(repo, '.prettierrc.json'), '{ "singleQuote": true }\n');
     stage(repo, 'kept.mjs', CLEAN_MODULE);
+    stage(repo, 'removed.mjs', CLEAN_MODULE);
+    stage(repo, 'legacy.mjs', BADLY_FORMATTED);
     git(repo, ['commit', '-q', '--no-verify', '-m', 'base']);
   });
 
@@ -69,11 +71,32 @@ describe('the pre-commit check (#767)', () => {
   });
 
   it('#767 TC4 a staged deletion and staged markdown are not checked', () => {
-    git(repo, ['rm', '-q', '--cached', 'kept.mjs']);
+    // The working copy left behind has a lint error, so only the deletion filter keeps it out.
+    writeFileSync(join(repo, 'removed.mjs'), UNUSED_VARIABLE);
+    git(repo, ['rm', '-q', '--cached', 'removed.mjs']);
     stage(repo, 'notes.md', '#   not   prettier   clean\n');
     const result = runHook(repo);
     git(repo, ['reset', '-q']);
+    writeFileSync(join(repo, 'removed.mjs'), CLEAN_MODULE);
     assert.equal(result.status, 0, result.stdout + result.stderr);
+  });
+
+  it('#767 TC6 a change to a file that was already unformatted at HEAD passes', () => {
+    stage(repo, 'legacy.mjs', `${BADLY_FORMATTED}export const more   =   1\n`);
+    const result = runHook(repo);
+    git(repo, ['reset', '-q']);
+    git(repo, ['checkout', '-q', '--', 'legacy.mjs']);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+  });
+
+  it('#767 TC7 the install script points git at .githooks', () => {
+    const result = spawnSync(rootPackage.scripts.prepare, { cwd: repo, shell: true });
+    const hooksPath = execFileSync('git', ['config', 'core.hooksPath'], {
+      cwd: repo,
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 0);
+    assert.equal(hooksPath.trim(), '.githooks');
   });
 
   it('#767 TC5 the install script succeeds where there is no git repository', () => {

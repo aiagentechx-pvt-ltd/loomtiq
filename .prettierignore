@@ -3,3 +3,5 @@ coverage
 .nx
 node_modules
 pnpm-lock.yaml
+# drizzle-kit writes these; they are never formatted by hand
+**/migrations/meta/
