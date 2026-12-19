@@ -172,4 +172,43 @@ describe('http gate api', () => {
       invoiceGrossWeight: { value: '14760.000000', unit: 'KGM' },
     });
   });
+
+  it('#728 TC6 sends the checks and photo ids in the gate-in body and parses them on the visit', async () => {
+    const sample = createGateSample();
+    const checks = [
+      { key: 'seal_intact', passed: true },
+      { key: 'driver_ready', passed: false },
+    ];
+    const photoFileIds = [gateSampleIds.guard];
+    const command = recordGateInSchema.parse({
+      commandId,
+      businessDate,
+      vehicleRef: 'TRK-3',
+      driverName: 'Driver',
+      expectedReceiptIds: [sample.choice.expectedReceiptId],
+      details: { checks, photoFileIds },
+    });
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(
+      reply({
+        ['data']: {
+          commandId,
+          gateVisitId: gateSampleIds.visit,
+          gateInAt: '2026-12-01T07:00:00.000Z',
+          gateOutAt: null,
+        },
+      }),
+    );
+    fetchImpl.mockResolvedValueOnce(
+      reply({ ['data']: { ...sample.visit, details: { checks, photoFileIds } } }),
+    );
+
+    const api = httpGateApi(fetchImpl);
+    await api.recordGateIn(command);
+    const visit = await api.visit(gateSampleIds.visit);
+
+    const body: unknown = JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body));
+    expect(body).toMatchObject({ details: { checks, photoFileIds } });
+    expect(visit?.details).toMatchObject({ checks, photoFileIds });
+  });
 });

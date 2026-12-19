@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { recordGateInSchema } from '@loomtiq/contracts';
-import { createGateSample } from './gate-sample';
+import { createGateSample, gateSampleIds } from './gate-sample';
 import { MemoryGateApi } from './memory-gate-api';
 
 const commandId = '0199b2a0-7c31-7abc-8def-000000000090';
 
-function gateIn(sealRef: string | null) {
+function gateIn(sealRef: string | null, details: object = {}) {
   return recordGateInSchema.parse({
     commandId,
     businessDate: '2026-12-01',
     vehicleRef: 'TRK-1',
     driverName: 'Driver',
     expectedReceiptIds: [createGateSample().choice.expectedReceiptId],
-    details: { sealRef, grossWeight: { value: '14820', unit: 'KGM' } },
+    details: { sealRef, grossWeight: { value: '14820', unit: 'KGM' }, ...details },
   });
 }
 
@@ -38,5 +38,23 @@ describe('memory gate api', () => {
     const refused = await api.recordGateIn(gateIn('SL-1'));
 
     expect(refused).toMatchObject({ ok: false, failure: { code: 'idempotency_conflict' } });
+  });
+
+  it('#728 TC6 stores the checks and photo ids, and refuses the same id with other checks', async () => {
+    const api = new MemoryGateApi();
+    const checks = [{ key: 'seal_intact', passed: true }];
+    const photoFileIds = [gateSampleIds.guard];
+    await api.recordGateIn(gateIn(null, { checks, photoFileIds }));
+
+    const { rows } = await api.onSite();
+    expect(rows[0]?.details).toMatchObject({ checks, photoFileIds });
+    const other = gateIn(null, { checks: [{ key: 'seal_intact', passed: false }], photoFileIds });
+    expect(await api.recordGateIn(other)).toMatchObject({
+      ok: false,
+      failure: { code: 'idempotency_conflict' },
+    });
+    expect(await api.recordGateIn(gateIn(null, { checks, photoFileIds }))).toMatchObject({
+      ok: true,
+    });
   });
 });

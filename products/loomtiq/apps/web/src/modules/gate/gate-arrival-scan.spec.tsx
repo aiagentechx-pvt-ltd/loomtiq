@@ -116,7 +116,7 @@ describe('gate arrival scan', () => {
     await scan(PASS_CODE);
 
     await screen.findByText(/^Gate pass GP-00001 verified/);
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Expected receipts' })).not.toBeInTheDocument();
   });
 
   const unknownCode = 'gp-0199b2a0-7c31-4abc-8def-0000000000ff';

@@ -19,3 +19,4 @@ export { type FindGatePass, type GateInPreset } from './arrival-scan';
 export { OnSiteTable, type OnSiteTableProps } from './on-site-table';
 export { type PostingIssue } from './posting-banner';
 export { type GateWeightTolerance } from './weight-variance';
+export { type GatePhotoUpload } from './visit-photos';

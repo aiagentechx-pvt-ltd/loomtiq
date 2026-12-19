@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Button, Select } from '@loomtiq/ui/form';
+import { Button, DisabledReason, Select } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 
 const NO_DOCK = 'none';
@@ -13,7 +13,12 @@ const dockSelectStyle = { flex: `0 1 ${String(DOCK_SELECT_WIDTH_PX)}px` } as con
  * The card's footer as the mockup draws it: Reject vehicle, Assign dock and Gate in. No reject
  * command and no docks exist yet, so those two are turned off, each with its reason in view.
  */
-export function GateInFooter(props: { busy: boolean; onGateIn: () => void }) {
+export function GateInFooter(props: {
+  busy: boolean;
+  /** Why Gate in waits, such as photos still uploading; none when it may be pressed. */
+  waitReason?: string;
+  onGateIn: () => void;
+}) {
   const t = useMessages();
   const rejectReasonId = useId();
   const dockReasonId = useId();
@@ -45,9 +50,15 @@ export function GateInFooter(props: { busy: boolean; onGateIn: () => void }) {
             {t('gate.dock.reason')}
           </span>
         </div>
-        <Button primary disabled={props.busy} onClick={props.onGateIn}>
-          {t('gate.in.submit')}
-        </Button>
+        {props.waitReason ? (
+          <DisabledReason primary reason={props.waitReason}>
+            {t('gate.in.submit')}
+          </DisabledReason>
+        ) : (
+          <Button primary disabled={props.busy} onClick={props.onGateIn}>
+            {t('gate.in.submit')}
+          </Button>
+        )}
       </div>
     </div>
   );

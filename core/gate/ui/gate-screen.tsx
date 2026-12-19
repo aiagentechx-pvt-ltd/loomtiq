@@ -16,6 +16,7 @@ import type { ExpectedReceiptChoice, GateApi } from './gate-api';
 import { GateInForm } from './gate-in-form';
 import { OnSiteTable } from './on-site-table';
 import { PostingBanner, type PostingIssue } from './posting-banner';
+import type { GatePhotoUpload } from './visit-photos';
 import type { GateWeightTolerance } from './weight-variance';
 
 /**
@@ -38,6 +39,8 @@ export interface GateScreenProps {
   weightUnits?: readonly LookupOption[];
   /** The vehicle weight tolerance; the host passes none yet, so the variance shows no verdict. */
   weightTolerance?: GateWeightTolerance;
+  /** Stores one visit photo; the host passes none yet, so the photo control is off. */
+  uploadPhoto?: GatePhotoUpload;
   canRecordGateIn: boolean;
   canRecordGateOut: boolean;
   /** Gate-ins that did not post to the connected system; the host passes none yet. */
@@ -249,6 +252,7 @@ export function GateScreen({
   findGatePass,
   weightUnits,
   weightTolerance,
+  uploadPhoto,
   canRecordGateIn,
   canRecordGateOut,
   postingIssues,
@@ -273,6 +277,7 @@ export function GateScreen({
                 findGatePass={findGatePass}
                 weightUnits={weightUnits}
                 weightTolerance={weightTolerance}
+                uploadPhoto={uploadPhoto}
                 onRecorded={refresh}
               />
             ) : null

@@ -19,6 +19,7 @@ import {
 } from './arrival-scan';
 import type { ExpectedReceiptChoice, GateApi } from './gate-api';
 import { GateInFooter } from './gate-in-footer';
+import { checksPayload, SecurityChecklist, type ChecksDraft } from './security-checklist';
 import { VerifiedCard } from './verified-card';
 import {
   emptyVisitDetails,
@@ -27,6 +28,8 @@ import {
   visitDetailsPayload,
   type VisitDetailsDraft,
 } from './visit-detail-fields';
+import { useVisitPhotos } from './use-visit-photos';
+import { VisitPhotos, type GatePhotoUpload, type VisitPhoto } from './visit-photos';
 import type { GateWeightTolerance } from './weight-variance';
 
 export interface GateInFormProps {
@@ -38,6 +41,8 @@ export interface GateInFormProps {
   weightUnits?: readonly LookupOption[];
   /** Without it the weight variance shows no verdict. */
   weightTolerance?: GateWeightTolerance;
+  /** Without it the photo control is off with a reason. */
+  uploadPhoto?: GatePhotoUpload;
   onRecorded: () => void;
 }
 
@@ -78,12 +83,28 @@ function fieldErrorsOf(error: ZodError): Record<string, string> {
   return errors;
 }
 
+/** The `details` of the command: what was typed, the answers of the checklist and the photo ids. */
+function gateInDetails(args: {
+  details: VisitDetailsDraft;
+  checks: ChecksDraft;
+  photos: readonly VisitPhoto[];
+  defaultWeightUnit: string;
+}) {
+  return {
+    ...visitDetailsPayload(args.details, args.defaultWeightUnit),
+    checks: checksPayload(args.checks),
+    photoFileIds: args.photos.map((photo) => photo.id),
+  };
+}
+
 function useGateInSubmit(args: {
   api: GateApi;
   selected: ReadonlySet<string>;
   vehicleRef: string;
   driverName: string;
   details: VisitDetailsDraft;
+  checks: ChecksDraft;
+  photos: readonly VisitPhoto[];
   defaultWeightUnit: string;
   onRecorded: () => void;
   clearForm: () => void;
@@ -96,7 +117,7 @@ function useGateInSubmit(args: {
 
   async function submit() {
     const expectedReceiptIds = [...args.selected];
-    const details = visitDetailsPayload(args.details, args.defaultWeightUnit);
+    const details = gateInDetails(args);
     const commandId = ids.commandIdFor(
       JSON.stringify({
         vehicleRef: args.vehicleRef,
@@ -165,11 +186,25 @@ function withAddedChoices(
   return [...choices, ...added.filter((choice) => !known.has(choice.expectedReceiptId))];
 }
 
+/** The security checks and the photos the guard has added to the visit. */
+function useAttachments() {
+  const [checks, setChecks] = useState<ChecksDraft>(null);
+  const visitPhotos = useVisitPhotos();
+
+  function clearAttachments() {
+    setChecks(null);
+    visitPhotos.clear();
+  }
+
+  return { checks, visitPhotos, photos: visitPhotos.photos, setChecks, clearAttachments };
+}
+
 function useGateInFields(choices: readonly ExpectedReceiptChoice[]) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [vehicleRef, setVehicleRef] = useState('');
   const [driverName, setDriverName] = useState('');
   const [details, setDetails] = useState<VisitDetailsDraft>(emptyVisitDetails);
+  const attachments = useAttachments();
   const [addedChoices, setAddedChoices] = useState<readonly ExpectedReceiptChoice[]>([]);
   const [verified, setVerified] = useState<VerifiedPass | null>(null);
 
@@ -211,6 +246,7 @@ function useGateInFields(choices: readonly ExpectedReceiptChoice[]) {
     setVehicleRef('');
     setDriverName('');
     setDetails(emptyVisitDetails);
+    attachments.clearAttachments();
     setAddedChoices([]);
     setVerified(null);
   }
@@ -220,6 +256,7 @@ function useGateInFields(choices: readonly ExpectedReceiptChoice[]) {
     vehicleRef,
     driverName,
     details,
+    ...attachments,
     allChoices,
     verified,
     setVehicleRef,
@@ -268,6 +305,33 @@ function ReceiptSection(props: {
   );
 }
 
+/** The photo control, a refusal if the send failed, and the footer with Gate in. */
+function PhotosAndSubmit(props: {
+  fields: ReturnType<typeof useGateInFields>;
+  uploadPhoto: GatePhotoUpload | undefined;
+  submitState: ReturnType<typeof useGateInSubmit>;
+}) {
+  const t = useMessages();
+  const { fields, submitState } = props;
+  return (
+    <>
+      <VisitPhotos
+        key={fields.visitPhotos.controlKey}
+        photos={fields.photos}
+        uploadPhoto={props.uploadPhoto}
+        onChange={fields.visitPhotos.setPhotos}
+        onPendingChange={fields.visitPhotos.setPendingUploads}
+      />
+      {submitState.refusal ? <InlineAlert tone="error" title={submitState.refusal} /> : null}
+      <GateInFooter
+        busy={submitState.busy}
+        waitReason={fields.visitPhotos.pendingUploads > 0 ? t('gate.photos.uploading') : undefined}
+        onGateIn={() => void submitState.submit()}
+      />
+    </>
+  );
+}
+
 /** The New gate-in card: scan or pick receipts, type vehicle, driver and details, press Gate in. */
 export function GateInForm({
   api,
@@ -275,6 +339,7 @@ export function GateInForm({
   findGatePass,
   weightUnits,
   weightTolerance,
+  uploadPhoto,
   onRecorded,
 }: GateInFormProps) {
   const t = useMessages();
@@ -286,6 +351,8 @@ export function GateInForm({
     vehicleRef: fields.vehicleRef,
     driverName: fields.driverName,
     details: fields.details,
+    checks: fields.checks,
+    photos: fields.photos,
     defaultWeightUnit,
     onRecorded,
     clearForm: fields.clear,
@@ -320,8 +387,8 @@ export function GateInForm({
           onChange={fields.setDriverName}
         />
       </VisitDetailFields>
-      {submitState.refusal ? <InlineAlert tone="error" title={submitState.refusal} /> : null}
-      <GateInFooter busy={submitState.busy} onGateIn={() => void submitState.submit()} />
+      <SecurityChecklist ticked={fields.checks} onChange={fields.setChecks} />
+      <PhotosAndSubmit fields={fields} uploadPhoto={uploadPhoto} submitState={submitState} />
     </SectionCard>
   );
 }
