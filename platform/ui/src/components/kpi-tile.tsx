@@ -47,6 +47,8 @@ interface KpiTileContent {
   valueTone?: 'negative';
   /** One short line below the value or meter. */
   detail?: string;
+  /** Draws the detail line in the success or error text colour; the words must say what the line means, the colour only reinforces them. */
+  detailTone?: KpiDeltaTone;
   /** A dot beside the label in the tone's category colour. */
   tone?: ToneName;
   /** How much of the whole is used or done, as a bar under the figure. */
@@ -63,6 +65,26 @@ type KpiTileProps = KpiTileContent & KpiTileTarget;
 
 function deltaColor(token: ReturnType<typeof theme.useToken>['token'], tone: KpiDeltaTone) {
   return tone === 'positive' ? token.colorSuccessText : token.colorErrorText;
+}
+
+function KpiTileDetail({ detail, detailTone }: { detail: string; detailTone?: KpiDeltaTone }) {
+  const { token } = theme.useToken();
+  if (detailTone === undefined) {
+    return (
+      <span style={{ fontSize: token.fontSizeSM, color: token.colorTextSecondary }}>{detail}</span>
+    );
+  }
+  return (
+    <span
+      style={{
+        fontSize: token.fontSizeSM,
+        fontWeight: token.fontWeightStrong,
+        color: deltaColor(token, detailTone),
+      }}
+    >
+      {detail}
+    </span>
+  );
 }
 
 function KpiTileMeter({ percent, measure, limit }: KpiMeter) {
@@ -193,23 +215,19 @@ function KpiTileText({
   suffix,
   valueTone,
   detail,
+  detailTone,
   tone,
   meter,
   delta,
   icon,
 }: KpiTileContent) {
-  const { token } = theme.useToken();
   return (
     <>
       <KpiTileLabel label={label} tone={tone} icon={icon} />
       <KpiTileFigure value={value} suffix={suffix} valueTone={valueTone} />
       {meter ? <KpiTileMeter {...meter} /> : null}
       {delta ? <KpiTileDelta delta={delta} /> : null}
-      {detail ? (
-        <span style={{ fontSize: token.fontSizeSM, color: token.colorTextSecondary }}>
-          {detail}
-        </span>
-      ) : null}
+      {detail ? <KpiTileDetail detail={detail} detailTone={detailTone} /> : null}
     </>
   );
 }

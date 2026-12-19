@@ -418,6 +418,12 @@ function buildPairs(scheme: ColorScheme, density: Density): Pair[] {
   nonText('KIT-12a TC3 table header checked box on its fill', header.text, header.fill);
   nonText('KIT-12a TC3 table header checkmark on the checked box', header.fill, header.text);
   nonText('KIT-12a TC3 table header column resize handle on its fill', header.idle, header.fill);
+  text('KIT-12c TC4 error detail line on the tile surface', t.colorErrorText, t.colorBgContainer);
+  text(
+    'KIT-12c TC4 success detail line on the tile surface',
+    t.colorSuccessText,
+    t.colorBgContainer,
+  );
   return pairs;
 }
 

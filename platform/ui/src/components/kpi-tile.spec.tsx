@@ -209,8 +209,14 @@ describe('KpiTile', () => {
     expect(upLine).toHaveTextContent('6 pts');
     expect(downLine).toHaveTextContent('3 pts');
     const token = theme.getDesignToken(buildTheme('light', 'compact'));
-    expect(upLine).toHaveStyle({ color: token.colorSuccessText });
-    expect(downLine).toHaveStyle({ color: token.colorErrorText });
+    expect(upLine).toHaveStyle({
+      color: token.colorSuccessText,
+      fontWeight: String(token.fontWeightStrong),
+    });
+    expect(downLine).toHaveStyle({
+      color: token.colorErrorText,
+      fontWeight: String(token.fontWeightStrong),
+    });
   });
 
   it('#543 TC3 draws suffix, a negative value and an icon well beside the label', () => {
@@ -236,6 +242,38 @@ describe('KpiTile', () => {
     const wells = container.querySelectorAll('.lq-kpi-well');
     expect(wells).toHaveLength(1);
     expect(wells[0]?.querySelector('svg')).not.toBeNull();
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'KIT-12c TC1 paints an error detail line in the error text colour and keeps the value at 24/900 in %s',
+    (scheme) => {
+      wrap(
+        <KpiTile label="Receipts" value="3" detail="2 with discrepancies" detailTone="negative" />,
+        scheme,
+      );
+      const token = theme.getDesignToken(buildTheme(scheme, 'compact'));
+      expect(screen.getByText('2 with discrepancies')).toHaveStyle({ color: token.colorErrorText });
+      expect(screen.getByText('3')).toHaveStyle({ fontWeight: 'var(--lq-font-weight-figure)' });
+      expect(screen.getByText('3').parentElement).toHaveStyle({ fontSize: '24px' });
+    },
+  );
+
+  it.each(['light', 'dark'] as const)(
+    'KIT-12c TC2 paints a success detail line in the success text colour in %s',
+    (scheme) => {
+      wrap(
+        <KpiTile label="Receipts" value="9" detail="all matched" detailTone="positive" />,
+        scheme,
+      );
+      const token = theme.getDesignToken(buildTheme(scheme, 'compact'));
+      expect(screen.getByText('all matched')).toHaveStyle({ color: token.colorSuccessText });
+    },
+  );
+
+  it('KIT-12c TC3 keeps the secondary colour on a detail line without a tone', () => {
+    wrap(<KpiTile label="Receipts" value="9" detail="6 urgent" />);
+    const token = theme.getDesignToken(buildTheme('light', 'compact'));
+    expect(screen.getByText('6 urgent')).toHaveStyle({ color: token.colorTextSecondary });
   });
 
   it.each(['light', 'dark'] as const)('KIT-T01 TC7 has no axe violations in %s', async (scheme) => {

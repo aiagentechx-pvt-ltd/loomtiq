@@ -48,6 +48,20 @@ export const WithIcon: Story = {
     detail: '33% · 80 to go',
   },
 };
+export const DetailTones: Story = {
+  args: { label: 'Receipts', value: '3' },
+  render: () => (
+    <KpiTiles>
+      <KpiTile
+        label={'Receipts'}
+        value={'3'}
+        detail={'2 with discrepancies'}
+        detailTone="negative"
+      />
+      <KpiTile label={'Receipts'} value={'9'} detail={'all matched'} detailTone="positive" />
+    </KpiTiles>
+  ),
+};
 export const Grid: Story = {
   args: { label: 'Open tasks', value: '21' },
   render: () => (
