@@ -313,6 +313,11 @@ describe('purchasing inbound board', () => {
       expectedToday: 2,
       overdue: 1,
       unloading: 1,
+      openGoodsReceipts: 1,
+      openWithDiscrepancies: 0,
+      unloadingAverageMinutes: null,
+      activeTotal: 5,
+      nextSevenDaysTotal: 2,
     });
     expect(inboundSummarySchema.safeParse(summary).success).toBe(true);
   });
@@ -326,7 +331,17 @@ describe('purchasing inbound board', () => {
   it('#11 TC10 counts only the branches and the tenant of the caller', async () => {
     const lineIds = await placeOrder(directory, parties);
     await submitExpected(directory, parties, { lineIds, arrival: BUSINESS_DATE });
-    const empty = { businessDate: BUSINESS_DATE, expectedToday: 0, overdue: 0, unloading: 0 };
+    const empty = {
+      businessDate: BUSINESS_DATE,
+      expectedToday: 0,
+      overdue: 0,
+      unloading: 0,
+      openGoodsReceipts: 0,
+      openWithDiscrepancies: 0,
+      unloadingAverageMinutes: null,
+      activeTotal: 0,
+      nextSevenDaysTotal: 0,
+    };
 
     const elsewhere = home().tenant.users.branch[1];
     const otherTenant = database.fixture.tenants[1]?.users.corporate;

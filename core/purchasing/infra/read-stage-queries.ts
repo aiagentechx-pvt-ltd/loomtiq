@@ -3,7 +3,7 @@ import type { SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { InboundStage } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import { expectedReceipt, goodsReceipt } from './schema';
+import { expectedReceipt, goodsReceipt, goodsReceiptDiscrepancy, goodsReceiptLine } from './schema';
 import { goodsReceiptUnloadingEvent } from './unloading-schema';
 
 /** The expected receipt's goods receipts with one of these statuses (inside a subquery). */
@@ -33,7 +33,7 @@ export function unloadingCompleted(tx: AppDatabase): SQL {
 }
 
 /** A draft with no newer draft on the same expected receipt: the one the board shows (inside a subquery). */
-function newestDraftOf(tx: AppDatabase): SQL | undefined {
+export function newestDraftOf(tx: AppDatabase): SQL | undefined {
   const newer = alias(goodsReceipt, 'newer_draft');
   return and(
     eq(goodsReceipt.status, 'draft'),
@@ -50,6 +50,19 @@ function newestDraftOf(tx: AppDatabase): SQL | undefined {
         ),
     ),
   );
+}
+
+/** The expected receipt's newest draft has at least one discrepancy on one of its lines (inside a subquery). */
+export function newestDraftHasDiscrepancy(tx: AppDatabase): SQL {
+  const discrepancyOnLine = tx
+    .select({ id: goodsReceiptDiscrepancy.id })
+    .from(goodsReceiptDiscrepancy)
+    .innerJoin(
+      goodsReceiptLine,
+      eq(goodsReceiptLine.id, goodsReceiptDiscrepancy.goodsReceiptLineId),
+    )
+    .where(eq(goodsReceiptLine.goodsReceiptId, goodsReceipt.id));
+  return exists(receiptsOf(tx, and(newestDraftOf(tx), exists(discrepancyOnLine))));
 }
 
 /**

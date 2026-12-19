@@ -16,7 +16,7 @@ import {
   sum,
 } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
-import type { InboundStage } from '@loomtiq/contracts';
+import { inboundStages, type InboundStage } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { compareDecimal } from '@loomtiq/decimal';
 import { expectedReceiptUnit } from './declared-package-schema';
@@ -29,7 +29,12 @@ import {
   purchaseOrder,
   purchaseOrderLine,
 } from './schema';
-import { stageCondition, unloadingCompleted } from './read-stage-queries';
+import {
+  newestDraftHasDiscrepancy,
+  newestDraftOf,
+  stageCondition,
+  unloadingCompleted,
+} from './read-stage-queries';
 
 export interface BoardFilter {
   supplierId?: string | undefined;
@@ -121,26 +126,62 @@ export async function countBoardReceipts(tx: AppDatabase, filter: BoardFilter): 
 export interface TileBounds {
   today: BoardFilter;
   overdue: BoardFilter;
+  nextSevenDays: BoardFilter;
 }
 
 export interface BoardTiles {
   expectedToday: number;
   overdue: number;
   unloading: number;
+  openGoodsReceipts: number;
+  openWithDiscrepancies: number;
+  activeTotal: number;
+  nextSevenDaysTotal: number;
 }
 
-/** The three inbound tile counts, in one statement. Each tile uses the same conditions as the board. */
+const ACTIVE_STAGES = inboundStages.filter((stage) => stage !== 'confirmed');
+const LIVE_DRAFT_STAGES = ['unloading', 'in_review'] as const;
+
+/**
+ * The inbound tile counts, in one statement. Each uses the same conditions as the board, so the
+ * two totals equal the row counts of the Active and Next 7 days tabs with no search or filter.
+ */
 export async function countBoardTiles(tx: AppDatabase, bounds: TileBounds): Promise<BoardTiles> {
-  const tile = (filter: BoardFilter) =>
-    sql<number>`count(*) filter (where ${boardConditions(tx, filter)})`.mapWith(Number);
+  const tile = (filter: BoardFilter, extra?: SQL) =>
+    sql<number>`count(*) filter (where ${and(boardConditions(tx, filter), extra)})`.mapWith(Number);
+  const liveDrafts = { stages: LIVE_DRAFT_STAGES };
   const [row] = await tx
     .select({
       expectedToday: tile({ stages: ['expected'], ...bounds.today }),
       overdue: tile({ stages: ['expected'], ...bounds.overdue }),
       unloading: tile({ stages: ['unloading'] }),
+      openGoodsReceipts: tile(liveDrafts),
+      openWithDiscrepancies: tile(liveDrafts, newestDraftHasDiscrepancy(tx)),
+      activeTotal: tile({ stages: ACTIVE_STAGES }),
+      nextSevenDaysTotal: tile({ stages: ACTIVE_STAGES, ...bounds.nextSevenDays }),
     })
     .from(expectedReceipt);
-  return row ?? { expectedToday: 0, overdue: 0, unloading: 0 };
+  return (
+    row ?? {
+      expectedToday: 0,
+      overdue: 0,
+      unloading: 0,
+      openGoodsReceipts: 0,
+      openWithDiscrepancies: 0,
+      activeTotal: 0,
+      nextSevenDaysTotal: 0,
+    }
+  );
+}
+
+/** When each goods receipt still unloading started: the newest draft of each such expected receipt, in one query. */
+export async function findUnloadingStarts(tx: AppDatabase): Promise<Date[]> {
+  const rows = await tx
+    .select({ startedAt: goodsReceipt.startedAt })
+    .from(expectedReceipt)
+    .innerJoin(goodsReceipt, eq(goodsReceipt.expectedReceiptId, expectedReceipt.id))
+    .where(and(boardConditions(tx, { stages: ['unloading'] }), newestDraftOf(tx)));
+  return rows.map((row) => row.startedAt);
 }
 
 /** Numbers of the purchase orders on each expected receipt's lines, in line order, in one query. */
