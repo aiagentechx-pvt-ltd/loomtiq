@@ -1,10 +1,14 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Select, StatusChip } from './controls';
-import { FormDialog } from './dialogs';
+import { ConfirmDialog, FormDialog, WhereUsedDialog } from './dialogs';
 import { DateField, LookupSelect, PlainDateField, TextField, formatPlainDate } from './fields';
 import { UiKitProvider } from '../provider/ui-provider';
+
+const focusCss = readFileSync(join(__dirname, '../theme/focus.css'), 'utf8');
 
 afterEach(cleanup);
 
@@ -66,6 +70,59 @@ describe('DateField', () => {
 });
 
 describe('FormDialog', () => {
+  it('#706 TC1 gives the dialog body the kit variables and no canvas background of its own', () => {
+    renderIn(
+      <FormDialog
+        open
+        title="Make inactive"
+        confirmLabel="Save"
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      >
+        <p>Reason goes here</p>
+      </FormDialog>,
+    );
+    const variableHost = screen.getByText('Reason goes here').closest('.lq-root');
+    expect(variableHost?.getAttribute('style')).toMatch(/--lq-text:\s*\S+/);
+    expect(variableHost?.parentElement).toHaveClass('lq-dialog-body');
+    expect(focusCss).toMatch(/\.lq-dialog-body \.lq-root\b[^{]*\{[^}]*background:\s*transparent/);
+  });
+
+  it('#706 TC2 gives the confirm and where-used dialog bodies the kit variables too', () => {
+    renderIn(
+      <>
+        <ConfirmDialog
+          open
+          titleKey="form.confirm.moveTitle"
+          body="Confirm body"
+          confirmKey="form.confirm.move"
+          onConfirm={vi.fn()}
+          onCancel={vi.fn()}
+        />
+        <WhereUsedDialog open rows={[{ key: 'a', label: 'Used by STO-A1' }]} onClose={vi.fn()} />
+      </>,
+    );
+    for (const text of ['Confirm body', 'Used by STO-A1']) {
+      const variableHost = screen.getByText(text).closest('.lq-root');
+      expect(variableHost?.getAttribute('style')).toMatch(/--lq-text:\s*\S+/);
+      expect(variableHost?.closest('.lq-dialog-body')).not.toBeNull();
+    }
+  });
+
+  it('#706 TC3 keeps the page colour scheme inside a dialog body', () => {
+    render(
+      <UiKitProvider timeZone="Asia/Kolkata" colorScheme="dark">
+        <FormDialog open title="Dark" confirmLabel="Save" onConfirm={vi.fn()} onCancel={vi.fn()}>
+          <p>Dark body</p>
+        </FormDialog>
+      </UiKitProvider>,
+    );
+    expect(screen.getByText('Dark body').closest('.lq-root')).toHaveAttribute(
+      'data-color-scheme',
+      'dark',
+    );
+  });
+
   it('confirms and cancels, and holds the confirm back when told to', () => {
     const onConfirm = vi.fn();
     const onCancel = vi.fn();

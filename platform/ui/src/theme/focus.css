@@ -91,6 +91,7 @@
 /* Drawers, review dialogs and a confirmation's person card re-provide the kit; it keeps their surface. */
 .lq-entity-drawer .lq-root,
 .lq-review-body .lq-root,
+.lq-dialog-body .lq-root,
 .lq-root:has(> .lq-confirm-person) {
   background: transparent;
 }

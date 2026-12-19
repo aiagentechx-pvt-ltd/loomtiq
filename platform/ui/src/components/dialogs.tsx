@@ -7,6 +7,9 @@ import { busyButton } from './busy';
 
 export { UnsavedChangesGuard, type UnsavedChangesGuardProps } from './unsaved-changes';
 
+/** A modal renders outside `.lq-root`: its body re-provides the kit for the `--lq-*` variables and drops the canvas background. */
+const dialogBodyClassNames = { body: 'lq-dialog-body' };
+
 export interface WhereUsedItem {
   key: string;
   label: string;
@@ -76,6 +79,7 @@ export function ConfirmDialog({
       title={t(titleKey, titleVars)}
       onCancel={onCancel}
       afterClose={afterClose}
+      classNames={dialogBodyClassNames}
       footer={[
         // A destructive confirm starts on Cancel, so Enter alone does not destroy anything.
         <Button key="cancel" autoFocus={danger} onClick={onCancel}>
@@ -93,15 +97,17 @@ export function ConfirmDialog({
         </Button>,
       ]}
     >
-      <p>{body}</p>
-      {children}
-      <WhereUsedList items={whereUsed} />
-      {expectedCode ? (
-        <label>
-          {t('form.confirm.typeCode')}
-          <Input value={typed} onChange={(event) => setTyped(event.target.value)} />
-        </label>
-      ) : null}
+      <UiKitProvider>
+        <p>{body}</p>
+        {children}
+        <WhereUsedList items={whereUsed} />
+        {expectedCode ? (
+          <label>
+            {t('form.confirm.typeCode')}
+            <Input value={typed} onChange={(event) => setTyped(event.target.value)} />
+          </label>
+        ) : null}
+      </UiKitProvider>
     </Modal>
   );
 }
@@ -135,6 +141,7 @@ export function FormDialog({
       title={title}
       onCancel={onCancel}
       destroyOnHidden
+      classNames={dialogBodyClassNames}
       footer={[
         <Button key="cancel" onClick={onCancel}>
           {t('form.cancel')}
@@ -150,7 +157,7 @@ export function FormDialog({
         </Button>,
       ]}
     >
-      {children}
+      <UiKitProvider>{children}</UiKitProvider>
     </Modal>
   );
 }
@@ -171,19 +178,22 @@ export function WhereUsedDialog({ open, rows, onClose, afterClose }: WhereUsedDi
       title={t('form.whereUsed.title')}
       onCancel={onClose}
       afterClose={afterClose}
+      classNames={dialogBodyClassNames}
       footer={null}
     >
-      {rows.length === 0 ? (
-        <p>{t('form.whereUsed.empty')}</p>
-      ) : (
-        <Table
-          pagination={false}
-          rowKey="key"
-          dataSource={rows}
-          columns={[{ title: t('form.whereUsed.inUse'), dataIndex: 'label', key: 'label' }]}
-        />
-      )}
-      {rows.length === 0 ? <p>{t('form.whereUsed.notInUse')}</p> : null}
+      <UiKitProvider>
+        {rows.length === 0 ? (
+          <p>{t('form.whereUsed.empty')}</p>
+        ) : (
+          <Table
+            pagination={false}
+            rowKey="key"
+            dataSource={rows}
+            columns={[{ title: t('form.whereUsed.inUse'), dataIndex: 'label', key: 'label' }]}
+          />
+        )}
+        {rows.length === 0 ? <p>{t('form.whereUsed.notInUse')}</p> : null}
+      </UiKitProvider>
     </Modal>
   );
 }
