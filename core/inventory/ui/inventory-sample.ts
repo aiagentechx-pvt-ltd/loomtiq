@@ -1,5 +1,7 @@
 import type {
   LedgerRow,
+  MovementLine,
+  MovementView,
   Quantity,
   StockAttribute,
   StockLine,
@@ -12,9 +14,13 @@ export interface InventorySample {
   lines: readonly StockLine[];
   /** Newest first, keyed by stock key id. */
   ledger: Readonly<Record<string, readonly LedgerRow[]>>;
+  /** Newest first, with every line; the memory api pages the lines. */
+  movements: readonly MovementView[];
 }
 
 const SAMPLE_LINE_COUNT = 60;
+const LARGE_MOVEMENT_LINE_COUNT = 120;
+const RECEIPT_LINE_COUNT = 3;
 
 const idKind = {
   line: 1,
@@ -27,6 +33,7 @@ const idKind = {
   movement: 8,
   user: 9,
   document: 10,
+  movementLine: 11,
 } as const;
 
 function sampleId(kind: number, index: number): string {
@@ -100,16 +107,18 @@ function stockLine(index: number): StockLine {
     statusReason: statusReasons[status],
     stateKey: stateKeyOf(status, index),
     segment:
-      index % 10 === 0
-        ? { id: sampleId(idKind.segment, 1), code: 'SEG-1', kind: 'order' }
-        : null,
+      index % 10 === 0 ? { id: sampleId(idKind.segment, 1), code: 'SEG-1', kind: 'order' } : null,
     onHand,
     reserved: hasReservation ? { value: '0', unit: item.unit } : null,
     availableToPromise: hasReservation ? onHand : null,
     lot:
       index % 3 === 2
         ? null
-        : { id: sampleId(idKind.lot, index), code: `LOT-${index}`, attributes: attributes('supplier') },
+        : {
+            id: sampleId(idKind.lot, index),
+            code: `LOT-${index}`,
+            attributes: attributes('supplier'),
+          },
     handlingUnit:
       index % 2 === 1
         ? null
@@ -185,12 +194,82 @@ function ledgerRows(line: StockLine, lineIndex: number): LedgerRow[] {
   return [reversal, transfer, receipt];
 }
 
+/** One movement of 120 lines, one reversal of it and one small receipt, for screens and paging tests. */
+export const movementSampleIds = {
+  receipt: sampleId(idKind.movement, 901),
+  large: sampleId(idKind.movement, 902),
+  reversal: sampleId(idKind.movement, 903),
+} as const;
+
+function movementLines(
+  sampleLines: readonly StockLine[],
+  count: number,
+  quantitySign: '' | '-',
+): MovementLine[] {
+  return Array.from({ length: count }, (_, index) => {
+    const line = sampleLines[index % sampleLines.length] ?? sampleLines[0];
+    if (line === undefined) {
+      throw new Error('The sample stock has no lines to move.');
+    }
+    const place = { locationId: line.location.id, code: line.location.code, status: line.status };
+    const moved: Quantity = { value: `${quantitySign}1.000`, unit: line.onHand.unit };
+    return {
+      lineId: sampleId(idKind.movementLine, index + (quantitySign === '' ? 0 : 1000)),
+      lineNumber: index + 1,
+      item: line.item,
+      variant: line.variant,
+      from: place,
+      to: place,
+      quantity: moved,
+      baseQuantity: moved,
+    };
+  });
+}
+
+function sampleMovements(sampleLines: readonly StockLine[]): MovementView[] {
+  const postedBy = { id: sampleId(idKind.user, 1), name: 'Store keeper' };
+  const shared = { postedBy, note: null, nextPageToken: null, reversalOf: null, reasonCode: null };
+  const reversal: MovementView = {
+    ...shared,
+    movementId: movementSampleIds.reversal,
+    movementType: 'transfer',
+    postedAt: '2026-11-05T08:00:00.000Z',
+    businessDate: '2026-11-05',
+    reasonCode: 'entered_in_error',
+    sourceDocument: null,
+    reversalOf: movementSampleIds.large,
+    lineCount: LARGE_MOVEMENT_LINE_COUNT,
+    lines: movementLines(sampleLines, LARGE_MOVEMENT_LINE_COUNT, '-'),
+  };
+  const large: MovementView = {
+    ...shared,
+    movementId: movementSampleIds.large,
+    movementType: 'transfer',
+    postedAt: '2026-11-04T08:00:00.000Z',
+    businessDate: '2026-11-04',
+    sourceDocument: null,
+    lineCount: LARGE_MOVEMENT_LINE_COUNT,
+    lines: movementLines(sampleLines, LARGE_MOVEMENT_LINE_COUNT, ''),
+  };
+  const receipt: MovementView = {
+    ...shared,
+    movementId: movementSampleIds.receipt,
+    movementType: 'receipt',
+    postedAt: '2026-11-01T08:00:00.000Z',
+    businessDate: '2026-11-01',
+    sourceDocument: { type: 'receipt_note', id: sampleId(idKind.document, 901), code: 'RN-901' },
+    lineCount: RECEIPT_LINE_COUNT,
+    lines: movementLines(sampleLines, RECEIPT_LINE_COUNT, ''),
+  };
+  return [reversal, large, receipt];
+}
+
 function buildSample(): InventorySample {
   const lines = Array.from({ length: SAMPLE_LINE_COUNT }, (_, index) => stockLine(index));
   const ledger = Object.fromEntries(
     lines.map((line, index) => [line.stockKeyId, ledgerRows(line, index)]),
   );
-  return { labels, lines, ledger };
+  return { labels, lines, ledger, movements: sampleMovements(lines) };
 }
 
 export const inventorySample: InventorySample = buildSample();

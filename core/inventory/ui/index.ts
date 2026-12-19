@@ -3,6 +3,7 @@ export { PutAwayScreen, type PutAwayScreenProps } from './put-away-screen';
 export { StorekeeperHome, type StorekeeperHomeProps } from './storekeeper-home';
 export type { InventoryReadApi } from './inventory-read-api';
 export { MemoryInventoryReadApi } from './memory-inventory-read-api';
+export { inventorySample, movementSampleIds, type InventorySample } from './inventory-sample';
 export { httpInventoryReadApi, listLocations } from './http-inventory-read-api';
 export {
   httpInventoryCommandApi,

@@ -55,7 +55,12 @@ async function stockInQuality() {
 function readApiOver(getLines: () => readonly StockLine[]) {
   const api = new MemoryInventoryReadApi();
   vi.spyOn(api, 'stock').mockImplementation((query) =>
-    new MemoryInventoryReadApi({ labels: [], lines: getLines(), ledger: {} }).stock(query),
+    new MemoryInventoryReadApi({
+      labels: [],
+      lines: getLines(),
+      ledger: {},
+      movements: [],
+    }).stock(query),
   );
   return api;
 }

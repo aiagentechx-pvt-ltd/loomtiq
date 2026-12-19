@@ -3,12 +3,17 @@ import {
   inventoryReadPaths,
   ledgerPageSchema,
   locationListSchema,
+  movementPageSchema,
+  movementReadPaths,
+  movementViewSchema,
   stockLineSchema,
   stockPageSchema,
   stockStateLabelsSchema,
   stockSummarySchema,
   type LedgerQuery,
   type LocationList,
+  type MovementListQuery,
+  type MovementQuery,
   type StockQuery,
   type StockSummaryQuery,
 } from '@loomtiq/contracts';
@@ -39,6 +44,26 @@ export function send(fetchImpl: typeof fetch, path: string) {
     credentials: 'same-origin',
     headers: { 'content-type': 'application/json' },
   });
+}
+
+async function readMovement(fetchImpl: typeof fetch, movementId: string, query: MovementQuery) {
+  const path = movementReadPaths.movement.replace('{movementId}', encodeURIComponent(movementId));
+  const response = await send(fetchImpl, `${path}?${queryString(query)}`);
+  if (response.status === 404) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error('The movement could not be loaded.');
+  }
+  return movementViewSchema.parse(await readData(response));
+}
+
+async function readMovements(fetchImpl: typeof fetch, query: MovementListQuery) {
+  const response = await send(fetchImpl, `${movementReadPaths.movements}?${queryString(query)}`);
+  if (!response.ok) {
+    throw new Error('The movements could not be loaded.');
+  }
+  return movementPageSchema.parse(await readData(response));
 }
 
 /** Browser client for the inventory read routes. The shell proxies `/v1` to the api. */
@@ -88,6 +113,9 @@ export function httpInventoryReadApi(fetchImpl: typeof fetch = fetch): Inventory
       }
       return ledgerPageSchema.parse(await readData(response));
     },
+    movement: (movementId: string, query: MovementQuery) =>
+      readMovement(fetchImpl, movementId, query),
+    movements: (query: MovementListQuery) => readMovements(fetchImpl, query),
   };
 }
 
