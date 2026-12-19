@@ -2195,6 +2195,7 @@ export const en = {
   'inventory.stockCount.open.title': 'Open stock count',
   'inventory.stockCount.open.confirm': 'Open count',
   'inventory.stockCount.open.places': 'Places',
+  'inventory.stockCount.open.addPlace': 'Add a place',
   'inventory.stockCount.open.place': 'Place {code}',
   'inventory.stockCount.open.blind': 'Blind count',
   'inventory.stockCount.open.freezeHint':
