@@ -1,6 +1,8 @@
+import type { CSSProperties } from 'react';
 import { chartSeriesMarks } from '@loomtiq/tokens';
 import { MarkerGlyph } from './chart-marker';
 import { useMessages } from '../provider/use-ui';
+import { toneFill, type ToneFill } from './tone-fill';
 import type { ToneName } from '../theme/palette';
 
 const SWATCH_SIZE = 12;
@@ -13,8 +15,11 @@ export interface ChartLegendItem {
   label: string;
   /** Already formatted by the caller. */
   value?: string;
-  /** A tone draws a square. A series index (0 to 5) draws that series' marker. */
-  swatch: { tone: SwatchTone } | { series: number };
+  /**
+   * A tone draws a square: its base colour, or with `fill` the same soft or strong fill a tile
+   * of that tone has. A series index (0 to 5) draws that series' marker.
+   */
+  swatch: { tone: SwatchTone; fill?: ToneFill } | { series: number };
 }
 
 function swatchTone(tone: SwatchTone): string {
@@ -23,13 +28,15 @@ function swatchTone(tone: SwatchTone): string {
 
 function Swatch({ swatch }: { swatch: ChartLegendItem['swatch'] }) {
   if ('tone' in swatch) {
-    return (
-      <span
-        className="lq-chart-swatch"
-        aria-hidden="true"
-        style={{ background: swatchTone(swatch.tone) }}
-      />
-    );
+    const style: CSSProperties = swatch.fill
+      ? {
+          ...toneFill(swatch.tone, swatch.fill),
+          borderStyle: 'solid',
+          borderWidth: 1,
+          boxSizing: 'border-box',
+        }
+      : { background: swatchTone(swatch.tone) };
+    return <span className="lq-chart-swatch" aria-hidden="true" style={style} />;
   }
   const mark = chartSeriesMarks[swatch.series];
   if (!mark) {

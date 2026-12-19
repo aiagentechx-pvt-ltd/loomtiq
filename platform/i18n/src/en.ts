@@ -1990,6 +1990,7 @@ export const en = {
   'form.barList.share': '{percent}%',
   'form.chart.other': 'Other',
   'form.chartLegend.label': 'Legend',
+  'form.tileMap.marked': 'marked',
   'form.trendChart.category': 'Category',
   'chip.direction.in': 'In',
   'chip.direction.out': 'Out',

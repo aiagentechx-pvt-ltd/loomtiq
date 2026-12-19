@@ -137,6 +137,7 @@ export { DisabledReason, type DisabledReasonProps } from '../components/disabled
 export { StatusRows, type StatusRowsRow } from '../components/status-rows';
 export { SectionCard, type SectionCardProps } from '../components/section-card';
 export { ColumnPair, MainAside } from '../components/column-pair';
+export { TileMap, type TileMapProps, type TileMapTile } from '../components/tile-map';
 export {
   ApprovalTrail,
   type ApprovalTrailStep,

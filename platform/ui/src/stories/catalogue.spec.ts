@@ -44,6 +44,7 @@ const controls = [
   'KpiTile',
   'FactList',
   'StackedMeter',
+  'TileMap',
   'BarList',
   'TrendChart',
   'ChartLegend',

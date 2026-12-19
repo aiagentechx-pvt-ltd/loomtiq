@@ -1818,6 +1818,35 @@
   gap: 8px;
 }
 
+/* A grid of small labelled tiles in tone fills; a marked tile has a 3px outline. */
+.lq-tile-map {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lq-tile-map-grid {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  list-style: none;
+  text-align: center;
+}
+
+.lq-tile-map-tile {
+  display: flex;
+  padding: 10px 2px;
+  flex-direction: column;
+  border-radius: 4px;
+}
+
+.lq-tile-map-tile[data-marked] {
+  outline: 3px solid var(--lq-text);
+}
+
 /* A swatch, a word and an optional value for each part of a chart or meter. */
 .lq-chart-legend {
   display: flex;

@@ -237,6 +237,19 @@ function buildPairs(scheme: ColorScheme, density: Density): Pair[] {
     t.colorPrimaryText,
     tonalButtonFills[scheme].pressed,
   );
+  // A tile map tile is a soft fill with strong text, or a strong fill with surface text.
+  for (const [name, tone] of Object.entries(c.tones)) {
+    text(`KIT-11 TC4 ${name} tile text on its soft fill`, tone.strong, tone.soft);
+    text(`KIT-11 TC4 ${name} solid tile text on its strong fill`, c.surface, tone.strong);
+  }
+  // A legend swatch is a square in the tile's fill with an edge, so a pale fill still shows.
+  for (const [name, tone] of Object.entries(c.tones)) {
+    nonText(`KIT-11 TC4 ${name} soft swatch edge on surface`, tone.strong, c.surface);
+  }
+  nonText('KIT-11 TC4 Neutral soft swatch edge on surface', c.controlBorder, c.surface);
+  nonText('KIT-11 TC4 Neutral strong swatch on surface', c.secondary, c.surface);
+  text('KIT-11 TC4 Neutral tile text on its fill', c.secondary, c.muted);
+  text('KIT-11 TC4 Solid neutral tile text on its fill', c.surface, c.secondary);
   // antd derives the default button's hover and pressed colours from the primary hover and active.
   const defaultHover = button.defaultHoverColor ?? button.colorPrimaryHover ?? t.colorPrimaryHover;
   const defaultActive =

@@ -40,4 +40,14 @@ describe('ChartLegend', () => {
       wrap(<ChartLegend items={[{ label: 'Seventh', swatch: { series: 6 } }]} />),
     ).toThrow(/series 6/);
   });
+
+  it('KIT-11 TC4 draws a swatch with a fill in the tile fill and edge of its tone', () => {
+    wrap(<ChartLegend items={[{ label: 'Empty', swatch: { tone: 'blue', fill: 'soft' } }]} />);
+    const style = screen
+      .getByRole('listitem')
+      .querySelector('.lq-chart-swatch')
+      ?.getAttribute('style');
+    expect(style).toContain('background: var(--lq-tone-blue-soft)');
+    expect(style).toContain('var(--lq-tone-blue-strong)');
+  });
 });

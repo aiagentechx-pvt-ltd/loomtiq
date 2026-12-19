@@ -122,4 +122,10 @@ describe('kit stylesheets', () => {
       /\.lq-plan-table tbody tr\[aria-selected='true'\] \{[^}]*background: var\(--lq-primary-soft\);/,
     );
   });
+
+  it('KIT-11 TC2 draws a marked tile with a 3px outline', () => {
+    expect(focusCss).toMatch(
+      /\.lq-tile-map-tile\[data-marked\] \{[^}]*outline: 3px solid var\(--lq-text\);/,
+    );
+  });
 });
