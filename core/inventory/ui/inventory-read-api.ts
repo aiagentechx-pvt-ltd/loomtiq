@@ -5,6 +5,8 @@ import type {
   MovementPage,
   MovementQuery,
   MovementView,
+  PutAwayQueuePage,
+  PutAwayQueueQuery,
   StockLine,
   StockPage,
   StockQuery,
@@ -26,4 +28,6 @@ export interface InventoryReadApi {
   movement(movementId: string, query: MovementQuery): Promise<MovementView | null>;
   /** Posted movements, newest first. */
   movements(query: MovementListQuery): Promise<MovementPage>;
+  /** Received stock waiting for put-away, one row per outermost handling unit or loose stock line, with the rows per bucket. */
+  putAwayQueue(query: PutAwayQueueQuery): Promise<PutAwayQueuePage>;
 }

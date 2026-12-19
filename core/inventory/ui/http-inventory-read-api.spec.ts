@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ZodError } from 'zod';
 import {
   inventoryReadPaths,
   movementReadPaths,
   type LedgerPage,
   type MovementPage,
   type MovementView,
+  type PutAwayQueuePage,
   type StockLine,
   type StockPage,
   type StockStateLabels,
@@ -90,6 +92,30 @@ const movementView: MovementView = {
       baseQuantity: { value: '1', unit: 'NAR' },
     },
   ],
+};
+
+const putAwayPage: PutAwayQueuePage = {
+  rows: [
+    {
+      kind: 'handling_unit',
+      rowKey: 'handling_unit:1',
+      bucket: 'released',
+      location: { id: sampleId, code: 'RCV-1', path: 'Receiving / RCV-1' },
+      contents: [
+        {
+          item: { id: sampleId, code: 'ITEM-1', name: 'Sample item' },
+          lot: { id: sampleId, code: 'LOT-1' },
+          quantity: { value: '12.500000', unit: 'NAR' },
+        },
+      ],
+      contentsMore: 0,
+      lastMovementAt: '2026-12-02T10:00:00.000Z',
+      handlingUnit: { id: sampleId, code: 'PAL-1', typeKey: 'pallet' },
+      unitCount: 1,
+    },
+  ],
+  nextPageToken: 'more',
+  counts: { released: 1, to_inspection: 0, qc_hold: 0 },
 };
 
 function reply(body: unknown, status = 200): Response {
@@ -206,6 +232,53 @@ describe('http inventory read api', () => {
     expect(read.rows).toEqual([movementSummary]);
     expect(fetchImpl.mock.calls.map((call) => call[0])).toEqual([
       `${movementReadPaths.movements}?pageSize=2&pageToken=abc`,
+    ]);
+  });
+
+  it('#716 TC1 the client sends the bucket, search and page and parses the reply', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply(envelope(putAwayPage)));
+    const read = await httpInventoryReadApi(fetchImpl).putAwayQueue({
+      bucket: 'released',
+      search: 'pal',
+      pageSize: 2,
+      pageToken: 'abc',
+    });
+    expect(read).toEqual(putAwayPage);
+    expect(fetchImpl.mock.calls.map((call) => call[0])).toEqual([
+      `${inventoryReadPaths.putAwayQueue}?bucket=released&search=pal&pageSize=2&pageToken=abc`,
+    ]);
+  });
+
+  it('#716 TC2 a failed read and a reply of the wrong shape both throw', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({}, 500));
+    fetchImpl.mockResolvedValueOnce(reply(envelope({ ...putAwayPage, counts: { released: '1' } })));
+    fetchImpl.mockResolvedValueOnce(
+      reply(
+        envelope({
+          ...putAwayPage,
+          rows: [
+            { ...putAwayPage.rows[0], contents: [{ quantity: { value: 12.5, unit: 'NAR' } }] },
+          ],
+        }),
+      ),
+    );
+    const api = httpInventoryReadApi(fetchImpl);
+    const query = { bucket: 'released', pageSize: 2 } as const;
+    await expect(api.putAwayQueue(query)).rejects.toThrow(
+      'The put-away queue could not be loaded.',
+    );
+    await expect(api.putAwayQueue(query)).rejects.toBeInstanceOf(ZodError);
+    await expect(api.putAwayQueue(query)).rejects.toBeInstanceOf(ZodError);
+  });
+
+  it('#716 TC1 a query with only the bucket and page size sends no search or token', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply(envelope(putAwayPage)));
+    await httpInventoryReadApi(fetchImpl).putAwayQueue({ bucket: 'released', pageSize: 2 });
+    expect(fetchImpl.mock.calls.map((call) => call[0])).toEqual([
+      `${inventoryReadPaths.putAwayQueue}?bucket=released&pageSize=2`,
     ]);
   });
 });

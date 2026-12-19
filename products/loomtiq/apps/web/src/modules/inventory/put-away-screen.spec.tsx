@@ -61,6 +61,7 @@ function readApiOver(getLines: () => readonly StockLine[]) {
       lines: getLines(),
       ledger: {},
       movements: [],
+      putAwayQueue: [],
     }).stock(query),
   );
   return api;

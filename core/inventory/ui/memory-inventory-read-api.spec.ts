@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { movementSampleIds } from './inventory-sample';
+import { putAwayBuckets } from '@loomtiq/contracts';
+import { inventorySample, movementSampleIds } from './inventory-sample';
 import { MemoryInventoryReadApi } from './memory-inventory-read-api';
 
 describe('memory inventory read api movements', () => {
@@ -31,5 +32,71 @@ describe('memory inventory read api movements', () => {
     const second = await api.movements({ pageSize: 2, pageToken: '2' });
     expect(second.rows.map((row) => row.movementId)).toEqual([movementSampleIds.receipt]);
     expect(second.nextPageToken).toBeNull();
+  });
+});
+
+describe('memory inventory read api put-away queue', () => {
+  it('#716 TC3 a bucket gives its rows and every bucket count', async () => {
+    const api = new MemoryInventoryReadApi();
+    const released = await api.putAwayQueue({ bucket: 'released', pageSize: 50 });
+    expect(released.rows).toHaveLength(6);
+    expect(released.rows.every((row) => row.bucket === 'released')).toBe(true);
+    expect(released.counts).toEqual({ released: 6, to_inspection: 2, qc_hold: 2 });
+    const held = await api.putAwayQueue({ bucket: 'qc_hold', pageSize: 50 });
+    expect(held.rows).toHaveLength(2);
+    expect(held.counts).toEqual(released.counts);
+  });
+
+  it('#716 TC3 pages by offset and the search narrows the rows but not the counts', async () => {
+    const api = new MemoryInventoryReadApi();
+    const first = await api.putAwayQueue({ bucket: 'released', pageSize: 4 });
+    expect(first.rows).toHaveLength(4);
+    expect(first.nextPageToken).toBe('4');
+    const second = await api.putAwayQueue({ bucket: 'released', pageSize: 4, pageToken: '4' });
+    expect(second.rows).toHaveLength(2);
+    expect(second.nextPageToken).toBeNull();
+    const whole = await api.putAwayQueue({ bucket: 'released', pageSize: 50 });
+    expect([...first.rows, ...second.rows].map((row) => row.rowKey)).toEqual(
+      whole.rows.map((row) => row.rowKey),
+    );
+    const searched = await api.putAwayQueue({ bucket: 'released', search: 'pal-0', pageSize: 50 });
+    expect(searched.rows.map((row) => row.rowKey)).toEqual([first.rows[0]?.rowKey]);
+    expect(searched.counts.released).toBe(6);
+    const byPlace = await api.putAwayQueue({ bucket: 'released', search: ' rcv-1', pageSize: 50 });
+    expect(byPlace.rows.length).toBeGreaterThan(0);
+    expect(byPlace.rows.every((row) => row.location.code === 'RCV-1')).toBe(true);
+  });
+
+  it('#716 TC3 a sample with an empty queue gives empty pages', async () => {
+    const api = new MemoryInventoryReadApi({ ...inventorySample, putAwayQueue: [] });
+    const empty = await api.putAwayQueue({ bucket: 'released', pageSize: 50 });
+    expect(empty).toEqual({
+      rows: [],
+      nextPageToken: null,
+      counts: { released: 0, to_inspection: 0, qc_hold: 0 },
+    });
+  });
+
+  it('#716 TC3 a query that breaks the contract throws', () => {
+    const api = new MemoryInventoryReadApi();
+    expect(() => api.putAwayQueue({ bucket: 'released', pageSize: 501 })).toThrow();
+  });
+
+  it('#716 TC4 the sample has unit and loose rows in every bucket', () => {
+    const queue = inventorySample.putAwayQueue;
+    for (const bucket of putAwayBuckets) {
+      const kinds = queue.filter((row) => row.bucket === bucket).map((row) => row.kind);
+      expect(kinds).toContain('handling_unit');
+      expect(kinds).toContain('stock_line');
+    }
+    for (const row of queue) {
+      const place = row.location.code;
+      expect(row.bucket === 'to_inspection' ? place === 'RCV-1' : true).toBe(true);
+      expect(row.bucket === 'qc_hold' ? place === 'QC-1' : true).toBe(true);
+      expect(row.contentsMore > 0 ? row.contents.length === 3 : true).toBe(true);
+    }
+    expect(queue.some((row) => row.contentsMore > 0)).toBe(true);
+    expect(queue.some((row) => row.contents.some((content) => content.lot === null))).toBe(true);
+    expect(new Set(queue.map((row) => row.rowKey)).size).toBe(queue.length);
   });
 });

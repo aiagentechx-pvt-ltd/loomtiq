@@ -6,6 +6,7 @@ import {
   movementPageSchema,
   movementReadPaths,
   movementViewSchema,
+  putAwayQueuePageSchema,
   stockLineSchema,
   stockPageSchema,
   stockStateLabelsSchema,
@@ -15,6 +16,7 @@ import {
   type LocationListQuery,
   type MovementListQuery,
   type MovementQuery,
+  type PutAwayQueueQuery,
   type StockQuery,
   type StockSummaryQuery,
 } from '@loomtiq/contracts';
@@ -67,6 +69,17 @@ async function readMovements(fetchImpl: typeof fetch, query: MovementListQuery) 
   return movementPageSchema.parse(await readData(response));
 }
 
+async function readPutAwayQueue(fetchImpl: typeof fetch, query: PutAwayQueueQuery) {
+  const response = await send(
+    fetchImpl,
+    `${inventoryReadPaths.putAwayQueue}?${queryString(query)}`,
+  );
+  if (!response.ok) {
+    throw new Error('The put-away queue could not be loaded.');
+  }
+  return putAwayQueuePageSchema.parse(await readData(response));
+}
+
 /** Browser client for the inventory read routes. The shell proxies `/v1` to the api. */
 export function httpInventoryReadApi(fetchImpl: typeof fetch = fetch): InventoryReadApi {
   return {
@@ -117,6 +130,7 @@ export function httpInventoryReadApi(fetchImpl: typeof fetch = fetch): Inventory
     movement: (movementId: string, query: MovementQuery) =>
       readMovement(fetchImpl, movementId, query),
     movements: (query: MovementListQuery) => readMovements(fetchImpl, query),
+    putAwayQueue: (query: PutAwayQueueQuery) => readPutAwayQueue(fetchImpl, query),
   };
 }
 

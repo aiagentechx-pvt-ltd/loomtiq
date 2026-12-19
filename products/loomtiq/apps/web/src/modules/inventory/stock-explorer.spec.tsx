@@ -1,7 +1,11 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
 import type { StockLine } from '@loomtiq/contracts';
-import { MemoryInventoryReadApi, StockExplorer, type InventoryReadApi } from '@loomtiq/inventory/ui';
+import {
+  MemoryInventoryReadApi,
+  StockExplorer,
+  type InventoryReadApi,
+} from '@loomtiq/inventory/ui';
 import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
 
 const firstPageSize = 50;
@@ -48,6 +52,7 @@ async function oneLineApi(change: Partial<StockLine>) {
     lines: [{ ...line, ...change }],
     ledger: {},
     movements: [],
+    putAwayQueue: [],
   });
 }
 
@@ -73,7 +78,9 @@ describe('stock explorer', () => {
     await waitFor(() => {
       expect(bodyRows(screen.getByRole('table', { name: 'Stock' }))).toHaveLength(15);
     });
-    expect(within(screen.getByRole('table', { name: 'Stock' })).queryByText('Available')).toBeNull();
+    expect(
+      within(screen.getByRole('table', { name: 'Stock' })).queryByText('Available'),
+    ).toBeNull();
 
     choose('Status', 'Available');
     choose('State', 'Quality pending');
@@ -164,7 +171,13 @@ describe('stock explorer', () => {
 
   it('INV-T37 TC3 says there is no stock yet when there are no lines and no filter', async () => {
     renderExplorer(
-      new MemoryInventoryReadApi({ labels: [], lines: [], ledger: {}, movements: [] }),
+      new MemoryInventoryReadApi({
+        labels: [],
+        lines: [],
+        ledger: {},
+        movements: [],
+        putAwayQueue: [],
+      }),
     );
 
     expect(await screen.findByText('No stock yet.')).toBeInTheDocument();

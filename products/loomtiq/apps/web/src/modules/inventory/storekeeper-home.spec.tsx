@@ -39,6 +39,7 @@ async function stockOf(
     })),
     ledger: {},
     movements: [],
+    putAwayQueue: [],
   });
 }
 

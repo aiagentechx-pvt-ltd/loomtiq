@@ -4,12 +4,17 @@ import {
   movementListQuerySchema,
   movementQuerySchema,
   movementSummarySchema,
+  putAwayQueueQuerySchema,
   type LedgerPage,
   type LedgerQuery,
   type MovementListQuery,
   type MovementPage,
   type MovementQuery,
   type MovementView,
+  type PutAwayBucket,
+  type PutAwayQueuePage,
+  type PutAwayQueueQuery,
+  type PutAwayQueueRow,
   type StockLine,
   type StockPage,
   type StockQuery,
@@ -55,6 +60,20 @@ function summarize(lines: readonly StockLine[], query: StockSummaryQuery): Stock
     });
   }
   return { rows: [...rowsByStateAndUnit.values()] };
+}
+
+function containsText(row: PutAwayQueueRow, search: string): boolean {
+  const unitCode = row.kind === 'handling_unit' ? [row.handlingUnit.code] : [];
+  const texts = [
+    row.location.code,
+    ...unitCode,
+    ...row.contents.flatMap((content) => [
+      content.item.code,
+      content.item.name,
+      ...(content.lot === null ? [] : [content.lot.code]),
+    ]),
+  ];
+  return texts.some((text) => text.toLowerCase().includes(search.toLowerCase()));
 }
 
 /** In-memory stock for the screen tests and for building screens before the backend exists. */
@@ -108,5 +127,23 @@ export class MemoryInventoryReadApi implements InventoryReadApi {
       movementSummarySchema.parse(movement),
     );
     return Promise.resolve(memoryPage(summaries, pageToken, pageSize));
+  }
+
+  /** Filters by bucket and search, then pages by offset. The counts ignore the search, as the heading count does. */
+  putAwayQueue(query: PutAwayQueueQuery): Promise<PutAwayQueuePage> {
+    const { bucket, search, pageSize, pageToken } = putAwayQueueQuerySchema.parse(query);
+    const queue = this.sample.putAwayQueue;
+    const inBucket = queue.filter((row) => row.bucket === bucket);
+    const found =
+      search === undefined ? inBucket : inBucket.filter((row) => containsText(row, search));
+    const countOf = (name: PutAwayBucket) => queue.filter((row) => row.bucket === name).length;
+    return Promise.resolve({
+      ...memoryPage(found, pageToken, pageSize),
+      counts: {
+        released: countOf('released'),
+        to_inspection: countOf('to_inspection'),
+        qc_hold: countOf('qc_hold'),
+      },
+    });
   }
 }

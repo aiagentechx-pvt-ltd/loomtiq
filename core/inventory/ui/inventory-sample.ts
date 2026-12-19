@@ -1,8 +1,12 @@
 import {
   movementViewSchema,
+  putAwayBuckets,
+  putAwayQueueRowSchema,
   type LedgerRow,
   type MovementLine,
   type MovementView,
+  type PutAwayBucket,
+  type PutAwayQueueRow,
   type Quantity,
   type StockAttribute,
   type StockLine,
@@ -17,6 +21,8 @@ export interface InventorySample {
   ledger: Readonly<Record<string, readonly LedgerRow[]>>;
   /** Newest first, with every line; the memory api pages the lines. */
   movements: readonly MovementView[];
+  /** The put-away queue, in row order; the memory api filters it by bucket. */
+  putAwayQueue: readonly PutAwayQueueRow[];
 }
 
 const SAMPLE_LINE_COUNT = 60;
@@ -35,6 +41,7 @@ const idKind = {
   user: 9,
   document: 10,
   movementLine: 11,
+  putAwayPlace: 12,
 } as const;
 
 function sampleId(kind: number, index: number): string {
@@ -271,12 +278,91 @@ function sampleMovements(sampleLines: readonly StockLine[]): MovementView[] {
   return [reversal, large, receipt].map((movement) => movementViewSchema.parse(movement));
 }
 
+const putAwayPlaces = [
+  { id: sampleId(idKind.putAwayPlace, 1), code: 'RCV-1', path: 'Receiving / RCV-1' },
+  { id: sampleId(idKind.putAwayPlace, 2), code: 'QC-1', path: 'Inspection / QC-1' },
+] as const;
+
+const putAwayRowsPerBucket: Readonly<Record<PutAwayBucket, number>> = {
+  released: 6,
+  to_inspection: 2,
+  qc_hold: 2,
+};
+
+/** Released rows sit at either place, to_inspection at the receiving place and qc_hold at the inspection place. */
+function putAwayPlaceOf(bucket: PutAwayBucket, index: number) {
+  if (bucket === 'to_inspection') {
+    return putAwayPlaces[0];
+  }
+  if (bucket === 'qc_hold') {
+    return putAwayPlaces[1];
+  }
+  return putAwayPlaces[Math.floor(index / 2) % putAwayPlaces.length] ?? putAwayPlaces[0];
+}
+
+function putAwayContent(index: number, offset: number) {
+  const itemNumber = (index + offset) % items.length;
+  const item = items[itemNumber] ?? items[0];
+  return {
+    item: { id: sampleId(idKind.item, itemNumber), code: item.code, name: item.name },
+    lot:
+      (index + offset) % 3 === 2
+        ? null
+        : { id: sampleId(idKind.lot, index * 10 + offset), code: `LOT-${index}-${offset}` },
+    quantity: { value: `${10 + index + offset}.500000`, unit: item.unit },
+  };
+}
+
+/** Even rows are handling units and odd rows are loose lines of the sample stock. A unit row that has more contents than it shows holds three. */
+function putAwayRow(bucket: PutAwayBucket, index: number): PutAwayQueueRow {
+  const hasMoreContents = index % 2 === 0 && index % 3 === 0;
+  const base = {
+    bucket,
+    location: putAwayPlaceOf(bucket, index),
+    contents: Array.from({ length: hasMoreContents ? 3 : 1 }, (_, offset) =>
+      putAwayContent(index, offset),
+    ),
+    lastMovementAt: `2026-11-${String(1 + (index % 24)).padStart(2, '0')}T09:00:00.000Z`,
+  };
+  if (index % 2 === 1) {
+    const stockKeyId = sampleId(idKind.line, index);
+    return {
+      ...base,
+      kind: 'stock_line',
+      rowKey: `stock_line:${stockKeyId}`,
+      contentsMore: 0,
+      stockKeyId,
+    };
+  }
+  const unitId = sampleId(idKind.handlingUnit, index);
+  return {
+    ...base,
+    kind: 'handling_unit',
+    rowKey: `handling_unit:${unitId}`,
+    contentsMore: hasMoreContents ? 2 : 0,
+    handlingUnit: { id: unitId, code: `PAL-${index}`, typeKey: 'pallet' },
+    unitCount: hasMoreContents ? 2 : 1,
+  };
+}
+
+function buildPutAwayQueue(): PutAwayQueueRow[] {
+  return putAwayBuckets
+    .flatMap((bucket) => Array.from({ length: putAwayRowsPerBucket[bucket] }, () => bucket))
+    .map((bucket, index) => putAwayQueueRowSchema.parse(putAwayRow(bucket, index)));
+}
+
 function buildSample(): InventorySample {
   const lines = Array.from({ length: SAMPLE_LINE_COUNT }, (_, index) => stockLine(index));
   const ledger = Object.fromEntries(
     lines.map((line, index) => [line.stockKeyId, ledgerRows(line, index)]),
   );
-  return { labels, lines, ledger, movements: sampleMovements(lines) };
+  return {
+    labels,
+    lines,
+    ledger,
+    movements: sampleMovements(lines),
+    putAwayQueue: buildPutAwayQueue(),
+  };
 }
 
 export const inventorySample: InventorySample = buildSample();

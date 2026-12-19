@@ -10,6 +10,7 @@ export default defineConfig({
     include: [
       'tests/**/*.spec.ts',
       'ui/http-inventory-read-api.spec.ts',
+      'ui/memory-inventory-read-api.spec.ts',
       'ui/http-inventory-command-api.spec.ts',
       'ui/http-handling-unit-api.spec.ts',
       'ui/http-material-request-api.spec.ts',
