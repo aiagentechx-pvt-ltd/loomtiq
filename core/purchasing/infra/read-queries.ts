@@ -25,6 +25,7 @@ import {
   expectedReceipt,
   expectedReceiptLine,
   goodsReceipt,
+  goodsReceiptDiscrepancy,
   goodsReceiptLine,
   purchaseOrder,
   purchaseOrderLine,
@@ -241,6 +242,7 @@ export function findLiveReceiptsOf(tx: AppDatabase, expectedReceiptIds: readonly
       status: goodsReceipt.status,
       expectedReceiptId: goodsReceipt.expectedReceiptId,
       startedAt: goodsReceipt.startedAt,
+      confirmedAt: goodsReceipt.confirmedAt,
     })
     .from(goodsReceipt)
     .where(
@@ -249,6 +251,26 @@ export function findLiveReceiptsOf(tx: AppDatabase, expectedReceiptIds: readonly
         ne(goodsReceipt.status, 'discarded'),
       ),
     );
+}
+
+/** Discrepancies recorded on each of these goods receipts, in one grouped query. */
+export async function countDiscrepanciesByReceipt(
+  tx: AppDatabase,
+  goodsReceiptIds: readonly string[],
+): Promise<Map<string, number>> {
+  if (goodsReceiptIds.length === 0) {
+    return new Map();
+  }
+  const rows = await tx
+    .select({ goodsReceiptId: goodsReceiptLine.goodsReceiptId, discrepancies: count() })
+    .from(goodsReceiptDiscrepancy)
+    .innerJoin(
+      goodsReceiptLine,
+      eq(goodsReceiptLine.id, goodsReceiptDiscrepancy.goodsReceiptLineId),
+    )
+    .where(inArray(goodsReceiptLine.goodsReceiptId, [...goodsReceiptIds]))
+    .groupBy(goodsReceiptLine.goodsReceiptId);
+  return new Map(rows.map((row) => [row.goodsReceiptId, row.discrepancies]));
 }
 
 interface PurchaseOrderListPage {
