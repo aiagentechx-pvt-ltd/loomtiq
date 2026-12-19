@@ -173,6 +173,15 @@ function useOnSiteLoad(api: GateApi, loadWaiting: LoadWaiting) {
   return { load, waitingByReceipt, loadAll, loadMore };
 }
 
+/** "1 vehicle", "{count} vehicles", or "{count} or more vehicles" while another page exists. */
+function onSiteCountKey(
+  count: number,
+  hasMore: boolean,
+): 'gate.onSite.count' | 'gate.onSite.countOne' | 'gate.onSite.countMore' {
+  if (hasMore) return 'gate.onSite.countMore';
+  return count === 1 ? 'gate.onSite.countOne' : 'gate.onSite.count';
+}
+
 function OnSiteSection(props: {
   api: GateApi;
   load: LoadState;
@@ -186,7 +195,7 @@ function OnSiteSection(props: {
   const visits = props.load.kind === 'ready' ? props.load.visits : [];
   const count =
     props.load.kind === 'ready'
-      ? t(props.load.nextPageToken === null ? 'gate.onSite.count' : 'gate.onSite.countMore', {
+      ? t(onSiteCountKey(visits.length, props.load.nextPageToken !== null), {
           count: visits.length,
         })
       : null;

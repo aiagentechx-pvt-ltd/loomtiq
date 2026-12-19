@@ -433,6 +433,15 @@ describe('gate screen frame', () => {
 });
 
 describe('gate screen pages', () => {
+  it('#725 counts one vehicle on site in the singular', async () => {
+    const sample = createGateSample();
+    const api = new MemoryGateApi({ choices: [sample.choice] });
+    vi.spyOn(api, 'onSite').mockResolvedValue({ rows: [sample.visit], nextPageToken: null });
+    renderGate({ api });
+    await waitReady();
+    expect(await screen.findByText('1 vehicle')).toBeInTheDocument();
+  });
+
   it('PICK-08 TC6 shows Load more, adds the rows and reads waiting figures for them only', async () => {
     const { api, onSite, firstPage, secondPage } = twoPageApi();
     const loadWaiting = vi.fn<LoadWaiting>(async () => []);
