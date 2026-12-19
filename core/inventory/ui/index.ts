@@ -25,6 +25,7 @@ export {
   RaiseMaterialRequestScreen,
   type RaiseMaterialRequestScreenProps,
 } from './raise-material-request-screen';
+export { MovementScreen, type MovementScreenProps } from './movement-screen';
 export { StockCountList, type StockCountListProps } from './stock-count-list';
 export { OpenCountDialog, type OpenCountDialogProps } from './open-count-dialog';
 export { StockCountScreen, type StockCountScreenProps } from './stock-count-screen';

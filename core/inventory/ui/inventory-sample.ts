@@ -1,11 +1,12 @@
-import type {
-  LedgerRow,
-  MovementLine,
-  MovementView,
-  Quantity,
-  StockAttribute,
-  StockLine,
-  StockStateLabel,
+import {
+  movementViewSchema,
+  type LedgerRow,
+  type MovementLine,
+  type MovementView,
+  type Quantity,
+  type StockAttribute,
+  type StockLine,
+  type StockStateLabel,
 } from '@loomtiq/contracts';
 
 /** The data behind `MemoryInventoryReadApi`. Neutral words only: core knows no industry. */
@@ -201,25 +202,31 @@ export const movementSampleIds = {
   reversal: sampleId(idKind.movement, 903),
 } as const;
 
+function placeOf(line: StockLine) {
+  return { locationId: line.location.id, code: line.location.code, status: line.status };
+}
+
+/** Each line moves one place along the sample stock. A reversal has the same lines with from and to swapped; quantities stay positive. */
 function movementLines(
   sampleLines: readonly StockLine[],
   count: number,
-  quantitySign: '' | '-',
+  direction: 'forward' | 'reversed',
 ): MovementLine[] {
   return Array.from({ length: count }, (_, index) => {
     const line = sampleLines[index % sampleLines.length] ?? sampleLines[0];
-    if (line === undefined) {
+    const next = sampleLines[(index + 1) % sampleLines.length] ?? sampleLines[0];
+    if (line === undefined || next === undefined) {
       throw new Error('The sample stock has no lines to move.');
     }
-    const place = { locationId: line.location.id, code: line.location.code, status: line.status };
-    const moved: Quantity = { value: `${quantitySign}1.000`, unit: line.onHand.unit };
+    const moved: Quantity = { value: '1.000', unit: line.onHand.unit };
+    const [from, to] = [placeOf(line), placeOf(next)];
     return {
-      lineId: sampleId(idKind.movementLine, index + (quantitySign === '' ? 0 : 1000)),
+      lineId: sampleId(idKind.movementLine, index + (direction === 'forward' ? 0 : 1000)),
       lineNumber: index + 1,
       item: line.item,
       variant: line.variant,
-      from: place,
-      to: place,
+      from: direction === 'forward' ? from : to,
+      to: direction === 'forward' ? to : from,
       quantity: moved,
       baseQuantity: moved,
     };
@@ -239,7 +246,7 @@ function sampleMovements(sampleLines: readonly StockLine[]): MovementView[] {
     sourceDocument: null,
     reversalOf: movementSampleIds.large,
     lineCount: LARGE_MOVEMENT_LINE_COUNT,
-    lines: movementLines(sampleLines, LARGE_MOVEMENT_LINE_COUNT, '-'),
+    lines: movementLines(sampleLines, LARGE_MOVEMENT_LINE_COUNT, 'reversed'),
   };
   const large: MovementView = {
     ...shared,
@@ -249,7 +256,7 @@ function sampleMovements(sampleLines: readonly StockLine[]): MovementView[] {
     businessDate: '2026-11-04',
     sourceDocument: null,
     lineCount: LARGE_MOVEMENT_LINE_COUNT,
-    lines: movementLines(sampleLines, LARGE_MOVEMENT_LINE_COUNT, ''),
+    lines: movementLines(sampleLines, LARGE_MOVEMENT_LINE_COUNT, 'forward'),
   };
   const receipt: MovementView = {
     ...shared,
@@ -259,9 +266,9 @@ function sampleMovements(sampleLines: readonly StockLine[]): MovementView[] {
     businessDate: '2026-11-01',
     sourceDocument: { type: 'receipt_note', id: sampleId(idKind.document, 901), code: 'RN-901' },
     lineCount: RECEIPT_LINE_COUNT,
-    lines: movementLines(sampleLines, RECEIPT_LINE_COUNT, ''),
+    lines: movementLines(sampleLines, RECEIPT_LINE_COUNT, 'forward'),
   };
-  return [reversal, large, receipt];
+  return [reversal, large, receipt].map((movement) => movementViewSchema.parse(movement));
 }
 
 function buildSample(): InventorySample {

@@ -119,6 +119,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | freeze | A stock count holds its scope against movements while it is `counting` or `review` |
 | frozen place | A scope place whose `freezing` flag is true, so a movement into or out of it is refused with `stock_frozen_by_count` |
 | count sheet | `StockCountScreen`: counted quantities are entered per line, saved in groups of at most 500, then counting is finished; a blind count never shows expected quantities |
+| movement page | `MovementScreen`: one posted movement as a card (type as its title, a Reversal chip when it reverses another) with its facts and its lines in a table; lines load 50 at a time with Load more, and an unknown id shows the not-found state |
 | open | `openStockCountCommand`: names places (and optionally items), expands the scope, freezes it and stores the expected on-hand of every stock key in the scope. Permission `inventory.stock-count.save` |
 | scope | The named places of a stock count and every active `storage`, `staging` or `quality` place under them by path, fixed when the count opens |
 | snapshot | The stock keys in the scope with on-hand above zero when the count opens, each stored as a count line with that on-hand as `expected_base` |
