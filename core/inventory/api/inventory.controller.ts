@@ -19,6 +19,7 @@ import type { InventoryReadPorts, InventoryReader } from '../application/read-de
 import { readLedger } from '../application/read-ledger';
 import { readMovement } from '../application/read-movement';
 import { readMovements } from '../application/read-movements';
+import { readPutAwayQueue } from '../application/read-put-away-queue';
 import { readStockStateLabels } from '../application/read-labels';
 import { readLocations } from '../application/read-locations';
 import { readRequestableItems } from '../application/read-requestable-items';
@@ -124,6 +125,14 @@ export class InventoryController {
       throw new NotFoundException();
     }
     return { ['data']: view };
+  }
+
+  @Get('put-away-queue')
+  @RequirePermission(permissionKey(stockView))
+  async putAwayQueue(@Req() request: InventoryRequest, @Query() query: unknown) {
+    return {
+      ['data']: await readPutAwayQueue(reader(request, this.deps), readPorts(this.deps), query),
+    };
   }
 
   @Get('locations')
