@@ -42,29 +42,54 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Opens the destination list, so the places it holds are on show. */
-const openDestinationList: Story['play'] = async ({ canvasElement }) => {
+/** Opens the picker of the first row with Change, and the list of places in it. */
+const openFirstRowPicker: Story['play'] = async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  await userEvent.click(await canvas.findByRole('combobox', { name: 'Storage location' }));
+  const [change] = await canvas.findAllByRole('button', { name: /^Change the place of/ });
+  if (change === undefined) {
+    throw new Error('The queue has no row to change.');
+  }
+  await userEvent.click(change);
+  await userEvent.click(await canvas.findByRole('combobox', { name: /^Storage location for/ }));
 };
 
-/** Pallets and loose lines waiting, and the destination list open with its places. */
-export const Ready: Story = { play: openDestinationList };
+/** Pallets and loose lines waiting, and the first row's picker open with its places. */
+export const Ready: Story = { play: openFirstRowPicker };
 
-/** More places exist: the destination list ends with Load more. */
+/** More places exist: the picker ends with Load more. */
 export const MorePlaces: Story = {
   args: {
     findPlaces: async () => ({ rows: storagePlaces, nextPageToken: 'next-page' }),
   },
-  play: openDestinationList,
+  play: openFirstRowPicker,
+};
+
+/** Two rows were given a place and picked: their codes show in bold and the footer is on. */
+export const PlacesChosen: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const changes = await canvas.findAllByRole('button', { name: /^Change the place of/ });
+    for (const [index, change] of changes.slice(0, 2).entries()) {
+      await userEvent.click(change);
+      await userEvent.click(await canvas.findByRole('combobox', { name: /^Storage location for/ }));
+      await userEvent.click(
+        await within(document.body).findByTitle(storagePlaces[index]?.label ?? ''),
+      );
+    }
+    const picks = await canvas.findAllByRole('checkbox', { name: /^Select / });
+    for (const pick of picks.slice(0, 2)) {
+      await userEvent.click(pick);
+    }
+  },
 };
 
 /** The first page of places failed: the error with Try again shows. */
 export const PlacesFailed: Story = {
   args: { findPlaces: () => Promise.reject(new Error('offline')) },
+  play: openFirstRowPicker,
 };
 
-/** Stock held by quality: the tab is view-only, with no Pick and no destination bar. */
+/** Stock held by quality: the tab is view-only, with no Pick and no Change. */
 export const QcHold: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(await within(canvasElement).findByRole('tab', { name: 'QC hold' }));

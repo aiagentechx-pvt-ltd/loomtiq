@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import type { PutAwayBucket, PutAwayQueueRow } from '@loomtiq/contracts';
 import { Checkbox, quantityText, StatusChip, textOrDash, type ChipTone } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
+import { PutAwayChangeCell, type ChosenPlace } from './put-away-change-cell';
+import type { PlaceFinder } from './use-place-search';
 
 export interface PutAwayQueueTableProps {
   rows: readonly PutAwayQueueRow[];
@@ -8,7 +11,11 @@ export interface PutAwayQueueTableProps {
   selected: ReadonlySet<string> | null;
   /** Without the whole-unit command, a pallet cannot be picked; loose lines still can. */
   canPickUnits: boolean;
+  /** The place each picked row was given with Change, by row key. */
+  places: ReadonlyMap<string, ChosenPlace>;
+  findPlaces: PlaceFinder;
   onToggle: (rowKey: string) => void;
+  onChoosePlace: (rowKey: string, place: ChosenPlace) => void;
 }
 
 const statusOf = {
@@ -76,6 +83,42 @@ function isPickable(row: PutAwayQueueRow, canPickUnits: boolean): boolean {
   return row.kind === 'stock_line' || canPickUnits;
 }
 
+/** The bin cell: the place chosen with Change in bold, or a dash. */
+function BinCell({ chosen }: { chosen: ChosenPlace | undefined }) {
+  return <td>{chosen ? <b>{chosen.code}</b> : textOrDash(null)}</td>;
+}
+
+interface ChangeColumnProps {
+  row: PutAwayQueueRow;
+  chosen: ChosenPlace | undefined;
+  findPlaces: PlaceFinder;
+  isOpen: boolean;
+  onToggleOpen: () => void;
+  onChoosePlace: (rowKey: string, place: ChosenPlace) => void;
+}
+
+/** The last column: Change, on a row that can be put away. */
+function ChangeCell(props: ChangeColumnProps & { canChange: boolean }) {
+  const { row } = props;
+  if (!props.canChange) {
+    return <td />;
+  }
+  return (
+    <td>
+      <PutAwayChangeCell
+        rowName={pickName(row)}
+        chosen={props.chosen}
+        findPlaces={props.findPlaces}
+        isOpen={props.isOpen}
+        onToggle={props.onToggleOpen}
+        onChoose={(place) => {
+          props.onChoosePlace(row.rowKey, place);
+        }}
+      />
+    </td>
+  );
+}
+
 function PickCell(props: {
   row: PutAwayQueueRow;
   selected: ReadonlySet<string>;
@@ -100,53 +143,83 @@ function PickCell(props: {
   );
 }
 
-export function PutAwayQueueTable({
-  rows,
-  selected,
-  canPickUnits,
-  onToggle,
-}: PutAwayQueueTableProps) {
+type QueueRowProps = Omit<PutAwayQueueTableProps, 'rows'> & {
+  row: PutAwayQueueRow;
+  openRowKey: string | null;
+  onOpenRow: (rowKey: string | null) => void;
+};
+
+function QueueRow(props: QueueRowProps) {
   const t = useMessages();
+  const { row, selected, canPickUnits } = props;
+  const canPick = selected !== null && isPickable(row, canPickUnits);
+  const chosen = props.places.get(row.rowKey);
+  return (
+    <tr aria-selected={canPick ? selected.has(row.rowKey) : undefined}>
+      {selected === null ? null : (
+        <PickCell
+          row={row}
+          selected={selected}
+          canPickUnits={canPickUnits}
+          onToggle={props.onToggle}
+        />
+      )}
+      <PalletCell row={row} />
+      <ContentsCell row={row} />
+      <BinCell chosen={chosen} />
+      <td>{t('inventory.putAway.whyNone')}</td>
+      <td>
+        <StatusChip tone={statusOf[row.bucket].tone}>{t(statusOf[row.bucket].labelKey)}</StatusChip>
+      </td>
+      {selected === null ? null : (
+        <ChangeCell
+          row={row}
+          canChange={canPick}
+          chosen={chosen}
+          findPlaces={props.findPlaces}
+          isOpen={props.openRowKey === row.rowKey}
+          onToggleOpen={() => {
+            props.onOpenRow(props.openRowKey === row.rowKey ? null : row.rowKey);
+          }}
+          onChoosePlace={(rowKey, place) => {
+            props.onChoosePlace(rowKey, place);
+            props.onOpenRow(null);
+          }}
+        />
+      )}
+    </tr>
+  );
+}
+
+export function PutAwayQueueTable({ rows, ...rest }: PutAwayQueueTableProps) {
+  const t = useMessages();
+  const [openRowKey, setOpenRowKey] = useState<string | null>(null);
   return (
     <table className="lq-plan-table" aria-label={t('inventory.putAway.table')}>
       <thead>
         <tr>
-          {selected === null ? null : <th scope="col">{t('inventory.putAway.column.pick')}</th>}
+          {rest.selected === null ? null : (
+            <th scope="col">{t('inventory.putAway.column.pick')}</th>
+          )}
           <th scope="col">{t('inventory.putAway.column.pallet')}</th>
           <th scope="col">{t('inventory.putAway.column.contents')}</th>
           <th scope="col">{t('inventory.putAway.column.suggestedBin')}</th>
           <th scope="col">{t('inventory.putAway.column.why')}</th>
           <th scope="col">{t('inventory.putAway.column.status')}</th>
+          {rest.selected === null ? null : (
+            <th scope="col">{t('inventory.putAway.column.change')}</th>
+          )}
         </tr>
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr
+          <QueueRow
             key={row.rowKey}
-            aria-selected={
-              selected !== null && isPickable(row, canPickUnits)
-                ? selected.has(row.rowKey)
-                : undefined
-            }
-          >
-            {selected === null ? null : (
-              <PickCell
-                row={row}
-                selected={selected}
-                canPickUnits={canPickUnits}
-                onToggle={onToggle}
-              />
-            )}
-            <PalletCell row={row} />
-            <ContentsCell row={row} />
-            <td>{textOrDash(null)}</td>
-            <td>{t('inventory.putAway.whyNone')}</td>
-            <td>
-              <StatusChip tone={statusOf[row.bucket].tone}>
-                {t(statusOf[row.bucket].labelKey)}
-              </StatusChip>
-            </td>
-          </tr>
+            row={row}
+            openRowKey={openRowKey}
+            onOpenRow={setOpenRowKey}
+            {...rest}
+          />
         ))}
       </tbody>
     </table>

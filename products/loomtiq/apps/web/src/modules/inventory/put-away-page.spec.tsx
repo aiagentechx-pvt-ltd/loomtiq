@@ -32,6 +32,16 @@ afterEach(() => {
   sessionGrants.grants = [];
 });
 
+/** Opens the picker of the first row that can be changed and returns its place box. */
+async function openFirstPicker() {
+  const [change] = await screen.findAllByRole('button', { name: /^Change the place of/ });
+  if (change === undefined) {
+    throw new Error('The queue has no row to change.');
+  }
+  fireEvent.click(change);
+  return screen.findByRole('combobox', { name: /^Storage location for/ });
+}
+
 function renderPage() {
   vi.mocked(listLocations).mockResolvedValue({ rows: [storageLocation], nextPageToken: null });
   render(
@@ -42,11 +52,11 @@ function renderPage() {
 }
 
 describe('put-away page', () => {
-  it('#80 TC1 opens for the put-away save right, with storage locations to choose from', async () => {
+  it('#80 TC1 opens for the put-away save right, with storage locations to choose from in each row picker', async () => {
     sessionGrants.grants = [saveRight];
     renderPage();
 
-    expect(await screen.findByRole('combobox', { name: 'Storage location' })).toBeInTheDocument();
+    expect(await openFirstPicker()).toBeInTheDocument();
     expect(listLocations).toHaveBeenCalledWith(fetch, {
       type: 'storage',
       search: undefined,
@@ -58,7 +68,7 @@ describe('put-away page', () => {
   it('PICK-09 TC1 put-away asks for a page of storage places and sends the search', async () => {
     sessionGrants.grants = [saveRight];
     renderPage();
-    const box = await screen.findByRole('combobox', { name: 'Storage location' });
+    const box = await openFirstPicker();
 
     fireEvent.mouseDown(box);
     fireEvent.change(box, { target: { value: 'S-0' } });
