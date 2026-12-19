@@ -1160,20 +1160,26 @@ export {
 
 export {
   driverName,
+  gateCheckKeys,
+  gateCheckSchema,
   gateLimits,
   gateMessages,
   gateReadPaths,
+  gateVisitDetailsSchema,
   gateVisitSchema,
   onSiteVisitsQuerySchema,
   onSiteVisitsSchema,
   vehicleRef,
+  type GateCheck,
   type GateVisit,
+  type GateVisitDetails,
   type OnSiteVisits,
   type OnSiteVisitsQuery,
 } from './gate-visit';
 
 export {
   gateCommandErrors,
+  gateVisitDetailsInputSchema,
   gateVisitResultSchema,
   recordGateInSchema,
   recordGateOutSchema,

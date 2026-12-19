@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { gateCommandErrors, gateReadPaths } from '@loomtiq/contracts';
+import { gateCommandErrors, gateReadPaths, recordGateInSchema } from '@loomtiq/contracts';
 import { createGateSample, gateSampleIds } from './gate-sample';
 import { httpGateApi } from './http-gate-api';
 import { MemoryGateApi } from './memory-gate-api';
@@ -85,23 +85,27 @@ describe('http gate api', () => {
     );
 
     const api = httpGateApi(fetchImpl);
-    const gated = await api.recordGateIn({
-      commandId,
-      businessDate,
-      vehicleRef: 'TRK-1',
-      driverName: 'Driver',
-      expectedReceiptIds: [sample.choice.expectedReceiptId],
-    });
+    const gated = await api.recordGateIn(
+      recordGateInSchema.parse({
+        commandId,
+        businessDate,
+        vehicleRef: 'TRK-1',
+        driverName: 'Driver',
+        expectedReceiptIds: [sample.choice.expectedReceiptId],
+      }),
+    );
     expect(gated.ok).toBe(true);
     expect(fetchImpl.mock.calls[0]?.[0]).toBe('/v1/gate/visits');
 
-    const refused = await api.recordGateIn({
-      commandId: '0199b2a0-7c31-7abc-8def-000000000082',
-      businessDate,
-      vehicleRef: 'TRK-2',
-      driverName: 'Driver',
-      expectedReceiptIds: [sample.choice.expectedReceiptId],
-    });
+    const refused = await api.recordGateIn(
+      recordGateInSchema.parse({
+        commandId: '0199b2a0-7c31-7abc-8def-000000000082',
+        businessDate,
+        vehicleRef: 'TRK-2',
+        driverName: 'Driver',
+        expectedReceiptIds: [sample.choice.expectedReceiptId],
+      }),
+    );
     expect(refused).toEqual({
       ok: false,
       failure: {

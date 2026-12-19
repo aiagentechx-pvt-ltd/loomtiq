@@ -1,7 +1,21 @@
 import { z } from 'zod';
-import { commandEnvelope, commandId } from './inventory-commands';
-import { driverName, gateLimits, gateMessages, vehicleRef } from './gate-visit';
+import { commandEnvelope, commandId, positiveQuantity } from './inventory-commands';
+import {
+  driverName,
+  gateLimits,
+  gateMessages,
+  gateVisitDetailsSchema,
+  vehicleRef,
+} from './gate-visit';
 import { id } from './purchasing-refs';
+
+const positiveWeight = positiveQuantity.nullable().default(null);
+
+/** The details a guard sends: a weight, when given, is above zero. */
+export const gateVisitDetailsInputSchema = gateVisitDetailsSchema.extend({
+  grossWeight: positiveWeight,
+  invoiceGrossWeight: positiveWeight,
+});
 
 /** The server stamps both instants (ADR-0025 D2), so no command carries one. A visit changes once, so the visit state is the guard, not a version. */
 export const recordGateInSchema = z.object({
@@ -13,6 +27,7 @@ export const recordGateInSchema = z.object({
     .min(1)
     .max(gateLimits.expectedReceiptsPerVisitMax)
     .refine((ids) => new Set(ids).size === ids.length, { message: gateMessages.receiptRepeated }),
+  details: gateVisitDetailsInputSchema.prefault({}),
 });
 
 export const recordGateOutSchema = z.object({ ...commandEnvelope, gateVisitId: id });

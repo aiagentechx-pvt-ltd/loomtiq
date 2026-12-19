@@ -1,9 +1,10 @@
 import {
   gateCommandErrors,
+  gateVisitDetailsInputSchema,
   recordGateInSchema,
   recordGateOutSchema,
 } from '../src/gate-visit-commands';
-import { gateVisitSchema } from '../src/gate-visit';
+import { gateMessages, gateVisitSchema } from '../src/gate-visit';
 
 const commandId = '0199b2a0-7c31-7abc-8def-000000000001';
 const receiptId = '0199b2a0-7c31-7abc-8def-000000000010';
@@ -84,5 +85,113 @@ describe('gate visit contract', () => {
       'gate_visit_not_found',
       'gate_visit_already_out',
     ]);
+  });
+});
+
+const emptyDetails = {
+  driverPhone: null,
+  containerRef: null,
+  sealRef: null,
+  invoiceRef: null,
+  deliveryNoteRef: null,
+  grossWeight: null,
+  invoiceGrossWeight: null,
+  checks: [],
+  photoFileIds: [],
+};
+
+const messagesOf = (input: unknown) => {
+  const result = recordGateInSchema.safeParse(input);
+  return result.success ? [] : result.error.issues.map((issue) => issue.message);
+};
+
+const withDetails = (details: unknown) => ({ ...gateIn, details });
+
+describe('gate visit details contract', () => {
+  it('#722 TC1 reads the old gate-in payload with every detail empty', () => {
+    expect(recordGateInSchema.parse(gateIn).details).toEqual(emptyDetails);
+    expect(gateVisitDetailsInputSchema.parse({})).toEqual(emptyDetails);
+  });
+
+  it('#722 TC2 refuses a blank or over-long reference, naming the field', () => {
+    expect(failedPaths(withDetails({ sealRef: 'S'.repeat(41) }))).toContain('details.sealRef');
+    expect(failedPaths(withDetails({ sealRef: '  ' }))).toContain('details.sealRef');
+    expect(failedPaths(withDetails({ driverPhone: 'P'.repeat(31) }))).toContain(
+      'details.driverPhone',
+    );
+    for (const field of ['containerRef', 'invoiceRef', 'deliveryNoteRef']) {
+      expect(failedPaths(withDetails({ [field]: 'R'.repeat(41) }))).toContain(`details.${field}`);
+      expect(failedPaths(withDetails({ [field]: '  ' }))).toContain(`details.${field}`);
+    }
+    expect(recordGateInSchema.safeParse(withDetails({ sealRef: 'S'.repeat(40) })).success).toBe(
+      true,
+    );
+  });
+
+  it('#722 TC3 refuses a zero, negative or unitless gross weight', () => {
+    const weight = (grossWeight: unknown) => failedPaths(withDetails({ grossWeight }));
+    expect(weight({ value: '0', unit: 'kg' })).toContain('details.grossWeight.value');
+    expect(weight({ value: '-1', unit: 'kg' })).toContain('details.grossWeight.value');
+    expect(weight({ value: '5' })).toContain('details.grossWeight.unit');
+    expect(weight({ value: '0.000000', unit: 'kg' })).toContain('details.grossWeight.value');
+    const invoiceWeight = (invoiceGrossWeight: unknown) =>
+      failedPaths(withDetails({ invoiceGrossWeight }));
+    expect(invoiceWeight({ value: '0', unit: 'kg' })).toContain('details.invoiceGrossWeight.value');
+    expect(invoiceWeight({ value: '-1', unit: 'kg' })).toContain(
+      'details.invoiceGrossWeight.value',
+    );
+    expect(invoiceWeight({ value: '5' })).toContain('details.invoiceGrossWeight.unit');
+    const kept = recordGateInSchema.parse(
+      withDetails({ grossWeight: { value: '12.5', unit: 'kg' } }),
+    );
+    expect(kept.details.grossWeight).toEqual({ value: '12.5', unit: 'kg' });
+  });
+
+  it('#722 TC4 refuses a repeated or unknown security check', () => {
+    const repeated = [
+      { key: 'seal_intact', passed: true },
+      { key: 'seal_intact', passed: false },
+    ];
+    expect(messagesOf(withDetails({ checks: repeated }))).toContain(gateMessages.checkRepeated);
+    expect(failedPaths(withDetails({ checks: [{ key: 'x', passed: true }] }))).toContain(
+      'details.checks.0.key',
+    );
+    expect(
+      recordGateInSchema.safeParse(withDetails({ checks: [{ key: 'seal_intact', passed: false }] }))
+        .success,
+    ).toBe(true);
+  });
+
+  it('#722 TC5 refuses eleven photo ids and accepts ten', () => {
+    const photos = (count: number) =>
+      withDetails({ photoFileIds: Array.from({ length: count }, (_, index) => idAt(index + 200)) });
+    expect(failedPaths(photos(11))).toContain('details.photoFileIds');
+    expect(messagesOf(withDetails({ photoFileIds: [idAt(200), idAt(200)] }))).toContain(
+      gateMessages.photoRepeated,
+    );
+    expect(recordGateInSchema.safeParse(photos(10)).success).toBe(true);
+  });
+
+  it('#722 TC6 reads a visit with and without details', () => {
+    const full = {
+      driverPhone: '9000000000',
+      containerRef: 'C-1',
+      sealRef: 'S-1',
+      invoiceRef: 'I-1',
+      deliveryNoteRef: 'D-1',
+      grossWeight: { value: '100', unit: 'kg' },
+      invoiceGrossWeight: { value: '99.5', unit: 'kg' },
+      checks: [{ key: 'seal_intact', passed: true }],
+      photoFileIds: [idAt(300)],
+    };
+    expect(gateVisitSchema.parse(visit)).toEqual(visit);
+    expect(gateVisitSchema.parse({ ...visit, details: full })).toEqual({ ...visit, details: full });
+  });
+
+  it('#722 TC8 refuses a NUL character in any gate text', () => {
+    const nul = 'AB\u0000C';
+    expect(failedPaths({ ...gateIn, vehicleRef: nul })).toContain('vehicleRef');
+    expect(failedPaths({ ...gateIn, driverName: nul })).toContain('driverName');
+    expect(messagesOf(withDetails({ sealRef: nul }))).toContain(gateMessages.textHasNul);
   });
 });

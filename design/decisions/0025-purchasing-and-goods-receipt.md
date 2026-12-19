@@ -257,3 +257,7 @@ Status: **Accepted by the CTO office, 7 Dec 2026.** The owner decided on 6 Dec 2
 - **Q13:** the demo seed uses 5 free minutes and 600.00 per hour in the demo currency.
 - **Q14:** the demo gate role gets `gate.visit.*` and `purchasing.expected-receipt.view`.
 - **Task ids:** the waiting tasks are PUR-T30 to PUR-T37, because PUR-T16 to PUR-T29 are taken.
+
+## Amendment, 19 Dec 2026: visit details are stored at gate-in
+
+Status: **Accepted by the CTO office, 19 Dec 2026** (answer Q1 of the gate entry rebuild). This supersedes the items listed in the 7 Dec "Later" list for weights, seal, container, invoice and delivery note numbers, the security checklist and photos (#708 Q1): the gate stores them now, at gate-in, as optional details of the visit (`gateVisitDetailsSchema`, driver phone, container, seal, invoice and delivery note references, the gross weights, the four security checks and up to ten photo ids). The details are nullable and are written only when the visit is created. The visit still changes once, at gate-out (D3). Visits recorded before this have no details. Exit (tare) weight and the variance stay later: the variance is computed in the screen, not stored. Reject vehicle and dock assignment stay later work.
