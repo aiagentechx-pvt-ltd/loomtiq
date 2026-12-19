@@ -18,7 +18,7 @@ export const tonalButtonFills = {
 
 export const tableHeader = {
   light: '#00789B',
-  dark: '#0A7EA4',
+  dark: '#0B5A70',
 } as const;
 
 // Nunito first keeps Latin text in Nunito; the Noto faces cover Sinhala, Tamil, Bengali and Devanagari.

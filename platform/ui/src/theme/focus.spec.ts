@@ -117,6 +117,57 @@ describe('kit stylesheets', () => {
     expect(focusCss).not.toMatch(/#[0-9A-Fa-f]{3,8}/);
   });
 
+  it('KIT-12a TC2 draws the focus ring and icons on a list header in the header text colour', () => {
+    for (const head of [
+      '.lq-plan-table thead',
+      '.lq-line-items thead',
+      '.lq-matrix thead',
+      '.lq-movements thead',
+      '.lq-root .ant-table-thead',
+      '.lq-root .ag-header',
+    ]) {
+      const selector = head.replaceAll('.', '\\.');
+      expect(focusCss).toMatch(
+        new RegExp(
+          `${selector}(?:,[^{]*)?\\s*\\{[^}]*--lq-color-focus-ring: var\\(--lq-table-header-text\\)`,
+        ),
+      );
+    }
+    expect(focusCss).toMatch(
+      /\.lq-root \.ag-header-cell:focus-visible,[^{]*\{[^}]*outline: 2px solid var\(--lq-color-focus-ring\);/,
+    );
+    expect(focusCss).toMatch(
+      /\.lq-root \.ag-header \.ag-icon,[^{]*\{[^}]*color: var\(--lq-table-header-text\);/,
+    );
+  });
+
+  it('KIT-12a TC5 draws the matrix, movements and loading headers in the table header fill', () => {
+    for (const head of [
+      '.lq-matrix thead th',
+      '.lq-movements thead th',
+      '.lq-table-skeleton-head',
+    ]) {
+      const selector = head.replaceAll('.', '\\.');
+      expect(focusCss).toMatch(
+        new RegExp(`${selector} \\{[^}]*background: var\\(--lq-table-header\\);`),
+      );
+    }
+  });
+
+  it('KIT-12a TC6 draws sorted, hovered and checkbox states on the header in the header colours', () => {
+    expect(focusCss).toMatch(
+      /\.ant-table-column-has-sorters:focus-visible \{[^}]*color: var\(--lq-table-header-text\);/,
+    );
+    expect(focusCss).toMatch(
+      /\.ant-table-column-sorter-up\.active,[^{]*\{[^}]*color: var\(--lq-table-header-text\);/,
+    );
+    expect(focusCss).toMatch(/--ag-checkbox-checked-shape-color: var\(--lq-table-header\);/);
+    expect(focusCss).toMatch(/--ag-focus-shadow: 0 0 0 2px var\(--lq-table-header-text\);/);
+    expect(focusCss).toMatch(
+      /\.ant-checkbox-wrapper:has\(\.ant-checkbox-input:focus-visible\) \{[^}]*outline-color: var\(--lq-table-header-text\);/,
+    );
+  });
+
   it('KIT-10 B-TC3 draws a selected plan table row on the primary tint', () => {
     expect(focusCss).toMatch(
       /\.lq-plan-table tbody tr\[aria-selected='true'\] \{[^}]*background: var\(--lq-primary-soft\);/,

@@ -385,6 +385,19 @@ function buildPairs(scheme: ColorScheme, density: Density): Pair[] {
   }
   nonText('Switch off track on surface', components?.Switch?.colorTextQuaternary ?? '', c.surface);
   nonText('Field focus ring on surface', c.primary, c.surface);
+  const header = c.tableHeader;
+  nonText('KIT-12a TC3 table header focus ring on its fill', header.text, header.fill);
+  text('KIT-12a TC3 table header text on a hovered or sorted header', header.text, header.active);
+  nonText('KIT-12a TC3 table header idle sort arrow on its fill', header.idle, header.fill);
+  nonText(
+    'KIT-12a TC3 table header idle sort arrow on a sorted header',
+    header.idle,
+    header.active,
+  );
+  nonText('KIT-12a TC3 table header focus ring on a sorted header', header.text, header.active);
+  nonText('KIT-12a TC3 table header checked box on its fill', header.text, header.fill);
+  nonText('KIT-12a TC3 table header checkmark on the checked box', header.fill, header.text);
+  nonText('KIT-12a TC3 table header column resize handle on its fill', header.idle, header.fill);
   return pairs;
 }
 

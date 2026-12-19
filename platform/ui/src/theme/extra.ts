@@ -105,6 +105,8 @@ export function extraCssVariables(scheme: ColorScheme, density: Density): CSSPro
     '--lq-muted': c.muted,
     '--lq-table-header': c.tableHeader.fill,
     '--lq-table-header-text': c.tableHeader.text,
+    '--lq-table-header-active': c.tableHeader.active,
+    '--lq-table-header-idle': c.tableHeader.idle,
     '--lq-primary-soft': c.primarySoft,
     '--lq-warning': c.warning,
     '--lq-warning-soft': c.warningSoft,

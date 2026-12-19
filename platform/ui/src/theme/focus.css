@@ -864,8 +864,8 @@
 .lq-matrix thead th {
   font-size: 12px;
   font-weight: 600;
-  color: var(--lq-text-secondary);
-  background: var(--lq-muted);
+  color: var(--lq-table-header-text);
+  background: var(--lq-table-header);
 }
 
 .lq-matrix tr {
@@ -1326,7 +1326,7 @@
 
 .lq-table-skeleton-head {
   height: var(--lq-grid-header-height);
-  background: var(--lq-inset);
+  background: var(--lq-table-header);
 }
 
 @media (max-width: 575px) {
@@ -1654,6 +1654,87 @@
   font-weight: 600;
   color: var(--lq-table-header-text);
   background: var(--lq-table-header);
+}
+
+/* The primary ring is 1.15:1 on the teal header, so every list header draws its ring, icons and checkboxes in the header text colour. */
+.lq-plan-table thead,
+.lq-line-items thead,
+.lq-matrix thead,
+.lq-movements thead,
+.lq-root .ant-table-thead,
+.lq-root .ag-header {
+  --lq-color-focus-ring: var(--lq-table-header-text);
+}
+
+.lq-root .ag-header-cell:focus-visible,
+.lq-root .ant-table-thead th:focus-visible,
+.lq-plan-table thead th:focus-visible,
+.lq-plan-table thead [role='button']:focus-visible,
+.lq-line-items thead th:focus-visible,
+.lq-line-items thead [role='button']:focus-visible,
+.lq-matrix thead th:focus-visible,
+.lq-movements thead th:focus-visible {
+  outline: 2px solid var(--lq-color-focus-ring);
+  outline-offset: -2px;
+}
+
+.lq-root .ant-table-thead th.ant-table-column-has-sorters:focus-visible {
+  color: var(--lq-table-header-text);
+}
+
+.lq-root .ag-header .ag-icon,
+.lq-root .ag-header-cell-text {
+  color: var(--lq-table-header-text);
+}
+
+/* Idle sort arrows are the paler header tint; the active arrow, and every arrow under the pointer, is the header text colour. */
+.lq-root .ant-table-thead .ant-table-column-sorter,
+.lq-root .ant-table-thead .ant-table-filter-trigger {
+  color: var(--lq-table-header-idle);
+}
+
+.lq-root .ant-table-thead .ant-table-column-sorter-up.active,
+.lq-root .ant-table-thead .ant-table-column-sorter-down.active,
+.lq-root .ant-table-thead .ant-table-filter-trigger.active,
+.lq-root .ant-table-thead .ant-table-column-sorters:hover .ant-table-column-sorter,
+.lq-root .ant-table-thead .ant-table-filter-trigger:hover {
+  color: var(--lq-table-header-text);
+}
+
+/* A header checkbox is a white box with a teal check, so it holds 3:1 on the teal. */
+.lq-root .ag-header {
+  --ag-focus-shadow: 0 0 0 2px var(--lq-table-header-text);
+  --ag-checkbox-unchecked-background-color: transparent;
+  --ag-checkbox-unchecked-border-color: var(--lq-table-header-text);
+  --ag-checkbox-checked-background-color: var(--lq-table-header-text);
+  --ag-checkbox-checked-border-color: var(--lq-table-header-text);
+  --ag-checkbox-checked-shape-color: var(--lq-table-header);
+  --ag-checkbox-indeterminate-background-color: var(--lq-table-header-text);
+  --ag-checkbox-indeterminate-border-color: var(--lq-table-header-text);
+  --ag-checkbox-indeterminate-shape-color: var(--lq-table-header);
+}
+
+.lq-root .ant-table-thead .ant-checkbox .ant-checkbox-inner {
+  background: transparent;
+  border-color: var(--lq-table-header-text);
+}
+
+.lq-root .ant-table-thead .ant-checkbox-checked .ant-checkbox-inner,
+.lq-root .ant-table-thead .ant-checkbox-indeterminate .ant-checkbox-inner {
+  background: var(--lq-table-header-text);
+  border-color: var(--lq-table-header-text);
+}
+
+.lq-root .ant-table-thead .ant-checkbox-checked .ant-checkbox-inner::after {
+  border-color: var(--lq-table-header);
+}
+
+.lq-root .ant-table-thead .ant-checkbox-indeterminate .ant-checkbox-inner::after {
+  background: var(--lq-table-header);
+}
+
+.lq-root .ant-table-thead .ant-checkbox-wrapper:has(.ant-checkbox-input:focus-visible) {
+  outline-color: var(--lq-table-header-text);
 }
 
 .lq-plan-table tbody th {
@@ -3291,8 +3372,8 @@
 
 .lq-movements thead th {
   padding: 10px 12px;
-  background: var(--lq-inset);
-  color: var(--lq-text-secondary);
+  background: var(--lq-table-header);
+  color: var(--lq-table-header-text);
   font-size: 12px;
   font-weight: 600;
   text-align: start;

@@ -11,7 +11,7 @@ export interface SchemeColours {
   canvas: string;
   surface: string;
   muted: string;
-  tableHeader: { fill: string; text: string };
+  tableHeader: { fill: string; text: string; active: string; idle: string };
   text: string;
   secondary: string;
   border: string;
@@ -61,7 +61,7 @@ export const loomtiqTheme: Record<ColorScheme, SchemeColours> = {
     canvas: '#FAFAFA',
     surface: '#FFFFFF',
     muted: '#F4F7F7',
-    tableHeader: { fill: '#00789B', text: '#FFFFFF' },
+    tableHeader: { fill: '#00789B', text: '#FFFFFF', active: '#00647F', idle: '#B2D7E1' },
     text: '#283739',
     secondary: '#58696C',
     border: '#E4E4E4',
@@ -122,7 +122,7 @@ export const loomtiqTheme: Record<ColorScheme, SchemeColours> = {
     canvas: '#111F22',
     surface: '#192C30',
     muted: '#21373B',
-    tableHeader: { fill: '#0B5A70', text: '#FFFFFF' },
+    tableHeader: { fill: '#0B5A70', text: '#FFFFFF', active: '#08475A', idle: '#B6CED4' },
     text: '#EAF2F3',
     secondary: '#B0C0C2',
     border: '#334B50',

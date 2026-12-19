@@ -193,7 +193,12 @@ function pageColourComponents(scheme: ColorScheme): Components {
     Pagination: { itemActiveBg: c.primarySoft },
     Progress: { defaultColor: c.primary, remainingColor: c.border },
     Table: {
-      headerBg: c.inset,
+      headerBg: c.tableHeader.fill,
+      headerColor: c.tableHeader.text,
+      headerSortHoverBg: c.tableHeader.active,
+      headerSortActiveBg: c.tableHeader.active,
+      fixedHeaderSortActiveBg: c.tableHeader.active,
+      headerFilterHoverBg: c.tableHeader.active,
       headerSplitColor: 'transparent',
       rowHoverBg: c.hover,
       rowSelectedBg: c.primarySoft,

@@ -57,6 +57,7 @@ describe('design theme (T03)', () => {
       marker: '#7FD8F0',
     });
     expect(tableHeader.light.toLowerCase()).toBe('#00789b');
+    expect(tableHeader.dark.toLowerCase()).toBe('#0b5a70');
     expect(light.tones.indigo.strong.toLowerCase()).toBe('#4d5f91');
     expect(light.tones.indigo.soft.toLowerCase()).toBe('#f0f3fa');
   });

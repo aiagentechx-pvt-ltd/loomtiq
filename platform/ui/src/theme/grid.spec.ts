@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { gridBodyLayout, gridMaxBodyHeight, gridParams } from './grid';
+import { loomtiqTheme } from './palette';
 
 describe('gridParams', () => {
   it('light compact uses the compact metrics and light palette', () => {
@@ -18,11 +19,22 @@ describe('gridParams', () => {
     expect(p.rowHeight).toBe(44);
     expect(p.headerHeight).toBe(36);
     expect(p.fontSize).toBe(14);
-    expect(p.headerBackgroundColor).toBe('#111F22');
+    expect(p.headerBackgroundColor).toBe('#0B5A70');
     expect(p.rowHoverColor).toBe('#334B50');
     expect(p.backgroundColor).toBe('#192C30');
     expect(p.foregroundColor).toBe('#EAF2F3');
     expect(p.browserColorScheme).toBe('dark');
+  });
+
+  it('KIT-12a TC1 draws the grid header in the table header fill and white text in both schemes', () => {
+    expect(gridParams('light', 'comfortable').headerBackgroundColor).toBe('#00789B');
+    expect(gridParams('dark', 'comfortable').headerBackgroundColor).toBe('#0B5A70');
+    for (const scheme of ['light', 'dark'] as const) {
+      expect(gridParams(scheme, 'comfortable').headerTextColor).toBe('#FFFFFF');
+      expect(gridParams(scheme, 'comfortable').headerColumnResizeHandleColor).toBe(
+        loomtiqTheme[scheme].tableHeader.idle,
+      );
+    }
   });
 
   it('spacious uses the spacious metrics in both schemes', () => {

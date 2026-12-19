@@ -64,6 +64,24 @@ export const TotalsAndHighlight: Story = {
   args: { totals: totalsRow, highlightRowId: 'load-1' },
 };
 
+/** The header states: a sortable column, a selection checkbox column, and a grid to focus and hover. */
+function SortableSelectableStory() {
+  return (
+    <div style={{ width: 720, height: 320 }}>
+      <DataGrid<LoadRow>
+        rows={rows}
+        showSelection
+        columnDefs={columns.map((column) => ({ ...column, sortable: true }))}
+        getRowId={(params) => params.data.id}
+      />
+    </div>
+  );
+}
+
+export const SortableHeaderWithSelection: StoryObj<typeof SortableSelectableStory> = {
+  render: () => <SortableSelectableStory />,
+};
+
 /** Opens the rows at these positions once the grid has drawn their toggles. */
 function ExpandableStory({
   openRows,
