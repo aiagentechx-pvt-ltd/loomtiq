@@ -85,6 +85,11 @@ function PhaseChip({ phase }: { phase: WaitingStatus['phase'] | undefined }) {
   );
 }
 
+/** Whether a gate-in happened on the branch's calendar day of `now`. */
+export function isGateInToday(gateInAt: string, now: Date, timeZone: string): boolean {
+  return branchPlainDate(gateInAt, timeZone) === branchPlainDate(now, timeZone);
+}
+
 function receiptNumbers(visit: GateVisit): string {
   return visit.expectedReceipts.map((receipt) => receipt.number).join(', ');
 }
@@ -147,7 +152,52 @@ function GateOutButton({
   );
 }
 
-/** Vehicles on site: vehicle, receipts, In at, status, waiting figures, Gate out. */
+function OnSiteRow({
+  api,
+  visit,
+  status,
+  now,
+  canRecordGateOut,
+  onChanged,
+}: {
+  api: GateApi;
+  visit: GateVisit;
+  status: WaitingStatus | undefined;
+  now: Date;
+  canRecordGateOut: boolean;
+  onChanged: () => void;
+}) {
+  const t = useMessages();
+  const clock = useBranchClock();
+  const inAt = isGateInToday(visit.gateInAt, now, clock.timeZone)
+    ? clock.formatTime(visit.gateInAt)
+    : clock.formatDateTime(visit.gateInAt);
+  return (
+    <tr>
+      <td>
+        <strong>{visit.vehicleRef}</strong>
+      </td>
+      <td>{receiptNumbers(visit)}</td>
+      <td>
+        <time dateTime={visit.gateInAt}>{inAt}</time>
+      </td>
+      <td>
+        <PhaseChip phase={status?.phase} />
+        <div className="lq-section-note">
+          <WaitingCell status={status} />
+        </div>
+      </td>
+      <td>
+        <StatusChip tone="neutral">{t('gate.gin.notConnected')}</StatusChip>
+      </td>
+      <td>
+        {canRecordGateOut ? <GateOutButton api={api} visit={visit} onChanged={onChanged} /> : null}
+      </td>
+    </tr>
+  );
+}
+
+/** Vehicles on site: vehicle, receipts, In at, status with waiting figures, GIN, Gate out. */
 export function OnSiteTable({
   api,
   visits,
@@ -156,7 +206,7 @@ export function OnSiteTable({
   onChanged,
 }: OnSiteTableProps) {
   const t = useMessages();
-  const clock = useBranchClock();
+  const now = new Date();
 
   if (visits.length === 0) {
     return <EmptyState kind="nothing-yet" titleKey="gate.onSite.empty" />;
@@ -170,38 +220,24 @@ export function OnSiteTable({
           <th scope="col">{t('gate.column.expectedReceipt')}</th>
           <th scope="col">{t('gate.column.inAt')}</th>
           <th scope="col">{t('gate.column.status')}</th>
-          <th scope="col">{t('gate.column.waiting')}</th>
+          <th scope="col">{t('gate.column.gin')}</th>
           <th scope="col">
             <span className="lq-sr-only">{t('gate.column.actions')}</span>
           </th>
         </tr>
       </thead>
       <tbody>
-        {visits.map((visit) => {
-          const status = statusOf(visit, waitingByReceipt);
-          return (
-            <tr key={visit.id}>
-              <td>
-                <strong>{visit.vehicleRef}</strong>
-              </td>
-              <td>{receiptNumbers(visit)}</td>
-              <td>
-                <time dateTime={visit.gateInAt}>{clock.formatDateTime(visit.gateInAt)}</time>
-              </td>
-              <td>
-                <PhaseChip phase={status?.phase} />
-              </td>
-              <td>
-                <WaitingCell status={status} />
-              </td>
-              <td>
-                {canRecordGateOut ? (
-                  <GateOutButton api={api} visit={visit} onChanged={onChanged} />
-                ) : null}
-              </td>
-            </tr>
-          );
-        })}
+        {visits.map((visit) => (
+          <OnSiteRow
+            key={visit.id}
+            api={api}
+            visit={visit}
+            status={statusOf(visit, waitingByReceipt)}
+            now={now}
+            canRecordGateOut={canRecordGateOut}
+            onChanged={onChanged}
+          />
+        ))}
       </tbody>
     </table>
   );

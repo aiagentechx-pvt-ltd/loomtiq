@@ -1,11 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GateVisit, OnSiteVisits, WaitingStatus } from '@loomtiq/contracts';
-import { ErrorState, LoadingState, LoadMore, PlanTableCard } from '@loomtiq/ui/form';
+import {
+  ColumnPair,
+  ErrorState,
+  LoadingState,
+  LoadMore,
+  PlanTableCard,
+  SectionCard,
+  Stack,
+} from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import type { FindGatePass } from './arrival-scan';
 import type { ExpectedReceiptChoice, GateApi } from './gate-api';
 import { GateInForm } from './gate-in-form';
 import { OnSiteTable } from './on-site-table';
+import { PostingBanner, type PostingIssue } from './posting-banner';
 
 /**
  * Waiting figures refresh on load, after each action, and on this interval while the tab is
@@ -25,6 +34,9 @@ export interface GateScreenProps {
   findGatePass?: FindGatePass;
   canRecordGateIn: boolean;
   canRecordGateOut: boolean;
+  /** Gate-ins that did not post to the connected system; the host passes none yet. */
+  postingIssues?: readonly PostingIssue[];
+  onRetryPosting?: (issue: PostingIssue) => void;
 }
 
 const gateCrumbs: Crumb[] = [{ labelKey: 'nav.purchasing' }, { labelKey: 'nav.purchasing.gate' }];
@@ -172,24 +184,32 @@ function OnSiteSection(props: {
 }) {
   const t = useMessages();
   const visits = props.load.kind === 'ready' ? props.load.visits : [];
+  const count =
+    props.load.kind === 'ready'
+      ? t(props.load.nextPageToken === null ? 'gate.onSite.count' : 'gate.onSite.countMore', {
+          count: visits.length,
+        })
+      : null;
   return (
-    <section aria-labelledby="gate-on-site-heading">
-      <div className="lq-card-toolbar">
-        <h2 id="gate-on-site-heading">{t('gate.onSite.title')}</h2>
-        {props.load.kind === 'ready' ? (
-          <p>
-            {t(props.load.nextPageToken === null ? 'gate.onSite.count' : 'gate.onSite.countMore', {
-              count: visits.length,
-            })}
-          </p>
-        ) : null}
-      </div>
+    <SectionCard title={t('gate.onSite.title')} headerEnd={count}>
       {props.load.kind === 'loading' ? <LoadingState /> : null}
       {props.load.kind === 'failed' ? (
         <ErrorState titleKey="gate.onSite.loadFailed" onRetry={props.onRetry} />
       ) : null}
       {props.load.kind === 'ready' ? (
-        <PlanTableCard label={t('gate.onSite.title')}>
+        <PlanTableCard
+          label={t('gate.onSite.title')}
+          footer={
+            props.load.nextPageToken === null ? undefined : (
+              <LoadMore
+                nextPageToken={props.load.nextPageToken}
+                isLoadingMore={props.load.isLoadingMore}
+                hasFailed={props.load.hasLoadMoreFailed}
+                onLoadMore={props.onLoadMore}
+              />
+            )
+          }
+        >
           <OnSiteTable
             api={props.api}
             visits={visits}
@@ -199,15 +219,7 @@ function OnSiteSection(props: {
           />
         </PlanTableCard>
       ) : null}
-      {props.load.kind === 'ready' ? (
-        <LoadMore
-          nextPageToken={props.load.nextPageToken}
-          isLoadingMore={props.load.isLoadingMore}
-          hasFailed={props.load.hasLoadMoreFailed}
-          onLoadMore={props.onLoadMore}
-        />
-      ) : null}
-    </section>
+    </SectionCard>
   );
 }
 
@@ -222,31 +234,45 @@ export function GateScreen({
   findGatePass,
   canRecordGateIn,
   canRecordGateOut,
+  postingIssues,
+  onRetryPosting,
 }: GateScreenProps) {
+  const t = useMessages();
   const { load, waitingByReceipt, loadAll, loadMore } = useOnSiteLoad(api, loadWaiting);
   const refresh = useCallback(() => {
     void loadAll('quiet');
   }, [loadAll]);
 
   return (
-    <PageFrame crumbs={gateCrumbs} titleKey="gate.title">
-      {canRecordGateIn ? (
-        <GateInForm
-          api={api}
-          choices={expectedReceiptChoices}
-          findGatePass={findGatePass}
-          onRecorded={refresh}
+    <PageFrame crumbs={gateCrumbs} titleKey="gate.title" subtitle={t('gate.subtitle')}>
+      <Stack>
+        <Stack gap="small">
+          <PostingBanner postingIssues={postingIssues ?? []} onRetryPosting={onRetryPosting} />
+        </Stack>
+        <ColumnPair
+          first={
+            canRecordGateIn ? (
+              <GateInForm
+                api={api}
+                choices={expectedReceiptChoices}
+                findGatePass={findGatePass}
+                onRecorded={refresh}
+              />
+            ) : null
+          }
+          second={
+            <OnSiteSection
+              api={api}
+              load={load}
+              waitingByReceipt={waitingByReceipt}
+              canRecordGateOut={canRecordGateOut}
+              onRefresh={refresh}
+              onRetry={() => void loadAll('full')}
+              onLoadMore={() => void loadMore()}
+            />
+          }
         />
-      ) : null}
-      <OnSiteSection
-        api={api}
-        load={load}
-        waitingByReceipt={waitingByReceipt}
-        canRecordGateOut={canRecordGateOut}
-        onRefresh={refresh}
-        onRetry={() => void loadAll('full')}
-        onLoadMore={() => void loadMore()}
-      />
+      </Stack>
     </PageFrame>
   );
 }

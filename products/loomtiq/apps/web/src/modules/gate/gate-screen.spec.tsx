@@ -1,6 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { gateCommandErrors, type GateVisit, type OnSiteVisits } from '@loomtiq/contracts';
+import {
+  gateCommandErrors,
+  type GateVisit,
+  type OnSiteVisits,
+  type WaitingStatus,
+} from '@loomtiq/contracts';
 import { formatMoney } from '@loomtiq/money';
 import {
   createGateSample,
@@ -312,6 +317,120 @@ function twoPageApi() {
     .mockImplementation(async (query) => (query?.pageToken === undefined ? firstPage : secondPage));
   return { api, onSite, firstPage, secondPage };
 }
+
+/** Renders the sample vehicle with the given waiting figures and returns its Status cell. */
+async function sampleVisitStatusCell(
+  waitingOf: (sample: ReturnType<typeof createGateSample>) => WaitingStatus,
+): Promise<HTMLElement> {
+  const sample = createGateSample();
+  const api = new MemoryGateApi({ withSampleVisit: true, choices: [sample.choice] });
+  renderGate({ api, loadWaiting: async () => [waitingOf(sample)] });
+  await waitReady();
+  const row = (await screen.findByText('TRK-4471')).closest('tr') as HTMLElement;
+  return within(row).getAllByRole('cell')[3] as HTMLElement;
+}
+
+describe('gate screen frame', () => {
+  it('#725 TC1 shows the heading and the subtitle once', async () => {
+    renderGate();
+    await waitReady();
+
+    expect(screen.getAllByRole('heading', { name: 'Gate entry' })).toHaveLength(1);
+    expect(
+      screen.getAllByText(
+        'Scan the gate pass QR or type an expected receipt number. Tracking data pre-fills what it can.',
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('#725 TC2 shows the count in the header of the Vehicles on site card', async () => {
+    const { api } = twoPageApi();
+    renderGate({ api });
+    await waitReady();
+
+    const header = screen.getByRole('heading', { name: 'Vehicles on site' }).parentElement;
+    expect(header).not.toBeNull();
+    expect(
+      await within(header as HTMLElement).findByText('2 or more vehicles'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(await within(header as HTMLElement).findByText('3 vehicles')).toBeInTheDocument();
+  });
+
+  it('#725 TC3 lists the columns in order and has no Waiting column', async () => {
+    const sample = createGateSample();
+    const api = new MemoryGateApi({ withSampleVisit: true, choices: [sample.choice] });
+    renderGate({ api });
+    await waitReady();
+
+    const table = await screen.findByRole('table', { name: 'Vehicles on site' });
+    const names = within(table)
+      .getAllByRole('columnheader')
+      .map((header) => header.textContent);
+    expect(names).toEqual(['Vehicle', 'Expected receipt', 'In at', 'Status', 'GIN', 'Actions']);
+  });
+
+  it('#725 TC4 shows the waiting figures inside the Status cell', async () => {
+    const statusCell = await sampleVisitStatusCell((sample) => sample.waitingStatus);
+
+    expect(within(statusCell).getByText('Waiting')).toBeInTheDocument();
+    expect(within(statusCell).getByText('01:00')).toBeInTheDocument();
+    expect(within(statusCell).getByText(/free/i)).toBeInTheDocument();
+    expect(within(statusCell).getByText(bdtText('300.00'))).toBeInTheDocument();
+  });
+
+  it('#725 TC4 shows No waiting terms inside the Status cell when terms are absent', async () => {
+    const statusCell = await sampleVisitStatusCell((sample) => ({
+      ...sample.waitingStatus,
+      terms: null,
+      amount: null,
+    }));
+
+    expect(within(statusCell).getByText('No waiting terms')).toBeInTheDocument();
+  });
+
+  it('#725 TC5 shows only the time for a gate-in made today and the date for the sample visit', async () => {
+    const sample = createGateSample();
+    const other: ExpectedReceiptChoice = {
+      expectedReceiptId: '0199b2a0-7c31-7abc-8def-210000000002',
+      expectedReceiptNumber: 'ER-7702',
+      supplier: sample.choice.supplier,
+    };
+    const api = new MemoryGateApi({ withSampleVisit: true, choices: [sample.choice, other] });
+    renderGate({ api, expectedReceiptChoices: [sample.choice, other] });
+    await waitReady();
+
+    await pickReceipt(other);
+    fireEvent.change(screen.getByRole('textbox', { name: /^Vehicle/ }), {
+      target: { value: 'TRK-9005' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: /^Driver name/ }), {
+      target: { value: 'Asha' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Gate in' }));
+
+    const todayRow = (await screen.findByText('TRK-9005')).closest('tr') as HTMLElement;
+    expect(within(todayRow).getByRole('time').textContent).toMatch(/^\d{2}:\d{2}$/);
+    const sampleRow = screen.getByText('TRK-4471').closest('tr') as HTMLElement;
+    expect(within(sampleRow).getByRole('time').textContent).toMatch(
+      /^\d{1,2} \w{3} \d{4}, \d{2}:\d{2}$/,
+    );
+  });
+
+  it('#725 TC6 says Not connected in the GIN cell of every row', async () => {
+    const { api } = twoPageApi();
+    renderGate({ api });
+    await waitReady();
+
+    const rows = (await screen.findAllByRole('row')).slice(1);
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      const ginCell = within(row).getAllByRole('cell')[4] as HTMLElement;
+      expect(ginCell).toHaveTextContent('Not connected');
+    }
+    expect(screen.queryByText(/Posted|Failed/)).not.toBeInTheDocument();
+  });
+});
 
 describe('gate screen pages', () => {
   it('PICK-08 TC6 shows Load more, adds the rows and reads waiting figures for them only', async () => {
