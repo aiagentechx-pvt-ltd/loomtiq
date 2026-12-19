@@ -7,6 +7,7 @@ import {
   stockLineSchema,
 } from './inventory-read';
 import { count, namedRef } from './purchasing-refs';
+import { queryText } from './query-text';
 
 /** Where received stock waits: free to put away, in inspection, or held by quality. */
 export const putAwayBuckets = ['released', 'to_inspection', 'qc_hold'] as const;
@@ -16,18 +17,9 @@ export const putAwayQueueLimits = {
   contentsMax: 3,
 } as const;
 
-const putAwaySearchHasNul = 'The search must not contain a NUL character.';
-
-const searchSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(inventoryReadLimits.searchLengthMax)
-  .refine((text) => !text.includes('\0'), { message: putAwaySearchHasNul });
-
 export const putAwayQueueQuerySchema = z.object({
   bucket: z.enum(putAwayBuckets),
-  search: searchSchema.optional(),
+  search: queryText('search').trim().min(1).max(inventoryReadLimits.searchLengthMax).optional(),
   pageSize,
   pageToken: pageToken.optional(),
 });
