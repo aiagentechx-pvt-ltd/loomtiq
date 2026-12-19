@@ -11,13 +11,13 @@ const dispositionItems: ChoiceTileItem<string>[] = [
   {
     key: 'partial',
     title: 'Partial release',
-    description: 'Release 38 rolls; move failed rolls to quarantine',
+    description: 'Release 38 packages; move failed packages to quarantine',
   },
-  { key: 'hold', title: 'Hold and re-inspect', description: 'Inspect 30% more rolls' },
+  { key: 'hold', title: 'Hold and re-inspect', description: 'Inspect 30% more packages' },
   {
     key: 'reject',
     title: 'Reject lot',
-    description: 'Not allowed — 2 rolls failed',
+    description: 'Not allowed — 2 packages failed',
     disabled: true,
   },
   { key: 'concession', title: 'Concession', description: 'Needs QA head approval' },
@@ -25,21 +25,21 @@ const dispositionItems: ChoiceTileItem<string>[] = [
 
 const inspectionLabel = 'Inspection type';
 const inspectionItems: ChoiceTileItem<string>[] = [
-  { key: 'four', title: '4-point fabric', description: 'On the cutting table' },
+  { key: 'four', title: '4-point sample', description: 'On the cutting table' },
   { key: 'gsm', title: 'GSM / lab swatch' },
   { key: 'trim', title: 'Trims AQL' },
 ];
 
 const directionLabel = 'Direction';
 const directionItems: ChoiceTileItem<string>[] = [
-  { key: 'in', title: 'Inward', icon: 'tray-check', description: 'ERP to Loomtiq' },
-  { key: 'out', title: 'Outward', icon: 'megaphone', description: 'Loomtiq to ERP' },
+  { key: 'in', title: 'Inward', icon: 'tray-check', description: 'Source system to Loomtiq' },
+  { key: 'out', title: 'Outward', icon: 'megaphone', description: 'Loomtiq to source system' },
 ];
 
 const grnModeLabel = 'GRN mode';
 const grnModeItems: ChoiceTileItem<string>[] = [
   { key: 'full', title: 'Full GRN', description: 'Close the ASN' },
-  { key: 'partial', title: 'Partial GRN', description: 'Confirm received rolls now' },
+  { key: 'partial', title: 'Partial GRN', description: 'Confirm received packages now' },
 ];
 
 function DispositionStory() {

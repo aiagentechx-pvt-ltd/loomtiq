@@ -9,7 +9,7 @@ export const Person: Story = {
   args: { ...base, updatedBy: 'Demo Manager', updatedAt: '2026-10-26T03:44:00.000Z' },
 };
 export const Integration: Story = {
-  args: { ...base, updatedBy: 'ERP integration', updatedAt: '2026-10-26T03:44:00.000Z' },
+  args: { ...base, updatedBy: 'Sync integration', updatedAt: '2026-10-26T03:44:00.000Z' },
 };
 export const ViewHistory: Story = {
   args: {

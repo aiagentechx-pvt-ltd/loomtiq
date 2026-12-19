@@ -57,7 +57,7 @@ describe('write failure mapping', () => {
           message: 'Your save was not applied.',
           conflict: {
             version: 8,
-            changedBy: { type: 'integration', displayName: 'ERP integration' },
+            changedBy: { type: 'integration', displayName: 'Sync integration' },
             changedAt: '2026-10-26T03:44:00.000Z',
             server: { title: 'Harbour' },
           },

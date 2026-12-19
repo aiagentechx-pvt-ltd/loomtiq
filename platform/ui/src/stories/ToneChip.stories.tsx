@@ -5,7 +5,7 @@ const categories = [
   { tone: 'indigo', name: 'Allocated' },
   { tone: 'violet', name: 'Reserved' },
   { tone: 'teal', name: 'Plant' },
-  { tone: 'cyan', name: 'Fabric' },
+  { tone: 'cyan', name: 'Item' },
   { tone: 'orange', name: 'Trims' },
   { tone: 'rose', name: 'Returns' },
   { tone: 'blue', name: 'Transfers' },

@@ -25,7 +25,7 @@ function sampleLayout(detailRef?: React.RefObject<MasterDetailHandle | null>) {
     <MasterDetail ref={detailRef}>
       <MasterDetailList>
         <table className="lq-plan-table">
-          <caption>Lots and rolls</caption>
+          <caption>Lots and packages</caption>
           <tbody>
             <tr>
               <th scope="row">
@@ -38,9 +38,9 @@ function sampleLayout(detailRef?: React.RefObject<MasterDetailHandle | null>) {
           </tbody>
         </table>
       </MasterDetailList>
-      <MasterDetailPanel headingId="roll-heading" onClose={() => undefined}>
+      <MasterDetailPanel headingId="package-heading" onClose={() => undefined}>
         <div className="lq-heading-row">
-          <h2 id="roll-heading">Roll R-0051</h2>
+          <h2 id="package-heading">Package PK-0051</h2>
         </div>
         <p>Allocated to CO-8812</p>
       </MasterDetailPanel>
@@ -78,8 +78,8 @@ describe('MasterDetail', () => {
             </button>
           </MasterDetailList>
           {panelOpen ? (
-            <MasterDetailPanel headingId="roll-heading">
-              <h2 id="roll-heading">Roll R-0051</h2>
+            <MasterDetailPanel headingId="package-heading">
+              <h2 id="package-heading">Package PK-0051</h2>
             </MasterDetailPanel>
           ) : null}
         </MasterDetail>
@@ -88,7 +88,7 @@ describe('MasterDetail', () => {
     wrap(<SelectOpensPanel />);
     fireEvent.click(screen.getByRole('button', { name: 'Select R-0051' }));
     expect(document.activeElement).toBe(
-      screen.getByRole('heading', { level: 2, name: 'Roll R-0051' }),
+      screen.getByRole('heading', { level: 2, name: 'Package PK-0051' }),
     );
   });
 
@@ -104,16 +104,16 @@ describe('MasterDetail', () => {
             Select R-0051
           </button>
         </MasterDetailList>
-        <MasterDetailPanel headingId="roll-heading" onClose={onClose}>
-          <h2 id="roll-heading">Roll R-0051</h2>
+        <MasterDetailPanel headingId="package-heading" onClose={onClose}>
+          <h2 id="package-heading">Package PK-0051</h2>
         </MasterDetailPanel>
       </MasterDetail>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Select R-0051' }));
     expect(document.activeElement).toBe(
-      screen.getByRole('heading', { level: 2, name: 'Roll R-0051' }),
+      screen.getByRole('heading', { level: 2, name: 'Package PK-0051' }),
     );
-    fireEvent.keyDown(screen.getByRole('region', { name: 'Roll R-0051' }), { key: 'Escape' });
+    fireEvent.keyDown(screen.getByRole('region', { name: 'Package PK-0051' }), { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Select R-0051' }));
   });
@@ -133,7 +133,7 @@ describe('MasterDetail', () => {
 
   it('names the panel for a screen reader from its heading', () => {
     wrap(sampleLayout());
-    const panel = screen.getByRole('region', { name: 'Roll R-0051' });
+    const panel = screen.getByRole('region', { name: 'Package PK-0051' });
     expect(within(panel).getByText('Allocated to CO-8812')).toBeTruthy();
   });
 
@@ -155,7 +155,7 @@ describe('MasterDetail', () => {
     wrap(
       <MasterDetail hidden>
         <MasterDetailList>
-          <input aria-label="Find a roll" />
+          <input aria-label="Find a package" />
         </MasterDetailList>
         <MasterDetailPanel headingId="h">
           <h2 id="h">Record</h2>
@@ -165,6 +165,6 @@ describe('MasterDetail', () => {
     const panel = screen.getByRole('region', { name: 'Record', hidden: true });
     const card = panel.parentElement;
     expect(card?.hidden).toBe(true);
-    expect(card && within(card).getByLabelText('Find a roll')).toBeTruthy();
+    expect(card && within(card).getByLabelText('Find a package')).toBeTruthy();
   });
 });

@@ -17,7 +17,7 @@ describe('RecordCard', () => {
         status={<StatusChip tone="error">{'Overdue 6 h'}</StatusChip>}
         facts={[
           { key: 'kind', label: 'Kind', value: '4-point · Lot L-2291' },
-          { key: 'where', label: 'Where', value: 'Meridian Fabrics · zone INS-Z1' },
+          { key: 'where', label: 'Where', value: 'Meridian Stores · zone INS-Z1' },
         ]}
         actions={<Button primary>{'Start'}</Button>}
       />,
@@ -51,7 +51,7 @@ describe('RecordCard', () => {
       within(card)
         .getAllByRole('definition')
         .map((row) => row.textContent),
-    ).toEqual(['4-point · Lot L-2291', 'Meridian Fabrics · zone INS-Z1']);
+    ).toEqual(['4-point · Lot L-2291', 'Meridian Stores · zone INS-Z1']);
   });
 
   it('links only the title when href is given', () => {

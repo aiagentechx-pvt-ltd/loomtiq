@@ -20,11 +20,11 @@ function SampleTable({
   onSelectRow: () => void;
 }) {
   return (
-    <PlanTableCard label={'TW-2/1-140 Twill · Navy — lots and rolls'}>
+    <PlanTableCard label={'ITEM-A · Navy — lots and packages'}>
       <table className="lq-plan-table">
         <thead>
           <tr>
-            <th scope="col">{'Roll'}</th>
+            <th scope="col">{'Package'}</th>
             <th scope="col">{'Qty'}</th>
             <th scope="col">{'State'}</th>
           </tr>
@@ -77,7 +77,7 @@ function MasterDetailDemo() {
     <Stack gap="medium">
       <PageHeader
         titleKey="nav.inventory.stock"
-        scopeNote={'Every roll with one clear state. Select a row to see its history.'}
+        scopeNote={'Every package with one clear state. Select a row to see its history.'}
         primaryKey="list.export"
         onPrimary={() => undefined}
       />
@@ -86,15 +86,15 @@ function MasterDetailDemo() {
           <SampleTable rowRef={rowRef} onSelectRow={selectRow} />
         </MasterDetailList>
         {panelOpen ? (
-          <MasterDetailPanel headingId="master-detail-roll" onClose={closePanel}>
+          <MasterDetailPanel headingId="master-detail-package" onClose={closePanel}>
             <div className="lq-heading-row">
-              <h2 id="master-detail-roll">{'Roll R-0051'}</h2>
+              <h2 id="master-detail-package">{'Package PK-0051'}</h2>
               <StatusChip tone="primary">{'Allocated'}</StatusChip>
             </div>
             <FactList
               entries={[
                 { key: 'item', label: 'Item', value: 'TW-2/1-140 Navy' },
-                { key: 'lot', label: 'Lot · shade', value: 'L-2291 · A' },
+                { key: 'lot', label: 'Lot · grade', value: 'L-2291 · A' },
                 { key: 'length', label: 'Length', value: '92.4 m' },
               ]}
             />

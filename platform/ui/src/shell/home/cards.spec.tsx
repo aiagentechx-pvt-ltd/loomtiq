@@ -12,14 +12,14 @@ describe('WorkingContextBody', () => {
       <UiKitProvider timeZone="Asia/Kolkata">
         <WorkingContextBody
           facts={[
-            { labelKey: 'shell.home.company', value: 'Northwind Textiles' },
+            { labelKey: 'shell.home.company', value: 'Northwind Supplies' },
             { labelKey: 'shell.home.branch', value: 'Marina' },
           ]}
         />
       </UiKitProvider>,
     );
     expect(screen.getByText('Company')).toBeTruthy();
-    expect(screen.getByText('Northwind Textiles')).toBeTruthy();
+    expect(screen.getByText('Northwind Supplies')).toBeTruthy();
     expect(screen.getByText('Branch')).toBeTruthy();
     expect(screen.getByText('Marina')).toBeTruthy();
   });

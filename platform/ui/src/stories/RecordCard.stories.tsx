@@ -23,8 +23,8 @@ export const NeedsAction: Story = {
     title: 'INS-4-0977',
     status: <StatusChip tone="error">{'Overdue 6 h'}</StatusChip>,
     facts: [
-      { key: 'kind', label: 'Kind', value: '4-point · Lot L-2291 · 6 rolls' },
-      { key: 'where', label: 'Where', value: 'Meridian Fabrics · zone INS-Z1' },
+      { key: 'kind', label: 'Kind', value: '4-point · Lot L-2291 · 6 packages' },
+      { key: 'where', label: 'Where', value: 'Meridian Stores · zone INS-Z1' },
     ],
     actions: <Button primary>{'Start'}</Button>,
   },
@@ -32,7 +32,7 @@ export const NeedsAction: Story = {
 
 export const LinkedTitle: Story = {
   args: {
-    title: 'Apparel ERP · Unit P03',
+    title: 'Main site · Unit P03',
     subtitle: 'Adapter: browser automation',
     href: '#settings',
     status: <StatusChip tone="warning">{'Degraded'}</StatusChip>,
@@ -65,7 +65,7 @@ export const InGrid = {
       />
       <RecordCard
         title={gridDecideTitle}
-        status={<StatusChip tone="warning">{'2 rolls failed'}</StatusChip>}
+        status={<StatusChip tone="warning">{'2 packages failed'}</StatusChip>}
         facts={[
           { key: 'state', label: 'Tests', value: 'All complete' },
           { key: 'hint', label: 'Suggestion', value: 'Partial release' },

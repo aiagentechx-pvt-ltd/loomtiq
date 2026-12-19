@@ -9,7 +9,7 @@ export const Toned: Story = { args: { label: 'Available', value: '1,250 MTR', to
 export const Link: Story = { args: { label: 'Open tasks', value: '21', href: '#tasks' } };
 export const Meter: Story = {
   args: {
-    label: 'Rolls loaded',
+    label: 'Packages loaded',
     value: '40',
     suffix: '/ 120',
     detail: '33% · 80 to go',
@@ -40,7 +40,7 @@ export const ValueNegative: Story = {
 };
 export const WithIcon: Story = {
   args: {
-    label: 'Rolls loaded',
+    label: 'Packages loaded',
     value: '40',
     suffix: '/ 120',
     icon: 'tray-check',

@@ -5,13 +5,13 @@ import { StatusRows } from '../components/status-rows';
 const confirmSideEffectRows = [
   {
     key: 'grn',
-    label: 'GRN posted to ERP',
+    label: 'Receipt posted to ledger',
     detail: 'Queued · retries 3× · alerts IT',
     chip: <StatusChip tone="neutral">{'On confirm'}</StatusChip>,
   },
   {
     key: 'claim',
-    label: 'Claim raised for short rolls',
+    label: 'Claim raised for short packages',
     chip: <StatusChip tone="neutral">{'Draft'}</StatusChip>,
   },
 ];

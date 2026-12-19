@@ -16,7 +16,7 @@ describe('FactList', () => {
       <FactList
         entries={[
           { key: 'item', label: 'Item', value: 'TW-2/1-140 Navy' },
-          { key: 'lot', label: 'Lot · shade', value: 'L-2291 · A' },
+          { key: 'lot', label: 'Lot · grade', value: 'L-2291 · A' },
           { key: 'bin', label: 'Bin', value: 'F-B07-03' },
         ]}
       />,
@@ -24,7 +24,7 @@ describe('FactList', () => {
 
     const terms = screen.getAllByRole('term');
     const definitions = screen.getAllByRole('definition');
-    expect(terms.map((term) => term.textContent)).toEqual(['Item', 'Lot · shade', 'Bin']);
+    expect(terms.map((term) => term.textContent)).toEqual(['Item', 'Lot · grade', 'Bin']);
     expect(definitions.map((definition) => definition.textContent)).toEqual([
       'TW-2/1-140 Navy',
       'L-2291 · A',
@@ -39,7 +39,7 @@ describe('FactList', () => {
           { key: 'item', label: 'Item', value: 'TW-2/1-140 Navy' },
           false,
           null,
-          { key: 'lot', label: 'Lot · shade', value: 'L-2291 · A' },
+          { key: 'lot', label: 'Lot · grade', value: 'L-2291 · A' },
           { key: 'bin', label: 'Bin', value: 'F-B07-03' },
         ]}
       />,
@@ -47,7 +47,7 @@ describe('FactList', () => {
 
     expect(screen.getAllByRole('term')).toHaveLength(3);
     expect(screen.getByText('Item')).toBeVisible();
-    expect(screen.getByText('Lot · shade')).toBeVisible();
+    expect(screen.getByText('Lot · grade')).toBeVisible();
     expect(screen.getByText('Bin')).toBeVisible();
   });
 
