@@ -110,6 +110,9 @@ export interface OnSiteTableProps {
   visits: readonly GateVisit[];
   waitingByReceipt: ReadonlyMap<string, WaitingStatus>;
   canRecordGateOut: boolean;
+  /** The chosen vehicle's visit id, marked in the table. */
+  selectedVisitId: string | null;
+  onSelect: (visitId: string) => void;
   onChanged: () => void;
 }
 
@@ -158,6 +161,8 @@ function OnSiteRow({
   status,
   now,
   canRecordGateOut,
+  isSelected,
+  onSelect,
   onChanged,
 }: {
   api: GateApi;
@@ -165,6 +170,8 @@ function OnSiteRow({
   status: WaitingStatus | undefined;
   now: Date;
   canRecordGateOut: boolean;
+  isSelected: boolean;
+  onSelect: (visitId: string) => void;
   onChanged: () => void;
 }) {
   const t = useMessages();
@@ -175,7 +182,9 @@ function OnSiteRow({
   return (
     <tr>
       <td>
-        <strong>{visit.vehicleRef}</strong>
+        <Button kind="link" aria-current={isSelected} onClick={() => onSelect(visit.id)}>
+          {visit.vehicleRef}
+        </Button>
       </td>
       <td>{receiptNumbers(visit)}</td>
       <td>
@@ -197,12 +206,14 @@ function OnSiteRow({
   );
 }
 
-/** Vehicles on site: vehicle, receipts, In at, status with waiting figures, GIN, Gate out. */
+/** Vehicles on site: vehicle (a button that selects the row), receipts, In at, status with waiting figures, GIN, Gate out. */
 export function OnSiteTable({
   api,
   visits,
   waitingByReceipt,
   canRecordGateOut,
+  selectedVisitId,
+  onSelect,
   onChanged,
 }: OnSiteTableProps) {
   const t = useMessages();
@@ -235,6 +246,8 @@ export function OnSiteTable({
             status={statusOf(visit, waitingByReceipt)}
             now={now}
             canRecordGateOut={canRecordGateOut}
+            isSelected={visit.id === selectedVisitId}
+            onSelect={onSelect}
             onChanged={onChanged}
           />
         ))}

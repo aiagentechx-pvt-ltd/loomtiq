@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
-import { branchPlainDate } from '@loomtiq/ui/form';
+import { branchPlainDate, newCommandId } from '@loomtiq/ui/form';
 import { createGatePassSheet, createGateSample, gateSamplePassCode } from './gate-sample';
 import { GateScreen } from './gate-screen';
 import { MemoryGateApi } from './memory-gate-api';
@@ -91,5 +91,73 @@ export const DetailsAndVariance: Story = {
     await userEvent.type(canvas.getByRole('textbox', { name: /^Invoice no\./ }), 'INV-77');
     await userEvent.type(canvas.getByRole('textbox', { name: /^Gross weight/ }), '14820');
     await userEvent.type(canvas.getByRole('textbox', { name: /^Invoice gross weight/ }), '14760');
+  },
+};
+
+/** Gate out chosen: the Gate out card replaces New gate-in on the left, and it asks for a vehicle. */
+export const GateOutTab: Story = {
+  render: (args) => <GateScreen {...args} api={newApi()} />,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(await within(canvasElement).findByRole('radio', { name: 'Gate out' }));
+  },
+};
+
+/** The full screen on Gate in: a vehicle is selected, so its Gate out card sits under the on-site table. */
+export const VehicleSelected: Story = {
+  render: (args) => <GateScreen {...args} api={newApi()} />,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(await within(canvasElement).findByRole('button', { name: 'TRK-4471' }));
+  },
+};
+
+const WEIGHED_VEHICLE = 'TRK-9001';
+
+/** A fresh api with one weighed vehicle on site (gross 14,820 kg), gated in before the story starts. */
+async function newWeighedApi() {
+  const other = {
+    expectedReceiptId: '0199b2a0-7c31-7abc-8def-210000000002',
+    expectedReceiptNumber: 'ER-7702',
+    supplier: sample.choice.supplier,
+  };
+  const api = new MemoryGateApi({ choices: [sample.choice, other] });
+  const result = await api.recordGateIn({
+    commandId: newCommandId(),
+    businessDate: '2026-12-19',
+    vehicleRef: WEIGHED_VEHICLE,
+    driverName: 'Asha',
+    expectedReceiptIds: [other.expectedReceiptId],
+    details: {
+      driverPhone: null,
+      containerRef: null,
+      sealRef: null,
+      invoiceRef: null,
+      deliveryNoteRef: null,
+      grossWeight: { value: '14820', unit: 'KGM' },
+      invoiceGrossWeight: null,
+      checks: [],
+      photoFileIds: [],
+    },
+  });
+  if (!result.ok)
+    throw new Error(`The weighed vehicle could not be gated in: ${result.failure.code}`);
+  return api;
+}
+
+/** The whole screen: a pass scanned and details typed on the left, the weighed vehicle selected on the right. */
+export const FullScreenGateOut: Story = {
+  loaders: [async () => ({ api: await newWeighedApi() })],
+  render: (args, { loaded }) => (
+    <GateScreen
+      {...args}
+      api={loaded.api}
+      weightUnits={WEIGHT_UNITS}
+      weightTolerance={{ percent: '1' }}
+    />
+  ),
+  play: async (context) => {
+    await DetailsAndVariance.play?.(context);
+    await userEvent.click(
+      await within(context.canvasElement).findByRole('button', { name: WEIGHED_VEHICLE }),
+    );
   },
 };

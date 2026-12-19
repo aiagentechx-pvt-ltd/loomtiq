@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GateVisit, OnSiteVisits, WaitingStatus } from '@loomtiq/contracts';
 import {
   ColumnPair,
@@ -8,12 +8,14 @@ import {
   PlanTableCard,
   SectionCard,
   Stack,
+  ViewToggle,
   type LookupOption,
 } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import type { FindGatePass } from './arrival-scan';
 import type { ExpectedReceiptChoice, GateApi } from './gate-api';
 import { GateInForm } from './gate-in-form';
+import { GateOutCard } from './gate-out-card';
 import { OnSiteTable } from './on-site-table';
 import { PostingBanner, type PostingIssue } from './posting-banner';
 import type { GatePhotoUpload } from './visit-photos';
@@ -47,6 +49,8 @@ export interface GateScreenProps {
   postingIssues?: readonly PostingIssue[];
   onRetryPosting?: (issue: PostingIssue) => void;
 }
+
+type Direction = 'in' | 'out';
 
 const gateCrumbs: Crumb[] = [{ labelKey: 'nav.purchasing' }, { labelKey: 'nav.purchasing.gate' }];
 
@@ -196,6 +200,10 @@ function OnSiteSection(props: {
   load: LoadState;
   waitingByReceipt: ReadonlyMap<string, WaitingStatus>;
   canRecordGateOut: boolean;
+  selectedVisitId: string | null;
+  onSelect: (visitId: string) => void;
+  /** Drawn under the table, inside the card. */
+  below?: ReactNode;
   onRefresh: () => void;
   onRetry: () => void;
   onLoadMore: () => void;
@@ -216,7 +224,7 @@ function OnSiteSection(props: {
       ) : null}
       {props.load.kind === 'ready' ? (
         <PlanTableCard
-          label={t('gate.onSite.title')}
+          label={t('gate.onSite.table')}
           footer={
             props.load.nextPageToken === null ? undefined : (
               <LoadMore
@@ -233,11 +241,54 @@ function OnSiteSection(props: {
             visits={visits}
             waitingByReceipt={props.waitingByReceipt}
             canRecordGateOut={props.canRecordGateOut}
+            selectedVisitId={props.selectedVisitId}
+            onSelect={props.onSelect}
             onChanged={props.onRefresh}
           />
         </PlanTableCard>
       ) : null}
+      {props.below}
     </SectionCard>
+  );
+}
+
+/** The vehicle whose gate-out figures show; it clears when that vehicle leaves the list. */
+function useVehicleSelection(load: LoadState) {
+  const [selectedVisitId, setSelectedVisitId] = useState<string | null>(null);
+  const selectedVisit =
+    load.kind === 'ready' ? load.visits.find((visit) => visit.id === selectedVisitId) : undefined;
+  return { selectedVisitId, selectedVisit, select: setSelectedVisitId };
+}
+
+function GateInSlot(props: GateScreenProps & { onRecorded: () => void }) {
+  return (
+    <GateInForm
+      api={props.api}
+      choices={props.expectedReceiptChoices}
+      findGatePass={props.findGatePass}
+      weightUnits={props.weightUnits}
+      weightTolerance={props.weightTolerance}
+      uploadPhoto={props.uploadPhoto}
+      onRecorded={props.onRecorded}
+    />
+  );
+}
+
+function DirectionSwitch(props: {
+  direction: Direction;
+  onChange: (direction: Direction) => void;
+}) {
+  const t = useMessages();
+  return (
+    <ViewToggle<Direction>
+      aria-label={t('gate.direction.label')}
+      items={[
+        { key: 'in', label: t('gate.direction.in') },
+        { key: 'out', label: t('gate.direction.out') },
+      ]}
+      value={props.direction}
+      onChange={props.onChange}
+    />
   );
 }
 
@@ -245,42 +296,35 @@ function OnSiteSection(props: {
  * Gate entry: new gate-in, and the vehicles on site with waiting figures.
  * Purchasing data arrives only through `expectedReceiptChoices` and `loadWaiting`.
  */
-export function GateScreen({
-  api,
-  expectedReceiptChoices,
-  loadWaiting,
-  findGatePass,
-  weightUnits,
-  weightTolerance,
-  uploadPhoto,
-  canRecordGateIn,
-  canRecordGateOut,
-  postingIssues,
-  onRetryPosting,
-}: GateScreenProps) {
+export function GateScreen(props: GateScreenProps) {
+  const { api, loadWaiting, canRecordGateIn, canRecordGateOut, postingIssues, onRetryPosting } =
+    props;
   const t = useMessages();
   const { load, waitingByReceipt, loadAll, loadMore } = useOnSiteLoad(api, loadWaiting);
+  const [direction, setDirection] = useState<Direction>('in');
   const refresh = useCallback(() => {
     void loadAll('quiet');
   }, [loadAll]);
+  const { selectedVisitId, selectedVisit, select } = useVehicleSelection(load);
+  const gateOutCard = <GateOutCard visit={selectedVisit} inset={direction === 'in'} />;
+  const gateInForm = canRecordGateIn ? <GateInSlot {...props} onRecorded={refresh} /> : null;
 
   return (
-    <PageFrame crumbs={gateCrumbs} titleKey="gate.title" subtitle={t('gate.subtitle')}>
+    <PageFrame
+      crumbs={gateCrumbs}
+      titleKey="gate.title"
+      subtitle={t('gate.subtitle')}
+      actions={<DirectionSwitch direction={direction} onChange={setDirection} />}
+    >
       <Stack>
         <PostingBanner postingIssues={postingIssues ?? []} onRetryPosting={onRetryPosting} />
         <ColumnPair
           first={
-            canRecordGateIn ? (
-              <GateInForm
-                api={api}
-                choices={expectedReceiptChoices}
-                findGatePass={findGatePass}
-                weightUnits={weightUnits}
-                weightTolerance={weightTolerance}
-                uploadPhoto={uploadPhoto}
-                onRecorded={refresh}
-              />
-            ) : null
+            <>
+              {/* Hidden, not unmounted, so a half-typed gate-in and a running upload survive a look at Gate out. */}
+              {gateInForm ? <div hidden={direction === 'out'}>{gateInForm}</div> : null}
+              {direction === 'out' ? gateOutCard : null}
+            </>
           }
           second={
             <OnSiteSection
@@ -288,6 +332,9 @@ export function GateScreen({
               load={load}
               waitingByReceipt={waitingByReceipt}
               canRecordGateOut={canRecordGateOut}
+              selectedVisitId={selectedVisitId}
+              onSelect={select}
+              below={direction === 'in' ? gateOutCard : undefined}
               onRefresh={refresh}
               onRetry={() => void loadAll('full')}
               onLoadMore={() => void loadMore()}
