@@ -116,7 +116,10 @@ export function recordPackingListOnBoard(args: {
     declaredUnitCount: packageCountTotal(packageCounts),
     purchaseOrderNumbers: orderNumbers,
     packageCounts,
+    arrivedAt: null,
     receivingStartedAt: null,
+    confirmedAt: null,
+    discrepancyCount: 0,
     isLate: false,
     stage: 'expected',
   };

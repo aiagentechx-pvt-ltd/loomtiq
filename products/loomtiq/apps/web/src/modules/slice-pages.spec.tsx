@@ -387,6 +387,11 @@ describe('HOST-3 slice pages', () => {
             expectedToday: 0,
             overdue: 0,
             unloading: 0,
+            openGoodsReceipts: 0,
+            openWithDiscrepancies: 0,
+            unloadingAverageMinutes: null,
+            activeTotal: 0,
+            nextSevenDaysTotal: 0,
           });
         }
         if (String(url).startsWith(purchasingReadPaths.inboundBoard)) {

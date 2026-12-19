@@ -183,6 +183,11 @@ describe('http purchasing api', () => {
       expectedToday: 2,
       overdue: 1,
       unloading: 3,
+      openGoodsReceipts: 4,
+      openWithDiscrepancies: 1,
+      unloadingAverageMinutes: 20,
+      activeTotal: 9,
+      nextSevenDaysTotal: 5,
     };
     const fetchImpl = vi.fn<typeof fetch>();
     fetchImpl.mockResolvedValueOnce(reply({ ['data']: summary }));
@@ -202,6 +207,11 @@ describe('http purchasing api', () => {
           expectedToday: -1,
           overdue: 0,
           unloading: 0,
+          openGoodsReceipts: 0,
+          openWithDiscrepancies: 0,
+          unloadingAverageMinutes: null,
+          activeTotal: 0,
+          nextSevenDaysTotal: 0,
         },
       }),
     );

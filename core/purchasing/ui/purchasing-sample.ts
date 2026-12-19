@@ -15,6 +15,14 @@ function sampleId(kind: number, index: number): string {
  */
 export const purchasingSampleBusinessDate = '2026-12-09';
 
+const MILLISECONDS_PER_DAY = 86_400_000;
+
+const dayBeforeSampleBusinessDate = new Date(
+  Date.parse(purchasingSampleBusinessDate) - MILLISECONDS_PER_DAY,
+)
+  .toISOString()
+  .slice(0, 10);
+
 const packageTypeKeys = ['unit_a', 'unit_b'] as const;
 
 const suppliers = [
@@ -48,6 +56,12 @@ function inboundRow(index: number): InboundBoardRow {
   const hasExpectedReceipt = index % 7 !== 6;
   const hasGoodsReceipt = !hasExpectedReceipt || stage !== 'expected';
   const expectedArrivalDate = `2026-12-${String(1 + (index % 28)).padStart(2, '0')}`;
+  // No instant lies after the sample business date, so a clock set to that date never sees a start in the future.
+  const instantDate =
+    expectedArrivalDate < dayBeforeSampleBusinessDate
+      ? expectedArrivalDate
+      : dayBeforeSampleBusinessDate;
+  const instantOn = (time: string): string => `${instantDate}T${time}:00.000Z`;
   return {
     expectedReceiptId: hasExpectedReceipt ? sampleId(idKind.expectedReceipt, index) : null,
     expectedReceiptNumber: hasExpectedReceipt ? numberText('ER', index) : null,
@@ -63,10 +77,11 @@ function inboundRow(index: number): InboundBoardRow {
       ? [numberText('PO', index), numberText('PO', index + 100)].slice(0, 1 + (index % 2))
       : [],
     packageCounts,
-    receivingStartedAt:
-      stage === 'expected'
-        ? null
-        : `2026-12-${String(1 + (index % 28)).padStart(2, '0')}T08:12:00.000Z`,
+    arrivedAt:
+      hasExpectedReceipt && (stage !== 'expected' || index % 8 === 0) ? instantOn('07:40') : null,
+    receivingStartedAt: stage === 'expected' ? null : instantOn('08:12'),
+    confirmedAt: stage === 'confirmed' ? instantOn('11:05') : null,
+    discrepancyCount: stage === 'expected' ? 0 : index % 3,
     isLate: stage === 'expected' && expectedArrivalDate < purchasingSampleBusinessDate,
     stage,
   };

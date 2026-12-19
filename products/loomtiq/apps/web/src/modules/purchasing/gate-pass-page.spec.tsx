@@ -49,7 +49,17 @@ function newClient() {
 const viewRight = { module: 'purchasing', menu: 'expected-receipt', actions: ['view'] };
 const issueRight = { module: 'purchasing', menu: 'gate-pass', actions: ['save'] };
 
-const quietDay = { businessDate: '2026-12-09', expectedToday: 0, overdue: 0, unloading: 0 };
+const quietDay = {
+  businessDate: '2026-12-09',
+  expectedToday: 0,
+  overdue: 0,
+  unloading: 0,
+  openGoodsReceipts: 0,
+  openWithDiscrepancies: 0,
+  unloadingAverageMinutes: null,
+  activeTotal: 0,
+  nextSevenDaysTotal: 0,
+};
 
 function GatePassPathProbe() {
   const receiptPath = useParams()['*'];
