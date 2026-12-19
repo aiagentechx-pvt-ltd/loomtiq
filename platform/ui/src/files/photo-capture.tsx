@@ -52,6 +52,9 @@ export function PhotoCapture<T>(props: PhotoCaptureProps<T>) {
         id={inputId}
         ref={inputRef}
         className="lq-sr-only"
+        // The visible button is the control people and assistive technology use; this input
+        // only opens the camera or file picker for it and cannot be focused.
+        aria-hidden="true"
         type="file"
         accept="image/*"
         capture="environment"

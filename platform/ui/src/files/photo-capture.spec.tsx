@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import axe from 'axe-core';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UiKitProvider } from '../provider/ui-provider';
@@ -243,4 +244,27 @@ describe('PhotoCapture', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Did not upload');
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
+});
+
+describe('PhotoCapture accessibility (#768)', () => {
+  it.each(['light', 'dark'] as const)(
+    '#768 TC1 has no axe violations in %s, the hidden file input included',
+    async (scheme) => {
+      const { container } = render(
+        <UiKitProvider colorScheme={scheme}>
+          <PhotoCapture
+            value={[]}
+            onChange={() => undefined}
+            minCount={1}
+            maxCount={3}
+            upload={async () => ({ ok: true, body: storedBody })}
+            toStored={(_body, file) => ({ id: file.name, name: file.name, sizeBytes: file.size })}
+            storedMeta={(item: Stored) => ({ name: item.name, sizeBytes: item.sizeBytes })}
+          />
+        </UiKitProvider>,
+      );
+      const results = await axe.run(container, { resultTypes: ['violations'] });
+      expect(results.violations).toEqual([]);
+    },
+  );
 });
