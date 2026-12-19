@@ -20,7 +20,7 @@ const placeResult: PlaceResult = {
   lines: [],
 };
 
-const unitResult: MoveHandlingUnitsResult = { ...placeResult };
+const unitResult: MoveHandlingUnitsResult = { ...placeResult, lines: [] };
 
 /** Every place fits on the first page; a search keeps the places whose code holds the text. */
 const allPlaces: PlaceFinder = async (search) => ({
