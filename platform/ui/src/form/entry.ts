@@ -135,6 +135,8 @@ export { StepDots } from '../components/step-dots';
 export { Checklist, type ChecklistRow, type ChecklistState } from '../components/checklist';
 export { DisabledReason, type DisabledReasonProps } from '../components/disabled-reason';
 export { StatusRows, type StatusRowsRow } from '../components/status-rows';
+export { SectionCard, type SectionCardProps } from '../components/section-card';
+export { ColumnPair, MainAside } from '../components/column-pair';
 export {
   ApprovalTrail,
   type ApprovalTrailStep,

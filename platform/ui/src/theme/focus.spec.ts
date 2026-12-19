@@ -116,4 +116,10 @@ describe('kit stylesheets', () => {
     );
     expect(focusCss).not.toMatch(/#[0-9A-Fa-f]{3,8}/);
   });
+
+  it('KIT-10 B-TC3 draws a selected plan table row on the primary tint', () => {
+    expect(focusCss).toMatch(
+      /\.lq-plan-table tbody tr\[aria-selected='true'\] \{[^}]*background: var\(--lq-primary-soft\);/,
+    );
+  });
 });

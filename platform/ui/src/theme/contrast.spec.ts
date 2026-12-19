@@ -198,6 +198,7 @@ function buildPairs(scheme: ColorScheme, density: Density): Pair[] {
   text('Body on canvas', t.colorText, c.canvas);
   text('Body on muted', t.colorText, c.muted);
   text('Body on selected row', t.colorText, c.primarySoft);
+  text('Secondary on selected row', t.colorTextSecondary, c.primarySoft);
   text('Body on changed field', t.colorText, c.changedBg);
   text(
     'Warning text on changed fill',

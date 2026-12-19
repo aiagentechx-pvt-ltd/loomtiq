@@ -1107,6 +1107,63 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
 }
 
+/* A card header with an end slot, the flat inner panel, and the two-column layouts. */
+.lq-section-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--lq-border);
+}
+
+.lq-section-card-heading {
+  min-width: 0;
+  margin: 0;
+  font-size: 16px;
+  font-weight: var(--lq-font-weight-heading);
+}
+
+.lq-section-card-end {
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.lq-section-inset {
+  background: var(--lq-muted);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.lq-column-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+  gap: 16px;
+}
+
+.lq-main-aside {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.lq-main-aside-main {
+  flex: 999 1 560px;
+  min-width: 0;
+}
+
+.lq-main-aside-side {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.lq-plan-table tbody tr[aria-selected='true'] {
+  background: var(--lq-primary-soft);
+}
+
 @media (min-width: 900px) {
   .lq-form-grid-3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
