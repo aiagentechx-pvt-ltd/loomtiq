@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 function renderPage() {
-  vi.mocked(listLocations).mockResolvedValue({ rows: [storageLocation] });
+  vi.mocked(listLocations).mockResolvedValue({ rows: [storageLocation], nextPageToken: null });
   render(
     <UiKitProvider timeZone="UTC">
       <PutAwayPage />

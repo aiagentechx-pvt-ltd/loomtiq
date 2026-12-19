@@ -9,6 +9,7 @@ import {
   stockSummarySchema,
   type LedgerQuery,
   type LocationList,
+  type LocationListQuery,
   type StockQuery,
   type StockSummaryQuery,
 } from '@loomtiq/contracts';
@@ -91,10 +92,10 @@ export function httpInventoryReadApi(fetchImpl: typeof fetch = fetch): Inventory
   };
 }
 
-/** Locations for the receiving screen and the stock explorer filters. */
+/** One page of locations; `type` may join several types with commas. */
 export async function listLocations(
   fetchImpl: typeof fetch = fetch,
-  query: { type?: string } = {},
+  query: LocationListQuery = {},
 ): Promise<LocationList> {
   const response = await send(fetchImpl, `${inventoryReadPaths.locations}?${queryString(query)}`);
   if (!response.ok) {

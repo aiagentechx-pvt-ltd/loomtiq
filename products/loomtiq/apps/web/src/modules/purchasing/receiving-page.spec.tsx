@@ -55,7 +55,7 @@ function location(id: string, code: string, type: string): LocationRow {
 }
 
 function answerLocations(rows: LocationRow[]) {
-  vi.mocked(listLocations).mockResolvedValue({ rows });
+  vi.mocked(listLocations).mockResolvedValue({ rows, nextPageToken: null });
 }
 
 function renderPage(search = ''): MemoryPurchasingApi {

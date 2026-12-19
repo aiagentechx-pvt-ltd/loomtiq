@@ -45,7 +45,7 @@ afterEach(() => {
 });
 
 function renderPage() {
-  vi.mocked(listLocations).mockResolvedValue({ rows: [inspectionPlace] });
+  vi.mocked(listLocations).mockResolvedValue({ rows: [inspectionPlace], nextPageToken: null });
   render(
     <UiKitProvider timeZone="UTC">
       <MemoryRouter>

@@ -243,6 +243,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 
 | Symptom | Likely cause |
 | --- | --- |
+| a places list ends before the place you want | `GET /v1/inventory/locations` returns `pageSize` rows (default 50, at most 500) in path order, then id. Follow `nextPageToken` until it is `null`, or narrow with `search`. `type` takes several types joined by commas; an unknown type returns no rows. A bad `pageToken` is `WRITE-001` on `pageToken` |
 | `tracking_change_strands_stock` | On-hand stock would be left without a lot or handling unit this change requires, or would keep one the policy no longer uses. Move or scrap that stock until its balance is zero |
 | `lot_required` | The item is tracked by lot and the receipt or opening line names no lot. The field is `lines.<n>.lot` |
 | `lot_mismatch` | The line states an origin or a date that is not the one stored on that lot, including a value where the stored lot has none. The field is `lines.<n>.lot` and the origin or date |

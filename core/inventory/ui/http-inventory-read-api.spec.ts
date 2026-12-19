@@ -76,14 +76,17 @@ describe('http inventory read api', () => {
       .mockResolvedValueOnce(reply(envelope(page)))
       .mockResolvedValueOnce(reply(envelope(line)))
       .mockResolvedValueOnce(reply(envelope(ledger)))
-      .mockResolvedValueOnce(reply(envelope({ rows: [] })));
+      .mockResolvedValueOnce(reply(envelope({ rows: [], nextPageToken: null })));
     const api = httpInventoryReadApi(fetchImpl);
     expect(await api.stockStateLabels()).toEqual(labels);
     expect(await api.stockSummary({})).toEqual(summary);
     expect(await api.stock({ pageSize: 2 })).toEqual(page);
     expect(await api.stockLine(line.stockKeyId)).toEqual(line);
     expect(await api.ledger({ stockKeyId: line.stockKeyId, pageSize: 2 })).toEqual(ledger);
-    expect(await listLocations(fetchImpl, { type: 'storage' })).toEqual({ rows: [] });
+    expect(await listLocations(fetchImpl, { type: 'storage' })).toEqual({
+      rows: [],
+      nextPageToken: null,
+    });
     expect(fetchImpl.mock.calls.map((call) => call[0])).toEqual([
       inventoryReadPaths.stockStateLabels,
       `${inventoryReadPaths.stockSummary}?`,
@@ -92,6 +95,30 @@ describe('http inventory read api', () => {
       `${inventoryReadPaths.ledger}?stockKeyId=${line.stockKeyId}&pageSize=2`,
       `${inventoryReadPaths.locations}?type=storage`,
     ]);
+  });
+
+  it('PICK-03 TC8 sends the type, search, page size and page token and parses the next token', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    const location = {
+      id: '018f0000-0000-7000-8000-000000000001',
+      code: 'STO-A1',
+      name: 'Shelf a',
+      type: 'storage',
+      path: 'STO-A1',
+    };
+    fetchImpl.mockResolvedValueOnce(reply(envelope({ rows: [location], nextPageToken: 'next' })));
+
+    const result = await listLocations(fetchImpl, {
+      type: 'storage,staging',
+      search: 'sto',
+      pageSize: 2,
+      pageToken: 'abc',
+    });
+
+    expect(result).toEqual({ rows: [location], nextPageToken: 'next' });
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      `${inventoryReadPaths.locations}?type=storage%2Cstaging&search=sto&pageSize=2&pageToken=abc`,
+    );
   });
 
   it('#78 TC4 sends the location type with the stock query', async () => {

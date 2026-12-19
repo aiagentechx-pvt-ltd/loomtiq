@@ -146,7 +146,7 @@ async function answerReceivingFetch(args: {
   const method = (args.init?.method ?? 'GET').toUpperCase();
   const body = String(args.init?.body ?? '{}');
   if (path.startsWith(inventoryReadPaths.locations)) {
-    return envelope({ rows: locationRows });
+    return envelope({ rows: locationRows, nextPageToken: null });
   }
   if (path.includes(`/expected-receipts/${receivingSampleIds.expectedReceipt}`)) {
     return envelope(args.expectedReceipt);

@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 
 const uuidPattern = /^[0-9a-f-]{36}$/i;
@@ -95,6 +96,39 @@ export function decodeItemCursor(token: string | undefined): ItemCursor | undefi
       return refusePageToken();
     }
     return { code, itemId };
+  } catch {
+    return refusePageToken();
+  }
+}
+
+export interface LocationCursor {
+  readonly path: string;
+  readonly locationId: string;
+}
+
+/** Keyset cursor for location pages ordered by path then id: base64url JSON of both. */
+export function encodeLocationCursor(cursor: LocationCursor): string {
+  return Buffer.from(JSON.stringify(cursor)).toString('base64url');
+}
+
+const locationCursorSchema = z.object({
+  path: z
+    .string()
+    .min(1)
+    .max(400)
+    .refine((path) => !path.includes('\u0000')),
+  locationId: z.uuid(),
+});
+
+export function decodeLocationCursor(token: string | undefined): LocationCursor | undefined {
+  if (token === undefined) {
+    return undefined;
+  }
+  try {
+    const parsed = locationCursorSchema.safeParse(
+      JSON.parse(Buffer.from(token, 'base64url').toString()),
+    );
+    return parsed.success ? parsed.data : refusePageToken();
   } catch {
     return refusePageToken();
   }

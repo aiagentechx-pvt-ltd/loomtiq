@@ -5,7 +5,8 @@ import {
   type LocationRow,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
-import { listLocations, queryLocationsByIds } from '../infra/location-list-queries';
+import { decodeLocationCursor, encodeLocationCursor } from '../domain/page-cursor';
+import { pageLocations, queryLocationsByIds } from '../infra/location-list-queries';
 import { parseQuery, readInScope, type InventoryReader } from './read-deps';
 
 function toRow(row: {
@@ -24,15 +25,33 @@ function toRow(row: {
   };
 }
 
-/** Active locations of the caller's scope; virtual types only when asked. */
+function typesOf(type: string | undefined): string[] | undefined {
+  return type?.split(',').filter((name) => name !== '');
+}
+
+/** One page of the caller's active locations by path; virtual types only when asked. */
 export async function readLocations(
   reader: InventoryReader,
   query: unknown,
 ): Promise<LocationList> {
   const parsed = parseQuery(locationListQuerySchema, query);
+  const after = decodeLocationCursor(parsed.pageToken);
   return readInScope(reader, async (tx) => {
-    const rows = await listLocations(tx, parsed.type);
-    return locationListSchema.parse({ rows: rows.map(toRow) });
+    const found = await pageLocations(tx, {
+      types: typesOf(parsed.type),
+      search: parsed.search,
+      after,
+      limit: parsed.pageSize + 1,
+    });
+    const page = found.slice(0, parsed.pageSize);
+    const last = page[page.length - 1];
+    return locationListSchema.parse({
+      rows: page.map(toRow),
+      nextPageToken:
+        found.length > parsed.pageSize && last !== undefined
+          ? encodeLocationCursor({ path: last.path, locationId: last.id })
+          : null,
+    });
   });
 }
 

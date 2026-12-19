@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 function renderPage() {
-  vi.mocked(listLocations).mockResolvedValue({ rows: [productionPlace] });
+  vi.mocked(listLocations).mockResolvedValue({ rows: [productionPlace], nextPageToken: null });
   render(
     <UiKitProvider timeZone="UTC">
       <RaiseMaterialRequestPage />

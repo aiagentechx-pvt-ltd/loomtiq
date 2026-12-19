@@ -24,7 +24,7 @@ const store = vi.hoisted((): { api: StockCountApi | null } => ({ api: null }));
 vi.mock('@loomtiq/inventory/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/inventory/ui')>()),
   httpStockCountApi: () => store.api,
-  listLocations: vi.fn().mockResolvedValue({ rows: [] }),
+  listLocations: vi.fn().mockResolvedValue({ rows: [], nextPageToken: null }),
 }));
 
 vi.mock('../../session/session', () => ({
