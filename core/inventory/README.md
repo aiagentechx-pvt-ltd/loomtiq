@@ -240,6 +240,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | put-away bucket | `released` (available), `to_inspection` (`quality_hold` with reason `awaiting_qc` at a receiving place) or `qc_hold` (any other `quality_hold`, and any `blocked` or `damaged` key inside a unit). A unit takes the most restrictive bucket of its keys. The three counts cover every row in the caller's scope and ignore the search |
 | unit count | Units met climbing from the unit keys to the outermost unit, the outermost included; a pallet holding one box is 2 |
 | row contents | At most `putAwayQueueLimits.contentsMax` entries, one per item and lot with the keys summed in the base unit, by item code then lot code; `contentsMore` counts the rest |
+| put-away screen | `PutAwayScreen` (`ui/`): "Pallets ready (n)" with the tabs Released, To inspection zone and QC hold, from `InventoryReadApi.putAwayQueue`. The count is the open tab's, from the same page. Only Released rows can be picked, by a user with `inventory.put-away.save`; the other tabs are view-only. One destination serves every picked row. A pallet row moves with `unitCommands.putAwayUnits`, a loose row with `commands.putAway` for its whole on-hand; the two commands have their own command ids, kept until both succeed, so a retry replays the one that already went through. Without `unitCommands` a pallet row has no Pick. Suggested bin and Why have no rules behind them yet and show a dash and "No suggestion rules are set up yet" |
 
 ## Raise screen
 
@@ -384,6 +385,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | the put-away queue lacks stock you expect | Only stock with on-hand above zero at a `receiving` or `quality` place is listed, and loose `blocked` or `damaged` stock is not. A unit shows once, as its outermost unit, in the bucket of its most restrictive key; a unit holding blocked or damaged stock is `qc_hold`, never released |
 | a put-away queue tab count differs from its rows | The counts ignore `search`, so a search narrows the rows and leaves the counts alone |
 | a put-away queue page token is refused | `pageToken` must be one the queue returned: base64url of the last row key, an id |
+| a pallet on the put-away screen has no Pick | The screen got no `unitCommands`, or the user lacks `inventory.put-away.save`, or the tab is not Released; loose lines show Pick whenever the last two hold |
+| a put-away that moved the pallets but not the loose lines | The two commands are sent one after the other. After a refusal on the second, Confirm sends both again with the same command ids; the first is replayed, not moved twice |
 
 The `stateKey` stock filter is built in SQL by `stockStateCondition` (`infra/stock-queries.ts`), with the meaning of `classifyStockState`: a rule matches when every list it has holds the value, rule k wins when no earlier rule matches, and `unclassified` is no rule matching. A page is one query with a limit, like any other stock page. The board's reservation totals sum only the lines of open requests in the window. The stock search field waits `STOCK_SEARCH_DEBOUNCE_MS` (300) after the last key; the other filters send at once.
 
