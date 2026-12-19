@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { pageSize, pageToken, quantitySchema } from './inventory-read';
-import { id, person } from './purchasing-refs';
+import { count, id, person } from './purchasing-refs';
 
 export const gateLimits = {
   vehicleRefLength: 30,
@@ -89,6 +89,8 @@ export type OnSiteVisitsQuery = z.input<typeof onSiteVisitsQuerySchema>;
 export const onSiteVisitsSchema = z.object({
   rows: z.array(gateVisitSchema),
   nextPageToken: z.string().nullable(),
+  /** Every vehicle on site, not only this page. */
+  total: count,
 });
 
 export type GateVisit = z.infer<typeof gateVisitSchema>;

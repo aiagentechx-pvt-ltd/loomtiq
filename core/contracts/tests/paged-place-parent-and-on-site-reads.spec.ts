@@ -20,7 +20,10 @@ const pages = [
     parse: (page: object) =>
       unitParentOptionsSchema.safeParse({ level: 'region', parentLevel: 'company', ...page }),
   },
-  { name: 'on-site visits', parse: (page: object) => onSiteVisitsSchema.safeParse(page) },
+  {
+    name: 'on-site visits',
+    parse: (page: object) => onSiteVisitsSchema.safeParse({ total: 0, ...page }),
+  },
 ];
 
 describe('paged place, unit-parent and on-site reads', () => {
@@ -40,6 +43,16 @@ describe('paged place, unit-parent and on-site reads', () => {
     for (const { name, parse } of pages) {
       expect(parse({ rows: [] }).success, name).toBe(false);
       expect(parse({ rows: [], nextPageToken: null }).success, name).toBe(true);
+    }
+  });
+
+  it('#741 TC4 the on-site page needs a non-negative whole total that may exceed the rows', () => {
+    const page = { rows: [], nextPageToken: null };
+    expect(onSiteVisitsSchema.safeParse(page).success).toBe(false);
+    expect(onSiteVisitsSchema.safeParse({ ...page, total: 0 }).success).toBe(true);
+    expect(onSiteVisitsSchema.safeParse({ ...page, total: 120 }).success).toBe(true);
+    for (const bad of [-1, 1.5, '3', null]) {
+      expect(onSiteVisitsSchema.safeParse({ ...page, total: bad }).success).toBe(false);
     }
   });
 
