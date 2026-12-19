@@ -443,6 +443,15 @@ function LookupSelectNotes({
   );
 }
 
+/** The field id, its hint id and the select's accessible name. */
+function useLookupNames(input: { idProp?: string; label?: string; labelKey?: MessageKey }) {
+  const t = useMessages();
+  const generated = useId();
+  const id = input.idProp ?? generated;
+  const ariaLabel = input.label ?? (input.labelKey ? t(input.labelKey) : undefined);
+  return { id, hintId: `${id}-hint`, ariaLabel };
+}
+
 export function LookupSelect(props: LookupSelectProps) {
   const {
     labelKey,
@@ -454,9 +463,6 @@ export function LookupSelect(props: LookupSelectProps) {
     value,
     options,
     loading,
-    onSearch,
-    hasMore,
-    onLoadMore,
     required,
     optional,
     disabled,
@@ -466,19 +472,10 @@ export function LookupSelect(props: LookupSelectProps) {
     onBlur,
     filter = false,
   } = props;
-  const serverSearch = useServerSearch({
-    value: value || undefined,
-    options,
-    onSearch,
-    hasMore,
-    onLoadMore,
-  });
+  const serverSearch = useServerSearch({ ...props, value: value || undefined });
   const t = useMessages();
-  const generated = useId();
-  const id = idProp ?? generated;
+  const { id, hintId, ariaLabel } = useLookupNames({ idProp, label, labelKey });
   const invalid = Boolean(error);
-  const hintId = `${id}-hint`;
-  const ariaLabel = label ?? (labelKey ? t(labelKey) : undefined);
   return (
     <FieldChrome id={id} labelKey={labelKey} label={label} required={required} optional={optional} error={error} errorId={`${id}-error`}>
       <Select
