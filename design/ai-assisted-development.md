@@ -129,7 +129,7 @@ The registrations live in the repository (`.claude/settings.json`, `.cursor/hook
 - in the pre-commit hook (`.githooks/pre-commit`, staged files) and the pre-push hook (still to come);
 - in CI.
 
-No route skips them.
+No route skips the lint, type and test checks: CI repeats them. Formatting is the exception: it is checked only in the editor and the pre-commit hook, so `git commit --no-verify` skips it.
 
 ### C6. Spend tokens where they buy quality
 

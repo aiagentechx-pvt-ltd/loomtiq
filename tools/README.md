@@ -21,8 +21,8 @@ A name outside these lists is placed at `products/<product>/modules/<name>` and 
 
 `pnpm install` points git at `.githooks/` (the `prepare` script sets `core.hooksPath`; it does nothing where there is no git, as in the Docker builds). Before each commit, `tools/git-hooks/pre-commit.mjs` runs:
 
-- ESLint on staged `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs` and `.cjs` files, from the root with `eslint-suppressions.json`, as the Nx lint target does;
-- Prettier on staged code, JSON, CSS and YAML files, new problems only: a file that is new, or was formatted at HEAD, must stay formatted; a file that was already unformatted at HEAD passes, so a small fix never forces a reformat of the whole file. Markdown and drizzle-kit's `migrations/meta/` files are not checked. CI has no Prettier step, so this is the only format check.
+- ESLint on staged `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs` files, from the root with `eslint-suppressions.json`, as the Nx lint target does;
+- Prettier on staged code, JSON, CSS and YAML files, new problems only: a file that is new, or was formatted at HEAD, must stay formatted; a file that was already unformatted before the commit (at HEAD under its earlier name if it was moved, or on the branch being merged in) passes, so a small fix, a move or a merge never forces a reformat of the whole file. Markdown and drizzle-kit's `migrations/meta/` files are not checked. CI has no Prettier step, so this is the only format check.
 
 It reads the working-tree copy of each staged file, so stage the whole file. It prints the fix commands when it fails. `git commit --no-verify` skips it; CI still lints, but nothing else checks formatting. `pnpm hooks:test` runs its tests (CI runs them too).
 

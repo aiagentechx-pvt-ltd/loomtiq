@@ -89,9 +89,42 @@ describe('the pre-commit check (#767)', () => {
     assert.equal(result.status, 0, result.stdout + result.stderr);
   });
 
+  it('#767 TC8 a moved file that was already unformatted passes', () => {
+    git(repo, ['mv', 'legacy.mjs', 'moved.mjs']);
+    const result = runHook(repo);
+    git(repo, ['mv', 'moved.mjs', 'legacy.mjs']);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+  });
+
+  it('#767 TC9 a file that was formatted at HEAD must stay formatted', () => {
+    stage(repo, 'kept.mjs', BADLY_FORMATTED);
+    const result = runHook(repo);
+    git(repo, ['reset', '-q']);
+    git(repo, ['checkout', '-q', '--', 'kept.mjs']);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /kept\.mjs is not formatted/);
+  });
+
+  it('#767 TC10 concluding a conflicted merge passes an unformatted file the other branch brought', () => {
+    stage(repo, 'shared.txt', 'base\n');
+    git(repo, ['commit', '-q', '--no-verify', '-m', 'shared']);
+    git(repo, ['checkout', '-q', '-b', 'other']);
+    stage(repo, 'shared.txt', 'theirs\n');
+    stage(repo, 'theirs.mjs', BADLY_FORMATTED);
+    git(repo, ['commit', '-q', '--no-verify', '-m', 'other side']);
+    git(repo, ['checkout', '-q', '-']);
+    stage(repo, 'shared.txt', 'ours\n');
+    git(repo, ['commit', '-q', '--no-verify', '-m', 'our side']);
+    spawnSync('git', ['merge', 'other'], { cwd: repo });
+    stage(repo, 'shared.txt', 'resolved\n');
+    const result = runHook(repo);
+    git(repo, ['merge', '--abort']);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+  });
+
   it('#767 TC7 the install script points git at .githooks', () => {
     const result = spawnSync(rootPackage.scripts.prepare, { cwd: repo, shell: true });
-    const hooksPath = execFileSync('git', ['config', 'core.hooksPath'], {
+    const hooksPath = execFileSync('git', ['config', '--local', 'core.hooksPath'], {
       cwd: repo,
       encoding: 'utf8',
     });
