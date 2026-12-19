@@ -1,10 +1,18 @@
+import { and, eq } from 'drizzle-orm';
 import { uuidv7, withTenantTransaction, type AppDatabase } from '@loomtiq/db';
 import { applyOrgSeed, useTestDatabase, type SeededTenant } from '@loomtiq/testing';
 import type { WriteStamp } from '@loomtiq/write';
-import type { UnitLevel } from '@loomtiq/contracts';
-import { branchesUnderAsOfTx, unitPathAsOfTx } from '../../application/unit-tree';
+import { unitLevels, type UnitLevel } from '@loomtiq/contracts';
+import {
+  branchesUnderAsOfTx,
+  rootCompanyOf,
+  unitPathAsOfTx,
+  type UnitPathNode,
+} from '../../application/unit-tree';
 import { ensureCompanyUnit, placeBranch, replacePlacement } from '../../application/unit-sync';
 import { insertBranch } from '../../infra/repository';
+import { unit } from '../../infra/schema';
+import { unitIsUnderCompany, unitPathsAsOf } from '../../infra/unit-path-queries';
 import { insertLink, insertUnit, setUnitInactiveFrom } from '../../infra/unit-repository';
 import { referenceBranchesUnder, referenceUnitPath } from './reference-tree';
 
@@ -171,6 +179,50 @@ describe('single-statement as-of reads equal the reference', () => {
       const after = await branchesUnderAsOfTx(tx, region, '2025-06-01');
       expect(before.length).toBeGreaterThan(0);
       expect(after).not.toEqual(before);
+    });
+  }, 120_000);
+
+  it('PICK-06 TC5 the batched reads answer as the reference does, for every date', async () => {
+    await database.reset();
+    await applyOrgSeed(database.adminUrl, database.fixture);
+    const [first] = database.fixture.tenants;
+    const company = first?.companies[0];
+    if (!first || !company) {
+      throw new Error('the fixture needs a tenant with a company');
+    }
+    const everyId = [...(await build(first)), uuidv7()];
+    await inTenant(first, async (tx) => {
+      const units = await tx.select({ id: unit.id, level: unit.level }).from(unit);
+      let compared = 0;
+      for (const date of DATES) {
+        const references = new Map<string, UnitPathNode[]>();
+        for (const id of [...units.map((row) => row.id), ...everyId]) {
+          references.set(id, await referenceUnitPath(tx, id, date));
+        }
+        const paths = await unitPathsAsOf(tx, everyId, date);
+        for (const id of everyId) {
+          const reference = references.get(id) ?? [];
+          expect(paths.get(id) ?? []).toEqual(reference);
+          compared += reference.length > 0 ? 1 : 0;
+        }
+        for (const level of unitLevels) {
+          const expected = units
+            .filter((row) => row.level === level)
+            .filter((row) => rootCompanyOf(references.get(row.id) ?? []) === company.id)
+            .map((row) => row.id);
+          const found = await tx
+            .select({ id: unit.id })
+            .from(unit)
+            .where(
+              and(
+                eq(unit.level, level),
+                unitIsUnderCompany(tx, { companyId: company.id, level, asOf: date }),
+              ),
+            );
+          expect(found.map((row) => row.id).sort()).toEqual(expected.sort());
+        }
+      }
+      expect(compared).toBeGreaterThan(0);
     });
   }, 120_000);
 });

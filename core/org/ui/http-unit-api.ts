@@ -62,9 +62,23 @@ export function httpUnitApi(fetchImpl: typeof fetch = fetch): UnitApi {
       const data = await read(`${BASE}/${encodeURIComponent(id)}?asOf=${asOf}`);
       return data === null || data === undefined ? null : unitDetailSchema.parse(data);
     },
-    async parentOptions(level, asOf) {
+    async parentOptions(level, asOf, page = {}) {
+      const params = new URLSearchParams({ level, asOf });
+      const { companyId, search, pageSize, pageToken } = page;
+      if (companyId !== undefined) {
+        params.set('companyId', companyId);
+      }
+      if (search !== undefined) {
+        params.set('search', search);
+      }
+      if (pageSize !== undefined) {
+        params.set('pageSize', String(pageSize));
+      }
+      if (pageToken !== undefined) {
+        params.set('pageToken', pageToken);
+      }
       return unitParentOptionsSchema.parse(
-        await read(`${BASE}/parent-options?level=${level}&asOf=${asOf}`),
+        await read(`${BASE}/parent-options?${params.toString()}`),
       );
     },
     async costCentres(unitId, asOf) {

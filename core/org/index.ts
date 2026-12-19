@@ -58,12 +58,12 @@ export {
 } from './application/cost-centre';
 export {
   createUnit,
-  listUnitParentOptions,
   moveUnit,
   readUnitDetail,
   readUnitTree,
   setUnitInactive,
 } from './application/unit';
+export { listUnitParentOptions } from './application/unit-parent-options';
 export { type SiteLedger } from './application/writes';
 export { listActiveBranchIds } from './infra/repository';
 export { assignableScopeUnits, describeScopeUnits } from './application/scope-units';

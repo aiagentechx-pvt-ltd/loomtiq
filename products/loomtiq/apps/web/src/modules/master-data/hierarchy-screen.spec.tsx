@@ -74,6 +74,7 @@ function unitApi(overrides: Partial<UnitApi> = {}): UnitApi {
         level: 'branch',
         parentLevel: 'zone',
         rows: [],
+        nextPageToken: null,
       }),
     costCentres: () => Promise.resolve([]),
     create: () => Promise.resolve({ ok: true, data: rows[2] as UnitNode }),
@@ -172,6 +173,7 @@ describe('hierarchy screen', () => {
             path: [{ id: id(20), level: 'company' as const, code: 'OTH', name: 'Other company' }],
           },
         ],
+        nextPageToken: null,
       }),
     );
     renderHierarchy(unitApi({ move, parentOptions }));
@@ -246,6 +248,7 @@ describe('hierarchy screen', () => {
               ],
             },
           ],
+          nextPageToken: null,
         }),
       createBranch,
     });

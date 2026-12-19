@@ -70,7 +70,8 @@ Legal-company details are one zod value, `legalCompanySchema` in `@loomtiq/contr
 
 ## Troubleshooting
 
-| Symptom                                                                       | Cause                                                                                                                                        |
-| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `readBranchNames` throws `ScopedRecordNotFoundError` for a branch that exists | The id is outside the caller's assignment or in another tenant. Org answers not-found for both                                               |
-| A branch shows no division                                                    | The branch sits under a hidden default division, the division has no code or name, or its link starts after the branch's business date today |
+| Symptom                                                                                         | Cause                                                                                                                                                                                                           |
+| ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `readBranchNames` throws `ScopedRecordNotFoundError` for a branch that exists                   | The id is outside the caller's assignment or in another tenant. Org answers not-found for both                                                                                                                  |
+| A branch shows no division                                                                      | The branch sits under a hidden default division, the division has no code or name, or its link starts after the branch's business date today                                                                    |
+| A parent picker ends early, or `GET units/parent-options` refuses with WRITE-001 on `pageToken` | The page token is not one this read gave out (cut off, changed, or from another list). Start again without a token. A page has `pageSize` rows (50 unless asked), and `nextPageToken` is `null` on the last one |

@@ -14,11 +14,23 @@ export type UnitWriteResult =
 export type BranchCreateResult =
   { ok: true; data: { id: string; name: string } } | { ok: false; failure: WriteFailureBody };
 
+/** What narrows and pages the parent options. */
+export interface ParentOptionsPage {
+  companyId?: string;
+  search?: string;
+  pageSize?: number;
+  pageToken?: string;
+}
+
 /** The hierarchy screens talk to this port. HTTP and a test double both fit. */
 export interface UnitApi {
   tree(query: { asOf: string; includeInactive: boolean }): Promise<UnitTreeData>;
   detail(id: string, asOf: string): Promise<UnitDetailData | null>;
-  parentOptions(level: ParentOptionLevel, asOf: string): Promise<UnitParentOptions>;
+  parentOptions(
+    level: ParentOptionLevel,
+    asOf: string,
+    page?: ParentOptionsPage,
+  ): Promise<UnitParentOptions>;
   costCentres(unitId: string, asOf: string): Promise<readonly CostCentreData[]>;
   /** Division, region zone, region and zone. */
   create(body: unknown): Promise<UnitWriteResult>;

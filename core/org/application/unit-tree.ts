@@ -1,17 +1,11 @@
 import type { AppDatabase } from '@loomtiq/db';
 import { withScopedTransaction } from '@loomtiq/tenancy';
-import { unitLevels, type UnitLevel } from '@loomtiq/contracts';
+import { unitLevels } from '@loomtiq/contracts';
 import { selectBranchesUnder, selectUnitPath } from '../infra/hierarchy.sql-escape';
+import type { UnitPathNode } from '../domain/unit-path-node';
 import type { OrgCaller } from './records';
 
-/** One step of an as-of path. Hidden default units are included so the path is complete. */
-export interface UnitPathNode {
-  readonly id: string;
-  readonly level: UnitLevel;
-  readonly code: string | null;
-  readonly name: string | null;
-  readonly hidden: boolean;
-}
+export type { UnitPathNode };
 
 /**
  * The unit, then its parent, up to the root, as they were on `asOf`

@@ -22,5 +22,5 @@ export { CostCentreScreen, type CostCentreScreenProps } from './cost-centre-scre
 export { httpUnitApi } from './http-unit-api';
 export { httpCostCentreApi } from './http-cost-centre-api';
 export { formatPlainDate, todayPlainDate } from './plain-date';
-export type { BranchCreateResult, UnitApi, UnitWriteResult } from './unit-api';
+export type { BranchCreateResult, ParentOptionsPage, UnitApi, UnitWriteResult } from './unit-api';
 export type { CostCentreApi, CostCentreWriteResult } from './cost-centre-api';

@@ -103,7 +103,7 @@ const sample: UnitApi = {
     return id === riversideZone.id ? riversideZone : null;
   },
   async parentOptions(level) {
-    return { level, parentLevel: 'division', rows: [] };
+    return { level, parentLevel: 'division', rows: [], nextPageToken: null };
   },
   async costCentres() {
     return [

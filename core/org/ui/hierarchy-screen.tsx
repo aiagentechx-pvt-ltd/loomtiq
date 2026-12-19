@@ -336,7 +336,10 @@ export function HierarchyScreen({
           ) : rows === null ? (
             <LoadingState />
           ) : tree.visible === 0 ? (
-            <EmptyState kind={needle ? 'no-match' : 'nothing-yet'} titleKey={needle ? 'org.tree.noMatch' : 'org.tree.empty'} />
+            <EmptyState
+              kind={needle ? 'no-match' : 'nothing-yet'}
+              titleKey={needle ? 'org.tree.noMatch' : 'org.tree.empty'}
+            />
           ) : (
             renderNodes(null, 0)
           )}
@@ -623,7 +626,7 @@ function NewUnitDrawer({
       })
       .catch(() => {
         if (!cancelled) {
-          setOptions({ level: form.level, parentLevel: 'company', rows: [] });
+          setOptions({ level: form.level, parentLevel: 'company', rows: [], nextPageToken: null });
         }
       });
     return () => {
@@ -913,7 +916,7 @@ function MoveDialog({
       })
       .catch(() => {
         if (!cancelled) {
-          setOptions({ level, parentLevel: 'company', rows: [] });
+          setOptions({ level, parentLevel: 'company', rows: [], nextPageToken: null });
         }
       });
     return () => {
