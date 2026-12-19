@@ -1,3 +1,4 @@
+import { fontWeightHeading } from '@loomtiq/tokens';
 import { Tag as AntTag } from 'antd';
 import type { ReactNode } from 'react';
 import { useMessages, useUiKit } from '../provider/use-ui';
@@ -14,6 +15,16 @@ const ARROW_SIZE = 12;
 
 /** The second cue of a status, after its word and colour. Each shape names one meaning. */
 export type StatusShape = 'circle' | 'triangle' | 'diamond' | 'octagon' | 'square' | 'dashed';
+
+const PILL_RADIUS = 999;
+const PILL_PADDING_INLINE = 8;
+
+/** The mockup's status pill: round ends and heavy weight; the size stays antd's small font size. The border adds the 9th pixel of side padding. */
+export const pillChip = {
+  borderRadius: PILL_RADIUS,
+  fontWeight: fontWeightHeading,
+  paddingInline: PILL_PADDING_INLINE,
+} as const;
 
 const inlineChip = {
   display: 'inline-flex',
@@ -89,7 +100,12 @@ export function ToneChip({ tone, children }: ToneChipProps) {
   return (
     <AntTag
       variant="outlined"
-      style={{ background: colours.soft, color: colours.strong, borderColor: colours.border }}
+      style={{
+        ...pillChip,
+        background: colours.soft,
+        color: colours.strong,
+        borderColor: colours.border,
+      }}
     >
       {children}
     </AntTag>

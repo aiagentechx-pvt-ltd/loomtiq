@@ -14,7 +14,7 @@ import { IconPencil, IconRows } from '../shell/glyphs-kit';
 import { loomtiqTheme, type ToneName } from '../theme/palette';
 import { tonalButtonFills } from '../theme/palette-fills';
 import { busyButton } from './busy';
-import { StatusShapeMark, type StatusShape } from './chips';
+import { pillChip, StatusShapeMark, type StatusShape } from './chips';
 import { antButtonType, buttonLookStyle } from './button-look';
 
 // Bare controls for places a labelled field does not fit. The props stay narrow so screens never
@@ -243,7 +243,9 @@ export function StatusChip({ tone, children, dot = false, icon, shape }: StatusC
     <AntTag
       color={CHIP_COLOR[tone]}
       variant="filled"
+      className="lq-status-chip"
       style={{
+        ...pillChip,
         ...primary,
         ...(dot || icon || shape ? { display: 'inline-flex', alignItems: 'center', gap: 6 } : {}),
       }}

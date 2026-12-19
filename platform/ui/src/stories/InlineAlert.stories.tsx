@@ -14,7 +14,7 @@ export const WithAction: Story = {
     action: { label: 'Request', onClick: () => {} },
   },
 };
-/** A status chip at the end, as in the verified gate pass card. */
+/** A status chip at the end, as in the verified gate pass card. Its fill can match the alert's fill, so its text colour draws a 1px edge. */
 export const WithEndChip: Story = {
   args: {
     tone: 'success',

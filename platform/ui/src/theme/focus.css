@@ -4319,6 +4319,11 @@
   flex: none;
 }
 
+/* A status chip at the end of an alert can match the alert's fill, so its text colour draws a 1px edge. */
+.lq-alert-end .lq-status-chip {
+  border-color: currentColor;
+}
+
 .lq-approval-trail {
   display: flex;
   flex-direction: column;

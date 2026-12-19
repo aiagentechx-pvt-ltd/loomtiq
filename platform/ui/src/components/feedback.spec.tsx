@@ -1,9 +1,13 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UiKitProvider } from '../provider/ui-provider';
 import { StatusChip } from './controls';
 import { InlineAlert, Kbd } from './feedback';
+
+const focusCss = readFileSync(join(__dirname, '../theme/focus.css'), 'utf8');
 
 afterEach(cleanup);
 
@@ -84,6 +88,22 @@ describe('InlineAlert end', () => {
     expect(group).not.toContainElement(dismiss);
     expect(action.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(chip.compareDocumentPosition(dismiss) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('KIT-12b TC3 a status chip at the end of an alert sits in the slot that draws its edge', () => {
+    render(
+      <UiKitProvider colorScheme="light" density="compact">
+        <InlineAlert
+          tone="success"
+          title="Verified"
+          end={<StatusChip tone="success">On time</StatusChip>}
+        />
+      </UiKitProvider>,
+    );
+    expect(screen.getByText('On time').matches('.lq-alert-end .lq-status-chip')).toBe(true);
+    expect(focusCss).toMatch(
+      /\.lq-alert-end \.lq-status-chip\s*\{[^}]*border-color:\s*currentColor/,
+    );
   });
 
   it.each(['light', 'dark'] as const)('#721 TC4 has no axe violations in %s', async (scheme) => {

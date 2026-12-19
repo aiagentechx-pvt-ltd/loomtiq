@@ -67,14 +67,15 @@ export function InlineAlert({
     </Button>
   ) : null;
   // Both together sit in one spaced wrapper, because antd puts no gap between them.
+  const endSlot = end ? <span className="lq-alert-end">{end}</span> : null;
   const actionSlot =
-    actionButton && end ? (
+    actionButton && endSlot ? (
       <Space size="small" data-testid="alert-end-group">
         {actionButton}
-        {end}
+        {endSlot}
       </Space>
     ) : (
-      (actionButton ?? end)
+      (actionButton ?? endSlot)
     );
   return (
     <Alert

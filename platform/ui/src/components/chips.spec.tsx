@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from '@testing-library/react';
+import { theme } from 'antd';
 import { afterEach, describe, expect, it } from 'vitest';
 import { UiKitProvider } from '../provider/ui-provider';
 import { loomtiqTheme, type ColorScheme } from '../theme/palette';
@@ -77,6 +78,61 @@ describe('StatusChip shapes', () => {
     const { container } = wrap(<StatusChip tone="success">Active</StatusChip>);
     expect(container.querySelector('svg')).toBeNull();
   });
+});
+
+describe('KIT-12b status pills', () => {
+  const pill = { borderRadius: '999px', fontWeight: '800' };
+
+  it('KIT-12b TC1 a status chip is a pill at weight 800 with its word and the tone fill kept', () => {
+    wrap(<StatusChip tone="success">Active</StatusChip>);
+    const chip = screen.getByText('Active');
+    expect(chip).toHaveStyle(pill);
+    expect(chip).toHaveClass('ant-tag-success');
+    expect(chip.style.backgroundColor).toBe('');
+  });
+
+  it('KIT-12b TC1 a status chip is 12px at compact density, from the small font size', () => {
+    let small = 0;
+    function Probe() {
+      small = theme.useToken().token.fontSizeSM;
+      return null;
+    }
+    wrap(
+      <>
+        <Probe />
+        <StatusChip tone="success">Active</StatusChip>
+      </>,
+    );
+    const chip = screen.getByText('Active');
+    expect(small).toBe(12);
+    expect(chip.style.fontSize).toBe('');
+  });
+
+  it.each([
+    { name: 'a dot', props: { dot: true } },
+    { name: 'a shape', props: { shape: 'triangle' } },
+  ] as const)('KIT-12b TC1 a status chip with $name is the same pill', ({ props }) => {
+    wrap(
+      <StatusChip tone="warning" {...props}>
+        Late
+      </StatusChip>,
+    );
+    expect(screen.getByText('Late')).toHaveStyle(pill);
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'KIT-12b TC2 a tone chip is the same pill and keeps its strong text, soft fill and border in %s',
+    (scheme) => {
+      wrap(<ToneChip tone="teal">Plant</ToneChip>, scheme);
+      const tone = loomtiqTheme[scheme].tones.teal;
+      expect(screen.getByText('Plant')).toHaveStyle({
+        ...pill,
+        color: tone.strong,
+        backgroundColor: tone.soft,
+        borderColor: tone.border,
+      });
+    },
+  );
 });
 
 describe('DirectionChip', () => {

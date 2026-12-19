@@ -297,19 +297,20 @@ antd `Table` headers use the same cell padding as rows, so in comfortable both a
 - `ChoiceTiles` (from `@loomtiq/ui/form`): a row of choice tiles, each with a title and an optional one-line description and optional `Glyph`. Without `multiple` it is a `radiogroup` (`role="radio"`, `aria-checked`); with `multiple`, toggles (`aria-pressed`). Arrow keys move between tiles and skip disabled ones; Space and Enter choose. The selected tile is on `--lq-primary-soft` with a primary edge. `size="large"` keeps at least 72px height for touch targets. Each tile uses `lq-choice-tile` so `focus.css` draws the focus ring on the wrapper.
 - `RecordCard` (from `@loomtiq/ui/form`): one record on a hub or worklist — title, optional subtitle, a caller-supplied status node (usually `StatusChip`), a `FactList` from `facts`, and an `actions` slot. At most one `Button` with `primary` in `actions`. Without `href` the card is plain; with `href`, only the title is a link and actions stay separate buttons.
 - `PrintDocument` (from `@loomtiq/ui/form`): one A4 document as an `article.lq-print-document` named by `ariaLabel`, with a 2px border in the text colour on screen. In print it fills an A4 portrait page (`@page a4-document`, 12mm margin) and hides the frame header, screens, chrome, breadcrumb, page heading, footer and skip link, as the label sheet does. Print is started by the caller.
-- `StatusChip` takes `dot` for the C3 status dot: `true` uses the tone's category colour (success teal, warning amber, error rose, info blue, primary cyan), or name a tone (Sent back is `warning` with `dot="orange"`). The `primary` tone is for a posted or completed state. The word stays with the caller.
+- `StatusChip` takes `dot` for the C3 status dot: `true` uses the tone's category colour (success teal, warning amber, error rose, info blue, primary cyan), or name a tone (Sent back is `warning` with `dot="orange"`). The `primary` tone is for a posted or completed state. The word stays with the caller. `StatusChip` and `ToneChip` are pills as the mockup draws them: radius 999, weight 800 (`--lq-font-weight-heading`), 9px side padding, in the kit's own soft and strong pairs. The size follows the small font size of the density: 12px at compact, comfortable and spacious, larger at floor. In an `InlineAlert`'s `end` slot a `StatusChip`'s fill can match the alert's fill, so its text colour draws a 1px edge (`contrast.spec.ts`, KIT-12b TC3).
 - `StatusChip` takes `shape` as a second cue beside the colour, from Status-System: a small inline `svg` with `aria-hidden` in the chip's text colour, before the word. The word always stays; the shape never replaces it. A shape replaces `dot`. Use one status-to-shape map on every screen:
 
-  | Status word | `tone` | `shape` | Means |
-  | --- | --- | --- | --- |
-  | OK | `success` | `circle` | Done and correct |
-  | Warning | `warning` | `triangle` | A person should look |
-  | Defect | `error` | `diamond` | The material or record is wrong |
-  | Stopped | `error` | `octagon` | Cannot continue until someone acts |
-  | In progress | `primary` | `square` | Someone or something is on it |
-  | Idle | `neutral` | `dashed` | Waiting, nothing started |
+  | Status word | `tone`    | `shape`    | Means                              |
+  | ----------- | --------- | ---------- | ---------------------------------- |
+  | OK          | `success` | `circle`   | Done and correct                   |
+  | Warning     | `warning` | `triangle` | A person should look               |
+  | Defect      | `error`   | `diamond`  | The material or record is wrong    |
+  | Stopped     | `error`   | `octagon`  | Cannot continue until someone acts |
+  | In progress | `primary` | `square`   | Someone or something is on it      |
+  | Idle        | `neutral` | `dashed`   | Waiting, nothing started           |
 
   Defect and Stopped share the error tone, so only the shape and the word tell them apart. Each shape holds 3:1 on its chip fill in both schemes (`contrast.spec.ts`). The `info` tone has no shape. The caller supplies the word.
+
 - `ToneChip` (from `@loomtiq/ui/form`): a category in a palette `tone` (indigo, violet, teal, cyan, orange, rose, blue, amber), `-strong` text on `-soft` with `-border`. It has no dot and no shape, so it never reads as a status. The caller supplies the word. Keep to five tones on a screen.
 - `DirectionChip` (from `@loomtiq/ui/form`): `direction` `in` or `out`, shown as "In" or "Out" with an arrow, in neutral colours. It is not a status and takes no tone.
 - Toasts (`UndoToast`, `StatusToast`) are 13px on the inverse surface, padded 10 16.
@@ -331,19 +332,20 @@ Not built yet; each is added when a planned screen mockup draws it (see "The kit
 
 The kit's own values fail the repo's 4.5:1 text and 3:1 non-text contrast tests in places. The theme uses a value from the kit's palette that passes. A contrast threshold is never lowered to make a kit value fit.
 
-| Where                          | Design / kit                          | Theme                                                               | Why                                                                                                           |
-| ------------------------------ | ------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Primary (buttons, focus, rail) | `#2580A5`                             | `#1B6688` (design link), same button fills in dark                  | Design primary is 4.46:1 for white labels and 3.71:1 as text on the light rail hover. Link colour holds both. |
-| Control border                 | `#C9D3DB`                             | `#858F97`                                                           | Design outline is 1.52:1 on white / canvas; non-text pairs need 3:1.                                          |
-| Danger button fill             | `#A3262A` (design error text)         | `#A3262A`, same in dark                                             | White on the fill holds 4.5:1.                                                                                |
-| Disabled text, light           | secondary `#5B6873`                   | `#5B6873`                                                           | Holds 4.5:1 on white and on `colorBgContainerDisabled`.                                                       |
-| Disabled text, dark            | —                                     | `#9AADB6`                                                           | Holds 4.5:1 on `colorBgContainerDisabled`.                                                                    |
-| Info colour                    | `#1B6688` on `#E3F1F8`                | same                                                                | Design info pair.                                                                                             |
-| Changed field                  | warning pair                          | warning soft / strong                                               | Design has no separate changed-field colour.                                                                  |
-| `colorPrimaryBorder`           | primary tint                          | the primary colour                                                  | Light tints fail 3:1. The tint stays as `--lq-primary-tint`.                                                  |
-| Focus ring on chrome           | primary                               | the chrome set's `textActive`                                       | Primary is faint on dark chrome.                                                                              |
-| Table header                   | `#00789B`                             | `--lq-table-header` (dark `#0B5A70`), text `--lq-table-header-text` | The design's teal header on every list; the focus ring on it is white (primary is 1.15:1).                    |
-| Dark seeds                     | palette dark primary and status seeds | antd-derived values locked in `theme.contract.spec.ts`              | antd's dark algorithm derives seeds; seed keys cannot be set back. They pass contrast.                        |
+| Where                          | Design / kit                          | Theme                                                                 | Why                                                                                                               |
+| ------------------------------ | ------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Primary (buttons, focus, rail) | `#2580A5`                             | `#1B6688` (design link), same button fills in dark                    | Design primary is 4.46:1 for white labels and 3.71:1 as text on the light rail hover. Link colour holds both.     |
+| Control border                 | `#C9D3DB`                             | `#858F97`                                                             | Design outline is 1.52:1 on white / canvas; non-text pairs need 3:1.                                              |
+| Danger button fill             | `#A3262A` (design error text)         | `#A3262A`, same in dark                                               | White on the fill holds 4.5:1.                                                                                    |
+| Disabled text, light           | secondary `#5B6873`                   | `#5B6873`                                                             | Holds 4.5:1 on white and on `colorBgContainerDisabled`.                                                           |
+| Disabled text, dark            | —                                     | `#9AADB6`                                                             | Holds 4.5:1 on `colorBgContainerDisabled`.                                                                        |
+| Info colour                    | `#1B6688` on `#E3F1F8`                | same                                                                  | Design info pair.                                                                                                 |
+| Changed field                  | warning pair                          | warning soft / strong                                                 | Design has no separate changed-field colour.                                                                      |
+| `colorPrimaryBorder`           | primary tint                          | the primary colour                                                    | Light tints fail 3:1. The tint stays as `--lq-primary-tint`.                                                      |
+| Focus ring on chrome           | primary                               | the chrome set's `textActive`                                         | Primary is faint on dark chrome.                                                                                  |
+| Table header                   | `#00789B`                             | `--lq-table-header` (dark `#0B5A70`), text `--lq-table-header-text`   | The design's teal header on every list; the focus ring on it is white (primary is 1.15:1).                        |
+| Status tag                     | mockup `t-*` pairs, no border         | kit soft/strong pairs; 1px `currentColor` edge in an alert's end slot | The mockup hexes are another palette; the kit pairs pass in both schemes. The edge holds 3:1 on every alert fill. |
+| Dark seeds                     | palette dark primary and status seeds | antd-derived values locked in `theme.contract.spec.ts`                | antd's dark algorithm derives seeds; seed keys cannot be set back. They pass contrast.                            |
 
 `contrast.spec.ts` holds the contrast pairs for both schemes. It reads the header and side menu tokens through the real provider nesting. Do not remove or reclassify a pair to make a value pass.
 

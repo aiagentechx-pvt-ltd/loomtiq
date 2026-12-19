@@ -383,6 +383,26 @@ function buildPairs(scheme: ColorScheme, density: Density): Pair[] {
     const bg = alert[`color${tone}Bg`] ?? '';
     text(`${tone} alert text on its fill`, fg, bg);
   }
+  // A status chip at the end of an alert can match the alert's fill, so the colour antd paints its
+  // text draws a 1px edge. Every chip tone meets 3:1 against every alert fill.
+  const chipEdges = {
+    success: t.colorSuccess,
+    warning: t.colorWarning,
+    error: t.colorError,
+    info: t.colorInfo,
+    primary: t.colorPrimaryText,
+    neutral: t.colorText,
+  };
+  for (const alertTone of ['Success', 'Info', 'Warning', 'Error'] as const) {
+    const alertFill = flatten(alert[`color${alertTone}Bg`] ?? '', c.surface);
+    for (const [chip, edge] of Object.entries(chipEdges)) {
+      nonText(
+        `KIT-12b TC3 ${chip} status chip edge on the ${alertTone.toLowerCase()} alert fill`,
+        edge,
+        alertFill,
+      );
+    }
+  }
   nonText('Switch off track on surface', components?.Switch?.colorTextQuaternary ?? '', c.surface);
   nonText('Field focus ring on surface', c.primary, c.surface);
   const header = c.tableHeader;
