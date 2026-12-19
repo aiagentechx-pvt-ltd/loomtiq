@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   createUnitLevels,
+  parentLevelOf,
   supportedIanaTimeZones,
   type CostCentreData,
   type ParentOptionLevel,
@@ -9,7 +10,6 @@ import {
   type UnitLevel,
   type UnitNode,
   type UnitParentOption,
-  type UnitParentOptions,
 } from '@loomtiq/contracts';
 import {
   Button,
@@ -28,6 +28,7 @@ import { translate, useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
 import { formatPlainDate, instantToPlainDate, plainDateToInstant } from './plain-date';
 import type { UnitApi } from './unit-api';
+import { useParentOptions } from './use-parent-options';
 
 export interface HierarchyScreenProps {
   api: UnitApi;
@@ -609,33 +610,12 @@ function NewUnitDrawer({
     taxNo: '',
     registeredAddress: '',
   });
-  const [options, setOptions] = useState<UnitParentOptions | null>(null);
   const [failure, setFailure] = useState<WriteFailureBody | null>(null);
   const errors = fieldErrors(failure);
   const branch = form.level === 'branch';
-
-  useEffect(() => {
-    let cancelled = false;
-    setOptions(null);
-    api
-      .parentOptions(form.level, today)
-      .then((data) => {
-        if (!cancelled) {
-          setOptions(data);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setOptions({ level: form.level, parentLevel: 'company', rows: [], nextPageToken: null });
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [api, form.level, today]);
-
-  const picked = options?.rows.find((row) => row.id === form.parentId);
-  const parentLevelName = options ? levelLabel(options.parentLevel).toLowerCase() : '';
+  const parents = useParentOptions({ api, level: form.level, date: today });
+  const { picked } = parents;
+  const parentLevelName = parents.parentLevel ? levelLabel(parents.parentLevel).toLowerCase() : '';
   const hint = picked
     ? t('org.parent.hint', {
         path: [...picked.path.map((step) => step.name), picked.name].join(' › '),
@@ -744,20 +724,19 @@ function NewUnitDrawer({
           name="parentId"
           labelKey="org.field.parent"
           required
-          loading={options === null}
+          loading={parents.isLoading}
           value={form.parentId}
-          options={(options?.rows ?? []).map((row) => ({
-            value: row.id,
-            label: `${row.code} · ${row.name}`,
-          }))}
+          options={parents.options}
+          hasMore={parents.hasMore}
           error={parentError}
+          onSearch={parents.search}
+          onLoadMore={parents.loadMore}
           onChange={(value) => {
+            parents.pick(value);
             setForm({ ...form, parentId: value });
           }}
         />
-        {options && options.rows.length === 0 ? (
-          <p>{t('org.parent.empty', { level: parentLevelName })}</p>
-        ) : null}
+        {parents.isEmpty ? <p>{t('org.parent.empty', { level: parentLevelName })}</p> : null}
         {hint ? <p>{hint}</p> : null}
         <TextField
           id="org-unit-code"
@@ -895,39 +874,18 @@ function MoveDialog({
   const [date, setDate] = useState(today);
   const [parentId, setParentId] = useState('');
   const [reason, setReason] = useState('');
-  const [options, setOptions] = useState<UnitParentOptions | null>(null);
   const [failure, setFailure] = useState<WriteFailureBody | null>(null);
   const errors = fieldErrors(failure);
-  const level = detail.level === 'company' ? null : detail.level;
-  const company = detail.path[0]?.id;
-
-  useEffect(() => {
-    if (!level) {
-      return;
-    }
-    let cancelled = false;
-    setOptions(null);
-    api
-      .parentOptions(level, date)
-      .then((data) => {
-        if (!cancelled) {
-          setOptions(data);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setOptions({ level, parentLevel: 'company', rows: [], nextPageToken: null });
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [api, level, date]);
-
-  const rows = (options?.rows ?? []).filter(
-    (row) => row.id !== detail.parent?.id && companyOf(row) === company,
-  );
-  const picked = rows.find((row) => row.id === parentId);
+  const parents = useParentOptions({
+    api,
+    // Without the unit's company the read would not be narrowed, so it is not made.
+    level: detail.level === 'company' || !detail.path[0] ? null : detail.level,
+    date,
+    ...(detail.path[0] ? { companyId: detail.path[0].id } : {}),
+    ...(detail.parent ? { excludeId: detail.parent.id } : {}),
+  });
+  const { picked } = parents;
+  const parentLevel = parentLevelOf(detail.level);
   const shown = formatPlainDate(date);
 
   async function confirm() {
@@ -974,21 +932,21 @@ function MoveDialog({
         name="parentId"
         labelKey="org.move.parent"
         required
-        loading={options === null}
+        loading={parents.isLoading}
         value={parentId}
-        options={rows.map((row) => ({ value: row.id, label: `${row.code} · ${row.name}` }))}
+        options={parents.options}
+        hasMore={parents.hasMore}
         error={errors.parentId}
+        onSearch={parents.search}
+        onLoadMore={parents.loadMore}
         onChange={(value) => {
+          parents.pick(value);
           setParentId(value);
           setFailure(null);
         }}
       />
-      {options && rows.length === 0 ? (
-        <p>
-          {t('org.move.none', {
-            level: levelLabel(options.parentLevel).toLowerCase(),
-          })}
-        </p>
+      {parents.isEmpty && parentLevel ? (
+        <p>{t('org.move.none', { level: levelLabel(parentLevel).toLowerCase() })}</p>
       ) : null}
       <DateField
         labelKey="org.move.date"
