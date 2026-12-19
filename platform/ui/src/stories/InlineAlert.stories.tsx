@@ -19,7 +19,7 @@ export const WithEndChip: Story = {
   args: {
     tone: 'success',
     title: 'Gate pass GP-S-24118 verified',
-    description: 'ASN PL-77134, 120 rolls, TRK-4471',
-    end: <StatusChip tone="success">On time</StatusChip>,
+    description: 'ASN PL-77134, 120 packages, TRK-4471',
+    end: <StatusChip tone="success">{'On time'}</StatusChip>,
   },
 };
