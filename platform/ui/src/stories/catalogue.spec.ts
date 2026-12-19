@@ -71,6 +71,8 @@ const controls = [
   'ToneChip',
   'DirectionChip',
   'ScriptFonts',
+  'SectionCard',
+  'InlineAlert',
 ] as const;
 
 /** Shell screens outside the P0 list. */
