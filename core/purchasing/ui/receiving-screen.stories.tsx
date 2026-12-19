@@ -1,0 +1,63 @@
+import { useState } from 'react';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { userEvent, within } from 'storybook/test';
+import { MemoryPurchasingApi } from './memory-purchasing-api';
+import {
+  receivingSampleIds,
+  receivingSampleLocations,
+  receivingSamplePeople,
+  receivingSampleReasons,
+} from './purchasing-receiving-sample';
+import { ReceivingScreen, type ReceivingScreenProps } from './receiving-screen';
+
+/** Each render gets its own store, so a saved draft or a confirm never leaks into another story. */
+function FreshReceivingScreen(props: Omit<ReceivingScreenProps, 'api'>) {
+  const [api] = useState(
+    () => new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id }),
+  );
+  return <ReceivingScreen api={api} {...props} />;
+}
+
+const meta = {
+  title: 'Purchasing/Receiving screen',
+  component: FreshReceivingScreen,
+  args: {
+    expectedReceiptId: receivingSampleIds.expectedReceipt,
+    defaultLocationId: receivingSampleIds.location,
+    locations: receivingSampleLocations,
+    reasonOptions: receivingSampleReasons,
+    canApprove: false,
+    onConfirmed: () => undefined,
+  },
+} satisfies Meta<typeof FreshReceivingScreen>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** A submitted expected receipt with one line, counted at its open quantity. */
+export const Ready: Story = {};
+
+/** After Save draft the package weights section lists each package: within, under, over and not weighed. */
+export const PackageWeights: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Save draft' }));
+    await canvas.findByRole('table', { name: 'Packages' });
+  },
+};
+
+/** Add discrepancy opens the form for the line. */
+export const Discrepancy: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Add discrepancy' }));
+  },
+};
+
+/** Confirm posts the receipt and shows its number. */
+export const Confirmed: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Confirm' }));
+    await canvas.findByText(/^Confirmed as /);
+  },
+};

@@ -1,0 +1,56 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { userEvent, within } from 'storybook/test';
+import type { InboundBoardPage } from '@loomtiq/contracts';
+import { MemoryPurchasingReadApi } from './memory-purchasing-read-api';
+import { InboundBoard } from './inbound-board';
+
+/** The board read fails; the summary tiles still answer. */
+class FailedBoardApi extends MemoryPurchasingReadApi {
+  override inboundBoard(): Promise<InboundBoardPage> {
+    return Promise.reject(new Error('The read failed.'));
+  }
+}
+
+const doNothing = () => undefined;
+
+const meta = {
+  title: 'Purchasing/Inbound board',
+  component: InboundBoard,
+  args: {
+    api: new MemoryPurchasingReadApi(),
+    onOpenRow: doNothing,
+    onPrintLabels: doNothing,
+    onOpenGatePass: doNothing,
+  },
+} satisfies Meta<typeof InboundBoard>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Seventy-five sample deliveries: the summary tiles, the Active tab and Load more. */
+export const Ready: Story = {};
+
+/** Nothing is expected yet. */
+export const Empty: Story = {
+  args: { api: new MemoryPurchasingReadApi([]) },
+};
+
+/** The read failed; Try again loads it again. */
+export const Failed: Story = {
+  args: { api: new FailedBoardApi() },
+};
+
+/** A search for one expected receipt number narrows the board to that delivery. */
+export const Filtered: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(await canvas.findByRole('textbox', { name: /^Search/ }), 'ER-0008');
+  },
+};
+
+/** A search that nothing matches offers Clear filters. */
+export const FilteredNoMatch: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(await canvas.findByRole('textbox', { name: /^Search/ }), 'NOT-A-NUMBER');
+  },
+};

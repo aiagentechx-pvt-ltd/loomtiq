@@ -1,0 +1,41 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { WorklistPage } from '@loomtiq/contracts';
+import { MemoryQualityReadApi } from './memory-quality-read-api';
+import { InspectorWorklist } from './inspector-worklist';
+import { inspectionPlacesSample } from './quality-sample';
+
+/** Every column read fails. */
+class FailedWorklistApi extends MemoryQualityReadApi {
+  override worklist(): Promise<WorklistPage> {
+    return Promise.reject(new Error('The read failed.'));
+  }
+}
+
+const meta = {
+  title: 'Quality/Inspector worklist',
+  component: InspectorWorklist,
+  args: {
+    api: new MemoryQualityReadApi(),
+    onOpenRequest: () => undefined,
+    canMove: true,
+    inspectionPlaces: inspectionPlacesSample.map((place) => ({
+      value: place.locationId,
+      label: `${place.code} ${place.name}`,
+    })),
+  },
+} satisfies Meta<typeof InspectorWorklist>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Fifty-five sample requests spread over the columns, each card with its lot, supplier and due date. */
+export const Ready: Story = {};
+
+/** No inspection request is waiting. */
+export const Empty: Story = {
+  args: { api: new MemoryQualityReadApi([]) },
+};
+
+/** The reads failed; each column offers Try again. */
+export const Failed: Story = {
+  args: { api: new FailedWorklistApi() },
+};
