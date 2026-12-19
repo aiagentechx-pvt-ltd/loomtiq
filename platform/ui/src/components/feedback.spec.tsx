@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UiKitProvider } from '../provider/ui-provider';
 import { StatusChip } from './controls';
@@ -46,6 +47,57 @@ describe('InlineAlert', () => {
     expect(screen.getByText('Needs approval before saving.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Request' }));
     expect(onClick).toHaveBeenCalledOnce();
+  });
+});
+
+describe('InlineAlert end', () => {
+  it('#721 TC1 draws the end node inside the live region, after the title', () => {
+    wrap(
+      <InlineAlert
+        tone="success"
+        title="Gate pass verified"
+        end={<StatusChip tone="success">On time</StatusChip>}
+      />,
+    );
+    const region = screen.getByRole('status');
+    const chip = within(region).getByText('On time');
+    const title = within(region).getByText('Gate pass verified');
+    expect(title.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('#721 TC2 puts the action before the end node', () => {
+    wrap(
+      <InlineAlert
+        tone="info"
+        title="Backdated entry"
+        action={{ label: 'Request', onClick: vi.fn() }}
+        end={<StatusChip tone="info">Late</StatusChip>}
+        onDismiss={vi.fn()}
+      />,
+    );
+    const action = screen.getByRole('button', { name: 'Request' });
+    const chip = screen.getByText('Late');
+    const dismiss = screen.getByRole('button', { name: /close/i });
+    const group = screen.getByTestId('alert-end-group');
+    expect(group).toContainElement(action);
+    expect(group).toContainElement(chip);
+    expect(group).not.toContainElement(dismiss);
+    expect(action.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(chip.compareDocumentPosition(dismiss) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it.each(['light', 'dark'] as const)('#721 TC4 has no axe violations in %s', async (scheme) => {
+    const { container } = render(
+      <UiKitProvider colorScheme={scheme}>
+        <InlineAlert
+          tone="success"
+          title="Gate pass verified"
+          end={<StatusChip tone="success">On time</StatusChip>}
+        />
+      </UiKitProvider>,
+    );
+    const results = await axe.run(container, { resultTypes: ['violations'] });
+    expect(results.violations).toEqual([]);
   });
 });
 

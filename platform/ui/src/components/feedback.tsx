@@ -1,4 +1,4 @@
-import { Alert, Button } from 'antd';
+import { Alert, Button, Space } from 'antd';
 import type { ReactNode } from 'react';
 import { useUiKit } from '../provider/use-ui';
 import { loomtiqTheme } from '../theme/palette';
@@ -38,6 +38,8 @@ export interface InlineAlertProps {
   description?: ReactNode;
   /** A link-style action before the dismiss control, or a bordered button when `button` is set. */
   action?: { label: ReactNode; onClick: () => void; button?: boolean };
+  /** A node at the alert's end, after the action and before the dismiss control, such as a status chip. */
+  end?: ReactNode;
   /** Omit to keep the alert until the problem is dealt with. */
   onDismiss?: () => void;
 }
@@ -46,7 +48,34 @@ export interface InlineAlertProps {
  * An alert inside a page or panel that stays until dealt with (C1 "Inline alert"). A problem is
  * announced at once (`role="alert"`); the other tones are a polite status.
  */
-export function InlineAlert({ tone, title, description, action, onDismiss }: InlineAlertProps) {
+export function InlineAlert({
+  tone,
+  title,
+  description,
+  action,
+  end,
+  onDismiss,
+}: InlineAlertProps) {
+  const actionButton = action ? (
+    <Button
+      size="small"
+      type={action.button ? 'default' : 'link'}
+      onClick={action.onClick}
+      style={{ fontWeight: 600 }}
+    >
+      {action.label}
+    </Button>
+  ) : null;
+  // Both together sit in one spaced wrapper, because antd puts no gap between them.
+  const actionSlot =
+    actionButton && end ? (
+      <Space size="small" data-testid="alert-end-group">
+        {actionButton}
+        {end}
+      </Space>
+    ) : (
+      (actionButton ?? end)
+    );
   return (
     <Alert
       type={tone}
@@ -55,18 +84,7 @@ export function InlineAlert({ tone, title, description, action, onDismiss }: Inl
       title={title}
       description={description}
       styles={{ title: { fontWeight: 600 } }}
-      action={
-        action ? (
-          <Button
-            size="small"
-            type={action.button ? 'default' : 'link'}
-            onClick={action.onClick}
-            style={{ fontWeight: 600 }}
-          >
-            {action.label}
-          </Button>
-        ) : undefined
-      }
+      action={actionSlot}
       closable={onDismiss ? { onClose: onDismiss } : false}
     />
   );
