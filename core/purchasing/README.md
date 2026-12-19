@@ -50,7 +50,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Discrepancy:** a counted difference with a reason and a disposition (accept, return, claim, inspect). Damaged and wrong-item lines cannot be accepted.
 - **Tolerance / needs approval:** a count beyond the over or under percent needs a second person with the approve permission (D31).
 - **Business date:** today's date at the branch, a plain `YYYY-MM-DD`. The host supplies it with `businessDateOf`; this module never reads the clock for it.
-- **Inbound summary:** the tile counts (expected today, overdue, unloading). They cover the same branches as the board (the caller's scope) and are dated by the active branch's business date. The three counts come from one statement (`countBoardTiles`). Reads of goods receipts by expected receipt, of receipt and expected lines by order line, and of unloading events by goods receipt use the `read_indexes` indexes.
+- **Inbound summary:** the tile counts (expected today, overdue, unloading; unloading leaves out drafts already in review). They cover the same branches as the board (the caller's scope) and are dated by the active branch's business date. The three counts come from one statement (`countBoardTiles`). Reads of goods receipts by expected receipt, of receipt and expected lines by order line, and of unloading events by goods receipt use the `read_indexes` indexes.
 - **Package count:** declared packages counted by their type on the inbound board (`packageCounts`, with `declaredUnitCount` as their total), from one query for the page. The type shows as its key until the pack supplies words.
 - **Board row times and discrepancies:** on each inbound board row, `arrivedAt` is the newest gate-in of the expected receipt (from the gate port, null with none), `confirmedAt` is when its newest goods receipt that is not discarded was confirmed, and `discrepancyCount` counts the discrepancies on that goods receipt (0 with none). Instants are UTC. The count is one grouped query for the page.
 - **Late:** decided by the server.
@@ -115,7 +115,7 @@ A purchase order is saved (draft, no number), then confirmed (number, version 2)
 | `GET goods-receipts/:id/history`                                              | `purchasing.goods-receipt.view`      |
 | `POST supplier-waiting-terms`                                                 | `purchasing.supplier-terms.save`     |
 
-The board lists submitted expected receipts. A stage is `expected` with no goods receipt, `unloading` with a draft and `confirmed` with a confirmed one.
+The board lists submitted expected receipts. A stage is `expected` with no goods receipt, `unloading` with the newest draft whose timer has not been completed, `in_review` with the newest draft whose timer has a `complete` event (complete is the timer's last move, so that is the latest event) and `confirmed` with a confirmed one. The summary's `unloading` tile counts only the `unloading` drafts, not the `in_review` ones.
 
 ## Troubleshooting
 

@@ -1,0 +1,78 @@
+import { and, eq, exists, gt, ne, not, notExists } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import type { InboundStage } from '@loomtiq/contracts';
+import type { AppDatabase } from '@loomtiq/db';
+import { expectedReceipt, goodsReceipt } from './schema';
+import { goodsReceiptUnloadingEvent } from './unloading-schema';
+
+/** The expected receipt's goods receipts with one of these statuses (inside a subquery). */
+function receiptsOf(tx: AppDatabase, condition: SQL | undefined) {
+  return tx
+    .select({ id: goodsReceipt.id })
+    .from(goodsReceipt)
+    .where(and(eq(goodsReceipt.expectedReceiptId, expectedReceipt.id), condition));
+}
+
+/**
+ * A goods receipt with a `complete` unloading event. Complete is the last move of the timer,
+ * so the latest event is `complete` exactly when a `complete` event exists.
+ */
+export function unloadingCompleted(tx: AppDatabase): SQL {
+  return exists(
+    tx
+      .select({ id: goodsReceiptUnloadingEvent.id })
+      .from(goodsReceiptUnloadingEvent)
+      .where(
+        and(
+          eq(goodsReceiptUnloadingEvent.goodsReceiptId, goodsReceipt.id),
+          eq(goodsReceiptUnloadingEvent.action, 'complete'),
+        ),
+      ),
+  );
+}
+
+/** A draft with no newer draft on the same expected receipt: the one the board shows (inside a subquery). */
+function newestDraftOf(tx: AppDatabase): SQL | undefined {
+  const newer = alias(goodsReceipt, 'newer_draft');
+  return and(
+    eq(goodsReceipt.status, 'draft'),
+    notExists(
+      tx
+        .select({ id: newer.id })
+        .from(newer)
+        .where(
+          and(
+            eq(newer.expectedReceiptId, goodsReceipt.expectedReceiptId),
+            eq(newer.status, 'draft'),
+            gt(newer.id, goodsReceipt.id),
+          ),
+        ),
+    ),
+  );
+}
+
+/**
+ * Confirmed wins over draft; the newest draft decides: with a completed unloading it is in review,
+ * otherwise unloading. A receipt with only discarded goods receipts is still expected.
+ */
+export function stageCondition(tx: AppDatabase, stage: InboundStage): SQL | undefined {
+  const confirmed = receiptsOf(tx, eq(goodsReceipt.status, 'confirmed'));
+  const newestDraft = newestDraftOf(tx);
+  switch (stage) {
+    case 'expected':
+      return notExists(receiptsOf(tx, ne(goodsReceipt.status, 'discarded')));
+    case 'unloading':
+      return and(
+        exists(receiptsOf(tx, and(newestDraft, not(unloadingCompleted(tx))))),
+        notExists(confirmed),
+      );
+    case 'in_review':
+      return and(
+        exists(receiptsOf(tx, and(newestDraft, unloadingCompleted(tx)))),
+        notExists(confirmed),
+      );
+    case 'confirmed':
+      return exists(confirmed);
+  }
+}

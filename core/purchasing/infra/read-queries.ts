@@ -11,7 +11,6 @@ import {
   lt,
   lte,
   ne,
-  notExists,
   or,
   sql,
   sum,
@@ -30,6 +29,7 @@ import {
   purchaseOrder,
   purchaseOrderLine,
 } from './schema';
+import { stageCondition, unloadingCompleted } from './read-stage-queries';
 
 export interface BoardFilter {
   supplierId?: string | undefined;
@@ -53,30 +53,6 @@ const LIKE_SPECIALS = /[\\%_]/g;
 /** The text as a contains-pattern, with the characters LIKE treats as special taken literally. */
 function containsPattern(text: string): string {
   return `%${text.replace(LIKE_SPECIALS, '\\$&')}%`;
-}
-
-/** The expected receipt's goods receipts with one of these statuses (inside a subquery). */
-function receiptsOf(tx: AppDatabase, condition: SQL | undefined) {
-  return tx
-    .select({ id: goodsReceipt.id })
-    .from(goodsReceipt)
-    .where(and(eq(goodsReceipt.expectedReceiptId, expectedReceipt.id), condition));
-}
-
-/** Confirmed wins over draft; a receipt with only discarded goods receipts is still expected. */
-function stageCondition(tx: AppDatabase, stage: InboundStage): SQL | undefined {
-  const confirmed = receiptsOf(tx, eq(goodsReceipt.status, 'confirmed'));
-  switch (stage) {
-    case 'expected':
-      return notExists(receiptsOf(tx, ne(goodsReceipt.status, 'discarded')));
-    case 'unloading':
-      return and(exists(receiptsOf(tx, eq(goodsReceipt.status, 'draft'))), notExists(confirmed));
-    case 'confirmed':
-      return exists(confirmed);
-    case 'in_review':
-      // Unused in the demo slice: no goods receipt is ever in review, so nothing matches.
-      return and(eq(expectedReceipt.status, 'submitted'), eq(expectedReceipt.status, 'received'));
-  }
 }
 
 /** A purchase order number on any line of the expected receipt (inside a subquery). */
@@ -233,7 +209,7 @@ export async function countDeclaredPackagesByType(
   return counts;
 }
 
-/** Goods receipts that are not discarded, for the expected receipts on a page. */
+/** Goods receipts that are not discarded, for the expected receipts on a page, each with whether its unloading is complete. */
 export function findLiveReceiptsOf(tx: AppDatabase, expectedReceiptIds: readonly string[]) {
   return tx
     .select({
@@ -243,6 +219,7 @@ export function findLiveReceiptsOf(tx: AppDatabase, expectedReceiptIds: readonly
       expectedReceiptId: goodsReceipt.expectedReceiptId,
       startedAt: goodsReceipt.startedAt,
       confirmedAt: goodsReceipt.confirmedAt,
+      unloadingComplete: unloadingCompleted(tx).mapWith(Boolean),
     })
     .from(goodsReceipt)
     .where(

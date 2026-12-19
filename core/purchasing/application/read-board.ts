@@ -32,6 +32,7 @@ interface LiveReceipt {
   expectedReceiptId: string | null;
   startedAt: Date;
   confirmedAt: Date | null;
+  unloadingComplete: boolean;
 }
 
 /** A confirmed goods receipt wins; otherwise the newest draft. */
@@ -44,7 +45,10 @@ function stageOf(receipt: LiveReceipt | undefined): InboundStage {
   if (!receipt) {
     return 'expected';
   }
-  return receipt.status === 'confirmed' ? 'confirmed' : 'unloading';
+  if (receipt.status === 'confirmed') {
+    return 'confirmed';
+  }
+  return receipt.unloadingComplete ? 'in_review' : 'unloading';
 }
 
 /** The stages the query asks for: one, several, or undefined for all. */
