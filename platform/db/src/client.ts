@@ -76,15 +76,6 @@ export async function pingPool(pool: Pool): Promise<boolean> {
   }
 }
 
-export async function pingDatabase(connectionString: string): Promise<boolean> {
-  const pool = createProbePool(connectionString);
-  try {
-    return await pingPool(pool);
-  } finally {
-    await pool.end();
-  }
-}
-
 function errorCode(error: unknown): string {
   if (typeof error === 'object' && error !== null && 'code' in error) {
     return String(error.code);

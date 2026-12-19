@@ -6,7 +6,6 @@ export {
   createPool,
   createProbePool,
   ignoreAdminShutdown,
-  pingDatabase,
   pingPool,
   type AppDatabase,
 } from './client';
