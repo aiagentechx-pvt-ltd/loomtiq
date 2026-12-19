@@ -1,0 +1,165 @@
+import { uuidv7 } from '@loomtiq/db';
+import { WriteErrorCode } from '@loomtiq/write';
+import { countingDatabase, type CountingDatabase } from '@loomtiq/testing';
+import { readOnSiteVisits, type GateReadCaller } from '../../application/read-gate-visit';
+import { encodeOnSiteCursor } from '../../domain/page-cursor';
+import { database, ExpectedReceipts, home, storeGateOut, storeVisit } from './gate-fixture';
+
+const receipts = new ExpectedReceipts();
+const firstGateIn = new Date('2026-12-07T04:00:00.000Z');
+const MILLIS_PER_SECOND = 1000;
+const DISTINCT_INSTANTS = 40;
+
+let counting: CountingDatabase;
+
+beforeAll(() => {
+  counting = countingDatabase(database.appUrl, 2);
+});
+
+afterAll(async () => {
+  await counting.end();
+});
+
+beforeEach(async () => {
+  await database.reset();
+});
+
+function readerWith(
+  lookup: GateReadCaller['ports']['lookupExpectedReceipts'],
+  db = database.app,
+): GateReadCaller {
+  const { user } = home();
+  return {
+    db,
+    auth: { tenantId: user.tenantId, userId: user.id, assignment: user.assignment },
+    resolver: database.resolver,
+    ports: { lookupExpectedReceipts: lookup },
+  };
+}
+
+/** The visit is stored with one expected receipt the fake port knows. */
+function storeVisitAt(gateInAt: Date): Promise<string> {
+  return storeVisit(home().user, {
+    branchId: home().branch.id,
+    expectedReceiptIds: [receipts.add('submitted')],
+    gateInAt,
+  });
+}
+
+async function storeVisits(count: number, instants: number): Promise<{ id: string; at: Date }[]> {
+  const stored: { id: string; at: Date }[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const at = new Date(firstGateIn.getTime() + (index % instants) * MILLIS_PER_SECOND);
+    stored.push({ id: await storeVisitAt(at), at });
+  }
+  return stored;
+}
+
+describe('on-site visits in pages', () => {
+  it('PICK-08 TC1 on-site visits come in pages, newest first', async () => {
+    const stored = await storeVisits(130, DISTINCT_INSTANTS);
+    const newestFirst = [...stored]
+      .sort((a, b) => b.at.getTime() - a.at.getTime() || b.id.localeCompare(a.id))
+      .map((visit) => visit.id);
+
+    const pages: string[][] = [];
+    const tokens: (string | null)[] = [];
+    let pageToken: string | undefined;
+    do {
+      const page = await readOnSiteVisits(readerWith(receipts.lookup), { pageSize: 50, pageToken });
+      pages.push(page.rows.map((row) => row.id));
+      tokens.push(page.nextPageToken);
+      pageToken = page.nextPageToken ?? undefined;
+    } while (pageToken !== undefined);
+
+    expect(pages.map((ids) => ids.length)).toEqual([50, 50, 30]);
+    expect(tokens.map((token) => token === null)).toEqual([false, false, true]);
+    expect(pages.flat()).toEqual(newestFirst);
+    expect(new Set(pages.flat()).size).toBe(130);
+  });
+
+  it('PICK-08 TC2 a visit that has left is not listed on any page', async () => {
+    const [first, left, last] = await storeVisits(3, 3);
+    if (!first || !left || !last) {
+      throw new Error('three visits were stored');
+    }
+    await storeGateOut(home().user, left.id, new Date('2026-12-07T20:00:00.000Z'));
+
+    const firstPage = await readOnSiteVisits(readerWith(receipts.lookup), { pageSize: 1 });
+    const secondPage = await readOnSiteVisits(readerWith(receipts.lookup), {
+      pageSize: 1,
+      pageToken: firstPage.nextPageToken ?? undefined,
+    });
+
+    expect([...firstPage.rows, ...secondPage.rows].map((row) => row.id)).toEqual([
+      last.id,
+      first.id,
+    ]);
+    expect(secondPage.nextPageToken).toBeNull();
+  });
+
+  it('PICK-08 TC3 a page of 5 and a page of 50 take the same statements and one port call', async () => {
+    await storeVisits(60, DISTINCT_INSTANTS);
+    const lookup = vi.fn(receipts.lookup);
+    const countedRead = async (pageSize: number) => {
+      lookup.mockClear();
+      counting.reset();
+      const page = await readOnSiteVisits(readerWith(lookup, counting.db), { pageSize });
+      return {
+        rows: page.rows.length,
+        statements: counting.statements(),
+        calls: lookup.mock.calls.length,
+      };
+    };
+
+    const small = await countedRead(5);
+    const large = await countedRead(50);
+
+    expect([small.rows, large.rows]).toEqual([5, 50]);
+    // Equal counts prove the page size does not change it; the exact count is pinned below.
+    expect(large.statements).toBe(small.statements);
+    // Measured 19 Dec 2026: the scope read, the visits page and the links read for its visits.
+    expect(small.statements).toBe(5);
+    expect([small.calls, large.calls]).toEqual([1, 1]);
+  });
+
+  it('PICK-08 TC4 a bad page token is refused naming pageToken', async () => {
+    const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+    const goodInstant = firstGateIn.toISOString();
+    const tokens = [
+      'not-a-token',
+      encode({}),
+      encode({ gateInAt: goodInstant, gateVisitId: 'not-an-id' }),
+      encode({ gateInAt: 'yesterday', gateVisitId: uuidv7() }),
+      encode({ gateInAt: '0000-01-01T00:00:00.000Z', gateVisitId: uuidv7() }),
+      encode({ gateInAt: `${goodInstant}\u0000`, gateVisitId: uuidv7() }),
+      encode({ gateInAt: goodInstant, gateVisitId: `${uuidv7()}\u0000` }),
+    ];
+
+    for (const pageToken of tokens) {
+      await expect(
+        readOnSiteVisits(readerWith(receipts.lookup), { pageToken }),
+      ).rejects.toMatchObject({
+        code: WriteErrorCode.invalid,
+        fields: [expect.objectContaining({ field: 'pageToken' })],
+      });
+    }
+  });
+
+  it('PICK-08 TC4 a token made by the server is accepted and a page size above the limit is refused', async () => {
+    const token = encodeOnSiteCursor({
+      gateInAt: firstGateIn.toISOString(),
+      gateVisitId: uuidv7(),
+    });
+
+    const page = await readOnSiteVisits(readerWith(receipts.lookup), { pageToken: token });
+
+    expect(page).toEqual({ rows: [], nextPageToken: null });
+    await expect(
+      readOnSiteVisits(readerWith(receipts.lookup), { pageSize: 501 }),
+    ).rejects.toMatchObject({
+      code: WriteErrorCode.invalid,
+      fields: [expect.objectContaining({ field: 'pageSize' })],
+    });
+  });
+});

@@ -51,8 +51,8 @@ describe('gate reads', () => {
       throw new Error('the fixture needs a user of the first branch');
     }
 
-    const all = await readOnSiteVisits(readerFor(home().user, anyReceipt));
-    const own = await readOnSiteVisits(readerFor(branchUser, anyReceipt));
+    const all = await readOnSiteVisits(readerFor(home().user, anyReceipt), {});
+    const own = await readOnSiteVisits(readerFor(branchUser, anyReceipt), {});
 
     expect(all.rows.map((row) => row.id)).toEqual([newest, elsewhere, oldest]);
     expect(own.rows.map((row) => row.id)).toEqual([newest, oldest]);
@@ -65,7 +65,7 @@ describe('gate reads', () => {
     await visitAt(evening, [third]);
     const lookup = vi.fn(receipts.lookup);
 
-    const { rows } = await readOnSiteVisits(readerFor(home().user, lookup));
+    const { rows } = await readOnSiteVisits(readerFor(home().user, lookup), {});
 
     expect(lookup).toHaveBeenCalledTimes(1);
     expect(
@@ -77,7 +77,7 @@ describe('gate reads', () => {
   it('#117 TC8 reads one visit by id in the same shape, also after it has left', async () => {
     const id = receipts.add('submitted');
     const visit = await visitAt(morning, [id]);
-    const onSite = await readOnSiteVisits(readerFor(home().user));
+    const onSite = await readOnSiteVisits(readerFor(home().user), {});
 
     await storeGateOut(home().user, visit, noon);
     const left = await readGateVisit(readerFor(home().user), visit);
@@ -97,7 +97,7 @@ describe('gate reads', () => {
       throw new Error('the fixture needs a second tenant');
     }
 
-    const list = await readOnSiteVisits(readerFor(other, anyReceipt));
+    const list = await readOnSiteVisits(readerFor(other, anyReceipt), {});
     const outcome = await readGateVisit(readerFor(other, anyReceipt), visit).catch(
       (error: unknown) => error,
     );
@@ -125,7 +125,7 @@ describe('gate reads', () => {
       ports: { lookupExpectedReceipts: receipts.lookup },
     });
 
-    const list = await controller.onSite(request);
+    const list = await controller.onSite(request, {});
     const one = await controller.visit(request, visit);
 
     expect(list.data.rows.map((row) => row.id)).toEqual([visit]);

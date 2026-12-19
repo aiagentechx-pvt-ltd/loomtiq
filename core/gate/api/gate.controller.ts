@@ -8,6 +8,7 @@ import {
   Logger,
   Param,
   Post,
+  Query,
   Req,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
@@ -92,8 +93,8 @@ export class GateController {
   /** Static segment before `:id`, so `on-site` is never read as a visit id. */
   @Get('visits/on-site')
   @RequirePermission(permissionKey(gateVisitView))
-  async onSite(@Req() request: GateRequest) {
-    return { ['data']: await readOnSiteVisits(this.reader(request)) };
+  async onSite(@Req() request: GateRequest, @Query() query: unknown) {
+    return { ['data']: await readOnSiteVisits(this.reader(request), query) };
   }
 
   @Get('visits/:id')

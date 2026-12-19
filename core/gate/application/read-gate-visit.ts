@@ -1,6 +1,7 @@
 import {
   gateCommandErrors,
   gateVisitSchema,
+  onSiteVisitsQuerySchema,
   onSiteVisitsSchema,
   type GateVisit,
   type OnSiteVisits,
@@ -11,6 +12,8 @@ import {
   type ScopeResolver,
   type VerifiedAuthContext,
 } from '@loomtiq/tenancy';
+import { fieldsFromIssues, WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
+import { decodeOnSiteCursor, encodeOnSiteCursor } from '../domain/page-cursor';
 import {
   findOnSiteVisits,
   findReceiptLinks,
@@ -66,12 +69,36 @@ async function withReceiptNumbers(
   );
 }
 
-export function readOnSiteVisits(caller: GateReadCaller): Promise<OnSiteVisits> {
-  return withScopedTransaction(caller.db, caller.auth, caller.resolver, async (tx) =>
-    onSiteVisitsSchema.parse({
-      rows: await withReceiptNumbers(tx, caller.ports, await findOnSiteVisits(tx)),
-    }),
-  );
+/** A query that does not fit its schema is WRITE-001 with the fields, never a server error. */
+function parseOnSiteQuery(query: unknown) {
+  const parsed = onSiteVisitsQuerySchema.safeParse(query);
+  if (parsed.success) {
+    return parsed.data;
+  }
+  throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
+    fields: fieldsFromIssues(parsed.error.issues),
+  });
+}
+
+/** One page of the visits on site, newest gate-in first. */
+export async function readOnSiteVisits(
+  caller: GateReadCaller,
+  query: unknown,
+): Promise<OnSiteVisits> {
+  const { pageSize, pageToken } = parseOnSiteQuery(query);
+  const after = decodeOnSiteCursor(pageToken);
+  return withScopedTransaction(caller.db, caller.auth, caller.resolver, async (tx) => {
+    const found = await findOnSiteVisits(tx, { after, limit: pageSize + 1 });
+    const page = found.slice(0, pageSize);
+    const last = page[page.length - 1];
+    return onSiteVisitsSchema.parse({
+      rows: await withReceiptNumbers(tx, caller.ports, page),
+      nextPageToken:
+        found.length > pageSize && last !== undefined
+          ? encodeOnSiteCursor({ gateInAt: last.gateInAt.toISOString(), gateVisitId: last.id })
+          : null,
+    });
+  });
 }
 
 /** The visit by id, whether it is on site or has left. */

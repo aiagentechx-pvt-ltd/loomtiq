@@ -24,7 +24,7 @@ Permission keys: `gate.visit.view`, `gate.visit.save`, `gate.visit.edit`.
 
 `recordGateOutCommand({ branchId })` sets `gate_out_at` and frees the visit's expected receipts. The state is the guard: an update that only matches a visit of this branch with no gate-out, so a second or racing gate-out is refused with `gate_visit_already_out`, and an unknown id or another branch's visit with `gate_visit_not_found`.
 
-The reads (`readOnSiteVisits`, `readGateVisit`) run in the caller's scope. Expected receipt numbers come from `GatePorts.lookupExpectedReceipts`, one call for the whole list.
+The reads (`readOnSiteVisits`, `readGateVisit`) run in the caller's scope. `readOnSiteVisits(caller, query)` gives one page (`pageSize` default 50, `pageToken`), newest gate-in first, with `nextPageToken` while another page exists. Expected receipt numbers come from `GatePorts.lookupExpectedReceipts`, one call for the whole list.
 
 ## Routes
 
@@ -56,4 +56,6 @@ The gate-in card has a scan field only when the page passes `findGatePass` to `G
 | Gate-out refused with `gate_visit_already_out`        | The vehicle already has a gate-out; a retry with a new command id lands here    |
 | Gate-out refused with `gate_visit_not_found`          | The id is unknown, out of the caller's scope, or the visit is in another branch |
 | A visit is missing from the on-site list              | It has a gate-out, or the caller cannot see its branch                          |
+| A vehicle is missing from the first 50 on site        | The list is paged, newest gate-in first: use `pageToken` or "Load more"         |
+| On-site read refused with WRITE-001 on `pageToken`    | The token is not one the server gave: pass `nextPageToken` back unchanged       |
 | Arrivals miss a receipt that was at the gate          | The caller cannot see that branch, or the receipt was never linked to a visit   |

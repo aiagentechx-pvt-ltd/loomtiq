@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { gateCommandErrors } from '@loomtiq/contracts';
+import { gateCommandErrors, type GateVisit, type OnSiteVisits } from '@loomtiq/contracts';
 import { formatMoney } from '@loomtiq/money';
 import {
   createGateSample,
@@ -292,5 +292,154 @@ describe('gate screen', () => {
     } finally {
       Reflect.deleteProperty(document, 'visibilityState');
     }
+  });
+});
+
+/** Visits "TRK-n" with one receipt "ER-n" each, as two pages: the first has a next token. */
+function twoPageApi() {
+  const sample = createGateSample();
+  const visitNumber = (n: number): GateVisit => ({
+    ...sample.visit,
+    id: `0199b2a0-7c31-7abc-8def-30000000000${n}`,
+    vehicleRef: `TRK-${n}`,
+    expectedReceipts: [{ id: `0199b2a0-7c31-7abc-8def-21000000000${n}`, number: `ER-${n}` }],
+  });
+  const firstPage: OnSiteVisits = { rows: [visitNumber(1), visitNumber(2)], nextPageToken: 'next' };
+  const secondPage: OnSiteVisits = { rows: [visitNumber(3)], nextPageToken: null };
+  const api = new MemoryGateApi({ choices: [sample.choice] });
+  const onSite = vi
+    .spyOn(api, 'onSite')
+    .mockImplementation(async (query) => (query?.pageToken === undefined ? firstPage : secondPage));
+  return { api, onSite, firstPage, secondPage };
+}
+
+describe('gate screen pages', () => {
+  it('PICK-08 TC6 shows Load more, adds the rows and reads waiting figures for them only', async () => {
+    const { api, onSite, firstPage, secondPage } = twoPageApi();
+    const loadWaiting = vi.fn<LoadWaiting>(async () => []);
+    renderGate({ api, loadWaiting });
+    await waitReady();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+
+    expect(await screen.findByText('TRK-3')).toBeInTheDocument();
+    expect(screen.getByText('TRK-1')).toBeInTheDocument();
+    expect(onSite).toHaveBeenLastCalledWith({ pageToken: 'next' });
+    expect(loadWaiting).toHaveBeenNthCalledWith(1, [
+      ...firstPage.rows.flatMap((visit) => visit.expectedReceipts.map((receipt) => receipt.id)),
+    ]);
+    expect(loadWaiting).toHaveBeenLastCalledWith(
+      secondPage.rows.flatMap((visit) => visit.expectedReceipts.map((receipt) => receipt.id)),
+    );
+    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
+  });
+
+  it('PICK-08 TC7 counts "or more" while another page exists and the plain count when complete', async () => {
+    const { api } = twoPageApi();
+    renderGate({ api });
+    await waitReady();
+
+    expect(await screen.findByText('2 or more vehicles')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+
+    expect(await screen.findByText('3 vehicles')).toBeInTheDocument();
+    expect(screen.queryByText(/or more/)).not.toBeInTheDocument();
+  });
+
+  it('PICK-08 TC8 the refresh and a gate-out reload from page 1 and drop the added pages', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { api } = twoPageApi();
+    vi.spyOn(api, 'recordGateOut').mockResolvedValue({
+      ok: true,
+      visit: {
+        commandId: '0199b2a0-7c31-7abc-8def-000000000090',
+        gateVisitId: '0199b2a0-7c31-7abc-8def-300000000001',
+        gateInAt: '2026-12-01T07:00:00.000Z',
+        gateOutAt: '2026-12-01T09:00:00.000Z',
+      },
+    });
+    renderGate({ api });
+    await waitReady();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+    expect(await screen.findByText('TRK-3')).toBeInTheDocument();
+    await vi.advanceTimersByTimeAsync(WAITING_REFRESH_MS);
+    await waitFor(() => {
+      expect(screen.queryByText('TRK-3')).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: 'Load more' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(await screen.findByText('TRK-3')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Gate out' })[0] as HTMLElement);
+    await waitFor(() => {
+      expect(screen.queryByText('TRK-3')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('TRK-1')).toBeInTheDocument();
+  });
+
+  it('PICK-08 TC8 a page asked for during a refresh that finishes first does not bring back a gated-out vehicle', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { api, firstPage, secondPage } = twoPageApi();
+    const [stayer, leaver] = firstPage.rows;
+    if (!stayer || !leaver) throw new Error('the first page has two visits');
+    const arrived: GateVisit = {
+      ...stayer,
+      id: '0199b2a0-7c31-7abc-8def-300000000009',
+      vehicleRef: 'TRK-NEW',
+    };
+    let refreshed = false;
+    let releasePageTwo!: () => void;
+    const pageTwoHeld = new Promise<void>((resolve) => {
+      releasePageTwo = resolve;
+    });
+    vi.spyOn(api, 'onSite').mockImplementation(async (query) => {
+      if (query?.pageToken === undefined) {
+        return refreshed ? { rows: [stayer, arrived], nextPageToken: null } : firstPage;
+      }
+      await pageTwoHeld;
+      return secondPage;
+    });
+    renderGate({ api });
+    await waitReady();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+    refreshed = true;
+    await vi.advanceTimersByTimeAsync(WAITING_REFRESH_MS);
+    expect(await screen.findByText('TRK-NEW')).toBeInTheDocument();
+    releasePageTwo();
+
+    await waitFor(() => {
+      expect(screen.queryByText('TRK-2')).not.toBeInTheDocument();
+    });
+    expect(screen.queryByText('TRK-3')).not.toBeInTheDocument();
+    expect(screen.getByText('TRK-NEW')).toBeInTheDocument();
+    expect(screen.getByText('TRK-1')).toBeInTheDocument();
+  });
+
+  it('PICK-08 TC8 a failed page after a refresh leaves the list usable', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { api, firstPage } = twoPageApi();
+    let failPageTwo!: () => void;
+    const pageTwoHeld = new Promise<void>((_resolve, reject) => {
+      failPageTwo = () => {
+        reject(new Error('page 2 failed'));
+      };
+    });
+    vi.spyOn(api, 'onSite').mockImplementation(async (query) => {
+      if (query?.pageToken === undefined) return firstPage;
+      return pageTwoHeld.then(() => firstPage);
+    });
+    renderGate({ api });
+    await waitReady();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+    await vi.advanceTimersByTimeAsync(WAITING_REFRESH_MS);
+    failPageTwo();
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Load more' })).not.toBeDisabled();
+    });
+    expect(screen.getByText('TRK-1')).toBeInTheDocument();
   });
 });

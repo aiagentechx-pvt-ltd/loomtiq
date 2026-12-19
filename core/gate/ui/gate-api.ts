@@ -2,6 +2,7 @@ import type {
   GateVisit,
   GateVisitResult,
   OnSiteVisits,
+  OnSiteVisitsQuery,
   RecordGateInInput,
   RecordGateOutInput,
 } from '@loomtiq/contracts';
@@ -19,7 +20,8 @@ export interface ExpectedReceiptChoice {
 
 /** The gate screen talks to this port. The HTTP client and the sample store both fit. */
 export interface GateApi {
-  onSite(): Promise<OnSiteVisits>;
+  /** One page of the visits on site, newest gate-in first. No query is the first page. */
+  onSite(query?: OnSiteVisitsQuery): Promise<OnSiteVisits>;
   visit(gateVisitId: string): Promise<GateVisit | null>;
   recordGateIn(command: RecordGateInInput): Promise<GateWriteResult>;
   recordGateOut(command: RecordGateOutInput): Promise<GateWriteResult>;

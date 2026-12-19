@@ -3,6 +3,7 @@ import {
   gateVisitResultSchema,
   gateVisitSchema,
   onSiteVisitsSchema,
+  type OnSiteVisitsQuery,
   type RecordGateInInput,
   type RecordGateOutInput,
 } from '@loomtiq/contracts';
@@ -14,6 +15,19 @@ const gateCommandPaths = {
   recordGateIn: '/v1/gate/visits',
   recordGateOut: '/v1/gate/visits/{gateVisitId}/gate-out',
 } as const;
+
+/** The `?pageSize=…&pageToken=…` part of the on-site read; empty when the query has neither. */
+function queryString(query: OnSiteVisitsQuery = {}): string {
+  const params = new URLSearchParams();
+  if (query.pageSize !== undefined) {
+    params.set('pageSize', String(query.pageSize));
+  }
+  if (query.pageToken !== undefined) {
+    params.set('pageToken', query.pageToken);
+  }
+  const text = params.toString();
+  return text === '' ? '' : `?${text}`;
+}
 
 type Send = (path: string, init?: RequestInit) => Promise<Response>;
 
@@ -35,8 +49,8 @@ export function httpGateApi(fetchImpl: typeof fetch = fetch): GateApi {
     });
 
   return {
-    async onSite() {
-      const response = await send(gateReadPaths.onSite);
+    async onSite(query) {
+      const response = await send(`${gateReadPaths.onSite}${queryString(query)}`);
       if (!response.ok) {
         throw new Error('The on-site visits could not be loaded.');
       }

@@ -1,7 +1,8 @@
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
+import type { OnSiteCursor } from '../domain/page-cursor';
 import { gateVisit, gateVisitExpectedReceipt } from './schema';
 
 export interface NewGateVisit {
@@ -105,13 +106,29 @@ const visitColumns = {
   recordedByName: gateVisit.recordedByName,
 };
 
+/** The rows that come after the cursor in newest-first order; every row when there is no cursor. */
+function startsAfter(cursor: OnSiteCursor | undefined) {
+  if (cursor === undefined) {
+    return undefined;
+  }
+  const gateInAt = new Date(cursor.gateInAt);
+  return or(
+    lt(gateVisit.gateInAt, gateInAt),
+    and(eq(gateVisit.gateInAt, gateInAt), lt(gateVisit.id, cursor.gateVisitId)),
+  );
+}
+
 /** The visits that have not left, newest gate-in first; the id breaks a tie (UUIDv7 grows with time). */
-export function findOnSiteVisits(tx: AppDatabase): Promise<VisitRow[]> {
+export function findOnSiteVisits(
+  tx: AppDatabase,
+  page: { after: OnSiteCursor | undefined; limit: number },
+): Promise<VisitRow[]> {
   return tx
     .select(visitColumns)
     .from(gateVisit)
-    .where(isNull(gateVisit.gateOutAt))
-    .orderBy(desc(gateVisit.gateInAt), desc(gateVisit.id));
+    .where(and(isNull(gateVisit.gateOutAt), startsAfter(page.after)))
+    .orderBy(desc(gateVisit.gateInAt), desc(gateVisit.id))
+    .limit(page.limit);
 }
 
 export async function findVisitById(tx: AppDatabase, id: string): Promise<VisitRow | undefined> {

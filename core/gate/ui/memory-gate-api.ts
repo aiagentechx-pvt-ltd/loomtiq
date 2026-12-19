@@ -1,10 +1,12 @@
 import {
   gateCommandErrors,
+  onSiteVisitsQuerySchema,
   recordGateInSchema,
   recordGateOutSchema,
   type GateVisit,
   type GateVisitResult,
   type OnSiteVisits,
+  type OnSiteVisitsQuery,
   type RecordGateInInput,
   type RecordGateOutInput,
 } from '@loomtiq/contracts';
@@ -67,11 +69,24 @@ export class MemoryGateApi implements GateApi {
     };
   }
 
-  onSite(): Promise<OnSiteVisits> {
-    const rows = [...this.state.visits.values()]
+  /** Newest gate-in first; the page token is the id of the last visit already read. */
+  onSite(query: OnSiteVisitsQuery = {}): Promise<OnSiteVisits> {
+    const { pageSize, pageToken } = onSiteVisitsQuerySchema.parse(query);
+    const onSite = [...this.state.visits.values()]
       .filter((visit) => visit.gateOutAt === null)
-      .map((visit) => structuredClone(visit));
-    return Promise.resolve({ rows });
+      .sort((a, b) => b.gateInAt.localeCompare(a.gateInAt) || b.id.localeCompare(a.id));
+    const tokenAt = onSite.findIndex((visit) => visit.id === pageToken);
+    if (pageToken !== undefined && tokenAt === -1) {
+      return Promise.resolve({ rows: [], nextPageToken: null });
+    }
+    const start = pageToken === undefined ? 0 : tokenAt + 1;
+    const page = onSite.slice(start, start + pageSize);
+    const last = page[page.length - 1];
+    const hasMore = start + pageSize < onSite.length;
+    return Promise.resolve({
+      rows: page.map((visit) => structuredClone(visit)),
+      nextPageToken: hasMore && last ? last.id : null,
+    });
   }
 
   visit(gateVisitId: string): Promise<GateVisit | null> {

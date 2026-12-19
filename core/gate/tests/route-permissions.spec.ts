@@ -14,7 +14,7 @@ describe('gate routes check their own action', () => {
     ['recordGateOut', 'gate.visit.edit'],
     ['onSite', 'gate.visit.view'],
     ['visit', 'gate.visit.view'],
-  ])('#117 TC9 %s requires %s, a registered key', (method, key) => {
+  ])('PICK-08 TC5 %s requires %s, a registered key', (method, key) => {
     expect(requiredKey(method)).toBe(key);
     expect(permissions.map(permissionKey)).toContain(key);
   });

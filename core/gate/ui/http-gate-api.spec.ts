@@ -12,6 +12,26 @@ function reply(body: unknown, status = 200): Response {
 }
 
 describe('http gate api', () => {
+  it('PICK-08 TC9 sends pageSize and pageToken and parses nextPageToken', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: { rows: [], nextPageToken: 'after-this' } }));
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: { rows: [], nextPageToken: null } }));
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: { rows: [], nextPageToken: null } }));
+    const api = httpGateApi(fetchImpl);
+
+    const first = await api.onSite({ pageSize: 25 });
+    const second = await api.onSite({ pageSize: 25, pageToken: first.nextPageToken ?? undefined });
+    await api.onSite();
+
+    expect(first.nextPageToken).toBe('after-this');
+    expect(second.nextPageToken).toBeNull();
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(`${gateReadPaths.onSite}?pageSize=25`);
+    expect(fetchImpl.mock.calls[1]?.[0]).toBe(
+      `${gateReadPaths.onSite}?pageSize=25&pageToken=after-this`,
+    );
+    expect(fetchImpl.mock.calls[2]?.[0]).toBe(gateReadPaths.onSite);
+  });
+
   it('reads on-site visits and one visit from the contract paths', async () => {
     const sample = createGateSample();
     const memory = new MemoryGateApi({ withSampleVisit: true });

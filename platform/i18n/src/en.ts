@@ -2507,6 +2507,7 @@ export const en = {
   'gate.out.submit': 'Gate out',
   'gate.onSite.title': 'Vehicles on site',
   'gate.onSite.count': '{count} vehicles',
+  'gate.onSite.countMore': '{count} or more vehicles',
   'gate.onSite.empty': 'No vehicles on site',
   'gate.onSite.loadFailed': 'The vehicles on site could not be loaded.',
   'gate.column.vehicle': 'Vehicle',
