@@ -183,7 +183,13 @@ function pageColourComponents(scheme: ColorScheme): Components {
       itemSelectedBg: c.inverse,
       itemSelectedColor: c.onInverse,
     },
-    Tabs: { itemColor: c.secondary },
+    Tabs: {
+      itemColor: c.secondary,
+      itemSelectedColor: c.primary,
+      inkBarColor: c.primary,
+      // antd uses this token only for the ink bar; the mockup's bar is 3px.
+      lineWidthBold: 3,
+    },
     Breadcrumb: {
       itemColor: c.secondary,
       linkColor: c.secondary,
@@ -211,7 +217,8 @@ function pageColourComponents(scheme: ColorScheme): Components {
 /** Sizes from the C1–C3 canvas that antd does not derive from the 36 control height. */
 const comfortableSizes: Components = {
   Button: { paddingInline: 14, paddingInlineSM: 10, iconGap: 6 },
-  Tabs: { horizontalItemPadding: '9px 0', horizontalItemGutter: 24 },
+  // 9 + 9 padding and a 22px line make the 40px tab of the mockup.
+  Tabs: { horizontalItemPadding: '9px 0', horizontalItemGutter: 24, lineHeight: 22 / 13 },
   Pagination: { itemSize: 28 },
   Checkbox: { controlInteractiveSize: 18 },
   Radio: { radioSize: 18, dotSize: 8 },
@@ -354,6 +361,7 @@ function coreTheme(
         optionSelectedFontWeight: 400,
         borderRadiusLG: 8,
       },
+      Tabs: { titleFontSize: metrics.controlFontSize, titleFontSizeSM: metrics.controlFontSize },
       Menu: { fontSize: 13, collapsedWidth: siderCollapsedWidth },
       Table: {
         cellFontSize: data,

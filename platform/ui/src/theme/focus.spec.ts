@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ConfigProvider, Tabs } from 'antd';
+import { cleanup, render } from '@testing-library/react';
+import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { extraCssVariables } from './extra';
+import { loomtiqTheme } from './palette';
+import { buildTheme } from './themes';
 
 const focusCss = readFileSync(join(__dirname, 'focus.css'), 'utf8');
 const shellCss = readFileSync(join(__dirname, '../shell/shell.css'), 'utf8');
@@ -179,4 +184,63 @@ describe('kit stylesheets', () => {
       /\.lq-tile-map-tile\[data-marked\] \{[^}]*outline: 3px solid var\(--lq-text\);/,
     );
   });
+
+  it.each(['light', 'dark'] as const)(
+    'KIT-12e TC1 draws every tab label in the heading weight, the selected one in the kit primary in %s',
+    (scheme) => {
+      expect(focusCss).toMatch(
+        /\.lq-root \.ant-tabs-tab \.ant-tabs-tab-btn \{[^}]*font-weight: var\(--lq-font-weight-heading\);/,
+      );
+      expect(focusCss).not.toMatch(/ant-tabs-tab-active \.ant-tabs-tab-btn \{[^}]*font-weight/);
+      const tabs = buildTheme(scheme, 'compact').components?.Tabs;
+      expect(tabs?.itemSelectedColor).toBe(loomtiqTheme[scheme].primary);
+    },
+  );
+
+  it.each(['light', 'dark'] as const)(
+    'KIT-12e TC2 draws the tab ink bar 3px thick in the kit primary in %s',
+    (scheme) => {
+      const config = buildTheme(scheme, 'comfortable');
+      expect(config.components?.Tabs?.inkBarColor).toBe(loomtiqTheme[scheme].primary);
+      render(
+        createElement(
+          ConfigProvider,
+          { theme: config },
+          createElement(Tabs, { items: [{ key: 'a', label: 'One' }] }),
+        ),
+      );
+      const css = [...document.querySelectorAll('style')].map((tag) => tag.textContent).join('\n');
+      const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+      const barHeight = rules
+        .filter(([, selector = '']) => selector.includes('ant-tabs-ink-bar'))
+        .map(([, , body = '']) => /(?:^|[;\s])height:\s*var\((--lq-[a-z0-9-]+)\)/.exec(body)?.[1])
+        .find((name) => name !== undefined);
+      expect(barHeight).toBeDefined();
+      const definition = rules
+        .filter(([, selector = '']) => selector.includes(`.${scheme}-comfortable.ant-tabs-css-var`))
+        .map(([, , body = '']) => new RegExp(`${barHeight}:\\s*([^;]+)`).exec(body)?.[1])
+        .find((value) => value !== undefined);
+      expect(definition?.trim()).toBe('3px');
+      cleanup();
+    },
+  );
+
+  it.each([
+    ['compact', 13],
+    ['comfortable', 13],
+    ['spacious', 13],
+    ['floor', 18],
+  ] as const)('KIT-12e TC5 sizes the %s tab label at %i px', (density, size) => {
+    const tabs = buildTheme('light', density).components?.Tabs;
+    expect(tabs?.titleFontSize).toBe(size);
+    expect(tabs?.titleFontSizeSM).toBe(size);
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'KIT-12e TC3 keeps the idle tab label in the secondary text colour in %s',
+    (scheme) => {
+      const tabs = buildTheme(scheme, 'compact').components?.Tabs;
+      expect(tabs?.itemColor).toBe(loomtiqTheme[scheme].secondary);
+    },
+  );
 });

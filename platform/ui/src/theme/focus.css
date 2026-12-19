@@ -56,6 +56,11 @@
   font-weight: 600;
 }
 
+/* Every tab label is heavy, as in the mockup, so the strip does not shift when the selection moves. */
+.lq-root .ant-tabs-tab .ant-tabs-tab-btn {
+  font-weight: var(--lq-font-weight-heading);
+}
+
 .lq-chrome {
   --lq-color-focus-ring: var(--lq-chrome-text-active);
   color: var(--lq-chrome-text-active);

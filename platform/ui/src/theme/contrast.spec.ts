@@ -425,6 +425,13 @@ function buildPairs(scheme: ColorScheme, density: Density): Pair[] {
     t.colorBgContainer,
   );
   text('KIT-12d TC4 done pill label on its fill', t.colorSuccessText, t.colorSuccessBg);
+  const tabs = { ...components?.Tabs };
+  text('KIT-12e TC4 selected tab label on the surface', tabs.itemSelectedColor ?? '', c.surface);
+  text('KIT-12e TC4 idle tab label on the surface', tabs.itemColor ?? '', c.surface);
+  nonText('KIT-12e TC4 tab ink bar on the surface', tabs.inkBarColor ?? '', c.surface);
+  // The access screens draw their tabs on the canvas.
+  text('KIT-12e TC4 selected tab label on the canvas', tabs.itemSelectedColor ?? '', c.canvas);
+  nonText('KIT-12e TC4 tab ink bar on the canvas', tabs.inkBarColor ?? '', c.canvas);
   return pairs;
 }
 
