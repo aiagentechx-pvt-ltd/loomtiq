@@ -11,19 +11,19 @@ import {
   Select,
   useIntentCommandId,
   type PagedState,
-  type SelectOption,
 } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { InventoryCommandFailure, type InventoryCommandApi } from './http-inventory-command-api';
 import type { InventoryReadApi } from './inventory-read-api';
 import { PutAwayTable } from './put-away-table';
+import { usePlaceSearch, type PlaceFinder } from './use-place-search';
 import { usePutAwayStock } from './use-put-away-stock';
 
 export interface PutAwayScreenProps {
   api: InventoryReadApi;
   commands: Pick<InventoryCommandApi, 'putAway'>;
-  /** Where stock may be put away. The host loads them, as the read contract has no location list. */
-  storageLocations: readonly SelectOption<string>[];
+  /** Finds the storage places stock may be put away to, one page at a time. */
+  findPlaces: PlaceFinder;
   /** The user holds `inventory.put-away.save`. */
   canSave: boolean;
 }
@@ -109,27 +109,56 @@ function Results(props: {
   );
 }
 
+/** The destination: a place is found by typing part of its code, and more are loaded on request. */
+function DestinationPicker(props: {
+  places: ReturnType<typeof usePlaceSearch>;
+  value: string;
+  onChange: (placeId: string) => void;
+}) {
+  const t = useMessages();
+  const { places } = props;
+  return (
+    <Select
+      aria-label={t('inventory.putAway.destination')}
+      placeholder={t('inventory.putAway.chooseDestination')}
+      value={props.value === '' ? undefined : props.value}
+      options={places.options}
+      loading={places.loading}
+      hasMore={places.hasMore}
+      onSearch={places.search}
+      onLoadMore={places.loadMore}
+      onChange={props.onChange}
+    />
+  );
+}
+
 /** Released stock that still sits in a quality location, and the move to a storage location. */
 export function PutAwayScreen(props: PutAwayScreenProps) {
   const t = useMessages();
   const { state, loadMore, reload } = usePutAwayStock(props.api);
   const putAway = usePutAway(props, reload);
+  const places = usePlaceSearch(
+    props.findPlaces,
+    putAway.toLocationId === '' ? undefined : putAway.toLocationId,
+  );
   const rows = state.kind === 'ready' ? state.rows : [];
   const canConfirm = putAway.selected.size > 0 && putAway.toLocationId !== '';
 
   return (
     <>
       {putAway.failure === null ? null : <InlineAlert tone="error" title={putAway.failure} />}
+      {props.canSave && places.failed ? (
+        <InlineAlert
+          tone="error"
+          title={t('inventory.putAway.placesFailed')}
+          action={{ label: t('list.error.retry'), onClick: () => places.search('') }}
+        />
+      ) : null}
       {props.canSave ? (
         <div className="lq-sticky-actions">
-          <Select
-            aria-label={t('inventory.putAway.destination')}
+          <DestinationPicker
+            places={places}
             value={putAway.toLocationId}
-            options={[
-              { value: '', label: t('inventory.putAway.chooseDestination') },
-              ...props.storageLocations,
-            ]}
-            searchable
             onChange={putAway.setToLocationId}
           />
           <Button

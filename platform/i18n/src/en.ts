@@ -1145,7 +1145,8 @@ export const en = {
   'access.devices.steps.enter.title': 'Enter the code',
   'access.devices.steps.enter.body': 'Type the one-time code on the device itself.',
   'access.devices.steps.signIn.title': 'Sign in',
-  'access.devices.steps.signIn.body': 'Staff scan their badge, or type their ID, and enter their PIN.',
+  'access.devices.steps.signIn.body':
+    'Staff scan their badge, or type their ID, and enter their PIN.',
   'access.devices.enrol.intro':
     'Say where the device is kept and pick its branch. A device code follows, shown once.',
   'access.devices.enrol.done.title': 'Device added',
@@ -1195,7 +1196,8 @@ export const en = {
   'access.floor.loadFailed': 'The badge and PIN state could not be loaded.',
   'access.badges.description': 'The badge a person scans at a shared floor device to sign in.',
   'access.pins.description': 'A one-time PIN for a person who has none or has forgotten theirs.',
-  'access.pins.identityCheckIntro': 'Record how you checked who is asking. A temporary PIN is issued only with this record.',
+  'access.pins.identityCheckIntro':
+    'Record how you checked who is asking. A temporary PIN is issued only with this record.',
   'access.floor.refreshFailed':
     'The latest badge and PIN state could not be loaded. What shows may be out of date.',
   'access.badges.replayed':
@@ -1261,16 +1263,14 @@ export const en = {
   'access.policy.someoneElse': 'Someone else',
   'access.policy.conflict':
     '{name} changed these settings while you were editing. Their values are loaded and your changes are still marked: save to apply yours.',
-  'access.policy.subtitle':
-    'Rules for passwords, sessions and wrong passwords.',
+  'access.policy.subtitle': 'Rules for passwords, sessions and wrong passwords.',
   'access.policy.group.password.note': 'What a new password must contain',
   'access.policy.group.session.note': 'How long people stay signed in',
   'access.policy.group.throttle.note': 'Protects accounts from guessing',
   'access.policy.group.mfa.note':
     'Saved for when two-step sign-in arrives. Not checked at sign-in yet.',
   'access.policy.group.floor.note': 'How people sign in on a shared floor device',
-  'access.policy.help.password.minLength':
-    'Longer passwords are harder to guess.',
+  'access.policy.help.password.minLength': 'Longer passwords are harder to guess.',
   'access.policy.help.password.upper': 'Any capital letter',
   'access.policy.help.password.lower': 'Any small letter',
   'access.policy.help.password.digit': 'Any digit',
@@ -2066,6 +2066,7 @@ export const en = {
   'inventory.putAway.select': 'Select {item} {lot}',
   'inventory.putAway.destination': 'Storage location',
   'inventory.putAway.chooseDestination': 'Choose a storage location',
+  'inventory.putAway.placesFailed': 'Places could not be loaded.',
   'inventory.putAway.confirm': 'Confirm put-away',
   'inventory.putAway.empty': 'No released stock is waiting for put-away.',
   'inventory.putAway.error.invalid': 'Choose at least one line and a storage location.',
@@ -2837,7 +2838,8 @@ export const en = {
   'floor.home.signedIn': 'You are signed in',
   'floor.startup.title': 'loomtiq cannot start',
   'floor.startup.setting': 'The setting {setting} is missing or invalid.',
-  'floor.startup.device': 'This device could not open secure storage or the sign-in browser: {reason}',
+  'floor.startup.device':
+    'This device could not open secure storage or the sign-in browser: {reason}',
   'push.vehicle_arrived.title': 'Vehicle at the gate',
   'push.vehicle_arrived.body': 'Vehicle {vehicle} has checked in. Get ready to receive.',
   'push.inspection_requested.title': 'Inspection requested',

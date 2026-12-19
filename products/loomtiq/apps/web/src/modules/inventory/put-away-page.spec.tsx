@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LocationRow } from '@loomtiq/contracts';
 import { listLocations, MemoryInventoryReadApi } from '@loomtiq/inventory/ui';
@@ -48,6 +48,19 @@ describe('put-away page', () => {
 
     expect(await screen.findByRole('combobox', { name: 'Storage location' })).toBeInTheDocument();
     expect(listLocations).toHaveBeenCalledWith(fetch, { type: 'storage' });
+  });
+
+  it('PICK-04 TC2 the page sends what is typed to the places read', async () => {
+    sessionGrants.grants = [saveRight];
+    renderPage();
+    const box = await screen.findByRole('combobox', { name: 'Storage location' });
+
+    fireEvent.mouseDown(box);
+    fireEvent.change(box, { target: { value: 'S-0' } });
+
+    await waitFor(() => {
+      expect(listLocations).toHaveBeenCalledWith(fetch, { type: 'storage', search: 'S-0' });
+    });
   });
 
   it('#80 TC1 denies access without the put-away save right', async () => {

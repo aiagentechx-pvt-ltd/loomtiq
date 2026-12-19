@@ -75,6 +75,17 @@ describe('controls', () => {
     expect(screen.getByText('Corporate')).toBeInTheDocument();
   });
 
+  it('shows the placeholder while no value is chosen', () => {
+    render(
+      <Select
+        aria-label="Level 1"
+        placeholder="Choose a level"
+        options={[{ value: 'corporate', label: 'Corporate' }]}
+      />,
+    );
+    expect(screen.getByText('Choose a level')).toBeInTheDocument();
+  });
+
   it('names a box with no text beside it', () => {
     const onChange = vi.fn();
     render(<Checkbox aria-label="Order, Approve" checked onChange={onChange} />);
