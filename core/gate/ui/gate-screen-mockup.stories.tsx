@@ -12,6 +12,7 @@ const meta = {
   title: 'Purchasing/Gate screen mockup',
   component: GateScreen,
   args: {
+    api: newApi(),
     expectedReceiptChoices: [sample.choice],
     loadWaiting: async () => [sample.waitingStatus],
     canRecordGateIn: true,

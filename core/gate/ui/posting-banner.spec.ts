@@ -15,11 +15,11 @@ const issue: PostingIssue = {
 
 function renderBanner(props: PostingBannerProps, scheme: 'light' | 'dark' = 'light') {
   return render(
-    createElement(
-      UiKitProvider,
-      { timeZone: 'UTC', colorScheme: scheme },
-      createElement(PostingBanner, props),
-    ),
+    createElement(UiKitProvider, {
+      timeZone: 'UTC',
+      colorScheme: scheme,
+      children: createElement(PostingBanner, props),
+    }),
   );
 }
 

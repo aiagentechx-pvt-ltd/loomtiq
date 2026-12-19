@@ -255,9 +255,7 @@ export function GateScreen({
   return (
     <PageFrame crumbs={gateCrumbs} titleKey="gate.title" subtitle={t('gate.subtitle')}>
       <Stack>
-        <Stack gap="small">
-          <PostingBanner postingIssues={postingIssues ?? []} onRetryPosting={onRetryPosting} />
-        </Stack>
+        <PostingBanner postingIssues={postingIssues ?? []} onRetryPosting={onRetryPosting} />
         <ColumnPair
           first={
             canRecordGateIn ? (
