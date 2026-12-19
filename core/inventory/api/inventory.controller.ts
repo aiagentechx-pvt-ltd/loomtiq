@@ -18,6 +18,7 @@ import { createLocationCommand } from '../application/create-location';
 import type { InventoryReadPorts, InventoryReader } from '../application/read-deps';
 import { readLedger } from '../application/read-ledger';
 import { readMovement } from '../application/read-movement';
+import { readMovements } from '../application/read-movements';
 import { readStockStateLabels } from '../application/read-labels';
 import { readLocations } from '../application/read-locations';
 import { readRequestableItems } from '../application/read-requestable-items';
@@ -100,6 +101,12 @@ export class InventoryController {
   @RequirePermission(permissionKey(ledgerView))
   async ledger(@Req() request: InventoryRequest, @Query() query: unknown) {
     return { ['data']: await readLedger(reader(request, this.deps), readPorts(this.deps), query) };
+  }
+
+  @Get('movements')
+  @RequirePermission(permissionKey(ledgerView))
+  async movements(@Req() request: InventoryRequest, @Query() query: unknown) {
+    return { ['data']: await readMovements(reader(request, this.deps), query) };
   }
 
   @Get('movements/:movementId')

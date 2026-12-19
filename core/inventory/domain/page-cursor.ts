@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 
 const uuidPattern = /^[0-9a-f-]{36}$/i;
@@ -119,4 +120,37 @@ export function decodeLineNumberCursor(token: string | undefined): number | unde
     return refusePageToken();
   }
   return Number(text);
+}
+
+export interface MovementCursor {
+  readonly postedAt: string;
+  readonly movementId: string;
+}
+
+/** The page writes `toISOString()`: UTC to the millisecond. Year 0000 is refused: Postgres has no year 0. */
+const movementCursorSchema = z.object({
+  postedAt: z.iso.datetime({ precision: 3 }).refine((instant) => !instant.startsWith('0000-')),
+  movementId: z.uuid(),
+});
+
+/** Keyset cursor for movement pages: base64url JSON of the last posted instant and movement id. */
+export function encodeMovementCursor(cursor: MovementCursor): string {
+  return Buffer.from(JSON.stringify(cursor)).toString('base64url');
+}
+
+export function decodeMovementCursor(token: string | undefined): MovementCursor | undefined {
+  if (token === undefined) {
+    return undefined;
+  }
+  try {
+    const parsed = movementCursorSchema.safeParse(
+      JSON.parse(Buffer.from(token, 'base64url').toString()),
+    );
+    if (!parsed.success) {
+      return refusePageToken();
+    }
+    return parsed.data;
+  } catch {
+    return refusePageToken();
+  }
 }

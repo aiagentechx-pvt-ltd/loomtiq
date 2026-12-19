@@ -1,10 +1,11 @@
-import { and, asc, count, eq, gt } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, lt, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import {
   lookUpMovementLines,
   type MovementLineRecord,
   type MovementLineRow,
 } from './movement-line-lookups';
+import type { MovementCursor } from '../domain/page-cursor';
 import { movement, movementLine } from './schema';
 
 export interface MovementHeaderRow {
@@ -22,29 +23,78 @@ export interface MovementHeaderRow {
   readonly reversalOf: string | null;
 }
 
+const headerColumns = {
+  movementId: movement.id,
+  movementType: movement.movementType,
+  postedAt: movement.postedAt,
+  businessDate: movement.businessDate,
+  postedById: movement.createdBy,
+  postedByName: movement.postedByName,
+  reasonCode: movement.reasonCode,
+  note: movement.note,
+  sourceDocumentType: movement.sourceDocumentType,
+  sourceDocumentId: movement.sourceDocumentId,
+  sourceDocumentCode: movement.sourceDocumentCode,
+  reversalOf: movement.reversalOf,
+};
+
 export async function findMovementHeader(
   tx: AppDatabase,
   movementId: string,
 ): Promise<MovementHeaderRow | null> {
   const rows = await tx
-    .select({
-      movementId: movement.id,
-      movementType: movement.movementType,
-      postedAt: movement.postedAt,
-      businessDate: movement.businessDate,
-      postedById: movement.createdBy,
-      postedByName: movement.postedByName,
-      reasonCode: movement.reasonCode,
-      note: movement.note,
-      sourceDocumentType: movement.sourceDocumentType,
-      sourceDocumentId: movement.sourceDocumentId,
-      sourceDocumentCode: movement.sourceDocumentCode,
-      reversalOf: movement.reversalOf,
-    })
+    .select(headerColumns)
     .from(movement)
     .where(eq(movement.id, movementId))
     .limit(1);
   return rows[0] ?? null;
+}
+
+function movementCursorCondition(cursor: MovementCursor | undefined): SQL | undefined {
+  if (cursor === undefined) {
+    return undefined;
+  }
+  const postedAt = new Date(cursor.postedAt);
+  // The bound repeats the first term of the row comparison so posted_at is an index condition.
+  return and(
+    lte(movement.postedAt, postedAt),
+    or(
+      lt(movement.postedAt, postedAt),
+      and(eq(movement.postedAt, postedAt), lt(movement.id, cursor.movementId)),
+    ),
+  );
+}
+
+/** One page of movement headers, newest first, ties by id: keyset on (posted instant, id). */
+export function pageMovements(
+  tx: AppDatabase,
+  filter: { after: MovementCursor | undefined; limit: number },
+): Promise<MovementHeaderRow[]> {
+  return tx
+    .select(headerColumns)
+    .from(movement)
+    .where(movementCursorCondition(filter.after))
+    .orderBy(desc(movement.postedAt), desc(movement.id))
+    .limit(filter.limit);
+}
+
+/** Lines per movement, from one grouped query. */
+export async function lineCountsByMovement(
+  tx: AppDatabase,
+  movementIds: readonly string[],
+): Promise<Map<string, number>> {
+  if (movementIds.length === 0) {
+    return new Map();
+  }
+  const rows = await tx
+    .select({
+      movementId: movementLine.movementId,
+      lineCount: sql<number>`count(*)::int`.mapWith(Number),
+    })
+    .from(movementLine)
+    .where(inArray(movementLine.movementId, [...movementIds]))
+    .groupBy(movementLine.movementId);
+  return new Map(rows.map((row) => [row.movementId, row.lineCount]));
 }
 
 export async function countMovementLines(tx: AppDatabase, movementId: string): Promise<number> {

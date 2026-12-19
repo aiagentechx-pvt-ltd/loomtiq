@@ -126,6 +126,10 @@ describe('inventory routes check their own action', () => {
     expect(byKey.get('inventory.ledger.view')?.group).toBe('report');
   });
 
+  it('INV-MV03 TC6 the movement list requires the ledger view permission', () => {
+    expect(requiredKey(InventoryController.prototype, 'movements')).toBe('inventory.ledger.view');
+  });
+
   it('INV-T28 TC1 each movement route uses its own type permission key', () => {
     const used = new Set<string>();
     for (const { method, typeKey } of movementRoutes) {
