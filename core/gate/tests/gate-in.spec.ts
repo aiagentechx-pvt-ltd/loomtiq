@@ -1,6 +1,7 @@
-import { gateCommandErrors, recordGateInSchema } from '@loomtiq/contracts';
-import { WriteError, WriteErrorCode, type CommandSession } from '@loomtiq/write';
+import { gateCommandErrors, gateVisitDetailsSchema, recordGateInSchema } from '@loomtiq/contracts';
+import { WriteError, type CommandSession } from '@loomtiq/write';
 import { recordGateInCommand } from '../application/gate-in';
+import { detailAuditFields } from '../application/gate-in-details';
 import type { ExpectedReceiptRecord, GatePorts } from '../application/ports';
 import { insertGateVisit } from '../infra/gate-visit-repository';
 import { EXPECTED_RECEIPT_ON_SITE_INDEX } from '../infra/schema';
@@ -104,20 +105,23 @@ describe('record gate-in command', () => {
     });
   });
 
-  it('#723 TC1d refuses checks and photos, naming each field, until they are stored', async () => {
-    const details = {
-      checks: [{ key: 'seal_intact', passed: true }],
-      photoFileIds: [receiptId],
-    };
+  it('#724 TC6a audits each check with its answer and the photo ids, in the order sent', () => {
+    const photoFileIds = [receiptId];
+    const details = gateVisitDetailsSchema.parse({
+      checks: [
+        { key: 'seal_intact', passed: true },
+        { key: 'vehicle_clean', passed: false },
+      ],
+      photoFileIds,
+    });
 
-    const refusal = await refusalOf(portsKnowing(submitted), { ...body, details });
+    const fields = detailAuditFields(details);
 
-    expect(refusal.toBody()).toMatchObject({ code: WriteErrorCode.invalid });
-    expect(refusal.fields?.map((field) => field.field)).toEqual([
-      'details.checks',
-      'details.photoFileIds',
-    ]);
-    expect(insertGateVisit).not.toHaveBeenCalled();
+    expect(fields).toContainEqual({
+      field: 'checks',
+      after: ['seal_intact: passed', 'vehicle_clean: failed'],
+    });
+    expect(fields).toContainEqual({ field: 'photo_file_ids', after: photoFileIds });
   });
 
   it('#723 TC4a audits no detail when none was sent', async () => {

@@ -4,7 +4,7 @@ import type { GateVisitDetails } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import type { OnSiteCursor } from '../domain/page-cursor';
-import { gateVisit, gateVisitExpectedReceipt } from './schema';
+import { gateVisit, gateVisitCheck, gateVisitExpectedReceipt, gateVisitPhoto } from './schema';
 
 export interface NewGateVisit {
   branchId: string;
@@ -27,7 +27,7 @@ export interface VisitLinkRow {
   visitReceiptId: string;
 }
 
-/** Writes the visit and one link per expected receipt, all on site. Returns the visit id. */
+/** Writes the visit, one link per expected receipt (all on site), and each check and photo it came with. Returns the visit id. */
 export async function insertGateVisit(tx: AppDatabase, visit: NewGateVisit): Promise<string> {
   const id = uuidv7();
   const stamp = stampInsert({ ...visit.stamp, version: 1 });
@@ -60,6 +60,29 @@ export async function insertGateVisit(tx: AppDatabase, visit: NewGateVisit): Pro
       onSite: true,
     })),
   );
+  if (visit.details.checks.length > 0) {
+    await tx.insert(gateVisitCheck).values(
+      visit.details.checks.map((answer) => ({
+        ...stamp,
+        id: uuidv7(),
+        branchId: visit.branchId,
+        gateVisitId: id,
+        checkKey: answer.key,
+        passed: answer.passed,
+      })),
+    );
+  }
+  if (visit.details.photoFileIds.length > 0) {
+    await tx.insert(gateVisitPhoto).values(
+      visit.details.photoFileIds.map((attachmentId) => ({
+        ...stamp,
+        id: uuidv7(),
+        branchId: visit.branchId,
+        gateVisitId: id,
+        attachmentId,
+      })),
+    );
+  }
   return id;
 }
 
@@ -114,6 +137,17 @@ export interface VisitRow {
 export interface ReceiptLinkRow {
   gateVisitId: string;
   expectedReceiptId: string;
+}
+
+export interface VisitCheckRow {
+  gateVisitId: string;
+  checkKey: string;
+  passed: boolean;
+}
+
+export interface VisitPhotoRow {
+  gateVisitId: string;
+  attachmentId: string;
 }
 
 const visitColumns = {
@@ -179,6 +213,34 @@ export function findReceiptLinks(
     .from(gateVisitExpectedReceipt)
     .where(inArray(gateVisitExpectedReceipt.gateVisitId, [...gateVisitIds]))
     .orderBy(gateVisitExpectedReceipt.id);
+}
+
+/** The checks of these visits, in the order they were sent. One query. */
+export function findVisitChecks(
+  tx: AppDatabase,
+  gateVisitIds: readonly string[],
+): Promise<VisitCheckRow[]> {
+  return tx
+    .select({
+      gateVisitId: gateVisitCheck.gateVisitId,
+      checkKey: gateVisitCheck.checkKey,
+      passed: gateVisitCheck.passed,
+    })
+    .from(gateVisitCheck)
+    .where(inArray(gateVisitCheck.gateVisitId, [...gateVisitIds]))
+    .orderBy(gateVisitCheck.id);
+}
+
+/** The photo ids of these visits, in the order they were sent. One query. */
+export function findVisitPhotos(
+  tx: AppDatabase,
+  gateVisitIds: readonly string[],
+): Promise<VisitPhotoRow[]> {
+  return tx
+    .select({ gateVisitId: gateVisitPhoto.gateVisitId, attachmentId: gateVisitPhoto.attachmentId })
+    .from(gateVisitPhoto)
+    .where(inArray(gateVisitPhoto.gateVisitId, [...gateVisitIds]))
+    .orderBy(gateVisitPhoto.id);
 }
 
 /**

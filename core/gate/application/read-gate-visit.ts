@@ -20,6 +20,8 @@ import {
   findOnSiteVisits,
   findReceiptLinks,
   findVisitById,
+  findVisitChecks,
+  findVisitPhotos,
   type VisitRow,
 } from '../infra/gate-visit-repository';
 import type { GatePorts } from './ports';
@@ -50,7 +52,7 @@ function detailsOf(visit: VisitRow): Omit<GateVisitDetails, 'checks' | 'photoFil
   };
 }
 
-/** Each visit with the numbers of its expected receipts: one links query and one port call for all. */
+/** Each visit with the numbers of its expected receipts: one query for each child list and one port call for all. */
 async function withReceiptNumbers(
   tx: AppDatabase,
   ports: GatePorts,
@@ -59,10 +61,10 @@ async function withReceiptNumbers(
   if (visits.length === 0) {
     return [];
   }
-  const links = await findReceiptLinks(
-    tx,
-    visits.map((visit) => visit.id),
-  );
+  const visitIds = visits.map((visit) => visit.id);
+  const links = await findReceiptLinks(tx, visitIds);
+  const checks = await findVisitChecks(tx, visitIds);
+  const photos = await findVisitPhotos(tx, visitIds);
   const receipts = await ports.lookupExpectedReceipts(
     tx,
     links.map((link) => link.expectedReceiptId),
@@ -75,7 +77,15 @@ async function withReceiptNumbers(
       gateInAt: visit.gateInAt.toISOString(),
       gateOutAt: visit.gateOutAt?.toISOString() ?? null,
       recordedBy: { id: visit.recordedById, name: visit.recordedByName },
-      details: detailsOf(visit),
+      details: {
+        ...detailsOf(visit),
+        checks: checks
+          .filter((answer) => answer.gateVisitId === visit.id)
+          .map((answer) => ({ key: answer.checkKey, passed: answer.passed })),
+        photoFileIds: photos
+          .filter((photo) => photo.gateVisitId === visit.id)
+          .map((photo) => photo.attachmentId),
+      },
       expectedReceipts: links
         .filter((link) => link.gateVisitId === visit.id)
         .map((link) => {

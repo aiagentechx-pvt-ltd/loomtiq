@@ -8,12 +8,13 @@ import {
   type RecordGateInInput,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
+import { attachToRecord } from '@loomtiq/files';
 import type { ResolvedScope } from '@loomtiq/tenancy';
 import { isUniqueViolationOn, type CommandDefinition } from '@loomtiq/write';
 import { gateVisitSave } from '../domain/permissions';
 import { insertGateVisit, type NewGateVisit } from '../infra/gate-visit-repository';
 import { EXPECTED_RECEIPT_ON_SITE_INDEX } from '../infra/schema';
-import { assertDetailsStorable, detailAuditFields } from './gate-in-details';
+import { detailAuditFields } from './gate-in-details';
 import type { GatePorts } from './ports';
 import { GateRefusal } from './refusal';
 
@@ -87,9 +88,8 @@ export function recordGateInCommand(
     schema: recordGateInSchema,
     commandId: (input) => input.commandId,
     resultSchema: gateVisitResultSchema,
-    handle: async ({ tx, input, scope, stamp, actor }) => {
+    handle: async ({ tx, input, scope, stamp, actor, auth }) => {
       assertBranchInScope(scope, options.branchId);
-      assertDetailsStorable(input.details);
       await assertReceiptsCanArrive(options, tx, input.expectedReceiptIds);
       const gateVisitId = await insertVisitOrRefuse(tx, {
         branchId: options.branchId,
@@ -99,6 +99,11 @@ export function recordGateInCommand(
         expectedReceiptIds: input.expectedReceiptIds,
         recordedBy: { id: actor.id, name: actor.label },
         stamp,
+      });
+      await attachToRecord(tx, {
+        auth,
+        attachmentIds: input.details.photoFileIds,
+        record: { module: 'gate', entity: 'gate_visit', id: gateVisitId },
       });
       return {
         result: {

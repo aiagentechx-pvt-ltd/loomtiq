@@ -11,7 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { inventoryReadLimits } from '@loomtiq/contracts';
+import { gateCheckKeys, inventoryReadLimits } from '@loomtiq/contracts';
 import { moduleSchema, standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
 import { quantityColumn } from '@loomtiq/quantity/columns';
 import { branchScopeColumns } from '@loomtiq/tenancy';
@@ -108,6 +108,51 @@ export const gateVisitExpectedReceipt = gate.table(
     index('gate_visit_expected_receipt_receipt_idx').on(table.tenantId, table.expectedReceiptId),
     foreignKey({
       name: 'gate_visit_expected_receipt_visit_fk',
+      columns: [table.tenantId, table.branchId, table.gateVisitId],
+      foreignColumns: [gateVisit.tenantId, gateVisit.branchId, gateVisit.id],
+    }).onDelete('restrict'),
+  ],
+);
+
+const checkKeyList = gateCheckKeys.map((key) => `'${key}'`).join(', ');
+
+/** One security check the guard answered at gate-in. Written once with the visit, never updated. */
+export const gateVisitCheck = gate.table(
+  'gate_visit_check',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    gateVisitId: uuid('gate_visit_id').notNull(),
+    checkKey: text('check_key').notNull(),
+    passed: boolean('passed').notNull(),
+  },
+  (table) => [
+    unique('gate_visit_check_uk').on(table.tenantId, table.gateVisitId, table.checkKey),
+    check('gate_visit_check_key_chk', sql`${table.checkKey} in (${sql.raw(checkKeyList)})`),
+    foreignKey({
+      name: 'gate_visit_check_visit_fk',
+      columns: [table.tenantId, table.branchId, table.gateVisitId],
+      foreignColumns: [gateVisit.tenantId, gateVisit.branchId, gateVisit.id],
+    }).onDelete('restrict'),
+  ],
+);
+
+/** One photo of a visit. The file itself is attached to the visit through `platform/files`. */
+export const gateVisitPhoto = gate.table(
+  'gate_visit_photo',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    gateVisitId: uuid('gate_visit_id').notNull(),
+    /** Owner: files.attachment.id. A checked id, not a foreign key. */
+    attachmentId: uuid('attachment_id').notNull(),
+  },
+  (table) => [
+    unique('gate_visit_photo_uk').on(table.tenantId, table.gateVisitId, table.attachmentId),
+    foreignKey({
+      name: 'gate_visit_photo_visit_fk',
       columns: [table.tenantId, table.branchId, table.gateVisitId],
       foreignColumns: [gateVisit.tenantId, gateVisit.branchId, gateVisit.id],
     }).onDelete('restrict'),

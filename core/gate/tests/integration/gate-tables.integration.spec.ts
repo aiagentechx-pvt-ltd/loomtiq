@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
+import { gateVisitDetailsSchema } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
   asUser,
@@ -8,17 +9,26 @@ import {
   type SeededTenant,
   type TenantIsolationSubject,
 } from '@loomtiq/testing';
-import { gateVisit, gateVisitExpectedReceipt } from '../../infra/schema';
+import {
+  gateVisit,
+  gateVisitCheck,
+  gateVisitExpectedReceipt,
+  gateVisitPhoto,
+} from '../../infra/schema';
 import { database, home, insertVisitIn, storeGateOut, storeVisit } from './gate-fixture';
 
 type IdentifiedTable = PgTable & { id: PgColumn; updatedBy: PgColumn };
 
-/** A visit with one link at the tenant's first branch. Gives the visit id. */
+/** A visit with one link, one check and one photo at the tenant's first branch. Gives the visit id. */
 function insertVisitFor(tx: AppDatabase, tenant: SeededTenant): Promise<string> {
   return insertVisitIn(tx, tenant.users.corporate, {
     branchId: tenant.branches[0]?.id ?? '',
     expectedReceiptIds: [uuidv7()],
     gateInAt: new Date(),
+    details: gateVisitDetailsSchema.parse({
+      checks: [{ key: 'seal_intact', passed: true }],
+      photoFileIds: [uuidv7()],
+    }),
   });
 }
 
@@ -66,6 +76,33 @@ defineTenantIsolation(
       return link.id;
     },
   ),
+);
+
+// #724 TC4: two-tenant isolation
+defineTenantIsolation(
+  isolationSubject(gateVisitCheck, 'gate_visit_check', async (tx, gateVisitId) => {
+    const [row] = await tx
+      .select({ id: gateVisitCheck.id })
+      .from(gateVisitCheck)
+      .where(eq(gateVisitCheck.gateVisitId, gateVisitId));
+    if (!row) {
+      throw new Error(`visit ${gateVisitId} has no check`);
+    }
+    return row.id;
+  }),
+);
+// #724 TC4: two-tenant isolation
+defineTenantIsolation(
+  isolationSubject(gateVisitPhoto, 'gate_visit_photo', async (tx, gateVisitId) => {
+    const [row] = await tx
+      .select({ id: gateVisitPhoto.id })
+      .from(gateVisitPhoto)
+      .where(eq(gateVisitPhoto.gateVisitId, gateVisitId));
+    if (!row) {
+      throw new Error(`visit ${gateVisitId} has no photo`);
+    }
+    return row.id;
+  }),
 );
 
 describe('gate tables', () => {

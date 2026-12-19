@@ -29,6 +29,20 @@
       "when": 1797683039631,
       "tag": "0003_visit_details",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797685522910,
+      "tag": "0004_visit_checks_photos",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797685539812,
+      "tag": "0005_visit_checks_photos_row_level_security",
+      "breakpoints": true
     }
   ]
 }

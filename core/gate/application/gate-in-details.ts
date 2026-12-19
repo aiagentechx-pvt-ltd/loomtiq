@@ -1,29 +1,16 @@
 import type { GateVisitDetails, Quantity } from '@loomtiq/contracts';
-import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 
 interface DetailAuditField {
   field: string;
-  after: string;
+  after: string | string[];
 }
+
+const PASSED = 'passed';
+const FAILED = 'failed';
 
 const quantityText = (quantity: Quantity): string => `${quantity.value} ${quantity.unit}`;
 
-const NOT_STORED_YET = 'Checks and photos are not stored yet (#724).';
-
-/** Checks and photos have no table until #724, so they are refused instead of dropped. */
-export function assertDetailsStorable(details: GateVisitDetails): void {
-  const notStored = [
-    { field: 'details.checks', given: details.checks.length > 0 },
-    { field: 'details.photoFileIds', given: details.photoFileIds.length > 0 },
-  ].filter((entry) => entry.given);
-  if (notStored.length > 0) {
-    throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-      fields: notStored.map((entry) => ({ field: entry.field, message: NOT_STORED_YET })),
-    });
-  }
-}
-
-/** One audit field for each detail the guard gave. A detail left empty is not listed. */
+/** One audit field for each detail the guard gave: each check as `key: passed|failed`, and the photo ids. A detail left empty is not listed. */
 export function detailAuditFields(details: GateVisitDetails): DetailAuditField[] {
   const given: [string, string | null][] = [
     ['driver_phone', details.driverPhone],
@@ -37,5 +24,17 @@ export function detailAuditFields(details: GateVisitDetails): DetailAuditField[]
       details.invoiceGrossWeight && quantityText(details.invoiceGrossWeight),
     ],
   ];
-  return given.flatMap(([field, after]) => (after === null ? [] : [{ field, after }]));
+  const fields: DetailAuditField[] = given.flatMap(([field, after]) =>
+    after === null ? [] : [{ field, after }],
+  );
+  if (details.checks.length > 0) {
+    fields.push({
+      field: 'checks',
+      after: details.checks.map((answer) => `${answer.key}: ${answer.passed ? PASSED : FAILED}`),
+    });
+  }
+  if (details.photoFileIds.length > 0) {
+    fields.push({ field: 'photo_file_ids', after: details.photoFileIds });
+  }
+  return fields;
 }

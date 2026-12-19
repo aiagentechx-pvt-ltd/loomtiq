@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
-import { executeCommand, WriteError, WriteErrorCode } from '@loomtiq/write';
+import { executeCommand, WriteError } from '@loomtiq/write';
 import { gateCommandErrors, gateVisitDetailsSchema } from '@loomtiq/contracts';
-import { asUser, auditEntryProbe, expectPostgres } from '@loomtiq/testing';
+import { asUser, expectPostgres } from '@loomtiq/testing';
 import { GateController } from '../../api/gate.controller';
 import type { GateRequest } from '../../api/request';
 import { recordGateInCommand } from '../../index';
@@ -261,23 +261,6 @@ describe('gate-in details', () => {
     await expect(
       recordGateIn({ ...body, details: { ...fullDetails, sealRef: 'SEAL-78' } }),
     ).rejects.toMatchObject({ code: 'idempotency_conflict' });
-  });
-
-  it('#723 TC1e refuses checks and photos, storing and auditing nothing', async () => {
-    const id = receipts.add('submitted');
-
-    for (const details of [
-      { checks: [{ key: 'seal_intact', passed: true }] },
-      { photoFileIds: [uuidv7()] },
-    ]) {
-      expect(await outcomeOf(gateInBody([id], { details }))).toBe(WriteErrorCode.invalid);
-    }
-
-    await expectNothingStored();
-    const audit = await readAs(home().user, (tx) =>
-      tx.select().from(auditEntryProbe).where(eq(auditEntryProbe.entity, 'gate_visit')),
-    );
-    expect(audit).toEqual([]);
   });
 
   it('#723 TC4 audits the details that were sent and no others', async () => {

@@ -120,7 +120,8 @@ describe('on-site visits in pages', () => {
     // Equal counts prove the page size does not change it; the exact count is pinned below.
     expect(large.statements).toBe(small.statements);
     // Measured 19 Dec 2026: the scope read, the visits page and the links read for its visits.
-    expect(small.statements).toBe(5);
+    // #724 adds one read for the page's checks and one for its photos.
+    expect(small.statements).toBe(7);
     expect([small.calls, large.calls]).toEqual([1, 1]);
   });
 
