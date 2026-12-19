@@ -1,9 +1,20 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { createGateSample } from './gate-sample';
+import { userEvent, within } from 'storybook/test';
+import { branchPlainDate } from '@loomtiq/ui/form';
+import { createGatePassSheet, createGateSample, gateSamplePassCode } from './gate-sample';
 import { GateScreen } from './gate-screen';
 import { MemoryGateApi } from './memory-gate-api';
 
 const sample = createGateSample();
+
+/** The Storybook toolbar's default branch time zone. */
+const STORY_TIME_ZONE = 'Asia/Kolkata';
+
+/** The sample pass is for today at the branch, so its chip reads On time. */
+const findSamplePass = async (code: string) =>
+  code === gateSamplePassCode
+    ? createGatePassSheet(branchPlainDate(new Date(), STORY_TIME_ZONE))
+    : null;
 
 /** A fresh api per story, so one story's gate-ins never show in another. */
 const newApi = () => new MemoryGateApi({ withSampleVisit: true, choices: [sample.choice] });
@@ -17,6 +28,7 @@ const meta = {
     loadWaiting: async () => [sample.waitingStatus],
     canRecordGateIn: true,
     canRecordGateOut: true,
+    findGatePass: findSamplePass,
   },
 } satisfies Meta<typeof GateScreen>;
 export default meta;
@@ -37,5 +49,16 @@ export const PostingFailed: Story = {
       },
     ],
     onRetryPosting: () => undefined,
+  },
+};
+
+/** The sample pass is typed and entered, so the verified card and its chips show. */
+export const ScanAPass: Story = {
+  render: (args) => <GateScreen {...args} api={newApi()} />,
+  play: async ({ canvasElement }) => {
+    const field = await within(canvasElement).findByRole('textbox', {
+      name: 'Gate pass or expected receipt',
+    });
+    await userEvent.type(field, `${gateSamplePassCode}{Enter}`);
   },
 };

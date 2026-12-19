@@ -76,27 +76,45 @@ async function scan(text: string) {
 }
 
 describe('gate arrival scan', () => {
-  it('RCV-T17 TC1 a scanned pass ticks its expected receipt and fills vehicle and driver', async () => {
+  it('#726 TC1 the verified card names the receipt and supplier, and vehicle and driver hold the pass values', async () => {
     renderGate(async () => sheetFor(createGateSample().choice));
     await scan(PASS_CODE);
 
-    expect(
-      await screen.findByText(
-        'Gate pass GP-00001 · ER-7701 · First Supplier · 4 packages · TRK-1001',
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: /^ER-7701/ })).toBeChecked();
+    const card = await screen.findByText(/^Gate pass GP-00001 verified/);
+    expect(card.textContent).toContain('ER-7701 · First Supplier · 4 packages · TRK-1001');
     expect(screen.getByRole('textbox', { name: /^Vehicle/ })).toHaveValue('TRK-1001');
     expect(screen.getByRole('textbox', { name: /^Driver name/ })).toHaveValue('Driver One');
   });
 
-  it('RCV-T17 TC2 a pass for a receipt outside the loaded choices adds and ticks it', async () => {
-    renderGate(async () => sheetFor(outsideChoice));
+  it('#726 TC2 a pass for a receipt outside the loaded choices shows the card and the command carries its id', async () => {
+    const sample = createGateSample();
+    const api = new MemoryGateApi({ choices: [sample.choice, outsideChoice] });
+    const recordGateIn = vi.spyOn(api, 'recordGateIn');
+    renderGate(async () => sheetFor(outsideChoice), api);
+    await screen.findByRole('heading', { name: 'Vehicles on site' });
+    fireEvent.click(screen.getByRole('checkbox', { name: /^ER-7701/ }));
     await scan(PASS_CODE);
 
-    const added = await screen.findByRole('checkbox', { name: /^ER-00009/ });
-    expect(added).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: /^ER-7701/ })).not.toBeChecked();
+    const card = await screen.findByText(/^Gate pass GP-00001 verified/);
+    expect(card.textContent).toContain('ER-00009 · Second Supplier');
+    fireEvent.click(screen.getByRole('button', { name: 'Gate in' }));
+
+    await waitFor(() => {
+      expect(recordGateIn).toHaveBeenCalledTimes(1);
+    });
+    expect(recordGateIn.mock.calls[0]?.[0]).toMatchObject({
+      expectedReceiptIds: [OUTSIDE_RECEIPT_ID],
+    });
+  });
+
+  it('#726 TC6 after a scan no checkbox named after the receipts is on screen', async () => {
+    renderGate(async () => sheetFor(createGateSample().choice));
+    expect(await screen.findByRole('heading', { name: 'Vehicles on site' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /^ER-7701/ })).toBeInTheDocument();
+    await scan(PASS_CODE);
+
+    await screen.findByText(/^Gate pass GP-00001 verified/);
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
 
   const unknownCode = 'gp-0199b2a0-7c31-4abc-8def-0000000000ff';

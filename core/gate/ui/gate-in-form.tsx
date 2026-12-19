@@ -1,16 +1,23 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { recordGateInSchema } from '@loomtiq/contracts';
 import {
   branchPlainDate,
-  Button,
   Checkbox,
   InlineAlert,
+  SectionCard,
   TextField,
   useIntentCommandId,
 } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
-import { ArrivalScan, type FindGatePass, type GateInPreset } from './arrival-scan';
+import {
+  ArrivalScan,
+  type FindGatePass,
+  type GateInPreset,
+  type VerifiedPass,
+} from './arrival-scan';
 import type { ExpectedReceiptChoice, GateApi } from './gate-api';
+import { GateInFooter } from './gate-in-footer';
+import { VerifiedCard } from './verified-card';
 
 export interface GateInFormProps {
   api: GateApi;
@@ -143,6 +150,7 @@ function useGateInFields(choices: readonly ExpectedReceiptChoice[]) {
   const [vehicleRef, setVehicleRef] = useState('');
   const [driverName, setDriverName] = useState('');
   const [addedChoices, setAddedChoices] = useState<readonly ExpectedReceiptChoice[]>([]);
+  const [verified, setVerified] = useState<VerifiedPass | null>(null);
 
   const known = new Set(choices.map((choice) => choice.expectedReceiptId));
   const allChoices = [
@@ -150,11 +158,27 @@ function useGateInFields(choices: readonly ExpectedReceiptChoice[]) {
     ...addedChoices.filter((choice) => !known.has(choice.expectedReceiptId)),
   ];
 
+  function addChoice(choice: ExpectedReceiptChoice) {
+    setAddedChoices((current) =>
+      current.some((added) => added.expectedReceiptId === choice.expectedReceiptId)
+        ? current
+        : [...current, choice],
+    );
+  }
+
   function applyPreset(preset: GateInPreset) {
-    setAddedChoices((current) => [...current, preset.choice]);
+    addChoice(preset.choice);
     setSelected((current) => new Set(current).add(preset.choice.expectedReceiptId));
-    if (preset.vehicleRef !== undefined) setVehicleRef(preset.vehicleRef);
-    if (preset.driverName !== undefined) setDriverName(preset.driverName);
+    setVerified(null);
+  }
+
+  /** The verified pass names the one receipt that comes in, so it replaces any ticked before. */
+  function applyVerified(next: VerifiedPass) {
+    addChoice(next.choice);
+    setSelected(new Set([next.choice.expectedReceiptId]));
+    setVehicleRef(next.pass.vehicleRef);
+    setDriverName(next.pass.driverName);
+    setVerified(next);
   }
 
   function toggle(id: string) {
@@ -168,6 +192,7 @@ function useGateInFields(choices: readonly ExpectedReceiptChoice[]) {
     setVehicleRef('');
     setDriverName('');
     setAddedChoices([]);
+    setVerified(null);
   }
 
   return {
@@ -175,9 +200,11 @@ function useGateInFields(choices: readonly ExpectedReceiptChoice[]) {
     vehicleRef,
     driverName,
     allChoices,
+    verified,
     setVehicleRef,
     setDriverName,
     applyPreset,
+    applyVerified,
     toggle,
     clear,
   };
@@ -186,7 +213,6 @@ function useGateInFields(choices: readonly ExpectedReceiptChoice[]) {
 /** The New gate-in card: scan or pick receipts, type vehicle and driver, press Gate in. */
 export function GateInForm({ api, choices, findGatePass, onRecorded }: GateInFormProps) {
   const t = useMessages();
-  const groupId = useId();
   const fields = useGateInFields(choices);
   const submitState = useGateInSubmit({
     api,
@@ -198,39 +224,34 @@ export function GateInForm({ api, choices, findGatePass, onRecorded }: GateInFor
   });
 
   return (
-    <section className="lq-section-card" aria-labelledby={groupId}>
-      <h2 id={groupId} className="lq-section-card-title">
-        {t('gate.in.title')}
-      </h2>
-      <div className="lq-section-card-body">
-        {findGatePass ? (
-          <ArrivalScan
-            choices={fields.allChoices}
-            findGatePass={findGatePass}
-            onPreset={fields.applyPreset}
-          />
-        ) : null}
+    <SectionCard title={t('gate.in.title')}>
+      {findGatePass ? (
+        <ArrivalScan
+          choices={fields.allChoices}
+          findGatePass={findGatePass}
+          onPreset={fields.applyPreset}
+          onVerified={fields.applyVerified}
+        />
+      ) : null}
+      {fields.verified ? <VerifiedCard verified={fields.verified} /> : null}
+      {fields.verified ? null : (
         <ReceiptPicker
           choices={fields.allChoices}
           selected={fields.selected}
           error={submitState.fieldErrors.expectedReceiptIds}
           onToggle={fields.toggle}
         />
-        <VehicleFields
-          vehicleRef={fields.vehicleRef}
-          driverName={fields.driverName}
-          vehicleError={submitState.fieldErrors.vehicleRef}
-          driverError={submitState.fieldErrors.driverName}
-          onVehicle={fields.setVehicleRef}
-          onDriver={fields.setDriverName}
-        />
-        {submitState.refusal ? <InlineAlert tone="error" title={submitState.refusal} /> : null}
-        <div className="lq-sticky-actions">
-          <Button primary disabled={submitState.busy} onClick={() => void submitState.submit()}>
-            {t('gate.in.submit')}
-          </Button>
-        </div>
-      </div>
-    </section>
+      )}
+      <VehicleFields
+        vehicleRef={fields.vehicleRef}
+        driverName={fields.driverName}
+        vehicleError={submitState.fieldErrors.vehicleRef}
+        driverError={submitState.fieldErrors.driverName}
+        onVehicle={fields.setVehicleRef}
+        onDriver={fields.setDriverName}
+      />
+      {submitState.refusal ? <InlineAlert tone="error" title={submitState.refusal} /> : null}
+      <GateInFooter busy={submitState.busy} onGateIn={() => void submitState.submit()} />
+    </SectionCard>
   );
 }

@@ -44,7 +44,7 @@ Both commands refuse with AUTH-006 when no branch is active. The reads need none
 nothing and refreshes once when it is shown again. Visit links are found by expected receipt through
 `gate_visit_expected_receipt_receipt_idx` (tenant, expected receipt), a full index beside the partial unique one.
 
-The gate-in card has a scan field only when the page passes `findGatePass` to `GateScreen`. A scanned gate pass code (`gatePassCode`) calls it: a pass for a `submitted` expected receipt ticks that receipt (adding it when it is outside the loaded choices) and fills vehicle and driver; a pass for any other status, or no pass, shows a message and leaves the form alone. Any other text is matched to an expected receipt number among the choices, ignoring case. Every field stays editable, and the gate-in command is unchanged.
+The gate-in card has a scan field only when the page passes `findGatePass` to `GateScreen`. A scanned gate pass code (`gatePassCode`) calls it: a pass for a `submitted` expected receipt shows the verified card (with an On time, Early or Late chip by date), replaces any ticked receipts with its one receipt (adding it when it is outside the loaded choices), hides the receipt picker and fills vehicle and driver; a pass for any other status, no pass, or a failed lookup shows a message and leaves the form alone. Any other text is matched to an expected receipt number among the choices, ignoring case; that receipt is ticked and the picker shows. Every field stays editable, and the gate-in command is unchanged.
 
 ## Troubleshooting
 
