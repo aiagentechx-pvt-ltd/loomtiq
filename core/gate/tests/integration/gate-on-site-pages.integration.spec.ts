@@ -1,3 +1,4 @@
+import { gateVisitDetailsSchema } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { WriteErrorCode } from '@loomtiq/write';
 import { countingDatabase, type CountingDatabase } from '@loomtiq/testing';
@@ -121,6 +122,20 @@ describe('on-site visits in pages', () => {
     // Measured 19 Dec 2026: the scope read, the visits page and the links read for its visits.
     expect(small.statements).toBe(5);
     expect([small.calls, large.calls]).toEqual([1, 1]);
+  });
+
+  it('#723 TC1b a page row carries the details of its visit', async () => {
+    const details = gateVisitDetailsSchema.parse({ sealRef: 'SEAL-77' });
+    const id = await storeVisit(home().user, {
+      branchId: home().branch.id,
+      expectedReceiptIds: [receipts.add('submitted')],
+      gateInAt: firstGateIn,
+      details,
+    });
+
+    const page = await readOnSiteVisits(readerWith(receipts.lookup), { pageSize: 5 });
+
+    expect(page.rows.find((row) => row.id === id)?.details).toEqual(details);
   });
 
   it('PICK-08 TC4 a bad page token is refused naming pageToken', async () => {

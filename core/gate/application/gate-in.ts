@@ -13,6 +13,7 @@ import { isUniqueViolationOn, type CommandDefinition } from '@loomtiq/write';
 import { gateVisitSave } from '../domain/permissions';
 import { insertGateVisit, type NewGateVisit } from '../infra/gate-visit-repository';
 import { EXPECTED_RECEIPT_ON_SITE_INDEX } from '../infra/schema';
+import { assertDetailsStorable, detailAuditFields } from './gate-in-details';
 import type { GatePorts } from './ports';
 import { GateRefusal } from './refusal';
 
@@ -88,11 +89,13 @@ export function recordGateInCommand(
     resultSchema: gateVisitResultSchema,
     handle: async ({ tx, input, scope, stamp, actor }) => {
       assertBranchInScope(scope, options.branchId);
+      assertDetailsStorable(input.details);
       await assertReceiptsCanArrive(options, tx, input.expectedReceiptIds);
       const gateVisitId = await insertVisitOrRefuse(tx, {
         branchId: options.branchId,
         vehicleRef: input.vehicleRef,
         driverName: input.driverName,
+        details: input.details,
         expectedReceiptIds: input.expectedReceiptIds,
         recordedBy: { id: actor.id, name: actor.label },
         stamp,
@@ -115,6 +118,7 @@ export function recordGateInCommand(
               { field: 'driver_name', after: input.driverName },
               { field: 'gate_in_at', after: stamp.at.toISOString() },
               { field: 'expected_receipt_ids', after: input.expectedReceiptIds },
+              ...detailAuditFields(input.details),
             ],
           },
         ],

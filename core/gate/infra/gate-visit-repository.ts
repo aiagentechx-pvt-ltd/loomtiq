@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import type { GateVisitDetails } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import type { OnSiteCursor } from '../domain/page-cursor';
@@ -9,6 +10,8 @@ export interface NewGateVisit {
   branchId: string;
   vehicleRef: string;
   driverName: string;
+  /** Written here only: the visit changes once, at gate-out, and never its details. */
+  details: GateVisitDetails;
   expectedReceiptIds: readonly string[];
   recordedBy: { id: string; name: string };
   /** Its instant is the gate-in. */
@@ -37,6 +40,15 @@ export async function insertGateVisit(tx: AppDatabase, visit: NewGateVisit): Pro
     gateInAt: visit.stamp.at,
     recordedById: visit.recordedBy.id,
     recordedByName: visit.recordedBy.name,
+    driverPhone: visit.details.driverPhone,
+    containerRef: visit.details.containerRef,
+    sealRef: visit.details.sealRef,
+    invoiceRef: visit.details.invoiceRef,
+    deliveryNoteRef: visit.details.deliveryNoteRef,
+    grossWeightValue: visit.details.grossWeight?.value ?? null,
+    grossWeightUnit: visit.details.grossWeight?.unit ?? null,
+    invoiceGrossWeightValue: visit.details.invoiceGrossWeight?.value ?? null,
+    invoiceGrossWeightUnit: visit.details.invoiceGrossWeight?.unit ?? null,
   });
   await tx.insert(gateVisitExpectedReceipt).values(
     visit.expectedReceiptIds.map((expectedReceiptId) => ({
@@ -88,6 +100,15 @@ export interface VisitRow {
   gateOutAt: Date | null;
   recordedById: string;
   recordedByName: string;
+  driverPhone: string | null;
+  containerRef: string | null;
+  sealRef: string | null;
+  invoiceRef: string | null;
+  deliveryNoteRef: string | null;
+  grossWeightValue: string | null;
+  grossWeightUnit: string | null;
+  invoiceGrossWeightValue: string | null;
+  invoiceGrossWeightUnit: string | null;
 }
 
 export interface ReceiptLinkRow {
@@ -104,6 +125,15 @@ const visitColumns = {
   gateOutAt: gateVisit.gateOutAt,
   recordedById: gateVisit.recordedById,
   recordedByName: gateVisit.recordedByName,
+  driverPhone: gateVisit.driverPhone,
+  containerRef: gateVisit.containerRef,
+  sealRef: gateVisit.sealRef,
+  invoiceRef: gateVisit.invoiceRef,
+  deliveryNoteRef: gateVisit.deliveryNoteRef,
+  grossWeightValue: gateVisit.grossWeightValue,
+  grossWeightUnit: gateVisit.grossWeightUnit,
+  invoiceGrossWeightValue: gateVisit.invoiceGrossWeightValue,
+  invoiceGrossWeightUnit: gateVisit.invoiceGrossWeightUnit,
 };
 
 /** The rows that come after the cursor in newest-first order; every row when there is no cursor. */

@@ -1,5 +1,5 @@
 import { uuidv7 } from '@loomtiq/db';
-import { gateCommandErrors } from '@loomtiq/contracts';
+import { gateCommandErrors, gateVisitDetailsSchema } from '@loomtiq/contracts';
 import { WriteError } from '@loomtiq/write';
 import { readGateVisit, readOnSiteVisits } from '../../application/read-gate-visit';
 import type { GateReadCaller } from '../../application/read-gate-visit';
@@ -88,6 +88,40 @@ describe('gate reads', () => {
     });
     // The fake receipt list is shared by the file, so the number depends on the tests before.
     expect(left.expectedReceipts).toEqual([{ id, number: expect.stringMatching(/^ER-\d+$/) }]);
+  });
+
+  it('#723 TC1 gives equal details, with both weights and their units, on both reads', async () => {
+    const details = gateVisitDetailsSchema.parse({
+      driverPhone: '+91 98450 12345',
+      containerRef: 'MSKU7712345',
+      sealRef: 'SEAL-77',
+      invoiceRef: 'INV-2026-114',
+      deliveryNoteRef: 'DN-8812',
+      grossWeight: { value: '18250.500000', unit: 'kg' },
+      invoiceGrossWeight: { value: '18190.000000', unit: 'kg' },
+    });
+    const visit = await storeVisit(home().user, {
+      branchId: home().branch.id,
+      expectedReceiptIds: [uuidv7()],
+      gateInAt: morning,
+      details,
+    });
+
+    const list = await readOnSiteVisits(readerFor(home().user, anyReceipt), {});
+    const one = await readGateVisit(readerFor(home().user, anyReceipt), visit);
+
+    expect(one.details).toEqual(details);
+    expect(list.rows[0]?.details).toEqual(one.details);
+  });
+
+  it('#723 TC2 reads a visit stored without details as null details', async () => {
+    const visit = await visitAt(morning, [uuidv7()]);
+
+    const list = await readOnSiteVisits(readerFor(home().user, anyReceipt), {});
+    const one = await readGateVisit(readerFor(home().user, anyReceipt), visit);
+
+    expect(one.details).toEqual(gateVisitDetailsSchema.parse({}));
+    expect(list.rows[0]?.details).toEqual(one.details);
   });
 
   it('#117 TC10 shows another tenant no visit, on the list or by id', async () => {

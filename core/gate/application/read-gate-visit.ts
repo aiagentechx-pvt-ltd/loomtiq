@@ -4,7 +4,9 @@ import {
   onSiteVisitsQuerySchema,
   onSiteVisitsSchema,
   type GateVisit,
+  type GateVisitDetails,
   type OnSiteVisits,
+  type Quantity,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import {
@@ -29,6 +31,23 @@ export interface GateReadCaller {
   readonly auth: VerifiedAuthContext;
   readonly resolver: ScopeResolver;
   readonly ports: GatePorts;
+}
+
+/** A weight is stored as a value and a unit, both or neither. */
+function weightOf(value: string | null, unit: string | null): Quantity | null {
+  return value === null || unit === null ? null : { value, unit };
+}
+
+function detailsOf(visit: VisitRow): Omit<GateVisitDetails, 'checks' | 'photoFileIds'> {
+  return {
+    driverPhone: visit.driverPhone,
+    containerRef: visit.containerRef,
+    sealRef: visit.sealRef,
+    invoiceRef: visit.invoiceRef,
+    deliveryNoteRef: visit.deliveryNoteRef,
+    grossWeight: weightOf(visit.grossWeightValue, visit.grossWeightUnit),
+    invoiceGrossWeight: weightOf(visit.invoiceGrossWeightValue, visit.invoiceGrossWeightUnit),
+  };
 }
 
 /** Each visit with the numbers of its expected receipts: one links query and one port call for all. */
@@ -56,6 +75,7 @@ async function withReceiptNumbers(
       gateInAt: visit.gateInAt.toISOString(),
       gateOutAt: visit.gateOutAt?.toISOString() ?? null,
       recordedBy: { id: visit.recordedById, name: visit.recordedByName },
+      details: detailsOf(visit),
       expectedReceipts: links
         .filter((link) => link.gateVisitId === visit.id)
         .map((link) => {
