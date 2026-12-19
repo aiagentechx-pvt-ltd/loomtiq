@@ -1,15 +1,22 @@
 import { addDecimal } from '@loomtiq/decimal';
 import { memoryPage } from '@loomtiq/ui/form';
-import type {
-  LedgerPage,
-  LedgerQuery,
-  StockLine,
-  StockPage,
-  StockQuery,
-  StockStateLabels,
-  StockSummary,
-  StockSummaryQuery,
-  StockSummaryRow,
+import {
+  movementListQuerySchema,
+  movementQuerySchema,
+  movementSummarySchema,
+  type LedgerPage,
+  type LedgerQuery,
+  type MovementListQuery,
+  type MovementPage,
+  type MovementQuery,
+  type MovementView,
+  type StockLine,
+  type StockPage,
+  type StockQuery,
+  type StockStateLabels,
+  type StockSummary,
+  type StockSummaryQuery,
+  type StockSummaryRow,
 } from '@loomtiq/contracts';
 import type { InventoryReadApi } from './inventory-read-api';
 import { inventorySample, type InventorySample } from './inventory-sample';
@@ -78,5 +85,28 @@ export class MemoryInventoryReadApi implements InventoryReadApi {
     }
     const rows = this.sample.ledger[query.stockKeyId] ?? [];
     return Promise.resolve(memoryPage(rows, query.pageToken, query.pageSize));
+  }
+
+  /** Pages the lines like the server does: the header repeats and the token is the offset of the next line. */
+  movement(movementId: string, query: MovementQuery): Promise<MovementView | null> {
+    const found = this.sample.movements.find((movement) => movement.movementId === movementId);
+    if (found === undefined) {
+      return Promise.resolve(null);
+    }
+    const { pageSize, pageToken } = movementQuerySchema.parse(query);
+    const linePage = memoryPage(found.lines, pageToken, pageSize);
+    return Promise.resolve({
+      ...found,
+      lines: linePage.rows,
+      nextPageToken: linePage.nextPageToken,
+    });
+  }
+
+  movements(query: MovementListQuery): Promise<MovementPage> {
+    const { pageSize, pageToken } = movementListQuerySchema.parse(query);
+    const summaries = this.sample.movements.map((movement) =>
+      movementSummarySchema.parse(movement),
+    );
+    return Promise.resolve(memoryPage(summaries, pageToken, pageSize));
   }
 }

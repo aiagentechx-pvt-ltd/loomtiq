@@ -32,19 +32,27 @@ export interface RecordCountedQuantitiesFactoryInput {
 
 type Session = CommandSession<RecordCountedQuantitiesCommand>;
 
+type NamedLine = RecordCountedQuantitiesCommand['lines'][number];
+
+interface StoredNamedLine {
+  readonly named: NamedLine;
+  readonly stored: CountLineRecord;
+}
+
+/** Pairs each named line with its stored line, refusing a missing or foreign one. */
 function linesOnCount(
-  namedIds: readonly string[],
+  namedLines: readonly NamedLine[],
   found: readonly CountLineRecord[],
   stockCountId: string,
-): Map<string, CountLineRecord> {
+): StoredNamedLine[] {
   const byId = new Map(found.map((line) => [line.id, line]));
-  for (const lineId of namedIds) {
-    const line = byId.get(lineId);
-    if (!line || line.stockCountId !== stockCountId) {
-      refuseWith(stockCountErrors.lineNotOnCount, 'lines', lineId);
+  return namedLines.map((named) => {
+    const stored = byId.get(named.countLineId);
+    if (!stored || stored.stockCountId !== stockCountId) {
+      refuseWith(stockCountErrors.lineNotOnCount, 'lines', named.countLineId);
     }
-  }
-  return byId;
+    return { named, stored };
+  });
 }
 
 function auditedLineOf(line: CountLineRecord, countedBase: string, branchId: string): AuditedRow {
@@ -61,21 +69,15 @@ async function convertedLinesOf(
   tx: AppDatabase,
   conversion: {
     factory: RecordCountedQuantitiesFactoryInput;
-    input: RecordCountedQuantitiesCommand;
-    found: readonly CountLineRecord[];
-    byId: ReadonlyMap<string, CountLineRecord>;
+    onCount: readonly StoredNamedLine[];
   },
 ) {
-  const { factory, input, found, byId } = conversion;
-  const items = await findItemCopies(tx, [...new Set(found.map((line) => line.itemId))]);
+  const { factory, onCount } = conversion;
+  const items = await findItemCopies(tx, [...new Set(onCount.map(({ stored }) => stored.itemId))]);
   const unitCodes = await factory.ports.unitCodes(tx, [
     ...new Set([...items.values()].map((item) => item.baseUnitId)),
   ]);
-  return input.lines.map((line, index) => {
-    const stored = byId.get(line.countLineId);
-    if (!stored) {
-      refuseWith(stockCountErrors.lineNotOnCount, 'lines', line.countLineId);
-    }
+  return onCount.map(({ named, stored }, index) => {
     const item = items.get(stored.itemId);
     if (!item) {
       throw new Error(
@@ -83,14 +85,14 @@ async function convertedLinesOf(
       );
     }
     const base = baseQuantityOf(unitCodes, {
-      quantity: line.counted,
+      quantity: named.counted,
       item,
       field: `lines.${index}`,
     });
     return {
       stored,
-      countedValue: line.counted.value,
-      countedUnit: line.counted.unit,
+      countedValue: named.counted.value,
+      countedUnit: named.counted.unit,
       countedBase: base.baseQuantity.value,
     };
   });
@@ -105,8 +107,8 @@ async function recordCounted(session: Session, factory: RecordCountedQuantitiesF
   }
   const namedIds = input.lines.map((line) => line.countLineId);
   const found = await findCountLines(tx, namedIds);
-  const byId = linesOnCount(namedIds, found, count.id);
-  const recorded = await convertedLinesOf(tx, { factory, input, found, byId });
+  const onCount = linesOnCount(input.lines, found, count.id);
+  const recorded = await convertedLinesOf(tx, { factory, onCount });
   await recordCountedLine(tx, {
     stamp,
     stockCountId: count.id,

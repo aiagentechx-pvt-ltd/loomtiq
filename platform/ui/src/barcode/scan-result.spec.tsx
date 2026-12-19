@@ -16,7 +16,7 @@ describe('ScanResult', () => {
     wrap(
       <>
         <ScanField labelKey="scan.label" onScan={onScan} />
-        <ScanResult tone="ok" word="OK" detail="Roll accepted for receiving." />
+        <ScanResult tone="ok" word="OK" detail="Package accepted for receiving." />
       </>,
     );
     const box = screen.getByRole('textbox', { name: 'Scan a code' });
@@ -27,7 +27,7 @@ describe('ScanResult', () => {
     const region = screen.getByRole('status');
     expect(region).toHaveAttribute('aria-live', 'polite');
     expect(region).toHaveTextContent('OK');
-    expect(region).toHaveTextContent('Roll accepted for receiving.');
+    expect(region).toHaveTextContent('Package accepted for receiving.');
   });
 
   it('#546 TC1 uses an alert live region for a problem tone', () => {
@@ -64,14 +64,14 @@ describe('ScanResult', () => {
         lastScans={[
           {
             key: 'a',
-            code: 'ROLL-1',
+            code: 'PK-1',
             word: 'OK',
             tone: 'ok',
             at: '2026-12-16T08:00:00.000Z',
           },
           {
             key: 'b',
-            code: 'ROLL-2',
+            code: 'PK-2',
             word: 'Defect',
             tone: 'problem',
             at: '2026-12-16T07:00:00.000Z',
@@ -94,14 +94,14 @@ describe('ScanResult', () => {
         lastScans={[
           {
             key: 'first',
-            code: 'ROLL-9',
+            code: 'PK-9',
             word: 'OK',
             tone: 'ok',
             at: '2026-12-16T08:00:00.000Z',
           },
           {
             key: 'second',
-            code: 'ROLL-9',
+            code: 'PK-9',
             word: 'OK',
             tone: 'ok',
             at: '2026-12-16T08:00:00.000Z',

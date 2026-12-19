@@ -17,7 +17,7 @@ function DispositionChoice() {
       value={value}
       onChange={setValue}
       items={[
-        { key: 'partial', title: 'Partial release', description: 'Release passed rolls only' },
+        { key: 'partial', title: 'Partial release', description: 'Release passed packages only' },
         { key: 'hold', title: 'Hold and re-inspect' },
         { key: 'reject', title: 'Reject lot', disabled: true },
         { key: 'off', title: 'Concession' },
@@ -51,7 +51,7 @@ describe('ChoiceTiles', () => {
     const descriptionId = partial.getAttribute('aria-describedby');
     expect(descriptionId).toBeTruthy();
     expect(document.getElementById(descriptionId ?? '')?.textContent).toBe(
-      'Release passed rolls only',
+      'Release passed packages only',
     );
 
     const hold = screen.getByRole('radio', { name: 'Hold and re-inspect' });

@@ -10,7 +10,7 @@ import type { Pool } from 'pg';
 import { AuditModule, denyAllHistoryAuthorizer } from '@loomtiq/audit';
 import { PermissionCatalogue } from '@loomtiq/auth';
 import { release, reserve } from '@loomtiq/entitlements';
-import { createDatabase, createPool, type AppDatabase } from '@loomtiq/db';
+import { createDatabase, createPool, createProbePool, type AppDatabase } from '@loomtiq/db';
 import type { ScanHook } from '@loomtiq/files';
 import type { ScopeResolver } from '@loomtiq/tenancy';
 import { WhereUsedRegistry } from '@loomtiq/write';
@@ -48,7 +48,7 @@ import { buildModulePorts } from './modules/ports';
 import { supplierDirectory } from './modules/supplier-directory';
 import { SettingsModule } from './settings/settings.module';
 import { HealthController } from './health/health.controller';
-import { APP_ENV, HealthService } from './health/health.service';
+import { HealthService } from './health/health.service';
 import { openIamDirectory } from './identity/iam-directory';
 import { createFloorPush } from './push/floor-push';
 import { createPushProvider, deadPushTokenRemover } from './push/push-provider';
@@ -57,6 +57,8 @@ import { EmploymentExitConsumer } from './system/employment-exit-consumer';
 import { EmploymentExitWorker, EXIT_POLL_MS } from './system/employment-exit-worker';
 import { requestScopedResolver, requestScopeMiddleware } from './scope/request-scope';
 import {
+  HEALTH_POOL,
+  HealthPoolShutdown,
   IAM_POOL,
   IamPoolShutdown,
   OPS_OWNS_POOL,
@@ -337,11 +339,12 @@ export class AppModule implements NestModule {
               options.signInEvents?.intervalMs ?? SIGN_IN_EVENT_POLL_MS,
             )
           : []),
-        { provide: APP_ENV, useValue: env },
+        { provide: HEALTH_POOL, useValue: createProbePool(env.DATABASE_URL) },
         { provide: IAM_POOL, useValue: iam.pool },
         { provide: OPS_POOL, useValue: ops.pool },
         { provide: OPS_OWNS_POOL, useValue: ops.ownsPool },
         HealthService,
+        HealthPoolShutdown,
         IamPoolShutdown,
         OpsPoolShutdown,
       ],

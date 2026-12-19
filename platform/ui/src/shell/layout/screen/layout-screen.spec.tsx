@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { en } from '../../../i18n/en';
 import { installViewport } from '../../../test/viewport';
 import { ShellFrame } from '../../shell-frame';
@@ -33,6 +33,13 @@ function setup() {
     user: userEvent.setup(),
   };
 }
+
+// The first render of the kit is slow. Pay for it here, under the hook's timeout, so no test's own
+// timeout carries it.
+beforeAll(() => {
+  setup();
+  cleanup();
+});
 
 // Reduced motion lets antd remove a closed toast at once, which jsdom could not animate.
 const originalMatchMedia = window.matchMedia;

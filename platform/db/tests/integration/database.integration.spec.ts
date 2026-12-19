@@ -7,7 +7,6 @@ import {
   createDatabase,
   createPool,
   createProbePool,
-  pingDatabase,
   pingPool,
   readSessionSetting,
   uuidv7,
@@ -256,7 +255,12 @@ describe('database foundation', () => {
       await pool.end();
     }
 
-    await expect(pingDatabase(appUrl)).resolves.toBe(true);
+    const probePool = createProbePool(appUrl);
+    try {
+      await expect(pingPool(probePool)).resolves.toBe(true);
+    } finally {
+      await probePool.end();
+    }
 
     const badRoot = mkdtempSync(join(tmpdir(), 'loomtiq-cli-fail-'));
     const badInfra = join(badRoot, 'mig-fail', 'infra');

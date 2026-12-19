@@ -4,21 +4,21 @@ import { ScanResult } from '../barcode/scan-result';
 const lastScans = [
   {
     key: 'scan-1',
-    code: 'ROLL-1042',
+    code: 'PK-1042',
     word: 'OK',
     tone: 'ok',
     at: '2026-12-16T08:41:00.000Z',
   },
   {
     key: 'scan-2',
-    code: 'ROLL-1041',
+    code: 'PK-1041',
     word: 'Warning',
     tone: 'warning',
     at: '2026-12-16T08:39:00.000Z',
   },
   {
     key: 'scan-3',
-    code: 'ROLL-1040',
+    code: 'PK-1040',
     word: 'Defect',
     tone: 'problem',
     at: '2026-12-16T08:12:00.000Z',
@@ -30,7 +30,7 @@ const meta = {
   component: ScanResult,
   args: {
     word: 'OK',
-    detail: 'Roll accepted for receiving.',
+    detail: 'Package accepted for receiving.',
     tone: 'ok',
   },
 } satisfies Meta<typeof ScanResult>;

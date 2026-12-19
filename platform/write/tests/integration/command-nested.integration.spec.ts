@@ -2,6 +2,7 @@ import { AuthError, AuthErrorCode } from '@loomtiq/auth';
 import { uuidv7 } from '@loomtiq/db';
 import { findReceipt } from '../../infra/receipt-repository';
 import { commandReceipt } from '../../infra/schema';
+import { auditEntryProbe } from '@loomtiq/testing';
 import {
   executeCommand,
   WriteError,
@@ -11,7 +12,6 @@ import {
 } from '../../src';
 import {
   asTenant,
-  auditProbe,
   body,
   callerOf,
   corporateUser,
@@ -94,7 +94,7 @@ describe('INV-T03d nested commands', () => {
     const receipts = await asTenant(user, (tx) => tx.select().from(commandReceipt));
     expect(receipts.map((row) => row.commandType).sort()).toEqual(['write.inner', 'write.outer']);
     expect(receipts.map((row) => row.commandId).sort()).toEqual([innerId, outerId].sort());
-    const audits = await asTenant(user, (tx) => tx.select().from(auditProbe));
+    const audits = await asTenant(user, (tx) => tx.select().from(auditEntryProbe));
     expect(new Set(audits.map((row) => row.changeSetId)).size).toBe(1);
   });
 
@@ -115,7 +115,10 @@ describe('INV-T03d nested commands', () => {
 
   it('INV-T03d TC3 an inner business error rolls everything back', async () => {
     const user = corporateUser(0);
-    const error = new WriteError(WriteErrorCode.conflict, writeErrorMessage(WriteErrorCode.conflict));
+    const error = new WriteError(
+      WriteErrorCode.conflict,
+      writeErrorMessage(WriteErrorCode.conflict),
+    );
     const inner = innerCommand(async () => {
       throw error;
     });
@@ -192,7 +195,9 @@ describe('INV-T03d nested commands', () => {
     });
     const caller = await callerOf(user, BOTH);
     const payload = { ...body(outerId), note: innerId };
-    await expect(executeCommand(caller, outer, payload)).rejects.toThrow('outer failed after inner');
+    await expect(executeCommand(caller, outer, payload)).rejects.toThrow(
+      'outer failed after inner',
+    );
     expect(inner.calls()).toBe(1);
     expect(outer.calls()).toBe(1);
     failOuter = false;
@@ -213,12 +218,12 @@ describe('INV-T03d nested commands', () => {
     const caller = await callerOf(user, BOTH);
     const standalone = await executeCommand(caller, inner, body(innerId, '7'));
     const beforeInnerCalls = inner.calls();
-    const auditsBefore = await asTenant(user, (tx) => tx.select().from(auditProbe));
+    const auditsBefore = await asTenant(user, (tx) => tx.select().from(auditEntryProbe));
     const outer = nestingOuter(inner, { useInnerResult: true });
     const nested = await executeCommand(caller, outer, { ...body(outerId), note: innerId });
     expect(nested.data).toEqual(standalone.data);
     expect(inner.calls()).toBe(beforeInnerCalls);
-    const auditsAfter = await asTenant(user, (tx) => tx.select().from(auditProbe));
+    const auditsAfter = await asTenant(user, (tx) => tx.select().from(auditEntryProbe));
     expect(auditsAfter.length).toBe(auditsBefore.length + 2);
     expect(await counts(user)).toMatchObject({ receipts: 2 });
   });

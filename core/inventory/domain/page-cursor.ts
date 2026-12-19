@@ -133,3 +133,57 @@ export function decodeLocationCursor(token: string | undefined): LocationCursor 
     return refusePageToken();
   }
 }
+
+const lineNumberPattern = /^[1-9][0-9]*$/;
+
+/** `movement_line.line_number` is an int4 column. */
+const LINE_NUMBER_MAX = 2147483647;
+
+/** Keyset cursor for the lines of one movement: base64url of the last line number. */
+export function encodeLineNumberCursor(lineNumber: number): string {
+  return Buffer.from(String(lineNumber)).toString('base64url');
+}
+
+export function decodeLineNumberCursor(token: string | undefined): number | undefined {
+  if (token === undefined) {
+    return undefined;
+  }
+  const text = Buffer.from(token, 'base64url').toString();
+  if (!lineNumberPattern.test(text) || Number(text) > LINE_NUMBER_MAX) {
+    return refusePageToken();
+  }
+  return Number(text);
+}
+
+export interface MovementCursor {
+  readonly postedAt: string;
+  readonly movementId: string;
+}
+
+/** The page writes `toISOString()`: UTC to the millisecond. Year 0000 is refused: Postgres has no year 0. */
+const movementCursorSchema = z.object({
+  postedAt: z.iso.datetime({ precision: 3 }).refine((instant) => !instant.startsWith('0000-')),
+  movementId: z.uuid(),
+});
+
+/** Keyset cursor for movement pages: base64url JSON of the last posted instant and movement id. */
+export function encodeMovementCursor(cursor: MovementCursor): string {
+  return Buffer.from(JSON.stringify(cursor)).toString('base64url');
+}
+
+export function decodeMovementCursor(token: string | undefined): MovementCursor | undefined {
+  if (token === undefined) {
+    return undefined;
+  }
+  try {
+    const parsed = movementCursorSchema.safeParse(
+      JSON.parse(Buffer.from(token, 'base64url').toString()),
+    );
+    if (!parsed.success) {
+      return refusePageToken();
+    }
+    return parsed.data;
+  } catch {
+    return refusePageToken();
+  }
+}

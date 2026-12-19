@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   inventoryReadPaths,
+  movementReadPaths,
   type LedgerPage,
+  type MovementPage,
+  type MovementView,
   type StockLine,
   type StockPage,
   type StockStateLabels,
@@ -57,6 +60,36 @@ const ledger: LedgerPage = {
     },
   ],
   nextPageToken: null,
+};
+
+const movementSummary: MovementPage['rows'][number] = {
+  movementId: sampleId,
+  movementType: 'receipt',
+  postedAt: '2026-12-02T10:00:00.000Z',
+  businessDate: '2026-12-02',
+  postedBy: { id: sampleId, name: 'clerk@example.com' },
+  reasonCode: null,
+  sourceDocument: null,
+  reversalOf: null,
+  lineCount: 1,
+};
+
+const movementView: MovementView = {
+  ...movementSummary,
+  note: null,
+  nextPageToken: 'next',
+  lines: [
+    {
+      lineId: sampleId,
+      lineNumber: 1,
+      item: { id: sampleId, code: 'ITEM-1', name: 'Sample item' },
+      variant: null,
+      from: { locationId: sampleId, code: 'SUP', status: 'available' },
+      to: { locationId: sampleId, code: 'BIN-1', status: 'available' },
+      quantity: { value: '1', unit: 'NAR' },
+      baseQuantity: { value: '1', unit: 'NAR' },
+    },
+  ],
 };
 
 function reply(body: unknown, status = 200): Response {
@@ -139,5 +172,40 @@ describe('http inventory read api', () => {
     expect(await api.stockLine('missing')).toBeNull();
     await expect(api.stock({ pageSize: 1 })).rejects.toThrow();
     await expect(api.stock({ pageSize: 1 })).rejects.toThrow();
+  });
+
+  it('INV-MV04 TC1 the client reads one movement', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply(envelope(movementView)));
+    const movementId = 'a/b c';
+    const read = await httpInventoryReadApi(fetchImpl).movement(movementId, { pageSize: 50 });
+    expect(read).toEqual(movementView);
+    expect(fetchImpl.mock.calls.map((call) => call[0])).toEqual([
+      `${movementReadPaths.movement.replace('{movementId}', 'a%2Fb%20c')}?pageSize=50`,
+    ]);
+  });
+
+  it('INV-MV04 TC2 a missing movement is null and a failed read throws', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({}, 404));
+    fetchImpl.mockResolvedValueOnce(reply({}, 500));
+    const api = httpInventoryReadApi(fetchImpl);
+    expect(await api.movement(sampleId, { pageSize: 50 })).toBeNull();
+    await expect(api.movement(sampleId, { pageSize: 50 })).rejects.toThrow(
+      'The movement could not be loaded.',
+    );
+  });
+
+  it('INV-MV04 TC3 the list read sends the page size and token and parses the next token', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(
+      reply(envelope({ rows: [movementSummary], nextPageToken: 'more' })),
+    );
+    const read = await httpInventoryReadApi(fetchImpl).movements({ pageSize: 2, pageToken: 'abc' });
+    expect(read.nextPageToken).toBe('more');
+    expect(read.rows).toEqual([movementSummary]);
+    expect(fetchImpl.mock.calls.map((call) => call[0])).toEqual([
+      `${movementReadPaths.movements}?pageSize=2&pageToken=abc`,
+    ]);
   });
 });

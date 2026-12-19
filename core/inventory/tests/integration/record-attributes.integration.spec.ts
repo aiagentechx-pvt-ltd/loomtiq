@@ -1,8 +1,7 @@
 import { and, eq } from 'drizzle-orm';
-import { pgSchema, text, uuid } from 'drizzle-orm/pg-core';
 import { handlingUnitErrors, trackingErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import { asUser, useTestDatabase } from '@loomtiq/testing';
+import { asUser, auditEntryProbe, useTestDatabase } from '@loomtiq/testing';
 import {
   receiveStockCommand,
   recordAttributesCommand,
@@ -27,12 +26,6 @@ import { seedItem as seedItemOf, writeStamp } from './stock-seed';
 
 const database = useTestDatabase();
 useFixtureDatabase(database);
-
-const auditEntry = pgSchema('audit').table('audit_entry', {
-  fieldName: text('field_name').notNull(),
-  entityId: uuid('entity_id').notNull(),
-  entity: text('entity').notNull(),
-});
 
 const GRANTED = new Set([
   'inventory.receipt.save',
@@ -222,9 +215,11 @@ async function storedValues() {
 async function auditFieldNames(entityId: string): Promise<string[]> {
   const rows = await asUser(database, clerk(), (tx) =>
     tx
-      .select({ fieldName: auditEntry.fieldName })
-      .from(auditEntry)
-      .where(and(eq(auditEntry.entity, 'attribute_value'), eq(auditEntry.entityId, entityId))),
+      .select({ fieldName: auditEntryProbe.fieldName })
+      .from(auditEntryProbe)
+      .where(
+        and(eq(auditEntryProbe.entity, 'attribute_value'), eq(auditEntryProbe.entityId, entityId)),
+      ),
   );
   return rows.map((row) => row.fieldName);
 }

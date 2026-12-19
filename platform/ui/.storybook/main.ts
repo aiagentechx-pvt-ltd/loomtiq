@@ -11,6 +11,7 @@ const config: StorybookConfig = {
     '../src/**/*.stories.tsx',
     '../../../core/org/ui/*.stories.tsx',
     '../../../core/access/ui/*.stories.tsx',
+    '../../../core/inventory/ui/*.stories.tsx',
   ],
   addons: ['@storybook/addon-a11y'],
   framework: '@storybook/react-vite',
@@ -43,6 +44,10 @@ const config: StorybookConfig = {
           {
             find: '@loomtiq/access/ui',
             replacement: source('../../../core/access/ui/index.ts'),
+          },
+          {
+            find: '@loomtiq/inventory/ui',
+            replacement: source('../../../core/inventory/ui/index.ts'),
           },
         ],
       },

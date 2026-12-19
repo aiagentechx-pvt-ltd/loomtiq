@@ -75,7 +75,11 @@ describe('KpiTile', () => {
 
   it('KIT-T01 TC2 names a used meter and fills to the percent with the figure still visible', () => {
     wrap(
-      <KpiTile label="Rolls scanned" value="74 / 120" meter={{ percent: 62, measure: 'used' }} />,
+      <KpiTile
+        label="Packages scanned"
+        value="74 / 120"
+        meter={{ percent: 62, measure: 'used' }}
+      />,
     );
     const bar = screen.getByRole('img', { name: '62% used' });
     expect(bar.querySelector('span')).toHaveStyle({ width: '62%' });
@@ -101,7 +105,7 @@ describe('KpiTile', () => {
 
     rerender(
       <UiKitProvider>
-        <KpiTile label="Rolls" value="40 / 120" meter={{ percent: 33.4, measure: 'done' }} />
+        <KpiTile label="Packages" value="40 / 120" meter={{ percent: 33.4, measure: 'done' }} />
       </UiKitProvider>,
     );
     expect(screen.getByRole('img', { name: '33% done' })).toBeInTheDocument();
@@ -162,14 +166,14 @@ describe('KpiTile', () => {
   it('KIT-T01 TC6 joins the meter name into a link tile name', () => {
     wrap(
       <KpiTile
-        label="Rolls loaded"
+        label="Packages loaded"
         value="40 / 120"
         href="#lots"
         meter={{ percent: 33, measure: 'done' }}
       />,
     );
     expect(
-      screen.getByRole('link', { name: /Rolls loaded.*40 \/ 120.*33% done/ }),
+      screen.getByRole('link', { name: /Packages loaded.*40 \/ 120.*33% done/ }),
     ).toBeInTheDocument();
   });
 
@@ -214,7 +218,7 @@ describe('KpiTile', () => {
       <KpiTiles>
         <KpiTile label="Plain" value="98.1%" />
         <KpiTile
-          label="Rolls loaded"
+          label="Packages loaded"
           value="40"
           suffix="/ 120"
           valueTone="negative"
@@ -237,7 +241,7 @@ describe('KpiTile', () => {
   it.each(['light', 'dark'] as const)('KIT-T01 TC7 has no axe violations in %s', async (scheme) => {
     const { container } = wrap(
       <KpiTile
-        label="Rolls loaded"
+        label="Packages loaded"
         value="40 / 120"
         detail="33% · 80 to go"
         meter={{ percent: 33, measure: 'done', limit: 30 }}

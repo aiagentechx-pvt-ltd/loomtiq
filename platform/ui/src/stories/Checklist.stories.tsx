@@ -5,9 +5,9 @@ const dispatchChecks = [
   { key: 'pack', label: 'Every lot packed on the packing list', state: 'done' as const },
   {
     key: 'load',
-    label: 'All rolls on the truck',
+    label: 'All packages on the truck',
     state: 'warning' as const,
-    detail: '40 of 80 rolls loaded',
+    detail: '40 of 80 packages loaded',
   },
   { key: 'seal', label: 'Seal scanned after loading', state: 'pending' as const },
 ];

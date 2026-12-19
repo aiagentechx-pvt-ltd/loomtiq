@@ -4,14 +4,14 @@ import { LineItems, type LineItemsColumn } from '../form/line-items';
 
 type StoryRow = {
   id: string;
-  erpCode: string;
+  sourceCode: string;
   unit: string;
   factor: string;
   selected: boolean;
 };
 
 const mappingColumns: readonly LineItemsColumn[] = [
-  { key: 'erpCode', label: 'ERP code', kind: 'text', width: 140 },
+  { key: 'sourceCode', label: 'Source code', kind: 'text', width: 140 },
   {
     key: 'unit',
     label: 'Unit',
@@ -20,7 +20,7 @@ const mappingColumns: readonly LineItemsColumn[] = [
     options: [
       { value: 'MTR', label: 'MTR' },
       { value: 'KG', label: 'KG' },
-      { value: 'CONE', label: 'CONE' },
+      { value: 'PACK', label: 'PACK' },
     ],
   },
   { key: 'factor', label: 'Factor', kind: 'quantity', width: 100 },
@@ -28,8 +28,8 @@ const mappingColumns: readonly LineItemsColumn[] = [
 ];
 
 const seedRows: StoryRow[] = [
-  { id: '1', erpCode: 'CONE(2000MTR)', unit: 'CONE', factor: '2000', selected: true },
-  { id: '2', erpCode: 'GROSS', unit: 'KG', factor: '144', selected: false },
+  { id: '1', sourceCode: 'PACK(2000MTR)', unit: 'PACK', factor: '2000', selected: true },
+  { id: '2', sourceCode: 'GROSS', unit: 'KG', factor: '144', selected: false },
 ];
 
 function LineItemsDemo({
@@ -54,7 +54,7 @@ function LineItemsDemo({
         nextId.current += 1;
         return {
           id,
-          erpCode: '',
+          sourceCode: '',
           unit: 'MTR',
           factor: '',
           selected: false,
@@ -75,9 +75,9 @@ export const MappingTable: Story = {
 export const WithCellErrors: Story = {
   args: {
     rows: [
-      { id: '1', erpCode: '', unit: 'MTR', factor: '', selected: false },
+      { id: '1', sourceCode: '', unit: 'MTR', factor: '', selected: false },
       ...seedRows.slice(1),
     ],
-    errors: { '1/erpCode': 'Enter a code.', '1/factor': 'Enter a factor.' },
+    errors: { '1/sourceCode': 'Enter a code.', '1/factor': 'Enter a factor.' },
   },
 };

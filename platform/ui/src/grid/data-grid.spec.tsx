@@ -9,21 +9,21 @@ afterEach(cleanup);
 
 interface CargoRow {
   id: string;
-  rolls: number;
-  metres: number;
+  packages: number;
+  quantity: number;
 }
 
 const columnDefs: ColDef<CargoRow>[] = [
-  { field: 'rolls', headerName: 'Rolls', width: 100 },
-  { field: 'metres', headerName: 'Metres', width: 120 },
+  { field: 'packages', headerName: 'Packages', width: 100 },
+  { field: 'quantity', headerName: 'Quantity', width: 120 },
 ];
 
 const bodyRows: CargoRow[] = [
-  { id: 'a', rolls: 40, metres: 1200 },
-  { id: 'b', rolls: 80, metres: 2528 },
+  { id: 'a', packages: 40, quantity: 1200 },
+  { id: 'b', packages: 80, quantity: 2528 },
 ];
 
-const totals: CargoRow = { id: 'totals', rolls: 120, metres: 3728 };
+const totals: CargoRow = { id: 'totals', packages: 120, quantity: 3728 };
 
 function GridFrame({ children, style }: { children: ReactNode; style?: CSSProperties }) {
   return (

@@ -10,8 +10,8 @@ type Story = StoryObj<typeof meta>;
 
 export const Secondary: Story = {
   args: {
-    reason: 'Post to ERP needs a confirmed GRN.',
-    children: 'Post to ERP',
+    reason: 'Post to ledger needs a confirmed receipt.',
+    children: 'Post to ledger',
   },
 };
 

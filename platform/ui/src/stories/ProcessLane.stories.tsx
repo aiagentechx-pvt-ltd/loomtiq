@@ -30,8 +30,8 @@ const supplierSteps = [
 
 const hubSteps = [
   {
-    key: 'erp',
-    label: 'ERP changes',
+    key: 'source',
+    label: 'Source changes',
     description: 'Items, suppliers, units, POs, BOM, PO changes, costs',
   },
   {
@@ -42,7 +42,7 @@ const hubSteps = [
   {
     key: 'map',
     label: 'Map & check',
-    description: 'ERP codes and units become Loomtiq ones; bad records wait, the rest go on',
+    description: 'Source codes and units become Loomtiq ones; bad records wait, the rest go on',
     href: '#map',
   },
   {

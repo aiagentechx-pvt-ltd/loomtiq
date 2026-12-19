@@ -1,7 +1,8 @@
 import { AgGridReact, type AgGridReactProps } from 'ag-grid-react';
-import { useEffect, useMemo, useState } from 'react';
-import type { SortModelItem } from 'ag-grid-community';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { GetRowIdParams, SortModelItem } from 'ag-grid-community';
 import { fillLastColumn } from './fill-last-column';
+import { RowDetailContext, useRowDetail } from './data-grid-detail';
 import { useGridRowPresentation } from './data-grid-rows';
 import { useBranchClock, useMessages, useUiKit } from '../provider/use-ui';
 import { lqGridTheme, gridBodyLayout, gridPageSizes, type GridPageSize } from '../theme/grid';
@@ -23,7 +24,7 @@ export interface DataGridPaging {
   entityLabel?: string;
 }
 
-export interface DataGridProps<T> extends Omit<AgGridReactProps<T>, 'rowData' | 'theme'> {
+interface DataGridBaseProps<T> extends Omit<AgGridReactProps<T>, 'rowData' | 'theme'> {
   rows?: T[];
   server?: ServerRowAdapter<T>;
   page?: number;
@@ -42,6 +43,25 @@ export interface DataGridProps<T> extends Omit<AgGridReactProps<T>, 'rowData' | 
   /** The data row with this id is filled with the primary-soft colour. It is not a selection. */
   highlightRowId?: string;
 }
+
+interface RowDetailProps<T> {
+  /** Draws what sits under a row. Gives every row a toggle that opens it, one or many at a time. */
+  renderRowDetail: (row: T) => ReactNode;
+  /** Rows need ids so an open row stays open and keeps its selection. */
+  getRowId: (params: GetRowIdParams<T>) => string;
+  /** Names a row in its toggle and its detail, such as its code. */
+  rowLabel?: (row: T) => string;
+  /** Height in pixels of an open detail row; four body rows when left out. */
+  detailHeight?: number;
+}
+
+interface NoRowDetailProps {
+  renderRowDetail?: undefined;
+  rowLabel?: undefined;
+  detailHeight?: undefined;
+}
+
+export type DataGridProps<T> = DataGridBaseProps<T> & (RowDetailProps<T> | NoRowDetailProps);
 
 /** A reload shorter than this shows nothing, so a fast sort or page step does not flash. */
 const BUSY_DELAY_MS = 200;
@@ -83,6 +103,9 @@ export function DataGrid<T>({
   headerHeight: headerHeightProp,
   totalsRow,
   highlightRowId,
+  renderRowDetail,
+  rowLabel,
+  detailHeight: detailHeightProp,
   ...rest
 }: DataGridProps<T>) {
   const {
@@ -145,8 +168,6 @@ export function DataGrid<T>({
     [server],
   );
 
-  const selection = dataGridSelection(showSelection);
-
   const resolvedRows = server?.mode === 'page' ? pageRows : (rows ?? []);
   const pagerPage = paging?.page ?? page;
   const pagerSize = paging?.pageSize ?? server?.pageSize ?? resolvedRows.length;
@@ -178,8 +199,20 @@ export function DataGrid<T>({
   const pinnedBottomRowData = totalsRow !== undefined ? [totalsRow] : pinnedBottomRowDataProp;
 
   const infinite = server?.mode === 'infinite';
+  const detail = useRowDetail<T>({
+    rows: resolvedRows,
+    columnDefs: resolvedColumnDefs,
+    renderRowDetail,
+    serverMode: server?.mode,
+    getRowId: gridRest.getRowId,
+    rowLabel,
+    getRowHeight: gridRest.getRowHeight,
+    detailHeight: detailHeightProp,
+    rowHeight,
+  });
+  const selection = dataGridSelection(showSelection);
   const body = gridBodyLayout({
-    rowCount: resolvedRows.length,
+    rowCount: resolvedRows.length + detail.openRowSpan,
     rowHeight,
     headerHeight,
     infinite,
@@ -195,51 +228,54 @@ export function DataGrid<T>({
         {showBusy ? t('grid.loading') : ''}
       </span>
       {failed ? <p role="alert">{t('grid.error')}</p> : null}
-      <AgGridReact<T>
-        theme={gridTheme}
-        columnTypes={lqColumnTypes(timeZone)}
-        columnDefs={resolvedColumnDefs}
-        rowClassRules={rowClassRules}
-        getRowClass={getRowClass}
-        pinnedBottomRowData={pinnedBottomRowData}
-        defaultColDef={{
-          ...defaultColDef,
-          ...(serverOrdered ? { comparator: () => 0 } : {}),
-        }}
-        rowData={server?.mode === 'infinite' ? undefined : resolvedRows}
-        rowModelType={server?.mode === 'infinite' ? 'infinite' : 'clientSide'}
-        datasource={datasource}
-        loading={showBusy}
-        // As many skeleton rows as rows shown, so the grid keeps its height while it reloads.
-        loadingRows={{ rowCount: Math.max(resolvedRows.length, 1) }}
-        rowHeight={rowHeight}
-        headerHeight={headerHeight}
-        domLayout={body.domLayout}
-        {...(body.domLayout === 'normal' ? { containerStyle: { height: body.height } } : {})}
-        animateRows
-        suppressCellFocus={false}
-        {...selection}
-        {...gridRest}
-        onSortChanged={(event) => {
-          if (!onSortModelChange) {
-            return;
-          }
-          const model = event.api
-            .getColumnState()
-            .filter((column) => column.sort === 'asc' || column.sort === 'desc')
-            .sort((left, right) => (left.sortIndex ?? 0) - (right.sortIndex ?? 0))
-            .flatMap((column) =>
-              column.colId ? [{ colId: column.colId, sort: column.sort as 'asc' | 'desc' }] : [],
-            );
-          onSortModelChange(model);
-        }}
-        onFilterChanged={(event) => {
-          onFilterModelChange?.(event.api.getFilterModel());
-        }}
-        onSelectionChanged={(event) => {
-          onSelectedChange?.(event.api.getSelectedRows());
-        }}
-      />
+      <RowDetailContext.Provider value={detail.api}>
+        <AgGridReact<T>
+          theme={gridTheme}
+          columnTypes={lqColumnTypes(timeZone)}
+          columnDefs={detail.columnDefs}
+          rowClassRules={rowClassRules}
+          getRowClass={getRowClass}
+          pinnedBottomRowData={pinnedBottomRowData}
+          defaultColDef={{
+            ...defaultColDef,
+            ...(serverOrdered ? { comparator: () => 0 } : {}),
+          }}
+          rowData={server?.mode === 'infinite' ? undefined : detail.rowData}
+          rowModelType={server?.mode === 'infinite' ? 'infinite' : 'clientSide'}
+          datasource={datasource}
+          loading={showBusy}
+          // As many skeleton rows as rows shown, so the grid keeps its height while it reloads.
+          loadingRows={{ rowCount: Math.max(resolvedRows.length, 1) }}
+          rowHeight={rowHeight}
+          headerHeight={headerHeight}
+          domLayout={body.domLayout}
+          {...(body.domLayout === 'normal' ? { containerStyle: { height: body.height } } : {})}
+          animateRows
+          suppressCellFocus={false}
+          {...selection}
+          {...gridRest}
+          {...detail.gridProps}
+          onSortChanged={(event) => {
+            if (!onSortModelChange) {
+              return;
+            }
+            const model = event.api
+              .getColumnState()
+              .filter((column) => column.sort === 'asc' || column.sort === 'desc')
+              .sort((left, right) => (left.sortIndex ?? 0) - (right.sortIndex ?? 0))
+              .flatMap((column) =>
+                column.colId ? [{ colId: column.colId, sort: column.sort as 'asc' | 'desc' }] : [],
+              );
+            onSortModelChange(model);
+          }}
+          onFilterChanged={(event) => {
+            onFilterModelChange?.(event.api.getFilterModel());
+          }}
+          onSelectionChanged={(event) => {
+            onSelectedChange?.(event.api.getSelectedRows());
+          }}
+        />
+      </RowDetailContext.Provider>
       {showPager ? (
         <div className="lq-grid-pager">
           <span className="lq-grid-pager-range">{range}</span>

@@ -142,6 +142,9 @@ describe('inventory http', () => {
     await expect(controller.stockLine(request, uuidv7())).rejects.toMatchObject({
       status: 404,
     });
+    await expect(controller.movement(request, uuidv7(), {})).rejects.toMatchObject({
+      status: 404,
+    });
     try {
       await controller.ledger(request, { pageSize: 50 });
       expect.fail('expected WRITE-001');

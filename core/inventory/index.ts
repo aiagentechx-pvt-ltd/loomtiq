@@ -147,6 +147,8 @@ export {
 export type { CountAwaitingReview, InventoryPorts } from './application/ports';
 export type { InventoryReadPorts, InventoryReader } from './application/read-deps';
 export { readLedger } from './application/read-ledger';
+export { readMovement } from './application/read-movement';
+export { readMovements } from './application/read-movements';
 export {
   readMaterialRequest,
   readMaterialRequests,

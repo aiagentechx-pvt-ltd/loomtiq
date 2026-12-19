@@ -14,7 +14,7 @@ type Story = StoryObj<typeof meta>;
 function InspectionFilters() {
   const [period, setPeriod] = useState('90');
   const [buyer, setBuyer] = useState('all');
-  const [material, setMaterial] = useState('fabric');
+  const [material, setMaterial] = useState('goods');
   return (
     <ReportFilters
       actions={[
@@ -56,9 +56,9 @@ function InspectionFilters() {
           variant="filled"
           value={material}
           options={[
-            { value: 'fabric', label: 'Fabric' },
+            { value: 'goods', label: 'Goods' },
             { value: 'trims', label: 'Trims' },
-            { value: 'yarn', label: 'Yarn' },
+            { value: 'parts', label: 'Parts' },
           ]}
           onChange={setMaterial}
         />

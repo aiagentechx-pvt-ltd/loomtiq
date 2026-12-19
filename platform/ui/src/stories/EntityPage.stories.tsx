@@ -8,7 +8,7 @@ type Story = StoryObj<typeof meta>;
 export const FullPageEdit: Story = {
   render: () => (
     <EntityPage>
-      <TextField labelKey="form.field.name" name="name" value="Harbour Textiles" />
+      <TextField labelKey="form.field.name" name="name" value="Harbour Supplies" />
     </EntityPage>
   ),
 };

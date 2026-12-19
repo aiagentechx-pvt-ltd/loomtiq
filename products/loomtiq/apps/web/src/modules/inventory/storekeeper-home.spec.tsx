@@ -38,6 +38,7 @@ async function stockOf(
       stockKeyId: `0199b2a0-7c31-7abc-8def-77${String(index).padStart(10, '0')}`,
     })),
     ledger: {},
+    movements: [],
   });
 }
 

@@ -12,7 +12,7 @@ const handlers = {
   onReapplyAll: () => undefined,
   onSave: () => undefined,
 };
-const changedBy = 'ERP integration';
+const changedBy = 'Sync integration';
 const changedAt = '2026-10-26T03:44:00.000Z';
 export const Banner: Story = { args: { changedBy, changedAt, fields: [], ...handlers } };
 export const ChangedField: Story = {
@@ -40,7 +40,7 @@ export const Reapply: Story = {
       {
         id: 'name',
         label: t('form.field.name'),
-        latest: 'Harbour Textiles',
+        latest: 'Harbour Supplies',
         userValue: 'Harbour',
         userEdited: true,
         serverChanged: true,
@@ -57,7 +57,7 @@ export const ReapplyAll: Story = {
       {
         id: 'name',
         label: t('form.field.name'),
-        latest: 'Harbour Textiles',
+        latest: 'Harbour Supplies',
         userValue: 'Harbour',
         userEdited: true,
         serverChanged: true,

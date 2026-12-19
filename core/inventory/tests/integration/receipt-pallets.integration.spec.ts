@@ -1,8 +1,7 @@
 import { and, count, eq, ne } from 'drizzle-orm';
-import { jsonb, pgSchema, text, uuid } from 'drizzle-orm/pg-core';
 import { handlingUnitErrors, inventoryCommandLimits } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import { asUser, useTestDatabase } from '@loomtiq/testing';
+import { asUser, auditEntryProbe, useTestDatabase } from '@loomtiq/testing';
 import {
   changeStatusCommand,
   receiveStockCommand,
@@ -28,13 +27,6 @@ import {
 
 const database = useTestDatabase();
 useFixtureDatabase(database);
-
-const unitAudit = pgSchema('audit').table('audit_entry', {
-  entityId: uuid('entity_id').notNull(),
-  entity: text('entity').notNull(),
-  fieldName: text('field_name').notNull(),
-  afterValue: jsonb('after_value'),
-});
 
 const DAY = '2026-12-17';
 const FULL_TREE_TIMEOUT_MS = 180_000;
@@ -119,13 +111,13 @@ async function nonZeroKeysIn(handlingUnitId: string): Promise<number> {
 async function auditedParentOf(handlingUnitId: string): Promise<unknown> {
   const rows = await asUser(database, clerk(), (tx) =>
     tx
-      .select({ afterValue: unitAudit.afterValue })
-      .from(unitAudit)
+      .select({ afterValue: auditEntryProbe.afterValue })
+      .from(auditEntryProbe)
       .where(
         and(
-          eq(unitAudit.entity, 'handling_unit'),
-          eq(unitAudit.entityId, handlingUnitId),
-          eq(unitAudit.fieldName, 'parent_handling_unit_id'),
+          eq(auditEntryProbe.entity, 'handling_unit'),
+          eq(auditEntryProbe.entityId, handlingUnitId),
+          eq(auditEntryProbe.fieldName, 'parent_handling_unit_id'),
         ),
       ),
   );

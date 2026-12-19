@@ -10,7 +10,7 @@ const columns = [
   { field: 'name', headerName: t('form.field.name'), type: 'text' as const },
   { field: 'updated', headerName: t('form.field.effectiveFrom'), type: 'dateTime' as const },
 ];
-const rows = [{ code: 'ITM-10428', name: 'Harbour Textiles', updated: '2026-10-26T03:44:00.000Z' }];
+const rows = [{ code: 'ITM-10428', name: 'Harbour Supplies', updated: '2026-10-26T03:44:00.000Z' }];
 const shared = {
   entityKey: 'list.entity.notes' as const,
   entityTitleKey: 'list.entity.Notes' as const,

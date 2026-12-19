@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { StatusChip } from './controls';
+import { Select, StatusChip } from './controls';
 import { FormDialog } from './dialogs';
 import { DateField, LookupSelect, PlainDateField, TextField, formatPlainDate } from './fields';
 import { UiKitProvider } from '../provider/ui-provider';
@@ -116,5 +116,153 @@ describe('fields that find or narrow are filled', () => {
     expect(search).toHaveClass('ant-input-filled');
     expect(name).toHaveClass('ant-input-outlined');
     expect(container.querySelector('.ant-select')).toHaveClass('ant-select-filled');
+  });
+});
+
+describe('PICK-02 server search', () => {
+  const options = [
+    { value: 'a1', label: 'STO-A1' },
+    { value: 'b1', label: 'QUA-B1' },
+  ];
+
+  function typeIn(input: HTMLElement, text: string) {
+    fireEvent.mouseDown(input);
+    fireEvent.change(input, { target: { value: text } });
+  }
+
+  function optionLabels() {
+    return screen.getAllByRole('option', { hidden: true }).map((o) => o.getAttribute('aria-label'));
+  }
+
+  it('PICK-02 TC1 the search is sent once after the pause', () => {
+    vi.useFakeTimers();
+    try {
+      const onSearch = vi.fn();
+      renderIn(<Select aria-label="Place" options={options} onSearch={onSearch} />);
+      const input = screen.getByRole('combobox', { name: 'Place' });
+      typeIn(input, 'b');
+      vi.advanceTimersByTime(200);
+      typeIn(input, 'bin');
+      vi.advanceTimersByTime(299);
+      expect(onSearch).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(onSearch).toHaveBeenCalledOnce();
+      expect(onSearch).toHaveBeenCalledWith('bin');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('PICK-02 TC2 the list shows exactly the options passed, not narrowed by the typed text', () => {
+    renderIn(<Select aria-label="Place" options={options} onSearch={vi.fn()} />);
+    typeIn(screen.getByRole('combobox', { name: 'Place' }), 'zzz');
+    expect(optionLabels()).toEqual(['STO-A1', 'QUA-B1']);
+  });
+
+  it('PICK-02 TC3 Load more is the last option only while more exist, and loads once per press', async () => {
+    const onLoadMore = vi.fn();
+    const onChange = vi.fn();
+    renderIn(
+      <Select
+        aria-label="Place"
+        options={options}
+        value="a1"
+        onChange={onChange}
+        onSearch={vi.fn()}
+        hasMore
+        onLoadMore={onLoadMore}
+      />,
+    );
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Place' }));
+    expect(
+      Array.from(document.querySelectorAll('.ant-select-item-option-content')).map(
+        (row) => row.textContent,
+      ),
+    ).toEqual(['STO-A1', 'QUA-B1', 'Load more']);
+    fireEvent.click(screen.getByText('Load more'));
+    expect(onLoadMore).toHaveBeenCalledOnce();
+    expect(onChange).not.toHaveBeenCalled();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByText('Load more')).toBeInTheDocument();
+    cleanup();
+    renderIn(
+      <Select
+        aria-label="Place"
+        options={options}
+        value="a1"
+        onSearch={vi.fn()}
+        hasMore={false}
+        onLoadMore={onLoadMore}
+      />,
+    );
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Place' }));
+    expect(screen.queryByText('Load more')).not.toBeInTheDocument();
+  });
+
+  it('PICK-02 TC3 with nothing chosen, Load more never becomes the picked item and works again', async () => {
+    const onLoadMore = vi.fn();
+    renderIn(
+      <Select
+        aria-label="Place"
+        options={options}
+        onSearch={vi.fn()}
+        hasMore
+        onLoadMore={onLoadMore}
+      />,
+    );
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Place' }));
+    fireEvent.click(screen.getByText('Load more'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(document.querySelector('.ant-select-selection-item')).toBeNull();
+    expect(screen.getAllByRole('option', { hidden: true }).at(-1)).toHaveAttribute(
+      'aria-selected',
+      'false',
+    );
+    fireEvent.click(screen.getByText('Load more'));
+    expect(onLoadMore).toHaveBeenCalledTimes(2);
+  });
+
+  it('PICK-02 TC4 a loading search shows the busy state and the lookup says so', () => {
+    const { container } = renderIn(
+      <>
+        <Select aria-label="Place" options={[]} onSearch={vi.fn()} loading />
+        <LookupSelect labelKey="list.search" name="place" options={[]} onSearch={vi.fn()} loading />
+      </>,
+    );
+    expect(container.querySelector('.ant-select-loading')).not.toBeNull();
+    expect(screen.getByText('Loading options')).toBeInTheDocument();
+  });
+
+  it('PICK-02 TC5 without onSearch a searchable select still narrows on the label', () => {
+    renderIn(<Select aria-label="Place" options={options} searchable />);
+    typeIn(screen.getByRole('combobox', { name: 'Place' }), 'QUA');
+    expect(optionLabels()).toEqual(['QUA-B1']);
+  });
+
+  it('PICK-02 TC6 the keyboard reaches Load more, which keeps the value, the list and the text', async () => {
+    const onLoadMore = vi.fn();
+    const onChange = vi.fn();
+    renderIn(
+      <Select
+        aria-label="Place"
+        options={options}
+        value="a1"
+        onChange={onChange}
+        onSearch={vi.fn()}
+        hasMore
+        onLoadMore={onLoadMore}
+      />,
+    );
+    const input = screen.getByRole('combobox', { name: 'Place' });
+    typeIn(input, 'bin');
+    fireEvent.keyDown(input, { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40 });
+    fireEvent.keyDown(input, { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40 });
+    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter', keyCode: 13 });
+    expect(onLoadMore).toHaveBeenCalledOnce();
+    expect(onChange).not.toHaveBeenCalled();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(input).toHaveValue('bin');
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Load more')).toBeInTheDocument();
   });
 });

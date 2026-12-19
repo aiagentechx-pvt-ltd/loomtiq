@@ -1,10 +1,11 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { jsonb, pgSchema, text, uuid } from 'drizzle-orm/pg-core';
+import { pgSchema, text, uuid } from 'drizzle-orm/pg-core';
 import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { saveSeries } from '@loomtiq/numbering';
 import {
   asUser,
+  auditEntryProbe,
   useTestDatabase,
   type SeededBranch,
   type SeededCompany,
@@ -243,12 +244,6 @@ const receiptProbe = pgSchema('write').table('command_receipt', {
   commandId: uuid('command_id').notNull(),
   commandType: text('command_type').notNull(),
 });
-const auditProbe = pgSchema('audit').table('audit_entry', {
-  id: uuid('id').notNull(),
-  entityId: uuid('entity_id').notNull(),
-  fieldName: text('field_name').notNull(),
-  afterValue: jsonb('after_value'),
-});
 
 /** What the audit rows of one record say a field became, oldest first. */
 export function auditedValues(user: SeededUser, entityId: string, fieldName: string) {
@@ -256,10 +251,10 @@ export function auditedValues(user: SeededUser, entityId: string, fieldName: str
     // Read as text and parse once: the jsonb column reader parses a string value a second time,
     // which would turn a decimal string such as "600.00" into the number 600.
     const rows = await tx
-      .select({ after: sql<string | null>`${auditProbe.afterValue}::text` })
-      .from(auditProbe)
-      .where(and(eq(auditProbe.entityId, entityId), eq(auditProbe.fieldName, fieldName)))
-      .orderBy(auditProbe.id);
+      .select({ after: sql<string | null>`${auditEntryProbe.afterValue}::text` })
+      .from(auditEntryProbe)
+      .where(and(eq(auditEntryProbe.entityId, entityId), eq(auditEntryProbe.fieldName, fieldName)))
+      .orderBy(auditEntryProbe.id);
     return rows.map((row): unknown => (row.after === null ? null : JSON.parse(row.after)));
   });
 }
@@ -268,6 +263,6 @@ export function auditedValues(user: SeededUser, entityId: string, fieldName: str
 export function leftBehind(user: SeededUser): Promise<{ receipts: number; audits: number }> {
   return readAs(user, async (tx) => ({
     receipts: (await tx.select().from(receiptProbe)).length,
-    audits: (await tx.select().from(auditProbe)).length,
+    audits: (await tx.select().from(auditEntryProbe)).length,
   }));
 }

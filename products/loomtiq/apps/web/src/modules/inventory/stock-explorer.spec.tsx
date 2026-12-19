@@ -43,7 +43,12 @@ async function oneLineApi(change: Partial<StockLine>) {
   if (!line) {
     throw new Error('The sample has no stock lines.');
   }
-  return new MemoryInventoryReadApi({ labels: states, lines: [{ ...line, ...change }], ledger: {} });
+  return new MemoryInventoryReadApi({
+    labels: states,
+    lines: [{ ...line, ...change }],
+    ledger: {},
+    movements: [],
+  });
 }
 
 describe('stock explorer', () => {
@@ -158,7 +163,9 @@ describe('stock explorer', () => {
   );
 
   it('INV-T37 TC3 says there is no stock yet when there are no lines and no filter', async () => {
-    renderExplorer(new MemoryInventoryReadApi({ labels: [], lines: [], ledger: {} }));
+    renderExplorer(
+      new MemoryInventoryReadApi({ labels: [], lines: [], ledger: {}, movements: [] }),
+    );
 
     expect(await screen.findByText('No stock yet.')).toBeInTheDocument();
     expect(screen.queryByText('No stock matches.')).not.toBeInTheDocument();

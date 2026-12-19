@@ -1235,6 +1235,22 @@ export {
 } from './inventory-requestable-items';
 
 export {
+  movementLineSchema,
+  movementListQuerySchema,
+  movementPageSchema,
+  movementQuerySchema,
+  movementReadPaths,
+  movementSummarySchema,
+  movementViewSchema,
+  type MovementLine,
+  type MovementListQuery,
+  type MovementPage,
+  type MovementQuery,
+  type MovementSummary,
+  type MovementView,
+} from './inventory-movement';
+
+export {
   documentHistoryLimits,
   documentHistoryPageSchema,
   documentHistoryPaths,

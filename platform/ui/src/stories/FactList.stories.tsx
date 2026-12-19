@@ -9,7 +9,7 @@ export const RollFacts: Story = {
   args: {
     entries: [
       { key: 'item', label: 'Item', value: 'TW-2/1-140 Navy' },
-      { key: 'lot', label: 'Lot · shade', value: 'L-2291 · A' },
+      { key: 'lot', label: 'Lot · grade', value: 'L-2291 · A' },
       { key: 'length', label: 'Length · width', value: '92.4 m · 58"' },
       { key: 'points', label: '4-point', value: '6.2 · grade A' },
       { key: 'bin', label: 'Bin', value: 'F-B07-03' },

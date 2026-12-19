@@ -16,7 +16,7 @@ describe('StatusRows', () => {
         rows={[
           {
             key: 'grn',
-            label: 'GRN posted to ERP',
+            label: 'Receipt posted to ledger',
             detail: 'Retries 3× · alerts IT',
             chip: <StatusChip tone="neutral">Queued</StatusChip>,
           },
@@ -32,7 +32,7 @@ describe('StatusRows', () => {
     const list = screen.getByRole('list');
     const items = within(list).getAllByRole('listitem');
     expect(items).toHaveLength(2);
-    expect(items[0]).toHaveTextContent('GRN posted to ERP');
+    expect(items[0]).toHaveTextContent('Receipt posted to ledger');
     expect(items[0]).toHaveTextContent('Retries 3× · alerts IT');
     expect(items[0]).toHaveTextContent('Queued');
     expect(items[1]).toHaveTextContent('Inspector — Priya M');

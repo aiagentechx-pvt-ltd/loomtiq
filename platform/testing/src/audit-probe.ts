@@ -5,6 +5,8 @@ import { jsonb, pgSchema, text, uuid } from 'drizzle-orm/pg-core';
  * command audited. Product code reads audit only through `@loomtiq/audit`.
  */
 export const auditEntryProbe = pgSchema('audit').table('audit_entry', {
+  id: uuid('id').notNull(),
+  changeSetId: uuid('change_set_id').notNull(),
   entityId: uuid('entity_id').notNull(),
   entity: text('entity').notNull(),
   action: text('action').notNull(),

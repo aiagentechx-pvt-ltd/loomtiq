@@ -27,13 +27,13 @@ describe('conflict diff', () => {
   it('keeps the user value beside the latest value when both sides changed', () => {
     const diff = diffConflict({
       loaded: { title: 'Harbour', code: 'N-1' },
-      draft: { title: 'Harbour Textiles', code: 'N-1' },
+      draft: { title: 'Harbour Supplies', code: 'N-1' },
       server: { title: 'Harbour Note', code: 'N-1' },
       fields,
     });
     expect(diff[0]).toMatchObject({
       latest: 'Harbour Note',
-      userValue: 'Harbour Textiles',
+      userValue: 'Harbour Supplies',
       userEdited: true,
       serverChanged: true,
       previous: undefined,
