@@ -70,6 +70,7 @@ export function WorklistColumn({
         <LoadMore
           nextPageToken={state.nextPageToken}
           isLoadingMore={state.isLoadingMore}
+          hasFailed={state.hasLoadMoreFailed}
           onLoadMore={loadMore}
         />
       ) : null}

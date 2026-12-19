@@ -433,6 +433,8 @@ export const en = {
   'nav.inventory.allocation': 'Allocation board',
   'nav.inventory.counts': 'Stock counts',
   'nav.inventory.count': 'Stock count',
+  'nav.inventory.movements': 'Movements',
+  'nav.inventory.movement': 'Movement',
   'nav.inventory.issue': 'Issue stock',
   'nav.inventory.raiseRequest': 'Raise material request',
 
@@ -466,6 +468,7 @@ export const en = {
   'list.error.load':
     '{Entity} could not be loaded. Check the connection and try again. Nothing was changed.',
   'list.error.retry': 'Try again',
+  'list.error.loadMore': 'More rows could not be loaded. The rows above are still shown.',
   'state.didNotLoad': 'Did not load',
   'state.connectionLost': 'Connection lost',
   'state.notSent':
@@ -2061,6 +2064,16 @@ export const en = {
   'inventory.movement.to': 'To',
   'inventory.movement.quantity': 'Quantity',
   'inventory.movement.baseQuantity': 'Base quantity',
+  'inventory.movementList.title': 'Stock movements',
+  'inventory.movementList.empty': 'No movements yet',
+  'inventory.movementList.error': 'The movements could not be loaded.',
+  'inventory.movementList.column.postedAt': 'Posted',
+  'inventory.movementList.column.type': 'Type',
+  'inventory.movementList.column.lines': 'Lines',
+  'inventory.movementList.column.document': 'Document',
+  'inventory.movementList.column.postedBy': 'Posted by',
+  'inventory.movementList.column.reversal': 'Reversal',
+  'inventory.movementList.reversal': 'Reversal',
   'inventory.putAway.table': 'Released stock to put away',
   'inventory.putAway.column.pick': 'Pick',
   'inventory.putAway.select': 'Select {item} {lot}',

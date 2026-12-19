@@ -4,7 +4,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  LoadMore,
+  PagedLoadMore,
   PlanTableCard,
   usePagedLoad,
   type PagedState,
@@ -58,20 +58,6 @@ function ListResults({
   return <StockCountListTable rows={state.rows} onOpenCount={onOpenCount} />;
 }
 
-function MoreRows(props: { state: PagedState<StockCountRow>; onLoadMore: () => void }) {
-  const { state } = props;
-  if (state.kind !== 'ready' || state.nextPageToken === null) {
-    return null;
-  }
-  return (
-    <LoadMore
-      nextPageToken={state.nextPageToken}
-      isLoadingMore={state.isLoadingMore}
-      onLoadMore={props.onLoadMore}
-    />
-  );
-}
-
 export interface StockCountListProps {
   api: StockCountApi;
   canOpen: boolean;
@@ -110,7 +96,7 @@ export function StockCountList({ api, canOpen, onOpenCount, findPlaces }: StockC
             }}
           />
         }
-        footer={<MoreRows state={state} onLoadMore={loadMore} />}
+        footer={<PagedLoadMore state={state} onLoadMore={loadMore} />}
       >
         <ListResults
           state={state}

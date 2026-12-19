@@ -103,6 +103,7 @@ function Results(props: {
       <LoadMore
         nextPageToken={state.nextPageToken}
         isLoadingMore={state.isLoadingMore}
+        hasFailed={state.hasLoadMoreFailed}
         onLoadMore={props.onLoadMore}
       />
     </>

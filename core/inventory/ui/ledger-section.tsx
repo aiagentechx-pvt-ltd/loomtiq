@@ -89,6 +89,7 @@ export function LedgerSection({ api, stockKeyId }: { api: InventoryReadApi; stoc
       <LoadMore
         nextPageToken={state.nextPageToken}
         isLoadingMore={state.isLoadingMore}
+        hasFailed={state.hasLoadMoreFailed}
         onLoadMore={loadMore}
       />
     </section>

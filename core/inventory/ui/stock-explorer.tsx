@@ -97,6 +97,7 @@ function stockFooter(state: PagedState<StockLine>, onLoadMore: () => void): Reac
     <LoadMore
       nextPageToken={state.nextPageToken}
       isLoadingMore={state.isLoadingMore}
+      hasFailed={state.hasLoadMoreFailed}
       onLoadMore={onLoadMore}
     />
   );

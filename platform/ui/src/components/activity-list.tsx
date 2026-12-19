@@ -14,6 +14,7 @@ export interface ActivityListProps {
   rows: readonly ActivityListRow[];
   nextPageToken?: string | null;
   isLoadingMore?: boolean;
+  hasLoadMoreFailed?: boolean;
   onLoadMore?: () => void;
 }
 
@@ -25,6 +26,7 @@ export function ActivityList({
   rows,
   nextPageToken = null,
   isLoadingMore = false,
+  hasLoadMoreFailed = false,
   onLoadMore,
 }: ActivityListProps) {
   const { formatDateTime } = useBranchClock();
@@ -52,6 +54,7 @@ export function ActivityList({
         <LoadMore
           nextPageToken={nextPageToken}
           isLoadingMore={isLoadingMore}
+          hasFailed={hasLoadMoreFailed}
           onLoadMore={onLoadMore}
         />
       ) : null}

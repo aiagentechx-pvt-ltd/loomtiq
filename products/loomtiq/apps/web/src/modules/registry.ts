@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import type { Crumb, MessageKey } from '@loomtiq/ui/shell';
 import type { MenuResponse, ScopeAssignment } from '../session/menu';
 import { trailingRoutes } from './floor-routes';
+import { movementRoutes } from './inventory-routes';
 
 export interface WebRoute {
   path: string;
@@ -263,6 +264,7 @@ export const webRoutes: readonly WebRoute[] = [
     ownsFrame: true,
     lazy: () => import('./inventory/stock-count-page'),
   },
+  ...movementRoutes,
   {
     path: 'inventory/issue/*',
     href: 'inventory/issue',

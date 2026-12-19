@@ -92,6 +92,8 @@ function MovementFrame({ listHref, children }: { listHref: string; children: Rea
   const crumbs: Crumb[] = [
     { labelKey: 'nav.inventory' },
     { label: t('inventory.movement.toList'), href: listHref },
+    // The page itself is the last crumb, so the list crumb before it is a link back.
+    { labelKey: 'inventory.movement.title' },
   ];
   return (
     <PageFrame crumbs={crumbs} titleKey="inventory.movement.title">
@@ -145,6 +147,8 @@ export function MovementScreen({ api, movementId, listHref }: MovementScreenProp
                 <LoadMore
                   nextPageToken={state.nextPageToken}
                   isLoadingMore={state.isLoadingMore}
+                  // use-movement turns a failed next page into the failed screen (#705).
+                  hasFailed={false}
                   onLoadMore={loadMore}
                 />
               )
