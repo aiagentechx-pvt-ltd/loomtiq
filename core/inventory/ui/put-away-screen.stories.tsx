@@ -53,8 +53,22 @@ const openFirstRowPicker: Story['play'] = async ({ canvasElement }) => {
   await userEvent.click(await canvas.findByRole('combobox', { name: /^Storage location for/ }));
 };
 
-/** Pallets and loose lines waiting, and the first row's picker open with its places. */
+/**
+ * The full screen: the header with its two turned-off actions, the queue with its footnote, and
+ * the Rack card with the forklift queue and the handheld line. The first row's picker is open.
+ */
 export const Ready: Story = { play: openFirstRowPicker };
+
+/** Under 900px wide the Rack card wraps below the queue. */
+export const Narrow: Story = {
+  decorators: [
+    (StoryComponent) => (
+      <div style={{ width: 800 }}>
+        <StoryComponent />
+      </div>
+    ),
+  ],
+};
 
 /** More places exist: the picker ends with Load more. */
 export const MorePlaces: Story = {

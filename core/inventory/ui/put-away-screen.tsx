@@ -13,16 +13,19 @@ import {
   InlineAlert,
   LoadingState,
   LoadMore,
+  MainAside,
   PlanTableCard,
   SectionCard,
   type PagedState,
 } from '@loomtiq/ui/form';
-import { useMessages } from '@loomtiq/ui/shell';
+import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import type { HandlingUnitApi } from './http-handling-unit-api';
 import type { InventoryCommandApi } from './http-inventory-command-api';
 import type { InventoryReadApi } from './inventory-read-api';
 import type { ChosenPlace } from './put-away-change-cell';
+import { PutAwayHeaderActions } from './put-away-header-actions';
 import { PutAwayQueueTable } from './put-away-queue-table';
+import { PutAwaySideColumn } from './put-away-side-column';
 import type { PlaceFinder } from './use-place-search';
 import { usePutAway } from './use-put-away';
 import { usePutAwayQueue } from './use-put-away-queue';
@@ -37,6 +40,8 @@ export interface PutAwayScreenProps {
   /** The user holds `inventory.put-away.save`. */
   canSave: boolean;
 }
+
+const crumbs: Crumb[] = [{ labelKey: 'nav.purchasing' }, { labelKey: 'nav.purchasing.putAway' }];
 
 const tabLabelKeys = {
   released: 'inventory.putAway.tab.released',
@@ -139,17 +144,75 @@ function PutAwayFooter(props: {
   );
 }
 
+/** The queue card: "Pallets ready (n)", the tabs, the table and the footnote under it. */
+function QueueCard(props: {
+  screen: PutAwayScreenProps;
+  queue: ReturnType<typeof usePutAwayQueue>;
+  putAway: ReturnType<typeof usePutAway>;
+  canPick: boolean;
+}) {
+  const t = useMessages();
+  const { screen, queue, putAway } = props;
+  const { bucket, state } = queue;
+  const title = useQueueTitle(queue.counts, bucket);
+  return (
+    <SectionCard
+      title={title}
+      headerEnd={
+        <BucketTabs
+          bucket={bucket}
+          onSelect={(next) => {
+            queue.selectBucket(next);
+            putAway.clear();
+          }}
+        />
+      }
+    >
+      <PlanTableCard
+        label={t('inventory.putAway.table')}
+        footer={
+          state.kind === 'ready' && state.nextPageToken !== null ? (
+            <LoadMore
+              nextPageToken={state.nextPageToken}
+              isLoadingMore={state.isLoadingMore}
+              hasFailed={state.hasLoadMoreFailed}
+              onLoadMore={queue.loadMore}
+            />
+          ) : null
+        }
+      >
+        <Results
+          state={state}
+          bucket={bucket}
+          selected={props.canPick ? putAway.selected : null}
+          canPickUnits={screen.unitCommands !== undefined}
+          places={putAway.places}
+          findPlaces={screen.findPlaces}
+          onToggle={putAway.toggle}
+          onChoosePlace={putAway.choosePlace}
+          onRetry={queue.reload}
+        />
+      </PlanTableCard>
+      <p className="lq-section-note">{t('inventory.putAway.footnote')}</p>
+    </SectionCard>
+  );
+}
+
 /** The pallets and loose lines received and waiting, by tab, and the move to a storage location. */
 export function PutAwayScreen(props: PutAwayScreenProps) {
   const t = useMessages();
-  const { bucket, selectBucket, state, counts, loadMore, reload } = usePutAwayQueue(props.api);
-  const rows = state.kind === 'ready' ? state.rows : null;
-  const putAway = usePutAway(props, reload, rows);
-  const title = useQueueTitle(counts, bucket);
+  const queue = usePutAwayQueue(props.api);
+  const { bucket, state, reload } = queue;
+  const putAway = usePutAway(props, reload, state.kind === 'ready' ? state.rows : null);
   const canPick = props.canSave && bucket === 'released';
 
   return (
-    <>
+    <PageFrame
+      crumbs={crumbs}
+      titleKey="nav.purchasing.putAway"
+      subtitle={t('inventory.putAway.subtitle')}
+      actions={<PutAwayHeaderActions />}
+    >
       {putAway.failure === null ? null : <InlineAlert tone="error" title={putAway.failure} />}
       {putAway.movedCount === null ? null : (
         <InlineAlert
@@ -157,47 +220,13 @@ export function PutAwayScreen(props: PutAwayScreenProps) {
           title={t('inventory.putAway.done', { count: putAway.movedCount })}
         />
       )}
-      <SectionCard
-        title={title}
-        headerEnd={
-          <BucketTabs
-            bucket={bucket}
-            onSelect={(next) => {
-              selectBucket(next);
-              putAway.clear();
-            }}
-          />
-        }
-      >
-        <PlanTableCard
-          label={t('inventory.putAway.table')}
-          footer={
-            state.kind === 'ready' && state.nextPageToken !== null ? (
-              <LoadMore
-                nextPageToken={state.nextPageToken}
-                isLoadingMore={state.isLoadingMore}
-                hasFailed={state.hasLoadMoreFailed}
-                onLoadMore={loadMore}
-              />
-            ) : null
-          }
-        >
-          <Results
-            state={state}
-            bucket={bucket}
-            selected={canPick ? putAway.selected : null}
-            canPickUnits={props.unitCommands !== undefined}
-            places={putAway.places}
-            findPlaces={props.findPlaces}
-            onToggle={putAway.toggle}
-            onChoosePlace={putAway.choosePlace}
-            onRetry={reload}
-          />
-        </PlanTableCard>
-      </SectionCard>
+      <MainAside
+        main={<QueueCard screen={props} queue={queue} putAway={putAway} canPick={canPick} />}
+        aside={<PutAwaySideColumn />}
+      />
       {canPick ? (
         <PutAwayFooter putAway={putAway} rows={state.kind === 'ready' ? state.rows : []} />
       ) : null}
-    </>
+    </PageFrame>
   );
 }

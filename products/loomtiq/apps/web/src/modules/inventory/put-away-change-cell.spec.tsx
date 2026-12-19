@@ -318,11 +318,13 @@ describe('put-away Change picker', () => {
     await putAwayTable();
 
     fireEvent.click(screen.getByRole('button', { name: changePalletName }));
-    expect(await screen.findAllByRole('combobox')).toHaveLength(1);
+    expect(await screen.findAllByRole('combobox', { name: /^Storage location for/ })).toHaveLength(
+      1,
+    );
     fireEvent.click(screen.getByRole('button', { name: changeLooseName }));
 
     expect(await screen.findByRole('combobox', { name: pickerName })).toBeInTheDocument();
-    expect(screen.getAllByRole('combobox')).toHaveLength(1);
+    expect(screen.getAllByRole('combobox', { name: /^Storage location for/ })).toHaveLength(1);
   });
 
   it('#718 the focus goes back to Change once a place is chosen', async () => {
