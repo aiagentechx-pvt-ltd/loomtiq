@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
+import { inventoryReadLimits } from '@loomtiq/contracts';
 import { InlineAlert } from '@loomtiq/ui/form';
 import { AccessDenied, Button, translate } from '@loomtiq/ui/shell';
 import { listLocations } from '@loomtiq/inventory/ui';
@@ -17,14 +18,13 @@ function useReceivingLocations() {
 
   useEffect(() => {
     let cancelled = false;
-    void listLocations()
+    void listLocations(fetch, { type: 'quality', pageSize: inventoryReadLimits.pageSizeMax })
       .then((list) => {
         if (cancelled) {
           return;
         }
-        const quarantine = list.rows.filter((row) => row.type === 'quality');
-        setLocations(quarantine.map((row) => ({ id: row.id, code: row.code })));
-        setDefaultLocationId(quarantine[0]?.id ?? null);
+        setLocations(list.rows.map((row) => ({ id: row.id, code: row.code })));
+        setDefaultLocationId(list.rows[0]?.id ?? null);
         setReady(true);
       })
       .catch(() => {

@@ -47,10 +47,15 @@ describe('put-away page', () => {
     renderPage();
 
     expect(await screen.findByRole('combobox', { name: 'Storage location' })).toBeInTheDocument();
-    expect(listLocations).toHaveBeenCalledWith(fetch, { type: 'storage' });
+    expect(listLocations).toHaveBeenCalledWith(fetch, {
+      type: 'storage',
+      search: undefined,
+      pageSize: 50,
+      pageToken: undefined,
+    });
   });
 
-  it('PICK-04 TC2 the page sends what is typed to the places read', async () => {
+  it('PICK-09 TC1 put-away asks for a page of storage places and sends the search', async () => {
     sessionGrants.grants = [saveRight];
     renderPage();
     const box = await screen.findByRole('combobox', { name: 'Storage location' });
@@ -59,7 +64,12 @@ describe('put-away page', () => {
     fireEvent.change(box, { target: { value: 'S-0' } });
 
     await waitFor(() => {
-      expect(listLocations).toHaveBeenCalledWith(fetch, { type: 'storage', search: 'S-0' });
+      expect(listLocations).toHaveBeenCalledWith(fetch, {
+        type: 'storage',
+        search: 'S-0',
+        pageSize: 50,
+        pageToken: undefined,
+      });
     });
   });
 
@@ -68,7 +78,7 @@ describe('put-away page', () => {
     renderPage();
 
     expect(await screen.findByText(/AUTH-005/)).toBeInTheDocument();
-    expect(listLocations).not.toHaveBeenCalledWith(fetch, { type: 'storage' });
+    expect(listLocations).not.toHaveBeenCalled();
   });
 
   it('#80 TC1 shows the Putaway link under Warehouse · GRN only with the right', () => {

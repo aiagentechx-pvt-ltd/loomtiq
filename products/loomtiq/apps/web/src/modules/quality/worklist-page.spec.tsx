@@ -56,12 +56,12 @@ function renderPage() {
 }
 
 describe('worklist page', () => {
-  it('INS-T10 TC2 loads the quality places and offers the move for the move right', async () => {
+  it('PICK-09 TC4 loads one page of 500 quality places and offers the move for the move right', async () => {
     session.grants = [viewRight, moveRight];
     renderPage();
 
     await waitFor(() => {
-      expect(listLocations).toHaveBeenCalledWith(fetch, { type: 'quality' });
+      expect(listLocations).toHaveBeenCalledWith(fetch, { type: 'quality', pageSize: 500 });
     });
     expect(
       (await screen.findAllByRole('button', { name: /Move to inspection/ })).length,

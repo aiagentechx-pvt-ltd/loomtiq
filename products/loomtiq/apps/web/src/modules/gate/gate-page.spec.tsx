@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MemoryGateApi } from '@loomtiq/gate/ui';
+import { createGateSample, MemoryGateApi } from '@loomtiq/gate/ui';
 import {
   MemoryPurchasingApi,
   receivingSamplePeople,
@@ -19,8 +19,10 @@ const session = vi.hoisted(
 
 vi.mock('@loomtiq/gate/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/gate/ui')>()),
-  httpGateApi: () => new MemoryGateApi(),
+  httpGateApi: () => gateApi.current,
 }));
+
+const gateApi = vi.hoisted((): { current: MemoryGateApi | null } => ({ current: null }));
 
 const purchasingApi = vi.hoisted((): { current: MemoryPurchasingApi | null } => ({
   current: null,
@@ -39,11 +41,13 @@ afterEach(() => {
   cleanup();
   session.grants = [];
   purchasingApi.current = null;
+  gateApi.current = null;
 });
 
 function renderPage() {
   const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
   purchasingApi.current = api;
+  gateApi.current ??= new MemoryGateApi();
   render(
     <UiKitProvider timeZone="UTC">
       <GatePage />
@@ -79,5 +83,41 @@ describe('gate page', () => {
     await vi.waitFor(() => {
       expect(lookup).toHaveBeenCalledWith(sampleGatePassCode);
     });
+  });
+
+  it('PICK-09 TC5 waiting figures are read in groups of at most 50 receipts and joined', async () => {
+    session.grants = [{ module: 'gate', menu: 'visit', actions: ['view'] }];
+    const sample = createGateSample();
+    const receipts = Array.from({ length: 120 }, (_, index) => ({
+      id: `0199b2a0-7c31-7abc-8def-${String(index).padStart(12, '0')}`,
+      number: `ER-${index}`,
+    }));
+    const gate = new MemoryGateApi();
+    gateApi.current = gate;
+    vi.spyOn(gate, 'onSite').mockResolvedValue({
+      rows: [{ ...sample.visit, expectedReceipts: receipts }],
+      nextPageToken: null,
+    });
+    const lastGroupFirstId = receipts[100]?.id;
+    const waitingStatus = vi.spyOn(renderPage(), 'waitingStatus');
+    // Only the last group has figures (2 h 3 min), so they show only if every group's rows are joined.
+    waitingStatus.mockImplementation((ids) =>
+      Promise.resolve({
+        rows: ids.includes(lastGroupFirstId ?? '')
+          ? ids.map((id) => ({
+              ...sample.waitingStatus,
+              expectedReceiptId: id,
+              waitingSeconds: 7380,
+            }))
+          : [],
+      }),
+    );
+
+    await vi.waitFor(() => {
+      expect(waitingStatus).toHaveBeenCalledTimes(3);
+    });
+    expect(waitingStatus.mock.calls.map(([ids]) => ids.length)).toEqual([50, 50, 20]);
+    expect(waitingStatus.mock.calls.flatMap(([ids]) => ids)).toEqual(receipts.map(({ id }) => id));
+    expect(await screen.findByText('02:03')).toBeInTheDocument();
   });
 });

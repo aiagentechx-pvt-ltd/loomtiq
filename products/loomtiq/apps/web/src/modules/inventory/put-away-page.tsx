@@ -3,24 +3,13 @@ import { AccessDenied } from '@loomtiq/ui/shell';
 import {
   httpInventoryCommandApi,
   httpInventoryReadApi,
-  listLocations,
   PutAwayScreen,
-  type PlaceFinder,
 } from '@loomtiq/inventory/ui';
+import { placeFinder } from './place-finder';
 import { useSession } from '../../session/session';
 import { allows, allowsScreen } from '../registry';
 
-const findStoragePlaces: PlaceFinder = async (search, pageToken) => {
-  const list = await listLocations(fetch, {
-    type: 'storage',
-    ...(search === undefined ? {} : { search }),
-    ...(pageToken === undefined ? {} : { pageToken }),
-  });
-  return {
-    rows: list.rows.map((row) => ({ value: row.id, label: row.code })),
-    nextPageToken: list.nextPageToken,
-  };
-};
+const findStoragePlaces = placeFinder('storage');
 
 function PutAwayWithPlaces({ canSave }: { canSave: boolean }) {
   const [api] = useState(() => httpInventoryReadApi());

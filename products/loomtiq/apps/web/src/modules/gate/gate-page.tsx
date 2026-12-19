@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { waitingLimits } from '@loomtiq/contracts';
 import { LoadingState } from '@loomtiq/ui/form';
 import { AccessDenied } from '@loomtiq/ui/shell';
 import { GateScreen, httpGateApi, type ExpectedReceiptChoice } from '@loomtiq/gate/ui';
@@ -59,8 +60,16 @@ export default function GatePage() {
       if (expectedReceiptIds.length === 0) {
         return [];
       }
-      const page = await purchasing.waitingStatus(expectedReceiptIds);
-      return page.rows;
+      const groups = Array.from(
+        { length: Math.ceil(expectedReceiptIds.length / waitingLimits.expectedReceiptsPerReadMax) },
+        (_, index) =>
+          expectedReceiptIds.slice(
+            index * waitingLimits.expectedReceiptsPerReadMax,
+            (index + 1) * waitingLimits.expectedReceiptsPerReadMax,
+          ),
+      );
+      const pages = await Promise.all(groups.map((ids) => purchasing.waitingStatus(ids)));
+      return pages.flatMap((page) => page.rows);
     },
     [purchasing],
   );

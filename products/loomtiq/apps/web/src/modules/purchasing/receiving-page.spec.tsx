@@ -55,7 +55,14 @@ function location(id: string, code: string, type: string): LocationRow {
 }
 
 function answerLocations(rows: LocationRow[]) {
-  vi.mocked(listLocations).mockResolvedValue({ rows, nextPageToken: null });
+  vi.mocked(listLocations).mockImplementation((_fetch, query) =>
+    Promise.resolve({
+      rows: rows.filter(
+        (row) => query?.type === undefined || query.type.split(',').includes(row.type),
+      ),
+      nextPageToken: null,
+    }),
+  );
 }
 
 function renderPage(search = ''): MemoryPurchasingApi {
@@ -97,6 +104,29 @@ describe('receiving page quarantine location', () => {
     expect(await screen.findAllByTitle('QUAR-02')).not.toHaveLength(0);
     expect(screen.queryByTitle('DOCK-01')).toBeNull();
     expect(screen.queryByTitle('BIN-01')).toBeNull();
+  });
+
+  it('PICK-09 TC3 asks for quality places only, with 40 storage places around', async () => {
+    const storagePlaces = Array.from({ length: 40 }, (_, index) =>
+      location(
+        `0199b2a0-7c31-7abc-8def-0000000b${String(index).padStart(4, '0')}`,
+        `BIN-${index}`,
+        'storage',
+      ),
+    );
+    answerLocations([
+      ...storagePlaces,
+      location(quarantineIds.first, 'QUAR-01', 'quality'),
+      location(quarantineIds.second, 'QUAR-02', 'quality'),
+    ]);
+    renderPage();
+
+    const choice = await screen.findByRole('combobox', { name: /Location/ });
+    expect(listLocations).toHaveBeenCalledWith(fetch, { type: 'quality', pageSize: 500 });
+    expect(screen.getByTitle('QUAR-01')).toBeInTheDocument();
+    fireEvent.mouseDown(choice);
+    expect(await screen.findAllByTitle('QUAR-02')).not.toHaveLength(0);
+    expect(screen.queryByTitle('BIN-0')).toBeNull();
   });
 
   it('#63 TC2 shows the no-quarantine message instead of access denied', async () => {

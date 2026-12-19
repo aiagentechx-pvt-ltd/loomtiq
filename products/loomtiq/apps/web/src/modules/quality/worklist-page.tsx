@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { inventoryReadLimits } from '@loomtiq/contracts';
 import type { SelectOption } from '@loomtiq/ui/form';
 import { AccessDenied } from '@loomtiq/ui/shell';
 import { listLocations } from '@loomtiq/inventory/ui';
@@ -16,7 +17,7 @@ function useInspectionPlaces(canMove: boolean): readonly SelectOption<string>[] 
       return;
     }
     let cancelled = false;
-    listLocations(fetch, { type: 'quality' }).then(
+    listLocations(fetch, { type: 'quality', pageSize: inventoryReadLimits.pageSizeMax }).then(
       (list) => {
         if (!cancelled) {
           setPlaces(list.rows.map((row) => ({ value: row.id, label: `${row.code} ${row.name}` })));

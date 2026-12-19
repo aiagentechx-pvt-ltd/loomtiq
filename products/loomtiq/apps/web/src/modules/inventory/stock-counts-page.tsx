@@ -1,25 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import {
-  httpStockCountApi,
-  listLocations,
-  StockCountList,
-  type PlaceFinder,
-} from '@loomtiq/inventory/ui';
+import { httpStockCountApi, StockCountList } from '@loomtiq/inventory/ui';
 import { AccessDenied } from '@loomtiq/ui/shell';
 import { useSession } from '../../session/session';
 import { allows, allowsScreen } from '../registry';
+import { placeFinder } from './place-finder';
 
-const COUNTABLE_PLACE_TYPES = 'storage,staging,quality';
-
-const findCountablePlaces: PlaceFinder = async (search, pageToken) => {
-  const { rows, nextPageToken } = await listLocations(fetch, {
-    type: COUNTABLE_PLACE_TYPES,
-    search,
-    pageToken,
-  });
-  return { rows: rows.map(({ id, code }) => ({ value: id, label: code })), nextPageToken };
-};
+const findCountablePlaces = placeFinder('storage,staging,quality');
 
 /** Route chunk. The stock counts list loads with this page, not with the shell entry. */
 export default function StockCountsPage() {

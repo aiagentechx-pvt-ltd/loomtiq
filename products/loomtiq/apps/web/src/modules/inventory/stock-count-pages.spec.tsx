@@ -1,8 +1,9 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  listLocations,
   MemoryStockCountApi,
   stockCountSample,
   stockCountSampleId,
@@ -46,6 +47,7 @@ afterEach(() => {
   cleanup();
   session.grants = [];
   store.api = null;
+  vi.mocked(listLocations).mockClear();
 });
 
 function renderAt(path: string) {
@@ -76,6 +78,24 @@ describe('stock count pages', () => {
 
     expect(await screen.findByRole('table', { name: 'Stock counts' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Open count' })).toBeNull();
+  });
+
+  it('PICK-09 TC2 the counts page asks for one page of storage, staging and quality places', async () => {
+    session.grants = [viewRight, saveRight];
+    store.api = new MemoryStockCountApi();
+    renderAt('/inventory/counts');
+    await screen.findByRole('table', { name: 'Stock counts' });
+    await userEvent.click(screen.getByRole('button', { name: 'Open count' }));
+
+    await waitFor(() => {
+      expect(listLocations).toHaveBeenCalledTimes(1);
+    });
+    expect(listLocations).toHaveBeenCalledWith(fetch, {
+      type: 'storage,staging,quality',
+      search: undefined,
+      pageSize: 50,
+      pageToken: undefined,
+    });
   });
 
   it('CNT-T12 TC1 denies the counts list without the view right', async () => {

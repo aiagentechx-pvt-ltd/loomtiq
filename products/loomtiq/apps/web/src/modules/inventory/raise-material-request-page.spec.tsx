@@ -42,12 +42,12 @@ function renderPage() {
 }
 
 describe('raise material request page', () => {
-  it('INS-T10 TC1 opens for the material request save right, with production places to choose from', async () => {
+  it('PICK-09 TC4 opens for the material request save right, with one page of 500 production places', async () => {
     sessionGrants.grants = [saveRight];
     renderPage();
 
     expect(await screen.findByRole('combobox', { name: /Production place/ })).toBeInTheDocument();
-    expect(listLocations).toHaveBeenCalledWith(fetch, { type: 'production' });
+    expect(listLocations).toHaveBeenCalledWith(fetch, { type: 'production', pageSize: 500 });
   });
 
   it('INS-T10 TC1 denies access without the material request save right', async () => {
