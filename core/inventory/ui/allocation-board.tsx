@@ -9,7 +9,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  LoadMore,
+  PagedLoadMore,
   PlanTableCard,
   Select,
   usePagedLoad,
@@ -109,20 +109,6 @@ function BoardToolbar(props: BoardToolbarProps) {
   );
 }
 
-function MoreRows(props: { state: PagedState<AllocationBoardRow>; onLoadMore: () => void }) {
-  const { state } = props;
-  if (state.kind !== 'ready' || state.nextPageToken === null) {
-    return null;
-  }
-  return (
-    <LoadMore
-      nextPageToken={state.nextPageToken}
-      isLoadingMore={state.isLoadingMore}
-      onLoadMore={props.onLoadMore}
-    />
-  );
-}
-
 /** The request lines the user has ticked, kept by id. */
 function useSelection() {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -190,7 +176,7 @@ export function AllocationBoard({ api, issueHref, canAllocate }: AllocationBoard
             }}
           />
         }
-        footer={<MoreRows state={state} onLoadMore={loadMore} />}
+        footer={<PagedLoadMore state={state} onLoadMore={loadMore} />}
       >
         <BoardResults
           state={state}

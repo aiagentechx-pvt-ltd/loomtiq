@@ -147,7 +147,7 @@ export {
   type LineItemsColumnKind,
   type LineItemsProps,
 } from './line-items';
-export { LoadMore } from './load-more';
+export { LoadMore, PagedLoadMore } from './load-more';
 export { RecordHistory, type RecordHistoryProps, type RecordHistoryRow } from './record-history';
 export { memoryPage } from './memory-page';
 export { quantityText, textOrDash, unitSymbol } from './quantity-text';

@@ -312,6 +312,7 @@ export function InboundBoard({
             <LoadMore
               nextPageToken={state.nextPageToken}
               isLoadingMore={state.isLoadingMore}
+              hasFailed={state.hasLoadMoreFailed}
               onLoadMore={loadMore}
             />
           ) : null

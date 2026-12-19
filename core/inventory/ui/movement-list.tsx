@@ -114,6 +114,7 @@ export function MovementList({ api, movementHref }: MovementListProps) {
             <LoadMore
               nextPageToken={state.nextPageToken}
               isLoadingMore={state.isLoadingMore}
+              hasFailed={state.hasLoadMoreFailed}
               onLoadMore={loadMore}
             />
           ) : undefined

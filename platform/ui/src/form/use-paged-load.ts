@@ -8,10 +8,18 @@ interface Page<Row> {
 export type PagedState<Row> =
   | { kind: 'loading' }
   | { kind: 'failed' }
-  | { kind: 'ready'; rows: readonly Row[]; nextPageToken: string | null; isLoadingMore: boolean };
+  | {
+      kind: 'ready';
+      rows: readonly Row[];
+      nextPageToken: string | null;
+      isLoadingMore: boolean;
+      hasLoadMoreFailed: boolean;
+    };
 
 /**
  * Loads the first page whenever `fetchPage` changes, and appends the next page on `loadMore`.
+ * A failed next page keeps the loaded rows and the page token (`hasLoadMoreFailed`); calling
+ * `loadMore` again retries it.
  * `fetchPage` must keep its identity until the query changes (wrap it in `useCallback`).
  */
 export function usePagedLoad<Row>(
@@ -19,16 +27,17 @@ export function usePagedLoad<Row>(
 ) {
   const [state, setState] = useState<PagedState<Row>>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const latestFetch = useRef(fetchPage);
-  latestFetch.current = fetchPage;
+  /** Bumped by every first-page load, so a next page asked for before it is dropped. */
+  const firstPageLoads = useRef(0);
 
   useEffect(() => {
     let isStale = false;
+    firstPageLoads.current += 1;
     setState({ kind: 'loading' });
     fetchPage(undefined).then(
       (page) => {
         if (!isStale) {
-          setState({ kind: 'ready', ...page, isLoadingMore: false });
+          setState({ kind: 'ready', ...page, isLoadingMore: false, hasLoadMoreFailed: false });
         }
       },
       () => {
@@ -47,21 +56,23 @@ export function usePagedLoad<Row>(
       return;
     }
     const { rows, nextPageToken } = state;
-    setState({ ...state, isLoadingMore: true });
+    const loadsWhenAsked = firstPageLoads.current;
+    setState({ ...state, isLoadingMore: true, hasLoadMoreFailed: false });
     fetchPage(nextPageToken).then(
       (page) => {
-        if (latestFetch.current === fetchPage) {
+        if (firstPageLoads.current === loadsWhenAsked) {
           setState({
             kind: 'ready',
             rows: [...rows, ...page.rows],
             nextPageToken: page.nextPageToken,
             isLoadingMore: false,
+            hasLoadMoreFailed: false,
           });
         }
       },
       () => {
-        if (latestFetch.current === fetchPage) {
-          setState({ kind: 'failed' });
+        if (firstPageLoads.current === loadsWhenAsked) {
+          setState({ ...state, hasLoadMoreFailed: true });
         }
       },
     );

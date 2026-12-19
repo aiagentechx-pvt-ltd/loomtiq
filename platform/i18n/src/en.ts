@@ -468,6 +468,7 @@ export const en = {
   'list.error.load':
     '{Entity} could not be loaded. Check the connection and try again. Nothing was changed.',
   'list.error.retry': 'Try again',
+  'list.error.loadMore': 'More rows could not be loaded. The rows above are still shown.',
   'state.didNotLoad': 'Did not load',
   'state.connectionLost': 'Connection lost',
   'state.notSent':

@@ -147,6 +147,8 @@ export function MovementScreen({ api, movementId, listHref }: MovementScreenProp
                 <LoadMore
                   nextPageToken={state.nextPageToken}
                   isLoadingMore={state.isLoadingMore}
+                  // use-movement turns a failed next page into the failed screen (#705).
+                  hasFailed={false}
                   onLoadMore={loadMore}
                 />
               )
