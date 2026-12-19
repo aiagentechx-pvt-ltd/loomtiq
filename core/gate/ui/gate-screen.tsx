@@ -37,6 +37,7 @@ type LoadState =
       visits: readonly GateVisit[];
       nextPageToken: string | null;
       isLoadingMore: boolean;
+      hasLoadMoreFailed: boolean;
     };
 
 function waitingMap(rows: readonly WaitingStatus[]): Map<string, WaitingStatus> {
@@ -93,6 +94,7 @@ function useOnSiteLoad(api: GateApi, loadWaiting: LoadWaiting) {
           visits: page.rows,
           nextPageToken: page.nextPageToken,
           isLoadingMore: false,
+          hasLoadMoreFailed: false,
         });
       } catch {
         if (mode === 'full') setLoad({ kind: 'failed' });
@@ -106,7 +108,7 @@ function useOnSiteLoad(api: GateApi, loadWaiting: LoadWaiting) {
     if (load.kind !== 'ready' || load.nextPageToken === null || load.isLoadingMore) return;
     const { visits, nextPageToken } = load;
     const reloadsAtStart = reloads.current;
-    setLoad({ ...load, isLoadingMore: true });
+    setLoad({ ...load, isLoadingMore: true, hasLoadMoreFailed: false });
     try {
       const { page, waiting } = await readPage(api, loadWaiting, nextPageToken);
       if (reloads.current !== reloadsAtStart) {
@@ -121,9 +123,13 @@ function useOnSiteLoad(api: GateApi, loadWaiting: LoadWaiting) {
         visits: [...visits, ...page.rows],
         nextPageToken: page.nextPageToken,
         isLoadingMore: false,
+        hasLoadMoreFailed: false,
       });
     } catch {
-      if (reloads.current === reloadsAtStart) setLoad({ kind: 'failed' });
+      // The vehicles already shown stay; only the next page failed.
+      if (reloads.current === reloadsAtStart) {
+        setLoad({ ...load, isLoadingMore: false, hasLoadMoreFailed: true });
+      }
     }
   }, [api, loadWaiting, load]);
 
@@ -178,6 +184,7 @@ function OnSiteSection(props: {
         <LoadMore
           nextPageToken={props.load.nextPageToken}
           isLoadingMore={props.load.isLoadingMore}
+          hasFailed={props.load.hasLoadMoreFailed}
           onLoadMore={props.onLoadMore}
         />
       ) : null}

@@ -334,6 +334,28 @@ describe('gate screen pages', () => {
     expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
   });
 
+  it('#703 a failed next page keeps the vehicles shown and offers Try again', async () => {
+    const { api, onSite, firstPage, secondPage } = twoPageApi();
+    onSite.mockImplementation(async (query) => {
+      if (query?.pageToken === undefined) return firstPage;
+      throw new Error('offline');
+    });
+    renderGate({ api, loadWaiting: vi.fn<LoadWaiting>(async () => []) });
+    await waitReady();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+
+    expect(
+      await screen.findByText('More rows could not be loaded', { exact: false }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('TRK-1')).toBeInTheDocument();
+    onSite.mockImplementation(async (query) =>
+      query?.pageToken === undefined ? firstPage : secondPage,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('TRK-3')).toBeInTheDocument();
+  });
+
   it('PICK-08 TC7 counts "or more" while another page exists and the plain count when complete', async () => {
     const { api } = twoPageApi();
     renderGate({ api });
