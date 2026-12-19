@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { UiKitProvider } from '../provider/ui-provider';
@@ -104,7 +104,9 @@ describe('SignInPage, form variant states', () => {
     const code = screen.getByLabelText('Employee code');
     expect(code.getAttribute('autocomplete')).toBe('username');
     expect(code.getAttribute('inputmode')).toBe('numeric');
-    expect(document.activeElement).toBe(code);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(code);
+    });
     const password = screen.getByLabelText('Password');
     expect(password.getAttribute('autocomplete')).toBe('current-password');
     expect(password.getAttribute('type')).toBe('password');

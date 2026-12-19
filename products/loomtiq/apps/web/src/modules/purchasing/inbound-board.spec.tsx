@@ -579,32 +579,28 @@ describe('inbound board', () => {
       screen.getByText('Expected receipt, purchase order or supplier document number'),
     ).toBeInTheDocument();
 
-    await userEvent.clear(search);
-    await userEvent.type(search, withReceipt.expectedReceiptNumber);
+    fireEvent.change(search, { target: { value: withReceipt.expectedReceiptNumber } });
     await waitFor(() => {
       expect(bodyRows(screen.getByRole('table', { name: 'Inbound' }))).toHaveLength(1);
     });
 
-    await userEvent.clear(search);
-    await userEvent.type(search, withOrder.purchaseOrderNumbers[0] ?? '');
+    fireEvent.change(search, { target: { value: withOrder.purchaseOrderNumbers[0] ?? '' } });
     await waitFor(() => {
       expect(bodyRows(screen.getByRole('table', { name: 'Inbound' })).length).toBeGreaterThan(0);
     });
 
-    await userEvent.clear(search);
-    await userEvent.type(search, '   ');
+    fireEvent.change(search, { target: { value: '   ' } });
     await waitFor(() => {
       const lastQuery = spy.mock.calls.at(-1)?.[0];
       expect(lastQuery?.search).toBeUndefined();
     });
 
-    await userEvent.clear(search);
-    await userEvent.type(search, 'a'.repeat(100));
+    fireEvent.change(search, { target: { value: 'a'.repeat(100) } });
     await waitFor(() => {
       expect(spy.mock.calls.at(-1)?.[0]?.search).toHaveLength(100);
     });
     const callsAtHundred = spy.mock.calls.length;
-    await userEvent.type(search, 'a');
+    fireEvent.change(search, { target: { value: 'a'.repeat(101) } });
     expect(screen.getByText('A search is at most 100 characters.')).toBeInTheDocument();
     expect(spy.mock.calls.length).toBe(callsAtHundred);
   });
@@ -636,7 +632,9 @@ describe('inbound board', () => {
 
     renderBoard(new MemoryPurchasingReadApi());
     await inboundTable();
-    await userEvent.type(screen.getByRole('textbox', { name: 'Search' }), 'NO-SUCH-RECEIPT');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), {
+      target: { value: 'NO-SUCH-RECEIPT' },
+    });
     expect(await screen.findByText('No inbound documents match.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(screen.getByRole('textbox', { name: 'Search' })).toHaveValue('');

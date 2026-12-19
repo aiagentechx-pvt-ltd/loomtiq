@@ -733,7 +733,9 @@ describe('MyHome', () => {
         );
       });
       // The add did not happen, so focus has not moved off it.
-      expect(document.activeElement).toBe(panel().getByRole('button', { name: 'Add A' }));
+      await waitFor(() => {
+        expect(document.activeElement).toBe(panel().getByRole('button', { name: 'Add A' }));
+      });
     });
 
     it('opens the panel from the empty state without Customise', async () => {
@@ -798,23 +800,39 @@ describe('MyHome', () => {
         return this.isConnected ? document.body : null;
       });
       renderDashboard({ home: null });
-      await customise();
-      await userEvent.click(button('Remove A'));
-      const opener = await openPanel();
+      fireEvent.click(button('Customise'));
+      fireEvent.click(button('Remove A'));
+      const opener = headerAdd();
+      if (!opener) {
+        throw new Error('no header Add widget');
+      }
+      fireEvent.click(opener);
+      // The panel hands focus to the search when its slide-in ends; Tab before that would be
+      // pulled back to the search.
+      const slideIn = screen
+        .getByRole('dialog', { name: 'Add widget' })
+        .closest<HTMLElement>('.ant-drawer-content-wrapper');
+      await waitFor(() => expect(slideIn?.className).not.toContain('motion-right-appear'), {
+        timeout: 3000,
+      });
       const search = panel().getByLabelText('Search widgets');
       const close = panel().getByRole('button', { name: 'Close' });
       const addA = panel().getByRole('button', { name: 'Add A' });
-      expect(document.activeElement).toBe(search);
+      const expectFocusOn = (element: HTMLElement) =>
+        waitFor(() => {
+          expect(document.activeElement).toBe(element);
+        });
+      await expectFocusOn(search);
       await userEvent.tab();
-      expect(document.activeElement).toBe(addA);
+      await expectFocusOn(addA);
       await userEvent.tab({ shift: true });
       await userEvent.tab({ shift: true });
-      expect(document.activeElement).toBe(close);
+      await expectFocusOn(close);
       // Back past the first control wraps round to the last, not out to the page.
       await userEvent.tab({ shift: true });
-      expect(document.activeElement).toBe(addA);
+      await expectFocusOn(addA);
       await userEvent.keyboard('{Escape}');
-      expect(document.activeElement).toBe(opener);
+      await expectFocusOn(opener);
       // Escape closed the panel only: the page is still in Customise.
       expect(screen.getByRole('heading', { level: 2, name: 'Customise' })).toBeTruthy();
     });
