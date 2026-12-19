@@ -356,6 +356,54 @@ describe('gate screen pages', () => {
     expect(await screen.findByText('TRK-3')).toBeInTheDocument();
   });
 
+  it('#703 a next page that fails while page 1 is read again does not bring back the old list', async () => {
+    const { api, onSite, firstPage } = twoPageApi();
+    let rejectNextPage: (reason: Error) => void = () => undefined;
+    let answerReload: (page: OnSiteVisits) => void = () => undefined;
+    let pageOneReads = 0;
+    onSite.mockImplementation((query) => {
+      if (query?.pageToken !== undefined) {
+        return new Promise<OnSiteVisits>((_, reject) => {
+          rejectNextPage = reject;
+        });
+      }
+      pageOneReads += 1;
+      if (pageOneReads === 1) return Promise.resolve(firstPage);
+      return new Promise<OnSiteVisits>((resolve) => {
+        answerReload = resolve;
+      });
+    });
+    const sample = createGateSample();
+    const screenWith = (loadWaiting: LoadWaiting) => (
+      <UiKitProvider timeZone="UTC" colorScheme="light">
+        <GateScreen
+          api={api}
+          expectedReceiptChoices={[sample.choice]}
+          loadWaiting={loadWaiting}
+          canRecordGateIn
+          canRecordGateOut
+        />
+      </UiKitProvider>
+    );
+    const view = render(screenWith(async () => []));
+    await waitReady();
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+
+    // A new loadWaiting reads page 1 again in full: the list shows loading.
+    view.rerender(screenWith(async () => []));
+    await waitFor(() => {
+      expect(screen.queryByText('TRK-1')).toBeNull();
+    });
+    rejectNextPage(new Error('offline'));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText('TRK-1')).toBeNull();
+    expect(screen.queryByText('More rows could not be loaded', { exact: false })).toBeNull();
+
+    answerReload(firstPage);
+    expect(await screen.findByText('TRK-1')).toBeInTheDocument();
+    expect(screen.queryByText('More rows could not be loaded', { exact: false })).toBeNull();
+  });
+
   it('PICK-08 TC7 counts "or more" while another page exists and the plain count when complete', async () => {
     const { api } = twoPageApi();
     renderGate({ api });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { GateVisit, WaitingStatus } from '@loomtiq/contracts';
+import type { GateVisit, OnSiteVisits, WaitingStatus } from '@loomtiq/contracts';
 import { ErrorState, LoadingState, LoadMore, PlanTableCard } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import type { FindGatePass } from './arrival-scan';
@@ -72,6 +72,33 @@ function useRefreshWhileVisible(loadAll: (mode: 'full' | 'quiet') => Promise<voi
   }, [loadAll]);
 }
 
+/** A page 1 read that started meanwhile (the list is loading again or failed) wins over the next page. */
+function isWaitingForNextPage(
+  current: LoadState,
+): current is Extract<LoadState, { kind: 'ready' }> {
+  return current.kind === 'ready' && current.isLoadingMore;
+}
+
+/** Appends the next page, unless a page 1 read started meanwhile. */
+function withNextPage(page: OnSiteVisits) {
+  return (current: LoadState): LoadState =>
+    isWaitingForNextPage(current)
+      ? {
+          ...current,
+          visits: [...current.visits, ...page.rows],
+          nextPageToken: page.nextPageToken,
+          isLoadingMore: false,
+        }
+      : current;
+}
+
+/** Keeps the vehicles shown and offers to try the next page again. */
+function withNextPageFailed(current: LoadState): LoadState {
+  return isWaitingForNextPage(current)
+    ? { ...current, isLoadingMore: false, hasLoadMoreFailed: true }
+    : current;
+}
+
 function useOnSiteLoad(api: GateApi, loadWaiting: LoadWaiting) {
   const [load, setLoad] = useState<LoadState>({ kind: 'loading' });
   const [waitingByReceipt, setWaitingByReceipt] = useState<Map<string, WaitingStatus>>(
@@ -106,7 +133,7 @@ function useOnSiteLoad(api: GateApi, loadWaiting: LoadWaiting) {
   /** Adds the next page, and reads waiting figures for its receipts only. */
   const loadMore = useCallback(async () => {
     if (load.kind !== 'ready' || load.nextPageToken === null || load.isLoadingMore) return;
-    const { visits, nextPageToken } = load;
+    const { nextPageToken } = load;
     const reloadsAtStart = reloads.current;
     setLoad({ ...load, isLoadingMore: true, hasLoadMoreFailed: false });
     try {
@@ -118,18 +145,10 @@ function useOnSiteLoad(api: GateApi, loadWaiting: LoadWaiting) {
         return;
       }
       setWaitingByReceipt((current) => new Map([...current, ...waitingMap(waiting)]));
-      setLoad({
-        kind: 'ready',
-        visits: [...visits, ...page.rows],
-        nextPageToken: page.nextPageToken,
-        isLoadingMore: false,
-        hasLoadMoreFailed: false,
-      });
+      setLoad(withNextPage(page));
     } catch {
       // The vehicles already shown stay; only the next page failed.
-      if (reloads.current === reloadsAtStart) {
-        setLoad({ ...load, isLoadingMore: false, hasLoadMoreFailed: true });
-      }
+      if (reloads.current === reloadsAtStart) setLoad(withNextPageFailed);
     }
   }, [api, loadWaiting, load]);
 

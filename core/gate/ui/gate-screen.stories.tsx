@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { GateVisit, OnSiteVisits, WaitingStatus } from '@loomtiq/contracts';
+import type { GateVisit, OnSiteVisits, OnSiteVisitsQuery, WaitingStatus } from '@loomtiq/contracts';
 import { createGateSample, gateSamplePeople } from './gate-sample';
 import { GateScreen, type LoadWaiting } from './gate-screen';
 import { MemoryGateApi } from './memory-gate-api';
@@ -45,13 +45,16 @@ const loadWaiting: LoadWaiting = async (expectedReceiptIds) =>
     ];
   });
 
-/** Answers the on-site read with the given page, so a story can show a state the sample has not. */
+/** Answers the first on-site page with the given one, and every later page with nothing. */
 class FixedOnSiteApi extends MemoryGateApi {
   constructor(private readonly page: OnSiteVisits) {
     super();
   }
 
-  override onSite(): Promise<OnSiteVisits> {
+  override onSite(query: OnSiteVisitsQuery = {}): Promise<OnSiteVisits> {
+    if (query.pageToken !== undefined) {
+      return Promise.resolve({ rows: [], nextPageToken: null });
+    }
     return Promise.resolve(this.page);
   }
 }
