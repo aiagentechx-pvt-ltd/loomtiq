@@ -17,6 +17,20 @@ Supporting names: master-data, reference, finance-core, org, access, integration
 
 A name outside these lists is placed at `products/<product>/modules/<name>` and the generator prints a warning.
 
+## Pre-commit hook
+
+`pnpm install` points git at `.githooks/` (the `prepare` script sets `core.hooksPath`; it does nothing where there is no git, as in the Docker builds). Before each commit, `tools/git-hooks/pre-commit.mjs` runs:
+
+- ESLint on staged `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs` and `.cjs` files, from the root with `eslint-suppressions.json`, as the Nx lint target does;
+- Prettier `--check` on staged code, JSON, CSS and YAML files. Markdown is not checked yet: several docs are not Prettier-clean and CI has no Prettier step.
+
+It reads the working-tree copy of each staged file, so stage the whole file. It prints the fix commands when it fails. `git commit --no-verify` skips it; CI runs every gate anyway. `pnpm hooks:test` runs its tests (CI runs them too).
+
+| Problem | Fix |
+| --- | --- |
+| The hook does not run | Run `pnpm install`, or `git config core.hooksPath .githooks` once in the clone |
+| You had your own `core.hooksPath` | `pnpm install` replaces it; put your hooks in `.githooks/` locally or set the path back after install |
+
 ## Dependency licences
 
 `pnpm licenses:check` fails when a production dependency has a licence outside `tools/licenses/policy.json`. CI runs it on every pull request.

@@ -13,7 +13,7 @@ Sloppy code costs more the later it is caught:
 | Where it is caught | What it costs |
 | --- | --- |
 | **While the AI writes the file** (a hook runs lint and the type check and returns the errors) | Seconds, and a few hundred tokens to fix one file |
-| At commit (lint-staged) | A minute, plus a fix round |
+| At commit (the pre-commit hook) | A minute, plus a fix round |
 | In AI review of the pull request | Tokens to read the whole diff, plus a rewrite round |
 | In human review | Hours of senior time, plus a rewrite, plus a second review |
 | **In production** | AMS tickets, incidents, data fixes, missed SLAs, and the next developer who can't understand it |
@@ -126,7 +126,7 @@ The registrations live in the repository (`.claude/settings.json`, `.cursor/hook
 **The guarantee doesn't depend on the tool.** Tool hooks give feedback sooner, and their strength differs by tool. The same checks also run, whoever or whatever wrote the code:
 
 - in the editor: ESLint and TypeScript errors inline, format on save;
-- in the lint-staged pre-commit hook and the pre-push hook;
+- in the pre-commit hook (`.githooks/pre-commit`, staged files) and the pre-push hook (still to come);
 - in CI.
 
 No route skips them.

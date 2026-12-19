@@ -36,6 +36,8 @@
     "licenses:test": "node --test tools/licenses/check-licenses.test.mjs",
     "antd": "node tools/antd/run.mjs",
     "antd:test": "node --test tools/antd/run.test.mjs",
+    "prepare": "node -e \"try{require('child_process').execFileSync('git',['config','core.hooksPath','.githooks'],{stdio:'ignore'})}catch{}\"",
+    "hooks:test": "node --test tools/git-hooks/pre-commit.test.mjs",
     "readability:baseline": "node tools/readability/take-baselines.mjs",
     "readability:check": "node tools/readability/check-baselines.mjs",
     "readability:knip-jscpd": "node tools/readability/check-knip-jscpd.mjs"

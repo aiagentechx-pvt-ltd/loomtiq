@@ -120,6 +120,8 @@ Read `platform/ui/DESIGN.md` before building or reviewing a screen. It names the
 
 CI is the merge gate. The local gate catches mistakes sooner; it doesn't repeat CI.
 
+Every commit first runs the pre-commit hook: ESLint and Prettier on the staged files (`pnpm install` turns it on; see [tools/README.md](tools/README.md#pre-commit-hook)). Fix what it reports; don't skip it with `--no-verify`.
+
 ```bash
 git fetch origin
 pnpm lint:local

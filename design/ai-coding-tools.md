@@ -116,7 +116,7 @@ Claude Code's plan lives in a GitHub issue, not in a chat session, because Curso
 
 **Tool hooks are for speed. The guarantees are the same for every tool.** A hook that sends an error back in the same turn saves a review round and its tokens. But a tool with weaker hooks only costs more rework; it can't get sloppier code merged. These apply whichever tool wrote the code:
 
-- the pre-commit hook (lint-staged: ESLint and Prettier on staged files) and the pre-push hook (type check, related unit tests);
+- the pre-commit hook (`.githooks/pre-commit`: ESLint and Prettier on the staged files, no extra package) and, still to come, the pre-push hook (type check, related unit tests);
 - CI, with every gate;
 - CODEOWNERS on `package.json` and `pnpm-lock.yaml`, so a new dependency needs the platform team's approval;
 - the two keys.

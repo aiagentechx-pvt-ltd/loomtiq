@@ -106,6 +106,10 @@ jobs:
       - name: antd launcher
         run: pnpm antd:test
 
+      # The pre-commit hook script (#767).
+      - name: Pre-commit hook
+        run: pnpm hooks:test
+
       # Keyed per lockfile, PR branch and commit, falling back to the newest
       # cache from this branch, then from any branch. workspace-data holds
       # the metadata Nx needs to trust the restored cache.

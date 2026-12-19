@@ -84,7 +84,7 @@ The domain rules (from the guides):
 | --- | --- | --- |
 | Every piece of work has an issue. It is claimed (assigned, set In progress) before work starts. Branch `feature/<issue>-<slug>`; PR title `#<issue>: …` | BASE | Yes |
 | Conventional Commits, checked by commitlint in a husky `commit-msg` hook and in CI | G2 | Add |
-| husky `pre-commit` runs lint-staged (Prettier and ESLint on staged files) | G1, G2 | Add |
+| `.githooks/pre-commit` runs ESLint and Prettier on staged files (no husky or lint-staged: `pnpm install` sets `core.hooksPath`) | G1, G2 | Done (#767) |
 | Trunk-based on `main`. Short-lived `release/x.y` only for stabilisation. No long-lived client, industry or environment branches | NEW ([ADR-0003](decisions/0003-editions-and-packs-on-main.md), [ADR-0007](decisions/0007-versioning-and-release.md)) | Today `develop` → `main`; change |
 | One purpose per PR. Refactors go in their own PR, with no change in behaviour | BASE | Yes |
 | **Two keys** on every PR: a code-owner approval and a readability approval, enforced by a GitHub ruleset ([readability programme](readability.md)) | NEW (Google readability) | Add (today one code-owner approval is needed) |
