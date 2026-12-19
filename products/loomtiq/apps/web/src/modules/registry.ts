@@ -184,6 +184,7 @@ export const webRoutes: readonly WebRoute[] = [
       moduleKey: 'nav.purchasing',
       screenKey: 'nav.purchasing.putAway',
     },
+    ownsFrame: true,
     lazy: () => import('./inventory/put-away-page'),
   },
   {

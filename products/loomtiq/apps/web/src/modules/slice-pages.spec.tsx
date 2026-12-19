@@ -572,4 +572,27 @@ describe('HOST-3 slice pages', () => {
       expect(current.map((node) => node.textContent?.trim())).toContain(selected);
     });
   });
+
+  it('#720 TC3 the routed put-away page shows one Putaway heading and one crumb trail', async () => {
+    sessionState.menu = menuWith([{ module: 'inventory', menu: 'put-away', actions: ['save'] }]);
+    const queue = await new MemoryInventoryReadApi().putAwayQueue({
+      bucket: 'released',
+      pageSize: 20,
+    });
+    const shellFetch = installShellFetch(sessionState.menu);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: RequestInfo | URL) =>
+        String(url).startsWith(inventoryReadPaths.putAwayQueue)
+          ? envelope(queue)
+          : shellFetch(url),
+      ),
+    );
+    renderAt('/inventory/put-away', webRoutes);
+    await screen.findByRole('region', { name: 'Rack' });
+
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1, name: 'Putaway' })).toBeInTheDocument();
+    expect(screen.getAllByRole('navigation', { name: /breadcrumb/i })).toHaveLength(1);
+  });
 });

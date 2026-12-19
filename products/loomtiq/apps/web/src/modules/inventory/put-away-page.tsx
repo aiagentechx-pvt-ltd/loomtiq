@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AccessDenied } from '@loomtiq/ui/shell';
 import {
+  httpHandlingUnitApi,
   httpInventoryCommandApi,
   httpInventoryReadApi,
   PutAwayScreen,
@@ -14,8 +15,15 @@ const findStoragePlaces = placeFinder('storage');
 function PutAwayWithPlaces({ canSave }: { canSave: boolean }) {
   const [api] = useState(() => httpInventoryReadApi());
   const [commands] = useState(() => httpInventoryCommandApi());
+  const [unitCommands] = useState(() => httpHandlingUnitApi());
   return (
-    <PutAwayScreen api={api} commands={commands} findPlaces={findStoragePlaces} canSave={canSave} />
+    <PutAwayScreen
+      api={api}
+      commands={commands}
+      unitCommands={unitCommands}
+      findPlaces={findStoragePlaces}
+      canSave={canSave}
+    />
   );
 }
 
