@@ -56,25 +56,27 @@ export function OpenCountDialog({ api, findPlaces, onClose, onOpened }: OpenCoun
       {open.failure === null ? null : <InlineAlert tone="error" title={open.failure} />}
       <fieldset className="lq-field">
         <legend className="lq-field-label">{t('inventory.stockCount.open.places')}</legend>
-        <Select
-          aria-label={t('inventory.stockCount.open.addPlace')}
-          placeholder={t('inventory.stockCount.open.addPlace')}
-          options={open.places.options}
-          loading={open.places.loading}
-          hasMore={open.places.hasMore}
-          onSearch={open.places.search}
-          onLoadMore={open.places.loadMore}
-          onChange={open.addPlace}
-        />
-        {open.places.failed ? (
-          <ErrorState
-            titleKey="inventory.stockCount.open.error.loadPlaces"
-            onRetry={() => {
-              open.places.search('');
-            }}
+        <Stack gap="small">
+          <Select
+            aria-label={t('inventory.stockCount.open.addPlace')}
+            placeholder={t('inventory.stockCount.open.addPlace')}
+            options={open.places.options}
+            loading={open.places.loading}
+            hasMore={open.places.hasMore}
+            onSearch={open.places.search}
+            onLoadMore={open.places.loadMore}
+            onChange={open.addPlace}
           />
-        ) : null}
-        <ChosenPlaces picked={open.picked} onRemove={open.removePlace} />
+          {open.places.failed ? (
+            <ErrorState
+              titleKey="inventory.stockCount.open.error.loadPlaces"
+              onRetry={() => {
+                open.places.search('');
+              }}
+            />
+          ) : null}
+          <ChosenPlaces picked={open.picked} onRemove={open.removePlace} />
+        </Stack>
         <p className="lq-field-hint">{t('inventory.stockCount.open.freezeHint')}</p>
       </fieldset>
       <Checkbox
