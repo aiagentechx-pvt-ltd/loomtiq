@@ -1,3 +1,4 @@
+import { ZodError } from 'zod';
 import { describe, expect, it, vi } from 'vitest';
 import { gateCommandErrors, gateReadPaths, recordGateInSchema } from '@loomtiq/contracts';
 import { createGateSample, gateSampleIds } from './gate-sample';
@@ -14,9 +15,15 @@ function reply(body: unknown, status = 200): Response {
 describe('http gate api', () => {
   it('PICK-08 TC9 sends pageSize and pageToken and parses nextPageToken', async () => {
     const fetchImpl = vi.fn<typeof fetch>();
-    fetchImpl.mockResolvedValueOnce(reply({ ['data']: { rows: [], nextPageToken: 'after-this' } }));
-    fetchImpl.mockResolvedValueOnce(reply({ ['data']: { rows: [], nextPageToken: null } }));
-    fetchImpl.mockResolvedValueOnce(reply({ ['data']: { rows: [], nextPageToken: null } }));
+    fetchImpl.mockResolvedValueOnce(
+      reply({ ['data']: { rows: [], nextPageToken: 'after-this', total: 0 } }),
+    );
+    fetchImpl.mockResolvedValueOnce(
+      reply({ ['data']: { rows: [], nextPageToken: null, total: 0 } }),
+    );
+    fetchImpl.mockResolvedValueOnce(
+      reply({ ['data']: { rows: [], nextPageToken: null, total: 0 } }),
+    );
     const api = httpGateApi(fetchImpl);
 
     const first = await api.onSite({ pageSize: 25 });
@@ -30,6 +37,13 @@ describe('http gate api', () => {
       `${gateReadPaths.onSite}?pageSize=25&pageToken=after-this`,
     );
     expect(fetchImpl.mock.calls[2]?.[0]).toBe(gateReadPaths.onSite);
+  });
+
+  it('#745 TC5 the client throws when the page has no total', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: { rows: [], nextPageToken: null } }));
+
+    await expect(httpGateApi(fetchImpl).onSite()).rejects.toBeInstanceOf(ZodError);
   });
 
   it('reads on-site visits and one visit from the contract paths', async () => {

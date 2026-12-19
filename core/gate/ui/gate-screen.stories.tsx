@@ -53,7 +53,7 @@ class FixedOnSiteApi extends MemoryGateApi {
 
   override onSite(query: OnSiteVisitsQuery = {}): Promise<OnSiteVisits> {
     if (query.pageToken !== undefined) {
-      return Promise.resolve({ rows: [], nextPageToken: null });
+      return Promise.resolve({ rows: [], nextPageToken: null, total: this.page.total });
     }
     return Promise.resolve(this.page);
   }
@@ -63,7 +63,7 @@ const meta = {
   title: 'Purchasing/Gate screen',
   component: GateScreen,
   args: {
-    api: new FixedOnSiteApi({ rows: visits, nextPageToken: null }),
+    api: new FixedOnSiteApi({ rows: visits, nextPageToken: null, total: visits.length }),
     expectedReceiptChoices: [sample.choice],
     loadWaiting,
     canRecordGateIn: true,
@@ -79,6 +79,11 @@ export const OnSiteComplete: Story = {};
 /** More vehicles are on site: the count reads "or more" and the list ends with Load more. */
 export const OnSiteMore: Story = {
   args: {
-    api: new FixedOnSiteApi({ rows: visits, nextPageToken: visits[visits.length - 1]?.id ?? null }),
+    api: new FixedOnSiteApi({
+      rows: visits,
+      nextPageToken: visits[visits.length - 1]?.id ?? null,
+      // The stub answers later pages with nothing, so the total is larger than the rows shown.
+      total: visits.length + 2,
+    }),
   },
 };

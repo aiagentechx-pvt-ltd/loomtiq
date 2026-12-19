@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { GateVisitDetails } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
@@ -193,6 +193,18 @@ export function findOnSiteVisits(
     .where(and(isNull(gateVisit.gateOutAt), startsAfter(page.after)))
     .orderBy(desc(gateVisit.gateInAt), desc(gateVisit.id))
     .limit(page.limit);
+}
+
+/** How many visits are on site in the caller's scope, whatever page is being read. One query. */
+export async function countOnSiteVisits(tx: AppDatabase): Promise<number> {
+  const [row] = await tx
+    .select({ onSite: count() })
+    .from(gateVisit)
+    .where(isNull(gateVisit.gateOutAt));
+  if (!row) {
+    throw new Error('The count of visits on site was not read.');
+  }
+  return row.onSite;
 }
 
 export async function findVisitById(tx: AppDatabase, id: string): Promise<VisitRow | undefined> {

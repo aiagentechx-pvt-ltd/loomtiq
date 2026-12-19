@@ -17,6 +17,18 @@ function gateIn(sealRef: string | null, details: object = {}) {
 }
 
 describe('memory gate api', () => {
+  it('#745 TC4 the total counts every visit on site, whatever the page size', async () => {
+    const sample = createGateSample();
+    const second = { ...sample.choice, expectedReceiptId: gateSampleIds.expectedReceiptOther };
+    const api = new MemoryGateApi({ withSampleVisit: true, choices: [sample.choice, second] });
+    await api.recordGateIn({ ...gateIn(null), expectedReceiptIds: [second.expectedReceiptId] });
+
+    const page = await api.onSite({ pageSize: 1 });
+
+    expect(page.rows).toHaveLength(1);
+    expect(page.total).toBe(2);
+  });
+
   it('#727 TC10 stores the details and replays the same id and payload', async () => {
     const api = new MemoryGateApi();
     const first = await api.recordGateIn(gateIn('SL-220931'));

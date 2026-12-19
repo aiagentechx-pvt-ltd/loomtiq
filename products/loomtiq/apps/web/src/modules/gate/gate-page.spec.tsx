@@ -97,6 +97,7 @@ describe('gate page', () => {
     vi.spyOn(gate, 'onSite').mockResolvedValue({
       rows: [{ ...sample.visit, expectedReceipts: receipts }],
       nextPageToken: null,
+      total: 1,
     });
     const lastGroupFirstId = receipts[100]?.id;
     const waitingStatus = vi.spyOn(renderPage(), 'waitingStatus');

@@ -120,9 +120,58 @@ describe('on-site visits in pages', () => {
     // Equal counts prove the page size does not change it; the exact count is pinned below.
     expect(large.statements).toBe(small.statements);
     // Measured 19 Dec 2026: the scope read, the visits page and the links read for its visits.
-    // #724 adds one read for the page's checks and one for its photos.
-    expect(small.statements).toBe(7);
+    // #724 adds one read for the page's checks and one for its photos; #745 adds the count: the 8th
+    // statement is the total's count (the planner measures it in the integration run).
+    expect(small.statements).toBe(8);
     expect([small.calls, large.calls]).toEqual([1, 1]);
+  });
+
+  it('#745 TC1 a page of 2 with 3 on site gives 2 rows and a total of 3', async () => {
+    await storeVisits(3, 3);
+
+    const page = await readOnSiteVisits(readerWith(receipts.lookup), { pageSize: 2 });
+
+    expect(page.rows).toHaveLength(2);
+    expect(page.total).toBe(3);
+  });
+
+  it('#745 TC2 a visit that has left is not counted', async () => {
+    const [, left] = await storeVisits(3, 3);
+    if (!left) {
+      throw new Error('three visits were stored');
+    }
+    await storeGateOut(home().user, left.id, new Date('2026-12-07T20:00:00.000Z'));
+
+    const page = await readOnSiteVisits(readerWith(receipts.lookup), { pageSize: 2 });
+
+    expect(page.total).toBe(2);
+  });
+
+  it('#745 TC3 each tenant counts only its own visits', async () => {
+    await storeVisits(2, 2);
+    const otherTenant = database.fixture.tenants[1];
+    const other = otherTenant?.users.corporate;
+    const otherBranch = otherTenant?.branches[0];
+    if (!other || !otherBranch) {
+      throw new Error('the fixture needs a second tenant with a branch');
+    }
+    await storeVisit(other, {
+      branchId: otherBranch.id,
+      expectedReceiptIds: [receipts.add('submitted', otherBranch.id)],
+      gateInAt: firstGateIn,
+    });
+    const otherReader: GateReadCaller = {
+      db: database.app,
+      auth: { tenantId: other.tenantId, userId: other.id, assignment: other.assignment },
+      resolver: database.resolver,
+      ports: { lookupExpectedReceipts: receipts.lookup },
+    };
+
+    const seenByOther = await readOnSiteVisits(otherReader, {});
+    const seenAtHome = await readOnSiteVisits(readerWith(receipts.lookup), {});
+
+    expect(seenByOther.total).toBe(1);
+    expect(seenAtHome.total).toBe(2);
   });
 
   it('#723 TC1b a page row carries the details of its visit', async () => {
@@ -170,7 +219,7 @@ describe('on-site visits in pages', () => {
 
     const page = await readOnSiteVisits(readerWith(receipts.lookup), { pageToken: token });
 
-    expect(page).toEqual({ rows: [], nextPageToken: null });
+    expect(page).toEqual({ rows: [], nextPageToken: null, total: 0 });
     await expect(
       readOnSiteVisits(readerWith(receipts.lookup), { pageSize: 501 }),
     ).rejects.toMatchObject({

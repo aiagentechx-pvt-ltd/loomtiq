@@ -309,8 +309,12 @@ function twoPageApi() {
     vehicleRef: `TRK-${n}`,
     expectedReceipts: [{ id: `0199b2a0-7c31-7abc-8def-21000000000${n}`, number: `ER-${n}` }],
   });
-  const firstPage: OnSiteVisits = { rows: [visitNumber(1), visitNumber(2)], nextPageToken: 'next' };
-  const secondPage: OnSiteVisits = { rows: [visitNumber(3)], nextPageToken: null };
+  const firstPage: OnSiteVisits = {
+    rows: [visitNumber(1), visitNumber(2)],
+    nextPageToken: 'next',
+    total: 3,
+  };
+  const secondPage: OnSiteVisits = { rows: [visitNumber(3)], nextPageToken: null, total: 3 };
   const api = new MemoryGateApi({ choices: [sample.choice] });
   const onSite = vi
     .spyOn(api, 'onSite')
@@ -436,7 +440,11 @@ describe('gate screen pages', () => {
   it('#725 counts one vehicle on site in the singular', async () => {
     const sample = createGateSample();
     const api = new MemoryGateApi({ choices: [sample.choice] });
-    vi.spyOn(api, 'onSite').mockResolvedValue({ rows: [sample.visit], nextPageToken: null });
+    vi.spyOn(api, 'onSite').mockResolvedValue({
+      rows: [sample.visit],
+      nextPageToken: null,
+      total: 1,
+    });
     renderGate({ api });
     await waitReady();
     expect(await screen.findByText('1 vehicle')).toBeInTheDocument();
@@ -593,7 +601,7 @@ describe('gate screen pages', () => {
     });
     vi.spyOn(api, 'onSite').mockImplementation(async (query) => {
       if (query?.pageToken === undefined) {
-        return refreshed ? { rows: [stayer, arrived], nextPageToken: null } : firstPage;
+        return refreshed ? { rows: [stayer, arrived], nextPageToken: null, total: 2 } : firstPage;
       }
       await pageTwoHeld;
       return secondPage;

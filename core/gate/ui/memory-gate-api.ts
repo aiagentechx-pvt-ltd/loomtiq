@@ -92,7 +92,7 @@ export class MemoryGateApi implements GateApi {
       .sort((a, b) => b.gateInAt.localeCompare(a.gateInAt) || b.id.localeCompare(a.id));
     const tokenAt = onSite.findIndex((visit) => visit.id === pageToken);
     if (pageToken !== undefined && tokenAt === -1) {
-      return Promise.resolve({ rows: [], nextPageToken: null });
+      return Promise.resolve({ rows: [], nextPageToken: null, total: onSite.length });
     }
     const start = pageToken === undefined ? 0 : tokenAt + 1;
     const page = onSite.slice(start, start + pageSize);
@@ -101,6 +101,7 @@ export class MemoryGateApi implements GateApi {
     return Promise.resolve({
       rows: page.map((visit) => structuredClone(visit)),
       nextPageToken: hasMore && last ? last.id : null,
+      total: onSite.length,
     });
   }
 

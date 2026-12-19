@@ -17,6 +17,7 @@ import {
 import { fieldsFromIssues, WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import { decodeOnSiteCursor, encodeOnSiteCursor } from '../domain/page-cursor';
 import {
+  countOnSiteVisits,
   findOnSiteVisits,
   findReceiptLinks,
   findVisitById,
@@ -119,6 +120,7 @@ export async function readOnSiteVisits(
   const after = decodeOnSiteCursor(pageToken);
   return withScopedTransaction(caller.db, caller.auth, caller.resolver, async (tx) => {
     const found = await findOnSiteVisits(tx, { after, limit: pageSize + 1 });
+    const total = await countOnSiteVisits(tx);
     const page = found.slice(0, pageSize);
     const last = page[page.length - 1];
     return onSiteVisitsSchema.parse({
@@ -127,6 +129,7 @@ export async function readOnSiteVisits(
         found.length > pageSize && last !== undefined
           ? encodeOnSiteCursor({ gateInAt: last.gateInAt.toISOString(), gateVisitId: last.id })
           : null,
+      total,
     });
   });
 }
