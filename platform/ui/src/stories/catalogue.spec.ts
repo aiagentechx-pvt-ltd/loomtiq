@@ -76,6 +76,7 @@ const controls = [
   'ScriptFonts',
   'SectionCard',
   'InlineAlert',
+  'MultiLookupSelect',
 ] as const;
 
 /** Shell screens outside the P0 list. */

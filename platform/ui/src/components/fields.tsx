@@ -7,7 +7,7 @@ import { useBranchClock, useMessages } from '../provider/use-ui';
 import { useServerSearch } from './server-search';
 import { NumberControl } from './number-stepper';
 
-function FieldChrome({
+export function FieldChrome({
   id,
   labelKey,
   label,
@@ -417,7 +417,7 @@ export interface LookupSelectProps {
   filter?: boolean;
 }
 
-function LookupSelectNotes({
+export function LookupSelectNotes({
   hintId,
   hint,
   loading,
@@ -444,7 +444,7 @@ function LookupSelectNotes({
 }
 
 /** The field id, its hint id and the select's accessible name. */
-function useLookupNames(input: { idProp?: string; label?: string; labelKey?: MessageKey }) {
+export function useLookupNames(input: { idProp?: string; label?: string; labelKey?: MessageKey }) {
   const t = useMessages();
   const generated = useId();
   const id = input.idProp ?? generated;

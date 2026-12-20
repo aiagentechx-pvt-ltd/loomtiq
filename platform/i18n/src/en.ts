@@ -1361,6 +1361,7 @@ export const en = {
   'form.lookup.loading': 'Loading options',
   'form.lookup.restricted':
     '{count} options are hidden because they are restricted to other companies.',
+  'form.multiSelect.remove': 'Remove {label}',
   'form.number.derived': 'Calculated',
   'form.number.decrease': 'Decrease {field}',
   'form.number.increase': 'Increase {field}',

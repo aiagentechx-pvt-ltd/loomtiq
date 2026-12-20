@@ -4546,3 +4546,44 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+.lq-multi-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 6px 2px 0;
+  padding: 3px 4px 3px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--lq-primary);
+  background: var(--lq-primary-soft);
+  border-radius: 999px;
+}
+
+.lq-multi-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  font-size: 11px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.lq-multi-chip-remove:hover:not(:disabled) {
+  background: var(--lq-hover);
+}
+
+.lq-multi-chip-remove:disabled {
+  cursor: not-allowed;
+}
+
+.lq-multi-chip-disabled {
+  color: var(--lq-disabled);
+  background: var(--lq-inset);
+}

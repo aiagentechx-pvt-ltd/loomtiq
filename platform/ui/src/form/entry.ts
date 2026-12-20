@@ -51,6 +51,7 @@ export {
   type SwitchFieldProps,
   type TextFieldProps,
 } from '../components/fields';
+export { MultiLookupSelect, type MultiLookupSelectProps } from '../components/multi-lookup-select';
 export {
   BulkActionBar,
   type BulkBarAction,
