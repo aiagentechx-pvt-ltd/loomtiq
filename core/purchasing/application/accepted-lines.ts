@@ -1,6 +1,7 @@
 import { subtractDecimal } from '@loomtiq/decimal';
 import type { AppDatabase } from '@loomtiq/db';
 import { acceptedQuantity } from '../domain/accepted-quantity';
+import { needsInspectionHold } from '../domain/inspection-hold';
 import type { DiscrepancyRecord, GoodsReceiptLineRecord } from '../infra/goods-receipt-repository';
 import { sumReceivedByOrderLine } from '../infra/goods-receipt-repository';
 import type { OrderLineRecord } from '../infra/purchase-order-repository';
@@ -28,6 +29,7 @@ export interface AcceptedLine {
   readonly line: GoodsReceiptLineRecord;
   readonly discrepancies: readonly DiscrepancyRecord[];
   readonly accepted: string;
+  readonly holdForInspection: boolean;
 }
 
 /** Each stored line with its discrepancies and the quantity that gets posted. */
@@ -42,6 +44,11 @@ export function acceptedLines(
       quantity: entry.quantityValue,
       disposition: entry.disposition,
     }));
-    return { line, discrepancies: own, accepted: acceptedQuantity(line.countedValue, parts) };
+    return {
+      line,
+      discrepancies: own,
+      accepted: acceptedQuantity(line.countedValue, parts),
+      holdForInspection: needsInspectionHold(parts),
+    };
   });
 }

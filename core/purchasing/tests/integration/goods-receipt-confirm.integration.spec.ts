@@ -8,7 +8,7 @@ import {
   saveGoodsReceiptDraftCommand,
 } from '../../index';
 import { readPurchaseOrder } from '../../application/read-purchase-order';
-import { goodsReceipt, goodsReceiptLine, purchaseOrderLine } from '../../infra/schema';
+import { purchaseOrderLine } from '../../infra/schema';
 import {
   ALL_KEYS,
   callerWith,
@@ -23,7 +23,13 @@ import {
 } from './command-fixture';
 import { awaitingQc, FakeInventory } from './fake-inventory';
 import { addWeighing, declaredPackageIds, submitWithPackages } from './package-weight-fixture';
-import { draftBody, ORDERED_QUANTITIES, placeOrder, type Parties } from './receiving-fixture';
+import {
+  draftBody,
+  ORDERED_QUANTITIES,
+  placeOrder,
+  storedReceipt,
+  type Parties,
+} from './receiving-fixture';
 
 const directory = new Directory();
 const parties: Parties = {
@@ -98,17 +104,6 @@ async function saveDraftWithPackages() {
     throw new Error('the expected receipt needs two packages');
   }
   return { id: saved.data.goodsReceiptId, first, second };
-}
-
-function storedReceipt(id: string) {
-  return readAs(home().user, async (tx) => ({
-    receipt: (await tx.select().from(goodsReceipt).where(eq(goodsReceipt.id, id)))[0],
-    lines: await tx
-      .select()
-      .from(goodsReceiptLine)
-      .where(eq(goodsReceiptLine.goodsReceiptId, id))
-      .orderBy(goodsReceiptLine.lineNumber),
-  }));
 }
 
 describe('purchasing goods receipt confirm', () => {
