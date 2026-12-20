@@ -13,6 +13,7 @@ import {
   confirmReceipt as runConfirm,
   discardDraft as runDiscard,
   saveDraft as runSave,
+  saveDraftIfChanged as runSaveIfChanged,
   type DraftHandles,
 } from './receiving-actions-logic';
 import { usePhotoList, type PhotoList } from './photo-picker';
@@ -153,21 +154,25 @@ function useLoadedReceiving(
 
 function draftHandlesFor(args: {
   api: PurchasingReceivingApi;
-  lines: ReceivingLineState[];
+  loaded: {
+    lines: ReceivingLineState[];
+    setLines: (update: (current: ReceivingLineState[]) => ReceivingLineState[]) => void;
+  };
   expected: ExpectedReceiptDetail;
   ui: ReturnType<typeof useReceivingUiState>;
+  savedDraft: GoodsReceiptDetail | null;
   invalidQuantity: string;
   reasonsMissingText: (packageCodes: string) => string;
   photos: PhotoList;
-  setLines: (update: (current: ReceivingLineState[]) => ReceivingLineState[]) => void;
   closeReview: () => void;
 }): DraftHandles {
   return {
     api: args.api,
-    lines: args.lines,
+    lines: args.loaded.lines,
     expected: args.expected,
     goodsReceiptId: args.ui.goodsReceiptId,
     version: args.ui.version,
+    savedDraft: args.savedDraft,
     invalidQuantity: args.invalidQuantity,
     reasonsMissingText: args.reasonsMissingText,
     photoFileIds: args.photos.fileIds,
@@ -182,7 +187,7 @@ function draftHandlesFor(args: {
     setActionError: args.ui.setActionError,
     setGoodsReceiptId: args.ui.setGoodsReceiptId,
     setVersion: args.ui.setVersion,
-    setLines: args.setLines,
+    setLines: args.loaded.setLines,
     setConfirmedNumber: args.ui.setConfirmedNumber,
   };
 }
@@ -196,12 +201,12 @@ function sessionCommands(args: {
   reload: () => void;
   setView: (view: ReceivingView) => void;
 }) {
-  async function saveDraft() {
+  async function saveWith(run: (handles: DraftHandles) => Promise<string | null>) {
     if (args.loadState.kind !== 'ready') {
       args.ui.setActionError(args.loadError);
       return null;
     }
-    return runSave(args.draftHandles(args.loadState.value.expected));
+    return run(args.draftHandles(args.loadState.value.expected));
   }
   return {
     reload: () => {
@@ -211,9 +216,9 @@ function sessionCommands(args: {
       args.ui.setDraftDiscarded(false);
       args.reload();
     },
-    saveDraft,
+    saveDraft: () => saveWith(runSave),
     openReview: async () => {
-      if ((await saveDraft()) === null) return;
+      if ((await saveWith(runSaveIfChanged)) === null) return;
       args.ui.setReviewOpened(true);
       args.setView('review');
     },
@@ -360,13 +365,13 @@ export function useReceivingSession(args: {
     draftHandles: (expected) =>
       draftHandlesFor({
         api: args.api,
-        lines: loaded.lines,
+        loaded,
         expected,
         ui,
+        savedDraft,
         invalidQuantity: t('purchasing.receiving.invalidQuantity'),
         reasonsMissingText: (packages) => t('purchasing.packages.confirmRefused', { packages }),
         photos: receiptPhotos,
-        setLines: loaded.setLines,
         closeReview: () => setView('work'),
       }),
     ui,

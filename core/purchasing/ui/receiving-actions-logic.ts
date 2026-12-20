@@ -2,12 +2,13 @@ import {
   packageWeightErrors,
   type ExpectedReceiptDetail,
   type GoodsReceiptDetail,
+  type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
 import { newCommandId } from '@loomtiq/ui/form';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
 import { isBeyondTolerance } from './package-weight-row';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
-import { applyDraft, buildDraftCommand } from './receiving-draft';
+import { applyDraft, buildDraftCommand, hasUnsavedChanges } from './receiving-draft';
 import type { ReceivingLineState } from './receiving-line';
 
 export interface DraftHandles {
@@ -16,6 +17,8 @@ export interface DraftHandles {
   expected: ExpectedReceiptDetail;
   goodsReceiptId: string | null;
   version: number | null;
+  /** The draft as the server last stored it, which the lines are compared with; null before a save. */
+  savedDraft: GoodsReceiptDetail | null;
   invalidQuantity: string;
   /** The plain words for a confirm refused for missing weight reasons, naming the packages. */
   reasonsMissingText: (packageCodes: string) => string;
@@ -95,6 +98,72 @@ async function confirmRefusalText(
   return codes.length === 0 ? failure.message : handles.reasonsMissingText(codes.join(', '));
 }
 
+function unsavedOn(handles: DraftHandles): boolean {
+  return hasUnsavedChanges({
+    lines: handles.lines,
+    photoFileIds: handles.photoFileIds,
+    saved: handles.savedDraft,
+  });
+}
+
+/**
+ * The saved draft's id. Nothing is sent when the screen holds no unsaved change, so that opening or
+ * confirming a draft does not make the person the one who last saved it.
+ */
+export async function saveDraftIfChanged(handles: DraftHandles): Promise<string | null> {
+  const { savedDraft } = handles;
+  const unsaved = unsavedOn(handles);
+  if (!unsaved && savedDraft !== null) return savedDraft.id;
+  return saveDraft(handles);
+}
+
+interface ReceiptToConfirm {
+  goodsReceiptId: string;
+  version: number;
+  businessDate: string;
+}
+
+/** The receipt to confirm after saving what the screen holds; null, with the reason shown, when it was not saved. */
+async function saveForConfirm(
+  handles: DraftHandles,
+  command: SaveGoodsReceiptDraftInput,
+): Promise<ReceiptToConfirm | null> {
+  const saved = await handles.api.saveGoodsReceiptDraft(command);
+  if (!saved.ok) {
+    handles.setActionError(saved.failure.message);
+    return null;
+  }
+  handles.setSavedAt(new Date().toISOString());
+  handles.setGoodsReceiptId(saved.receipt.goodsReceiptId);
+  handles.setVersion(saved.receipt.version);
+  const stored = await handles.api.goodsReceipt(saved.receipt.goodsReceiptId);
+  if (!stored) {
+    throw new Error(
+      `Goods receipt ${saved.receipt.goodsReceiptId} was not found after it was saved.`,
+    );
+  }
+  return {
+    goodsReceiptId: saved.receipt.goodsReceiptId,
+    version: saved.receipt.version,
+    businessDate: stored.businessDate,
+  };
+}
+
+/** The saved draft as it is, or the draft after a save when the screen holds unsaved changes. */
+async function receiptToConfirm(
+  handles: DraftHandles,
+  command: SaveGoodsReceiptDraftInput,
+): Promise<ReceiptToConfirm | null> {
+  const { savedDraft } = handles;
+  const unsaved = unsavedOn(handles);
+  if (unsaved || savedDraft === null) return saveForConfirm(handles, command);
+  return {
+    goodsReceiptId: savedDraft.id,
+    version: savedDraft.version,
+    businessDate: savedDraft.businessDate,
+  };
+}
+
 export async function confirmReceipt(args: {
   handles: DraftHandles;
   confirmCommandId: string;
@@ -114,37 +183,32 @@ export async function confirmReceipt(args: {
   }
   handles.setBusy(true);
   handles.setActionError(null);
-  const saved = await handles.api.saveGoodsReceiptDraft(command);
-  if (!saved.ok) {
+  let target: ReceiptToConfirm | null;
+  try {
+    target = await receiptToConfirm(handles, command);
+  } catch (error) {
     handles.setBusy(false);
     confirmLock.current = false;
-    handles.setActionError(saved.failure.message);
-    return;
+    throw error;
   }
-  handles.setSavedAt(new Date().toISOString());
-  handles.setGoodsReceiptId(saved.receipt.goodsReceiptId);
-  handles.setVersion(saved.receipt.version);
-  const stored = await handles.api.goodsReceipt(saved.receipt.goodsReceiptId);
-  if (!stored) {
+  if (!target) {
     handles.setBusy(false);
     confirmLock.current = false;
-    throw new Error(
-      `Goods receipt ${saved.receipt.goodsReceiptId} was not found after it was saved.`,
-    );
+    return;
   }
   const confirmResult = await handles.api.confirmGoodsReceipt({
     commandId: args.confirmCommandId,
-    businessDate: stored.businessDate,
-    goodsReceiptId: saved.receipt.goodsReceiptId,
-    expectedVersion: saved.receipt.version,
+    businessDate: target.businessDate,
+    goodsReceiptId: target.goodsReceiptId,
+    expectedVersion: target.version,
   });
   if (!confirmResult.ok) {
     handles.setBusy(false);
     confirmLock.current = false;
     handles.setActionError(
-      await confirmRefusalText(handles, saved.receipt.goodsReceiptId, confirmResult.failure),
+      await confirmRefusalText(handles, target.goodsReceiptId, confirmResult.failure),
     );
-    await reloadDraft(handles, saved.receipt.goodsReceiptId);
+    await reloadDraft(handles, target.goodsReceiptId);
     return;
   }
   const confirmed = await reloadDraft(handles, confirmResult.receipt.goodsReceiptId);
