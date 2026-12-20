@@ -68,6 +68,7 @@ const controls = [
   'Board',
   'ReportFilters',
   'ReviewDialog',
+  'FormDialog',
   'Steps',
   'ProcessLane',
   'StepDots',

@@ -160,6 +160,66 @@ describe('FormDialog', () => {
   });
 });
 
+describe('FormDialog footer', () => {
+  it('#820 TC1 offers Cancel and the named action when it has a confirm label', () => {
+    renderIn(
+      <FormDialog
+        open
+        title="Invite"
+        confirmLabel="Send invite"
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      >
+        <p>Fields</p>
+      </FormDialog>,
+    );
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send invite' })).toHaveClass('ant-btn-primary');
+    const primaryButtons = document.querySelectorAll('.ant-modal-footer .ant-btn-primary');
+    expect(primaryButtons).toHaveLength(1);
+  });
+
+  it('#820 TC2 offers one primary Close that calls onCancel when it has no confirm label', () => {
+    const onCancel = vi.fn();
+    renderIn(
+      <FormDialog open title="Invite sent" onCancel={onCancel}>
+        <p>Link</p>
+      </FormDialog>,
+    );
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    const footerClose = document.querySelector('.ant-modal-footer .ant-btn-primary');
+    if (footerClose === null) throw new Error('The FormDialog footer has no primary button.');
+    expect(footerClose).toHaveTextContent('Close');
+    expect(document.querySelectorAll('.ant-modal-footer button')).toHaveLength(1);
+    fireEvent.click(footerClose);
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['with a confirm label', true],
+    ['without one', false],
+  ])('#820 TC3 calls onCancel on Escape and on the close icon %s', (_name, withConfirm) => {
+    const onCancel = vi.fn();
+    renderIn(
+      withConfirm ? (
+        <FormDialog open title="Invite" confirmLabel="Send" onConfirm={vi.fn()} onCancel={onCancel}>
+          <p>Fields</p>
+        </FormDialog>
+      ) : (
+        <FormDialog open title="Invite" onCancel={onCancel}>
+          <p>Fields</p>
+        </FormDialog>
+      ),
+    );
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape', code: 'Escape' });
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    const closeIcon = document.querySelector('.ant-modal-close');
+    if (closeIcon === null) throw new Error('The FormDialog has no close icon.');
+    fireEvent.click(closeIcon);
+    expect(onCancel).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('fields that find or narrow are filled', () => {
   it('draws a filter text field and select filled, and a form field outlined', () => {
     const { container } = renderIn(

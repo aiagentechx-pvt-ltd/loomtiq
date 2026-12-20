@@ -112,29 +112,54 @@ export function ConfirmDialog({
   );
 }
 
-export interface FormDialogProps {
+interface FormDialogBaseProps {
   open: boolean;
   title: string;
-  confirmLabel: string;
   children: ReactNode;
-  confirmDisabled?: boolean;
-  busy?: boolean;
-  onConfirm: () => void;
   onCancel: () => void;
 }
 
-/** A small dialog that holds a few fields and one confirming action. */
-export function FormDialog({
-  open,
-  title,
-  confirmLabel,
-  children,
-  confirmDisabled = false,
-  busy = false,
-  onConfirm,
-  onCancel,
-}: FormDialogProps) {
+/** With a confirm the dialog offers Cancel and the action. Without one it only closes. */
+export type FormDialogProps = FormDialogBaseProps &
+  (
+    | {
+        confirmLabel: string;
+        confirmDisabled?: boolean;
+        busy?: boolean;
+        onConfirm: () => void;
+      }
+    | {
+        confirmLabel?: undefined;
+        confirmDisabled?: undefined;
+        busy?: undefined;
+        onConfirm?: undefined;
+      }
+  );
+
+/** A small dialog that holds a few fields and one confirming action, or only a Close. */
+export function FormDialog(props: FormDialogProps) {
   const t = useMessages();
+  const { open, title, children, onCancel } = props;
+  const footer = props.confirmLabel
+    ? [
+        <Button key="cancel" onClick={onCancel}>
+          {t('form.cancel')}
+        </Button>,
+        <Button
+          key="ok"
+          type="primary"
+          {...busyButton(props.busy ?? false)}
+          disabled={props.confirmDisabled ?? false}
+          onClick={props.onConfirm}
+        >
+          {props.confirmLabel}
+        </Button>,
+      ]
+    : [
+        <Button key="close" type="primary" onClick={onCancel}>
+          {t('action.close')}
+        </Button>,
+      ];
   return (
     <Modal
       open={open}
@@ -142,20 +167,7 @@ export function FormDialog({
       onCancel={onCancel}
       destroyOnHidden
       classNames={dialogBodyClassNames}
-      footer={[
-        <Button key="cancel" onClick={onCancel}>
-          {t('form.cancel')}
-        </Button>,
-        <Button
-          key="ok"
-          type="primary"
-          {...busyButton(busy)}
-          disabled={confirmDisabled}
-          onClick={onConfirm}
-        >
-          {confirmLabel}
-        </Button>,
-      ]}
+      footer={footer}
     >
       <UiKitProvider>{children}</UiKitProvider>
     </Modal>
