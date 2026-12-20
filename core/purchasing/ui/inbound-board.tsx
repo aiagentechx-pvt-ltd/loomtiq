@@ -22,7 +22,7 @@ import {
   noInboundFilters,
   type InboundFilterValues,
 } from './inbound-filters';
-import { InboundSummaryTiles } from './inbound-summary-tiles';
+import { InboundSummaryTiles, type InboundTileProps } from './inbound-summary-tiles';
 import { InboundTable } from './inbound-table';
 import {
   boardQuery,
@@ -236,7 +236,7 @@ function useInboundBoardControls(api: PurchasingReadApi) {
   return { tabKey, tab, filters, applyFilters, selectTab, state, loadMore, retry, suppliers };
 }
 
-export interface InboundBoardProps {
+export interface InboundBoardProps extends InboundTileProps {
   api: PurchasingReadApi;
   /** When set, the board offers "Upload packing list (Excel)". */
   packingListApi?: PurchasingPackingListApi;
@@ -334,6 +334,7 @@ export function InboundBoard({
   onGateIn,
   onPrintLabels,
   onOpenGatePass,
+  ...tiles
 }: InboundBoardProps) {
   const t = useMessages();
   const { tabKey, tab, filters, applyFilters, selectTab, state, loadMore, retry, suppliers } =
@@ -354,7 +355,7 @@ export function InboundBoard({
           onImported={refreshAfterImport}
         />
       ) : null}
-      <InboundSummaryTiles summary={summary.state} />
+      <InboundSummaryTiles summary={summary.state} {...tiles} />
       <PlanTableCard
         label={t('purchasing.title')}
         toolbar={

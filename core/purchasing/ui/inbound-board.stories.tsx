@@ -12,6 +12,8 @@ class FailedBoardApi extends MemoryPurchasingReadApi {
 }
 
 const doNothing = () => undefined;
+const vehiclesOnSite = () => Promise.resolve(3);
+const awaitingPutAway = () => Promise.resolve(128);
 
 const meta = {
   title: 'Purchasing/Inbound board',
@@ -22,6 +24,10 @@ const meta = {
     onGateIn: doNothing,
     onPrintLabels: doNothing,
     onOpenGatePass: doNothing,
+    vehiclesOnSite,
+    awaitingPutAway,
+    onOpenGate: doNothing,
+    onOpenPutAway: doNothing,
   },
 } satisfies Meta<typeof InboundBoard>;
 export default meta;
@@ -62,4 +68,19 @@ export const FilteredNoMatch: Story = {
     const canvas = within(canvasElement);
     await userEvent.type(await canvas.findByRole('textbox', { name: /^Search/ }), 'NOT-A-NUMBER');
   },
+};
+
+/** The gate and put-away tiles have no source: they say "Not connected yet" and do not open anything. */
+export const TilesNotConnected: Story = {
+  args: {
+    vehiclesOnSite: undefined,
+    awaitingPutAway: undefined,
+    onOpenGate: undefined,
+    onOpenPutAway: undefined,
+  },
+};
+
+/** The gate source fails: only the At gate tile says it could not be loaded. */
+export const GateTileFailed: Story = {
+  args: { vehiclesOnSite: () => Promise.reject(new Error('The gate read failed.')) },
 };

@@ -334,14 +334,14 @@ describe('inbound board', () => {
     expect(onOpenRow).toHaveBeenCalledTimes(1);
   });
 
-  it('PUR-T01d TC4 shows Expected today and Unloading tiles from the summary', async () => {
+  it('PUR-T01d TC4 shows the Expected today and Unloading tiles from the summary among six', async () => {
     const api = new MemoryPurchasingReadApi();
     const summary = await api.inboundSummary();
     renderBoard(api);
     await inboundTable();
 
     const tiles = summaryTilesRoot();
-    expect(tiles.children).toHaveLength(2);
+    expect(tiles.children).toHaveLength(6);
     expect(within(tiles).getByText('Expected today')).toBeInTheDocument();
     expect(within(tiles).getByText('Unloading')).toBeInTheDocument();
     expect(screen.queryByText('Overdue')).not.toBeInTheDocument();
@@ -350,13 +350,13 @@ describe('inbound board', () => {
     expect(within(tiles).getByText(String(summary.unloading))).toBeInTheDocument();
   });
 
-  it('PUR-T01d TC5 shows a summary error without counts while the table still loads', async () => {
+  it('PUR-T01d TC5 marks the summary tiles as not loaded while the table still loads', async () => {
     const api = new MemoryPurchasingReadApi();
     vi.spyOn(api, 'inboundSummary').mockRejectedValueOnce(new Error('The service is down.'));
     renderBoard(api);
 
-    expect(await screen.findByText('Inbound counts could not be loaded.')).toBeInTheDocument();
-    expect(screen.queryByText('Expected today')).not.toBeInTheDocument();
+    expect(await screen.findAllByText('Could not be loaded')).toHaveLength(3);
+    expect(screen.getByText('Expected today')).toBeInTheDocument();
     expect(screen.queryByText(/overdue/)).not.toBeInTheDocument();
     expect(await inboundTable()).toBeInTheDocument();
   });

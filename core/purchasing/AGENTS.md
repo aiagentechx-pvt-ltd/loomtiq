@@ -17,3 +17,5 @@ Routes are in `api/purchasing.controller.ts`; the gate pass, package weight and 
 A new table needs a party-scope kind in `infra/party-scope.ts` (`own`, `follows` or `closed`) and its policies in the same migration, from `partyScopeSql`; `tests/policies.spec.ts` fails until it has both.
 
 Supplier portal routes (`api/supplier-portal.controller.ts`) never read a supplier from the query or the body: `portalSupplier(request)` takes it from the signed-in user and refuses a user with none with 403 `not_a_supplier_user`. `supplierPortalRouteKeys` and `supplierRoleKeys` are the lists the host passes to access.
+
+The inbound board's At gate and Awaiting put-away tiles read their counts through optional `TileCountSource` props (`vehiclesOnSite`, `awaitingPutAway`), never by importing the gate or inventory module; the host wires them. The ERP posting issues tile is a slot until an ERP connection exists.
