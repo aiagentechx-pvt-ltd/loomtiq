@@ -11,7 +11,12 @@ const context = {
 
 describe('working context business date', () => {
   it('CON-FA01 TC1 accepts the branch business date', () => {
-    const parsed = workingContextSchema.parse({ ...context, businessDate: '2026-12-21' });
+    const parsed = workingContextSchema.parse({
+      ...context,
+      company: { id: 'company-1', code: 'C01', name: 'Main company' },
+      branch: { id: 'branch-1', code: 'B01', name: 'Main branch' },
+      businessDate: '2026-12-21',
+    });
 
     expect(parsed.businessDate).toBe('2026-12-21');
   });
@@ -24,5 +29,9 @@ describe('working context business date', () => {
 
   it('CON-FA01 TC3 still accepts a context without the field', () => {
     expect(workingContextSchema.safeParse(context).success).toBe(true);
+  });
+
+  it('accepts a null business date for a user whose scope reaches no branch', () => {
+    expect(workingContextSchema.safeParse({ ...context, businessDate: null }).success).toBe(true);
   });
 });
