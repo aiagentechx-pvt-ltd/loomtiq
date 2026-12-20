@@ -120,7 +120,7 @@ Sign out, then sign in as the store in-charge.
 | N5   | Variance **threshold** approval                 | A second approver above a limit (M3-Q6)                                          | **No.** Whoever holds `inventory.stock-count.approve` posts; threshold stays open                            | Skip, and record it as not built |
 | N6   | Printed count sheets                            | A PDF or print layout of lines to tick                                           | **No.** No print route for counts (searched; §6, TC2)                                                        | Skip, and record it as not built |
 | N7   | Barcode scanning on the count sheet             | Scan an item code into counted quantity                                          | **No.** Counted fields are typed; no scan component on `CountEntryTable` (searched; §6, TC2)                 | Skip, and record it as not built |
-| N8   | Storekeeper home tiles for counts               | A tile such as "Cycle counts" or open counts on **Inventory → Storekeeper home** | **No.** `storekeeper-home.tsx` shows stock-by-state KPI tiles only (`INV-T37` names task tiles as not built) | Skip, and record it as not built |
+| N8   | Storekeeper home tiles for counts               | A tile such as "Cycle counts" or open counts on **Inventory → Storekeeper home** | **Yes.** The **Open counts** tile (`home-work-tiles.tsx`) shows the counts in the counting state, with the first two places, and opens **Inventory → Stock counts**. It shows a dash and "Needs access to stock counts" without the stock-count view grant; tests `INV-W2 TC1` and `INV-W2 TC2` in `slice-pages.spec.tsx` | Stop and report |
 
 ## 4. Also look at
 

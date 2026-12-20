@@ -3,16 +3,23 @@ import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { createMemoryRouter, MemoryRouter, Route, Routes } from 'react-router';
 import {
+  allocationBoardPaths,
   inventoryReadPaths,
   purchasingCommandPaths,
   purchasingReadPaths,
   qualityCommandPaths,
   qualityReadPaths,
+  stockCountListQuerySchema,
+  stockCountPaths,
   type GoodsReceiptDetail,
   type InboundBoardRow,
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
-import { MemoryInventoryReadApi } from '@loomtiq/inventory/ui';
+import {
+  MemoryInventoryReadApi,
+  MemoryMaterialRequestApi,
+  MemoryStockCountApi,
+} from '@loomtiq/inventory/ui';
 import {
   MemoryPurchasingApi,
   purchasingReceivingSample,
@@ -190,6 +197,18 @@ const sliceGrants: MenuResponse['menus'] = [
   { module: 'quality', menu: 'disposition', actions: ['save'] },
 ];
 
+const workGrants: MenuResponse['menus'] = [
+  ...sliceGrants,
+  { module: 'inventory', menu: 'put-away', actions: ['save'] },
+  { module: 'inventory', menu: 'material-request', actions: ['view'] },
+  { module: 'inventory', menu: 'stock-count', actions: ['view'] },
+];
+
+/** The requests the fetch stub saw for a path, whatever the query. */
+function requestsTo(fetchImpl: ReturnType<typeof vi.fn>, path: string): readonly string[] {
+  return fetchImpl.mock.calls.map(([url]) => String(url)).filter((url) => url.startsWith(path));
+}
+
 const locationRows = [
   {
     id: receivingSampleIds.location,
@@ -291,13 +310,27 @@ async function openStockPage(path: string) {
  */
 async function inventoryPagesFetch(menu: MenuResponse) {
   const sample = new MemoryInventoryReadApi();
+  const counts = new MemoryStockCountApi();
   const answers: readonly (readonly [string, unknown])[] = [
     [inventoryReadPaths.stockStateLabels, await sample.stockStateLabels()],
     [inventoryReadPaths.stockSummary, await sample.stockSummary({})],
+    [
+      inventoryReadPaths.putAwayQueue,
+      await sample.putAwayQueue({ bucket: 'released', pageSize: 20 }),
+    ],
+    [
+      allocationBoardPaths.summary,
+      await new MemoryMaterialRequestApi().boardSummary('next_7_days'),
+    ],
     [inventoryReadPaths.stock, await sample.stock({ pageSize: 2 })],
   ];
   const shellFetch = installShellFetch(menu);
   return vi.fn(async (url: RequestInfo | URL) => {
+    const requested = new URL(String(url), 'http://localhost');
+    if (requested.pathname === stockCountPaths.counts) {
+      const query = stockCountListQuerySchema.parse(Object.fromEntries(requested.searchParams));
+      return envelope(await counts.counts(query));
+    }
     const answer = answers.find(([path]) => String(url).startsWith(path));
     return answer === undefined ? shellFetch(url) : envelope(answer[1]);
   });
@@ -360,6 +393,76 @@ describe('HOST-3 slice pages', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1, name: 'Stock explorer' })).toBeInTheDocument();
     expect(screen.getAllByRole('navigation', { name: /breadcrumb/i })).toHaveLength(1);
+  });
+
+  it.each([
+    { tile: /Waiting for put-away/, heading: 'Putaway' },
+    { tile: /Ready to issue/, heading: 'Allocation board' },
+    { tile: /Open counts/, heading: 'Stock counts' },
+  ])(
+    'INV-W2 TC1 the $tile tile opens its route when every grant is given',
+    async ({ tile, heading }) => {
+      const menu = menuWith(workGrants, 'Sam Lee');
+      sessionState.menu = menu;
+      const fetchImpl = await inventoryPagesFetch(menu);
+      vi.stubGlobal('fetch', fetchImpl);
+
+      renderAt('/inventory/home', webRoutes);
+      const button = await screen.findByRole('button', { name: tile });
+      expect(requestsTo(fetchImpl, inventoryReadPaths.putAwayQueue).length).toBeGreaterThan(0);
+      expect(requestsTo(fetchImpl, allocationBoardPaths.summary).length).toBeGreaterThan(0);
+      expect(requestsTo(fetchImpl, stockCountPaths.counts).length).toBeGreaterThan(0);
+      fireEvent.click(button);
+
+      expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+    },
+  );
+
+  it('INV-W2 TC1 the home opens the stock explorer from the state card', async () => {
+    const menu = menuWith(workGrants);
+    sessionState.menu = menu;
+    vi.stubGlobal('fetch', await inventoryPagesFetch(menu));
+
+    renderAt('/inventory/home', webRoutes);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open stock explorer' }));
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Stock explorer' }),
+    ).toBeInTheDocument();
+  });
+
+  it('INV-W2 TC2 with only the stock view the home makes no board or count request and says what access is missing', async () => {
+    const menu = menuWith(sliceGrants);
+    sessionState.menu = menu;
+    const fetchImpl = await inventoryPagesFetch(menu);
+    vi.stubGlobal('fetch', fetchImpl);
+
+    renderAt('/inventory/home', webRoutes);
+
+    expect(await screen.findByText('Needs access to material requests')).toBeInTheDocument();
+    expect(screen.getByText('Needs access to stock counts')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Ready to issue/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Open counts/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Waiting for put-away/ })).toBeNull();
+    expect(requestsTo(fetchImpl, allocationBoardPaths.summary)).toHaveLength(0);
+    expect(requestsTo(fetchImpl, stockCountPaths.counts)).toHaveLength(0);
+  });
+
+  it('INV-W2 TC3 the stock explorer offers Allocate only with the request grant', async () => {
+    sessionState.menu = menuWith(workGrants);
+    vi.stubGlobal('fetch', await inventoryPagesFetch(sessionState.menu));
+    renderAt('/inventory/stock', webRoutes);
+    fireEvent.click(await screen.findByRole('button', { name: 'Allocate' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Allocation board' }),
+    ).toBeInTheDocument();
+    cleanup();
+
+    sessionState.menu = menuWith(sliceGrants);
+    vi.stubGlobal('fetch', await inventoryPagesFetch(sessionState.menu));
+    renderAt('/inventory/stock', webRoutes);
+    await screen.findByRole('table', { name: 'Stock' });
+    expect(screen.queryByRole('button', { name: 'Allocate' })).toBeNull();
   });
 
   it('#93 TC1 the stock page opens the explorer on the state in the address', async () => {
