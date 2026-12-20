@@ -138,7 +138,8 @@ function presentIds(ids: readonly (string | null)[]): string[] {
   return [...new Set(ids.flatMap((id) => (id === null ? [] : [id])))];
 }
 
-async function linesForIds(input: {
+/** The stock lines of these keys, in the order of the ids; a key with no on-hand is left out. */
+export async function linesForIds(input: {
   tx: AppDatabase;
   ports: InventoryReadPorts;
   stockKeyIds: readonly string[];

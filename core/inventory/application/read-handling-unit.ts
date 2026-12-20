@@ -1,0 +1,106 @@
+import { handlingUnitViewSchema, type HandlingUnitView } from '@loomtiq/contracts';
+import type { AppDatabase } from '@loomtiq/db';
+import { z } from 'zod';
+import { currentAttributesOfHandlingUnits } from '../infra/attribute-queries';
+import {
+  readHandlingUnitContents,
+  readNestedUnits,
+  readUnitsAndParents,
+  type HandlingUnitContentKey,
+  type HandlingUnitNode,
+} from '../infra/handling-unit-repository';
+import { findUnitPlace } from '../infra/handling-unit-queries';
+import { readInScope, type InventoryReadPorts, type InventoryReader } from './read-deps';
+import { linesForIds } from './read-stock';
+
+function unitRef(node: HandlingUnitNode) {
+  return { id: node.id, code: node.code, typeKey: node.typeKey };
+}
+
+function byCode(left: HandlingUnitNode, right: HandlingUnitNode): number {
+  if (left.code < right.code) {
+    return -1;
+  }
+  return left.code > right.code ? 1 : 0;
+}
+
+function parentOf(unit: HandlingUnitNode, above: ReadonlyMap<string, HandlingUnitNode>) {
+  if (unit.parentHandlingUnitId === null) {
+    return null;
+  }
+  const parent = above.get(unit.parentHandlingUnitId);
+  if (parent === undefined) {
+    throw new Error(
+      `Handling unit ${unit.code} sits in ${unit.parentHandlingUnitId}, which was not found.`,
+    );
+  }
+  return unitRef(parent);
+}
+
+/** The one place the unit and everything nested in it sit at, or null when they hold nothing. */
+async function placeOfTree(
+  tx: AppDatabase,
+  unit: HandlingUnitNode,
+  treeKeys: readonly HandlingUnitContentKey[],
+) {
+  const placeIds = [...new Set(treeKeys.map((key) => key.locationId))];
+  const [placeId, ...otherPlaceIds] = placeIds;
+  if (placeId === undefined) {
+    return null;
+  }
+  if (otherPlaceIds.length > 0) {
+    throw new Error(
+      `Handling unit ${unit.code} holds stock at ${placeIds.length} places (${placeIds.join(', ')}), but a unit sits in one place.`,
+    );
+  }
+  const place = await findUnitPlace(tx, placeId);
+  if (place === null) {
+    throw new Error(
+      `Handling unit ${unit.code} holds stock at place ${placeId}, which was not found.`,
+    );
+  }
+  return place;
+}
+
+/**
+ * One handling unit with its parent, the units nested directly in it, the stock it holds itself,
+ * its current attributes and its place. Null when the id is not a unit in the caller's scope. The
+ * statement count follows the depth of the tree, never the number of stock lines.
+ */
+export async function readHandlingUnit(
+  reader: InventoryReader,
+  ports: InventoryReadPorts,
+  handlingUnitId: string,
+): Promise<HandlingUnitView | null> {
+  // Not an id: no such unit (Postgres would refuse the value with a 500).
+  if (!z.uuid().safeParse(handlingUnitId).success) {
+    return null;
+  }
+  const { rules } = ports.stockStates();
+  return readInScope(reader, async (tx) => {
+    const above = await readUnitsAndParents(tx, [handlingUnitId]);
+    const unit = above.get(handlingUnitId);
+    if (unit === undefined) {
+      return null;
+    }
+    const below = await readNestedUnits(tx, [handlingUnitId]);
+    const treeKeys = await readHandlingUnitContents(tx, [handlingUnitId, ...below.keys()]);
+    const ownKeyIds = treeKeys
+      .filter((key) => key.handlingUnitId === handlingUnitId)
+      .map((key) => key.stockKeyId)
+      .sort();
+    const contents = await linesForIds({ tx, ports, stockKeyIds: ownKeyIds, rules });
+    const attributes = await currentAttributesOfHandlingUnits(tx, [handlingUnitId]);
+    return handlingUnitViewSchema.parse({
+      ...unitRef(unit),
+      parent: parentOf(unit, above),
+      location: await placeOfTree(tx, unit, treeKeys),
+      attributes: attributes.get(handlingUnitId) ?? [],
+      children: [...below.values()]
+        .filter((node) => node.parentHandlingUnitId === handlingUnitId)
+        .sort(byCode)
+        .map(unitRef),
+      contents,
+    });
+  });
+}
