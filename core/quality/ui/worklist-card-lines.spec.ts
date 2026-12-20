@@ -18,7 +18,11 @@ describe('worklist card lines', () => {
   it('INS-U3 TC5 lists kind with lot and quantity first, then item, supplier, place', async () => {
     const row: WorklistRow = {
       ...(await sampleRowIn('ready')),
-      place: { code: 'INS-01', name: 'Inspection area' },
+      place: {
+        locationId: '0199b2a0-7c31-7abc-8def-060000000010',
+        code: 'INS-01',
+        name: 'Inspection area',
+      },
     };
 
     const lines = worklistCardLines(row, 'Incoming');

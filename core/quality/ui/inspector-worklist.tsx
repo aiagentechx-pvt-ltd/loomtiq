@@ -14,6 +14,8 @@ export interface InspectorWorklistProps {
   onOpenRequest: (row: WorklistRow) => void;
   /** The user holds `quality.inspection-move.save`. */
   canMove?: boolean;
+  /** The user may open a request to decide it; without it no card offers Decide. */
+  canDecide?: boolean;
   /** The quality places of the branch. The host loads them, as the read contract has no location list. */
   inspectionPlaces?: readonly SelectOption<string>[];
 }
@@ -70,6 +72,7 @@ export function InspectorWorklist({
   api,
   onOpenRequest,
   canMove = false,
+  canDecide = false,
   inspectionPlaces = [],
 }: InspectorWorklistProps) {
   const t = useMessages();
@@ -117,6 +120,7 @@ export function InspectorWorklist({
               onOpenRequest={onOpenRequest}
               canMove={canMove}
               onMove={move.startMove}
+              canDecide={canDecide}
             />
           ))}
         </Board>

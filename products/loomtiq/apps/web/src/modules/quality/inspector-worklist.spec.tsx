@@ -65,6 +65,25 @@ function renderMovable(api: QualityReadApi, canMove = true) {
   );
 }
 
+/** The worklist for someone who may both move lots and decide them. */
+function renderDeciding(
+  api: QualityReadApi,
+  onOpenRequest = vi.fn(),
+  colorScheme: UiKitProviderProps['colorScheme'] = 'light',
+) {
+  return render(
+    <UiKitProvider timeZone="UTC" colorScheme={colorScheme}>
+      <InspectorWorklist
+        api={api}
+        onOpenRequest={onOpenRequest}
+        canMove
+        canDecide
+        inspectionPlaces={moveOptions}
+      />
+    </UiKitProvider>,
+  );
+}
+
 function cardOf(number: string): HTMLElement {
   const card = screen.getByRole('button', { name: number }).closest('article');
   if (!card) {
@@ -398,6 +417,73 @@ describe('inspector worklist', () => {
     await boardLoaded();
     expect(screen.queryByRole('button', { name: move })).toBeNull();
   });
+
+  it('INS-U4 TC2 opens the request once from the primary Decide on an awaiting-decision card', async () => {
+    const awaiting = await heldRow('awaiting_decision', 'QR-AWAITING');
+    const onOpen = vi.fn();
+    renderDeciding(new MemoryQualityReadApi([awaiting]), onOpen);
+    await boardLoaded();
+
+    const decide = within(cardOf('QR-AWAITING')).getByRole('button', { name: 'Decide' });
+    fireEvent.click(decide);
+
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith(awaiting);
+  });
+
+  it('INS-U4 TC3 offers no Decide without the right to decide', async () => {
+    const rows = [
+      await heldRow('ready', 'QR-READY'),
+      await heldRow('awaiting_decision', 'QR-AWAITING'),
+    ];
+    renderMovable(new MemoryQualityReadApi(rows));
+    await boardLoaded();
+
+    expect(screen.queryByRole('button', { name: 'Decide' })).toBeNull();
+  });
+
+  it('INS-U4 TC4 shows Start turned off on a ready card, with its reason linked', async () => {
+    renderDeciding(new MemoryQualityReadApi([await heldRow('ready', 'QR-READY')]));
+    await boardLoaded();
+
+    const card = within(cardOf('QR-READY'));
+    const start = card.getByRole('button', { name: 'Start' });
+    expect(start).toBeDisabled();
+    const reason = card.getByText('Result capture is not built yet');
+    expect(start).toHaveAttribute('aria-describedby', reason.id);
+    expect(card.getByRole('button', { name: 'Decide' })).toBeEnabled();
+  });
+
+  it('INS-U4 TC5 offers a requested card only Move and an in-progress card nothing', async () => {
+    const rows = [
+      await heldRow('requested', 'QR-REQUESTED'),
+      await heldRow('in_progress', 'QR-PROGRESS'),
+    ];
+    renderDeciding(new MemoryQualityReadApi(rows));
+    await boardLoaded();
+
+    expect(
+      within(cardOf('QR-REQUESTED'))
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['QR-REQUESTED', 'Move to inspection']);
+    expect(within(cardOf('QR-PROGRESS')).getAllByRole('button')).toHaveLength(1);
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'INS-U4 TC7 has no axe violations with Start, Move and Decide on the cards in %s',
+    async (scheme) => {
+      const rows = [
+        await heldRow('ready', 'QR-READY'),
+        await heldRow('awaiting_decision', 'QR-AWAITING'),
+      ];
+      const { container } = renderDeciding(new MemoryQualityReadApi(rows), vi.fn(), scheme);
+      await boardLoaded();
+      expect(within(cardOf('QR-AWAITING')).getByRole('button', { name: 'Decide' })).toBeEnabled();
+      const results = await axe.run(container, { resultTypes: ['violations'] });
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    },
+  );
 
   it('INS-T06 TC3 INS-U3 TC7 moves the lot to the picked place, closes the dialog and shows the new place after a reload', async () => {
     const requested = await heldRow('requested', 'QR-MOVING');

@@ -51,6 +51,8 @@ Each column is a kit `BoardColumn` named by its state word; the ready column rea
 
 A worklist card and the decision page's subtitle show the lot's place ("At INS-01 Inspection area") when `row.place` is set; no place line when it is null or absent. `InspectorWorklist` takes `canMove` (the user holds `quality.inspection-move.save`) and `inspectionPlaces` (the quality places of the branch, loaded by the host). With `canMove`, a `requested` or `ready` card that has a place shows Move to inspection, which opens a dialog with the other inspection places. The dialog sends `QualityReadApi.moveToInspection` with one command id per intent, reused on a retry, and shows a refusal's message; the worklist reloads after a move.
 
+Card actions come from `worklistCardActions` (state, `canMove`, `canDecide`, place), at most one primary: a Requested card offers Move to inspection; a Ready card offers Start (turned off, with the line "Result capture is not built yet" beside it, as nothing records a result yet), Move to inspection and, with `canDecide`, Decide; an In progress card offers none; an Awaiting decision card offers a primary Decide. `InspectorWorklist` takes `canDecide` (default false: the user may open a request to decide it); Decide calls `onOpenRequest` with the row, the same as the request number.
+
 ## Troubleshooting
 
 | Symptom                                                              | Likely cause                                                                                                                                             |

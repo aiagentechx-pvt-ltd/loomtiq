@@ -30,6 +30,11 @@ type Story = StoryObj<typeof meta>;
 /** Fifty-five sample requests spread over the columns, each card with its lot, supplier and due date. */
 export const Ready: Story = {};
 
+/** The user may decide: Ready cards add Decide, Awaiting decision cards lead with it. */
+export const CanDecide: Story = {
+  args: { canDecide: true },
+};
+
 /** Cards of a request that has no supplier or deadline: those lines are left out, never a dash. */
 export const BareCards: Story = {
   args: {
