@@ -11,6 +11,7 @@ import {
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { DecisionEffect } from './decision-effect';
 import { DecisionForm } from './decision-form';
+import type { DecidableChoice } from './disposition-options';
 import { DecisionTiles } from './decision-tiles';
 import { decisionStateKey, decisionSubtitle, isDecisionNeeded } from './decision-header-facts';
 import type { QualityDecisionApi } from './quality-read-api';
@@ -46,6 +47,7 @@ function DispositionBody({
   const t = useMessages();
   // A decision made on this page leaves the row as loaded, so the panel would describe a choice already made.
   const [decidedHere, setDecidedHere] = useState(false);
+  const [choice, setChoice] = useState<DecidableChoice>('release');
   const isDecidable = isDecisionNeeded(row.state);
   const statusKey =
     row.state === 'requested'
@@ -79,6 +81,8 @@ function DispositionBody({
           <DecisionForm
             api={api}
             row={row}
+            choice={choice}
+            onChoiceChange={setChoice}
             onDecided={(result) => {
               setDecidedHere(true);
               onDecided(result);

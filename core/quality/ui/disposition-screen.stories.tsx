@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { userEvent, within } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { WorklistRow } from '@loomtiq/contracts';
 import { DispositionScreen, type DispositionScreenProps } from './disposition-screen';
@@ -45,7 +46,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A lot ready for a decision: the four result tiles, the results card and the release and reject form. */
+/** A lot ready for a decision: the four result tiles, the results card and the Disposition card with Release chosen. */
 export const Ready: Story = {};
 
 /** The lot has a package that weighed outside tolerance at receiving; its finding is a card after the results. */
@@ -56,4 +57,12 @@ export const WithFindings: Story = {
 /** The header names the variant, the deadline and the place, and flags Urgent and Overdue. */
 export const FullHeader: Story = {
   args: { requestId: fullHeaderSample.requestId },
+};
+
+/** Reject the lot is chosen: the remarks become a required reason and the button says Confirm reject. */
+export const RejectChosen: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('radio', { name: 'Reject the lot' }));
+  },
 };

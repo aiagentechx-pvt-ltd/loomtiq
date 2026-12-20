@@ -2880,10 +2880,27 @@ export const en = {
   'quality.disposition.results.reason':
     "Recording results against the standard's characteristics is not built yet.",
   'quality.disposition.release': 'Release',
-  'quality.disposition.reject': 'Reject',
+  'quality.disposition.card': 'Disposition',
+  'quality.disposition.remarks': 'Remarks',
+  'quality.disposition.saveDraft': 'Save draft',
+  'quality.disposition.saveDraft.reason':
+    'Saving a draft is not built yet. A decision applies when you submit it.',
+  'quality.disposition.option.release': 'Release the lot',
+  'quality.disposition.option.release.effect': '{quantity} becomes available.',
+  'quality.disposition.option.partial': 'Partial release',
+  'quality.disposition.option.partial.reason':
+    'Not available yet: results per sample unit are not recorded.',
+  'quality.disposition.option.hold': 'Hold and inspect more',
+  'quality.disposition.option.hold.reason':
+    'Not available yet: the sampling plan cannot be raised here.',
+  'quality.disposition.option.reject': 'Reject the lot',
+  'quality.disposition.option.reject.effect':
+    '{quantity} becomes blocked as rejected. Give a reason.',
+  'quality.disposition.option.concession': 'Concession',
+  'quality.disposition.option.concession.reason':
+    "Not available yet: a concession needs a second person's approval, which is not set up.",
   'quality.disposition.reason': 'Reason for rejecting',
   'quality.disposition.confirmReject': 'Confirm reject',
-  'quality.disposition.cancel': 'Cancel',
   'quality.disposition.released': 'Released',
   'quality.disposition.rejected': 'Rejected',
   'quality.disposition.alreadyDecided': 'This request has already been decided.',

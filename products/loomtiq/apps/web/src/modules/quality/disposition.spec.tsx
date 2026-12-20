@@ -3,7 +3,12 @@ import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { dispositionMessages, qualityDecisionErrors } from '@loomtiq/contracts';
+import {
+  dispositionMessages,
+  qualityDecisionErrors,
+  qualityLimits,
+  qualityMessages,
+} from '@loomtiq/contracts';
 import {
   decidedRequestSample,
   DispositionScreen,
@@ -183,7 +188,7 @@ describe('disposition screen', () => {
     ).toBeInTheDocument();
   });
 
-  it('QA-T01b TC2 releases once and tells the host', async () => {
+  it('QA-T01b TC2 INS-U8 TC2 releases once and tells the host', async () => {
     const api = new MemoryQualityApi();
     const decide = vi.spyOn(api, 'decide');
     const { onDecided } = renderScreen({ api });
@@ -195,12 +200,12 @@ describe('disposition screen', () => {
     expect(decide).toHaveBeenCalledTimes(1);
   });
 
-  it('QA-T01b TC3 refuses a reject with no reason and rejects with one', async () => {
+  it('QA-T01b TC3 INS-U8 TC3 refuses a reject with no reason and rejects with one', async () => {
     const api = new MemoryQualityApi();
     const decide = vi.spyOn(api, 'decide');
     renderScreen({ api });
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Reject' }));
+    await user.click(await screen.findByRole('radio', { name: 'Reject the lot' }));
     await user.click(screen.getByRole('button', { name: 'Confirm reject' }));
     expect(await screen.findByText(dispositionMessages.rejectNeedsReason)).toBeInTheDocument();
     expect(decide).not.toHaveBeenCalled();
@@ -213,10 +218,11 @@ describe('disposition screen', () => {
     expect(decide).toHaveBeenCalledTimes(1);
   });
 
-  it('QA-T01b TC4 offers no buttons for a decided request or a user without the right', async () => {
+  it('QA-T01b TC4 INS-U8 TC10 offers no buttons for a decided request or a user without the right', async () => {
     const decided = renderScreen({ requestId: decidedRequestSample.requestId });
     expect(await screen.findByText('This request has already been decided.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Release' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
     decided.unmount();
     renderScreen({ canDecide: false });
     expect(
@@ -225,9 +231,111 @@ describe('disposition screen', () => {
     expect(screen.getByText('Decision needed')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Release' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Disposition' })).not.toBeInTheDocument();
   });
 
-  it('QA-T01b TC5 shows the message of a request that is not ready', async () => {
+  it('INS-U8 TC1 lists the five choices in order, three of them turned off with their reasons', async () => {
+    renderScreen({});
+    const group = await screen.findByRole('radiogroup', { name: 'Disposition' });
+    const radios = within(group).getAllByRole('radio');
+    expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual([
+      'true',
+      'false',
+      'false',
+      'false',
+      'false',
+    ]);
+    expect(radios.map((radio) => radio.textContent)).toEqual([
+      'Release the lot12.5 KG becomes available.',
+      'Partial releaseNot available yet: results per sample unit are not recorded.',
+      'Hold and inspect moreNot available yet: the sampling plan cannot be raised here.',
+      'Reject the lot12.5 KG becomes blocked as rejected. Give a reason.',
+      "ConcessionNot available yet: a concession needs a second person's approval, which is not set up.",
+    ]);
+    expect(radios.filter((radio) => radio.hasAttribute('disabled'))).toHaveLength(3);
+    expect(within(group).getByRole('radio', { name: 'Release the lot' })).toBeEnabled();
+    expect(within(group).getByRole('radio', { name: 'Reject the lot' })).toBeEnabled();
+  });
+
+  it('INS-U8 TC2 starts with Release chosen and names the remarks field Remarks', async () => {
+    renderScreen({});
+    expect(await screen.findByRole('radio', { name: 'Release the lot' })).toBeChecked();
+    expect(screen.getByRole('textbox', { name: /Remarks/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirm reject' })).not.toBeInTheDocument();
+  });
+
+  it('INS-U8 TC4 sends the release remarks trimmed, or null when empty', async () => {
+    const user = userEvent.setup();
+    const remarksSent: unknown[] = [];
+    for (const typed of ['  Looks fine  ', '   ']) {
+      const api = new MemoryQualityApi();
+      const decide = vi.spyOn(api, 'decide');
+      const { unmount } = renderScreen({ api });
+      await user.type(await screen.findByRole('textbox', { name: /Remarks/ }), typed);
+      await user.click(screen.getByRole('button', { name: 'Release' }));
+      await screen.findByText('Released');
+      remarksSent.push(decide.mock.calls[0]?.[0].reason);
+      unmount();
+    }
+    expect(remarksSent).toEqual(['Looks fine', null]);
+  });
+
+  it('INS-U8 TC5 refuses 201 characters with the too-long message and sends nothing', async () => {
+    const api = new MemoryQualityApi();
+    const decide = vi.spyOn(api, 'decide');
+    renderScreen({ api });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('textbox', { name: /Remarks/ }));
+    await user.paste('x'.repeat(qualityLimits.reasonLength + 1));
+    await user.click(screen.getByRole('button', { name: 'Release' }));
+    expect(await screen.findByText(qualityMessages.reasonTooLong)).toBeInTheDocument();
+    expect(decide).not.toHaveBeenCalled();
+  });
+
+  it('INS-U8 TC7 reuses the command id on a retry and makes a new one when the choice changes', async () => {
+    const api = new MemoryQualityApi();
+    const decide = vi
+      .spyOn(api, 'decide')
+      .mockResolvedValue({ ok: false, failure: qualityDecisionErrors.requestNotReady });
+    renderScreen({ api });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Release' }));
+    await screen.findByText(qualityDecisionErrors.requestNotReady.message);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Release' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'Release' }));
+    await waitFor(() => expect(decide).toHaveBeenCalledTimes(2));
+    await user.click(screen.getByRole('radio', { name: 'Reject the lot' }));
+    await user.type(screen.getByRole('textbox', { name: /Reason for rejecting/ }), 'Damaged');
+    await user.click(screen.getByRole('button', { name: 'Confirm reject' }));
+    await waitFor(() => expect(decide).toHaveBeenCalledTimes(3));
+    const [first, retry, other] = decide.mock.calls.map(([command]) => command.commandId);
+    expect(retry).toBe(first);
+    expect(other).not.toBe(first);
+  });
+
+  it('INS-U8 TC8 does not let a turned-off tile be chosen, and its reason is its description', async () => {
+    renderScreen({});
+    const partial = await screen.findByRole('radio', { name: 'Partial release' });
+    expect(partial).toBeDisabled();
+    expect(partial).toHaveAccessibleDescription(
+      'Not available yet: results per sample unit are not recorded.',
+    );
+    await userEvent.setup().click(partial);
+    expect(screen.getByRole('radio', { name: 'Release the lot' })).toBeChecked();
+    expect(partial).not.toBeChecked();
+  });
+
+  it('INS-U8 TC9 shows Save draft turned off with its reason', async () => {
+    renderScreen({});
+    const saveDraft = await screen.findByRole('button', { name: 'Save draft' });
+    expect(saveDraft).toBeDisabled();
+    expect(saveDraft).toHaveAccessibleDescription(
+      'Saving a draft is not built yet. A decision applies when you submit it.',
+    );
+  });
+
+  it('QA-T01b TC5 INS-U8 TC6 shows the message of a request that is not ready', async () => {
     const api = new MemoryQualityApi();
     vi.spyOn(api, 'decide').mockResolvedValue({
       ok: false,
@@ -250,6 +358,7 @@ describe('disposition screen', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText('This request has already been decided.')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Release' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
   });
 
   it('#76 TC2 still says a decided request has already been decided', async () => {
@@ -267,11 +376,11 @@ describe('disposition screen', () => {
   });
 
   it.each(['light', 'dark'] as const)(
-    'QA-T01b TC7 INS-U6 TC7 INS-U7 TC5 has no axe violations in %s',
+    'QA-T01b TC7 INS-U6 TC7 INS-U7 TC5 INS-U8 TC11 has no axe violations with Reject chosen in %s',
     async (scheme) => {
       const { container } = renderScreen({ colorScheme: scheme });
       const user = userEvent.setup();
-      await user.click(await screen.findByRole('button', { name: 'Reject' }));
+      await user.click(await screen.findByRole('radio', { name: 'Reject the lot' }));
       await screen.findByRole('textbox', { name: /Reason for rejecting/ });
       const results = await axe.run(container, { resultTypes: ['violations'] });
       expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
