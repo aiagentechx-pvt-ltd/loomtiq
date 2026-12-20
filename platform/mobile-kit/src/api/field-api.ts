@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SignInError, SignInErrorCode } from '../sign-in/sign-in-error';
 
 export const FieldApiErrorKind = {
   unreachable: 'unreachable',
@@ -39,6 +40,10 @@ const HTTP_UNAUTHORIZED = 401;
 const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
 const HTTP_UNPROCESSABLE = 422;
+const HTTP_BAD_REQUEST = 400;
+const HTTP_CONFLICT = 409;
+/** A coded answer to these is the server refusing the request, with its code and field. */
+const REFUSAL_STATUSES = new Set([HTTP_BAD_REQUEST, HTTP_CONFLICT, HTTP_UNPROCESSABLE]);
 
 const envelopeSchema = z.object({ ['data']: z.unknown() });
 const refusalSchema = z.object({
@@ -89,14 +94,27 @@ async function request<T>(
   return parseData(path, response, schema);
 }
 
+/** The bearer token; a sign-in that has ended is signed-out, never a network failure. */
+async function tokenFor(input: FieldApiInput, path: string): Promise<string> {
+  try {
+    return await input.accessToken();
+  } catch (error) {
+    if (error instanceof SignInError && error.code === SignInErrorCode.signedOut) {
+      throw new FieldApiError(FieldApiErrorKind.signedOut, `Signed out at ${path}.`);
+    }
+    throw error;
+  }
+}
+
 async function call(input: FieldApiInput, options: RequestOptions): Promise<Response> {
   const { path, ...init } = options;
   const fetchImpl = input.fetchImpl ?? fetch;
+  const token = await tokenFor(input, path);
   try {
     return await fetchImpl(`${input.apiBaseUrl}${path}`, {
       ...init,
       headers: {
-        authorization: `Bearer ${await input.accessToken()}`,
+        authorization: `Bearer ${token}`,
         'content-type': 'application/json',
       },
     });
@@ -124,24 +142,33 @@ async function parseData<T>(path: string, response: Response, schema: z.ZodType<
 
 async function failureOf(path: string, response: Response): Promise<FieldApiError> {
   const { status } = response;
+  // Every error answer may carry { code, message, fields }; the code stays on the error.
+  const body = refusalSchema.safeParse(await readJson(response));
+  const code = body.success ? body.data.code : undefined;
   if (status === HTTP_UNAUTHORIZED) {
-    return new FieldApiError(FieldApiErrorKind.signedOut, `Signed out at ${path}.`, { status });
+    return new FieldApiError(FieldApiErrorKind.signedOut, `Signed out at ${path}.`, {
+      status,
+      code,
+    });
   }
   if (status === HTTP_FORBIDDEN) {
-    return new FieldApiError(FieldApiErrorKind.forbidden, `Not allowed at ${path}.`, { status });
+    return new FieldApiError(FieldApiErrorKind.forbidden, `Not allowed at ${path}.`, {
+      status,
+      code,
+    });
   }
   if (status === HTTP_NOT_FOUND) {
-    return new FieldApiError(FieldApiErrorKind.notFound, `Nothing found at ${path}.`, { status });
+    return new FieldApiError(FieldApiErrorKind.notFound, `Nothing found at ${path}.`, {
+      status,
+      code,
+    });
   }
-  if (status === HTTP_UNPROCESSABLE) {
-    const refusal = refusalSchema.safeParse(await readJson(response));
-    if (refusal.success) {
-      return new FieldApiError(FieldApiErrorKind.refused, refusal.data.message, {
-        status,
-        code: refusal.data.code,
-        field: refusal.data.fields?.[0]?.field,
-      });
-    }
+  if (REFUSAL_STATUSES.has(status) && body.success) {
+    return new FieldApiError(FieldApiErrorKind.refused, body.data.message, {
+      status,
+      code: body.data.code,
+      field: body.data.fields?.[0]?.field,
+    });
   }
   return failed(path, status, `status ${status}`);
 }

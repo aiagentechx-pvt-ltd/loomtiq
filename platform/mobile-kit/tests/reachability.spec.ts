@@ -11,8 +11,11 @@ describe('reachability', () => {
     const fetchImpl = vi.fn((_url: RequestInfo | URL, _init?: RequestInit) =>
       Promise.resolve(new Response('ok', { status: 200 })),
     );
+    vi.useFakeTimers();
     expect(await probeApi(API, fetchImpl)).toBe('online');
     expect(fetchImpl.mock.calls[0]?.[0]).toBe(`${API}/health`);
+    // The timeout is cleared once /health answers, so no timer is left running.
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('KIT-FA02 TC6 is offline when /health answers 503', async () => {

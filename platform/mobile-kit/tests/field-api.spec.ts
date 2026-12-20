@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { FieldApiError, createFieldApi } from '../src/api/field-api';
+import { SignInError, SignInErrorCode } from '../src/sign-in/sign-in-error';
 
 const API = 'https://api.example.test';
 const SECRET_TOKEN = 'secret-token-value';
@@ -89,6 +90,37 @@ describe('field api', () => {
       field: 'locationId',
       message: 'This unit cannot go there.',
     });
+  });
+
+  it('KIT-FA02 TC3 keeps the code and field of a coded 400 as a refusal', async () => {
+    const refusal = {
+      code: 'WRITE-001',
+      message: 'Check the form.',
+      fields: [{ field: 'weight', message: 'not a number' }],
+    };
+    const error = await failureOf(
+      apiWith(() => Promise.resolve(json(400, refusal))).send('/v1/put-away', {}, unitSchema),
+    );
+    expect(error).toMatchObject({ kind: 'refused', code: 'WRITE-001', field: 'weight' });
+  });
+
+  it('KIT-FA02 TC3 keeps the server code of a 403', async () => {
+    const error = await failureOf(
+      apiWith(() => Promise.resolve(json(403, { code: 'AUTH-005', message: 'No access.' }))).read(
+        '/v1/units/u1',
+        unitSchema,
+      ),
+    );
+    expect(error).toMatchObject({ kind: 'forbidden', code: 'AUTH-005' });
+  });
+
+  it('KIT-FA02 TC3 reports a sign-in that has ended as signed-out, not unreachable', async () => {
+    const fetchImpl = vi.fn(() => Promise.resolve(json(200, { ['data']: {} })));
+    const ended = () =>
+      Promise.reject(new SignInError(SignInErrorCode.signedOut, 'Sign in again.'));
+    const error = await failureOf(apiWith(fetchImpl, ended).read('/v1/units/u1', unitSchema));
+    expect(error.kind).toBe('signed-out');
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it('KIT-FA02 TC4 names a fetch that throws as unreachable', async () => {
