@@ -1282,6 +1282,7 @@ export const en = {
   'access.policy.help.warnSeconds': 'A countdown shows before the session locks.',
   'access.policy.help.singleSessionPerChannel':
     'Signing in again in the web app ends the earlier web session.',
+  'access.policy.turnedOff.mfa.requiredForPrivileged': 'Two-step sign-in is not built yet',
   'access.policy.help.throttle.attempts': 'Sign-in pauses for the time below, then opens again.',
   'access.policy.alwaysOn': 'Always on',
   'access.policy.alwaysOn.reuseCurrent': 'Cannot reuse the current password',

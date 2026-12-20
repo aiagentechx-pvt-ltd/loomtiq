@@ -44,15 +44,15 @@ interface RowControlProps {
 function RowControl({ field, shown, frozen, error, onChange }: RowControlProps) {
   const t = useMessages();
   const id = `policy-${field.name}`;
-  const helpKey = FIELD_HELP[field.name];
-  const hint = helpKey ? t(helpKey) : undefined;
+  const hintKey = field.turnedOffReasonKey ?? FIELD_HELP[field.name];
+  const hint = hintKey ? t(hintKey) : undefined;
   if (field.kind === 'boolean') {
     return (
       <SwitchField
         id={id}
         labelKey={field.labelKey}
         checked={shown === true}
-        disabled={frozen}
+        disabled={frozen || field.turnedOffReasonKey !== undefined}
         error={error}
         hint={hint}
         onChange={onChange}
@@ -118,7 +118,8 @@ export function PolicyRow({
       </div>
     );
   }
-  const canInherit = !readOnly && entry.source === ownSource && !removing;
+  const canInherit =
+    !readOnly && !field.turnedOffReasonKey && entry.source === ownSource && !removing;
   return (
     <div
       role="group"

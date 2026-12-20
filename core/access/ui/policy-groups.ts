@@ -9,6 +9,8 @@ export interface PolicyField {
   range?: { readonly min: number; readonly max: number };
   /** Shown after a number, as the "Security settings" design does. */
   unitKey?: MessageKey;
+  /** Turns the value off and says why; the saved value stays as it is until something reads it. */
+  turnedOffReasonKey?: MessageKey;
 }
 
 interface PolicyGroup {
@@ -119,6 +121,7 @@ const POLICY_GROUPS: readonly PolicyGroup[] = [
         name: 'mfa.requiredForPrivileged',
         labelKey: 'access.policy.field.mfa.requiredForPrivileged',
         kind: 'boolean',
+        turnedOffReasonKey: 'access.policy.turnedOff.mfa.requiredForPrivileged',
       },
     ],
   },
