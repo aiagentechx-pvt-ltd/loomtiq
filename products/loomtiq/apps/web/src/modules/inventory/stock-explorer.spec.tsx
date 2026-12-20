@@ -33,6 +33,14 @@ function bodyRows(table: HTMLElement) {
   return within(table).getAllByRole('row').slice(headerRowCount);
 }
 
+function firstBodyRow(table: HTMLElement) {
+  const [row] = bodyRows(table);
+  if (!row) {
+    throw new Error('The table has no body row.');
+  }
+  return row;
+}
+
 function choose(selectName: string, optionLabel: string) {
   fireEvent.mouseDown(screen.getByRole('combobox', { name: selectName }));
   fireEvent.click(screen.getByTitle(optionLabel));
@@ -292,6 +300,102 @@ describe('stock explorer', () => {
         expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
       },
     );
+  });
+
+  describe('INV-S2', () => {
+    it('INV-S2 TC1 the lot and the handling unit each sit in their own element in Lot / unit', async () => {
+      renderExplorer(new MemoryInventoryReadApi());
+      const table = await stockTable();
+      const columns = within(table)
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent);
+      expect(columns).toEqual([
+        'Item',
+        'Lot / unit',
+        'Variant',
+        'On hand',
+        'Location',
+        'State',
+        'Reserved',
+        'Last movement',
+      ]);
+
+      const unit = within(table).getByText('HU-8');
+
+      expect(unit.tagName).toBe('SPAN');
+    });
+
+    it('INV-S2 TC1 a line with both shows the lot, a dot and the handling unit in two elements', async () => {
+      const { rows } = await new MemoryInventoryReadApi().stock({ pageSize: sampleLineCount });
+      const both = rows.find((row) => row.lot !== null && row.handlingUnit !== null);
+      if (!both) {
+        throw new Error('The sample has no line with a lot and a handling unit.');
+      }
+      renderExplorer(await oneLineApi({ lot: both.lot, handlingUnit: both.handlingUnit }));
+      const row = firstBodyRow(await stockTable());
+
+      const cell = within(row).getAllByRole('cell')[1];
+
+      expect(cell?.querySelectorAll('span')).toHaveLength(2);
+      expect(cell?.textContent).toBe(`${both.lot?.code} · ${both.handlingUnit?.code}`);
+    });
+
+    it('INV-S2 TC1 shows a dash for a line with no lot and no handling unit, and the caption says "1 line shown"', async () => {
+      renderExplorer(await oneLineApi({ lot: null, handlingUnit: null }));
+      const row = firstBodyRow(await stockTable());
+      expect(within(row).getAllByRole('cell')[1]?.textContent).toBe('—');
+      expect(await screen.findByText('1 line shown')).toBeInTheDocument();
+    });
+
+    it('INV-S2 TC2 shows what is reserved with its unit, and a dash when nothing is known', async () => {
+      const held = await oneLineApi({ reserved: { value: '14.000', unit: 'PCS' } });
+      const { unmount } = renderExplorer(held);
+      const heldRow = firstBodyRow(await stockTable());
+      expect(within(heldRow).getAllByRole('cell')[6]?.textContent).toBe('14 PCS');
+      unmount();
+
+      renderExplorer(await oneLineApi({ reserved: null }));
+      const unknownRow = firstBodyRow(await stockTable());
+      const cells = within(unknownRow).getAllByRole('cell');
+      expect(cells[6]?.textContent).toBe('—');
+    });
+
+    it('INV-S2 TC3 counts the lines shown: 50 with more to load, then 60', async () => {
+      renderExplorer(new MemoryInventoryReadApi());
+      await stockTable();
+      expect(screen.getByText('50 lines shown, more to load')).toBeVisible();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+
+      expect(await screen.findByText('60 lines shown')).toBeVisible();
+      expect(screen.queryByText(/more to load/)).not.toBeInTheDocument();
+    });
+
+    it('INV-S2 TC4 the item code stays the button that opens the line', async () => {
+      renderExplorer(new MemoryInventoryReadApi());
+      const table = await stockTable();
+      const firstRow = firstBodyRow(table);
+
+      const code = within(firstRow).getByRole('button', { name: /^ITEM-/ });
+      fireEvent.click(code);
+
+      expect(await screen.findByRole('dialog')).toBeVisible();
+    });
+
+    it('INV-S2 TC5 the card with every line and the caption has no axe violations', async () => {
+      renderExplorer(new MemoryInventoryReadApi(), 'dark');
+      await stockTable();
+      fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+      const caption = await screen.findByText('60 lines shown');
+
+      const card = caption.closest('.lq-list-card');
+      if (!(card instanceof HTMLElement)) {
+        throw new Error('The caption is not inside the stock card.');
+      }
+      const results = await axe.run(card, { resultTypes: ['violations'] });
+
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    });
   });
 
   describe('PERF-T08', () => {

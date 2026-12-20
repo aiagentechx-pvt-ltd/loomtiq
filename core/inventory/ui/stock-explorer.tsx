@@ -106,6 +106,20 @@ function stockFooter(state: PagedState<StockLine>, onLoadMore: () => void): Reac
   );
 }
 
+function captionKey(lineCount: number, hasMore: boolean) {
+  if (hasMore) return 'inventory.stock.linesShownMore';
+  return lineCount === 1 ? 'inventory.stock.linesShown.one' : 'inventory.stock.linesShown';
+}
+
+/** How many lines are on screen; nothing until there is a line to count. */
+function stockCaption(state: PagedState<StockLine>, t: ReturnType<typeof useMessages>): ReactNode {
+  if (state.kind !== 'ready' || state.rows.length === 0) {
+    return null;
+  }
+  const key = captionKey(state.rows.length, state.nextPageToken !== null);
+  return <span>{t(key, { count: state.rows.length })}</span>;
+}
+
 interface StockLineDrawerProps {
   api: InventoryReadApi;
   /** The line to explain; null keeps the drawer closed. */
@@ -190,7 +204,11 @@ function StockExplorerBody({ api, states, initialStateKey }: StockExplorerBodyPr
   return (
     <>
       <StockFilters values={filters} locations={locations} states={states} onChange={setFilters} />
-      <PlanTableCard label={t('inventory.title')} footer={stockFooter(state, loadMore)}>
+      <PlanTableCard
+        label={t('inventory.title')}
+        toolbar={stockCaption(state, t)}
+        footer={stockFooter(state, loadMore)}
+      >
         <StockResults
           state={state}
           labels={labels}

@@ -30,7 +30,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Stock lines with their state, quantity and place; Load more fetches the next page. */
+/** Stock lines with lot / unit, quantity, place, state and reserved; the caption counts the lines shown and Load more fetches the next page. */
 export const Ready: Story = {};
 
 /** A line is opened: the drawer shows its fields, attributes and ledger. */
