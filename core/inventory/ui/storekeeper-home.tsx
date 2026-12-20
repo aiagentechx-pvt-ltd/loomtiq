@@ -5,18 +5,26 @@ import {
   KpiTile,
   KpiTiles,
   LoadingState,
+  MainAside,
   quantityText,
+  ScanField,
   useLoaded,
 } from '@loomtiq/ui/form';
+import { greetingKey, PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
+import { NextUpCard, WatchOutCard } from './home-slot-cards';
 import type { InventoryReadApi } from './inventory-read-api';
 import { stateTilesOf, type StateTile } from './state-tiles';
 
 const OTHER_UNITS_SEPARATOR = ' · ';
 
+const crumbs: Crumb[] = [{ labelKey: 'nav.inventory' }, { labelKey: 'nav.inventory.home' }];
+
 export interface StorekeeperHomeProps {
   api: InventoryReadApi;
   /** Called with the state's key; the app opens the stock explorer filtered to it. */
   onOpenState: (stateKey: string) => void;
+  /** Who is greeted. Without it the title is the screen's name. */
+  personName?: string;
 }
 
 async function loadStateTiles(api: InventoryReadApi): Promise<StateTile[]> {
@@ -24,9 +32,23 @@ async function loadStateTiles(api: InventoryReadApi): Promise<StateTile[]> {
   return stateTilesOf(summary, labels.states);
 }
 
-/** The branch's stock by state, one tile per state and one line per unit. Reads only. */
-export function StorekeeperHome({ api, onOpenState }: StorekeeperHomeProps) {
-  const load = useCallback(() => loadStateTiles(api), [api]);
+/** The scan box of the mockup, turned off: looking up by scan is not built. */
+function ScanSlot() {
+  return (
+    <div className="lq-page-actions">
+      <ScanField
+        labelKey="inventory.home.scan.label"
+        hintKey="inventory.home.scan.reason"
+        disabled
+        autoFocus={false}
+        onScan={() => {}}
+      />
+    </div>
+  );
+}
+
+function StateTiles(props: Pick<StorekeeperHomeProps, 'api' | 'onOpenState'>) {
+  const load = useCallback(() => loadStateTiles(props.api), [props.api]);
   const tiles = useLoaded(load);
 
   if (tiles.kind === 'loading') {
@@ -50,10 +72,28 @@ export function StorekeeperHome({ api, onOpenState }: StorekeeperHomeProps) {
           }
           tone={tone}
           onOpen={() => {
-            onOpenState(stateKey);
+            props.onOpenState(stateKey);
           }}
         />
       ))}
     </KpiTiles>
+  );
+}
+
+/** The branch's stock by state, one tile per state, beside the task and alert slots. Reads only. */
+export function StorekeeperHome({ api, onOpenState, personName }: StorekeeperHomeProps) {
+  const t = useMessages();
+  return (
+    <PageFrame
+      crumbs={crumbs}
+      // The hour is read on each render, as My Home does: an open page keeps its greeting until it renders again.
+      titleKey={personName === undefined ? 'nav.inventory.home' : greetingKey(new Date())}
+      titleVars={personName === undefined ? undefined : { name: personName }}
+      subtitle={t('inventory.home.subtitle')}
+      actions={<ScanSlot />}
+    >
+      <StateTiles api={api} onOpenState={onOpenState} />
+      <MainAside main={<NextUpCard />} aside={<WatchOutCard />} />
+    </PageFrame>
   );
 }

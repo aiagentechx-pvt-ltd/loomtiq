@@ -22,8 +22,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** One tile per stock state; a state held in two units shows the second unit under its total. */
-export const Ready: Story = {};
+/** One tile per stock state, greeting a named person; a state held in two units shows the second unit under its total. */
+export const Ready: Story = {
+  args: { personName: 'Sam Lee' },
+};
 
 /** The branch holds no stock yet. */
 export const Empty: Story = {

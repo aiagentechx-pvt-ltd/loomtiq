@@ -1,19 +1,24 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import axe from 'axe-core';
 import type { StockLine, StockStateLabel } from '@loomtiq/contracts';
 import {
   MemoryInventoryReadApi,
   StorekeeperHome,
   type InventoryReadApi,
 } from '@loomtiq/inventory/ui';
-import { UiKitProvider } from '@loomtiq/ui/shell';
+import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
 
 function renderHome(
   api: InventoryReadApi,
   onOpenState: (stateKey: string) => void = () => undefined,
+  {
+    personName,
+    colorScheme = 'light',
+  }: { personName?: string; colorScheme?: UiKitProviderProps['colorScheme'] } = {},
 ) {
   return render(
-    <UiKitProvider timeZone="UTC">
-      <StorekeeperHome api={api} onOpenState={onOpenState} />
+    <UiKitProvider timeZone="UTC" colorScheme={colorScheme}>
+      <StorekeeperHome api={api} onOpenState={onOpenState} personName={personName} />
     </UiKitProvider>,
   );
 }
@@ -104,5 +109,90 @@ describe('storekeeper home', () => {
     renderHome(await stockOf([]));
 
     expect(await screen.findByText('No stock on hand.')).toBeInTheDocument();
+  });
+
+  describe('frame', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('INV-H1 TC1 shows one h1 that greets a named person by the time of day, with crumbs and subtitle', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 11, 20, 9, 0));
+      renderHome(new MemoryInventoryReadApi(), undefined, { personName: 'Sam Lee' });
+
+      await screen.findByRole('button', { name: /Quality pending/ });
+
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Good morning, Sam Lee' }),
+      ).toBeVisible();
+      // getByRole fails unless exactly one crumb trail is drawn.
+      const trail = screen.getByRole('navigation', { name: /breadcrumb/i });
+      expect(within(trail).getByText('Inventory')).toBeInTheDocument();
+      expect(within(trail).getByText('Storekeeper home')).toBeInTheDocument();
+      expect(
+        screen.getByText("Your shift's work, the stock you hold and what needs a look."),
+      ).toBeVisible();
+    });
+
+    it('INV-H1 TC1 names the screen when no person is given', async () => {
+      renderHome(new MemoryInventoryReadApi());
+
+      await screen.findByRole('button', { name: /Quality pending/ });
+
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+      expect(screen.getByRole('heading', { level: 1, name: 'Storekeeper home' })).toBeVisible();
+    });
+
+    it('INV-H1 TC2 turns the scan box off and names its reason', async () => {
+      renderHome(await stockOf([]));
+
+      const scan = await screen.findByRole('textbox', { name: 'Scan a code' });
+
+      expect(scan).toBeDisabled();
+      expect(scan).toHaveAccessibleDescription('Looking up by scan is not built yet');
+    });
+
+    it('INV-H1 TC3 shows the Next up and Watch out slot cards with their reasons', async () => {
+      renderHome(new MemoryInventoryReadApi());
+
+      const nextUp = await screen.findByRole('region', { name: 'Next up' });
+      const taskType = within(nextUp).getByRole('combobox', { name: 'Task type' });
+
+      expect(taskType).toBeDisabled();
+      expect(taskType).toHaveAccessibleDescription('Task lists are not set up yet');
+      expect(within(nextUp).getByText('All')).toBeInTheDocument();
+      expect(within(nextUp).getByText('No task list yet')).toBeVisible();
+      expect(
+        within(screen.getByRole('region', { name: 'Watch out' })).getByText(
+          'Alerts are not set up yet',
+        ),
+      ).toBeVisible();
+    });
+
+    it('INV-H1 TC3 keeps the slot cards when the summary cannot be read', async () => {
+      const api = new MemoryInventoryReadApi();
+      api.stockSummary = () => Promise.reject(new Error('The summary service is down.'));
+      renderHome(api);
+
+      expect(await screen.findByText('Stock could not be loaded.')).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'Next up' })).toBeVisible();
+    });
+
+    it.each(['light', 'dark'] as const)(
+      'INV-H1 TC6 has no axe violations in %s',
+      async (scheme) => {
+        const { container } = renderHome(new MemoryInventoryReadApi(), undefined, {
+          personName: 'Sam Lee',
+          colorScheme: scheme,
+        });
+        await screen.findByRole('button', { name: /Quality pending/ });
+
+        const results = await axe.run(container, { resultTypes: ['violations'] });
+
+        expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+      },
+    );
   });
 });
