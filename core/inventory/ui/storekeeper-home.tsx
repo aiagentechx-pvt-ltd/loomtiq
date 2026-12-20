@@ -1,11 +1,13 @@
 import { MainAside, ScanField, Stack } from '@loomtiq/ui/form';
 import { greetingKey, PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { HomeWorkTiles } from './home-work-tiles';
-import { NextUpCard, WatchOutCard } from './home-slot-cards';
+import { NextUpCard } from './home-slot-cards';
 import type { InventoryReadApi } from './inventory-read-api';
 import type { MaterialRequestApi } from './material-request-api';
 import { StockByStateCard } from './stock-by-state-card';
 import type { StockCountApi } from './stock-count-api';
+import { useHomeWork } from './use-home-work';
+import { WatchOutCard } from './watch-out-card';
 
 const crumbs: Crumb[] = [{ labelKey: 'nav.inventory' }, { labelKey: 'nav.inventory.home' }];
 
@@ -44,15 +46,18 @@ function ScanSlot() {
   );
 }
 
-/** The four task tiles, then the task and alert slots beside the branch's stock by state. Reads only. */
+/** The four task tiles, then the task slot and the alerts beside the branch's stock by state. Reads only. */
 export function StorekeeperHome({
   api,
   onOpenState,
   onOpenStock,
   personName,
-  ...work
+  requests,
+  counts,
+  ...openers
 }: StorekeeperHomeProps) {
   const t = useMessages();
+  const work = useHomeWork({ api, requests, counts });
   return (
     <PageFrame
       crumbs={crumbs}
@@ -62,12 +67,16 @@ export function StorekeeperHome({
       subtitle={t('inventory.home.subtitle')}
       actions={<ScanSlot />}
     >
-      <HomeWorkTiles api={api} {...work} />
+      <HomeWorkTiles work={work} {...openers} />
       <MainAside
         main={<NextUpCard />}
         aside={
           <Stack>
-            <WatchOutCard />
+            <WatchOutCard
+              work={work}
+              onOpenPutAway={openers.onOpenPutAway}
+              onOpenCounts={openers.onOpenCounts}
+            />
             <StockByStateCard api={api} onOpenState={onOpenState} onOpenStock={onOpenStock} />
           </Stack>
         }

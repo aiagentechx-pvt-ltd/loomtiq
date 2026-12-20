@@ -209,7 +209,7 @@ describe('storekeeper home', () => {
       expect(scan).toHaveAccessibleDescription('Looking up by scan is not built yet');
     });
 
-    it('INV-H1 TC3 shows the Next up and Watch out slot cards with their reasons', async () => {
+    it('INV-H1 TC3 shows the Next up slot card with its reason and the Watch out card', async () => {
       renderHome(new MemoryInventoryReadApi());
 
       const nextUp = await screen.findByRole('region', { name: 'Next up' });
@@ -219,11 +219,7 @@ describe('storekeeper home', () => {
       expect(taskType).toHaveAccessibleDescription('Task lists are not set up yet');
       expect(within(nextUp).getByText('All')).toBeInTheDocument();
       expect(within(nextUp).getByText('No task list yet')).toBeVisible();
-      expect(
-        within(screen.getByRole('region', { name: 'Watch out' })).getByText(
-          'Alerts are not set up yet',
-        ),
-      ).toBeVisible();
+      expect(screen.getByRole('region', { name: 'Watch out' })).toBeVisible();
     });
 
     it('INV-H1 TC3 keeps the slot cards when the summary cannot be read', async () => {
@@ -414,12 +410,135 @@ describe('storekeeper home', () => {
 
         const tileNames = screen
           .getAllByRole('button')
-          .filter((button) => !stateCard().contains(button))
+          .filter(
+            (button) =>
+              !stateCard().contains(button) &&
+              !screen.getByRole('region', { name: 'Watch out' }).contains(button),
+          )
           .map((button) => button.textContent ?? '');
         const results = await axe.run(container, { resultTypes: ['violations'] });
 
         expect(tileNames).toHaveLength(3);
         expect(tileNames.join(' ')).not.toContain('Available');
+        expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+      },
+    );
+  });
+
+  describe('watch out', () => {
+    function watchOut() {
+      return screen.getByRole('region', { name: 'Watch out' });
+    }
+
+    function putAwayWith(qcHold: number) {
+      const api = new MemoryInventoryReadApi();
+      api.putAwayQueue = vi.fn(() =>
+        Promise.resolve({
+          rows: [],
+          nextPageToken: null,
+          counts: { released: 0, to_inspection: 0, qc_hold: qcHold },
+        }),
+      );
+      return api;
+    }
+
+    /** Counts in review with the given numbers; the other states answer with none. */
+    async function reviewOf(numbers: string[]) {
+      const [template] = (
+        await new MemoryStockCountApi().counts({ state: 'counting', pageSize: 1 })
+      ).rows;
+      if (!template) {
+        throw new Error('The sample has no count in progress.');
+      }
+      const rows = numbers.map((number, index) => ({
+        ...template,
+        number,
+        state: 'review' as const,
+        stockCountId: `0199b2a0-7c31-7abc-8def-66${String(index).padStart(10, '0')}`,
+      }));
+      return {
+        counts: vi.fn(({ state }: { state?: string }) =>
+          Promise.resolve({ rows: state === 'review' ? rows : [], nextPageToken: null }),
+        ),
+      };
+    }
+
+    it('INV-H4 TC1 warns of pallets on quality hold and opens put-away from the alert', async () => {
+      const onOpenPutAway = vi.fn();
+      renderHome(putAwayWith(2), undefined, { work: { onOpenPutAway } });
+
+      const alert = await within(watchOut()).findByText(
+        '2 received pallets or lines are on quality hold',
+      );
+      fireEvent.click(within(watchOut()).getByRole('button', { name: 'Open put-away' }));
+
+      expect(alert).toBeVisible();
+      expect(onOpenPutAway).toHaveBeenCalledOnce();
+    });
+
+    it('INV-H4 TC2 names three counts in review, then how many more wait', async () => {
+      const onOpenCounts = vi.fn();
+      const { unmount } = renderHome(putAwayWith(0), undefined, {
+        work: { counts: await reviewOf(['C-1', 'C-2', 'C-3']), onOpenCounts },
+      });
+
+      expect(
+        await within(watchOut()).findByText('Waiting for review: C-1, C-2, C-3'),
+      ).toBeVisible();
+      fireEvent.click(within(watchOut()).getByRole('button', { name: 'Open stock counts' }));
+      expect(onOpenCounts).toHaveBeenCalledOnce();
+      unmount();
+      renderHome(putAwayWith(0), undefined, {
+        work: { counts: await reviewOf(['C-1', 'C-2', 'C-3', 'C-4']) },
+      });
+      expect(
+        await within(watchOut()).findByText('Waiting for review: C-1, C-2, C-3, +1'),
+      ).toBeVisible();
+    });
+
+    it('INV-H4 TC3 says nothing needs a look when no read finds anything', async () => {
+      renderHome(putAwayWith(0), undefined, { work: { counts: await reviewOf([]) } });
+
+      expect(await within(watchOut()).findByText('Nothing needs a look right now.')).toBeVisible();
+      expect(within(watchOut()).queryByRole('button')).toBeNull();
+    });
+
+    it('INV-H4 TC3 does not claim all is well while a read is loading or after it failed', async () => {
+      const failing = { counts: () => Promise.reject(new Error('The count service is down.')) };
+      renderHome(putAwayWith(0), undefined, { work: { counts: failing } });
+
+      expect(
+        await within(watchOut()).findByText('Some alerts could not be checked.'),
+      ).toBeVisible();
+      expect(within(watchOut()).queryByText('Nothing needs a look right now.')).toBeNull();
+    });
+
+    it('INV-H4 TC4 always notes that capacity warnings are not set up', async () => {
+      renderHome(putAwayWith(1));
+
+      await within(watchOut()).findByText(/on quality hold/);
+
+      expect(within(watchOut()).getByText('Capacity warnings are not set up yet')).toBeVisible();
+    });
+
+    it.each(['light', 'dark'] as const)(
+      'INV-H4 TC5 reads the put-away queue once and has no axe violations in %s',
+      async (scheme) => {
+        const api = putAwayWith(2);
+        const { container } = renderHome(api, undefined, {
+          colorScheme: scheme,
+          work: {
+            counts: await reviewOf(['C-1']),
+            onOpenPutAway: () => undefined,
+            onOpenCounts: () => undefined,
+          },
+        });
+        await within(watchOut()).findByText('Waiting for review: C-1');
+        await screen.findByRole('button', { name: /Quality pending/ });
+
+        const results = await axe.run(container, { resultTypes: ['violations'] });
+
+        expect(api.putAwayQueue).toHaveBeenCalledOnce();
         expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
       },
     );

@@ -68,3 +68,13 @@ export const WithWork: Story = {
 export const NoAccess: Story = {
   args: { personName: 'Sam Lee', onOpenPutAway: () => {} },
 };
+
+/** The samples hold pallets on quality hold and a count in review: two alerts, each with its action. */
+export const WatchOut: Story = {
+  args: {
+    personName: 'Sam Lee',
+    counts: new MemoryStockCountApi(),
+    onOpenPutAway: () => {},
+    onOpenCounts: () => {},
+  },
+};

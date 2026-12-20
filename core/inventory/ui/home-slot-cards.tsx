@@ -31,13 +31,3 @@ export function NextUpCard() {
     </SectionCard>
   );
 }
-
-/** Where alerts will be drawn, with a note that none are set up yet. */
-export function WatchOutCard() {
-  const t = useMessages();
-  return (
-    <SectionCard title={t('inventory.home.watchOut.title')}>
-      <p className="lq-section-note">{t('inventory.home.watchOut.note')}</p>
-    </SectionCard>
-  );
-}

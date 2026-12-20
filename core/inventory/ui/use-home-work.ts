@@ -23,10 +23,12 @@ interface OpenCounts {
   hasMore: boolean;
 }
 
-interface HomeWork {
+export interface HomeWork {
   putAway: HomeRead<PutAwayQueuePage['counts']>;
   readyToIssue: HomeRead<AllocationBoardSummary>;
   openCounts: HomeRead<OpenCounts>;
+  /** The counts waiting for a reviewer, for the Watch out card. */
+  inReview: HomeRead<OpenCounts>;
 }
 
 /** Turns a read that resolves to null (no way to read it) into `noAccess`. */
@@ -37,6 +39,18 @@ function homeRead<Value>(
     return { kind: read.kind };
   }
   return read.value === null ? { kind: 'noAccess' } : { kind: 'ready', value: read.value };
+}
+
+/** One page of the counts in the given state, or null when the app gave no way to read them. */
+async function readCounts(
+  counts: Pick<StockCountApi, 'counts'> | undefined,
+  state: StockCountRow['state'],
+): Promise<OpenCounts | null> {
+  if (!counts) {
+    return null;
+  }
+  const page = await counts.counts({ state, pageSize: inventoryReadLimits.pageSizeMax });
+  return { rows: page.rows, hasMore: page.nextPageToken !== null };
 }
 
 /**
@@ -62,21 +76,12 @@ export function useHomeWork(props: {
       [requests],
     ),
   );
-  const openCounts = useLoaded(
-    useCallback(async () => {
-      if (!counts) {
-        return null;
-      }
-      const page = await counts.counts({
-        state: 'counting',
-        pageSize: inventoryReadLimits.pageSizeMax,
-      });
-      return { rows: page.rows, hasMore: page.nextPageToken !== null };
-    }, [counts]),
-  );
+  const openCounts = useLoaded(useCallback(() => readCounts(counts, 'counting'), [counts]));
+  const inReview = useLoaded(useCallback(() => readCounts(counts, 'review'), [counts]));
   return {
     putAway: homeRead(putAway),
     readyToIssue: homeRead(readyToIssue),
     openCounts: homeRead(openCounts),
+    inReview: homeRead(inReview),
   };
 }

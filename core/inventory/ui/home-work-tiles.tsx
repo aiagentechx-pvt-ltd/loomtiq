@@ -1,9 +1,6 @@
 import { KpiTile, KpiTiles, textOrDash } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
-import type { InventoryReadApi } from './inventory-read-api';
-import type { MaterialRequestApi } from './material-request-api';
-import type { StockCountApi } from './stock-count-api';
-import { useHomeWork, type HomeRead } from './use-home-work';
+import type { HomeRead, HomeWork } from './use-home-work';
 
 const COUNT_PLACES_SHOWN = 2;
 const MORE_COUNTS_MARK = '+';
@@ -44,18 +41,16 @@ function WorkTile<Value>({ labelKey, read, noAccessKey, figuresOf, onOpen }: Wor
 }
 
 export interface HomeWorkTilesProps {
-  api: InventoryReadApi;
-  requests?: Pick<MaterialRequestApi, 'boardSummary'>;
-  counts?: Pick<StockCountApi, 'counts'>;
+  /** The reads, made once by the home so the Watch out card shares them. */
+  work: HomeWork;
   onOpenPutAway?: () => void;
   onOpenAllocation?: () => void;
   onOpenCounts?: () => void;
 }
 
 /** The storekeeper's four task counts. Each tile reads, fails and opens on its own. */
-export function HomeWorkTiles(props: HomeWorkTilesProps) {
+export function HomeWorkTiles({ work, ...props }: HomeWorkTilesProps) {
   const t = useMessages();
-  const work = useHomeWork(props);
   return (
     <KpiTiles>
       <WorkTile
