@@ -392,6 +392,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | a put-away that moved the pallets but not the loose lines | The two commands are sent one after the other. After a refusal on the second, Put away selected sends them again with the same command ids; the first is replayed, not moved twice |
 | Put away selected is off on the put-away screen | Nothing is picked, or a picked row has no place: open Change on that row and choose one. The reason shows beside the button |
 | the Rack card on the put-away screen shows no tiles | No place is chosen yet (it shows its hint), the rack read failed (use Try again), or the chosen place has no parent rack, so the server returns no places |
+| the allocation board's Who is holding stock card is always empty, with Release and Ask the holder off | Slot only: the board has no read of long-held holds, no release from this screen and no message to a holder yet (`allocation-holds-slot.tsx`). Release holds with `releaseReservationsCommand` |
 
 The `stateKey` stock filter is built in SQL by `stockStateCondition` (`infra/stock-queries.ts`), with the meaning of `classifyStockState`: a rule matches when every list it has holds the value, rule k wins when no earlier rule matches, and `unclassified` is no rule matching. A page is one query with a limit, like any other stock page. The board's reservation totals sum only the lines of open requests in the window. The stock search field waits `STOCK_SEARCH_DEBOUNCE_MS` (300) after the last key; the other filters send at once.
 

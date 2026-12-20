@@ -16,6 +16,7 @@ import { AllocateDialog } from './allocate-dialog';
 import { coverageLegendItems } from './allocation-coverage';
 import { AllocationBoardHeaderActions } from './allocation-board-header-actions';
 import { AllocationBoardTable } from './allocation-board-table';
+import { AllocationHoldsSlot } from './allocation-holds-slot';
 import { AllocationSummaryTiles } from './allocation-summary-tiles';
 import type { MaterialRequestApi } from './material-request-api';
 
@@ -178,6 +179,7 @@ export function AllocationBoard({ api, issueHref, canAllocate }: AllocationBoard
         onRetry={retry}
         onLoadMore={loadMore}
       />
+      <AllocationHoldsSlot />
       {allocating.rows === null ? null : (
         <AllocateDialog
           api={api}
