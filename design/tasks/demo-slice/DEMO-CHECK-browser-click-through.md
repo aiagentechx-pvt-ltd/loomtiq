@@ -74,9 +74,9 @@ Which purchase order became `ER-00001` and which `ER-00002` depends on the seed 
 
 | # | Do | Expected | 📸 |
 | --- | --- | --- | --- |
-| C1 | Side menu: **Quality → Inspections** | The inspector worklist shows **one request (INSP-…) for each line that needs inspection**, state "ready", with the item, the lot or GRN reference, and the quantity. Write down the INSP number | 📸 |
-| C2 | Open the request for the QC-pending item | The **Inspection · INSP-…** screen opens, showing the request summary with **Release** and **Reject** buttons | 📸 |
-| C3 | Click **Release** | The screen shows **"Released"**. Opening it again says "This request has already been decided." | 📸 |
+| C1 | Side menu: **Quality → Inspections** | The inspector worklist shows **one request (INSP-…) for each line that needs inspection**, in the **Ready to inspect** column, with the item, the lot or GRN reference, and the quantity. Write down the INSP number | 📸 |
+| C2 | Open the request for the QC-pending item | The **Lot … — result & disposition** screen opens. The subtitle shows the request number, supplier, item and lot quantity, and the header says **Decision needed**. The **Disposition** card has the **Release the lot** tile chosen and a **Release** button; **Reject the lot** is the other tile you can choose | 📸 |
+| C3 | Click **Release** (the **Release the lot** tile is already chosen) | The screen shows **"Released"**. Opening it again says "This request has already been decided." | 📸 |
 
 ### D. Stock after release (Inventory)
 
@@ -93,7 +93,7 @@ Only if `ER-00001` is still "Expected" on the inbound board. **Ask the owner fir
 | # | Do | Expected | 📸 |
 | --- | --- | --- | --- |
 | E1 | Receive and **Confirm** `ER-00001` as in A2 to A6 | Confirmed as a new GRN | 📸 |
-| E2 | **Quality → Inspections**, open its request, click **Reject**, enter a reason (for example "Shade off standard"), click **Confirm reject** | The screen shows **"Rejected"** | 📸 |
+| E2 | **Quality → Inspections**, open its request, choose the **Reject the lot** tile, enter a reason in **Reason for rejecting** (for example "Shade off standard"), click **Confirm reject** | The screen shows **"Rejected"** | 📸 |
 | E3 | **Inventory → Stock** | That item shows the state **"Rejected"** (blocked), not available | 📸 |
 
 ## 5. Also look at (the new UI)
