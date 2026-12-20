@@ -300,6 +300,7 @@ export function InboundBoard({
         <DockScheduleCard />
         <PlanTableCard
           label={t('purchasing.title')}
+          cells="single-line"
           toolbar={
             <InboundBoardToolbar
               tabKey={tabKey}
@@ -321,9 +322,7 @@ export function InboundBoard({
             onGateIn={onGateIn}
             onPrintLabels={onPrintLabels}
             onOpenGatePass={onOpenGatePass}
-            onClearFilters={() => {
-              applyFilters(noInboundFilters);
-            }}
+            onClearFilters={() => applyFilters(noInboundFilters)}
             onRetry={retry}
           />
         </PlanTableCard>

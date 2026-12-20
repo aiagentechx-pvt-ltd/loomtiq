@@ -55,6 +55,29 @@ describe('PlanTableCard', () => {
     expect(region.getAttribute('tabindex')).toBe('0');
   });
 
+  it('#792 TC1 a single-line plan table keeps its cells on one line in a named, focusable region', async () => {
+    const { container, rerender } = render(
+      <UiKitProvider colorScheme="light">
+        <PlanTableCard label="Inbound" cells="single-line">
+          <table className="lq-plan-table" />
+        </PlanTableCard>
+      </UiKitProvider>,
+    );
+    const region = screen.getByRole('region', { name: 'Inbound' });
+    expect(region.classList.contains('lq-plan-table-scroll-single-line')).toBe(true);
+    expect(region.getAttribute('tabindex')).toBe('0');
+    const results = await axe.run(container, { resultTypes: ['violations'] });
+    expect(results.violations).toEqual([]);
+    rerender(
+      <UiKitProvider colorScheme="light">
+        <PlanTableCard label="Inbound">
+          <table className="lq-plan-table" />
+        </PlanTableCard>
+      </UiKitProvider>,
+    );
+    expect(container.querySelector('.lq-plan-table-scroll-single-line')).toBeNull();
+  });
+
   it.each(['light', 'dark'] as const)('SP-T02 TC5 has no axe violations in %s', async (scheme) => {
     const { container } = renderCard(scheme, { toolbar: true, footer: true });
     const results = await axe.run(container, { resultTypes: ['violations'] });

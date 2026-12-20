@@ -60,6 +60,7 @@ const controls = [
   'StatusRows',
   'ApprovalTrail',
   'MasterDetail',
+  'PlanTableCard',
   'LineItems',
   'DataGrid',
   'ChoiceTiles',

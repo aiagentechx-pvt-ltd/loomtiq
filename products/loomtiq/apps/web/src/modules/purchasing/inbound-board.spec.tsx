@@ -102,6 +102,13 @@ function columnHeadersOf(table: HTMLElement): (string | null)[] {
 }
 
 describe('inbound board', () => {
+  it('#792 the inbound table opts into single-line cells so it scrolls sideways on a narrow screen', async () => {
+    renderBoard(new MemoryPurchasingReadApi());
+    const table = await inboundTable();
+    const region = table.closest('.lq-plan-table-scroll');
+    expect(region?.classList.contains('lq-plan-table-scroll-single-line')).toBe(true);
+  });
+
   it('PUR-T01 TC2 pages with a cursor: Load more appends the rest and then disappears', async () => {
     const activeCount = await sampleRowCount();
     renderBoard(new MemoryPurchasingReadApi());

@@ -194,17 +194,29 @@ export interface PlanTableCardProps {
   footer?: ReactNode;
   /** The plan table. */
   children?: ReactNode;
+  /** `wrap` lets a cell break over lines; `single-line` keeps each cell on one line and scrolls sideways. */
+  cells?: 'wrap' | 'single-line';
 }
 
 /**
  * One card for a plan table, its filters and its Load more. The table scrolls sideways inside
  * the card, and the scroll region takes the keyboard focus so a wide table can be reached.
  */
-export function PlanTableCard({ label, toolbar, footer, children }: PlanTableCardProps) {
+export function PlanTableCard({
+  label,
+  toolbar,
+  footer,
+  children,
+  cells = 'wrap',
+}: PlanTableCardProps) {
+  const scrollClass =
+    cells === 'single-line'
+      ? 'lq-plan-table-scroll lq-plan-table-scroll-single-line'
+      : 'lq-plan-table-scroll';
   return (
     <div className="lq-list-card">
       {toolbar ? <div className="lq-card-toolbar">{toolbar}</div> : null}
-      <div className="lq-plan-table-scroll" role="region" aria-label={label} tabIndex={0}>
+      <div className={scrollClass} role="region" aria-label={label} tabIndex={0}>
         {children}
       </div>
       {footer ? <div className="lq-card-footer">{footer}</div> : null}

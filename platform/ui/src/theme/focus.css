@@ -1658,6 +1658,11 @@
   font-size: 14px;
 }
 
+.lq-plan-table-scroll-single-line .lq-plan-table th,
+.lq-plan-table-scroll-single-line .lq-plan-table td {
+  white-space: nowrap;
+}
+
 .lq-plan-table th,
 .lq-plan-table td {
   height: 44px;

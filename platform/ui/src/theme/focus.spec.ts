@@ -115,6 +115,12 @@ describe('kit stylesheets', () => {
     expect(body).toContain('border-color: var(--lq-disabled)');
   });
 
+  it('#792 TC1 keeps the text in single-line plan table cells on one line', () => {
+    expect(focusCss).toMatch(
+      /\.lq-plan-table-scroll-single-line \.lq-plan-table td \{[^}]*white-space: nowrap;/,
+    );
+  });
+
   it('SP-T02 TC3 draws a plan table header in the table header colours, bold, with no hex value', () => {
     expect(focusCss).toMatch(
       /\.lq-plan-table thead th \{[^}]*font-weight: 600;[^}]*color: var\(--lq-table-header-text\);[^}]*background: var\(--lq-table-header\);/,
