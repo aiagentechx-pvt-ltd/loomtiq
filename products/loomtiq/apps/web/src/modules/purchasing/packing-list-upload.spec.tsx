@@ -113,6 +113,21 @@ describe('packing list upload', () => {
     expect(await screen.findByText(/Imported ER-0002 with 2 packages/)).toBeInTheDocument();
   });
 
+  it('#748 TC5 an import raises the Active tab count by one', async () => {
+    const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
+    const { activeTotal } = await api.inboundSummary();
+    renderBoard(api);
+    await screen.findByRole('tab', { name: `Active (${activeTotal})` });
+    await openUpload();
+    await chooseArrival('2026-12-10');
+    await uploadNamed(packingListSampleFiles.clean);
+    await screen.findByRole('table', { name: 'Package rows' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Import' }));
+
+    expect(await screen.findByRole('tab', { name: `Active (${activeTotal + 1})` })).toBeVisible();
+  });
+
   it('PUR-T10f TC5 a second upload of the same file shows the same receipt', async () => {
     const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
     renderBoard(api);

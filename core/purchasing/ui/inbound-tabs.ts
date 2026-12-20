@@ -8,7 +8,7 @@ export const openInboundStages: readonly InboundStage[] = inboundStages.filter(
   (stage) => stage !== 'confirmed',
 );
 
-export type InboundTabKey = 'active' | 'next_7_days' | 'history';
+export type InboundTabKey = 'active' | 'in_transit' | 'next_7_days' | 'history';
 
 export interface InboundTab {
   key: InboundTabKey;
@@ -17,8 +17,15 @@ export interface InboundTab {
   arrivalWindow?: 'next_7_days';
   /** Stages the Stage filter offers; empty hides the filter. */
   stageOptions: readonly InboundStage[];
+  /** A slot tab has no data yet: the board asks for nothing and says so in words. */
+  isSlot: boolean;
+  /** The summary total this tab shows as its count; null for a tab with no count. */
+  countField: 'activeTotal' | 'nextSevenDaysTotal' | null;
   emptyTitleKey:
-    'purchasing.empty.nothingYet' | 'purchasing.empty.next7Days' | 'purchasing.empty.history';
+    | 'purchasing.empty.nothingYet'
+    | 'purchasing.empty.inTransit'
+    | 'purchasing.empty.next7Days'
+    | 'purchasing.empty.history';
 }
 
 /** Read-only tab table for the inbound board. */
@@ -27,22 +34,40 @@ export const inboundTabs: readonly InboundTab[] = [
     key: 'active',
     stages: openInboundStages,
     stageOptions: openInboundStages,
+    isSlot: false,
+    countField: 'activeTotal',
     emptyTitleKey: 'purchasing.empty.nothingYet',
+  },
+  {
+    key: 'in_transit',
+    stages: [],
+    stageOptions: [],
+    isSlot: true,
+    countField: null,
+    emptyTitleKey: 'purchasing.empty.inTransit',
   },
   {
     key: 'next_7_days',
     stages: openInboundStages,
     arrivalWindow: 'next_7_days',
     stageOptions: openInboundStages,
+    isSlot: false,
+    countField: 'nextSevenDaysTotal',
     emptyTitleKey: 'purchasing.empty.next7Days',
   },
   {
     key: 'history',
     stages: ['confirmed'],
     stageOptions: [],
+    isSlot: false,
+    countField: null,
     emptyTitleKey: 'purchasing.empty.history',
   },
 ];
+
+export function isInboundTabKey(value: string): value is InboundTabKey {
+  return inboundTabs.some((tab) => tab.key === value);
+}
 
 export function inboundTabOf(key: InboundTabKey): InboundTab {
   const tab = inboundTabs.find((entry) => entry.key === key);

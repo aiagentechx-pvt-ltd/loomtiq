@@ -523,7 +523,7 @@ describe('inbound board', () => {
     renderBoard(api);
     const table = await inboundTable();
     const tablist = screen.getByRole('tablist', { name: 'View' });
-    expect(within(tablist).getByRole('tab', { name: 'Active' })).toHaveAttribute(
+    expect(within(tablist).getByRole('tab', { name: /^Active/ })).toHaveAttribute(
       'aria-selected',
       'true',
     );
@@ -536,7 +536,7 @@ describe('inbound board', () => {
     }
     expect(screen.queryByRole('combobox', { name: 'Stage' })).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('tab', { name: 'Next 7 days' }));
+    await userEvent.click(screen.getByRole('tab', { name: /^Next 7 days/ }));
     const nextTable = await inboundTable();
     expect(within(nextTable).queryByText('Confirmed')).not.toBeInTheDocument();
     expect(bodyRows(nextTable)).toHaveLength(nextWeekRows.length);
@@ -547,9 +547,14 @@ describe('inbound board', () => {
     expect(screen.queryByLabelText(/Arrival from/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Arrival to/)).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('tab', { name: 'Active' }));
-    fireEvent.keyDown(screen.getByRole('tab', { name: 'Active' }), { key: 'ArrowRight' });
-    expect(screen.getByRole('tab', { name: 'Next 7 days' })).toHaveAttribute(
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: /^Active/ }));
+    await user.keyboard('{ArrowRight}');
+    const inTransit = screen.getByRole('tab', { name: /In transit$/ });
+    expect(inTransit).toHaveFocus();
+    expect(inTransit).toHaveAttribute('aria-selected', 'false');
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('tab', { name: /In transit$/ })).toHaveAttribute(
       'aria-selected',
       'true',
     );
@@ -566,7 +571,7 @@ describe('inbound board', () => {
     expect(supplierId).toBeTruthy();
 
     await userEvent.click(screen.getByRole('tab', { name: 'History' }));
-    await userEvent.click(screen.getByRole('tab', { name: 'Active' }));
+    await userEvent.click(screen.getByRole('tab', { name: /^Active/ }));
 
     await waitFor(() => {
       const last = spy.mock.calls.at(-1)?.[0];
@@ -641,7 +646,7 @@ describe('inbound board', () => {
       receivingStartedAt: null,
     };
     const outside = renderBoard(apiOf([outsideWindow]));
-    await userEvent.click(screen.getByRole('tab', { name: 'Next 7 days' }));
+    await userEvent.click(screen.getByRole('tab', { name: /^Next 7 days/ }));
     expect(await screen.findByText('Nothing is expected in the next 7 days.')).toBeInTheDocument();
     outside.unmount();
 
@@ -653,7 +658,7 @@ describe('inbound board', () => {
     expect(await screen.findByText('No inbound documents match.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(screen.getByRole('textbox', { name: 'Search' })).toHaveValue('');
-    expect(screen.getByRole('tab', { name: 'Active' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /^Active/ })).toHaveAttribute('aria-selected', 'true');
     expect(await inboundTable()).toBeInTheDocument();
   });
 
@@ -677,4 +682,117 @@ describe('inbound board', () => {
       );
     },
   );
+
+  it('#748 TC1 shows the tabs in order, with counts as the mockup draws them', async () => {
+    const api = new MemoryPurchasingReadApi();
+    const summary = await api.inboundSummary();
+    renderBoard(api);
+    await inboundTable();
+
+    const tablist = screen.getByRole('tablist', { name: 'View' });
+    const names = within(tablist)
+      .getAllByRole('tab')
+      .map((tab) => tab.textContent);
+    expect(names).toEqual([
+      `Active (${summary.activeTotal})`,
+      'In transit',
+      `Next 7 days (${summary.nextSevenDaysTotal})`,
+      'History',
+    ]);
+  });
+
+  it('#748 TC2 a search narrows the table and leaves the tab counts as they were', async () => {
+    const api = new MemoryPurchasingReadApi();
+    const summary = await api.inboundSummary();
+    const [first] = await sampleRows();
+    if (!first?.expectedReceiptNumber) {
+      throw new Error('The sample needs a receipt number.');
+    }
+    renderBoard(api);
+    await inboundTable();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), {
+      target: { value: first.expectedReceiptNumber },
+    });
+    await waitFor(() => {
+      expect(bodyRows(screen.getByRole('table', { name: 'Inbound' }))).toHaveLength(1);
+    });
+
+    expect(screen.getByRole('tab', { name: `Active (${summary.activeTotal})` })).toBeVisible();
+    expect(
+      screen.getByRole('tab', { name: `Next 7 days (${summary.nextSevenDaysTotal})` }),
+    ).toBeVisible();
+  });
+
+  it('#748 TC3 In transit asks the board for nothing and says tracking is not set up', async () => {
+    const api = new MemoryPurchasingReadApi();
+    const board = vi.spyOn(api, 'inboundBoard');
+    renderBoard(api);
+    await inboundTable();
+    const callsBefore = board.mock.calls.length;
+
+    await userEvent.click(screen.getByRole('tab', { name: 'In transit' }));
+
+    expect(await screen.findByText('Vehicle tracking is not set up yet')).toBeInTheDocument();
+    expect(board.mock.calls).toHaveLength(callsBefore);
+    expect(screen.getByRole('tab', { name: 'In transit' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.queryByRole('textbox', { name: 'Search' })).not.toBeInTheDocument();
+  });
+
+  it('#748 TC4 puts Search and a disabled Category in one row, with Supplier and Stage in a second', async () => {
+    renderBoard(new MemoryPurchasingReadApi());
+    await inboundTable();
+
+    const search = screen.getByRole('textbox', { name: 'Search' });
+    const category = screen.getByRole('combobox', { name: 'Category' });
+    const supplier = screen.getByRole('combobox', { name: 'Supplier' });
+    const stage = screen.getByRole('combobox', { name: 'Stage' });
+    const firstRow = search.closest('.lq-list-toolbar');
+    const secondRow = supplier.closest('.lq-filter-row');
+    if (!(firstRow instanceof HTMLElement)) {
+      throw new Error('The search is not in a toolbar row.');
+    }
+    expect(secondRow).not.toBe(firstRow);
+    expect(firstRow).toContainElement(category);
+    expect(secondRow).toContainElement(stage);
+    expect(secondRow).toContainElement(screen.getByLabelText(/Arrival from/));
+    expect(within(firstRow).getByText('All categories')).toBeInTheDocument();
+    expect(category).toBeDisabled();
+    expect(category).toHaveAccessibleDescription('Categories are not set up yet');
+    expect(within(firstRow).getByText('Categories are not set up yet')).toBeVisible();
+  });
+
+  it('#748 TC6 changing the tab clears the stage filter and keeps the search', async () => {
+    const api = new MemoryPurchasingReadApi();
+    const board = vi.spyOn(api, 'inboundBoard');
+    renderBoard(api);
+    await inboundTable();
+    await choose('Stage', 'Unloading');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), { target: { value: 'ER' } });
+
+    await userEvent.click(screen.getByRole('tab', { name: /^Next 7 days/ }));
+
+    await waitFor(() => {
+      const last = board.mock.calls.at(-1)?.[0];
+      expect(last?.arrivalWindow).toBe('next_7_days');
+      expect(last?.stages).toEqual(['expected', 'unloading', 'in_review']);
+      expect(last?.search).toBe('ER');
+    });
+    expect(screen.getByRole('combobox', { name: 'Stage' })).not.toHaveTextContent('Unloading');
+  });
+
+  it('#748 TC7 when the summary fails, the tabs show without counts and the table still loads', async () => {
+    const api = new MemoryPurchasingReadApi();
+    vi.spyOn(api, 'inboundSummary').mockRejectedValue(new Error('The service is down.'));
+    renderBoard(api);
+
+    expect(await inboundTable()).toBeInTheDocument();
+    const names = within(screen.getByRole('tablist', { name: 'View' }))
+      .getAllByRole('tab')
+      .map((tab) => tab.textContent);
+    expect(names).toEqual(['Active', 'In transit', 'Next 7 days', 'History']);
+  });
 });

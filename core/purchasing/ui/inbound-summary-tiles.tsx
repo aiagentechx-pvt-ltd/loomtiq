@@ -1,17 +1,14 @@
-import { useCallback } from 'react';
-import { ErrorState, KpiTile, KpiTiles, LoadingState, useLoaded } from '@loomtiq/ui/form';
+import { ErrorState, KpiTile, KpiTiles, LoadingState } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import type { PurchasingReadApi } from './purchasing-read-api';
+import type { InboundSummaryState } from './use-inbound-summary';
 
 export interface InboundSummaryTilesProps {
-  api: PurchasingReadApi;
+  summary: InboundSummaryState;
 }
 
 /** The mockup's two inbound counts: expected today (with overdue detail) and unloading. */
-export function InboundSummaryTiles({ api }: InboundSummaryTilesProps) {
+export function InboundSummaryTiles({ summary }: InboundSummaryTilesProps) {
   const t = useMessages();
-  const load = useCallback(() => api.inboundSummary(), [api]);
-  const summary = useLoaded(load);
 
   if (summary.kind === 'loading') {
     return <LoadingState />;

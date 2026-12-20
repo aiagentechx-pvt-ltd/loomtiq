@@ -1,6 +1,7 @@
 import { inboundStages, purchasingLimits, type InboundStage } from '@loomtiq/contracts';
 import { LookupSelect, PlainDateField, TextField, type SelectOption } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
+import { slotColumns } from './inbound-cells';
 
 export interface InboundFilterValues {
   /** An empty string means every supplier or stage, and no limit for a date. */
@@ -50,6 +51,23 @@ function InboundSearchField({ values, onChange }: InboundFilterFieldProps) {
       onChange={(search) => {
         onChange({ ...values, search });
       }}
+    />
+  );
+}
+
+/** Categories have no data yet: the select is off and says why, in words anyone can read. */
+function InboundCategorySlot() {
+  const t = useMessages();
+  const allLabel = t('purchasing.filter.allCategories');
+  return (
+    <LookupSelect
+      labelKey="purchasing.filter.category"
+      name="category"
+      filter
+      disabled
+      placeholder={allLabel}
+      hint={t(slotColumns.category.reasonKey)}
+      options={[{ value: '', label: allLabel }]}
     />
   );
 }
@@ -127,7 +145,17 @@ function InboundArrivalDates({ values, onChange }: InboundFilterFieldProps) {
   );
 }
 
-export interface InboundFiltersProps {
+/** The first toolbar row's right side: the search and the Category slot, as the mockup draws them. */
+export function InboundSearchRow({ values, onChange }: InboundFilterFieldProps) {
+  return (
+    <div className="lq-list-toolbar" style={{ marginInlineStart: 'auto' }}>
+      <InboundSearchField values={values} onChange={onChange} />
+      <InboundCategorySlot />
+    </div>
+  );
+}
+
+export interface InboundFilterRowProps {
   values: InboundFilterValues;
   suppliers: readonly SelectOption<string>[];
   /** Stages the Stage filter offers; empty hides the filter. */
@@ -136,16 +164,16 @@ export interface InboundFiltersProps {
   onChange: (values: InboundFilterValues) => void;
 }
 
-export function InboundFilters({
+/** The second toolbar row: Supplier, Stage and the arrival dates, compact. */
+export function InboundFilterRow({
   values,
   suppliers,
   stageOptions,
   showArrivalDates,
   onChange,
-}: InboundFiltersProps) {
+}: InboundFilterRowProps) {
   return (
-    <div className="lq-form-grid">
-      <InboundSearchField values={values} onChange={onChange} />
+    <div className="lq-filter-row">
       <InboundSupplierSelect values={values} suppliers={suppliers} onChange={onChange} />
       {stageOptions.length > 0 ? (
         <InboundStageSelect values={values} stageOptions={stageOptions} onChange={onChange} />

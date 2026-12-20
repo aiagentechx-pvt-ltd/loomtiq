@@ -48,6 +48,14 @@ export const Filtered: Story = {
   },
 };
 
+/** In transit has no data yet: the board asks for nothing and says tracking is not set up. */
+export const InTransit: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'In transit' }));
+  },
+};
+
 /** A search that nothing matches offers Clear filters. */
 export const FilteredNoMatch: Story = {
   play: async ({ canvasElement }) => {

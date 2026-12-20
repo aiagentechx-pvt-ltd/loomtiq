@@ -3,13 +3,13 @@ import type { InboundBoardRow, PackingListCommitResult } from '@loomtiq/contract
 import { purchasingLimits } from '@loomtiq/contracts';
 import {
   Button,
-  ChipTabs,
   EmptyState,
   ErrorState,
   InlineAlert,
   LoadingState,
   LoadMore,
   PlanTableCard,
+  Tabs,
   usePagedLoad,
   type PagedState,
   type SelectOption,
@@ -17,7 +17,8 @@ import {
 import { useMessages } from '@loomtiq/ui/shell';
 import {
   hasInboundFilter,
-  InboundFilters,
+  InboundFilterRow,
+  InboundSearchRow,
   noInboundFilters,
   type InboundFilterValues,
 } from './inbound-filters';
@@ -27,16 +28,23 @@ import {
   boardQuery,
   inboundTabOf,
   inboundTabs,
+  isInboundTabKey,
   type InboundTab,
   type InboundTabKey,
 } from './inbound-tabs';
 import { packageCountTotal } from './package-counts';
 import { PackingListUpload } from './packing-list-upload';
 import type { PurchasingPackingListApi, PurchasingReadApi } from './purchasing-read-api';
+import {
+  useInboundSummary,
+  inboundTabCount,
+  type InboundSummaryState,
+} from './use-inbound-summary';
 import { useKnownSuppliers } from './use-known-suppliers';
 
 const tabLabelKeys = {
   active: 'purchasing.tab.active',
+  in_transit: 'purchasing.tab.inTransit',
   next_7_days: 'purchasing.tab.next7Days',
   history: 'purchasing.tab.history',
 } as const;
@@ -117,20 +125,30 @@ function InboundResults({
 
 interface InboundTabStripProps {
   tabKey: InboundTabKey;
+  summary: InboundSummaryState;
   onSelectTab: (key: InboundTabKey) => void;
 }
 
-function InboundTabStrip({ tabKey, onSelectTab }: InboundTabStripProps) {
+/** Tab counts come from the summary, so search and filters never change them. */
+function InboundTabStrip({ tabKey, summary, onSelectTab }: InboundTabStripProps) {
   const t = useMessages();
   return (
-    <ChipTabs
+    <Tabs
       aria-label={t('purchasing.tab.label')}
       active={tabKey}
-      onChange={onSelectTab}
-      items={inboundTabs.map((entry) => ({
-        key: entry.key,
-        label: t(tabLabelKeys[entry.key]),
-      }))}
+      onChange={(key) => {
+        if (isInboundTabKey(key)) {
+          onSelectTab(key);
+        }
+      }}
+      items={inboundTabs.map((entry) => {
+        const label = t(tabLabelKeys[entry.key]);
+        const count = inboundTabCount(entry, summary);
+        return {
+          key: entry.key,
+          label: count === null ? label : t('purchasing.tab.counted', { label, count }),
+        };
+      })}
     />
   );
 }
@@ -140,6 +158,7 @@ interface InboundBoardToolbarProps {
   tab: InboundTab;
   filters: InboundFilterValues;
   suppliers: readonly SelectOption<string>[];
+  summary: InboundSummaryState;
   onSelectTab: (key: InboundTabKey) => void;
   onChangeFilters: (values: InboundFilterValues) => void;
 }
@@ -149,13 +168,21 @@ function InboundBoardToolbar({
   tab,
   filters,
   suppliers,
+  summary,
   onSelectTab,
   onChangeFilters,
 }: InboundBoardToolbarProps) {
+  const tabStrip = <InboundTabStrip tabKey={tabKey} summary={summary} onSelectTab={onSelectTab} />;
+  if (tab.isSlot) {
+    return tabStrip;
+  }
   return (
     <>
-      <InboundTabStrip tabKey={tabKey} onSelectTab={onSelectTab} />
-      <InboundFilters
+      <div className="lq-list-toolbar">
+        {tabStrip}
+        <InboundSearchRow values={filters} onChange={onChangeFilters} />
+      </div>
+      <InboundFilterRow
         values={filters}
         suppliers={suppliers}
         stageOptions={tab.stageOptions}
@@ -198,8 +225,10 @@ function useInboundBoardControls(api: PurchasingReadApi) {
 
   const fetchPage = useCallback(
     (pageToken: string | undefined) =>
-      api.inboundBoard(boardQuery(tabKey, boardFilters, pageToken)),
-    [api, tabKey, boardFilters],
+      tab.isSlot
+        ? Promise.resolve({ rows: [], nextPageToken: null })
+        : api.inboundBoard(boardQuery(tabKey, boardFilters, pageToken)),
+    [api, tab, tabKey, boardFilters],
   );
   const { state, loadMore, retry } = usePagedLoad(fetchPage);
   const suppliers = useKnownSuppliers(state);
@@ -309,6 +338,11 @@ export function InboundBoard({
   const t = useMessages();
   const { tabKey, tab, filters, applyFilters, selectTab, state, loadMore, retry, suppliers } =
     useInboundBoardControls(api);
+  const summary = useInboundSummary(api);
+  const refreshAfterImport = () => {
+    retry();
+    summary.refresh();
+  };
 
   return (
     <>
@@ -317,10 +351,10 @@ export function InboundBoard({
           api={packingListApi}
           boardApi={api}
           suppliers={suppliers}
-          onImported={retry}
+          onImported={refreshAfterImport}
         />
       ) : null}
-      <InboundSummaryTiles api={api} />
+      <InboundSummaryTiles summary={summary.state} />
       <PlanTableCard
         label={t('purchasing.title')}
         toolbar={
@@ -329,6 +363,7 @@ export function InboundBoard({
             tab={tab}
             filters={filters}
             suppliers={suppliers}
+            summary={summary.state}
             onSelectTab={selectTab}
             onChangeFilters={applyFilters}
           />
@@ -337,7 +372,7 @@ export function InboundBoard({
       >
         <InboundResults
           state={state}
-          isFiltered={hasInboundFilter(filters)}
+          isFiltered={!tab.isSlot && hasInboundFilter(filters)}
           emptyTitleKey={tab.emptyTitleKey}
           onOpenRow={onOpenRow}
           onGateIn={onGateIn}
