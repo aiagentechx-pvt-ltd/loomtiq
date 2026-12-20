@@ -54,30 +54,47 @@ function renderScreen(options: {
 }
 
 describe('disposition screen', () => {
-  it('QA-T01b TC1 shows the request summary with the lot quantity and unit as received', async () => {
+  it('QA-T01b TC1 INS-U6 TC1 shows one heading naming the lot, and the facts in the subtitle', async () => {
     renderScreen({});
+    await screen.findByRole('heading', { level: 1, name: 'Lot LOT-7 — result & disposition' });
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(
-      await screen.findByRole('heading', { name: 'Inspection · INSP-00001' }),
+      screen.getByText('INSP-00001 · SUP-001 First Supplier · ITEM-100 Steel bolt M8 · 12.5 KG'),
     ).toBeInTheDocument();
-    const summary = screen.getByRole('region', { name: 'Request summary' });
-    expect(within(summary).getByText('INSP-00001')).toBeInTheDocument();
-    expect(within(summary).getByText('ITEM-100 Steel bolt M8')).toBeInTheDocument();
-    expect(within(summary).getByText('SUP-001 First Supplier')).toBeInTheDocument();
-    expect(within(summary).getByText('LOT-7, 12.5 KG')).toBeInTheDocument();
-    expect(within(summary).getByText('Ready')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Request summary' })).not.toBeInTheDocument();
   });
 
-  it('INS-T06 TC1 shows where the lot is on the request summary, and nothing when it has no place', async () => {
+  it('INS-U6 TC3 shows Decision needed for a ready request and the state word otherwise', async () => {
+    const urgent = { ...readyRequestSample, priority: 'urgent' as const, isOverdue: true };
+    const { unmount } = renderScreen({ api: new MemoryQualityApi([urgent]) });
+    const title = await screen.findByRole('heading', {
+      level: 1,
+      name: 'Lot LOT-7 — result & disposition',
+    });
+    const header = title.closest<HTMLElement>('.lq-page-heading');
+    if (!header) {
+      throw new Error('The page heading container was not found');
+    }
+    expect(within(header).getByText('Decision needed')).toBeInTheDocument();
+    expect(within(header).getByText('Urgent')).toBeInTheDocument();
+    expect(within(header).getByText('Overdue')).toBeInTheDocument();
+    unmount();
+
+    renderScreen({ requestId: decidedRequestSample.requestId });
+    expect(await screen.findByText('Decided')).toBeInTheDocument();
+    expect(screen.queryByText('Decision needed')).not.toBeInTheDocument();
+  });
+
+  it('INS-T06 TC1 shows where the lot is in the subtitle, and nothing when it has no place', async () => {
     const placed = { ...readyRequestSample, place: inspectionPlacesSample[0] ?? null };
     const { unmount } = renderScreen({ api: new MemoryQualityApi([placed]) });
-    const summary = await screen.findByRole('region', { name: 'Request summary' });
-    expect(within(summary).getByText('At INS-01 Inspection area')).toBeInTheDocument();
+    expect(await screen.findByText(/· At INS-01 Inspection area$/)).toBeInTheDocument();
     unmount();
 
     renderScreen({ api: new MemoryQualityApi([{ ...readyRequestSample, place: null }]) });
-    const bareSummary = await screen.findByRole('region', { name: 'Request summary' });
-    expect(within(bareSummary).queryByText(/^At /)).not.toBeInTheDocument();
-    expect(within(bareSummary).queryByText('Place')).not.toBeInTheDocument();
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByText(/· At /)).not.toBeInTheDocument();
+    expect(screen.queryByText('Place')).not.toBeInTheDocument();
   });
 
   it('RCV-T12 TC1 shows the package that weighed outside tolerance, with its reason', async () => {
@@ -94,7 +111,7 @@ describe('disposition screen', () => {
 
   it('RCV-T12 TC2 shows no findings section when the lot has none', async () => {
     renderScreen({ api: new MemoryQualityApi(), requestId: decidedRequestSample.requestId });
-    await screen.findByRole('heading', { name: 'Inspection · INSP-00002' });
+    await screen.findByRole('heading', { name: 'Lot LOT-7 — result & disposition' });
     expect(screen.queryByRole('region', { name: 'Receiving findings' })).not.toBeInTheDocument();
   });
 
@@ -110,7 +127,7 @@ describe('disposition screen', () => {
     expect(onDecided).toHaveBeenCalledTimes(1);
   });
 
-  it('QA-T01b TC1 shows loading, an error and not found', async () => {
+  it('QA-T01b TC1 INS-U6 TC5 shows loading, an error and not found', async () => {
     const { unmount } = renderScreen({ requestId: 'no-such-request' });
     expect(await screen.findByText('This inspection request was not found.')).toBeInTheDocument();
     unmount();
@@ -159,10 +176,9 @@ describe('disposition screen', () => {
     decided.unmount();
     renderScreen({ canDecide: false });
     expect(
-      await screen.findByRole('heading', { name: 'Inspection · INSP-00001' }),
+      await screen.findByRole('heading', { name: 'Lot LOT-7 — result & disposition' }),
     ).toBeInTheDocument();
-    const summary = screen.getByRole('region', { name: 'Request summary' });
-    expect(within(summary).getByText('INSP-00001')).toBeInTheDocument();
+    expect(screen.getByText('Decision needed')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Release' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument();
   });
@@ -206,14 +222,17 @@ describe('disposition screen', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
-  it.each(['light', 'dark'] as const)('QA-T01b TC7 has no axe violations in %s', async (scheme) => {
-    const { container } = renderScreen({ colorScheme: scheme });
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Reject' }));
-    await screen.findByRole('textbox', { name: /Reason for rejecting/ });
-    const results = await axe.run(container, { resultTypes: ['violations'] });
-    expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
-  });
+  it.each(['light', 'dark'] as const)(
+    'QA-T01b TC7 INS-U6 TC7 has no axe violations in %s',
+    async (scheme) => {
+      const { container } = renderScreen({ colorScheme: scheme });
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole('button', { name: 'Reject' }));
+      await screen.findByRole('textbox', { name: /Reason for rejecting/ });
+      const results = await axe.run(container, { resultTypes: ['violations'] });
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    },
+  );
 });
 
 function menuWith(grants: MenuResponse['menus']): MenuResponse {
@@ -270,6 +289,7 @@ describe('decision effect', () => {
   it('QA-T13 TC2 hides the panel once the inspector decides on the page', async () => {
     await releaseOnPage({ grants: [decisionGrant], api: new MemoryQualityApi() });
     expect(screen.queryByRole('region', { name: 'What this changes' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Decision needed')).not.toBeInTheDocument();
   });
 });
 

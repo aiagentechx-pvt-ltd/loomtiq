@@ -1,12 +1,20 @@
 import { useCallback, useState } from 'react';
 import type { DispositionResult, WorklistRow } from '@loomtiq/contracts';
-import { EmptyState, ErrorState, LoadingState, useLoaded } from '@loomtiq/ui/form';
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Stack,
+  StatusChip,
+  useLoaded,
+} from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { DecisionEffect } from './decision-effect';
 import { DecisionForm } from './decision-form';
+import { decisionStateKey, decisionSubtitle, isDecisionNeeded } from './decision-header-facts';
 import type { QualityDecisionApi } from './quality-read-api';
 import { ReceivingFindingsSection } from './receiving-findings';
-import { RequestSummary } from './request-summary';
+import { RequestChips } from './request-chips';
 
 export interface DispositionScreenProps {
   api: QualityDecisionApi;
@@ -15,8 +23,6 @@ export interface DispositionScreenProps {
   canDecide: boolean;
   onDecided: (result: DispositionResult) => void;
 }
-
-const DECIDABLE_STATES = ['ready', 'awaiting_decision'];
 
 const dispositionCrumbs: Crumb[] = [
   { labelKey: 'nav.quality' },
@@ -38,7 +44,7 @@ function DispositionBody({
   const t = useMessages();
   // A decision made on this page leaves the row as loaded, so the panel would describe a choice already made.
   const [decidedHere, setDecidedHere] = useState(false);
-  const isDecidable = DECIDABLE_STATES.includes(row.state);
+  const isDecidable = isDecisionNeeded(row.state);
   const statusKey =
     row.state === 'requested'
       ? 'quality.disposition.waitingForMaterial'
@@ -47,15 +53,24 @@ function DispositionBody({
     <PageFrame
       crumbs={[...dispositionCrumbs, { label: row.number }]}
       titleKey="quality.disposition.heading"
-      titleVars={{ number: row.number }}
-    >
-      <div className="lq-entity-page">
-        <div className="lq-entity-card">
-          <RequestSummary row={row} />
-          <ReceivingFindingsSection api={api} requestId={row.requestId} />
-          {isDecidable ? null : <p role="status">{t(statusKey)}</p>}
-          {isDecidable && !decidedHere ? <DecisionEffect row={row} /> : null}
+      titleVars={{ lot: row.lot.code }}
+      subtitle={decisionSubtitle(row, {
+        due: (date) => t('quality.disposition.due', { date }),
+        at: (place) => t('quality.place.at', place),
+      })}
+      actions={
+        <div className="lq-page-actions">
+          <StatusChip tone={isDecidable && !decidedHere ? 'warning' : 'info'}>
+            {t(decidedHere ? 'quality.state.decided' : decisionStateKey(row.state))}
+          </StatusChip>
+          <RequestChips row={row} />
         </div>
+      }
+    >
+      <Stack>
+        <ReceivingFindingsSection api={api} requestId={row.requestId} />
+        {isDecidable ? null : <p role="status">{t(statusKey)}</p>}
+        {isDecidable && !decidedHere ? <DecisionEffect row={row} /> : null}
         {isDecidable && canDecide ? (
           <DecisionForm
             api={api}
@@ -66,7 +81,7 @@ function DispositionBody({
             }}
           />
         ) : null}
-      </div>
+      </Stack>
     </PageFrame>
   );
 }
@@ -102,7 +117,5 @@ export function DispositionScreen({
       </PageFrame>
     );
   }
-  return (
-    <DispositionBody api={api} row={row} canDecide={canDecide} onDecided={onDecided} />
-  );
+  return <DispositionBody api={api} row={row} canDecide={canDecide} onDecided={onDecided} />;
 }

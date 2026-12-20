@@ -4,6 +4,7 @@ import type { WorklistRow } from '@loomtiq/contracts';
 import { DispositionScreen, type DispositionScreenProps } from './disposition-screen';
 import { MemoryQualityApi } from './memory-quality-api';
 import { readyRequestSample } from './quality-decision-sample';
+import { inspectionPlacesSample } from './quality-sample';
 
 /** A ready lot whose receiving found nothing outside tolerance. */
 const cleanRequestSample: WorklistRow = {
@@ -12,9 +13,23 @@ const cleanRequestSample: WorklistRow = {
   number: 'INSP-00003',
 };
 
+/** A lot with everything the header can say: variant, deadline, place and flags. */
+const fullHeaderSample: WorklistRow = {
+  ...cleanRequestSample,
+  requestId: '0199b2a0-7c31-7abc-8def-010000000004',
+  number: 'INSP-00004',
+  priority: 'urgent',
+  isOverdue: true,
+  variant: { id: '0199b2a0-7c31-7abc-8def-040000000001', code: 'V-1', label: 'Zinc coated' },
+  dueDate: '2026-12-03',
+  place: inspectionPlacesSample[0] ?? null,
+};
+
 /** Each render gets its own store, so a decision made in one story never leaks into another. */
 function FreshDispositionScreen(props: Omit<DispositionScreenProps, 'api'>) {
-  const [api] = useState(() => new MemoryQualityApi([readyRequestSample, cleanRequestSample]));
+  const [api] = useState(
+    () => new MemoryQualityApi([readyRequestSample, cleanRequestSample, fullHeaderSample]),
+  );
   return <DispositionScreen api={api} {...props} />;
 }
 
@@ -36,4 +51,9 @@ export const Ready: Story = {};
 /** The lot has a package that weighed outside tolerance at receiving; its finding is listed. */
 export const WithFindings: Story = {
   args: { requestId: readyRequestSample.requestId },
+};
+
+/** The header names the variant, the deadline and the place, and flags Urgent and Overdue. */
+export const FullHeader: Story = {
+  args: { requestId: fullHeaderSample.requestId },
 };
