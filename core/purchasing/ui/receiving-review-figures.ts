@@ -1,4 +1,4 @@
-import { packageWeightLimits, type GoodsReceiptLine, type Quantity } from '@loomtiq/contracts';
+import type { GoodsReceiptLine, Quantity } from '@loomtiq/contracts';
 import {
   addDecimal,
   compareDecimal,
@@ -8,6 +8,9 @@ import {
   subtractDecimal,
 } from '@loomtiq/decimal';
 import { isBeyondTolerance, type ReceivedPackageRow } from './package-weight-row';
+
+/** The short percent is shown with one decimal, as the mockup draws it. */
+const SHORT_PERCENT_DECIMALS = 1;
 
 /** What the review figures read from each saved line. */
 export type ReviewLine = Pick<
@@ -64,7 +67,7 @@ function shortPercentOf(expected: Quantity[], short: Quantity[]): string | null 
   const percent = parseDecimal(shortTotal.value)
     .times(PERCENT_OF_WHOLE)
     .dividedBy(parseDecimal(expectedTotal.value));
-  return roundExact(percent, packageWeightLimits.percentDecimals, 'half-up');
+  return roundExact(percent, SHORT_PERCENT_DECIMALS, 'half-up');
 }
 
 function sharedUnderPercent(lines: readonly ReviewLine[]): string | null {

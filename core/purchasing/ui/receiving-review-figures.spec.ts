@@ -69,6 +69,12 @@ describe('review figures', () => {
     expect(figures.shortPercent).toBe('4.7');
   });
 
+  it('RCV-U8 TC2 rounds a half up: 1 short of 16 is 6.3 percent', () => {
+    const figures = reviewFigures([lineOf({ unit: 'ROLL', expected: '16', counted: '15' })]);
+
+    expect(figures.shortPercent).toBe('6.3');
+  });
+
   it('RCV-U8 TC2 gives no percent when the delivery has more than one unit', () => {
     const figures = reviewFigures([
       lineOf({ unit: 'ROLL', expected: '86', counted: '82' }),
