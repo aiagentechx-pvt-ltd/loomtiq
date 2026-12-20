@@ -1,8 +1,8 @@
 import type { PackageWeightReasons } from '@loomtiq/contracts';
-import { ChipTabs, FormSection, InlineAlert, ScanField } from '@loomtiq/ui/form';
+import { ChipTabs, InlineAlert, SectionCard } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { PackageWeightRow, type ReceivedPackageRow } from './package-weight-row';
-import type { PackageScan, ScanOutcome } from './use-package-scan';
+import type { PackageScan } from './use-package-scan';
 import {
   packageFilterOrder,
   packageFilterWords,
@@ -27,8 +27,6 @@ const numericColumns: ReadonlySet<MessageKey> = new Set([
   'purchasing.packages.column.measured',
   'purchasing.packages.column.difference',
 ]);
-
-const ignoreScan = () => undefined;
 
 interface PackageTableProps {
   rows: readonly ReceivedPackageRow[];
@@ -79,31 +77,6 @@ function ReasonsMissing({ count }: { count: number }) {
   return <InlineAlert tone="warning" title={title} />;
 }
 
-function PackageScanField(props: { disabled: boolean; onScan: (code: string) => void }) {
-  return (
-    <ScanField
-      labelKey="purchasing.packages.scan.label"
-      hintKey="purchasing.packages.scan.hint"
-      disabled={props.disabled}
-      autoFocus={false}
-      onScan={props.onScan}
-    />
-  );
-}
-
-function ScanStatus({ outcome }: { outcome: ScanOutcome | null }) {
-  const t = useMessages();
-  if (outcome === null) return null;
-  const text =
-    outcome.kind === 'found'
-      ? t('purchasing.packages.scan.found', {
-          code: outcome.row.packageCode,
-          label: outcome.row.label,
-        })
-      : t('purchasing.packages.scan.unknown', { code: outcome.code });
-  return <p role="status">{text}</p>;
-}
-
 interface PackageListProps {
   packages: ReceivedPackagesView;
   reasons: PackageWeightReasons['rows'];
@@ -111,26 +84,28 @@ interface PackageListProps {
   confirmed: boolean;
 }
 
+function PackageFilters({ packages }: { packages: ReceivedPackagesView }) {
+  const t = useMessages();
+  return (
+    <ChipTabs
+      aria-label={t('purchasing.packages.filter.label')}
+      active={packages.filter}
+      onChange={packages.setFilter}
+      items={packageFilterOrder.map((key) => ({
+        key,
+        label: t(packageFilterWords[key]),
+        count: packages.filterCounts[key],
+      }))}
+    />
+  );
+}
+
 function PackageList(props: PackageListProps) {
   const t = useMessages();
   const { packages } = props;
   return (
     <>
-      <div ref={packages.scanRegion}>
-        <PackageScanField disabled={props.confirmed} onScan={packages.scan.scan} />
-      </div>
-      <ScanStatus outcome={packages.scan.outcome} />
       {props.confirmed ? null : <ReasonsMissing count={props.reasonsMissing} />}
-      <ChipTabs
-        aria-label={t('purchasing.packages.filter.label')}
-        active={packages.filter}
-        onChange={packages.setFilter}
-        items={packageFilterOrder.map((key) => ({
-          key,
-          label: t(packageFilterWords[key]),
-          count: packages.filterCounts[key],
-        }))}
-      />
       {packages.shown.length === 0 ? (
         <p role="status">{t('purchasing.packages.empty')}</p>
       ) : (
@@ -175,18 +150,20 @@ export interface PackageWeightsSectionProps {
 /** Every declared package with its declared and measured gross weight, the result and the reason. */
 export function PackageWeightsSection(props: PackageWeightsSectionProps) {
   const t = useMessages();
+  const hasDraft = props.goodsReceiptId !== null;
+  const filtersShown = hasDraft && props.packages.state.kind === 'ready';
   return (
-    <FormSection titleKey="purchasing.packages.title">
+    <SectionCard
+      title={t('purchasing.packages.title')}
+      headerEnd={filtersShown ? <PackageFilters packages={props.packages} /> : undefined}
+    >
       <div className="lq-field-wide">
-        {props.goodsReceiptId === null ? (
-          <>
-            <PackageScanField disabled onScan={ignoreScan} />
-            <p>{t('purchasing.packages.hint')}</p>
-          </>
-        ) : (
+        {hasDraft ? (
           <LoadedPackages packages={props.packages} confirmed={props.confirmed} />
+        ) : (
+          <p>{t('purchasing.packages.hint')}</p>
         )}
       </div>
-    </FormSection>
+    </SectionCard>
   );
 }

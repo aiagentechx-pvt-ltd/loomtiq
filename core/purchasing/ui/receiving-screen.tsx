@@ -19,10 +19,10 @@ import { ReceivingLine } from './receiving-line';
 import { ReceivingSideColumn } from './receiving-side-column';
 import { receivingStepOrder, receivingStepStates } from './receiving-steps';
 import { useReceivingSession, type ReceivingSession } from './receiving-session';
-import { UnloadingTimerView } from './unloading-timer';
+import { UnloadingScanCard } from './unloading-scan-card';
 import { useReceivedPackages, type ReceivedPackagesView } from './use-received-packages';
 import { useUnloadingTimer, type UnloadingTimer } from './use-unloading-timer';
-import { useWaitingFigures, WaitingPanel, type WaitingFigures } from './waiting-panel';
+import { useWaitingFigures, type WaitingFigures } from './waiting-panel';
 
 export interface ReceivingScreenProps {
   api: PurchasingReceivingApi;
@@ -118,21 +118,6 @@ function ReceivingCounts(props: {
         confirmed={session.confirmedNumber !== null}
       />
     </>
-  );
-}
-
-function ReceivingUnloading(props: {
-  timer: UnloadingTimer;
-  session: ReceivingSession;
-  waiting: WaitingFigures;
-}) {
-  const t = useMessages();
-  const { session, timer } = props;
-  return (
-    <SectionCard title={t('purchasing.unloading.title')}>
-      <UnloadingTimerView timer={timer} confirmed={session.confirmedNumber !== null} />
-      <WaitingPanel figures={props.waiting} />
-    </SectionCard>
   );
 }
 
@@ -265,7 +250,14 @@ function ReceivingColumns(props: {
     <MainAside
       main={
         <Stack>
-          <ReceivingUnloading timer={timer} session={session} waiting={props.waiting} />
+          <UnloadingScanCard
+            timer={timer}
+            waiting={props.waiting}
+            packages={packages}
+            vehicleRef={props.expected.vehicleRef}
+            goodsReceiptId={session.goodsReceiptId}
+            confirmed={session.confirmedNumber !== null}
+          />
           <ReceivingCounts packages={packages} session={session} locations={props.locations} />
           <ReceivingPhotos session={session} />
           <ReceivingHistory
@@ -276,7 +268,11 @@ function ReceivingColumns(props: {
         </Stack>
       }
       aside={
-        <ReceivingSideColumn unloading={timer.unloading} onPrintLabels={props.onPrintLabels} />
+        <ReceivingSideColumn
+          unloading={timer.unloading}
+          packages={packages.state.kind === 'ready' ? packages.state.packages.rows : []}
+          onPrintLabels={props.onPrintLabels}
+        />
       }
     />
   );

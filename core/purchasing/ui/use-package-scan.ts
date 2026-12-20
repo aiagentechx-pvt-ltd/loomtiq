@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import type { ReceivedPackageRow } from './package-weight-row';
 
-export type ScanOutcome =
-  { kind: 'found'; row: ReceivedPackageRow } | { kind: 'unknown'; code: string };
+type ScanOutcome = { kind: 'found'; row: ReceivedPackageRow } | { kind: 'unknown'; code: string };
 
 export interface PackageScan {
   /** The package the last good scan found. An unknown code leaves it as it was. */

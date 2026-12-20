@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button, FormDialog, InlineAlert, StatusChip, TextField } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { formatDuration, useWorkedSeconds, type UnloadingTimer } from './use-unloading-timer';
@@ -7,6 +7,8 @@ export interface UnloadingTimerViewProps {
   timer: UnloadingTimer;
   /** A confirmed receipt keeps the worked time but takes no more actions. */
   confirmed: boolean;
+  /** Drawn at the start of the row, such as the vehicle tab. */
+  leading?: ReactNode;
 }
 
 const stateTones = {
@@ -45,7 +47,7 @@ function PauseDialog(props: {
 }
 
 /** Start, pause with a reason, resume and complete the unloading, with the time worked. */
-export function UnloadingTimerView({ timer, confirmed }: UnloadingTimerViewProps) {
+export function UnloadingTimerView({ timer, confirmed, leading }: UnloadingTimerViewProps) {
   const t = useMessages();
   const [pauseOpen, setPauseOpen] = useState(false);
   const { unloading, busy, error, run } = timer;
@@ -53,7 +55,8 @@ export function UnloadingTimerView({ timer, confirmed }: UnloadingTimerViewProps
   const { state } = unloading;
   const open = !confirmed && state !== 'completed';
   return (
-    <div className="lq-unloading-timer">
+    <div className="lq-heading-row">
+      {leading === undefined ? null : <div className="lq-grow">{leading}</div>}
       {state === 'not_started' ? null : (
         <StatusChip tone={stateTones[state]} dot>
           {t(`purchasing.unloading.state.${state}`)}{' '}

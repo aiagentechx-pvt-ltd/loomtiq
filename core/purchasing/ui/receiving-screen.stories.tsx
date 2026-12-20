@@ -80,6 +80,20 @@ export const UnloadingActivity: Story = {
   },
 };
 
+/** Unloading started: the vehicle tab counts the weighed packages, and a scan shows its result strip. */
+export const UnloadingInProgress: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Start unloading' }));
+    await canvas.findByRole('timer');
+    await userEvent.type(
+      await canvas.findByRole('textbox', { name: 'Scan a package label' }),
+      'PKG-000002{Enter}',
+    );
+    await canvas.findByText('Package PKG-000002 · SUP-PKG-002');
+  },
+};
+
 /** With a handler, Print package labels is a real button; without one it is turned off with its reason. */
 export const PrintLabels: Story = {
   args: { onPrintLabels: () => undefined },

@@ -102,7 +102,10 @@ describe('receiving side column', () => {
     renderReceiving();
     await startThenPause('Forklift unavailable');
 
-    expect(within(await activityRegion()).getAllByRole('listitem')).toHaveLength(2);
+    const rows = within(await activityRegion()).getAllByRole('listitem');
+    // The weighings the sample already has are merged in; only the timer rows are counted here.
+    const timerRows = rows.filter((row) => !/ weighed: /.test(row.textContent ?? ''));
+    expect(timerRows).toHaveLength(2);
   });
 
   it('RCV-U3 TC6 says nothing yet before the timer has started', async () => {
