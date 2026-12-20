@@ -256,13 +256,13 @@ describe('review decision table', () => {
     await openReview();
 
     expect(screen.getByText('Accepted to stock, as last saved')).toBeInTheDocument();
-    expect(screen.getByText(/: 91 PCS$/)).toBeInTheDocument();
+    expect(screen.getByText(/^line 1, ITEM-001: 91 PCS$/)).toBeInTheDocument();
     await choose(decisionName, 'Return to supplier');
-    expect(screen.getByText(/: 91 PCS$/)).toBeInTheDocument();
+    expect(screen.getByText(/^line 1, ITEM-001: 91 PCS$/)).toBeInTheDocument();
 
     acceptedByServer = '85.000000';
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
-    expect(await screen.findByText(/: 85 PCS$/)).toBeInTheDocument();
+    expect(await screen.findByText(/^line 1, ITEM-001: 85 PCS$/)).toBeInTheDocument();
   });
 
   it('RCV-U9 TC9 says there is nothing to decide when no discrepancy, count or weight needs one', async () => {
