@@ -9,7 +9,7 @@ import {
   type HandlingUnitContentKey,
   type HandlingUnitNode,
 } from '../infra/handling-unit-repository';
-import { findUnitPlace } from '../infra/handling-unit-queries';
+import { findLocation } from '../infra/location-repository';
 import { readInScope, type InventoryReadPorts, type InventoryReader } from './read-deps';
 import { linesForIds } from './read-stock';
 
@@ -53,13 +53,13 @@ async function placeOfTree(
       `Handling unit ${unit.code} holds stock at ${placeIds.length} places (${placeIds.join(', ')}), but a unit sits in one place.`,
     );
   }
-  const place = await findUnitPlace(tx, placeId);
+  const place = await findLocation(tx, placeId);
   if (place === null) {
     throw new Error(
       `Handling unit ${unit.code} holds stock at place ${placeId}, which was not found.`,
     );
   }
-  return place;
+  return { id: place.id, code: place.code, path: place.path };
 }
 
 /**
@@ -77,10 +77,13 @@ export async function readHandlingUnit(
     return null;
   }
   const { rules } = ports.stockStates();
+  // handling_unit is tenant-scoped in the database (commands must see other branches' units to
+  // refuse them), so the branch is checked here: another branch's unit reads null.
+  const { branchIds } = await reader.resolver.resolve(reader.auth);
   return readInScope(reader, async (tx) => {
     const above = await readUnitsAndParents(tx, [handlingUnitId]);
     const unit = above.get(handlingUnitId);
-    if (unit === undefined) {
+    if (unit === undefined || !branchIds.includes(unit.branchId)) {
       return null;
     }
     const below = await readNestedUnits(tx, [handlingUnitId]);

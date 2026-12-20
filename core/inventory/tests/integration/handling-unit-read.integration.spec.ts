@@ -28,7 +28,7 @@ const { storedUnit } = unitReads(database);
 const BIG_UNIT_LINES = 50;
 const SMALL_UNIT_LINES = 2;
 
-/** A pallet holds drums and stock of its own; a drum and a carton hold stock. */
+/** A pallet holds boxes and stock of its own; a box and a carton hold stock. */
 const readPorts = {
   ...ports,
   trackingDefinitions: () => ({
@@ -39,9 +39,9 @@ const readPorts = {
           key: 'type_pallet',
           messageKey: 'pack.pallet',
           maxContentKeys: 5,
-          mayContain: ['type_drum'],
+          mayContain: ['type_box'],
         },
-        { key: 'type_drum', messageKey: 'pack.drum', maxContentKeys: 5 },
+        { key: 'type_box', messageKey: 'pack.box', maxContentKeys: 5 },
         {
           key: 'type_carton',
           messageKey: 'pack.carton',
@@ -80,7 +80,7 @@ function unitLine(input: {
 }
 
 const pallet = (code: string) => ({ code, typeKey: 'type_pallet' });
-const drum = (code: string) => ({ code, typeKey: 'type_drum' });
+const box = (code: string) => ({ code, typeKey: 'type_box' });
 
 async function readUnitByCode(code: string, user = clerk()) {
   const { id } = await storedUnit(code);
@@ -95,16 +95,16 @@ async function readView(code: string, user = clerk()) {
   return handlingUnitViewSchema.parse(view);
 }
 
-/** A pallet P1 at `placeId` with drums D1 and D2 nested in it and its own stock of `ownItem`. */
-async function palletWithTwoDrums(placeId: string) {
-  const drumItem = await unitItem();
+/** A pallet P1 at `placeId` with boxes D1 and D2 nested in it and its own stock of `ownItem`. */
+async function palletWithTwoBoxes(placeId: string) {
+  const boxItem = await unitItem();
   const ownItem = await unitItem();
   await receive([
-    unitLine({ itemId: drumItem, placeId, unit: drum('D1'), parent: pallet('P1') }),
-    unitLine({ itemId: drumItem, placeId, unit: drum('D2'), parent: pallet('P1') }),
+    unitLine({ itemId: boxItem, placeId, unit: box('D1'), parent: pallet('P1') }),
+    unitLine({ itemId: boxItem, placeId, unit: box('D2'), parent: pallet('P1') }),
   ]);
   await receive([unitLine({ itemId: ownItem, placeId, unit: pallet('P1'), value: '7' })]);
-  return { drumItem, ownItem };
+  return { boxItem, ownItem };
 }
 
 describe('handling unit read', () => {
@@ -113,9 +113,9 @@ describe('handling unit read', () => {
     unitCodeOf.clear();
   });
 
-  it('INV-FA03 TC1 a pallet shows its two drums, its own contents and its place', async () => {
+  it('INV-FA03 TC1 a pallet shows its two boxes, its own contents and its place', async () => {
     const placeId = await seedLocation('storage');
-    const { ownItem } = await palletWithTwoDrums(placeId);
+    const { ownItem } = await palletWithTwoBoxes(placeId);
 
     const view = await readView('P1');
 
@@ -126,8 +126,8 @@ describe('handling unit read', () => {
       attributes: [],
     });
     expect(view.children.map((child) => [child.code, child.typeKey])).toEqual([
-      ['D1', 'type_drum'],
-      ['D2', 'type_drum'],
+      ['D1', 'type_box'],
+      ['D2', 'type_box'],
     ]);
     expect(view.contents).toHaveLength(1);
     expect(view.contents[0]).toMatchObject({
@@ -138,26 +138,26 @@ describe('handling unit read', () => {
     expect(view.location).toMatchObject({ id: placeId });
   });
 
-  it('INV-FA03 TC1 a drum shows the pallet it sits in and the stock it holds', async () => {
+  it('INV-FA03 TC1 a box shows the pallet it sits in and the stock it holds', async () => {
     const placeId = await seedLocation('storage');
-    const { drumItem } = await palletWithTwoDrums(placeId);
+    const { boxItem } = await palletWithTwoBoxes(placeId);
     const palletUnit = await storedUnit('P1');
 
     const view = await readView('D1');
 
     expect(view.parent).toEqual({ id: palletUnit.id, code: 'P1', typeKey: 'type_pallet' });
     expect(view.children).toEqual([]);
-    expect(view.contents.map((line) => line.item.id)).toEqual([drumItem]);
+    expect(view.contents.map((line) => line.item.id)).toEqual([boxItem]);
     expect(view.location).toMatchObject({ id: placeId });
   });
 
-  it('INV-FA03 TC1 a pallet holding only drums shows their place and no contents of its own', async () => {
+  it('INV-FA03 TC1 a pallet holding only boxes shows their place and no contents of its own', async () => {
     const placeId = await seedLocation('storage');
     await receive([
       unitLine({
         itemId: await unitItem(),
         placeId,
-        unit: drum('D1'),
+        unit: box('D1'),
         parent: pallet('P1'),
       }),
     ]);
@@ -172,7 +172,7 @@ describe('handling unit read', () => {
     const placeId = await seedLocation('storage');
     const itemId = await unitItem();
     const { data: received } = await receive([
-      unitLine({ itemId, placeId, unit: drum('D1'), parent: pallet('P1') }),
+      unitLine({ itemId, placeId, unit: box('D1'), parent: pallet('P1') }),
     ]);
     const [line] = received.lines;
     if (line === undefined) {
@@ -194,7 +194,7 @@ describe('handling unit read', () => {
   });
 
   it('INV-FA03 TC3 a unit of another tenant, an unknown id or a value that is not an id reads null', async () => {
-    await palletWithTwoDrums(await seedLocation('storage'));
+    await palletWithTwoBoxes(await seedLocation('storage'));
     const { id } = await storedUnit('P1');
     const otherTenant = database.fixture.tenants[1];
     if (otherTenant === undefined) {
@@ -208,9 +208,17 @@ describe('handling unit read', () => {
     expect(await readHandlingUnit(asHome, stockReadPorts(), 'not-an-id')).toBeNull();
   });
 
+  it('INV-FA03 TC3 a unit of another branch of the same tenant reads null', async () => {
+    await palletWithTwoBoxes(await seedLocation('storage'));
+    const { id } = await storedUnit('P1');
+    const asOtherBranch = stockReaderOf(database, tenantBranchUser(homeTenant(database), 1));
+
+    expect(await readHandlingUnit(asOtherBranch, stockReadPorts(), id)).toBeNull();
+  });
+
   it("INV-FA03 TC4 another branch's stock in the unit is not shown", async () => {
     const placeId = await seedLocation('storage');
-    await palletWithTwoDrums(placeId);
+    await palletWithTwoBoxes(placeId);
     const { id: palletId } = await storedUnit('P1');
     const otherPlaceId = await seedLocation('storage', 1);
     const otherItemId = await seedItem({ unit: 'NAR' });
