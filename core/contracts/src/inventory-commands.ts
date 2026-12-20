@@ -202,6 +202,8 @@ const receiveLineSchema = z.object({
   toLocationId: id,
   lot: lotInputSchema.optional(),
   handlingUnit: handlingUnitInputSchema.optional(),
+  /** Asks for the received stock to land on quality hold. Left optional so callers need not send it. */
+  holdForInspection: z.boolean().optional(),
 });
 
 /** Existing stock that leaves its place (issue, ship, scrap). Not the on-hand read row. */
