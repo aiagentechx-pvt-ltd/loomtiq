@@ -17,14 +17,18 @@ export interface StackedMeterSegment {
 /**
  * One quantity split into coloured parts. The unused share stays empty track.
  * Percents that sum over 100 are refused. With `legend`, a swatch, word and value for each
- * segment sit below the bar.
+ * segment sit below the bar. `size="cell"` is for a content-sized table cell, where the default
+ * bar would collapse: it is at least 240px wide and 14px tall. The default fills its container and
+ * is 8px tall.
  */
 export function StackedMeter({
   segments,
   legend,
+  size = 'default',
 }: {
   segments: readonly StackedMeterSegment[];
   legend?: boolean;
+  size?: 'default' | 'cell';
 }) {
   const scheme = loomtiqTheme[useUiKit().colorScheme];
   const total = segments.reduce((sum, segment) => sum + segment.percent, 0);
@@ -33,7 +37,13 @@ export function StackedMeter({
   }
   const name = segments.map((segment) => segment.label).join(', ');
   const meter = (
-    <span className="lq-stacked-meter" role="img" aria-label={name} style={{ width: '100%' }}>
+    <span
+      className="lq-stacked-meter"
+      data-size={size === 'cell' ? 'cell' : undefined}
+      role="img"
+      aria-label={name}
+      style={{ width: '100%' }}
+    >
       {segments.map((segment, index) => {
         const fillStyle: CSSProperties = {
           width: `${segment.percent}%`,

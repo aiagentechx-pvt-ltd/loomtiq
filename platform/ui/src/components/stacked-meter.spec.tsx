@@ -90,4 +90,43 @@ describe('StackedMeter', () => {
     expect(legend).toHaveTextContent('Available62%');
     expect(legend).toHaveTextContent('Gap5%');
   });
+
+  it('#819 TC1 marks a cell-sized meter with data-size cell', () => {
+    wrap(
+      <StackedMeter size="cell" segments={[{ tone: 'teal', label: 'Available', percent: 40 }]} />,
+    );
+    expect(screen.getByRole('img', { name: 'Available' })).toHaveAttribute('data-size', 'cell');
+  });
+
+  it('#819 TC2 leaves the default meter without a size attribute', () => {
+    wrap(<StackedMeter segments={[{ tone: 'teal', label: 'Available', percent: 40 }]} />);
+    expect(screen.getByRole('img', { name: 'Available' })).not.toHaveAttribute('data-size');
+  });
+
+  it('#819 TC3 a cell-sized meter still refuses a total over 100 and still lists every segment in its name', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(() =>
+      wrap(
+        <StackedMeter
+          size="cell"
+          segments={[
+            { tone: 'indigo', label: 'Allocated', percent: 70 },
+            { tone: 'teal', label: 'Available', percent: 40 },
+          ]}
+        />,
+      ),
+    ).toThrow(/110/);
+    consoleError.mockRestore();
+
+    wrap(
+      <StackedMeter
+        size="cell"
+        segments={[
+          { tone: 'indigo', label: 'Allocated', percent: 30 },
+          { tone: 'teal', label: 'Available', percent: 40 },
+        ]}
+      />,
+    );
+    expect(screen.getByRole('img', { name: 'Allocated, Available' })).toBeInTheDocument();
+  });
 });

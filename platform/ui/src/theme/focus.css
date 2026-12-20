@@ -1910,6 +1910,13 @@
   gap: 2px;
 }
 
+/* In a content-sized table cell the inline 100% width collapses, so the cell size sets a floor. */
+.lq-stacked-meter[data-size='cell'] {
+  min-width: 240px;
+  height: 14px;
+  border-radius: 4px;
+}
+
 .lq-stacked-meter > span {
   display: block;
   height: 100%;

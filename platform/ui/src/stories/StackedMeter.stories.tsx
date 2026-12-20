@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { PlanTableCard } from '../form/entry';
 import { StackedMeter } from '../components/stacked-meter';
 import type { SwatchTone } from '../components/chart-legend';
 
@@ -58,4 +59,58 @@ export const WithLegend: Story = {
 export const WithLegendDark: Story = {
   args: WithLegend.args,
   parameters: { uiKit: { colorScheme: 'dark' } },
+};
+
+const allocationColumns = [
+  'Pick',
+  'Needed by',
+  'Request · for',
+  'Item',
+  'Need',
+  'Coverage',
+  'Allocation policy',
+  'Status',
+];
+
+/** A plan table with the meter in a content-sized cell; open at 1440 and at 768 to see the floor hold. */
+export const InATableCell: Story = {
+  args: {
+    size: 'cell',
+    segments: [
+      { tone: 'indigo', label: 'Allocated', percent: 40 },
+      { tone: 'teal', label: 'Available', percent: 35 },
+      { tone: 'neutral', label: 'Gap', percent: 10 },
+    ],
+  },
+  parameters: { layout: 'padded' },
+  render: (args) => (
+    <PlanTableCard label="Allocation board" cells="single-line">
+      <table className="lq-plan-table">
+        <thead>
+          <tr>
+            {allocationColumns.map((column) => (
+              <th key={column} scope="col">
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>{'Pick 0001'}</td>
+            <td>{'4 Dec 2026, 09:00'}</td>
+            <td>{'Northern Mills Trading Company'}</td>
+            <td>{'Cotton poplin, white, 150 cm'}</td>
+            <td>{'1,200.000 m'}</td>
+            <td>
+              <StackedMeter {...args} />
+            </td>
+            <td>{'Reserve oldest stock first'}</td>
+            <td>{'Partly covered'}</td>
+          </tr>
+        </tbody>
+      </table>
+    </PlanTableCard>
+  ),
+  globals: { viewport: { value: 'tablet', isRotated: false } },
 };

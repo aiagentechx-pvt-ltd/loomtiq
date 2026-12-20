@@ -54,6 +54,12 @@ describe('kit stylesheets', () => {
     );
   });
 
+  it('#819 TC1 gives a cell-sized stacked meter a 240px floor, a 14px height and a 4px radius', () => {
+    expect(focusCss).toMatch(
+      /\.lq-stacked-meter\[data-size='cell'\] \{\s*min-width: 240px;\s*height: 14px;\s*border-radius: 4px;\s*\}/,
+    );
+  });
+
   it('read only variables the provider sets', () => {
     const used = [...variablesIn(focusCss), ...variablesIn(shellCss)];
     expect(used.length).toBeGreaterThan(0);
