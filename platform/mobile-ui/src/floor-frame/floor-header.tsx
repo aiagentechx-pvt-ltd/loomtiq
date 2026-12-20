@@ -2,7 +2,7 @@ import { Pressable, View } from 'react-native';
 import type { MessageKey, MessageValues } from '@loomtiq/i18n';
 import { useMobileUi } from '../provider/mobile-ui-provider';
 import { KitText } from '../kit-text/kit-text';
-import { SUBTITLE_FONT_SIZE, TITLE_FONT_SIZE, iconGlyphStyle } from './floor-frame-styles';
+import { SUBTITLE_FONT_SIZE, iconGlyphStyle } from './floor-frame-styles';
 import type { floorFrameStyles } from './floor-frame-styles';
 
 export interface FloorLeading {
@@ -19,7 +19,10 @@ export interface FloorTrailing {
   offReasonKey?: MessageKey;
 }
 
-const LEADING_GLYPH = { menu: '\u2630', back: '\u2190' } as const;
+// The back glyph is the mockups' single angle quotation mark.
+const LEADING_GLYPH = { menu: '\u2630', back: '\u2039' } as const;
+/** A trailing button with no action and no reason of its own still says why it is off (N10). */
+const NO_ACTION_REASON: MessageKey = 'floor.off.notBuilt';
 const LEADING_LABEL = { menu: 'floor.frame.openMenu', back: 'floor.frame.back' } as const;
 
 interface FloorHeaderProps {
@@ -42,9 +45,8 @@ export function FloorHeader({
   leading,
   trailing,
 }: FloorHeaderProps) {
-  const { chrome, t } = useMobileUi();
-  const offReasonKey = trailing?.offReasonKey;
-  const trailingPressable = trailing?.onPress !== undefined && offReasonKey === undefined;
+  const { chrome, density, t } = useMobileUi();
+  const glyph = { ...iconGlyphStyle, fontSize: density.fontSize };
 
   return (
     <View style={styles.appBar}>
@@ -55,7 +57,7 @@ export function FloorHeader({
           onPress={leading.onPress}
           style={styles.iconButton}
         >
-          <KitText style={{ ...iconGlyphStyle, color: chrome.textActive }}>
+          <KitText style={{ ...glyph, color: chrome.textActive }}>
             {LEADING_GLYPH[leading.kind]}
           </KitText>
         </Pressable>
@@ -63,7 +65,7 @@ export function FloorHeader({
       <View style={styles.titleBlock}>
         <KitText
           accessibilityRole="header"
-          style={{ fontSize: TITLE_FONT_SIZE, fontWeight: '900', color: chrome.textActive }}
+          style={{ fontSize: density.fontSize, fontWeight: '900', color: chrome.textActive }}
         >
           {t(titleKey, titleValues)}
         </KitText>
@@ -73,21 +75,41 @@ export function FloorHeader({
           </KitText>
         )}
       </View>
-      {trailing !== undefined && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t(trailing.labelKey)}
-          accessibilityState={{ disabled: !trailingPressable }}
-          accessibilityHint={offReasonKey === undefined ? undefined : t(offReasonKey)}
-          disabled={!trailingPressable}
-          onPress={trailing.onPress}
-          style={styles.iconButton}
-        >
-          <KitText style={{ ...iconGlyphStyle, color: chrome.textActive }}>
-            {trailing.count ?? ''}
-          </KitText>
-        </Pressable>
-      )}
+      {trailing !== undefined && <TrailingButton styles={styles} trailing={trailing} />}
     </View>
+  );
+}
+
+/** The trailing button: drawn muted and not pressable when it is off, saying why. */
+function TrailingButton({
+  styles,
+  trailing,
+}: {
+  styles: ReturnType<typeof floorFrameStyles>;
+  trailing: FloorTrailing;
+}) {
+  const { chrome, density, t } = useMobileUi();
+  const offReasonKey =
+    trailing.offReasonKey ?? (trailing.onPress === undefined ? NO_ACTION_REASON : undefined);
+  const trailingPressable = offReasonKey === undefined;
+  const glyph = { ...iconGlyphStyle, fontSize: density.fontSize };
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t(trailing.labelKey)}
+      accessibilityState={{ disabled: !trailingPressable }}
+      accessibilityHint={offReasonKey === undefined ? undefined : t(offReasonKey)}
+      accessibilityValue={
+        trailing.count === undefined ? undefined : { text: String(trailing.count) }
+      }
+      disabled={!trailingPressable}
+      onPress={trailing.onPress}
+      // A turned-off button is drawn muted, so it does not look like one that works.
+      style={trailingPressable ? styles.iconButton : [styles.iconButton, styles.iconButtonOff]}
+    >
+      <KitText style={{ ...glyph, color: trailingPressable ? chrome.textActive : chrome.disabled }}>
+        {trailing.count ?? ''}
+      </KitText>
+    </Pressable>
   );
 }

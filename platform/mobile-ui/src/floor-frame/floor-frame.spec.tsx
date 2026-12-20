@@ -6,7 +6,7 @@ import { translate } from '@loomtiq/i18n';
 import { MobileUiProvider } from '../provider/mobile-ui-provider';
 import { FloorFrame } from './floor-frame';
 
-it('F03b-1 TC3 the frame title and status come from catalogue keys', async () => {
+it('F03b-1 TC3 MUI-FA01 TC6 the frame title and status come from catalogue keys', async () => {
   await render(
     <MobileUiProvider>
       <FloorFrame titleKey="shell.header.brand" statusKey="shell.connection.online">
@@ -18,7 +18,7 @@ it('F03b-1 TC3 the frame title and status come from catalogue keys', async () =>
   expect(screen.getByText(translate('shell.connection.online'))).toBeTruthy();
 });
 
-it('F03b-1 a bottom action runs when pressed', async () => {
+it('F03b-1 MUI-FA01 TC6 a bottom action runs when pressed', async () => {
   const onPress = jest.fn();
   await render(
     <MobileUiProvider>
@@ -89,9 +89,18 @@ it('MUI-FA01 TC4 a trailing button with an off reason is not pressable and reads
 it('MUI-FA01 TC4 a trailing button without an off reason shows its count and is pressable', async () => {
   const onPress = jest.fn();
   await renderFrame({ trailing: { labelKey: 'floor.frame.notifications', count: 3, onPress } });
-  await fireEvent.press(screen.getByLabelText(translate('floor.frame.notifications')));
+  const button = screen.getByLabelText(translate('floor.frame.notifications'));
+  await fireEvent.press(button);
   expect(screen.getByText('3')).toBeTruthy();
+  expect(button.props.accessibilityValue).toEqual({ text: '3' });
   expect(onPress).toHaveBeenCalledTimes(1);
+});
+
+it('MUI-FA01 TC4 a trailing button with neither an action nor a reason is off and still says why', async () => {
+  await renderFrame({ trailing: { labelKey: 'floor.frame.notifications', count: 3 } });
+  const button = screen.getByLabelText(translate('floor.frame.notifications'));
+  expect(button.props.accessibilityState).toEqual({ disabled: true });
+  expect(button.props.accessibilityHint).toBe(translate('floor.off.notBuilt'));
 });
 
 function isInsideScrollArea(element: ReactTestInstance | null): boolean {

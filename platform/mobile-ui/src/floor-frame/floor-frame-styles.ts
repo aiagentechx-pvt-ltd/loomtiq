@@ -6,7 +6,6 @@ const ICON_BUTTON_SIZE = 44;
 const ICON_BUTTON_RADIUS = 12;
 const HEADER_GAP = 12;
 export const STATUS_STRIP_FONT_SIZE = 11;
-export const TITLE_FONT_SIZE = 18;
 export const SUBTITLE_FONT_SIZE = 12;
 
 export function floorFrameStyles({ colours, chrome, density }: MobileUi, systemBarHeight: number) {
@@ -41,6 +40,7 @@ export function floorFrameStyles({ colours, chrome, density }: MobileUi, systemB
       justifyContent: 'center',
       backgroundColor: chrome.hover,
     },
+    iconButtonOff: { backgroundColor: 'transparent' },
     content: { padding: density.spacing, gap: density.spacing },
     dock: {
       gap: 8,
@@ -70,6 +70,5 @@ export function floorFrameStyles({ colours, chrome, density }: MobileUi, systemB
 }
 
 export const iconGlyphStyle = {
-  fontSize: TITLE_FONT_SIZE,
   fontWeight: '900',
 } satisfies TextStyle;

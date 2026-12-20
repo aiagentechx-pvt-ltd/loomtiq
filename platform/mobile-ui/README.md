@@ -10,13 +10,13 @@ pnpm exec nx test platform-mobile-ui
 
 ## Glossary
 
-| Term         | Meaning                                                                                                  |
-| ------------ | -------------------------------------------------------------------------------------------------------- |
-| Floor frame  | The page frame every field screen sits in. Title and status are catalogue keys, not text.                |
-| Scan dock    | A text field that keeps focus. A handheld scanner types the code and Enter (DataWedge keystroke output). |
-| Face         | One loaded font file, such as `NotoSansTamil_700Bold`: a family at one weight.                           |
-| PIN pad      | Digit keys and a delete key for gloved hands; the screen shows one dot per digit, never the digits.      |
-| Keyboard key | The button beside the scan dock that brings the soft keyboard up for typing a code by hand.              |
+| Term         | Meaning                                                                                                                               |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Floor frame  | The page frame every field screen sits in. Title, subtitle and labels are catalogue keys; the place line arrives already written out. |
+| Scan dock    | A text field that keeps focus. A handheld scanner types the code and Enter (DataWedge keystroke output).                              |
+| Face         | One loaded font file, such as `NotoSansTamil_700Bold`: a family at one weight.                                                        |
+| PIN pad      | Digit keys and a delete key for gloved hands; the screen shows one dot per digit, never the digits.                                   |
+| Keyboard key | The button beside the scan dock that brings the soft keyboard up for typing a code by hand.                                           |
 
 ## Troubleshooting
 
