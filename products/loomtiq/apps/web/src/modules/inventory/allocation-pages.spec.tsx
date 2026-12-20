@@ -11,6 +11,7 @@ import type { MenuResponse } from '../../session/menu';
 import { navigationLabels } from '../../test/nav-labels';
 import AllocationBoardPage from './allocation-board-page';
 import IssuePage from './issue-page';
+import { webRoutes } from '../registry';
 
 const session = vi.hoisted(
   (): { grants: { module: string; menu: string; actions: string[] }[] } => ({
@@ -101,5 +102,13 @@ describe('allocation pages', () => {
     renderAt(`/inventory/issue/${request.materialRequestId}`);
 
     expect(await screen.findByText(/AUTH-005/)).toBeInTheDocument();
+  });
+});
+
+describe('allocation route frame', () => {
+  it('#822 TC1 the allocation route owns its frame and draws no shell subtitle', () => {
+    const route = webRoutes.find((item) => item.path === 'inventory/allocation');
+    expect(route?.ownsFrame).toBe(true);
+    expect(route?.subtitleKey).toBeUndefined();
   });
 });

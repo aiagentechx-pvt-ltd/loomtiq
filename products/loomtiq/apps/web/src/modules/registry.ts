@@ -240,7 +240,7 @@ export const webRoutes: readonly WebRoute[] = [
       moduleKey: 'nav.inventory',
       screenKey: 'nav.inventory.allocation',
     },
-    subtitleKey: 'inventory.allocation.subtitle',
+    ownsFrame: true,
     lazy: () => import('./inventory/allocation-board-page'),
   },
   {
