@@ -20,6 +20,8 @@ export type {
 export { createPushRegistration } from './push/push-registration';
 export type { PushRegistration, PushRegistrationInput } from './push/push-registration';
 export type { PushPlatform, PushStore, Unsubscribe } from './push/ports';
+export { REPEAT_WINDOW_MS, createRepeatGuard } from './scan/repeat-guard';
+export type { RepeatGuard } from './scan/repeat-guard';
 
 // The device adapters (secure storage, the sign-in browser, push) are in @loomtiq/mobile-kit/device: they
 // import Expo native modules, which the Node unit tests of this entry must not load.
