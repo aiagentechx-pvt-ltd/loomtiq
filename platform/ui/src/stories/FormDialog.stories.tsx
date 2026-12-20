@@ -41,5 +41,5 @@ export const Busy: Story = {
   },
 };
 export const CloseOnly: Story = {
-  args: { open: true, title: 'Invite sent', onCancel, children: <p>The invite link is ready.</p> },
+  args: { open: true, title: 'Invite sent', onCancel, children: fields },
 };
