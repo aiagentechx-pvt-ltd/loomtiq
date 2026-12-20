@@ -91,7 +91,7 @@ const boardColumnHeaders = [
   'ETA / arrived',
   'Stage',
   'Inspection',
-  'ERP sync',
+  'Connected system',
   'Row actions',
 ];
 

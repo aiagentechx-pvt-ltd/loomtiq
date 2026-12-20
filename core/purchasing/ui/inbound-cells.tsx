@@ -103,7 +103,10 @@ export const slotColumns = {
     reasonId: 'inbound-inspection-reason',
     reasonKey: 'purchasing.row.notBuilt.inspection',
   },
-  erpSync: { reasonId: 'inbound-erp-sync-reason', reasonKey: 'purchasing.row.notBuilt.erpSync' },
+  connectedSystem: {
+    reasonId: 'inbound-connected-system-reason',
+    reasonKey: 'purchasing.row.notBuilt.connectedSystem',
+  },
 } as const satisfies Record<string, { reasonId: string; reasonKey: MessageKey }>;
 
 /** A header whose column is empty for a reason; the reason is said once, in `SlotReasons`. */

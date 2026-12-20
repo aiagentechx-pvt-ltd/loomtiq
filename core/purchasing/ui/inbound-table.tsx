@@ -35,7 +35,7 @@ function InboundHeaders() {
       <th scope="col">{t('purchasing.column.arrival')}</th>
       <th scope="col">{t('purchasing.column.stage')}</th>
       <SlotColumnHeader label={t('purchasing.column.inspection')} column="inspection" />
-      <SlotColumnHeader label={t('purchasing.column.erpSync')} column="erpSync" />
+      <SlotColumnHeader label={t('purchasing.column.connectedSystem')} column="connectedSystem" />
       <th scope="col">
         <span className="lq-sr-only">{t('purchasing.labels.rowActions')}</span>
       </th>

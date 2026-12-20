@@ -81,7 +81,7 @@ describe('inbound tiles', () => {
       'Unloading',
       'Goods receipts open',
       'Awaiting put-away',
-      'ERP posting issues',
+      'Posting issues',
     ]);
   });
 
@@ -128,14 +128,14 @@ describe('inbound tiles', () => {
     expect(await within(tileOf('At gate')).findByText('4')).toBeInTheDocument();
   });
 
-  it('#749 TC4 the ERP posting issues tile is a slot with no number', async () => {
+  it('#749 TC4 INB-F1 TC2 the Posting issues tile is a slot with no number', async () => {
     renderBoard(apiWith(summary));
     await screen.findByText('2 overdue');
 
-    const erp = tileOf('ERP posting issues');
-    expect(within(erp).getByText('—')).toBeInTheDocument();
-    expect(within(erp).getByText('No ERP connection yet')).toBeInTheDocument();
-    expect(within(erp).queryByRole('button')).not.toBeInTheDocument();
+    const postingIssuesTile = tileOf('Posting issues');
+    expect(within(postingIssuesTile).getByText('—')).toBeInTheDocument();
+    expect(within(postingIssuesTile).getByText('No connected system yet')).toBeInTheDocument();
+    expect(within(postingIssuesTile).queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('#749 TC5 the At gate and Awaiting put-away tiles open the gate and the put-away queue', async () => {

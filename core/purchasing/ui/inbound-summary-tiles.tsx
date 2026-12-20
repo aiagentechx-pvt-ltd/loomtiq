@@ -138,9 +138,9 @@ export function InboundSummaryTiles({
         onOpen={onOpenPutAway}
       />
       <KpiTile
-        label={t('purchasing.summary.erpPostingIssues')}
+        label={t('purchasing.summary.postingIssues')}
         value={textOrDash(null)}
-        detail={t('purchasing.row.notBuilt.erpSync')}
+        detail={t('purchasing.row.notBuilt.connectedSystem')}
       />
     </KpiTiles>
   );

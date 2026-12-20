@@ -69,7 +69,7 @@ describe('inbound table', () => {
       'ETA / arrived',
       'Stage',
       'Inspection',
-      'ERP sync',
+      'Connected system',
       'Row actions',
     ]);
   });
@@ -169,7 +169,7 @@ describe('inbound table', () => {
     expect(onOpenGatePass).toHaveBeenCalledWith(baseRow.expectedReceiptId);
   });
 
-  it('#747 TC8 shows a dash in Category, Inspection and ERP sync, and says the reason once per column', () => {
+  it('#747 TC8 shows a dash in Category, Inspection and Connected system, and says the reason once per column', () => {
     renderTable([rowOf(1), rowOf(2)]);
     for (const row of screen.getAllByRole('row').slice(1)) {
       const cells = within(row).getAllByRole('cell');
@@ -177,13 +177,13 @@ describe('inbound table', () => {
       expect(cells[7]?.textContent).toBe('—');
       expect(cells[8]?.textContent).toBe('—');
     }
-    const reasons = ['Category', 'Inspection', 'ERP sync'].map((name) =>
+    const reasons = ['Category', 'Inspection', 'Connected system'].map((name) =>
       screen.getByRole('columnheader', { name }).getAttribute('aria-describedby'),
     );
     expect(reasons.map((id) => document.getElementById(id ?? '')?.textContent)).toEqual([
       'Categories are not set up yet',
       'Inspection results are not shown here yet',
-      'No ERP connection yet',
+      'No connected system yet',
     ]);
     expect(screen.getAllByText('Categories are not set up yet')).toHaveLength(1);
   });
