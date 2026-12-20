@@ -14,9 +14,12 @@ import type { InventoryReadApi } from './inventory-read-api';
 
 const TEXT_SEPARATOR = ' · ';
 
-/** One movement as a line of text: type, route and quantity, then Reversal and the document. */
+/** One movement as a line of text: type, route, quantity and reason, then Reversal and the document. */
 function historyText(row: LedgerRow, reversalWord: string): string {
   const parts = [row.movementType, `${row.from.code} → ${row.to.code}`, quantityText(row.quantity)];
+  if (row.reasonCode !== null) {
+    parts.push(row.reasonCode);
+  }
   if (row.reversalOf !== null) {
     parts.push(reversalWord);
   }

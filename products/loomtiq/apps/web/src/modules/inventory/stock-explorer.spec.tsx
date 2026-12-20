@@ -551,7 +551,7 @@ describe('stock explorer', () => {
       openHandlingUnitLine(await stockTable(), 'HU-8');
 
       const history = await screen.findByRole('region', { name: 'History' });
-      const movements = within(history).getAllByRole('listitem');
+      const movements = await within(history).findAllByRole('listitem');
       expect(movements).toHaveLength(3);
       expect(movements[0]?.textContent).toContain(' · Reversal');
       expect(movements[2]?.textContent).toContain('receipt');
@@ -599,14 +599,14 @@ describe('stock explorer', () => {
 
       fireEvent.click(firstItemButton(table));
 
-      expect(await screen.findByText(/^Available to promise for ITEM-.*: 12\.5 m$/)).toBeVisible();
+      expect(await screen.findByText(/^Available to promise for HU-0: 12\.5 m$/)).toBeVisible();
     });
 
     it('INV-S4 TC4 the footnote shows a dash when available to promise is not known', async () => {
       renderExplorer(await oneLineApi({ availableToPromise: null }));
       fireEvent.click(firstItemButton(await stockTable()));
 
-      expect(await screen.findByText(/^Available to promise for ITEM-.*: —$/)).toBeVisible();
+      expect(await screen.findByText(/^Available to promise for HU-0: —$/)).toBeVisible();
     });
 
     it('INV-S4 TC5 Allocate opens the allocation board', async () => {
@@ -622,6 +622,24 @@ describe('stock explorer', () => {
 
       expect(open).toHaveBeenCalledTimes(1);
     });
+
+    it.each(['light', 'dark'] as const)(
+      'INV-S4 TC6 the card with its history list and Allocate has no axe violations in %s',
+      async (scheme) => {
+        const { container } = render(
+          <UiKitProvider timeZone="UTC" colorScheme={scheme}>
+            <StockExplorer api={new MemoryInventoryReadApi()} onOpenAllocation={vi.fn()} />
+          </UiKitProvider>,
+        );
+        fireEvent.click(firstItemButton(await stockTable()));
+        const history = await screen.findByRole('region', { name: 'History' });
+        await within(history).findByRole('list');
+
+        const results = await axe.run(container, { resultTypes: ['violations'] });
+
+        expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+      },
+    );
 
     it('INV-S4 TC5 there is no Allocate button without the callback', async () => {
       renderExplorer(new MemoryInventoryReadApi());

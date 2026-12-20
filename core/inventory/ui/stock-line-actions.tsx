@@ -8,7 +8,7 @@ import { useMessages } from '@loomtiq/ui/shell';
 export function StockLineActions() {
   const t = useMessages();
   return (
-    <div className="lq-page-actions">
+    <div className="lq-actions">
       <DisabledReason reason={t('inventory.detail.move.reason')}>
         {t('inventory.detail.move')}
       </DisabledReason>

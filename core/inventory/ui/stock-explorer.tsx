@@ -28,7 +28,7 @@ import {
   StockFilters,
   type StockFilterValues,
 } from './stock-filters';
-import { StockLinePanel } from './stock-line-panel';
+import { lineTitle, StockLinePanel } from './stock-line-panel';
 import { StockTable } from './stock-table';
 import { useKnownLocations } from './use-known-locations';
 
@@ -154,7 +154,7 @@ function AvailabilityFootnote({
     chosen === undefined
       ? t('inventory.stock.atp.hint')
       : t('inventory.stock.atp', {
-          code: chosen.item.code,
+          code: lineTitle(chosen),
           quantity: quantityText(chosen.availableToPromise),
         });
   return (

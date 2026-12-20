@@ -7,7 +7,7 @@ import { StateChip, type StateLabels } from './state-chip';
 import { StockLineDetail } from './stock-detail';
 
 /** The handling unit names the line, else its lot, else its item. */
-function lineTitle(line: StockLine): string {
+export function lineTitle(line: StockLine): string {
   return line.handlingUnit?.code ?? line.lot?.code ?? line.item.code;
 }
 
