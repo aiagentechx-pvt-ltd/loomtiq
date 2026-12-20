@@ -54,8 +54,8 @@ Which purchase order became `ER-00001` and which `ER-00002` depends on the seed 
 | # | Do | Expected | 📸 |
 | --- | --- | --- | --- |
 | A1 | Side menu: **Purchasing → Inbound** (or press **Ctrl+K**, type "Inbound", press Enter) | The inbound board lists expected receipts, including **ER-00002**, at the stage "Expected" | 📸 |
-| A2 | Open **ER-00002** (click its number) | The **Goods receipt · ER-00002** screen opens. The breadcrumb ends in "ER-00002", not a long id. There is one page heading | 📸 |
-| A3 | Read the screen without changing anything | The summary shows the purchase order, the supplier (Chittagong Trim Supply) and the expected date. The **Lines** table lists each item with **Expected**, **Counted**, **Location** and **Difference**. Write down every line: item, expected quantity and unit | 📸 |
+| A2 | Open **ER-00002** (click its number) | The receiving screen opens with the heading **ER-00002 · {supplier}**. The breadcrumb ends in "ER-00002", not a long id. There is one page heading | 📸 |
+| A3 | Read the screen without changing anything | The heading names the supplier (Chittagong Trim Supply); the line under it shows the purchase order and the expected total. The **Lines** table lists each item with **Expected**, **Counted**, **Location** and **Difference**. Write down every line: item, expected quantity and unit | 📸 |
 | A4 | For every line, check **Counted** equals **Expected** (type the expected quantity if it's empty) and **Location** is **Receiving dock (RCV-01)** | Each line's **Difference** is zero or "Within". No "Needs approval" note appears | |
 | A5 | Click **Save draft** | A confirmation that the draft is saved. No error | 📸 |
 | A6 | Click **Review & confirm GRN**, then on the review page click **Confirm GRN** | The screen shows **"Confirmed as GRN-…"**. Write down the GRN number | 📸 |
