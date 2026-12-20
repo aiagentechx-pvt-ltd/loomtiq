@@ -7,5 +7,6 @@
     "noEmit": true
   },
   "include": ["**/*.ts"],
+  "files": ["ui/supplier-invite-memory.spec.ts"],
   "exclude": ["dist", "ui/**"]
 }
