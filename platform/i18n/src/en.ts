@@ -2759,7 +2759,7 @@ export const en = {
   'quality.title': 'Inspection requests',
   'quality.subtitle': 'Every inspection request in one queue, by where it is.',
   'quality.filter.search': 'Search item, lot code',
-  'quality.filter.kind': 'Kind',
+  'quality.filter.kindTabs': 'Inspection kind',
   'quality.filter.dueBy': 'Due by',
   'quality.filter.all': 'All',
   'quality.kind.incoming': 'Incoming',

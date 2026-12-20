@@ -209,7 +209,7 @@ describe('inspector worklist', () => {
     expect(within(columnOf('Material requested')).getAllByRole('article')).toEqual(requestedBefore);
   });
 
-  it('QA-T09 TC5 narrows every column by search and kind, and the counts follow', async () => {
+  it('QA-T09 TC5 INS-U2 TC3 narrows every column by search and kind, and the counts follow', async () => {
     const rows = await sampleRows();
     const boardRows = rows.filter((row) =>
       boardColumns.some((column) => column.state === row.state),
@@ -228,20 +228,43 @@ describe('inspector worklist', () => {
     expect(headingCounts()).toBe(searched.length);
 
     fireEvent.change(screen.getByLabelText('Search item, lot code'), { target: { value: '' } });
-    fireEvent.mouseDown(screen.getByLabelText('Kind'));
-    fireEvent.click(await screen.findByTitle('Retest'));
+    fireEvent.click(screen.getByRole('tab', { name: 'Retest' }));
     const retests = boardRows.filter((row) => row.kind === 'retest');
     await waitFor(() => {
       expect(screen.getAllByRole('article')).toHaveLength(retests.length);
     });
     expect(retests.length).toBeLessThan(boardRows.length);
     expect(headingCounts()).toBe(retests.length);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'All' }));
+    await waitFor(() => {
+      expect(screen.getAllByRole('article')).toHaveLength(boardRows.length);
+    });
+    expect(screen.getByLabelText(/^Due by/)).toBeInTheDocument();
   });
 
-  it('QA-T09 TC6 says nothing matches and Clear filters restores the board', async () => {
+  it('INS-U2 TC2 offers All, Incoming, Retest and Ad hoc as kind tabs, with All active', async () => {
     renderWorklist(new MemoryQualityReadApi());
     await boardLoaded();
 
+    const tabs = within(screen.getByRole('tablist', { name: 'Inspection kind' })).getAllByRole(
+      'tab',
+    );
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['All', 'Incoming', 'Retest', 'Ad hoc']);
+    expect(tabs.map((tab) => tab.getAttribute('aria-selected'))).toEqual([
+      'true',
+      'false',
+      'false',
+      'false',
+    ]);
+    expect(screen.queryByLabelText('Kind')).not.toBeInTheDocument();
+  });
+
+  it('QA-T09 TC6 INS-U2 TC4 says nothing matches and Clear filters restores the board', async () => {
+    renderWorklist(new MemoryQualityReadApi());
+    await boardLoaded();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Retest' }));
     fireEvent.change(screen.getByLabelText('Search item, lot code'), {
       target: { value: 'no such item' },
     });
@@ -253,6 +276,7 @@ describe('inspector worklist', () => {
       expect(screen.getAllByRole('region')).toHaveLength(boardColumns.length);
     });
     expect(screen.getByLabelText('Search item, lot code')).toHaveValue('');
+    expect(screen.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('QA-T09 TC7 opens a request from its number, once', async () => {
@@ -311,13 +335,16 @@ describe('inspector worklist', () => {
     expect(screen.queryByText(/have no standard yet/)).not.toBeInTheDocument();
   });
 
-  it.each(['light', 'dark'] as const)('QA-T09 TC10 has no axe violations in %s', async (scheme) => {
-    const { container } = renderWorklist(new MemoryQualityReadApi(), vi.fn(), scheme);
-    await boardLoaded();
-    expect(screen.getAllByRole('region')).toHaveLength(boardColumns.length);
-    const results = await axe.run(container, { resultTypes: ['violations'] });
-    expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
-  });
+  it.each(['light', 'dark'] as const)(
+    'QA-T09 TC10 INS-U2 TC6 has no axe violations in %s',
+    async (scheme) => {
+      const { container } = renderWorklist(new MemoryQualityReadApi(), vi.fn(), scheme);
+      await boardLoaded();
+      expect(screen.getAllByRole('region')).toHaveLength(boardColumns.length);
+      const results = await axe.run(container, { resultTypes: ['violations'] });
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    },
+  );
 
   it('INS-T06 TC1 shows where the lot is on the card, and no place line without a place', async () => {
     const placed = { ...(await heldRow('ready', 'QR-PLACED')), place: inspectionPlacesSample[0] };

@@ -45,6 +45,8 @@ The route is `POST quality/requests/:requestId/move-to-inspection` (the request 
 
 ## Worklist: where the lot is, and moving it
 
+The filter row has kind tabs (All, then each inspection kind) above the search and Due by fields. A tab narrows every column and its count; Clear filters returns to All.
+
 A worklist card and the request summary show the lot's place ("At INS-01 Inspection area") when `row.place` is set; no place line when it is null or absent. `InspectorWorklist` takes `canMove` (the user holds `quality.inspection-move.save`) and `inspectionPlaces` (the quality places of the branch, loaded by the host). With `canMove`, a `requested` or `ready` card that has a place shows Move to inspection, which opens a dialog with the other inspection places. The dialog sends `QualityReadApi.moveToInspection` with one command id per intent, reused on a retry, and shows a refusal's message; the worklist reloads after a move.
 
 ## Troubleshooting
