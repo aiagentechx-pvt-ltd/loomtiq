@@ -19,7 +19,7 @@ import type {
   UnlockCheckRequest,
   UnlockCheckResult,
 } from '@loomtiq/access';
-import { sessionViewSchema } from '@loomtiq/contracts';
+import { sessionViewSchema, workingContextSchema } from '@loomtiq/contracts';
 import { orgScopeResolver } from '@loomtiq/org';
 import { AppModule } from '../app.module';
 import { applyApiVersionPrefix } from '../api-prefix';
@@ -277,6 +277,22 @@ describe('session routes over HTTP', () => {
       const reply = await call(method as 'GET' | 'POST', path, cookie, body);
       expect([path, reply.status, reply.body.code]).toEqual([path, 403, 'AUTH-011']);
     }
+  });
+
+  it('ACC-FA01 TC3 answers /auth/context to a bearer token as it does to the cookie', async () => {
+    const { cookie } = await signIn(true);
+    expect(cookie).not.toBe('');
+    const bearer = await issuer.issueAccessToken({ id: userId, tenantId, loginId: 'E-0001' });
+
+    const byCookie = await call('GET', '/auth/context', cookie);
+    const byBearer = await call('GET', '/auth/context', '', undefined, {
+      authorization: `Bearer ${bearer}`,
+    });
+
+    expect([byCookie.status, byBearer.status]).toEqual([200, 200]);
+    const expected = workingContextSchema.parse(byCookie.body.data);
+    expect(workingContextSchema.parse(byBearer.body.data)).toEqual(expected);
+    expect(expected.businessDate).toBeNull();
   });
 
   it('lets a locked session sign out, and opens it with the password', async () => {

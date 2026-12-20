@@ -440,15 +440,17 @@ export class AccessService {
     }
     const branchId = principal.activeBranchId;
     const read = this.deps.branchContext;
-    const found =
-      branchId && principal.auth && read
-        ? await read(
-            { db: this.deps.db, auth: principal.auth, resolver: this.deps.resolver },
-            branchId,
-          )
-        : emptyBranchContext;
+    const caller =
+      branchId && principal.auth
+        ? { db: this.deps.db, auth: principal.auth, resolver: this.deps.resolver }
+        : null;
+    const found = caller && branchId && read ? await read(caller, branchId) : emptyBranchContext;
+    // The branch's own date (rule 4), so a client never works it out from an instant.
+    const businessDate =
+      caller && branchId ? await this.deps.businessToday(caller, branchId) : null;
     return {
       ...found,
+      businessDate,
       employee: { code: user.employeeCode, name: user.displayName },
       lastSignInAt: user.previousSignInAt?.toISOString() ?? null,
     };
