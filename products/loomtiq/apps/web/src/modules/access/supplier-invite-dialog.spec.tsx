@@ -107,6 +107,14 @@ async function submit() {
   fireEvent.click(button);
 }
 
+/** The dialog frame has its own close icon named Close; the footer Close is the one with text. */
+function footerClose() {
+  const buttons = screen
+    .getAllByRole('button', { name: 'Close' })
+    .filter((button) => button.textContent === 'Close');
+  return buttons;
+}
+
 describe('SUP-W04 supplier invite dialog', () => {
   it('SUP-W04 TC1 sends the form, shows the password once, and clears it when the dialog closes', async () => {
     const invite = vi.fn(async () => issuedResult);
@@ -131,7 +139,7 @@ describe('SUP-W04 supplier invite dialog', () => {
       },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(footerClose()[0]);
     expect(onClose).toHaveBeenCalled();
     expect(screen.queryByText(PASSWORD)).toBeNull();
 
@@ -229,11 +237,56 @@ describe('SUP-W04 supplier invite dialog', () => {
         'This person was invited before. The password was shown then and is not stored.',
       ),
     ).toBeTruthy();
-    expect(
-      screen.getByText('To reset the password, use Reset password on the Users screen.'),
-    ).toBeTruthy();
+    const reason = screen.getByText(
+      'To reset the password, use Reset password on the Users screen.',
+    );
+    const reset = screen.getByRole('button', { name: 'Reset password' });
+    expect(reset).toHaveProperty('disabled', true);
+    expect(reset.getAttribute('aria-describedby')).toBe(reason.id);
     expect(screen.queryByText(PASSWORD)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Reset password' })).toBeNull();
+  });
+
+  it('#826 TC1 shows the password once with a single Close after a successful invitation', async () => {
+    renderDialog(inviteApi(vi.fn(async () => issuedResult)));
+    await fillForm();
+    await submit();
+    expect(await screen.findAllByText(PASSWORD)).toHaveLength(1);
+    expect(footerClose()).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+  });
+
+  it('#826 TC2 turns Reset password off on a repeat and ties it to its reason, with no password', async () => {
+    const invite = vi.fn(async () => ({
+      ok: true as const,
+      ['data']: { ...issuedResult.data, issued: null },
+    }));
+    renderDialog(inviteApi(invite));
+    await fillForm();
+    await submit();
+    const reset = await screen.findByRole('button', { name: 'Reset password' });
+    const reason = screen.getByText(
+      'To reset the password, use Reset password on the Users screen.',
+    );
+    expect(reset).toHaveProperty('disabled', true);
+    expect(reset.getAttribute('aria-describedby')).toBe(reason.id);
+    expect(screen.queryByText(PASSWORD)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Copy password' })).toBeNull();
+  });
+
+  it('#826 TC6 the password view and the repeat view have no axe violations', async () => {
+    const repeat = vi.fn(async () => ({
+      ok: true as const,
+      ['data']: { ...issuedResult.data, issued: null },
+    }));
+    for (const invite of [vi.fn(async () => issuedResult), repeat]) {
+      const { unmount } = renderDialog(inviteApi(invite));
+      await fillForm();
+      await submit();
+      await screen.findByRole('button', { name: /Close|Reset password/ });
+      const results = await axe.run(screen.getByRole('dialog'), { resultTypes: ['violations'] });
+      expect(results.violations.map((violation) => violation.id)).toEqual([]);
+      unmount();
+    }
   });
 
   it('SUP-W04 TC1 ignores Cancel and Escape while the invitation is being sent, and shows the password when it resolves', async () => {
@@ -255,6 +308,8 @@ describe('SUP-W04 supplier invite dialog', () => {
     expect(onClose).not.toHaveBeenCalled();
     resolve(issuedResult);
     expect(await screen.findByText(PASSWORD)).toBeTruthy();
+    fireEvent.click(footerClose()[0]);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('SUP-W04 TC2 shows a taken login, which IAM reports on employeeCode, at the Login ID field', async () => {

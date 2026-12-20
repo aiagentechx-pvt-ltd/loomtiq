@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FormDialog, InlineAlert, useIntentCommandId } from '@loomtiq/ui/form';
+import { DisabledReason, FormDialog, InlineAlert, useIntentCommandId } from '@loomtiq/ui/form';
 import { translate, useBranchClock } from '@loomtiq/ui/shell';
 import type { InviteSupplierUserResult } from '@loomtiq/contracts';
 import { BranchFields, CheckFields, WhoFields } from './supplier-invite-fields';
@@ -66,32 +66,38 @@ function InviteDialog({ api, suppliers, onClose }: Omit<SupplierInviteDialogProp
     }
   };
 
+  const closeUnlessSending = () => {
+    // A send in flight must finish: closing now would drop the password it is about to return.
+    if (!busy) {
+      close();
+    }
+  };
+  const title = translate('access.supplierInvite.title');
+
+  if (view.kind === 'done') {
+    return (
+      <FormDialog open title={title} onCancel={closeUnlessSending}>
+        <InviteOutcomePanel result={view.result} />
+      </FormDialog>
+    );
+  }
   return (
     <FormDialog
       open
-      title={translate('access.supplierInvite.title')}
-      confirmLabel={translate(view.kind === 'form' ? 'access.supplierInvite.submit' : 'form.close')}
+      title={title}
+      confirmLabel={translate('access.supplierInvite.submit')}
       busy={busy}
-      confirmDisabled={view.kind === 'form' && lookups.kind !== 'ready'}
+      confirmDisabled={lookups.kind !== 'ready'}
       onConfirm={() => {
-        void (view.kind === 'form' ? submit() : close());
+        void submit();
       }}
-      onCancel={() => {
-        // A send in flight must finish: closing now would drop the password it is about to return.
-        if (!busy) {
-          close();
-        }
-      }}
+      onCancel={closeUnlessSending}
     >
-      {view.kind === 'form' ? (
-        <FormBody
-          {...{ lookups, busy, suppliers, form }}
-          errors={view.errors}
-          summary={view.summary}
-        />
-      ) : (
-        <InviteOutcomePanel result={view.result} />
-      )}
+      <FormBody
+        {...{ lookups, busy, suppliers, form }}
+        errors={view.errors}
+        summary={view.summary}
+      />
     </FormDialog>
   );
 }
@@ -106,7 +112,11 @@ function InviteOutcomePanel({ result }: { result: InviteSupplierUserResult }) {
       <InlineAlert
         tone="info"
         title={translate('access.supplierInvite.repeat')}
-        description={translate('access.supplierInvite.resetElsewhere')}
+        end={
+          <DisabledReason reason={translate('access.supplierInvite.resetElsewhere')}>
+            {translate('access.person.reset')}
+          </DisabledReason>
+        }
       />
     </>
   );
