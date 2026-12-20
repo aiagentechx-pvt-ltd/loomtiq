@@ -119,6 +119,11 @@
   min-width: 0;
 }
 
+/* Like Stack: the gap is the only space between blocks, so their own margins go. */
+.lq-page-body > * {
+  margin-block: 0;
+}
+
 /* The body's gap already spaces a filter row from the block below it. */
 .lq-page-body > .lq-page-filter {
   margin-bottom: 0;

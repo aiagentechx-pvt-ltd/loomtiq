@@ -120,7 +120,7 @@ antd `Table` headers use the same cell padding as rows, so in comfortable both a
 
 - Space is a 4px grid: `sizeUnit` 4 and `sizeStep` 4. Use the antd `size*` and `margin*` tokens, not loose pixel values.
 
-- A screen's blocks (a note, a banner, a list card, a panel) sit in `Stack` from `@loomtiq/ui/form`, which puts a token gap between them (`small` 8, `medium` 16, `large` 24) and clears their own margins. Never stack blocks in a bare `section` or `div`: antd spaces only the inside of its components, so nothing spaces the blocks, and spacing that depends on a browser's default `<p>` margin is lost when a class resets it.
+- A screen's blocks (a note, a banner, a list card, a panel) sit in `Stack` from `@loomtiq/ui/form` (the PageFrame body already spaces its own direct children the same way, so a screen needs a Stack only for a group inside the body), which puts a token gap between them (`small` 8, `medium` 16, `large` 24) and clears their own margins. Never stack blocks in a bare `section` or `div`: antd spaces only the inside of its components, so nothing spaces the blocks, and spacing that depends on a browser's default `<p>` margin is lost when a class resets it.
 - `borderRadius` is 8 for buttons and fields. `borderRadiusLG` is 8 for cards and panels, as the mockup's `.card` and `.kpi` draw them; the flat card classes in `focus.css` (`.lq-section-card`, `.lq-list-card` and the like) use the same 8px. Overlays set their own: dialogs 12; menus, popovers, select and date popups, alerts, toasts and tooltips 8.
 
 - `boxShadow` and `boxShadowSecondary` are the floating shadow, two layers, with its own dark value. Cards have no shadow.
