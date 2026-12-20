@@ -4,7 +4,7 @@ The mockups are `design/screens/MOB-*.dc.html`. The field app uses the floor den
 
 ## Frame
 
-A 28px status strip, an app bar with the title, scrolling content, and a bottom bar of 56px buttons. Title, status and button labels are catalogue keys. On Android the frame adds the system status bar height at the top.
+A 28px status strip (place on the left, connection on the right), a header (a 44px leading menu or back button, the title with an optional subtitle, an optional 44px trailing button with a count), scrolling content, and a dock below the content and outside the scroll area. The old bottom bar of 56px buttons (`actions`) stays until the Home screen moves to the dock. Titles, subtitles and button labels are catalogue keys, with values for the `{...}` places. A trailing button given `offReasonKey` is turned off and reads the reason as its hint. On Android the frame adds the system status bar height at the top.
 
 ## Scanning
 
