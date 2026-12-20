@@ -271,6 +271,8 @@ describe('SUP-W04 supplier invite dialog', () => {
     expect(reset.getAttribute('aria-describedby')).toBe(reason.id);
     expect(screen.queryByText(PASSWORD)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Copy password' })).toBeNull();
+    expect(footerClose()).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
   });
 
   it('#826 TC6 the password view and the repeat view have no axe violations', async () => {
@@ -278,11 +280,19 @@ describe('SUP-W04 supplier invite dialog', () => {
       ok: true as const,
       ['data']: { ...issuedResult.data, issued: null },
     }));
-    for (const invite of [vi.fn(async () => issuedResult), repeat]) {
-      const { unmount } = renderDialog(inviteApi(invite));
+    const views = [
+      { invite: vi.fn(async () => issuedResult), shown: () => screen.findByText(PASSWORD) },
+      {
+        invite: repeat,
+        shown: () => screen.findByRole('button', { name: 'Reset password' }),
+      },
+    ];
+    for (const view of views) {
+      const { unmount } = renderDialog(inviteApi(view.invite));
       await fillForm();
       await submit();
-      await screen.findByRole('button', { name: /Close|Reset password/ });
+      // Wait for what only this view draws: the frame's close icon is there in every view.
+      await view.shown();
       const results = await axe.run(screen.getByRole('dialog'), { resultTypes: ['violations'] });
       expect(results.violations.map((violation) => violation.id)).toEqual([]);
       unmount();

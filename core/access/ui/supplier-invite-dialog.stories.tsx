@@ -82,9 +82,15 @@ async function fillWho(page: Page) {
 }
 
 /** The rest of the form, then Invite. */
-async function sendFilledInvite(canvasElement: HTMLElement) {
+/** Fills the form and sends it; a given login replaces the one the supplier choice starts. */
+async function sendFilledInvite(canvasElement: HTMLElement, loginId?: string) {
   const page = pageOf(canvasElement);
   await fillWho(page);
+  if (loginId !== undefined) {
+    const login = await page.findByRole('textbox', { name: /Login ID/ });
+    await userEvent.clear(login);
+    await userEvent.type(login, loginId);
+  }
   await userEvent.click(await page.findByRole('combobox', { name: 'How identity was checked' }));
   await userEvent.click(await page.findByTitle('Video call'));
   await userEvent.type(await page.findByRole('textbox', { name: /^Checked by/ }), 'Ravi');
@@ -110,6 +116,7 @@ export const Repeat: Story = {
 export const Refused: Story = {
   args: { api: new RefusedInviteApi() },
   play: async ({ canvasElement }) => {
-    await sendFilledInvite(canvasElement);
+    // The mockup's refused login has no supplier code in front of it.
+    await sendFilledInvite(canvasElement, 'asha');
   },
 };
