@@ -79,6 +79,7 @@ const controls = [
   'SectionCard',
   'InlineAlert',
   'MultiLookupSelect',
+  'PageFrame',
 ] as const;
 
 /** Shell screens outside the P0 list. */

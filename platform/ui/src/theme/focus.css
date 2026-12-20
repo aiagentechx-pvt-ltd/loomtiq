@@ -112,6 +112,18 @@
   margin-block: 0;
 }
 
+/* The page body: its blocks (tiles, filter rows, cards) are a column with one token gap, set inline. */
+.lq-page-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The body's gap already spaces a filter row from the block below it. */
+.lq-page-body > .lq-page-filter {
+  margin-bottom: 0;
+}
+
 /* A list sits in one flat card: tabs, toolbar, grid and pager. */
 .lq-list-card {
   display: flex;

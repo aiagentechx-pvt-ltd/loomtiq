@@ -127,7 +127,7 @@ describe('PageFrame outside a shell', () => {
     expect([...(page?.children ?? [])].map((child) => child.className || child.tagName)).toEqual([
       'lq-breadcrumb',
       'lq-page-heading',
-      'P',
+      'lq-page-body',
     ]);
     expect(page?.querySelector('.lq-breadcrumb nav')?.textContent).toBe('Master data/Organisation');
     expect(page?.querySelector('.lq-page-heading')?.innerHTML).toBe(

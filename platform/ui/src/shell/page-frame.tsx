@@ -1,4 +1,4 @@
-import { Button, Tooltip } from 'antd';
+import { Button, theme, Tooltip } from 'antd';
 import { useId, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { MessageKey, MessageValues } from '../i18n/en';
@@ -75,6 +75,7 @@ export function PageFrame({
   footerStart,
   children,
 }: PageFrameProps) {
+  const { token } = theme.useToken();
   const slots = useShellSlots();
   const id = useId();
   const owner = useAsideClaim(aside?.titleKey, id);
@@ -103,7 +104,9 @@ export function PageFrame({
           {hasAside ? <AsideToggle owner={owner} /> : null}
         </div>
       </PageChromePortal>
-      {children}
+      <div className="lq-page-body" style={{ gap: token.margin }}>
+        {children}
+      </div>
       <PageChromePortal slot="footer">
         {hasFooter ? (
           <div className="lq-page-footer">
