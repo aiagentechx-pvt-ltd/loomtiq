@@ -1,10 +1,13 @@
 import type { WorkingContext } from '@loomtiq/contracts';
 import type { BusinessDateCaller } from './business-date';
 
-/** What the host reads for the branch: names from org, and the year from the company's calendar. */
+/**
+ * What the host reads for the branch: names from org, the year from the company's calendar, and the
+ * branch's business date the year was found with (one date per request, so they never disagree).
+ */
 export type BranchContext = Pick<
   WorkingContext,
-  'company' | 'division' | 'branch' | 'financialYear'
+  'company' | 'division' | 'branch' | 'financialYear' | 'businessDate'
 >;
 
 /**
@@ -51,4 +54,5 @@ export const emptyBranchContext: BranchContext = {
   division: null,
   branch: null,
   financialYear: null,
+  businessDate: null,
 };

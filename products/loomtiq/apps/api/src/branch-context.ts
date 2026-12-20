@@ -66,6 +66,7 @@ export function orgBranchContext(businessToday: BusinessToday): BranchContextRea
       division,
       branch: { id: branch.id, code: branch.code, name: branch.name },
       financialYear,
+      businessDate: today,
     };
   };
 }

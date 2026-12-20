@@ -367,6 +367,7 @@ describe('working context: the branch per tab and GET /auth/context', () => {
           endsOn: year.endsOn,
           state: 'open',
         },
+        businessDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
         employee: { code: 'CO-1', name: 'Name of CO-1' },
         lastSignInAt: null,
       });
