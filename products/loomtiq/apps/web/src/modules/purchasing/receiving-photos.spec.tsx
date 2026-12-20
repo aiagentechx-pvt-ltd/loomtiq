@@ -43,7 +43,14 @@ function newApi() {
 }
 
 async function waitReady() {
-  await screen.findByRole('heading', { name: /Goods receipt · ER-/ });
+  await screen.findByRole('heading', { name: /^ER-\S+ · / });
+}
+
+function statusTexts(): string {
+  return screen
+    .getAllByRole('status')
+    .map((notice) => notice.textContent ?? '')
+    .join(' ');
 }
 
 function pick(label: string, files: File[]) {
@@ -141,7 +148,7 @@ describe('receiving photos', () => {
 
     expect(await screen.findByText(`p${max - 1}.jpg`)).toBeInTheDocument();
     expect(screen.queryByText(`p${max}.jpg`)).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent(`at most ${max} photos`);
+    expect(statusTexts()).toContain(`at most ${max} photos`);
     expect(screen.getByLabelText('Receipt photos')).toBeDisabled();
   });
 

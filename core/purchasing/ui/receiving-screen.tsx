@@ -12,9 +12,8 @@ import {
   LoadingState,
   ReadOnlyField,
   Steps,
-  textOrDash,
 } from '@loomtiq/ui/form';
-import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
+import { PageFrame, translate, useBranchClock, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { DiscrepancyForm, type DiscrepancyDraft } from './discrepancy-form';
 import type { DocumentHistoryApi } from './document-history-api';
 import { ReceivingHistory } from './document-history-section';
@@ -22,6 +21,7 @@ import { PackageWeightsSection } from './package-weights-section';
 import { PhotoPicker } from './photo-picker';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
 import { ReceivingActions } from './receiving-actions';
+import { purchaseOrderLabel, receivingSubtitle, savedStampOf } from './receiving-header-facts';
 import { ReceivingLine } from './receiving-line';
 import { receivingStepOrder, receivingStepStates } from './receiving-steps';
 import { useReceivingSession, type ReceivingSession } from './receiving-session';
@@ -51,17 +51,6 @@ const receivingCrumbs: Crumb[] = [
   { labelKey: 'nav.purchasing.receipt' },
 ];
 
-function purchaseOrderLabel(expected: ExpectedReceiptDetail): string {
-  const numbers = [
-    ...new Set(
-      expected.lines
-        .map((line) => line.purchaseOrder.number)
-        .filter((number): number is string => number !== null && number !== ''),
-    ),
-  ];
-  return textOrDash(numbers.join(', '));
-}
-
 function ReceivingSummary({ expected }: { expected: ExpectedReceiptDetail }) {
   return (
     <FormSection titleKey="purchasing.receiving.summary">
@@ -79,6 +68,33 @@ function ReceivingSummary({ expected }: { expected: ExpectedReceiptDetail }) {
       />
     </FormSection>
   );
+}
+
+function SavedStamp(props: { savedAt: string | null; startedAt: string | null }) {
+  const t = useMessages();
+  const clock = useBranchClock();
+  const stamp = savedStampOf(props.savedAt, props.startedAt);
+  return (
+    <span role="status">
+      {t(stamp.key, { time: stamp.at === null ? '' : clock.formatTime(stamp.at) })}
+    </span>
+  );
+}
+
+function receivingHeading(
+  expected: ExpectedReceiptDetail,
+  savedAt: string | null,
+  startedAt: string | null,
+) {
+  const expectedNumber = expected.number ?? translate('purchasing.row.unnumbered');
+  return {
+    crumbs: [...receivingCrumbs, { label: expectedNumber }],
+    titleVars: { number: expectedNumber, supplier: expected.supplier.name },
+    subtitle: receivingSubtitle(expected, (quantities) =>
+      translate('purchasing.receiving.expectedTotal', { quantities }),
+    ),
+    actions: <SavedStamp savedAt={savedAt} startedAt={startedAt} />,
+  };
 }
 
 function ReceivingLines(props: {
@@ -256,7 +272,6 @@ function ReceivingWorkspace(props: {
 }) {
   const t = useMessages();
   const { session, expected } = props;
-  const expectedNumber = expected.number ?? t('purchasing.row.unnumbered');
   const timer = useUnloadingTimer({
     api: props.api,
     goodsReceiptId: session.goodsReceiptId,
@@ -269,11 +284,11 @@ function ReceivingWorkspace(props: {
     confirmedReceiptId: session.confirmedNumber === null ? null : session.goodsReceiptId,
   });
   const hasGateVisit = useGateVisitSeen(expected.id, waiting);
+  const startedAt = session.draftDiscarded ? null : (props.openDraft?.startedAt ?? null);
   return (
     <PageFrame
-      crumbs={[...receivingCrumbs, { label: expectedNumber }]}
       titleKey="purchasing.receiving.heading"
-      titleVars={{ number: expectedNumber }}
+      {...receivingHeading(expected, session.savedAt, startedAt)}
     >
       <div className="lq-entity-page">
         <div className="lq-entity-card">

@@ -45,6 +45,10 @@ export interface ReceivingSession {
   expandedLine: string | null;
   discrepancyLineId: string | null;
   goodsReceiptId: string | null;
+  /** The instant of the last save that went through this session; null before one. */
+  savedAt: string | null;
+  /** True once the draft this page loaded was discarded here. */
+  draftDiscarded: boolean;
   busy: boolean;
   actionError: string | null;
   confirmedNumber: string | null;
@@ -144,6 +148,8 @@ function draftHandlesFor(args: {
     reasonsMissingText: args.reasonsMissingText,
     photoFileIds: args.photos.fileIds,
     markPhotosSaved: args.photos.markSaved,
+    setSavedAt: args.ui.setSavedAt,
+    setDraftDiscarded: args.ui.setDraftDiscarded,
     setBusy: args.ui.setBusy,
     setActionError: args.ui.setActionError,
     setGoodsReceiptId: args.ui.setGoodsReceiptId,
@@ -164,6 +170,8 @@ function sessionCommands(args: {
   return {
     reload: () => {
       args.ui.setActionError(null);
+      args.ui.setSavedAt(null);
+      args.ui.setDraftDiscarded(false);
       args.reload();
     },
     saveDraft: async () => {
@@ -283,6 +291,8 @@ export function useReceivingSession(args: {
     expandedLine: ui.expandedLine,
     discrepancyLineId: ui.discrepancyLineId,
     goodsReceiptId: ui.goodsReceiptId,
+    savedAt: ui.savedAt,
+    draftDiscarded: ui.draftDiscarded,
     busy: ui.busy,
     actionError: ui.actionError,
     confirmedNumber: ui.confirmedNumber,

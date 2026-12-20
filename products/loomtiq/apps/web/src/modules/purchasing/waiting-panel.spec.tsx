@@ -50,6 +50,13 @@ function apiWith(change: (sample: ReturnType<typeof createPurchasingReceivingSam
 }
 
 /** The panel is the Waiting section: its heading names the region the figures sit in. */
+function statusTexts(): string {
+  return screen
+    .getAllByRole('status')
+    .map((notice) => notice.textContent ?? '')
+    .join(' ');
+}
+
 function waitingSection() {
   return within(screen.getByRole('region', { name: 'Waiting' }));
 }
@@ -60,7 +67,7 @@ function stepNamed(name: string) {
 }
 
 async function waitReady() {
-  await screen.findByRole('heading', { name: /Goods receipt · ER-/ });
+  await screen.findByRole('heading', { name: /^ER-\S+ · / });
 }
 
 describe('waiting panel on the receiving screen', () => {
@@ -159,7 +166,7 @@ describe('waiting panel on the receiving screen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent(/Confirmed as GRN-/);
+      expect(statusTexts()).toMatch(/Confirmed as GRN-/);
     });
 
     await waitFor(() =>
@@ -195,7 +202,7 @@ describe('waiting panel on the receiving screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent(/Confirmed as GRN-/);
+      expect(statusTexts()).toMatch(/Confirmed as GRN-/);
     });
   });
 });

@@ -444,7 +444,7 @@ describe('HOST-3 slice pages', () => {
       <ReceivingPage />,
     );
     expect(
-      await screen.findByRole('heading', { name: /Goods receipt · ER-/ }),
+      await screen.findByRole('heading', { name: /^ER-\S+ · / }),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
@@ -460,7 +460,7 @@ describe('HOST-3 slice pages', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent(/Confirmed as GRN-/);
+      expect(screen.getByText(/Confirmed as GRN-/).closest('[role="status"]')).not.toBeNull();
     });
     expect(
       fetchImpl.mock.calls.some(

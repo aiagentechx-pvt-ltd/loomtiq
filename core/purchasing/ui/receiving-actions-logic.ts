@@ -17,6 +17,9 @@ export interface DraftHandles {
   reasonsMissingText: (packageCodes: string) => string;
   photoFileIds: string[];
   markPhotosSaved: (fileIds: readonly string[]) => void;
+  /** Called with the instant of each save that went through, and with null when the draft is discarded. */
+  setSavedAt: (instant: string | null) => void;
+  setDraftDiscarded: (discarded: boolean) => void;
   setBusy: (busy: boolean) => void;
   setActionError: (message: string | null) => void;
   setGoodsReceiptId: (id: string | null) => void;
@@ -65,6 +68,7 @@ export async function saveDraft(handles: DraftHandles): Promise<string | null> {
     handles.setActionError(result.failure.message);
     return null;
   }
+  handles.setSavedAt(new Date().toISOString());
   await reloadDraft(handles, result.receipt.goodsReceiptId);
   return result.receipt.goodsReceiptId;
 }
@@ -110,6 +114,7 @@ export async function confirmReceipt(args: {
     handles.setActionError(saved.failure.message);
     return;
   }
+  handles.setSavedAt(new Date().toISOString());
   handles.setGoodsReceiptId(saved.receipt.goodsReceiptId);
   handles.setVersion(saved.receipt.version);
   const stored = await handles.api.goodsReceipt(saved.receipt.goodsReceiptId);
@@ -167,4 +172,6 @@ export async function discardDraft(args: {
     return;
   }
   handles.setVersion(result.receipt.version);
+  handles.setSavedAt(null);
+  handles.setDraftDiscarded(true);
 }

@@ -61,6 +61,16 @@ export const PackageWeights: Story = {
   },
 };
 
+/** The stamp beside the title reads Not saved yet, then Saved with the time after Save draft. */
+export const SavedStamp: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText('Not saved yet');
+    await userEvent.click(await canvas.findByRole('button', { name: 'Save draft' }));
+    await canvas.findByText(/^Saved \d{2}:\d{2}$/);
+  },
+};
+
 /** Add discrepancy opens the form for the line. */
 export const Discrepancy: Story = {
   play: async ({ canvasElement }) => {

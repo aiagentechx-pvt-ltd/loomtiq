@@ -44,7 +44,14 @@ function renderReceiving(
 }
 
 async function waitReady() {
-  expect(await screen.findByRole('heading', { name: /Goods receipt · ER-/ })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: /^ER-\S+ · / })).toBeInTheDocument();
+}
+
+function statusTexts(): string {
+  return screen
+    .getAllByRole('status')
+    .map((notice) => notice.textContent ?? '')
+    .join(' ');
 }
 
 function countedInput() {
@@ -72,7 +79,7 @@ describe('receiving screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent(/Confirmed as GRN-/);
+      expect(statusTexts()).toMatch(/Confirmed as GRN-/);
     });
     expect(onConfirmed).toHaveBeenCalledTimes(1);
 
@@ -236,7 +243,7 @@ describe('receiving screen', () => {
     fireEvent.click(confirm);
 
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent(/Confirmed as GRN-/);
+      expect(statusTexts()).toMatch(/Confirmed as GRN-/);
     });
 
     const order = await api.purchaseOrder(receivingSampleIds.purchaseOrder);
@@ -365,7 +372,7 @@ describe('receiving screen business date', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent(/Confirmed as GRN-/);
+      expect(statusTexts()).toMatch(/Confirmed as GRN-/);
     });
     expect(save).toHaveBeenCalledTimes(1);
     expect(save.mock.calls[0]?.[0]).not.toHaveProperty('businessDate');
