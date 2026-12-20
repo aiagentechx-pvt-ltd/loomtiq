@@ -314,7 +314,9 @@ describe('storekeeper home', () => {
       expect(tile).toHaveTextContent('5');
       expect(tile).toHaveTextContent('3 short in the next 7 days');
       unmount();
-      renderHome(new MemoryInventoryReadApi());
+      renderHome(new MemoryInventoryReadApi(), undefined, {
+        work: { onOpenAllocation: () => undefined },
+      });
       expect(await screen.findByText('Needs access to material requests')).toBeVisible();
       expect(screen.getByText('Needs access to stock counts')).toBeVisible();
       expect(screen.queryByRole('button', { name: /Ready to issue/ })).toBeNull();
@@ -356,12 +358,18 @@ describe('storekeeper home', () => {
     it('INV-H3 TC5 shows the other tiles when one read fails', async () => {
       const failing = { counts: () => Promise.reject(new Error('The count service is down.')) };
       renderHome(putAwayApi(), undefined, {
-        work: { requests, counts: failing, onOpenPutAway: () => undefined },
+        work: {
+          requests,
+          counts: failing,
+          onOpenPutAway: () => undefined,
+          onOpenCounts: () => undefined,
+        },
       });
 
       expect(await screen.findByText('Could not load')).toBeVisible();
+      expect(screen.queryByRole('button', { name: /Open counts/ })).toBeNull();
       expect(screen.getByRole('button', { name: /Waiting for put-away/ })).toHaveTextContent('4');
-      expect(await screen.findByText('5')).toBeVisible();
+      expect(screen.getByText('Ready to issue').parentElement).toHaveTextContent('5');
     });
 
     it('INV-H3 TC6 opens put-away, allocation and counts from their tiles, once each', async () => {
