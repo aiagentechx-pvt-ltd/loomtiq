@@ -9,6 +9,8 @@ export interface ScannedVariantRow {
   itemId: string;
   itemCode: string;
   itemName: string;
+  /** The GTIN as master data stores it, which can be shorter than the 14 digits a label carries. */
+  gtin: string;
 }
 
 export interface ScannedLotRow {
@@ -31,27 +33,38 @@ export interface ScannedPlaceRow {
   path: string;
 }
 
-/** Equal ignoring case, so an index on `lower(column)` can serve it. */
+/** Equal ignoring case, folded in Postgres on both sides. Only `location.path` has a `lower()` index. */
 function equalsIgnoringCase(column: AnyPgColumn, term: string): SQL {
-  return sql`lower(${column}) = ${term.toLowerCase()}`;
+  return sql`lower(${column}) = lower(${term})`;
 }
 
-/** Variants whose GTIN is exactly the one scanned, with their item. */
-export function findVariantsByGtin(tx: AppDatabase, gtin: string): Promise<ScannedVariantRow[]> {
-  return tx
+/** Active variants of active items whose stored GTIN is one of `gtins`, with their item. */
+export async function findVariantsByGtin(
+  tx: AppDatabase,
+  gtins: readonly string[],
+): Promise<ScannedVariantRow[]> {
+  const rows = await tx
     .select({
       variantId: itemVariantCopy.id,
       itemId: itemCopy.id,
       itemCode: itemCopy.code,
       itemName: itemCopy.name,
+      gtin: itemVariantCopy.gtin,
     })
     .from(itemVariantCopy)
     .innerJoin(
       itemCopy,
       and(eq(itemCopy.tenantId, itemVariantCopy.tenantId), eq(itemCopy.id, itemVariantCopy.itemId)),
     )
-    .where(eq(itemVariantCopy.gtin, gtin))
+    .where(
+      and(
+        inArray(itemVariantCopy.gtin, [...gtins]),
+        eq(itemVariantCopy.active, true),
+        eq(itemCopy.active, true),
+      ),
+    )
     .orderBy(asc(itemCopy.code), asc(itemVariantCopy.id));
+  return rows.flatMap(({ gtin, ...row }) => (gtin === null ? [] : [{ ...row, gtin }]));
 }
 
 const lotColumns = {
@@ -76,13 +89,13 @@ export function findLotsOfItems(
     .orderBy(asc(itemCopy.code), asc(lot.id));
 }
 
-/** Lots of any item whose code equals the scan, ignoring case. */
+/** Lots of any active item whose code equals the scan, ignoring case. */
 export function findLotsByCode(tx: AppDatabase, scanned: string): Promise<ScannedLotRow[]> {
   return tx
     .select(lotColumns)
     .from(lot)
     .innerJoin(itemCopy, and(eq(itemCopy.tenantId, lot.tenantId), eq(itemCopy.id, lot.itemId)))
-    .where(equalsIgnoringCase(lot.code, scanned))
+    .where(and(equalsIgnoringCase(lot.code, scanned), eq(itemCopy.active, true)))
     .orderBy(asc(itemCopy.code), asc(lot.id));
 }
 
@@ -92,29 +105,42 @@ const unitColumns = {
   typeKey: handlingUnit.typeKey,
 };
 
-/** Handling units whose code equals the scan, ignoring case. */
-export function findUnitsByCode(tx: AppDatabase, scanned: string): Promise<ScannedUnitRow[]> {
+/** Handling units of the given branches whose code equals the scan, ignoring case. */
+export function findUnitsByCode(
+  tx: AppDatabase,
+  input: { scanned: string; branchIds: readonly string[] },
+): Promise<ScannedUnitRow[]> {
   return tx
     .select(unitColumns)
     .from(handlingUnit)
-    .where(equalsIgnoringCase(handlingUnit.code, scanned))
+    .where(
+      and(
+        equalsIgnoringCase(handlingUnit.code, input.scanned),
+        inArray(handlingUnit.branchId, [...input.branchIds]),
+      ),
+    )
     .orderBy(asc(handlingUnit.code), asc(handlingUnit.id));
 }
 
-/** Handling units whose code is exactly the SSCC scanned. */
-export function findUnitsBySscc(tx: AppDatabase, sscc: string): Promise<ScannedUnitRow[]> {
+/** Handling units of the given branches whose code is exactly the SSCC scanned. */
+export function findUnitsBySscc(
+  tx: AppDatabase,
+  input: { sscc: string; branchIds: readonly string[] },
+): Promise<ScannedUnitRow[]> {
   return tx
     .select(unitColumns)
     .from(handlingUnit)
-    .where(eq(handlingUnit.code, sscc))
+    .where(
+      and(eq(handlingUnit.code, input.sscc), inArray(handlingUnit.branchId, [...input.branchIds])),
+    )
     .orderBy(asc(handlingUnit.code), asc(handlingUnit.id));
 }
 
-/** Places in scope whose path equals the scan, ignoring case. */
+/** Active places in scope whose path equals the scan, ignoring case. */
 export function findPlacesByPath(tx: AppDatabase, scanned: string): Promise<ScannedPlaceRow[]> {
   return tx
     .select({ locationId: location.id, path: location.path })
     .from(location)
-    .where(equalsIgnoringCase(location.path, scanned))
+    .where(and(equalsIgnoringCase(location.path, scanned), eq(location.active, true)))
     .orderBy(asc(location.path), asc(location.id));
 }
