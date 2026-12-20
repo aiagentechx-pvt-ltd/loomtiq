@@ -600,4 +600,40 @@ describe('HOST-3 slice pages', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Putaway' })).toBeInTheDocument();
     expect(screen.getAllByRole('navigation', { name: /breadcrumb/i })).toHaveLength(1);
   });
+
+
+  it('#751 TC1 the routed inbound board shows one heading and one crumb trail', async () => {
+    sessionState.menu = menuWith([
+      { module: 'purchasing', menu: 'expected-receipt', actions: ['view'] },
+    ]);
+    const summary = {
+      businessDate: '2026-12-09',
+      expectedToday: 0,
+      overdue: 0,
+      unloading: 0,
+      openGoodsReceipts: 0,
+      openWithDiscrepancies: 0,
+      unloadingAverageMinutes: null,
+      activeTotal: 0,
+      nextSevenDaysTotal: 0,
+    };
+    const shellFetch = installShellFetch(sessionState.menu);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: RequestInfo | URL) => {
+        if (String(url).startsWith(purchasingReadPaths.inboundSummary)) {
+          return envelope(summary);
+        }
+        if (String(url).startsWith(purchasingReadPaths.inboundBoard)) {
+          return envelope({ rows: [], nextPageToken: null });
+        }
+        return shellFetch(url);
+      }),
+    );
+    renderAt('/purchasing/inbound', webRoutes);
+    await screen.findByRole('tablist', { name: 'View' });
+
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getAllByRole('navigation', { name: /breadcrumb/i })).toHaveLength(1);
+  });
 });
