@@ -137,7 +137,7 @@ export const webRoutes: readonly WebRoute[] = [
       moduleKey: 'nav.purchasing',
       screenKey: 'nav.purchasing.inbound',
     },
-    subtitleKey: 'purchasing.subtitle',
+    ownsFrame: true,
     lazy: () => import('./purchasing/inbound-page'),
   },
   {

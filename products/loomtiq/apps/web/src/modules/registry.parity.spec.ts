@@ -159,9 +159,8 @@ describe('route catalogue', () => {
     );
   });
 
-  it('#9 TC4 gives the inbound board, stock explorer, storekeeper home and inspector worklist a subtitle', () => {
+  it('#9 TC4 gives the stock explorer, storekeeper home and inspector worklist a subtitle', () => {
     const subtitled = {
-      'purchasing/inbound': 'purchasing.subtitle',
       'inventory/stock': 'inventory.subtitle',
       'inventory/home': 'inventory.home.subtitle',
       'quality/worklist': 'quality.subtitle',
