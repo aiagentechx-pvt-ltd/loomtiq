@@ -38,7 +38,10 @@ vi.mock('@loomtiq/purchasing/ui', async (importOriginal) => {
 vi.mock('../../session/session', () => ({
   useSession: () => ({
     menu: {
-      menus: [{ module: 'purchasing', menu: 'goods-receipt', actions: ['save'] }],
+      menus: [
+        { module: 'purchasing', menu: 'goods-receipt', actions: ['save'] },
+        { module: 'purchasing', menu: 'expected-receipt', actions: ['view'] },
+      ],
     } satisfies Pick<MenuResponse, 'menus'>,
   }),
 }));
@@ -216,6 +219,11 @@ describe('receiving page review and labels wiring', () => {
 
     expect(await screen.findByRole('heading', { name: workHeading })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: reviewHeading })).toBeNull();
+    // The page is told the review cannot show and removes step from the address.
+    await waitFor(() => {
+      const search = screen.getByLabelText('Current search');
+      expect(new URLSearchParams(search.textContent ?? '').get('step')).toBeNull();
+    });
   });
 
   it('RCV-U11 TC2 writes ?step=review when the review opens and removes it on Back, keeping goodsReceipt', async () => {

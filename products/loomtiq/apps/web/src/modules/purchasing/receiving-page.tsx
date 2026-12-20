@@ -64,7 +64,9 @@ function useReviewStepParam() {
     } else {
       nextParams.delete(reviewStepParam);
     }
-    setSearchParams(nextParams);
+    // Leaving the review replaces its entry, so browser Back never lands on a review that
+    // falls back to the receiving page again (and cannot trap the user).
+    setSearchParams(nextParams, { replace: next === 'work' });
   };
   return { view, changeView };
 }
@@ -112,9 +114,13 @@ export default function ReceivingPage() {
         canApprove={allows(menu, 'purchasing.goods-receipt.approve')}
         view={view}
         onViewChange={changeView}
-        onPrintLabels={() => {
-          void navigate(`/purchasing/labels/${encodeURIComponent(expectedReceiptId)}`);
-        }}
+        onPrintLabels={
+          allowsScreen(menu, 'purchasing.expected-receipt.view')
+            ? () => {
+                void navigate(`/purchasing/labels/${encodeURIComponent(expectedReceiptId)}`);
+              }
+            : undefined
+        }
         onConfirmed={() => {
           setConfirmed(true);
         }}
