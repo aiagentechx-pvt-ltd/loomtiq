@@ -142,7 +142,7 @@ function FormBody({
       <BranchFields
         {...{ lookups, busy, errors, draft }}
         onChange={form.change}
-        onBranch={form.chooseBranch}
+        onBranches={form.setBranches}
       />
       <CheckFields {...{ busy, errors, draft }} onChange={form.change} />
     </>

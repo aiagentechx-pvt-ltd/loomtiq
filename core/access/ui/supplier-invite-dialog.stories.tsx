@@ -19,7 +19,7 @@ type Story = StoryObj<typeof meta>;
 /** Nothing is chosen or typed yet. */
 export const Empty: Story = {};
 
-/** A supplier is chosen and the person's login and name are typed. */
+/** A supplier, login, name, role, two branches and a default branch are chosen. */
 export const Filled: Story = {
   play: async ({ canvasElement }) => {
     // The dialog is drawn outside the canvas.
@@ -28,5 +28,19 @@ export const Filled: Story = {
     await userEvent.click(await page.findByTitle('SUP-001 Supplier A'));
     await userEvent.type(await page.findByRole('textbox', { name: /Login ID/ }), 'asha');
     await userEvent.type(await page.findByRole('textbox', { name: /^Name/ }), 'Asha Rao');
+    await userEvent.click(await page.findByRole('combobox', { name: 'Role' }));
+    await userEvent.click(await page.findByTitle('Purchase officer'));
+    // The branch list stays open while several are chosen.
+    await userEvent.click(
+      await page.findByRole('combobox', { name: 'Branches the supplier delivers to' }),
+    );
+    await userEvent.click(await page.findByTitle('Riverside plant'));
+    await userEvent.click(await page.findByTitle('Oakdale dyeing unit'));
+    await userEvent.click(await page.findByRole('combobox', { name: 'Default branch' }));
+    const options = await page.findAllByTitle('Riverside plant');
+    const last = options[options.length - 1];
+    if (last) {
+      await userEvent.click(last);
+    }
   },
 };

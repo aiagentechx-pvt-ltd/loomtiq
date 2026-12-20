@@ -154,15 +154,6 @@ export function IdentityCheckFields({
       <legend>{translate('access.identityCheck.heading')}</legend>
       <p className="lq-section-note">{translate('access.identityCheck.intro')}</p>
       <div className="lq-field-row">
-        <TextField
-          labelKey="access.identityCheck.checkedBy"
-          name="identityCheck.checkedBy"
-          value={draft.checkedBy}
-          disabled={disabled}
-          required
-          error={errors?.checkedBy}
-          onChange={(value) => onChange({ ...draft, checkedBy: value })}
-        />
         <label className="lq-select-field">
           <span aria-hidden="true">{translate('access.identityCheck.method')}</span>
           <Select
@@ -176,6 +167,15 @@ export function IdentityCheckFields({
             onChange={(value) => onChange({ ...draft, method: value })}
           />
         </label>
+        <TextField
+          labelKey="access.identityCheck.checkedBy"
+          name="identityCheck.checkedBy"
+          value={draft.checkedBy}
+          disabled={disabled}
+          required
+          error={errors?.checkedBy}
+          onChange={(value) => onChange({ ...draft, checkedBy: value })}
+        />
       </div>
       {errors?.method ? (
         <p role="alert" className="lq-field-error">

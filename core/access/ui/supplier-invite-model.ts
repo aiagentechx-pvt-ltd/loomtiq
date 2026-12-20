@@ -230,10 +230,8 @@ export function useInviteDraft(suppliers: readonly SupplierChoice[], timeZone: s
       const untouched = draft.loginId === '' || draft.loginId === prefix(draft.partyId);
       change({ partyId, ...(untouched ? { loginId: prefix(partyId) } : {}) });
     },
-    chooseBranch: (branchId: string, checked: boolean) => {
-      const branchIds = checked
-        ? [...draft.branchIds, branchId]
-        : draft.branchIds.filter((item) => item !== branchId);
+    /** The default branch stays only while it is still one of the chosen branches. */
+    setBranches: (branchIds: string[]) => {
       change({
         branchIds,
         defaultBranchId: branchIds.includes(draft.defaultBranchId) ? draft.defaultBranchId : '',

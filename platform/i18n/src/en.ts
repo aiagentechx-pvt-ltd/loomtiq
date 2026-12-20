@@ -1038,6 +1038,7 @@ export const en = {
   'access.supplierInvite.roleHint': 'Only roles that hold supplier portal rights',
   'access.supplierInvite.branches': 'Branches the supplier delivers to',
   'access.supplierInvite.branchesHint': 'Choose at least one',
+  'access.supplierInvite.branchesPlaceholder': 'Add a branch…',
   'access.supplierInvite.defaultBranch': 'Default branch',
   'access.supplierInvite.when': 'When',
   'access.supplierInvite.whenHint':

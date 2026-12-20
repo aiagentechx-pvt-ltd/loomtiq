@@ -1,4 +1,4 @@
-import { Checkbox, LookupSelect, TextField } from '@loomtiq/ui/form';
+import { LookupSelect, MultiLookupSelect, TextField } from '@loomtiq/ui/form';
 import { translate } from '@loomtiq/ui/shell';
 import type { Errors, InviteDraft, Lookups, SupplierChoice } from './supplier-invite-model';
 import { IdentityCheckFields } from './user-screen';
@@ -45,27 +45,29 @@ export function WhoFields({
         error={errors.loginId}
         onChange={(loginId) => onChange({ loginId })}
       />
-      <TextField
-        labelKey="access.supplierInvite.name"
-        name="displayName"
-        value={draft.displayName}
-        disabled={busy}
-        required
-        error={errors.displayName}
-        onChange={(displayName) => onChange({ displayName })}
-      />
-      <LookupSelect
-        labelKey="access.supplierInvite.role"
-        name="roleId"
-        value={draft.roleId}
-        disabled={busy}
-        required
-        hint={translate('access.supplierInvite.roleHint')}
-        options={lookups.kind === 'ready' ? lookups.roles : []}
-        loading={lookups.kind === 'loading'}
-        error={errors.roleId}
-        onChange={(roleId) => onChange({ roleId })}
-      />
+      <div className="lq-field-row">
+        <TextField
+          labelKey="access.supplierInvite.name"
+          name="displayName"
+          value={draft.displayName}
+          disabled={busy}
+          required
+          error={errors.displayName}
+          onChange={(displayName) => onChange({ displayName })}
+        />
+        <LookupSelect
+          labelKey="access.supplierInvite.role"
+          name="roleId"
+          value={draft.roleId}
+          disabled={busy}
+          required
+          hint={translate('access.supplierInvite.roleHint')}
+          options={lookups.kind === 'ready' ? lookups.roles : []}
+          loading={lookups.kind === 'loading'}
+          error={errors.roleId}
+          onChange={(roleId) => onChange({ roleId })}
+        />
+      </div>
     </>
   );
 }
@@ -76,30 +78,24 @@ export function BranchFields({
   busy,
   lookups,
   onChange,
-  onBranch,
-}: FieldsProps & { onBranch: (branchId: string, checked: boolean) => void }) {
+  onBranches,
+}: FieldsProps & { onBranches: (branchIds: string[]) => void }) {
   const places = lookups.kind === 'ready' ? lookups.places : [];
   return (
     <>
-      <fieldset className="lq-form-section">
-        <legend>{translate('access.supplierInvite.branches')}</legend>
-        {places.map((place) => (
-          <Checkbox
-            key={place.id}
-            checked={draft.branchIds.includes(place.id)}
-            disabled={busy}
-            onChange={(checked) => onBranch(place.id, checked)}
-          >
-            {place.name}
-          </Checkbox>
-        ))}
-        <p className="lq-section-note">{translate('access.supplierInvite.branchesHint')}</p>
-        {errors.branchIds ? (
-          <p role="alert" className="lq-field-error">
-            {errors.branchIds}
-          </p>
-        ) : null}
-      </fieldset>
+      <MultiLookupSelect
+        labelKey="access.supplierInvite.branches"
+        name="branchIds"
+        values={draft.branchIds}
+        disabled={busy}
+        required
+        loading={lookups.kind === 'loading'}
+        placeholder={translate('access.supplierInvite.branchesPlaceholder')}
+        hint={translate('access.supplierInvite.branchesHint')}
+        options={places.map((place) => ({ value: place.id, label: place.name }))}
+        error={errors.branchIds}
+        onChange={onBranches}
+      />
       <LookupSelect
         labelKey="access.supplierInvite.defaultBranch"
         name="defaultBranchId"
