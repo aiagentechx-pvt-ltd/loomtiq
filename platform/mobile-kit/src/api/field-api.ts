@@ -1,0 +1,161 @@
+import { z } from 'zod';
+
+export const FieldApiErrorKind = {
+  unreachable: 'unreachable',
+  signedOut: 'signed-out',
+  forbidden: 'forbidden',
+  notFound: 'not-found',
+  refused: 'refused',
+  failed: 'failed',
+} as const;
+
+export type FieldApiErrorKind = (typeof FieldApiErrorKind)[keyof typeof FieldApiErrorKind];
+
+export interface FieldApiErrorDetails {
+  status?: number;
+  /** The stable refusal code of a 422, such as `route_not_allowed`. */
+  code?: string;
+  /** The first field a 422 names. */
+  field?: string;
+}
+
+export class FieldApiError extends Error {
+  readonly kind: FieldApiErrorKind;
+  readonly status: number | undefined;
+  readonly code: string | undefined;
+  readonly field: string | undefined;
+
+  constructor(kind: FieldApiErrorKind, message: string, details: FieldApiErrorDetails = {}) {
+    super(message);
+    this.name = 'FieldApiError';
+    this.kind = kind;
+    this.status = details.status;
+    this.code = details.code;
+    this.field = details.field;
+  }
+}
+
+const HTTP_UNAUTHORIZED = 401;
+const HTTP_FORBIDDEN = 403;
+const HTTP_NOT_FOUND = 404;
+const HTTP_UNPROCESSABLE = 422;
+
+const envelopeSchema = z.object({ ['data']: z.unknown() });
+const refusalSchema = z.object({
+  code: z.string(),
+  message: z.string(),
+  fields: z.array(z.object({ field: z.string(), message: z.string() })).optional(),
+});
+
+export interface FieldApiInput {
+  /** The API origin, such as `https://api.example.com`. */
+  apiBaseUrl: string;
+  /** The signed-in person's access token for the next request. */
+  accessToken: () => Promise<string>;
+  fetchImpl?: typeof fetch;
+}
+
+export interface FieldApi {
+  /** GET `path`, unwrap `{ data }` and parse it with `schema`. */
+  read<T>(path: string, schema: z.ZodType<T>): Promise<T>;
+  /** POST `body` as JSON to `path`, unwrap `{ data }` and parse it with `schema`. */
+  send<T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T>;
+}
+
+export function createFieldApi(input: FieldApiInput): FieldApi {
+  return {
+    read: (path, schema) => request(input, { path, method: 'GET' }, schema),
+    send: (path, body, schema) =>
+      request(input, { path, method: 'POST', body: JSON.stringify(body) }, schema),
+  };
+}
+
+interface RequestOptions {
+  path: string;
+  method: string;
+  body?: string;
+}
+
+async function request<T>(
+  input: FieldApiInput,
+  options: RequestOptions,
+  schema: z.ZodType<T>,
+): Promise<T> {
+  const { path } = options;
+  const response = await call(input, options);
+  if (!response.ok) {
+    throw await failureOf(path, response);
+  }
+  return parseData(path, response, schema);
+}
+
+async function call(input: FieldApiInput, options: RequestOptions): Promise<Response> {
+  const { path, ...init } = options;
+  const fetchImpl = input.fetchImpl ?? fetch;
+  try {
+    return await fetchImpl(`${input.apiBaseUrl}${path}`, {
+      ...init,
+      headers: {
+        authorization: `Bearer ${await input.accessToken()}`,
+        'content-type': 'application/json',
+      },
+    });
+  } catch {
+    throw new FieldApiError(
+      FieldApiErrorKind.unreachable,
+      `The server could not be reached for ${path}.`,
+    );
+  }
+}
+
+async function parseData<T>(path: string, response: Response, schema: z.ZodType<T>): Promise<T> {
+  const envelope = envelopeSchema.safeParse(await readJson(response));
+  if (!envelope.success) {
+    throw failed(path, response.status, 'the response has no data envelope');
+  }
+  const parsed = schema.safeParse(envelope.data['data']);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const where = issue?.path.join('.') || 'data';
+    throw failed(path, response.status, `the response does not match at ${where}`);
+  }
+  return parsed.data;
+}
+
+async function failureOf(path: string, response: Response): Promise<FieldApiError> {
+  const { status } = response;
+  if (status === HTTP_UNAUTHORIZED) {
+    return new FieldApiError(FieldApiErrorKind.signedOut, `Signed out at ${path}.`, { status });
+  }
+  if (status === HTTP_FORBIDDEN) {
+    return new FieldApiError(FieldApiErrorKind.forbidden, `Not allowed at ${path}.`, { status });
+  }
+  if (status === HTTP_NOT_FOUND) {
+    return new FieldApiError(FieldApiErrorKind.notFound, `Nothing found at ${path}.`, { status });
+  }
+  if (status === HTTP_UNPROCESSABLE) {
+    const refusal = refusalSchema.safeParse(await readJson(response));
+    if (refusal.success) {
+      return new FieldApiError(FieldApiErrorKind.refused, refusal.data.message, {
+        status,
+        code: refusal.data.code,
+        field: refusal.data.fields?.[0]?.field,
+      });
+    }
+  }
+  return failed(path, status, `status ${status}`);
+}
+
+function failed(path: string, status: number, reason: string): FieldApiError {
+  return new FieldApiError(FieldApiErrorKind.failed, `Request ${path} failed: ${reason}.`, {
+    status,
+  });
+}
+
+async function readJson(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch {
+    return undefined;
+  }
+}

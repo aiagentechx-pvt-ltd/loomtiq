@@ -24,6 +24,10 @@ export { REPEAT_WINDOW_MS, createRepeatGuard } from './scan/repeat-guard';
 export type { RepeatGuard } from './scan/repeat-guard';
 export { decideCameraAccess } from './scan/camera-access';
 export type { CameraAccess, CameraPermission } from './scan/camera-access';
+export { FieldApiError, FieldApiErrorKind, createFieldApi } from './api/field-api';
+export type { FieldApi, FieldApiInput } from './api/field-api';
+export { PROBE_TIMEOUT_MS, probeApi } from './api/reachability';
+export type { Reachability } from './api/reachability';
 
 // The device adapters (secure storage, the sign-in browser, push, the barcode camera) are in @loomtiq/mobile-kit/device: they
 // import Expo native modules, which the Node unit tests of this entry must not load.
