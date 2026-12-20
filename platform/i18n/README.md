@@ -56,6 +56,47 @@ pnpm exec nx test platform-i18n
 | bn, hi, ta, si                           | `shell.signIn.failed`                    |
 | bn, hi, ta, si                           | `shell.signIn.signingIn`                 |
 | bn, hi, ta, si                           | `shell.user.signOut`                     |
+| bn, hi, ta, si                           | `floor.frame.status`                     |
+| bn, hi, ta, si                           | `floor.frame.back`                       |
+| bn, hi, ta, si                           | `floor.frame.openMenu`                   |
+| bn, hi, ta, si                           | `floor.frame.notifications`              |
+| bn, hi, ta, si                           | `floor.dock.mode.camera`                 |
+| bn, hi, ta, si                           | `floor.dock.mode.scanner`                |
+| bn, hi, ta, si                           | `floor.dock.mode.type`                   |
+| bn, hi, ta, si                           | `floor.dock.mode.rfid`                   |
+| bn, hi, ta, si                           | `floor.dock.label`                       |
+| bn, hi, ta, si                           | `floor.dock.submit`                      |
+| bn, hi, ta, si                           | `floor.dock.device.scannerReady`         |
+| bn, hi, ta, si                           | `floor.dock.device.tapField`             |
+| bn, hi, ta, si                           | `floor.dock.device.cameraOn`             |
+| bn, hi, ta, si                           | `floor.dock.device.cameraRefused`        |
+| bn, hi, ta, si                           | `floor.dock.device.typeCode`             |
+| bn, hi, ta, si                           | `floor.dock.off.rfid`                    |
+| bn, hi, ta, si                           | `floor.dock.off.offlineQueue`            |
+| bn, hi, ta, si                           | `floor.off.notBuilt`                     |
+| bn, hi, ta, si                           | `floor.off.needsNetwork`                 |
+| bn, hi, ta, si                           | `floor.off.withInbox`                    |
+| bn, hi, ta, si                           | `floor.off.noHardware`                   |
+| bn, hi, ta, si                           | `floor.idle.signedOut`                   |
+| bn, hi, ta, si                           | `floor.home.greeting`                    |
+| bn, hi, ta, si                           | `floor.home.queue.title`                 |
+| bn, hi, ta, si                           | `floor.home.queue.gatePasses`            |
+| bn, hi, ta, si                           | `floor.home.queue.vehicles`              |
+| bn, hi, ta, si                           | `floor.home.queue.arriving`              |
+| bn, hi, ta, si                           | `floor.home.queue.gateOut`               |
+| bn, hi, ta, si                           | `floor.home.openInbox`                   |
+| bn, hi, ta, si                           | `floor.home.receive`                     |
+| bn, hi, ta, si                           | `floor.home.putaway`                     |
+| bn, hi, ta, si                           | `floor.home.stockLookup`                 |
+| bn, hi, ta, si                           | `floor.home.rfidSweep`                   |
+| bn, hi, ta, si                           | `floor.home.scan.title`                  |
+| bn, hi, ta, si                           | `floor.home.scan.body`                   |
+| bn, hi, ta, si                           | `floor.home.scan.hint`                   |
+| bn, hi, ta, si                           | `floor.home.noMatch`                     |
+| bn, hi, ta, si                           | `floor.home.severalMatches`              |
+| bn, hi, ta, si                           | `floor.signIn.off.badgeCard`             |
+| bn, hi, ta, si                           | `floor.signIn.off.tapRow`                |
+| bn, hi, ta, si                           | `floor.signIn.off.recent`                |
 
 A new key the field app starts to use is added to all four files; the field-app language spec fails until it is.
 
