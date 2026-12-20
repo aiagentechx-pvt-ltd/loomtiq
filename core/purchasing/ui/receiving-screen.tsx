@@ -75,7 +75,7 @@ function SavedStamp(props: { savedAt: string | null; startedAt: string | null })
   const clock = useBranchClock();
   const stamp = savedStampOf(props.savedAt, props.startedAt);
   return (
-    <span role="status">
+    <span role="status" className="lq-section-note">
       {t(stamp.key, { time: stamp.at === null ? '' : clock.formatTime(stamp.at) })}
     </span>
   );
