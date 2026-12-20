@@ -87,11 +87,11 @@ describe('packing list upload', () => {
     await uploadNamed(packingListSampleFiles.clean);
 
     const rows = await screen.findByRole('table', { name: 'Package rows' });
-    expect(within(rows).getByText('40.000 PCS')).toBeInTheDocument();
-    expect(within(rows).getByText('60.000 PCS')).toBeInTheDocument();
+    expect(within(rows).getByText('40 PCS')).toBeInTheDocument();
+    expect(within(rows).getByText('60 PCS')).toBeInTheDocument();
     const lines = screen.getByRole('table', { name: 'Order lines' });
-    expect(within(lines).getAllByText('100.000 PCS')).toHaveLength(2);
-    expect(within(lines).getByText('0.000 PCS')).toBeInTheDocument();
+    expect(within(lines).getAllByText('100 PCS')).toHaveLength(2);
+    expect(within(lines).getByText('0 PCS')).toBeInTheDocument();
   });
 
   it('PUR-T10f TC4 imports with the preview command id and shows the receipt package count', async () => {
@@ -140,7 +140,7 @@ describe('packing list upload', () => {
     const cells = within(lines)
       .getAllByRole('cell')
       .map((cell) => cell.textContent);
-    expect(cells).toEqual(expect.arrayContaining(['100.000 PCS', '100.000 PCS', '0.000 PCS']));
+    expect(cells).toEqual(expect.arrayContaining(['100 PCS', '100 PCS', '0 PCS']));
   });
 
   it('PUR-T10f TC7 shows the suggested mapping and re-previews after confirm', async () => {

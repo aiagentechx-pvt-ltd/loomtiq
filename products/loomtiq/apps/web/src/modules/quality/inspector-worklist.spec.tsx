@@ -170,7 +170,7 @@ describe('inspector worklist', () => {
       throw new Error('The request has no card.');
     }
     expect(card).toHaveTextContent('Overdue');
-    expect(card).toHaveTextContent('LOT-9 12.500 kg');
+    expect(card).toHaveTextContent('LOT-9 12.5 kg');
     expect(card).toHaveTextContent(`${full.item.code} ${full.item.name}`);
     expect(card).toHaveTextContent(full.supplier?.name ?? 'no supplier');
     expect(card).toHaveTextContent('Due 3 Dec 2026');

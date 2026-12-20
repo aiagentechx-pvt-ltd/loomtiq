@@ -158,7 +158,7 @@ describe('receiving photos', () => {
     pick('Discrepancy photos', [photo('box.jpg')]);
     await screen.findByText('box.jpg');
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-    expect(await screen.findByText(/Short · 1.000 PCS · Claim · Photos: 1/)).toBeInTheDocument();
+    expect(await screen.findByText(/Short · 1 PCS · Claim · Photos: 1/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
 
     const command = (await savedCommand(save)) as {

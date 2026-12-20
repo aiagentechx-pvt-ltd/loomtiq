@@ -5,9 +5,9 @@ import {
   KpiTile,
   KpiTiles,
   LoadingState,
+  quantityText,
   useLoaded,
 } from '@loomtiq/ui/form';
-import { groupedQuantityText } from './format';
 import type { InventoryReadApi } from './inventory-read-api';
 import { stateTilesOf, type StateTile } from './state-tiles';
 
@@ -44,11 +44,9 @@ export function StorekeeperHome({ api, onOpenState }: StorekeeperHomeProps) {
         <KpiTile
           key={stateKey}
           label={label}
-          value={groupedQuantityText(first)}
+          value={quantityText(first)}
           detail={
-            others.length === 0
-              ? undefined
-              : others.map(groupedQuantityText).join(OTHER_UNITS_SEPARATOR)
+            others.length === 0 ? undefined : others.map(quantityText).join(OTHER_UNITS_SEPARATOR)
           }
           tone={tone}
           onOpen={() => {

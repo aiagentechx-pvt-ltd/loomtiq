@@ -63,7 +63,7 @@ describe('disposition screen', () => {
     expect(within(summary).getByText('INSP-00001')).toBeInTheDocument();
     expect(within(summary).getByText('ITEM-100 Steel bolt M8')).toBeInTheDocument();
     expect(within(summary).getByText('SUP-001 First Supplier')).toBeInTheDocument();
-    expect(within(summary).getByText('LOT-7, 12.500 KG')).toBeInTheDocument();
+    expect(within(summary).getByText('LOT-7, 12.5 KG')).toBeInTheDocument();
     expect(within(summary).getByText('Ready')).toBeInTheDocument();
   });
 
@@ -85,7 +85,7 @@ describe('disposition screen', () => {
     const section = await screen.findByRole('region', { name: 'Receiving findings' });
     const row = within(section).getByRole('row', { name: /PK-01/ });
     expect(within(row).getByText('Gross weight')).toBeInTheDocument();
-    expect(within(row).getByText('31.0 kg')).toBeInTheDocument();
+    expect(within(row).getByText('31 kg')).toBeInTheDocument();
     expect(within(row).getByText('30.2 kg')).toBeInTheDocument();
     expect(within(row).getByText('−0.8 kg (−2.6%)')).toBeInTheDocument();
     expect(within(row).getByText('±2%')).toBeInTheDocument();
@@ -255,11 +255,9 @@ describe('decision effect', () => {
   it('QA-T13 TC1 says what release and reject do to the lot quantity', async () => {
     renderScreen({});
     const effect = await screen.findByRole('region', { name: 'What this changes' });
+    expect(within(effect).getByText('If released, 12.5 KG becomes available.')).toBeInTheDocument();
     expect(
-      within(effect).getByText('If released, 12.500 KG becomes available.'),
-    ).toBeInTheDocument();
-    expect(
-      within(effect).getByText('If rejected, 12.500 KG becomes blocked as rejected.'),
+      within(effect).getByText('If rejected, 12.5 KG becomes blocked as rejected.'),
     ).toBeInTheDocument();
   });
 

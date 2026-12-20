@@ -55,7 +55,7 @@ describe('movement screen', () => {
     expect(screen.getByText('Store keeper')).toBeInTheDocument();
     expect(screen.getByText('RN-901')).toBeInTheDocument();
     expect(bodyRows(table)).toHaveLength(receiptLines);
-    expect(within(table).getAllByText('1.000 m').length).toBeGreaterThan(0);
+    expect(within(table).getAllByText('1 m').length).toBeGreaterThan(0);
     expect(screen.queryByText('Reversal')).not.toBeInTheDocument();
     const crumbs = screen.getByRole('navigation', { name: /breadcrumb/i });
     expect(within(crumbs).getByText('Stock movements')).toBeInTheDocument();

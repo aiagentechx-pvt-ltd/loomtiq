@@ -102,9 +102,9 @@ describe('purchase order detail screen', () => {
 
     expect(screen.getByText('oms · 4500001')).toBeInTheDocument();
     const table = screen.getByRole('table', { name: 'Lines' });
-    expect(within(table).getByText('2800.500 m')).toBeInTheDocument();
+    expect(within(table).getByText('2,800.5 m')).toBeInTheDocument();
     expect(within(table).getByText('400.125 m')).toBeInTheDocument();
-    expect(within(table).getByText('2400.375 m')).toBeInTheDocument();
+    expect(within(table).getByText('2,400.375 m')).toBeInTheDocument();
   });
 
   it('#293 TC2 shows neither branch code nor events while the server fills them wrongly', async () => {

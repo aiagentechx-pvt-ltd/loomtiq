@@ -1,10 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  purchasingCommandErrors,
-  purchasingMessages,
-} from '@loomtiq/contracts';
+import { purchasingCommandErrors, purchasingMessages } from '@loomtiq/contracts';
 import {
   MemoryPurchasingApi,
   ReceivingScreen,
@@ -47,9 +44,7 @@ function renderReceiving(
 }
 
 async function waitReady() {
-  expect(
-    await screen.findByRole('heading', { name: /Goods receipt · ER-/ }),
-  ).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: /Goods receipt · ER-/ })).toBeInTheDocument();
 }
 
 function countedInput() {
@@ -95,7 +90,7 @@ describe('receiving screen', () => {
 
     fireEvent.change(countedInput(), { target: { value: '96.500' } });
 
-    expect(screen.getByText(/3\.500 PCS/)).toBeInTheDocument();
+    expect(screen.getByText(/3\.5 PCS/)).toBeInTheDocument();
   });
 
   it('PUR-T01b TC3 keeps a short discrepancy after save draft and reload', async () => {
@@ -112,11 +107,11 @@ describe('receiving screen', () => {
     await choose('Disposition', 'Claim');
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
-    expect(screen.getByText(/Short · 3.500 PCS · Claim/)).toBeInTheDocument();
+    expect(screen.getByText(/Short · 3.5 PCS · Claim/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => {
-      expect(screen.getByText(/Short · 3.500 PCS · Claim/)).toBeInTheDocument();
+      expect(screen.getByText(/Short · 3.5 PCS · Claim/)).toBeInTheDocument();
     });
   });
 

@@ -95,7 +95,7 @@ describe('put-away screen', () => {
     expect(cells).toEqual([
       '',
       '—',
-      '7.500000 PCE · Corrugated board',
+      '7.5 PCE · Corrugated board',
       '—',
       'No suggestion rules are set up yet',
       'Waiting',

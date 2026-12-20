@@ -113,8 +113,7 @@ describe('gate out card', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'TRK-9001' }));
 
     expect(screen.getByRole('heading', { name: 'Gate out — TRK-9001' })).toBeInTheDocument();
-    // quantityText keeps the stored digits; KIT-13 #763 trims the zeros and groups, so it will read '14,820 kg'.
-    expect(figure('Gross in')).toBe('14820.000000 kg');
+    expect(figure('Gross in')).toBe('14,820 kg');
     expect(figure('Tare out')).toBe('Not set');
     expect(figure('Net received')).toBe('Not set');
     expect(figure('Invoice net')).toBe('Not set');

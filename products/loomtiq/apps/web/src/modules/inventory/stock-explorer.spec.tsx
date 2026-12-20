@@ -104,7 +104,7 @@ describe('stock explorer', () => {
     });
     renderExplorer(api);
     const table = await stockTable();
-    expect(within(table).getByText('12.500 m')).toBeInTheDocument();
+    expect(within(table).getByText('12.5 m')).toBeInTheDocument();
 
     fireEvent.click(within(table).getByRole('button', { name: /^ITEM-/ }));
 
