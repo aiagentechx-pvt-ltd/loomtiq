@@ -1,4 +1,4 @@
-import { MemoryAdminApi } from '../ui/memory-admin-api';
+import { MemoryAdminApi } from './memory-admin-api';
 
 const COMMAND_ID = '0199b2a0-7c31-7abc-8def-000000000001';
 
