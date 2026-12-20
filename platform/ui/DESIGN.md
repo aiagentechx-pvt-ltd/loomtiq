@@ -103,7 +103,7 @@ antd `Table` headers use the same cell padding as rows, so in comfortable both a
 - `.lq-truncate` cuts one line with an ellipsis (`white-space: nowrap`, `text-overflow: ellipsis`) and sets line height 1.7, so the marks above and below these scripts are not clipped by the hidden overflow. Use it for a table cell or a label that must stay on one line. The `ScriptFonts` story shows a label, a button and a cut cell in each script.
 - Weights are 400, 600, 700, 800 and 900. There is no 500.
   - 400: body text and quiet secondary copy.
-  - 600 (`--lq-font-weight-label`): labels, table headers and field names in the UI chrome.
+  - 600 (`--lq-font-weight-label`): labels, table headers and field names in the UI chrome. Button labels are the exception: they take the heading weight (800), as the mockup's `.btn` does (`Button` `fontWeight` in `themes.ts`).
   - 700 (`--lq-font-weight-emphasis`): emphasised labels where the mockup needs more weight than a label but less than a heading.
   - 800 (`--lq-font-weight-heading`, `fontWeightStrong`): headings, step titles and strong inline emphasis.
   - 900 (`--lq-font-weight-figure`): KPI values, the scan result word and other large figures.
@@ -111,7 +111,7 @@ antd `Table` headers use the same cell padding as rows, so in comfortable both a
   - body: `fontSize` 14
   - controls, tables and menus: 13, set per component (Button, Input, Select, Table, Menu)
   - captions: `fontSizeSM` 12
-  - titles: `fontSizeHeading1` 24, `fontSizeHeading2` 16, `fontSizeHeading3` 14
+  - titles: `fontSizeHeading1` 20, `fontSizeHeading2` 16, `fontSizeHeading3` 14
 - Figures use tabular numerals and align right.
 - A record's code (employee, branch, unit, cost centre) is `Code`, or the grid's `code` column type: the body font in tabular figures, in the colour of where it sits. Never monospace, a chip or the primary colour. A short class code (CO, RO, BR) stays `.lq-code-tag`.
 
@@ -120,7 +120,7 @@ antd `Table` headers use the same cell padding as rows, so in comfortable both a
 - Space is a 4px grid: `sizeUnit` 4 and `sizeStep` 4. Use the antd `size*` and `margin*` tokens, not loose pixel values.
 
 - A screen's blocks (a note, a banner, a list card, a panel) sit in `Stack` from `@loomtiq/ui/form`, which puts a token gap between them (`small` 8, `medium` 16, `large` 24) and clears their own margins. Never stack blocks in a bare `section` or `div`: antd spaces only the inside of its components, so nothing spaces the blocks, and spacing that depends on a browser's default `<p>` margin is lost when a class resets it.
-- `borderRadius` is 8 for buttons and fields. `borderRadiusLG` is 16 for cards and panels. Overlays set their own: dialogs 12; menus, popovers, select and date popups, alerts, toasts and tooltips 8.
+- `borderRadius` is 8 for buttons and fields. `borderRadiusLG` is 8 for cards and panels, as the mockup's `.card` and `.kpi` draw them; the flat card classes in `focus.css` (`.lq-section-card`, `.lq-list-card` and the like) use the same 8px. Overlays set their own: dialogs 12; menus, popovers, select and date popups, alerts, toasts and tooltips 8.
 
 - `boxShadow` and `boxShadowSecondary` are the floating shadow, two layers, with its own dark value. Cards have no shadow.
 - Shell measures: `--lq-header-height` and `--lq-sider-collapsed-width`, with the other shell sizes in `src/theme/shell-metrics.ts`. The screen list's width is the layout's `siderWidth`.

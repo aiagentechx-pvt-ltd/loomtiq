@@ -153,7 +153,6 @@ interface CrumbProps {
 /** One step of the trail: a button naming where you are, with a menu of the places beside it. */
 function Crumb({ labelKey, name, current = false, items, onPick }: CrumbProps) {
   const t = useMessages();
-  const { token } = theme.useToken();
   return (
     <Dropdown
       trigger={['click']}
@@ -175,7 +174,6 @@ function Crumb({ labelKey, name, current = false, items, onPick }: CrumbProps) {
         size="small"
         aria-label={t(labelKey, { name })}
         aria-haspopup="menu"
-        style={current ? { fontWeight: token.fontWeightStrong } : undefined}
       >
         {name}
         <IconChevronDown />

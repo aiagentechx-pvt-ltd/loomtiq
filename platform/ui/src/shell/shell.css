@@ -1089,7 +1089,7 @@ a.lq-home-row:hover {
 
 
 .lq-home-tile--drop {
-  border-radius: 16px;
+  border-radius: 8px;
   outline: 2px dashed var(--lq-primary);
   outline-offset: 2px;
 }

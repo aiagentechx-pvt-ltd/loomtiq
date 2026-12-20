@@ -29,6 +29,13 @@ function bar(props: Partial<Parameters<typeof TabsBar>[0]> = {}) {
 }
 
 describe('TabsBar', () => {
+  it('KIT-12f the current tab takes the button weight like every other tab', () => {
+    render(bar());
+    const current = screen.getByRole('button', { name: en['nav.masterData.suppliers'] });
+    expect(current.getAttribute('aria-current')).toBe('page');
+    expect(current.style.fontWeight).toBe('');
+  });
+
   it('is a named navigation landmark listing every open screen', () => {
     render(bar());
     const nav = screen.getByRole('navigation', { name: en['shell.tabs.label'] });

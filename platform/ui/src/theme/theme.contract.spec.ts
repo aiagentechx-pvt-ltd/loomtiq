@@ -139,7 +139,7 @@ describe('design token contract', () => {
     same(token.fontSizeSM, 12);
     same(token.fontSizeHeading1, 20);
     same(token.borderRadius, 8);
-    same(token.borderRadiusLG, 16);
+    same(token.borderRadiusLG, 8);
     expect(token.fontFamily.startsWith('"Nunito')).toBe(true);
   });
 

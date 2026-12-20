@@ -118,7 +118,7 @@
   flex-direction: column;
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 16px;
+  border-radius: 8px;
   overflow: hidden;
 }
 
@@ -736,7 +736,7 @@
   gap: 0;
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 16px;
+  border-radius: 8px;
   overflow: hidden;
 }
 
@@ -1084,7 +1084,7 @@
 .lq-section-card {
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 16px;
+  border-radius: 8px;
   overflow: hidden;
 }
 
@@ -1242,7 +1242,7 @@
   padding: 20px 24px;
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 16px;
+  border-radius: 8px;
 }
 
 /* Nothing to show yet: a short title and at most one action, centred in a quiet panel. */
@@ -1255,7 +1255,7 @@
   text-align: center;
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 16px;
+  border-radius: 8px;
 }
 
 .lq-empty-title {
@@ -1374,7 +1374,7 @@
   padding: 0 16px;
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 16px;
+  border-radius: 8px;
 }
 
 /* Settings on the left, what they mean for people on the right. */
@@ -1404,7 +1404,7 @@
   padding: 0;
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 16px;
+  border-radius: 8px;
   overflow: hidden;
 }
 
@@ -1507,7 +1507,7 @@
   padding: 20px;
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 16px;
+  border-radius: 8px;
 }
 
 .lq-policy-preview > h2 {
@@ -1584,7 +1584,7 @@
   padding: 16px 20px 20px;
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 16px;
+  border-radius: 8px;
 }
 
 .lq-plan-card > h2 {
@@ -2360,7 +2360,7 @@
 .lq-table-card {
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 16px;
+  border-radius: 8px;
   overflow: hidden;
 }
 
@@ -2455,7 +2455,7 @@
   padding: 20px;
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 16px;
+  border-radius: 8px;
 }
 
 .lq-overview-card-head {
@@ -3037,7 +3037,7 @@
   padding: 16px 20px 20px;
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 16px;
+  border-radius: 8px;
 }
 
 .lq-panel-head {

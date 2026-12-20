@@ -5,6 +5,7 @@ import {
   loomtiqTheme,
   fontFamily,
   fontFamilyCode,
+  fontWeightHeading,
   type ChromeColour,
   type ColorScheme,
   type Density,
@@ -300,7 +301,7 @@ function coreTheme(
       fontSizeHeading2: 16,
       fontSizeHeading3: 14,
       borderRadius: 8,
-      borderRadiusLG: 16,
+      borderRadiusLG: 8,
       sizeUnit: 4,
       sizeStep: 4,
       controlHeight: metrics.controlHeight,
@@ -318,7 +319,7 @@ function coreTheme(
     components: {
       Button: {
         contentFontSize: metrics.controlFontSize,
-        fontWeight: 600,
+        fontWeight: Number(fontWeightHeading),
         primaryShadow: 'none',
         defaultShadow: 'none',
         dangerShadow: 'none',

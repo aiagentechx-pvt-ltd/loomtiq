@@ -57,12 +57,7 @@ export function InlineAlert({
   onDismiss,
 }: InlineAlertProps) {
   const actionButton = action ? (
-    <Button
-      size="small"
-      type={action.button ? 'default' : 'link'}
-      onClick={action.onClick}
-      style={{ fontWeight: 600 }}
-    >
+    <Button size="small" type={action.button ? 'default' : 'link'} onClick={action.onClick}>
       {action.label}
     </Button>
   ) : null;
