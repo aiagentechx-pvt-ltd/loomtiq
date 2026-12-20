@@ -55,6 +55,7 @@ const controls = [
   'ActivityList',
   'Checklist',
   'DisabledReason',
+  'ActionBar',
   'RecordHistory',
   'StatusRows',
   'ApprovalTrail',

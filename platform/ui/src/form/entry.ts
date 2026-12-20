@@ -133,6 +133,7 @@ export { Steps } from '../components/steps';
 export { ProcessLane, type ProcessLaneStep } from '../components/process-lane';
 export { StepDots } from '../components/step-dots';
 export { Checklist, type ChecklistRow, type ChecklistState } from '../components/checklist';
+export { ActionBar, type ActionBarProps } from '../components/action-bar';
 export { DisabledReason, type DisabledReasonProps } from '../components/disabled-reason';
 export { StatusRows, type StatusRowsRow } from '../components/status-rows';
 export { SectionCard, type SectionCardProps } from '../components/section-card';

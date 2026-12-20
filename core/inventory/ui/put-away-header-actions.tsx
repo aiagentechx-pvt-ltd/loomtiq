@@ -16,6 +16,7 @@ export function PutAwayHeaderActions() {
       <Select
         aria-label={t('inventory.putAway.store.label')}
         aria-describedby={storeReasonId}
+        width="compact"
         disabled
         value={allStoresValue}
         options={[{ value: allStoresValue, label: t('inventory.putAway.store.all') }]}

@@ -1284,6 +1284,13 @@
   padding: 12px 0;
 }
 
+.lq-action-bar-slot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 /* A drawer's Cancel and primary button, apart by the same gap as a record page's bar. */
 .lq-drawer-actions {
   display: flex;
@@ -1295,6 +1302,13 @@
 .lq-entity-page > .lq-sticky-actions {
   justify-content: flex-end;
   background: var(--lq-canvas);
+}
+
+/* Actions at both ends: each end wraps its own, and the ends stack when narrow. Below the
+   entity-page rule so a split bar there keeps its two ends apart. */
+.lq-sticky-actions.lq-sticky-actions-split {
+  flex-wrap: wrap;
+  justify-content: space-between;
 }
 
 .lq-icon-button {
@@ -4485,6 +4499,11 @@
   background: var(--lq-surface);
   color: var(--lq-disabled);
   cursor: not-allowed;
+}
+
+.lq-root .lq-disabled-reason-danger button.ant-btn:disabled {
+  border-color: var(--lq-negative);
+  color: var(--lq-negative);
 }
 
 .lq-disabled-reason-text {

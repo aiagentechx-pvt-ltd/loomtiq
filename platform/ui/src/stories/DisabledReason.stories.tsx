@@ -30,3 +30,11 @@ export const IssueGatePass: Story = {
     children: 'Issue gate pass',
   },
 };
+
+export const Danger: Story = {
+  args: {
+    danger: true,
+    reason: 'Rejecting a vehicle cannot be recorded yet.',
+    children: 'Reject vehicle',
+  },
+};

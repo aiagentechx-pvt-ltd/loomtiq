@@ -2,6 +2,9 @@ import { Select as AntSelect } from 'antd';
 import { useId } from 'react';
 import { useServerSearch } from './server-search';
 
+/** The width of a compact select, such as a dock or store picker beside other actions. */
+const COMPACT_WIDTH_PX = 200;
+
 export interface SelectOption<T extends string> {
   value: T;
   label: string;
@@ -20,6 +23,8 @@ export interface SelectProps<T extends string> {
   status?: '' | 'error';
   /** `filled` in filter bars and toolbars, outlined everywhere else. */
   variant?: 'outlined' | 'filled';
+  /** `compact` is about 200px and shrinks on a narrow width; the default fills its container. */
+  width?: 'compact';
   /** Type to narrow a long list of options by their label. */
   searchable?: boolean;
   /** Server search: the options are the server's answer, not narrowed by the kit. Once per typing pause. */
@@ -43,6 +48,7 @@ export function Select<T extends string>({
   disabled,
   status,
   variant,
+  width,
   searchable,
   onSearch,
   hasMore,
@@ -70,7 +76,9 @@ export function Select<T extends string>({
       loading={loading}
       showSearch={searchable ? { optionFilterProp: 'label' } : undefined}
       {...serverSearch?.props}
-      style={{ width: '100%' }}
+      style={
+        width === 'compact' ? { width: COMPACT_WIDTH_PX, maxWidth: '100%' } : { width: '100%' }
+      }
       onChange={(next) => {
         if (serverSearch?.takeLoadMore(next)) return;
         const chosen = options.find((option) => option.value === next);

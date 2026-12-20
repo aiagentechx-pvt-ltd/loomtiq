@@ -86,6 +86,22 @@ describe('controls', () => {
     expect(screen.getByText('Choose a level')).toBeInTheDocument();
   });
 
+  it('KIT-14 TC2 fills its container by default', () => {
+    const { container } = renderInKit(
+      <Select aria-label="Dock" options={[{ value: 'a', label: 'Dock A' }]} />,
+    );
+    expect(container.querySelector<HTMLElement>('.ant-select')?.style.width).toBe('100%');
+  });
+
+  it('KIT-14 TC2 stays near 200px and still shrinks on a narrow width when compact', () => {
+    const { container } = renderInKit(
+      <Select aria-label="Dock" options={[{ value: 'a', label: 'Dock A' }]} width="compact" />,
+    );
+    const select = container.querySelector<HTMLElement>('.ant-select');
+    expect(select?.style.width).toBe('200px');
+    expect(select?.style.maxWidth).toBe('100%');
+  });
+
   it('names a box with no text beside it', () => {
     const onChange = vi.fn();
     render(<Checkbox aria-label="Order, Approve" checked onChange={onChange} />);

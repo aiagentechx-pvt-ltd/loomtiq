@@ -305,6 +305,17 @@ function buildPairs(scheme: ColorScheme, density: Density): Pair[] {
     button.defaultActiveBorderColor ?? button.colorPrimaryActive ?? t.colorPrimaryActive,
     t.colorBgContainer,
   );
+  // A disabled danger button (DisabledReason danger) is drawn in --lq-negative on --lq-surface.
+  text(
+    'KIT-14 TC3 Disabled danger label on surface',
+    extras['--lq-negative'] ?? '',
+    extras['--lq-surface'] ?? '',
+  );
+  nonText(
+    'KIT-14 TC3 Disabled danger edge on surface',
+    extras['--lq-negative'] ?? '',
+    extras['--lq-surface'] ?? '',
+  );
   nonText('Invalid field border on surface', extras['--lq-negative'] ?? '', c.surface);
   nonText('Changed border on changed field', c.changedBorder, c.changedBg);
   nonText('Current rail marker on the light rail', c.primary, c.canvas);
