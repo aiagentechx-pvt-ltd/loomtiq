@@ -129,7 +129,7 @@ export const Discrepancy: Story = {
   },
 };
 
-/** Review & confirm GRN saves the draft and opens the review page, with the steps and its footer. */
+/** Review & confirm GRN saves the draft and opens the review page, with the steps and its buttons. */
 export const Review: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -147,6 +147,16 @@ export const ReviewTiles: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
     await canvas.findByText('Quantity mismatch');
     await canvas.findByText('−4.0% (tol. 5%)');
+  },
+};
+
+/** A line counted ten percent over: the review shows the approval trail, with the confirm waiting for an approver. */
+export const ReviewNeedsApproval: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(await canvas.findByLabelText(/^Counted/), '{Control>}a{/Control}110');
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
+    await canvas.findByText(/^Submitted by /);
   },
 };
 

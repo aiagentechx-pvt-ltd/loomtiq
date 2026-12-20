@@ -42,7 +42,7 @@ const ZERO = '0';
 const PERCENT_OF_WHOLE = 100;
 
 /** Adds the quantities that share a unit, keeping the order the units first appear in. */
-function sumByUnit(quantities: readonly Quantity[]): Quantity[] {
+export function sumByUnit(quantities: readonly Quantity[]): Quantity[] {
   const totals = new Map<string, string>();
   for (const { unit, value } of quantities) {
     totals.set(unit, addDecimal(totals.get(unit) ?? ZERO, value));

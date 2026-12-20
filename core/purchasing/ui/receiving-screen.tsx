@@ -298,6 +298,7 @@ function ReceivingWorkspace(props: ReceivingWorkspaceProps) {
         draft={session.savedDraft}
         heading={receivingHeading(expected)}
         canApprove={props.canApprove}
+        waiting={waiting}
         startedAt={startedAt}
         progress={progress}
       />

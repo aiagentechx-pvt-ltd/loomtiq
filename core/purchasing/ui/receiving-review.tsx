@@ -4,9 +4,10 @@ import { Button, InlineAlert, Stack, StatusChip } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb, type PageFrameProps } from '@loomtiq/ui/shell';
 import { ReceivingActionError, SavedStamp } from './receiving-actions';
 import type { ReceivingSession } from './receiving-session';
-import { reviewFooter } from './review-actions';
+import { ReviewConfirmCards } from './review-confirm-cards';
 import { ReviewTiles } from './review-tiles';
 import type { ReceivedPackagesView } from './use-received-packages';
+import type { WaitingFigures } from './waiting-panel';
 
 /** What the receiving page and the review page share in their heading. */
 export type ReceivingHeading = Pick<PageFrameProps, 'crumbs' | 'titleVars' | 'subtitle'>;
@@ -66,6 +67,8 @@ export function ReceivingReview(props: {
   draft: GoodsReceiptDetail;
   heading: ReceivingHeading;
   canApprove: boolean;
+  /** The waiting figures of the delivery's gate visit, which the effects list reads. */
+  waiting: WaitingFigures;
   /** When the draft this page opened with was started; null for none. */
   startedAt: string | null;
   /** The step pills, which need the unloading timer the receiving page owns. */
@@ -86,7 +89,6 @@ export function ReceivingReview(props: {
       {...props.heading}
       crumbs={[...props.heading.crumbs, reviewCrumb]}
       actions={<ReviewHeaderActions session={session} startedAt={props.startedAt} />}
-      {...reviewFooter(session)}
     >
       <Stack>
         <ReceivingConfirmedAlert session={session} ref={confirmedRef} />
@@ -94,6 +96,12 @@ export function ReceivingReview(props: {
         <ReceivingApprovalHint session={session} canApprove={props.canApprove} />
         {props.progress}
         <ReviewTiles draft={props.draft} packages={props.packages.state} />
+        <ReviewConfirmCards
+          session={session}
+          draft={props.draft}
+          canApprove={props.canApprove}
+          waiting={props.waiting}
+        />
       </Stack>
     </PageFrame>
   );
