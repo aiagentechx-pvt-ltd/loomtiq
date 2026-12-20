@@ -62,7 +62,10 @@ function prepareLine(
     branchId: context.branchId,
     locationId: line.toLocationId,
   });
-  const receipt = receiptStatus(inspectionRequired.get(item.id) ?? null);
+  const receipt = receiptStatus({
+    inspectionRequired: inspectionRequired.get(item.id) ?? null,
+    holdForInspection: line.holdForInspection,
+  });
   const status = asStockStatus(receipt.status);
   const [problem] = checkMovementLine(receiptMovementType(), {
     from: { locationId: supplierLocationId, locationType: 'supplier', status },

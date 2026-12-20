@@ -52,7 +52,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | ledger versus balance | The ledger is the truth; balances are written only with ledger lines in the same posting transaction |
 | receipt | A posted movement of type `receipt`: stock arrives from the supplier location into a physical location (`receiveStockCommand`) |
 | supplier location | The branch's one virtual `supplier` location, made on the first receipt; it holds stock keys but never a balance |
-| status from policy | A receipt is `quality_hold` / `awaiting_qc` when the item's tracking policy requires inspection, otherwise `available` |
+| status from policy | A receipt is `quality_hold` / `awaiting_qc` when the item's tracking policy requires inspection or the receipt line asks for it (`holdForInspection`, ADR-0025 amendment of 20 Dec 2026), otherwise `available` |
 | status change | A movement of type `status_change`: stock moves between statuses in the same location (`changeStatusCommand`) |
 | placement | A stock move between physical places that keeps status: put-away, transfer, issue to production, return from production (`postPlacement`) |
 | sink | A branch virtual location that stock leaves to (`scrap`, `consumption`, `customer`, `adjustment`); `ensureVirtualLocation` makes one per type; it holds keys but never a balance |
