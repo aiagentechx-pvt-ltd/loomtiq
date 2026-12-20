@@ -146,7 +146,7 @@ describe('stock explorer', () => {
     expect(within(table).getByText('unlabelled_state')).toBeInTheDocument();
   });
 
-  it('INV-T09 TC6 explains a line: attributes with their source, and the ledger newest first', async () => {
+  it('INV-T09 TC6 explains a line: attributes with their source, and the history newest first', async () => {
     renderExplorer(new MemoryInventoryReadApi());
     const table = await stockTable();
     openHandlingUnitLine(table, 'HU-8');
@@ -154,8 +154,10 @@ describe('stock explorer', () => {
     const card = await screen.findByRole('region', { name: 'HU-8' });
     const attributes = await within(card).findByRole('table', { name: /Handling unit HU-8/ });
     expect(within(attributes).getAllByText('Measured')).toHaveLength(3);
-    const ledger = await within(card).findByRole('table', { name: 'Ledger' });
-    const movements = bodyRows(ledger).map((movement) => movement.textContent ?? '');
+    const history = await within(card).findByRole('region', { name: 'History' });
+    const movements = within(history)
+      .getAllByRole('listitem')
+      .map((movement) => movement.textContent ?? '');
     expect(movements).toHaveLength(3);
     expect(movements[0]).toContain('Reversal');
     expect(movements[2]).toContain('receipt');
@@ -535,13 +537,97 @@ describe('stock explorer', () => {
       );
     });
 
-    it('INV-S3 TC4 the card shows the measured values and the ledger of the line', async () => {
+    it('INV-S3 TC4 the card shows the measured values and the history of the line', async () => {
       renderExplorer(new MemoryInventoryReadApi());
       openHandlingUnitLine(await stockTable(), 'HU-8');
 
       const card = await screen.findByRole('region', { name: 'HU-8' });
       expect(await within(card).findByRole('table', { name: /Handling unit HU-8/ })).toBeVisible();
-      expect(await within(card).findByRole('table', { name: 'Ledger' })).toBeVisible();
+      expect(await within(card).findByRole('region', { name: 'History' })).toBeVisible();
+    });
+
+    it('INV-S4 TC1 the History lists the three movements of a line newest first', async () => {
+      renderExplorer(new MemoryInventoryReadApi());
+      openHandlingUnitLine(await stockTable(), 'HU-8');
+
+      const history = await screen.findByRole('region', { name: 'History' });
+      const movements = within(history).getAllByRole('listitem');
+      expect(movements).toHaveLength(3);
+      expect(movements[0]?.textContent).toContain(' · Reversal');
+      expect(movements[2]?.textContent).toContain('receipt');
+      expect(movements[2]?.textContent).toContain(' → ');
+    });
+
+    it('INV-S4 TC2 a failed ledger read says so in the History and Try again reads it again', async () => {
+      const api = new MemoryInventoryReadApi();
+      const read = vi.spyOn(api, 'ledger').mockRejectedValueOnce(new Error('The read failed.'));
+      renderExplorer(api);
+      fireEvent.click(firstItemButton(await stockTable()));
+
+      const history = await screen.findByRole('region', { name: 'History' });
+      expect(await within(history).findByText('The history could not be loaded.')).toBeVisible();
+      fireEvent.click(within(history).getByRole('button', { name: 'Try again' }));
+
+      expect(await within(history).findByRole('list')).toBeVisible();
+      expect(read).toHaveBeenCalledTimes(2);
+    });
+
+    it('INV-S4 TC3 the card shows four turned-off actions, each with its reason', async () => {
+      renderExplorer(new MemoryInventoryReadApi());
+      fireEvent.click(firstItemButton(await stockTable()));
+
+      const card = await screen.findByRole('region', { name: 'HU-0' });
+      const reasons = {
+        Move: 'Moving stock from here is not built yet',
+        'Put on hold': 'Holding stock from here is not built yet',
+        Adjust: 'Adjusting stock from here is not built yet',
+        'Reprint label': 'Stock labels are not built yet',
+      };
+      for (const [name, reason] of Object.entries(reasons)) {
+        const action = within(card).getByRole('button', { name });
+        expect(action).toBeDisabled();
+        expect(action).toHaveAccessibleDescription(reason);
+      }
+    });
+
+    it('INV-S4 TC4 the footnote names what is available to promise, and a hint comes before a choice', async () => {
+      renderExplorer(await oneLineApi({ availableToPromise: { value: '12.500', unit: 'MTR' } }));
+      const table = await stockTable();
+      expect(
+        screen.getByText('Choose a stock line to see what is available to promise.'),
+      ).toBeVisible();
+
+      fireEvent.click(firstItemButton(table));
+
+      expect(await screen.findByText(/^Available to promise for ITEM-.*: 12\.5 m$/)).toBeVisible();
+    });
+
+    it('INV-S4 TC4 the footnote shows a dash when available to promise is not known', async () => {
+      renderExplorer(await oneLineApi({ availableToPromise: null }));
+      fireEvent.click(firstItemButton(await stockTable()));
+
+      expect(await screen.findByText(/^Available to promise for ITEM-.*: —$/)).toBeVisible();
+    });
+
+    it('INV-S4 TC5 Allocate opens the allocation board', async () => {
+      const open = vi.fn();
+      render(
+        <UiKitProvider timeZone="UTC">
+          <StockExplorer api={new MemoryInventoryReadApi()} onOpenAllocation={open} />
+        </UiKitProvider>,
+      );
+      await stockTable();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Allocate' }));
+
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it('INV-S4 TC5 there is no Allocate button without the callback', async () => {
+      renderExplorer(new MemoryInventoryReadApi());
+      await stockTable();
+
+      expect(screen.queryByRole('button', { name: 'Allocate' })).not.toBeInTheDocument();
     });
 
     it.each(['light', 'dark'] as const)(
@@ -550,7 +636,7 @@ describe('stock explorer', () => {
         const { container } = renderExplorer(new MemoryInventoryReadApi(), scheme);
         const table = await stockTable();
         fireEvent.click(firstItemButton(table));
-        await screen.findByRole('table', { name: 'Ledger' });
+        await screen.findByRole('region', { name: 'History' });
 
         const results = await axe.run(container, { resultTypes: ['violations'] });
 

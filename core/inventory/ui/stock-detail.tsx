@@ -3,7 +3,8 @@ import { FactList, quantityText, textOrDash } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { AttributeSection } from './attribute-section';
 import type { InventoryReadApi } from './inventory-read-api';
-import { LedgerSection } from './ledger-section';
+import { StockLineActions } from './stock-line-actions';
+import { StockLineHistory } from './stock-line-history';
 
 function LineFields({ line }: { line: StockLine }) {
   const t = useMessages();
@@ -68,7 +69,7 @@ export interface StockLineDetailProps {
   line: StockLine;
 }
 
-/** One stock line: its fields, its lot and handling unit attributes, and its ledger. */
+/** One stock line: its fields, its lot and handling unit attributes, and its history. */
 export function StockLineDetail({ api, line }: StockLineDetailProps) {
   const t = useMessages();
   const { lot, handlingUnit } = line;
@@ -87,7 +88,8 @@ export function StockLineDetail({ api, line }: StockLineDetailProps) {
           attributes={handlingUnit.attributes}
         />
       )}
-      <LedgerSection api={api} stockKeyId={line.stockKeyId} />
+      <StockLineActions />
+      <StockLineHistory api={api} stockKeyId={line.stockKeyId} />
     </div>
   );
 }

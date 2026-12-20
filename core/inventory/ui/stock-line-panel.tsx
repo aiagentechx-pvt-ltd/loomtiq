@@ -61,7 +61,7 @@ export interface StockLinePanelProps {
   labels: StateLabels;
 }
 
-/** The card beside the stock table: one line's facts, attributes and ledger. */
+/** The card beside the stock table: one line's facts, attributes and history. */
 export function StockLinePanel({ api, stockKeyId, labels }: StockLinePanelProps) {
   const t = useMessages();
   if (stockKeyId === null) {

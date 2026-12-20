@@ -6,12 +6,14 @@ import {
   type StockStateLabel,
 } from '@loomtiq/contracts';
 import {
+  Button,
   EmptyState,
   ErrorState,
   LoadingState,
   LoadMore,
   MainAside,
   PlanTableCard,
+  quantityText,
   usePagedLoad,
   useLoaded,
   type PagedState,
@@ -39,6 +41,8 @@ export interface StockExplorerProps {
   api: InventoryReadApi;
   /** Seeds the State filter once. A key with no state label is ignored. */
   initialStateKey?: string;
+  /** Shows an Allocate button under the table that opens the allocation board. */
+  onOpenAllocation?: () => void;
 }
 
 function stockQuery(filters: StockFilterValues, pageToken: string | undefined): StockQuery {
@@ -129,10 +133,45 @@ function stockCaption(state: PagedState<StockLine>, t: ReturnType<typeof useMess
   return <span>{t(key, { count: state.rows.length })}</span>;
 }
 
+interface AvailabilityFootnoteProps {
+  state: PagedState<StockLine>;
+  selectedStockKeyId: string | null;
+  onOpenAllocation: (() => void) | undefined;
+}
+
+/** What can be promised from the chosen line, read from the row already on screen. */
+function AvailabilityFootnote({
+  state,
+  selectedStockKeyId,
+  onOpenAllocation,
+}: AvailabilityFootnoteProps) {
+  const t = useMessages();
+  const chosen =
+    state.kind === 'ready'
+      ? state.rows.find((line) => line.stockKeyId === selectedStockKeyId)
+      : undefined;
+  const note =
+    chosen === undefined
+      ? t('inventory.stock.atp.hint')
+      : t('inventory.stock.atp', {
+          code: chosen.item.code,
+          quantity: quantityText(chosen.availableToPromise),
+        });
+  return (
+    <div className="lq-page-actions">
+      <p className="lq-section-note">{note}</p>
+      {onOpenAllocation === undefined ? null : (
+        <Button onClick={onOpenAllocation}>{t('inventory.stock.allocate')}</Button>
+      )}
+    </div>
+  );
+}
+
 interface StockExplorerBodyProps {
   api: InventoryReadApi;
   states: readonly StockStateLabel[];
   initialStateKey: string | undefined;
+  onOpenAllocation: (() => void) | undefined;
 }
 
 function seedFilters(
@@ -159,7 +198,16 @@ function useSettledSearch(search: string): string {
   return settled;
 }
 
-function StockExplorerBody({ api, states, initialStateKey }: StockExplorerBodyProps) {
+function useStateLabels(states: readonly StockStateLabel[]): StateLabels {
+  return useMemo(() => new Map(states.map((label) => [label.key, label])), [states]);
+}
+
+function StockExplorerBody({
+  api,
+  states,
+  initialStateKey,
+  onOpenAllocation,
+}: StockExplorerBodyProps) {
   const t = useMessages();
   const [filters, setFilters] = useState<StockFilterValues>(() =>
     seedFilters(states, initialStateKey),
@@ -180,33 +228,37 @@ function StockExplorerBody({ api, states, initialStateKey }: StockExplorerBodyPr
   );
   const { state, loadMore, retry } = usePagedLoad(fetchPage);
   const locations = useKnownLocations(state);
-  const labels: StateLabels = useMemo(
-    () => new Map(states.map((label) => [label.key, label])),
-    [states],
-  );
+  const labels = useStateLabels(states);
 
   return (
     <>
       <StockFilters values={filters} locations={locations} states={states} onChange={setFilters} />
       <MainAside
         main={
-          <PlanTableCard
-            label={t('inventory.title')}
-            toolbar={stockCaption(state, t)}
-            footer={stockFooter(state, loadMore)}
-          >
-            <StockResults
+          <>
+            <PlanTableCard
+              label={t('inventory.title')}
+              toolbar={stockCaption(state, t)}
+              footer={stockFooter(state, loadMore)}
+            >
+              <StockResults
+                state={state}
+                labels={labels}
+                isFiltered={hasStockFilter(filters)}
+                selectedStockKeyId={openStockKeyId}
+                onOpen={setOpenStockKeyId}
+                onClearFilters={() => {
+                  setFilters(noStockFilters);
+                }}
+                onRetry={retry}
+              />
+            </PlanTableCard>
+            <AvailabilityFootnote
               state={state}
-              labels={labels}
-              isFiltered={hasStockFilter(filters)}
               selectedStockKeyId={openStockKeyId}
-              onOpen={setOpenStockKeyId}
-              onClearFilters={() => {
-                setFilters(noStockFilters);
-              }}
-              onRetry={retry}
+              onOpenAllocation={onOpenAllocation}
             />
-          </PlanTableCard>
+          </>
         }
         aside={<StockLinePanel api={api} stockKeyId={openStockKeyId} labels={labels} />}
       />
@@ -214,7 +266,7 @@ function StockExplorerBody({ api, states, initialStateKey }: StockExplorerBodyPr
   );
 }
 
-function StockExplorerContent({ api, initialStateKey }: StockExplorerProps) {
+function StockExplorerContent({ api, initialStateKey, onOpenAllocation }: StockExplorerProps) {
   const loadStateLabels = useCallback(() => api.stockStateLabels(), [api]);
   const stateLabels = useLoaded(loadStateLabels);
 
@@ -229,11 +281,12 @@ function StockExplorerContent({ api, initialStateKey }: StockExplorerProps) {
       api={api}
       states={stateLabels.value.states}
       initialStateKey={initialStateKey}
+      onOpenAllocation={onOpenAllocation}
     />
   );
 }
 
-/** Find stock lines, open one for its detail and ledger. Reads only. */
+/** Find stock lines, open one for its detail and history. Reads only. */
 export function StockExplorer(props: StockExplorerProps) {
   const t = useMessages();
   return (

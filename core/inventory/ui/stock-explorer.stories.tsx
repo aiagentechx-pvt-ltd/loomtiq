@@ -33,8 +33,9 @@ type Story = StoryObj<typeof meta>;
 /** Stock lines with lot / unit, quantity, place, state and reserved; the caption counts the lines shown and Load more fetches the next page. */
 export const Ready: Story = {};
 
-/** A line is chosen: the card beside the table shows its fields, attributes and ledger. */
+/** A line is chosen: the card beside the table shows its fields, attributes, four turned-off actions and its History, and the footnote names what is available to promise. */
 export const LineOpened: Story = {
+  args: { onOpenAllocation: () => undefined },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const [firstLine] = await canvas.findAllByRole('button', { name: 'ITEM-100' });
