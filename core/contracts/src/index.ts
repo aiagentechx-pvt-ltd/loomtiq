@@ -866,6 +866,13 @@ export {
 } from './inventory-allocation-board';
 
 export {
+  placeOccupancies,
+  placeRackSchema,
+  type PlaceOccupancy,
+  type PlaceRack,
+} from './inventory-place-rack';
+
+export {
   putAwayBuckets,
   putAwayQueueLimits,
   putAwayQueuePageSchema,
