@@ -159,16 +159,14 @@ describe('route catalogue', () => {
     );
   });
 
-  it('#9 TC4 gives the stock explorer, storekeeper home and inspector worklist a subtitle', () => {
-    const subtitled = {
-      'inventory/stock': 'inventory.subtitle',
-      'inventory/home': 'inventory.home.subtitle',
-      'quality/worklist': 'quality.subtitle',
-    } as const;
-    for (const [path, subtitleKey] of Object.entries(subtitled)) {
+  it('#9 TC4 INV-W1 TC1 gives the inspector worklist a subtitle; the stock explorer and storekeeper home draw their own frame', () => {
+    const worklist = webRoutes.find((candidate) => candidate.path === 'quality/worklist');
+    expect(worklist?.subtitleKey).toBe('quality.subtitle');
+    expect(en['quality.subtitle']).toMatch(/\S/);
+    for (const path of ['inventory/stock', 'inventory/home']) {
       const route = webRoutes.find((candidate) => candidate.path === path);
-      expect(route?.subtitleKey).toBe(subtitleKey);
-      expect(en[subtitleKey]).toMatch(/\S/);
+      expect(route?.ownsFrame).toBe(true);
+      expect(route?.subtitleKey).toBeUndefined();
     }
   });
 

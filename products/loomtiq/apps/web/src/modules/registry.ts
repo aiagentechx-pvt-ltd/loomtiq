@@ -218,7 +218,7 @@ export const webRoutes: readonly WebRoute[] = [
       moduleKey: 'nav.inventory',
       screenKey: 'nav.inventory.home',
     },
-    subtitleKey: 'inventory.home.subtitle',
+    ownsFrame: true,
     lazy: () => import('./inventory/home-page'),
   },
   {
@@ -229,7 +229,7 @@ export const webRoutes: readonly WebRoute[] = [
       moduleKey: 'nav.inventory',
       screenKey: 'nav.inventory.stock',
     },
-    subtitleKey: 'inventory.subtitle',
+    ownsFrame: true,
     lazy: () => import('./inventory/stock-page'),
   },
   {

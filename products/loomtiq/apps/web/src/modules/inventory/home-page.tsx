@@ -17,6 +17,7 @@ export default function HomePage() {
   return (
     <StorekeeperHome
       api={api}
+      personName={menu.user.displayName ?? menu.user.loginId}
       onOpenState={(stateKey) => {
         void navigate(`/inventory/stock?state=${encodeURIComponent(stateKey)}`);
       }}

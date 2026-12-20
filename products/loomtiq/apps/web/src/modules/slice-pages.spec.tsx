@@ -171,9 +171,9 @@ async function answerReceivingFetch(args: {
   return json({ code: 'missing' }, 404);
 }
 
-function menuWith(grants: MenuResponse['menus']): MenuResponse {
+function menuWith(grants: MenuResponse['menus'], displayName?: string): MenuResponse {
   return {
-    user: { id: 'user-1', loginId: 'EMP-0001', tenantId: 'tenant-1' },
+    user: { id: 'user-1', loginId: 'EMP-0001', tenantId: 'tenant-1', displayName },
     activeBranchId: 'branch-a',
     assignment: { level: 'branch', branchId: 'branch-a' },
     branches: ['branch-a'],
@@ -284,6 +284,25 @@ async function openStockPage(path: string) {
     );
 }
 
+/**
+ * Answers the inventory reads the home and stock pages make from the sample, and leaves the
+ * session, menu and other shell reads to the shell stub. The labels path comes before the stock
+ * path because it starts with it.
+ */
+async function inventoryPagesFetch(menu: MenuResponse) {
+  const sample = new MemoryInventoryReadApi();
+  const answers: readonly (readonly [string, unknown])[] = [
+    [inventoryReadPaths.stockStateLabels, await sample.stockStateLabels()],
+    [inventoryReadPaths.stockSummary, await sample.stockSummary({})],
+    [inventoryReadPaths.stock, await sample.stock({ pageSize: 2 })],
+  ];
+  const shellFetch = installShellFetch(menu);
+  return vi.fn(async (url: RequestInfo | URL) => {
+    const answer = answers.find(([path]) => String(url).startsWith(path));
+    return answer === undefined ? shellFetch(url) : envelope(answer[1]);
+  });
+}
+
 describe('HOST-3 slice pages', () => {
   it('HOST-3 TC2 renders stock and home from the contract paths', async () => {
     sessionState.menu = menuWith(sliceGrants);
@@ -323,6 +342,24 @@ describe('HOST-3 slice pages', () => {
         String(url).startsWith(inventoryReadPaths.stockStateLabels),
       ),
     ).toBe(true);
+  });
+
+  it('INV-W1 TC2 TC3 the routed home greets the person by name, and home and stock each show one h1 and one crumb trail', async () => {
+    const menu = menuWith(sliceGrants, 'Sam Lee');
+    sessionState.menu = menu;
+    vi.stubGlobal('fetch', await inventoryPagesFetch(menu));
+
+    renderAt('/inventory/home', webRoutes);
+    expect(await screen.findByRole('heading', { level: 1, name: /Sam Lee/ })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getAllByRole('navigation', { name: /breadcrumb/i })).toHaveLength(1);
+    cleanup();
+
+    renderAt('/inventory/stock', webRoutes);
+    await screen.findByRole('table', { name: 'Stock' });
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1, name: 'Stock explorer' })).toBeInTheDocument();
+    expect(screen.getAllByRole('navigation', { name: /breadcrumb/i })).toHaveLength(1);
   });
 
   it('#93 TC1 the stock page opens the explorer on the state in the address', async () => {
