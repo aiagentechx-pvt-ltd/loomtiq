@@ -24,6 +24,7 @@ import {
 } from './receiving-draft';
 import type { ReceivingLineState } from './receiving-line';
 import { useReceivingUiState, type ReceivingView } from './receiving-ui-state';
+import { useReviewState } from './receiving-view-effects';
 
 type ReceivingLoadState =
   | { kind: 'loading' }
@@ -46,6 +47,11 @@ export interface ReceivingSession {
   discrepancyLineId: string | null;
   goodsReceiptId: string | null;
   view: ReceivingView;
+  /**
+   * True when the review page shows: the view is `review` and the draft has been saved, after Review
+   * & confirm GRN here or because the page opened with an open draft.
+   */
+  reviewShown: boolean;
   /**
    * The draft as the server last stored it: the read after the last save or refused confirm, or the
    * draft this page opened with. Null before a save and after a discard.
@@ -200,7 +206,9 @@ function sessionCommands(args: {
     },
     saveDraft,
     openReview: async () => {
-      if ((await saveDraft()) !== null) args.setView('review');
+      if ((await saveDraft()) === null) return;
+      args.ui.setReviewOpened(true);
+      args.setView('review');
     },
     closeReview: () => args.setView('work'),
     confirmReceipt: async () => {
@@ -292,17 +300,25 @@ function useReceiptPhotos(
 }
 
 /** The page's own view, unless the host controls it; either way the host hears each change. */
-function useReceivingView(
+function useReceivingViewState(
   ui: ReturnType<typeof useReceivingUiState>,
-  controlled: ReceivingView | undefined,
-  onViewChange: ((view: ReceivingView) => void) | undefined,
+  loaded: { loadState: ReceivingLoadState; draft: GoodsReceiptDetail | null },
+  host: { view?: ReceivingView; onViewChange?: (view: ReceivingView) => void },
 ) {
   const { setView: setOwnView } = ui;
   const setView = (next: ReceivingView) => {
     setOwnView(next);
-    onViewChange?.(next);
+    host.onViewChange?.(next);
   };
-  return { view: controlled ?? ui.view, setView };
+  const view = host.view ?? ui.view;
+  const shown = useReviewState({
+    ui,
+    openedWith: loaded.draft,
+    ready: loaded.loadState.kind === 'ready',
+    view,
+    leaveReview: () => setView('work'),
+  });
+  return { view, setView, ...shown };
 }
 
 export function useReceivingSession(args: {
@@ -318,8 +334,7 @@ export function useReceivingSession(args: {
   const ui = useReceivingUiState();
   const loaded = useLoadedReceiving(args.api, args.expectedReceiptId, args.defaultLocationId);
   const { receiptPhotos, discrepancyPhotoLimit } = useReceiptPhotos(args.api, loaded, ui);
-  const { view, setView } = useReceivingView(ui, args.view, args.onViewChange);
-  const editors = lineEditors(loaded.lines, loaded.setLines, () => ui.setDiscrepancyLineId(null));
+  const { view, setView, savedDraft, reviewShown } = useReceivingViewState(ui, loaded, args);
   const commands = sessionCommands({
     loadState: loaded.loadState,
     draftHandles: (expected) =>
@@ -347,8 +362,8 @@ export function useReceivingSession(args: {
     discrepancyLineId: ui.discrepancyLineId,
     goodsReceiptId: ui.goodsReceiptId,
     view,
-    // A discard clears it, so the draft the page opened with is no longer the saved one.
-    savedDraft: ui.savedDraft ?? (ui.draftDiscarded ? null : loaded.draft),
+    reviewShown,
+    savedDraft,
     savedAt: ui.savedAt,
     draftDiscarded: ui.draftDiscarded,
     busy: ui.busy,
@@ -363,7 +378,7 @@ export function useReceivingSession(args: {
     setDiscrepancyLineId: ui.setDiscrepancyLineId,
     setDiscardOpen: ui.setDiscardOpen,
     setDiscardReason: ui.setDiscardReason,
-    ...editors,
+    ...lineEditors(loaded.lines, loaded.setLines, () => ui.setDiscrepancyLineId(null)),
     ...commands,
   };
 }

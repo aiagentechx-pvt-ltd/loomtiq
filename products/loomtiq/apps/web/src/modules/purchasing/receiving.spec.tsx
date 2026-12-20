@@ -75,7 +75,7 @@ async function choose(selectName: string, optionLabel: string) {
 }
 
 describe('receiving screen', () => {
-  it('PUR-T01b TC1 counts equal to expected, confirms, shows the number and reduces open quantity', async () => {
+  it('PUR-T01b TC1 RCV-U7 TC4 counts equal to expected, confirms, shows the number and reduces open quantity', async () => {
     const api = new MemoryPurchasingApi({
       currentUserId: receivingSamplePeople.counter.id,
     });
@@ -148,7 +148,7 @@ describe('receiving screen', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
-  it('PUR-T01b TC5 marks ten percent over as needing approval and blocks the counter', async () => {
+  it('PUR-T01b TC5 RCV-U7 TC5 marks ten percent over as needing approval and blocks the counter', async () => {
     const api = new MemoryPurchasingApi({
       currentUserId: receivingSamplePeople.counter.id,
     });
@@ -174,7 +174,7 @@ describe('receiving screen', () => {
     expect(order?.lines[0]?.openQuantity.value).toBe('100.000');
   });
 
-  it('PUR-T01b TC6 lets another approver confirm and refuses a user without approve', async () => {
+  it('PUR-T01b TC6 RCV-U7 TC5 lets another approver confirm and refuses a user without approve', async () => {
     const counterApi = new MemoryPurchasingApi({
       currentUserId: receivingSamplePeople.counter.id,
     });

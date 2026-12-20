@@ -58,7 +58,7 @@ Which purchase order became `ER-00001` and which `ER-00002` depends on the seed 
 | A3 | Read the screen without changing anything | The summary shows the purchase order, the supplier (Chittagong Trim Supply) and the expected date. The **Lines** table lists each item with **Expected**, **Counted**, **Location** and **Difference**. Write down every line: item, expected quantity and unit | 📸 |
 | A4 | For every line, check **Counted** equals **Expected** (type the expected quantity if it's empty) and **Location** is **Receiving dock (RCV-01)** | Each line's **Difference** is zero or "Within". No "Needs approval" note appears | |
 | A5 | Click **Save draft** | A confirmation that the draft is saved. No error | 📸 |
-| A6 | Click **Confirm** | The screen shows **"Confirmed as GRN-…"**. Write down the GRN number | 📸 |
+| A6 | Click **Review & confirm GRN**, then on the review page click **Confirm GRN** | The screen shows **"Confirmed as GRN-…"**. Write down the GRN number | 📸 |
 | A7 | Go back to **Purchasing → Inbound** | ER-00002 has moved on from "Expected" (it shows as received or confirmed) | 📸 |
 
 ### B. Stock that waits for inspection (Inventory)
@@ -92,7 +92,7 @@ Only if `ER-00001` is still "Expected" on the inbound board. **Ask the owner fir
 
 | # | Do | Expected | 📸 |
 | --- | --- | --- | --- |
-| E1 | Receive and **Confirm** `ER-00001` as in A2 to A6 | Confirmed as a new GRN | 📸 |
+| E1 | Receive and confirm (**Review & confirm GRN**, then **Confirm GRN**) `ER-00001` as in A2 to A6 | Confirmed as a new GRN | 📸 |
 | E2 | **Quality → Inspections**, open its request, choose the **Reject the lot** tile, enter a reason in **Reason for rejecting** (for example "Shade off standard"), click **Confirm reject** | The screen shows **"Rejected"** | 📸 |
 | E3 | **Inventory → Stock** | That item shows the state **"Rejected"** (blocked), not available | 📸 |
 

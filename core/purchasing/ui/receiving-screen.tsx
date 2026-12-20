@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import {
   purchasingCommandPaths,
   purchasingLimits,
@@ -17,10 +17,16 @@ import { ReceivingActionError, ReceivingHeaderActions } from './receiving-action
 import { receivingSubtitle } from './receiving-header-facts';
 import { ReceivingLinesTable } from './receiving-lines-table';
 import { ReceivingProgress } from './receiving-progress';
-import { ReceivingApprovalHint, ReceivingReview, type ReceivingHeading } from './receiving-review';
+import {
+  ReceivingApprovalHint,
+  ReceivingConfirmedAlert,
+  ReceivingReview,
+  type ReceivingHeading,
+} from './receiving-review';
 import { ReceivingSideColumn } from './receiving-side-column';
 import { useReceivingSession, type ReceivingSession } from './receiving-session';
 import type { ReceivingView } from './receiving-ui-state';
+import { useHeadingFocusOnViewChange } from './receiving-view-effects';
 import { UnloadingScanCard } from './unloading-scan-card';
 import { useReceivedPackages, type ReceivedPackagesView } from './use-received-packages';
 import { useUnloadingTimer, type UnloadingTimer } from './use-unloading-timer';
@@ -165,8 +171,8 @@ function ReceivingDiscrepancyDialog(props: {
 }
 
 function ReceivingColumns(props: {
-  api: PurchasingReceivingApi;
   session: ReceivingSession;
+  packages: ReceivedPackagesView;
   locations: readonly { id: string; code: string }[];
   expected: ExpectedReceiptDetail;
   timer: UnloadingTimer;
@@ -175,12 +181,7 @@ function ReceivingColumns(props: {
   historyGoodsReceiptId?: string;
   onPrintLabels?: () => void;
 }) {
-  const { session, timer } = props;
-  const packages = useReceivedPackages({
-    api: props.api,
-    goodsReceiptId: session.goodsReceiptId,
-    confirmed: session.confirmedNumber !== null,
-  });
+  const { session, timer, packages } = props;
   return (
     <MainAside
       main={
@@ -230,18 +231,22 @@ function ReceivingWorkPage(
   props: ReceivingWorkspaceProps & {
     timer: UnloadingTimer;
     waiting: WaitingFigures;
+    packages: ReceivedPackagesView;
     progress: ReactNode;
     startedAt: string | null;
+    headingRef: Ref<HTMLHeadingElement>;
   },
 ) {
   const { session } = props;
   return (
     <PageFrame
       titleKey="purchasing.receiving.heading"
+      headingRef={props.headingRef}
       {...receivingHeading(props.expected)}
       actions={<ReceivingHeaderActions session={session} startedAt={props.startedAt} />}
     >
       <Stack>
+        <ReceivingConfirmedAlert session={session} />
         <ReceivingActionError session={session} />
         <ReceivingApprovalHint session={session} canApprove={props.canApprove} />
         {props.progress}
@@ -272,17 +277,24 @@ function ReceivingWorkspace(props: ReceivingWorkspaceProps) {
     expectedReceiptId: expected.id,
     confirmedReceiptId: session.confirmedNumber === null ? null : session.goodsReceiptId,
   });
+  const packages = useReceivedPackages({
+    api: props.api,
+    goodsReceiptId: session.goodsReceiptId,
+    confirmed: session.confirmedNumber !== null,
+  });
+  const headingRef = useHeadingFocusOnViewChange(session.reviewShown);
   const hasGateVisit = useGateVisitSeen(expected.id, waiting);
   const startedAt = session.draftDiscarded ? null : (props.openDraft?.startedAt ?? null);
   const progress = (
     <ReceivingProgress session={session} timer={timer} hasGateVisit={hasGateVisit} />
   );
-  // A review with no saved draft has nothing to review, so the receiving page shows.
-  if (session.view === 'review' && session.savedDraft !== null) {
+  // A review nobody opened, or with no saved draft, has nothing to show, so the receiving page does.
+  if (session.reviewShown && session.savedDraft !== null) {
     return (
       <ReceivingReview
-        api={props.api}
         session={session}
+        packages={packages}
+        headingRef={headingRef}
         draft={session.savedDraft}
         heading={receivingHeading(expected)}
         canApprove={props.canApprove}
@@ -296,6 +308,8 @@ function ReceivingWorkspace(props: ReceivingWorkspaceProps) {
       {...props}
       timer={timer}
       waiting={waiting}
+      packages={packages}
+      headingRef={headingRef}
       progress={progress}
       startedAt={startedAt}
     />

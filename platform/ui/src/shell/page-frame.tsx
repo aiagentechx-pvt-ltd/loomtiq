@@ -1,5 +1,5 @@
 import { Button, theme, Tooltip } from 'antd';
-import { useId, type ReactNode } from 'react';
+import { useId, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import type { MessageKey, MessageValues } from '../i18n/en';
 import { useMessages } from '../provider/use-ui';
@@ -23,6 +23,8 @@ export interface PageFrameProps {
   onCrumb?: (href: string) => void;
   titleKey: MessageKey;
   titleVars?: MessageValues;
+  /** Put on the title, so the page can move focus to it when its view changes. */
+  headingRef?: Ref<HTMLHeadingElement>;
   detail?: string;
   /** One line under the title. */
   subtitle?: string;
@@ -66,6 +68,7 @@ export function PageFrame({
   onCrumb,
   titleKey,
   titleVars,
+  headingRef,
   detail,
   subtitle,
   icon,
@@ -79,11 +82,15 @@ export function PageFrame({
   const slots = useShellSlots();
   const id = useId();
   const owner = useAsideClaim(aside?.titleKey, id);
-  const hasAside = Boolean(slots && aside);
   const heading = (
-    <PageHeader titleKey={titleKey} titleVars={titleVars} detail={detail} scopeNote={subtitle} />
+    <PageHeader
+      titleKey={titleKey}
+      titleVars={titleVars}
+      detail={detail}
+      scopeNote={subtitle}
+      headingRef={headingRef}
+    />
   );
-  const hasFooter = footer !== undefined || footerStart !== undefined;
   // The children keep one position, so moving the chrome never remounts them.
   return (
     <div className="lq-page">
@@ -101,22 +108,30 @@ export function PageFrame({
           ) : null}
           {icon || subtitle ? <div className="lq-page-heading-text">{heading}</div> : heading}
           {actions}
-          {hasAside ? <AsideToggle owner={owner} /> : null}
+          {slots && aside ? <AsideToggle owner={owner} /> : null}
         </div>
       </PageChromePortal>
       <div className="lq-page-body" style={{ gap: token.margin }}>
         {children}
       </div>
-      <PageChromePortal slot="footer">
-        {hasFooter ? (
-          <div className="lq-page-footer">
-            <div className="lq-page-footer-start">{footerStart}</div>
-            <div className="lq-page-footer-end">{footer}</div>
-          </div>
-        ) : null}
-      </PageChromePortal>
+      <PageFooter start={footerStart} end={footer} />
       {slots && aside && owner ? createPortal(aside.content, slots.asideBody) : null}
     </div>
+  );
+}
+
+/** The footer slot: drawn only when the page gives a start or an end. */
+function PageFooter({ start, end }: { start: ReactNode; end: ReactNode }) {
+  const hasFooter = start !== undefined || end !== undefined;
+  return (
+    <PageChromePortal slot="footer">
+      {hasFooter ? (
+        <div className="lq-page-footer">
+          <div className="lq-page-footer-start">{start}</div>
+          <div className="lq-page-footer-end">{end}</div>
+        </div>
+      ) : null}
+    </PageChromePortal>
   );
 }
 

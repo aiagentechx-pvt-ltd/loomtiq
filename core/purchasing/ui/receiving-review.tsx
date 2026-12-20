@@ -1,13 +1,12 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode, type Ref } from 'react';
 import type { GoodsReceiptDetail } from '@loomtiq/contracts';
 import { Button, InlineAlert, Stack, StatusChip } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb, type PageFrameProps } from '@loomtiq/ui/shell';
 import { ReceivingActionError, SavedStamp } from './receiving-actions';
 import type { ReceivingSession } from './receiving-session';
-import type { PurchasingReceivingApi } from './purchasing-read-api';
 import { reviewFooter } from './review-actions';
 import { ReviewTiles } from './review-tiles';
-import { useReceivedPackages } from './use-received-packages';
+import type { ReceivedPackagesView } from './use-received-packages';
 
 /** What the receiving page and the review page share in their heading. */
 export type ReceivingHeading = Pick<PageFrameProps, 'crumbs' | 'titleVars' | 'subtitle'>;
@@ -19,6 +18,24 @@ export function ReceivingApprovalHint(props: { session: ReceivingSession; canApp
   const t = useMessages();
   const needed = props.session.lines.some((line) => line.needsApproval);
   return needed && !props.canApprove ? <p>{t('purchasing.receiving.approvalHint')}</p> : null;
+}
+
+/** The confirmed receipt's number, on both pages. A ref lets the review move focus to it. */
+export function ReceivingConfirmedAlert(props: {
+  session: ReceivingSession;
+  ref?: Ref<HTMLDivElement>;
+}) {
+  const t = useMessages();
+  const { confirmedNumber } = props.session;
+  if (confirmedNumber === null) return null;
+  return (
+    <div ref={props.ref} tabIndex={-1}>
+      <InlineAlert
+        tone="success"
+        title={t('purchasing.receiving.confirmed', { number: confirmedNumber })}
+      />
+    </div>
+  );
 }
 
 function ReviewHeaderActions(props: { session: ReceivingSession; startedAt: string | null }) {
@@ -42,8 +59,9 @@ function ReviewHeaderActions(props: { session: ReceivingSession; startedAt: stri
  * stored, and after the receipt is confirmed it only shows the number.
  */
 export function ReceivingReview(props: {
-  api: PurchasingReceivingApi;
   session: ReceivingSession;
+  /** The packages read the receiving page shares, so a weighing keeps its command id across views. */
+  packages: ReceivedPackagesView;
   /** The draft as the server saved it, which the tiles read. */
   draft: GoodsReceiptDetail;
   heading: ReceivingHeading;
@@ -52,33 +70,30 @@ export function ReceivingReview(props: {
   startedAt: string | null;
   /** The step pills, which need the unloading timer the receiving page owns. */
   progress: ReactNode;
+  headingRef: Ref<HTMLHeadingElement>;
 }) {
-  const t = useMessages();
   const { session } = props;
-  const packages = useReceivedPackages({
-    api: props.api,
-    goodsReceiptId: props.draft.id,
-    confirmed: session.confirmedNumber !== null,
-  });
+  const confirmedRef = useRef<HTMLDivElement>(null);
+  const confirmed = session.confirmedNumber !== null;
+  // The footer goes when the receipt is confirmed, so focus moves to what was said.
+  useEffect(() => {
+    if (confirmed) confirmedRef.current?.focus();
+  }, [confirmed]);
   return (
     <PageFrame
       titleKey="purchasing.receiving.review.heading"
+      headingRef={props.headingRef}
       {...props.heading}
       crumbs={[...props.heading.crumbs, reviewCrumb]}
       actions={<ReviewHeaderActions session={session} startedAt={props.startedAt} />}
       {...reviewFooter(session)}
     >
       <Stack>
-        {session.confirmedNumber === null ? null : (
-          <InlineAlert
-            tone="success"
-            title={t('purchasing.receiving.confirmed', { number: session.confirmedNumber })}
-          />
-        )}
+        <ReceivingConfirmedAlert session={session} ref={confirmedRef} />
         <ReceivingActionError session={session} />
         <ReceivingApprovalHint session={session} canApprove={props.canApprove} />
         {props.progress}
-        <ReviewTiles draft={props.draft} packages={packages.state} />
+        <ReviewTiles draft={props.draft} packages={props.packages.state} />
       </Stack>
     </PageFrame>
   );

@@ -199,6 +199,43 @@ describe('review and confirm page', () => {
     });
   });
 
+  it('RCV-U7 TC10 stays on receiving when a draft is saved after opening the review link with no draft', async () => {
+    const onViewChange = vi.fn();
+    renderReceiving(newApi(), { view: 'review', onViewChange });
+    await screen.findByRole('heading', { name: workHeading });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await screen.findByText(/^Saved \d{2}:\d{2}$/);
+
+    expect(screen.getByRole('heading', { name: workHeading })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: reviewHeading })).toBeNull();
+    expect(onViewChange).toHaveBeenCalledExactlyOnceWith('work');
+  });
+
+  it('RCV-U7 TC12 moves focus to the title of the page that opens', async () => {
+    renderReceiving(newApi());
+    await screen.findByRole('heading', { name: workHeading });
+
+    await openReview();
+    expect(screen.getByRole('heading', { name: reviewHeading })).toHaveFocus();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to receiving' }));
+    expect(await screen.findByRole('heading', { name: workHeading })).toHaveFocus();
+  });
+
+  it('RCV-U7 TC13 moves focus to the confirmed alert, which the receiving page shows again after Back', async () => {
+    renderReceiving(newApi());
+    await openReview();
+
+    pressConfirm();
+
+    const confirmed = (await screen.findByText(/Confirmed as GRN-/)).closest('[tabindex="-1"]');
+    expect(confirmed).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to receiving' }));
+    await screen.findByRole('heading', { name: workHeading });
+    expect(screen.getByText(/Confirmed as GRN-/)).toBeInTheDocument();
+  });
+
   it.each(['light', 'dark'] as const)(
     'RCV-U7 TC11 has no axe violations in the %s scheme on the review, with a refusal showing',
     async (scheme) => {

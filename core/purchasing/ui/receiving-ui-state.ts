@@ -12,6 +12,7 @@ export function useReceivingUiState() {
   const [expandedLine, setExpandedLine] = useState<string | null>(null);
   const [discrepancyLineId, setDiscrepancyLineId] = useState<string | null>(null);
   const [view, setView] = useState<ReceivingView>('work');
+  const [reviewOpened, setReviewOpened] = useState(false);
   const [savedDraft, setSavedDraft] = useState<GoodsReceiptDetail | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [draftDiscarded, setDraftDiscarded] = useState(false);
@@ -34,6 +35,8 @@ export function useReceivingUiState() {
     setDiscrepancyLineId,
     view,
     setView,
+    reviewOpened,
+    setReviewOpened,
     savedDraft,
     setSavedDraft,
     savedAt,
