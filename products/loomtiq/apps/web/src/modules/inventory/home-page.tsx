@@ -8,7 +8,7 @@ import {
   StorekeeperHome,
 } from '@loomtiq/inventory/ui';
 import { useSession } from '../../session/session';
-import { allowsScreen } from '../registry';
+import { allows, allowsScreen } from '../registry';
 
 /** Route chunk. The storekeeper home loads with this page, not with the shell entry. */
 export default function HomePage() {
@@ -22,8 +22,9 @@ export default function HomePage() {
     return <AccessDenied code="AUTH-005" />;
   }
   const canPutAway = allowsScreen(menu, 'inventory.put-away.save');
-  const canSeeRequests = allowsScreen(menu, 'inventory.material-request.view');
-  const canSeeCounts = allowsScreen(menu, 'inventory.stock-count.view');
+  // The reads need the exact view action the server checks; any action on the screen is not enough.
+  const canSeeRequests = allows(menu, 'inventory.material-request.view');
+  const canSeeCounts = allows(menu, 'inventory.stock-count.view');
   return (
     <StorekeeperHome
       api={api}

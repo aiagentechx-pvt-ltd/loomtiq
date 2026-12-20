@@ -65,7 +65,7 @@ Which purchase order became `ER-00001` and which `ER-00002` depends on the seed 
 
 | # | Do | Expected | 📸 |
 | --- | --- | --- | --- |
-| B1 | Side menu: **Inventory → Stock** | The stock explorer lists stock at the Receiving dock | 📸 |
+| B1 | Side menu: **Inventory → Stock explorer** | The stock explorer lists stock at the Receiving dock | 📸 |
 | B2 | Find the item that **needs inspection** from your A3 list (fabric or thread) | Its state is **"QC pending"**, with the exact quantity and unit you counted (for example "100 MTR" or "50" pieces). It is not counted as available | 📸 |
 | B3 | Find an item that **needs no inspection** (buttons, zips or care labels) | Its state is **"Received"** or **"Available"**, quantity exact | |
 | B4 | Open the QC-pending line's detail, if the screen offers one | It shows the receipt movement with the GRN from A6 | 📸 |
@@ -82,8 +82,8 @@ Which purchase order became `ER-00001` and which `ER-00002` depends on the seed 
 
 | # | Do | Expected | 📸 |
 | --- | --- | --- | --- |
-| D1 | Side menu: **Inventory → Stock** (reload the page) | The item from B2 is now **"Available"**, same quantity and unit. No "QC pending" line remains for it | 📸 |
-| D2 | Open that line's detail or ledger, if offered | Two rows: the receipt (GRN-…) and the status change (the release) | 📸 |
+| D1 | Side menu: **Inventory → Stock explorer** (reload the page) | The item from B2 is now **"Available"**, same quantity and unit. No "QC pending" line remains for it | 📸 |
+| D2 | Choose that line; read its **History** in the stock line card | Two rows: the receipt (GRN-…) and the status change (the release) | 📸 |
 | D3 | **Quality → Inspections** | The released request is no longer waiting (decided) | |
 
 ### E. Optional: the reject path

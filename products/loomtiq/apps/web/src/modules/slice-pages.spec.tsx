@@ -448,6 +448,35 @@ describe('HOST-3 slice pages', () => {
     expect(requestsTo(fetchImpl, stockCountPaths.counts)).toHaveLength(0);
   });
 
+  it('INV-W2 TC2 a person who may only edit counts gets no count read and is told the access is missing', async () => {
+    const menu = menuWith([
+      ...sliceGrants,
+      { module: 'inventory', menu: 'stock-count', actions: ['edit'] },
+    ]);
+    sessionState.menu = menu;
+    const fetchImpl = await inventoryPagesFetch(menu);
+    vi.stubGlobal('fetch', fetchImpl);
+
+    renderAt('/inventory/home', webRoutes);
+
+    expect(await screen.findByText('Needs access to stock counts')).toBeInTheDocument();
+    expect(requestsTo(fetchImpl, stockCountPaths.counts)).toHaveLength(0);
+  });
+
+  it('INV-W2 TC1 with the request grant but no count grant, Ready to issue opens and Open counts does not', async () => {
+    const menu = menuWith([
+      ...sliceGrants,
+      { module: 'inventory', menu: 'material-request', actions: ['view'] },
+    ]);
+    sessionState.menu = menu;
+    vi.stubGlobal('fetch', await inventoryPagesFetch(menu));
+
+    renderAt('/inventory/home', webRoutes);
+
+    expect(await screen.findByRole('button', { name: /Ready to issue/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Open counts/ })).toBeNull();
+  });
+
   it('INV-W2 TC3 the stock explorer offers Allocate only with the request grant', async () => {
     sessionState.menu = menuWith(workGrants);
     vi.stubGlobal('fetch', await inventoryPagesFetch(sessionState.menu));
