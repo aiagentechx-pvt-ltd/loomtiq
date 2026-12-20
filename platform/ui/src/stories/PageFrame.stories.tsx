@@ -19,11 +19,11 @@ export const SpacedBody: Story = {
           <KpiTile label="Open tasks" value="21" detail="6 urgent" />
           <KpiTile label="Available" value="1,250 MTR" tone="teal" />
         </KpiTiles>
-        <SectionCard title="Next up">
-          <p>First card.</p>
+        <SectionCard title={'Next up'}>
+          <p>{'First card.'}</p>
         </SectionCard>
-        <SectionCard title="Watch out">
-          <p>Second card.</p>
+        <SectionCard title={'Watch out'}>
+          <p>{'Second card.'}</p>
         </SectionCard>
       </>
     ),
