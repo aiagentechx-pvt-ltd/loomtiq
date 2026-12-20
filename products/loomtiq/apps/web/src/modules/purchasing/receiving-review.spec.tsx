@@ -218,3 +218,62 @@ describe('review and confirm page', () => {
     },
   );
 });
+
+/** The tile whose label is `label`: its text is the label, the value and the detail. */
+function tileText(label: string): string {
+  const labelNode = screen.getByText(label);
+  return labelNode.parentElement?.textContent ?? '';
+}
+
+describe('review tiles', () => {
+  it('RCV-U8 TC1 shows the five tiles with the expected and received totals and the packages declared and weighed', async () => {
+    renderReceiving(newApi());
+    await screen.findByRole('button', { name: 'Review & confirm GRN' });
+    await openReview();
+
+    const labels = ['Expected', 'Received', 'Short', 'Quantity mismatch', 'Damaged'];
+    await waitFor(() => {
+      expect(tileText('Expected')).toContain('Packages declared: 5');
+    });
+    for (const label of labels) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
+    expect(tileText('Expected')).toContain('100');
+    expect(tileText('Received')).toContain('100');
+    expect(tileText('Received')).toContain('Packages weighed: 3 of 5');
+  });
+
+  it('RCV-U8 TC2 and TC3 show the short percent with its tolerance when the lines share one', async () => {
+    renderReceiving(newApi());
+    fireEvent.change(await screen.findByLabelText(/^Counted/), { target: { value: '96' } });
+    await openReview();
+
+    await waitFor(() => {
+      expect(tileText('Short')).toContain('−4.0% (tol. 5%)');
+    });
+  });
+
+  it('RCV-U8 TC4 counts the packages beyond weight tolerance', async () => {
+    renderReceiving(newApi());
+    await openReview();
+
+    await waitFor(() => {
+      expect(tileText('Quantity mismatch')).toContain('Packages beyond weight tolerance');
+    });
+    const tile = within(screen.getByText('Quantity mismatch').parentElement ?? document.body);
+    expect(tile.getByText('2')).toBeInTheDocument();
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'RCV-U8 TC6 has no axe violations in the %s scheme with the five tiles showing',
+    async (scheme) => {
+      const { container } = renderReceiving(newApi(), { colorScheme: scheme });
+      await openReview();
+      await screen.findByText('Packages declared: 5');
+
+      const result = await axe.run(container, { resultTypes: ['violations'] });
+
+      expect(result.violations).toEqual([]);
+    },
+  );
+});

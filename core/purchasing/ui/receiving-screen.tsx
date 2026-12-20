@@ -281,7 +281,9 @@ function ReceivingWorkspace(props: ReceivingWorkspaceProps) {
   if (session.view === 'review' && session.savedDraft !== null) {
     return (
       <ReceivingReview
+        api={props.api}
         session={session}
+        draft={session.savedDraft}
         heading={receivingHeading(expected)}
         canApprove={props.canApprove}
         startedAt={startedAt}

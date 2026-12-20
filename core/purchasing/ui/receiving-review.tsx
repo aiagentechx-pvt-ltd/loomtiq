@@ -1,9 +1,13 @@
 import type { ReactNode } from 'react';
+import type { GoodsReceiptDetail } from '@loomtiq/contracts';
 import { Button, InlineAlert, Stack, StatusChip } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb, type PageFrameProps } from '@loomtiq/ui/shell';
 import { ReceivingActionError, SavedStamp } from './receiving-actions';
 import type { ReceivingSession } from './receiving-session';
+import type { PurchasingReceivingApi } from './purchasing-read-api';
 import { reviewFooter } from './review-actions';
+import { ReviewTiles } from './review-tiles';
+import { useReceivedPackages } from './use-received-packages';
 
 /** What the receiving page and the review page share in their heading. */
 export type ReceivingHeading = Pick<PageFrameProps, 'crumbs' | 'titleVars' | 'subtitle'>;
@@ -38,7 +42,10 @@ function ReviewHeaderActions(props: { session: ReceivingSession; startedAt: stri
  * stored, and after the receipt is confirmed it only shows the number.
  */
 export function ReceivingReview(props: {
+  api: PurchasingReceivingApi;
   session: ReceivingSession;
+  /** The draft as the server saved it, which the tiles read. */
+  draft: GoodsReceiptDetail;
   heading: ReceivingHeading;
   canApprove: boolean;
   /** When the draft this page opened with was started; null for none. */
@@ -48,6 +55,11 @@ export function ReceivingReview(props: {
 }) {
   const t = useMessages();
   const { session } = props;
+  const packages = useReceivedPackages({
+    api: props.api,
+    goodsReceiptId: props.draft.id,
+    confirmed: session.confirmedNumber !== null,
+  });
   return (
     <PageFrame
       titleKey="purchasing.receiving.review.heading"
@@ -66,6 +78,7 @@ export function ReceivingReview(props: {
         <ReceivingActionError session={session} />
         <ReceivingApprovalHint session={session} canApprove={props.canApprove} />
         {props.progress}
+        <ReviewTiles draft={props.draft} packages={packages.state} />
       </Stack>
     </PageFrame>
   );

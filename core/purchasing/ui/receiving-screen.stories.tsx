@@ -139,6 +139,17 @@ export const Review: Story = {
   },
 };
 
+/** The review's five tiles after four are counted short: expected, received, short with its percent, mismatch and damaged. */
+export const ReviewTiles: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(await canvas.findByLabelText(/^Counted/), '{Control>}a{/Control}96');
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
+    await canvas.findByText('Quantity mismatch');
+    await canvas.findByText('−4.0% (tol. 5%)');
+  },
+};
+
 /** Confirm GRN posts the receipt: the review shows its number and offers no editing. */
 export const ReviewConfirmed: Story = {
   play: async ({ canvasElement }) => {
