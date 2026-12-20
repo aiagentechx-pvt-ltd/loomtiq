@@ -86,7 +86,8 @@ describe('worklist page', () => {
 
     session.grants = [viewRight];
     renderPage();
-    expect(await screen.findByRole('heading', { name: /Ready/ })).toBeInTheDocument();
+    // Wait for the cards, so the missing Decide comes from the right and not from an empty board.
+    await screen.findAllByRole('button', { name: /^IR-\d+/ });
     expect(screen.queryByRole('button', { name: 'Decide' })).toBeNull();
   });
 });
