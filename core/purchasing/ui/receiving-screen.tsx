@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   purchasingCommandPaths,
   purchasingLimits,
@@ -26,7 +27,7 @@ import { receivingStepOrder, receivingStepStates } from './receiving-steps';
 import { useReceivingSession, type ReceivingSession } from './receiving-session';
 import { UnloadingTimerView } from './unloading-timer';
 import { useUnloadingTimer, type UnloadingTimer } from './use-unloading-timer';
-import { WaitingPanel } from './waiting-panel';
+import { useWaitingFigures, WaitingPanel, type WaitingFigures } from './waiting-panel';
 
 export interface ReceivingScreenProps {
   api: PurchasingReceivingApi;
@@ -134,24 +135,25 @@ function ReceivingUnloading(props: { timer: UnloadingTimer; session: ReceivingSe
   );
 }
 
-function ReceivingWaiting(props: {
-  api: PurchasingReceivingApi;
-  session: ReceivingSession;
-  expectedReceiptId: string;
-}) {
-  const { session } = props;
-  return (
-    <WaitingPanel
-      api={props.api}
-      expectedReceiptId={props.expectedReceiptId}
-      confirmedReceiptId={session.confirmedNumber === null ? null : session.goodsReceiptId}
-    />
-  );
+/**
+ * Once a visit has been read for this delivery it stays true: the read after confirming returns
+ * no charge when the supplier has no waiting terms, and that must not undo "Gate in".
+ */
+function useGateVisitSeen(expectedReceiptId: string, waiting: WaitingFigures): boolean {
+  const [seenFor, setSeenFor] = useState<string | null>(null);
+  const visitRead = waiting.kind === 'status' || waiting.kind === 'charge';
+  if (visitRead && seenFor !== expectedReceiptId) setSeenFor(expectedReceiptId);
+  return visitRead || seenFor === expectedReceiptId;
 }
 
-function ReceivingProgress(props: { session: ReceivingSession; timer: UnloadingTimer }) {
+function ReceivingProgress(props: {
+  session: ReceivingSession;
+  timer: UnloadingTimer;
+  hasGateVisit: boolean;
+}) {
   const t = useMessages();
   const states = receivingStepStates({
+    hasGateVisit: props.hasGateVisit,
     confirmedNumber: props.session.confirmedNumber,
     lines: props.session.lines,
     unloadingState: props.timer.unloading.state,
@@ -159,6 +161,7 @@ function ReceivingProgress(props: { session: ReceivingSession; timer: UnloadingT
   return (
     <nav aria-label={t('purchasing.receiving.step.label')}>
       <Steps
+        look="pills"
         steps={receivingStepOrder.map((key) => ({
           key,
           label: t(`purchasing.receiving.step.${key}`),
@@ -260,6 +263,12 @@ function ReceivingWorkspace(props: {
     saveDraft: session.saveDraft,
     initialUnloading: props.openDraft?.unloading,
   });
+  const waiting = useWaitingFigures({
+    api: props.api,
+    expectedReceiptId: expected.id,
+    confirmedReceiptId: session.confirmedNumber === null ? null : session.goodsReceiptId,
+  });
+  const hasGateVisit = useGateVisitSeen(expected.id, waiting);
   return (
     <PageFrame
       crumbs={[...receivingCrumbs, { label: expectedNumber }]}
@@ -271,10 +280,10 @@ function ReceivingWorkspace(props: {
           {session.lines.some((line) => line.needsApproval) && !props.canApprove ? (
             <p>{t('purchasing.receiving.approvalHint')}</p>
           ) : null}
-          <ReceivingProgress session={session} timer={timer} />
+          <ReceivingProgress session={session} timer={timer} hasGateVisit={hasGateVisit} />
           <ReceivingSummary expected={expected} />
           <ReceivingUnloading timer={timer} session={session} />
-          <ReceivingWaiting api={props.api} session={session} expectedReceiptId={expected.id} />
+          <WaitingPanel figures={waiting} />
           <ReceivingCounts api={props.api} session={session} locations={props.locations} />
           <ReceivingPhotos session={session} />
           <ReceivingHistory

@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
 import { MemoryPurchasingApi } from './memory-purchasing-api';
 import {
+  createPurchasingReceivingSample,
   receivingSampleIds,
   receivingSampleLocations,
   receivingSamplePeople,
@@ -15,6 +16,16 @@ function FreshReceivingScreen(props: Omit<ReceivingScreenProps, 'api'>) {
   const [api] = useState(
     () => new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id }),
   );
+  return <ReceivingScreen api={api} {...props} />;
+}
+
+/** A delivery that has not been through the gate, so the Gate in step waits. */
+function NoGateVisitReceivingScreen(props: Omit<ReceivingScreenProps, 'api'>) {
+  const [api] = useState(() => {
+    const sample = createPurchasingReceivingSample();
+    sample.waitingStatus = null;
+    return new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id, sample });
+  });
   return <ReceivingScreen api={api} {...props} />;
 }
 
@@ -35,6 +46,11 @@ type Story = StoryObj<typeof meta>;
 
 /** A submitted expected receipt with one line, counted at its open quantity. */
 export const Ready: Story = {};
+
+/** No gate visit: Gate in waits and the Waiting section is not shown. */
+export const NoGateVisit: Story = {
+  render: (args) => <NoGateVisitReceivingScreen {...args} />,
+};
 
 /** After Save draft the package weights section lists each package: within, under, over and not weighed. */
 export const PackageWeights: Story = {

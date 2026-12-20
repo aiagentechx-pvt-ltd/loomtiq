@@ -323,16 +323,25 @@ describe('receiving screen', () => {
     },
   );
 
-  it('#89 TC4 shows the three steps and has no axe violations', async () => {
+  it('#89 TC4 RCV-U1 TC2 TC8 shows the six steps and has no axe violations', async () => {
     const api = new MemoryPurchasingApi({
       currentUserId: receivingSamplePeople.counter.id,
     });
     const { container } = renderReceiving(api);
     await waitReady();
 
-    expect(screen.getByText('Unload & scan')).toHaveAttribute('aria-current', 'step');
-    expect(screen.getByText('Resolve discrepancies')).toBeVisible();
-    expect(screen.getByText('Confirm GRN')).toBeVisible();
+    const steps = within(screen.getByRole('navigation', { name: 'Receiving progress' }));
+    await waitFor(() => {
+      expect(steps.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+        'Done1 · Gate in',
+        'Waiting2 · Dimensions',
+        'Current3 · Unload & scan',
+        'Waiting4 · Resolve discrepancies',
+        'Waiting5 · Confirm GRN',
+        'Waiting6 · Putaway',
+      ]);
+    });
+    expect(steps.getByText('Unload & scan')).toHaveAttribute('aria-current', 'step');
     const result = await axe.run(container, { resultTypes: ['violations'] });
     expect(result.violations).toEqual([]);
   });

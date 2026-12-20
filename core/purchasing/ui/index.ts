@@ -52,7 +52,12 @@ export type { DocumentHistoryApi, DocumentHistoryTarget } from './document-histo
 export { httpDocumentHistoryApi } from './http-document-history-api';
 export { MemoryDocumentHistoryApi } from './memory-document-history-api';
 export { PackageWeightsSection, type PackageWeightsSectionProps } from './package-weights-section';
-export { WaitingPanel, type WaitingPanelProps } from './waiting-panel';
+export {
+  useWaitingFigures,
+  WaitingPanel,
+  type WaitingFigures,
+  type WaitingPanelProps,
+} from './waiting-panel';
 export { ReceivingScreen, type ReceivingScreenProps } from './receiving-screen';
 export {
   PurchaseOrderDetailScreen,
