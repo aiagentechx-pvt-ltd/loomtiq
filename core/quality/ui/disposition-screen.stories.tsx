@@ -45,10 +45,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A lot ready for a decision, with the release and reject form. */
+/** A lot ready for a decision: the four result tiles, the results card and the release and reject form. */
 export const Ready: Story = {};
 
-/** The lot has a package that weighed outside tolerance at receiving; its finding is listed. */
+/** The lot has a package that weighed outside tolerance at receiving; its finding is a card after the results. */
 export const WithFindings: Story = {
   args: { requestId: readyRequestSample.requestId },
 };

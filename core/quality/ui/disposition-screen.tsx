@@ -11,10 +11,12 @@ import {
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { DecisionEffect } from './decision-effect';
 import { DecisionForm } from './decision-form';
+import { DecisionTiles } from './decision-tiles';
 import { decisionStateKey, decisionSubtitle, isDecisionNeeded } from './decision-header-facts';
 import type { QualityDecisionApi } from './quality-read-api';
 import { ReceivingFindingsSection } from './receiving-findings';
 import { RequestChips } from './request-chips';
+import { TestResultsCard } from './test-results-card';
 
 export interface DispositionScreenProps {
   api: QualityDecisionApi;
@@ -68,6 +70,8 @@ function DispositionBody({
       }
     >
       <Stack>
+        <DecisionTiles />
+        <TestResultsCard />
         <ReceivingFindingsSection api={api} requestId={row.requestId} />
         {isDecidable ? null : <p role="status">{t(statusKey)}</p>}
         {isDecidable && !decidedHere ? <DecisionEffect row={row} /> : null}

@@ -97,7 +97,7 @@ describe('disposition screen', () => {
     expect(screen.queryByText('Place')).not.toBeInTheDocument();
   });
 
-  it('RCV-T12 TC1 shows the package that weighed outside tolerance, with its reason', async () => {
+  it('RCV-T12 TC1 INS-U7 TC3 shows the package that weighed outside tolerance, with its reason', async () => {
     renderScreen({});
     const section = await screen.findByRole('region', { name: 'Receiving findings' });
     const row = within(section).getByRole('row', { name: /PK-01/ });
@@ -109,13 +109,13 @@ describe('disposition screen', () => {
     expect(within(row).getByText('Moisture')).toBeInTheDocument();
   });
 
-  it('RCV-T12 TC2 shows no findings section when the lot has none', async () => {
+  it('RCV-T12 TC2 INS-U7 TC3 shows no findings section when the lot has none', async () => {
     renderScreen({ api: new MemoryQualityApi(), requestId: decidedRequestSample.requestId });
     await screen.findByRole('heading', { name: 'Lot LOT-7 — result & disposition' });
     expect(screen.queryByRole('region', { name: 'Receiving findings' })).not.toBeInTheDocument();
   });
 
-  it('RCV-T12 TC3 shows an inline error when findings fail, and Release still works', async () => {
+  it('RCV-T12 TC3 INS-U7 TC3 shows an inline error when findings fail, and Release still works', async () => {
     const api = new MemoryQualityApi();
     vi.spyOn(api, 'findings').mockRejectedValue(new Error('down'));
     const { onDecided } = renderScreen({ api });
@@ -125,6 +125,50 @@ describe('disposition screen', () => {
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Release' }));
     expect(await screen.findByText('Released')).toBeInTheDocument();
     expect(onDecided).toHaveBeenCalledTimes(1);
+  });
+
+  it('INS-U7 TC1 shows four tiles with "—" and the reason for each', async () => {
+    renderScreen({});
+    await screen.findByRole('heading', { level: 1, name: 'Lot LOT-7 — result & disposition' });
+    const reasons = [
+      ['Sample units inspected', 'Sampling plan is not set up yet'],
+      ['Lot average score', 'Characteristic results are not recorded yet'],
+      ['Failed units', 'Characteristic results are not recorded yet'],
+      ['Groups', 'Grouping by result is not set up yet'],
+    ] as const;
+    for (const [label, reason] of reasons) {
+      const tile = screen.getByText(label).parentElement;
+      expect(tile).not.toBeNull();
+      if (tile === null) return;
+      expect(within(tile).getByText('—')).toBeInTheDocument();
+      expect(within(tile).getByText(reason)).toBeInTheDocument();
+    }
+  });
+
+  it('INS-U7 TC2 shows the results card with its legend and the nothing-yet message', async () => {
+    renderScreen({});
+    const card = await screen.findByRole('region', { name: 'Test results by sample unit' });
+    expect(within(card).getByText('Pass')).toBeInTheDocument();
+    expect(within(card).getByText('Within tolerance, flagged')).toBeInTheDocument();
+    expect(within(card).getByText('Fail')).toBeInTheDocument();
+    expect(within(card).getByText('No results are recorded for this lot yet.')).toBeInTheDocument();
+    expect(
+      within(card).getByText(
+        "Recording results against the standard's characteristics is not built yet.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('INS-U7 TC4 puts the tiles, the results, the findings and the effect in that order', async () => {
+    renderScreen({});
+    const findings = await screen.findByRole('region', { name: 'Receiving findings' });
+    const results = screen.getByRole('region', { name: 'Test results by sample unit' });
+    const firstTile = screen.getByText('Sample units inspected');
+    const follows = Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(firstTile.compareDocumentPosition(results) & follows).toBeTruthy();
+    expect(results.compareDocumentPosition(findings) & follows).toBeTruthy();
+    const effect = screen.getByRole('region', { name: 'What this changes' });
+    expect(findings.compareDocumentPosition(effect) & follows).toBeTruthy();
   });
 
   it('QA-T01b TC1 INS-U6 TC5 shows loading, an error and not found', async () => {
@@ -223,7 +267,7 @@ describe('disposition screen', () => {
   });
 
   it.each(['light', 'dark'] as const)(
-    'QA-T01b TC7 INS-U6 TC7 has no axe violations in %s',
+    'QA-T01b TC7 INS-U6 TC7 INS-U7 TC5 has no axe violations in %s',
     async (scheme) => {
       const { container } = renderScreen({ colorScheme: scheme });
       const user = userEvent.setup();
