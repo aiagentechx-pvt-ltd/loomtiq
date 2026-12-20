@@ -185,11 +185,11 @@ describe('handling unit read', () => {
       lines: [{ stockKeyId: line.toStockKeyId, quantity: nar('10') }],
     });
 
-    const drumView = await readView('D1');
+    const boxView = await readView('D1');
     const palletView = await readView('P1');
 
-    expect(drumView.location).toBeNull();
-    expect(drumView.contents).toEqual([]);
+    expect(boxView.location).toBeNull();
+    expect(boxView.contents).toEqual([]);
     expect(palletView.location).toBeNull();
   });
 
