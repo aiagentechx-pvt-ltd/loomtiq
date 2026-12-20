@@ -1,32 +1,86 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, StyleSheet, View } from 'react-native';
 import type { PushRegistration, Reachability, SignInSession } from '@loomtiq/mobile-kit';
 import { FloorFrame } from '@loomtiq/mobile-ui';
 import { FieldApiProvider } from '../api/field-api-context';
 import { connectionStatusKey, useConnection } from '../connection/use-connection';
-import { screenFor } from '../navigation/routes';
+import { screenFor, type AppRoute } from '../navigation/routes';
 import { useRouteStack, type RouteStack } from '../navigation/use-route-stack';
 import { routeForScreen } from '../push/open-screen';
 import { signedInPersonFrom, type SignedInPerson } from '../home/signed-in-person';
 import type { AppSettings } from '../settings';
+import { idleDeadline, isIdleDue, millisecondsUntilDue } from './idle-timer';
 import { Launcher } from './launcher';
 
-type Phase =
-  | { name: 'checking' }
-  | { name: 'signedOut'; waiting: boolean; failed: boolean }
-  | { name: 'signedIn'; person: SignedInPerson };
+type SignedOutPhase = {
+  name: 'signedOut';
+  waiting: boolean;
+  failed: boolean;
+  idleMinutes?: number;
+};
 
-const signedOutIdle: Phase = { name: 'signedOut', waiting: false, failed: false };
+type Phase = { name: 'checking' } | SignedOutPhase | { name: 'signedIn'; person: SignedInPerson };
+
+const signedOutIdle: SignedOutPhase = { name: 'signedOut', waiting: false, failed: false };
 
 type TappedScreenRoutes = Pick<RouteStack, 'push' | 'reset'>;
 
-/** A tapped notification opens its screen above home; one that names home goes back to it. */
+/** A tapped notification starts from home and opens its screen above it; one that names home stays on home. */
 function showTappedScreen(screen: string | undefined, routes: TappedScreenRoutes) {
   const tapped = routeForScreen(screen);
-  if (tapped.name === 'home') {
-    routes.reset();
-    return;
+  routes.reset();
+  if (tapped.name !== 'home') {
+    routes.push(tapped);
   }
-  routes.push(tapped);
+}
+
+const styles = StyleSheet.create({ touchCapture: { flex: 1 } });
+
+/**
+ * Signs the person out once nothing has touched the screen for `idleMinutes`, also when the app
+ * comes back from the background past the deadline. It runs only while `active`. Returns the touch
+ * handler that restarts the deadline. A client timer for a shared device, not a security control.
+ */
+function useIdleSignOut(active: boolean, idleMinutes: number, onIdle: () => void) {
+  const deadline = useRef(0);
+  const latestOnIdle = useRef(onIdle);
+  latestOnIdle.current = onIdle;
+
+  const touch = useCallback(() => {
+    deadline.current = idleDeadline(Date.now(), idleMinutes);
+  }, [idleMinutes]);
+
+  useEffect(() => {
+    if (!active) {
+      return undefined;
+    }
+    touch();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const arm = () => {
+      timer = setTimeout(checkDeadline, millisecondsUntilDue(deadline.current, Date.now()));
+    };
+    // A touch only moves the deadline, so the timer checks it and waits again when it is not reached.
+    function checkDeadline() {
+      if (isIdleDue(deadline.current, Date.now())) {
+        latestOnIdle.current();
+        return;
+      }
+      arm();
+    }
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && isIdleDue(deadline.current, Date.now())) {
+        clearTimeout(timer);
+        latestOnIdle.current();
+      }
+    });
+    arm();
+    return () => {
+      clearTimeout(timer);
+      appState.remove();
+    };
+  }, [active, touch]);
+
+  return touch;
 }
 
 /** Who holds the device now: the launcher when nobody is signed in, the home when someone is. */
@@ -63,16 +117,73 @@ function CheckingFrame({ connection }: { connection: Reachability }) {
   );
 }
 
-function SessionScreens({
-  session,
+interface PhaseScreenProps {
+  phase: Phase;
+  route: AppRoute;
+  routes: Pick<RouteStack, 'push' | 'back'>;
+  settings: AppSettings;
+  connection: Reachability;
+  onSignIn: () => void;
+  onSignOut: () => void;
+}
+
+/** The screen for the phase: the checking frame, the route's screen, or the launcher. */
+function PhaseScreen({
+  phase,
+  route,
+  routes,
   settings,
-  openPush,
   connection,
-}: FieldSessionProps & { connection: Reachability }) {
+  onSignIn,
+  onSignOut,
+}: PhaseScreenProps) {
+  if (phase.name === 'checking') {
+    return <CheckingFrame connection={connection} />;
+  }
+  if (phase.name === 'signedIn') {
+    const Screen = screenFor(route);
+    return (
+      <Screen
+        route={route}
+        {...routes}
+        person={phase.person}
+        connection={connection}
+        onSignOut={onSignOut}
+      />
+    );
+  }
+  return (
+    <Launcher
+      device={settings}
+      connection={connection}
+      onSignIn={onSignIn}
+      waiting={phase.waiting}
+      failed={phase.failed}
+      idleSignedOutMinutes={phase.idleMinutes}
+    />
+  );
+}
+
+/** The phase, the push registration for it, and the way to change the phase. */
+function useSessionPhase(
+  session: SignInSession,
+  openPush: FieldSessionProps['openPush'],
+  { push: openRoute, reset: resetRoutes }: TappedScreenRoutes,
+) {
   const [phase, setPhase] = useState<Phase>({ name: 'checking' });
-  const { route, push: openRoute, reset: resetRoutes } = useRouteStack();
+  const phaseName = useRef<Phase['name']>('checking');
+  const changePhase = useCallback((next: Phase) => {
+    phaseName.current = next.name;
+    setPhase(next);
+  }, []);
   const push = useMemo(
-    () => openPush((screen) => showTappedScreen(screen, { push: openRoute, reset: resetRoutes })),
+    () =>
+      openPush((screen) => {
+        // A tap that arrives while nobody is signed in must not queue a screen for the next person.
+        if (phaseName.current === 'signedIn') {
+          showTappedScreen(screen, { push: openRoute, reset: resetRoutes });
+        }
+      }),
     [openPush, openRoute, resetRoutes],
   );
 
@@ -86,47 +197,74 @@ function SessionScreens({
   // A saved session survives a restart; a refused refresh or an empty vault lands on the launcher.
   useEffect(() => {
     currentPerson(session).then(
-      (person) => setPhase({ name: 'signedIn', person }),
-      () => setPhase(signedOutIdle),
+      (person) => changePhase({ name: 'signedIn', person }),
+      () => changePhase(signedOutIdle),
     );
-  }, [session]);
+  }, [session, changePhase]);
+
+  return { phase, changePhase, push };
+}
+
+function SessionScreens({
+  session,
+  settings,
+  openPush,
+  connection,
+}: FieldSessionProps & { connection: Reachability }) {
+  const { route, push: openRoute, back: backRoute, reset: resetRoutes } = useRouteStack();
+  const { phase, changePhase, push } = useSessionPhase(session, openPush, {
+    push: openRoute,
+    reset: resetRoutes,
+  });
 
   const signIn = () => {
-    setPhase({ name: 'signedOut', waiting: true, failed: false });
+    changePhase({ name: 'signedOut', waiting: true, failed: false });
     session
       .signIn()
       .then(() => currentPerson(session))
       .then(
-        (person) => setPhase({ name: 'signedIn', person }),
-        () => setPhase({ name: 'signedOut', waiting: false, failed: true }),
+        (person) => {
+          resetRoutes();
+          changePhase({ name: 'signedIn', person });
+        },
+        () => changePhase({ name: 'signedOut', waiting: false, failed: true }),
       );
   };
 
-  const signOut = () => {
+  const endSession = (signedOutPhase: Phase) => {
     // The device token is removed while the access token still works: the session clears after it.
     push
       .stop()
       .then(() => session.signOut())
       .then(() => {
         resetRoutes();
-        setPhase(signedOutIdle);
+        changePhase(signedOutPhase);
       });
   };
+  const signOut = () => endSession(signedOutIdle);
+  const signOutIdle = () =>
+    endSession({ ...signedOutIdle, idleMinutes: settings.deviceIdleMinutes });
 
-  if (phase.name === 'checking') {
-    return <CheckingFrame connection={connection} />;
-  }
-  if (phase.name === 'signedIn') {
-    const Screen = screenFor(route);
-    return <Screen person={phase.person} connection={connection} onSignOut={signOut} />;
-  }
+  const touch = useIdleSignOut(phase.name === 'signedIn', settings.deviceIdleMinutes, signOutIdle);
+
   return (
-    <Launcher
-      device={settings}
-      connection={connection}
-      onSignIn={signIn}
-      waiting={phase.waiting}
-      failed={phase.failed}
-    />
+    <View
+      style={styles.touchCapture}
+      testID="idle-touch-capture"
+      onStartShouldSetResponderCapture={() => {
+        touch();
+        return false;
+      }}
+    >
+      <PhaseScreen
+        phase={phase}
+        route={route}
+        routes={{ push: openRoute, back: backRoute }}
+        settings={settings}
+        connection={connection}
+        onSignIn={signIn}
+        onSignOut={signOut}
+      />
+    </View>
   );
 }

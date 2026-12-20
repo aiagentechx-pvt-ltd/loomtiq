@@ -1,7 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { AppState, BackHandler, type AppStateStatus } from 'react-native';
 import { translate } from '@loomtiq/i18n';
 import { SignInError, type PushRegistration, type SignInSession } from '@loomtiq/mobile-kit';
 import { MobileUiProvider } from '@loomtiq/mobile-ui';
+import * as openScreen from '../push/open-screen';
 import { FieldSession } from './field-session';
 
 const settings = {
@@ -223,4 +225,183 @@ it('APP-FA02 TC4 the signed-in home strip says Offline while the server cannot b
     fakeSession({ accessToken: jest.fn().mockResolvedValue(accessTokenFor('E0042')) }),
   );
   expect(await screen.findByText(translate('shell.connection.offline'))).toBeTruthy();
+});
+
+const IDLE_MINUTES = settings.deviceIdleMinutes;
+const MILLISECONDS_PER_MINUTE = 60_000;
+
+const signedInSession = (overrides: Partial<SignInSession> = {}) =>
+  fakeSession({ accessToken: jest.fn().mockResolvedValue(accessTokenFor('E0042')), ...overrides });
+
+const signedInText = () => translate('shell.signIn.employeeCode', { code: 'E0042' });
+
+async function advanceMinutes(minutes: number) {
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(minutes * MILLISECONDS_PER_MINUTE);
+  });
+}
+
+describe('idle sign-out', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('APP-FA03 TC1 after the idle minutes push stops, then the session clears, then the launcher says why', async () => {
+    const order: string[] = [];
+    const push = fakePush();
+    push.stop = jest.fn().mockImplementation(async () => order.push('push stopped'));
+    const session = signedInSession({
+      signOut: jest.fn().mockImplementation(async () => {
+        order.push('session cleared');
+        return { signedOut: true, revokeFailed: false };
+      }),
+    });
+    await renderSession(session, push);
+    expect(await screen.findByText(signedInText())).toBeTruthy();
+
+    await advanceMinutes(IDLE_MINUTES);
+
+    expect(order).toEqual(['push stopped', 'session cleared']);
+    expect(
+      await screen.findByText(translate('floor.idle.signedOut', { minutes: IDLE_MINUTES })),
+    ).toBeTruthy();
+    expect(screen.getByText(translate('floor.signIn.passwordAction'))).toBeTruthy();
+  });
+
+  it('APP-FA03 TC2 a touch restarts the idle deadline', async () => {
+    const session = signedInSession();
+    await renderSession(session);
+    expect(await screen.findByText(signedInText())).toBeTruthy();
+
+    await advanceMinutes(IDLE_MINUTES - 1);
+    await fireEvent(screen.getByTestId('idle-touch-capture'), 'startShouldSetResponderCapture');
+    await advanceMinutes(IDLE_MINUTES - 1);
+    expect(session.signOut).not.toHaveBeenCalled();
+
+    await advanceMinutes(1);
+    expect(session.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('APP-FA03 TC3 coming back from the background past the deadline signs out', async () => {
+    let appStateChanges: Array<(state: AppStateStatus) => void> = [];
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_event, onChange) => {
+      appStateChanges.push(onChange);
+      return {
+        remove: () => {
+          appStateChanges = appStateChanges.filter((registered) => registered !== onChange);
+        },
+      };
+    });
+    const session = signedInSession();
+    await renderSession(session);
+    expect(await screen.findByText(signedInText())).toBeTruthy();
+
+    // The phone slept: the clock moved on and no timer ran.
+    jest.setSystemTime(Date.now() + (IDLE_MINUTES + 1) * MILLISECONDS_PER_MINUTE);
+    await act(async () => appStateChanges.forEach((onChange) => onChange('active')));
+
+    expect(session.signOut).toHaveBeenCalledTimes(1);
+    expect(
+      await screen.findByText(translate('floor.idle.signedOut', { minutes: IDLE_MINUTES })),
+    ).toBeTruthy();
+  });
+
+  it('APP-FA03 TC4 on the launcher no idle sign-out runs', async () => {
+    const push = fakePush();
+    const session = fakeSession({});
+    await renderSession(session, push);
+    expect(await screen.findByText(translate('floor.signIn.passwordAction'))).toBeTruthy();
+
+    await advanceMinutes(IDLE_MINUTES * 2);
+
+    expect(push.stop).not.toHaveBeenCalled();
+    expect(session.signOut).not.toHaveBeenCalled();
+    expect(
+      screen.queryByText(translate('floor.idle.signedOut', { minutes: IDLE_MINUTES })),
+    ).toBeNull();
+  });
+
+  it('APP-FA03 TC4 no timer is left when the app is closed', async () => {
+    const session = signedInSession();
+    await renderSession(session);
+    expect(await screen.findByText(signedInText())).toBeTruthy();
+    await screen.unmount();
+
+    await advanceMinutes(IDLE_MINUTES * 2);
+
+    expect(session.signOut).not.toHaveBeenCalled();
+  });
+});
+
+describe('route stack in the session', () => {
+  const backListeners = new Set<() => boolean>();
+  let openTapped: (screen: string | undefined) => void = () => undefined;
+
+  beforeEach(() => {
+    backListeners.clear();
+    jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, listener) => {
+      backListeners.add(listener);
+      return { remove: () => backListeners.delete(listener) };
+    });
+  });
+
+  async function renderWithTaps(session: SignInSession) {
+    await render(
+      <MobileUiProvider>
+        <FieldSession
+          session={session}
+          settings={settings}
+          openPush={(open) => {
+            openTapped = open;
+            return fakePush();
+          }}
+        />
+      </MobileUiProvider>,
+    );
+  }
+
+  it('APP-FA01 TC3 signing out removes the Back listener and a new sign-in starts on home', async () => {
+    jest.spyOn(openScreen, 'routeForScreen').mockReturnValue({ name: 'receive' });
+    const session = signedInSession();
+    await renderWithTaps(session);
+    expect(await screen.findByText(signedInText())).toBeTruthy();
+
+    await act(async () => openTapped('gate.arrivals'));
+    expect(backListeners.size).toBe(1);
+
+    await fireEvent.press(screen.getByText(translate('shell.user.signOut')));
+    expect(await screen.findByText(translate('floor.signIn.passwordAction'))).toBeTruthy();
+    expect(backListeners.size).toBe(0);
+
+    await fireEvent.press(screen.getByText(translate('floor.signIn.passwordAction')));
+    expect(await screen.findByText(signedInText())).toBeTruthy();
+    expect(backListeners.size).toBe(0);
+  });
+
+  it('APP-FA01 TC3 a tapped notification is ignored while nobody is signed in', async () => {
+    jest.spyOn(openScreen, 'routeForScreen').mockReturnValue({ name: 'receive' });
+    await renderWithTaps(
+      signedInSession({
+        accessToken: jest.fn().mockRejectedValue(new SignInError('signed-out', 'signed out')),
+      }),
+    );
+    expect(await screen.findByText(translate('floor.signIn.passwordAction'))).toBeTruthy();
+
+    await act(async () => openTapped('gate.arrivals'));
+
+    expect(backListeners.size).toBe(0);
+  });
+
+  it('APP-FA01 TC3 tapping the same notification twice does not stack the route twice', async () => {
+    jest.spyOn(openScreen, 'routeForScreen').mockReturnValue({ name: 'receive' });
+    await renderWithTaps(signedInSession());
+    expect(await screen.findByText(signedInText())).toBeTruthy();
+
+    await act(async () => openTapped('gate.arrivals'));
+    await act(async () => openTapped('gate.arrivals'));
+    await act(async () => {
+      expect([...backListeners].at(-1)?.()).toBe(true);
+    });
+
+    expect(backListeners.size).toBe(0);
+  });
 });

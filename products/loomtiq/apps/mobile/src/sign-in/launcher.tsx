@@ -20,6 +20,8 @@ export interface LauncherProps {
   /** The sign-in is open in the browser; a second press does nothing. */
   waiting: boolean;
   failed: boolean;
+  /** Set when the last person was signed out for being idle this many minutes. */
+  idleSignedOutMinutes?: number;
   /** Badge scan. Draws nothing until that feature gives it. */
   signInCard?: ReactNode;
   /** Tap-card row. Draws nothing until that feature gives it. */
@@ -35,6 +37,7 @@ export function Launcher({
   onSignIn,
   waiting,
   failed,
+  idleSignedOutMinutes,
   signInCard,
   tapCardRow,
   recentUsers,
@@ -66,6 +69,9 @@ export function Launcher({
     >
       <LanguageRow locales={availableLocales} selectedCode={locale} onSelect={setLocale} />
       {failed && <MessageText messageKey="shell.signIn.failed" />}
+      {idleSignedOutMinutes !== undefined && (
+        <MessageText messageKey="floor.idle.signedOut" values={{ minutes: idleSignedOutMinutes }} />
+      )}
       {signInCard && <LauncherCard>{signInCard}</LauncherCard>}
       {tapCardRow}
       {recentUsers}

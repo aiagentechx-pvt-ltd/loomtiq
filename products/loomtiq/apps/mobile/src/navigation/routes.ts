@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import type { Reachability } from '@loomtiq/mobile-kit';
 import { Home } from '../home/home';
 import type { SignedInPerson } from '../home/signed-in-person';
+import type { RouteStack } from './use-route-stack';
 
 /** Every place the app can show. Add a route here when its screen task starts. */
 export type AppRoute =
@@ -9,7 +10,8 @@ export type AppRoute =
 
 type RouteName = AppRoute['name'];
 
-export interface ScreenProps {
+export interface ScreenProps extends Pick<RouteStack, 'push' | 'back'> {
+  route: AppRoute;
   person: SignedInPerson;
   connection: Reachability;
   onSignOut: () => void;

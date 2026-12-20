@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 import type { AppRoute } from './routes';
 
@@ -19,11 +19,17 @@ export function useRouteStack() {
 
   // Back is taken over only above home: on home the Android default runs and the app can close.
   const canGoBack = stack.length > 1;
+  const stackLength = useRef(stack.length);
+  stackLength.current = stack.length;
   useEffect(() => {
     if (!canGoBack) {
       return undefined;
     }
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      // A press that arrives before the listener is removed must still reach Android on home.
+      if (stackLength.current <= 1) {
+        return false;
+      }
       back();
       return true;
     });
