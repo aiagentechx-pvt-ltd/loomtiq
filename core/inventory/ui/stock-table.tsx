@@ -23,10 +23,12 @@ function LotUnitCell({ line }: { line: StockLine }) {
 export interface StockTableProps {
   rows: readonly StockLine[];
   labels: StateLabels;
+  /** The line shown in the card beside the table, if any. */
+  selectedStockKeyId: string | null;
   onOpen: (stockKeyId: string) => void;
 }
 
-export function StockTable({ rows, labels, onOpen }: StockTableProps) {
+export function StockTable({ rows, labels, selectedStockKeyId, onOpen }: StockTableProps) {
   const t = useMessages();
   const { formatDateTime } = useBranchClock();
   return (
@@ -49,7 +51,10 @@ export function StockTable({ rows, labels, onOpen }: StockTableProps) {
       </thead>
       <tbody>
         {rows.map((line) => (
-          <tr key={line.stockKeyId}>
+          <tr
+            key={line.stockKeyId}
+            aria-selected={line.stockKeyId === selectedStockKeyId ? true : undefined}
+          >
             <td>
               <button
                 type="button"

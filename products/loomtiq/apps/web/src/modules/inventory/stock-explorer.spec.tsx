@@ -33,6 +33,24 @@ function bodyRows(table: HTMLElement) {
   return within(table).getAllByRole('row').slice(headerRowCount);
 }
 
+function firstItemButton(table: HTMLElement) {
+  const [button] = within(table).getAllByRole('button', { name: /^ITEM-/ });
+  if (!button) {
+    throw new Error('The table has no item button.');
+  }
+  return button;
+}
+
+/** Chooses the line held in the handling unit and returns its row. */
+function openHandlingUnitLine(table: HTMLElement, unitCode: string) {
+  const row = within(table).getByText(unitCode).closest('tr');
+  if (!row) {
+    throw new Error(`The row of ${unitCode} is not in the table.`);
+  }
+  fireEvent.click(within(row).getByRole('button', { name: /^ITEM-/ }));
+  return row;
+}
+
 function firstBodyRow(table: HTMLElement) {
   const [row] = bodyRows(table);
   if (!row) {
@@ -116,8 +134,8 @@ describe('stock explorer', () => {
 
     fireEvent.click(within(table).getByRole('button', { name: /^ITEM-/ }));
 
-    const dialog = await screen.findByRole('dialog');
-    const reserved = within(dialog).getByText('Reserved').nextElementSibling;
+    const card = await screen.findByRole('region', { name: 'HU-0' });
+    const reserved = within(card).getByText('Reserved').nextElementSibling;
     expect(reserved?.textContent).toBe('—');
   });
 
@@ -131,17 +149,12 @@ describe('stock explorer', () => {
   it('INV-T09 TC6 explains a line: attributes with their source, and the ledger newest first', async () => {
     renderExplorer(new MemoryInventoryReadApi());
     const table = await stockTable();
-    const row = within(table).getByText('HU-8').closest('tr');
-    if (!row) {
-      throw new Error('The row of HU-8 is not in the table.');
-    }
+    openHandlingUnitLine(table, 'HU-8');
 
-    fireEvent.click(within(row).getByRole('button', { name: /^ITEM-/ }));
-
-    const dialog = await screen.findByRole('dialog');
-    const attributes = await within(dialog).findByRole('table', { name: /Handling unit HU-8/ });
+    const card = await screen.findByRole('region', { name: 'HU-8' });
+    const attributes = await within(card).findByRole('table', { name: /Handling unit HU-8/ });
     expect(within(attributes).getAllByText('Measured')).toHaveLength(3);
-    const ledger = await within(dialog).findByRole('table', { name: 'Ledger' });
+    const ledger = await within(card).findByRole('table', { name: 'Ledger' });
     const movements = bodyRows(ledger).map((movement) => movement.textContent ?? '');
     expect(movements).toHaveLength(3);
     expect(movements[0]).toContain('Reversal');
@@ -379,7 +392,10 @@ describe('stock explorer', () => {
       const code = within(firstRow).getByRole('button', { name: /^ITEM-/ });
       fireEvent.click(code);
 
-      expect(await screen.findByRole('dialog')).toBeVisible();
+      await waitFor(() => {
+        expect(firstRow).toHaveAttribute('aria-selected', 'true');
+      });
+      expect(await screen.findByRole('region', { name: 'HU-0' })).toBeInTheDocument();
     });
 
     it('INV-S2 TC5 the card with every line and the caption has no axe violations', async () => {
@@ -396,6 +412,151 @@ describe('stock explorer', () => {
 
       expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
     });
+  });
+
+  describe('INV-S3', () => {
+    /** Two lines with plain item codes, so each card has a title of its own. */
+    async function twoLineApi() {
+      const sample = new MemoryInventoryReadApi();
+      const { rows } = await sample.stock({ pageSize: 2 });
+      const { states } = await sample.stockStateLabels();
+      const [first, second] = rows;
+      if (!first || !second) {
+        throw new Error('The sample has fewer than two stock lines.');
+      }
+      const plain = (line: StockLine, code: string): StockLine => ({
+        ...line,
+        lot: null,
+        handlingUnit: null,
+        item: { ...line.item, code },
+      });
+      const lines = [plain(first, 'ITEM-A'), plain(second, 'ITEM-B')];
+      const api = new MemoryInventoryReadApi({
+        labels: states,
+        lines,
+        ledger: {},
+        movements: [],
+        putAwayQueue: [],
+      });
+      return { api, lines };
+    }
+
+    it('INV-S3 TC1 reads no stock line and no ledger before a line is chosen, and shows a hint', async () => {
+      const api = new MemoryInventoryReadApi();
+      const lineRead = vi.spyOn(api, 'stockLine');
+      const ledgerRead = vi.spyOn(api, 'ledger');
+      renderExplorer(api);
+      await stockTable();
+
+      expect(screen.getByText('Choose a stock line to see its details and history.')).toBeVisible();
+      expect(lineRead).not.toHaveBeenCalled();
+      expect(ledgerRead).not.toHaveBeenCalled();
+    });
+
+    it('INV-S3 TC2 the card is titled by the handling unit, carries the state chip, and the row is selected', async () => {
+      renderExplorer(new MemoryInventoryReadApi());
+      const table = await stockTable();
+      const row = openHandlingUnitLine(table, 'HU-8');
+
+      const card = await screen.findByRole('region', { name: 'HU-8' });
+      expect(within(card).getByRole('heading', { level: 2, name: 'HU-8' })).toBeVisible();
+      const stateWord = within(row).getAllByRole('cell')[5]?.textContent ?? '';
+      expect(within(card).getByText(stateWord)).toBeVisible();
+      expect(row).toHaveAttribute('aria-selected', 'true');
+      const selectedRows = within(table)
+        .getAllByRole('row')
+        .filter((candidate) => candidate.hasAttribute('aria-selected'));
+      expect(selectedRows).toEqual([row]);
+    });
+
+    it('INV-S3 TC5 two quick choices show the second line even when the first reply comes late', async () => {
+      const { api } = await twoLineApi();
+      const readLine = api.stockLine.bind(api);
+      let releaseFirst: () => void = () => undefined;
+      const firstGate = new Promise<void>((resolve) => {
+        releaseFirst = resolve;
+      });
+      vi.spyOn(api, 'stockLine').mockImplementation(async (stockKeyId) => {
+        const line = await readLine(stockKeyId);
+        if (line?.item.code === 'ITEM-A') {
+          await firstGate;
+        }
+        return line;
+      });
+      renderExplorer(api);
+      const table = await stockTable();
+
+      fireEvent.click(within(table).getByRole('button', { name: 'ITEM-A' }));
+      fireEvent.click(within(table).getByRole('button', { name: 'ITEM-B' }));
+      expect(await screen.findByRole('region', { name: 'ITEM-B' })).toBeVisible();
+      await act(async () => {
+        releaseFirst();
+        await firstGate;
+      });
+
+      expect(screen.getByRole('region', { name: 'ITEM-B' })).toBeVisible();
+      expect(screen.queryByRole('region', { name: 'ITEM-A' })).not.toBeInTheDocument();
+    });
+
+    it('INV-S3 TC6 a failed line read says so in the card and leaves the table', async () => {
+      const api = new MemoryInventoryReadApi();
+      vi.spyOn(api, 'stockLine').mockRejectedValue(new Error('The read failed.'));
+      renderExplorer(api);
+      const table = await stockTable();
+
+      fireEvent.click(firstItemButton(table));
+
+      expect(await screen.findByText('The stock line could not be loaded.')).toBeVisible();
+      expect(screen.getByRole('table', { name: 'Stock' })).toBeVisible();
+    });
+
+    it('INV-S3 TC6 Retry reads the line again after a failed read', async () => {
+      const api = new MemoryInventoryReadApi();
+      const read = vi.spyOn(api, 'stockLine').mockRejectedValueOnce(new Error('The read failed.'));
+      renderExplorer(api);
+      fireEvent.click(firstItemButton(await stockTable()));
+      await screen.findByText('The stock line could not be loaded.');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+      expect(await screen.findByRole('region', { name: 'HU-0' })).toBeInTheDocument();
+      expect(read).toHaveBeenCalledTimes(2);
+    });
+
+    it('INV-S3 TC3 the card shows Reserved and Available to promise as dashes when they are not known', async () => {
+      const api = await oneLineApi({ reserved: null, availableToPromise: null });
+      renderExplorer(api);
+      fireEvent.click(firstItemButton(await stockTable()));
+
+      const card = await screen.findByRole('region', { name: 'HU-0' });
+      expect(within(card).getByText('Reserved').nextElementSibling?.textContent).toBe('—');
+      expect(within(card).getByText('Available to promise').nextElementSibling?.textContent).toBe(
+        '—',
+      );
+    });
+
+    it('INV-S3 TC4 the card shows the measured values and the ledger of the line', async () => {
+      renderExplorer(new MemoryInventoryReadApi());
+      openHandlingUnitLine(await stockTable(), 'HU-8');
+
+      const card = await screen.findByRole('region', { name: 'HU-8' });
+      expect(await within(card).findByRole('table', { name: /Handling unit HU-8/ })).toBeVisible();
+      expect(await within(card).findByRole('table', { name: 'Ledger' })).toBeVisible();
+    });
+
+    it.each(['light', 'dark'] as const)(
+      'INV-S3 TC7 the page with a line chosen has no axe violations in %s',
+      async (scheme) => {
+        const { container } = renderExplorer(new MemoryInventoryReadApi(), scheme);
+        const table = await stockTable();
+        fireEvent.click(firstItemButton(table));
+        await screen.findByRole('table', { name: 'Ledger' });
+
+        const results = await axe.run(container, { resultTypes: ['violations'] });
+
+        expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+      },
+    );
   });
 
   describe('PERF-T08', () => {

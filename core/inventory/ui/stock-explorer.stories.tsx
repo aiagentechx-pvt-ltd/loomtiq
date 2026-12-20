@@ -33,7 +33,7 @@ type Story = StoryObj<typeof meta>;
 /** Stock lines with lot / unit, quantity, place, state and reserved; the caption counts the lines shown and Load more fetches the next page. */
 export const Ready: Story = {};
 
-/** A line is opened: the drawer shows its fields, attributes and ledger. */
+/** A line is chosen: the card beside the table shows its fields, attributes and ledger. */
 export const LineOpened: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

@@ -7,10 +7,10 @@ import {
 } from '@loomtiq/contracts';
 import {
   EmptyState,
-  EntityDrawer,
   ErrorState,
   LoadingState,
   LoadMore,
+  MainAside,
   PlanTableCard,
   usePagedLoad,
   useLoaded,
@@ -19,7 +19,6 @@ import {
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import type { InventoryReadApi } from './inventory-read-api';
 import type { StateLabels } from './state-chip';
-import { StockDetail } from './stock-detail';
 import { StockHeaderActions } from './stock-header-actions';
 import {
   hasStockFilter,
@@ -27,6 +26,7 @@ import {
   StockFilters,
   type StockFilterValues,
 } from './stock-filters';
+import { StockLinePanel } from './stock-line-panel';
 import { StockTable } from './stock-table';
 import { useKnownLocations } from './use-known-locations';
 
@@ -57,6 +57,7 @@ interface StockResultsProps {
   state: PagedState<StockLine>;
   labels: StateLabels;
   isFiltered: boolean;
+  selectedStockKeyId: string | null;
   onOpen: (stockKeyId: string) => void;
   onClearFilters: () => void;
   onRetry: () => void;
@@ -66,6 +67,7 @@ function StockResults({
   state,
   labels,
   isFiltered,
+  selectedStockKeyId,
   onOpen,
   onClearFilters,
   onRetry,
@@ -89,7 +91,14 @@ function StockResults({
   if (state.rows.length === 0) {
     return <EmptyState kind="nothing-yet" titleKey="inventory.empty.nothingYet" />;
   }
-  return <StockTable rows={state.rows} labels={labels} onOpen={onOpen} />;
+  return (
+    <StockTable
+      rows={state.rows}
+      labels={labels}
+      selectedStockKeyId={selectedStockKeyId}
+      onOpen={onOpen}
+    />
+  );
 }
 
 function stockFooter(state: PagedState<StockLine>, onLoadMore: () => void): ReactNode {
@@ -118,31 +127,6 @@ function stockCaption(state: PagedState<StockLine>, t: ReturnType<typeof useMess
   }
   const key = captionKey(state.rows.length, state.nextPageToken !== null);
   return <span>{t(key, { count: state.rows.length })}</span>;
-}
-
-interface StockLineDrawerProps {
-  api: InventoryReadApi;
-  /** The line to explain; null keeps the drawer closed. */
-  stockKeyId: string | null;
-  labels: StateLabels;
-  onClose: () => void;
-}
-
-function StockLineDrawer({ api, stockKeyId, labels, onClose }: StockLineDrawerProps) {
-  return (
-    <EntityDrawer
-      open={stockKeyId !== null}
-      mode="edit"
-      readOnly
-      width={640}
-      titleKey="inventory.detail.title"
-      onClose={onClose}
-    >
-      {stockKeyId === null ? null : (
-        <StockDetail api={api} stockKeyId={stockKeyId} labels={labels} />
-      )}
-    </EntityDrawer>
-  );
 }
 
 interface StockExplorerBodyProps {
@@ -204,29 +188,27 @@ function StockExplorerBody({ api, states, initialStateKey }: StockExplorerBodyPr
   return (
     <>
       <StockFilters values={filters} locations={locations} states={states} onChange={setFilters} />
-      <PlanTableCard
-        label={t('inventory.title')}
-        toolbar={stockCaption(state, t)}
-        footer={stockFooter(state, loadMore)}
-      >
-        <StockResults
-          state={state}
-          labels={labels}
-          isFiltered={hasStockFilter(filters)}
-          onOpen={setOpenStockKeyId}
-          onClearFilters={() => {
-            setFilters(noStockFilters);
-          }}
-          onRetry={retry}
-        />
-      </PlanTableCard>
-      <StockLineDrawer
-        api={api}
-        stockKeyId={openStockKeyId}
-        labels={labels}
-        onClose={() => {
-          setOpenStockKeyId(null);
-        }}
+      <MainAside
+        main={
+          <PlanTableCard
+            label={t('inventory.title')}
+            toolbar={stockCaption(state, t)}
+            footer={stockFooter(state, loadMore)}
+          >
+            <StockResults
+              state={state}
+              labels={labels}
+              isFiltered={hasStockFilter(filters)}
+              selectedStockKeyId={openStockKeyId}
+              onOpen={setOpenStockKeyId}
+              onClearFilters={() => {
+                setFilters(noStockFilters);
+              }}
+              onRetry={retry}
+            />
+          </PlanTableCard>
+        }
+        aside={<StockLinePanel api={api} stockKeyId={openStockKeyId} labels={labels} />}
       />
     </>
   );

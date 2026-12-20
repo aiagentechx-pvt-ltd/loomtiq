@@ -2061,6 +2061,7 @@ export const en = {
   'inventory.empty.nothingYet': 'No stock yet.',
   'inventory.error.load': 'Stock could not be loaded.',
   'inventory.detail.title': 'Stock line',
+  'inventory.detail.hint': 'Choose a stock line to see its details and history.',
   'inventory.detail.error': 'The stock line could not be loaded.',
   'inventory.detail.status': 'Status',
   'inventory.detail.statusReason': 'Status reason',
