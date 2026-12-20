@@ -49,11 +49,25 @@ it('APP-FA02 TC1 when /health answers the connection is Online', async () => {
   expect(result.current.connection).toBe('online');
 });
 
-it('APP-FA02 TC1 when /health times out the connection is Offline', async () => {
-  const fetchImpl = silentServer();
+it('APP-FA02 TC1 when /health times out the connection turns Offline after being Online', async () => {
+  const fetchImpl = healthAnswers(true);
+  fetchImpl.mockResolvedValueOnce({ ok: true } as Response);
   const { result } = await renderHook(() => useConnection(API, fetchImpl));
+  await act(async () => undefined);
+  expect(result.current.connection).toBe('online');
+  fetchImpl.mockImplementation(silentServer());
+  await act(async () => jest.advanceTimersByTime(CONNECTION_CHECK_SECONDS * 1000));
+  expect(result.current.connection).toBe('online');
   await act(async () => jest.advanceTimersByTime(PROBE_TIMEOUT_MS));
   expect(result.current.connection).toBe('offline');
+});
+
+it('APP-FA02 TC2 a slow check that ends after a successful call does not undo it', async () => {
+  const fetchImpl = silentServer();
+  const { result } = await renderHook(() => useConnection(API, fetchImpl));
+  await act(async () => result.current.report.callSucceeded());
+  await act(async () => jest.advanceTimersByTime(PROBE_TIMEOUT_MS));
+  expect(result.current.connection).toBe('online');
 });
 
 it('APP-FA02 TC1 the check repeats every interval and the connection follows the answer', async () => {
