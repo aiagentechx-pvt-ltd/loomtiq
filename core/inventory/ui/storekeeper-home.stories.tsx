@@ -37,10 +37,14 @@ export const TwoUnits: Story = {
   args: {
     api: new FixedSummaryApi({
       rows: [
-        { stateKey: 'available', quantity: { value: '3.75', unit: 'MTR' } },
-        { stateKey: 'available', quantity: { value: '1200', unit: 'PCS' } },
-        { stateKey: 'quality_pending', quantity: { value: '1.25', unit: 'MTR' } },
-        { stateKey: 'quality_pending', quantity: { value: '300', unit: 'PCS' } },
+        { stateKey: 'available', quantity: { value: '3.75', unit: 'MTR' }, stockLineCount: 1 },
+        { stateKey: 'available', quantity: { value: '1200', unit: 'PCS' }, stockLineCount: 1 },
+        {
+          stateKey: 'quality_pending',
+          quantity: { value: '1.25', unit: 'MTR' },
+          stockLineCount: 1,
+        },
+        { stateKey: 'quality_pending', quantity: { value: '300', unit: 'PCS' }, stockLineCount: 1 },
       ],
     }),
   },

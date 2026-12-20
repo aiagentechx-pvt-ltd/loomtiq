@@ -86,7 +86,7 @@ describe('storekeeper home', () => {
     ]);
   });
 
-  it('INV-T10 TC4 lists tiles in the labels order, leaves out an empty state and shows an unlabelled key', async () => {
+  it('INV-T10 TC4 INV-H2 TC3 lists tiles in the labels order, leaves out an empty state and shows an unlabelled key', async () => {
     const api = await stockOf(
       [
         { stateKey: 'second', onHand: { value: '2', unit: 'PCS' } },
@@ -104,6 +104,12 @@ describe('storekeeper home', () => {
     await screen.findByRole('button', { name: 'Open First' });
 
     expect(openButtonNames()).toEqual(['Open First', 'Open Second', 'Open unlabelled_state']);
+    const rows = Array.from(stateCard().querySelectorAll('.lq-status-rows-item'));
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/^First.*1 PCS/),
+      expect.stringMatching(/^Second.*2 PCS/),
+      expect.stringMatching(/^unlabelled_state.*3 PCS/),
+    ]);
   });
 
   it('INV-T10 TC5 opens the state of the chosen tile', async () => {
@@ -137,7 +143,7 @@ describe('storekeeper home', () => {
     expect(screen.queryByRole('button', { name: 'Open stock explorer' })).toBeNull();
   });
 
-  it('INV-T10 TC6 shows the error state when the summary cannot be read', async () => {
+  it('INV-T10 TC6 INV-H2 TC6 shows the error state when the summary cannot be read', async () => {
     const api = new MemoryInventoryReadApi();
     api.stockSummary = () => Promise.reject(new Error('The summary service is down.'));
     renderHome(api);

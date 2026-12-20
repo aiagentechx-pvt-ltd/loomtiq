@@ -1,4 +1,4 @@
-import { MainAside, ScanField } from '@loomtiq/ui/form';
+import { MainAside, ScanField, Stack } from '@loomtiq/ui/form';
 import { greetingKey, PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { NextUpCard, WatchOutCard } from './home-slot-cards';
 import type { InventoryReadApi } from './inventory-read-api';
@@ -51,10 +51,10 @@ export function StorekeeperHome({
       <MainAside
         main={<NextUpCard />}
         aside={
-          <>
+          <Stack>
             <WatchOutCard />
             <StockByStateCard api={api} onOpenState={onOpenState} onOpenStock={onOpenStock} />
-          </>
+          </Stack>
         }
       />
     </PageFrame>
