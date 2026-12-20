@@ -7,6 +7,9 @@ const quantity = { value: '100.000', unit: 'PCS' };
 
 const line: ReceivingLineState = {
   purchaseOrderLineId: 'pol-1',
+  purchaseOrderNumber: 'PO-1',
+  lineNumber: 10,
+  variantLabel: null,
   lineId: null,
   item: { code: 'FAB-1', name: 'Cotton' },
   expectedQuantity: quantity,

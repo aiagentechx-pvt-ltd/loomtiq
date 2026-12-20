@@ -5,6 +5,7 @@ import {
   type PurchaseOrderDetail,
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
+import { parseDecimal } from '@loomtiq/decimal';
 import type { ReceivingLineState } from './receiving-line';
 import { toleranceResult } from './receiving-tolerance';
 
@@ -21,6 +22,9 @@ export function linesFromExpected(
     const result = toleranceResult(openQuantity, line.quantity.value);
     return {
       purchaseOrderLineId: line.purchaseOrderLineId,
+      purchaseOrderNumber: line.purchaseOrder.number,
+      lineNumber: orderLine?.lineNumber ?? null,
+      variantLabel: line.variant?.label ?? null,
       lineId: null,
       item: { code: line.item.code, name: line.item.name },
       expectedQuantity: line.quantity,
@@ -71,6 +75,19 @@ export function discrepancyPhotoCount(lines: readonly ReceivingLineState[]): num
       total + line.discrepancies.reduce((sum, row) => sum + row.photoFileIds.length, 0),
     0,
   );
+}
+
+const FULL_PERCENT = 100;
+
+/** How much of the expected quantity is counted, 0 to 100; a count that is not a number is 0. */
+export function progressPercent(expectedValue: string, countedValue: string): number {
+  try {
+    const share = parseDecimal(countedValue.trim()).dividedBy(parseDecimal(expectedValue));
+    const percent = share.times(FULL_PERCENT).toNumber();
+    return Math.min(FULL_PERCENT, Math.max(0, percent));
+  } catch {
+    return 0;
+  }
 }
 
 export function withTolerance(next: ReceivingLineState): ReceivingLineState {

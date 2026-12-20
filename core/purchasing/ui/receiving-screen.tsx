@@ -15,7 +15,7 @@ import { PhotoPicker } from './photo-picker';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
 import { ReceivingActions } from './receiving-actions';
 import { receivingSubtitle, savedStampOf } from './receiving-header-facts';
-import { ReceivingLine } from './receiving-line';
+import { ReceivingLinesTable } from './receiving-lines-table';
 import { ReceivingSideColumn } from './receiving-side-column';
 import { receivingStepOrder, receivingStepStates } from './receiving-steps';
 import { useReceivingSession, type ReceivingSession } from './receiving-session';
@@ -82,23 +82,16 @@ function ReceivingLines(props: {
   const t = useMessages();
   return (
     <SectionCard title={t('purchasing.receiving.lines')}>
-      <div className="lq-receiving-lines lq-field-wide">
-        {props.session.lines.map((line) => (
-          <ReceivingLine
-            key={line.purchaseOrderLineId}
-            line={line}
-            locations={props.locations}
-            expanded={props.session.expandedLine === line.purchaseOrderLineId}
-            onExpand={() =>
-              props.session.setExpandedLine((current) =>
-                current === line.purchaseOrderLineId ? null : line.purchaseOrderLineId,
-              )
-            }
-            onChange={props.session.updateLine}
-            onAddDiscrepancy={() => props.session.setDiscrepancyLineId(line.purchaseOrderLineId)}
-          />
-        ))}
-      </div>
+      <ReceivingLinesTable
+        lines={props.session.lines}
+        locations={props.locations}
+        expandedLineId={props.session.expandedLine}
+        onExpand={(lineId) =>
+          props.session.setExpandedLine((current) => (current === lineId ? null : lineId))
+        }
+        onChange={props.session.updateLine}
+        onAddDiscrepancy={props.session.setDiscrepancyLineId}
+      />
     </SectionCard>
   );
 }

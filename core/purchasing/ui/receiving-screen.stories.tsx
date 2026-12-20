@@ -100,6 +100,27 @@ export const PrintLabels: Story = {
   args: { onPrintLabels: () => undefined },
 };
 
+/** A count over the open quantity: the Over chip, Needs approval, and progress stops at 100. */
+export const LineOverCount: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const counted = await canvas.findByRole('textbox', { name: 'Counted, line 1, ITEM-001' });
+    await userEvent.clear(counted);
+    await userEvent.type(counted, '120.000');
+    await canvas.findByText('Over');
+    await canvas.findByText('Needs approval');
+  },
+};
+
+/** Show declared units lists them under the line's row. */
+export const LineDeclaredUnits: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Show declared units' }));
+    await canvas.findByText('Carton 1: 100 PCS');
+  },
+};
+
 /** Add discrepancy opens the form for the line. */
 export const Discrepancy: Story = {
   play: async ({ canvasElement }) => {
