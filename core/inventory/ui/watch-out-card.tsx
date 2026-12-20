@@ -13,17 +13,23 @@ export interface WatchOutCardProps {
   onOpenCounts?: () => void;
 }
 
-/** The numbers of the counts in review: the first few, then how many more wait. */
-function reviewNumbersOf(numbers: readonly string[]): string {
+/**
+ * The numbers of the counts in review: the first few, then how many more were read, with a
+ * trailing "+" when another page waits (as the Open counts tile marks it).
+ */
+function reviewNumbersOf(numbers: readonly string[], hasMore: boolean): string {
   const shown = numbers.slice(0, REVIEW_NUMBERS_SHOWN);
   const more = numbers.length - shown.length;
-  return (more > 0 ? [...shown, `+${more}`] : shown).join(NUMBERS_SEPARATOR);
+  const morePart = more > 0 ? `+${more}` : '';
+  const tail = hasMore ? `${morePart}+` : morePart;
+  return (tail === '' ? shown : [...shown, tail]).join(NUMBERS_SEPARATOR);
 }
 
 /**
  * What needs a look: pallets or lines on quality hold, and counts waiting for review. Both come
  * from reads the home already makes. A read that did not finish draws no alert; one that failed
- * says so instead of claiming all is well.
+ * says so; the all-clear shows only when both reads came back, so missing access never reads as
+ * nothing to see.
  */
 export function WatchOutCard({ work, onOpenPutAway, onOpenCounts }: WatchOutCardProps) {
   const t = useMessages();
@@ -32,6 +38,8 @@ export function WatchOutCard({ work, onOpenPutAway, onOpenCounts }: WatchOutCard
   const reviewNumbers =
     inReview.kind === 'ready' ? inReview.value.rows.map((row) => row.number) : [];
   const readsSettled = putAway.kind !== 'loading' && inReview.kind !== 'loading';
+  const bothRead = putAway.kind === 'ready' && inReview.kind === 'ready';
+  const reviewHasMore = inReview.kind === 'ready' && inReview.value.hasMore;
   const readFailed = putAway.kind === 'failed' || inReview.kind === 'failed';
   const nothingToSee = onHold === 0 && reviewNumbers.length === 0;
   return (
@@ -53,7 +61,7 @@ export function WatchOutCard({ work, onOpenPutAway, onOpenCounts }: WatchOutCard
           <InlineAlert
             tone="warning"
             title={t('inventory.home.watchOut.review', {
-              numbers: reviewNumbersOf(reviewNumbers),
+              numbers: reviewNumbersOf(reviewNumbers, reviewHasMore),
             })}
             action={
               onOpenCounts && {
@@ -66,7 +74,7 @@ export function WatchOutCard({ work, onOpenPutAway, onOpenCounts }: WatchOutCard
         {readsSettled && readFailed && (
           <p className="lq-section-note">{t('inventory.home.watchOut.failed')}</p>
         )}
-        {readsSettled && !readFailed && nothingToSee && (
+        {bothRead && nothingToSee && (
           <p className="lq-section-note">{t('inventory.home.watchOut.nothing')}</p>
         )}
         <p className="lq-section-note">{t('inventory.home.watchOut.capacity')}</p>

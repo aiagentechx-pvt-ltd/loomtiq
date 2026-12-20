@@ -219,7 +219,10 @@ describe('storekeeper home', () => {
       expect(taskType).toHaveAccessibleDescription('Task lists are not set up yet');
       expect(within(nextUp).getByText('All')).toBeInTheDocument();
       expect(within(nextUp).getByText('No task list yet')).toBeVisible();
-      expect(screen.getByRole('region', { name: 'Watch out' })).toBeVisible();
+      const watchOutRegion = screen.getByRole('region', { name: 'Watch out' });
+      expect(
+        within(watchOutRegion).getByText('Capacity warnings are not set up yet'),
+      ).toBeVisible();
     });
 
     it('INV-H1 TC3 keeps the slot cards when the summary cannot be read', async () => {
@@ -443,7 +446,7 @@ describe('storekeeper home', () => {
     }
 
     /** Counts in review with the given numbers; the other states answer with none. */
-    async function reviewOf(numbers: string[]) {
+    async function reviewOf(numbers: string[], nextPageToken: string | null = null) {
       const [template] = (
         await new MemoryStockCountApi().counts({ state: 'counting', pageSize: 1 })
       ).rows;
@@ -458,7 +461,7 @@ describe('storekeeper home', () => {
       }));
       return {
         counts: vi.fn(({ state }: { state?: string }) =>
-          Promise.resolve({ rows: state === 'review' ? rows : [], nextPageToken: null }),
+          Promise.resolve({ rows: state === 'review' ? rows : [], nextPageToken }),
         ),
       };
     }
@@ -503,7 +506,7 @@ describe('storekeeper home', () => {
       expect(within(watchOut()).queryByRole('button')).toBeNull();
     });
 
-    it('INV-H4 TC3 does not claim all is well while a read is loading or after it failed', async () => {
+    it('INV-H4 TC3 does not claim all is well after a read failed', async () => {
       const failing = { counts: () => Promise.reject(new Error('The count service is down.')) };
       renderHome(putAwayWith(0), undefined, { work: { counts: failing } });
 
@@ -511,6 +514,24 @@ describe('storekeeper home', () => {
         await within(watchOut()).findByText('Some alerts could not be checked.'),
       ).toBeVisible();
       expect(within(watchOut()).queryByText('Nothing needs a look right now.')).toBeNull();
+    });
+
+    it('INV-H4 TC3 does not claim all is well when counts cannot be read for lack of access', async () => {
+      renderHome(putAwayWith(0));
+
+      await within(watchOut()).findByText('Capacity warnings are not set up yet');
+      await screen.findByText('Needs access to stock counts');
+      expect(within(watchOut()).queryByText('Nothing needs a look right now.')).toBeNull();
+    });
+
+    it('INV-H4 TC2 marks more counts in review when another page waits', async () => {
+      renderHome(putAwayWith(0), undefined, {
+        work: { counts: await reviewOf(['C-1', 'C-2', 'C-3', 'C-4'], 'next') },
+      });
+
+      expect(
+        await within(watchOut()).findByText('Waiting for review: C-1, C-2, C-3, +1+'),
+      ).toBeVisible();
     });
 
     it('INV-H4 TC4 always notes that capacity warnings are not set up', async () => {
