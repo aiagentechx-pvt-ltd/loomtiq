@@ -388,7 +388,7 @@ describe('SUP-W04 supplier invite dialog', () => {
     const dialog = screen.getByRole('dialog');
     const defaultField = within(dialog)
       .getByRole('combobox', { name: 'Default branch' })
-      .closest('.lq-field');
+      .closest<HTMLElement>('.lq-field');
     if (!defaultField) {
       throw new Error('The Default branch field is missing.');
     }
