@@ -83,7 +83,7 @@ export const hi: Catalogue = {
   'floor.home.rfidSweep': 'RFID स्वीप',
   'floor.home.scan.title': 'कुछ भी स्कैन करें',
   'floor.home.scan.body':
-    'गेट पास QR, वाहन नंबर, पैकिंग लिस्ट, रोल, पैलेट या बिन — ऐप सही स्क्रीन खोल देगा।',
+    'गेट पास QR, वाहन नंबर, पैकिंग लिस्ट, यूनिट या बिन — ऐप सही स्क्रीन खोल देगा।',
   'floor.home.scan.hint': 'गेट पास, वाहन, यूनिट या बिन स्कैन करें',
   'floor.home.noMatch': '{code} किसी से मेल नहीं खाता',
   'floor.home.severalMatches': '{code} कई चीज़ों से मेल खाता है',

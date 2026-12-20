@@ -84,7 +84,7 @@ export const si: Catalogue = {
   'floor.home.rfidSweep': 'RFID ස්වීප්',
   'floor.home.scan.title': 'ඕනෑම දෙයක් ස්කෑන් කරන්න',
   'floor.home.scan.body':
-    'ගේට් පාස් QR, වාහන අංකය, පැකිං ලැයිස්තුව, රෝල්, පැලට් හෝ බින් — යෙදුම නිවැරදි තිරය විවෘත කරයි.',
+    'ගේට් පාස් QR, වාහන අංකය, පැකිං ලැයිස්තුව, ඒකකය හෝ බින් — යෙදුම නිවැරදි තිරය විවෘත කරයි.',
   'floor.home.scan.hint': 'ගේට් පාස්, වාහනය, ඒකකය හෝ බින් ස්කෑන් කරන්න',
   'floor.home.noMatch': '{code} කිසිවකට නොගැළපේ',
   'floor.home.severalMatches': '{code} කිහිපයකට ගැළපේ',

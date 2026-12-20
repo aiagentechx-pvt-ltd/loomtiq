@@ -3292,7 +3292,7 @@ export const en = {
   'floor.home.rfidSweep': 'RFID sweep',
   'floor.home.scan.title': 'Scan anything',
   'floor.home.scan.body':
-    'Gate pass QR, vehicle number, packing list, roll, pallet or bin — the app opens the right screen.',
+    'Gate pass QR, vehicle number, packing list, unit or bin — the app opens the right screen.',
   'floor.home.scan.hint': 'Scan a gate pass, vehicle, unit or bin',
   'floor.home.noMatch': 'Nothing matches {code}',
   'floor.home.severalMatches': '{code} matches several things',
