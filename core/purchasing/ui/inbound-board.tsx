@@ -1,11 +1,9 @@
 import { useCallback, useState } from 'react';
-import type { InboundBoardRow, PackingListCommitResult } from '@loomtiq/contracts';
+import type { InboundBoardRow } from '@loomtiq/contracts';
 import { purchasingLimits } from '@loomtiq/contracts';
 import {
-  Button,
   EmptyState,
   ErrorState,
-  InlineAlert,
   LoadingState,
   LoadMore,
   PlanTableCard,
@@ -15,6 +13,7 @@ import {
   type SelectOption,
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
+import { DockScheduleCard } from './dock-schedule-card';
 import {
   hasInboundFilter,
   InboundFilterRow,
@@ -32,8 +31,7 @@ import {
   type InboundTab,
   type InboundTabKey,
 } from './inbound-tabs';
-import { packageCountTotal } from './package-counts';
-import { PackingListUpload } from './packing-list-upload';
+import { InboundFrame } from './inbound-frame';
 import type { PurchasingPackingListApi, PurchasingReadApi } from './purchasing-read-api';
 import {
   useInboundSummary,
@@ -250,62 +248,6 @@ export interface InboundBoardProps extends InboundTileProps {
   onOpenGatePass?: (expectedReceiptId: string) => void;
 }
 
-const PACKING_LIST_BOARD_LOOKUP_SIZE = 100;
-
-async function packageCountFromBoard(
-  boardApi: PurchasingReadApi,
-  result: PackingListCommitResult,
-): Promise<number> {
-  const page = await boardApi.inboundBoard({
-    pageSize: PACKING_LIST_BOARD_LOOKUP_SIZE,
-    search: result.number,
-  });
-  const row = page.rows.find((entry) => entry.expectedReceiptId === result.expectedReceiptId);
-  return row === undefined ? 0 : packageCountTotal(row.packageCounts);
-}
-
-function PackingListUploadChrome(props: {
-  api: PurchasingPackingListApi;
-  boardApi: PurchasingReadApi;
-  suppliers: readonly SelectOption<string>[];
-  onImported: () => void;
-}) {
-  const t = useMessages();
-  const [uploadOpen, setUploadOpen] = useState(false);
-  const [imported, setImported] = useState<{
-    result: PackingListCommitResult;
-    packageCount: number;
-  } | null>(null);
-  return (
-    <>
-      <Button onClick={() => setUploadOpen(true)}>{t('purchasing.packingListUpload.open')}</Button>
-      {imported ? (
-        <InlineAlert
-          tone="success"
-          title={t('purchasing.packingListUpload.imported', {
-            number: imported.result.number,
-            packages: imported.packageCount,
-          })}
-        />
-      ) : null}
-      {uploadOpen ? (
-        <PackingListUpload
-          api={props.api}
-          suppliers={props.suppliers}
-          open={uploadOpen}
-          onClose={() => setUploadOpen(false)}
-          onImported={(result) => {
-            void packageCountFromBoard(props.boardApi, result).then((packageCount) => {
-              setImported({ result, packageCount });
-              props.onImported();
-            });
-          }}
-        />
-      ) : null}
-    </>
-  );
-}
-
 function InboundFooter({
   state,
   onLoadMore,
@@ -346,16 +288,14 @@ export function InboundBoard({
   };
 
   return (
-    <>
-      {packingListApi ? (
-        <PackingListUploadChrome
-          api={packingListApi}
-          boardApi={api}
-          suppliers={suppliers}
-          onImported={refreshAfterImport}
-        />
-      ) : null}
+    <InboundFrame
+      api={api}
+      packingListApi={packingListApi}
+      suppliers={suppliers}
+      onImported={refreshAfterImport}
+    >
       <InboundSummaryTiles summary={summary.state} {...tiles} />
+      <DockScheduleCard />
       <PlanTableCard
         label={t('purchasing.title')}
         toolbar={
@@ -385,6 +325,6 @@ export function InboundBoard({
           onRetry={retry}
         />
       </PlanTableCard>
-    </>
+    </InboundFrame>
   );
 }

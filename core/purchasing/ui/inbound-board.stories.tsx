@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
 import type { InboundBoardPage } from '@loomtiq/contracts';
+import { MemoryPurchasingApi } from './memory-purchasing-api';
+import { receivingSamplePeople } from './purchasing-receiving-sample';
 import { MemoryPurchasingReadApi } from './memory-purchasing-read-api';
 import { InboundBoard } from './inbound-board';
 
@@ -83,4 +85,10 @@ export const TilesNotConnected: Story = {
 /** The gate source fails: only the At gate tile says it could not be loaded. */
 export const GateTileFailed: Story = {
   args: { vehiclesOnSite: () => Promise.reject(new Error('The gate read failed.')) },
+};
+
+const uploadApi = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
+/** With a packing list API the header offers Upload packing list (Excel) beside the disabled New expected receipt. */
+export const WithUpload: Story = {
+  args: { api: uploadApi, packingListApi: uploadApi },
 };

@@ -1337,7 +1337,7 @@ describe('App shell', () => {
 
   describe('page subtitle from the route', () => {
     const subtitle =
-      'Everything arriving at this branch, from expected receipt to put-away, in one place.';
+      'Everything arriving at this branch, from expected receipt to put-away, in one place. Confirmed goods receipts stay visible under History.';
     const page = async () => ({ default: () => <p>page body</p> });
 
     it('#9 TC1 shows the route subtitle once, under the one page heading', async () => {
