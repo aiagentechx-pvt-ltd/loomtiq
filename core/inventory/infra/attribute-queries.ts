@@ -1,8 +1,14 @@
-import { desc, inArray } from 'drizzle-orm';
-import { stockAttributeSchema, type StockAttribute } from '@loomtiq/contracts';
+import { desc, eq, inArray } from 'drizzle-orm';
+import {
+  stockAttributeSchema,
+  stockAttributeSources,
+  type StockAttribute,
+} from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { parseDecimal, plainString } from '@loomtiq/decimal';
 import { attributeValue } from './attribute-value-schema';
+
+const MEASURED: (typeof stockAttributeSources)[number] = 'measured';
 
 export interface StoredAttributeValue {
   attributeCode: string;
@@ -72,9 +78,11 @@ async function currentAttributesOf(
     })
     .from(attributeValue)
     .where(inArray(subjectColumn, [...subjectIds]))
+    // ADR-0028 D2: where both sources exist the measured value wins, else the newest row.
     .orderBy(
       subjectColumn,
       attributeValue.attributeCode,
+      desc(eq(attributeValue.source, MEASURED)),
       desc(attributeValue.createdAt),
       desc(attributeValue.id),
     );

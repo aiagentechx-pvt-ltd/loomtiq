@@ -287,4 +287,23 @@ describe('stock lines show their lot, handling unit and variant', () => {
       { code: 'attr_len', value: '97.25', unit: 'MTR', source: 'measured' },
     ]);
   });
+
+  it('INV-FA02 TC1 a later supplier value does not hide the measured one (ADR-0028 D2)', async () => {
+    const itemId = await trackedItem();
+    const locationId = await seedLocation('storage');
+    const line = rollLine({ itemId, locationId, lotCode: 'L1', unitCode: 'R1' });
+    await receive([line]);
+    const unitId = required((await onlyLine()).handlingUnit, 'The unit').id;
+    await record({ kind: 'handling_unit', id: unitId }, [
+      { code: 'attr_len', value: '98.5', unit: 'MTR', source: 'measured' },
+    ]);
+    // The same lot and unit received again append the supplier's rows after the measured one.
+    await receive([line]);
+
+    const unit = required((await onlyLine()).handlingUnit, 'The unit');
+
+    expect(unit.attributes).toEqual([
+      { code: 'attr_len', value: '98.5', unit: 'MTR', source: 'measured' },
+    ]);
+  });
 });
