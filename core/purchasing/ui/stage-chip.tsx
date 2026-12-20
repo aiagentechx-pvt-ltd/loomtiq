@@ -16,15 +16,37 @@ const stageWords = new Map<string, { tone: ChipTone; wordKey: MessageKey }>(
   ]),
 );
 
-/** A stage the catalogue has no word for shows its key. */
-export function StageChip({ stage }: { stage: string }) {
+/**
+ * A stage the catalogue has no word for shows its key. A stage in review says how many
+ * discrepancies wait, in words.
+ */
+export function StageChip({
+  stage,
+  discrepancyCount,
+}: {
+  stage: string;
+  discrepancyCount: number;
+}) {
   const t = useMessages();
   const known = stageWords.get(stage);
-  return known ? (
+  if (known === undefined) {
+    return <StatusChip tone="neutral">{stage}</StatusChip>;
+  }
+  const stageWord = t(known.wordKey);
+  if (stage !== 'in_review' || discrepancyCount === 0) {
+    return (
+      <StatusChip tone={known.tone} dot>
+        {stageWord}
+      </StatusChip>
+    );
+  }
+  const discrepancies =
+    discrepancyCount === 1
+      ? t('purchasing.row.discrepancies.one')
+      : t('purchasing.row.discrepancies.many', { count: discrepancyCount });
+  return (
     <StatusChip tone={known.tone} dot>
-      {t(known.wordKey)}
+      {t('purchasing.row.stageWithDiscrepancies', { stage: stageWord, discrepancies })}
     </StatusChip>
-  ) : (
-    <StatusChip tone="neutral">{stage}</StatusChip>
   );
 }

@@ -67,6 +67,7 @@ interface InboundResultsProps {
   isFiltered: boolean;
   emptyTitleKey: InboundTab['emptyTitleKey'];
   onOpenRow: (row: InboundBoardRow) => void;
+  onGateIn?: (expectedReceiptId: string) => void;
   onPrintLabels?: (expectedReceiptId: string) => void;
   onOpenGatePass?: (expectedReceiptId: string) => void;
   onClearFilters: () => void;
@@ -78,6 +79,7 @@ function InboundResults({
   isFiltered,
   emptyTitleKey,
   onOpenRow,
+  onGateIn,
   onPrintLabels,
   onOpenGatePass,
   onClearFilters,
@@ -106,6 +108,7 @@ function InboundResults({
     <InboundTable
       rows={state.rows}
       onOpenRow={onOpenRow}
+      onGateIn={onGateIn}
       onPrintLabels={onPrintLabels}
       onOpenGatePass={onOpenGatePass}
     />
@@ -210,6 +213,8 @@ export interface InboundBoardProps {
   packingListApi?: PurchasingPackingListApi;
   /** The host decides where a row goes, such as the receiving screen. */
   onOpenRow: (row: InboundBoardRow) => void;
+  /** Takes a vehicle in at the gate for a row's expected receipt; without it rows have no Gate in link. */
+  onGateIn?: (expectedReceiptId: string) => void;
   /** Opens the package-label sheet for a row's expected receipt. */
   onPrintLabels?: (expectedReceiptId: string) => void;
   /** Opens the gate pass sheet for a row's expected receipt. */
@@ -272,11 +277,32 @@ function PackingListUploadChrome(props: {
   );
 }
 
+function InboundFooter({
+  state,
+  onLoadMore,
+}: {
+  state: ReturnType<typeof useInboundBoardControls>['state'];
+  onLoadMore: () => void;
+}) {
+  if (state.kind !== 'ready' || state.nextPageToken === null) {
+    return null;
+  }
+  return (
+    <LoadMore
+      nextPageToken={state.nextPageToken}
+      isLoadingMore={state.isLoadingMore}
+      hasFailed={state.hasLoadMoreFailed}
+      onLoadMore={onLoadMore}
+    />
+  );
+}
+
 /** Find what is coming in by tab, supplier, stage, search or arrival date, and open it. */
 export function InboundBoard({
   api,
   packingListApi,
   onOpenRow,
+  onGateIn,
   onPrintLabels,
   onOpenGatePass,
 }: InboundBoardProps) {
@@ -307,22 +333,14 @@ export function InboundBoard({
             onChangeFilters={applyFilters}
           />
         }
-        footer={
-          state.kind === 'ready' && state.nextPageToken !== null ? (
-            <LoadMore
-              nextPageToken={state.nextPageToken}
-              isLoadingMore={state.isLoadingMore}
-              hasFailed={state.hasLoadMoreFailed}
-              onLoadMore={loadMore}
-            />
-          ) : null
-        }
+        footer={<InboundFooter state={state} onLoadMore={loadMore} />}
       >
         <InboundResults
           state={state}
           isFiltered={hasInboundFilter(filters)}
           emptyTitleKey={tab.emptyTitleKey}
           onOpenRow={onOpenRow}
+          onGateIn={onGateIn}
           onPrintLabels={onPrintLabels}
           onOpenGatePass={onOpenGatePass}
           onClearFilters={() => {

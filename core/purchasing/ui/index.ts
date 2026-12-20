@@ -1,4 +1,5 @@
 export { InboundBoard, type InboundBoardProps } from './inbound-board';
+export { InboundTable, type InboundTableProps } from './inbound-table';
 export { GatePassSheet, type GatePassSheetProps } from './gate-pass-sheet';
 export { sampleGatePassCode, sampleGatePassSheet } from './gate-pass-sample';
 export { PackageLabelSheet, type PackageLabelSheetProps } from './package-label-sheet';

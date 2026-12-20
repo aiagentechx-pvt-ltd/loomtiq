@@ -86,13 +86,13 @@ const boardColumnHeaders = [
   'Expected receipt',
   'Supplier',
   'Purchase order',
-  'Supplier document',
+  'Category',
   'Packages',
-  'Expected arrival',
+  'ETA / arrived',
   'Stage',
-  'Goods receipt',
-  'Vehicle',
-  'Lines',
+  'Inspection',
+  'ERP sync',
+  'Row actions',
 ];
 
 function columnHeadersOf(table: HTMLElement): (string | null)[] {
@@ -145,7 +145,7 @@ describe('inbound board', () => {
     expect(await screen.findByText('No inbound documents match.')).toBeInTheDocument();
   });
 
-  it('PUR-T01 TC4 shows a missing vehicle as a dash and a missing expected receipt as its goods receipt number', async () => {
+  it('PUR-T01 TC4 shows no vehicle line when there is none, and a missing expected receipt as its goods receipt number', async () => {
     const [sample] = await sampleRows();
     if (!sample) {
       throw new Error('The sample has no rows.');
@@ -156,6 +156,10 @@ describe('inbound board', () => {
       goodsReceiptId: sample.goodsReceiptId ?? sample.expectedReceiptId,
       goodsReceiptNumber: 'GRN-0042',
       vehicleRef: null,
+      arrivedAt: null,
+      confirmedAt: null,
+      expectedArrivalDate: '2026-12-09',
+      isLate: false,
     };
     renderBoard(apiOf([row]));
     const table = await inboundTable();
@@ -165,8 +169,8 @@ describe('inbound board', () => {
     }
 
     expect(within(bodyRow).getByRole('button', { name: 'GRN-0042' })).toBeInTheDocument();
-    const vehicleCell = bodyRow.querySelectorAll('td')[8];
-    expect(vehicleCell?.textContent).toBe('—');
+    const arrivalCell = bodyRow.querySelectorAll('td')[5];
+    expect(arrivalCell?.textContent).toBe('ETA 9 Dec 2026');
   });
 
   it('PUR-T01 TC4 shows the key of a stage that has no word, and does not fail', async () => {
@@ -364,6 +368,7 @@ describe('inbound board', () => {
     }
     const withOrders: InboundBoardRow = {
       ...sample,
+      supplierDocumentRef: null,
       purchaseOrderNumbers: ['PO-0001', 'PO-0002'],
     };
     const withoutOrders: InboundBoardRow = {
@@ -371,6 +376,7 @@ describe('inbound board', () => {
       expectedReceiptId: sample.goodsReceiptId,
       expectedReceiptNumber: 'ER-0099',
       purchaseOrderNumbers: [],
+      supplierDocumentRef: null,
     };
     renderBoard(apiOf([withOrders, withoutOrders]));
     const table = await inboundTable();
@@ -404,25 +410,26 @@ describe('inbound board', () => {
     expect(rows[1]?.querySelectorAll('td')[4]?.textContent).toBe('2 unit_a, 1 unit_b');
   });
 
-  it('PUR-T01d TC9 shows receiving started in the branch time zone, never Arrived', async () => {
+  it('PUR-T01d TC9 shows the arrival time in the branch time zone', async () => {
     const [sample] = await sampleRows();
     if (!sample) {
       throw new Error('The sample has no rows.');
     }
     const utcRow: InboundBoardRow = {
       ...sample,
-      receivingStartedAt: '2026-12-01T08:12:00.000Z',
+      arrivedAt: '2026-12-01T08:12:00.000Z',
+      confirmedAt: null,
       isLate: false,
     };
     const { unmount } = renderBoard(apiOf([utcRow]));
     const utcTable = await inboundTable();
-    expect(within(utcTable).getByText('Receiving started 1 Dec 2026, 08:12')).toBeInTheDocument();
-    expect(utcTable.textContent).not.toContain('Arrived');
+    expect(within(utcTable).getByText('Arrived 1 Dec 2026, 08:12')).toBeInTheDocument();
     unmount();
 
     const kolkataRow: InboundBoardRow = {
       ...sample,
-      receivingStartedAt: '2026-12-01T20:00:00.000Z',
+      arrivedAt: '2026-12-01T20:00:00.000Z',
+      confirmedAt: null,
       isLate: false,
     };
     const kolkata = renderBoard(apiOf([kolkataRow]), vi.fn(), {
@@ -430,15 +437,18 @@ describe('inbound board', () => {
       timeZone: 'Asia/Kolkata',
     });
     const kolkataTable = await inboundTable();
-    expect(
-      within(kolkataTable).getByText('Receiving started 2 Dec 2026, 01:30'),
-    ).toBeInTheDocument();
+    expect(within(kolkataTable).getByText('Arrived 2 Dec 2026, 01:30')).toBeInTheDocument();
     kolkata.unmount();
 
-    const noStart: InboundBoardRow = { ...sample, receivingStartedAt: null, isLate: false };
+    const noStart: InboundBoardRow = {
+      ...sample,
+      arrivedAt: null,
+      confirmedAt: null,
+      isLate: false,
+    };
     renderBoard(apiOf([noStart]));
     const noStartTable = await inboundTable();
-    expect(within(noStartTable).queryByText(/Receiving started/)).not.toBeInTheDocument();
+    expect(within(noStartTable).queryByText(/Arrived/)).not.toBeInTheDocument();
   });
 
   it('PUR-T01d TC10 shows Late only when the server sets isLate', async () => {

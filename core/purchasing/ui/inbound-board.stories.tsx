@@ -19,6 +19,7 @@ const meta = {
   args: {
     api: new MemoryPurchasingReadApi(),
     onOpenRow: doNothing,
+    onGateIn: doNothing,
     onPrintLabels: doNothing,
     onOpenGatePass: doNothing,
   },
