@@ -98,6 +98,7 @@ export function ReceivingReview(props: {
         {props.progress}
         <ReviewTiles draft={props.draft} packages={props.packages.state} />
         <ReviewDecisionsCard
+          key={props.draft.version}
           session={session}
           draft={props.draft}
           packages={props.packages.state}

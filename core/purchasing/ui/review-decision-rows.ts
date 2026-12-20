@@ -26,10 +26,10 @@ export function decisionsFor(kind: DiscrepancyKind): DiscrepancyDisposition[] {
   return allDecisions.filter((disposition) => disposition !== 'accept' || canAllow(kind));
 }
 
-interface RowLine {
-  purchaseOrderLineId: string;
-  item: ReceivingLineState['item'];
-}
+type RowLine = Pick<
+  ReceivingLineState,
+  'purchaseOrderLineId' | 'item' | 'lineNumber' | 'variantLabel'
+>;
 
 /** A discrepancy the clerk records a decision for. */
 export interface DiscrepancyDecisionRow {

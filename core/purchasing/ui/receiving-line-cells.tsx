@@ -69,7 +69,10 @@ type Translate = ReturnType<typeof useMessages>;
  * Names a line for its inputs: one receipt may hold several lines of one item, so the purchase
  * order line number tells them apart.
  */
-function rowName(line: ReceivingLineState, t: Translate): string {
+export function rowName(
+  line: { lineNumber: number | null; item: { code: string } },
+  t: Translate,
+): string {
   if (line.lineNumber === null) return line.item.code;
   return t('purchasing.receiving.rowName', { line: line.lineNumber, code: line.item.code });
 }

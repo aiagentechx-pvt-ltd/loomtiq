@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  createPurchasingReceivingSample,
   MemoryPurchasingApi,
   ReceivingScreen,
   receivingSampleIds,
@@ -45,6 +46,22 @@ function newApi() {
   return new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
 }
 
+/** A delivery whose two lines are the same item, as when it is ordered twice or in two variants. */
+function apiWithTwoLinesOfOneItem() {
+  const sample = createPurchasingReceivingSample();
+  const [orderLine] = sample.purchaseOrder.lines;
+  const [expectedLine] = sample.expectedReceipt.lines;
+  if (!orderLine || !expectedLine) throw new Error('The sample has no line to repeat.');
+  const secondLineId = orderLine.lineId.replace(/.{4}$/, '0abc');
+  sample.purchaseOrder.lines.push({ ...orderLine, lineId: secondLineId, lineNumber: 2 });
+  sample.expectedReceipt.lines.push({
+    ...expectedLine,
+    lineId: expectedLine.lineId.replace(/.{4}$/, '0abc'),
+    purchaseOrderLineId: secondLineId,
+  });
+  return new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id, sample });
+}
+
 const workHeading = /^ER-\S+ · /;
 const reviewHeading = /^Review & confirm — ER-/;
 const decisionName = /^Decision, /;
@@ -66,8 +83,11 @@ async function startOnWorkPage(api: MemoryPurchasingApi, counted?: string) {
   }
 }
 
-async function addDiscrepancy(kind: 'Short' | 'Damaged', quantity: string) {
-  fireEvent.click(screen.getByRole('button', { name: 'Add discrepancy' }));
+async function addDiscrepancy(kind: 'Short' | 'Damaged', quantity: string, lineIndex = 0) {
+  const openers = screen.getAllByRole('button', { name: 'Add discrepancy' });
+  const opener = openers.at(lineIndex);
+  if (!opener) throw new Error(`There is no line ${lineIndex + 1} to add a discrepancy to.`);
+  fireEvent.click(opener);
   if (kind !== 'Short') await choose('Kind', kind);
   fireEvent.change(screen.getByLabelText(/^Quantity/), { target: { value: quantity } });
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
@@ -212,11 +232,13 @@ describe('review decision table', () => {
     expect(screen.getByRole('combobox', { name: decisionName })).toBeDisabled();
     expect(screen.getByRole('checkbox', { name: /^Select / })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'Decision to apply' })).toBeDisabled();
   });
 
   it('RCV-U9 TC8 shows the accepted quantity the server saved and does not work it out from a decision', async () => {
     const api = newApi();
     const read = api.goodsReceipt.bind(api);
+    let acceptedByServer = '91.000000';
     vi.spyOn(api, 'goodsReceipt').mockImplementation(async (id) => {
       const draft = await read(id);
       return (
@@ -224,7 +246,7 @@ describe('review decision table', () => {
           ...draft,
           lines: draft.lines.map((line) => ({
             ...line,
-            acceptedQuantity: { value: '91.000000', unit: line.acceptedQuantity.unit },
+            acceptedQuantity: { value: acceptedByServer, unit: line.acceptedQuantity.unit },
           })),
         }
       );
@@ -237,6 +259,10 @@ describe('review decision table', () => {
     expect(screen.getByText(/: 91 PCS$/)).toBeInTheDocument();
     await choose(decisionName, 'Return to supplier');
     expect(screen.getByText(/: 91 PCS$/)).toBeInTheDocument();
+
+    acceptedByServer = '85.000000';
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByText(/: 85 PCS$/)).toBeInTheDocument();
   });
 
   it('RCV-U9 TC9 says there is nothing to decide when no discrepancy, count or weight needs one', async () => {
@@ -250,6 +276,54 @@ describe('review decision table', () => {
 
     expect(await screen.findByText('Nothing to decide')).toBeInTheDocument();
     expect(screen.queryByRole('table', { name: 'Discrepancies to decide' })).toBeNull();
+  });
+
+  it('RCV-U9 fix: two lines of one item have distinct names on every control', async () => {
+    renderReceiving(apiWithTwoLinesOfOneItem());
+    await screen.findByRole('heading', { name: workHeading });
+    await addDiscrepancy('Damaged', '1', 0);
+    await addDiscrepancy('Damaged', '1', 1);
+    await openReview();
+
+    const names = (role: 'checkbox' | 'combobox') =>
+      screen
+        .getAllByRole(role, { name: /ITEM-001/ })
+        .map((control) => control.getAttribute('aria-label'));
+    expect(names('checkbox')).toEqual([
+      'Select line 1, ITEM-001, Damaged 1',
+      'Select line 2, ITEM-001, Damaged 1',
+    ]);
+    expect(names('combobox')).toEqual([
+      'Decision, line 1, ITEM-001, Damaged 1',
+      'Decision, line 2, ITEM-001, Damaged 1',
+    ]);
+    expect(screen.getByText(/^line 1, ITEM-001: /)).toBeInTheDocument();
+    expect(screen.getByText(/^line 2, ITEM-001: /)).toBeInTheDocument();
+  });
+
+  it('RCV-U9 fix: a failed packages read keeps the discrepancy rows and says so above them', async () => {
+    const api = newApi();
+    vi.spyOn(api, 'receivedPackages').mockRejectedValue(new Error('offline'));
+    await startOnWorkPage(api);
+    await addDiscrepancy('Damaged', '1');
+    await openReview();
+
+    expect(screen.getByText('The packages could not be loaded.')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: decisionName })).toBeInTheDocument();
+  });
+
+  it('RCV-U9 fix: saving the draft clears the selected rows', async () => {
+    await startOnWorkPage(newApi());
+    await addDiscrepancy('Damaged', '1');
+    await openReview();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Select / }));
+    expect(screen.getByRole('checkbox', { name: /^Select / })).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('checkbox', { name: /^Select / })).not.toBeChecked();
+    });
   });
 
   it.each(['light', 'dark'] as const)(
