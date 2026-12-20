@@ -369,7 +369,7 @@ describe('disposition screen', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('#76 TC3 shows the decision form for a ready request', async () => {
+  it('#76 TC3 INS-U9 TC6 shows the decision form for a ready request', async () => {
     renderScreen({});
     expect(await screen.findByRole('button', { name: 'Release' })).toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
@@ -424,7 +424,7 @@ async function releaseOnPage(options: { grants: MenuResponse['menus']; api: Qual
 }
 
 describe('decision effect', () => {
-  it('QA-T13 TC1 says what release and reject do to the lot quantity', async () => {
+  it('QA-T13 TC1 INS-U9 TC2 says what release and reject do to the lot quantity', async () => {
     renderScreen({});
     const effect = await screen.findByRole('region', { name: 'What this changes' });
     expect(within(effect).getByText('If released, 12.5 KG becomes available.')).toBeInTheDocument();
@@ -433,17 +433,63 @@ describe('decision effect', () => {
     ).toBeInTheDocument();
   });
 
-  it('QA-T13 TC2 shows no panel for a decided request', async () => {
+  it('QA-T13 TC2 INS-U9 TC3 shows no panel for a decided request', async () => {
     renderScreen({ requestId: decidedRequestSample.requestId });
     await screen.findByText('This request has already been decided.');
     expect(screen.queryByRole('region', { name: 'What this changes' })).not.toBeInTheDocument();
   });
 
-  it('QA-T13 TC2 hides the panel once the inspector decides on the page', async () => {
+  it('QA-T13 TC2 INS-U9 TC3 hides the panel once the inspector decides on the page', async () => {
     await releaseOnPage({ grants: [decisionGrant], api: new MemoryQualityApi() });
     expect(screen.queryByRole('region', { name: 'What this changes' })).not.toBeInTheDocument();
     expect(screen.queryByText('Decision needed')).not.toBeInTheDocument();
   });
+
+  it('INS-U9 TC1 names the meter after the chosen tile and the lot quantity', async () => {
+    renderScreen({});
+    const effect = await screen.findByRole('region', { name: 'What this changes' });
+    expect(within(effect).getByRole('img', { name: 'Available: 12.5 KG' })).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('radio', { name: 'Reject the lot' }));
+    expect(
+      within(effect).getByRole('img', { name: 'Blocked as rejected: 12.5 KG' }),
+    ).toBeInTheDocument();
+  });
+
+  it('INS-U9 TC4 says no approval step is set up', async () => {
+    renderScreen({});
+    const approvals = await screen.findByRole('region', { name: 'Approvals' });
+    expect(
+      within(approvals).getByText(
+        'No approval step is set up. The decision applies when it is submitted.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('INS-U9 TC5 shows the stock change as one real row and four rows that are not set up', async () => {
+    renderScreen({});
+    const after = await screen.findByRole('region', { name: 'After the decision' });
+    const rows = within(after).getAllByRole('listitem');
+    expect(rows).toHaveLength(5);
+    expect(rows[0]).toHaveTextContent('Stock status changes in inventory');
+    expect(rows[0]).not.toHaveTextContent('Not set up');
+    expect(within(after).getAllByText('Not set up')).toHaveLength(4);
+  });
+
+  it('INS-U9 (D11) shows What this changes without the form for a user without the right', async () => {
+    renderScreen({ canDecide: false });
+    expect(await screen.findByRole('region', { name: 'What this changes' })).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'INS-U9 TC7 has no axe violations with Release chosen in %s',
+    async (scheme) => {
+      const { container } = renderScreen({ colorScheme: scheme });
+      await screen.findByRole('region', { name: 'After the decision' });
+      const results = await axe.run(container, { resultTypes: ['violations'] });
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    },
+  );
 });
 
 describe('after a decision', () => {

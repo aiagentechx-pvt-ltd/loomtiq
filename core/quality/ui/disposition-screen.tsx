@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import type { DispositionResult, WorklistRow } from '@loomtiq/contracts';
 import {
+  ColumnPair,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -32,6 +33,44 @@ const dispositionCrumbs: Crumb[] = [
   { labelKey: 'nav.quality.inspections' },
   { labelKey: 'nav.quality.disposition' },
 ];
+
+interface DecisionColumnsProps {
+  api: QualityDecisionApi;
+  row: WorklistRow;
+  canDecide: boolean;
+  choice: DecidableChoice;
+  onChoiceChange: (choice: DecidableChoice) => void;
+  isDecidedHere: boolean;
+  onDecided: (result: DispositionResult) => void;
+}
+
+/** The Disposition card beside What this changes. The pair stays mounted so a decision made here keeps its message. */
+function DecisionColumns({
+  api,
+  row,
+  canDecide,
+  choice,
+  onChoiceChange,
+  isDecidedHere,
+  onDecided,
+}: DecisionColumnsProps) {
+  return (
+    <ColumnPair
+      first={
+        canDecide ? (
+          <DecisionForm
+            api={api}
+            row={row}
+            choice={choice}
+            onChoiceChange={onChoiceChange}
+            onDecided={onDecided}
+          />
+        ) : null
+      }
+      second={isDecidedHere ? null : <DecisionEffect row={row} choice={choice} />}
+    />
+  );
+}
 
 function DispositionBody({
   api,
@@ -76,13 +115,14 @@ function DispositionBody({
         <TestResultsCard />
         <ReceivingFindingsSection api={api} requestId={row.requestId} />
         {isDecidable ? null : <p role="status">{t(statusKey)}</p>}
-        {isDecidable && !decidedHere ? <DecisionEffect row={row} /> : null}
-        {isDecidable && canDecide ? (
-          <DecisionForm
+        {isDecidable ? (
+          <DecisionColumns
             api={api}
             row={row}
+            canDecide={canDecide}
             choice={choice}
             onChoiceChange={setChoice}
+            isDecidedHere={decidedHere}
             onDecided={(result) => {
               setDecidedHere(true);
               onDecided(result);
