@@ -195,15 +195,7 @@ export function AdminOverview({ admin, plan, policy, grants, onOpen }: AdminOver
                   return (
                     <li key={row.name}>
                       <span className="lq-grow lq-section-note">{t(row.labelKey)}</span>
-                      <span>
-                        {value === undefined
-                          ? t('access.policy.unavailable')
-                          : typeof value === 'boolean'
-                            ? t(value ? 'access.overview.on' : 'access.overview.off')
-                            : row.unitKey
-                              ? t('access.overview.value', { value, unit: t(row.unitKey) })
-                              : String(value)}
-                      </span>
+                      <span>{securityValueText(row, value, t)}</span>
                     </li>
                   );
                 })}
@@ -230,9 +222,7 @@ export function AdminOverview({ admin, plan, policy, grants, onOpen }: AdminOver
                   <StatusChip tone={STATE[data.state].tone}>{t(STATE[data.state].key)}</StatusChip>
                 </li>
                 <li>
-                  <span className="lq-grow lq-section-note">
-                    {t('access.plan.field.validTo')}
-                  </span>
+                  <span className="lq-grow lq-section-note">{t('access.plan.field.validTo')}</span>
                   <span>
                     {data.validTo ? formatPlainDate(data.validTo) : t('access.plan.noEndDate')}
                   </span>
@@ -256,7 +246,13 @@ export function AdminOverview({ admin, plan, policy, grants, onOpen }: AdminOver
   );
 }
 
-const SECURITY: readonly { name: string; labelKey: MessageKey; unitKey?: MessageKey }[] = [
+const SECURITY: readonly {
+  name: string;
+  labelKey: MessageKey;
+  unitKey?: MessageKey;
+  /** A setting nothing reads yet shows why instead of on or off. */
+  turnedOffReasonKey?: MessageKey;
+}[] = [
   {
     name: 'idleMinutes',
     labelKey: 'access.policy.field.idleMinutes',
@@ -272,8 +268,27 @@ const SECURITY: readonly { name: string; labelKey: MessageKey; unitKey?: Message
     labelKey: 'access.policy.field.throttle.attempts',
     unitKey: 'access.policy.unit.wrongPasswords',
   },
-  { name: 'mfa.requiredForPrivileged', labelKey: 'access.policy.group.mfa' },
+  {
+    name: 'mfa.requiredForPrivileged',
+    labelKey: 'access.policy.group.mfa',
+    turnedOffReasonKey: 'access.policy.turnedOff.mfa.requiredForPrivileged',
+  },
 ];
+
+type SecurityRow = (typeof SECURITY)[number];
+
+/** What a security row shows: why it is off, that it did not load, on or off, or the value. */
+function securityValueText(
+  row: SecurityRow,
+  value: PolicyView['values'][string]['value'] | undefined,
+  t: ReturnType<typeof useMessages>,
+): string {
+  if (row.turnedOffReasonKey) return t(row.turnedOffReasonKey);
+  if (value === undefined) return t('access.policy.unavailable');
+  if (typeof value === 'boolean') return t(value ? 'access.overview.on' : 'access.overview.off');
+  if (row.unitKey) return t('access.overview.value', { value, unit: t(row.unitKey) });
+  return String(value);
+}
 
 /** "Did not load" and a retry, in the block's own space. */
 function DidNotLoad({ onRetry }: { onRetry: () => void }) {

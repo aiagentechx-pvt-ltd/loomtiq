@@ -119,7 +119,8 @@ describe('Administration overview', () => {
     const security = screen.getByRole('region', { name: 'Security settings' });
     expect(await within(security).findByText('5 minutes')).toBeTruthy();
     expect(within(security).getByText('8 characters')).toBeTruthy();
-    expect(within(security).getByText('Off')).toBeTruthy();
+    expect(within(security).getByText('Two-step sign-in is not built yet')).toBeTruthy();
+    expect(within(security).queryByText('Off')).toBeNull();
     const plan = screen.getByRole('region', { name: 'Plan and usage' });
     expect(within(plan).getByText('LQ-GROWTH')).toBeTruthy();
     expect(within(plan).getByText('Core MES, Food operations')).toBeTruthy();

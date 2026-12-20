@@ -80,7 +80,13 @@ describe('two-step sign-in setting while nothing reads it', () => {
   });
 
   it('#831 TC2 leaves the stored value unchanged when another setting is saved', async () => {
+    vi.mocked(API.savePolicy).mockClear();
     await renderReady();
+    const toggle = within(mfaRow()).getByRole('switch');
+    fireEvent.click(toggle);
+    fireEvent.keyDown(toggle, { key: 'ArrowLeft', code: 'ArrowLeft' });
+    fireEvent.keyDown(toggle, { key: 'ArrowRight', code: 'ArrowRight' });
+    expect(within(mfaRow()).queryByRole('button', { name: 'Use the default' })).toBeNull();
     fireEvent.click(
       within(document.body).getByRole('switch', { name: 'At least one capital letter' }),
     );

@@ -69,7 +69,7 @@ function RowControl({ field, shown, frozen, error, onChange }: RowControlProps) 
       max={field.range?.max}
       unitKey={field.unitKey}
       value={typeof shown === 'number' && !Number.isNaN(shown) ? shown : null}
-      readOnly={frozen}
+      readOnly={frozen || field.turnedOffReasonKey !== undefined}
       error={error}
       hint={hint}
       onChange={(value) => {
