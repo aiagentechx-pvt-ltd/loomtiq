@@ -6,6 +6,7 @@ import {
   type LedgerPage,
   type MovementPage,
   type MovementView,
+  type PlaceRack,
   type PutAwayQueuePage,
   type StockLine,
   type StockPage,
@@ -280,5 +281,29 @@ describe('http inventory read api', () => {
     expect(fetchImpl.mock.calls.map((call) => call[0])).toEqual([
       `${inventoryReadPaths.putAwayQueue}?bucket=released&pageSize=2`,
     ]);
+  });
+
+  it('#777 TC1 the client reads the rack at the contract path and parses the reply', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    const rack: PlaceRack = {
+      rack: { id: sampleId, code: 'RACK-A', name: 'Rack A', path: 'RACK-A', parentName: null },
+      places: [
+        { id: sampleId, code: 'BIN-1', name: 'Bin 1', occupancy: 'in_use', lockedForCount: true },
+      ],
+    };
+    fetchImpl.mockResolvedValueOnce(reply(envelope(rack)));
+    expect(await httpInventoryReadApi(fetchImpl).placeRack(sampleId)).toEqual(rack);
+    expect(fetchImpl.mock.calls.map((call) => call[0])).toEqual([
+      inventoryReadPaths.placeRack.replace('{locationId}', sampleId),
+    ]);
+  });
+
+  it('#777 TC4 a failed rack read and a reply of the wrong shape both throw', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({}, 404));
+    fetchImpl.mockResolvedValueOnce(reply(envelope({ rack: null })));
+    const api = httpInventoryReadApi(fetchImpl);
+    await expect(api.placeRack(sampleId)).rejects.toThrow('The rack could not be loaded.');
+    await expect(api.placeRack(sampleId)).rejects.toBeInstanceOf(ZodError);
   });
 });

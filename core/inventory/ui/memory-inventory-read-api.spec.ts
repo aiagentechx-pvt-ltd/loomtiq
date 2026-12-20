@@ -100,3 +100,28 @@ describe('memory inventory read api put-away queue', () => {
     expect(new Set(queue.map((row) => row.rowKey)).size).toBe(queue.length);
   });
 });
+
+describe('memory inventory read api place rack', () => {
+  it('#777 TC1 a place on the sample rack gives the rack and every place on it', async () => {
+    const api = new MemoryInventoryReadApi();
+    const [sampleRack] = inventorySample.placeRacks ?? [];
+    const place = sampleRack?.places[0];
+    expect(place).toBeDefined();
+    const read = await api.placeRack(place?.id ?? '');
+    expect(read).toEqual(sampleRack);
+    expect(read.places.map((each) => each.occupancy)).toContain('in_use');
+  });
+
+  it('#777 TC3 the sample has a place locked for a count', () => {
+    const places = (inventorySample.placeRacks ?? []).flatMap((rack) => rack.places);
+    expect(places.filter((place) => place.lockedForCount)).toHaveLength(1);
+  });
+
+  it('#777 TC5 a place on no sample rack gives no rack and no places', async () => {
+    const api = new MemoryInventoryReadApi();
+    expect(await api.placeRack('0199b2a0-7c31-7abc-8def-000000000000')).toEqual({
+      rack: null,
+      places: [],
+    });
+  });
+});

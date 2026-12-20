@@ -5,6 +5,7 @@ import {
   type LedgerRow,
   type MovementLine,
   type MovementView,
+  type PlaceRack,
   type PutAwayBucket,
   type PutAwayQueueRow,
   type Quantity,
@@ -23,6 +24,8 @@ export interface InventorySample {
   movements: readonly MovementView[];
   /** The put-away queue, in row order; the memory api filters it by bucket. */
   putAwayQueue: readonly PutAwayQueueRow[];
+  /** Each rack with every place on it; the memory api answers with the rack that holds the place asked for. None when left out. */
+  placeRacks?: readonly PlaceRack[];
 }
 
 const SAMPLE_LINE_COUNT = 60;
@@ -42,6 +45,8 @@ const idKind = {
   document: 10,
   movementLine: 11,
   putAwayPlace: 12,
+  // 77 matches the place ids of the web fixtures and the Storybook stories.
+  storagePlace: 77,
 } as const;
 
 function sampleId(kind: number, index: number): string {
@@ -351,6 +356,33 @@ function buildPutAwayQueue(): PutAwayQueueRow[] {
     .map((bucket, index) => putAwayQueueRowSchema.parse(putAwayRow(bucket, index)));
 }
 
+const RACK_PLACE_COUNT = 10;
+const lockedRackPlace = 9;
+const usedRackPlaces: readonly number[] = [2, 7, 10];
+
+function buildPlaceRack(): PlaceRack {
+  const places = Array.from({ length: RACK_PLACE_COUNT }, (_, index) => {
+    const number = index + 1;
+    return {
+      id: sampleId(idKind.storagePlace, number),
+      code: `STO-A${number}`,
+      name: `Storage place A${number}`,
+      occupancy: usedRackPlaces.includes(number) ? ('in_use' as const) : ('empty' as const),
+      lockedForCount: number === lockedRackPlace,
+    };
+  });
+  return {
+    rack: {
+      id: sampleId(idKind.location, 900),
+      code: 'RACK-A',
+      name: 'Rack A',
+      path: 'Main warehouse / RACK-A',
+      parentName: 'Main warehouse',
+    },
+    places,
+  };
+}
+
 function buildSample(): InventorySample {
   const lines = Array.from({ length: SAMPLE_LINE_COUNT }, (_, index) => stockLine(index));
   const ledger = Object.fromEntries(
@@ -362,6 +394,7 @@ function buildSample(): InventorySample {
     ledger,
     movements: sampleMovements(lines),
     putAwayQueue: buildPutAwayQueue(),
+    placeRacks: [buildPlaceRack()],
   };
 }
 

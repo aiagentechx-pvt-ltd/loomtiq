@@ -5,6 +5,7 @@ import type {
   MovementPage,
   MovementQuery,
   MovementView,
+  PlaceRack,
   PutAwayQueuePage,
   PutAwayQueueQuery,
   StockLine,
@@ -30,4 +31,6 @@ export interface InventoryReadApi {
   movements(query: MovementListQuery): Promise<MovementPage>;
   /** Received stock waiting for put-away, one row per outermost handling unit or loose stock line, with the rows per bucket. */
   putAwayQueue(query: PutAwayQueueQuery): Promise<PutAwayQueuePage>;
+  /** The rack a place sits on and every place on it; no rack gives no places. A place out of scope rejects. */
+  placeRack(locationId: string): Promise<PlaceRack>;
 }

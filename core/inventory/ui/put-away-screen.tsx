@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   putAwayBuckets,
   type PutAwayBucket,
@@ -150,6 +151,7 @@ function QueueCard(props: {
   queue: ReturnType<typeof usePutAwayQueue>;
   putAway: ReturnType<typeof usePutAway>;
   canPick: boolean;
+  onChoosePlace: (rowKey: string, place: ChosenPlace) => void;
 }) {
   const t = useMessages();
   const { screen, queue, putAway } = props;
@@ -189,13 +191,24 @@ function QueueCard(props: {
           places={putAway.places}
           findPlaces={screen.findPlaces}
           onToggle={putAway.toggle}
-          onChoosePlace={putAway.choosePlace}
+          onChoosePlace={props.onChoosePlace}
           onRetry={queue.reload}
         />
       </PlanTableCard>
       <p className="lq-section-note">{t('inventory.putAway.footnote')}</p>
     </SectionCard>
   );
+}
+
+/** Counts the put-aways that moved rows, so the Rack card reads its rack again after each. */
+function usePutAwayCount(movedCount: number | null): number {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (movedCount !== null) {
+      setCount((before) => before + 1);
+    }
+  }, [movedCount]);
+  return count;
 }
 
 /** The pallets and loose lines received and waiting, by tab, and the move to a storage location. */
@@ -205,6 +218,9 @@ export function PutAwayScreen(props: PutAwayScreenProps) {
   const { bucket, state, reload } = queue;
   const putAway = usePutAway(props, reload, state.kind === 'ready' ? state.rows : null);
   const canPick = props.canSave && bucket === 'released';
+  const [rackRowKey, setRackRowKey] = useState<string | null>(null);
+  const rackPlaceId = rackRowKey === null ? null : (putAway.places.get(rackRowKey)?.id ?? null);
+  const putAwayCount = usePutAwayCount(putAway.movedCount);
 
   return (
     <PageFrame
@@ -221,8 +237,21 @@ export function PutAwayScreen(props: PutAwayScreenProps) {
         />
       )}
       <MainAside
-        main={<QueueCard screen={props} queue={queue} putAway={putAway} canPick={canPick} />}
-        aside={<PutAwaySideColumn />}
+        main={
+          <QueueCard
+            screen={props}
+            queue={queue}
+            putAway={putAway}
+            canPick={canPick}
+            onChoosePlace={(rowKey, place) => {
+              setRackRowKey(rowKey);
+              putAway.choosePlace(rowKey, place);
+            }}
+          />
+        }
+        aside={
+          <PutAwaySideColumn api={props.api} placeId={rackPlaceId} refreshToken={putAwayCount} />
+        }
       />
       {canPick ? (
         <PutAwayFooter putAway={putAway} rows={state.kind === 'ready' ? state.rows : []} />

@@ -11,6 +11,7 @@ import {
   type MovementPage,
   type MovementQuery,
   type MovementView,
+  type PlaceRack,
   type PutAwayBucket,
   type PutAwayQueuePage,
   type PutAwayQueueQuery,
@@ -145,5 +146,13 @@ export class MemoryInventoryReadApi implements InventoryReadApi {
         qc_hold: countOf('qc_hold'),
       },
     });
+  }
+
+  /** The sample rack that holds the place; a place on no sample rack has no rack. */
+  placeRack(locationId: string): Promise<PlaceRack> {
+    const found = (this.sample.placeRacks ?? []).find((rack) =>
+      rack.places.some((place) => place.id === locationId),
+    );
+    return Promise.resolve(found ?? { rack: null, places: [] });
   }
 }

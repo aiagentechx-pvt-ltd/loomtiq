@@ -2129,6 +2129,10 @@ export const en = {
   'inventory.putAway.rack.full': 'Full',
   'inventory.putAway.rack.chosen': 'Chosen',
   'inventory.putAway.rack.locked': 'Locked for count',
+  'inventory.putAway.rack.count': 'Count',
+  'inventory.putAway.rack.heading': 'Rack {code}',
+  'inventory.putAway.rack.error': 'The rack could not be loaded.',
+  'inventory.putAway.rack.none': 'This place is not on a rack.',
   'inventory.putAway.footnote':
     'Suggestion rules are not set up yet. Use Change to choose a place.',
   'inventory.allocation.title': 'Allocation board',

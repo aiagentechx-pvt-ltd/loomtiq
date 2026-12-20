@@ -97,6 +97,41 @@ export const PlacesChosen: Story = {
   },
 };
 
+/** Chooses the first storage place for the first row, so the Rack card reads its rack. */
+const chooseFirstPlace: Story['play'] = async (context) => {
+  const canvas = within(context.canvasElement);
+  const [change] = await canvas.findAllByRole('button', { name: /^Change the place of/ });
+  if (change === undefined) {
+    throw new Error('The queue has no row to change.');
+  }
+  await userEvent.click(change);
+  await userEvent.click(await canvas.findByRole('combobox', { name: /^Storage location for/ }));
+  await userEvent.click(await within(document.body).findByTitle(storagePlaces[0]?.label ?? ''));
+};
+
+/** A place was chosen: the Rack card shows its rack, the chosen tile marked and one place locked for a count. */
+export const RackShown: Story = { play: chooseFirstPlace };
+
+/** The rack could not be read: the error with Try again shows. */
+export const RackFailed: Story = {
+  args: {
+    api: Object.assign(new MemoryInventoryReadApi(), {
+      placeRack: () => Promise.reject(new Error('offline')),
+    }),
+  },
+  play: chooseFirstPlace,
+};
+
+/** The chosen place is on no rack: the card says so. */
+export const NoRack: Story = {
+  args: {
+    api: Object.assign(new MemoryInventoryReadApi(), {
+      placeRack: () => Promise.resolve({ rack: null, places: [] }),
+    }),
+  },
+  play: chooseFirstPlace,
+};
+
 /** The first page of places failed: the error with Try again shows. */
 export const PlacesFailed: Story = {
   args: { findPlaces: () => Promise.reject(new Error('offline')) },

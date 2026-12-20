@@ -6,6 +6,7 @@ import {
   movementPageSchema,
   movementReadPaths,
   movementViewSchema,
+  placeRackSchema,
   putAwayQueuePageSchema,
   stockLineSchema,
   stockPageSchema,
@@ -80,6 +81,15 @@ async function readPutAwayQueue(fetchImpl: typeof fetch, query: PutAwayQueueQuer
   return putAwayQueuePageSchema.parse(await readData(response));
 }
 
+async function readPlaceRack(fetchImpl: typeof fetch, locationId: string) {
+  const path = inventoryReadPaths.placeRack.replace('{locationId}', encodeURIComponent(locationId));
+  const response = await send(fetchImpl, path);
+  if (!response.ok) {
+    throw new Error('The rack could not be loaded.');
+  }
+  return placeRackSchema.parse(await readData(response));
+}
+
 /** Browser client for the inventory read routes. The shell proxies `/v1` to the api. */
 export function httpInventoryReadApi(fetchImpl: typeof fetch = fetch): InventoryReadApi {
   return {
@@ -131,6 +141,7 @@ export function httpInventoryReadApi(fetchImpl: typeof fetch = fetch): Inventory
       readMovement(fetchImpl, movementId, query),
     movements: (query: MovementListQuery) => readMovements(fetchImpl, query),
     putAwayQueue: (query: PutAwayQueueQuery) => readPutAwayQueue(fetchImpl, query),
+    placeRack: (locationId: string) => readPlaceRack(fetchImpl, locationId),
   };
 }
 
