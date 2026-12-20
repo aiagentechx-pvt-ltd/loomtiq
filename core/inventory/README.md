@@ -10,6 +10,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 
 | Term | Meaning |
 | --- | --- |
+| GS1 | The barcode standard on pallets and cartons; `parseGs1` reads its bracketed and raw (group separator, ASCII 29) forms |
+| application identifier | The two-digit prefix naming a GS1 field, such as `01` GTIN, `10` batch, `17` expiry, `00` SSCC, `21` serial |
 | item copy | Inventory's local row for a master-data item, keyed by the master's id |
 | listener | `applyItemChange`, run inside master-data's write before commit |
 | backfill | Later job (INV-T11c) that pages master-data's feed into the copies |
