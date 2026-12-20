@@ -1,6 +1,6 @@
 import type { ExpectedReceiptDetail, Quantity } from '@loomtiq/contracts';
 import { addDecimal } from '@loomtiq/decimal';
-import { quantityText, textOrDash } from '@loomtiq/ui/form';
+import { quantityText } from '@loomtiq/ui/form';
 import type { MessageKey } from '@loomtiq/ui/shell';
 
 const SUBTITLE_SEPARATOR = ' · ';
@@ -12,10 +12,6 @@ function purchaseOrderNumbers(expected: ExpectedReceiptDetail): string[] {
     .map((line) => line.purchaseOrder.number)
     .filter((number): number is string => number !== null && number !== '');
   return [...new Set(numbers)];
-}
-
-export function purchaseOrderLabel(expected: ExpectedReceiptDetail): string {
-  return textOrDash(purchaseOrderNumbers(expected).join(TOTAL_SEPARATOR));
 }
 
 /** What the lines expect, one exact total per unit; units are never added together. */

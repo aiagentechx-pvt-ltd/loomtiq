@@ -71,6 +71,20 @@ export const SavedStamp: Story = {
   },
 };
 
+/** Start unloading adds the first row to Activity in the side column. */
+export const UnloadingActivity: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Start unloading' }));
+    await canvas.findByText('Unloading started');
+  },
+};
+
+/** With a handler, Print package labels is a real button; without one it is turned off with its reason. */
+export const PrintLabels: Story = {
+  args: { onPrintLabels: () => undefined },
+};
+
 /** Add discrepancy opens the form for the line. */
 export const Discrepancy: Story = {
   play: async ({ canvasElement }) => {

@@ -5,14 +5,7 @@ import {
   type ExpectedReceiptDetail,
   type GoodsReceiptDetail,
 } from '@loomtiq/contracts';
-import {
-  ErrorState,
-  FormSection,
-  formatPlainDate,
-  LoadingState,
-  ReadOnlyField,
-  Steps,
-} from '@loomtiq/ui/form';
+import { ErrorState, LoadingState, MainAside, SectionCard, Stack, Steps } from '@loomtiq/ui/form';
 import { PageFrame, translate, useBranchClock, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { DiscrepancyForm, type DiscrepancyDraft } from './discrepancy-form';
 import type { DocumentHistoryApi } from './document-history-api';
@@ -21,8 +14,9 @@ import { PackageWeightsSection } from './package-weights-section';
 import { PhotoPicker } from './photo-picker';
 import type { PurchasingReceivingApi } from './purchasing-read-api';
 import { ReceivingActions } from './receiving-actions';
-import { purchaseOrderLabel, receivingSubtitle, savedStampOf } from './receiving-header-facts';
+import { receivingSubtitle, savedStampOf } from './receiving-header-facts';
 import { ReceivingLine } from './receiving-line';
+import { ReceivingSideColumn } from './receiving-side-column';
 import { receivingStepOrder, receivingStepStates } from './receiving-steps';
 import { useReceivingSession, type ReceivingSession } from './receiving-session';
 import { UnloadingTimerView } from './unloading-timer';
@@ -41,6 +35,8 @@ export interface ReceivingScreenProps {
   historyApi?: DocumentHistoryApi;
   /** A confirmed goods receipt the page names; the open draft is used when there is one. */
   historyGoodsReceiptId?: string;
+  /** Without it the side column draws "Print package labels" turned off. */
+  onPrintLabels?: () => void;
 }
 
 const inboundListPath = '/purchasing/inbound';
@@ -50,25 +46,6 @@ const receivingCrumbs: Crumb[] = [
   { labelKey: 'nav.purchasing.inbound' },
   { labelKey: 'nav.purchasing.receipt' },
 ];
-
-function ReceivingSummary({ expected }: { expected: ExpectedReceiptDetail }) {
-  return (
-    <FormSection titleKey="purchasing.receiving.summary">
-      <ReadOnlyField
-        labelKey="purchasing.receiving.purchaseOrder"
-        value={purchaseOrderLabel(expected)}
-      />
-      <ReadOnlyField
-        labelKey="purchasing.receiving.supplier"
-        value={`${expected.supplier.code} ${expected.supplier.name}`}
-      />
-      <ReadOnlyField
-        labelKey="purchasing.receiving.expectedDate"
-        value={formatPlainDate(expected.expectedArrivalDate)}
-      />
-    </FormSection>
-  );
-}
 
 function SavedStamp(props: { savedAt: string | null; startedAt: string | null }) {
   const t = useMessages();
@@ -101,8 +78,9 @@ function ReceivingLines(props: {
   session: ReceivingSession;
   locations: readonly { id: string; code: string }[];
 }) {
+  const t = useMessages();
   return (
-    <FormSection titleKey="purchasing.receiving.lines">
+    <SectionCard title={t('purchasing.receiving.lines')}>
       <div className="lq-receiving-lines lq-field-wide">
         {props.session.lines.map((line) => (
           <ReceivingLine
@@ -120,7 +98,7 @@ function ReceivingLines(props: {
           />
         ))}
       </div>
-    </FormSection>
+    </SectionCard>
   );
 }
 
@@ -142,12 +120,18 @@ function ReceivingCounts(props: {
   );
 }
 
-function ReceivingUnloading(props: { timer: UnloadingTimer; session: ReceivingSession }) {
+function ReceivingUnloading(props: {
+  timer: UnloadingTimer;
+  session: ReceivingSession;
+  waiting: WaitingFigures;
+}) {
+  const t = useMessages();
   const { session, timer } = props;
   return (
-    <FormSection titleKey="purchasing.unloading.title">
+    <SectionCard title={t('purchasing.unloading.title')}>
       <UnloadingTimerView timer={timer} confirmed={session.confirmedNumber !== null} />
-    </FormSection>
+      <WaitingPanel figures={props.waiting} />
+    </SectionCard>
   );
 }
 
@@ -193,7 +177,7 @@ function ReceivingPhotos(props: { session: ReceivingSession }) {
   const { session } = props;
   const { goodsReceiptId } = session;
   return (
-    <FormSection titleKey="purchasing.receiving.photos.title">
+    <SectionCard title={t('purchasing.receiving.photos.title')}>
       <PhotoPicker
         label={t('purchasing.receiving.photos.receiptLabel')}
         list={session.receiptPhotos}
@@ -209,7 +193,7 @@ function ReceivingPhotos(props: { session: ReceivingSession }) {
                 .replace('{fileId}', encodeURIComponent(fileId))
         }
       />
-    </FormSection>
+    </SectionCard>
   );
 }
 
@@ -259,6 +243,39 @@ function ReceivingActionBar(props: { session: ReceivingSession }) {
   );
 }
 
+function ReceivingColumns(props: {
+  api: PurchasingReceivingApi;
+  session: ReceivingSession;
+  locations: readonly { id: string; code: string }[];
+  expected: ExpectedReceiptDetail;
+  timer: UnloadingTimer;
+  waiting: WaitingFigures;
+  historyApi?: DocumentHistoryApi;
+  historyGoodsReceiptId?: string;
+  onPrintLabels?: () => void;
+}) {
+  const { session, timer } = props;
+  return (
+    <MainAside
+      main={
+        <Stack>
+          <ReceivingUnloading timer={timer} session={session} waiting={props.waiting} />
+          <ReceivingCounts api={props.api} session={session} locations={props.locations} />
+          <ReceivingPhotos session={session} />
+          <ReceivingHistory
+            api={props.historyApi}
+            expectedReceiptId={props.expected.id}
+            goodsReceiptId={props.historyGoodsReceiptId}
+          />
+        </Stack>
+      }
+      aside={
+        <ReceivingSideColumn unloading={timer.unloading} onPrintLabels={props.onPrintLabels} />
+      }
+    />
+  );
+}
+
 function ReceivingWorkspace(props: {
   api: PurchasingReceivingApi;
   session: ReceivingSession;
@@ -269,6 +286,7 @@ function ReceivingWorkspace(props: {
   openDraft: GoodsReceiptDetail | null;
   historyApi?: DocumentHistoryApi;
   historyGoodsReceiptId?: string;
+  onPrintLabels?: () => void;
 }) {
   const t = useMessages();
   const { session, expected } = props;
@@ -290,23 +308,20 @@ function ReceivingWorkspace(props: {
       titleKey="purchasing.receiving.heading"
       {...receivingHeading(expected, session.savedAt, startedAt)}
     >
+      <Stack>
+        {session.lines.some((line) => line.needsApproval) && !props.canApprove ? (
+          <p>{t('purchasing.receiving.approvalHint')}</p>
+        ) : null}
+        <ReceivingProgress session={session} timer={timer} hasGateVisit={hasGateVisit} />
+        <ReceivingColumns
+          {...props}
+          timer={timer}
+          waiting={waiting}
+          historyGoodsReceiptId={session.goodsReceiptId ?? props.historyGoodsReceiptId}
+        />
+      </Stack>
+      {/* Its own entity page so the bar keeps the sticky look; RCV-U7 replaces it. */}
       <div className="lq-entity-page">
-        <div className="lq-entity-card">
-          {session.lines.some((line) => line.needsApproval) && !props.canApprove ? (
-            <p>{t('purchasing.receiving.approvalHint')}</p>
-          ) : null}
-          <ReceivingProgress session={session} timer={timer} hasGateVisit={hasGateVisit} />
-          <ReceivingSummary expected={expected} />
-          <ReceivingUnloading timer={timer} session={session} />
-          <WaitingPanel figures={waiting} />
-          <ReceivingCounts api={props.api} session={session} locations={props.locations} />
-          <ReceivingPhotos session={session} />
-          <ReceivingHistory
-            api={props.historyApi}
-            expectedReceiptId={expected.id}
-            goodsReceiptId={session.goodsReceiptId ?? props.historyGoodsReceiptId}
-          />
-        </div>
         <ReceivingActionBar session={session} />
       </div>
       <ReceivingDiscrepancyDialog
@@ -346,6 +361,7 @@ export function ReceivingScreen({
   reasonOptions,
   canApprove,
   onConfirmed,
+  onPrintLabels,
   ...history
 }: ReceivingScreenProps) {
   const session = useReceivingSession({
@@ -388,6 +404,7 @@ export function ReceivingScreen({
       canApprove={canApprove}
       expected={expected}
       openDraft={draft}
+      onPrintLabels={onPrintLabels}
       {...history}
     />
   );

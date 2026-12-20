@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ExpectedReceiptDetail } from '@loomtiq/contracts';
 import { createPurchasingReceivingSample } from './purchasing-receiving-sample';
-import {
-  expectedTotals,
-  purchaseOrderLabel,
-  receivingSubtitle,
-  savedStampOf,
-} from './receiving-header-facts';
+import { expectedTotals, receivingSubtitle, savedStampOf } from './receiving-header-facts';
 
 const sampleReceipt = createPurchasingReceivingSample().expectedReceipt;
 const sampleLine = sampleReceipt.lines[0];
@@ -40,7 +35,6 @@ describe('receiving header facts', () => {
     expect(receivingSubtitle(receiptWith([{ value: '5', unit: 'NAR' }], null), expectedText)).toBe(
       '5 articles expected',
     );
-    expect(purchaseOrderLabel(receiptWith([{ value: '5', unit: 'NAR' }], null))).toBe('—');
   });
 
   it('RCV-U2 TC2 names an order once however many lines it has', () => {
@@ -48,7 +42,7 @@ describe('receiving header facts', () => {
       { value: '1', unit: 'NAR' },
       { value: '2', unit: 'NAR' },
     ]);
-    expect(purchaseOrderLabel(receipt)).toBe('PO-0001');
+    expect(receivingSubtitle(receipt, expectedText)).toBe('PO-0001 · 3 articles expected');
   });
 
   it('RCV-U2 TC3 adds each unit exactly and never across units', () => {
