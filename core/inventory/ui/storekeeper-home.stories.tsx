@@ -22,12 +22,26 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** One tile per stock state, greeting a named person; a state held in two units shows the second unit under its total. */
+/** The Store stock by state card beside the slot cards, greeting a named person; the card links to the stock explorer. */
 export const Ready: Story = {
-  args: { personName: 'Sam Lee' },
+  args: { personName: 'Sam Lee', onOpenStock: () => {} },
 };
 
 /** The branch holds no stock yet. */
 export const Empty: Story = {
   args: { api: new FixedSummaryApi({ rows: [] }) },
+};
+
+/** Stock held in two units: each unit gets its own meter and the states are never added across units. */
+export const TwoUnits: Story = {
+  args: {
+    api: new FixedSummaryApi({
+      rows: [
+        { stateKey: 'available', quantity: { value: '3.75', unit: 'MTR' } },
+        { stateKey: 'available', quantity: { value: '1200', unit: 'PCS' } },
+        { stateKey: 'quality_pending', quantity: { value: '1.25', unit: 'MTR' } },
+        { stateKey: 'quality_pending', quantity: { value: '300', unit: 'PCS' } },
+      ],
+    }),
+  },
 };

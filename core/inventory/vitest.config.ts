@@ -19,6 +19,7 @@ export default defineConfig({
       'ui/memory-stock-count-api.spec.ts',
       'ui/allocation-coverage.spec.ts',
       'ui/count-review-logic.spec.ts',
+      'ui/state-meters.spec.ts',
       'ui/use-raise-material-request.spec.ts',
     ],
     exclude: ['tests/integration/**', 'dist/**', 'node_modules/**'],

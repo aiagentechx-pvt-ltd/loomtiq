@@ -1,21 +1,8 @@
-import { useCallback } from 'react';
-import {
-  EmptyState,
-  ErrorState,
-  KpiTile,
-  KpiTiles,
-  LoadingState,
-  MainAside,
-  quantityText,
-  ScanField,
-  useLoaded,
-} from '@loomtiq/ui/form';
+import { MainAside, ScanField } from '@loomtiq/ui/form';
 import { greetingKey, PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { NextUpCard, WatchOutCard } from './home-slot-cards';
 import type { InventoryReadApi } from './inventory-read-api';
-import { stateTilesOf, type StateTile } from './state-tiles';
-
-const OTHER_UNITS_SEPARATOR = ' · ';
+import { StockByStateCard } from './stock-by-state-card';
 
 const crumbs: Crumb[] = [{ labelKey: 'nav.inventory' }, { labelKey: 'nav.inventory.home' }];
 
@@ -23,13 +10,10 @@ export interface StorekeeperHomeProps {
   api: InventoryReadApi;
   /** Called with the state's key; the app opens the stock explorer filtered to it. */
   onOpenState: (stateKey: string) => void;
+  /** Called by the Open stock explorer link; without it the link is not drawn. */
+  onOpenStock?: () => void;
   /** Who is greeted. Without it the title is the screen's name. */
   personName?: string;
-}
-
-async function loadStateTiles(api: InventoryReadApi): Promise<StateTile[]> {
-  const [summary, labels] = await Promise.all([api.stockSummary({}), api.stockStateLabels()]);
-  return stateTilesOf(summary, labels.states);
 }
 
 /** The scan box of the mockup, turned off: looking up by scan is not built. */
@@ -47,41 +31,13 @@ function ScanSlot() {
   );
 }
 
-function StateTiles(props: Pick<StorekeeperHomeProps, 'api' | 'onOpenState'>) {
-  const load = useCallback(() => loadStateTiles(props.api), [props.api]);
-  const tiles = useLoaded(load);
-
-  if (tiles.kind === 'loading') {
-    return <LoadingState />;
-  }
-  if (tiles.kind === 'failed') {
-    return <ErrorState titleKey="inventory.error.load" />;
-  }
-  if (tiles.value.length === 0) {
-    return <EmptyState kind="nothing-yet" titleKey="inventory.home.empty" />;
-  }
-  return (
-    <KpiTiles>
-      {tiles.value.map(({ stateKey, label, tone, quantities: [first, ...others] }) => (
-        <KpiTile
-          key={stateKey}
-          label={label}
-          value={quantityText(first)}
-          detail={
-            others.length === 0 ? undefined : others.map(quantityText).join(OTHER_UNITS_SEPARATOR)
-          }
-          tone={tone}
-          onOpen={() => {
-            props.onOpenState(stateKey);
-          }}
-        />
-      ))}
-    </KpiTiles>
-  );
-}
-
-/** The branch's stock by state, one tile per state, beside the task and alert slots. Reads only. */
-export function StorekeeperHome({ api, onOpenState, personName }: StorekeeperHomeProps) {
+/** The task and alert slots beside the branch's stock by state. Reads only. */
+export function StorekeeperHome({
+  api,
+  onOpenState,
+  onOpenStock,
+  personName,
+}: StorekeeperHomeProps) {
   const t = useMessages();
   return (
     <PageFrame
@@ -92,8 +48,15 @@ export function StorekeeperHome({ api, onOpenState, personName }: StorekeeperHom
       subtitle={t('inventory.home.subtitle')}
       actions={<ScanSlot />}
     >
-      <StateTiles api={api} onOpenState={onOpenState} />
-      <MainAside main={<NextUpCard />} aside={<WatchOutCard />} />
+      <MainAside
+        main={<NextUpCard />}
+        aside={
+          <>
+            <WatchOutCard />
+            <StockByStateCard api={api} onOpenState={onOpenState} onOpenStock={onOpenStock} />
+          </>
+        }
+      />
     </PageFrame>
   );
 }

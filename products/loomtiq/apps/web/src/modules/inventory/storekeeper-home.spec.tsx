@@ -13,12 +13,22 @@ function renderHome(
   onOpenState: (stateKey: string) => void = () => undefined,
   {
     personName,
+    onOpenStock,
     colorScheme = 'light',
-  }: { personName?: string; colorScheme?: UiKitProviderProps['colorScheme'] } = {},
+  }: {
+    personName?: string;
+    onOpenStock?: () => void;
+    colorScheme?: UiKitProviderProps['colorScheme'];
+  } = {},
 ) {
   return render(
     <UiKitProvider timeZone="UTC" colorScheme={colorScheme}>
-      <StorekeeperHome api={api} onOpenState={onOpenState} personName={personName} />
+      <StorekeeperHome
+        api={api}
+        onOpenState={onOpenState}
+        onOpenStock={onOpenStock}
+        personName={personName}
+      />
     </UiKitProvider>,
   );
 }
@@ -48,8 +58,14 @@ async function stockOf(
   });
 }
 
-function tileNames() {
-  return screen.getAllByRole('button').map((tile) => tile.textContent ?? '');
+function stateCard() {
+  return screen.getByRole('region', { name: 'Store stock by state' });
+}
+
+function openButtonNames() {
+  return within(stateCard())
+    .getAllByRole('button')
+    .map((button) => button.getAttribute('aria-label') ?? '');
 }
 
 describe('storekeeper home', () => {
@@ -61,10 +77,13 @@ describe('storekeeper home', () => {
     ]);
     renderHome(api);
 
-    const tile = await screen.findByRole('button', { name: /Available/ });
+    await screen.findByRole('button', { name: 'Open Available' });
+    const legend = within(stateCard()).getAllByRole('list', { name: 'Legend' });
 
-    expect(within(tile).getByText('3.75 m')).toBeInTheDocument();
-    expect(within(tile).getByText('1,200 PCS')).toBeInTheDocument();
+    expect(legend.map((list) => list.textContent)).toEqual([
+      'Available3.75 m',
+      'Available1,200 PCS',
+    ]);
   });
 
   it('INV-T10 TC4 lists tiles in the labels order, leaves out an empty state and shows an unlabelled key', async () => {
@@ -82,9 +101,9 @@ describe('storekeeper home', () => {
     );
     renderHome(api);
 
-    await screen.findByRole('button', { name: /First/ });
+    await screen.findByRole('button', { name: 'Open First' });
 
-    expect(tileNames()).toEqual(['First1 PCS', 'Second2 PCS', 'unlabelled_state3 PCS']);
+    expect(openButtonNames()).toEqual(['Open First', 'Open Second', 'Open unlabelled_state']);
   });
 
   it('INV-T10 TC5 opens the state of the chosen tile', async () => {
@@ -94,6 +113,28 @@ describe('storekeeper home', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Quality pending/ }));
 
     expect(onOpenState).toHaveBeenCalledExactlyOnceWith('quality_pending');
+  });
+
+  it('INV-H2 TC4 opens a state from its Open button and calls once', async () => {
+    const onOpenState = vi.fn();
+    renderHome(new MemoryInventoryReadApi(), onOpenState);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Quality pending' }));
+
+    expect(onOpenState).toHaveBeenCalledExactlyOnceWith('quality_pending');
+  });
+
+  it('INV-H2 TC5 links to the stock explorer only when the app gives a way to open it', async () => {
+    const onOpenStock = vi.fn();
+    const { unmount } = renderHome(new MemoryInventoryReadApi(), undefined, { onOpenStock });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Open stock explorer' }));
+
+    expect(onOpenStock).toHaveBeenCalledOnce();
+    unmount();
+    renderHome(new MemoryInventoryReadApi());
+    await screen.findByRole('button', { name: 'Open Quality pending' });
+    expect(screen.queryByRole('button', { name: 'Open stock explorer' })).toBeNull();
   });
 
   it('INV-T10 TC6 shows the error state when the summary cannot be read', async () => {
@@ -181,10 +222,11 @@ describe('storekeeper home', () => {
     });
 
     it.each(['light', 'dark'] as const)(
-      'INV-H1 TC6 has no axe violations in %s',
+      'INV-H1 TC6 and INV-H2 TC7 have no axe violations in %s',
       async (scheme) => {
         const { container } = renderHome(new MemoryInventoryReadApi(), undefined, {
           personName: 'Sam Lee',
+          onOpenStock: () => undefined,
           colorScheme: scheme,
         });
         await screen.findByRole('button', { name: /Quality pending/ });
