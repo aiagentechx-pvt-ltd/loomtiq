@@ -7,6 +7,7 @@ import {
   LoadingState,
   LoadMore,
   PlanTableCard,
+  Stack,
   Tabs,
   usePagedLoad,
   type PagedState,
@@ -294,37 +295,39 @@ export function InboundBoard({
       suppliers={suppliers}
       onImported={refreshAfterImport}
     >
-      <InboundSummaryTiles summary={summary.state} {...tiles} />
-      <DockScheduleCard />
-      <PlanTableCard
-        label={t('purchasing.title')}
-        toolbar={
-          <InboundBoardToolbar
-            tabKey={tabKey}
-            tab={tab}
-            filters={filters}
-            suppliers={suppliers}
-            summary={summary.state}
-            onSelectTab={selectTab}
-            onChangeFilters={applyFilters}
+      <Stack>
+        <InboundSummaryTiles summary={summary.state} {...tiles} />
+        <DockScheduleCard />
+        <PlanTableCard
+          label={t('purchasing.title')}
+          toolbar={
+            <InboundBoardToolbar
+              tabKey={tabKey}
+              tab={tab}
+              filters={filters}
+              suppliers={suppliers}
+              summary={summary.state}
+              onSelectTab={selectTab}
+              onChangeFilters={applyFilters}
+            />
+          }
+          footer={<InboundFooter state={state} onLoadMore={loadMore} />}
+        >
+          <InboundResults
+            state={state}
+            isFiltered={!tab.isSlot && hasInboundFilter(filters)}
+            emptyTitleKey={tab.emptyTitleKey}
+            onOpenRow={onOpenRow}
+            onGateIn={onGateIn}
+            onPrintLabels={onPrintLabels}
+            onOpenGatePass={onOpenGatePass}
+            onClearFilters={() => {
+              applyFilters(noInboundFilters);
+            }}
+            onRetry={retry}
           />
-        }
-        footer={<InboundFooter state={state} onLoadMore={loadMore} />}
-      >
-        <InboundResults
-          state={state}
-          isFiltered={!tab.isSlot && hasInboundFilter(filters)}
-          emptyTitleKey={tab.emptyTitleKey}
-          onOpenRow={onOpenRow}
-          onGateIn={onGateIn}
-          onPrintLabels={onPrintLabels}
-          onOpenGatePass={onOpenGatePass}
-          onClearFilters={() => {
-            applyFilters(noInboundFilters);
-          }}
-          onRetry={retry}
-        />
-      </PlanTableCard>
+        </PlanTableCard>
+      </Stack>
     </InboundFrame>
   );
 }
