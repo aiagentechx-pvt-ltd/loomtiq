@@ -47,13 +47,14 @@ export function isBeyondTolerance(row: ReceivedPackageRow): boolean {
 
 const MINUS = '−';
 
-function signed(value: string): string {
+/** A decimal with its sign shown: `−3`, `+3` or `0`. */
+export function signed(value: string): string {
   if (value.startsWith('-')) return `${MINUS}${value.slice(1)}`;
   return compareDecimal(value, '0') > 0 ? `+${value}` : value;
 }
 
 /** For example `−0.8 kg (−2.6%)`, the format of the confirm screen's weight row. */
-function differenceText(weighing: NonNullable<ReceivedPackageRow['weighing']>): string {
+export function differenceText(weighing: NonNullable<ReceivedPackageRow['weighing']>): string {
   if (weighing.difference === null || weighing.differencePercent === null) {
     return textOrDash(null);
   }

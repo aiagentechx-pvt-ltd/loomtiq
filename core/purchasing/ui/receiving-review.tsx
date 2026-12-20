@@ -5,6 +5,7 @@ import { PageFrame, useMessages, type Crumb, type PageFrameProps } from '@loomti
 import { ReceivingActionError, SavedStamp } from './receiving-actions';
 import type { ReceivingSession } from './receiving-session';
 import { ReviewConfirmCards } from './review-confirm-cards';
+import { ReviewDecisionsCard } from './review-decisions-card';
 import { ReviewTiles } from './review-tiles';
 import type { ReceivedPackagesView } from './use-received-packages';
 import type { WaitingFigures } from './waiting-panel';
@@ -96,6 +97,11 @@ export function ReceivingReview(props: {
         <ReceivingApprovalHint session={session} canApprove={props.canApprove} />
         {props.progress}
         <ReviewTiles draft={props.draft} packages={props.packages.state} />
+        <ReviewDecisionsCard
+          session={session}
+          draft={props.draft}
+          packages={props.packages.state}
+        />
         <ReviewConfirmCards session={session} draft={props.draft} waiting={props.waiting} />
       </Stack>
     </PageFrame>

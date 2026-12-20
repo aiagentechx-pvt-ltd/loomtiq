@@ -25,6 +25,7 @@ import {
 import type { ReceivingLineState } from './receiving-line';
 import { useReceivingUiState, type ReceivingView } from './receiving-ui-state';
 import { useReviewState } from './receiving-view-effects';
+import { withDisposition, type DiscrepancyDisposition } from './review-decision-rows';
 
 type ReceivingLoadState =
   | { kind: 'loading' }
@@ -80,6 +81,12 @@ export interface ReceivingSession {
   setDiscardReason: (value: string) => void;
   updateLine: (next: ReceivingLineState) => void;
   addDiscrepancy: (lineId: string, discrepancy: DiscrepancyDraft) => void;
+  /** Changes one discrepancy's decision, kept with the draft at the next save. The decision a kind may not take is ignored. */
+  setDisposition: (
+    lineId: string,
+    discrepancyIndex: number,
+    disposition: DiscrepancyDisposition,
+  ) => void;
   saveDraft: () => Promise<string | null>;
   confirmReceipt: () => Promise<void>;
   discardDraft: () => Promise<void>;
@@ -255,7 +262,20 @@ function lineEditors(
     updateLine({ ...current, discrepancies: [...current.discrepancies, discrepancy] });
     clearDiscrepancy();
   }
-  return { updateLine, addDiscrepancy };
+  function setDisposition(
+    lineId: string,
+    discrepancyIndex: number,
+    disposition: DiscrepancyDisposition,
+  ) {
+    setLines((current) =>
+      current.map((line) =>
+        line.purchaseOrderLineId === lineId
+          ? withDisposition(line, discrepancyIndex, disposition)
+          : line,
+      ),
+    );
+  }
+  return { updateLine, addDiscrepancy, setDisposition };
 }
 
 function photoRoomForDiscrepancy(onDiscrepancies: number, onReceipt: number): number {

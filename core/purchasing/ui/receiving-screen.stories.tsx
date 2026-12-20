@@ -160,6 +160,20 @@ export const ReviewNeedsApproval: Story = {
   },
 };
 
+/** Four short with no discrepancy recorded, then one recorded: the decision table shows the count row, then the discrepancy with its decision. */
+export const ReviewDecisions: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(await canvas.findByLabelText(/^Counted/), '{Control>}a{/Control}96');
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
+    await userEvent.click(await canvas.findByRole('button', { name: /^Add discrepancy, / }));
+    await userEvent.type(await canvas.findByLabelText(/^Quantity/), '4');
+    await userEvent.click(await canvas.findByRole('button', { name: 'Add' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
+    await canvas.findByRole('combobox', { name: /^Decision, / });
+  },
+};
+
 /** Confirm GRN posts the receipt: the review shows its number and offers no editing. */
 export const ReviewConfirmed: Story = {
   play: async ({ canvasElement }) => {
