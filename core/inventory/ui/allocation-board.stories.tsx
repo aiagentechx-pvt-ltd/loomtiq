@@ -38,6 +38,18 @@ export const AllocateDialogOpen: Story = {
   },
 };
 
+/** A line is ticked: its row is marked selected and Auto-allocate selected acts on it. */
+export const RowTicked: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const [firstTick] = await canvas.findAllByRole('checkbox');
+    if (firstTick === undefined) {
+      throw new Error('The board shows no line that can be ticked.');
+    }
+    await userEvent.click(firstTick);
+  },
+};
+
 /** No request line is open in the window. */
 export const Empty: Story = {
   args: { api: new EmptyBoardApi() },

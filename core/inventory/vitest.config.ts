@@ -17,6 +17,7 @@ export default defineConfig({
       'ui/memory-material-request-api.spec.ts',
       'ui/http-stock-count-api.spec.ts',
       'ui/memory-stock-count-api.spec.ts',
+      'ui/allocation-coverage.spec.ts',
       'ui/count-review-logic.spec.ts',
       'ui/use-raise-material-request.spec.ts',
     ],

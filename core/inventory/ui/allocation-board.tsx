@@ -1,16 +1,19 @@
 import { useCallback, useState } from 'react';
 import type { AllocationBoardQuery, AllocationBoardRow } from '@loomtiq/contracts';
 import {
+  ChartLegend,
   EmptyState,
   ErrorState,
   LoadingState,
   PagedLoadMore,
   PlanTableCard,
+  SectionCard,
   usePagedLoad,
   type PagedState,
 } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { AllocateDialog } from './allocate-dialog';
+import { coverageLegendItems } from './allocation-coverage';
 import { AllocationBoardHeaderActions } from './allocation-board-header-actions';
 import { AllocationBoardTable } from './allocation-board-table';
 import { AllocationSummaryTiles } from './allocation-summary-tiles';
@@ -72,18 +75,25 @@ interface AllocationTableCardProps extends BoardResultsProps {
   onLoadMore: () => void;
 }
 
-/** The table card; its footer strip shows only while another page can be read. */
+/** The demand card: its legend names the bar's four parts; the footer strip shows only while another page can be read. */
 function AllocationTableCard({ onLoadMore, ...results }: AllocationTableCardProps) {
   const t = useMessages();
   const { state } = results;
   const hasNextPage = state.kind === 'ready' && state.nextPageToken !== null;
   return (
-    <PlanTableCard
-      label={t('inventory.allocation.title')}
-      footer={hasNextPage ? <PagedLoadMore state={state} onLoadMore={onLoadMore} /> : null}
+    <SectionCard
+      title={t('inventory.allocation.demandTitle')}
+      headerEnd={<ChartLegend items={coverageLegendItems(t)} />}
     >
-      <BoardResults {...results} />
-    </PlanTableCard>
+      <PlanTableCard
+        label={t('inventory.allocation.title')}
+        cells="single-line"
+        footer={hasNextPage ? <PagedLoadMore state={state} onLoadMore={onLoadMore} /> : null}
+      >
+        <BoardResults {...results} />
+      </PlanTableCard>
+      <p className="lq-section-note">{t('inventory.allocation.policyNote')}</p>
+    </SectionCard>
   );
 }
 
