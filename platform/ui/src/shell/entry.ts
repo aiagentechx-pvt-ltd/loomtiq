@@ -55,7 +55,7 @@ export {
   type ShellConnectionState,
 } from './shell';
 export { HelpdeskMenuButton, type HelpdeskMenuItem } from './header';
-export { MyHome, type HomeFact, type HomeGreeting, type MyHomeProps } from './my-home';
+export { greetingKey, MyHome, type HomeFact, type HomeGreeting, type MyHomeProps } from './my-home';
 export {
   MyProfile,
   type MyProfileProps,

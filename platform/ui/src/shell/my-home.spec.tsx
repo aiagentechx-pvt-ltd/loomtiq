@@ -6,7 +6,8 @@ import type { MessageKey } from '../i18n/en';
 import { UiKitProvider } from '../provider/ui-provider';
 import { installViewport } from '../test/viewport';
 import type { HomeLayout, HomeWidget, WidgetSpan } from './home/model';
-import { greetingKey, MyHome, type HomeGreeting } from './my-home';
+import { greetingKey } from './entry';
+import { MyHome, type HomeGreeting } from './my-home';
 
 // Fixture widgets are named A to D, so region and button names read as the plan writes them.
 vi.mock('@loomtiq/i18n', async (importOriginal) => {
@@ -383,6 +384,12 @@ describe('MyHome', () => {
     it('shows no greeting when the host gives none', () => {
       renderDashboard({ home: null });
       expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    });
+
+    it('#796 TC1 the shell entry gives the morning, afternoon and evening keys at 09:00, 13:00 and 18:00', () => {
+      expect(greetingKey(new Date(2026, 10, 23, 9, 0))).toBe('shell.home.greeting.morning');
+      expect(greetingKey(new Date(2026, 10, 23, 13, 0))).toBe('shell.home.greeting.afternoon');
+      expect(greetingKey(new Date(2026, 10, 23, 18, 0))).toBe('shell.home.greeting.evening');
     });
 
     it('follows the browser clock: morning, afternoon, evening', () => {
