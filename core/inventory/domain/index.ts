@@ -12,6 +12,7 @@ export {
   type AttributeValuesInput,
 } from './attribute-values';
 export { toBaseQuantity, type BaseQuantity, type ItemUnits } from './base-quantity';
+export { parseGs1, type Gs1Elements, type Gs1Problem } from './gs1';
 export { LOCATION_CODE_PATTERN, locationPath } from './location-path';
 export {
   locationTypes,

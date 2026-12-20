@@ -15,6 +15,7 @@ export {
   coreMovementTypes,
   LOCATION_CODE_PATTERN,
   locationPath,
+  parseGs1,
   locationTypes,
   movementTypeSchema,
   movementTypesSchema,
@@ -26,6 +27,8 @@ export {
   type OwnerKind,
   type StockKeyDimensions,
   type BaseQuantity,
+  type Gs1Elements,
+  type Gs1Problem,
   type ItemUnits,
   type LocationType,
   type MovementLine,
@@ -162,6 +165,7 @@ export {
 export { readStockStateLabels } from './application/read-labels';
 export { readLocations, readLocationsByIds } from './application/read-locations';
 export { readHandlingUnit } from './application/read-handling-unit';
+export { readScan } from './application/read-scan';
 export { readStock, readStockLine } from './application/read-stock';
 export { readStockKeyLocationType } from './application/read-stock-key-location';
 export { readStockKeyPlaces, type StockKeyPlace } from './application/read-stock-key-places';
