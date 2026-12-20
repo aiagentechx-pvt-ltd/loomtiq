@@ -129,6 +129,15 @@ export {
   type ChoiceTilesSingleProps,
 } from '../components/choice-tiles';
 export { RecordCard, type RecordCardProps } from '../components/record-card';
+export {
+  Board,
+  BoardCard,
+  BoardColumn,
+  type BoardCardLine,
+  type BoardCardProps,
+  type BoardColumnProps,
+  type BoardProps,
+} from '../components/board';
 export { PrintDocument, type PrintDocumentProps } from '../components/print-document';
 export { Steps } from '../components/steps';
 export { ProcessLane, type ProcessLaneStep } from '../components/process-lane';

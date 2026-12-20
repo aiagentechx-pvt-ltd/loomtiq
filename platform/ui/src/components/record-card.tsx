@@ -4,7 +4,7 @@ import { FactList, type FactListEntry } from './fact-list';
 
 type RecordFact = FactListEntry | false | null | undefined;
 
-function primaryActionCount(actions: ReactNode): number {
+export function primaryActionCount(actions: ReactNode): number {
   let count = 0;
   const walk = (node: ReactNode): void => {
     for (const child of Children.toArray(node)) {

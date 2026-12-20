@@ -2432,6 +2432,62 @@
   background: var(--lq-surface);
 }
 
+.lq-kanban-column-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: var(--lq-font-weight-heading);
+}
+
+.lq-kanban-column-head .lq-count {
+  margin-inline-start: 0;
+  background: var(--lq-surface);
+}
+
+.lq-kanban-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.lq-kanban-card-title {
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: var(--lq-font-weight-heading);
+  color: var(--lq-text);
+  text-align: start;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.lq-kanban-card-title:hover {
+  color: var(--lq-primary);
+}
+
+.lq-kanban-line {
+  min-width: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.lq-kanban-line-muted {
+  color: var(--lq-text-secondary);
+}
+
+.lq-kanban-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
 .lq-code-link {
   padding: 0;
   font: inherit;

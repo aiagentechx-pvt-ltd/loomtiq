@@ -65,6 +65,7 @@ const controls = [
   'DataGrid',
   'ChoiceTiles',
   'RecordCard',
+  'Board',
   'ReportFilters',
   'ReviewDialog',
   'Steps',
