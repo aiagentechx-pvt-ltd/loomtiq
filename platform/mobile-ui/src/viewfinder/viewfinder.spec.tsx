@@ -1,0 +1,39 @@
+import { act, render, screen, within } from '@testing-library/react-native';
+import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
+import { MobileUiProvider } from '../provider/mobile-ui-provider';
+import { Viewfinder } from './viewfinder';
+
+const TALL_VIEW = 220;
+
+async function renderViewfinder(reduceMotion: boolean, height: number, camera?: string) {
+  jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(reduceMotion);
+  await render(
+    <MobileUiProvider>
+      <Viewfinder height={height}>{camera ? <Text>{camera}</Text> : null}</Viewfinder>
+    </MobileUiProvider>,
+  );
+  await act(async () => undefined);
+}
+
+afterEach(() => jest.restoreAllMocks());
+
+it('MUI-FA04 TC2 the children fill the view under the frame, at the height given', async () => {
+  await renderViewfinder(true, TALL_VIEW, 'Camera preview');
+  const view = screen.getByTestId('viewfinder-view');
+  expect(StyleSheet.flatten(view.props.style).height).toBe(TALL_VIEW);
+  expect(within(view).getByText('Camera preview')).toBeTruthy();
+  expect(within(view).getByTestId('viewfinder-frame')).toBeTruthy();
+});
+
+it('MUI-FA04 TC3 the line is still when the system reduces motion', async () => {
+  await renderViewfinder(true, TALL_VIEW);
+  const line = StyleSheet.flatten(screen.getByTestId('viewfinder-line').props.style);
+  expect(line.transform).toBeUndefined();
+  expect(line.top).toBe('50%');
+});
+
+it('MUI-FA04 TC3 the line moves when the system does not reduce motion', async () => {
+  await renderViewfinder(false, TALL_VIEW);
+  const line = StyleSheet.flatten(screen.getByTestId('viewfinder-line').props.style);
+  expect(line.transform).toBeDefined();
+});
