@@ -26,7 +26,7 @@ export interface PageFrameProps {
   detail?: string;
   /** One line under the title. */
   subtitle?: string;
-  /** A teal tile with a glyph before the title, and the title at the size of a record page. */
+  /** A teal tile with a glyph before the title, before the title. */
   icon?: keyof typeof PAGE_TILES;
   actions?: ReactNode;
   /** Context for the page, shown in the shell's side panel. Not shown outside the shell. */

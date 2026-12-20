@@ -3256,7 +3256,7 @@
   outline-offset: 2px;
 }
 
-/* A page heading with a tile: the glyph, the title at record size, a line under it, then the actions. */
+/* A page heading with a tile: the glyph, the title, a line under it, then the actions. */
 .lq-page-heading-tile {
   align-items: center;
 }
@@ -3273,16 +3273,13 @@
   border-radius: 8px;
 }
 
-.lq-page-heading-text {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
+/* One title size for a title with or without a subtitle, so the two kinds match. */
+.lq-page-heading > header > h1,
 .lq-page-heading-text > header > h1 {
   margin: 0;
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 28px;
+  font-size: var(--lq-page-title-size);
+  font-weight: var(--lq-font-weight-heading);
+  line-height: 32px;
 }
 
 .lq-page-heading-text > header > p {

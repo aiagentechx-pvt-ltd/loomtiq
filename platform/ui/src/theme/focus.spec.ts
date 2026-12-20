@@ -249,4 +249,25 @@ describe('kit stylesheets', () => {
       expect(tabs?.itemColor).toBe(loomtiqTheme[scheme].secondary);
     },
   );
+
+  it('#793 draws a page title with and without a subtitle at the one page title size and heading weight', () => {
+    const rule =
+      /\.lq-page-heading > header > h1,\s*\.lq-page-heading-text > header > h1 \{([^}]*)\}/.exec(
+        focusCss,
+      );
+    expect(rule?.[1]).toMatch(/font-size: var\(--lq-page-title-size\);/);
+    expect(rule?.[1]).toMatch(/font-weight: var\(--lq-font-weight-heading\);/);
+    const vars = extraCssVariables('light', 'compact') as Record<string, string>;
+    expect(vars['--lq-page-title-size']).toBe('24px');
+  });
+
+  it('#793 lets the page heading wrap so the actions drop under the heading text', () => {
+    const heading = /\.lq-page-heading \{([^}]*)\}/.exec(shellCss);
+    expect(heading?.[1]).toMatch(/display: flex;/);
+    expect(heading?.[1]).toMatch(/flex-wrap: wrap;/);
+    expect(heading?.[1]).toMatch(/justify-content: space-between;/);
+    expect(shellCss).toMatch(
+      /\.lq-page-heading > header,\s*\.lq-page-heading-text \{[^}]*flex: 1 1 320px;/,
+    );
+  });
 });

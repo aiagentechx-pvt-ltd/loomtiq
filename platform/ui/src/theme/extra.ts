@@ -17,7 +17,7 @@ import {
   motion,
 } from '@loomtiq/tokens';
 import { shellMetrics } from './shell-metrics';
-import { densityMetrics, siderCollapsedWidth } from './themes';
+import { densityMetrics, pageTitleSize, siderCollapsedWidth } from './themes';
 
 const toneNames: readonly ToneName[] = [
   'cyan',
@@ -46,6 +46,7 @@ export function extraTokens(scheme: ColorScheme, density: Density) {
     fontWeightFigure,
     fontWeightHeading,
     siderCollapsedWidth: `${siderCollapsedWidth}px`,
+    pageTitleSize: `${pageTitleSize}px`,
     headerHeight: `${shellMetrics.headerHeight}px`,
     gridRowHeight: `${m.gridRowHeight}px`,
     gridHeaderHeight: `${m.gridHeaderHeight}px`,
@@ -136,6 +137,7 @@ export function extraCssVariables(scheme: ColorScheme, density: Density): CSSPro
     '--lq-font-weight-figure': t.fontWeightFigure,
     '--lq-font-weight-heading': t.fontWeightHeading,
     '--lq-sider-collapsed-width': t.siderCollapsedWidth,
+    '--lq-page-title-size': t.pageTitleSize,
     '--lq-header-height': t.headerHeight,
     '--lq-grid-row-height': t.gridRowHeight,
     '--lq-grid-header-height': t.gridHeaderHeight,

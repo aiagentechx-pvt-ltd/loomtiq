@@ -111,6 +111,7 @@ antd `Table` headers use the same cell padding as rows, so in comfortable both a
   - body: `fontSize` 14
   - controls, tables and menus: 13, set per component (Button, Input, Select, Table, Menu)
   - captions: `fontSizeSM` 12
+  - page title (`PageFrame`): `--lq-page-title-size` 24 at weight 800 (see Space and shape)
   - titles: `fontSizeHeading1` 20, `fontSizeHeading2` 16, `fontSizeHeading3` 14
 - Figures use tabular numerals and align right.
 - A record's code (employee, branch, unit, cost centre) is `Code`, or the grid's `code` column type: the body font in tabular figures, in the colour of where it sits. Never monospace, a chip or the primary colour. A short class code (CO, RO, BR) stays `.lq-code-tag`.
@@ -123,6 +124,7 @@ antd `Table` headers use the same cell padding as rows, so in comfortable both a
 - `borderRadius` is 8 for buttons and fields. `borderRadiusLG` is 8 for cards and panels, as the mockup's `.card` and `.kpi` draw them; the flat card classes in `focus.css` (`.lq-section-card`, `.lq-list-card` and the like) use the same 8px. Overlays set their own: dialogs 12; menus, popovers, select and date popups, alerts, toasts and tooltips 8.
 
 - `boxShadow` and `boxShadowSecondary` are the floating shadow, two layers, with its own dark value. Cards have no shadow.
+- `PageFrame` title: one size for a title with or without a subtitle, `--lq-page-title-size` (24px, `pageTitleSize` in `themes.ts`), at the heading weight (`--lq-font-weight-heading`, 800) and line height 32px, as the mockups draw it at desktop width (their tablet sheets draw 21px; the kit keeps one size). The page heading wraps (`flex-wrap`): the text asks for 320px, and when the header actions would squeeze it below that they drop under the title and subtitle, at the start of their row. On a wide page the text takes the free room and the actions stay at the right. The `AppShell` story `HeadingWithActions` shows both: actions beside the title at 1440 and under it at 768.
 - Shell measures: `--lq-header-height` and `--lq-sider-collapsed-width`, with the other shell sizes in `src/theme/shell-metrics.ts`. The screen list's width is the layout's `siderWidth`.
 
 ## Motion

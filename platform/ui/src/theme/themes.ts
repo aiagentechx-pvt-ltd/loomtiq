@@ -93,6 +93,9 @@ export const densityMetrics: Record<
 /** Folded side list width in px: `--lq-sider-collapsed-width` and the menu's collapsed width. */
 export const siderCollapsedWidth = 64;
 
+/** Page title size in px: `--lq-page-title-size`, the one size of a `PageFrame` title, as the mockups draw it. */
+export const pageTitleSize = 24;
+
 /** Seeds and aliases from loomtiq theme; the algorithm derives the rest. */
 export function buildTheme(
   scheme: ColorScheme,

@@ -4,12 +4,20 @@
   min-height: 32px;
 }
 
+/* The heading text asks for this much room; when the actions would squeeze it below that, they wrap under it. */
 .lq-page-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
   min-height: 40px;
+}
+
+.lq-page-heading > header,
+.lq-page-heading-text {
+  flex: 1 1 320px;
+  min-width: 0;
 }
 
 .lq-page-actions {
