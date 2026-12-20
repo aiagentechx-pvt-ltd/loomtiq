@@ -1,4 +1,8 @@
-import { packageWeightErrors, type ExpectedReceiptDetail } from '@loomtiq/contracts';
+import {
+  packageWeightErrors,
+  type ExpectedReceiptDetail,
+  type GoodsReceiptDetail,
+} from '@loomtiq/contracts';
 import { newCommandId } from '@loomtiq/ui/form';
 import type { WriteFailureBody } from '@loomtiq/write/envelope';
 import { isBeyondTolerance } from './package-weight-row';
@@ -19,6 +23,8 @@ export interface DraftHandles {
   markPhotosSaved: (fileIds: readonly string[]) => void;
   /** Called with the instant of each save that went through, and with null when the draft is discarded. */
   setSavedAt: (instant: string | null) => void;
+  /** Called with each draft read after a save or a refused confirm, and with null when the draft is discarded. */
+  setSavedDraft: (draft: GoodsReceiptDetail | null) => void;
   setDraftDiscarded: (discarded: boolean) => void;
   setBusy: (busy: boolean) => void;
   setActionError: (message: string | null) => void;
@@ -31,6 +37,7 @@ export interface DraftHandles {
 async function reloadDraft(handles: DraftHandles, id: string) {
   const draft = await handles.api.goodsReceipt(id);
   if (!draft) return draft;
+  handles.setSavedDraft(draft);
   handles.setGoodsReceiptId(draft.id);
   handles.setVersion(draft.version);
   handles.setLines((current) => applyDraft(current, draft));
@@ -173,5 +180,6 @@ export async function discardDraft(args: {
   }
   handles.setVersion(result.receipt.version);
   handles.setSavedAt(null);
+  handles.setSavedDraft(null);
   handles.setDraftDiscarded(true);
 }

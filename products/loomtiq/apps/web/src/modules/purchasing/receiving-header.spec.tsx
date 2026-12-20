@@ -138,7 +138,8 @@ describe('receiving header', () => {
     renderReceiving(api);
 
     await screen.findByText('Not saved yet');
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm GRN' }));
 
     expect(await screen.findByText('The confirm was refused.')).toBeInTheDocument();
     expect(screen.getByText(/^Saved \d{2}:\d{2}$/)).toBeInTheDocument();

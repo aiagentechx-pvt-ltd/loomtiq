@@ -164,10 +164,12 @@ describe('waiting panel on the receiving screen', () => {
     await screen.findByText('No waiting terms for this supplier');
     expect(stepNamed('Gate in')).toHaveTextContent('Done');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm GRN' }));
     await waitFor(() => {
       expect(statusTexts()).toMatch(/Confirmed as GRN-/);
     });
+    fireEvent.click(screen.getByRole('button', { name: 'Back to receiving' }));
 
     await waitFor(() =>
       expect(screen.queryByText('No waiting terms for this supplier')).toBeNull(),
@@ -180,7 +182,9 @@ describe('waiting panel on the receiving screen', () => {
     await waitReady();
     await screen.findByText('Charge so far');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm GRN' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Back to receiving' }));
 
     const recorded = await screen.findByRole('group', { name: 'Recorded waiting charge' });
     expect(recorded).toHaveTextContent(bdtText('550.00'));
@@ -199,7 +203,8 @@ describe('waiting panel on the receiving screen', () => {
     expect(await screen.findByText(/The waiting figures could not be loaded/)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm GRN' }));
 
     await waitFor(() => {
       expect(statusTexts()).toMatch(/Confirmed as GRN-/);

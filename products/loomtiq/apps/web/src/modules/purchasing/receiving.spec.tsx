@@ -47,6 +47,12 @@ async function waitReady() {
   expect(await screen.findByRole('heading', { name: /^ER-\S+ · / })).toBeInTheDocument();
 }
 
+/** The two clicks that confirm: Review & confirm GRN saves and opens the review, then Confirm GRN. */
+async function reviewAndConfirm() {
+  fireEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm GRN' }));
+}
+
 function statusTexts(): string {
   return screen
     .getAllByRole('status')
@@ -76,7 +82,7 @@ describe('receiving screen', () => {
     const { onConfirmed } = renderReceiving(api);
     await waitReady();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await reviewAndConfirm();
 
     await waitFor(() => {
       expect(statusTexts()).toMatch(/Confirmed as GRN-/);
@@ -159,7 +165,7 @@ describe('receiving screen', () => {
     await choose('Disposition', 'Accept');
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await reviewAndConfirm();
     expect(
       await screen.findByText(purchasingCommandErrors.samePersonApproval.message),
     ).toBeInTheDocument();
@@ -231,14 +237,15 @@ describe('receiving screen', () => {
     expect(approved.ok).toBe(true);
   });
 
-  it('PUR-T01b TC7 confirms once when Confirm is pressed twice with one command id', async () => {
+  it('PUR-T01b TC7 confirms once when Confirm GRN is pressed twice with one command id', async () => {
     const api = new MemoryPurchasingApi({
       currentUserId: receivingSamplePeople.counter.id,
     });
     renderReceiving(api);
     await waitReady();
 
-    const confirm = screen.getByRole('button', { name: 'Confirm' });
+    fireEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));
+    const confirm = await screen.findByRole('button', { name: 'Confirm GRN' });
     fireEvent.click(confirm);
     fireEvent.click(confirm);
 
@@ -369,12 +376,15 @@ describe('receiving screen business date', () => {
     await waitReady();
 
     vi.useFakeTimers({ toFake: ['Date'], now: browserClock });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await reviewAndConfirm();
 
     await waitFor(() => {
       expect(statusTexts()).toMatch(/Confirmed as GRN-/);
     });
-    expect(save).toHaveBeenCalledTimes(1);
-    expect(save.mock.calls[0]?.[0]).not.toHaveProperty('businessDate');
+    // One save opens the review and the confirm saves again; neither carries the browser's day.
+    expect(save).toHaveBeenCalledTimes(2);
+    for (const [command] of save.mock.calls) {
+      expect(command).not.toHaveProperty('businessDate');
+    }
   });
 });

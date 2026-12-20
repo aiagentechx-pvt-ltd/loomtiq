@@ -1,5 +1,9 @@
 import { useRef, useState } from 'react';
+import type { GoodsReceiptDetail } from '@loomtiq/contracts';
 import { newCommandId } from '@loomtiq/ui/form';
+
+/** The receiving page (`work`) or the page that reviews the counts before confirming (`review`). */
+export type ReceivingView = 'work' | 'review';
 
 /** Local UI state for the receiving workspace (ids, busy flags, dialogs). */
 export function useReceivingUiState() {
@@ -7,6 +11,8 @@ export function useReceivingUiState() {
   const [version, setVersion] = useState<number | null>(null);
   const [expandedLine, setExpandedLine] = useState<string | null>(null);
   const [discrepancyLineId, setDiscrepancyLineId] = useState<string | null>(null);
+  const [view, setView] = useState<ReceivingView>('work');
+  const [savedDraft, setSavedDraft] = useState<GoodsReceiptDetail | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [draftDiscarded, setDraftDiscarded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -26,6 +32,10 @@ export function useReceivingUiState() {
     setExpandedLine,
     discrepancyLineId,
     setDiscrepancyLineId,
+    view,
+    setView,
+    savedDraft,
+    setSavedDraft,
     savedAt,
     setSavedAt,
     draftDiscarded,

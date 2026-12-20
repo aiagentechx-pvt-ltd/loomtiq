@@ -129,11 +129,33 @@ export const Discrepancy: Story = {
   },
 };
 
-/** Confirm posts the receipt and shows its number. */
+/** Review & confirm GRN saves the draft and opens the review page, with the steps and its footer. */
+export const Review: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
+    await canvas.findByRole('heading', { name: /^Review & confirm — / });
+    await canvas.findByRole('button', { name: 'Confirm GRN' });
+  },
+};
+
+/** Confirm GRN posts the receipt: the review shows its number and offers no editing. */
+export const ReviewConfirmed: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Confirm GRN' }));
+    await canvas.findByText(/^Confirmed as /);
+  },
+};
+
+/** After the review's Confirm GRN, Back to receiving shows the receiving page for the confirmed receipt. */
 export const Confirmed: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: 'Confirm' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Confirm GRN' }));
     await canvas.findByText(/^Confirmed as /);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Back to receiving' }));
   },
 };

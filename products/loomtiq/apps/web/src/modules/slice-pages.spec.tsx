@@ -495,7 +495,8 @@ describe('HOST-3 slice pages', () => {
       ).toBe(true);
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm GRN' }));
     await waitFor(() => {
       expect(screen.getByText(/Confirmed as GRN-/).closest('[role="status"]')).not.toBeNull();
     });

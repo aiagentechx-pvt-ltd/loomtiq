@@ -108,11 +108,13 @@ describe('packages section on the receiving screen', () => {
     renderReceiving(api);
     await packageTable();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm GRN' }));
 
     await waitFor(() => {
       expect(screen.getByText(/Confirmed as GRN-/)).toBeInTheDocument();
     });
+    fireEvent.click(screen.getByRole('button', { name: 'Back to receiving' }));
     const table = await packageTable();
     expect(within(table).getAllByRole('row')).toHaveLength(6);
     expect(screen.queryByText('1 package needs a reason')).toBeNull();

@@ -179,7 +179,8 @@ describe('scanning and weighing packages on the receiving screen', () => {
   it('RCV-T16 TC5 names the packages that need a reason when confirm is refused', async () => {
     await openDraftScreen(new ReasonMissingApi(counter));
 
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirm GRN' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Give a reason for each package beyond tolerance before confirming: PKG-000003.',
@@ -194,7 +195,10 @@ describe('scanning and weighing packages on the receiving screen', () => {
 
     await openDraftScreen(new MemoryPurchasingApi(counter));
     expect(scanBox()).toBeEnabled();
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirm GRN' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Back to receiving' }));
+    await screen.findByRole('table', { name: 'Packages' });
 
     await waitFor(() => {
       expect(scanBox()).toBeDisabled();
