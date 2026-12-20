@@ -185,4 +185,15 @@ describe('Steps pills', () => {
       color: token.colorTextSecondary,
     });
   });
+
+  it('#790 TC1 keeps the step number and its separator on the first line of a wrapping label', () => {
+    drawPills();
+
+    for (const item of screen.getAllByRole('listitem')) {
+      expect(item.querySelector('[aria-hidden="true"]')).toHaveStyle({ whiteSpace: 'nowrap' });
+    }
+    expect(screen.getByText('Unload and scan').closest('[aria-current="step"]')).toHaveStyle({
+      alignItems: 'baseline',
+    });
+  });
 });

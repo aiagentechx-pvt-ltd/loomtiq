@@ -120,9 +120,11 @@ function PillLabel({
       <span className="lq-sr-only">{message(stateWord[state])}</span>
       <span
         aria-current={state === 'current' ? 'step' : undefined}
-        style={{ flex: 1, display: 'inline-flex', alignItems: 'center', gap: STEP_GAP }}
+        style={{ flex: 1, display: 'inline-flex', alignItems: 'baseline', gap: STEP_GAP }}
       >
-        <span aria-hidden="true">{`${position} \u00b7 `}</span>
+        <span aria-hidden="true" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+          {`${position} \u00b7 `}
+        </span>
         {label}
         {state === 'done' ? <Tick /> : null}
       </span>

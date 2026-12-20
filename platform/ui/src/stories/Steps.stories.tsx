@@ -35,3 +35,24 @@ export const PillsAllWaiting: Story = {
     steps: packingSteps.map((step) => ({ ...step, state: 'waiting' as const })),
   },
 };
+
+const NARROW_CONTAINER_WIDTH = 560;
+
+const discrepancySteps = [
+  { key: 'gate', label: 'Gate in', state: 'done' },
+  { key: 'unload', label: 'Unload and scan', state: 'done' },
+  { key: 'count', label: 'Count and weigh', state: 'done' },
+  { key: 'resolve', label: 'Resolve discrepancies', state: 'current' },
+  { key: 'putaway', label: 'Putaway', state: 'waiting' },
+] as const;
+
+export const PillsNarrow: Story = {
+  args: { look: 'pills', steps: [...discrepancySteps] },
+  decorators: [
+    (StoryComponent) => (
+      <div style={{ width: NARROW_CONTAINER_WIDTH }}>
+        <StoryComponent />
+      </div>
+    ),
+  ],
+};
