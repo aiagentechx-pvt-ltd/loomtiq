@@ -3,6 +3,7 @@ import {
   stockPageSchema,
   stockQuerySchema,
   stockStatuses,
+  type StockAttribute,
   type StockLine,
   type StockPage,
   type StockQuery,
@@ -12,6 +13,10 @@ import { parseDecimal, plainString } from '@loomtiq/decimal';
 import { z } from 'zod';
 import { decodeStockCursor, encodeStockCursor } from '../domain/page-cursor';
 import { classifyStockState, type StockStateRule } from '../domain/stock-state';
+import {
+  currentAttributesOfHandlingUnits,
+  currentAttributesOfLots,
+} from '../infra/attribute-queries';
 import {
   lastMovementsForKeys,
   loadStockLines,
@@ -43,11 +48,58 @@ function quantityOf(value: string, unit: string) {
   return { value: plainString(parseDecimal(value)), unit };
 }
 
+/** A column the left join may leave empty, which a stored key's own ids rule out. */
+function joined(value: string | null, what: string, stockKeyId: string): string {
+  if (value === null) {
+    throw new Error(`Stock key ${stockKeyId} names a ${what} that was not found.`);
+  }
+  return value;
+}
+
+function variantOf(row: StockLineRow) {
+  if (row.variantId === null) {
+    return null;
+  }
+  return {
+    id: row.variantId,
+    code: joined(row.variantCode, 'variant', row.stockKeyId),
+    label: joined(row.variantLabel, 'variant', row.stockKeyId),
+  };
+}
+
+function lotOf(row: StockLineRow, attributes: ReadonlyMap<string, readonly StockAttribute[]>) {
+  if (row.lotId === null) {
+    return null;
+  }
+  return {
+    id: row.lotId,
+    code: joined(row.lotCode, 'lot', row.stockKeyId),
+    attributes: attributes.get(row.lotId) ?? [],
+  };
+}
+
+function handlingUnitOf(
+  row: StockLineRow,
+  attributes: ReadonlyMap<string, readonly StockAttribute[]>,
+) {
+  if (row.handlingUnitId === null) {
+    return null;
+  }
+  return {
+    id: row.handlingUnitId,
+    code: joined(row.handlingUnitCode, 'handling unit', row.stockKeyId),
+    typeKey: joined(row.handlingUnitTypeKey, 'handling unit', row.stockKeyId),
+    attributes: attributes.get(row.handlingUnitId) ?? [],
+  };
+}
+
 function toStockLine(input: {
   row: StockLineRow;
   rules: readonly StockStateRule[];
   unit: string;
   lastMovementAt: Date;
+  lotAttributes: ReadonlyMap<string, readonly StockAttribute[]>;
+  unitAttributes: ReadonlyMap<string, readonly StockAttribute[]>;
 }): StockLine {
   const status = statusSchema.parse(input.row.status);
   const onHand = quantityOf(input.row.onHand, input.unit);
@@ -58,7 +110,7 @@ function toStockLine(input: {
   return stockLineSchema.parse({
     stockKeyId: input.row.stockKeyId,
     item: { id: input.row.itemId, code: input.row.itemCode, name: input.row.itemName },
-    variant: null,
+    variant: variantOf(input.row),
     location: {
       id: input.row.locationId,
       code: input.row.locationCode,
@@ -76,10 +128,14 @@ function toStockLine(input: {
     onHand,
     reserved,
     availableToPromise: status === 'available' ? quantityOf(freeToPromise, input.unit) : null,
-    lot: null,
-    handlingUnit: null,
+    lot: lotOf(input.row, input.lotAttributes),
+    handlingUnit: handlingUnitOf(input.row, input.unitAttributes),
     lastMovementAt: input.lastMovementAt.toISOString(),
   });
+}
+
+function presentIds(ids: readonly (string | null)[]): string[] {
+  return [...new Set(ids.flatMap((id) => (id === null ? [] : [id])))];
 }
 
 async function linesForIds(input: {
@@ -100,6 +156,14 @@ async function linesForIds(input: {
     input.tx,
     ordered.map((row) => row.stockKeyId),
   );
+  const lotAttributes = await currentAttributesOfLots(
+    input.tx,
+    presentIds(ordered.map((row) => row.lotId)),
+  );
+  const unitAttributes = await currentAttributesOfHandlingUnits(
+    input.tx,
+    presentIds(ordered.map((row) => row.handlingUnitId)),
+  );
   return ordered.map((row) => {
     const postedAt = lastAt.get(row.stockKeyId);
     if (postedAt === undefined) {
@@ -110,6 +174,8 @@ async function linesForIds(input: {
       rules: input.rules,
       unit: unitOf(codes, row.baseUnitId, row.stockKeyId),
       lastMovementAt: postedAt,
+      lotAttributes,
+      unitAttributes,
     });
   });
 }
