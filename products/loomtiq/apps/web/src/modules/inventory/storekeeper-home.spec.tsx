@@ -1,10 +1,12 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import axe from 'axe-core';
-import type { StockLine, StockStateLabel } from '@loomtiq/contracts';
+import type { StockCountPage, StockLine, StockStateLabel } from '@loomtiq/contracts';
 import {
   MemoryInventoryReadApi,
+  MemoryStockCountApi,
   StorekeeperHome,
   type InventoryReadApi,
+  type StorekeeperHomeProps,
 } from '@loomtiq/inventory/ui';
 import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
 
@@ -15,10 +17,15 @@ function renderHome(
     personName,
     onOpenStock,
     colorScheme = 'light',
+    work = {},
   }: {
     personName?: string;
     onOpenStock?: () => void;
     colorScheme?: UiKitProviderProps['colorScheme'];
+    work?: Pick<
+      StorekeeperHomeProps,
+      'onOpenPutAway' | 'requests' | 'onOpenAllocation' | 'counts' | 'onOpenCounts'
+    >;
   } = {},
 ) {
   return render(
@@ -28,6 +35,7 @@ function renderHome(
         onOpenState={onOpenState}
         onOpenStock={onOpenStock}
         personName={personName}
+        {...work}
       />
     </UiKitProvider>,
   );
@@ -239,6 +247,171 @@ describe('storekeeper home', () => {
 
         const results = await axe.run(container, { resultTypes: ['violations'] });
 
+        expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+      },
+    );
+  });
+
+  describe('work tiles', () => {
+    const board = {
+      businessDate: '2026-12-20',
+      linesInWindow: 9,
+      fullyCovered: 5,
+      coveredAfterInspection: 1,
+      short: 3,
+    };
+    const requests = { boardSummary: () => Promise.resolve(board) };
+
+    function putAwayApi() {
+      const api = new MemoryInventoryReadApi();
+      api.putAwayQueue = vi.fn(() =>
+        Promise.resolve({
+          rows: [],
+          nextPageToken: null,
+          counts: { released: 4, to_inspection: 2, qc_hold: 1 },
+        }),
+      );
+      return api;
+    }
+
+    /** Counts of the sample, given the places named and whether a next page waits. */
+    async function countsOf(placeCodes: string[][], nextPageToken: string | null) {
+      const [template] = (
+        await new MemoryStockCountApi().counts({ state: 'counting', pageSize: 1 })
+      ).rows;
+      if (!template) {
+        throw new Error('The sample has no count in progress.');
+      }
+      const page: StockCountPage = {
+        rows: placeCodes.map((codes, index) => ({
+          ...template,
+          stockCountId: `0199b2a0-7c31-7abc-8def-88${String(index).padStart(10, '0')}`,
+          places: codes.map((code) => ({ id: `0199b2a0-7c31-7abc-8def-99${code}`, code })),
+        })),
+        nextPageToken,
+      };
+      return { counts: vi.fn(() => Promise.resolve(page)) };
+    }
+
+    it('INV-H3 TC1 shows the put-away count and its detail from one queue read', async () => {
+      const api = putAwayApi();
+      renderHome(api, undefined, { work: { onOpenPutAway: () => undefined } });
+
+      const tile = await screen.findByRole('button', { name: /Waiting for put-away/ });
+
+      expect(tile).toHaveTextContent('4');
+      expect(tile).toHaveTextContent('2 to inspection · 1 on hold');
+      expect(api.putAwayQueue).toHaveBeenCalledOnce();
+    });
+
+    it('INV-H3 TC2 shows what is ready to issue, and says what access a missing read needs', async () => {
+      const { unmount } = renderHome(new MemoryInventoryReadApi(), undefined, {
+        work: { requests, onOpenAllocation: () => undefined },
+      });
+
+      const tile = await screen.findByRole('button', { name: /Ready to issue/ });
+
+      expect(tile).toHaveTextContent('5');
+      expect(tile).toHaveTextContent('3 short in the next 7 days');
+      unmount();
+      renderHome(new MemoryInventoryReadApi());
+      expect(await screen.findByText('Needs access to material requests')).toBeVisible();
+      expect(screen.getByText('Needs access to stock counts')).toBeVisible();
+      expect(screen.queryByRole('button', { name: /Ready to issue/ })).toBeNull();
+    });
+
+    it('INV-H3 TC3 marks open counts with a plus when a next page waits and names two places', async () => {
+      const { unmount } = renderHome(new MemoryInventoryReadApi(), undefined, {
+        work: {
+          counts: await countsOf(
+            [
+              ['A1', 'A2'],
+              ['A2', 'B1'],
+            ],
+            'next',
+          ),
+          onOpenCounts: () => undefined,
+        },
+      });
+
+      const tile = await screen.findByRole('button', { name: /Open counts/ });
+
+      expect(tile).toHaveTextContent('2+');
+      expect(tile).toHaveTextContent('A1, A2');
+      unmount();
+      renderHome(new MemoryInventoryReadApi(), undefined, {
+        work: { counts: await countsOf([['A1']], null), onOpenCounts: () => undefined },
+      });
+      expect(await screen.findByRole('button', { name: /Open counts/ })).not.toHaveTextContent('+');
+    });
+
+    it('INV-H3 TC4 shows the transfer tile as a dash with its reason and no button', async () => {
+      renderHome(new MemoryInventoryReadApi());
+
+      expect(await screen.findByText('Transfers to approve')).toBeVisible();
+      expect(screen.getByText('Transfer approval is not set up yet')).toBeVisible();
+      expect(screen.queryByRole('button', { name: /Transfers to approve/ })).toBeNull();
+    });
+
+    it('INV-H3 TC5 shows the other tiles when one read fails', async () => {
+      const failing = { counts: () => Promise.reject(new Error('The count service is down.')) };
+      renderHome(putAwayApi(), undefined, {
+        work: { requests, counts: failing, onOpenPutAway: () => undefined },
+      });
+
+      expect(await screen.findByText('Could not load')).toBeVisible();
+      expect(screen.getByRole('button', { name: /Waiting for put-away/ })).toHaveTextContent('4');
+      expect(await screen.findByText('5')).toBeVisible();
+    });
+
+    it('INV-H3 TC6 opens put-away, allocation and counts from their tiles, once each', async () => {
+      const onOpenPutAway = vi.fn();
+      const onOpenAllocation = vi.fn();
+      const onOpenCounts = vi.fn();
+      renderHome(new MemoryInventoryReadApi(), undefined, {
+        work: {
+          requests,
+          counts: await countsOf([['A1']], null),
+          onOpenPutAway,
+          onOpenAllocation,
+          onOpenCounts,
+        },
+      });
+
+      fireEvent.click(await screen.findByRole('button', { name: /Waiting for put-away/ }));
+      fireEvent.click(await screen.findByRole('button', { name: /Ready to issue/ }));
+      fireEvent.click(await screen.findByRole('button', { name: /Open counts/ }));
+
+      expect(onOpenPutAway).toHaveBeenCalledOnce();
+      expect(onOpenAllocation).toHaveBeenCalledOnce();
+      expect(onOpenCounts).toHaveBeenCalledOnce();
+    });
+
+    it.each(['light', 'dark'] as const)(
+      'INV-H3 TC7 has no axe violations in %s and no work tile is named Available',
+      async (scheme) => {
+        const { container } = renderHome(putAwayApi(), undefined, {
+          personName: 'Sam Lee',
+          colorScheme: scheme,
+          work: {
+            requests,
+            counts: await countsOf([['A1']], null),
+            onOpenPutAway: () => undefined,
+            onOpenAllocation: () => undefined,
+            onOpenCounts: () => undefined,
+          },
+        });
+        await screen.findByRole('button', { name: /Open counts/ });
+        await screen.findByRole('button', { name: /Quality pending/ });
+
+        const tileNames = screen
+          .getAllByRole('button')
+          .filter((button) => !stateCard().contains(button))
+          .map((button) => button.textContent ?? '');
+        const results = await axe.run(container, { resultTypes: ['violations'] });
+
+        expect(tileNames).toHaveLength(3);
+        expect(tileNames.join(' ')).not.toContain('Available');
         expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
       },
     );

@@ -1,8 +1,11 @@
 import { MainAside, ScanField, Stack } from '@loomtiq/ui/form';
 import { greetingKey, PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
+import { HomeWorkTiles } from './home-work-tiles';
 import { NextUpCard, WatchOutCard } from './home-slot-cards';
 import type { InventoryReadApi } from './inventory-read-api';
+import type { MaterialRequestApi } from './material-request-api';
 import { StockByStateCard } from './stock-by-state-card';
+import type { StockCountApi } from './stock-count-api';
 
 const crumbs: Crumb[] = [{ labelKey: 'nav.inventory' }, { labelKey: 'nav.inventory.home' }];
 
@@ -14,6 +17,16 @@ export interface StorekeeperHomeProps {
   onOpenStock?: () => void;
   /** Who is greeted. Without it the title is the screen's name. */
   personName?: string;
+  /** Called by the Waiting for put-away tile; without it the tile is not a button. */
+  onOpenPutAway?: () => void;
+  /** Reads the Ready to issue tile; without it the tile says it needs access to material requests. */
+  requests?: Pick<MaterialRequestApi, 'boardSummary'>;
+  /** Called by the Ready to issue tile; without it the tile is not a button. */
+  onOpenAllocation?: () => void;
+  /** Reads the Open counts tile; without it the tile says it needs access to stock counts. */
+  counts?: Pick<StockCountApi, 'counts'>;
+  /** Called by the Open counts tile; without it the tile is not a button. */
+  onOpenCounts?: () => void;
 }
 
 /** The scan box of the mockup, turned off: looking up by scan is not built. */
@@ -31,12 +44,13 @@ function ScanSlot() {
   );
 }
 
-/** The task and alert slots beside the branch's stock by state. Reads only. */
+/** The four task tiles, then the task and alert slots beside the branch's stock by state. Reads only. */
 export function StorekeeperHome({
   api,
   onOpenState,
   onOpenStock,
   personName,
+  ...work
 }: StorekeeperHomeProps) {
   const t = useMessages();
   return (
@@ -48,6 +62,7 @@ export function StorekeeperHome({
       subtitle={t('inventory.home.subtitle')}
       actions={<ScanSlot />}
     >
+      <HomeWorkTiles api={api} {...work} />
       <MainAside
         main={<NextUpCard />}
         aside={

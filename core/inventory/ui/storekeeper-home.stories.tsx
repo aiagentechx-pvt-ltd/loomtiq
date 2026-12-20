@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { StockSummary } from '@loomtiq/contracts';
 import { MemoryInventoryReadApi } from './memory-inventory-read-api';
+import { MemoryMaterialRequestApi } from './memory-material-request-api';
+import { MemoryStockCountApi } from './memory-stock-count-api';
 import { StorekeeperHome } from './storekeeper-home';
 
 /** Answers the stock summary with the given one, so a story can show a state the sample has not. */
@@ -48,4 +50,21 @@ export const TwoUnits: Story = {
       ],
     }),
   },
+};
+
+/** The four task tiles with their reads and open actions; the board and the counts come from the samples. */
+export const WithWork: Story = {
+  args: {
+    personName: 'Sam Lee',
+    requests: new MemoryMaterialRequestApi(),
+    counts: new MemoryStockCountApi(),
+    onOpenPutAway: () => {},
+    onOpenAllocation: () => {},
+    onOpenCounts: () => {},
+  },
+};
+
+/** The person may not read requests or counts: those tiles show a dash and name the access they need. */
+export const NoAccess: Story = {
+  args: { personName: 'Sam Lee', onOpenPutAway: () => {} },
 };
