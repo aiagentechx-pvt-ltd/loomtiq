@@ -18,4 +18,4 @@ A new table needs a party-scope kind in `infra/party-scope.ts` (`own`, `follows`
 
 Supplier portal routes (`api/supplier-portal.controller.ts`) never read a supplier from the query or the body: `portalSupplier(request)` takes it from the signed-in user and refuses a user with none with 403 `not_a_supplier_user`. `supplierPortalRouteKeys` and `supplierRoleKeys` are the lists the host passes to access.
 
-The inbound board's At gate and Awaiting put-away tiles read their counts through optional `TileCountSource` props (`vehiclesOnSite`, `awaitingPutAway`), never by importing the gate or inventory module; the host wires them. The Posting issues tile is a slot until a connected system exists.
+The inbound board's At gate and Awaiting put-away tiles read their counts through optional `TileSource` props (`vehiclesOnSite`, `awaitingPutAway`), each a `TileCountSource` or `NO_ACCESS` when the user may not read the figure, never by importing the gate or inventory module; the host wires them. The Posting issues tile is a slot until a connected system exists.

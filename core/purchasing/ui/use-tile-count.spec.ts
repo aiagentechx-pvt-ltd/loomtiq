@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import type { TileCountSource } from './inbound-tile-ports';
+import { NO_ACCESS, type TileCountSource } from './inbound-tile-ports';
 import { useTileCount } from './use-tile-count';
 
 describe('useTileCount', () => {
@@ -9,6 +9,12 @@ describe('useTileCount', () => {
     const { result } = renderHook(() => useTileCount(undefined));
 
     expect(result.current).toEqual({ kind: 'not_connected' });
+  });
+
+  it('#794 TC1 has no access when the host passes NO_ACCESS', () => {
+    const { result } = renderHook(() => useTileCount(NO_ACCESS));
+
+    expect(result.current).toEqual({ kind: 'no_access' });
   });
 
   it('#749 TC2 is loading, then ready with the count the source gives', async () => {

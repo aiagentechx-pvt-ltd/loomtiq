@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { AccessDenied } from '@loomtiq/ui/shell';
 import { httpGateApi } from '@loomtiq/gate/ui';
 import { httpInventoryReadApi } from '@loomtiq/inventory/ui';
-import { httpPurchasingApi, InboundBoard } from '@loomtiq/purchasing/ui';
+import { httpPurchasingApi, InboundBoard, NO_ACCESS } from '@loomtiq/purchasing/ui';
 import { useSession } from '../../session/session';
 import { allowsScreen } from '../registry';
 
@@ -41,14 +41,14 @@ export default function InboundPage() {
       vehiclesOnSite={
         canOpenGate
           ? async () => (await gateApi.onSite({ pageSize: TILE_PAGE_SIZE })).total
-          : undefined
+          : NO_ACCESS
       }
       awaitingPutAway={
         canViewStock
           ? async () =>
               (await inventoryApi.putAwayQueue({ bucket: 'released', pageSize: TILE_PAGE_SIZE }))
                 .counts.released
-          : undefined
+          : NO_ACCESS
       }
       onOpenGate={canOpenGate ? openGate : undefined}
       onOpenPutAway={canOpenPutAway ? openPutAway : undefined}

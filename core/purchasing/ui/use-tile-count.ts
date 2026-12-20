@@ -1,13 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import type { TileCountSource, TileCountState } from './inbound-tile-ports';
+import {
+  NO_ACCESS,
+  type TileCountSource,
+  type TileCountState,
+  type TileSource,
+} from './inbound-tile-ports';
 
-type LoadedCount = Exclude<TileCountState, { kind: 'not_connected' }>;
+type LoadedCount = Exclude<TileCountState, { kind: 'not_connected' | 'no_access' }>;
 
 /**
  * Loads one tile's count from the host's source. A failing source only fails its own tile, and no
- * source at all is "not connected", never an error.
+ * source at all is "not connected", never an error. A user without the right gets "no access" and
+ * no request.
  */
-export function useTileCount(source: TileCountSource | undefined): TileCountState {
+export function useTileCount(tileSource: TileSource | undefined): TileCountState {
+  const source: TileCountSource | undefined =
+    typeof tileSource === 'function' ? tileSource : undefined;
   const [loaded, setLoaded] = useState<LoadedCount>({ kind: 'loading' });
   // The host may pass a new function on each render; being connected is what asks, once.
   const sourceRef = useRef(source);
@@ -39,5 +47,8 @@ export function useTileCount(source: TileCountSource | undefined): TileCountStat
     };
   }, [isConnected]);
 
+  if (tileSource === NO_ACCESS) {
+    return { kind: 'no_access' };
+  }
   return !isConnected ? { kind: 'not_connected' } : loaded;
 }

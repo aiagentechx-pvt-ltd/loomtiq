@@ -2383,6 +2383,7 @@ export const en = {
   'purchasing.summary.overdue': '{count} overdue',
   'purchasing.summary.tileError': 'Could not be loaded',
   'purchasing.summary.notConnected': 'Not connected yet',
+  'purchasing.summary.noAccess': 'You do not have access to this figure',
   'purchasing.summary.atGate': 'At gate',
   'purchasing.summary.vehiclesOnSite': 'vehicles on site',
   'purchasing.summary.averageElapsed': 'avg {minutes} min elapsed',

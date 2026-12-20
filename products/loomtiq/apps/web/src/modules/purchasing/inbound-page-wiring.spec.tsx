@@ -52,6 +52,7 @@ afterEach(() => {
   wiring.onSite.mockReset();
   wiring.grants = [];
   wiring.purchasing = null;
+  vi.restoreAllMocks();
 });
 
 function WhereAmI() {
@@ -142,7 +143,7 @@ describe('inbound page wiring', () => {
     expect((await screen.findByTestId('where')).textContent).toBe('/inventory/put-away');
   });
 
-  it('#751 TC2 a user with only the board right gets no gate read, no Gate in link and plain tiles', async () => {
+  it('#751 TC2 a user with only the board right gets no gate read, no Gate in link and no-access tiles', async () => {
     wiring.grants = [viewRight];
     const row = await expectedStageRow();
     wiring.purchasing = new MemoryPurchasingReadApi([row]);
@@ -150,12 +151,45 @@ describe('inbound page wiring', () => {
     renderInbound();
 
     expect(await screen.findByText(row.expectedReceiptNumber ?? '')).toBeInTheDocument();
+    expect(screen.getAllByText('You do not have access to this figure')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: /At gate/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Awaiting put-away/ })).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: `Gate in ${row.expectedReceiptNumber}` }),
     ).not.toBeInTheDocument();
     expect(wiring.onSite).not.toHaveBeenCalled();
+  });
+
+  it('#794 TC1 without gate.visit.view the At gate tile says no access and the gate is not read', async () => {
+    wiring.grants = allRights.filter((right) => right.module !== 'gate');
+    wiring.purchasing = new MemoryPurchasingReadApi();
+    const queue = await new MemoryInventoryReadApi().putAwayQueue({
+      bucket: 'released',
+      pageSize: 1,
+    });
+
+    renderInbound();
+
+    const putAwayTile = await screen.findByRole('button', { name: /Awaiting put-away/ });
+    expect(await within(putAwayTile).findByText(String(queue.counts.released))).toBeInTheDocument();
+    expect(screen.getAllByText('You do not have access to this figure')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /At gate/ })).not.toBeInTheDocument();
+    expect(wiring.onSite).not.toHaveBeenCalled();
+  });
+
+  it('#794 TC2 without inventory.stock.view the put-away tile says no access and the queue is not read', async () => {
+    wiring.grants = allRights.filter((right) => right.menu !== 'stock');
+    wiring.onSite.mockResolvedValue({ rows: [], nextPageToken: null, total: gateInTotal });
+    wiring.purchasing = new MemoryPurchasingReadApi();
+    const putAwayQueue = vi.spyOn(MemoryInventoryReadApi.prototype, 'putAwayQueue');
+
+    renderInbound();
+
+    const gateTile = await screen.findByRole('button', { name: /At gate/ });
+    expect(await within(gateTile).findByText(String(gateInTotal))).toBeInTheDocument();
+    expect(screen.getAllByText('You do not have access to this figure')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /Awaiting put-away/ })).not.toBeInTheDocument();
+    expect(putAwayQueue).not.toHaveBeenCalled();
   });
 
   it('#751 TC3 sends an open row to its receiving route', async () => {

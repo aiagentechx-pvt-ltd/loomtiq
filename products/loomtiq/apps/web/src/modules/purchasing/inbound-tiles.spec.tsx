@@ -1,3 +1,4 @@
+import axe from 'axe-core';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -5,6 +6,7 @@ import type { InboundSummary } from '@loomtiq/contracts';
 import {
   InboundBoard,
   MemoryPurchasingReadApi,
+  NO_ACCESS,
   type InboundBoardProps,
 } from '@loomtiq/purchasing/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
@@ -170,6 +172,63 @@ describe('inbound tiles', () => {
     expect(onOpenGate).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: /Awaiting put-away/ })).not.toBeInTheDocument();
   });
+
+  it('#794 a no-access At gate tile says so, shows a dash, is no link and leaves the other tile alone', async () => {
+    const onOpenGate = () => undefined;
+    renderBoard(apiWith(summary), {
+      vehiclesOnSite: NO_ACCESS,
+      awaitingPutAway: () => Promise.resolve(9),
+      onOpenGate,
+    });
+
+    const tile = tileOf('At gate');
+    expect(
+      await within(tile).findByText('You do not have access to this figure'),
+    ).toBeInTheDocument();
+    expect(within(tile).getByText('—')).toBeInTheDocument();
+    expect(within(tile).queryByText('Not connected yet')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /At gate/ })).not.toBeInTheDocument();
+    expect(await within(tileOf('Awaiting put-away')).findByText('9')).toBeInTheDocument();
+  });
+
+  it('#794 a no-access Awaiting put-away tile says so, shows a dash, is no link and leaves the other tile alone', async () => {
+    const onOpenPutAway = () => undefined;
+    renderBoard(apiWith(summary), {
+      vehiclesOnSite: () => Promise.resolve(4),
+      awaitingPutAway: NO_ACCESS,
+      onOpenPutAway,
+    });
+
+    const tile = tileOf('Awaiting put-away');
+    expect(
+      await within(tile).findByText('You do not have access to this figure'),
+    ).toBeInTheDocument();
+    expect(within(tile).getByText('—')).toBeInTheDocument();
+    expect(within(tile).queryByText('Not connected yet')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Awaiting put-away/ })).not.toBeInTheDocument();
+    expect(await within(tileOf('At gate')).findByText('4')).toBeInTheDocument();
+  });
+
+  it.each(['light', 'dark'] as const)(
+    '#794 TC3 has no axe violations in %s with both no-access tiles',
+    async (scheme) => {
+      const { container } = render(
+        <UiKitProvider timeZone="UTC" colorScheme={scheme}>
+          <InboundBoard
+            api={apiWith(summary)}
+            onOpenRow={vi.fn()}
+            vehiclesOnSite={NO_ACCESS}
+            awaitingPutAway={NO_ACCESS}
+          />
+        </UiKitProvider>,
+      );
+      await screen.findByText('2 overdue');
+
+      expect(screen.getAllByText('You do not have access to this figure')).toHaveLength(2);
+      const results = await axe.run(container, { resultTypes: ['violations'] });
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    },
+  );
 
   it('#749 TC6 shows no detail line on Unloading when there is no average', async () => {
     renderBoard(apiWith({ ...summary, unloadingAverageMinutes: null }));
