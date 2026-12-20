@@ -9,7 +9,7 @@ export interface WeighPackage {
   /** The refusal of the last weighing, with the package it belongs to. */
   failed: { packageId: string; message: string } | null;
   /** The last weighing the server took, for the scan strip. */
-  last: { packageId: string; result: PackageWeightResult['result'] } | null;
+  last: { packageId: string; packageCode: string; result: PackageWeightResult['result'] } | null;
   weigh: (row: ReceivedPackageRow, weight: string, reasonCode: string | null) => Promise<boolean>;
 }
 
@@ -54,7 +54,11 @@ export function useWeighPackage(args: {
       }
       ids.finish();
       setFailed(null);
-      setLast({ packageId: row.packageId, result: result.weighing.result });
+      setLast({
+        packageId: row.packageId,
+        packageCode: row.packageCode,
+        result: result.weighing.result,
+      });
       args.onRecorded();
       return true;
     } catch {

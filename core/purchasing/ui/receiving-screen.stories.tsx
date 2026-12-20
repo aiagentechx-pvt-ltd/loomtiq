@@ -86,6 +86,7 @@ export const UnloadingInProgress: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: 'Start unloading' }));
     await canvas.findByRole('timer');
+    await canvas.findByRole('table', { name: 'Packages' });
     await userEvent.type(
       await canvas.findByRole('textbox', { name: 'Scan a package label' }),
       'PKG-000002{Enter}',

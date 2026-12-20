@@ -55,11 +55,12 @@ describe('unloading and scan card', () => {
     expect(scanBox()).toBeDisabled();
   });
 
-  it('RCV-U5 TC2 names the vehicle with the weighed and total counts, beside a turned-off Second vehicle', async () => {
+  it('RCV-U5 names the vehicle with the weighed and total counts, beside a turned-off Second vehicle', async () => {
     await openDraft();
 
-    expect(await screen.findByRole('tab', { name: /^\S+ · \d+ \/ 5$/ })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'VEH-0001 · 3 / 5' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Second vehicle' })).toBeDisabled();
+    expect(screen.getByText('Packages weighed 3 of 5')).toBeInTheDocument();
   });
 
   it('RCV-U5 TC2 shows a found strip with no Undo for a scanned package', async () => {

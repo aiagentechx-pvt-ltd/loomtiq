@@ -1,6 +1,6 @@
 import type { ActivityListRow } from '@loomtiq/ui/form';
 import type { MessageKey, MessageValues } from '@loomtiq/ui/shell';
-import type { ReceivedPackageRow } from './package-weight-row';
+import { statusWords, type ReceivedPackageRow } from './package-weight-row';
 
 type Translate = (key: MessageKey, values?: MessageValues) => string;
 
@@ -12,15 +12,11 @@ export function weighedCount(rows: readonly ReceivedPackageRow[]): {
   return { weighed: rows.filter((row) => row.weighing !== null).length, total: rows.length };
 }
 
-const resultWords = {
-  within: 'purchasing.packages.status.within',
-  over: 'purchasing.packages.status.over',
-  under: 'purchasing.packages.status.under',
-  not_checked: 'purchasing.packages.status.notChecked',
-} as const satisfies Record<NonNullable<ReceivedPackageRow['weighing']>['result'], MessageKey>;
-
-export function weighingResultWord(result: keyof typeof resultWords, t: Translate): string {
-  return t(resultWords[result]);
+export function weighingResultWord(
+  result: NonNullable<ReceivedPackageRow['weighing']>['result'],
+  t: Translate,
+): string {
+  return t(statusWords[result]);
 }
 
 /**

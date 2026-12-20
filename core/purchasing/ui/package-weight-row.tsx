@@ -26,7 +26,7 @@ const statusTones = {
   not_weighed: 'neutral',
 } as const satisfies Record<PackageWeightStatus, ChipTone>;
 
-const statusWords = {
+export const statusWords = {
   within: 'purchasing.packages.status.within',
   over: 'purchasing.packages.status.over',
   under: 'purchasing.packages.status.under',

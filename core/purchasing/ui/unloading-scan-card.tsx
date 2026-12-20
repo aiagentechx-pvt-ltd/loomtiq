@@ -76,19 +76,16 @@ function VehicleTabs(props: { vehicleRef: string | null; rows: readonly Received
   );
 }
 
-function WeighedStrip(props: {
-  last: NonNullable<WeighPackage['last']>;
-  rows: readonly ReceivedPackageRow[];
-}) {
+function WeighedStrip(props: { last: NonNullable<WeighPackage['last']> }) {
   const t = useMessages();
   const { last } = props;
-  const row = props.rows.find((candidate) => candidate.packageId === last.packageId);
-  const tone: ScanResultTone = last.result === 'within' ? 'ok' : 'warning';
+  // ScanResult has no neutral tone: a weighing with nothing declared to check against is not a warning.
+  const tone: ScanResultTone = last.result === 'over' || last.result === 'under' ? 'warning' : 'ok';
   return (
     <ScanResult
       tone={tone}
       word={weighingResultWord(last.result, t)}
-      detail={t('purchasing.packages.scan.weighed', { code: row?.packageCode ?? '' })}
+      detail={t('purchasing.packages.scan.weighed', { code: last.packageCode })}
     />
   );
 }
@@ -116,18 +113,19 @@ function ScannedStrip({ outcome }: { outcome: NonNullable<PackageScan['outcome']
   );
 }
 
-function ScanStrip(props: { packages: ReceivedPackagesView; rows: readonly ReceivedPackageRow[] }) {
+function ScanStrip(props: { packages: ReceivedPackagesView }) {
   const { scan, weighing } = props.packages;
   const lastAction = useLastAction(scan, weighing);
   if (lastAction === 'weighed' && weighing.last !== null) {
-    return <WeighedStrip last={weighing.last} rows={props.rows} />;
+    return <WeighedStrip last={weighing.last} />;
   }
   return scan.outcome === null ? null : <ScannedStrip outcome={scan.outcome} />;
 }
 
 /**
  * The unloading card: the vehicle tab, the timer row, the scan box and the strip that says what
- * the last scan or weighing found. The scan box stays off until a draft exists.
+ * the last scan or weighing found. The scan box stays off until a draft exists and its packages
+ * have loaded, so a scan never misses a package that is still on its way.
  */
 export function UnloadingScanCard(props: UnloadingScanCardProps) {
   const t = useMessages();
@@ -145,12 +143,14 @@ export function UnloadingScanCard(props: UnloadingScanCardProps) {
         <ScanField
           labelKey="purchasing.packages.scan.label"
           hintKey="purchasing.packages.scan.hint"
-          disabled={props.goodsReceiptId === null || props.confirmed}
+          disabled={
+            props.goodsReceiptId === null || props.confirmed || packages.state.kind !== 'ready'
+          }
           autoFocus={false}
           onScan={packages.scan.scan}
         />
       </div>
-      <ScanStrip packages={packages} rows={rows} />
+      <ScanStrip packages={packages} />
     </SectionCard>
   );
 }
