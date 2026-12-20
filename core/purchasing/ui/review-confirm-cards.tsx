@@ -72,7 +72,7 @@ function effectRows(effects: readonly Effect[], t: Translate): StatusRowsRow[] {
   }));
 }
 
-function approvalSteps(draft: GoodsReceiptDetail, canApprove: boolean): ApprovalTrailStep[] {
+function approvalSteps(draft: GoodsReceiptDetail): ApprovalTrailStep[] {
   const submitted: ApprovalTrailStep = {
     key: 'submitted',
     kind: 'submitted',
@@ -84,18 +84,19 @@ function approvalSteps(draft: GoodsReceiptDetail, canApprove: boolean): Approval
   }
   return [
     submitted,
-    { key: 'waiting', kind: 'waiting', person: '', state: 'current', yours: canApprove },
+    // Never 'yours': the screen cannot tell an approver from the person who saved the draft.
+    { key: 'waiting', kind: 'waiting', person: '', state: 'current' },
   ];
 }
 
-function ApprovalInset(props: { draft: GoodsReceiptDetail; canApprove: boolean }) {
+function ApprovalInset(props: { draft: GoodsReceiptDetail }) {
   const t = useMessages();
   const { draft } = props;
   return (
     <SectionCard title={t('purchasing.review.approval.title')} variant="inset">
       {draft.needsApproval ? (
         <>
-          <ApprovalTrail steps={approvalSteps(draft, props.canApprove)} />
+          <ApprovalTrail steps={approvalSteps(draft)} />
           <p className="lq-section-note">{t('purchasing.review.approval.needed')}</p>
         </>
       ) : (
@@ -107,11 +108,7 @@ function ApprovalInset(props: { draft: GoodsReceiptDetail; canApprove: boolean }
 
 type ConfirmMode = 'full' | 'partial';
 
-function HowToConfirmCard(props: {
-  session: ReceivingSession;
-  draft: GoodsReceiptDetail;
-  canApprove: boolean;
-}) {
+function HowToConfirmCard(props: { session: ReceivingSession; draft: GoodsReceiptDetail }) {
   const t = useMessages();
   const modes: ChoiceTileItem<ConfirmMode>[] = [
     {
@@ -137,7 +134,7 @@ function HowToConfirmCard(props: {
       <SectionCard title={t('purchasing.review.confirm.note')} variant="inset">
         <p className="lq-section-note">{t('purchasing.review.confirm.noteReason')}</p>
       </SectionCard>
-      <ApprovalInset draft={props.draft} canApprove={props.canApprove} />
+      <ApprovalInset draft={props.draft} />
       <ReviewActionButtons session={props.session} />
     </SectionCard>
   );
@@ -156,18 +153,11 @@ function WhatHappensCard(props: { draft: GoodsReceiptDetail; waiting: WaitingFig
 export function ReviewConfirmCards(props: {
   session: ReceivingSession;
   draft: GoodsReceiptDetail;
-  canApprove: boolean;
   waiting: WaitingFigures;
 }) {
   return (
     <ColumnPair
-      first={
-        <HowToConfirmCard
-          session={props.session}
-          draft={props.draft}
-          canApprove={props.canApprove}
-        />
-      }
+      first={<HowToConfirmCard session={props.session} draft={props.draft} />}
       second={<WhatHappensCard draft={props.draft} waiting={props.waiting} />}
     />
   );

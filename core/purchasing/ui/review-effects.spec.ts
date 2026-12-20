@@ -77,7 +77,7 @@ describe('what happens on confirm', () => {
         terms: withTerms ? terms : null,
         waitingSeconds: 3600,
         chargeableMinutes: 30,
-        amount: null,
+        amount: withTerms ? { amount: '5', currency: 'INR' } : null,
       },
     });
 

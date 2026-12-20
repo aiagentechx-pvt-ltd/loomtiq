@@ -78,7 +78,7 @@ export function ReceivingReview(props: {
   const { session } = props;
   const confirmedRef = useRef<HTMLDivElement>(null);
   const confirmed = session.confirmedNumber !== null;
-  // The footer goes when the receipt is confirmed, so focus moves to what was said.
+  // The card's buttons go when the receipt is confirmed, so focus moves to what was said.
   useEffect(() => {
     if (confirmed) confirmedRef.current?.focus();
   }, [confirmed]);
@@ -96,12 +96,7 @@ export function ReceivingReview(props: {
         <ReceivingApprovalHint session={session} canApprove={props.canApprove} />
         {props.progress}
         <ReviewTiles draft={props.draft} packages={props.packages.state} />
-        <ReviewConfirmCards
-          session={session}
-          draft={props.draft}
-          canApprove={props.canApprove}
-          waiting={props.waiting}
-        />
+        <ReviewConfirmCards session={session} draft={props.draft} waiting={props.waiting} />
       </Stack>
     </PageFrame>
   );

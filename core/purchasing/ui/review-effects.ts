@@ -71,7 +71,7 @@ export function confirmEffects(draft: EffectDraft, waiting: WaitingFigures): Eff
   const rows = [
     effect('number', issued ? 'done' : 'onConfirm', { number: draft.number }),
     postingEffect(draft),
-    effect('inspection', 'onConfirm'),
+    effect('inspection', draft.status === 'confirmed' ? 'done' : 'onConfirm'),
     waitingEffect(waiting),
     ...slotKeys.map((key) => effect(key, 'notSetUp')),
   ];

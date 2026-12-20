@@ -2668,7 +2668,7 @@ export const en = {
   'purchasing.review.effect.nothing': 'Nothing is posted to stock',
   'purchasing.review.effect.inspection':
     'An inspection request opens for each line that lands on hold',
-  'purchasing.review.effect.waiting': 'The waiting charge is recorded',
+  'purchasing.review.effect.waiting': 'The waiting charge is recorded, if unloading was started',
   'purchasing.review.effect.claim': 'Claim to the supplier',
   'purchasing.review.effect.connectedSystem': 'Posting to the connected system',
   'purchasing.review.effect.supplierPortal': 'Supplier portal update',
