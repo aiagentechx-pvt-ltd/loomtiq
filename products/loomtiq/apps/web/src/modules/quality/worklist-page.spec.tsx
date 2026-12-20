@@ -30,6 +30,7 @@ vi.mock('../../session/session', () => ({
 
 const viewRight = { module: 'quality', menu: 'request', actions: ['view'] };
 const moveRight = { module: 'quality', menu: 'inspection-move', actions: ['save'] };
+const decideRight = { module: 'quality', menu: 'disposition', actions: ['save'] };
 const inspectionPlace: LocationRow = {
   id: '0199b2a0-7c31-7abc-8def-770000000002',
   code: 'INS-01',
@@ -75,5 +76,17 @@ describe('worklist page', () => {
     expect(await screen.findByRole('heading', { name: /Ready/ })).toBeInTheDocument();
     expect(listLocations).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: /Move to inspection/ })).toBeNull();
+  });
+
+  it('INS-U10 TC3 offers Decide with the disposition right and not without it', async () => {
+    session.grants = [viewRight, decideRight];
+    renderPage();
+    expect((await screen.findAllByRole('button', { name: 'Decide' })).length).toBeGreaterThan(0);
+    cleanup();
+
+    session.grants = [viewRight];
+    renderPage();
+    expect(await screen.findByRole('heading', { name: /Ready/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Decide' })).toBeNull();
   });
 });

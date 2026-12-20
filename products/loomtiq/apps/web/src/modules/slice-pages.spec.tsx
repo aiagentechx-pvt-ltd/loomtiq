@@ -638,6 +638,22 @@ describe('HOST-3 slice pages', () => {
     expect(screen.getAllByRole('navigation', { name: /breadcrumb/i })).toHaveLength(1);
   });
 
+  it('INS-U10 TC2 the routed worklist shows one Inspection worklist heading and one crumb trail', async () => {
+    sessionState.menu = menuWith([{ module: 'quality', menu: 'request', actions: ['view'] }]);
+    const worklist = await new MemoryQualityReadApi().worklist({ pageSize: 20 });
+    const shellFetch = installShellFetch(sessionState.menu);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: RequestInfo | URL) =>
+        String(url).startsWith(qualityReadPaths.worklist) ? envelope(worklist) : shellFetch(url),
+      ),
+    );
+    renderAt('/quality/worklist', webRoutes);
+    await screen.findByRole('heading', { level: 1, name: 'Inspection worklist' });
+
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getAllByRole('navigation', { name: /breadcrumb/i })).toHaveLength(1);
+  });
 
   it('#751 TC1 the routed inbound board shows one heading and one crumb trail', async () => {
     sessionState.menu = menuWith([

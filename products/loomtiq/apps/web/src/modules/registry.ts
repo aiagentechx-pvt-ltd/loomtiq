@@ -195,7 +195,7 @@ export const webRoutes: readonly WebRoute[] = [
       moduleKey: 'nav.quality',
       screenKey: 'nav.quality.inspections',
     },
-    subtitleKey: 'quality.subtitle',
+    ownsFrame: true,
     lazy: () => import('./quality/worklist-page'),
   },
   {

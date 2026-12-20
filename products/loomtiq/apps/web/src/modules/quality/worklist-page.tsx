@@ -45,6 +45,7 @@ export default function WorklistPage() {
   const [api] = useState(() => httpQualityApi());
   const menu = session.menu;
   const canMove = allows(menu, 'quality.inspection-move.save');
+  const canDecide = allows(menu, 'quality.disposition.save');
   const inspectionPlaces = useInspectionPlaces(canMove);
   if (!menu || !allowsScreen(menu, 'quality.request.view')) {
     return <AccessDenied code="AUTH-005" />;
@@ -53,6 +54,7 @@ export default function WorklistPage() {
     <InspectorWorklist
       api={api}
       canMove={canMove}
+      canDecide={canDecide}
       inspectionPlaces={inspectionPlaces}
       onOpenRequest={(row) => {
         void navigate(`/quality/requests/${encodeURIComponent(row.requestId)}`);

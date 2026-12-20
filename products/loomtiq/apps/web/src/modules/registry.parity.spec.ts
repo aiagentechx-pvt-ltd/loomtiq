@@ -159,15 +159,18 @@ describe('route catalogue', () => {
     );
   });
 
-  it('#9 TC4 INV-W1 TC1 gives the inspector worklist a subtitle; the stock explorer and storekeeper home draw their own frame', () => {
-    const worklist = webRoutes.find((candidate) => candidate.path === 'quality/worklist');
-    expect(worklist?.subtitleKey).toBe('quality.subtitle');
-    expect(en['quality.subtitle']).toMatch(/\S/);
+  it('#9 TC4 INV-W1 TC1 the stock explorer and storekeeper home draw their own frame', () => {
     for (const path of ['inventory/stock', 'inventory/home']) {
       const route = webRoutes.find((candidate) => candidate.path === path);
       expect(route?.ownsFrame).toBe(true);
       expect(route?.subtitleKey).toBeUndefined();
     }
+  });
+
+  it('INS-U10 TC1 gives the inspector worklist its own frame and no route subtitle', () => {
+    const route = webRoutes.find((candidate) => candidate.path === 'quality/worklist');
+    expect(route?.ownsFrame).toBe(true);
+    expect(route?.subtitleKey).toBeUndefined();
   });
 
   it('SP-T04 TC1 lists the mockup groups first, with their item names, and no step page', () => {
