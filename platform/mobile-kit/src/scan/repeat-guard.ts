@@ -2,21 +2,23 @@
 export const REPEAT_WINDOW_MS = 1500;
 
 export interface RepeatGuard {
-  /** True when the code should be reported: it differs from the last one, or the window since it was reported has passed. */
+  /** True when the code should be reported: it was not reported within the window before `nowMs`. */
   shouldReport(code: string, nowMs: number): boolean;
 }
 
-export function createRepeatGuard(windowMs: number = REPEAT_WINDOW_MS): RepeatGuard {
-  let lastCode: string | null = null;
-  let lastReportedAtMs = 0;
+export function createRepeatGuard(): RepeatGuard {
+  const reportedAtMsByCode = new Map<string, number>();
   return {
     shouldReport(code, nowMs) {
-      const isRepeat = code === lastCode && nowMs - lastReportedAtMs < windowMs;
-      if (isRepeat) {
+      for (const [reportedCode, reportedAtMs] of reportedAtMsByCode) {
+        if (nowMs - reportedAtMs >= REPEAT_WINDOW_MS) {
+          reportedAtMsByCode.delete(reportedCode);
+        }
+      }
+      if (reportedAtMsByCode.has(code)) {
         return false;
       }
-      lastCode = code;
-      lastReportedAtMs = nowMs;
+      reportedAtMsByCode.set(code, nowMs);
       return true;
     },
   };

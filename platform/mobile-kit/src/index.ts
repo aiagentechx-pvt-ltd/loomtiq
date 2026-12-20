@@ -22,6 +22,8 @@ export type { PushRegistration, PushRegistrationInput } from './push/push-regist
 export type { PushPlatform, PushStore, Unsubscribe } from './push/ports';
 export { REPEAT_WINDOW_MS, createRepeatGuard } from './scan/repeat-guard';
 export type { RepeatGuard } from './scan/repeat-guard';
+export { decideCameraAccess } from './scan/camera-access';
+export type { CameraAccess, CameraPermission } from './scan/camera-access';
 
-// The device adapters (secure storage, the sign-in browser, push) are in @loomtiq/mobile-kit/device: they
+// The device adapters (secure storage, the sign-in browser, push, the barcode camera) are in @loomtiq/mobile-kit/device: they
 // import Expo native modules, which the Node unit tests of this entry must not load.

@@ -21,4 +21,16 @@ describe('repeat guard', () => {
     expect(guard.shouldReport(CODE, START_MS + REPEAT_WINDOW_MS - 1)).toBe(false);
     expect(guard.shouldReport(CODE, START_MS + REPEAT_WINDOW_MS)).toBe(true);
   });
+
+  it('KIT-FA01 reports each of two alternating codes once while both are inside the window', () => {
+    const guard = createRepeatGuard();
+    const reports = [
+      guard.shouldReport('ROLL-A', START_MS),
+      guard.shouldReport('ROLL-B', START_MS + 100),
+      guard.shouldReport('ROLL-A', START_MS + 200),
+      guard.shouldReport('ROLL-B', START_MS + 300),
+    ];
+
+    expect(reports).toEqual([true, true, false, false]);
+  });
 });
