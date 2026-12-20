@@ -21,7 +21,7 @@ const readyRequestCount = 25;
 
 const boardColumns = [
   { state: 'requested', word: 'Material requested' },
-  { state: 'ready', word: 'Ready' },
+  { state: 'ready', word: 'Ready to inspect' },
   { state: 'in_progress', word: 'In progress' },
   { state: 'awaiting_decision', word: 'Awaiting decision' },
 ] as const;
@@ -120,7 +120,7 @@ async function manyReady(count: number): Promise<WorklistRow[]> {
 }
 
 describe('inspector worklist', () => {
-  it('QA-T09 TC1 shows four columns in order, each with its count and no heading of its own', async () => {
+  it('QA-T09 TC1 INS-U3 TC1 shows four columns in order, each with its count and no heading of its own', async () => {
     const rows = await sampleRows();
     renderWorklist(new MemoryQualityReadApi());
     await boardLoaded();
@@ -134,7 +134,7 @@ describe('inspector worklist', () => {
     });
   });
 
-  it('QA-T09 TC2 puts each request in its own state column, with what the inspector needs and without what is missing', async () => {
+  it('QA-T09 TC2 INS-U3 TC2 puts each request in its own state column, with what the inspector needs and without what is missing', async () => {
     const sample = await sampleRowIn('ready');
     const full: WorklistRow = {
       ...sample,
@@ -157,7 +157,7 @@ describe('inspector worklist', () => {
     renderWorklist(new MemoryQualityReadApi([full, bare, requested]));
     await boardLoaded();
 
-    const ready = within(columnOf('Ready'));
+    const ready = within(columnOf('Ready to inspect'));
     expect(ready.getByRole('button', { name: full.number })).toBeInTheDocument();
     expect(ready.getByRole('button', { name: 'QR-BARE' })).toBeInTheDocument();
     expect(ready.queryByRole('button', { name: 'QR-REQUESTED' })).not.toBeInTheDocument();
@@ -170,7 +170,7 @@ describe('inspector worklist', () => {
       throw new Error('The request has no card.');
     }
     expect(card).toHaveTextContent('Overdue');
-    expect(card).toHaveTextContent('LOT-9 12.5 kg');
+    expect(card).toHaveTextContent('Ad hoc · LOT-9 12.5 kg');
     expect(card).toHaveTextContent(`${full.item.code} ${full.item.name}`);
     expect(card).toHaveTextContent(full.supplier?.name ?? 'no supplier');
     expect(card).toHaveTextContent('Due 3 Dec 2026');
@@ -180,7 +180,7 @@ describe('inspector worklist', () => {
     expect(bareCard).not.toHaveTextContent('—');
   });
 
-  it('QA-T09 TC3 shows the inspector on an In progress card', async () => {
+  it('QA-T09 TC3 INS-U3 TC3 shows the inspector on an In progress card', async () => {
     const started = await sampleRowIn('in_progress');
     renderWorklist(new MemoryQualityReadApi([started]));
     await boardLoaded();
@@ -189,7 +189,19 @@ describe('inspector worklist', () => {
     expect(card.closest('article')).toHaveTextContent(started.inspector?.name ?? 'no inspector');
   });
 
-  it('QA-T09 TC4 loads the next page of one column only', async () => {
+  it('INS-U3 TC4 says progress is not recorded only on the In progress cards', async () => {
+    const started = await sampleRowIn('in_progress');
+    const ready = await sampleRowIn('ready');
+    renderWorklist(new MemoryQualityReadApi([started, ready]));
+    await boardLoaded();
+
+    const progressNote = 'Progress is not recorded yet';
+    expect(cardOf(started.number)).toHaveTextContent(progressNote);
+    expect(cardOf(ready.number)).not.toHaveTextContent(progressNote);
+    expect(screen.getAllByText(progressNote)).toHaveLength(1);
+  });
+
+  it('QA-T09 TC4 INS-U3 TC6 loads the next page of one column only', async () => {
     const api = new MemoryQualityReadApi([
       ...(await manyReady(readyRequestCount)),
       await sampleRowIn('requested'),
@@ -198,7 +210,7 @@ describe('inspector worklist', () => {
     await boardLoaded();
     const requestedBefore = within(columnOf('Material requested')).getAllByRole('article');
 
-    const ready = within(columnOf('Ready'));
+    const ready = within(columnOf('Ready to inspect'));
     expect(ready.getAllByRole('article')).toHaveLength(columnPageSize);
     fireEvent.click(ready.getByRole('button', { name: 'Load more' }));
 
@@ -279,18 +291,20 @@ describe('inspector worklist', () => {
     expect(screen.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('QA-T09 TC7 opens a request from its number, once', async () => {
+  it('QA-T09 TC7 INS-U3 TC6 opens a request from its number, once', async () => {
     const ready = await sampleRowIn('ready');
     const { onOpenRequest } = renderWorklist(new MemoryQualityReadApi());
     await boardLoaded();
 
-    fireEvent.click(within(columnOf('Ready')).getByRole('button', { name: ready.number }));
+    fireEvent.click(
+      within(columnOf('Ready to inspect')).getByRole('button', { name: ready.number }),
+    );
 
     expect(onOpenRequest).toHaveBeenCalledTimes(1);
     expect(onOpenRequest).toHaveBeenCalledWith(ready);
   });
 
-  it('QA-T09 TC8 fails one column with Retry and leaves the other three', async () => {
+  it('QA-T09 TC8 INS-U3 TC6 fails one column with Retry and leaves the other three', async () => {
     let failReady = true;
     const api = new MemoryQualityReadApi();
     const read = api.worklist.bind(api);
@@ -302,7 +316,9 @@ describe('inspector worklist', () => {
     renderWorklist(api);
 
     expect(
-      await within(columnOf('Ready')).findByText('Inspection requests could not be loaded.'),
+      await within(columnOf('Ready to inspect')).findByText(
+        'Inspection requests could not be loaded.',
+      ),
     ).toBeInTheDocument();
     for (const word of ['Material requested', 'In progress', 'Awaiting decision']) {
       expect(await within(columnOf(word)).findAllByRole('article')).not.toHaveLength(0);
@@ -310,9 +326,11 @@ describe('inspector worklist', () => {
     const callsBefore = vi.mocked(api.worklist).mock.calls.length;
 
     failReady = false;
-    fireEvent.click(within(columnOf('Ready')).getByRole('button', { name: 'Try again' }));
+    fireEvent.click(
+      within(columnOf('Ready to inspect')).getByRole('button', { name: 'Try again' }),
+    );
 
-    expect(await within(columnOf('Ready')).findAllByRole('article')).not.toHaveLength(0);
+    expect(await within(columnOf('Ready to inspect')).findAllByRole('article')).not.toHaveLength(0);
     const retried = vi.mocked(api.worklist).mock.calls.slice(callsBefore);
     expect(retried.map(([query]) => query.state)).toEqual(['ready']);
   });
@@ -336,7 +354,7 @@ describe('inspector worklist', () => {
   });
 
   it.each(['light', 'dark'] as const)(
-    'QA-T09 TC10 INS-U2 TC6 has no axe violations in %s',
+    'QA-T09 TC10 INS-U2 TC6 INS-U3 TC8 has no axe violations in %s',
     async (scheme) => {
       const { container } = renderWorklist(new MemoryQualityReadApi(), vi.fn(), scheme);
       await boardLoaded();
@@ -346,7 +364,7 @@ describe('inspector worklist', () => {
     },
   );
 
-  it('INS-T06 TC1 shows where the lot is on the card, and no place line without a place', async () => {
+  it('INS-T06 TC1 INS-U3 TC7 shows where the lot is on the card, and no place line without a place', async () => {
     const placed = { ...(await heldRow('ready', 'QR-PLACED')), place: inspectionPlacesSample[0] };
     const nullPlace: WorklistRow = { ...placed, number: 'QR-NULL', place: null };
     const absentPlace: WorklistRow = { ...placed, number: 'QR-ABSENT' };
@@ -359,7 +377,7 @@ describe('inspector worklist', () => {
     expect(cardOf('QR-ABSENT')).not.toHaveTextContent('At ');
   });
 
-  it('INS-T06 TC2 offers the move on requested and ready cards that have a place, for a user with the right', async () => {
+  it('INS-T06 TC2 INS-U3 TC7 offers the move on requested and ready cards that have a place, for a user with the right', async () => {
     const rows = [
       await heldRow('requested', 'QR-REQUESTED'),
       await heldRow('ready', 'QR-READY'),
@@ -381,7 +399,7 @@ describe('inspector worklist', () => {
     expect(screen.queryByRole('button', { name: move })).toBeNull();
   });
 
-  it('INS-T06 TC3 moves the lot to the picked place, closes the dialog and shows the new place after a reload', async () => {
+  it('INS-T06 TC3 INS-U3 TC7 moves the lot to the picked place, closes the dialog and shows the new place after a reload', async () => {
     const requested = await heldRow('requested', 'QR-MOVING');
     const api = new MemoryQualityReadApi([requested]);
     const move = vi.spyOn(api, 'moveToInspection');
@@ -408,13 +426,13 @@ describe('inspector worklist', () => {
     });
     await waitFor(() => {
       expect(
-        within(columnOf('Ready')).getByRole('button', { name: 'QR-MOVING' }),
+        within(columnOf('Ready to inspect')).getByRole('button', { name: 'QR-MOVING' }),
       ).toBeInTheDocument();
     });
     expect(cardOf('QR-MOVING')).toHaveTextContent('At INS-01 Inspection area');
   });
 
-  it('INS-T06 TC4 shows the refusal message in the dialog and reuses the command id on the next confirm', async () => {
+  it('INS-T06 TC4 INS-U3 TC7 shows the refusal message in the dialog and reuses the command id on the next confirm', async () => {
     const api = new MemoryQualityReadApi([await heldRow('ready', 'QR-REFUSED')]);
     const move = vi.spyOn(api, 'moveToInspection');
     move.mockResolvedValueOnce({ ok: false, failure: inspectionMoveErrors.notInspectionPlace });

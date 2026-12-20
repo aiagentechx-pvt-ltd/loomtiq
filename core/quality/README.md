@@ -47,6 +47,8 @@ The route is `POST quality/requests/:requestId/move-to-inspection` (the request 
 
 The filter row has kind tabs (All, then each inspection kind) above the search and Due by fields. A tab narrows every column and its count; Clear filters returns to All.
 
+Each column is a kit `BoardColumn` named by its state word; the ready column reads "Ready to inspect". Its count sits inside the heading and is left out while unknown. A card is a kit `BoardCard`: the request number opens it, the chips (Urgent, Overdue, Concession asked, No standard, then "Due {date}") follow it, and the lines come from `worklistCardLines`: kind with lot and quantity, then item, supplier, place, and for In progress the inspector and "Progress is not recorded yet" (nothing records progress yet). A fact the request lacks is left out, never a dash. A card adds no heading, so the column headings are the only level-3 headings.
+
 A worklist card and the decision page's subtitle show the lot's place ("At INS-01 Inspection area") when `row.place` is set; no place line when it is null or absent. `InspectorWorklist` takes `canMove` (the user holds `quality.inspection-move.save`) and `inspectionPlaces` (the quality places of the branch, loaded by the host). With `canMove`, a `requested` or `ready` card that has a place shows Move to inspection, which opens a dialog with the other inspection places. The dialog sends `QualityReadApi.moveToInspection` with one command id per intent, reused on a retry, and shows a refusal's message; the worklist reloads after a move.
 
 ## Troubleshooting

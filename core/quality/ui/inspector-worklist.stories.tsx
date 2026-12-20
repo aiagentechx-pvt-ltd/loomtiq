@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { WorklistPage } from '@loomtiq/contracts';
 import { MemoryQualityReadApi } from './memory-quality-read-api';
 import { InspectorWorklist } from './inspector-worklist';
-import { inspectionPlacesSample } from './quality-sample';
+import { inspectionPlacesSample, qualitySample } from './quality-sample';
 
 /** Every column read fails. */
 class FailedWorklistApi extends MemoryQualityReadApi {
@@ -29,6 +29,15 @@ type Story = StoryObj<typeof meta>;
 
 /** Fifty-five sample requests spread over the columns, each card with its lot, supplier and due date. */
 export const Ready: Story = {};
+
+/** Cards of a request that has no supplier or deadline: those lines are left out, never a dash. */
+export const BareCards: Story = {
+  args: {
+    api: new MemoryQualityReadApi(
+      qualitySample.map((row) => ({ ...row, supplier: null, dueDate: null, isOverdue: false })),
+    ),
+  },
+};
 
 /** No inspection request is waiting. */
 export const Empty: Story = {

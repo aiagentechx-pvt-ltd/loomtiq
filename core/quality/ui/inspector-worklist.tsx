@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { WorklistPage, WorklistRow } from '@loomtiq/contracts';
-import { EmptyState, InlineAlert, type SelectOption } from '@loomtiq/ui/form';
+import { Board, EmptyState, InlineAlert, type SelectOption } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { MoveToInspectionDialog } from './move-to-inspection-dialog';
 import type { QualityReadApi } from './quality-read-api';
@@ -105,7 +105,7 @@ export function InspectorWorklist({
         <EmptyState kind="nothing-yet" titleKey="quality.empty" />
       ) : null}
       {isBoardEmpty ? null : (
-        <div className="lq-kanban">
+        <Board>
           {boardStates.map((state) => (
             <WorklistColumn
               key={`${state}-${String(move.loadCount)}`}
@@ -119,7 +119,7 @@ export function InspectorWorklist({
               onMove={move.startMove}
             />
           ))}
-        </div>
+        </Board>
       )}
       <MoveSlot move={move} api={api} inspectionPlaces={inspectionPlaces} />
     </>

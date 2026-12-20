@@ -1,0 +1,51 @@
+import type { WorklistRow } from '@loomtiq/contracts';
+import { quantityText } from '@loomtiq/ui/form';
+import type { MessageKey, MessageValues } from '@loomtiq/ui/shell';
+
+export interface WorklistCardLine {
+  key: MessageKey;
+  values: MessageValues;
+  /** Secondary text under the first line. */
+  muted: boolean;
+}
+
+/** The card's text lines in reading order, given the kind's word; a missing fact is left out. */
+export function worklistCardLines(row: WorklistRow, kindText: string): WorklistCardLine[] {
+  const lines: WorklistCardLine[] = [
+    {
+      key: 'quality.card.kindLot',
+      values: {
+        kind: kindText,
+        lot: row.lot.code,
+        quantity: quantityText(row.lot.quantity),
+      },
+      muted: false,
+    },
+    {
+      key: 'quality.card.item',
+      values: { code: row.item.code, name: row.item.name },
+      muted: true,
+    },
+  ];
+  if (row.supplier !== null) {
+    lines.push({ key: 'quality.card.supplier', values: { name: row.supplier.name }, muted: true });
+  }
+  if (row.place) {
+    lines.push({
+      key: 'quality.place.at',
+      values: { code: row.place.code, name: row.place.name },
+      muted: true,
+    });
+  }
+  if (row.state === 'in_progress') {
+    if (row.inspector) {
+      lines.push({
+        key: 'quality.card.inspector',
+        values: { name: row.inspector.name },
+        muted: true,
+      });
+    }
+    lines.push({ key: 'quality.card.progressNotRecorded', values: {}, muted: true });
+  }
+  return lines;
+}
