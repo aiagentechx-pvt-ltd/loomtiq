@@ -20,6 +20,7 @@ import { ReceivingSideColumn } from './receiving-side-column';
 import { receivingStepOrder, receivingStepStates } from './receiving-steps';
 import { useReceivingSession, type ReceivingSession } from './receiving-session';
 import { UnloadingTimerView } from './unloading-timer';
+import { useReceivedPackages, type ReceivedPackagesView } from './use-received-packages';
 import { useUnloadingTimer, type UnloadingTimer } from './use-unloading-timer';
 import { useWaitingFigures, WaitingPanel, type WaitingFigures } from './waiting-panel';
 
@@ -103,7 +104,7 @@ function ReceivingLines(props: {
 }
 
 function ReceivingCounts(props: {
-  api: PurchasingReceivingApi;
+  packages: ReceivedPackagesView;
   session: ReceivingSession;
   locations: readonly { id: string; code: string }[];
 }) {
@@ -112,7 +113,7 @@ function ReceivingCounts(props: {
     <>
       <ReceivingLines session={session} locations={props.locations} />
       <PackageWeightsSection
-        api={props.api}
+        packages={props.packages}
         goodsReceiptId={session.goodsReceiptId}
         confirmed={session.confirmedNumber !== null}
       />
@@ -255,12 +256,17 @@ function ReceivingColumns(props: {
   onPrintLabels?: () => void;
 }) {
   const { session, timer } = props;
+  const packages = useReceivedPackages({
+    api: props.api,
+    goodsReceiptId: session.goodsReceiptId,
+    confirmed: session.confirmedNumber !== null,
+  });
   return (
     <MainAside
       main={
         <Stack>
           <ReceivingUnloading timer={timer} session={session} waiting={props.waiting} />
-          <ReceivingCounts api={props.api} session={session} locations={props.locations} />
+          <ReceivingCounts packages={packages} session={session} locations={props.locations} />
           <ReceivingPhotos session={session} />
           <ReceivingHistory
             api={props.historyApi}

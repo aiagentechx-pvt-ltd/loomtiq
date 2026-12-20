@@ -16,7 +16,8 @@ export interface WeighPackage {
  */
 export function useWeighPackage(args: {
   api: PurchasingReceivingApi;
-  goodsReceiptId: string;
+  /** Null until the draft exists; nothing is sent before that. */
+  goodsReceiptId: string | null;
   /** Called after the server took the weighing. */
   onRecorded: () => void;
 }): WeighPackage {
@@ -28,14 +29,17 @@ export function useWeighPackage(args: {
 
   async function send(row: ReceivedPackageRow, weight: string, reasonCode: string | null) {
     const declared = row.declaredGrossWeight;
-    if (declared === null || weight === '' || sending.current) return false;
+    const { goodsReceiptId } = args;
+    if (goodsReceiptId === null || declared === null || weight === '' || sending.current) {
+      return false;
+    }
     sending.current = true;
     const key = `${row.packageId}:${weight}:${reasonCode ?? ''}`;
     try {
       const result = await args.api.recordPackageWeight({
         commandId: ids.commandIdFor(key),
         businessDate: branchPlainDate(new Date(), timeZone),
-        goodsReceiptId: args.goodsReceiptId,
+        goodsReceiptId,
         packageId: row.packageId,
         grossWeight: { value: weight, unit: declared.unit },
         reasonCode,

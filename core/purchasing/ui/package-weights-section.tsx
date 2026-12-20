@@ -1,21 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
-import type { PackageWeightReasons, ReceivedPackages } from '@loomtiq/contracts';
+import type { PackageWeightReasons } from '@loomtiq/contracts';
 import { ChipTabs, FormSection, InlineAlert, ScanField } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
-import { isBeyondTolerance, PackageWeightRow, type ReceivedPackageRow } from './package-weight-row';
-import type { PurchasingReceivingApi } from './purchasing-read-api';
-import { usePackageScan, type PackageScan, type ScanOutcome } from './use-package-scan';
-import { useWeighPackage, type WeighPackage } from './use-weigh-package';
-
-type PackageFilter = 'all' | 'not_weighed' | 'beyond';
-
-const filterOrder = ['all', 'not_weighed', 'beyond'] as const satisfies readonly PackageFilter[];
-
-const filterWords = {
-  all: 'purchasing.packages.filter.all',
-  not_weighed: 'purchasing.packages.filter.notWeighed',
-  beyond: 'purchasing.packages.filter.beyond',
-} as const satisfies Record<PackageFilter, MessageKey>;
+import { PackageWeightRow, type ReceivedPackageRow } from './package-weight-row';
+import type { PackageScan, ScanOutcome } from './use-package-scan';
+import {
+  packageFilterOrder,
+  packageFilterWords,
+  type ReceivedPackagesView,
+} from './use-received-packages';
+import type { WeighPackage } from './use-weigh-package';
 
 const columnWords = [
   'purchasing.packages.column.package',
@@ -35,46 +28,7 @@ const numericColumns: ReadonlySet<MessageKey> = new Set([
   'purchasing.packages.column.difference',
 ]);
 
-type PackagesState =
-  | { kind: 'loading' }
-  | { kind: 'failed' }
-  | { kind: 'ready'; packages: ReceivedPackages; reasons: PackageWeightReasons['rows'] };
-
 const ignoreScan = () => undefined;
-
-const matchesFilter = {
-  all: () => true,
-  not_weighed: (row: ReceivedPackageRow) => row.weighing === null,
-  beyond: isBeyondTolerance,
-} as const satisfies Record<PackageFilter, (row: ReceivedPackageRow) => boolean>;
-
-/** Loads again when the receipt is confirmed, so the list shows what was posted, and on `reload`. */
-function usePackages(
-  api: PurchasingReceivingApi,
-  goodsReceiptId: string,
-  confirmed: boolean,
-): { state: PackagesState; reload: () => void } {
-  const [state, setState] = useState<PackagesState>({ kind: 'loading' });
-  const [loadCount, setLoadCount] = useState(0);
-  useEffect(() => {
-    let stale = false;
-    Promise.all([api.receivedPackages(goodsReceiptId), api.packageWeightReasons()]).then(
-      ([packages, reasons]) => {
-        if (stale) return;
-        setState(
-          packages ? { kind: 'ready', packages, reasons: reasons.rows } : { kind: 'failed' },
-        );
-      },
-      () => {
-        if (!stale) setState({ kind: 'failed' });
-      },
-    );
-    return () => {
-      stale = true;
-    };
-  }, [api, goodsReceiptId, confirmed, loadCount]);
-  return { state, reload: () => setLoadCount((count) => count + 1) };
-}
 
 interface PackageTableProps {
   rows: readonly ReceivedPackageRow[];
@@ -151,86 +105,67 @@ function ScanStatus({ outcome }: { outcome: ScanOutcome | null }) {
 }
 
 interface PackageListProps {
-  api: PurchasingReceivingApi;
-  goodsReceiptId: string;
-  packages: ReceivedPackages;
+  packages: ReceivedPackagesView;
   reasons: PackageWeightReasons['rows'];
+  reasonsMissing: number;
   confirmed: boolean;
-  reload: () => void;
 }
 
 function PackageList(props: PackageListProps) {
   const t = useMessages();
-  const [filter, setFilter] = useState<PackageFilter>('all');
-  const scanRegion = useRef<HTMLDivElement>(null);
-  const { rows } = props.packages;
-  const shown = rows.filter(matchesFilter[filter]);
-  const scan = usePackageScan(rows, () => setFilter('all'));
-  const weighing = useWeighPackage({
-    api: props.api,
-    goodsReceiptId: props.goodsReceiptId,
-    onRecorded: () => {
-      props.reload();
-      scanRegion.current?.querySelector('input')?.focus();
-    },
-  });
+  const { packages } = props;
   return (
     <>
-      <div ref={scanRegion}>
-        <PackageScanField disabled={props.confirmed} onScan={scan.scan} />
+      <div ref={packages.scanRegion}>
+        <PackageScanField disabled={props.confirmed} onScan={packages.scan.scan} />
       </div>
-      <ScanStatus outcome={scan.outcome} />
-      {props.confirmed ? null : <ReasonsMissing count={props.packages.reasonsMissing} />}
+      <ScanStatus outcome={packages.scan.outcome} />
+      {props.confirmed ? null : <ReasonsMissing count={props.reasonsMissing} />}
       <ChipTabs
         aria-label={t('purchasing.packages.filter.label')}
-        active={filter}
-        onChange={setFilter}
-        items={filterOrder.map((key) => ({
+        active={packages.filter}
+        onChange={packages.setFilter}
+        items={packageFilterOrder.map((key) => ({
           key,
-          label: t(filterWords[key]),
-          count: rows.filter(matchesFilter[key]).length,
+          label: t(packageFilterWords[key]),
+          count: packages.filterCounts[key],
         }))}
       />
-      {shown.length === 0 ? (
+      {packages.shown.length === 0 ? (
         <p role="status">{t('purchasing.packages.empty')}</p>
       ) : (
         <PackageTable
-          rows={shown}
+          rows={packages.shown}
           editable={!props.confirmed}
           reasons={props.reasons}
-          scan={scan}
-          weighing={weighing}
+          scan={packages.scan}
+          weighing={packages.weighing}
         />
       )}
     </>
   );
 }
 
-function LoadedPackages(props: {
-  api: PurchasingReceivingApi;
-  goodsReceiptId: string;
-  confirmed: boolean;
-}) {
+function LoadedPackages(props: { packages: ReceivedPackagesView; confirmed: boolean }) {
   const t = useMessages();
-  const { state, reload } = usePackages(props.api, props.goodsReceiptId, props.confirmed);
+  const { state } = props.packages;
   if (state.kind === 'loading') return null;
   if (state.kind === 'failed') {
     return <InlineAlert tone="error" title={t('purchasing.packages.failed')} />;
   }
   return (
     <PackageList
-      api={props.api}
-      goodsReceiptId={props.goodsReceiptId}
-      packages={state.packages}
+      packages={props.packages}
       reasons={state.reasons}
+      reasonsMissing={state.packages.reasonsMissing}
       confirmed={props.confirmed}
-      reload={reload}
     />
   );
 }
 
 export interface PackageWeightsSectionProps {
-  api: PurchasingReceivingApi;
+  /** Read by `useReceivedPackages`, which the screen calls so the scan box can sit elsewhere. */
+  packages: ReceivedPackagesView;
   /** Null until the first save or Start unloading creates the draft. */
   goodsReceiptId: string | null;
   /** A confirmed receipt shows its packages as they were posted. */
@@ -249,11 +184,7 @@ export function PackageWeightsSection(props: PackageWeightsSectionProps) {
             <p>{t('purchasing.packages.hint')}</p>
           </>
         ) : (
-          <LoadedPackages
-            api={props.api}
-            goodsReceiptId={props.goodsReceiptId}
-            confirmed={props.confirmed}
-          />
+          <LoadedPackages packages={props.packages} confirmed={props.confirmed} />
         )}
       </div>
     </FormSection>

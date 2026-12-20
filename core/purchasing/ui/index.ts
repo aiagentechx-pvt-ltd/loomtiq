@@ -52,6 +52,7 @@ export type { DocumentHistoryApi, DocumentHistoryTarget } from './document-histo
 export { httpDocumentHistoryApi } from './http-document-history-api';
 export { MemoryDocumentHistoryApi } from './memory-document-history-api';
 export { PackageWeightsSection, type PackageWeightsSectionProps } from './package-weights-section';
+export { useReceivedPackages, type ReceivedPackagesView } from './use-received-packages';
 export {
   useWaitingFigures,
   WaitingPanel,
