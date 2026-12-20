@@ -22,6 +22,7 @@ import { readMovements } from '../application/read-movements';
 import { readPutAwayQueue } from '../application/read-put-away-queue';
 import { readStockStateLabels } from '../application/read-labels';
 import { readLocations } from '../application/read-locations';
+import { readPlaceRack } from '../application/read-place-rack';
 import { readRequestableItems } from '../application/read-requestable-items';
 import { readStock, readStockLine } from '../application/read-stock';
 import { readStockSummary } from '../application/read-summary';
@@ -139,6 +140,16 @@ export class InventoryController {
   @RequirePermission(permissionKey(stockView))
   async locations(@Req() request: InventoryRequest, @Query() query: unknown) {
     return { ['data']: await readLocations(reader(request, this.deps), query) };
+  }
+
+  @Get('locations/:locationId/rack')
+  @RequirePermission(permissionKey(stockView))
+  async placeRack(@Req() request: InventoryRequest, @Param('locationId') locationId: string) {
+    const rack = await readPlaceRack(reader(request, this.deps), locationId);
+    if (rack === null) {
+      throw new NotFoundException();
+    }
+    return { ['data']: rack };
   }
 
   @Get('items')

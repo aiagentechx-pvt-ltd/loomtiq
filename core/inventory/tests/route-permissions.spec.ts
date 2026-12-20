@@ -61,6 +61,7 @@ describe('inventory routes check their own action', () => {
     ['stockLine', 'inventory.stock.view'],
     ['ledger', 'inventory.ledger.view'],
     ['locations', 'inventory.stock.view'],
+    ['placeRack', 'inventory.stock.view'],
   ] as const)('INV-T28 TC1 %s requires %s', (method, key) => {
     expect(requiredKey(InventoryController.prototype, method)).toBe(key);
     expect(permissions.map(permissionKey)).toContain(key);
@@ -68,7 +69,12 @@ describe('inventory routes check their own action', () => {
     if (definition === undefined) {
       throw new Error(`missing permission ${key}`);
     }
-    if (method === 'ledger' || method.startsWith('stock') || method === 'locations') {
+    if (
+      method === 'ledger' ||
+      method.startsWith('stock') ||
+      method === 'locations' ||
+      method === 'placeRack'
+    ) {
       expect(definition.group).toBe('report');
     } else {
       expect(definition.group).toBe('transaction');
