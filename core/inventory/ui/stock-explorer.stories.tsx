@@ -15,6 +15,13 @@ class FixedStockApi extends MemoryInventoryReadApi {
   }
 }
 
+/** Fails the state-label read, which the explorer needs before it can draw its filters. */
+class FailedLabelsApi extends MemoryInventoryReadApi {
+  override stockStateLabels(): ReturnType<MemoryInventoryReadApi['stockStateLabels']> {
+    return Promise.reject(new Error('The labels could not be read.'));
+  }
+}
+
 const meta = {
   title: 'Inventory/Stock explorer',
   component: StockExplorer,
@@ -46,4 +53,9 @@ export const Empty: Story = {
 /** The read failed; Try again loads it again. */
 export const Failed: Story = {
   args: { api: new FixedStockApi(() => Promise.reject(new Error('The read failed.'))) },
+};
+
+/** The state labels could not be read; the frame stays and the error shows inside it. */
+export const LabelsFailed: Story = {
+  args: { api: new FailedLabelsApi() },
 };

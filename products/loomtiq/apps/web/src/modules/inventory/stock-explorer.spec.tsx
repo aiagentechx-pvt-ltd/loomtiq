@@ -223,6 +223,77 @@ describe('stock explorer', () => {
     expect(screen.queryByTitle('Quality pending')).not.toBeInTheDocument();
   });
 
+  describe('INV-S1', () => {
+    it('INV-S1 TC1 the frame has one h1 Stock explorer, its crumbs and the subtitle', async () => {
+      renderExplorer(new MemoryInventoryReadApi());
+      await stockTable();
+
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+      expect(screen.getByRole('heading', { level: 1, name: 'Stock explorer' })).toBeVisible();
+      const crumbs = screen.getByRole('navigation', { name: /breadcrumb/i });
+      expect(within(crumbs).getByText('Inventory')).toBeVisible();
+      expect(within(crumbs).getByText('Stock explorer')).toBeVisible();
+      expect(
+        screen.getByText(
+          'Every stock line with one clear state. Select a line to see its history.',
+        ),
+      ).toBeVisible();
+    });
+
+    it.each([
+      ['Save view', 'Saved views are not built yet'],
+      ['Export', 'Export is not built yet'],
+    ])('INV-S1 TC2 the %s button is turned off and names its reason', async (name, reason) => {
+      renderExplorer(new MemoryInventoryReadApi());
+      await stockTable();
+
+      const button = screen.getByRole('button', { name });
+
+      expect(button).toBeDisabled();
+      expect(button).toHaveAccessibleDescription(reason);
+      expect(screen.getByText(reason)).toBeVisible();
+    });
+
+    it.each([
+      ['Store', 'All stores', 'Stores are not set up yet'],
+      ['Group by', 'No grouping', 'Grouping is not built yet'],
+    ])(
+      'INV-S1 TC3 the %s filter is turned off, labelled and names its reason',
+      async (name, shown, reason) => {
+        renderExplorer(new MemoryInventoryReadApi());
+        await stockTable();
+
+        const select = screen.getByRole('combobox', { name });
+
+        expect(select).toBeDisabled();
+        expect(select).toHaveAccessibleDescription(reason);
+        expect(screen.getByText(name, { selector: 'label' })).toBeVisible();
+        expect(screen.getByText(shown)).toBeVisible();
+      },
+    );
+
+    it('INV-S1 TC4 a failed label read shows its error inside the frame', async () => {
+      const api = new MemoryInventoryReadApi();
+      vi.spyOn(api, 'stockStateLabels').mockRejectedValue(new Error('The read failed.'));
+      renderExplorer(api);
+
+      expect(await screen.findByText('Stock could not be loaded.')).toBeVisible();
+      expect(screen.getByRole('heading', { level: 1, name: 'Stock explorer' })).toBeVisible();
+    });
+
+    it.each(['light', 'dark'] as const)(
+      'INV-S1 TC5 the frame has no axe violations in %s',
+      async (scheme) => {
+        const { container } = renderExplorer(new MemoryInventoryReadApi(), scheme);
+        await stockTable();
+
+        const results = await axe.run(container, { resultTypes: ['violations'] });
+
+        expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+      },
+    );
+  });
+
   describe('PERF-T08', () => {
     afterEach(() => {
       vi.useRealTimers();

@@ -16,10 +16,11 @@ import {
   useLoaded,
   type PagedState,
 } from '@loomtiq/ui/form';
-import { useMessages } from '@loomtiq/ui/shell';
+import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import type { InventoryReadApi } from './inventory-read-api';
 import type { StateLabels } from './state-chip';
 import { StockDetail } from './stock-detail';
+import { StockHeaderActions } from './stock-header-actions';
 import {
   hasStockFilter,
   noStockFilters,
@@ -28,6 +29,8 @@ import {
 } from './stock-filters';
 import { StockTable } from './stock-table';
 import { useKnownLocations } from './use-known-locations';
+
+const crumbs: Crumb[] = [{ labelKey: 'nav.inventory' }, { labelKey: 'nav.inventory.stock' }];
 
 /** How long typing in the search field must pause before stock is asked for. */
 const STOCK_SEARCH_DEBOUNCE_MS = 300;
@@ -186,18 +189,8 @@ function StockExplorerBody({ api, states, initialStateKey }: StockExplorerBodyPr
 
   return (
     <>
-      <PlanTableCard
-        label={t('inventory.title')}
-        toolbar={
-          <StockFilters
-            values={filters}
-            locations={locations}
-            states={states}
-            onChange={setFilters}
-          />
-        }
-        footer={stockFooter(state, loadMore)}
-      >
+      <StockFilters values={filters} locations={locations} states={states} onChange={setFilters} />
+      <PlanTableCard label={t('inventory.title')} footer={stockFooter(state, loadMore)}>
         <StockResults
           state={state}
           labels={labels}
@@ -221,8 +214,7 @@ function StockExplorerBody({ api, states, initialStateKey }: StockExplorerBodyPr
   );
 }
 
-/** Find stock lines, open one for its detail and ledger. Reads only. */
-export function StockExplorer({ api, initialStateKey }: StockExplorerProps) {
+function StockExplorerContent({ api, initialStateKey }: StockExplorerProps) {
   const loadStateLabels = useCallback(() => api.stockStateLabels(), [api]);
   const stateLabels = useLoaded(loadStateLabels);
 
@@ -238,5 +230,20 @@ export function StockExplorer({ api, initialStateKey }: StockExplorerProps) {
       states={stateLabels.value.states}
       initialStateKey={initialStateKey}
     />
+  );
+}
+
+/** Find stock lines, open one for its detail and ledger. Reads only. */
+export function StockExplorer(props: StockExplorerProps) {
+  const t = useMessages();
+  return (
+    <PageFrame
+      crumbs={crumbs}
+      titleKey="nav.inventory.stock"
+      subtitle={t('inventory.subtitle')}
+      actions={<StockHeaderActions />}
+    >
+      <StockExplorerContent {...props} />
+    </PageFrame>
   );
 }
