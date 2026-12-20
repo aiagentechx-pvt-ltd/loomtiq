@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import type { Reachability } from '@loomtiq/mobile-kit';
 import { Home } from '../home/home';
 import type { SignedInPerson } from '../home/signed-in-person';
 
@@ -10,6 +11,7 @@ type RouteName = AppRoute['name'];
 
 export interface ScreenProps {
   person: SignedInPerson;
+  connection: Reachability;
   onSignOut: () => void;
 }
 

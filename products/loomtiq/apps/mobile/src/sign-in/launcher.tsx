@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { availableLocales } from '@loomtiq/i18n';
+import type { Reachability } from '@loomtiq/mobile-kit';
 import {
   BrandHeader,
   LanguageRow,
@@ -14,6 +15,7 @@ import type { AppSettings } from '../settings';
 
 export interface LauncherProps {
   device: Pick<AppSettings, 'deviceUnitCode' | 'deviceGateName' | 'deviceIdleMinutes'>;
+  connection: Reachability;
   onSignIn: () => void;
   /** The sign-in is open in the browser; a second press does nothing. */
   waiting: boolean;
@@ -29,6 +31,7 @@ export interface LauncherProps {
 /** The signed-out screen, laid out as AUTH-Floor. Badge, tap card and recent users fill their slots later. */
 export function Launcher({
   device,
+  connection,
   onSignIn,
   waiting,
   failed,
@@ -46,7 +49,7 @@ export function Launcher({
   return (
     <LauncherFrame
       unitCode={device.deviceUnitCode}
-      connection="online"
+      connection={connection}
       header={<BrandHeader unitCode={device.deviceUnitCode} gateName={device.deviceGateName} />}
       footer={
         <>

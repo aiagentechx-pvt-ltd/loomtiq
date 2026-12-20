@@ -36,6 +36,21 @@ function fakePush(): PushRegistration {
   };
 }
 
+/** The strip's real checks: `/health` answers 200, or the network is down. */
+function serverIs(reachable: boolean) {
+  jest
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(() =>
+      reachable
+        ? Promise.resolve({ ok: true } as Response)
+        : Promise.reject(new TypeError('Network request failed')),
+    );
+}
+
+beforeEach(() => serverIs(true));
+
+afterEach(() => jest.restoreAllMocks());
+
 async function renderSession(session: SignInSession, push: PushRegistration = fakePush()) {
   const openPush = () => push;
   await render(
@@ -188,4 +203,24 @@ it('PUSH-T03 TC3 a tap naming an unknown screen leaves the signed-in person on h
   ).toBeTruthy();
   await act(async () => openScreen('gate-pass'));
   expect(screen.getByText(translate('shell.signIn.employeeCode', { code: 'E0042' }))).toBeTruthy();
+});
+
+it('APP-FA02 TC4 the launcher strip says Offline while the server cannot be reached', async () => {
+  serverIs(false);
+  await renderSession(fakeSession({}));
+  expect(await screen.findByText(translate('shell.connection.offline'))).toBeTruthy();
+  expect(screen.queryByText(translate('shell.connection.online'))).toBeNull();
+});
+
+it('APP-FA02 TC4 the launcher strip says Online while /health answers', async () => {
+  await renderSession(fakeSession({}));
+  expect(await screen.findByText(translate('shell.connection.online'))).toBeTruthy();
+});
+
+it('APP-FA02 TC4 the signed-in home strip says Offline while the server cannot be reached', async () => {
+  serverIs(false);
+  await renderSession(
+    fakeSession({ accessToken: jest.fn().mockResolvedValue(accessTokenFor('E0042')) }),
+  );
+  expect(await screen.findByText(translate('shell.connection.offline'))).toBeTruthy();
 });

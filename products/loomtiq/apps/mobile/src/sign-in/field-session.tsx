@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { PushRegistration, SignInSession } from '@loomtiq/mobile-kit';
+import type { PushRegistration, Reachability, SignInSession } from '@loomtiq/mobile-kit';
 import { FloorFrame } from '@loomtiq/mobile-ui';
+import { FieldApiProvider } from '../api/field-api-context';
+import { connectionStatusKey, useConnection } from '../connection/use-connection';
 import { screenFor } from '../navigation/routes';
 import { useRouteStack, type RouteStack } from '../navigation/use-route-stack';
 import { routeForScreen } from '../push/open-screen';
@@ -36,16 +38,37 @@ async function currentPerson(session: SignInSession): Promise<SignedInPerson> {
   return person;
 }
 
-export function FieldSession({
-  session,
-  settings,
-  openPush,
-}: {
+interface FieldSessionProps {
   session: SignInSession;
   settings: AppSettings;
   /** Makes the push registration; `openScreen` is called with the screen a tapped notification names. */
   openPush: (openScreen: (screen: string | undefined) => void) => PushRegistration;
-}) {
+}
+
+export function FieldSession(props: FieldSessionProps) {
+  const { connection, report } = useConnection(props.settings.apiBaseUrl);
+  return (
+    <FieldApiProvider session={props.session} settings={props.settings} report={report}>
+      <SessionScreens {...props} connection={connection} />
+    </FieldApiProvider>
+  );
+}
+
+/** The empty frame shown while the saved session is checked. */
+function CheckingFrame({ connection }: { connection: Reachability }) {
+  return (
+    <FloorFrame titleKey="shell.header.brand" statusKey={connectionStatusKey(connection)}>
+      {null}
+    </FloorFrame>
+  );
+}
+
+function SessionScreens({
+  session,
+  settings,
+  openPush,
+  connection,
+}: FieldSessionProps & { connection: Reachability }) {
   const [phase, setPhase] = useState<Phase>({ name: 'checking' });
   const { route, push: openRoute, reset: resetRoutes } = useRouteStack();
   const push = useMemo(
@@ -91,17 +114,19 @@ export function FieldSession({
   };
 
   if (phase.name === 'checking') {
-    return (
-      <FloorFrame titleKey="shell.header.brand" statusKey="shell.connection.online">
-        {null}
-      </FloorFrame>
-    );
+    return <CheckingFrame connection={connection} />;
   }
   if (phase.name === 'signedIn') {
     const Screen = screenFor(route);
-    return <Screen person={phase.person} onSignOut={signOut} />;
+    return <Screen person={phase.person} connection={connection} onSignOut={signOut} />;
   }
   return (
-    <Launcher device={settings} onSignIn={signIn} waiting={phase.waiting} failed={phase.failed} />
+    <Launcher
+      device={settings}
+      connection={connection}
+      onSignIn={signIn}
+      waiting={phase.waiting}
+      failed={phase.failed}
+    />
   );
 }
