@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { userEvent, within } from 'storybook/test';
 import type { WorklistPage } from '@loomtiq/contracts';
 import { MemoryQualityReadApi } from './memory-quality-read-api';
 import { InspectorWorklist } from './inspector-worklist';
@@ -41,6 +42,13 @@ export const BareCards: Story = {
     api: new MemoryQualityReadApi(
       qualitySample.map((row) => ({ ...row, supplier: null, dueDate: null, isOverdue: false })),
     ),
+  },
+};
+
+/** My work: requests are not assigned to inspectors yet, so it shows a message and reads nothing. */
+export const MyWork: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.click(await within(canvasElement).findByText('My work'));
   },
 };
 

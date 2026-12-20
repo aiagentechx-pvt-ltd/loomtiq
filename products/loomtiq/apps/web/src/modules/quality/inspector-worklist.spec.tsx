@@ -118,8 +118,12 @@ function columnOf(word: string): HTMLElement {
 /** The sum of the four counts in the column headings. */
 function headingCounts(): number {
   return screen
-    .getAllByRole('heading')
+    .getAllByRole('heading', { level: 3 })
     .reduce((sum, heading) => sum + Number(heading.textContent?.match(/\d+$/)?.[0] ?? 0), 0);
+}
+
+function headingOf(word: string): HTMLElement {
+  return screen.getByRole('heading', { level: 3, name: new RegExp(`^${word}( \\d+)?$`) });
 }
 
 async function boardLoaded() {
@@ -139,12 +143,133 @@ async function manyReady(count: number): Promise<WorklistRow[]> {
 }
 
 describe('inspector worklist', () => {
+  it('INS-U5 TC1 draws one title, the subtitle and the crumbs above four column headings', async () => {
+    renderWorklist(new MemoryQualityReadApi());
+    await boardLoaded();
+
+    expect(
+      screen.getAllByRole('heading', { level: 1 }).map((heading) => heading.textContent),
+    ).toEqual(['Inspection worklist']);
+    expect(
+      screen.getByText('Every inspection request in one queue, by where it is.'),
+    ).toBeInTheDocument();
+    const crumbs = screen.getByRole('navigation', { name: /breadcrumb/i });
+    expect(crumbs).toHaveTextContent('Inspection');
+    expect(crumbs).toHaveTextContent('Worklist');
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(boardColumns.length);
+  });
+
+  it('INS-U5 TC2 starts on Team, shows a message with no columns and no read on My work, and Team brings the board back', async () => {
+    const api = new MemoryQualityReadApi();
+    const read = vi.spyOn(api, 'worklist');
+    renderWorklist(api);
+    await boardLoaded();
+    const team = screen.getByRole('radio', { name: 'Team' });
+    expect(team).toBeChecked();
+    const readsAtLoad = read.mock.calls.length;
+
+    fireEvent.click(screen.getByRole('radio', { name: 'My work' }));
+
+    expect(screen.getByText('Requests are not assigned to inspectors yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('region')).not.toBeInTheDocument();
+    expect(read).toHaveBeenCalledTimes(readsAtLoad);
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Team' }));
+    await waitFor(() => {
+      expect(screen.getAllByRole('region')).toHaveLength(boardColumns.length);
+    });
+    expect(
+      screen.queryByText('Requests are not assigned to inspectors yet.'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('INS-U5 TC3 turns Request material to inspection off and says why', async () => {
+    renderWorklist(new MemoryQualityReadApi());
+    await boardLoaded();
+
+    const request = screen.getByRole('button', { name: 'Request material to inspection' });
+    expect(request).toBeDisabled();
+    const reason = screen.getByText(
+      'Asking the store for material is not built yet. Use Move to inspection on a card.',
+    );
+    expect(request).toHaveAttribute('aria-describedby', reason.id);
+  });
+
+  it('INS-U5 TC4 shows the Awaiting decision count as its column count, a dash before the counts, and follows search', async () => {
+    const rows = await sampleRows();
+    const awaiting = rows.filter((row) => row.state === 'awaiting_decision');
+    const searched = awaiting.filter((row) => row.item.code === awaiting[0]?.item.code);
+    renderWorklist(new MemoryQualityReadApi());
+    const tile = () => screen.getByText('Awaiting decision', { selector: 'span' }).parentElement;
+    expect(tile()).toHaveTextContent('—');
+    await boardLoaded();
+
+    expect(tile()).toHaveTextContent(String(awaiting.length));
+    expect(headingOf('Awaiting decision')).toHaveTextContent(String(awaiting.length));
+
+    fireEvent.change(screen.getByLabelText('Search item, lot code'), {
+      target: { value: awaiting[0]?.item.code ?? '' },
+    });
+    await waitFor(() => {
+      expect(tile()).toHaveTextContent(String(searched.length));
+    });
+    expect(searched.length).toBeLessThan(awaiting.length);
+    expect(headingOf('Awaiting decision')).toHaveTextContent(String(searched.length));
+  });
+
+  it('INS-U5 TC5 reads the worklist exactly four times per load, one per column', async () => {
+    const api = new MemoryQualityReadApi();
+    const read = vi.spyOn(api, 'worklist');
+    renderWorklist(api);
+    await boardLoaded();
+
+    expect(read).toHaveBeenCalledTimes(boardColumns.length);
+    expect(read.mock.calls.map(([query]) => query.state)).toEqual(
+      boardColumns.map((column) => column.state),
+    );
+  });
+
+  it('INS-U5 TC6 shows Due today, Overdue and Median turnaround as dashes with their reasons', async () => {
+    renderWorklist(new MemoryQualityReadApi());
+    await boardLoaded();
+
+    for (const label of ['Due today', 'Overdue', 'Median turnaround']) {
+      const [tile] = screen.getAllByText(label, { selector: 'span' });
+      expect(tile?.parentElement).toHaveTextContent('—');
+    }
+    expect(screen.getAllByText('Counts by due date are not built yet')).toHaveLength(2);
+    expect(screen.getByText('Turnaround time is not recorded yet')).toBeInTheDocument();
+  });
+
+  it('INS-U5 TC8 says there is nothing yet under the frame and tiles when no request exists', async () => {
+    renderWorklist(new MemoryQualityReadApi([]));
+
+    expect(await screen.findByText('No inspection requests match.')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Inspection worklist' }),
+    ).toBeInTheDocument();
+    expect(screen.queryAllByRole('region')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'INS-U5 TC9 has no axe violations with the frame, header and tiles in %s',
+    async (scheme) => {
+      const { container } = renderWorklist(new MemoryQualityReadApi(), vi.fn(), scheme);
+      await boardLoaded();
+      const results = await axe.run(container, { resultTypes: ['violations'] });
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    },
+  );
+
   it('QA-T09 TC1 INS-U3 TC1 shows four columns in order, each with its count and no heading of its own', async () => {
     const rows = await sampleRows();
     renderWorklist(new MemoryQualityReadApi());
     await boardLoaded();
 
-    const headings = screen.getAllByRole('heading').map((heading) => heading.textContent);
+    const headings = screen
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => heading.textContent);
     expect(headings).toHaveLength(boardColumns.length);
     boardColumns.forEach(({ state, word }, index) => {
       const count = rows.filter((row) => row.state === state).length;
