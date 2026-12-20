@@ -1,22 +1,17 @@
 import { useCallback, useState } from 'react';
+import type { AllocationBoardQuery, AllocationBoardRow } from '@loomtiq/contracts';
 import {
-  allocationBoardWindows,
-  type AllocationBoardQuery,
-  type AllocationBoardRow,
-} from '@loomtiq/contracts';
-import {
-  Button,
   EmptyState,
   ErrorState,
   LoadingState,
   PagedLoadMore,
   PlanTableCard,
-  Select,
   usePagedLoad,
   type PagedState,
 } from '@loomtiq/ui/form';
-import { useMessages } from '@loomtiq/ui/shell';
+import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { AllocateDialog } from './allocate-dialog';
+import { AllocationBoardHeaderActions } from './allocation-board-header-actions';
 import { AllocationBoardTable } from './allocation-board-table';
 import { AllocationSummaryTiles } from './allocation-summary-tiles';
 import type { MaterialRequestApi } from './material-request-api';
@@ -25,11 +20,7 @@ type BoardWindow = AllocationBoardQuery['window'];
 
 const BOARD_PAGE_SIZE = 50;
 
-const windowLabelKeys = {
-  next_7_days: 'inventory.allocation.window.next7Days',
-  next_14_days: 'inventory.allocation.window.next14Days',
-  all: 'inventory.allocation.window.all',
-} as const satisfies Record<BoardWindow, string>;
+const crumbs: Crumb[] = [{ labelKey: 'nav.inventory' }, { labelKey: 'nav.inventory.allocation' }];
 
 export interface AllocationBoardProps {
   api: MaterialRequestApi;
@@ -77,35 +68,22 @@ function BoardResults({
   );
 }
 
-interface BoardToolbarProps {
-  window: BoardWindow;
-  onWindowChange: (window: BoardWindow) => void;
-  canAllocate: boolean;
-  /** At least one row is ticked. */
-  canAutoAllocate: boolean;
-  onAutoAllocate: () => void;
+interface AllocationTableCardProps extends BoardResultsProps {
+  onLoadMore: () => void;
 }
 
-function BoardToolbar(props: BoardToolbarProps) {
+/** The table card; its footer strip shows only while another page can be read. */
+function AllocationTableCard({ onLoadMore, ...results }: AllocationTableCardProps) {
   const t = useMessages();
+  const { state } = results;
+  const hasNextPage = state.kind === 'ready' && state.nextPageToken !== null;
   return (
-    <>
-      <Select
-        aria-label={t('inventory.allocation.window')}
-        variant="filled"
-        value={props.window}
-        options={allocationBoardWindows.map((value) => ({
-          value,
-          label: t(windowLabelKeys[value]),
-        }))}
-        onChange={props.onWindowChange}
-      />
-      {props.canAllocate ? (
-        <Button primary disabled={!props.canAutoAllocate} onClick={props.onAutoAllocate}>
-          {t('inventory.allocation.autoAllocate')}
-        </Button>
-      ) : null}
-    </>
+    <PlanTableCard
+      label={t('inventory.allocation.title')}
+      footer={hasNextPage ? <PagedLoadMore state={state} onLoadMore={onLoadMore} /> : null}
+    >
+      <BoardResults {...results} />
+    </PlanTableCard>
   );
 }
 
@@ -161,35 +139,35 @@ export function AllocationBoard({ api, issueHref, canAllocate }: AllocationBoard
   }
 
   return (
-    <>
-      <AllocationSummaryTiles key={summaryVersion} api={api} window={window} />
-      <PlanTableCard
-        label={t('inventory.allocation.title')}
-        toolbar={
-          <BoardToolbar
-            window={window}
-            onWindowChange={setWindow}
-            canAllocate={canAllocate}
-            canAutoAllocate={selected.size > 0}
-            onAutoAllocate={() => {
-              allocating.open(rows.filter((row) => selected.has(row.requestLineId)));
-            }}
-          />
-        }
-        footer={<PagedLoadMore state={state} onLoadMore={loadMore} />}
-      >
-        <BoardResults
-          state={state}
-          selected={selected}
-          onToggle={toggle}
+    <PageFrame
+      crumbs={crumbs}
+      titleKey="nav.inventory.allocation"
+      subtitle={t('inventory.allocation.subtitle')}
+      actions={
+        <AllocationBoardHeaderActions
+          window={window}
+          onWindowChange={setWindow}
           canAllocate={canAllocate}
-          onAllocate={(row) => {
-            allocating.open([row]);
+          canAutoAllocate={selected.size > 0}
+          onAutoAllocate={() => {
+            allocating.open(rows.filter((row) => selected.has(row.requestLineId)));
           }}
-          issueHref={issueHref}
-          onRetry={retry}
         />
-      </PlanTableCard>
+      }
+    >
+      <AllocationSummaryTiles key={summaryVersion} api={api} window={window} />
+      <AllocationTableCard
+        state={state}
+        selected={selected}
+        onToggle={toggle}
+        canAllocate={canAllocate}
+        onAllocate={(row) => {
+          allocating.open([row]);
+        }}
+        issueHref={issueHref}
+        onRetry={retry}
+        onLoadMore={loadMore}
+      />
       {allocating.rows === null ? null : (
         <AllocateDialog
           api={api}
@@ -198,6 +176,6 @@ export function AllocationBoard({ api, issueHref, canAllocate }: AllocationBoard
           onAllocated={allocated}
         />
       )}
-    </>
+    </PageFrame>
   );
 }

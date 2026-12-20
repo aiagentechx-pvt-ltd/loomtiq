@@ -4,6 +4,12 @@ import { useMessages } from '@loomtiq/ui/shell';
 import type { AllocationBoardQuery } from '@loomtiq/contracts';
 import type { MaterialRequestApi } from './material-request-api';
 
+const neededLabelKeys = {
+  next_7_days: 'inventory.allocation.tile.needed.next7Days',
+  next_14_days: 'inventory.allocation.tile.needed.next14Days',
+  all: 'inventory.allocation.tile.needed.all',
+} as const satisfies Record<AllocationBoardQuery['window'], string>;
+
 export interface AllocationSummaryTilesProps {
   api: MaterialRequestApi;
   window: AllocationBoardQuery['window'];
@@ -23,26 +29,25 @@ export function AllocationSummaryTiles({ api, window }: AllocationSummaryTilesPr
   }
   return (
     <KpiTiles>
-      <KpiTile
-        label={t('inventory.allocation.tile.needed')}
-        value={String(summary.value.linesInWindow)}
-      />
+      <KpiTile label={t(neededLabelKeys[window])} value={String(summary.value.linesInWindow)} />
       <KpiTile
         label={t('inventory.allocation.tile.covered')}
         value={String(summary.value.fullyCovered)}
         detail={t('inventory.allocation.tile.coveredDetail')}
-        tone="teal"
+        detailTone="positive"
       />
       <KpiTile
         label={t('inventory.allocation.tile.afterInspection')}
         value={String(summary.value.coveredAfterInspection)}
         detail={t('inventory.allocation.tile.afterInspectionDetail')}
-        tone="amber"
+        detailTone="negative"
       />
       <KpiTile
         label={t('inventory.allocation.tile.short')}
         value={String(summary.value.short)}
-        tone="rose"
+        valueTone="negative"
+        detail={t('inventory.allocation.tile.shortDetail')}
+        detailTone="negative"
       />
     </KpiTiles>
   );

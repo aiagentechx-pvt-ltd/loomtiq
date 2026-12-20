@@ -42,3 +42,8 @@ export const AllocateDialogOpen: Story = {
 export const Empty: Story = {
   args: { api: new EmptyBoardApi() },
 };
+
+/** Without the allocation right the window select shows, and Auto-allocate and the Pick column do not. */
+export const WithoutAllocateRight: Story = {
+  args: { canAllocate: false },
+};

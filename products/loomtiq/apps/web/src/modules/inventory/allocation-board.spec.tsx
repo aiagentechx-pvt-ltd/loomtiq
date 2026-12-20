@@ -42,7 +42,7 @@ describe('AllocationBoard', () => {
     expect(within(row).getByText('ITEM-A Item A')).toBeInTheDocument();
     expect(within(row).getByText('10 m')).toBeInTheDocument();
     expect(within(row).getByText('14 Dec 2026')).toBeInTheDocument();
-    expect(await screen.findByText('Lines needed')).toBeInTheDocument();
+    expect(await screen.findByText('Lines needed, next 7 days')).toBeInTheDocument();
     expect(screen.getByText('Fully covered')).toBeInTheDocument();
     expect(screen.getByText('Covered after inspection')).toBeInTheDocument();
     expect(screen.getByText('Short')).toBeInTheDocument();
