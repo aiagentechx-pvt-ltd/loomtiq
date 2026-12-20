@@ -17,30 +17,60 @@ const ID_BATCH = '10';
 const ID_EXPIRY = '17';
 const ID_SERIAL = '21';
 
-/** Identifiers that are skipped: their value has a fixed length. */
-const SKIPPED_FIXED_LENGTHS: Readonly<Record<string, number>> = {
-  '02': 14,
-  '11': 6,
-  '12': 6,
-  '13': 6,
-  '15': 6,
-  '16': 6,
-  '20': 2,
-};
+/** How many characters an identifier and its value take when the value has a predefined length. */
+interface FixedShape {
+  readonly identifierLength: number;
+  readonly valueLength: number;
+}
 
-const FIXED_LENGTHS: Readonly<Record<string, number>> = {
-  ...SKIPPED_FIXED_LENGTHS,
-  [ID_SSCC]: SSCC_LENGTH,
-  [ID_GTIN]: GTIN_LENGTH,
-  [ID_EXPIRY]: EXPIRY_LENGTH,
+const SHAPE_SSCC: FixedShape = { identifierLength: 2, valueLength: SSCC_LENGTH };
+const SHAPE_TRADE_ITEM: FixedShape = { identifierLength: 2, valueLength: GTIN_LENGTH };
+const SHAPE_TRADE_ITEM_VARIANT: FixedShape = { identifierLength: 2, valueLength: 16 };
+const SHAPE_DATE: FixedShape = { identifierLength: 2, valueLength: EXPIRY_LENGTH };
+const SHAPE_COUNT: FixedShape = { identifierLength: 2, valueLength: 2 };
+const SHAPE_MEASURE: FixedShape = { identifierLength: 4, valueLength: 6 };
+const SHAPE_LOCATION: FixedShape = { identifierLength: 3, valueLength: 13 };
+
+/**
+ * The GS1 General Specifications "predefined length" table, by the first two digits of the
+ * identifier. These elements end without a group separator, so the table is the only way to
+ * find where the next identifier starts.
+ */
+const FIXED_SHAPES: Readonly<Record<string, FixedShape>> = {
+  '00': SHAPE_SSCC,
+  '01': SHAPE_TRADE_ITEM,
+  '02': SHAPE_TRADE_ITEM,
+  '03': SHAPE_TRADE_ITEM,
+  '04': SHAPE_TRADE_ITEM_VARIANT,
+  '11': SHAPE_DATE,
+  '12': SHAPE_DATE,
+  '13': SHAPE_DATE,
+  '14': SHAPE_DATE,
+  '15': SHAPE_DATE,
+  '16': SHAPE_DATE,
+  '17': SHAPE_DATE,
+  '18': SHAPE_DATE,
+  '19': SHAPE_DATE,
+  '20': SHAPE_COUNT,
+  '31': SHAPE_MEASURE,
+  '32': SHAPE_MEASURE,
+  '33': SHAPE_MEASURE,
+  '34': SHAPE_MEASURE,
+  '35': SHAPE_MEASURE,
+  '36': SHAPE_MEASURE,
+  '41': SHAPE_LOCATION,
 };
 
 const VARIABLE_IDENTIFIERS: readonly string[] = [ID_BATCH, ID_SERIAL];
 
+const BRACKETED_START = /^\(\d{2,4}\)/;
 const BRACKETED_FIELD = /\((\d{2,4})\)([^(]*)/gy;
-const RAW_START = /^\d{2}/;
+/** Symbology identifiers of the GS1 symbologies: GS1-128, DataMatrix, QR Code, DataBar, Composite. */
+const SYMBOLOGY_PREFIX = /^\](?:C1|d2|Q3|e0|J1)/;
+const IDENTIFIER_PREFIX_LENGTH = 2;
 const DIGITS_ONLY = /^\d+$/;
-const PRINTABLE_ASCII = /^[\x21-\x7e]+$/;
+/** GS1 AI encodable character set 82, the characters a batch or serial may hold. */
+const AI_CHARACTER_SET_82 = /^[!"%&'()*+,\-./0-9:;<=>?A-Z_a-z]+$/;
 
 export interface Gs1Elements {
   readonly gtin: string | null;
@@ -49,6 +79,14 @@ export interface Gs1Elements {
   readonly expiryDate: string | null;
   readonly sscc: string | null;
   readonly serial: string | null;
+  /** Every element in scan order, as read; the expiry stays its raw `YYMMDD`. */
+  readonly elements: readonly Gs1Element[];
+}
+
+/** One application identifier and its value, as read from the scan. */
+interface Gs1Element {
+  readonly identifier: string;
+  readonly value: string;
 }
 
 /** One rule the scanned string breaks, with the identifier and the value that broke it. */
@@ -63,8 +101,6 @@ export interface Gs1Problem {
   readonly identifier: string;
   readonly value: string;
 }
-
-type Field = readonly [identifier: string, value: string];
 
 function hasValidCheckDigit(digits: string): boolean {
   const weighted = [...digits].reverse().map((digit, index) => {
@@ -118,8 +154,8 @@ function expiryToDate(value: string, referenceYear: number): string | null {
   return `${pad(year, 4)}-${pad(month, 2)}-${pad(resolvedDay, 2)}`;
 }
 
-function bracketedFields(scanned: string): Field[] | Gs1Problem {
-  const fields: Field[] = [];
+function bracketedFields(scanned: string): Gs1Element[] | Gs1Problem {
+  const fields: Gs1Element[] = [];
   BRACKETED_FIELD.lastIndex = 0;
   let consumed = 0;
   for (
@@ -128,7 +164,7 @@ function bracketedFields(scanned: string): Field[] | Gs1Problem {
     match = BRACKETED_FIELD.exec(scanned)
   ) {
     const [whole, identifier = '', value = ''] = match;
-    fields.push([identifier, value]);
+    fields.push({ identifier, value });
     consumed += whole.length;
   }
   if (consumed !== scanned.length) {
@@ -137,70 +173,116 @@ function bracketedFields(scanned: string): Field[] | Gs1Problem {
   return fields;
 }
 
-function rawFields(scanned: string): Field[] | Gs1Problem {
-  const fields: Field[] = [];
+function rawFields(scanned: string): Gs1Element[] | Gs1Problem {
+  const fields: Gs1Element[] = [];
   let position = 0;
   while (position < scanned.length) {
-    const identifier = scanned.slice(position, position + 2);
-    const valueStart = position + 2;
-    const fixedLength = FIXED_LENGTHS[identifier];
-    if (fixedLength !== undefined) {
-      fields.push([identifier, scanned.slice(valueStart, valueStart + fixedLength)]);
-      position = valueStart + fixedLength;
+    if (scanned.charAt(position) === GS1_GROUP_SEPARATOR) {
+      position += 1;
       continue;
     }
-    if (!VARIABLE_IDENTIFIERS.includes(identifier)) {
-      return { problem: 'unknown_identifier', identifier, value: scanned.slice(valueStart) };
+    const prefix = scanned.slice(position, position + IDENTIFIER_PREFIX_LENGTH);
+    const shape = FIXED_SHAPES[prefix];
+    if (shape !== undefined) {
+      const valueStart = position + shape.identifierLength;
+      const valueEnd = valueStart + shape.valueLength;
+      fields.push({
+        identifier: scanned.slice(position, valueStart),
+        value: scanned.slice(valueStart, valueEnd),
+      });
+      position = valueEnd;
+      continue;
+    }
+    const valueStart = position + IDENTIFIER_PREFIX_LENGTH;
+    if (!VARIABLE_IDENTIFIERS.includes(prefix)) {
+      return {
+        problem: 'unknown_identifier',
+        identifier: prefix,
+        value: scanned.slice(valueStart),
+      };
     }
     const separatorAt = scanned.indexOf(GS1_GROUP_SEPARATOR, valueStart);
     const valueEnd = separatorAt === -1 ? scanned.length : separatorAt;
-    fields.push([identifier, scanned.slice(valueStart, valueEnd)]);
-    position = separatorAt === -1 ? valueEnd : valueEnd + 1;
+    fields.push({ identifier: prefix, value: scanned.slice(valueStart, valueEnd) });
+    position = valueEnd;
   }
   return fields;
 }
 
-function checkField([identifier, value]: Field): Gs1Problem | null {
-  const fixedLength = FIXED_LENGTHS[identifier];
-  if (fixedLength === undefined && !VARIABLE_IDENTIFIERS.includes(identifier)) {
-    return { problem: 'unknown_identifier', identifier, value };
+function checkFixedField({ identifier, value }: Gs1Element, shape: FixedShape): Gs1Problem | null {
+  if (value.length !== shape.valueLength) {
+    return { problem: 'bad_length', identifier, value };
   }
-  if (fixedLength !== undefined) {
-    if (value.length !== fixedLength) {
-      return { problem: 'bad_length', identifier, value };
-    }
-    if (!DIGITS_ONLY.test(value)) {
-      return { problem: 'bad_characters', identifier, value };
-    }
-    const hasCheckDigit = identifier === ID_GTIN || identifier === ID_SSCC;
-    if (hasCheckDigit && !hasValidCheckDigit(value)) {
-      return { problem: 'bad_check_digit', identifier, value };
-    }
-    return null;
+  if (!DIGITS_ONLY.test(value)) {
+    return { problem: 'bad_characters', identifier, value };
+  }
+  const hasCheckDigit = identifier === ID_GTIN || identifier === ID_SSCC;
+  if (hasCheckDigit && !hasValidCheckDigit(value)) {
+    return { problem: 'bad_check_digit', identifier, value };
+  }
+  return null;
+}
+
+function checkField(field: Gs1Element): Gs1Problem | null {
+  const { identifier, value } = field;
+  const shape = FIXED_SHAPES[identifier.slice(0, IDENTIFIER_PREFIX_LENGTH)];
+  if (shape !== undefined) {
+    const isWellFormed =
+      identifier.length === shape.identifierLength && DIGITS_ONLY.test(identifier);
+    return isWellFormed
+      ? checkFixedField(field, shape)
+      : { problem: 'unknown_identifier', identifier, value };
+  }
+  if (!VARIABLE_IDENTIFIERS.includes(identifier)) {
+    return { problem: 'unknown_identifier', identifier, value };
   }
   if (value.length === 0 || value.length > VARIABLE_MAX_LENGTH) {
     return { problem: 'bad_length', identifier, value };
   }
-  if (!PRINTABLE_ASCII.test(value)) {
+  if (!AI_CHARACTER_SET_82.test(value)) {
     return { problem: 'bad_characters', identifier, value };
   }
   return null;
 }
 
 /**
- * Splits a scanned GS1 string, in the bracketed or the raw form, into the identifiers
- * loomtiq uses. Returns `null` when the string is not GS1 (an internal code), or a problem
- * naming the identifier that failed. A two-digit expiry year is read within 50 years of
- * `referenceYear`, which the caller takes from the injected Clock.
+ * The part of a scan that holds GS1 elements, or `null` when the scan carries no GS1 marker:
+ * the bracketed form, a symbology identifier (`]C1`, `]d2`, ...) or a leading group separator
+ * (FNC1 in first position). A digit-first internal code is never read as GS1.
+ */
+function gs1Body(scanned: string): string | null {
+  if (BRACKETED_START.test(scanned)) {
+    return scanned;
+  }
+  const symbology = SYMBOLOGY_PREFIX.exec(scanned);
+  if (symbology !== null) {
+    return scanned.slice(symbology[0].length);
+  }
+  if (scanned.startsWith(GS1_GROUP_SEPARATOR)) {
+    return scanned.slice(GS1_GROUP_SEPARATOR.length);
+  }
+  return null;
+}
+
+/**
+ * Splits a scanned GS1 string into the identifiers loomtiq uses, and lists every element as
+ * read. The bracketed form `(01)...` is GS1; the raw form must start with a symbology
+ * identifier or a group separator, otherwise the string is an internal code and the result is
+ * `null`. A problem names the identifier that failed. A two-digit expiry year is read within
+ * 50 years of `referenceYear`, which the caller takes from the branch business date (rule 4),
+ * not from the UTC instant.
  */
 export function parseGs1(scanned: string, referenceYear: number): Gs1Elements | Gs1Problem | null {
-  const isBracketed = scanned.startsWith('(');
-  if (!isBracketed && !RAW_START.test(scanned)) {
+  const body = gs1Body(scanned);
+  if (body === null) {
     return null;
   }
-  const fields = isBracketed ? bracketedFields(scanned) : rawFields(scanned);
+  const fields = BRACKETED_START.test(body) ? bracketedFields(body) : rawFields(body);
   if (!Array.isArray(fields)) {
     return fields;
+  }
+  if (fields.length === 0) {
+    return { problem: 'malformed', identifier: '', value: scanned };
   }
   const values = new Map<string, string>();
   for (const field of fields) {
@@ -208,7 +290,11 @@ export function parseGs1(scanned: string, referenceYear: number): Gs1Elements | 
     if (problem !== null) {
       return problem;
     }
-    values.set(field[0], field[1]);
+    const earlier = values.get(field.identifier);
+    if (earlier !== undefined && earlier !== field.value) {
+      return { problem: 'malformed', identifier: field.identifier, value: field.value };
+    }
+    values.set(field.identifier, field.value);
   }
   const expiry = values.get(ID_EXPIRY);
   const expiryDate = expiry === undefined ? null : expiryToDate(expiry, referenceYear);
@@ -221,5 +307,6 @@ export function parseGs1(scanned: string, referenceYear: number): Gs1Elements | 
     expiryDate,
     sscc: values.get(ID_SSCC) ?? null,
     serial: values.get(ID_SERIAL) ?? null,
+    elements: fields,
   };
 }
