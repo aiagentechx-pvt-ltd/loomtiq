@@ -79,6 +79,9 @@ export function PageFrame({
   const id = useId();
   const owner = useAsideClaim(aside?.titleKey, id);
   const hasAside = Boolean(slots && aside);
+  const heading = (
+    <PageHeader titleKey={titleKey} titleVars={titleVars} detail={detail} scopeNote={subtitle} />
+  );
   const hasFooter = footer !== undefined || footerStart !== undefined;
   // The children keep one position, so moving the chrome never remounts them.
   return (
@@ -95,14 +98,7 @@ export function PageFrame({
               <PageTile icon={icon} />
             </span>
           ) : null}
-          {icon || subtitle ? (
-            <div className="lq-page-heading-text">
-              <PageHeader titleKey={titleKey} titleVars={titleVars} detail={detail} />
-              {subtitle ? <p>{subtitle}</p> : null}
-            </div>
-          ) : (
-            <PageHeader titleKey={titleKey} titleVars={titleVars} detail={detail} />
-          )}
+          {icon || subtitle ? <div className="lq-page-heading-text">{heading}</div> : heading}
           {actions}
           {hasAside ? <AsideToggle owner={owner} /> : null}
         </div>

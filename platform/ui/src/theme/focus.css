@@ -3280,7 +3280,7 @@
   line-height: 28px;
 }
 
-.lq-page-heading-text > p {
+.lq-page-heading-text > header > p {
   margin: 0;
   font-size: 13px;
   color: var(--lq-text-secondary);
