@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { PushRegistration, SignInSession } from '@loomtiq/mobile-kit';
 import { FloorFrame } from '@loomtiq/mobile-ui';
-import { Home } from '../home/home';
-import { routeForScreen, type AppRoute } from '../push/open-screen';
+import { screenFor } from '../navigation/routes';
+import { useRouteStack, type RouteStack } from '../navigation/use-route-stack';
+import { routeForScreen } from '../push/open-screen';
 import { signedInPersonFrom, type SignedInPerson } from '../home/signed-in-person';
 import type { AppSettings } from '../settings';
 import { Launcher } from './launcher';
@@ -14,7 +15,17 @@ type Phase =
 
 const signedOutIdle: Phase = { name: 'signedOut', waiting: false, failed: false };
 
-const screenByRoute = { home: Home } satisfies Record<AppRoute, typeof Home>;
+type TappedScreenRoutes = Pick<RouteStack, 'push' | 'reset'>;
+
+/** A tapped notification opens its screen above home; one that names home goes back to it. */
+function showTappedScreen(screen: string | undefined, routes: TappedScreenRoutes) {
+  const tapped = routeForScreen(screen);
+  if (tapped.name === 'home') {
+    routes.reset();
+    return;
+  }
+  routes.push(tapped);
+}
 
 /** Who holds the device now: the launcher when nobody is signed in, the home when someone is. */
 async function currentPerson(session: SignInSession): Promise<SignedInPerson> {
@@ -36,8 +47,11 @@ export function FieldSession({
   openPush: (openScreen: (screen: string | undefined) => void) => PushRegistration;
 }) {
   const [phase, setPhase] = useState<Phase>({ name: 'checking' });
-  const [route, setRoute] = useState<AppRoute>('home');
-  const push = useMemo(() => openPush((screen) => setRoute(routeForScreen(screen))), [openPush]);
+  const { route, push: openRoute, reset: resetRoutes } = useRouteStack();
+  const push = useMemo(
+    () => openPush((screen) => showTappedScreen(screen, { push: openRoute, reset: resetRoutes })),
+    [openPush, openRoute, resetRoutes],
+  );
 
   // Push starts for whoever is signed in, after a sign-in and after a restart with a saved session.
   useEffect(() => {
@@ -71,7 +85,7 @@ export function FieldSession({
       .stop()
       .then(() => session.signOut())
       .then(() => {
-        setRoute('home');
+        resetRoutes();
         setPhase(signedOutIdle);
       });
   };
@@ -84,7 +98,7 @@ export function FieldSession({
     );
   }
   if (phase.name === 'signedIn') {
-    const Screen = screenByRoute[route];
+    const Screen = screenFor(route);
     return <Screen person={phase.person} onSignOut={signOut} />;
   }
   return (

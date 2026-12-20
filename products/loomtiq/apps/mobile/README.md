@@ -35,7 +35,7 @@ The redirect scheme is `com.loomtiq.field`, the same custom scheme as `com.loomt
 
 ## Push notifications
 
-After sign-in the app asks for notification permission (Android 13 and later), gets the native FCM token, and registers it with the API for this person and device. The token is replaced when it changes and removed at sign-out, before the session is cleared. The notification channel is `floor-alerts` (high importance, default sound and vibration). A tap opens the screen named in the message's `data.screen`; a screen the app does not have opens the home (`src/push/open-screen.ts`). The install id is kept in `expo-secure-store` under `push.installId`. A refused permission is remembered under `push.permissionAsked`, so the prompt is not shown on every start.
+After sign-in the app asks for notification permission (Android 13 and later), gets the native FCM token, and registers it with the API for this person and device. The token is replaced when it changes and removed at sign-out, before the session is cleared. The notification channel is `floor-alerts` (high importance, default sound and vibration). A tap opens the screen named in the message's `data.screen`; a screen the app does not have, or has not built yet, opens the home (`src/push/open-screen.ts`); `gate.arrivals` opens Receive once Receive is built. The install id is kept in `expo-secure-store` under `push.installId`. A refused permission is remembered under `push.permissionAsked`, so the prompt is not shown on every start.
 
 Before go-live, add the Firebase file:
 
@@ -92,6 +92,8 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | Redirect scheme | `com.loomtiq.field`, the custom scheme the native sign-in redirect uses.  |
 | Launcher        | The signed-out screen: header, language row and the typed sign-in button. |
 | Slot            | A launcher prop that draws nothing until its feature gives it content.    |
+| Route           | One place the app can show (`AppRoute`).                                  |
+| Route map       | `src/navigation/routes.ts`: the routes and the built screens.             |
 
 ## Troubleshooting
 
