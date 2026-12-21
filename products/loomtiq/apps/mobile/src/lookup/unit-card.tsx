@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
 import {
   inventoryReadPaths,
   ledgerPageSchema,
@@ -13,24 +12,24 @@ import { FieldApiError, FieldApiErrorKind } from '@loomtiq/mobile-kit';
 import {
   BigReadout,
   ButtonRow,
+  DataText,
   EyebrowHeading,
   FieldButton,
   FieldCard,
+  HistoryRow,
   LabelValueGrid,
   MessageText,
+  SplitRow,
   StatusTag,
-  useMobileUi,
   type LabelValue,
   type StatusTagTone,
 } from '@loomtiq/mobile-ui';
 import { useFieldApi } from '../api/field-api-context';
+import { sharedLine, unitStatus } from './unit-lines';
 
 /** The history shows the last three movements of the unit's stock. */
 const HISTORY_ROWS = 3;
 const NO_VALUE = '—';
-const ROW_GAP = 8;
-const TEXT_SIZE = 15;
-const SMALL_TEXT_SIZE = 12;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 const STATUS_TONES: Record<StockLine['status'], StatusTagTone> = {
@@ -47,15 +46,10 @@ function branchDateText(businessDate: string): string {
   return monthName === undefined ? businessDate : `${Number(day)} ${monthName} ${year}`;
 }
 
-/** The first status that stops stock being used, or available when nothing does. */
-function unitStatus(contents: readonly StockLine[]): StockLine['status'] {
-  return contents.find((line) => line.status !== 'available')?.status ?? 'available';
-}
-
 function attributeCells(attributes: readonly StockAttribute[]): LabelValue[] {
   return attributes.map((attribute) => ({
-    labelKey: 'floor.lookup.attribute',
-    text: `${attribute.code} ${attribute.value}${attribute.unit === undefined ? '' : ` ${attribute.unit}`}`,
+    labelText: attribute.code,
+    text: attribute.unit === undefined ? attribute.value : `${attribute.value} ${attribute.unit}`,
   }));
 }
 
@@ -64,14 +58,29 @@ function itemText({ item, variant }: StockLine): string {
   return variant === null ? itemName : `${itemName} · ${variant.label}`;
 }
 
-/** The mockup's grid: the lot, the lot's and the unit's attributes, the place, and the score that is off. */
-function unitCells(view: HandlingUnitView, line: StockLine): LabelValue[] {
+/** One line of a unit that holds different things: the item, its lot and how much of it. */
+function lineText(line: StockLine): string {
+  const { value, unit } = line.onHand;
+  const lot = line.lot === null ? [] : [line.lot.code];
+  return [itemText(line), ...lot, `${value} ${unit}`].join(' · ');
+}
+
+/** The mockup's grid: the lot and its attributes, the unit's attributes, the place, and the score that is off. */
+function unitCells(view: HandlingUnitView, shared: StockLine | undefined): LabelValue[] {
+  const lotCells: LabelValue[] =
+    shared === undefined
+      ? []
+      : [
+          { labelKey: 'floor.lookup.lot', text: shared.lot?.code ?? NO_VALUE },
+          ...attributeCells(shared.lot?.attributes ?? []),
+        ];
+  const scoreCells: LabelValue[] =
+    view.contents.length === 0 ? [] : [{ labelKey: 'floor.lookup.inspection', text: NO_VALUE }];
   return [
-    { labelKey: 'floor.lookup.lot', text: line.lot?.code ?? NO_VALUE },
-    ...attributeCells(line.lot?.attributes ?? []),
+    ...lotCells,
     ...attributeCells(view.attributes),
     { labelKey: 'floor.lookup.place', text: view.location?.code ?? NO_VALUE },
-    { labelKey: 'floor.lookup.inspection', text: NO_VALUE },
+    ...scoreCells,
   ];
 }
 
@@ -108,31 +117,6 @@ function useHistory(stockKeyId: string): History {
   return history;
 }
 
-/** A value from the data, drawn in the chosen language's font. */
-function DataText({ text, small = false }: { text: string; small?: boolean }) {
-  const { colours, fontFamily } = useMobileUi();
-  return (
-    <Text
-      style={{
-        fontSize: small ? SMALL_TEXT_SIZE : TEXT_SIZE,
-        fontFamily: fontFamily('400'),
-        color: small ? colours.secondary : colours.text,
-      }}
-    >
-      {text}
-    </Text>
-  );
-}
-
-function HistoryRow({ row }: { row: LedgerRow }) {
-  return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: ROW_GAP }}>
-      <DataText text={`${row.movementType} · ${row.to.code}`} />
-      <DataText text={branchDateText(row.businessDate)} small />
-    </View>
-  );
-}
-
 function HistoryRows({ stockKeyId }: { stockKeyId: string }) {
   const history = useHistory(stockKeyId);
   if (history.kind === 'loading') return <MessageText messageKey="floor.lookup.loading" />;
@@ -142,7 +126,11 @@ function HistoryRows({ stockKeyId }: { stockKeyId: string }) {
   return (
     <>
       {history.rows.map((row) => (
-        <HistoryRow key={row.movementId} row={row} />
+        <HistoryRow
+          key={row.movementId}
+          text={`${row.movementType} · ${row.sourceDocument?.code ?? row.to.code}`}
+          dateText={branchDateText(row.businessDate)}
+        />
       ))}
     </>
   );
@@ -189,31 +177,53 @@ function ActionButtons() {
   );
 }
 
+/** The item of a unit whose lines agree, or each line of a unit whose lines differ. */
+function StockSummary({
+  contents,
+  shared,
+}: {
+  contents: readonly StockLine[];
+  shared: StockLine | undefined;
+}) {
+  if (shared !== undefined) return <DataText text={itemText(shared)} />;
+  return (
+    <>
+      {contents.map((line) => (
+        <DataText key={line.stockKeyId} text={lineText(line)} />
+      ))}
+    </>
+  );
+}
+
 /** What a scanned handling unit shows as in MOB-Lookup: the card, the actions and the history. */
 export function UnitCard({ view }: { view: HandlingUnitView }) {
-  const [line] = view.contents;
-  const status = unitStatus(view.contents);
+  const { contents, children } = view;
+  const shared = sharedLine(contents);
+  const status = unitStatus(contents);
+  const empty = contents.length === 0 && children.length === 0;
   return (
     <>
       <FieldCard>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: ROW_GAP }}>
-          <BigReadout text={view.code} />
-          {line === undefined ? null : (
-            <StatusTag tone={STATUS_TONES[status]} labelKey={`floor.lookup.status.${status}`} />
-          )}
-        </View>
-        {line === undefined ? (
-          <MessageText messageKey="floor.lookup.empty" />
-        ) : (
-          <>
-            <DataText text={itemText(line)} />
-            <LabelValueGrid items={unitCells(view, line)} />
-            <MessageText messageKey="floor.lookup.off.inspection" variant="support" />
-          </>
+        <SplitRow
+          left={<BigReadout text={view.code} />}
+          right={
+            contents.length === 0 ? null : (
+              <StatusTag tone={STATUS_TONES[status]} labelKey={`floor.lookup.status.${status}`} />
+            )
+          }
+        />
+        <StockSummary contents={contents} shared={shared} />
+        {children.length > 0 && (
+          <MessageText messageKey="floor.lookup.holdsUnits" values={{ count: children.length }} />
+        )}
+        {empty && <MessageText messageKey="floor.lookup.empty" />}
+        <LabelValueGrid items={unitCells(view, shared)} />
+        {contents.length > 0 && (
+          <MessageText messageKey="floor.lookup.off.inspection" variant="support" />
         )}
       </FieldCard>
       <ActionButtons />
-      <HistoryCard contents={view.contents} />
+      <HistoryCard contents={contents} />
     </>
   );
 }

@@ -21,8 +21,10 @@ afterEach(() => jest.restoreAllMocks());
 
 it('APP-FA01 TC1 after a push to lookup, Back shows home', async () => {
   const { result } = await renderHook(() => useRouteStack());
-  await act(async () => result.current.push({ name: 'lookup', handlingUnitId: 'hu-1' }));
-  expect(result.current.route).toEqual({ name: 'lookup', handlingUnitId: 'hu-1' });
+  await act(async () =>
+    result.current.push({ name: 'lookup', handlingUnitId: 'hu-1', code: 'HU-7' }),
+  );
+  expect(result.current.route).toEqual({ name: 'lookup', handlingUnitId: 'hu-1', code: 'HU-7' });
 
   await act(async () => {
     expect(backPresses.at(-1)?.()).toBe(true);
@@ -52,7 +54,9 @@ it('APP-FA01 TC2 a Back press that arrives after the stack is back at home is le
 it('APP-FA01 TC3 a reset clears the stack to home', async () => {
   const { result } = await renderHook(() => useRouteStack());
   await act(async () => result.current.push({ name: 'receive' }));
-  await act(async () => result.current.push({ name: 'lookup', handlingUnitId: 'hu-1' }));
+  await act(async () =>
+    result.current.push({ name: 'lookup', handlingUnitId: 'hu-1', code: 'HU-7' }),
+  );
   await act(async () => result.current.reset());
   expect(result.current.route).toEqual({ name: 'home' });
   expect(backPresses).toHaveLength(0);

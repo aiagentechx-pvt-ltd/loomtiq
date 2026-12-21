@@ -10,7 +10,7 @@ import type { RouteStack } from './use-route-stack';
 export type AppRoute =
   | { name: 'home' }
   | { name: 'lookup' }
-  | { name: 'lookup'; handlingUnitId: string }
+  | { name: 'lookup'; handlingUnitId: string; code: string }
   | { name: 'lookup'; lotId: string }
   | { name: 'lookup'; variantId: string }
   | { name: 'lookup'; locationId: string }

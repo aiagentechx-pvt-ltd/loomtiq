@@ -1,10 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { HandlingUnitView, LedgerPage, ScanResult } from '@loomtiq/contracts';
 import { translate } from '@loomtiq/i18n';
 import type { SignInSession } from '@loomtiq/mobile-kit';
 import { MobileUiProvider } from '@loomtiq/mobile-ui';
 import { FieldApiProvider } from '../api/field-api-context';
-import type { ScreenProps } from '../navigation/routes';
+import type { AppRoute, ScreenProps } from '../navigation/routes';
 import { LookupScreen } from './lookup-screen';
 
 // The device index loads every Expo native module; the camera is not what these tests are about.
@@ -23,6 +23,8 @@ const SECOND_KEY_ID = '0190a3c4-0000-7000-8000-000000000004';
 const LOT_ID = '0190a3c4-0000-7000-8000-000000000005';
 const ITEM_ID = '0190a3c4-0000-7000-8000-000000000006';
 const VARIANT_ID = '0190a3c4-0000-7000-8000-000000000007';
+const PALLET_ID = '0190a3c4-0000-7000-8000-000000000009';
+const CRATE_ID = '0190a3c4-0000-7000-8000-00000000000a';
 const BIN_ID = '0190a3c4-0000-7000-8000-000000000008';
 const MOVEMENT_IDS = [
   '0190a3c4-0000-7000-8000-000000000011',
@@ -71,6 +73,28 @@ const box: HandlingUnitView = {
   contents: [stockLine(STOCK_KEY_ID), stockLine(SECOND_KEY_ID)],
 };
 
+const pallet: HandlingUnitView = {
+  ...roll,
+  id: PALLET_ID,
+  code: 'P-0003',
+  typeKey: 'pallet',
+  attributes: [{ code: 'height', value: '1.2', unit: 'm', source: 'measured' }],
+  children: [
+    { id: ROLL_ID, code: 'R-0054', typeKey: 'roll' },
+    { id: BOX_ID, code: 'B-0007', typeKey: 'box' },
+    { id: CRATE_ID, code: 'C-0009', typeKey: 'crate' },
+  ],
+  contents: [],
+};
+
+const crate: HandlingUnitView = {
+  ...roll,
+  id: CRATE_ID,
+  code: 'C-0009',
+  typeKey: 'crate',
+  contents: [stockLine(SECOND_KEY_ID)],
+};
+
 const place = (code: string) => ({ locationId: BIN_ID, code, status: 'available' }) as const;
 
 /** Newest first, as the ledger answers. */
@@ -113,13 +137,25 @@ interface Server {
   units?: readonly HandlingUnitView[];
   ledgerStatus?: number;
   scans?: Record<string, ScanResult>;
+  /** Replaces the answer to a unit read, to fail it or hold it back. */
+  unitAnswer?: (unit: HandlingUnitView) => Promise<Response>;
+  /** Replaces the answer to a ledger read, to fail it or hold it back. */
+  ledgerAnswer?: () => Promise<Response>;
 }
 
 /** The API the screen reads: handling units by id, the ledger, and scans by code. */
-function serverAnswers({ units = [], ledgerStatus = 200, scans = {} }: Server = {}) {
+function serverAnswers({
+  units = [],
+  ledgerStatus = 200,
+  scans = {},
+  unitAnswer,
+  ledgerAnswer,
+}: Server = {}) {
   return jest.spyOn(globalThis, 'fetch').mockImplementation((url) => {
     const address = String(url);
-    if (address.includes('/inventory/ledger')) return Promise.resolve(reply(ledgerStatus, ledger));
+    if (address.includes('/inventory/ledger')) {
+      return ledgerAnswer?.() ?? Promise.resolve(reply(ledgerStatus, ledger));
+    }
     if (address.includes('/inventory/scan')) {
       const code = decodeURIComponent(address.split('scanned=')[1] ?? '');
       return Promise.resolve(
@@ -127,16 +163,34 @@ function serverAnswers({ units = [], ledgerStatus = 200, scans = {} }: Server = 
       );
     }
     const unit = units.find((candidate) => address.endsWith(`/handling-units/${candidate.id}`));
-    return Promise.resolve(unit === undefined ? reply(404, {}) : reply(200, unit));
+    if (unit === undefined) return Promise.resolve(reply(404, {}));
+    return unitAnswer?.(unit) ?? Promise.resolve(reply(200, unit));
   });
 }
+
+/** An answer the test releases itself, so two reads can overlap. */
+function heldAnswer() {
+  let release: (response: Response) => void = () => undefined;
+  const response = new Promise<Response>((resolve) => {
+    release = resolve;
+  });
+  return { response, release };
+}
+
+const lookupOf = (unit: HandlingUnitView): AppRoute => ({
+  name: 'lookup',
+  handlingUnitId: unit.id,
+  code: unit.code,
+});
+
+const networkDown = () => Promise.reject(new TypeError('Network request failed'));
 
 const callsTo = (fetchSpy: jest.SpyInstance, part: string) =>
   fetchSpy.mock.calls.filter(([url]) => String(url).includes(part));
 
-async function renderLookup(handlingUnitId: string) {
+async function renderLookup(route: AppRoute) {
   const props: ScreenProps = {
-    route: { name: 'lookup', handlingUnitId },
+    route,
     push: jest.fn(),
     back: jest.fn(),
     person: { employeeCode: 'E0042' },
@@ -167,13 +221,14 @@ afterEach(() => jest.restoreAllMocks());
 
 it('APP-FA05 TC1 a roll with a lot and a length shows its code, item, lot, attribute and place', async () => {
   serverAnswers({ units: [roll] });
-  await renderLookup(ROLL_ID);
+  await renderLookup(lookupOf(roll));
   expect(await screen.findByText('R-0054')).toBeTruthy();
   expect(screen.getByText(translate('floor.lookup.status.available'))).toBeTruthy();
   expect(screen.getByText('TW-2/1-140 Twill · Navy')).toBeTruthy();
   expect(screen.getByText('L-2291')).toBeTruthy();
-  expect(screen.getByText('shade B')).toBeTruthy();
-  expect(screen.getByText('length 90.8 m')).toBeTruthy();
+  expect(screen.getByText('shade')).toBeTruthy();
+  expect(screen.getByText('length')).toBeTruthy();
+  expect(screen.getByText('90.8 m')).toBeTruthy();
   expect(screen.getByText('F-B07-03')).toBeTruthy();
   expect(screen.getByText(translate('floor.lookup.off.inspection'))).toBeTruthy();
 });
@@ -184,13 +239,13 @@ it('APP-FA05 TC1 a unit that is blocked shows the blocked status', async () => {
     contents: [{ ...stockLine(STOCK_KEY_ID), status: 'blocked' as const }],
   };
   serverAnswers({ units: [blocked] });
-  await renderLookup(ROLL_ID);
+  await renderLookup(lookupOf(roll));
   expect(await screen.findByText(translate('floor.lookup.status.blocked'))).toBeTruthy();
 });
 
 it('APP-FA05 TC2 a unit with one stock key shows its last three movements, newest first, in branch dates', async () => {
   const fetchSpy = serverAnswers({ units: [roll] });
-  await renderLookup(ROLL_ID);
+  await renderLookup(lookupOf(roll));
   expect(await screen.findByText('released · F-B07-03')).toBeTruthy();
   const texts = ['20 Nov 2026', '17 Nov 2026', '5 Nov 2026'];
   texts.forEach((text) => expect(screen.getByText(text)).toBeTruthy());
@@ -202,28 +257,28 @@ it('APP-FA05 TC2 a unit with one stock key shows its last three movements, newes
 
 it('APP-FA05 TC2 a unit with several stock keys turns its history off with a reason and asks for none', async () => {
   const fetchSpy = serverAnswers({ units: [box] });
-  await renderLookup(BOX_ID);
+  await renderLookup(lookupOf(box));
   expect(await screen.findByText(translate('floor.lookup.off.historyKeys'))).toBeTruthy();
   expect(callsTo(fetchSpy, '/inventory/ledger')).toHaveLength(0);
 });
 
 it('APP-FA05 TC2 a refused history read shows the no-permission reason', async () => {
   serverAnswers({ units: [roll], ledgerStatus: 403 });
-  await renderLookup(ROLL_ID);
+  await renderLookup(lookupOf(roll));
   expect(await screen.findByText(translate('floor.lookup.off.historyForbidden'))).toBeTruthy();
 });
 
 it('APP-FA05 TC3 a unit nothing matches says so and the dock stays ready for the next scan', async () => {
   serverAnswers({ units: [] });
-  await renderLookup(ROLL_ID);
-  expect(await screen.findByText(translate('floor.home.noMatch', { code: ROLL_ID }))).toBeTruthy();
+  await renderLookup(lookupOf(roll));
+  expect(await screen.findByText(translate('floor.home.noMatch', { code: 'R-0054' }))).toBeTruthy();
   expect(screen.queryByText(translate('floor.lookup.moveToBin'))).toBeNull();
   expect(screen.getByLabelText(translate('floor.dock.label'))).toBeTruthy();
 });
 
 it('APP-FA05 TC3 a scan nothing matches names the scanned code', async () => {
   serverAnswers({ units: [roll] });
-  await renderLookup(ROLL_ID);
+  await renderLookup(lookupOf(roll));
   await screen.findByText('R-0054');
   await scanCode('NOPE-1');
   expect(await screen.findByText(translate('floor.home.noMatch', { code: 'NOPE-1' }))).toBeTruthy();
@@ -231,7 +286,7 @@ it('APP-FA05 TC3 a scan nothing matches names the scanned code', async () => {
 
 it('APP-FA05 TC4 each turned-off action shows its reason and a press does nothing', async () => {
   const fetchSpy = serverAnswers({ units: [roll] });
-  const { push, back } = await renderLookup(ROLL_ID);
+  const { push, back } = await renderLookup(lookupOf(roll));
   await screen.findByText('R-0054');
   await waitFor(() => expect(callsTo(fetchSpy, '/inventory/ledger')).toHaveLength(1));
   const calls = fetchSpy.mock.calls.length;
@@ -254,7 +309,7 @@ it('APP-FA05 TC4 each turned-off action shows its reason and a press does nothin
 
 it('APP-FA05 scanning another unit in the dock replaces the card', async () => {
   serverAnswers({ units: [roll, box], scans: { 'B-0007': scanFinding(box) } });
-  await renderLookup(ROLL_ID);
+  await renderLookup(lookupOf(roll));
   await screen.findByText('R-0054');
   await scanCode('B-0007');
   expect(await screen.findByText('B-0007')).toBeTruthy();
@@ -268,7 +323,7 @@ it('APP-FA05 a scan that finds a place is refused because that lookup is not bui
     references: [{ kind: 'location', locationId: BIN_ID, path: 'Fabric store/F-B07-03' }],
   } satisfies ScanResult;
   serverAnswers({ units: [roll], scans: { 'F-B07-03': bin } });
-  await renderLookup(ROLL_ID);
+  await renderLookup(lookupOf(roll));
   await screen.findByText('R-0054');
   await scanCode('F-B07-03');
   expect(await screen.findByText(translate('floor.off.notBuilt'))).toBeTruthy();
@@ -277,7 +332,199 @@ it('APP-FA05 a scan that finds a place is refused because that lookup is not bui
 
 it('APP-FA05 Back leaves the lookup', async () => {
   serverAnswers({ units: [roll] });
-  const { back } = await renderLookup(ROLL_ID);
+  const { back } = await renderLookup(lookupOf(roll));
   await fireEvent.press(screen.getByLabelText(translate('floor.frame.back')));
   expect(back).toHaveBeenCalledTimes(1);
+});
+
+it('APP-FA05 TC1 a pallet that holds only other units still shows its place, attributes and how many units it holds', async () => {
+  serverAnswers({ units: [pallet] });
+  await renderLookup(lookupOf(pallet));
+  expect(await screen.findByText('P-0003')).toBeTruthy();
+  expect(screen.getByText(translate('floor.lookup.holdsUnits', { count: 3 }))).toBeTruthy();
+  expect(screen.getByText('F-B07-03')).toBeTruthy();
+  expect(screen.getByText('height')).toBeTruthy();
+  expect(screen.getByText('1.2 m')).toBeTruthy();
+  expect(screen.queryByText(translate('floor.lookup.empty'))).toBeNull();
+});
+
+it('APP-FA05 TC1 a unit with no stock and no units says it holds nothing', async () => {
+  const empty = { ...pallet, children: [] };
+  serverAnswers({ units: [empty] });
+  await renderLookup(lookupOf(empty));
+  expect(await screen.findByText(translate('floor.lookup.empty'))).toBeTruthy();
+  expect(screen.queryByText(translate('floor.lookup.holdsUnits', { count: 0 }))).toBeNull();
+});
+
+it('APP-FA05 TC1 attributes are labelled by their code and their value carries its unit', async () => {
+  serverAnswers({ units: [roll] });
+  await renderLookup(lookupOf(roll));
+  await screen.findByText('R-0054');
+  expect(screen.getByText('length')).toBeTruthy();
+  expect(screen.getByText('90.8 m')).toBeTruthy();
+  expect(screen.getByText('shade')).toBeTruthy();
+  expect(screen.getByText('B')).toBeTruthy();
+});
+
+it('APP-FA05 TC1 a unit with lines of different items lists each item, lot and quantity', async () => {
+  const mixed = {
+    ...box,
+    contents: [
+      stockLine(STOCK_KEY_ID),
+      {
+        ...stockLine(SECOND_KEY_ID),
+        item: { id: ITEM_ID, code: 'DN-9', name: 'Denim' },
+        variant: null,
+        lot: { id: LOT_ID, code: 'L-3000', attributes: [] },
+        onHand: { value: '2.500000', unit: 'ROLL' },
+      },
+    ],
+  };
+  serverAnswers({ units: [mixed] });
+  await renderLookup(lookupOf(mixed));
+  expect(await screen.findByText('TW-2/1-140 Twill · Navy · L-2291 · 1 ROLL')).toBeTruthy();
+  expect(screen.getByText('DN-9 Denim · L-3000 · 2.500000 ROLL')).toBeTruthy();
+});
+
+it('APP-FA05 TC1 a unit whose lines agree on item and lot shows them once', async () => {
+  serverAnswers({ units: [box] });
+  await renderLookup(lookupOf(box));
+  await screen.findByText('B-0007');
+  expect(screen.getAllByText('TW-2/1-140 Twill · Navy')).toHaveLength(1);
+  expect(screen.getAllByText('L-2291')).toHaveLength(1);
+});
+
+it('APP-FA05 TC1 lines with different statuses show the most restrictive one', async () => {
+  const lines = [
+    { ...stockLine(STOCK_KEY_ID), status: 'quality_hold' as const },
+    { ...stockLine(SECOND_KEY_ID), status: 'damaged' as const },
+    { ...stockLine(SECOND_KEY_ID), status: 'available' as const },
+  ];
+  const mixed = { ...box, contents: lines };
+  serverAnswers({ units: [mixed] });
+  await renderLookup(lookupOf(mixed));
+  expect(await screen.findByText(translate('floor.lookup.status.damaged'))).toBeTruthy();
+  expect(screen.queryByText(translate('floor.lookup.status.quality_hold'))).toBeNull();
+});
+
+it('APP-FA05 TC2 a movement from a document shows the document, otherwise the place it went to', async () => {
+  const received = {
+    ...ledger,
+    rows: ledger.rows.map((row) =>
+      row.movementType === 'put_away'
+        ? { ...row, sourceDocument: { type: 'grn', id: null, code: 'GRN-0907' } }
+        : row,
+    ),
+  };
+  serverAnswers({ units: [roll], ledgerAnswer: () => Promise.resolve(reply(200, received)) });
+  await renderLookup(lookupOf(roll));
+  expect(await screen.findByText('put_away · GRN-0907')).toBeTruthy();
+  expect(screen.getByText('released · F-B07-03')).toBeTruthy();
+});
+
+it('APP-FA05 TC3 a unit read the person may not make says they may not look up stock', async () => {
+  serverAnswers({ units: [roll], unitAnswer: () => Promise.resolve(reply(403, {})) });
+  await renderLookup(lookupOf(roll));
+  expect(await screen.findByText(translate('floor.home.scanForbidden'))).toBeTruthy();
+});
+
+it('APP-FA05 TC3 a unit read that cannot reach the server says it needs the network', async () => {
+  serverAnswers({ units: [roll], unitAnswer: networkDown });
+  await renderLookup(lookupOf(roll));
+  expect(await screen.findByText(translate('floor.off.needsNetwork'))).toBeTruthy();
+});
+
+it('APP-FA05 TC3 a unit reply that does not match the contract says it could not be checked', async () => {
+  serverAnswers({ units: [roll], unitAnswer: () => Promise.resolve(reply(200, { id: 'x' })) });
+  await renderLookup(lookupOf(roll));
+  expect(await screen.findByText(translate('floor.home.scanFailed'))).toBeTruthy();
+});
+
+it('APP-FA05 TC2 a history read that cannot reach the server turns the history off with its reason', async () => {
+  serverAnswers({ units: [roll], ledgerAnswer: networkDown });
+  await renderLookup(lookupOf(roll));
+  expect(await screen.findByText(translate('floor.lookup.historyFailed'))).toBeTruthy();
+  expect(screen.getByText('R-0054')).toBeTruthy();
+});
+
+it('APP-FA05 TC2 a history reply that does not match the contract turns the history off with its reason', async () => {
+  serverAnswers({ units: [roll], ledgerAnswer: () => Promise.resolve(reply(200, { rows: 1 })) });
+  await renderLookup(lookupOf(roll));
+  expect(await screen.findByText(translate('floor.lookup.historyFailed'))).toBeTruthy();
+});
+
+it('APP-FA05 TC2 a stock key with no movements says so', async () => {
+  const none = { nextPageToken: null, rows: [] };
+  serverAnswers({ units: [roll], ledgerAnswer: () => Promise.resolve(reply(200, none)) });
+  await renderLookup(lookupOf(roll));
+  expect(await screen.findByText(translate('floor.lookup.historyEmpty'))).toBeTruthy();
+});
+
+it('APP-FA05 a unit answer that arrives after a newer scan does not replace the newer card', async () => {
+  const held = heldAnswer();
+  serverAnswers({
+    units: [roll, box],
+    scans: { 'B-0007': scanFinding(box) },
+    unitAnswer: (unit) => (unit.id === ROLL_ID ? held.response : Promise.resolve(reply(200, unit))),
+  });
+  await renderLookup(lookupOf(roll));
+  await scanCode('B-0007');
+  expect(await screen.findByText('B-0007')).toBeTruthy();
+  await act(async () => {
+    held.release(reply(200, roll));
+  });
+  expect(screen.getByText('B-0007')).toBeTruthy();
+  expect(screen.queryByText('R-0054')).toBeNull();
+});
+
+it('APP-FA05 a late not-found for one unit never names the code of the next scan', async () => {
+  const held = heldAnswer();
+  serverAnswers({
+    units: [roll, box],
+    scans: { 'B-0007': scanFinding(box) },
+    unitAnswer: (unit) => (unit.id === ROLL_ID ? held.response : Promise.resolve(reply(200, unit))),
+  });
+  await renderLookup(lookupOf(roll));
+  await scanCode('B-0007');
+  await screen.findByText('B-0007');
+  await act(async () => {
+    held.release(reply(404, {}));
+  });
+  expect(screen.getByText('B-0007')).toBeTruthy();
+  expect(screen.queryByText(translate('floor.home.noMatch', { code: 'B-0007' }))).toBeNull();
+  expect(screen.queryByText(translate('floor.home.noMatch', { code: 'R-0054' }))).toBeNull();
+});
+
+it('APP-FA05 a history answer that arrives after a newer scan does not replace the newer history', async () => {
+  const held = heldAnswer();
+  const issued = {
+    ...ledger,
+    rows: ledger.rows.slice(0, 1).map((row) => ({ ...row, movementType: 'issued' })),
+  };
+  let ledgerReads = 0;
+  serverAnswers({
+    units: [roll, crate],
+    scans: { 'C-0009': scanFinding(crate) },
+    ledgerAnswer: () => {
+      ledgerReads += 1;
+      return ledgerReads === 1 ? held.response : Promise.resolve(reply(200, issued));
+    },
+  });
+  await renderLookup(lookupOf(roll));
+  await screen.findByText('R-0054');
+  await scanCode('C-0009');
+  expect(await screen.findByText('issued · F-B07-03')).toBeTruthy();
+  await act(async () => {
+    held.release(reply(200, ledger));
+  });
+  expect(screen.getByText('issued · F-B07-03')).toBeTruthy();
+  expect(screen.queryByText('released · F-B07-03')).toBeNull();
+});
+
+it('APP-FA05 a lookup opened without a unit shows the scan hint and reads nothing', async () => {
+  const fetchSpy = serverAnswers();
+  await renderLookup({ name: 'lookup' });
+  expect(screen.getAllByText(translate('floor.lookup.hint')).length).toBeGreaterThan(0);
+  expect(screen.queryByText(translate('floor.lookup.loading'))).toBeNull();
+  expect(callsTo(fetchSpy, '/handling-units/')).toHaveLength(0);
 });

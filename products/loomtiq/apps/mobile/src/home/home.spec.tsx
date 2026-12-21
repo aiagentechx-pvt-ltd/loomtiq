@@ -184,7 +184,7 @@ it('APP-FA04 TC3 a scan that finds one handling unit opens its lookup and accept
   const { push } = await renderHome();
   await scanCode('HU-7');
   await waitFor(() =>
-    expect(push).toHaveBeenCalledWith({ name: 'lookup', handlingUnitId: UNIT_ID }),
+    expect(push).toHaveBeenCalledWith({ name: 'lookup', handlingUnitId: UNIT_ID, code: 'HU-7' }),
   );
   expect(scanAccepted).toHaveBeenCalledTimes(1);
   expect(scanRefused).not.toHaveBeenCalled();
@@ -367,4 +367,13 @@ it('APP-FA04 shortcuts to screens that are not built are turned off', async () =
   expect(
     screen.getAllByText(translate('floor.off.notBuilt'), { includeHiddenElements: true }).length,
   ).toBeGreaterThanOrEqual(2);
+});
+
+it('APP-FA05 the Stock lookup shortcut opens the lookup with no unit named', async () => {
+  isBuiltSpy.mockRestore();
+  serverAnswers();
+  const { push } = await renderHome();
+  await fireEvent.press(screen.getByText(translate('floor.home.stockLookup')));
+  expect(push).toHaveBeenCalledWith({ name: 'lookup' });
+  expect(routes.isRouteBuilt({ name: 'lookup' })).toBe(true);
 });

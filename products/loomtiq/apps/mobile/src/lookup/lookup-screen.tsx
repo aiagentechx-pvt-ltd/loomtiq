@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   handlingUnitViewSchema,
   inventoryReadPaths,
@@ -27,6 +27,8 @@ type UnitLoad =
 /** A scan of the same unit again is a new round, so the card is read afresh. */
 interface Target {
   handlingUnitId: string | undefined;
+  /** The code the person scanned, kept with the unit it found so a late "not found" names its own code. */
+  code: string | undefined;
   round: number;
 }
 
@@ -39,12 +41,10 @@ function noticeForUnitFailure(error: unknown, code: string): ScanNotice {
 }
 
 /** The handling unit named by the target; a newer target or leaving the screen drops an older answer. */
-function useUnit(target: Target, scannedCode: string | undefined): UnitLoad {
+function useUnit(target: Target): UnitLoad {
   const api = useFieldApi();
   const [load, setLoad] = useState<UnitLoad>({ kind: 'idle' });
-  const { handlingUnitId, round } = target;
-  const codeToName = useRef(scannedCode);
-  codeToName.current = scannedCode;
+  const { handlingUnitId, code, round } = target;
   useEffect(() => {
     if (handlingUnitId === undefined) return undefined;
     let current = true;
@@ -58,7 +58,7 @@ function useUnit(target: Target, scannedCode: string | undefined): UnitLoad {
         if (current) {
           setLoad({
             kind: 'notice',
-            notice: noticeForUnitFailure(error, codeToName.current ?? handlingUnitId),
+            notice: noticeForUnitFailure(error, code ?? handlingUnitId),
           });
         }
       },
@@ -66,12 +66,13 @@ function useUnit(target: Target, scannedCode: string | undefined): UnitLoad {
     return () => {
       current = false;
     };
-  }, [api, handlingUnitId, round]);
+  }, [api, handlingUnitId, code, round]);
   return load;
 }
 
 function targetOf(route: ScreenProps['route']): Target {
-  return { handlingUnitId: 'handlingUnitId' in route ? route.handlingUnitId : undefined, round: 0 };
+  if (!('handlingUnitId' in route)) return { handlingUnitId: undefined, code: undefined, round: 0 };
+  return { handlingUnitId: route.handlingUnitId, code: route.code, round: 0 };
 }
 
 /** The stock lookup of the field app, laid out as MOB-Lookup, for a scanned handling unit. */
@@ -85,12 +86,13 @@ export function LookupScreen({ route, device, connection, back }: ScreenProps) {
       if ('handlingUnitId' in opened) {
         setTarget((before) => ({
           handlingUnitId: opened.handlingUnitId,
+          code: opened.code,
           round: before.round + 1,
         }));
       }
     },
   );
-  const load = useUnit(target, lastCode);
+  const load = useUnit(target);
 
   return (
     <FloorFrame
