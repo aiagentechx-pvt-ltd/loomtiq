@@ -1,10 +1,70 @@
-import { Controller, Get } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Post,
+  Req,
+  UseFilters,
+} from '@nestjs/common';
+import { permissionKey, RequirePermission } from '@loomtiq/auth';
+import { executeCommand, type WriteCaller } from '@loomtiq/write';
+import { readPrinters } from '../application/read-printers';
+import { savePrinterCommand } from '../application/save-printer';
 import { moduleName, postgresSchema } from '../domain/name';
+import { printerSave, printerView } from '../domain/permissions';
+import type { LabellingDeps } from './deps';
+import { activeBranch, signedIn, type LabellingRequest } from './request';
+import { LABELLING_DEPS } from './tokens';
+import { WriteErrorFilter } from './write-error.filter';
 
+/** Labelling routes. Each holds a `labelling.<screen>.<action>` key; printers are those of the active branch. */
+@UseFilters(new WriteErrorFilter())
 @Controller('labelling')
 export class LabellingController {
+  constructor(@Inject(LABELLING_DEPS) private readonly deps: LabellingDeps) {}
+
   @Get()
   status(): { module: string; schema: string } {
     return { module: moduleName, schema: postgresSchema };
+  }
+
+  @Get('printers')
+  @RequirePermission(permissionKey(printerView))
+  async printers(@Req() request: LabellingRequest) {
+    const principal = signedIn(request);
+    const reader = {
+      db: this.deps.db,
+      auth: principal.auth,
+      resolver: this.deps.resolver,
+      branchId: activeBranch(principal),
+    };
+    return { ['data']: await readPrinters(reader) };
+  }
+
+  /** Registers a printer (no `printerId`) or changes one at the version read. */
+  @Post('printers')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(printerSave))
+  async savePrinter(@Req() request: LabellingRequest, @Body() body: unknown) {
+    const principal = signedIn(request);
+    const { auth, loginId } = principal;
+    const { db, catalogue, resolver, ports } = this.deps;
+    const caller: WriteCaller = {
+      db,
+      catalogue,
+      resolver,
+      auth,
+      granted: principal.permissions,
+      scope: await resolver.resolve(auth),
+      actor: { type: 'user', id: auth.userId, label: loginId },
+    };
+    const command = savePrinterCommand({
+      branchId: activeBranch(principal),
+      allowedNetworks: ports.allowedNetworks,
+    });
+    return executeCommand(caller, command, body);
   }
 }

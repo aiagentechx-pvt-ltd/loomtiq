@@ -1,1 +1,1 @@
-export { LabellingModule } from './labelling.module';
+export { LabellingModule, type LabellingModuleOptions } from './labelling.module';
