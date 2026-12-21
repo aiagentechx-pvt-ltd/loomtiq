@@ -22,7 +22,7 @@ export const requestableItemSchema = z.object({
   name: z.string(),
   /** The unit a request line is entered in. */
   baseUnit: quantitySchema.shape.unit,
-  /** Absent means "not read"; the server always sends both this and `handlingUnitTracked`. */
+  /** The active variants, empty when it has none. Absent when it has too many to list: a screen must say so, not offer the item without one. */
   variants: z.array(requestableVariantSchema).max(inventoryReadLimits.pageSizeMax).optional(),
   /** Whether the item is kept in handling units. */
   handlingUnitTracked: z.boolean().optional(),
