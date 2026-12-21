@@ -33,7 +33,7 @@ export function unloadingCompleted(tx: AppDatabase): SQL {
 }
 
 /** A draft with no newer draft on the same expected receipt: the one the board shows (inside a subquery). */
-export function newestDraftOf(tx: AppDatabase): SQL | undefined {
+function newestDraftOf(tx: AppDatabase): SQL | undefined {
   const newer = alias(goodsReceipt, 'newer_draft');
   return and(
     eq(goodsReceipt.status, 'draft'),
@@ -49,6 +49,15 @@ export function newestDraftOf(tx: AppDatabase): SQL | undefined {
           ),
         ),
     ),
+  );
+}
+
+/** The joined goods receipt is the newest draft, not yet unloaded, of a receipt that is not confirmed: the unloading stage. */
+export function stillUnloading(tx: AppDatabase): SQL | undefined {
+  return and(
+    newestDraftOf(tx),
+    not(unloadingCompleted(tx)),
+    notExists(receiptsOf(tx, eq(goodsReceipt.status, 'confirmed'))),
   );
 }
 

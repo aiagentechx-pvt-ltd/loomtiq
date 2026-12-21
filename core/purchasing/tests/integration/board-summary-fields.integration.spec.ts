@@ -27,6 +27,7 @@ import { FakeInventory } from './fake-inventory';
 import {
   countedLines,
   draftBody,
+  linkSecondDraft,
   ORDERED_QUANTITIES,
   placeOrder,
   submitExpected,
@@ -70,7 +71,7 @@ function discrepancy() {
   };
 }
 
-/** Saves a draft goods receipt; `overrides` name the expected receipt, or the draft to re-save. */
+/** Saves a draft goods receipt; `overrides` name the expected receipt. */
 async function saveDraft(lineIds: string[], overrides: object, discrepancies = 0) {
   const at = home();
   const lines = countedLines(parties, lineIds, ORDERED_QUANTITIES).map((line, index) => ({
@@ -216,15 +217,7 @@ describe('inbound summary fields', () => {
     await receiving(lineIds);
     const superseded = await receiving(lineIds, BUSINESS_DATE, 2);
     const newerId = await saveDraft(lineIds, {});
-    await saveDraft(
-      lineIds,
-      {
-        goodsReceiptId: newerId,
-        expectedVersion: 1,
-        expectedReceiptId: superseded.expectedReceiptId,
-      },
-      0,
-    );
+    await linkSecondDraft(newerId, superseded.expectedReceiptId);
 
     const summary = await readInboundSummary(readerAt(null));
 
@@ -243,11 +236,7 @@ describe('inbound summary fields', () => {
     await startedMinutesBefore(second.goodsReceiptId, 31);
     await startedMinutesBefore(inReview.goodsReceiptId, 500);
     const newestId = await saveDraft(lineIds, {});
-    await saveDraft(lineIds, {
-      goodsReceiptId: newestId,
-      expectedVersion: 1,
-      expectedReceiptId: first.expectedReceiptId,
-    });
+    await linkSecondDraft(newestId, first.expectedReceiptId);
     await startedMinutesBefore(newestId, 10);
     await startedMinutesBefore(first.goodsReceiptId, 100);
 
