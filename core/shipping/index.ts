@@ -1,4 +1,4 @@
-export { ShippingModule } from './api';
+export { ShippingModule, type ShippingModuleOptions } from './api';
 export { createDispatchCommand, type CreateDispatchOptions } from './application/create-dispatch';
 export { recordDispatchGateOutCommand } from './application/dispatch-gate-out';
 export { lookupDispatch, readDispatch, readDispatches } from './application/read-dispatches';

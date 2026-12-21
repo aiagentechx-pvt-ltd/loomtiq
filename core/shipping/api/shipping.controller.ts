@@ -1,10 +1,108 @@
-import { Controller, Get } from '@nestjs/common';
-import { moduleName, postgresSchema } from '../domain/name';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Param,
+  Post,
+  Query,
+  Req,
+  UseFilters,
+} from '@nestjs/common';
+import { permissionKey, RequirePermission } from '@loomtiq/auth';
+import {
+  executeCommand,
+  WriteError,
+  WriteErrorCode,
+  writeErrorMessage,
+  type CommandDefinition,
+} from '@loomtiq/write';
+import { createDispatchCommand, type CreateDispatchOptions } from '../application/create-dispatch';
+import { recordDispatchGateOutCommand } from '../application/dispatch-gate-out';
+import type { ShippingReader } from '../application/read-deps';
+import { lookupDispatch, readDispatch, readDispatches } from '../application/read-dispatches';
+import { dispatchSave, dispatchView, gateOutSave } from '../domain/permissions';
+import type { ShippingDeps } from './deps';
+import { signedInWithBranch, type ShippingRequest } from './request';
+import { SHIPPING_DEPS } from './tokens';
+import { WriteErrorFilter } from './write-error.filter';
 
+@UseFilters(new WriteErrorFilter())
 @Controller('shipping')
 export class ShippingController {
-  @Get()
-  status(): { module: string; schema: string } {
-    return { module: moduleName, schema: postgresSchema };
+  constructor(@Inject(SHIPPING_DEPS) private readonly deps: ShippingDeps) {}
+
+  @Post('dispatches')
+  @RequirePermission(permissionKey(dispatchSave))
+  async create(@Req() request: ShippingRequest, @Body() body: unknown) {
+    return this.run(request, createDispatchCommand(this.optionsFor(request)), body);
+  }
+
+  @Get('dispatches')
+  @RequirePermission(permissionKey(dispatchView))
+  async list(@Req() request: ShippingRequest, @Query() query: unknown) {
+    return { ['data']: await readDispatches(this.reader(request), query) };
+  }
+
+  // Declared before `:dispatchId`, or "lookup" would be taken as a dispatch id.
+  @Get('dispatches/lookup')
+  @RequirePermission(permissionKey(gateOutSave))
+  async lookup(@Req() request: ShippingRequest, @Query() query: unknown) {
+    return { ['data']: await lookupDispatch(this.reader(request), query) };
+  }
+
+  @Get('dispatches/:dispatchId')
+  @RequirePermission(permissionKey(dispatchView))
+  async sheet(@Req() request: ShippingRequest, @Param('dispatchId') dispatchId: string) {
+    const found = await readDispatch(this.reader(request), dispatchId);
+    if (found === null) {
+      throw new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound), {
+        fields: [{ field: 'dispatchId', message: `Dispatch ${dispatchId} was not found.` }],
+      });
+    }
+    return { ['data']: found };
+  }
+
+  @Post('dispatches/gate-out')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(gateOutSave))
+  async gateOut(@Req() request: ShippingRequest, @Body() body: unknown) {
+    return this.run(request, recordDispatchGateOutCommand(this.optionsFor(request)), body);
+  }
+
+  /** The command factories close over the request's active branch, never a body field. */
+  private optionsFor(request: ShippingRequest): CreateDispatchOptions {
+    const { ports, businessDateOf } = this.deps;
+    return { branchId: signedInWithBranch(request).branchId, ports, businessDateOf };
+  }
+
+  private async run<TInput, TResult>(
+    request: ShippingRequest,
+    command: CommandDefinition<TInput, TResult>,
+    body: unknown,
+  ) {
+    const principal = signedInWithBranch(request);
+    const { db, resolver, catalogue } = this.deps;
+    return executeCommand(
+      {
+        db,
+        catalogue,
+        resolver,
+        auth: principal.auth,
+        granted: principal.permissions,
+        scope: await resolver.resolve(principal.auth),
+        actor: { type: 'user', id: principal.auth.userId, label: principal.loginId },
+      },
+      command,
+      body,
+    );
+  }
+
+  private reader(request: ShippingRequest): ShippingReader {
+    const principal = signedInWithBranch(request);
+    const { db, resolver, personNames } = this.deps;
+    return { db, auth: principal.auth, resolver, personNames };
   }
 }
