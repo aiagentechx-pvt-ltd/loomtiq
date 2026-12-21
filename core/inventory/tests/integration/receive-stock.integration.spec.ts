@@ -103,11 +103,11 @@ describe('receive stock', () => {
   });
 
   it('INV-T14 TC2 reuses the supplier location and the stock key, and adds exactly', async () => {
-    const itemId = await seedItem({ unit: 'NAR', decimals: 1 });
+    const itemId = await seedItem({ unit: 'KGM', decimals: 1 });
     const bin = await seedLocation('storage');
-    await receive(receiptBody([line(itemId, bin, { value: '0.1', unit: 'NAR' })]));
+    await receive(receiptBody([line(itemId, bin, { value: '0.1', unit: 'KGM' })]));
     const { data: second } = await receive(
-      receiptBody([line(itemId, bin, { value: '0.2', unit: 'NAR' })]),
+      receiptBody([line(itemId, bin, { value: '0.2', unit: 'KGM' })]),
     );
     expect(await supplierLocations()).toHaveLength(1);
     expect(await countRows(stockKey)).toBe(2);

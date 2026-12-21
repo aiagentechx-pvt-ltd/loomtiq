@@ -101,6 +101,12 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
   };
 }
 
+/** The decimals the tenant's unit table gives each unit code asked; a code it lacks is absent. */
+async function readUnitDecimals(tx: AppDatabase, unitCodes: readonly string[]) {
+  const units = await readUnitsByCodes(tx, unitCodes);
+  return new Map([...units].map(([code, unit]) => [code, unit.decimals]));
+}
+
 interface InventoryPortSetup {
   readonly floorPush: ModulePortsInput['floorPush'];
   readonly stockStates: ResolvedStockStates;
@@ -131,6 +137,7 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
         ),
     }),
     unitCodes: readUnitCodes,
+    unitDecimals: readUnitDecimals,
     companyOfBranch: companyIdOfBranch,
     stockStates: () => stockStates,
     trackingDefinitions: () => trackingDefinitions,
@@ -292,12 +299,20 @@ function qualityPorts(
     lookupStockLocationType: readStockKeyLocationType,
     changeStockStatus: (call) =>
       call.executeNested(
-        changeStatusCommand({ branchId: call.branchId, ports: inventory }),
+        changeStatusCommand({
+          branchId: call.branchId,
+          ports: inventory,
+          quantitiesAlreadyChecked: true,
+        }),
         call.command,
       ),
     transferStock: (call) =>
       call.executeNested(
-        transferCommand({ branchId: call.branchId, ports: inventory }),
+        transferCommand({
+          branchId: call.branchId,
+          ports: inventory,
+          quantitiesAlreadyChecked: true,
+        }),
         call.command,
       ),
     lookupStockPlaces: readStockKeyPlaces,

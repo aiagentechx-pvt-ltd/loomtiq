@@ -17,7 +17,7 @@ import {
 import { lineUnitOf, resolveInboundUnits, type LineUnit } from './inbound-handling-units';
 import { lotIdOf, resolveInboundLots } from './inbound-lots';
 import { finishInboundUnitLines } from './handling-unit-contents';
-import { refuseWith } from './line-support';
+import { newQuantities, refuseTooManyDecimals, refuseWith } from './line-support';
 import type { InventoryPorts } from './ports';
 import { loadPostingLookups, type PostingLookups } from './posting-lookups';
 
@@ -119,6 +119,11 @@ export async function postOpening(
     itemIds,
     locationIds: lines.map((line) => line.toLocationId),
   });
+  await refuseTooManyDecimals(
+    session.tx,
+    { ports: context.ports, unitCodes: lookups.unitCodes },
+    newQuantities(lines),
+  );
   const tracking = {
     definitions: context.ports.trackingDefinitions(),
     policies: await findTrackingDimensionsForItems(session.tx, itemIds),

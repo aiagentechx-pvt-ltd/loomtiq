@@ -3,9 +3,11 @@ import type { InventoryPorts } from '../application/ports';
 import type { InventoryDeps } from './deps';
 import type { SignedIn } from './request';
 
-export function writePorts(deps: InventoryDeps): InventoryPorts {
+/** The ports of a route's commands. An optional port missing here is off on every route, in silence. */
+export function writePorts(deps: { readonly ports: InventoryPorts }): InventoryPorts {
   return {
     unitCodes: deps.ports.unitCodes,
+    ...(deps.ports.unitDecimals && { unitDecimals: deps.ports.unitDecimals }),
     companyOfBranch: deps.ports.companyOfBranch,
     trackingDefinitions: deps.ports.trackingDefinitions,
     ...(deps.ports.allocationPolicy && { allocationPolicy: deps.ports.allocationPolicy }),

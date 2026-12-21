@@ -24,13 +24,45 @@ import {
   scrapSave,
   shipSave,
 } from '../domain/permissions';
+import { refuseTooManyDecimals } from './line-support';
 import type { InventoryPorts } from './ports';
-import { postSinkMovement, type SinkCommand } from './post-sink';
+import { postSinkLines, type SinkCommand } from './post-sink';
+import { loadPostingLookups } from './posting-lookups';
 
 export interface SinkStockFactoryInput {
   /** The principal's active branch, never a body field. */
   readonly branchId: string;
   readonly ports: InventoryPorts;
+}
+
+/** Only a positive adjustment adds stock; every other line takes it from its key. */
+function takesStock(movementType: string, line: SinkCommand['lines'][number]): boolean {
+  return movementType !== 'adjustment' || line.quantity.value.startsWith('-');
+}
+
+/** Refuses a too precise typed quantity, then posts the lines with the lookups it read. */
+async function postEnteredSink(
+  session: Parameters<typeof postSinkLines>[0],
+  factory: SinkStockFactoryInput,
+  movementType: string,
+): Promise<MovementResult> {
+  const command = session.input;
+  const lookups = await loadPostingLookups(session.tx, factory.ports, {
+    stockKeyIds: command.lines.map((line) => line.stockKeyId),
+    itemIds: [],
+    locationIds: [],
+  });
+  await refuseTooManyDecimals(
+    session.tx,
+    { ports: factory.ports, unitCodes: lookups.unitCodes },
+    command.lines.map((line, index) => ({
+      field: `lines.${index}`,
+      quantity: line.quantity,
+      ...(takesStock(movementType, line) && { takenFromKeyId: line.stockKeyId }),
+    })),
+  );
+  const stored = await postSinkLines(session, factory, { type: movementType, command, lookups });
+  return { commandId: command.commandId, movementId: stored.movementId, lineIds: stored.lineIds };
 }
 
 type SinkBody = ScrapCommand | GeneralIssueCommand | ShipCommand | AdjustCommand;
@@ -62,10 +94,10 @@ function sinkCommand<Input extends SinkBody>(options: {
         });
       }
       const command: SinkCommand = session.input;
-      const posted = await postSinkMovement(
+      const posted = await postEnteredSink(
         { tx: session.tx, stamp: session.stamp, actor: session.actor, input: command },
         factory,
-        { type: movementType, command },
+        movementType,
       );
       return {
         result: posted,

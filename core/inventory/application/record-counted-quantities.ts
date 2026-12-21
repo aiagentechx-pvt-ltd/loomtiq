@@ -18,7 +18,7 @@ import {
   type CountLineRecord,
 } from '../infra/stock-count-repository';
 import { assertBranchInScope } from './create-stock';
-import { baseQuantityOf, refuseWith } from './line-support';
+import { baseQuantityOf, refuseTooManyDecimals, refuseWith } from './line-support';
 import type { InventoryPorts } from './ports';
 import { lockedStockCountOf, stockCountVersionConflict } from './stock-count-lock';
 
@@ -77,6 +77,16 @@ async function convertedLinesOf(
   const unitCodes = await factory.ports.unitCodes(tx, [
     ...new Set([...items.values()].map((item) => item.baseUnitId)),
   ]);
+  await refuseTooManyDecimals(
+    tx,
+    { ports: factory.ports, unitCodes },
+    onCount.map(({ named, stored }, index) => ({
+      field: `lines.${index}`,
+      quantity: named.counted,
+      takenFromKeyId: stored.stockKeyId,
+      isCounted: true,
+    })),
+  );
   return onCount.map(({ named, stored }, index) => {
     const item = items.get(stored.itemId);
     if (!item) {

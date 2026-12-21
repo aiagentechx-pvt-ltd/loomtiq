@@ -1,5 +1,18 @@
-import { parseDecimal, plainString, type RoundMode } from '@loomtiq/decimal';
-import { convertByFactor, convertQuantity, unitInfo, type Quantity } from '@loomtiq/quantity';
+import {
+  compareDecimal,
+  parseDecimal,
+  plainString,
+  subtractDecimal,
+  type RoundMode,
+} from '@loomtiq/decimal';
+import {
+  convertByFactor,
+  convertQuantity,
+  isKnownUnit,
+  unitDecimals,
+  unitInfo,
+  type Quantity,
+} from '@loomtiq/quantity';
 
 export interface ItemUnits {
   readonly baseUnit: string;
@@ -51,4 +64,55 @@ export function toBaseQuantity(entered: Quantity, itemUnits: ItemUnits): BaseQua
     tier: 'item',
     factor: conversion.factor,
   };
+}
+
+/** Decimals a tenant's own unit codes allow, by code. */
+export type TenantUnitDecimals = ReadonlyMap<string, number>;
+
+/**
+ * Whether a typed quantity has more decimals than its unit allows (ADR-0012: the server refuses,
+ * it never rounds). The tenant's unit table decides for its own codes, the standard table for the
+ * rest. Trailing zeros are not decimals: stored values read back as `800.000000`. A unit in neither
+ * table is not judged here: it is the item's base unit or the conversion step refuses it.
+ */
+export function hasTooManyDecimals(
+  entered: Quantity,
+  tenantDecimals: TenantUnitDecimals = new Map(),
+): boolean {
+  const allowed =
+    tenantDecimals.get(entered.unit) ??
+    (isKnownUnit(entered.unit) ? unitDecimals(entered.unit) : undefined);
+  return allowed !== undefined && parseDecimal(entered.value).decimalPlaces() > allowed;
+}
+
+/** What a stock key holds, in its item's base unit, and the hold a line may take (if any). */
+export interface HeldStock {
+  readonly unit: string;
+  readonly onHand: string;
+  readonly reserved: string;
+  readonly holdBase?: string;
+  /** The quantity is a count of the whole key, so only all on hand compares. */
+  readonly isCounted?: boolean;
+}
+
+function restsOf(held: HeldStock): string[] {
+  if (held.holdBase !== undefined) {
+    return [held.holdBase];
+  }
+  return held.isCounted
+    ? [held.onHand]
+    : [held.onHand, subtractDecimal(held.onHand, held.reserved)];
+}
+
+/**
+ * Whether the typed quantity takes exactly the rest of the key: what its hold holds when it draws
+ * on one, else all on hand or all that is not reserved. A count compares with all on hand alone.
+ * Old stock that holds a fraction is never stranded.
+ */
+export function takesWholeRest(entered: Quantity, held: HeldStock): boolean {
+  if (entered.unit !== held.unit) {
+    return false;
+  }
+  const asked = plainString(parseDecimal(entered.value).abs());
+  return restsOf(held).some((rest) => compareDecimal(asked, rest) === 0);
 }

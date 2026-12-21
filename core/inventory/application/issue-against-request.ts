@@ -33,7 +33,13 @@ import {
   findReleasableReservationsOfRequest,
   type ReleasableReservation,
 } from '../infra/reservation-repository';
-import { baseQuantityOf, refuse, refuseWith } from './line-support';
+import {
+  baseQuantityOf,
+  refuse,
+  refuseTooManyDecimals,
+  refuseWith,
+  type TypedQuantity,
+} from './line-support';
 import { issueToProductionCommand } from './place-stock';
 import type { InventoryPorts } from './ports';
 import { loadPostingLookups } from './posting-lookups';
@@ -77,6 +83,27 @@ export function requestRowOf(request: MaterialRequestRecord, state: string): Aud
   };
 }
 
+/** The typed quantities of the lines whose reservation was found; a line may draw its whole hold. */
+function quantitiesHeld(
+  lines: IssueAgainstRequestCommand['lines'],
+  byId: ReadonlyMap<string, ReleasableReservation>,
+): TypedQuantity[] {
+  return lines.flatMap((line, index) => {
+    const reservation = byId.get(line.reservationId);
+    if (reservation === undefined) {
+      return [];
+    }
+    return [
+      {
+        field: `lines.${index}`,
+        quantity: line.quantity,
+        takenFromKeyId: reservation.stockKeyId,
+        holdBase: heldOf(reservation),
+      },
+    ];
+  });
+}
+
 /** The named reservations, each open, of this request's lines, and asking for no more than it holds. */
 async function issueLinesOf(
   tx: AppDatabase,
@@ -94,6 +121,11 @@ async function issueLinesOf(
     itemIds: [],
     locationIds: [],
   });
+  await refuseTooManyDecimals(
+    tx,
+    { ports: factory.ports, unitCodes: lookups.unitCodes },
+    quantitiesHeld(input.lines, byId),
+  );
   const lines: IssueLine[] = [];
   for (const [index, line] of input.lines.entries()) {
     const reservation = byId.get(line.reservationId);
@@ -241,16 +273,19 @@ export function issueAgainstRequestCommand(
         lineIds: new Set(requestLines.map((line) => line.lineId)),
       });
       const consumedRows = await consumeHolds(tx, stamp, lines);
-      const posted = await executeNested(issueToProductionCommand(factory), {
-        commandId: deriveCommandId(input.commandId, NESTED_STEP),
-        businessDate: input.businessDate,
-        sourceDocument: { type: 'material_request', id: request.id, code: request.number },
-        lines: lines.map(({ reservation, quantity }) => ({
-          stockKeyId: reservation.stockKeyId,
-          quantity,
-          toLocationId: request.toLocationId,
-        })),
-      });
+      const posted = await executeNested(
+        issueToProductionCommand({ ...factory, quantitiesAlreadyChecked: true }),
+        {
+          commandId: deriveCommandId(input.commandId, NESTED_STEP),
+          businessDate: input.businessDate,
+          sourceDocument: { type: 'material_request', id: request.id, code: request.number },
+          lines: lines.map(({ reservation, quantity }) => ({
+            stockKeyId: reservation.stockKeyId,
+            quantity,
+            toLocationId: request.toLocationId,
+          })),
+        },
+      );
       const closing = await closeWhenIssued(tx, request, stamp);
       const requestState = closing ? REQUEST_CLOSED_STATE : REQUEST_OPEN_STATE;
       return {

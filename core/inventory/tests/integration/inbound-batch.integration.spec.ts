@@ -50,6 +50,7 @@ interface ReceiptLine {
   itemId: string;
   toLocationId: string;
   quantity: string;
+  unit?: string;
 }
 
 function receive(lines: ReceiptLine[]) {
@@ -57,10 +58,10 @@ function receive(lines: ReceiptLine[]) {
     commandId: uuidv7(),
     businessDate: BUSINESS_DATE,
     sourceDocument: null,
-    lines: lines.map(({ itemId, toLocationId, quantity }) => ({
+    lines: lines.map(({ itemId, toLocationId, quantity, unit = UNIT }) => ({
       itemId,
       variantId: null,
-      quantity: qty(quantity, UNIT),
+      quantity: qty(quantity, unit),
       toLocationId,
     })),
   });
@@ -101,15 +102,15 @@ describe('inbound posting in batches', () => {
 
   it('PERF-T07 TC2 two lines on one new key add up and count as two versions', async () => {
     const rackId = await seedLocation('storage');
-    const itemA = await seedItem({ unit: UNIT });
+    const itemA = await seedItem({ unit: 'KGM' });
     const itemB = await seedItem({ unit: UNIT });
     const itemC = await seedItem({ unit: UNIT });
 
     const received = await receive([
-      { itemId: itemA, toLocationId: rackId, quantity: '10' },
+      { itemId: itemA, toLocationId: rackId, quantity: '10', unit: 'KGM' },
       { itemId: itemB, toLocationId: rackId, quantity: '1' },
       { itemId: itemC, toLocationId: rackId, quantity: '1' },
-      { itemId: itemA, toLocationId: rackId, quantity: '2.5' },
+      { itemId: itemA, toLocationId: rackId, quantity: '2.5', unit: 'KGM' },
     ]);
 
     const [first, , , fourth] = received.data.lines;

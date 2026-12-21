@@ -1,4 +1,5 @@
 import type { ProductionReportCommand } from '@loomtiq/contracts';
+import type { AppDatabase } from '@loomtiq/db';
 import type { CommandSession } from '@loomtiq/write';
 import type { HandlingUnitType } from '../domain/tracking-pack';
 import { findTrackingDimensionsForItems } from '../infra/tracking-policy-repository';
@@ -9,8 +10,10 @@ import {
   type LineUnit,
   type ResolvedInboundUnits,
 } from './inbound-handling-units';
+import { refuseTooManyDecimals } from './line-support';
 import type { PreparedMove } from './move-stock';
 import type { InventoryPorts } from './ports';
+import type { PostingLookups } from './posting-lookups';
 
 /** The branch units are found or made in, and the pack the host wired. */
 interface ProductionUnitContext {
@@ -86,4 +89,23 @@ export function refuseProducedIntoUnitsElsewhereOrFull(
     [...consumedMoves, ...producedMoves],
     placed.handlingUnitTypes,
   );
+}
+
+/** Refuses a consumed or produced quantity with more decimals than its unit allows. */
+export function refuseTooPreciseProduction(
+  tx: AppDatabase,
+  context: { ports: InventoryPorts; lookups: PostingLookups },
+  command: ProductionReportCommand,
+): Promise<void> {
+  return refuseTooManyDecimals(tx, { ports: context.ports, unitCodes: context.lookups.unitCodes }, [
+    ...command.consumed.map((line, index) => ({
+      field: `consumed.${index}`,
+      quantity: line.quantity,
+      takenFromKeyId: line.stockKeyId,
+    })),
+    ...command.produced.map((line, index) => ({
+      field: `produced.${index}`,
+      quantity: line.quantity,
+    })),
+  ]);
 }
