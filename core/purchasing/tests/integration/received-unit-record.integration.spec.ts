@@ -33,6 +33,7 @@ import {
   writerAt,
 } from './purchasing-fixtures';
 import { draftBody, placeOrder, type Parties } from './receiving-fixture';
+import { selectsRunBy } from './select-count';
 
 const directory = new Directory();
 const parties: Parties = {
@@ -45,6 +46,7 @@ const PALLET = { code: 'PAL-1', typeKey: 'pallet' };
 const LOCK_WAIT_MS = 300;
 const RECEIPT_UNIT_LIMIT = 500;
 const SUPPLIER_ATTRIBUTES_BESIDE_ONE_SCAN = 49;
+const DECLARED_PACKAGES_BESIDE_ONE_SCAN = 50;
 
 const length = { code: 'actual_length', value: '24.5', unit: 'MTR', source: 'measured' };
 const dyedOn = { code: 'dyed_on', value: '2026-11-30', source: 'measured' };
@@ -200,6 +202,25 @@ async function closePallet(palletId: string): Promise<void> {
   );
 }
 
+/** Marks a receipt confirmed with a number, or discarded, the way the existing specs seed a status. */
+async function setReceiptStatus(
+  goodsReceiptId: string,
+  change: { status: 'confirmed'; number: string } | { status: 'discarded' },
+): Promise<void> {
+  await readAs(home().user, (tx) =>
+    tx.update(goodsReceipt).set(change).where(eq(goodsReceipt.id, goodsReceiptId)),
+  );
+}
+
+/** Another draft receipt on the same expected receipt. */
+async function openAnotherDraft(scene: Scene): Promise<string> {
+  return readAs(home().user, (tx) =>
+    insertGoodsReceipt(tx, writerAt(home().tenant, 0), {
+      expectedReceiptId: scene.expectedReceiptId,
+    }),
+  );
+}
+
 /** Seeds units through the repository, one declared package each, on one pallet of the receipt. */
 async function seedUnits(scene: Scene, total: number): Promise<void> {
   const at = home();
@@ -279,6 +300,9 @@ describe('purchasing received unit', () => {
     expect(unit?.goodsReceiptPalletId).toBe(pallet?.id);
     expect(await auditedValues(home().user, recorded.data.unitId, 'code')).toEqual([rollCode]);
     expect(await auditedValues(home().user, pallet?.id ?? '', 'code')).toEqual([PALLET.code]);
+    expect(await auditedValues(home().user, recorded.data.unitId, 'measured_attributes')).toEqual([
+      'actual_length=24.5, dyed_on=2026-11-30',
+    ]);
     expect(await versionOf(goodsReceiptId)).toBe(versionBefore);
   });
 
@@ -351,6 +375,40 @@ describe('purchasing received unit', () => {
     expect(await storedUnits(goodsReceiptId)).toHaveLength(1);
   });
 
+  it('PUR-FA03 TC3 refuses a package a confirmed receipt of the same expected receipt already received, naming its pallet and number', async () => {
+    const scene = await setUpScene();
+    await scan({ goodsReceiptId: scene.goodsReceiptId, packageId: scene.rollId });
+    await setReceiptStatus(scene.goodsReceiptId, { status: 'confirmed', number: 'GRN-00001' });
+    const secondReceiptId = await openAnotherDraft(scene);
+
+    await expect(
+      scan({ goodsReceiptId: secondReceiptId, packageId: scene.rollId }),
+    ).rejects.toMatchObject({
+      refusalCode: 'package_already_received',
+      fields: [
+        {
+          field: 'packageId',
+          message: expect.stringMatching(new RegExp(`${PALLET.code}.*GRN-00001`)),
+        },
+      ],
+    });
+    expect(await storedUnits(secondReceiptId)).toHaveLength(0);
+  });
+
+  it('PUR-FA03 TC3 refuses a package a draft receipt of the same expected receipt already received, and accepts it once that receipt is discarded', async () => {
+    const scene = await setUpScene();
+    await scan({ goodsReceiptId: scene.goodsReceiptId, packageId: scene.rollId });
+    const secondReceiptId = await openAnotherDraft(scene);
+
+    await expect(
+      scan({ goodsReceiptId: secondReceiptId, packageId: scene.rollId }),
+    ).rejects.toMatchObject({ refusalCode: 'package_already_received' });
+    await setReceiptStatus(scene.goodsReceiptId, { status: 'discarded' });
+    await scan({ goodsReceiptId: secondReceiptId, packageId: scene.rollId });
+
+    expect(await storedUnits(secondReceiptId)).toHaveLength(1);
+  });
+
   it('PUR-FA03 TC4 refuses a pallet code used with another type', async () => {
     const { goodsReceiptId, rollId, cartonId } = await setUpScene();
     await scan({ goodsReceiptId, packageId: rollId });
@@ -384,6 +442,39 @@ describe('purchasing received unit', () => {
       scan({ goodsReceiptId, packageId: rollId, pallet: { code: cartonCode, typeKey: 'pallet' } }),
     ).rejects.toMatchObject({ refusalCode: 'pallet_code_is_a_package' });
     expect(await storedPallets(goodsReceiptId)).toHaveLength(0);
+  });
+
+  it('PUR-FA03 TC5 runs as many selects for a receipt that declares many packages as for one that declares few', async () => {
+    const scene = await setUpScene();
+    const writer = writerAt(home().tenant, 0);
+    const at = home();
+    const caller = await callerWith(at.user);
+    const command = recordReceivedUnitCommand(optionsFor(at, directory));
+    const selectsOfScan = (packageId: string, palletCode: string) =>
+      selectsRunBy((db) =>
+        executeCommand(
+          { ...caller, db },
+          command,
+          scanBody({
+            goodsReceiptId: scene.goodsReceiptId,
+            packageId,
+            pallet: { code: palletCode, typeKey: PALLET.typeKey },
+          }),
+        ),
+      );
+    const fewDeclared = await selectsOfScan(scene.rollId, 'PAL-FEW');
+    await readAs(at.user, async (tx) => {
+      for (let position = 0; position < DECLARED_PACKAGES_BESIDE_ONE_SCAN; position += 1) {
+        await insertDeclaredPackage(tx, writer, {
+          expectedReceiptId: scene.expectedReceiptId,
+          expectedReceiptLineId: scene.expectedLineId,
+        });
+      }
+    });
+
+    const manyDeclared = await selectsOfScan(scene.cartonId, 'PAL-MANY');
+
+    expect(manyDeclared).toBe(fewDeclared);
   });
 
   it('PUR-FA03 TC5 refuses a package of another expected receipt', async () => {

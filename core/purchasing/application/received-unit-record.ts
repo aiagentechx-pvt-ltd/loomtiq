@@ -14,19 +14,23 @@ import {
 import type { AppDatabase } from '@loomtiq/db';
 import type { CommandDefinition } from '@loomtiq/write';
 import { goodsReceiptSave } from '../domain/permissions';
-import { findDeclaredPackages } from '../infra/declared-package-repository';
 import type { GoodsReceiptRecord } from '../infra/goods-receipt-repository';
 import {
   countUnitsOfReceipt,
   countUnitsOnPallet,
   findPalletByCode,
-  findReceivedUnitOfPackage,
   insertPallet,
   insertReceivedUnit,
   type NewReceivedUnitAttribute,
   type PalletWithClosure,
 } from '../infra/received-unit-repository';
-import { findPalletsOfReceipt } from '../infra/received-unit-queries';
+import {
+  type DeclaredPackageForScan,
+  findDeclaredPackageForScan,
+  findEarlierReceiptOfPackage,
+  findExpectedReceiptOfPackageCode,
+  findSupplierAttributesOfPackage,
+} from '../infra/package-scan-queries';
 import { lockGoodsReceipt } from '../infra/unloading-repository';
 import { stockAttributeOf, typedAttributeValue } from './package-attribute-check';
 import { assertBranchInScope, refuseWith } from './errors';
@@ -34,20 +38,9 @@ import { loadOpenDraft } from './goods-receipt-load';
 import type { PurchasingCommandOptions } from './options';
 import type { PurchasingPorts } from './ports';
 
-/** What a scan needs of the declared package. */
-interface DeclaredPackage {
-  readonly id: string;
-  readonly packageCode: string;
-  readonly label: string;
-  readonly typeKey: string;
-  readonly quantityValue: string;
-  readonly quantityUnit: string;
-}
-
-/** The package, with the packages and supplier attributes of its expected receipt. */
+/** The package, with the values its supplier declared for it. */
 interface PackageOnReceipt {
-  readonly declaredPackage: DeclaredPackage;
-  readonly packageCodes: ReadonlySet<string>;
+  readonly declaredPackage: DeclaredPackageForScan;
   readonly supplierAttributes: readonly StockAttribute[];
 }
 
@@ -59,39 +52,32 @@ async function loadPackageOnReceipt(
   receipt: GoodsReceiptRecord,
   packageId: string,
 ): Promise<PackageOnReceipt> {
-  const declared =
-    receipt.expectedReceiptId === null
-      ? { packages: [], attributes: [] }
-      : await findDeclaredPackages(tx, [receipt.expectedReceiptId]);
-  const declaredPackage = declared.packages.find((candidate) => candidate.id === packageId);
-  if (declaredPackage === undefined) {
+  const declaredPackage = await findDeclaredPackageForScan(tx, packageId);
+  if (declaredPackage === null || declaredPackage.expectedReceiptId !== receipt.expectedReceiptId) {
     refuseWith(packageWeightErrors.packageNotOnReceipt, 'packageId', packageId);
   }
-  return {
-    declaredPackage,
-    packageCodes: new Set(declared.packages.map((candidate) => candidate.packageCode)),
-    supplierAttributes: declared.attributes
-      .filter((attribute) => attribute.expectedReceiptUnitId === packageId)
-      .map(stockAttributeOf),
-  };
+  const supplierAttributes = await findSupplierAttributesOfPackage(tx, packageId);
+  return { declaredPackage, supplierAttributes: supplierAttributes.map(stockAttributeOf) };
 }
 
-/** One received unit per declared package: a second scan names the pallet that holds the first. */
+/** One received unit per declared package, across the draft and confirmed receipts of its expected receipt. */
 async function assertNotReceivedYet(
   tx: AppDatabase,
-  receipt: GoodsReceiptRecord,
-  declaredPackage: DeclaredPackage,
+  declaredPackage: DeclaredPackageForScan,
 ): Promise<void> {
-  const received = await findReceivedUnitOfPackage(tx, receipt.id, declaredPackage.id);
-  if (received === null) {
+  const earlier = await findEarlierReceiptOfPackage(
+    tx,
+    declaredPackage.expectedReceiptId,
+    declaredPackage.id,
+  );
+  if (earlier === null) {
     return;
   }
-  const pallets = await findPalletsOfReceipt(tx, receipt.id);
-  const palletCode = pallets.find((pallet) => pallet.id === received.goodsReceiptPalletId)?.code;
+  const receiptNote = earlier.receiptNumber === null ? '' : `, receipt ${earlier.receiptNumber}`;
   refuseWith(
     receivedUnitErrors.packageAlreadyReceived,
     'packageId',
-    `${declaredPackage.label}, pallet ${palletCode ?? received.goodsReceiptPalletId}`,
+    `${declaredPackage.label}, pallet ${earlier.palletCode}${receiptNote}`,
   );
 }
 
@@ -101,11 +87,13 @@ async function assertRoomForAnotherUnit(tx: AppDatabase, receipt: GoodsReceiptRe
   }
 }
 
-function assertPalletIsNotAPackage(
-  packageCodes: ReadonlySet<string>,
+async function assertPalletIsNotAPackage(
+  tx: AppDatabase,
+  receipt: GoodsReceiptRecord,
   pallet: RecordReceivedUnitInput['pallet'],
-): void {
-  if (packageCodes.has(pallet.code)) {
+): Promise<void> {
+  const packageReceiptId = await findExpectedReceiptOfPackageCode(tx, pallet.code);
+  if (packageReceiptId !== null && packageReceiptId === receipt.expectedReceiptId) {
     refuseWith(receivedUnitErrors.palletCodeIsAPackage, 'pallet', pallet.code);
   }
 }
@@ -188,11 +176,24 @@ function measuredAttributeRows(
   });
 }
 
+/** The audit lists what was measured as `code=value` pairs; a scan that measured nothing adds no field. */
+function measuredFields(measured: readonly StockAttribute[]) {
+  if (measured.length === 0) {
+    return [];
+  }
+  return [
+    {
+      field: 'measured_attributes',
+      after: measured.map(({ code, value }) => `${code}=${value}`).join(', '),
+    },
+  ];
+}
+
 /** The result and the audited inserts: the unit, and the pallet when this scan opened it. */
 function recordedOutcome(recorded: {
   input: RecordReceivedUnitInput;
   receipt: GoodsReceiptRecord;
-  declaredPackage: DeclaredPackage;
+  declaredPackage: DeclaredPackageForScan;
   unitId: string;
   openedPalletId: string | null;
   unitCount: number;
@@ -213,6 +214,7 @@ function recordedOutcome(recorded: {
         after: `${declaredPackage.quantityValue} ${declaredPackage.quantityUnit}`,
       },
       { field: 'pallet_code', after: pallet.code },
+      ...measuredFields(input.attributes),
     ],
   };
   const palletRows =
@@ -265,9 +267,9 @@ export function recordReceivedUnitCommand(
       const receipt = await loadOpenDraft(tx, input.goodsReceiptId);
       const onReceipt = await loadPackageOnReceipt(tx, receipt, input.packageId);
       const { declaredPackage } = onReceipt;
-      await assertNotReceivedYet(tx, receipt, declaredPackage);
+      await assertNotReceivedYet(tx, declaredPackage);
       await assertRoomForAnotherUnit(tx, receipt);
-      assertPalletIsNotAPackage(onReceipt.packageCodes, input.pallet);
+      await assertPalletIsNotAPackage(tx, receipt, input.pallet);
       const storedPallet = await findPalletToUse(tx, receipt, input.pallet);
       const attributes = measuredAttributeRows(options.ports, onReceipt, input.attributes);
       const by = { id: actor.id, name: actor.label };
