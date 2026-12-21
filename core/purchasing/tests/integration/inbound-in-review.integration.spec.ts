@@ -19,6 +19,7 @@ import {
 import { FakeInventory } from './fake-inventory';
 import {
   draftBody,
+  linkSecondDraft,
   ORDERED_QUANTITIES,
   placeOrder,
   submitExpected,
@@ -44,7 +45,7 @@ async function idsOf(query: object, user = home().user) {
   return (await board(query, user)).rows.map((row) => row.expectedReceiptId);
 }
 
-/** Saves a draft goods receipt; `overrides` name the expected receipt, or the draft to re-save. */
+/** Saves a draft goods receipt; `overrides` name the expected receipt. */
 async function saveDraft(lineIds: string[], overrides: object) {
   const at = home();
   const saved = await executeCommand(
@@ -180,11 +181,7 @@ describe('inbound board in-review stage', () => {
     await record(older.goodsReceiptId, 'start');
     await record(older.goodsReceiptId, 'complete');
     const newerId = await saveDraft(lineIds, {});
-    await saveDraft(lineIds, {
-      goodsReceiptId: newerId,
-      expectedVersion: 1,
-      expectedReceiptId: older.expectedReceiptId,
-    });
+    await linkSecondDraft(newerId, older.expectedReceiptId);
 
     expect(await stageOf(older.expectedReceiptId)).toBe('unloading');
     expect(await idsOf({ stages: ['in_review'] })).toEqual([]);
