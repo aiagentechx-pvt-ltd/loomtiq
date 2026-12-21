@@ -22,6 +22,20 @@
       "when": 1797246890085,
       "tag": "0002_worklist_index",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797837008382,
+      "tag": "0003_request_stock_key",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797837036221,
+      "tag": "0004_request_stock_key_rls",
+      "breakpoints": true
     }
   ]
 }

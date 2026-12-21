@@ -8,12 +8,10 @@ const routeByScreen = new Map<string, AppRoute>([
 
 /**
  * The route for `data.screen` of a tapped notification. A screen the app does not have, or has
- * not built yet, opens home. `built` is a parameter so a test can stand in for a later screen task.
+ * not built yet, opens home. Every tap gets its own route object, so a screen that is already
+ * open sees a new tap as a new route and reads again.
  */
-export function routeForScreen(
-  screen: string | undefined,
-  built: (routeName: string) => boolean = isBuilt,
-): AppRoute {
+export function routeForScreen(screen: string | undefined): AppRoute {
   const route = screen === undefined ? undefined : routeByScreen.get(screen);
-  return route !== undefined && built(route.name) ? route : { name: 'home' };
+  return route !== undefined && isBuilt(route.name) ? { ...route } : { name: 'home' };
 }

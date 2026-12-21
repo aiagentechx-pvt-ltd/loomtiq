@@ -1,6 +1,7 @@
 import { saveGoodsReceiptDraftSchema } from '../src/purchasing-commands';
 import {
   closePalletSchema,
+  receivedUnitErrors,
   receivedUnitsSchema,
   recordReceivedUnitSchema,
 } from '../src/purchasing-received-unit';
@@ -120,5 +121,13 @@ describe('received unit contract', () => {
     const read = { goodsReceiptId: id, units, pallets: [] };
     expect(issuePaths(receivedUnitsSchema.safeParse(read))).toEqual(['units']);
     expect(receivedUnitsSchema.safeParse({ ...read, units: units.slice(1) }).success).toBe(true);
+  });
+
+  it('PUR-F3 TC1 gives the refusal of a changed expected receipt its own code and message', () => {
+    const refusal = receivedUnitErrors.expectedReceiptHasReceivedUnits;
+    expect(refusal.code).toBe('expected_receipt_has_received_units');
+    expect(refusal.message).toContain('Discard the draft');
+    const codes = Object.values(receivedUnitErrors).map((entry) => entry.code);
+    expect(new Set(codes).size).toBe(codes.length);
   });
 });

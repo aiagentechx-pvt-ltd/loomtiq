@@ -54,3 +54,33 @@ it('MUI-FA02 TC1 the card shows its heading from the catalogue', async () => {
   );
   expect(screen.getByText('Sign in')).toBeTruthy();
 });
+
+it('MUI-F1 TC1 the card heading is announced as a header', async () => {
+  await render(
+    <MobileUiProvider>
+      <FieldCard labelKey="floor.signIn.eyebrow">
+        <Text>Body</Text>
+      </FieldCard>
+    </MobileUiProvider>,
+  );
+  expect(screen.getByRole('header', { name: 'Sign in' })).toBeTruthy();
+});
+
+it('MUI-F1 TC2 the card heading keeps its eyebrow style', async () => {
+  await render(
+    <MobileUiProvider>
+      <FieldCard labelKey="floor.signIn.eyebrow">
+        <Text>Body</Text>
+      </FieldCard>
+    </MobileUiProvider>,
+  );
+  const style = StyleSheet.flatten(screen.getByRole('header', { name: 'Sign in' }).props.style);
+  expect(style).toMatchObject({
+    fontSize: 11,
+    fontFamily: 'Nunito_900Black',
+    letterSpacing: 0.77,
+    textTransform: 'uppercase',
+    color: colours.secondary,
+  });
+  expect(style.margin).toBeUndefined();
+});

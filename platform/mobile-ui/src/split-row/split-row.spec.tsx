@@ -25,3 +25,13 @@ it('APP-FA05 a split row with nothing at the right still draws its left part', a
   );
   expect(screen.getByText('R-0054')).toBeTruthy();
 });
+
+it('APP-FA06 the left part shrinks so a long text wraps and the right part stays on screen', async () => {
+  await render(
+    <MobileUiProvider>
+      <SplitRow left={<Text>A very long item name</Text>} right={<Text>Available</Text>} />
+    </MobileUiProvider>,
+  );
+  const leftPart = screen.getByText('A very long item name').parent;
+  expect(StyleSheet.flatten(leftPart?.props.style)).toMatchObject({ flexShrink: 1 });
+});

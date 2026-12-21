@@ -16,6 +16,8 @@ export interface DecisionSubtitleText {
   due: (date: string) => string;
   /** The words for where the lot sits. */
   at: (place: { code: string; name: string }) => string;
+  /** The words for how many handling units the request covers. */
+  units: (count: number) => string;
 }
 
 /** The request's facts for the header line; a fact the request does not have is left out. */
@@ -28,6 +30,7 @@ export function decisionSubtitle(row: WorklistRow, text: DecisionSubtitleText): 
     quantityText(row.lot.quantity),
     row.dueDate === null ? '' : text.due(formatPlainDate(row.dueDate)),
     row.place ? text.at(row.place) : '',
+    row.unitCount === undefined ? '' : text.units(row.unitCount),
   ];
   return parts.filter((part) => part !== '').join(SUBTITLE_SEPARATOR);
 }

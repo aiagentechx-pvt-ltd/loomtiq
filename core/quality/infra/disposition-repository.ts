@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
+import { findStockKeysOfRequest, type RequestStockKey } from './request-stock-key-repository';
 import { disposition, inspectionRequest } from './schema';
 
 export interface RequestToDecide {
@@ -10,6 +11,8 @@ export interface RequestToDecide {
   readonly stockKeyId: string | null;
   readonly lotValue: string;
   readonly lotUnit: string;
+  /** The request's stock key rows, empty when it is not made of handling units. */
+  readonly stockKeys: readonly RequestStockKey[];
 }
 
 export type NewDisposition = Omit<
@@ -33,7 +36,11 @@ export async function findRequestToDecide(
     .from(inspectionRequest)
     .where(eq(inspectionRequest.id, requestId))
     .limit(1);
-  return rows[0] ?? null;
+  const found = rows[0];
+  if (!found) {
+    return null;
+  }
+  return { ...found, stockKeys: await findStockKeysOfRequest(tx, found.id) };
 }
 
 export async function insertDisposition(

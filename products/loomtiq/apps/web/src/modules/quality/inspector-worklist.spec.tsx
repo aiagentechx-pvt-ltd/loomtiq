@@ -543,6 +543,37 @@ describe('inspector worklist', () => {
     expect(screen.queryByRole('button', { name: move })).toBeNull();
   });
 
+  it.each(['requested', 'ready'] as const)(
+    'QUA-U5 TC2 a %s card of a request made of units offers no Move to inspection',
+    async (state) => {
+      const rows = [
+        { ...(await heldRow(state, 'QR-UNITS')), unitCount: 3 },
+        { ...(await heldRow(state, 'QR-LOT')), requestId: crypto.randomUUID() },
+      ];
+      renderMovable(new MemoryQualityReadApi(rows));
+      await boardLoaded();
+
+      const move = 'Move to inspection';
+      expect(within(cardOf('QR-UNITS')).queryByRole('button', { name: move })).toBeNull();
+      expect(within(cardOf('QR-LOT')).getByRole('button', { name: move })).toBeInTheDocument();
+    },
+  );
+
+  it('QUA-U5 TC4 shows the unit count of a unit request and has no axe violations', async () => {
+    const unitRow = (await sampleRows()).find((row) => row.unitCount !== undefined);
+    if (!unitRow) {
+      throw new Error('The sample has no unit request.');
+    }
+    const { container } = renderWorklist(new MemoryQualityReadApi([unitRow]));
+    await boardLoaded();
+
+    expect(cardOf(unitRow.number)).toHaveTextContent(
+      `Handling units: ${String(unitRow.unitCount)}`,
+    );
+    const results = await axe.run(container);
+    expect(results.violations).toEqual([]);
+  });
+
   it('INS-U4 TC2 opens the request once from the primary Decide on an awaiting-decision card', async () => {
     const awaiting = await heldRow('awaiting_decision', 'QR-AWAITING');
     const onOpen = vi.fn();

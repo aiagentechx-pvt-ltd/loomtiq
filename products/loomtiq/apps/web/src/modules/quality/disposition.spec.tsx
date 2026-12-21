@@ -102,6 +102,12 @@ describe('disposition screen', () => {
     expect(screen.queryByText('Place')).not.toBeInTheDocument();
   });
 
+  it('QUA-U5 TC3 says in the subtitle how many handling units the request covers', async () => {
+    const units = { ...readyRequestSample, unitCount: 3 };
+    renderScreen({ api: new MemoryQualityApi([units]) });
+    expect(await screen.findByText(/· Handling units: 3$/)).toBeInTheDocument();
+  });
+
   it('RCV-T12 TC1 INS-U7 TC3 shows the package that weighed outside tolerance, with its reason', async () => {
     renderScreen({});
     const section = await screen.findByRole('region', { name: 'Receiving findings' });

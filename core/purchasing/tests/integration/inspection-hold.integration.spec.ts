@@ -98,6 +98,15 @@ describe('purchasing inspection hold on confirm', () => {
     expect(inventory.requestCalls[0]?.lot.quantity).toEqual({ value: '11', unit: 'EA' });
   });
 
+  it('QUA-U6 TC4 sends the stock key, and no list of keys, for a held line without units', async () => {
+    const id = await saveDraft('11', [discrepancy('excess', '1', 'inspect')]);
+    await confirm(id, inventory);
+    expect(inventory.requestCalls[0]).toMatchObject({
+      stockKeyId: inventory.results[0]?.lines[0]?.toStockKeyId,
+      stockKeys: [],
+    });
+  });
+
   it('#830 TC2 holds the line of a short marked inspect at the counted quantity', async () => {
     const id = await saveDraft('8', [discrepancy('short', '2', 'inspect')]);
     await confirm(id, inventory);

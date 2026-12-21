@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
+import { loomtiqTheme } from '@loomtiq/tokens';
 import { MobileUiProvider } from '../provider/mobile-ui-provider';
 import { LabelValueGrid, type LabelValue } from './label-value-grid';
 
@@ -50,4 +51,29 @@ it('APP-FA05 a label given as text, such as an attribute code, is drawn as writt
   expect(screen.getByText('length')).toBeTruthy();
   expect(screen.getByText('90.8 m')).toBeTruthy();
   expect(screen.getByText('Lot')).toBeTruthy();
+});
+
+it('MUI-F1 TC1 the labels of a grid are not announced as headers', async () => {
+  await render(
+    <MobileUiProvider>
+      <LabelValueGrid items={fourPairs} />
+    </MobileUiProvider>,
+  );
+  expect(screen.queryAllByRole('header')).toHaveLength(0);
+});
+
+it('MUI-F1 TC2 a grid label keeps its own eyebrow style of weight 800', async () => {
+  await render(
+    <MobileUiProvider>
+      <LabelValueGrid items={[{ labelKey: 'floor.lookup.lot', text: 'L-2291' }]} />
+    </MobileUiProvider>,
+  );
+  const style = StyleSheet.flatten(screen.getByText('Lot').props.style);
+  expect(style).toMatchObject({
+    fontSize: 11,
+    fontFamily: 'Nunito_800ExtraBold',
+    letterSpacing: 0.55,
+    textTransform: 'uppercase',
+    color: loomtiqTheme.light.secondary,
+  });
 });

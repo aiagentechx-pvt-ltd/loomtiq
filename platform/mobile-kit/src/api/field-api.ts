@@ -18,6 +18,8 @@ export interface FieldApiErrorDetails {
   code?: string;
   /** The first field a 422 names. */
   field?: string;
+  /** The message of that field: for a 400 it is the sentence to show, the top message being general. */
+  fieldMessage?: string;
 }
 
 export class FieldApiError extends Error {
@@ -25,6 +27,7 @@ export class FieldApiError extends Error {
   readonly status: number | undefined;
   readonly code: string | undefined;
   readonly field: string | undefined;
+  readonly fieldMessage: string | undefined;
 
   constructor(kind: FieldApiErrorKind, message: string, details: FieldApiErrorDetails = {}) {
     super(message);
@@ -33,6 +36,7 @@ export class FieldApiError extends Error {
     this.status = details.status;
     this.code = details.code;
     this.field = details.field;
+    this.fieldMessage = details.fieldMessage;
   }
 }
 
@@ -44,6 +48,11 @@ const HTTP_BAD_REQUEST = 400;
 const HTTP_CONFLICT = 409;
 /** A coded answer to these is the server refusing the request, with its code and field. */
 const REFUSAL_STATUSES = new Set([HTTP_BAD_REQUEST, HTTP_CONFLICT, HTTP_UNPROCESSABLE]);
+
+/** A read that is not answered by now is a network failure. */
+export const READ_TIMEOUT_MS = 15_000;
+/** A command that is not answered by now has an unknown outcome: the screen retries it with the same command id. */
+export const COMMAND_TIMEOUT_MS = 30_000;
 
 const envelopeSchema = z.object({ ['data']: z.unknown() });
 const refusalSchema = z.object({
@@ -69,9 +78,19 @@ export interface FieldApi {
 
 export function createFieldApi(input: FieldApiInput): FieldApi {
   return {
-    read: (path, schema) => request(input, { path, method: 'GET' }, schema),
+    read: (path, schema) =>
+      request(input, { path, method: 'GET', timeoutMs: READ_TIMEOUT_MS }, schema),
     send: (path, body, schema) =>
-      request(input, { path, method: 'POST', body: JSON.stringify(body) }, schema),
+      request(
+        input,
+        {
+          path,
+          method: 'POST',
+          body: JSON.stringify(body),
+          timeoutMs: COMMAND_TIMEOUT_MS,
+        },
+        schema,
+      ),
   };
 }
 
@@ -79,6 +98,7 @@ interface RequestOptions {
   path: string;
   method: string;
   body?: string;
+  timeoutMs: number;
 }
 
 async function request<T>(
@@ -86,12 +106,41 @@ async function request<T>(
   options: RequestOptions,
   schema: z.ZodType<T>,
 ): Promise<T> {
-  const { path } = options;
+  const { path, timeoutMs } = options;
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // The race ends the wait even when the transport ignores the abort signal.
+  const timedOut = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(
+        new FieldApiError(
+          FieldApiErrorKind.unreachable,
+          `The server did not answer ${path} within ${timeoutMs} ms.`,
+        ),
+      );
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([
+      answered(input, { ...options, signal: controller.signal }, schema),
+      timedOut,
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function answered<T>(
+  input: FieldApiInput,
+  options: RequestOptions & { signal: AbortSignal },
+  schema: z.ZodType<T>,
+): Promise<T> {
   const response = await call(input, options);
   if (!response.ok) {
-    throw await failureOf(path, response);
+    throw await failureOf(options.path, response);
   }
-  return parseData(path, response, schema);
+  return parseData(options.path, response, schema);
 }
 
 /** The bearer token; a sign-in that has ended is signed-out, never a network failure. */
@@ -106,13 +155,22 @@ async function tokenFor(input: FieldApiInput, path: string): Promise<string> {
   }
 }
 
-async function call(input: FieldApiInput, options: RequestOptions): Promise<Response> {
-  const { path, ...init } = options;
+async function call(
+  input: FieldApiInput,
+  options: RequestOptions & { signal: AbortSignal },
+): Promise<Response> {
+  const { path, method, body, signal } = options;
   const fetchImpl = input.fetchImpl ?? fetch;
   const token = await tokenFor(input, path);
+  // The caller has already been told the outcome is unknown, so a late token must not send the command.
+  if (signal.aborted) {
+    throw new FieldApiError(FieldApiErrorKind.unreachable, `The time limit of ${path} ran out.`);
+  }
   try {
     return await fetchImpl(`${input.apiBaseUrl}${path}`, {
-      ...init,
+      method,
+      body,
+      signal,
       headers: {
         authorization: `Bearer ${token}`,
         'content-type': 'application/json',
@@ -168,6 +226,7 @@ async function failureOf(path: string, response: Response): Promise<FieldApiErro
       status,
       code: body.data.code,
       field: body.data.fields?.[0]?.field,
+      fieldMessage: body.data.fields?.[0]?.message,
     });
   }
   return failed(path, status, `status ${status}`);

@@ -25,11 +25,30 @@ function matchOf(reference: ScanReference): ScanMatch {
         },
       };
     case 'lot':
-      return { code: reference.code, route: { name: 'lookup', lotId: reference.lotId } };
+      return {
+        code: reference.code,
+        route: {
+          name: 'lookup',
+          lotId: reference.lotId,
+          code: reference.code,
+          item: reference.item,
+        },
+      };
     case 'variant':
-      return { code: reference.gtin, route: { name: 'lookup', variantId: reference.variantId } };
+      return {
+        code: reference.gtin,
+        route: {
+          name: 'lookup',
+          variantId: reference.variantId,
+          code: reference.gtin,
+          item: reference.item,
+        },
+      };
     case 'location':
-      return { code: reference.path, route: { name: 'lookup', locationId: reference.locationId } };
+      return {
+        code: reference.path,
+        route: { name: 'lookup', locationId: reference.locationId, code: reference.path },
+      };
   }
 }
 

@@ -17,4 +17,14 @@ describe('quality row level security', () => {
       );
     },
   );
+
+  it('QUA-U2 TC8 embeds the branch policy for inspection_request_stock_key', () => {
+    expect(migrationSql).toContain(
+      rowLevelSecuritySql({
+        schema: 'quality',
+        table: 'inspection_request_stock_key',
+        ownership: 'branch',
+      }),
+    );
+  });
 });

@@ -115,11 +115,8 @@ async function scanCode(code: string) {
 }
 
 afterEach(() => jest.restoreAllMocks());
-let isBuiltSpy: jest.SpyInstance;
 beforeEach(() => {
   jest.clearAllMocks();
-  // Only the unit lookup is built; specs that open other screens say they are built.
-  isBuiltSpy = jest.spyOn(routes, 'isRouteBuilt').mockReturnValue(true);
 });
 
 it('APP-FA04 TC1 a signed-in person named Ravi is greeted by name', async () => {
@@ -222,7 +219,7 @@ it('APP-FA04 Q7 a scan that finds several things lists them and the chosen one o
   expect(push).not.toHaveBeenCalled();
 
   await fireEvent.press(screen.getByText('WH1/A/01'));
-  expect(push).toHaveBeenCalledWith({ name: 'lookup', locationId: PLACE_ID });
+  expect(push).toHaveBeenCalledWith({ name: 'lookup', locationId: PLACE_ID, code: 'WH1/A/01' });
   expect(screen.queryByText(translate('floor.home.severalMatches', { code: 'X' }))).toBeNull();
 });
 
@@ -256,17 +253,6 @@ it('APP-FA04 a scan the server fails on says it could not be checked', async () 
   expect(screen.queryByText(translate('floor.off.needsNetwork'))).toBeNull();
 });
 
-it('APP-FA04 a scan that finds a screen not built yet is refused and opens nothing', async () => {
-  isBuiltSpy.mockRestore();
-  serverAnswers({ ...emptyScan, scanned: 'WH1/A/01', references: [place] });
-  const { push } = await renderHome();
-  await scanCode('WH1/A/01');
-  expect(await screen.findByText(translate('floor.off.notBuilt'))).toBeTruthy();
-  expect(scanRefused).toHaveBeenCalledTimes(1);
-  expect(scanAccepted).not.toHaveBeenCalled();
-  expect(push).not.toHaveBeenCalled();
-});
-
 it('APP-FA04 a newer scan wins over an older answer that arrives late', async () => {
   const first = heldAnswer();
   const bin = { ...emptyScan, scanned: 'B', references: [place] };
@@ -279,7 +265,9 @@ it('APP-FA04 a newer scan wins over an older answer that arrives late', async ()
   const { push } = await renderHome();
   await scanCode('A');
   await scanCode('B');
-  await waitFor(() => expect(push).toHaveBeenCalledWith({ name: 'lookup', locationId: PLACE_ID }));
+  await waitFor(() =>
+    expect(push).toHaveBeenCalledWith({ name: 'lookup', locationId: PLACE_ID, code: 'WH1/A/01' }),
+  );
   await act(async () => {
     first.release(answer({ ...emptyScan, scanned: 'A', references: [unit] }));
   });
@@ -359,21 +347,36 @@ it('APP-FA04 TC6 Menu offers Sign out, which signs out', async () => {
 });
 
 it('APP-FA04 shortcuts to screens that are not built are turned off', async () => {
-  isBuiltSpy.mockRestore();
+  jest.spyOn(routes, 'isBuilt').mockReturnValue(false);
   serverAnswers();
   const { push } = await renderHome();
   await fireEvent.press(screen.getByText(translate('floor.home.receive')));
+  await fireEvent.press(screen.getByText(translate('floor.home.putaway')));
   expect(push).not.toHaveBeenCalled();
   expect(
     screen.getAllByText(translate('floor.off.notBuilt'), { includeHiddenElements: true }).length,
   ).toBeGreaterThanOrEqual(2);
 });
 
+it('APP-FA07 the Putaway shortcut opens the put-away screen', async () => {
+  serverAnswers();
+  const { push } = await renderHome();
+  await fireEvent.press(screen.getByText(translate('floor.home.putaway')));
+  expect(push).toHaveBeenCalledWith({ name: 'putaway' });
+});
+
+it('APP-FA08 the Receive shortcut opens the delivery picker route', async () => {
+  serverAnswers();
+  const { push } = await renderHome();
+  await fireEvent.press(screen.getByText(translate('floor.home.receive')));
+  expect(push).toHaveBeenCalledWith({ name: 'receive' });
+  expect(routes.isBuilt('receive')).toBe(true);
+});
+
 it('APP-FA05 the Stock lookup shortcut opens the lookup with no unit named', async () => {
-  isBuiltSpy.mockRestore();
   serverAnswers();
   const { push } = await renderHome();
   await fireEvent.press(screen.getByText(translate('floor.home.stockLookup')));
   expect(push).toHaveBeenCalledWith({ name: 'lookup' });
-  expect(routes.isRouteBuilt({ name: 'lookup' })).toBe(true);
+  expect(routes.isBuilt('lookup')).toBe(true);
 });
