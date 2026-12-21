@@ -27,4 +27,16 @@ describe('quality row level security', () => {
       }),
     );
   });
+
+  it.each([
+    'inspection',
+    'inspection_unit',
+    'characteristic_result',
+    'defect_record',
+    'result_void',
+  ])('#945 TC1 embeds the branch policy for %s', (table) => {
+    expect(migrationSql).toContain(
+      rowLevelSecuritySql({ schema: 'quality', table, ownership: 'branch' }),
+    );
+  });
 });

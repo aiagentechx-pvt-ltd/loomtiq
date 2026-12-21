@@ -4,6 +4,7 @@ import {
   date,
   foreignKey,
   index,
+  integer,
   text,
   unique,
   uniqueIndex,
@@ -16,6 +17,7 @@ import {
   inspectionPriorities,
   inspectionRequestStates,
   inspectionSources,
+  inspectionStates,
 } from '@loomtiq/contracts';
 import { moduleSchema, standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
 import { quantityColumn } from '@loomtiq/quantity/columns';
@@ -146,5 +148,191 @@ export const inspectionRequestStockKey = quality.table(
       ],
     }).onDelete('restrict'),
     check('inspection_request_stock_key_quantity_chk', sql`${table.quantityValue} > 0`),
+  ],
+);
+
+/**
+ * One inspection of a request. `params_snapshot` is the canonical text of the parameters it was
+ * judged by (ADR-0026 D4), stored byte for byte. The state changes once, from open to finished.
+ */
+export const inspection = quality.table(
+  'inspection',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    requestId: uuid('request_id').notNull(),
+    standardCode: text('standard_code').notNull(),
+    standardVersion: integer('standard_version').notNull(),
+    packVersion: text('pack_version').notNull(),
+    methodKey: text('method_key').notNull(),
+    methodVersion: integer('method_version').notNull(),
+    minimumUnits: integer('minimum_units').notNull(),
+    paramsSnapshot: text('params_snapshot').notNull(),
+    state: text('state').notNull(),
+    startedByName: text('started_by_name').notNull(),
+  },
+  (table) => [
+    unique('inspection_tenant_request_uk').on(table.tenantId, table.requestId),
+    unique('inspection_tenant_branch_id_request_uk').on(
+      table.tenantId,
+      table.branchId,
+      table.id,
+      table.requestId,
+    ),
+    foreignKey({
+      name: 'inspection_request_fk',
+      columns: [table.tenantId, table.branchId, table.requestId],
+      foreignColumns: [
+        inspectionRequest.tenantId,
+        inspectionRequest.branchId,
+        inspectionRequest.id,
+      ],
+    }).onDelete('restrict'),
+    check('inspection_state_chk', checkInList(sql`${table.state}`, inspectionStates)),
+    check('inspection_minimum_units_chk', sql`${table.minimumUnits} >= 1`),
+  ],
+);
+
+/**
+ * One stock key under inspection, with its own quantity. The start command checks that the key
+ * belongs to the request (a request made with one stock key has no key rows to point at). The
+ * state changes once, from open to finished.
+ */
+export const inspectionUnit = quality.table(
+  'inspection_unit',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    inspectionId: uuid('inspection_id').notNull(),
+    requestId: uuid('request_id').notNull(),
+    stockKeyId: text('stock_key_id').notNull(),
+    label: text('label').notNull(),
+    quantityValue: quantityColumn('quantity_value').notNull(),
+    quantityUnit: text('quantity_unit').notNull(),
+    position: integer('position').notNull(),
+    state: text('state').notNull(),
+  },
+  (table) => [
+    unique('inspection_unit_tenant_branch_id_uk').on(table.tenantId, table.branchId, table.id),
+    unique('inspection_unit_inspection_stock_key_uk').on(
+      table.tenantId,
+      table.inspectionId,
+      table.stockKeyId,
+    ),
+    index('inspection_unit_inspection_idx').on(table.tenantId, table.inspectionId),
+    foreignKey({
+      name: 'inspection_unit_inspection_fk',
+      columns: [table.tenantId, table.branchId, table.inspectionId, table.requestId],
+      foreignColumns: [
+        inspection.tenantId,
+        inspection.branchId,
+        inspection.id,
+        inspection.requestId,
+      ],
+    }).onDelete('restrict'),
+    check('inspection_unit_state_chk', checkInList(sql`${table.state}`, inspectionStates)),
+    check('inspection_unit_quantity_chk', sql`${table.quantityValue} > 0`),
+  ],
+);
+
+/** Append-only: one measurement of a unit. A correction is a `result_void` row, never an update. */
+export const characteristicResult = quality.table(
+  'characteristic_result',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    unitId: uuid('unit_id').notNull(),
+    characteristicCode: text('characteristic_code').notNull(),
+    value: quantityColumn('value').notNull(),
+    unit: text('unit').notNull(),
+    recordedByName: text('recorded_by_name').notNull(),
+  },
+  (table) => [
+    unique('characteristic_result_tenant_branch_id_uk').on(
+      table.tenantId,
+      table.branchId,
+      table.id,
+    ),
+    index('characteristic_result_unit_idx').on(table.tenantId, table.unitId),
+    foreignKey({
+      name: 'characteristic_result_unit_fk',
+      columns: [table.tenantId, table.branchId, table.unitId],
+      foreignColumns: [inspectionUnit.tenantId, inspectionUnit.branchId, inspectionUnit.id],
+    }).onDelete('restrict'),
+  ],
+);
+
+/**
+ * Append-only: one defect found on a unit. `along` is a position along the unit as a length, so
+ * its value and unit are both set or both null.
+ */
+export const defectRecord = quality.table(
+  'defect_record',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    unitId: uuid('unit_id').notNull(),
+    defectCode: text('defect_code').notNull(),
+    severityClass: text('severity_class').notNull(),
+    alongValue: quantityColumn('along_value'),
+    alongUnit: text('along_unit'),
+    zone: text('zone'),
+    recordedByName: text('recorded_by_name').notNull(),
+  },
+  (table) => [
+    unique('defect_record_tenant_branch_id_uk').on(table.tenantId, table.branchId, table.id),
+    index('defect_record_unit_idx').on(table.tenantId, table.unitId),
+    foreignKey({
+      name: 'defect_record_unit_fk',
+      columns: [table.tenantId, table.branchId, table.unitId],
+      foreignColumns: [inspectionUnit.tenantId, inspectionUnit.branchId, inspectionUnit.id],
+    }).onDelete('restrict'),
+    check(
+      'defect_record_along_chk',
+      sql`(${table.alongValue} is null) = (${table.alongUnit} is null)`,
+    ),
+  ],
+);
+
+/**
+ * Append-only: the voiding of one result line, with the reason. Exactly one of the two line
+ * references is set, and a line is voided at most once.
+ */
+export const resultVoid = quality.table(
+  'result_void',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    characteristicResultId: uuid('characteristic_result_id'),
+    defectRecordId: uuid('defect_record_id'),
+    reason: text('reason').notNull(),
+    voidedByName: text('voided_by_name').notNull(),
+  },
+  (table) => [
+    unique('result_void_characteristic_result_uk').on(table.tenantId, table.characteristicResultId),
+    unique('result_void_defect_record_uk').on(table.tenantId, table.defectRecordId),
+    foreignKey({
+      name: 'result_void_characteristic_result_fk',
+      columns: [table.tenantId, table.branchId, table.characteristicResultId],
+      foreignColumns: [
+        characteristicResult.tenantId,
+        characteristicResult.branchId,
+        characteristicResult.id,
+      ],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'result_void_defect_record_fk',
+      columns: [table.tenantId, table.branchId, table.defectRecordId],
+      foreignColumns: [defectRecord.tenantId, defectRecord.branchId, defectRecord.id],
+    }).onDelete('restrict'),
+    check(
+      'result_void_one_line_chk',
+      sql`(${table.characteristicResultId} is null) <> (${table.defectRecordId} is null)`,
+    ),
   ],
 );

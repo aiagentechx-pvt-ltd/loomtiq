@@ -36,6 +36,20 @@
       "when": 1797837036221,
       "tag": "0004_request_stock_key_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797893592616,
+      "tag": "0005_inspection_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797893603491,
+      "tag": "0006_inspection_tables_rls",
+      "breakpoints": true
     }
   ]
 }

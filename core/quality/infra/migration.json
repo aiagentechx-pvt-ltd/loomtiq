@@ -1,5 +1,10 @@
 {
   "module": "quality",
   "schema": "quality",
-  "appendOnlyTables": ["inspection_request_stock_key"]
+  "appendOnlyTables": [
+    "inspection_request_stock_key",
+    "characteristic_result",
+    "defect_record",
+    "result_void"
+  ]
 }

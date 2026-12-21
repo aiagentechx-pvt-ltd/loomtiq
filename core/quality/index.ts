@@ -27,7 +27,16 @@ export {
   requestView,
 } from './domain/permissions';
 export { moduleName, postgresSchema } from './domain';
-export { disposition, inspectionRequest, quality } from './infra';
+export {
+  characteristicResult,
+  defectRecord,
+  disposition,
+  inspection,
+  inspectionRequest,
+  inspectionUnit,
+  quality,
+  resultVoid,
+} from './infra';
 export {
   canonicalParams,
   checkQualityPack,
