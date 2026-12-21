@@ -1,9 +1,9 @@
 # loomtiq platform plan
 
-| | |
-| --- | --- |
-| Status | Proposed, 24 Nov 2026. The owner decisions in §1 are taken; the rest needs CTO office approval. |
-| Audience | Engineering, product and the CTO office |
+|           |                                                                                                                                                                                                                        |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status    | Proposed, 24 Nov 2026. The owner decisions in §1 are taken; the rest needs CTO office approval.                                                                                                                        |
+| Audience  | Engineering, product and the CTO office                                                                                                                                                                                |
 | Read with | [Inventory design](inventory-design.md), [Operating model](operating-model.md), [Engineering standards](engineering-standards.md), [Requirements baseline](requirements-baseline.md), [Decisions](README.md#decisions) |
 
 ## 1. What we are building, and what is already decided
@@ -14,17 +14,16 @@
 
 Decisions taken by the owner on 24 Nov 2026:
 
-| # | Decision | Record |
-| --- | --- | --- |
-| 1 | Build loomtiq as a **new monorepo** at `loomtiq`, with its own platform, the apparel domain design and the engineering standards of this plan. | [ADR-0001](decisions/0001-loomtiq-monorepo.md) |
-| 2 | Customers and industries differ by **editions and packs on `main`**. Long-lived client or industry branches are not allowed; release branches are short-lived. | [ADR-0003](decisions/0003-editions-and-packs-on-main.md) |
-| 3 | **Greenfield onboarding.** There is no data migration from earlier systems. Clients start with masters and opening balances imported through the import toolkit. | [ADR-0006](decisions/0006-greenfield-onboarding.md) |
-| 4 | The handheld app is a **native Expo app in the same monorepo**. It includes Zebra scanning support: DataWedge set-up and a scanner input buffer. | [ADR-0005](decisions/0005-native-expo-field-app.md) |
-| 5 | **Inventory is redesigned from scratch** as an industry-neutral core. | [ADR-0004](decisions/0004-inventory-core.md), [design](inventory-design.md) |
+| #   | Decision                                                                                                                                                         | Record                                                                      |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| 1   | Build loomtiq as a **new monorepo** at `loomtiq`, with its own platform, the apparel domain design and the engineering standards of this plan.                   | [ADR-0001](decisions/0001-loomtiq-monorepo.md)                              |
+| 2   | Customers and industries differ by **editions and packs on `main`**. Long-lived client or industry branches are not allowed; release branches are short-lived.   | [ADR-0003](decisions/0003-editions-and-packs-on-main.md)                    |
+| 3   | **Greenfield onboarding.** There is no data migration from earlier systems. Clients start with masters and opening balances imported through the import toolkit. | [ADR-0006](decisions/0006-greenfield-onboarding.md)                         |
+| 4   | The handheld app is a **native Expo app in the same monorepo**. It includes Zebra scanning support: DataWedge set-up and a scanner input buffer.                 | [ADR-0005](decisions/0005-native-expo-field-app.md)                         |
+| 5   | **Inventory is redesigned from scratch** as an industry-neutral core.                                                                                            | [ADR-0004](decisions/0004-inventory-core.md), [design](inventory-design.md) |
 
 Proposed by this plan and awaiting approval:
 
-- the tiers ([ADR-0002](decisions/0002-tiers-platform-core-editions.md));
 - versioning and release ([ADR-0007](decisions/0007-versioning-and-release.md));
 - idempotent commands ([ADR-0008](decisions/0008-idempotent-commands.md));
 - progressive delivery ([ADR-0009](decisions/0009-progressive-delivery.md));
@@ -34,13 +33,13 @@ How we decide, ship and run is in the [operating model](operating-model.md).
 
 ## 2. Inputs and what each one gives us
 
-| Input | What it gives us |
-| --- | --- |
-| **The platform and tooling** | An Nx and pnpm modular monolith with 21 platform projects. NestJS 11 API, React 19 web, antd 6.6.8, PostgreSQL with Drizzle and forced row-level security, DBOS workflows, the module generator, the `AGENTS.md` rules, CI and promotion workflows, the Claude Code setup, and the supporting modules (org, access, reference, master-data, workforce, finance-core). |
-| **The apparel domain design** | The floor-module flow and domain events, SMV in routing versions, versioned inbound APIs, save conflicts, reporting read models, one shell with a floor mode, UX documents, tokens and wireframes. |
-| **Apparel requirements** | The capability catalogue, business rules, the enum vocabulary, background processing to build as workflows, and the floor's real-world edge cases. See the [requirements baseline](requirements-baseline.md). |
-| **Floor hardware needs** | Zebra DataWedge set-up, the scanner input buffer and scan validation, the stale-session and version-check patterns, and the list of floor screens for prioritisation. |
-| **Engineering guides** (two reviews, 22 Nov 2026) | 2026 standards and starter rules for a manufacturing and warehouse repository. They give the **engineering standards** (type-aware lint, hooks, coverage gates, supply-chain scanning, container hardening, vulnerability SLAs) and the **warehouse domain rules**, which the inventory design adopts. See [Engineering standards](engineering-standards.md). |
+| Input                                             | What it gives us                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **The platform and tooling**                      | An Nx and pnpm modular monolith with 21 platform projects. NestJS 11 API, React 19 web, antd 6.6.8, PostgreSQL with Drizzle and forced row-level security, DBOS workflows, the module generator, the `AGENTS.md` rules, CI and promotion workflows, the Claude Code setup, and the supporting modules (org, access, reference, master-data, workforce, finance-core). |
+| **The apparel domain design**                     | The floor-module flow and domain events, SMV in routing versions, versioned inbound APIs, save conflicts, reporting read models, one shell with a floor mode, UX documents, tokens and wireframes.                                                                                                                                                                    |
+| **Apparel requirements**                          | The capability catalogue, business rules, the enum vocabulary, background processing to build as workflows, and the floor's real-world edge cases. See the [requirements baseline](requirements-baseline.md).                                                                                                                                                         |
+| **Floor hardware needs**                          | Zebra DataWedge set-up, the scanner input buffer and scan validation, the stale-session and version-check patterns, and the list of floor screens for prioritisation.                                                                                                                                                                                                 |
+| **Engineering guides** (two reviews, 22 Nov 2026) | 2026 standards and starter rules for a manufacturing and warehouse repository. They give the **engineering standards** (type-aware lint, hooks, coverage gates, supply-chain scanning, container hardening, vulnerability SLAs) and the **warehouse domain rules**, which the inventory design adopts. See [Engineering standards](engineering-standards.md).         |
 
 ## 3. Architecture
 
@@ -69,13 +68,13 @@ loomtiq/
 
 **Boundary rules.** Nx tags and `@nx/enforce-module-boundaries` enforce them, and a CI architecture test checks them again.
 
-| Tier tag | May import | Never imports |
-| --- | --- | --- |
-| `tier:platform` | platform | core, products |
-| `tier:core` | platform, other core modules through their `index.ts` (no cycles) | products |
-| `tier:product` (`product:loomtiq`) | platform, core, the product's own modules | another industry's modules (`industry:<name>`) |
+| Tier tag                           | May import                                                        | Never imports                                  |
+| ---------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------- |
+| `tier:platform`                    | platform                                                          | core, products                                 |
+| `tier:core`                        | platform, other core modules through their `index.ts` (no cycles) | products                                       |
+| `tier:product` (`product:loomtiq`) | platform, core, the product's own modules                         | another industry's modules (`industry:<name>`) |
 
-**An edition is configuration** (proposed, waiting for the owner's confirmation; it follows from the owner's 24 Nov 2026 choice of `products/loomtiq`): the apparel edition is loomtiq with the apparel pack and apparel modules switched on ([ADR-0002](decisions/0002-tiers-platform-core-editions.md)).
+**An edition is configuration** (accepted with ADR-0002; it follows from the owner's 24 Nov 2026 choice of `products/loomtiq`): the apparel edition is loomtiq with the apparel pack and apparel modules switched on ([ADR-0002](decisions/0002-tiers-platform-core-editions.md)).
 
 Supporting rules:
 
@@ -113,41 +112,41 @@ The hierarchy is effective-dated, and its **level names are tenant settings** ([
 
 These conventions keep the platform neutral. A new platform file follows them.
 
-| Where | Convention |
-| --- | --- |
-| `platform/db/src/roles.ts` | The application role is the fixed name `loomtiq_app` (not configuration): it names the platform, and migrations need a fixed grant target |
-| `platform/jobs/src/constants.ts` | Service and worker names derive from edition config |
-| `platform/iam` | Clients and branding are per edition. A **native mobile client** (PKCE, custom-scheme redirect) is added |
-| `platform/testing` | Neutral database names; a seed per edition |
-| `platform/ui/shell` | Navigation comes from each edition's route registry, never from platform |
-| `eslint.config.mjs` | Tier rules from §3.1; the web glob includes `modules/<m>/ui` |
-| Package names | `@loomtiq/*` for every project |
-| Module routes | Under `/v1/<module>/…` ([engineering standards §9](engineering-standards.md#9-api-design)); OIDC sign-in routes under `/auth` stay as they are |
+| Where                            | Convention                                                                                                                                     |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `platform/db/src/roles.ts`       | The application role is the fixed name `loomtiq_app` (not configuration): it names the platform, and migrations need a fixed grant target      |
+| `platform/jobs/src/constants.ts` | Service and worker names derive from edition config                                                                                            |
+| `platform/iam`                   | Clients and branding are per edition. A **native mobile client** (PKCE, custom-scheme redirect) is added                                       |
+| `platform/testing`               | Neutral database names; a seed per edition                                                                                                     |
+| `platform/ui/shell`              | Navigation comes from each edition's route registry, never from platform                                                                       |
+| `eslint.config.mjs`              | Tier rules from §3.1; the web glob includes `modules/<m>/ui`                                                                                   |
+| Package names                    | `@loomtiq/*` for every project                                                                                                                 |
+| Module routes                    | Under `/v1/<module>/…` ([engineering standards §9](engineering-standards.md#9-api-design)); OIDC sign-in routes under `/auth` stay as they are |
 
 ## 5. Where each apparel capability lands
 
 Every apparel capability maps to a core module or an apparel edition module.
 
-| Capability | Lands in | Tier |
-| --- | --- | --- |
-| Inventory management | inventory (ledger, allocation, picking, transfers, disposal as scrap) | core |
-| Material movement | inventory (issues, transfers); shipping (gate pass) | core |
-| Warehouse management | purchasing (GRN), inventory (stores and locations), reference (units of measure) | core |
-| Finished-goods warehouse | inventory (FG locations, cartons as handling units), shipping (picking) | core |
-| Supplier management | purchasing (suppliers, POs, packing lists) | core |
-| Subcontracting | subcontracting | core |
-| Inspection and quality management | quality (inspection lots, hold and release, defects, escalations). Fabric 4-point and AQL come from the apparel pack | core |
-| Human resources | workforce | core |
-| Unit management | org, production (work centres: lines and sections), master-data | core |
-| Integrations with outside systems | integration (versioned inbound APIs), platform `connect` | core / platform |
-| Packing and dispatch | shipping (dispatch sets, shipments, documents) | core |
-| Background jobs | DBOS workflows inside the owning modules (`platform/jobs`) | — |
-| Order management | **orders** (buyer PO, style order, MO, size-colour breakdown). Styles become items with colour and size axes in master-data; BOMs go to production | edition |
-| Sewing planning: marker, dockets, lay-cut reporting, cut bundle, cut ratio | **cutting** | edition |
-| Sewing planning: sewing jobs, FR plan, processing jobs, downtime | **sewing**; downtime and work orders go to core production | edition / core |
-| Production tracking | **tracking** (operation scans, bundle routes, embellishment out and back) | edition |
-| Packing | **packing** (prepacks, carton build on inventory handling units) | edition |
-| Dashboards and reports | Reporting read models | core |
+| Capability                                                                 | Lands in                                                                                                                                           | Tier            |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| Inventory management                                                       | inventory (ledger, allocation, picking, transfers, disposal as scrap)                                                                              | core            |
+| Material movement                                                          | inventory (issues, transfers); shipping (gate pass)                                                                                                | core            |
+| Warehouse management                                                       | purchasing (GRN), inventory (stores and locations), reference (units of measure)                                                                   | core            |
+| Finished-goods warehouse                                                   | inventory (FG locations, cartons as handling units), shipping (picking)                                                                            | core            |
+| Supplier management                                                        | purchasing (suppliers, POs, packing lists)                                                                                                         | core            |
+| Subcontracting                                                             | subcontracting                                                                                                                                     | core            |
+| Inspection and quality management                                          | quality (inspection lots, hold and release, defects, escalations). Fabric 4-point and AQL come from the apparel pack                               | core            |
+| Human resources                                                            | workforce                                                                                                                                          | core            |
+| Unit management                                                            | org, production (work centres: lines and sections), master-data                                                                                    | core            |
+| Integrations with outside systems                                          | integration (versioned inbound APIs), platform `connect`                                                                                           | core / platform |
+| Packing and dispatch                                                       | shipping (dispatch sets, shipments, documents)                                                                                                     | core            |
+| Background jobs                                                            | DBOS workflows inside the owning modules (`platform/jobs`)                                                                                         | —               |
+| Order management                                                           | **orders** (buyer PO, style order, MO, size-colour breakdown). Styles become items with colour and size axes in master-data; BOMs go to production | edition         |
+| Sewing planning: marker, dockets, lay-cut reporting, cut bundle, cut ratio | **cutting**                                                                                                                                        | edition         |
+| Sewing planning: sewing jobs, FR plan, processing jobs, downtime           | **sewing**; downtime and work orders go to core production                                                                                         | edition / core  |
+| Production tracking                                                        | **tracking** (operation scans, bundle routes, embellishment out and back)                                                                          | edition         |
+| Packing                                                                    | **packing** (prepacks, carton build on inventory handling units)                                                                                   | edition         |
+| Dashboards and reports                                                     | Reporting read models                                                                                                                              | core            |
 
 ## 6. Mobile
 
@@ -210,28 +209,28 @@ The [operating model](operating-model.md) adopts the practices product companies
 
 Phases run in order, and each one ends when its exit criteria pass in CI and a demo is accepted. Squads estimate the duration of each phase at kickoff; this plan does not guess dates.
 
-| Phase | Scope | Exit criteria |
-| --- | --- | --- |
-| **0. Decide and secure** (now) | Accept the ADRs; create the loomtiq GitHub org, repository, project board and CODEOWNERS; write PR/FAQs for the apparel edition, the inventory core and the field app | ADR-0001 to 0010 accepted; the three PR/FAQs reviewed |
-| **1. Foundation** | Apply the platform conventions (§4); add the tiers and tags; extend the generator to core, edition and pack; adopt the standards and CI gates; set up release-please and promotion; add SLSA L2 provenance and OpenSSF Scorecard; add the flag namespace; add the IAM native client; set up the development-time controls ([AI-assisted development §6](ai-assisted-development.md#6-rollout): AGENTS.md readability card and loop, command/query/screen/migration generators, hooks and rule loading for Claude Code, Cursor and Antigravity ([AI coding tools](ai-coding-tools.md)), editor settings) and the two-key review (readability teams, ruleset, readability-reviewer agent); baseline the existing code for the new lint rules; remove the shared-file hotspots and turn on the merge queue ([development at scale §4](development-at-scale.md#4-hotspots-shared-files-and-how-we-remove-them)); deploy an empty apparel edition to staging | CI green with every gate; the generator creates each tier; the two-tenant suite passes; a deliberately sloppy sample change is caught in each AI tool on Windows, including the stop check ([AI coding tools §9](ai-coding-tools.md#9-phase-1-acceptance-test-in-each-tool-on-windows)); staging deploy is promoted by digest with provenance |
-| **2. Core masters** | org (apparel level names), access, reference (units and conversions), master-data (items, variant axes, attribute definitions, parties), settings, entitlements, numbering; the pack mechanism with apparel and paints skeleton packs; import toolkit for masters and opening balances | Two tenants, one apparel and one paints, load their packs and masters with no code difference |
-| **3. Inventory core** | Inventory milestones M0 to M3 ([inventory design §14](inventory-design.md#14-delivery-milestones)); purchasing GRN; quality hold and release; subcontracting; mobile app v0 (mobile-kit plus inventory flows); journey SLOs and burn-rate alerts; per-tenant rate limits; start collecting SOC 2 / ISO 27001 evidence | Industry acceptance suites pass for apparel, paints and food samples; the §4.2 targets are met; SLO dashboards live |
-| **4. Apparel floor** | orders, cutting, sewing, tracking, packing; core production and shipping; workforce; mobile floor screens; SSO, SCIM and audit export ([ADR-0010](decisions/0010-enterprise-identity.md)); on-call and incident process live; first game day | **Readiness review passed** ([operating model §4.3](operating-model.md#43-readiness-reviews)) and a backup restore test passed, then **pilot apparel client live**, onboarded greenfield and rolled out by flag rings |
-| **5. Depth, second industry and GA** | Inventory M4 (valuation, finance posting, as-of) and M5 (paints pack); reporting read models; remaining clients cut over one at a time; each client's earlier systems retired | **Third-party penetration test passed** before GA; the paints suite passes with no core code change; earlier systems are switched off for every migrated client |
+| Phase                                | Scope                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Exit criteria                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **0. Decide and secure** (now)       | Accept the ADRs; create the loomtiq GitHub org, repository, project board and CODEOWNERS; write PR/FAQs for the apparel edition, the inventory core and the field app                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | ADR-0001 to 0010 accepted; the three PR/FAQs reviewed                                                                                                                                                                                                                                                                                         |
+| **1. Foundation**                    | Apply the platform conventions (§4); add the tiers and tags; extend the generator to core, edition and pack; adopt the standards and CI gates; set up release-please and promotion; add SLSA L2 provenance and OpenSSF Scorecard; add the flag namespace; add the IAM native client; set up the development-time controls ([AI-assisted development §6](ai-assisted-development.md#6-rollout): AGENTS.md readability card and loop, command/query/screen/migration generators, hooks and rule loading for Claude Code, Cursor and Antigravity ([AI coding tools](ai-coding-tools.md)), editor settings) and the two-key review (readability teams, ruleset, readability-reviewer agent); baseline the existing code for the new lint rules; remove the shared-file hotspots and turn on the merge queue ([development at scale §4](development-at-scale.md#4-hotspots-shared-files-and-how-we-remove-them)); deploy an empty apparel edition to staging | CI green with every gate; the generator creates each tier; the two-tenant suite passes; a deliberately sloppy sample change is caught in each AI tool on Windows, including the stop check ([AI coding tools §9](ai-coding-tools.md#9-phase-1-acceptance-test-in-each-tool-on-windows)); staging deploy is promoted by digest with provenance |
+| **2. Core masters**                  | org (apparel level names), access, reference (units and conversions), master-data (items, variant axes, attribute definitions, parties), settings, entitlements, numbering; the pack mechanism with apparel and paints skeleton packs; import toolkit for masters and opening balances                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Two tenants, one apparel and one paints, load their packs and masters with no code difference                                                                                                                                                                                                                                                 |
+| **3. Inventory core**                | Inventory milestones M0 to M3 ([inventory design §14](inventory-design.md#14-delivery-milestones)); purchasing GRN; quality hold and release; subcontracting; mobile app v0 (mobile-kit plus inventory flows); journey SLOs and burn-rate alerts; per-tenant rate limits; start collecting SOC 2 / ISO 27001 evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Industry acceptance suites pass for apparel, paints and food samples; the §4.2 targets are met; SLO dashboards live                                                                                                                                                                                                                           |
+| **4. Apparel floor**                 | orders, cutting, sewing, tracking, packing; core production and shipping; workforce; mobile floor screens; SSO, SCIM and audit export ([ADR-0010](decisions/0010-enterprise-identity.md)); on-call and incident process live; first game day                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | **Readiness review passed** ([operating model §4.3](operating-model.md#43-readiness-reviews)) and a backup restore test passed, then **pilot apparel client live**, onboarded greenfield and rolled out by flag rings                                                                                                                         |
+| **5. Depth, second industry and GA** | Inventory M4 (valuation, finance posting, as-of) and M5 (paints pack); reporting read models; remaining clients cut over one at a time; each client's earlier systems retired                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | **Third-party penetration test passed** before GA; the paints suite passes with no core code change; earlier systems are switched off for every migrated client                                                                                                                                                                               |
 
 **While this runs:** clients' earlier systems get security and critical fixes only. A client cuts over when the apparel edition covers its flows. At cutover, open work in progress either finishes in the old system or is counted into the new one as opening balances, chosen per client in the cutover plan. Bundles and cartons in the old system are not relabelled; they leave the floor before cutover or are counted in with new labels.
 
 ## 10. Open questions for the owner
 
-| # | Question | Why it matters |
-| --- | --- | --- |
-| Q1 | Which GitHub organisation owns loomtiq, on which plan? | The two-key review needs rulesets on a private repository, which requires GitHub Pro, Team or Enterprise Cloud |
-| Q2 | Does another product later move onto loomtiq's platform, or do the platforms evolve separately? | Two copies of one platform drift. Each fix would be made twice. Decide before Phase 2 ends. |
-| Q3 | Is ERP integration outside the repository, in a separate integration service? | Shapes `core/integration` and finance posting |
-| Q4 | Languages: the design assumes English only, but the app must support more than one language. Which languages does the pilot need? | i18n catalogue scope; country packs (`bd`, `in`, …) |
-| Q5 | Hosting: Kubernetes or a simpler demo stack? | Phase 1 deploy target |
-| Q6 | Which client pilots the apparel edition, and can it share real volumes for the inventory M0 spike? | Validates the performance targets |
-| Q7 | Is inventory valuation needed at the first go-live? | Moves inventory M4 earlier |
-| Q8 | Which second industry, and is there a design partner? | Paints is assumed |
-| Q9 | How does each client install the handheld app: managed Google Play, the client's device management, or sideloaded APKs? | Decides how mobile rings run ([ADR-0009](decisions/0009-progressive-delivery.md)) |
-| Q10 | How many engineers and teams will build loomtiq, and who is the single-threaded owner of the apparel edition? | Sizes the operating model: on-call, review load, how many modules run in parallel |
+| #   | Question                                                                                                                          | Why it matters                                                                                                 |
+| --- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Q1  | Which GitHub organisation owns loomtiq, on which plan?                                                                            | The two-key review needs rulesets on a private repository, which requires GitHub Pro, Team or Enterprise Cloud |
+| Q2  | Does another product later move onto loomtiq's platform, or do the platforms evolve separately?                                   | Two copies of one platform drift. Each fix would be made twice. Decide before Phase 2 ends.                    |
+| Q3  | Is ERP integration outside the repository, in a separate integration service?                                                     | Shapes `core/integration` and finance posting                                                                  |
+| Q4  | Languages: the design assumes English only, but the app must support more than one language. Which languages does the pilot need? | i18n catalogue scope; country packs (`bd`, `in`, …)                                                            |
+| Q5  | Hosting: Kubernetes or a simpler demo stack?                                                                                      | Phase 1 deploy target                                                                                          |
+| Q6  | Which client pilots the apparel edition, and can it share real volumes for the inventory M0 spike?                                | Validates the performance targets                                                                              |
+| Q7  | Is inventory valuation needed at the first go-live?                                                                               | Moves inventory M4 earlier                                                                                     |
+| Q8  | Which second industry, and is there a design partner?                                                                             | Paints is assumed                                                                                              |
+| Q9  | How does each client install the handheld app: managed Google Play, the client's device management, or sideloaded APKs?           | Decides how mobile rings run ([ADR-0009](decisions/0009-progressive-delivery.md))                              |
+| Q10 | How many engineers and teams will build loomtiq, and who is the single-threaded owner of the apparel edition?                     | Sizes the operating model: on-call, review load, how many modules run in parallel                              |
