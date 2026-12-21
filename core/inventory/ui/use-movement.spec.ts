@@ -86,7 +86,8 @@ describe('useMovement', () => {
     });
     await waitFor(() => expect(result.current.state.kind).toBe('ready'));
     releaseNextPage();
-    await act(() => nextPageAsked);
+    // The reply lands a few promise steps after its release, so a full turn of the event loop passes first.
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
     expect(readyState(result).lines).toEqual(firstPage.lines);
   });
 });

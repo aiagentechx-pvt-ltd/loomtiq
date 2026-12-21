@@ -484,7 +484,6 @@ async function packageCodesOf(packageIds: string[]): Promise<string[]> {
   return packageIds.map((packageId) => rows.find(({ id }) => id === packageId)?.packageCode ?? '');
 }
 
-/** Saves the draft again at version 1, linked to the given expected receipt or to none. */
 /** Saves the draft again against another expected receipt (or none), counting what that receipt declares. */
 async function relinkDraft(
   draft: { id: string; lineIds: string[] },
