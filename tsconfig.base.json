@@ -35,6 +35,7 @@
       "@loomtiq/org": ["core/org/index.ts"],
       "@loomtiq/org/ui": ["core/org/ui/index.ts"],
       "@loomtiq/periods": ["platform/periods/src/index.ts"],
+      "@loomtiq/print": ["platform/print/src/index.ts"],
       "@loomtiq/purchasing": ["core/purchasing/index.ts"],
       "@loomtiq/purchasing/ui": ["core/purchasing/ui/index.ts"],
       "@loomtiq/quality": ["core/quality/index.ts"],
