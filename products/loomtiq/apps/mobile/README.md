@@ -90,15 +90,15 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 
 ## Glossary
 
-| Term            | Meaning                                                                     |
-| --------------- | --------------------------------------------------------------------------- |
-| Field app       | This Expo development build, Android only.                                  |
-| Redirect scheme | `com.loomtiq.field`, the custom scheme the native sign-in redirect uses.    |
-| Launcher        | The signed-out screen: header, language row and the typed sign-in button.   |
-| Slot            | A launcher prop drawn turned off with a reason until its feature fills it.  |
-| Route           | One place the app can show (`AppRoute`).                                    |
-| Route map       | `src/navigation/routes.ts`: the routes and the built screens.               |
-| Connection      | Online or Offline, shown in the status strip, from `/health` and API calls. |
+| Term            | Meaning                                                                                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Field app       | This Expo development build, Android only.                                                                                                              |
+| Redirect scheme | `com.loomtiq.field`, the custom scheme the native sign-in redirect uses.                                                                                |
+| Launcher        | The signed-out screen: header, language row, the typed sign-in button, and the badge card, tap row and recent heading, each turned off with its reason. |
+| Slot            | A launcher prop drawn turned off with a reason until its feature fills it.                                                                              |
+| Route           | One place the app can show (`AppRoute`).                                                                                                                |
+| Route map       | `src/navigation/routes.ts`: the routes and the built screens.                                                                                           |
+| Connection      | Online or Offline, shown in the status strip, from `/health` and API calls.                                                                             |
 
 ## Troubleshooting
 

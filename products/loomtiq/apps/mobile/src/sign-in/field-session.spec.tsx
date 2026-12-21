@@ -144,14 +144,23 @@ it('F05b-2 TC3 the bottom action reads the password wording and the notice shows
 it('APP-FA11 TC1 an unenrolled device shows the badge card, tap row and recent heading, each off with its reason', async () => {
   await renderSession(fakeSession({}));
   expect(await screen.findByText(translate('floor.signIn.scanTitle'))).toBeTruthy();
-  expect(screen.queryByTestId('viewfinder-card')).toBeTruthy();
-  expect(screen.getByText(translate('floor.signIn.off.badgeCard'))).toBeTruthy();
-  expect(screen.getByText(translate('floor.nfc.title'))).toBeTruthy();
-  expect(screen.getByText(translate('floor.signIn.off.tapRow'))).toBeTruthy();
-  expect(screen.getByText(translate('floor.recent.title'))).toBeTruthy();
-  expect(screen.getByText(translate('floor.signIn.off.recent'))).toBeTruthy();
   expect(
-    screen.getByRole('button', { name: translate('floor.nfc.title') }).props.accessibilityState,
+    screen.getByText(translate('floor.signIn.off.badgeCard'), { includeHiddenElements: true }),
+  ).toBeTruthy();
+  expect(screen.getByTestId('viewfinder-card').props.accessibilityState).toMatchObject({
+    disabled: true,
+  });
+  expect(screen.getByText(translate('floor.nfc.title'))).toBeTruthy();
+  expect(
+    screen.getByText(translate('floor.signIn.off.tapRow'), { includeHiddenElements: true }),
+  ).toBeTruthy();
+  expect(screen.getByText(translate('floor.recent.title'))).toBeTruthy();
+  expect(
+    screen.getByText(translate('floor.signIn.off.recent'), { includeHiddenElements: true }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: new RegExp(translate('floor.nfc.title')) }).props
+      .accessibilityState,
   ).toMatchObject({
     disabled: true,
   });

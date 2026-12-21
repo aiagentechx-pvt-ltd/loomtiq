@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
 import { availableLocales } from '@loomtiq/i18n';
 import type { Reachability } from '@loomtiq/mobile-kit';
 import {
@@ -10,13 +9,12 @@ import {
   MessageText,
   NoticeLine,
   OutlinedAction,
+  RecentTiles,
   TapCardRow,
   ViewfinderCard,
   useMobileUi,
 } from '@loomtiq/mobile-ui';
 import type { AppSettings } from '../settings';
-
-const RECENT_GAP = 6;
 
 export interface LauncherProps {
   device: Pick<AppSettings, 'deviceUnitCode' | 'deviceGateName' | 'deviceIdleMinutes'>;
@@ -35,15 +33,8 @@ export interface LauncherProps {
   recentUsers?: ReactNode;
 }
 
-/** The "Recent on this device" heading with the reason no one is listed yet. */
-function RecentUsersOff() {
-  return (
-    <View style={{ gap: RECENT_GAP }}>
-      <MessageText messageKey="floor.recent.title" />
-      <MessageText messageKey="floor.signIn.off.recent" variant="support" />
-    </View>
-  );
-}
+/** The recent section is turned off, so no tile exists to press; the kit still requires the handler. */
+const ignoreSelection = () => undefined;
 
 /** The signed-out screen, laid out as AUTH-Floor. Badge, tap card and recent users fill their slots later. */
 export function Launcher({
@@ -91,7 +82,14 @@ export function Launcher({
         {signInCard ?? <ViewfinderCard offReasonKey="floor.signIn.off.badgeCard" />}
       </LauncherCard>
       {tapCardRow ?? <TapCardRow offReasonKey="floor.signIn.off.tapRow" />}
-      {recentUsers ?? <RecentUsersOff />}
+      {recentUsers ?? (
+        <RecentTiles
+          people={[]}
+          onSelect={ignoreSelection}
+          headingKey="floor.recent.title"
+          offReasonKey="floor.signIn.off.recent"
+        />
+      )}
     </LauncherFrame>
   );
 }
