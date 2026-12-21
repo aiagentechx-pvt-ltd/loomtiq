@@ -57,7 +57,7 @@ export interface PalletWithClosure {
   code: string;
   typeKey: string;
   openedAt: Date;
-  closure: { closedAt: Date; closedByName: string } | null;
+  closure: { closedAt: Date; closedById: string; closedByName: string } | null;
 }
 
 /** Opens a pallet on a goods receipt. */
@@ -142,6 +142,7 @@ export async function findPalletByCode(
       typeKey: goodsReceiptPallet.typeKey,
       openedAt: goodsReceiptPallet.openedAt,
       closedAt: goodsReceiptPalletClosure.closedAt,
+      closedById: goodsReceiptPalletClosure.closedById,
       closedByName: goodsReceiptPalletClosure.closedByName,
     })
     .from(goodsReceiptPallet)
@@ -155,10 +156,13 @@ export async function findPalletByCode(
   if (!row) {
     return null;
   }
-  const { closedAt, closedByName, ...pallet } = row;
+  const { closedAt, closedById, closedByName, ...pallet } = row;
   return {
     ...pallet,
-    closure: closedAt === null || closedByName === null ? null : { closedAt, closedByName },
+    closure:
+      closedAt === null || closedById === null || closedByName === null
+        ? null
+        : { closedAt, closedById, closedByName },
   };
 }
 

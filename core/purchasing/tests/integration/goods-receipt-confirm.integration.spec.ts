@@ -33,9 +33,11 @@ import {
 import { awaitingQc, FakeInventory } from './fake-inventory';
 import { addWeighing, declaredPackageIds, submitWithPackages } from './package-weight-fixture';
 import {
+  countedLines,
   draftBody,
   ORDERED_QUANTITIES,
   placeOrder,
+  SMALL_DECLARATION,
   storedReceipt,
   submitExpected,
   type Parties,
@@ -483,9 +485,10 @@ async function packageCodesOf(packageIds: string[]): Promise<string[]> {
 }
 
 /** Saves the draft again at version 1, linked to the given expected receipt or to none. */
+/** Saves the draft again against another expected receipt (or none), counting what that receipt declares. */
 async function relinkDraft(
   draft: { id: string; lineIds: string[] },
-  expectedReceiptId: string | null,
+  link: { expectedReceiptId: string | null; counted: typeof ORDERED_QUANTITIES },
 ) {
   const at = home();
   await executeCommand(
@@ -494,7 +497,8 @@ async function relinkDraft(
     draftBody(parties, draft.lineIds, {
       goodsReceiptId: draft.id,
       expectedVersion: 1,
-      expectedReceiptId,
+      expectedReceiptId: link.expectedReceiptId,
+      lines: countedLines(parties, draft.lineIds, link.counted),
     }),
   );
 }
@@ -612,20 +616,30 @@ describe('purchasing goods receipt confirm with received units', () => {
   });
 
   it.each([
-    ['no longer names an expected receipt', async () => null],
+    [
+      'no longer names an expected receipt',
+      async () => ({ expectedReceiptId: null, counted: ORDERED_QUANTITIES }),
+    ],
     [
       'was linked to another expected receipt',
-      async (lineIds: string[]) =>
-        submitExpected(directory, parties, { lineIds, arrival: '2026-12-06' }),
+      async (lineIds: string[]) => ({
+        expectedReceiptId: await submitExpected(directory, parties, {
+          lineIds,
+          arrival: '2026-12-06',
+        }),
+        counted: SMALL_DECLARATION,
+      }),
     ],
   ])(
     'PUR-FA06 TC9 refuses a confirm when the draft %s, naming the package, and posts nothing',
-    async (_case, newExpectedReceiptId) => {
+    async (_case, newLink) => {
       const draft = await saveDraftWithCartons();
       await scanCarton(draft.id, draft.packageIds[0]);
-      await relinkDraft(draft, await newExpectedReceiptId(draft.lineIds));
+      await relinkDraft(draft, await newLink(draft.lineIds));
 
-      await expect(confirm(draft.id, inventory, { version: 2 })).rejects.toMatchObject({
+      await expect(
+        confirm(draft.id, inventory, { version: 2, user: approver() }),
+      ).rejects.toMatchObject({
         refusalCode: receivedUnitErrors.receivedUnitWithoutLine.code,
         fields: [{ message: expect.stringMatching(/CARTON-\d/) }],
       });
