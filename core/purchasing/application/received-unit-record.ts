@@ -122,6 +122,28 @@ async function findPalletToUse(
 }
 
 /**
+ * The pack says which package types a pallet type may hold. A host that gives no `mayContain`, or
+ * no such pallet type, is not checked here: inventory still refuses the nesting at confirm.
+ */
+function assertPalletMayHold(
+  ports: ScanPorts,
+  pallet: RecordReceivedUnitInput['pallet'],
+  declaredPackage: DeclaredPackageForScan,
+): void {
+  const mayContain = ports
+    .packageTypes()
+    .find((type) => type.typeKey === pallet.typeKey)?.mayContain;
+  if (mayContain === undefined || mayContain.includes(declaredPackage.typeKey)) {
+    return;
+  }
+  refuseWith(
+    receivedUnitErrors.palletTypeMayNotHold,
+    'pallet',
+    `${pallet.typeKey} may not hold ${declaredPackage.typeKey}`,
+  );
+}
+
+/**
  * Measured values must fit the package type. A value the supplier did not declare is not demanded
  * here. With the supplier's values they stay within inventory's limit and never repeat a code and
  * source, so the confirm that posts them cannot fail on a scan that was accepted.
@@ -271,6 +293,7 @@ export function recordReceivedUnitCommand(
       await assertRoomForAnotherUnit(tx, receipt);
       await assertPalletIsNotAPackage(tx, receipt, input.pallet);
       const storedPallet = await findPalletToUse(tx, receipt, input.pallet);
+      assertPalletMayHold(options.ports, input.pallet, declaredPackage);
       const attributes = measuredAttributeRows(options.ports, onReceipt, input.attributes);
       const by = { id: actor.id, name: actor.label };
       const palletId =
