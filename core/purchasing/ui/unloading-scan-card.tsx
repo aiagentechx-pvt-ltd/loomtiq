@@ -113,6 +113,29 @@ function ScannedStrip({ outcome }: { outcome: NonNullable<PackageScan['outcome']
   );
 }
 
+/** How many package names the note gives before it counts the rest. */
+const NAMES_SHOWN = 3;
+
+/** Says before the first scan which packages are counted, not scanned onto pallets. */
+function NotKeptInUnitsNote({ rows }: { rows: readonly ReceivedPackageRow[] }) {
+  const t = useMessages();
+  const names = rows
+    .filter((row) => !row.keptInUnits)
+    .map((row) => (row.label.trim() === '' ? row.packageCode : row.label));
+  if (names.length === 0) {
+    return null;
+  }
+  const shown = names.slice(0, NAMES_SHOWN).join(', ');
+  const rest = names.length - NAMES_SHOWN;
+  const list =
+    rest > 0 ? `${shown} ${t('purchasing.unloading.notKeptMore', { count: rest })}` : shown;
+  return (
+    <p role="status" className="lq-section-note">
+      {t('purchasing.unloading.notKeptInUnits', { names: list })}
+    </p>
+  );
+}
+
 function ScanStrip(props: { packages: ReceivedPackagesView }) {
   const { scan, weighing } = props.packages;
   const lastAction = useLastAction(scan, weighing);
@@ -150,6 +173,7 @@ export function UnloadingScanCard(props: UnloadingScanCardProps) {
           onScan={packages.scan.scan}
         />
       </div>
+      {!props.confirmed && <NotKeptInUnitsNote rows={rows} />}
       <ScanStrip packages={packages} />
     </SectionCard>
   );

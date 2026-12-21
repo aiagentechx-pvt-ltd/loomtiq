@@ -107,6 +107,11 @@ export const receivedUnitErrors = {
     code: 'pallet_type_may_not_hold',
     message: 'This pallet type may not hold this package type.',
   },
+  itemNotKeptInUnits: {
+    code: 'item_not_kept_in_units',
+    message:
+      'This item is not kept in handling units, so its packages are counted, not scanned onto pallets.',
+  },
   palletNotOnReceipt: {
     code: 'pallet_not_on_receipt',
     message: 'This pallet is not on the goods receipt.',

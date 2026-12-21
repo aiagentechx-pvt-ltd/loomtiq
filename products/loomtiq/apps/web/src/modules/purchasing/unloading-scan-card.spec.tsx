@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  createPurchasingReceivingSample,
   MemoryPurchasingApi,
   ReceivingScreen,
   receivingSampleIds,
@@ -24,13 +25,23 @@ const screenProps = {
   canApprove: false,
 };
 
-function renderReceiving() {
-  const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
+function renderReceiving(
+  api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id }),
+) {
   return render(
     <UiKitProvider timeZone="UTC" colorScheme="light">
       <ReceivingScreen {...screenProps} api={api} onConfirmed={vi.fn()} />
     </UiKitProvider>,
   );
+}
+
+/** The sample receipt whose first `count` packages are of items not kept in handling units. */
+function apiWithUntracked(count: number) {
+  const sample = createPurchasingReceivingSample();
+  sample.receivedPackages = sample.receivedPackages.map((row, index) =>
+    index < count ? { ...row, keptInUnits: false } : row,
+  );
+  return new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id, sample });
 }
 
 async function openDraft() {
@@ -107,5 +118,47 @@ describe('unloading and scan card', () => {
     const result = await axe.run(container, { resultTypes: ['violations'] });
 
     expect(result.violations).toEqual([]);
+  });
+
+  it('#966 TC4 names the packages of items not kept in handling units by their labels, before the first scan', async () => {
+    renderReceiving(apiWithUntracked(2));
+    await userEvent.click(await screen.findByRole('button', { name: 'Save draft' }));
+
+    expect(
+      await screen.findByText(
+        'Packages not kept in handling units: SUP-PKG-001, SUP-PKG-002. Count them; do not scan them onto pallets.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('#966 TC4 names three packages and counts the rest', async () => {
+    renderReceiving(apiWithUntracked(5));
+    await userEvent.click(await screen.findByRole('button', { name: 'Save draft' }));
+
+    expect(
+      await screen.findByText(
+        'Packages not kept in handling units: SUP-PKG-001, SUP-PKG-002, SUP-PKG-003 and 2 more. Count them; do not scan them onto pallets.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('#966 TC4 shows no such reason when every item is kept in handling units', async () => {
+    await openDraft();
+
+    expect(screen.queryByText(/Packages not kept in handling units/)).toBeNull();
+  });
+
+  it('#966 TC4 shows no such reason on a confirmed receipt', async () => {
+    renderReceiving(apiWithUntracked(2));
+    await userEvent.click(await screen.findByRole('button', { name: 'Save draft' }));
+    await screen.findByText(/Packages not kept in handling units/);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirm GRN' }));
+    await screen.findByText(/Confirmed as GRN-/);
+    await userEvent.click(screen.getByRole('button', { name: 'Back to receiving' }));
+    await screen.findByRole('table', { name: 'Packages' });
+
+    expect(screen.queryByText(/Packages not kept in handling units/)).toBeNull();
   });
 });

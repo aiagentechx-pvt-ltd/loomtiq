@@ -153,6 +153,7 @@ export function packagesOf(declared = 120): ReceivedPackages {
         typeKey: 'roll',
         lotCode: 'L-2292',
         purchaseOrderLineId: ORDER_LINE_ID,
+        keptInUnits: true,
         quantity: quantity('92.4', 'M'),
         declaredGrossWeight: quantity('31.2', 'KG'),
         weighing: null,

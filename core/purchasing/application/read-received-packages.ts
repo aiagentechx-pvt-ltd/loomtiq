@@ -1,7 +1,8 @@
 import { receivedPackagesSchema, type ReceivedPackages } from '@loomtiq/contracts';
+import type { AppDatabase } from '@loomtiq/db';
 import { findDeclaredPackages } from '../infra/declared-package-repository';
 import { findWeighingsOfReceipt } from '../infra/package-weight-queries';
-import { findLinesOfExpected, findReceiptHeader } from '../infra/read-queries';
+import { findLinesOfExpected, findOrderLineHeads, findReceiptHeader } from '../infra/read-queries';
 import { notFound } from './errors';
 import {
   isBeyondTolerance,
@@ -10,6 +11,21 @@ import {
   weighingView,
 } from './package-weighing-view';
 import { quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
+
+/** The order lines whose item the host says is not kept in handling units; one policy read for the page. */
+async function untrackedOrderLines(
+  caller: PurchasingReadCaller,
+  tx: AppDatabase,
+  orderLineIds: readonly string[],
+): Promise<ReadonlySet<string>> {
+  const { itemsKeptInUnits } = caller.ports;
+  if (itemsKeptInUnits === undefined || orderLineIds.length === 0) {
+    return new Set();
+  }
+  const heads = await findOrderLineHeads(tx, orderLineIds);
+  const kept = await itemsKeptInUnits(tx, [...new Set(heads.map((head) => head.itemId))]);
+  return new Set(heads.filter((head) => kept.get(head.itemId) === false).map((head) => head.id));
+}
 
 /** The declared packages of a goods receipt's expected receipt, in line then insert order, each with its latest weighing. */
 export async function readReceivedPackages(
@@ -29,6 +45,7 @@ export async function readReceivedPackages(
     const latest = latestByPackage(await findWeighingsOfReceipt(tx, goodsReceiptId));
     const reasonLabels = reasonLabelsOf(caller.ports.packageWeightRules?.().reasons ?? []);
     const orderLineOf = new Map(lines.map((line) => [line.id, line.purchaseOrderLineId]));
+    const untracked = await untrackedOrderLines(caller, tx, [...new Set(orderLineOf.values())]);
     const inLineOrder = [...packages].sort(
       (left, right) =>
         left.expectedReceiptLineId.localeCompare(right.expectedReceiptLineId) ||
@@ -49,6 +66,7 @@ export async function readReceivedPackages(
         typeKey: stored.typeKey,
         lotCode: stored.lotCode,
         purchaseOrderLineId,
+        keptInUnits: !untracked.has(purchaseOrderLineId),
         quantity: quantityOf(stored.quantityValue, stored.quantityUnit),
         declaredGrossWeight:
           stored.grossWeightValue === null || stored.grossWeightUnit === null

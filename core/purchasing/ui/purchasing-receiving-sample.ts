@@ -129,6 +129,7 @@ function sampleReceivedPackages(): ReceivedPackages['rows'] {
     typeKey: 'carton',
     lotCode: 'LOT-SUP-1',
     purchaseOrderLineId: receivingSampleIds.purchaseOrderLine,
+    keptInUnits: true,
     quantity: { value: '20', unit: 'PCS' },
     declaredGrossWeight: declared === null ? null : kilos(declared),
   });

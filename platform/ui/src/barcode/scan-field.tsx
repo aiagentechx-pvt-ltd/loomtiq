@@ -7,6 +7,11 @@ export interface ScanFieldProps {
   labelKey: MessageKey;
   /** Receives the trimmed code once, when Enter ends it. */
   onScan: (code: string) => void;
+  /**
+   * Receives the trimmed text in the box each time it changes, and an empty text once Enter ends
+   * it. A form uses it to stop a save while a code is typed but not entered.
+   */
+  onPendingText?: (text: string) => void;
   /** Words under the box; omitted, the field says to scan or type a code. */
   hintKey?: MessageKey;
   disabled?: boolean;
@@ -20,6 +25,7 @@ export interface ScanFieldProps {
 export function ScanField({
   labelKey,
   onScan,
+  onPendingText,
   hintKey = 'scan.hint',
   disabled,
   autoFocus = true,
@@ -28,6 +34,11 @@ export function ScanField({
   const id = useId();
   const hintId = `${id}-hint`;
   const [text, setText] = useState('');
+
+  const changeText = (next: string) => {
+    setText(next);
+    onPendingText?.(next.trim());
+  };
 
   const sendOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== 'Enter') {
@@ -39,7 +50,7 @@ export function ScanField({
       return;
     }
     onScan(code);
-    setText('');
+    changeText('');
   };
 
   return (
@@ -57,7 +68,7 @@ export function ScanField({
         spellCheck={false}
         enterKeyHint="go"
         aria-describedby={hintId}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => changeText(event.target.value)}
         onKeyDown={sendOnEnter}
       />
       <p id={hintId} className="lq-field-hint">

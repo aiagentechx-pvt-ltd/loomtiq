@@ -38,6 +38,32 @@ export function progressByType(
   }));
 }
 
+/** How many package names the notice gives before it counts the rest. */
+const NAMES_SHOWN = 3;
+
+/** The packages of an item that is not kept in handling units: their scans are not recorded. */
+export function packagesNotKeptInUnits(declared: readonly DeclaredPackage[]): DeclaredPackage[] {
+  return declared.filter((row) => !row.keptInUnits);
+}
+
+/** The packages of items kept in handling units: the only ones a unit is ever received for. */
+export function packagesKeptInUnits(declared: readonly DeclaredPackage[]): DeclaredPackage[] {
+  return declared.filter((row) => row.keptInUnits);
+}
+
+/** What a person knows a package by: the supplier's label, else the package code. */
+function packageName(row: DeclaredPackage): string {
+  return row.label.trim() === '' ? row.packageCode : row.label;
+}
+
+/** The first few names, and how many more there are when the rest are left out. */
+export function namesShown(rows: readonly DeclaredPackage[]): { names: string; more: number } {
+  return {
+    names: rows.slice(0, NAMES_SHOWN).map(packageName).join(', '),
+    more: Math.max(0, rows.length - NAMES_SHOWN),
+  };
+}
+
 const sameCode = (stored: string, scanned: string) => stored.trim().toLowerCase() === scanned;
 
 /**

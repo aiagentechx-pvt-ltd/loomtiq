@@ -37,6 +37,7 @@ import { assertBranchInScope, refuseWith } from './errors';
 import { loadOpenDraft } from './goods-receipt-load';
 import type { PurchasingCommandOptions } from './options';
 import type { PurchasingPorts } from './ports';
+import { assertItemKeptInUnits } from './received-unit-tracking';
 
 /** The package, with the values its supplier declared for it. */
 interface PackageOnReceipt {
@@ -290,6 +291,7 @@ export function recordReceivedUnitCommand(
       const onReceipt = await loadPackageOnReceipt(tx, receipt, input.packageId);
       const { declaredPackage } = onReceipt;
       await assertNotReceivedYet(tx, declaredPackage);
+      await assertItemKeptInUnits(tx, options.ports, declaredPackage);
       await assertRoomForAnotherUnit(tx, receipt);
       await assertPalletIsNotAPackage(tx, receipt, input.pallet);
       const storedPallet = await findPalletToUse(tx, receipt, input.pallet);
