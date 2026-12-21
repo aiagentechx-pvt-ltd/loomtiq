@@ -39,6 +39,16 @@ History shows the last three ledger rows (`GET /v1/inventory/ledger?stockKeyId=.
 
 Turned off, each with its reason: Move to bin, Put on hold, Print label, Report issue, and the inspection score ("Inspection score is not shown here yet"). The scan handling and the dock are shared with Home (`src/scan/scan-handling.tsx`).
 
+## Putaway
+
+`src/putaway/putaway-screen.tsx` draws `MOB-Putaway` for the handling units in the released bucket of the put-away queue (`GET /v1/inventory/put-away-queue?bucket=released`). The queue is paged, so the screen reads every page (`nextPageToken`) and the title is "Putaway · {position} of {count of handling-unit rows}". Loose stock lines are skipped and counted in a line ("{n} loose lines: put away on the web"). The "Take" card shows the unit's code, `unitCount` with its pack type, and the first item and lot.
+
+`src/putaway/putaway-steps.ts` holds the steps as pure state: scan the unit, scan the bin, confirm. A scan calls `GET /v1/inventory/scan`; step 1 accepts it only when it names the unit in "Take", and step 2 only when it matches exactly one place. A refusal vibrates, says why and keeps the step. Confirm sends one `POST /v1/inventory/movements/put-away-handling-units` with the line `{handlingUnitId, toLocationId}`, the working context's `businessDate` (read again each time the screen opens) and a UUIDv7 `commandId`. The id is made once for a unit, bin and date, and reused on every retry; a different bin is a new intent. While a POST runs, a second press or a scan sends nothing. After success the queue is read again and the next unit is shown.
+
+A 409 or 422 shows the server's refusal text and keeps the steps; the card has "Skip this unit" so the worker can go on when someone else already moved the unit. Offline, Confirm is turned off with "Needs the network"; with no branch date (`businessDate` null) it is turned off with its reason, never using the device's date.
+
+Turned off, each with its reason: the "Put it in" card's rack and slot, which wait for a put-away rule ("No put-away rule is set yet"), and "Bin full — suggest another". The subtitle "Urgent for ..." has no source and is not drawn.
+
 ```bash
 pnpm exec nx run mobile:lint
 pnpm exec nx run mobile:typecheck
@@ -116,6 +126,7 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | Scan outcome    | What a scan asks the home to do: open one thing, say nothing matched, or list several to pick from.                                                     |
 | Turned-off slot | A mockup element drawn muted and not pressable, with the reason it is off.                                                                              |
 | Lookup card     | What a scanned handling unit shows: code, status, item, lot, attributes, place, actions and history.                                                    |
+| Put-away step   | One of scan the unit, scan the bin, confirm, kept in `src/putaway/putaway-steps.ts`.                                                                    |
 | Pick list       | The matches of a scan that found several things; the person taps one.                                                                                   |
 
 ## Troubleshooting
@@ -128,6 +139,7 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | Ninja: manifest still dirty after 100 tries              | The CMake build directory is inside the long pnpm path. Run `expo prebuild` again so `plugins/with-short-cmake-path.ts` puts a short `buildStagingDirectory` under the user home into `android/build.gradle`. Never edit `node_modules`. |
 | The log says `Default FirebaseApp is not initialized`    | No `google-services.json` was set at build time. Follow Push notifications above, then build again.                                                                                                                                      |
 | The strip says Offline although the network works        | `/health` did not answer 200 within 5 seconds. Open `EXPO_PUBLIC_API_BASE_URL/health` from the device (the emulator reaches the host at `10.0.2.2`), and check the API is running.                                                       |
+| Putaway says "Your branch date is not set"               | The working context has no `businessDate`: the person has no branch. Set the branch on the person in the web app; the device date is never used.                                                                                         |
 | The app opens on "The setting ... is missing or invalid" | The named setting is not set when Metro bundles the app. Set it in the environment, then restart Metro with `--clear`.                                                                                                                   |
 | "Nothing matches {code}" on a scanned unit               | The unit read answered 404 for the id the scan found (the code shown is the unit's own), or the scan found nothing. Check the code exists in this branch.                                                                                |
 | The history is off or empty                              | A 403 says "You may not see stock history". "History is shown for a unit that holds one kind of stock" means none or several stock keys. "History could not be loaded" means the read failed or its reply broke the contract.            |

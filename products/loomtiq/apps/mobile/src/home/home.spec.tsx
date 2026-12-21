@@ -366,7 +366,9 @@ it('APP-FA04 shortcuts to screens that are not built are turned off', async () =
   expect(push).not.toHaveBeenCalled();
   expect(
     screen.getAllByText(translate('floor.off.notBuilt'), { includeHiddenElements: true }).length,
-  ).toBeGreaterThanOrEqual(2);
+  ).toBeGreaterThanOrEqual(1);
+  await fireEvent.press(screen.getByText(translate('floor.home.putaway')));
+  expect(push).toHaveBeenCalledWith({ name: 'putaway' });
 });
 
 it('APP-FA05 the Stock lookup shortcut opens the lookup with no unit named', async () => {

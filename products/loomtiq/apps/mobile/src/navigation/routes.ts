@@ -3,6 +3,7 @@ import type { Reachability } from '@loomtiq/mobile-kit';
 import { Home } from '../home/home';
 import type { SignedInPerson } from '../home/signed-in-person';
 import { LookupScreen } from '../lookup/lookup-screen';
+import { PutawayScreen } from '../putaway/putaway-screen';
 import type { AppSettings } from '../settings';
 import type { RouteStack } from './use-route-stack';
 
@@ -32,6 +33,7 @@ export interface ScreenProps extends Pick<RouteStack, 'push' | 'back'> {
 const builtScreens: Partial<Record<RouteName, ComponentType<ScreenProps>>> = {
   home: Home,
   lookup: LookupScreen,
+  putaway: PutawayScreen,
 };
 
 export function isBuilt(routeName: string): boolean {
