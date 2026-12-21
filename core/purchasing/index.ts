@@ -67,6 +67,7 @@ export {
 export { supplierPortalRouteKeys, supplierRoleKeys } from './domain/supplier-portal-keys';
 export { purchasing } from './infra';
 export { recordPackageWeightCommand } from './application/package-weighing';
+export { recordReceivedUnitCommand } from './application/received-unit-record';
 export { readPackageWeightReasons } from './application/read-package-weight-reasons';
 export { readReceivedPackages } from './application/read-received-packages';
 export { readPackageWeightFindings } from './application/read-package-weight-findings';

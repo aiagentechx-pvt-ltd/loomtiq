@@ -19,6 +19,7 @@ import { readGatePassByCode, readGatePassSheet } from '../application/read-gate-
 import { readPackageWeightReasons } from '../application/read-package-weight-reasons';
 import type { PurchasingCommandOptions } from '../application/options';
 import { readReceivedPackages } from '../application/read-received-packages';
+import { recordReceivedUnitCommand } from '../application/received-unit-record';
 import {
   expectedReceiptView,
   gatePassSave,
@@ -67,6 +68,18 @@ export class ReceivingDepthController {
   ) {
     assertSameReceipt(id, body, 'goodsReceiptId');
     return this.run(request, recordPackageWeightCommand, body);
+  }
+
+  @Post('goods-receipts/:id/received-units')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(goodsReceiptSave))
+  async recordReceivedUnit(
+    @Req() request: PurchasingRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    assertSameReceipt(id, body, 'goodsReceiptId');
+    return this.run(request, recordReceivedUnitCommand, body);
   }
 
   @Get('goods-receipts/:id/packages')
