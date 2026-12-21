@@ -89,13 +89,15 @@ async function confirmRefusalText(
   goodsReceiptId: string,
   failure: WriteFailureBody,
 ): Promise<string> {
-  if (failure.code !== packageWeightErrors.reasonMissing.code) return failure.message;
+  // The server puts the reason in the first field row and keeps one generic message for the request.
+  const reason = failure.fields?.[0]?.message ?? failure.message;
+  if (failure.code !== packageWeightErrors.reasonMissing.code) return reason;
   // A failed read leaves the contract's own message, which still says what is wrong.
   const packages = await handles.api.receivedPackages(goodsReceiptId).catch(() => null);
   const codes = (packages?.rows ?? [])
     .filter((row) => isBeyondTolerance(row) && row.weighing?.reason === null)
     .map((row) => row.packageCode);
-  return codes.length === 0 ? failure.message : handles.reasonsMissingText(codes.join(', '));
+  return codes.length === 0 ? reason : handles.reasonsMissingText(codes.join(', '));
 }
 
 function unsavedOn(handles: DraftHandles): boolean {

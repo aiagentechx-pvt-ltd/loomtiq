@@ -91,7 +91,7 @@ export interface ReceivingSession {
   saveDraft: () => Promise<string | null>;
   confirmReceipt: () => Promise<void>;
   discardDraft: () => Promise<void>;
-  /** Saves the draft, then shows the review page. A refused save keeps the receiving page and says why. */
+  /** Saves the draft when something changed, then shows the review page. A refused save keeps the receiving page and says why. */
   openReview: () => Promise<void>;
   /** Back to the receiving page; the edits stay. */
   closeReview: () => void;

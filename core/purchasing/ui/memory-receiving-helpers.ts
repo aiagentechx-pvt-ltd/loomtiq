@@ -148,13 +148,27 @@ export function applyReceivedProgress(found: OpenLine, accepted: Quantity): void
   found.order.receiptProgress = progressOf(found.order);
 }
 
+/** The shape the server sends: the generic invalid-request message, with the reason in the field row. */
+function samePersonRefusal(): PurchasingWriteResult {
+  return {
+    ok: false,
+    failure: {
+      code: 'WRITE-001',
+      message: 'The request is not valid.',
+      fields: [
+        { field: 'goodsReceiptId', message: purchasingCommandErrors.samePersonApproval.message },
+      ],
+    },
+  };
+}
+
 export function approvalFailure(
   receipt: GoodsReceiptDetail,
   actorId: string,
   canApprove: boolean,
 ): PurchasingWriteResult | null {
   if (!receipt.needsApproval) return null;
-  if (receipt.lastSavedBy.id === actorId) return fail(purchasingCommandErrors.samePersonApproval);
+  if (receipt.lastSavedBy.id === actorId) return samePersonRefusal();
   if (!canApprove) return fail(purchasingCommandErrors.approvalRequired);
   return null;
 }
