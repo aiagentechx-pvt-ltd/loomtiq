@@ -71,7 +71,9 @@
       "@loomtiq/write": ["platform/write/src/index.ts"],
       "@loomtiq/write/envelope": ["platform/write/src/envelope.ts"],
       "@loomtiq/shipping": ["core/shipping/index.ts"],
-      "@loomtiq/shipping/ui": ["core/shipping/ui/index.ts"]
+      "@loomtiq/shipping/ui": ["core/shipping/ui/index.ts"],
+      "@loomtiq/labelling": ["core/labelling/index.ts"],
+      "@loomtiq/labelling/ui": ["core/labelling/ui/index.ts"]
     },
     "target": "es2022",
     "lib": ["es2022"],

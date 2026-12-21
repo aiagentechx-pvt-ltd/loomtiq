@@ -1,0 +1,5 @@
+{
+  "module": "labelling",
+  "schema": "labelling",
+  "appendOnlyTables": ["print_job", "print_job_label", "print_job_outcome"]
+}
