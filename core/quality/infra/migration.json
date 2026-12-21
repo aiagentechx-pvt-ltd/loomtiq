@@ -1,4 +1,5 @@
 {
   "module": "quality",
-  "schema": "quality"
+  "schema": "quality",
+  "appendOnlyTables": ["inspection_request_stock_key"]
 }

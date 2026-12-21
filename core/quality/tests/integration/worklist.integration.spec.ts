@@ -159,7 +159,11 @@ describe('inspection worklist', () => {
       },
       'LOT-C': null,
     });
-    const withoutPort = worklistPageSchema.parse(await readPage());
+    const withoutPlaces: QualityReader = {
+      ...reader(),
+      ports: { ...ports, lookupStockPlaces: undefined },
+    };
+    const withoutPort = worklistPageSchema.parse(await readWorklist(withoutPlaces, {}));
     for (const row of withoutPort.rows) {
       expect(row).not.toHaveProperty('place');
     }
