@@ -57,8 +57,6 @@ export class FakeShipping {
   readonly changedContents = new Map<string, readonly UnitContentFacts[]>();
   stockRefusal: Error | null = null;
   unitRefusal: Error | null = null;
-  /** What the unit posting takes out besides the keys the units hold. */
-  extraKeysShipped: readonly { handlingUnitId: string; fromStockKeyId: string }[] = [];
   /** The unit posting, the first of the two, does not finish before this does. */
   hold: Promise<void> = Promise.resolve();
 
@@ -101,7 +99,7 @@ export class FakeShipping {
           throw this.unitRefusal;
         }
         const heldKeys = this.stock.contentKeysOf(command.lines.map((line) => line.handlingUnitId));
-        const lines = [...heldKeys, ...this.extraKeysShipped].map((key) => ({
+        const lines = heldKeys.map((key) => ({
           ...key,
           lineId: uuidv7(),
           toStockKeyId: uuidv7(),

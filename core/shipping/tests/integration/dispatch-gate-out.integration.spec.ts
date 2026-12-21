@@ -107,15 +107,22 @@ async function dispatchOfBothKinds() {
   return { ...made, looseKey, unitKeys, unitId };
 }
 
-/** What inventory answers when a named unit was shipped by someone else a moment ago. */
-const emptyUnitRefusal = () =>
+/** A plain refusal of the owner of stock about the first named unit. */
+const unitRefusalOf = (message: string) =>
   new WriteError(WriteErrorCode.invalid, 'The request is not valid.', {
-    fields: [{ field: 'lines.0.handlingUnitId', message: 'An empty unit has no place. (U1)' }],
+    fields: [{ field: 'lines.0.handlingUnitId', message }],
   });
+
+/** What inventory answers when a named unit was shipped by someone else a moment ago. */
+const emptyUnitRefusal = () => unitRefusalOf('An empty unit has no place. (U1)');
+
+/** What inventory answers when stock of a named unit was scrapped or adjusted a moment ago. */
+const unexpectedContentsRefusal = () =>
+  unitRefusalOf('The handling unit does not hold exactly what this shipment expects. (U1)');
 
 describe('dispatch gate-out', () => {
   it('FGD-T07 TC1 ships loose stock and whole units and marks the dispatch shipped, with one audit row', async () => {
-    const { dispatchId, number, looseKey, unitId } = await dispatchOfBothKinds();
+    const { dispatchId, number, looseKey, unitId, unitKeys } = await dispatchOfBothKinds();
     const body = bodyOf(dispatchId);
 
     const gatedOut = await gateOut(body);
@@ -134,7 +141,15 @@ describe('dispatch gate-out', () => {
         commandId: deriveCommandId(body.commandId, 'ship_units'),
         businessDate: HOST_BUSINESS_DATE,
         sourceDocument,
-        lines: [{ handlingUnitId: unitId }],
+        lines: [
+          {
+            handlingUnitId: unitId,
+            expectedContents: [
+              { stockKeyId: unitKeys[0], baseQuantity: { value: '30.000000', unit: 'H87' } },
+              { stockKeyId: unitKeys[1], baseQuantity: { value: '12.000000', unit: 'H87' } },
+            ],
+          },
+        ],
       },
     ]);
     const [shipUnitsMovementId, shipMovementId] = shipping.movementIds;
@@ -161,6 +176,49 @@ describe('dispatch gate-out', () => {
         `ship_units_movement_id=${shipUnitsMovementId}`,
       ]),
     );
+  });
+
+  it('#981 TC5 expects in each named unit exactly the dispatch lines of that unit', async () => {
+    const looseKey = stock.addKey({ onHand: '5' });
+    const firstKey = stock.addKey({ onHand: '0.3', unit: 'KGM' });
+    const secondKey = stock.addKey({ onHand: '7' });
+    const firstUnit = stock.addUnit([firstKey]);
+    const secondUnit = stock.addUnit([secondKey]);
+    const { dispatchId } = await readyDispatch(stock, [
+      { kind: 'unit', handlingUnitId: firstUnit },
+      { kind: 'stock', stockKeyId: looseKey, quantity: { value: '5', unit: 'H87' } },
+      { kind: 'unit', handlingUnitId: secondUnit },
+    ]);
+
+    await gateOut(bodyOf(dispatchId));
+
+    expect(shipping.unitCommands.map((command) => command.lines)).toEqual([
+      [
+        {
+          handlingUnitId: firstUnit,
+          expectedContents: [
+            { stockKeyId: firstKey, baseQuantity: { value: '0.300000', unit: 'KGM' } },
+          ],
+        },
+        {
+          handlingUnitId: secondUnit,
+          expectedContents: [
+            { stockKeyId: secondKey, baseQuantity: { value: '7.000000', unit: 'H87' } },
+          ],
+        },
+      ],
+    ]);
+  });
+
+  it('#981 TC5 stays in when the posting finds other contents under its own lock', async () => {
+    const { dispatchId } = await dispatchOfBothKinds();
+    shipping.unitRefusal = unexpectedContentsRefusal();
+
+    const code = await refusalCodeOf(gateOut(bodyOf(dispatchId)));
+
+    expect(code).toBe(dispatchErrors.dispatchUnitChanged.code);
+    expect(shipping.stockCommands).toHaveLength(0);
+    await expectStillReady(dispatchId);
   });
 
   it('FGD-T07 TC2 posts one movement for a dispatch of whole units only', async () => {
@@ -261,17 +319,6 @@ describe('dispatch gate-out', () => {
       expect(code).toBe(dispatchErrors.dispatchUnitChanged.code);
       expect(shipping.unitCommands).toHaveLength(1);
       expect(shipping.stockCommands).toHaveLength(0);
-      await expectStillReady(dispatchId);
-    });
-
-    it('FGD-T07 TC4 stays in when the posting took out a key the dispatch does not list, and the posting is undone', async () => {
-      const { dispatchId, unitId } = await dispatchOfBothKinds();
-      shipping.extraKeysShipped = [{ handlingUnitId: unitId, fromStockKeyId: uuidv7() }];
-
-      const code = await refusalCodeOf(gateOut(bodyOf(dispatchId)));
-
-      expect(code).toBe(dispatchErrors.dispatchUnitChanged.code);
-      expect(shipping.movementIds).toHaveLength(1);
       await expectStillReady(dispatchId);
     });
   });

@@ -1,10 +1,6 @@
 import { dispatchErrors } from '@loomtiq/contracts';
 import { WriteError, WriteErrorCode } from '@loomtiq/write';
-import {
-  assertListedKeysLeft,
-  assertUnitsUnchanged,
-  rethrowUnitRefusal,
-} from '../application/dispatch-gate-out';
+import { assertUnitsUnchanged, rethrowUnitRefusal } from '../application/dispatch-gate-out';
 import type { HandlingUnitFacts } from '../application/ports';
 import { ShippingRefusal } from '../application/refusal';
 
@@ -102,28 +98,6 @@ describe('units of a dispatch at gate-out', () => {
       () => assertUnitsUnchanged(NUMBER, lines, facts),
       'DSP-00001: unit code of unit_2',
     );
-  });
-
-  const shippedOf = (stockKeyIds: string[]) =>
-    stockKeyIds.map((fromStockKeyId) => ({
-      handlingUnitId: 'unit_1',
-      lineId: 'line_1',
-      fromStockKeyId,
-      toStockKeyId: 'key_customer',
-    }));
-
-  it('FGD-T07 TC4 accepts a posting that took out exactly the listed unit keys', () => {
-    const shipped = shippedOf(['key_3', 'key_2', 'key_1']);
-
-    expect(() => assertListedKeysLeft(NUMBER, lines, shipped)).not.toThrow();
-  });
-
-  it.each([
-    { change: 'one key more', keys: ['key_1', 'key_2', 'key_3', 'key_9'] },
-    { change: 'one key less', keys: ['key_1', 'key_2'] },
-    { change: 'another key', keys: ['key_1', 'key_2', 'key_9'] },
-  ])('FGD-T07 TC4 refuses a posting that took out $change', ({ keys }) => {
-    expectUnitChanged(() => assertListedKeysLeft(NUMBER, lines, shippedOf(keys)), NUMBER);
   });
 });
 
