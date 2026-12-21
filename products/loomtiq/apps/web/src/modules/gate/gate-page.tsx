@@ -25,9 +25,19 @@ function baseUnitFirst<Unit extends { standardCode: string }>(units: readonly Un
   ];
 }
 
-/** The mass units of the unit catalogue; null while they load. If they cannot load the weight fields stay off (undefined). */
-function useWeightUnits(): readonly LookupOption[] | undefined | null {
-  const [units, setUnits] = useState<readonly LookupOption[] | undefined | null>(null);
+type WeightUnitsLoad =
+  { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; units: readonly LookupOption[] };
+
+/**
+ * The mass units of the unit catalogue. A failed read keeps the weight fields off and says so,
+ * and `retry` reads again without hiding the form, so what the guard typed stays.
+ */
+function useWeightUnits(): { load: WeightUnitsLoad; retry: () => void } {
+  const [load, setLoad] = useState<WeightUnitsLoad>({ kind: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => {
+    setAttempt((count) => count + 1);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,23 +55,23 @@ function useWeightUnits(): readonly LookupOption[] | undefined | null {
       .then((body) => {
         if (cancelled) return;
         const lookup = unitLookupEnvelope.parse(body);
-        setUnits(
-          baseUnitFirst(
+        setLoad({
+          kind: 'ready',
+          units: baseUnitFirst(
             lookup['data'].rows.filter((unit) => unit.dimension === WEIGHT_DIMENSION),
           ).map((unit) => ({ value: unit.code, label: unit.name })),
-        );
+        });
       })
       // A guard can still gate a vehicle in without weights, so a failed read leaves the fields off.
-      // Gate: a failed weight-unit read says no weight units are set up (separate issue) will make the failure message truthful.
       .catch(() => {
-        if (!cancelled) setUnits(undefined);
+        if (!cancelled) setLoad({ kind: 'failed' });
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
-  return units;
+  return { load, retry };
 }
 
 function useExpectedReceiptChoices() {
@@ -108,7 +118,7 @@ export default function GatePage() {
   const [api] = useState(() => httpGateApi());
   const [purchasing] = useState(() => httpPurchasingApi());
   const choices = useExpectedReceiptChoices();
-  const weightUnits = useWeightUnits();
+  const { load: weightUnitsLoad, retry: retryWeightUnits } = useWeightUnits();
   const menu = session.menu;
 
   const loadWaiting = useCallback(
@@ -133,7 +143,7 @@ export default function GatePage() {
   if (!menu || !allowsScreen(menu, 'gate.visit.view')) {
     return <AccessDenied code="AUTH-005" />;
   }
-  if (choices === null || weightUnits === null) {
+  if (choices === null || weightUnitsLoad.kind === 'loading') {
     return <LoadingState />;
   }
 
@@ -143,7 +153,10 @@ export default function GatePage() {
       expectedReceiptChoices={choices}
       loadWaiting={loadWaiting}
       uploadPhoto={(file) => purchasing.uploadPhoto(file)}
-      weightUnits={weightUnits}
+      weightUnits={weightUnitsLoad.kind === 'ready' ? weightUnitsLoad.units : undefined}
+      weightUnitsFailed={
+        weightUnitsLoad.kind === 'failed' ? { onRetry: retryWeightUnits } : undefined
+      }
       findGatePass={(code) => purchasing.gatePassByCode(code)}
       canRecordGateIn={allows(menu, 'gate.visit.save')}
       canRecordGateOut={allows(menu, 'gate.visit.edit')}

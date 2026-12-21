@@ -18,6 +18,7 @@ import { GateInForm } from './gate-in-form';
 import { GateOutCard } from './gate-out-card';
 import { OnSiteTable } from './on-site-table';
 import { PostingBanner, type PostingIssue } from './posting-banner';
+import type { WeightUnitsFailed } from './visit-detail-fields';
 import type { GatePhotoUpload } from './visit-photos';
 import type { GateWeightTolerance } from './weight-variance';
 
@@ -39,6 +40,8 @@ export interface GateScreenProps {
   findGatePass?: FindGatePass;
   /** Mass units for the two gross weights; the host passes none yet, so the weight fields are off. */
   weightUnits?: readonly LookupOption[];
+  /** Set when the host could not read the units: the card says so and offers a retry, instead of "not set up". */
+  weightUnitsFailed?: WeightUnitsFailed;
   /** The vehicle weight tolerance; the host passes none yet, so the variance shows no verdict. */
   weightTolerance?: GateWeightTolerance;
   /** Stores one visit photo; the host passes none yet, so the photo control is off. */
@@ -267,6 +270,7 @@ function GateInSlot(props: GateScreenProps & { onRecorded: () => void }) {
       choices={props.expectedReceiptChoices}
       findGatePass={props.findGatePass}
       weightUnits={props.weightUnits}
+      weightUnitsFailed={props.weightUnitsFailed}
       weightTolerance={props.weightTolerance}
       uploadPhoto={props.uploadPhoto}
       onRecorded={props.onRecorded}

@@ -110,6 +110,8 @@ function WeightField(props: {
   weight: WeightDraft;
   units: readonly LookupOption[];
   defaultUnit: string;
+  /** The units could not be read: the card says so once, so the field gives no "not set up" reason. */
+  unitsFailed: boolean;
   error: string | undefined;
   onChange: (weight: WeightDraft) => void;
 }) {
@@ -122,7 +124,7 @@ function WeightField(props: {
         name={props.name}
         value=""
         disabled
-        hint={t('gate.weight.noUnits')}
+        hint={props.unitsFailed ? undefined : t('gate.weight.noUnits')}
       />
     );
   }
@@ -176,10 +178,16 @@ function VarianceLine(props: {
   return <InlineAlert tone="info" title={title} description={note} />;
 }
 
+export interface WeightUnitsFailed {
+  onRetry: () => void;
+}
+
 export interface VisitDetailFieldsProps {
   details: VisitDetailsDraft;
   /** The units a weight may be typed in; without them the weight fields are off. */
   weightUnits: readonly LookupOption[] | undefined;
+  /** Set when the host could not read the units: the fields stay off and the card offers a retry. */
+  weightUnitsFailed: WeightUnitsFailed | undefined;
   /** The unit a weight has when the guard chose none: the first of `weightUnits`. */
   defaultWeightUnit: string;
   weightTolerance: GateWeightTolerance | undefined;
@@ -193,7 +201,9 @@ export interface VisitDetailFieldsProps {
 /** Driver phone to the invoice gross weight, in the mockup's order, with the weight check. */
 export function VisitDetailFields(props: VisitDetailFieldsProps) {
   const { details, errors } = props;
+  const t = useMessages();
   const units = props.weightUnits ?? [];
+  const { weightUnitsFailed } = props;
   return (
     <>
       <div className="lq-form-grid">
@@ -218,11 +228,19 @@ export function VisitDetailFields(props: VisitDetailFieldsProps) {
             weight={details[field.key]}
             units={units}
             defaultUnit={props.defaultWeightUnit}
+            unitsFailed={weightUnitsFailed !== undefined}
             error={errors[`details.${field.key}.value`] ?? errors[`details.${field.key}.unit`]}
             onChange={(weight) => props.onChange({ ...details, [field.key]: weight })}
           />
         ))}
       </div>
+      {weightUnitsFailed ? (
+        <InlineAlert
+          tone="warning"
+          title={t('gate.weight.unitsFailed')}
+          action={{ label: t('list.error.retry'), onClick: weightUnitsFailed.onRetry }}
+        />
+      ) : null}
       <VarianceLine
         details={details}
         defaultUnit={props.defaultWeightUnit}

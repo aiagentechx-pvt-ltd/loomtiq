@@ -2830,6 +2830,7 @@ export const en = {
   'gate.in.grossWeight': 'Gross weight (weighbridge)',
   'gate.in.invoiceGrossWeight': 'Invoice gross weight',
   'gate.weight.noUnits': 'Weights cannot be entered yet: no weight units are set up.',
+  'gate.weight.unitsFailed': 'Weight units could not be read. Try again.',
   'gate.seal.matches': 'Seal {no} matches',
   'gate.seal.differs': 'Seal differs from the gate pass ({seal})',
   'gate.seal.notEntered': 'Seal not entered',

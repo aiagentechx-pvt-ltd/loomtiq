@@ -61,7 +61,8 @@ The Gate in / Gate out switch at the top right of the page chooses what the left
 | Gate-out refused with `gate_visit_already_out`        | The vehicle already has a gate-out; a retry with a new command id lands here    |
 | Gate-out refused with `gate_visit_not_found`          | The id is unknown, out of the caller's scope, or the visit is in another branch |
 | A visit is missing from the on-site list              | It has a gate-out, or the caller cannot see its branch                          |
-| Weight fields are off with a reason                   | The host passes no `weightUnits`                                                |
+| Weight fields are off with a reason                   | The host passes no `weightUnits` (the catalogue is empty)                       |
+| Weight fields are off with "could not be read"        | The host passes `weightUnitsFailed`: its read of the unit catalogue failed      |
 | No verdict on the variance                            | No `weightTolerance` is set, or the one passed is not a decimal from 0 to 100   |
 | Variance not compared                                 | The two weights are in different units                                          |
 | A vehicle is missing from the first 50 on site        | The list is paged, newest gate-in first: use `pageToken` or "Load more"         |
