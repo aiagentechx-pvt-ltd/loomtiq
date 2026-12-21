@@ -3,6 +3,7 @@ import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
+import { ModulesContainer } from '@nestjs/core';
 import { permissionKey } from '@loomtiq/auth';
 import { allocationErrors, BRANCH_HEADER, supplierPortalErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
@@ -17,6 +18,27 @@ const database = useTestDatabase();
 const ALLOCATION_POLICY_FILE = join('inventory', 'allocation-policy.json');
 const INVALID_REQUEST = { status: 400, code: 'WRITE-001' };
 const UNKNOWN_ID = uuidv7();
+/** Controllers with no route that can raise a write error. One that gains such a route binds its filter and leaves this list. */
+const CONTROLLERS_WITHOUT_WRITES = [
+  'AuditHistoryController',
+  'HealthController',
+  'MasterDataController',
+];
+
+/** The names of the registered controllers that bind no WriteErrorFilter of their own. */
+function controllersWithoutFilter(app: INestApplication): string[] {
+  const controllers = [...app.get(ModulesContainer).values()].flatMap((module) =>
+    [...module.controllers.values()].map((wrapper) => wrapper.metatype),
+  );
+  return controllers
+    .filter((controller) => controller !== null)
+    .filter((controller) => {
+      const filters: object[] = Reflect.getMetadata('__exceptionFilters__', controller) ?? [];
+      return !filters.some((filter) => filter.constructor.name === 'WriteErrorFilter');
+    })
+    .map((controller) => controller.name)
+    .sort();
+}
 
 interface Refusal {
   module: string;
@@ -27,8 +49,17 @@ interface Refusal {
   code: string;
 }
 
-/** One refusal per module. Only inventory and purchasing map their own codes; the rest answer the plain write error. */
+/** One refusal per module: its own code where a request can reach one, else the plain write error. */
 const refusals: readonly Refusal[] = [
+  { module: 'access', method: 'POST', path: '/v1/access/notices', body: {}, ...INVALID_REQUEST },
+  { module: 'files', method: 'POST', path: '/v1/files/uploads', body: {}, ...INVALID_REQUEST },
+  {
+    module: 'settings',
+    method: 'POST',
+    path: '/v1/settings/unknown/unknown/tenant/clear',
+    body: {},
+    ...INVALID_REQUEST,
+  },
   {
     module: 'finance-core',
     method: 'POST',
@@ -143,6 +174,12 @@ describe('#385 each module answers its own refusal through the full API', () => 
       status: refusal.status,
       code: refusal.code,
     });
+  });
+
+  it('#385 TC2 every controller the API registers binds a write error filter', async () => {
+    const [app] = apps;
+    if (app === undefined) throw new Error('The API did not start.');
+    expect(controllersWithoutFilter(app)).toEqual(CONTROLLERS_WITHOUT_WRITES);
   });
 
   it('#385 TC3 inventory answers no_allocation_policy with status 422', async () => {
