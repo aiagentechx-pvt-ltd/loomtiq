@@ -1,4 +1,4 @@
-import type { z } from 'zod';
+import { z } from 'zod';
 import type { AppDatabase } from '@loomtiq/db';
 import { parseDecimal, plainString } from '@loomtiq/decimal';
 import {
@@ -63,13 +63,15 @@ export function encodeCursor(id: string): string {
   return Buffer.from(id).toString('base64url');
 }
 
+const cursorIdSchema = z.uuid();
+
 export function decodeCursor(token: string | undefined): string | undefined {
   if (token === undefined) {
     return undefined;
   }
-  const id = Buffer.from(token, 'base64url').toString();
-  if (!/^[0-9a-f-]{36}$/i.test(id)) {
+  const id = cursorIdSchema.safeParse(Buffer.from(token, 'base64url').toString());
+  if (!id.success) {
     throw invalid('pageToken', 'The page token is not valid.');
   }
-  return id;
+  return id.data;
 }

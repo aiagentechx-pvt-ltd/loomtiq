@@ -3,6 +3,7 @@ import { PermissionCatalogue } from '@loomtiq/auth';
 import { uuidv7 } from '@loomtiq/db';
 import { PurchasingController } from '../../api/purchasing.controller';
 import type { PurchasingRequest } from '../../api/request';
+import { encodeCursor } from '../../application/read-support';
 import { permissions } from '../../index';
 import { fakePackageTypes } from '../fake-package-ports';
 import {
@@ -118,5 +119,13 @@ describe('purchasing routes through the controller', () => {
     await expect(
       controller.saveDraft(requestAt(null), draftBody(parties, lineIds)),
     ).rejects.toMatchObject({ code: 'AUTH-006' });
+  });
+
+  it('#709 TC5 a bad page token on the purchase-orders list is refused with WRITE-001', async () => {
+    const controller = controllerWith(new FakeInventory());
+    const token = encodeCursor('-'.repeat(36));
+    await expect(
+      controller.purchaseOrders(requestAt(home().branch.id), { pageToken: token }),
+    ).rejects.toMatchObject({ code: 'WRITE-001', fields: [{ field: 'pageToken' }] });
   });
 });
