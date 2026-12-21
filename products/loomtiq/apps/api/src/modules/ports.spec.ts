@@ -1,6 +1,7 @@
 import {
   changeStatusCommand,
   checkTrackingPack,
+  readItemsKeptInUnits,
   readStockKeyPlaces,
   receiveStockCommand,
   stockStatesPackSchema,
@@ -206,6 +207,10 @@ describe('#111 purchasing package types', () => {
 
   it('PUR-T08b the unit list is read through the reference module', () => {
     expect(purchasing.lookupUnits).toBe(readUnitsByCodes);
+  });
+
+  it('#966 TC3 the host tells purchasing which items are kept in handling units through inventory', () => {
+    expect(purchasing.itemsKeptInUnits).toBe(readItemsKeptInUnits);
   });
 
   it('#968 TC1 inventory reads the decimals of the tenant unit codes from the unit table', () => {

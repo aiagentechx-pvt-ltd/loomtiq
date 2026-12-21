@@ -9,9 +9,30 @@ import {
   StatusTag,
   useMobileUi,
 } from '@loomtiq/mobile-ui';
-import { supplierValuesText, type TypeProgress } from './receive-packages';
+import {
+  namesShown,
+  packagesNotKeptInUnits,
+  supplierValuesText,
+  type TypeProgress,
+} from './receive-packages';
 
 const NO_VALUE = '—';
+
+/** Says before the first scan which packages are counted, not scanned onto pallets, so their scans are not recorded. */
+export function NotKeptInUnitsNotice({ declared }: { declared: ReceivedPackages['rows'] }) {
+  const { t } = useMobileUi();
+  const notKept = packagesNotKeptInUnits(declared);
+  if (notKept.length === 0) return null;
+  const { names, more } = namesShown(notKept);
+  const list = more > 0 ? `${names} ${t('floor.receive.notKeptMore', { count: more })}` : names;
+  return (
+    <MessageText
+      messageKey="floor.receive.notKeptInUnits"
+      values={{ names: list }}
+      variant="support"
+    />
+  );
+}
 
 /**
  * Units received against packages declared, per package type, and below them the current pallet row.

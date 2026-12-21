@@ -2800,6 +2800,9 @@ export const en = {
   'purchasing.unloading.secondVehicle': 'Second vehicle',
   'purchasing.unloading.secondVehicle.reason':
     'Receiving from a second vehicle is not available yet.',
+  'purchasing.unloading.notKeptInUnits':
+    'Packages not kept in handling units: {names}. Count them; do not scan them onto pallets.',
+  'purchasing.unloading.notKeptMore': 'and {count} more',
   'purchasing.unloading.failed': 'The unloading action could not be sent. Try again.',
   'purchasing.waiting.title': 'Waiting',
   'purchasing.waiting.gateIn': 'Gate in',
@@ -3456,6 +3459,11 @@ export const en = {
   'floor.receive.palletNeeded': 'Scan a pallet label first, then the package',
   'floor.receive.pickPalletType': 'What type is pallet {code}?',
   'floor.receive.typeNotHeld': 'A {type} cannot go on pallet {pallet}',
+  'floor.receive.itemNotKept':
+    '{code} is not kept in handling units. Count it, do not put it on a pallet',
+  'floor.receive.notKeptInUnits':
+    'Packages not kept in handling units: {names}. Their scans are not recorded.',
+  'floor.receive.notKeptMore': 'and {count} more',
   'floor.receive.locked': 'A scan has no answer yet. Send it again first.',
   'floor.receive.sendAgain': 'Send the scan again',
   'floor.receive.record.forbidden': 'You may not record received units',

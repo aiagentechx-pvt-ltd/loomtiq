@@ -6,7 +6,13 @@ import { useWhenConnectionReturns } from '../connection/use-when-connection-retu
 import type { ScreenProps } from '../navigation/routes';
 import { useBusinessDate } from '../putaway/putaway-queue';
 import { FieldScanDock } from '../scan/scan-handling';
-import { NotOnDeliveryCard, PackageFoundCard, ProgressCard, TurnedOffSlots } from './receive-cards';
+import {
+  NotKeptInUnitsNotice,
+  NotOnDeliveryCard,
+  PackageFoundCard,
+  ProgressCard,
+  TurnedOffSlots,
+} from './receive-cards';
 import { PauseReasons, useUnloadingControl } from './receive-control';
 import { failedForNetwork, readFailureKey, rereadFailureKey } from './receive-notices';
 import {
@@ -17,7 +23,7 @@ import {
   ReceiveButtons,
   closeOffReason,
 } from './receive-pallet-cards';
-import { progressByType } from './receive-packages';
+import { packagesKeptInUnits, progressByType } from './receive-packages';
 import { isReadFailure } from './receive-pallets';
 import { useDelivery, type DeliveryLoad } from './receive-read';
 import { useReceiveScans } from './use-receive-scans';
@@ -155,10 +161,11 @@ function ReceiveCards({ delivery, scans, readReceiptAgain }: CardsProps) {
   const { receipt, packages, typeLabels } = delivery;
   return (
     <>
+      <NotKeptInUnitsNotice declared={packages.rows} />
       <ProgressCard
         rows={progressByType(
           receipt.lines.flatMap((line) => line.units),
-          packages.rows,
+          packagesKeptInUnits(packages.rows),
           typeLabels,
         )}
       >
@@ -259,7 +266,7 @@ function Unloading({ goodsReceiptId, unanswered, unansweredScans, ...frame }: Un
   const [round, setRound] = useState(0);
   const [refreshes, setRefreshes] = useState(0);
   const [actionSaved, setActionSaved] = useState(false);
-  const delivery = useDelivery(goodsReceiptId, round, round + refreshes);
+  const delivery = useDelivery(goodsReceiptId, round + refreshes);
   const readAll = () => setRound((before) => before + 1);
   const readReceiptAgain = () => setRefreshes((before) => before + 1);
   const onJudged = (judgement: Judgement) => {

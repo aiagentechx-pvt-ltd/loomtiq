@@ -221,6 +221,11 @@ export const bn: Catalogue = {
   'floor.receive.palletNeeded': 'আগে প্যালেটের লেবেল স্ক্যান করুন, তারপর প্যাকেজ',
   'floor.receive.pickPalletType': 'প্যালেট {code} কোন ধরনের?',
   'floor.receive.typeNotHeld': '{type} প্যালেট {pallet}-এ রাখা যায় না',
+  'floor.receive.itemNotKept':
+    '{code} হ্যান্ডলিং ইউনিটে রাখা হয় না। এটি গুনুন, প্যালেটে রাখবেন না',
+  'floor.receive.notKeptInUnits':
+    'হ্যান্ডলিং ইউনিটে রাখা হয় না এমন প্যাকেজ: {names}। এগুলোর স্ক্যান রেকর্ড হয় না।',
+  'floor.receive.notKeptMore': 'আরও {count}টি',
   'floor.receive.locked': 'একটি স্ক্যানের উত্তর এখনও আসেনি। আগে সেটি আবার পাঠান।',
   'floor.receive.sendAgain': 'স্ক্যান আবার পাঠান',
   'floor.receive.record.forbidden': 'আপনি গৃহীত ইউনিট রেকর্ড করতে পারবেন না',

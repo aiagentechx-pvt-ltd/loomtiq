@@ -96,6 +96,15 @@ export interface PurchasingPorts {
   readonly createInspectionRequest: (
     call: CrossModuleCall<CreateInspectionRequestInput>,
   ) => Promise<InspectionRequestResult>;
+  /**
+   * For each item id asked, whether it is kept in handling units. An item the answer leaves out is
+   * not refused. Absent means "not checked": a scan is not refused for its item, and every package
+   * reads as kept.
+   */
+  readonly itemsKeptInUnits?: (
+    tx: AppDatabase,
+    itemIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, boolean>>;
   /** The edition's package weight tolerance and reasons. Absent means "no tolerance: weighings are not checked". */
   readonly packageWeightRules?: () => PackageWeightRules;
 }

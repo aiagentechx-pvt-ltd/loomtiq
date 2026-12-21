@@ -30,7 +30,7 @@ interface DraftReceipt {
 
 const OWNER_LOGIN = 'DEMO-OWN';
 
-type Step = <T>(shift: { branchId: string }, request: HostRequest) => Promise<T>;
+export type Step = <T>(shift: { branchId: string }, request: HostRequest) => Promise<T>;
 
 function hostClient(baseUrlOf: () => string) {
   async function attempt(shift: { branchId: string }, request: HostRequest): Promise<HostAnswer> {

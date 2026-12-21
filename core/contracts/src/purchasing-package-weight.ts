@@ -72,6 +72,8 @@ export const receivedPackageSchema = z.object({
   typeKey: code,
   lotCode: z.string().nullable(),
   purchaseOrderLineId: id,
+  /** False when the package's item is not kept in handling units: its scan is refused. True when the host does not say. */
+  keptInUnits: z.boolean().default(true),
   quantity: quantitySchema,
   declaredGrossWeight: quantitySchema.nullable(),
   /** The latest weighing; null until weighed. */

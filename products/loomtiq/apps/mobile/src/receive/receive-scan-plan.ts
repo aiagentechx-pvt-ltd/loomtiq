@@ -34,7 +34,11 @@ export interface ScanContext {
   choices: PalletTypeChoices;
 }
 
-/** A declared package goes on the pallet in hand; any other code is a pallet label, unless a pallet is in hand already. */
+/**
+ * A declared package of an item not kept in handling units is refused, as the server would. Any
+ * other declared package goes on the pallet in hand; any other code is a pallet label, unless a
+ * pallet is in hand already.
+ */
 export function planScan({
   found,
   code,
@@ -45,6 +49,12 @@ export function planScan({
   choices,
 }: ScanContext): ScanPlan {
   if (found !== undefined) {
+    if (!found.keptInUnits) {
+      return {
+        kind: 'refuse',
+        notice: wordsNotice('floor.receive.itemNotKept', { code: found.packageCode }),
+      };
+    }
     if (inHand === undefined) {
       return { kind: 'refuse', notice: wordsNotice('floor.receive.palletNeeded') };
     }

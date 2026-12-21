@@ -1,6 +1,6 @@
 import { PermissionCatalogue } from '@loomtiq/auth';
 import { receivedPackagesSchema } from '@loomtiq/contracts';
-import { uuidv7 } from '@loomtiq/db';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { asUser } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import { readReceivedPackages } from '../../application/read-received-packages';
@@ -254,5 +254,28 @@ describe('packages of a goods receipt', () => {
       selectsRunBy((db) => readReceivedPackages({ ...reader(rulesAt('2')), db }, id));
 
     expect(await statementsFor(three)).toBe(await statementsFor(single));
+  });
+
+  it('#966 TC2 says per package whether its item is kept in handling units, in one policy read, and assumes yes without the port', async () => {
+    const receiptId = await draftWithPackages(2);
+    const asked: (readonly string[])[] = [];
+    const base = reader();
+    const keepingNothing = {
+      ...base,
+      ports: {
+        ...base.ports,
+        itemsKeptInUnits: (_tx: AppDatabase, itemIds: readonly string[]) => {
+          asked.push(itemIds);
+          return Promise.resolve(new Map(itemIds.map((itemId) => [itemId, false])));
+        },
+      },
+    };
+
+    const told = await readReceivedPackages(keepingNothing, receiptId);
+    const silent = await readReceivedPackages(base, receiptId);
+
+    expect(told.rows.map((row) => row.keptInUnits)).toEqual([false, false]);
+    expect(asked).toEqual([[parties.itemId]]);
+    expect(silent.rows.map((row) => row.keptInUnits)).toEqual([true, true]);
   });
 });

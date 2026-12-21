@@ -82,22 +82,36 @@ function usePackageTypes(round: number): PackageTypesLoad {
   return result.kind === 'failed' ? { kind: 'failed' } : { kind: 'loading' };
 }
 
+type PackagesLoad =
+  | { kind: 'loading' }
+  | { kind: 'failed'; error: unknown }
+  | { kind: 'ready'; value: ReceivedPackages };
+
 /**
- * One delivery's three reads. `round` reads them all again (after a failure); `receiptRound` is the
- * round of the receipt and the package types, and always includes `round`.
+ * The declared packages, read again with `round`. Once read they stay on show until a newer answer
+ * arrives, so a supervisor turning tracking on shows at the next read without the screen blinking.
  */
-export function useDelivery(
-  goodsReceiptId: string,
-  round: number,
-  receiptRound: number,
-): DeliveryLoad {
-  const receipt = useReceipt(goodsReceiptId, receiptRound);
-  const packages = useRead(
+function useDeclaredPackages(goodsReceiptId: string, round: number): PackagesLoad {
+  const result = useRead(
     packageWeightPaths.packages.replace(RECEIPT_ID, goodsReceiptId),
     round,
     receivedPackagesSchema,
   );
-  const packageTypes = usePackageTypes(receiptRound);
+  const [shown, setShown] = useState<ReceivedPackages>();
+  if (result.kind === 'ready' && result.value !== shown) setShown(result.value);
+  if (result.kind === 'ready') return result;
+  if (shown?.goodsReceiptId === goodsReceiptId) return { kind: 'ready', value: shown };
+  return result;
+}
+
+/**
+ * One delivery's three reads, all read again with `round`: after a failure, a pause or resume, or a
+ * send the server answered.
+ */
+export function useDelivery(goodsReceiptId: string, round: number): DeliveryLoad {
+  const receipt = useReceipt(goodsReceiptId, round);
+  const packages = useDeclaredPackages(goodsReceiptId, round);
+  const packageTypes = usePackageTypes(round);
   if (receipt.kind === 'failed') return { kind: 'failed', error: receipt.error, read: 'receipt' };
   if (packages.kind === 'failed')
     return { kind: 'failed', error: packages.error, read: 'packages' };
