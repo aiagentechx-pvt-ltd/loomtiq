@@ -31,6 +31,14 @@ Turned off, each with its reason: the queue card and the inbox button ("Comes wi
 
 A scan calls `GET /v1/inventory/scan?scanned=...`, then vibrates, then acts (`src/scan/scan-route.ts`): one handling unit, lot, variant or place opens the lookup route with that reference; none shows "Nothing matches {code}"; several are listed to pick from. Offline, the scan is refused with "Needs the network" and no call is made.
 
+## Stock lookup
+
+`src/lookup/lookup-screen.tsx` draws `MOB-Lookup` for a scanned handling unit (`src/lookup/unit-card.tsx` is the card). It reads `GET /v1/inventory/handling-units/{id}`: the code, a status tag (the first status among the unit's stock lines that is not available, else available), the item and variant, the lot and its attributes, the unit's attributes (by `code`, then value and unit), and the place `code`. Scanning in the dock replaces the card, and a scan of a place, lot or variant is refused ("Not built yet") until they are built. A unit nothing matches says "Nothing matches {code}", and the dock stays ready.
+
+History shows the last three ledger rows (`GET /v1/inventory/ledger?stockKeyId=...&pageSize=3`, newest first) when the unit holds exactly one stock key, each as movement type, the place it went to, and its business date written as `20 Nov 2026`. With none or several stock keys it is turned off with its reason, and a 403 says "You may not see stock history".
+
+Turned off, each with its reason: Move to bin, Put on hold, Print label, Report issue, and the inspection score ("Inspection score is not shown here yet"). The scan handling and the dock are shared with Home (`src/scan/scan-handling.tsx`).
+
 ```bash
 pnpm exec nx run mobile:lint
 pnpm exec nx run mobile:typecheck
@@ -107,6 +115,7 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | Connection      | Online or Offline, shown in the status strip, from `/health` and API calls.                                                                             |
 | Scan outcome    | What a scan asks the home to do: open one thing, say nothing matched, or list several to pick from.                                                     |
 | Turned-off slot | A mockup element drawn muted and not pressable, with the reason it is off.                                                                              |
+| Lookup card     | What a scanned handling unit shows: code, status, item, lot, attributes, place, actions and history.                                                    |
 | Pick list       | The matches of a scan that found several things; the person taps one.                                                                                   |
 
 ## Troubleshooting

@@ -118,8 +118,8 @@ afterEach(() => jest.restoreAllMocks());
 let isBuiltSpy: jest.SpyInstance;
 beforeEach(() => {
   jest.clearAllMocks();
-  // Lookup is not built yet; the specs that open it say it is, and the refusal spec uses the real answer.
-  isBuiltSpy = jest.spyOn(routes, 'isBuilt').mockReturnValue(true);
+  // Only the unit lookup is built; specs that open other screens say they are built.
+  isBuiltSpy = jest.spyOn(routes, 'isRouteBuilt').mockReturnValue(true);
 });
 
 it('APP-FA04 TC1 a signed-in person named Ravi is greeted by name', async () => {
@@ -258,9 +258,9 @@ it('APP-FA04 a scan the server fails on says it could not be checked', async () 
 
 it('APP-FA04 a scan that finds a screen not built yet is refused and opens nothing', async () => {
   isBuiltSpy.mockRestore();
-  serverAnswers({ ...emptyScan, scanned: 'HU-7', references: [unit] });
+  serverAnswers({ ...emptyScan, scanned: 'WH1/A/01', references: [place] });
   const { push } = await renderHome();
-  await scanCode('HU-7');
+  await scanCode('WH1/A/01');
   expect(await screen.findByText(translate('floor.off.notBuilt'))).toBeTruthy();
   expect(scanRefused).toHaveBeenCalledTimes(1);
   expect(scanAccepted).not.toHaveBeenCalled();
@@ -366,5 +366,5 @@ it('APP-FA04 shortcuts to screens that are not built are turned off', async () =
   expect(push).not.toHaveBeenCalled();
   expect(
     screen.getAllByText(translate('floor.off.notBuilt'), { includeHiddenElements: true }).length,
-  ).toBeGreaterThanOrEqual(3);
+  ).toBeGreaterThanOrEqual(2);
 });
