@@ -9,6 +9,32 @@ const manifest = { id: 'sample', kind: 'industry', version: '1.0.0', description
 const label = { key: 'on_hold', messageKey: 'pack.sample.on_hold', tone: 'amber', order: 1 };
 const rule = { stateKey: 'on_hold', statuses: ['quality_hold'] };
 const stockStates = { labels: [label], rules: [rule] };
+const defects = {
+  severityClasses: [{ code: 'minor', labelKey: 'pack.sample.minor' }],
+  zones: [],
+  defects: [{ code: 'stain', labelKey: 'pack.sample.stain', severityClasses: ['minor'] }],
+};
+const standards = {
+  standards: [
+    {
+      code: 'standard_a',
+      version: 1,
+      labelKey: 'pack.sample.standard_a',
+      unitLabelKey: 'pack.sample.unit_a',
+      isDefault: true,
+      minimumUnits: 1,
+      characteristics: [
+        { code: 'length', labelKey: 'pack.sample.length', unit: 'mtr', required: true },
+      ],
+      measures: [],
+      scoringMethodKey: 'method_a',
+      parameters: {},
+    },
+  ],
+};
+const qualityKeys = ['minor', 'stain', 'standard_a', 'unit_a', 'length'];
+const qualityCatalogue = Object.fromEntries(qualityKeys.map((key) => [`pack.sample.${key}`, key]));
+const qualityTopics = { 'quality/defects.json': defects, 'quality/standards.json': standards };
 const catalogue = { 'pack.sample.on_hold': 'On hold' };
 
 let topicsByModule;
@@ -107,6 +133,24 @@ describe('pack check', () => {
 
   it('INV-T08 TC3 names a catalogue key no pack file uses', () => {
     freshPack({ i18n: { ...catalogue, 'pack.sample.spare': 'Spare' } });
+    assertProblem(['i18n/en.json', '"pack.sample.spare"', 'not used']);
+  });
+
+  it('FPI-07 TC1 accepts a valid quality folder', () => {
+    freshPack({ topics: qualityTopics, i18n: qualityCatalogue });
+    assert.deepEqual(problems(), []);
+  });
+
+  it('FPI-07 TC2 names an unknown topic file in the quality folder', () => {
+    freshPack({ topics: { ...qualityTopics, 'quality/colours.json': {} }, i18n: qualityCatalogue });
+    assertProblem(['quality/colours.json', '"colours"']);
+  });
+
+  it('FPI-07 TC3 names a catalogue key no quality file uses', () => {
+    freshPack({
+      topics: qualityTopics,
+      i18n: { ...qualityCatalogue, 'pack.sample.spare': 'Spare' },
+    });
     assertProblem(['i18n/en.json', '"pack.sample.spare"', 'not used']);
   });
 
