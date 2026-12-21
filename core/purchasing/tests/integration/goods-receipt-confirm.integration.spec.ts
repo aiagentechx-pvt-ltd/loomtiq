@@ -16,7 +16,7 @@ import {
 } from '../../index';
 import { readPurchaseOrder } from '../../application/read-purchase-order';
 import { expectedReceiptUnit } from '../../infra/declared-package-schema';
-import { purchaseOrderLine } from '../../infra/schema';
+import { goodsReceipt, purchaseOrderLine } from '../../infra/schema';
 import {
   ALL_KEYS,
   callerWith,
@@ -484,12 +484,22 @@ async function packageCodesOf(packageIds: string[]): Promise<string[]> {
   return packageIds.map((packageId) => rows.find(({ id }) => id === packageId)?.packageCode ?? '');
 }
 
-/** Saves the draft again against another expected receipt (or none), counting what that receipt declares. */
+/**
+ * A draft linked to another expected receipt (or none) after its units were scanned, counting what that
+ * receipt declares. A save refuses that change now (#887), but a draft from before may still hold it,
+ * so the link is set directly and the counts are saved the usual way.
+ */
 async function relinkDraft(
   draft: { id: string; lineIds: string[] },
   link: { expectedReceiptId: string | null; counted: typeof ORDERED_QUANTITIES },
 ) {
   const at = home();
+  await readAs(at.user, (tx) =>
+    tx
+      .update(goodsReceipt)
+      .set({ expectedReceiptId: link.expectedReceiptId })
+      .where(eq(goodsReceipt.id, draft.id)),
+  );
   await executeCommand(
     await callerWith(at.user),
     saveGoodsReceiptDraftCommand(optionsFor(at, directory)),
