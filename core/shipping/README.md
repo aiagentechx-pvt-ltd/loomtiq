@@ -26,6 +26,20 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 
 Reads (`application/read-dispatches.ts`) take a `ShippingReader` (the controller checks `shipping.dispatch.view`): `readDispatches` (newest 100, optionally of one status, with line and unit counts from one grouped query), `readDispatch` (the sheet, null when not in scope) and `lookupDispatch` (exact pass code, then pass number, then dispatch number). The reader carries `personNames`, because a dispatch keeps only its creator's id: the host wires it. A named unit's type is not stored, so the sheet shows its id and code only.
 
+## Routes
+
+`ShippingModule.register({ databaseUrl, catalogue, resolver, ports, businessDateOf, personNames, pool, db })`. Every route needs a signed-in user with an active branch (otherwise `AUTH-006`); the command factories close over that branch, never a body field. A coded `ShippingRefusal` is sent as HTTP 422 with its own code; any other write error keeps its status (an id sent again with another body is 409 `idempotency_conflict`).
+
+| Method | Path                               | Permission               | Answers                                  |
+| ------ | ---------------------------------- | ------------------------ | ---------------------------------------- |
+| POST   | `/v1/shipping/dispatches`          | `shipping.dispatch.save` | The new dispatch's number and pass       |
+| GET    | `/v1/shipping/dispatches`          | `shipping.dispatch.view` | The newest 100, optionally of one status |
+| GET    | `/v1/shipping/dispatches/lookup`   | `shipping.gate-out.save` | The dispatch for `?code=`, or null       |
+| GET    | `/v1/shipping/dispatches/:id`      | `shipping.dispatch.view` | The sheet, or 404                        |
+| POST   | `/v1/shipping/dispatches/gate-out` | `shipping.gate-out.save` | The movement ids and the instant shipped |
+
+`lookup` is declared before `:dispatchId` in the controller, or Nest would take "lookup" as an id.
+
 Permission keys: `shipping.dispatch.view`, `shipping.dispatch.save`, `shipping.gate-out.save`.
 
 ## Ports
