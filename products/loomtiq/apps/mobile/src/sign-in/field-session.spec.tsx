@@ -3,6 +3,8 @@ import { AppState, BackHandler, type AppStateStatus } from 'react-native';
 import { translate } from '@loomtiq/i18n';
 import { SignInError, type PushRegistration, type SignInSession } from '@loomtiq/mobile-kit';
 import { MobileUiProvider } from '@loomtiq/mobile-ui';
+import { Home } from '../home/home';
+import * as routes from '../navigation/routes';
 import * as openScreen from '../push/open-screen';
 import { FieldSession } from './field-session';
 
@@ -432,7 +434,21 @@ describe('route stack in the session', () => {
   const backListeners = new Set<() => boolean>();
   let openTapped: (screen: string | undefined) => void = () => undefined;
 
+  /** The unloading screen a tapped notification opens reads its delivery: the server has none of it. */
+  function deliveryIsNotFound() {
+    jest.spyOn(globalThis, 'fetch').mockImplementation((address) =>
+      Promise.resolve(
+        String(address).includes('/v1/purchasing/')
+          ? new Response(JSON.stringify({ code: 'WRITE-002', message: 'Not found.' }), {
+              status: 404,
+            })
+          : ({ ok: true } as Response),
+      ),
+    );
+  }
+
   beforeEach(() => {
+    deliveryIsNotFound();
     backListeners.clear();
     jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, listener) => {
       backListeners.add(listener);
@@ -456,6 +472,8 @@ describe('route stack in the session', () => {
   }
 
   it('APP-FA01 TC3 signing out removes the Back listener and a new sign-in starts on home', async () => {
+    // The menu with Sign out is on home: a pushed route that draws home keeps it reachable.
+    jest.spyOn(routes, 'screenFor').mockReturnValue(Home);
     jest
       .spyOn(openScreen, 'routeForScreen')
       .mockReturnValue({ name: 'receiving', goodsReceiptId: RECEIPT_ID });

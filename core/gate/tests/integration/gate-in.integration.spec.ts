@@ -233,6 +233,20 @@ describe('gate-in details', () => {
     });
   });
 
+  it.each(['grossWeight', 'invoiceGrossWeight'])(
+    '#766 TC1 refuses a %s of 15 digits as an invalid request and stores no visit',
+    async (field) => {
+      const details = { ...fullDetails, [field]: { value: '123456789012345', unit: 'kg' } };
+      await expect(
+        recordGateIn(gateInBody([receipts.add('submitted')], { details })),
+      ).rejects.toMatchObject({
+        code: 'WRITE-001',
+        fields: [expect.objectContaining({ field: `details.${field}.value` })],
+      });
+      expect(await storedVisits()).toHaveLength(0);
+    },
+  );
+
   it('#723 TC2a stores no detail for the old payload', async () => {
     await recordGateIn(gateInBody([receipts.add('submitted')]));
 

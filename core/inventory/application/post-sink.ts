@@ -3,11 +3,7 @@ import type { MovementResult, SourceDocument } from '@loomtiq/contracts';
 import { parseDecimal, plainString } from '@loomtiq/decimal';
 import { z } from 'zod';
 import { locationTypeSchema, type VirtualLocationType } from '../domain/location-type';
-import {
-  checkMovementLine,
-  coreMovementTypes,
-  type MovementType,
-} from '../domain/movement-type';
+import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
 import type { StockKeyDimensions } from '../domain/stock-key';
 import { ensureVirtualLocation } from '../infra/location-repository';
 import { decreaseBalanceUnreserved, increaseBalance } from '../infra/posting.sql-escape';
@@ -243,29 +239,27 @@ async function applySinkBalances(
   }
 }
 
+/** What the ledger stored for a sink posting, in command line order. */
+type StoredSinkMove = Awaited<ReturnType<typeof storeMoveLedger>>;
+
 /**
- * Posts stock to a virtual sink (or from adjustment): units, keys, then balances on the physical
- * side only, then the ledger, in one transaction. A key in a unit gains stock only at the unit's
- * place and within its room (ADR-0028 D5, D6).
+ * Posts stock to a virtual sink (or from adjustment) with the lookups the caller already read:
+ * units, keys, then balances on the physical side only, then the ledger, in one transaction. A key
+ * in a unit gains stock only at the unit's place and within its room (ADR-0028 D5, D6).
  */
-export async function postSinkMovement(
+export async function postSinkLines(
   session: SinkSession,
   context: SinkContext,
-  options: { type: string; command: SinkCommand },
-): Promise<MovementResult> {
+  options: { type: string; command: SinkCommand; lookups: PostingLookups },
+): Promise<StoredSinkMove> {
   const type = movementTypeOf(options.type);
   const sinkLocationType = sinkTypeOf(options.type);
   const sinkLocationId = await ensureVirtualLocation(session.tx, session.stamp, {
     branchId: context.branchId,
     type: sinkLocationType,
   });
-  const { lines } = options.command;
-  const lookups = await loadPostingLookups(session.tx, context.ports, {
-    stockKeyIds: lines.map((line) => line.stockKeyId),
-    itemIds: [],
-    locationIds: [],
-  });
-  const drafts = lines.map((line, index) =>
+  const { lookups } = options;
+  const drafts = options.command.lines.map((line, index) =>
     prepareSinkLine({
       session,
       context,
@@ -282,7 +276,7 @@ export async function postSinkMovement(
   );
   await applySinkBalances(session, context.branchId, prepared);
   const source = options.command.sourceDocument ?? null;
-  const stored = await storeMoveLedger(session, {
+  return storeMoveLedger(session, {
     branchId: context.branchId,
     prepared,
     fields: {
@@ -297,6 +291,20 @@ export async function postSinkMovement(
       sourceDocumentCode: source?.code ?? null,
     },
   });
+}
+
+/** Posts stock to a virtual sink (or from adjustment), reading its lookups once first. */
+export async function postSinkMovement(
+  session: SinkSession,
+  context: SinkContext,
+  options: { type: string; command: SinkCommand },
+): Promise<MovementResult> {
+  const lookups = await loadPostingLookups(session.tx, context.ports, {
+    stockKeyIds: options.command.lines.map((line) => line.stockKeyId),
+    itemIds: [],
+    locationIds: [],
+  });
+  const stored = await postSinkLines(session, context, { ...options, lookups });
   return {
     commandId: options.command.commandId,
     movementId: stored.movementId,

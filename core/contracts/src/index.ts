@@ -732,6 +732,7 @@ export {
   nestHandlingUnitResultSchema,
   packCommandSchema,
   packResultSchema,
+  shipHandlingUnitsCommandSchema,
   unpackCommandSchema,
   type MoveHandlingUnitsCommand,
   type MoveHandlingUnitsResult,
@@ -739,6 +740,7 @@ export {
   type NestHandlingUnitResult,
   type PackCommand,
   type PackResult,
+  type ShipHandlingUnitsCommand,
   type UnpackCommand,
 } from './inventory-handling-unit-commands';
 
@@ -1119,6 +1121,27 @@ export {
 } from './purchasing-events';
 
 export {
+  inventoryEventNames,
+  statusChangedEventSchema,
+  stockMovedEventSchema,
+  type StatusChangedEvent,
+  type StockMovedEvent,
+} from './inventory-events';
+
+export {
+  adjustmentDirections,
+  adjustmentRecordSchema,
+  goodsReceiptRecordSchema,
+  outboundRecordKinds,
+  outboundRecordSchema,
+  productionIssueRecordSchema,
+  statusChangeRecordSchema,
+  transferRecordSchema,
+  type OutboundRecord,
+  type OutboundRecordKind,
+} from './integration-records';
+
+export {
   cancelInspectionRequestSchema,
   createInspectionRequestSchema,
   inspectionKinds,
@@ -1281,6 +1304,7 @@ export {
   type RequestableItem,
   type RequestableItemPage,
   type RequestableItemQuery,
+  type RequestableVariant,
 } from './inventory-requestable-items';
 
 export {

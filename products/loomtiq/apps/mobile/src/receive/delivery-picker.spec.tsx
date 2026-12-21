@@ -11,8 +11,8 @@ import { MobileUiProvider } from '@loomtiq/mobile-ui';
 import { FieldApiProvider } from '../api/field-api-context';
 import * as routes from '../navigation/routes';
 import type { ScreenProps } from '../navigation/routes';
-import { Home } from '../home/home';
 import { DeliveryPicker } from './delivery-picker';
+import { ReceiveScreen } from './receive-screen';
 
 const session: SignInSession = {
   signIn: jest.fn().mockResolvedValue(undefined),
@@ -171,6 +171,7 @@ it('APP-FA08 TC1 a delivery with no supplier document is named by its goods rece
 });
 
 it('APP-FA08 TC1 until the receipt screen is built a delivery card says not built yet and opens nothing', async () => {
+  jest.spyOn(routes, 'isBuilt').mockReturnValue(false);
   jest.spyOn(globalThis, 'fetch').mockResolvedValue(boardOf([firstDelivery]));
   const { props } = await renderPicker();
   expect(await screen.findByText('INV-7781')).toBeTruthy();
@@ -313,7 +314,9 @@ it('APP-FA08 a gate.arrivals tap on an open picker is a new route, so the list i
   expect(fetchSpy).toHaveBeenCalledTimes(2);
 });
 
-it('APP-FA08 TC3 the receive route draws the picker and a receiving route draws home until it is built', () => {
+it('APP-FA08 TC3 the receive route draws the picker and a receiving route draws the receive screen', () => {
   expect(routes.screenFor({ name: 'receive' })).toBe(DeliveryPicker);
-  expect(routes.screenFor({ name: 'receiving', goodsReceiptId: FIRST_RECEIPT_ID })).toBe(Home);
+  expect(routes.screenFor({ name: 'receiving', goodsReceiptId: FIRST_RECEIPT_ID })).toBe(
+    ReceiveScreen,
+  );
 });

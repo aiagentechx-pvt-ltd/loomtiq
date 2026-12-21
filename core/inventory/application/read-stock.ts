@@ -138,6 +138,12 @@ function presentIds(ids: readonly (string | null)[]): string[] {
   return [...new Set(ids.flatMap((id) => (id === null ? [] : [id])))];
 }
 
+/** A stock line with the branch its stock key belongs to. */
+export interface StockLineOfBranch {
+  readonly line: StockLine;
+  readonly branchId: string;
+}
+
 /** The stock lines of these keys, in the order of the ids; a key with no on-hand is left out. */
 export async function linesForIds(input: {
   tx: AppDatabase;
@@ -145,6 +151,17 @@ export async function linesForIds(input: {
   stockKeyIds: readonly string[];
   rules: readonly StockStateRule[];
 }): Promise<StockLine[]> {
+  const found = await linesWithBranchForIds(input);
+  return found.map(({ line }) => line);
+}
+
+/** `linesForIds`, each line with its stock key's branch; the same statements. */
+export async function linesWithBranchForIds(input: {
+  tx: AppDatabase;
+  ports: InventoryReadPorts;
+  stockKeyIds: readonly string[];
+  rules: readonly StockStateRule[];
+}): Promise<StockLineOfBranch[]> {
   const rows = await loadStockLines(input.tx, input.stockKeyIds);
   const byId = new Map(rows.map((row) => [row.stockKeyId, row]));
   const ordered = input.stockKeyIds.flatMap((id) => {
@@ -170,7 +187,7 @@ export async function linesForIds(input: {
     if (postedAt === undefined) {
       throw new Error(`Stock key ${row.stockKeyId} has a balance but no movement.`);
     }
-    return toStockLine({
+    const line = toStockLine({
       row,
       rules: input.rules,
       unit: unitOf(codes, row.baseUnitId, row.stockKeyId),
@@ -178,6 +195,7 @@ export async function linesForIds(input: {
       lotAttributes,
       unitAttributes,
     });
+    return { line, branchId: row.branchId };
   });
 }
 

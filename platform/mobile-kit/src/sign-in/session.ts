@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { READ_TIMEOUT_MS } from '../api/field-api';
+import { discover, httpUrl, postForm } from './provider-calls';
 import type {
   AuthorizationBrowser,
   AuthorizationRedirect,
@@ -15,32 +17,22 @@ export { SignInError };
 /** Refresh the access token when it expires within this many milliseconds. */
 export const ACCESS_TOKEN_REFRESH_LEAD_MS = 120_000;
 
+/**
+ * A token request waits longer than a read. A refresh cut off after the server rotated the
+ * refresh token signs the person out, because the old token is refused when it comes back.
+ */
+export const REFRESH_TIMEOUT_MS = 30_000;
+
 const OIDC_SCOPE = 'openid offline_access';
 const CODE_CHALLENGE_METHOD = 'S256';
 /** A shared device must not reuse the previous person's identity-provider cookie. */
 const PROMPT_LOGIN = 'login';
-
-const httpUrl = z.string().refine((value) => {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'http:' || url.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}, 'must be an absolute http(s) URL');
 
 const settingsSchema = z.object({
   issuer: httpUrl,
   clientId: z.string().min(1),
   redirectUri: z.string().min(1),
   audience: z.string().min(1),
-});
-
-const discoverySchema = z.object({
-  issuer: httpUrl,
-  authorization_endpoint: httpUrl,
-  token_endpoint: httpUrl,
-  revocation_endpoint: httpUrl,
 });
 
 const tokenSchema = z.object({
@@ -91,12 +83,6 @@ interface SessionDeps {
 
 type AccessDecision =
   { kind: 'ready'; accessToken: string } | { kind: 'refresh'; refresh: Promise<string> };
-
-interface OidcEndpoints {
-  authorizationEndpoint: string;
-  tokenEndpoint: string;
-  revocationEndpoint: string;
-}
 
 interface TokenResponse {
   accessToken: string;
@@ -235,11 +221,12 @@ async function refreshRevokeFailed(deps: SessionDeps, refreshToken: string): Pro
 
 async function revokeRefreshToken(deps: SessionDeps, refreshToken: string): Promise<void> {
   const endpoints = await discover(deps.settings.issuer, deps.fetchImpl);
-  const response = await postForm(
-    deps.fetchImpl,
-    endpoints.revocationEndpoint,
-    revokeBody(deps.settings.clientId, refreshToken),
-  );
+  const response = await postForm({
+    fetchImpl: deps.fetchImpl,
+    url: endpoints.revocationEndpoint,
+    body: revokeBody(deps.settings.clientId, refreshToken),
+    timeoutMs: READ_TIMEOUT_MS,
+  });
   if (!response.ok) {
     throw new SignInError(SignInErrorCode.revokeFailed, 'The refresh token could not be revoked.');
   }
@@ -325,52 +312,18 @@ function parseSettings(settings: SignInSettings): SignInSettings {
   return parsed.data;
 }
 
-async function discover(issuer: string, fetchImpl: typeof fetch): Promise<OidcEndpoints> {
-  const expected = issuer.replace(/\/+$/, '');
-  let response: Response;
-  try {
-    response = await fetchImpl(`${expected}/.well-known/openid-configuration`, {
-      headers: { accept: 'application/json' },
-    });
-  } catch {
-    throw new SignInError(
-      SignInErrorCode.providerFailed,
-      'The identity provider could not be reached.',
-    );
-  }
-  if (!response.ok) {
-    throw new SignInError(
-      SignInErrorCode.providerFailed,
-      'The identity provider could not be reached.',
-    );
-  }
-  const parsed = discoverySchema.safeParse(await response.json());
-  if (!parsed.success) {
-    throw new SignInError(
-      SignInErrorCode.providerFailed,
-      'The identity provider discovery document is invalid.',
-    );
-  }
-  if (parsed.data.issuer.replace(/\/+$/, '') !== expected) {
-    throw new SignInError(
-      SignInErrorCode.providerFailed,
-      'The identity provider issuer does not match the configured issuer.',
-    );
-  }
-  return {
-    authorizationEndpoint: parsed.data.authorization_endpoint,
-    tokenEndpoint: parsed.data.token_endpoint,
-    revocationEndpoint: parsed.data.revocation_endpoint,
-  };
-}
-
 async function requestTokens(input: {
   fetchImpl: typeof fetch;
   tokenEndpoint: string;
   body: URLSearchParams;
   purpose: TokenPurpose;
 }): Promise<TokenResponse> {
-  const body = await postForm(input.fetchImpl, input.tokenEndpoint, input.body);
+  const body = await postForm({
+    fetchImpl: input.fetchImpl,
+    url: input.tokenEndpoint,
+    body: input.body,
+    timeoutMs: REFRESH_TIMEOUT_MS,
+  });
   if (!body.ok) {
     refuseToken(body.json, input.purpose);
   }
@@ -400,33 +353,6 @@ function parseTokenResponse(json: unknown): TokenResponse {
     refreshToken: parsed.data.refresh_token,
     expiresIn: parsed.data.expires_in,
   };
-}
-
-async function postForm(
-  fetchImpl: typeof fetch,
-  url: string,
-  body: URLSearchParams,
-): Promise<{ ok: boolean; json: unknown }> {
-  let response: Response;
-  try {
-    response = await fetchImpl(url, {
-      method: 'POST',
-      headers: {
-        accept: 'application/json',
-        'content-type': 'application/x-www-form-urlencoded',
-      },
-      // A string body: React Native's fetch types do not accept URLSearchParams, and older
-      // React Native versions sent it wrongly. The content type above is set explicitly.
-      body: body.toString(),
-    });
-  } catch {
-    throw new SignInError(
-      SignInErrorCode.providerFailed,
-      'The identity provider could not be reached.',
-    );
-  }
-  const json: unknown = await response.json().catch(() => null);
-  return { ok: response.ok, json };
 }
 
 function errorCode(json: unknown): string {

@@ -76,6 +76,7 @@ export {
   returnHandlingUnitsFromProductionCommand,
   transferHandlingUnitsCommand,
 } from './application/move-handling-units';
+export { shipHandlingUnitsCommand } from './application/ship-handling-units';
 export {
   nestHandlingUnitCommand,
   type NestHandlingUnitFactoryInput,
@@ -161,6 +162,13 @@ export {
 } from './application/read-stock-counts';
 export { readStockStateLabels } from './application/read-labels';
 export { readLocations, readLocationsByIds } from './application/read-locations';
+export {
+  describeHandlingUnits,
+  type HandlingUnitContent,
+  type HandlingUnitFacts,
+} from './application/describe-handling-units';
+export { describeStockLines, type StockLineOfKey } from './application/describe-stock-lines';
+export { InventoryRefusal, type InventoryRefusalCode } from './application/line-support';
 export { readHandlingUnit } from './application/read-handling-unit';
 export { readScan } from './application/read-scan';
 export { readStock, readStockLine } from './application/read-stock';

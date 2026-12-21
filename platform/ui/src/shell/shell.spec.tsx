@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UiKitProvider } from '../provider/ui-provider';
 import { chromeSet } from '../theme/palette';
 import { installViewport } from '../test/viewport';
@@ -99,6 +99,17 @@ const shell = {
   screenKey: 'nav.masterData.suppliers' as const,
   moduleKey: 'nav.masterData' as const,
 };
+
+// The first render of the shell and its menus is slow. Pay for it here, under the hook's timeout, so
+// no test's own timeout carries it.
+beforeAll(() => {
+  desktop();
+  renderInTree(<AppShell {...shell} globalSearch statusBar={{ environment: 'Production' }} />);
+  openMenu('User menu');
+  cleanup();
+  viewport?.restore();
+  viewport = undefined;
+});
 
 describe('the default frame', () => {
   it('#7 TC2 shows the icon rail under a teal top bar, with the folded start the web app seeds', async () => {

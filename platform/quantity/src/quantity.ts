@@ -11,6 +11,8 @@ import { unitDecimals, unitInfo } from './units';
 /** Quantity columns are NUMERIC(20,6); measured values NUMERIC(12,3) (technical plan D14). */
 export const QUANTITY_PRECISION = 20;
 export const QUANTITY_SCALE = 6;
+/** Digits a quantity may have before the point: 14. The contracts refuse an entered quantity with more. */
+export const QUANTITY_INTEGER_DIGITS = QUANTITY_PRECISION - QUANTITY_SCALE;
 export const MEASURED_PRECISION = 12;
 export const MEASURED_SCALE = 3;
 

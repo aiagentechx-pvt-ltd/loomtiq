@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { UiKitProvider } from '../../provider/ui-provider';
 import { installViewport } from '../../test/viewport';
 import type { NavGroup } from '../nav-types';
@@ -98,6 +98,15 @@ function typeDraft(label = 'Draft') {
 const toggle = () => screen.getByRole('button', { name: 'Side panel' });
 
 let viewport: ReturnType<typeof installViewport> | undefined;
+
+// The first render of the shell is slow. Pay for it here, under the hook's timeout, so no test's own
+// timeout carries it.
+beforeAll(() => {
+  const warmUpViewport = installViewport(1400);
+  renderShell();
+  cleanup();
+  warmUpViewport.restore();
+});
 
 beforeEach(() => {
   viewport = installViewport(1400);

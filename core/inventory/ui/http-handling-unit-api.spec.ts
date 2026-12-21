@@ -132,6 +132,24 @@ describe('httpHandlingUnitApi', () => {
     },
   );
 
+  it('FGD-T19 TC6 posts shipped units to the ship-units path and parses the movement', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply(dataEnvelope(moveResult)));
+
+    const shipped = await httpHandlingUnitApi(fetchImpl).shipUnits({
+      commandId,
+      businessDate: BUSINESS_DATE,
+      sourceDocument: { type: 'dispatch', id: otherId, code: 'DSP-00001' },
+      lines: [{ handlingUnitId: unitId }],
+    });
+
+    expect(shipped).toEqual(moveResult);
+    expect(fetchImpl).toHaveBeenCalledWith(
+      handlingUnitPaths.shipUnits,
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
   it('INV-M2-T22 TC6 turns a 422 into a failure with its code and field', async () => {
     const fetchImpl = vi.fn<typeof fetch>();
     fetchImpl.mockResolvedValueOnce(

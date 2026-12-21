@@ -346,6 +346,8 @@ export const packageTypeSchema = z.object({
   /** As the pack names it. */
   label: z.string(),
   attributes: z.array(packageAttributeSchema),
+  /** The type keys a unit of this type may hold, as a pallet holds cartons; empty when it holds stock only. Absent when the host does not say. */
+  mayContain: z.array(code).optional(),
 });
 
 export const packageTypesSchema = z.object({ rows: z.array(packageTypeSchema) });

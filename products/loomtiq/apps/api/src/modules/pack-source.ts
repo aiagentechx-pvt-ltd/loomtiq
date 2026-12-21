@@ -243,6 +243,7 @@ export function loadApparelPackageTypes(
       attributes: offeredAttributes.map((definition) =>
         packageAttributeOf(definition, type.requiredAttributes, messages),
       ),
+      mayContain: [...type.mayContain],
     };
   });
 }

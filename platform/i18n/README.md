@@ -146,7 +146,6 @@ pnpm exec nx test platform-i18n
 | bn, hi, ta, si                           | `floor.receive.hint`                     |
 | bn, hi, ta, si                           | `floor.receive.chooseDelivery`           |
 | bn, hi, ta, si                           | `floor.receive.empty`                    |
-| bn, hi, ta, si                           | `floor.receive.off.recording`            |
 | bn, hi, ta, si                           | `floor.receive.off.varianceRule`         |
 | bn, hi, ta, si                           | `floor.receive.off.sampling`             |
 

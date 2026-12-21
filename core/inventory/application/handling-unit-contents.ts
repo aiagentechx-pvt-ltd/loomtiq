@@ -47,6 +47,8 @@ export interface MoveIntoUnit {
   readonly toStockKeyId: string;
   readonly toHandlingUnitId: string | null;
   readonly baseQuantity: string;
+  /** The field a refusal names; `lines.<index>.stockKeyId` when the posting says none. */
+  readonly refusedField?: string;
 }
 
 /**
@@ -181,7 +183,7 @@ export function refuseMovesIntoFullUnits(
       ? []
       : [
           {
-            field: `lines.${move.index}.stockKeyId`,
+            field: move.refusedField ?? `lines.${move.index}.stockKeyId`,
             handlingUnitId: move.toHandlingUnitId,
             stockKeyId: move.toStockKeyId,
           },
@@ -201,7 +203,8 @@ export interface MoveIntoPlacedKey extends MoveIntoUnit {
 /**
  * After the units are locked, for a posting that adds to stored keys (adjustment, count,
  * reversal): a to-unit whose tree holds stock at another place is refused first (ADR-0028 D5),
- * then a to-key new to a full unit (D6), both at `lines.<n>.stockKeyId`. Moves are in line order.
+ * then a to-key new to a full unit (D6), both at `lines.<n>.stockKeyId` unless the move names
+ * its own field. Moves are in line order.
  */
 export function refuseMovesIntoUnitsElsewhereOrFull(
   trees: UnitTrees,
@@ -218,7 +221,7 @@ export function refuseMovesIntoUnitsElsewhereOrFull(
         move.toHandlingUnitId === null ? null : unitOf(trees, move.toHandlingUnitId),
       ),
       trees: { ...trees, contents: trees.contents.filter((key) => !emptied.has(key.stockKeyId)) },
-      refusedField: (index) => `lines.${index}.stockKeyId`,
+      refusedField: (index) => moves[index]?.refusedField ?? `lines.${index}.stockKeyId`,
     },
   );
   refuseMovesIntoFullUnits(trees, moves, handlingUnitTypes);

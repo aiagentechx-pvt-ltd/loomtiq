@@ -31,13 +31,7 @@ import { readScan } from '../application/read-scan';
 import { readStock, readStockLine } from '../application/read-stock';
 import { readStockSummary } from '../application/read-summary';
 import { setInspectionRequiredCommand } from '../application/set-inspection-required';
-import {
-  ledgerView,
-  locationSave,
-  materialRequestSave,
-  stockView,
-  trackingPolicySave,
-} from '../domain/permissions';
+import { ledgerView, locationSave, stockView, trackingPolicySave } from '../domain/permissions';
 import type { InventoryDeps } from './deps';
 import { routeOf, signedInWithBranch, type InventoryRequest } from './request';
 import { INVENTORY_DEPS } from './tokens';
@@ -199,7 +193,7 @@ export class InventoryController {
   }
 
   @Get('items')
-  @RequirePermission(permissionKey(materialRequestSave))
+  @RequirePermission(permissionKey(stockView))
   async items(@Req() request: InventoryRequest, @Query() query: unknown) {
     return {
       ['data']: await readRequestableItems(reader(request, this.deps), readPorts(this.deps), query),

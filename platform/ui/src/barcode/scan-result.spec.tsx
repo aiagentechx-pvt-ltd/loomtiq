@@ -1,7 +1,7 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { UiKitProvider } from '../provider/ui-provider';
 import { ScanField } from './scan-field';
 import { ScanResult } from './scan-result';
@@ -9,6 +9,18 @@ import { ScanResult } from './scan-result';
 afterEach(cleanup);
 
 const wrap = (node: ReactNode) => render(<UiKitProvider colorScheme="light">{node}</UiKitProvider>);
+
+// The first render of the kit is slow. Pay for it here, under the hook's timeout, so no test's own
+// timeout carries it.
+beforeAll(() => {
+  wrap(
+    <>
+      <ScanField labelKey="scan.label" onScan={vi.fn()} />
+      <ScanResult tone="ok" word="OK" detail="Package accepted for receiving." />
+    </>,
+  );
+  cleanup();
+});
 
 describe('ScanResult', () => {
   it('#546 TC1 announces the result in a polite live region and keeps focus in the scan field', async () => {

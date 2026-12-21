@@ -1,5 +1,4 @@
 import {
-  inventoryReadLimits,
   orderImportErrors,
   orderImportFields,
   orderImportLimits,
@@ -23,7 +22,6 @@ import {
 } from './packing-list-parse';
 import { parseQuery, type PurchasingReadCaller } from './read-support';
 
-const quantityPrecision = inventoryReadLimits.integerDigits;
 const dateFields = new Set(['orderDate', 'expectedDate']);
 const decimalFields = new Set(['quantity', 'unitPrice']);
 
@@ -38,7 +36,6 @@ const targetFields: TargetField[] = orderImportFields.map((name) => ({
   type: fieldType(name),
   label: orderImportTemplateHeaders[name],
   required: (orderImportRequiredFields as readonly string[]).includes(name),
-  ...(decimalFields.has(name) ? { precision: quantityPrecision } : {}),
 }));
 
 const refuse = (

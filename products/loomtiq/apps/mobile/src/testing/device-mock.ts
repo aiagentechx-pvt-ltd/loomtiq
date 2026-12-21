@@ -1,4 +1,4 @@
-/** Stands in for `@loomtiq/mobile-kit/device` in the put-away specs: no camera, and command ids that count up. */
+/** Stands in for `@loomtiq/mobile-kit/device` in the screen specs: no camera, and command ids that count up. */
 let idCount = 0;
 
 export const BarcodeCamera = () => null;

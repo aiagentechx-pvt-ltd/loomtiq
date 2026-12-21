@@ -19,7 +19,7 @@ import type { PlaceStockFactoryInput } from './place-stock';
 type UnitMoveDefinition = CommandDefinition<MoveHandlingUnitsCommand, MoveHandlingUnitsResult>;
 
 /** The parent link this move cleared; nesting is not a movement, so a reversal keeps it cleared. */
-function unitTakenOutAudit(taken: UnitTakenOut): AuditedRow {
+export function unitTakenOutAudit(taken: UnitTakenOut): AuditedRow {
   return {
     entity: 'handling_unit',
     entityId: taken.handlingUnitId,

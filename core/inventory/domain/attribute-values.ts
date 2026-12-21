@@ -31,8 +31,8 @@ function decimalDigitsAfterPoint(value: string): number {
 }
 
 /**
- * The contract allows 20 integer digits. The column is NUMERIC(20,6), so a value
- * padded to 6 decimal places can overflow it. That is an invalid value, not a database error.
+ * The column is NUMERIC(20,6), so a value padded to 6 decimal places can overflow it. That is an
+ * invalid value, not a database error. The contract refuses it first; a pack or an import may not.
  */
 function fitsQuantityColumn(value: string): boolean {
   try {

@@ -7,6 +7,7 @@ loomtiq is an industry-neutral manufacturing platform. Apparel is its first edit
 1. [Platform plan](platform-plan.md): what we are building, what is decided, the architecture, what we build on, the module map, mobile, versioning and the roadmap.
 2. [Inventory design](inventory-design.md): the from-scratch, multi-industry inventory core.
    - [Inventory product scope](inventory-product-scope.md): the industries and operating models every inventory decision is tested against, the gaps they open, and the sources.
+   - [Integration design](integration-design.md): the first slice of `core/integration` under ADR-0012: five outward stock flows, one file adapter, the outbox and intake, delivery states, mappings and the daily stock check.
 3. [Operating model](operating-model.md): how we decide, build, ship, run, secure and measure. These are product-company practices sized for our team, with what we deliberately leave out.
 4. [AI-assisted development](ai-assisted-development.md): how sloppy code is stopped while it is written, and the supportability rules that keep AMS costs down and SLAs met.
 5. [AI coding tools](ai-coding-tools.md): Claude Code plans and reviews, Cursor and Antigravity build. One set of rules and checks for all three, and the issue as the handoff.

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { act } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { UiKitProvider } from '../provider/ui-provider';
 import {
   LIST_SEARCH_DEBOUNCE_MS,
@@ -59,6 +59,26 @@ function response(request: ListRequest): ListResponse<typeof note> {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+});
+
+// The first render of the list page is slow. Pay for it here, under the hook's timeout, so no test's
+// own timeout carries it.
+beforeAll(async () => {
+  render(
+    <UiKitProvider timeZone="Asia/Kolkata">
+      <ListPage
+        titleKey="list.entity.Notes"
+        entityKey="list.entity.notes"
+        recordKey="list.entity.note"
+        actions={{ view: true, create: true, update: true, deactivate: true }}
+        columns={[{ field: 'id' }]}
+        codeOf={(row) => row.id}
+        load={(request) => Promise.resolve(response(request))}
+      />
+    </UiKitProvider>,
+  );
+  await screen.findByTestId('total');
+  cleanup();
 });
 
 describe('list search', () => {

@@ -29,8 +29,9 @@ async function stockTable() {
   return screen.findByRole('table', { name: 'Stock' });
 }
 
+// Rows are read by tag: a role query over every row of a fifty-row table is slow on a loaded machine.
 function bodyRows(table: HTMLElement) {
-  return within(table).getAllByRole('row').slice(headerRowCount);
+  return [...table.querySelectorAll('tr')].slice(headerRowCount);
 }
 
 function firstItemButton(table: HTMLElement) {

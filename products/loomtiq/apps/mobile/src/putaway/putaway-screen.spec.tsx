@@ -21,7 +21,7 @@ import {
 } from './putaway-test-kit';
 
 // The device index loads every Expo native module; the camera is not what these tests are about.
-jest.mock('@loomtiq/mobile-kit/device', () => jest.requireActual('./putaway-device-mock'));
+jest.mock('@loomtiq/mobile-kit/device', () => jest.requireActual('../testing/device-mock'));
 jest.mock('@loomtiq/mobile-ui', () => ({
   ...jest.requireActual<typeof import('@loomtiq/mobile-ui')>('@loomtiq/mobile-ui'),
   scanAccepted: jest.fn(),

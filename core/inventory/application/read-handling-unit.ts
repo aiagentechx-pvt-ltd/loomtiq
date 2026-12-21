@@ -37,21 +37,30 @@ function parentOf(unit: HandlingUnitNode, above: ReadonlyMap<string, HandlingUni
   return unitRef(parent);
 }
 
+/** The id of the one place a unit's tree sits at, or null when it holds nothing. */
+export function onePlaceIdOf(
+  unit: HandlingUnitNode,
+  treeKeys: readonly HandlingUnitContentKey[],
+): string | null {
+  const placeIds = [...new Set(treeKeys.map((key) => key.locationId))];
+  const [placeId, ...otherPlaceIds] = placeIds;
+  if (otherPlaceIds.length > 0) {
+    throw new Error(
+      `Handling unit ${unit.code} holds stock at ${placeIds.length} places (${placeIds.join(', ')}), but a unit sits in one place.`,
+    );
+  }
+  return placeId ?? null;
+}
+
 /** The one place the unit and everything nested in it sit at, or null when they hold nothing. */
 async function placeOfTree(
   tx: AppDatabase,
   unit: HandlingUnitNode,
   treeKeys: readonly HandlingUnitContentKey[],
 ) {
-  const placeIds = [...new Set(treeKeys.map((key) => key.locationId))];
-  const [placeId, ...otherPlaceIds] = placeIds;
-  if (placeId === undefined) {
+  const placeId = onePlaceIdOf(unit, treeKeys);
+  if (placeId === null) {
     return null;
-  }
-  if (otherPlaceIds.length > 0) {
-    throw new Error(
-      `Handling unit ${unit.code} holds stock at ${placeIds.length} places (${placeIds.join(', ')}), but a unit sits in one place.`,
-    );
   }
   const place = await findLocation(tx, placeId);
   if (place === null) {

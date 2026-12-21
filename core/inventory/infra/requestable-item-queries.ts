@@ -1,7 +1,7 @@
-import { and, asc, eq, gt, ilike, or, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, ilike, inArray, or, type SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import type { ItemCursor } from '../domain/page-cursor';
-import { itemCopy } from './schema';
+import { itemCopy, itemVariantCopy } from './schema';
 
 export interface RequestableItemRow {
   id: string;
@@ -55,4 +55,31 @@ export function pageRequestableItems(
     )
     .orderBy(asc(itemCopy.code), asc(itemCopy.id))
     .limit(filter.limit);
+}
+
+export interface RequestableVariantRow {
+  itemId: string;
+  id: string;
+  code: string;
+  label: string;
+}
+
+/** The active variants of the given items by code then id, in one query. */
+export function activeVariantsOfItems(
+  tx: AppDatabase,
+  itemIds: readonly string[],
+): Promise<RequestableVariantRow[]> {
+  if (itemIds.length === 0) {
+    return Promise.resolve([]);
+  }
+  return tx
+    .select({
+      itemId: itemVariantCopy.itemId,
+      id: itemVariantCopy.id,
+      code: itemVariantCopy.code,
+      label: itemVariantCopy.label,
+    })
+    .from(itemVariantCopy)
+    .where(and(inArray(itemVariantCopy.itemId, [...itemIds]), eq(itemVariantCopy.active, true)))
+    .orderBy(asc(itemVariantCopy.code), asc(itemVariantCopy.id));
 }

@@ -20,6 +20,7 @@ export const handlingUnitPaths = {
   transfer: '/v1/inventory/movements/transfer-handling-units',
   issueToProduction: '/v1/inventory/movements/issue-handling-units-to-production',
   returnFromProduction: '/v1/inventory/movements/return-handling-units-from-production',
+  shipUnits: '/v1/inventory/movements/ship-handling-units',
   /** Not a movement (ADR-0028 D6), so not under `movements/`. */
   nest: '/v1/inventory/handling-units/nest',
   parent: '/v1/inventory/handling-units/parent',
@@ -70,6 +71,19 @@ export const moveHandlingUnitsCommandSchema = z
     { message: handlingUnitMessages.repeated, path: ['lines'] },
   );
 
+/** Whole units leave the building; the source document is required, as for `ship`. */
+export const shipHandlingUnitsCommandSchema = z
+  .object({
+    ...commandEnvelope,
+    sourceDocument: sourceDocumentSchema,
+    lines: linesOf(z.object({ handlingUnitId: id })),
+  })
+  .refine(
+    (command) =>
+      new Set(command.lines.map((line) => line.handlingUnitId)).size === command.lines.length,
+    { message: handlingUnitMessages.repeated, path: ['lines'] },
+  );
+
 const packTargetSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('existing'), handlingUnitId: id }),
   handlingUnitInputSchema.extend({ kind: z.literal('new') }),
@@ -112,6 +126,7 @@ export const nestHandlingUnitResultSchema = z.object({
 });
 
 export type MoveHandlingUnitsCommand = z.infer<typeof moveHandlingUnitsCommandSchema>;
+export type ShipHandlingUnitsCommand = z.infer<typeof shipHandlingUnitsCommandSchema>;
 export type PackCommand = z.infer<typeof packCommandSchema>;
 export type UnpackCommand = z.infer<typeof unpackCommandSchema>;
 export type NestHandlingUnitCommand = z.infer<typeof nestHandlingUnitCommandSchema>;

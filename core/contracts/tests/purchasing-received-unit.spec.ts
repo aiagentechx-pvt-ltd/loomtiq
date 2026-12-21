@@ -130,4 +130,10 @@ describe('received unit contract', () => {
     const codes = Object.values(receivedUnitErrors).map((entry) => entry.code);
     expect(new Set(codes).size).toBe(codes.length);
   });
+
+  it('#908 TC1 gives the refusal of a pallet type that may not hold the package its own code and message', () => {
+    const refusal = receivedUnitErrors.palletTypeMayNotHold;
+    expect(refusal.code).toBe('pallet_type_may_not_hold');
+    expect(refusal.message).toContain('may not hold');
+  });
 });
