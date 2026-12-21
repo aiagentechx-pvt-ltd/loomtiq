@@ -1,15 +1,29 @@
 import type { ComponentType } from 'react';
+import type { Reachability } from '@loomtiq/mobile-kit';
 import { Home } from '../home/home';
 import type { SignedInPerson } from '../home/signed-in-person';
+import type { AppSettings } from '../settings';
+import type { RouteStack } from './use-route-stack';
 
 /** Every place the app can show. Add a route here when its screen task starts. */
 export type AppRoute =
-  { name: 'home' } | { name: 'lookup'; handlingUnitId: string } | { name: 'receive' };
+  | { name: 'home' }
+  | { name: 'lookup' }
+  | { name: 'lookup'; handlingUnitId: string }
+  | { name: 'lookup'; lotId: string }
+  | { name: 'lookup'; variantId: string }
+  | { name: 'lookup'; locationId: string }
+  | { name: 'putaway' }
+  | { name: 'receive' };
 
 type RouteName = AppRoute['name'];
 
-export interface ScreenProps {
+export interface ScreenProps extends Pick<RouteStack, 'push' | 'back'> {
+  route: AppRoute;
   person: SignedInPerson;
+  /** The device's unit and gate, shown in the status strip and under the greeting. */
+  device: Pick<AppSettings, 'deviceUnitCode' | 'deviceGateName'>;
+  connection: Reachability;
   onSignOut: () => void;
 }
 

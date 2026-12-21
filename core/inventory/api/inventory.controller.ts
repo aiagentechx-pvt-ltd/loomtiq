@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Inject,
+  InternalServerErrorException,
   NotFoundException,
   Param,
   Post,
@@ -13,9 +14,11 @@ import {
   UseFilters,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
+import { inventoryReadPaths } from '@loomtiq/contracts';
 import { executeCommand } from '@loomtiq/write';
 import { createLocationCommand } from '../application/create-location';
 import type { InventoryReadPorts, InventoryReader } from '../application/read-deps';
+import { readHandlingUnit } from '../application/read-handling-unit';
 import { readLedger } from '../application/read-ledger';
 import { readMovement } from '../application/read-movement';
 import { readMovements } from '../application/read-movements';
@@ -24,6 +27,7 @@ import { readStockStateLabels } from '../application/read-labels';
 import { readLocations } from '../application/read-locations';
 import { readPlaceRack } from '../application/read-place-rack';
 import { readRequestableItems } from '../application/read-requestable-items';
+import { readScan } from '../application/read-scan';
 import { readStock, readStockLine } from '../application/read-stock';
 import { readStockSummary } from '../application/read-summary';
 import { setInspectionRequiredCommand } from '../application/set-inspection-required';
@@ -35,10 +39,19 @@ import {
   trackingPolicySave,
 } from '../domain/permissions';
 import type { InventoryDeps } from './deps';
-import { signedInWithBranch, type InventoryRequest } from './request';
+import { routeOf, signedInWithBranch, type InventoryRequest } from './request';
 import { INVENTORY_DEPS } from './tokens';
 import { writeCaller } from './write-session';
 import { WriteErrorFilter } from './write-error.filter';
+
+const NO_BUSINESS_DATE =
+  'The host gave inventory no businessDateOf, so a scan cannot be read against the branch date.';
+
+/** Nest names a path parameter with a colon; the contract names it in braces. */
+const HANDLING_UNIT_ROUTE = routeOf(inventoryReadPaths.handlingUnit).replace(
+  '{handlingUnitId}',
+  ':handlingUnitId',
+);
 
 /** Inventory non-movement routes. Movement commands live on MovementController. */
 // Bound here, not only globally: in the full API every module registers a global
@@ -65,7 +78,11 @@ export class InventoryController {
   @RequirePermission(permissionKey(trackingPolicySave))
   async setTrackingPolicy(@Req() request: InventoryRequest, @Body() body: unknown) {
     const principal = signedInWithBranch(request);
-    return executeCommand(await writeCaller(principal, this.deps), setInspectionRequiredCommand, body);
+    return executeCommand(
+      await writeCaller(principal, this.deps),
+      setInspectionRequiredCommand,
+      body,
+    );
   }
 
   @Get('stock-state-labels')
@@ -150,6 +167,35 @@ export class InventoryController {
       throw new NotFoundException();
     }
     return { ['data']: rack };
+  }
+
+  @Get(HANDLING_UNIT_ROUTE)
+  @RequirePermission(permissionKey(stockView))
+  async handlingUnit(
+    @Req() request: InventoryRequest,
+    @Param('handlingUnitId') handlingUnitId: string,
+  ) {
+    const view = await readHandlingUnit(
+      reader(request, this.deps),
+      readPorts(this.deps),
+      handlingUnitId,
+    );
+    if (view === null) {
+      throw new NotFoundException();
+    }
+    return { ['data']: view };
+  }
+
+  @Get(routeOf(inventoryReadPaths.scan))
+  @RequirePermission(permissionKey(stockView))
+  async scan(@Req() request: InventoryRequest, @Query() query: unknown) {
+    const { businessDateOf } = this.deps;
+    if (businessDateOf === undefined) {
+      throw new InternalServerErrorException(NO_BUSINESS_DATE);
+    }
+    const principal = signedInWithBranch(request);
+    const businessDate = await businessDateOf(principal.branchId);
+    return { ['data']: await readScan(reader(request, this.deps), query, businessDate) };
   }
 
   @Get('items')

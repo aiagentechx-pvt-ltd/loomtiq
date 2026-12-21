@@ -1104,6 +1104,8 @@ export {
   goodsReceiptDetailSchema,
   goodsReceiptLineSchema,
   goodsReceiptStatuses,
+  measuredAttributeSchema,
+  palletRefSchema,
   toleranceResults,
   unpostedDiscrepancyKinds,
   type GoodsReceiptDetail,
@@ -1234,6 +1236,26 @@ export {
   type ReceivingFindings,
   type RecordPackageWeightInput,
 } from './purchasing-package-weight';
+
+export {
+  closePalletResultSchema,
+  closePalletSchema,
+  receivedPalletSchema,
+  receivedUnitErrors,
+  receivedUnitLimits,
+  receivedUnitPaths,
+  receivedUnitResultSchema,
+  receivedUnitRowSchema,
+  receivedUnitsSchema,
+  recordReceivedUnitSchema,
+  type ClosePalletInput,
+  type ClosePalletResult,
+  type ReceivedPallet,
+  type ReceivedUnitResult,
+  type ReceivedUnitRow,
+  type ReceivedUnits,
+  type RecordReceivedUnitInput,
+} from './purchasing-received-unit';
 
 export {
   inspectionMoveErrors,

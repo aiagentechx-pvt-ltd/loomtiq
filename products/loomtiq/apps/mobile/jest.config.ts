@@ -4,6 +4,7 @@ const config = {
   testTimeout: 30_000,
   testMatch: ['<rootDir>/src/**/*.spec.{ts,tsx}'],
   moduleNameMapper: {
+    '^@loomtiq/contracts$': '<rootDir>/../../../../core/contracts/src/index.ts',
     '^@loomtiq/i18n$': '<rootDir>/../../../../platform/i18n/src/index.ts',
     '^@loomtiq/tokens$': '<rootDir>/../../../../platform/tokens/src/index.ts',
     '^@loomtiq/mobile-kit$': '<rootDir>/../../../../platform/mobile-kit/src/index.ts',

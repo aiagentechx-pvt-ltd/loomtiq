@@ -161,6 +161,8 @@ export {
 } from './application/read-stock-counts';
 export { readStockStateLabels } from './application/read-labels';
 export { readLocations, readLocationsByIds } from './application/read-locations';
+export { readHandlingUnit } from './application/read-handling-unit';
+export { readScan } from './application/read-scan';
 export { readStock, readStockLine } from './application/read-stock';
 export { readStockKeyLocationType } from './application/read-stock-key-location';
 export { readStockKeyPlaces, type StockKeyPlace } from './application/read-stock-key-places';

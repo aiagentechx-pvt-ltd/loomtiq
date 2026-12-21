@@ -30,8 +30,11 @@ function inventoryHttpDeps(
   };
 }
 
-export function inventoryHttpController(database: TestDatabase): InventoryController {
-  return new InventoryController(inventoryHttpDeps(database));
+export function inventoryHttpController(
+  database: TestDatabase,
+  extra: Partial<InventoryDeps> = {},
+): InventoryController {
+  return new InventoryController(inventoryHttpDeps(database, extra));
 }
 
 export function inventoryMovementController(

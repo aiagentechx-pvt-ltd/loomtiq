@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import {
   type AnyPgColumn,
   boolean,
@@ -79,6 +79,7 @@ export const itemVariantCopy = inventory.table(
       columns: [table.tenantId, table.itemId],
       foreignColumns: [itemCopy.tenantId, itemCopy.id],
     }).onDelete('restrict'),
+    index('item_variant_copy_tenant_gtin_idx').on(table.tenantId, table.gtin),
   ],
 );
 
@@ -100,6 +101,8 @@ export const location = inventory.table(
     code: text('code').notNull(),
     name: text('name').notNull(),
     path: text('path').notNull(),
+    /** Lower-cased path the database keeps; scans match it because row-level security will not use an index on `lower(path)`. */
+    pathFolded: text('path_folded').generatedAlwaysAs((): SQL => sql`lower(${location.path})`),
     active: boolean('active').notNull().default(true),
   },
   (table) => [
@@ -115,6 +118,7 @@ export const location = inventory.table(
       table.branchId,
       sql`lower(${table.path})`,
     ),
+    index('location_tenant_path_folded_idx').on(table.tenantId, table.pathFolded),
     index('location_tenant_branch_parent_idx').on(table.tenantId, table.branchId, table.parentId),
     uniqueIndex('location_one_per_branch_type_uidx')
       .on(table.tenantId, table.branchId, table.locationType)
@@ -141,6 +145,8 @@ export const lot = inventory.table(
     ...standardColumns(),
     itemId: uuid('item_id').notNull(),
     code: text('code').notNull(),
+    /** Lower-cased code the database keeps; scans match it because row-level security will not use an index on `lower(code)`. */
+    codeFolded: text('code_folded').generatedAlwaysAs((): SQL => sql`lower(${lot.code})`),
     /** Checked id of who made or numbered the lot. No foreign key. */
     originPartyId: uuid('origin_party_id'),
     originLotCode: text('origin_lot_code'),
@@ -152,6 +158,7 @@ export const lot = inventory.table(
     unique('lot_tenant_id_uk').on(table.tenantId, table.id),
     unique('lot_tenant_item_id_uk').on(table.tenantId, table.itemId, table.id),
     unique('lot_tenant_item_code_uk').on(table.tenantId, table.itemId, table.code),
+    index('lot_tenant_code_folded_idx').on(table.tenantId, table.codeFolded),
     foreignKey({
       name: 'lot_item_fk',
       columns: [table.tenantId, table.itemId],

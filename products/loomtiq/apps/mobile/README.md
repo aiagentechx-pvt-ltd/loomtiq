@@ -1,8 +1,12 @@
 # Field app
 
-Expo development build for Android. It opens on a sign-in launcher laid out as `design/screens/AUTH-Floor.dc.html`: status strip, brand header, language row, then a bottom button that starts the password route (it opens IAM's page for employee code and password). The badge card, tap-card row and recent users are slots that draw nothing until their features exist. Once signed in, the home shows who is signed in and a Sign out button. A saved session survives an app restart; a refused refresh returns to the launcher. Badge, PIN and idle sign-out come later.
+Expo development build for Android. It opens on a sign-in launcher laid out as `design/screens/AUTH-Floor.dc.html`: status strip, brand header, language row, then a bottom button that starts the password route (it opens IAM's page for employee code and password). The badge card, tap-card row and recent heading are slots drawn turned off, each with its reason, until their features exist. A saved session survives an app restart; a refused refresh returns to the launcher. Badge and PIN come later. After `EXPO_PUBLIC_IDLE_MINUTES` with no touch, or a return from the background past that time, push stops, the session clears and the launcher says "Signed out after {minutes} min idle"; it is a client timer, not a security control. Once signed in, the home is laid out as `design/screens/MOB-Home.dc.html` (see Home below).
 
 The language row switches between English, বাংলা, हिन्दी, தமிழ் and සිංහල. The choice is kept on the device in `expo-secure-store` (key `language.locale`) and read at start-up. Start-up loads Nunito and the four Noto Sans families with `expo-font` (`src/language/field-fonts.ts`) and draws nothing until they are loaded; a font that fails to load falls back to the system font. The four translations are machine-drafted and need native review (see `platform/i18n/README.md`).
+
+## Connection
+
+The status strip on the launcher and on every screen says Online or Offline from real checks (`src/connection/use-connection.ts`). The app asks `GET {EXPO_PUBLIC_API_BASE_URL}/health` at start, every 30 seconds (`CONNECTION_CHECK_SECONDS`) and whenever the app returns to the foreground; only a 200 within 5 seconds is Online. Until the first answer the strip says Offline. A screen's API call that cannot reach the server turns the strip Offline at once, and any call that succeeds turns it Online. Screens make those calls through `useFieldApi()` (`src/api/field-api-context.tsx`), which builds the `@loomtiq/mobile-kit` client from the settings and the session. The "synced" word and the offline queue count stay off until the offline queue exists.
 
 ## Settings
 
@@ -16,10 +20,16 @@ The language row switches between English, বাংলা, हिन्दी, 
 | `EXPO_PUBLIC_IAM_API_AUDIENCE`      | Environment. Equals IAM's `IAM_API_AUDIENCE`.                                                               |
 | `EXPO_PUBLIC_UNIT_CODE`             | Environment. The unit this device serves, such as `P03`. Shown in the status strip and header.              |
 | `EXPO_PUBLIC_GATE_NAME`             | Environment. The gate this device sits at, such as `Main gate`. Shown in the header.                        |
-| `EXPO_PUBLIC_IDLE_MINUTES`          | Environment. Whole minutes, above zero. Shown in the shared-device line; the idle sign-out itself is later. |
+| `EXPO_PUBLIC_IDLE_MINUTES`          | Environment. Whole minutes, above zero. Shown in the shared-device line; no touch this long signs out soon. |
 | `EXPO_PUBLIC_API_BASE_URL`          | Environment. The API origin the app registers its push token with, such as `http://10.0.2.2:3000`.          |
 
-The home shows the employee code, read from the access token's `login_id` claim: the token carries no display name.
+## Home
+
+`src/home/home.tsx` draws `MOB-Home`: the greeting with the person's name (`GET /auth/context`, `employee.name`; until it answers, or if it fails, the employee code from the access token's `login_id` claim), the gate under it, the queue card, the gate pass inbox button, Receive, Putaway, Stock lookup, RFID sweep, the "Scan anything" card and the scan dock. The menu button (first in the header) opens a sheet over the screen with the employee code and Sign out; sign-out still stops push before it clears the session. Role and shift are not drawn: nothing provides them. A scan that resolves to a screen that is not built yet is refused ("Not built yet"), not opened. A failed scan says "Needs the network" only when the server was unreachable, "You may not look up stock" on a refusal of rights, and "The scan could not be checked" otherwise. The status strip clock changes on the minute.
+
+Turned off, each with its reason: the queue card and the inbox button ("Comes with the gate pass inbox"), the notifications button (no inbox), RFID sweep ("No hardware chosen yet"), and any shortcut whose screen is not built ("Not built yet"; it turns on by itself when the route gets a screen in `src/navigation/routes.ts`).
+
+A scan calls `GET /v1/inventory/scan?scanned=...`, then vibrates, then acts (`src/scan/scan-route.ts`): one handling unit, lot, variant or place opens the lookup route with that reference; none shows "Nothing matches {code}"; several are listed to pick from. Offline, the scan is refused with "Needs the network" and no call is made.
 
 ```bash
 pnpm exec nx run mobile:lint
@@ -86,14 +96,18 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 
 ## Glossary
 
-| Term            | Meaning                                                                   |
-| --------------- | ------------------------------------------------------------------------- |
-| Field app       | This Expo development build, Android only.                                |
-| Redirect scheme | `com.loomtiq.field`, the custom scheme the native sign-in redirect uses.  |
-| Launcher        | The signed-out screen: header, language row and the typed sign-in button. |
-| Slot            | A launcher prop that draws nothing until its feature gives it content.    |
-| Route           | One place the app can show (`AppRoute`).                                  |
-| Route map       | `src/navigation/routes.ts`: the routes and the built screens.             |
+| Term            | Meaning                                                                                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Field app       | This Expo development build, Android only.                                                                                                              |
+| Redirect scheme | `com.loomtiq.field`, the custom scheme the native sign-in redirect uses.                                                                                |
+| Launcher        | The signed-out screen: header, language row, the typed sign-in button, and the badge card, tap row and recent heading, each turned off with its reason. |
+| Slot            | A launcher prop drawn turned off with a reason until its feature fills it.                                                                              |
+| Route           | One place the app can show (`AppRoute`).                                                                                                                |
+| Route map       | `src/navigation/routes.ts`: the routes and the built screens.                                                                                           |
+| Connection      | Online or Offline, shown in the status strip, from `/health` and API calls.                                                                             |
+| Scan outcome    | What a scan asks the home to do: open one thing, say nothing matched, or list several to pick from.                                                     |
+| Turned-off slot | A mockup element drawn muted and not pressable, with the reason it is off.                                                                              |
+| Pick list       | The matches of a scan that found several things; the person taps one.                                                                                   |
 
 ## Troubleshooting
 
@@ -104,4 +118,5 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | SDK Platform 37 does not download                        | The network or the SDK manager blocked it. Install Platform 37, Build-Tools 37.0.0 and NDK 27.1.12297006 from Android Studio, then run again.                                                                                            |
 | Ninja: manifest still dirty after 100 tries              | The CMake build directory is inside the long pnpm path. Run `expo prebuild` again so `plugins/with-short-cmake-path.ts` puts a short `buildStagingDirectory` under the user home into `android/build.gradle`. Never edit `node_modules`. |
 | The log says `Default FirebaseApp is not initialized`    | No `google-services.json` was set at build time. Follow Push notifications above, then build again.                                                                                                                                      |
+| The strip says Offline although the network works        | `/health` did not answer 200 within 5 seconds. Open `EXPO_PUBLIC_API_BASE_URL/health` from the device (the emulator reaches the host at `10.0.2.2`), and check the API is running.                                                       |
 | The app opens on "The setting ... is missing or invalid" | The named setting is not set when Metro bundles the app. Set it in the environment, then restart Metro with `--clear`.                                                                                                                   |

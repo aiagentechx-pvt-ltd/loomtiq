@@ -1,0 +1,177 @@
+import { describe, expect, it } from 'vitest';
+import { discrepancyDispositions, discrepancyKinds } from '@loomtiq/contracts';
+import type { DiscrepancyDraft } from './discrepancy-form';
+import { buildDraftCommand, linesFromExpected } from './receiving-draft';
+import { MemoryPurchasingApi } from './memory-purchasing-api';
+import { draftLineFromInput } from './memory-receiving-helpers';
+import {
+  createPurchasingReceivingSample,
+  receivingSampleIds,
+  receivingSamplePeople,
+} from './purchasing-receiving-sample';
+
+const SAVE_COMMAND_ID = '0199b2a0-7c31-7abc-8def-0a0000000a01';
+const CONFIRM_COMMAND_ID = '0199b2a0-7c31-7abc-8def-0a0000000a02';
+const BUSINESS_DATE = '2026-12-10';
+
+function excessOf(disposition: DiscrepancyDraft['disposition']): DiscrepancyDraft {
+  return {
+    kind: 'excess',
+    quantity: { value: '3.000', unit: 'PCS' },
+    reasonCode: 'wrong_item',
+    disposition,
+    note: null,
+    photoFileIds: [],
+  };
+}
+
+/** Counts 103.000 against 100.000 expected and saves the draft through the in-memory server. */
+async function saveCountOf103(discrepancies: DiscrepancyDraft[]) {
+  const sample = createPurchasingReceivingSample();
+  const orders = new Map([[sample.purchaseOrder.id, sample.purchaseOrder]]);
+  const lines = linesFromExpected(sample.expectedReceipt, orders, receivingSampleIds.location).map(
+    (line) => ({ ...line, countedValue: '103.000', discrepancies }),
+  );
+  const command = buildDraftCommand({
+    lines,
+    expected: sample.expectedReceipt,
+    goodsReceiptId: null,
+    version: null,
+    commandId: SAVE_COMMAND_ID,
+    invalidQuantity: 'Enter a valid counted quantity.',
+    photoFileIds: [],
+  });
+  if ('error' in command) throw new Error(command.error);
+  const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id, sample });
+  const saved = await api.saveGoodsReceiptDraft(command);
+  if (!saved.ok) throw new Error(saved.failure.message);
+  return { api, sample, receipt: saved.receipt };
+}
+
+type DiscrepancyKind = (typeof discrepancyKinds)[number];
+type Disposition = (typeof discrepancyDispositions)[number];
+type Row = [kind: DiscrepancyKind, value: string, disposition: Disposition];
+
+/** The accepted quantity the in-memory server works out for one counted line. */
+function acceptedOf(counted: string, rows: Row[]): string {
+  const sample = createPurchasingReceivingSample();
+  const [orderLine] = sample.purchaseOrder.lines;
+  if (!orderLine) throw new Error('The sample has no line.');
+  const line = draftLineFromInput({
+    lineInput: {
+      lineId: null,
+      purchaseOrderLineId: orderLine.lineId,
+      toLocationId: receivingSampleIds.location,
+      countedQuantity: { value: counted, unit: 'PCS' },
+      lot: null,
+      units: [],
+      discrepancies: rows.map(([kind, value, disposition], index) => ({
+        kind,
+        quantity: { value, unit: 'PCS' },
+        reasonCode: 'damage_in_transit',
+        disposition,
+        note: null,
+        photoFileIds: [],
+        discrepancyId: `0199b2a0-7c31-7abc-8def-0a0000000b${String(index).padStart(2, '0')}`,
+      })),
+    },
+    index: 0,
+    found: { order: sample.purchaseOrder, line: orderLine },
+    expected: sample.expectedReceipt,
+    nextDiscrepancy: () => 1,
+    nextLine: () => 1,
+  });
+  return line.acceptedQuantity.value;
+}
+
+describe('the in-memory accepted quantity', () => {
+  it('#863 TC1 takes an excess marked return off the counted quantity', async () => {
+    const { api, receipt } = await saveCountOf103([excessOf('return')]);
+
+    const saved = await api.goodsReceipt(receipt.goodsReceiptId);
+
+    expect(saved?.lines[0]?.countedQuantity.value).toBe('103.000');
+    expect(saved?.lines[0]?.acceptedQuantity).toEqual({ value: '100', unit: 'PCS' });
+  });
+
+  it('#863 TC2 keeps an excess marked accept in the accepted quantity', async () => {
+    const { api, receipt } = await saveCountOf103([excessOf('accept')]);
+
+    const saved = await api.goodsReceipt(receipt.goodsReceiptId);
+
+    expect(saved?.lines[0]?.acceptedQuantity).toEqual({ value: '103', unit: 'PCS' });
+  });
+
+  it('#863 TC3 takes damaged and wrong-item goods off the counted quantity', () => {
+    expect(
+      acceptedOf('10.000', [
+        ['damaged', '2.000', 'accept'],
+        ['wrong_item', '1.500', 'accept'],
+      ]),
+    ).toBe('6.5');
+  });
+
+  // The same rows and figures as the server's rule in tests/receipt-rules.spec.ts, so the twin cannot drift.
+  it.each<{ name: string; counted: string; rows: Row[]; accepted: string }>([
+    { name: 'damaged', counted: '10', rows: [['damaged', '2', 'accept']], accepted: '8' },
+    { name: 'wrong item', counted: '10', rows: [['wrong_item', '1.5', 'accept']], accepted: '8.5' },
+    { name: 'excess returned', counted: '10', rows: [['excess', '3', 'return']], accepted: '7' },
+    { name: 'excess claimed', counted: '10', rows: [['excess', '3', 'claim']], accepted: '7' },
+    {
+      name: 'short claimed',
+      counted: '96.500',
+      rows: [['short', '3.500', 'claim']],
+      accepted: '96.5',
+    },
+    {
+      name: 'short returned',
+      counted: '96.500',
+      rows: [['short', '3.500', 'return']],
+      accepted: '96.5',
+    },
+    {
+      name: 'short claimed and damaged returned',
+      counted: '96.500',
+      rows: [
+        ['short', '3.500', 'claim'],
+        ['damaged', '2', 'return'],
+      ],
+      accepted: '94.5',
+    },
+    {
+      name: 'short accepted and excess inspected',
+      counted: '10',
+      rows: [
+        ['short', '2', 'accept'],
+        ['excess', '1', 'inspect'],
+      ],
+      accepted: '10',
+    },
+    {
+      name: 'never below zero',
+      counted: '1',
+      rows: [
+        ['damaged', '2', 'accept'],
+        ['damaged', '2', 'accept'],
+      ],
+      accepted: '0',
+    },
+  ])('#863 extra agrees with the server rule: $name', ({ counted, rows, accepted }) => {
+    expect(acceptedOf(counted, rows)).toBe(accepted);
+  });
+
+  it('#863 TC4 posts the accepted quantity, not the counted one, to the purchase order', async () => {
+    const { api, sample, receipt } = await saveCountOf103([excessOf('return')]);
+
+    const confirmed = await api.confirmGoodsReceipt({
+      commandId: CONFIRM_COMMAND_ID,
+      businessDate: BUSINESS_DATE,
+      goodsReceiptId: receipt.goodsReceiptId,
+      expectedVersion: receipt.version,
+    });
+
+    expect(confirmed.ok).toBe(true);
+    const order = await api.purchaseOrder(sample.purchaseOrder.id);
+    expect(order?.lines[0]?.receivedQuantity.value).toBe('100.000');
+  });
+});

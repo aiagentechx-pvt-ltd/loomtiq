@@ -381,8 +381,8 @@ describe('receiving screen business date', () => {
     await waitFor(() => {
       expect(statusTexts()).toMatch(/Confirmed as GRN-/);
     });
-    // One save opens the review and the confirm saves again; neither carries the browser's day.
-    expect(save).toHaveBeenCalledTimes(2);
+    // The save that opens the review is the only one: the confirm finds nothing unsaved. It carries no browser day.
+    expect(save).toHaveBeenCalledTimes(1);
     for (const [command] of save.mock.calls) {
       expect(command).not.toHaveProperty('businessDate');
     }

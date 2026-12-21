@@ -1,5 +1,7 @@
 import { Pressable, View } from 'react-native';
+import type { MessageKey } from '@loomtiq/i18n';
 import { chartSeriesColours } from '@loomtiq/tokens';
+import { EyebrowHeading } from '../eyebrow-heading/eyebrow-heading';
 import { KitText } from '../kit-text/kit-text';
 import { useMobileUi } from '../provider/mobile-ui-provider';
 
@@ -12,6 +14,8 @@ const TILE_PADDING_HORIZONTAL = 4;
 const BADGE_SIZE = 38;
 const BADGE_FONT_SIZE = 14;
 const NAME_FONT_SIZE = 14;
+const REASON_FONT_SIZE = 13;
+const REASON_GAP = 6;
 
 export interface RecentPerson {
   id: string;
@@ -23,6 +27,10 @@ export interface RecentTilesProps {
   people: readonly RecentPerson[];
   /** Called with the id of the person whose tile is pressed. */
   onSelect: (id: string) => void;
+  /** The small capitalised heading; with it the section is drawn even when there are no people. */
+  headingKey?: MessageKey;
+  /** Turns the section off and says why, under the heading and as its accessibility hint; no tiles are drawn. */
+  offReasonKey?: MessageKey;
 }
 
 /** The same person always gets the same badge colour, worked out from the id so nothing is stored. */
@@ -98,11 +106,45 @@ function RecentTile({ person, onSelect }: RecentTileProps) {
   );
 }
 
-/** "Recent on this device": a three-column grid of tiles, each a round initials badge over the person's name. */
-export function RecentTiles({ people, onSelect }: RecentTilesProps) {
-  if (people.length === 0) return null;
+function TurnedOffRecent({
+  headingKey,
+  reasonKey,
+}: {
+  headingKey?: MessageKey;
+  reasonKey: MessageKey;
+}) {
+  const { colours, t } = useMobileUi();
+  return (
+    <View style={{ gap: REASON_GAP }}>
+      <View
+        testID="recent-tiles-off"
+        accessible
+        accessibilityLabel={t(headingKey ?? reasonKey)}
+        accessibilityState={{ disabled: true }}
+        accessibilityHint={t(reasonKey)}
+      >
+        {headingKey === undefined ? null : <EyebrowHeading messageKey={headingKey} />}
+      </View>
+      <KitText
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
+        style={{ fontSize: REASON_FONT_SIZE, color: colours.secondary }}
+      >
+        {t(reasonKey)}
+      </KitText>
+    </View>
+  );
+}
+
+/** "Recent on this device": an optional heading over a three-column grid of tiles, or, turned off, the heading and why. */
+export function RecentTiles({ people, onSelect, headingKey, offReasonKey }: RecentTilesProps) {
+  if (offReasonKey !== undefined) {
+    return <TurnedOffRecent headingKey={headingKey} reasonKey={offReasonKey} />;
+  }
+  if (people.length === 0 && headingKey === undefined) return null;
   return (
     <View style={{ gap: TILE_GAP }}>
+      {headingKey === undefined ? null : <EyebrowHeading messageKey={headingKey} />}
       {inRowsOfThree(people).map((row) => (
         <View
           key={row.map((person) => person?.id ?? 'empty').join('|')}

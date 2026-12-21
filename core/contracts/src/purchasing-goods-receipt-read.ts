@@ -16,19 +16,24 @@ export const unpostedDiscrepancyKinds = ['damaged', 'wrong_item'] as const;
 
 const percent = quantitySchema.shape.value;
 
-const measuredAttribute = stockAttributeSchema.refine(
+export const measuredAttributeSchema = stockAttributeSchema.refine(
   (attribute) => attribute.source === 'measured',
   { message: purchasingMessages.measuredValuesOnly },
 );
+
+/** The pallet a unit sits on, named as inventory's `handlingUnitInputSchema.parent`. */
+export const palletRefSchema = z.object({ code: reference, typeKey: code });
 
 export const receivedUnitShape = {
   /** Null: the server numbers it. */
   code: reference.nullable(),
   typeKey: code,
   quantity: positiveQuantity,
-  attributes: z.array(measuredAttribute),
+  attributes: z.array(measuredAttributeSchema),
   /** The declared unit this one matches, so one scan matches one declared unit. */
   matchesDeclaredUnitId: id.nullable(),
+  /** Set by the per-scan command. The draft save refuses units, so it is null there. */
+  pallet: palletRefSchema.nullable().default(null),
 };
 
 export const discrepancyShape = {

@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { check, foreignKey, index, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { inventoryCommandLimits } from '@loomtiq/contracts';
 import { standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
@@ -18,6 +18,8 @@ export const handlingUnit = inventory.table(
     ...standardColumns(),
     ...branchScopeColumns(),
     code: text('code').notNull(),
+    /** Lower-cased code the database keeps; scans match it because row-level security will not use an index on `lower(code)`. */
+    codeFolded: text('code_folded').generatedAlwaysAs((): SQL => sql`lower(${handlingUnit.code})`),
     typeKey: text('type_key').notNull(),
     parentHandlingUnitId: uuid('parent_handling_unit_id'),
   },
@@ -31,6 +33,7 @@ export const handlingUnit = inventory.table(
     }).onDelete('restrict'),
     index('handling_unit_tenant_parent_idx').on(table.tenantId, table.parentHandlingUnitId),
     index('handling_unit_tenant_branch_idx').on(table.tenantId, table.branchId),
+    index('handling_unit_tenant_code_folded_idx').on(table.tenantId, table.codeFolded),
     check(
       'handling_unit_code_chk',
       sql`char_length(${table.code}) between 1 and ${sql.raw(String(inventoryCommandLimits.referenceLength))}`,

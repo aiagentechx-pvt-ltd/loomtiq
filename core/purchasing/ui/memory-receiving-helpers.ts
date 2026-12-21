@@ -1,4 +1,10 @@
-import { compareDecimal, parseDecimal, subtractDecimal, toFixedString } from '@loomtiq/decimal';
+import {
+  compareDecimal,
+  parseDecimal,
+  plainString,
+  subtractDecimal,
+  toFixedString,
+} from '@loomtiq/decimal';
 import {
   purchasingCommandErrors,
   unpostedDiscrepancyKinds,
@@ -24,18 +30,27 @@ export function nextId(prefix: number, sequence: number): string {
 
 export const fail = writeRefusal;
 
+const removedDispositions: readonly string[] = ['return', 'claim'];
+
+/** Mirrors the server rule in domain/accepted-quantity.ts: short goods never reached the count. */
+function isRemovedFromCount(discrepancy: { kind: string; disposition: string }): boolean {
+  if (discrepancy.kind === 'short') return false;
+  return (
+    unpostedDiscrepancyKinds.some((kind) => kind === discrepancy.kind) ||
+    removedDispositions.includes(discrepancy.disposition)
+  );
+}
+
 function acceptedFrom(
   counted: Quantity,
-  discrepancies: readonly { kind: string; quantity: Quantity }[],
+  discrepancies: readonly { kind: string; disposition: string; quantity: Quantity }[],
 ): Quantity {
   let accepted = counted.value;
-  for (const discrepancy of discrepancies) {
-    if (unpostedDiscrepancyKinds.some((kind) => kind === discrepancy.kind)) {
-      accepted = subtractDecimal(accepted, discrepancy.quantity.value);
-    }
+  for (const discrepancy of discrepancies.filter(isRemovedFromCount)) {
+    accepted = subtractDecimal(accepted, discrepancy.quantity.value);
   }
   return {
-    value: compareDecimal(accepted, '0') < 0 ? '0' : accepted,
+    value: compareDecimal(accepted, '0') < 0 ? '0' : plainString(parseDecimal(accepted)),
     unit: counted.unit,
   };
 }
@@ -148,13 +163,27 @@ export function applyReceivedProgress(found: OpenLine, accepted: Quantity): void
   found.order.receiptProgress = progressOf(found.order);
 }
 
+/** The shape the server sends: the generic invalid-request message, with the reason in the field row. */
+function samePersonRefusal(): PurchasingWriteResult {
+  return {
+    ok: false,
+    failure: {
+      code: 'WRITE-001',
+      message: 'The request is not valid.',
+      fields: [
+        { field: 'goodsReceiptId', message: purchasingCommandErrors.samePersonApproval.message },
+      ],
+    },
+  };
+}
+
 export function approvalFailure(
   receipt: GoodsReceiptDetail,
   actorId: string,
   canApprove: boolean,
 ): PurchasingWriteResult | null {
   if (!receipt.needsApproval) return null;
-  if (receipt.lastSavedBy.id === actorId) return fail(purchasingCommandErrors.samePersonApproval);
+  if (receipt.lastSavedBy.id === actorId) return samePersonRefusal();
   if (!canApprove) return fail(purchasingCommandErrors.approvalRequired);
   return null;
 }

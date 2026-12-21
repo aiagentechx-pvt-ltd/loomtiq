@@ -183,6 +183,13 @@
       "when": 1797485620911,
       "tag": "0025_m2_pack_unpack_types",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797816778162,
+      "tag": "0026_scan_lookup_folded_codes",
+      "breakpoints": true
     }
   ]
 }

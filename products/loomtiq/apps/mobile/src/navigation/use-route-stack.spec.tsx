@@ -40,6 +40,15 @@ it('APP-FA01 TC2 Back on home is left to Android, so the app is not trapped', as
   expect(backPresses).toHaveLength(0);
 });
 
+it('APP-FA01 TC2 a Back press that arrives after the stack is back at home is left to Android', async () => {
+  const { result } = await renderHook(() => useRouteStack());
+  await act(async () => result.current.push({ name: 'receive' }));
+  const backPress = backPresses.at(-1);
+  await act(async () => result.current.back());
+
+  expect(backPress?.()).toBe(false);
+});
+
 it('APP-FA01 TC3 a reset clears the stack to home', async () => {
   const { result } = await renderHook(() => useRouteStack());
   await act(async () => result.current.push({ name: 'receive' }));

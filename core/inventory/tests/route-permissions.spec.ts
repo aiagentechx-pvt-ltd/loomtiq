@@ -127,6 +127,14 @@ describe('inventory routes check their own action', () => {
     expect(definition.group).toBe('transaction');
   });
 
+  it.each([
+    ['handlingUnit', 'inventory.stock.view'],
+    ['scan', 'inventory.stock.view'],
+  ] as const)('INV-FA05 TC1 %s requires %s, a report permission', (method, key) => {
+    expect(requiredKey(InventoryController.prototype, method)).toBe(key);
+    expect(byKey.get(key)?.group).toBe('report');
+  });
+
   it('INV-MV02 TC7 the movement read requires the ledger view permission', () => {
     expect(requiredKey(InventoryController.prototype, 'movement')).toBe('inventory.ledger.view');
     expect(byKey.get('inventory.ledger.view')?.group).toBe('report');

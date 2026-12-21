@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { buildDraftCommand, linesFromExpected, progressPercent } from './receiving-draft';
-import { createPurchasingReceivingSample } from './purchasing-receiving-sample';
+import type { GoodsReceiptDetail } from '@loomtiq/contracts';
+import {
+  applyDraft,
+  buildDraftCommand,
+  hasUnsavedChanges,
+  linesFromExpected,
+  progressPercent,
+} from './receiving-draft';
+import { MemoryPurchasingApi } from './memory-purchasing-api';
+import {
+  createPurchasingReceivingSample,
+  receivingSampleIds,
+  receivingSamplePeople,
+} from './purchasing-receiving-sample';
+import type { DiscrepancyDraft } from './discrepancy-form';
+import type { ReceivingLineState } from './receiving-line';
 import { quantityDifference } from './receiving-tolerance';
 
 describe('receiving line figures', () => {
@@ -53,5 +67,137 @@ describe('receiving line figures', () => {
     });
 
     expect(command).toEqual({ error: 'Enter a valid counted quantity.' });
+  });
+});
+
+const firstPhoto = '0199b2a0-7c31-7abc-8def-0000000000a1';
+const secondPhoto = '0199b2a0-7c31-7abc-8def-0000000000a2';
+const discrepancy: DiscrepancyDraft = {
+  kind: 'excess',
+  quantity: { value: '2.000', unit: 'PCS' },
+  reasonCode: 'wrong_item',
+  disposition: 'accept',
+  note: null,
+  photoFileIds: [],
+};
+
+/** A draft saved through the in-memory server with two receipt photos, and the lines as the screen holds them. */
+async function savedScreen(discrepancies: DiscrepancyDraft[] = []): Promise<{
+  saved: GoodsReceiptDetail;
+  lines: ReceivingLineState[];
+}> {
+  const sample = createPurchasingReceivingSample();
+  const orders = new Map([[sample.purchaseOrder.id, sample.purchaseOrder]]);
+  const command = buildDraftCommand({
+    lines: linesFromExpected(sample.expectedReceipt, orders, receivingSampleIds.location).map(
+      (line) => ({
+        ...line,
+        discrepancies,
+      }),
+    ),
+    expected: sample.expectedReceipt,
+    goodsReceiptId: null,
+    version: null,
+    commandId: '0199b2a0-7c31-7abc-8def-0a0000000002',
+    invalidQuantity: 'Enter a valid counted quantity.',
+    photoFileIds: [firstPhoto, secondPhoto],
+  });
+  if ('error' in command) throw new Error(command.error);
+  const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id, sample });
+  const result = await api.saveGoodsReceiptDraft(command);
+  if (!result.ok) throw new Error(result.failure.message);
+  const saved = await api.goodsReceipt(result.receipt.goodsReceiptId);
+  if (!saved) throw new Error('The saved draft was not found.');
+  const [line] = applyDraft(
+    linesFromExpected(sample.expectedReceipt, orders, receivingSampleIds.location),
+    saved,
+  );
+  if (!line) throw new Error('The sample has no line.');
+  return { saved, lines: [line] };
+}
+
+function changeFirstLine(
+  lines: ReceivingLineState[],
+  change: Partial<ReceivingLineState>,
+): ReceivingLineState[] {
+  return lines.map((line, index) => (index === 0 ? { ...line, ...change } : line));
+}
+
+describe('unsaved changes on the receiving screen', () => {
+  it('#864 sees no change in lines straight from the saved draft, whatever the photo order', async () => {
+    const { saved, lines } = await savedScreen();
+
+    expect(hasUnsavedChanges({ lines, photoFileIds: [firstPhoto, secondPhoto], saved })).toBe(
+      false,
+    );
+    expect(hasUnsavedChanges({ lines, photoFileIds: [secondPhoto, firstPhoto], saved })).toBe(
+      false,
+    );
+  });
+
+  it('#864 sees a change in the count, the lot code, the location or the disposition', async () => {
+    const { saved, lines } = await savedScreen([discrepancy]);
+    const photoFileIds = [firstPhoto, secondPhoto];
+
+    expect(
+      hasUnsavedChanges({
+        lines: changeFirstLine(lines, { countedValue: '99.000' }),
+        photoFileIds,
+        saved,
+      }),
+    ).toBe(true);
+    expect(
+      hasUnsavedChanges({
+        lines: changeFirstLine(lines, { lotCode: 'LOT-NEW' }),
+        photoFileIds,
+        saved,
+      }),
+    ).toBe(true);
+    expect(
+      hasUnsavedChanges({
+        lines: changeFirstLine(lines, { toLocationId: receivingSampleIds.otherLocation }),
+        photoFileIds,
+        saved,
+      }),
+    ).toBe(true);
+    expect(
+      hasUnsavedChanges({
+        lines: changeFirstLine(lines, {
+          discrepancies: [{ ...discrepancy, disposition: 'return' }],
+        }),
+        photoFileIds,
+        saved,
+      }),
+    ).toBe(true);
+  });
+
+  it('#864 sees a discrepancy added, a receipt photo added or removed, and a line never saved', async () => {
+    const { saved, lines } = await savedScreen();
+    const photoFileIds = [firstPhoto, secondPhoto];
+
+    expect(
+      hasUnsavedChanges({
+        lines: changeFirstLine(lines, { discrepancies: [discrepancy] }),
+        photoFileIds,
+        saved,
+      }),
+    ).toBe(true);
+    expect(
+      hasUnsavedChanges({
+        lines,
+        photoFileIds: [...photoFileIds, '0199b2a0-7c31-7abc-8def-0000000000a3'],
+        saved,
+      }),
+    ).toBe(true);
+    expect(hasUnsavedChanges({ lines, photoFileIds: [firstPhoto], saved })).toBe(true);
+    expect(
+      hasUnsavedChanges({ lines: changeFirstLine(lines, { lineId: null }), photoFileIds, saved }),
+    ).toBe(true);
+  });
+
+  it('#864 sees a change when nothing has been saved yet', async () => {
+    const { lines } = await savedScreen();
+
+    expect(hasUnsavedChanges({ lines, photoFileIds: [], saved: null })).toBe(true);
   });
 });

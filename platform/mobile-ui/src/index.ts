@@ -14,6 +14,7 @@ export {
   type FloorTrailing,
 } from './floor-frame/floor-frame';
 export { ScanDock, type ScanDockProps } from './scan-dock/scan-dock';
+export type { CaptureMode } from './scan-dock/scan-dock-modes';
 export { PinPad, type PinPadProps } from './pin-pad/pin-pad';
 export {
   MessageText,
@@ -29,3 +30,25 @@ export { OutlinedAction, type OutlinedActionProps } from './outlined-action/outl
 export { TapCardRow, type TapCardRowProps } from './tap-card-row/tap-card-row';
 export { RecentTiles, type RecentPerson, type RecentTilesProps } from './recent-tiles/recent-tiles';
 export { ViewfinderCard, type ViewfinderCardProps } from './viewfinder-card/viewfinder-card';
+export { FieldCard, type FieldCardProps, type FieldCardTone } from './field-card/field-card';
+export {
+  LabelValueGrid,
+  type LabelValue,
+  type LabelValueGridProps,
+  type GridColumns,
+} from './label-value-grid/label-value-grid';
+export { StatusTag, type StatusTagProps, type StatusTagTone } from './status-tag/status-tag';
+export { BigReadout, type BigReadoutProps, type BigReadoutSize } from './big-readout/big-readout';
+export { Viewfinder, type ViewfinderProps } from './viewfinder/viewfinder';
+export { scanAccepted, scanRefused } from './scan-feedback/scan-feedback';
+export {
+  FieldButton,
+  type FieldButtonProps,
+  type FieldButtonTone,
+} from './field-button/field-button';
+export { ButtonRow, type ButtonRowProps } from './field-button/button-row';
+export { ProgressBar, type ProgressBarProps } from './progress-bar/progress-bar';
+export { StepList, type Step, type StepListProps, type StepState } from './step-list/step-list';
+export { PickRow, type PickRowProps } from './pick-row/pick-row';
+export { EyebrowHeading, type EyebrowHeadingProps } from './eyebrow-heading/eyebrow-heading';
+export { MenuSheet, type MenuSheetProps } from './menu-sheet/menu-sheet';

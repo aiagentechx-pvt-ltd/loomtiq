@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { translate } from '@loomtiq/i18n';
 import { MobileUiProvider } from '../provider/mobile-ui-provider';
 import { RecentTiles } from './recent-tiles';
 
@@ -53,4 +54,49 @@ it('MUI-04 TC4 a long name is cut to one line inside its tile', async () => {
   const name = screen.getByText(longName);
   expect(name.props.numberOfLines).toBe(1);
   expect(name.props.ellipsizeMode).toBe('tail');
+});
+
+it('MUI-FA07 TC3 a turned-off section shows heading and reason, no tiles, and reads the reason once', async () => {
+  await render(
+    <MobileUiProvider>
+      <RecentTiles
+        people={[ravi, meena]}
+        onSelect={jest.fn()}
+        headingKey="floor.recent.title"
+        offReasonKey="floor.signIn.off.recent"
+      />
+    </MobileUiProvider>,
+  );
+  expect(screen.getByText(translate('floor.recent.title'))).toBeTruthy();
+  expect(screen.queryAllByRole('button')).toHaveLength(0);
+  const reasonText = translate('floor.signIn.off.recent');
+  const reason = screen.getByText(reasonText, { includeHiddenElements: true });
+  expect(reason.props.importantForAccessibility).toBe('no-hide-descendants');
+  expect(reason.props.accessibilityElementsHidden).toBe(true);
+  const off = screen.getByTestId('recent-tiles-off');
+  expect(off.props.accessible).toBe(true);
+  expect(off.props.accessibilityLabel).toBe(translate('floor.recent.title'));
+  expect(off.props.accessibilityState).toEqual({ disabled: true });
+  expect(off.props.accessibilityHint).toBe(reasonText);
+  expect(within(off).queryByText(reasonText, { includeHiddenElements: true })).toBeNull();
+});
+
+it('MUI-FA07 TC3 a heading with no people is still drawn', async () => {
+  await render(
+    <MobileUiProvider>
+      <RecentTiles people={[]} onSelect={jest.fn()} headingKey="floor.recent.title" />
+    </MobileUiProvider>,
+  );
+  expect(screen.getByText(translate('floor.recent.title'))).toBeTruthy();
+  expect(screen.queryAllByRole('button')).toHaveLength(0);
+});
+
+it('MUI-FA07 TC4 a heading over people keeps the tiles', async () => {
+  await render(
+    <MobileUiProvider>
+      <RecentTiles people={[ravi]} onSelect={jest.fn()} headingKey="floor.recent.title" />
+    </MobileUiProvider>,
+  );
+  expect(screen.getByText(translate('floor.recent.title'))).toBeTruthy();
+  expect(screen.getAllByRole('button')).toHaveLength(1);
 });

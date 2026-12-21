@@ -68,6 +68,26 @@ export function applyDraft(
   });
 }
 
+function sortedIds(ids: readonly string[]): string {
+  return [...ids].sort().join();
+}
+
+/**
+ * True when the screen holds anything the saved draft does not. A line without an id was never
+ * saved. The lines are compared as the saved draft would fill them, so a count the clerk left alone
+ * reads as unchanged.
+ */
+export function hasUnsavedChanges(args: {
+  lines: ReceivingLineState[];
+  photoFileIds: readonly string[];
+  saved: GoodsReceiptDetail | null;
+}): boolean {
+  const { lines, photoFileIds, saved } = args;
+  if (saved === null || lines.some((line) => line.lineId === null)) return true;
+  if (sortedIds(photoFileIds) !== sortedIds(saved.photoFileIds)) return true;
+  return JSON.stringify(applyDraft(lines, saved)) !== JSON.stringify(lines);
+}
+
 /** Photos held by discrepancies; they count against the receipt's limit of photos. */
 export function discrepancyPhotoCount(lines: readonly ReceivingLineState[]): number {
   return lines.reduce(
