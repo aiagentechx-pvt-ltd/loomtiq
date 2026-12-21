@@ -14,7 +14,12 @@ import { DecisionEffect } from './decision-effect';
 import { DecisionForm } from './decision-form';
 import type { DecidableChoice } from './disposition-options';
 import { DecisionTiles } from './decision-tiles';
-import { decisionStateKey, decisionSubtitle, isDecisionNeeded } from './decision-header-facts';
+import {
+  decisionStateKey,
+  decisionSubtitle,
+  isDecisionNeeded,
+  type DecisionSubtitleText,
+} from './decision-header-facts';
 import type { QualityDecisionApi } from './quality-read-api';
 import { ReceivingFindingsSection } from './receiving-findings';
 import { RequestChips } from './request-chips';
@@ -72,6 +77,14 @@ function DecisionColumns({
   );
 }
 
+function subtitleText(t: ReturnType<typeof useMessages>): DecisionSubtitleText {
+  return {
+    due: (date) => t('quality.disposition.due', { date }),
+    at: (place) => t('quality.place.at', place),
+    units: (count) => t('quality.disposition.units', { count }),
+  };
+}
+
 function DispositionBody({
   api,
   row,
@@ -97,10 +110,7 @@ function DispositionBody({
       crumbs={[...dispositionCrumbs, { label: row.number }]}
       titleKey="quality.disposition.heading"
       titleVars={{ lot: row.lot.code }}
-      subtitle={decisionSubtitle(row, {
-        due: (date) => t('quality.disposition.due', { date }),
-        at: (place) => t('quality.place.at', place),
-      })}
+      subtitle={decisionSubtitle(row, subtitleText(t))}
       actions={
         <div className="lq-page-actions">
           <StatusChip tone={isDecidable && !decidedHere ? 'warning' : 'info'}>

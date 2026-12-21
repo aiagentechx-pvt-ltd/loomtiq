@@ -5,6 +5,7 @@ import { readyRequestSample } from './quality-decision-sample';
 const text = {
   due: (date: string) => `Due ${date}`,
   at: (place: { code: string; name: string }) => `At ${place.code} ${place.name}`,
+  units: (count: number) => `Handling units: ${count}`,
 };
 
 const fullRequest = {
@@ -34,6 +35,11 @@ describe('decision header facts', () => {
   it('INS-U6 TC4 shows the place when there is one and nothing when there is none', () => {
     expect(decisionSubtitle(fullRequest, text)).toContain('At INS-01 Inspection area');
     expect(decisionSubtitle({ ...fullRequest, place: null }, text)).not.toContain('At ');
+  });
+
+  it('QUA-U5 TC3 puts the unit count in the header only for a request made of units', () => {
+    expect(decisionSubtitle({ ...fullRequest, unitCount: 3 }, text)).toContain('Handling units: 3');
+    expect(decisionSubtitle(fullRequest, text)).not.toContain('Handling units');
   });
 
   it('INS-U6 TC3 says a decision is needed for ready and awaiting requests only', () => {

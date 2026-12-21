@@ -37,6 +37,9 @@ export function worklistCardLines(row: WorklistRow, kindText: string): WorklistC
       muted: true,
     });
   }
+  if (row.unitCount !== undefined) {
+    lines.push({ key: 'quality.card.units', values: { count: row.unitCount }, muted: true });
+  }
   if (row.state === 'in_progress') {
     if (row.inspector) {
       lines.push({
