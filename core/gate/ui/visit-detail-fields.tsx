@@ -187,7 +187,7 @@ export interface VisitDetailFieldsProps {
   /** The units a weight may be typed in; without them the weight fields are off. */
   weightUnits: readonly LookupOption[] | undefined;
   /** Set when the host could not read the units: the fields stay off and the card offers a retry. */
-  weightUnitsFailed: WeightUnitsFailed | undefined;
+  weightUnitsFailed?: WeightUnitsFailed;
   /** The unit a weight has when the guard chose none: the first of `weightUnits`. */
   defaultWeightUnit: string;
   weightTolerance: GateWeightTolerance | undefined;
@@ -236,7 +236,7 @@ export function VisitDetailFields(props: VisitDetailFieldsProps) {
       </div>
       {weightUnitsFailed ? (
         <InlineAlert
-          tone="warning"
+          tone="error"
           title={t('gate.weight.unitsFailed')}
           action={{ label: t('list.error.retry'), onClick: weightUnitsFailed.onRetry }}
         />

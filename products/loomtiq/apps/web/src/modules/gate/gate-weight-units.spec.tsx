@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryGateApi } from '@loomtiq/gate/ui';
 import { MemoryPurchasingApi, receivingSamplePeople } from '@loomtiq/purchasing/ui';
@@ -133,6 +133,37 @@ describe('gate weight units', () => {
       expect(readCount()).toBe(2);
     });
     expect(screen.getByText(failedText)).toBeInTheDocument();
+    expect(screen.queryByText(noUnitsText)).toBeNull();
+  });
+
+  it('#772 TC2 ignores an earlier retry that answers after a later one', async () => {
+    let refuseFirstRetry: () => void = () => undefined;
+    const heldRefusal: UnitsReply = () =>
+      new Promise((resolve) => {
+        refuseFirstRetry = () => resolve(new Response(null, { status: 500 }));
+      });
+    const readCount = stubUnitReads([refused(500), heldRefusal, readable([kilogram])]);
+    renderPage();
+    const tryAgain = await screen.findByRole('button', { name: 'Try again' });
+    fireEvent.click(tryAgain);
+    await waitFor(() => expect(readCount()).toBe(2));
+    fireEvent.click(tryAgain);
+    const unit = await screen.findByRole('combobox', { name: /Unit for Gross weight/ });
+
+    refuseFirstRetry();
+    // The refusal needs a full turn of the event loop to reach the page.
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+
+    expect(unit).toBeVisible();
+    expect(screen.queryByText(failedText)).toBeNull();
+  });
+
+  it('#772 TC1 says nothing about the units while they are being read', async () => {
+    const readCount = stubUnitReads([() => new Promise<Response>(() => undefined)]);
+    renderPage();
+    await waitFor(() => expect(readCount()).toBe(1));
+
+    expect(screen.queryByText(failedText)).toBeNull();
     expect(screen.queryByText(noUnitsText)).toBeNull();
   });
 
