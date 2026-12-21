@@ -47,6 +47,7 @@ const SUPPORTING_MODULES = [
 export interface ModuleGeneratorSchema {
   tier?: 'core' | 'product';
   product?: string;
+  industry?: string;
   name: string;
 }
 
@@ -113,6 +114,16 @@ export function resolveModuleLocation(product: string, name: string): ModuleLoca
 
 export async function moduleGenerator(tree: Tree, schema: ModuleGeneratorSchema): Promise<void> {
   const isCore = schema.tier === 'core';
+  if (isCore && schema.industry !== undefined) {
+    throw new Error(
+      `Option "industry" (${schema.industry}) belongs to the product tier; it cannot be combined with "tier" set to core.`,
+    );
+  }
+  if (schema.industry !== undefined && !PRODUCT_PATTERN.test(schema.industry)) {
+    throw new Error(
+      `Industry "${schema.industry}" must be lowercase letters and digits, starting with a letter.`,
+    );
+  }
   const location = isCore
     ? resolveCoreModuleLocation(schema.name)
     : resolveModuleLocation(schema.product ?? '', schema.name);
@@ -261,6 +272,7 @@ Work only in this module. Domain code does not import Nest, Drizzle, or another 
         sourceRoot: directory,
         tags: [
           tierTag,
+          ...(schema.industry === undefined ? [] : [`industry:${schema.industry}`]),
           `module:${fileName}`,
           'type:domain',
           'type:application',
