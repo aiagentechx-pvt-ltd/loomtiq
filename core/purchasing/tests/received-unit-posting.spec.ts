@@ -1,4 +1,4 @@
-import { receivedUnitErrors } from '@loomtiq/contracts';
+import { inventoryCommandLimits, receivedUnitErrors } from '@loomtiq/contracts';
 import type { AcceptedLine } from '../application/accepted-lines';
 import { receiveLinesOf, type ReceivedUnitToPost } from '../application/received-unit-posting';
 
@@ -32,6 +32,7 @@ function unitOf(code: string, orderLineId: string, quantityValue: string) {
     label: `label-${code}`,
     typeKey: 'box',
     quantityValue,
+    quantityUnit: 'EA',
     purchaseOrderLineId: orderLineId,
     pallet: { code: 'PAL-1', typeKey: 'pallet' },
     attributes: [{ code: 'grade', value: 'A', source: 'supplier' }],
@@ -169,5 +170,33 @@ describe('received unit posting', () => {
 
     expect(posting.lines).toHaveLength(1);
     expect(posting.lines[0]).toMatchObject({ holdForInspection: true });
+  });
+
+  it('PUR-FA06 TC10 refuses a unit counted in another unit than its line, naming the package', () => {
+    const lines = [lineOf(1, 'ol-1', '10')];
+    const units = [{ ...unitOf('P-1', 'ol-1', '10'), quantityUnit: 'KG' }];
+
+    expect(() => receiveLinesOf({ lines, items, units })).toThrowError(
+      expect.objectContaining({
+        fields: [{ field: 'units', message: expect.stringMatching(/label-P-1.*KG.*line 1.*EA/) }],
+      }),
+    );
+  });
+
+  it('PUR-FA06 TC11 refuses more receive lines than one receive command takes, before anything is posted', () => {
+    const limit = inventoryCommandLimits.linesMax;
+    const lines = [lineOf(1, 'ol-1', String(limit + 1)), lineOf(2, 'ol-2', '1')];
+    const units = Array.from({ length: limit }, (_, index) =>
+      unitOf(`P-${index}`, 'ol-1', index === 0 ? '2' : '1'),
+    );
+
+    expect(() => receiveLinesOf({ lines, items, units })).toThrowError(
+      expect.objectContaining({
+        refusalCode: receivedUnitErrors.receivedUnitsLimitReached.code,
+        fields: [
+          { field: 'units', message: expect.stringContaining(`${limit + 1} receive lines`) },
+        ],
+      }),
+    );
   });
 });

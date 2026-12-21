@@ -29,7 +29,10 @@ import {
   moveGoodsReceipt,
   type GoodsReceiptRecord,
 } from '../infra/goods-receipt-repository';
-import { findDeclaredPackages } from '../infra/declared-package-repository';
+import {
+  findDeclaredPackageLabels,
+  findDeclaredPackages,
+} from '../infra/declared-package-repository';
 import { findPalletsOfReceipt, findReceivedUnitsOfReceipt } from '../infra/received-unit-queries';
 import { findWeighingsOfReceipt } from '../infra/package-weight-queries';
 import { findUnloadingEvents, lockGoodsReceipt } from '../infra/unloading-repository';
@@ -250,11 +253,25 @@ async function receivedUnitsToPost(
   receipt: GoodsReceiptRecord,
 ): Promise<ReceivedUnitToPost[]> {
   const units = await findReceivedUnitsOfReceipt(tx, receipt.id);
-  if (units.length === 0 || receipt.expectedReceiptId === null) {
+  if (units.length === 0) {
     return [];
   }
   const pallets = await findPalletsOfReceipt(tx, receipt.id);
-  const declared = await findDeclaredPackages(tx, [receipt.expectedReceiptId]);
+  const declared = await findDeclaredPackages(
+    tx,
+    receipt.expectedReceiptId === null ? [] : [receipt.expectedReceiptId],
+  );
+  const strays = units.filter(
+    ({ expectedReceiptUnitId }) =>
+      !declared.packages.some(({ id }) => id === expectedReceiptUnitId),
+  );
+  if (strays.length > 0) {
+    const labels = await findDeclaredPackageLabels(
+      tx,
+      strays.map(({ expectedReceiptUnitId }) => expectedReceiptUnitId),
+    );
+    refuseWith(receivedUnitErrors.receivedUnitWithoutLine, 'units', labels.join(', '));
+  }
   return units.map((unit) => {
     const pallet = pallets.find(({ code }) => code === unit.palletCode);
     const declaredPackage = declared.packages.find(({ id }) => id === unit.expectedReceiptUnitId);
@@ -273,6 +290,7 @@ async function receivedUnitsToPost(
       label: declaredPackage.label,
       typeKey: unit.typeKey,
       quantityValue: unit.quantityValue,
+      quantityUnit: unit.quantityUnit,
       purchaseOrderLineId: unit.purchaseOrderLineId,
       pallet: { code: pallet.code, typeKey: pallet.typeKey },
       attributes: [...supplier, ...measured],

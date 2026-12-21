@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { asc, eq, inArray } from 'drizzle-orm';
 import {
   packageWeightErrors,
   purchasingCommandErrors,
@@ -15,6 +15,7 @@ import {
   submitExpectedReceiptCommand,
 } from '../../index';
 import { readPurchaseOrder } from '../../application/read-purchase-order';
+import { expectedReceiptUnit } from '../../infra/declared-package-schema';
 import { purchaseOrderLine } from '../../infra/schema';
 import {
   ALL_KEYS,
@@ -36,6 +37,7 @@ import {
   ORDERED_QUANTITIES,
   placeOrder,
   storedReceipt,
+  submitExpected,
   type Parties,
 } from './receiving-fixture';
 
@@ -79,21 +81,25 @@ async function saveDraft(lineIds: string[], lines?: object[]) {
   return saved.data.goodsReceiptId;
 }
 
-function confirmBody(id: string, commandId = uuidv7()) {
-  return { commandId, businessDate: '2026-12-02', goodsReceiptId: id, expectedVersion: 1 };
+function confirmBody(id: string, commandId = uuidv7(), expectedVersion = 1) {
+  return { commandId, businessDate: '2026-12-02', goodsReceiptId: id, expectedVersion };
 }
 
 async function confirm(
   id: string,
   inventory: FakeInventory,
-  who: { user?: ReturnType<typeof home>['user']; granted?: readonly string[] } = {},
+  who: {
+    user?: ReturnType<typeof home>['user'];
+    granted?: readonly string[];
+    version?: number;
+  } = {},
 ) {
   const at = home();
   const granted = who.granted ?? ALL_KEYS;
   return executeCommand(
     await callerWith(who.user ?? at.user, granted),
     confirmGoodsReceiptCommand(optionsFor(at, directory, { granted, inventory })),
-    confirmBody(id),
+    confirmBody(id, uuidv7(), who.version),
   );
 }
 
@@ -461,7 +467,36 @@ async function saveDraftWithCartons(lineOverrides: object[] = []) {
     ...base,
     lines: base.lines.map((line, index) => ({ ...line, ...lineOverrides[index] })),
   });
-  return { id: saved.data.goodsReceiptId, packageIds: await declaredPackageIds() };
+  return { id: saved.data.goodsReceiptId, lineIds, packageIds: await declaredPackageIds() };
+}
+
+/** The package codes loomtiq made for these packages, in the order the ids are given. */
+async function packageCodesOf(packageIds: string[]): Promise<string[]> {
+  const rows = await readAs(home().user, (tx) =>
+    tx
+      .select({ id: expectedReceiptUnit.id, packageCode: expectedReceiptUnit.packageCode })
+      .from(expectedReceiptUnit)
+      .where(inArray(expectedReceiptUnit.id, packageIds))
+      .orderBy(asc(expectedReceiptUnit.id)),
+  );
+  return packageIds.map((packageId) => rows.find(({ id }) => id === packageId)?.packageCode ?? '');
+}
+
+/** Saves the draft again at version 1, linked to the given expected receipt or to none. */
+async function relinkDraft(
+  draft: { id: string; lineIds: string[] },
+  expectedReceiptId: string | null,
+) {
+  const at = home();
+  await executeCommand(
+    await callerWith(at.user),
+    saveGoodsReceiptDraftCommand(optionsFor(at, directory)),
+    draftBody(parties, draft.lineIds, {
+      goodsReceiptId: draft.id,
+      expectedVersion: 1,
+      expectedReceiptId,
+    }),
+  );
 }
 
 async function scanCarton(goodsReceiptId: string, packageId: string | undefined) {
@@ -513,7 +548,7 @@ describe('purchasing goods receipt confirm with received units', () => {
       });
     }
     expect(inventory.handlingUnitsSent.map((unit) => unit.code)).toEqual(
-      [...inventory.handlingUnitsSent.map((unit) => unit.code)].sort(),
+      await packageCodesOf(packageIds),
     );
     expect(call?.lines[3]?.handlingUnit).toBeUndefined();
     expect((await storedReceipt(id)).receipt).toMatchObject({ status: 'confirmed' });
@@ -562,10 +597,7 @@ describe('purchasing goods receipt confirm with received units', () => {
   });
 
   it('PUR-FA06 TC4 refuses units that total more than the accepted quantity', async () => {
-    const damaged = {
-      countedQuantity: { value: '9', unit: 'EA' },
-      discrepancies: [discrepancy('damaged', '1', 'return')],
-    };
+    const damaged = { discrepancies: [discrepancy('damaged', '1', 'return')] };
     const { id, packageIds } = await saveDraftWithCartons([damaged]);
     for (const packageId of packageIds) {
       await scanCarton(id, packageId);
@@ -573,11 +605,38 @@ describe('purchasing goods receipt confirm with received units', () => {
 
     await expect(confirm(id, inventory, { user: approver() })).rejects.toMatchObject({
       refusalCode: receivedUnitErrors.receivedUnitsDoNotAddUp.code,
-      fields: [{ message: expect.stringMatching(/scanned 10, accepted 9/) }],
+      fields: [{ message: expect.stringMatching(/line 1, scanned 10, accepted 9/) }],
     });
 
     expect(inventory.receiveCalls).toHaveLength(0);
   });
+
+  it.each([
+    ['no longer names an expected receipt', async () => null],
+    [
+      'was linked to another expected receipt',
+      async (lineIds: string[]) =>
+        submitExpected(directory, parties, { lineIds, arrival: '2026-12-06' }),
+    ],
+  ])(
+    'PUR-FA06 TC9 refuses a confirm when the draft %s, naming the package, and posts nothing',
+    async (_case, newExpectedReceiptId) => {
+      const draft = await saveDraftWithCartons();
+      await scanCarton(draft.id, draft.packageIds[0]);
+      await relinkDraft(draft, await newExpectedReceiptId(draft.lineIds));
+
+      await expect(confirm(draft.id, inventory, { version: 2 })).rejects.toMatchObject({
+        refusalCode: receivedUnitErrors.receivedUnitWithoutLine.code,
+        fields: [{ message: expect.stringMatching(/CARTON-\d/) }],
+      });
+
+      expect(inventory.receiveCalls).toHaveLength(0);
+      expect((await storedReceipt(draft.id)).receipt).toMatchObject({
+        status: 'draft',
+        number: null,
+      });
+    },
+  );
 
   it('PUR-FA06 TC7 refuses a unit that lands on hold awaiting inspection and leaves the receipt a draft with no number', async () => {
     const { id, packageIds } = await saveDraftWithCartons();

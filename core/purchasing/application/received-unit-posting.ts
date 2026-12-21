@@ -1,7 +1,12 @@
-import { receivedUnitErrors, type ReceiveCommand, type StockAttribute } from '@loomtiq/contracts';
+import {
+  inventoryCommandLimits,
+  receivedUnitErrors,
+  type ReceiveCommand,
+  type StockAttribute,
+} from '@loomtiq/contracts';
 import { addDecimal, compareDecimal, parseDecimal, plainString } from '@loomtiq/decimal';
 import type { AcceptedLine } from './accepted-lines';
-import { refuseWith } from './errors';
+import { invalid, refuseWith } from './errors';
 
 type ReceiveLine = ReceiveCommand['lines'][number];
 
@@ -11,6 +16,7 @@ export interface ReceivedUnitToPost {
   readonly label: string;
   readonly typeKey: string;
   readonly quantityValue: string;
+  readonly quantityUnit: string;
   readonly purchaseOrderLineId: string;
   readonly pallet: { readonly code: string; readonly typeKey: string };
   readonly attributes: readonly StockAttribute[];
@@ -61,6 +67,12 @@ function lineOfUnit(lines: readonly AcceptedLine[], unit: ReceivedUnitToPost): A
       `${unit.label}, lines ${numbers}`,
     );
   }
+  if (unit.quantityUnit !== only.line.unit) {
+    throw invalid(
+      'units',
+      `${unit.label} is counted in ${unit.quantityUnit}, but line ${only.line.lineNumber} is in ${only.line.unit}.`,
+    );
+  }
   return only;
 }
 
@@ -92,6 +104,17 @@ function assertPalletsInOnePlace(placed: readonly PlacedUnit[]): void {
       refuseWith(receivedUnitErrors.palletAtTwoPlaces, 'units', unit.pallet.code);
     }
     placeOfPallet.set(unit.pallet.code, place);
+  }
+}
+
+/** One receive command takes a limited number of lines, so a receipt with more is refused before anything is posted. */
+function assertWithinLineLimit(lineCount: number): void {
+  if (lineCount > inventoryCommandLimits.linesMax) {
+    refuseWith(
+      receivedUnitErrors.receivedUnitsLimitReached,
+      'units',
+      `${lineCount} receive lines, at most ${inventoryCommandLimits.linesMax}`,
+    );
   }
 }
 
@@ -155,6 +178,7 @@ export function receiveLinesOf(input: {
     }
   });
   assertPalletsInOnePlace(placed);
+  assertWithinLineLimit(posted.length);
   return {
     lines: posted.map(({ receive }) => receive),
     origins: posted.map(({ origin }) => origin),
