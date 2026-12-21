@@ -63,6 +63,11 @@ function draftCommandOf(handles: DraftHandles) {
   });
 }
 
+/** Why the server refused: it puts the reason in the first field row and keeps one generic message for the request. */
+function refusalReason(failure: WriteFailureBody): string {
+  return failure.fields?.[0]?.message ?? failure.message;
+}
+
 /** The saved draft's id, or null when the save did not happen. */
 export async function saveDraft(handles: DraftHandles): Promise<string | null> {
   const command = draftCommandOf(handles);
@@ -75,7 +80,7 @@ export async function saveDraft(handles: DraftHandles): Promise<string | null> {
   const result = await handles.api.saveGoodsReceiptDraft(command);
   handles.setBusy(false);
   if (!result.ok) {
-    handles.setActionError(result.failure.message);
+    handles.setActionError(refusalReason(result.failure));
     return null;
   }
   handles.setSavedAt(new Date().toISOString());
@@ -89,8 +94,7 @@ async function confirmRefusalText(
   goodsReceiptId: string,
   failure: WriteFailureBody,
 ): Promise<string> {
-  // The server puts the reason in the first field row and keeps one generic message for the request.
-  const reason = failure.fields?.[0]?.message ?? failure.message;
+  const reason = refusalReason(failure);
   if (failure.code !== packageWeightErrors.reasonMissing.code) return reason;
   // A failed read leaves the contract's own message, which still says what is wrong.
   const packages = await handles.api.receivedPackages(goodsReceiptId).catch(() => null);
@@ -132,7 +136,7 @@ async function saveForConfirm(
 ): Promise<ReceiptToConfirm | null> {
   const saved = await handles.api.saveGoodsReceiptDraft(command);
   if (!saved.ok) {
-    handles.setActionError(saved.failure.message);
+    handles.setActionError(refusalReason(saved.failure));
     return null;
   }
   handles.setSavedAt(new Date().toISOString());

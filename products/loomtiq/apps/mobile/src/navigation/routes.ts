@@ -1,21 +1,28 @@
 import type { ComponentType } from 'react';
+import type { ScanReference } from '@loomtiq/contracts';
 import type { Reachability } from '@loomtiq/mobile-kit';
 import { Home } from '../home/home';
 import type { SignedInPerson } from '../home/signed-in-person';
 import { LookupScreen } from '../lookup/lookup-screen';
+import { PutawayScreen } from '../putaway/putaway-screen';
+import { DeliveryPicker } from '../receive/delivery-picker';
 import type { AppSettings } from '../settings';
 import type { RouteStack } from './use-route-stack';
+
+/** The item a scanned lot or variant belongs to, kept with the route so the lookup can name it. */
+type ScanItem = Extract<ScanReference, { kind: 'lot' }>['item'];
 
 /** Every place the app can show. Add a route here when its screen task starts. */
 export type AppRoute =
   | { name: 'home' }
   | { name: 'lookup' }
   | { name: 'lookup'; handlingUnitId: string; code: string }
-  | { name: 'lookup'; lotId: string }
-  | { name: 'lookup'; variantId: string }
-  | { name: 'lookup'; locationId: string }
+  | { name: 'lookup'; lotId: string; code: string; item: ScanItem }
+  | { name: 'lookup'; variantId: string; code: string; item: ScanItem }
+  | { name: 'lookup'; locationId: string; code: string }
   | { name: 'putaway' }
-  | { name: 'receive' };
+  | { name: 'receive' }
+  | { name: 'receiving'; goodsReceiptId: string };
 
 type RouteName = AppRoute['name'];
 
@@ -32,19 +39,12 @@ export interface ScreenProps extends Pick<RouteStack, 'push' | 'back'> {
 const builtScreens: Partial<Record<RouteName, ComponentType<ScreenProps>>> = {
   home: Home,
   lookup: LookupScreen,
+  putaway: PutawayScreen,
+  receive: DeliveryPicker,
 };
 
 export function isBuilt(routeName: string): boolean {
   return Object.hasOwn(builtScreens, routeName);
-}
-
-/** What a lookup route can name that its screen cannot draw yet (APP-FA06). */
-const UNBUILT_LOOKUP_REFERENCES = ['lotId', 'variantId', 'locationId'];
-
-/** Whether the route has a screen to open: a lookup draws a handling unit only. */
-export function isRouteBuilt(route: AppRoute): boolean {
-  if (!isBuilt(route.name)) return false;
-  return !(route.name === 'lookup' && UNBUILT_LOOKUP_REFERENCES.some((key) => key in route));
 }
 
 /** The screen that draws a route. A route nobody built draws home, so the person is never stuck. */

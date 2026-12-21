@@ -6,6 +6,9 @@ import {
 } from '@loomtiq/contracts';
 
 const SAMPLE_REQUEST_COUNT = 55;
+/** The one sample request made of handling units; the first awaiting-decision sample request stays without units. */
+const UNIT_REQUEST_INDEX = 11;
+const UNIT_REQUEST_UNIT_COUNT = 40;
 
 const idKind = { request: 1, item: 2, supplier: 3, standard: 4, person: 5, place: 6 } as const;
 
@@ -66,6 +69,7 @@ function worklistRow(index: number): WorklistRow {
         : { id: sampleId(idKind.standard, itemIndex), name: `${item.name} standard`, version: 2 },
     inspector: isStarted && index % 9 !== 8 ? inspector : null,
     place: index % 7 === 0 ? null : (inspectionPlacesSample[0] ?? null),
+    ...(index === UNIT_REQUEST_INDEX ? { unitCount: UNIT_REQUEST_UNIT_COUNT } : {}),
   };
 }
 

@@ -64,4 +64,22 @@ describe('worklist card lines', () => {
       'quality.card.inspector',
     );
   });
+
+  it('QUA-U5 TC1 adds a muted units line when the request covers handling units', async () => {
+    const row: WorklistRow = { ...(await sampleRowIn('ready')), unitCount: 3 };
+
+    const unitsLine = worklistCardLines(row, 'Incoming').find(
+      (line) => line.key === 'quality.card.units',
+    );
+
+    expect(unitsLine).toEqual({ key: 'quality.card.units', values: { count: 3 }, muted: true });
+  });
+
+  it('QUA-U5 TC1 has no units line without a unit count', async () => {
+    const row = await sampleRowIn('ready');
+
+    expect(worklistCardLines(row, 'Incoming').map((line) => line.key)).not.toContain(
+      'quality.card.units',
+    );
+  });
 });

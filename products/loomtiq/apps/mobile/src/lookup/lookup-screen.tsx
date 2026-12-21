@@ -1,14 +1,9 @@
-import { useEffect, useState } from 'react';
-import {
-  handlingUnitViewSchema,
-  inventoryReadPaths,
-  type HandlingUnitView,
-} from '@loomtiq/contracts';
+import { useState } from 'react';
+import { handlingUnitViewSchema, inventoryReadPaths } from '@loomtiq/contracts';
 import { FieldApiError, FieldApiErrorKind } from '@loomtiq/mobile-kit';
-import { FieldCard, FloorFrame, MessageText, useMobileUi } from '@loomtiq/mobile-ui';
-import { useFieldApi } from '../api/field-api-context';
+import { FloorFrame, MessageText, useMobileUi } from '@loomtiq/mobile-ui';
 import { useMinuteClock } from '../clock/use-minute-clock';
-import type { ScreenProps } from '../navigation/routes';
+import type { AppRoute, ScreenProps } from '../navigation/routes';
 import {
   FieldScanDock,
   noticeForFailure,
@@ -16,19 +11,15 @@ import {
   useScanHandling,
   type ScanNotice,
 } from '../scan/scan-handling';
+import { ReferenceView } from './place-card';
 import { UnitCard } from './unit-card';
+import { useRead } from './use-read';
 
-type UnitLoad =
-  | { kind: 'idle' }
-  | { kind: 'loading' }
-  | { kind: 'ready'; view: HandlingUnitView }
-  | { kind: 'notice'; notice: ScanNotice };
+type UnitRoute = Extract<AppRoute, { handlingUnitId: string }>;
 
-/** A scan of the same unit again is a new round, so the card is read afresh. */
+/** What the screen shows. A scan of the same thing again is a new round, so it is read afresh. */
 interface Target {
-  handlingUnitId: string | undefined;
-  /** The code the person scanned, kept with the unit it found so a late "not found" names its own code. */
-  code: string | undefined;
+  route: ScreenProps['route'];
   round: number;
 }
 
@@ -40,59 +31,34 @@ function noticeForUnitFailure(error: unknown, code: string): ScanNotice {
   return noticeForFailure(error);
 }
 
-/** The handling unit named by the target; a newer target or leaving the screen drops an older answer. */
-function useUnit(target: Target): UnitLoad {
-  const api = useFieldApi();
-  const [load, setLoad] = useState<UnitLoad>({ kind: 'idle' });
-  const { handlingUnitId, code, round } = target;
-  useEffect(() => {
-    if (handlingUnitId === undefined) return undefined;
-    let current = true;
-    setLoad({ kind: 'loading' });
-    const path = inventoryReadPaths.handlingUnit.replace('{handlingUnitId}', handlingUnitId);
-    api.read(path, handlingUnitViewSchema).then(
-      (view) => {
-        if (current) setLoad({ kind: 'ready', view });
-      },
-      (error: unknown) => {
-        if (current) {
-          setLoad({
-            kind: 'notice',
-            notice: noticeForUnitFailure(error, code ?? handlingUnitId),
-          });
-        }
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [api, handlingUnitId, code, round]);
-  return load;
+/** The card of a scanned unit once its own read of this round has answered; until then, loading. */
+function UnitView({
+  route,
+  round,
+  onPick,
+}: {
+  route: UnitRoute;
+  round: number;
+  onPick: (route: AppRoute) => void;
+}) {
+  const path = inventoryReadPaths.handlingUnit.replace('{handlingUnitId}', route.handlingUnitId);
+  const unit = useRead(path, round, handlingUnitViewSchema);
+  if (unit.kind === 'loading') return <MessageText messageKey="floor.lookup.loading" />;
+  if (unit.kind === 'failed') {
+    return <ScanNoticeCard notice={noticeForUnitFailure(unit.error, route.code)} onPick={onPick} />;
+  }
+  return <UnitCard view={unit.value} />;
 }
 
-function targetOf(route: ScreenProps['route']): Target {
-  if (!('handlingUnitId' in route)) return { handlingUnitId: undefined, code: undefined, round: 0 };
-  return { handlingUnitId: route.handlingUnitId, code: route.code, round: 0 };
-}
-
-/** The stock lookup of the field app, laid out as MOB-Lookup, for a scanned handling unit. */
+/** The stock lookup of the field app, laid out as MOB-Lookup, for a scanned unit, place, variant or lot. */
 export function LookupScreen({ route, device, connection, back }: ScreenProps) {
   const { t } = useMobileUi();
   const time = useMinuteClock();
-  const [target, setTarget] = useState<Target>(() => targetOf(route));
+  const [target, setTarget] = useState<Target>({ route, round: 0 });
   const { notice, lastCode, setNotice, handleScan, pickMatch } = useScanHandling(
     connection,
-    (opened) => {
-      if ('handlingUnitId' in opened) {
-        setTarget((before) => ({
-          handlingUnitId: opened.handlingUnitId,
-          code: opened.code,
-          round: before.round + 1,
-        }));
-      }
-    },
+    (opened) => setTarget((before) => ({ route: opened, round: before.round + 1 })),
   );
-  const load = useUnit(target);
 
   return (
     <FloorFrame
@@ -111,14 +77,11 @@ export function LookupScreen({ route, device, connection, back }: ScreenProps) {
       }
     >
       {notice !== undefined && <ScanNoticeCard notice={notice} onPick={pickMatch} />}
-      {load.kind === 'idle' && (
-        <FieldCard>
-          <MessageText messageKey="floor.lookup.hint" />
-        </FieldCard>
+      {'handlingUnitId' in target.route ? (
+        <UnitView route={target.route} round={target.round} onPick={pickMatch} />
+      ) : (
+        <ReferenceView route={target.route} round={target.round} onPick={pickMatch} />
       )}
-      {load.kind === 'loading' && <MessageText messageKey="floor.lookup.loading" />}
-      {load.kind === 'notice' && <ScanNoticeCard notice={load.notice} onPick={pickMatch} />}
-      {load.kind === 'ready' && <UnitCard view={load.view} />}
     </FloorFrame>
   );
 }

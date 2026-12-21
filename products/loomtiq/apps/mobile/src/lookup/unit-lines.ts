@@ -29,3 +29,14 @@ export function sharedLine(contents: HandlingUnitView['contents']): StockLine | 
   const identity = identityOf(first);
   return contents.every((line) => identityOf(line) === identity) ? first : undefined;
 }
+
+/** The item of a line as the person knows it: code and name, and the variant's label when it has one. */
+export function itemText(item: StockLine['item'], variant: StockLine['variant']): string {
+  const itemName = `${item.code} ${item.name}`;
+  return variant === null ? itemName : `${itemName} · ${variant.label}`;
+}
+
+/** The parts of a line's text that exist, in order. */
+export function textParts(...parts: readonly (string | null | undefined)[]): string[] {
+  return parts.filter((part): part is string => part !== undefined && part !== null);
+}

@@ -17,6 +17,10 @@ import {
   selectRequests,
   type RequestRecord,
 } from '../infra/worklist-queries';
+import {
+  findStockKeysOfRequests,
+  type RequestStockKey,
+} from '../infra/request-stock-key-repository';
 import type { QualityPorts, StockPlace } from './ports';
 
 /** Who reads, in which branch, and how master records are looked up. */
@@ -46,10 +50,13 @@ function worklistRowOf(
     suppliers: ReadonlyMap<string, { code: string; name: string }>;
     /** Undefined when the host reads no places. */
     places: ReadonlyMap<string, StockPlace> | undefined;
+    /** The keys of each request made of handling units; a request with none has no entry. */
+    unitKeys: ReadonlyMap<string, readonly RequestStockKey[]>;
   },
 ): WorklistRow {
   const item = names.items.get(record.itemId);
   const supplier = record.supplierId === null ? undefined : names.suppliers.get(record.supplierId);
+  const keys = names.unitKeys.get(record.id);
   return worklistRowSchema.parse({
     requestId: record.id,
     number: record.number,
@@ -78,13 +85,25 @@ function worklistRowOf(
     concessionAsked: false,
     standard: null,
     inspector: null,
-    ...(names.places === undefined ? {} : { place: placeOf(record, names.places) }),
+    ...(names.places === undefined
+      ? {}
+      : {
+          place: placeOf(keys?.map((key) => key.stockKeyId) ?? [record.stockKeyId], names.places),
+        }),
+    ...(keys === undefined ? {} : { unitCount: keys.length }),
   });
 }
 
-function placeOf(record: RequestRecord, places: ReadonlyMap<string, StockPlace>) {
-  const place = record.stockKeyId === null ? undefined : places.get(record.stockKeyId);
-  return place ? { locationId: place.locationId, code: place.code, name: place.name } : null;
+/** The one place all the keys share. Null when a key is unknown, the keys are in two places, or there is no key. */
+function placeOf(stockKeyIds: readonly (string | null)[], places: ReadonlyMap<string, StockPlace>) {
+  const found = stockKeyIds.map((stockKeyId) =>
+    stockKeyId === null ? undefined : places.get(stockKeyId),
+  );
+  const [first] = found;
+  if (!first || found.some((place) => place?.locationId !== first.locationId)) {
+    return null;
+  }
+  return { locationId: first.locationId, code: first.code, name: first.name };
 }
 
 export async function worklistRows(
@@ -100,11 +119,17 @@ export async function worklistRows(
   ];
   const items = await reader.ports.lookupItems(tx, itemIds);
   const suppliers = await reader.ports.lookupSuppliers(tx, supplierIds);
+  const unitKeys = await findStockKeysOfRequests(
+    tx,
+    records.map((record) => record.id),
+  );
   const stockKeyIds = records.flatMap((record) =>
-    record.stockKeyId === null ? [] : [record.stockKeyId],
+    (unitKeys.get(record.id) ?? [])
+      .map((key) => key.stockKeyId)
+      .concat(record.stockKeyId === null ? [] : [record.stockKeyId]),
   );
   const places = await reader.ports.lookupStockPlaces?.(tx, stockKeyIds);
-  return records.map((record) => worklistRowOf(record, { items, suppliers, places }));
+  return records.map((record) => worklistRowOf(record, { items, suppliers, places, unitKeys }));
 }
 
 export async function readWorklist(

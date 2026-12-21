@@ -17,7 +17,7 @@ export function SplitRow({ left, right, testID }: SplitRowProps) {
       testID={testID}
       style={{ flexDirection: 'row', justifyContent: 'space-between', gap: ROW_GAP }}
     >
-      {left}
+      <View style={{ flexShrink: 1 }}>{left}</View>
       {right}
     </View>
   );

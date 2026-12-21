@@ -1,9 +1,10 @@
 import { worklistPageSchema, type WorklistQuery } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import { asUser } from '@loomtiq/testing';
+import { asUser, countingDatabase, type CountingDatabase } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import { decideDispositionCommand } from '../../application/decide-disposition';
 import { readRequest } from '../../application/read-request';
+import type { StockPlace } from '../../application/ports';
 import { readWorklist, type QualityReader } from '../../application/read-worklist';
 import { insertInspectionRequest } from '../../infra/request-repository';
 import {
@@ -18,7 +19,15 @@ import {
   ports,
   requestBody,
   stampFor,
+  unknownKeyId,
 } from './request-fixtures';
+
+const KEYS_PER_REQUEST = 3;
+const MANY_REQUESTS = 20;
+
+function placeAt(locationId: string, code: string): StockPlace {
+  return { locationId, code, name: 'Inspection area', locationType: 'quality' };
+}
 
 describe('inspection worklist', () => {
   const clerk = () => home().users.corporate;
@@ -48,6 +57,56 @@ describe('inspection worklist', () => {
     const { data: created } = await create(clerk(), body);
     return created.requestId;
   }
+
+  /** A request made of three handling units that add up to the default lot of 120.5. */
+  async function addUnitRequest(
+    line: string,
+    stockKeyIds: readonly string[] = [uuidv7(), uuidv7(), uuidv7()],
+  ) {
+    const quantities = ['40.25', '30.25', '50'];
+    const stockKeys = stockKeyIds.map((stockKeyId, index) => ({
+      stockKeyId,
+      handlingUnitCode: `ROLL-${line}-${index + 1}`,
+      quantity: { value: quantities[index] ?? '0', unit: 'MTR' },
+    }));
+    const body = requestBody({
+      sourceDocument: { module: 'purchasing', type: 'goods_receipt', id: 'GR-1', lineId: line },
+      stockKeyId: null,
+      stockKeys,
+    });
+    const { data: created } = await create(clerk(), body);
+    return created.requestId;
+  }
+
+  function readerWithPlaces(placeOfKey: (stockKeyId: string) => StockPlace | undefined) {
+    const calls: (readonly string[])[] = [];
+    const withPlaces: QualityReader = {
+      ...reader(),
+      ports: {
+        ...ports,
+        lookupStockPlaces: async (_tx, stockKeyIds) => {
+          calls.push(stockKeyIds);
+          return new Map(
+            stockKeyIds.flatMap((stockKeyId) => {
+              const place = placeOfKey(stockKeyId);
+              return place ? [[stockKeyId, place] as const] : [];
+            }),
+          );
+        },
+      },
+    };
+    return { withPlaces, calls };
+  }
+
+  let counting: CountingDatabase;
+
+  beforeAll(() => {
+    counting = countingDatabase(database.appUrl, 2);
+  });
+
+  afterAll(async () => {
+    await counting.end();
+  });
 
   beforeEach(async () => {
     await database.reset();
@@ -159,7 +218,11 @@ describe('inspection worklist', () => {
       },
       'LOT-C': null,
     });
-    const withoutPort = worklistPageSchema.parse(await readPage());
+    const withoutPlaces: QualityReader = {
+      ...reader(),
+      ports: { ...ports, lookupStockPlaces: undefined },
+    };
+    const withoutPort = worklistPageSchema.parse(await readWorklist(withoutPlaces, {}));
     for (const row of withoutPort.rows) {
       expect(row).not.toHaveProperty('place');
     }
@@ -170,5 +233,106 @@ describe('inspection worklist', () => {
     const row = await readRequest(reader(), requestId);
     expect(row).toMatchObject({ requestId, number: 'INSP-00001', state: 'ready', version: 1 });
     await expect(readRequest(reader(), uuidv7())).rejects.toMatchObject({ code: 'WRITE-002' });
+  });
+
+  it('QUA-U4 TC1 gives a request of three keys in one place its unit count and that place', async () => {
+    const keyIds = [uuidv7(), uuidv7(), uuidv7()];
+    const requestId = await addUnitRequest('L-1', keyIds);
+    const shared = placeAt(uuidv7(), 'INS-01');
+    const { withPlaces, calls } = readerWithPlaces(() => shared);
+    const page = worklistPageSchema.parse(await readWorklist(withPlaces, {}));
+    expect(page.rows).toHaveLength(1);
+    expect(page.rows[0]).toMatchObject({
+      requestId,
+      unitCount: KEYS_PER_REQUEST,
+      place: { locationId: shared.locationId, code: 'INS-01', name: 'Inspection area' },
+    });
+    expect(calls).toHaveLength(1);
+    expect([...(calls[0] ?? [])].sort()).toEqual([...keyIds].sort());
+  });
+
+  it.each([
+    { name: 'two places', spread: true, unknown: false },
+    { name: 'one key unknown to inventory', spread: false, unknown: true },
+  ])(
+    'QUA-U4 TC2 leaves the place null with $name and still gives the unit count',
+    async (found) => {
+      const keyIds = [uuidv7(), uuidv7(), found.unknown ? unknownKeyId : uuidv7()];
+      await addUnitRequest('L-1', keyIds);
+      const shared = uuidv7();
+      const { withPlaces } = readerWithPlaces((stockKeyId) => {
+        if (stockKeyId === unknownKeyId) {
+          return undefined;
+        }
+        const isSecond = found.spread && stockKeyId === keyIds[1];
+        return placeAt(isSecond ? uuidv7() : shared, 'INS-01');
+      });
+      const page = worklistPageSchema.parse(await readWorklist(withPlaces, {}));
+      expect(page.rows[0]).toMatchObject({ unitCount: KEYS_PER_REQUEST, place: null });
+    },
+  );
+
+  it('QUA-U4 TC3 leaves unitCount off a request of one key and of none', async () => {
+    const oneKey = uuidv7();
+    await addRequest('L-1', 'LOT-A', oneKey);
+    await addRequest('L-2', 'LOT-B', null);
+    const shared = placeAt(uuidv7(), 'INS-01');
+    const { withPlaces } = readerWithPlaces((stockKeyId) =>
+      stockKeyId === oneKey ? shared : undefined,
+    );
+    const page = worklistPageSchema.parse(await readWorklist(withPlaces, {}));
+    const byLot = Object.fromEntries(page.rows.map((row) => [row.lot.code, row]));
+    expect(byLot['LOT-A']).not.toHaveProperty('unitCount');
+    expect(byLot['LOT-A']?.place).toMatchObject({ code: 'INS-01' });
+    expect(byLot['LOT-B']).not.toHaveProperty('unitCount');
+    expect(byLot['LOT-B']?.place).toBeNull();
+    await addUnitRequest('L-3');
+    const withoutPort = worklistPageSchema.parse(
+      await readWorklist({ ...reader(), ports: { ...ports, lookupStockPlaces: undefined } }, {}),
+    );
+    expect(withoutPort.rows.map((row) => row.unitCount).filter(Boolean)).toEqual([
+      KEYS_PER_REQUEST,
+    ]);
+    for (const row of withoutPort.rows) {
+      expect(row).not.toHaveProperty('place');
+    }
+  });
+
+  it('QUA-U4 TC4 reads a page of twenty unit requests with the statements and place calls of a page of one', async () => {
+    for (let index = 1; index <= MANY_REQUESTS; index += 1) {
+      await addUnitRequest(`L-${index}`);
+    }
+    const shared = placeAt(uuidv7(), 'INS-01');
+    const { withPlaces, calls } = readerWithPlaces(() => shared);
+    const countingReader: QualityReader = { ...withPlaces, db: counting.db };
+    async function measure(pageSize: number) {
+      calls.length = 0;
+      counting.reset();
+      const page = worklistPageSchema.parse(await readWorklist(countingReader, { pageSize }));
+      expect(page.rows).toHaveLength(pageSize);
+      for (const row of page.rows) {
+        expect(row.unitCount).toBe(KEYS_PER_REQUEST);
+      }
+      return { statements: counting.statements(), placeCalls: calls.length };
+    }
+    const one = await measure(1);
+    const many = await measure(MANY_REQUESTS);
+    expect(one.placeCalls).toBe(1);
+    expect(many).toEqual(one);
+  });
+
+  it('QUA-U4 TC5 reads one unit request with the same fields, and an unknown id is not found', async () => {
+    const requestId = await addUnitRequest('L-1');
+    const shared = placeAt(uuidv7(), 'INS-01');
+    const { withPlaces } = readerWithPlaces(() => shared);
+    const row = await readRequest(withPlaces, requestId);
+    const [listed] = (await readWorklist(withPlaces, {})).rows;
+    expect(row).toMatchObject({
+      requestId,
+      unitCount: KEYS_PER_REQUEST,
+      place: { code: 'INS-01' },
+    });
+    expect(row).toEqual(listed);
+    await expect(readRequest(withPlaces, uuidv7())).rejects.toMatchObject({ code: 'WRITE-002' });
   });
 });

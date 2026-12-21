@@ -17,10 +17,10 @@ export interface WorklistCardAccess {
 
 /**
  * The actions a card offers, in reading order. Start is always turned off: nothing records a
- * result yet. Move needs a place to move from; In progress offers nothing.
+ * result yet. Move needs a place to move from and is not offered for a request made of units; In progress offers nothing.
  */
 export function worklistCardActions(
-  row: Pick<WorklistRow, 'state' | 'place'>,
+  row: Pick<WorklistRow, 'state' | 'place' | 'unitCount'>,
   access: WorklistCardAccess,
 ): WorklistCardAction[] {
   const actions: WorklistCardAction[] = [];
@@ -28,7 +28,7 @@ export function worklistCardActions(
     actions.push({ kind: 'start', primary: true });
   }
   const isMovable = movableRequestStates.some((state) => state === row.state);
-  if (isMovable && access.canMove && row.place) {
+  if (isMovable && access.canMove && row.place && row.unitCount === undefined) {
     actions.push({ kind: 'move', primary: false });
   }
   if (access.canDecide && (row.state === 'ready' || row.state === 'awaiting_decision')) {

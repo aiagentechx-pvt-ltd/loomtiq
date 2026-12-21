@@ -65,6 +65,18 @@ describe('worklist card actions', () => {
     },
   );
 
+  it.each(['requested', 'ready'] as const)(
+    'QUA-U5 TC2 offers a %s card made of units no Move, and Move without a unit count',
+    (state) => {
+      const access = { canMove: true, canDecide: false };
+      const kinds = (row: Parameters<typeof worklistCardActions>[0]) =>
+        worklistCardActions(row, access).map((action) => action.kind);
+
+      expect(kinds({ state, place, unitCount: 3 })).not.toContain('move');
+      expect(kinds({ state, place })).toContain('move');
+    },
+  );
+
   it('INS-U4 TC1 makes Decide primary only where no Start comes first', () => {
     const access = { canMove: true, canDecide: true };
 

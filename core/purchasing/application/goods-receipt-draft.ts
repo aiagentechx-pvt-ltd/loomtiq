@@ -27,6 +27,7 @@ import { openQuantities } from './accepted-lines';
 import { commandBusinessDate } from './command-business-date';
 import { assertBranchInScope, invalid } from './errors';
 import { loadDraft, staleDraft } from './goods-receipt-load';
+import { assertExpectedReceiptKeptWithUnits } from './goods-receipt-draft-units';
 import { attachReceiptPhotos } from './goods-receipt-photos';
 import { orderLineRefusal } from './expected-receipt';
 import type { PurchasingCommandOptions } from './options';
@@ -72,6 +73,13 @@ async function assertNoOpenDraft(tx: AppDatabase, input: DraftInput): Promise<vo
   if ((await findOpenDraftId(tx, input.expectedReceiptId)) !== null) {
     throw invalid('expectedReceiptId', purchasingCommandErrors.draftAlreadyOpen.message);
   }
+}
+
+/** The refusals that need no line: units already scanned, a voided expected receipt, another open draft. */
+async function assertSaveAllowed(tx: AppDatabase, input: DraftInput): Promise<void> {
+  await assertExpectedReceiptKeptWithUnits(tx, input);
+  await assertNotVoided(tx, input.expectedReceiptId);
+  await assertNoOpenDraft(tx, input);
 }
 
 /** Checks the supplier, locations and order lines; returns the lines ready to store. */
@@ -172,8 +180,7 @@ export function saveGoodsReceiptDraftCommand(
     resultSchema: goodsReceiptResultSchema,
     handle: async ({ tx, input, scope, stamp, actor, auth }) => {
       assertBranchInScope(scope, options.branchId);
-      await assertNotVoided(tx, input.expectedReceiptId);
-      await assertNoOpenDraft(tx, input);
+      await assertSaveAllowed(tx, input);
       const lines = await checkedLines(options, tx, input);
       const header = {
         supplierId: input.supplierId,

@@ -5,10 +5,12 @@ import {
   itemMasterMessages,
   masterPartyMessages,
   purchasingCommandErrors,
+  qualityStockKeyErrors,
   type CreateInspectionRequestInput,
   type InspectionRequestResult,
 } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
+import { addDecimal, compareDecimal } from '@loomtiq/decimal';
 import { AuthError, AuthErrorCode, permissionKey } from '@loomtiq/auth';
 import { allocate } from '@loomtiq/numbering';
 import {
@@ -23,6 +25,10 @@ import {
 } from '@loomtiq/write';
 import { requestSave } from '../domain/permissions';
 import { insertInspectionRequest, type NewInspectionRequest } from '../infra/request-repository';
+import {
+  insertRequestStockKeys,
+  type RequestStockKey,
+} from '../infra/request-stock-key-repository';
 import type { NamedRecord, QualityPorts } from './ports';
 
 export const INSPECTION_REQUEST_NUMBER_TYPE = 'inspection_request';
@@ -35,7 +41,11 @@ export interface CreateInspectionRequestFactoryInput {
   readonly companyId: string;
   readonly ports: Pick<
     QualityPorts,
-    'lookupItems' | 'lookupSuppliers' | 'lookupStockLocationType' | 'inspectionRequested'
+    | 'lookupItems'
+    | 'lookupSuppliers'
+    | 'lookupStockLocationType'
+    | 'lookupStockPlaces'
+    | 'inspectionRequested'
   >;
 }
 
@@ -88,12 +98,57 @@ async function checkReferences(
   }
 }
 
+/** The stock keys of a unit-request, sorted by stock key id. */
+function stockKeyRows(input: CreateInspectionRequestInput): RequestStockKey[] {
+  return input.stockKeys
+    .map((key) => ({
+      stockKeyId: key.stockKeyId,
+      handlingUnitCode: key.handlingUnitCode,
+      quantityValue: key.quantity.value,
+      quantityUnit: key.quantity.unit,
+    }))
+    .sort((left, right) => (left.stockKeyId < right.stockKeyId ? -1 : 1));
+}
+
+/** Refuses a unit-request whose keys do not add up exactly to the lot. Runs before the number is allocated. */
+function checkStockKeysAddUp(input: CreateInspectionRequestInput): void {
+  if (input.stockKeys.length === 0) {
+    return;
+  }
+  const total = input.stockKeys.reduce((sum, key) => addDecimal(sum, key.quantity.value), '0');
+  if (compareDecimal(total, input.lot.quantity.value) !== 0) {
+    refuse([{ field: 'stockKeys', message: qualityStockKeyErrors.doNotAddUp.message }]);
+  }
+}
+
+/** Ready only when every key sits in a quality location; a key inventory does not know does not. */
+async function startingStateOfKeys(
+  session: CommandSession<CreateInspectionRequestInput>,
+  ports: CreateInspectionRequestFactoryInput['ports'],
+): Promise<'ready' | 'requested'> {
+  const { lookupStockPlaces } = ports;
+  if (!lookupStockPlaces) {
+    throw new Error(
+      'Creating a request from handling units needs the lookupStockPlaces port, and the host did not wire it.',
+    );
+  }
+  const stockKeyIds = session.input.stockKeys.map((key) => key.stockKeyId);
+  const places = await lookupStockPlaces(session.tx, stockKeyIds);
+  const allInQualityPlaces = stockKeyIds.every(
+    (stockKeyId) => places.get(stockKeyId)?.locationType === QUALITY_LOCATION_TYPE,
+  );
+  return allInQualityPlaces ? 'ready' : 'requested';
+}
+
 /** Ready when the stock already sits in a quality location, or when there is no stock to wait for. */
 async function startingState(
   session: CommandSession<CreateInspectionRequestInput>,
   ports: CreateInspectionRequestFactoryInput['ports'],
 ): Promise<'ready' | 'requested'> {
   const { input, tx } = session;
+  if (input.stockKeys.length > 0) {
+    return startingStateOfKeys(session, ports);
+  }
   if (input.stockKeyId === null) {
     return 'ready';
   }
@@ -129,7 +184,9 @@ function requestRow(
   };
 }
 
-function auditedRequest(row: NewInspectionRequest): AuditedRow {
+function auditedRequest(row: NewInspectionRequest, stockKeyCount: number): AuditedRow {
+  const stockKeyFields =
+    stockKeyCount > 0 ? [{ field: 'stock_key_count', after: String(stockKeyCount) }] : [];
   return {
     entity: 'inspection_request',
     entityId: row.id,
@@ -140,6 +197,7 @@ function auditedRequest(row: NewInspectionRequest): AuditedRow {
       { field: 'state', after: row.state },
       { field: 'item_id', after: row.itemId },
       { field: 'lot_code', after: row.lotCode },
+      ...stockKeyFields,
     ],
   };
 }
@@ -147,6 +205,7 @@ function auditedRequest(row: NewInspectionRequest): AuditedRow {
 async function storeRequest(
   session: CommandSession<CreateInspectionRequestInput>,
   row: NewInspectionRequest,
+  keys: readonly RequestStockKey[],
 ): Promise<void> {
   try {
     await insertInspectionRequest(session.tx, session.stamp, row);
@@ -156,6 +215,11 @@ async function storeRequest(
     }
     throw error;
   }
+  await insertRequestStockKeys(session.tx, session.stamp, {
+    requestId: row.id,
+    branchId: row.branchId,
+    keys,
+  });
 }
 
 export function createInspectionRequestCommand(
@@ -174,13 +238,14 @@ export function createInspectionRequestCommand(
         throw new AuthError(AuthErrorCode.outsideScope, 'The branch is outside your scope.');
       }
       await checkReferences(session, factory.ports);
+      checkStockKeysAddUp(input);
+      const state = await startingState(session, factory.ports);
       const { number } = await allocate(tx, {
         companyId: factory.companyId,
         documentType: INSPECTION_REQUEST_NUMBER_TYPE,
       });
-      const state = await startingState(session, factory.ports);
       const row = requestRow(input, { id: uuidv7(), branchId: factory.branchId, number, state });
-      await storeRequest(session, row);
+      await storeRequest(session, row, stockKeyRows(input));
       const tell = factory.ports.inspectionRequested;
       if (tell) {
         session.afterCommit?.(() =>
@@ -194,7 +259,7 @@ export function createInspectionRequestCommand(
           version: stamp.version,
           state,
         },
-        auditedRows: [auditedRequest(row)],
+        auditedRows: [auditedRequest(row, input.stockKeys.length)],
       };
     },
   };

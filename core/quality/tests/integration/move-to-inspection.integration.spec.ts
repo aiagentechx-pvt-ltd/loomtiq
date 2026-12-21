@@ -11,6 +11,7 @@ import {
   callerOf,
   create,
   createSeries,
+  createUnitRequest,
   database,
   fakeStatusPort,
   fakeTransferPort,
@@ -221,6 +222,36 @@ describe('move a request lot to an inspection place', () => {
         'transferStock',
       );
       expect(await storedRequest(requestId)).toMatchObject({ version: 1 });
+    });
+  });
+
+  describe('a request made of handling units', () => {
+    it.each(['ready', 'requested'])(
+      'QUA-U3 TC7 refuses a %s request made of units and transfers nothing',
+      async (state) => {
+        const { requestId } = await createUnitRequest(clerk());
+        await setState(requestId, state);
+        const before = await storedRequest(requestId);
+        await expect(move(moveBody(requestId))).rejects.toMatchObject({
+          fields: [{ field: 'requestId', message: inspectionMoveErrors.unitsNotMovable.message }],
+        });
+        expect(transfer.calls).toHaveLength(0);
+        expect(await storedRequest(requestId)).toEqual(before);
+        expect(await movedFields(requestId)).toEqual({});
+      },
+    );
+
+    it('QUA-U3 TC7 still refuses a stale version before the units check', async () => {
+      const { requestId } = await createUnitRequest(clerk());
+      await expect(move(moveBody(requestId, { expectedRequestVersion: 5 }))).rejects.toMatchObject({
+        code: 'WRITE-003',
+      });
+    });
+
+    it('QUA-U3 TC7 still moves a single-key request', async () => {
+      const requestId = await request();
+      await move(moveBody(requestId));
+      expect(transfer.calls).toHaveLength(1);
     });
   });
 

@@ -16,7 +16,7 @@ import {
 } from '../../index';
 import { readPurchaseOrder } from '../../application/read-purchase-order';
 import { expectedReceiptUnit } from '../../infra/declared-package-schema';
-import { purchaseOrderLine } from '../../infra/schema';
+import { goodsReceipt, purchaseOrderLine } from '../../infra/schema';
 import {
   ALL_KEYS,
   callerWith,
@@ -484,12 +484,22 @@ async function packageCodesOf(packageIds: string[]): Promise<string[]> {
   return packageIds.map((packageId) => rows.find(({ id }) => id === packageId)?.packageCode ?? '');
 }
 
-/** Saves the draft again against another expected receipt (or none), counting what that receipt declares. */
+/**
+ * A draft linked to another expected receipt (or none) after its units were scanned, counting what that
+ * receipt declares. A save refuses that change now (#887), but a draft from before may still hold it,
+ * so the link is set directly and the counts are saved the usual way.
+ */
 async function relinkDraft(
   draft: { id: string; lineIds: string[] },
   link: { expectedReceiptId: string | null; counted: typeof ORDERED_QUANTITIES },
 ) {
   const at = home();
+  await readAs(at.user, (tx) =>
+    tx
+      .update(goodsReceipt)
+      .set({ expectedReceiptId: link.expectedReceiptId })
+      .where(eq(goodsReceipt.id, draft.id)),
+  );
   await executeCommand(
     await callerWith(at.user),
     saveGoodsReceiptDraftCommand(optionsFor(at, directory)),
@@ -516,6 +526,18 @@ async function scanCarton(goodsReceiptId: string, packageId: string | undefined)
       pallet: PALLET,
     },
   );
+}
+
+/** The request keys expected for the receive lines at these positions, in stock key id order. */
+function heldKeysOf(inventory: FakeInventory, indexes: number[]) {
+  const sent = inventory.receiveCalls[0]?.lines ?? [];
+  return indexes
+    .map((index) => ({
+      stockKeyId: inventory.results[0]?.lines[index]?.toStockKeyId,
+      handlingUnitCode: sent[index]?.handlingUnit?.code,
+      quantity: sent[index]?.quantity,
+    }))
+    .sort((left, right) => String(left.stockKeyId).localeCompare(String(right.stockKeyId)));
 }
 
 describe('purchasing goods receipt confirm with received units', () => {
@@ -651,23 +673,137 @@ describe('purchasing goods receipt confirm with received units', () => {
     },
   );
 
-  it('PUR-FA06 TC7 refuses a unit that lands on hold awaiting inspection and leaves the receipt a draft with no number', async () => {
+  it('QUA-U6 TC1 opens one request with every unit as a stock key when a short marked inspect holds the line', async () => {
+    const shortInspect = { discrepancies: [discrepancy('short', '1', 'inspect')] };
+    const { id, packageIds } = await saveDraftWithCartons([shortInspect]);
+    for (const packageId of packageIds) {
+      await scanCarton(id, packageId);
+    }
+
+    await confirm(id, inventory, { user: approver() });
+
+    const [call] = inventory.receiveCalls;
+    expect(call?.lines.slice(0, 3).map((line) => line.holdForInspection)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    const { lines } = await storedReceipt(id);
+    expect(inventory.requestCalls).toHaveLength(1);
+    expect(inventory.requestCalls[0]).toMatchObject({
+      stockKeyId: null,
+      lot: { quantity: { value: '10', unit: 'EA' } },
+      sourceDocument: { lineId: lines[0]?.id },
+      stockKeys: heldKeysOf(inventory, [0, 1, 2]),
+    });
+    expect(inventory.requestCalls[0]?.stockKeys).toHaveLength(3);
+  });
+
+  it('QUA-U6 TC2 opens the same request when the item policy holds every unit without a flag', async () => {
     const { id, packageIds } = await saveDraftWithCartons();
     for (const packageId of packageIds) {
       await scanCarton(id, packageId);
     }
     inventory.landing = (index) =>
-      index === 1 ? awaitingQc : { status: 'available', statusReason: null };
+      index < 3 ? awaitingQc : { status: 'available', statusReason: null };
+
+    await confirm(id, inventory);
+
+    expect(inventory.receiveCalls[0]?.lines[0]).not.toHaveProperty('holdForInspection');
+    expect(inventory.requestCalls).toHaveLength(1);
+    expect(inventory.requestCalls[0]).toMatchObject({
+      stockKeyId: null,
+      lot: { quantity: { value: '10', unit: 'EA' } },
+      stockKeys: heldKeysOf(inventory, [0, 1, 2]),
+    });
+    expect(inventory.requestCalls[0]?.stockKeys).toHaveLength(3);
+  });
+
+  it('QUA-U6 TC3 opens one request, for the held line only, when the other line is available', async () => {
+    const { id, packageIds } = await saveDraftWithCartons();
+    for (const packageId of packageIds) {
+      await scanCarton(id, packageId);
+    }
+    inventory.landing = (index) =>
+      index < 3 ? awaitingQc : { status: 'available', statusReason: null };
+
+    await confirm(id, inventory);
+
+    const { lines } = await storedReceipt(id);
+    expect(inventory.receiveCalls[0]?.lines).toHaveLength(4);
+    expect(inventory.requestCalls).toHaveLength(1);
+    expect(inventory.requestCalls[0]?.sourceDocument?.lineId).toBe(lines[0]?.id);
+  });
+
+  it('QUA-U6 TC3 opens one request for each held line, one of units and one without', async () => {
+    const { id, packageIds } = await saveDraftWithCartons();
+    for (const packageId of packageIds) {
+      await scanCarton(id, packageId);
+    }
+    inventory.landing = () => awaitingQc;
+
+    await confirm(id, inventory);
+
+    const { lines } = await storedReceipt(id);
+    const [ofUnits, ofLine] = inventory.requestCalls;
+    expect(inventory.requestCalls).toHaveLength(2);
+    expect(ofUnits).toMatchObject({ stockKeyId: null, sourceDocument: { lineId: lines[0]?.id } });
+    expect(ofUnits?.stockKeys).toEqual(heldKeysOf(inventory, [0, 1, 2]));
+    expect(ofLine).toMatchObject({ stockKeys: [], sourceDocument: { lineId: lines[1]?.id } });
+    expect(ofLine?.stockKeyId).toEqual(expect.any(String));
+    expect(ofLine?.commandId).not.toBe(ofUnits?.commandId);
+  });
+
+  it('QUA-U6 TC5 covers only the held units, with their quantities added, when some land available', async () => {
+    const { id, packageIds } = await saveDraftWithCartons();
+    for (const packageId of packageIds) {
+      await scanCarton(id, packageId);
+    }
+    inventory.landing = (index) =>
+      index === 0 || index === 2 ? awaitingQc : { status: 'available', statusReason: null };
+
+    await confirm(id, inventory);
+
+    expect(inventory.requestCalls).toHaveLength(1);
+    expect(inventory.requestCalls[0]?.lot.quantity).toEqual({ value: '7', unit: 'EA' });
+    expect(inventory.requestCalls[0]?.stockKeys).toEqual(heldKeysOf(inventory, [0, 2]));
+    expect(inventory.requestCalls[0]?.stockKeys).toHaveLength(2);
+  });
+
+  it('QUA-U6 TC6 refuses the confirm and leaves the receipt a draft with nothing behind when the request port fails', async () => {
+    const { id, packageIds } = await saveDraftWithCartons();
+    for (const packageId of packageIds) {
+      await scanCarton(id, packageId);
+    }
+    inventory.landing = (index) =>
+      index < 3 ? awaitingQc : { status: 'available', statusReason: null };
+    inventory.failRequest = true;
     const before = await leftBehind(home().user);
 
-    await expect(confirm(id, inventory)).rejects.toMatchObject({
-      refusalCode: receivedUnitErrors.receivedUnitsOnHoldNotSupported.code,
-      fields: [{ message: expect.stringContaining('line 1') }],
-    });
+    await expect(confirm(id, inventory)).rejects.toThrow('request port failed');
 
-    expect(inventory.requestCalls).toHaveLength(0);
+    expect(inventory.receiveCalls).toHaveLength(1);
     expect(await leftBehind(home().user)).toEqual(before);
     expect((await storedReceipt(id)).receipt).toMatchObject({ status: 'draft', number: null });
+  });
+
+  it('QUA-U6 TC7 returns the stored result and sends neither nested command again when the confirm is sent twice', async () => {
+    const { id, packageIds } = await saveDraftWithCartons();
+    for (const packageId of packageIds) {
+      await scanCarton(id, packageId);
+    }
+    inventory.landing = (index) =>
+      index < 3 ? awaitingQc : { status: 'available', statusReason: null };
+    const body = confirmBody(id);
+    const at = home();
+    const caller = await callerWith(at.user);
+    const command = confirmGoodsReceiptCommand(optionsFor(at, directory, { inventory }));
+
+    const first = await executeCommand(caller, command, body);
+    expect(await executeCommand(caller, command, body)).toEqual(first);
+
+    expect(inventory.receiveCalls).toHaveLength(1);
+    expect(inventory.requestCalls).toHaveLength(1);
   });
 
   it('PUR-FA06 TC8 posts a unit recorded after the draft was saved and checks the total with it', async () => {

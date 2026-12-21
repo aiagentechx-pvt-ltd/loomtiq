@@ -131,9 +131,10 @@ export const receivedUnitErrors = {
     code: 'pallet_at_two_places',
     message: 'The units on this pallet go to more than one place. Give their lines the same place.',
   },
-  receivedUnitsOnHoldNotSupported: {
-    code: 'received_units_on_hold_not_supported',
-    message: 'Received units cannot be held for inspection yet.',
+  expectedReceiptHasReceivedUnits: {
+    code: 'expected_receipt_has_received_units',
+    message:
+      'Units are already scanned for this delivery, so its expected receipt cannot change. Discard the draft to start over.',
   },
 } as const;
 

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import type { MessageKey } from '@loomtiq/i18n';
 import { useMobileUi, type MobileUi } from '../provider/mobile-ui-provider';
-import { KitText } from '../kit-text/kit-text';
+import { EyebrowHeading } from '../eyebrow-heading/eyebrow-heading';
 
 export type FieldCardTone = 'plain' | 'ok' | 'warning' | 'error' | 'accent';
 
@@ -16,8 +16,6 @@ export interface FieldCardProps {
 const CARD_RADIUS = 16;
 const CARD_PADDING = 14;
 const CARD_GAP = 8;
-const LABEL_SIZE = 11;
-const LABEL_SPACING = 0.77;
 const BORDER_WIDTH = 1;
 /** The mockups draw the target card ("Put it in") with a heavier outline. */
 const ACCENT_BORDER_WIDTH = 2;
@@ -47,19 +45,7 @@ export function FieldCard({ tone = 'plain', labelKey, children }: FieldCardProps
         ...toneColours(ui, tone),
       }}
     >
-      {labelKey === undefined ? null : (
-        <KitText
-          style={{
-            fontSize: LABEL_SIZE,
-            fontWeight: '900',
-            letterSpacing: LABEL_SPACING,
-            textTransform: 'uppercase',
-            color: ui.colours.secondary,
-          }}
-        >
-          {ui.t(labelKey)}
-        </KitText>
-      )}
+      {labelKey === undefined ? null : <EyebrowHeading messageKey={labelKey} />}
       {children}
     </View>
   );

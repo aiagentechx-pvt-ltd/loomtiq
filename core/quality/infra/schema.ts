@@ -116,3 +116,35 @@ export const disposition = quality.table(
     check('disposition_state_chk', checkInList(sql`${table.state}`, dispositionStates)),
   ],
 );
+
+/**
+ * Append-only: one stock key of a request made from handling units, with the unit's code and its
+ * own quantity. Listed in `migration.json` so the app role cannot update or delete it.
+ */
+export const inspectionRequestStockKey = quality.table(
+  'inspection_request_stock_key',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    ...branchScopeColumns(),
+    requestId: uuid('request_id').notNull(),
+    stockKeyId: text('stock_key_id').notNull(),
+    handlingUnitCode: text('handling_unit_code').notNull(),
+    quantityValue: quantityColumn('quantity_value').notNull(),
+    quantityUnit: text('quantity_unit').notNull(),
+  },
+  (table) => [
+    unique('inspection_request_stock_key_uk').on(table.tenantId, table.requestId, table.stockKeyId),
+    index('inspection_request_stock_key_request_idx').on(table.tenantId, table.requestId),
+    foreignKey({
+      name: 'inspection_request_stock_key_request_fk',
+      columns: [table.tenantId, table.branchId, table.requestId],
+      foreignColumns: [
+        inspectionRequest.tenantId,
+        inspectionRequest.branchId,
+        inspectionRequest.id,
+      ],
+    }).onDelete('restrict'),
+    check('inspection_request_stock_key_quantity_chk', sql`${table.quantityValue} > 0`),
+  ],
+);
