@@ -6,7 +6,6 @@ import { jwt } from 'better-auth/plugins';
 import { organization } from 'better-auth/plugins/organization';
 import { eq } from 'drizzle-orm';
 import { KEEP_SIGNED_IN_CLAIM, singleTenantId, tenantClaims } from './claims.js';
-import { deleteSessionTokens } from './device-sessions.js';
 import { employeeCodeLogin } from './employee-code-login.js';
 import { hashPassword, verifyPassword } from './password-hash.js';
 import { PASSWORD_POLICY } from './password-policy.js';
@@ -17,6 +16,7 @@ import {
   NO_REFRESH_REUSE_SECONDS,
   refreshGraceHook,
 } from './refresh-grace.js';
+import { endSessions } from './revoke-user.js';
 import { iamTables, login, member, session } from './schema.js';
 import { endsItsTokens } from './session-end.js';
 
@@ -122,10 +122,12 @@ function buildAuth(db: IamDatabase, env: IamEnv, reuse: RefreshReuse) {
       session: {
         delete: {
           // The provider keeps `offline_access` refresh tokens when their session goes, and the
-          // foreign key only clears their link, so ending a session has to delete them here.
+          // foreign key only clears their link, so ending a session has to delete them here. The
+          // session goes in the same transaction, so no token can be stored in between; Better Auth
+          // then finds no session to delete.
           before: async (deleted, context) => {
             if (endsItsTokens(deleted, context?.path, new Date())) {
-              await deleteSessionTokens(db, [deleted.id]);
+              await endSessions(db, [deleted.id]);
             }
           },
         },
