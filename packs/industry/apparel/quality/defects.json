@@ -1,0 +1,68 @@
+{
+  "severityClasses": [
+    {
+      "code": "points_1",
+      "labelKey": "pack.apparel.severityClass.points_1",
+      "hintKey": "pack.apparel.severityHint.points_1"
+    },
+    {
+      "code": "points_2",
+      "labelKey": "pack.apparel.severityClass.points_2",
+      "hintKey": "pack.apparel.severityHint.points_2"
+    },
+    {
+      "code": "points_3",
+      "labelKey": "pack.apparel.severityClass.points_3",
+      "hintKey": "pack.apparel.severityHint.points_3"
+    },
+    {
+      "code": "points_4",
+      "labelKey": "pack.apparel.severityClass.points_4",
+      "hintKey": "pack.apparel.severityHint.points_4"
+    }
+  ],
+  "zones": [
+    { "code": "left_edge", "labelKey": "pack.apparel.zone.left_edge" },
+    { "code": "left", "labelKey": "pack.apparel.zone.left" },
+    { "code": "middle", "labelKey": "pack.apparel.zone.middle" },
+    { "code": "right", "labelKey": "pack.apparel.zone.right" },
+    { "code": "right_edge", "labelKey": "pack.apparel.zone.right_edge" }
+  ],
+  "defects": [
+    {
+      "code": "slub",
+      "labelKey": "pack.apparel.defect.slub",
+      "severityClasses": ["points_1", "points_2", "points_3", "points_4"]
+    },
+    {
+      "code": "hole",
+      "labelKey": "pack.apparel.defect.hole",
+      "severityClasses": ["points_4"]
+    },
+    {
+      "code": "stain",
+      "labelKey": "pack.apparel.defect.stain",
+      "severityClasses": ["points_1", "points_2", "points_3", "points_4"]
+    },
+    {
+      "code": "missing_end",
+      "labelKey": "pack.apparel.defect.missing_end",
+      "severityClasses": ["points_1", "points_2", "points_3", "points_4"]
+    },
+    {
+      "code": "shade_bar",
+      "labelKey": "pack.apparel.defect.shade_bar",
+      "severityClasses": ["points_1", "points_2", "points_3", "points_4"]
+    },
+    {
+      "code": "knot",
+      "labelKey": "pack.apparel.defect.knot",
+      "severityClasses": ["points_1", "points_2", "points_3", "points_4"]
+    },
+    {
+      "code": "crease",
+      "labelKey": "pack.apparel.defect.crease",
+      "severityClasses": ["points_1", "points_2", "points_3", "points_4"]
+    }
+  ]
+}

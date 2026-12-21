@@ -13,8 +13,8 @@ const standard = {
   isDefault: true,
   minimumUnits: 1,
   characteristics: [
-    { code: 'length', labelKey: 'pack.quality.length', unit: 'unit_a', required: true },
-    { code: 'width', labelKey: 'pack.quality.width', unit: 'unit_a', required: false },
+    { code: 'length', labelKey: 'pack.quality.length', unit: 'MTR', required: true },
+    { code: 'width', labelKey: 'pack.quality.width', unit: 'MTR', required: false },
   ],
   measures: [
     { code: 'score', labelKey: 'pack.quality.score', decimals: 1 },
