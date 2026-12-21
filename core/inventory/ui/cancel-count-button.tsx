@@ -69,6 +69,7 @@ function CancelCountDialog({
           aria-label={t('inventory.stockCount.cancel.reason')}
           value={cancel.reason === '' ? undefined : cancel.reason}
           options={reasonOptions}
+          disabled={cancel.isLocked}
           onChange={(next) => {
             cancel.setReason(next);
           }}

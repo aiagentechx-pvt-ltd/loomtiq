@@ -3,9 +3,10 @@ import {
   allocateCommandSchema,
   allocationErrors,
   inventoryCommandErrors,
+  type AllocateCommand,
   type AllocationProposal,
 } from '@loomtiq/contracts';
-import { branchPlainDate, useIntentCommandId } from '@loomtiq/ui/form';
+import { branchPlainDate, useHeldCommand, useIntentCommandId } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { InventoryCommandFailure } from './http-inventory-command-api';
 import type { MaterialRequestApi } from './material-request-api';
@@ -22,10 +23,7 @@ export interface UseAllocateOptions {
 
 type Messages = ReturnType<typeof useMessages>;
 
-function failureWords(error: unknown, t: Messages): string {
-  if (!(error instanceof InventoryCommandFailure)) {
-    return t('inventory.allocate.error.send');
-  }
+function refusalWords(error: InventoryCommandFailure, t: Messages): string {
   if (error.code === inventoryCommandErrors.insufficientStock.code) {
     return t('inventory.allocate.error.insufficientStock');
   }
@@ -40,6 +38,7 @@ export function useAllocate({ api, requestLineIds, onAllocated }: UseAllocateOpt
   const t = useMessages();
   const { timeZone } = useBranchClock();
   const ids = useIntentCommandId();
+  const { held, send, notJudgedWords } = useHeldCommand<AllocateCommand>();
   const [proposal, setProposal] = useState<ProposalState>({ kind: 'loading' });
   const [failure, setFailure] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
@@ -60,29 +59,35 @@ export function useAllocate({ api, requestLineIds, onAllocated }: UseAllocateOpt
 
   useEffect(readProposal, [readProposal]);
 
-  async function confirm() {
-    const command = allocateCommandSchema.safeParse({
+  function newCommand(): AllocateCommand | undefined {
+    return allocateCommandSchema.safeParse({
       commandId: ids.commandIdFor(lineKey),
       businessDate: branchPlainDate(new Date(), timeZone),
       requestLineIds,
-    });
-    if (!command.success) {
+    }).data;
+  }
+
+  async function confirm() {
+    const command = held ?? newCommand();
+    if (command === undefined) {
       setFailure(t('inventory.allocate.error.invalid'));
       return;
     }
     setFailure(null);
     setIsBusy(true);
     try {
-      await api.allocate(command.data);
+      await send(command, (sent) => api.allocate(sent));
       ids.finish();
       onAllocated();
     } catch (error) {
-      setFailure(failureWords(error, t));
-      if (error instanceof InventoryCommandFailure) {
-        ids.finish();
-        if (error.code === inventoryCommandErrors.insufficientStock.code) {
-          readProposal();
-        }
+      if (!(error instanceof InventoryCommandFailure)) {
+        setFailure(notJudgedWords(error));
+        return;
+      }
+      setFailure(refusalWords(error, t));
+      ids.finish();
+      if (error.code === inventoryCommandErrors.insufficientStock.code) {
+        readProposal();
       }
     } finally {
       setIsBusy(false);

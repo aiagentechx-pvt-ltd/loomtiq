@@ -239,7 +239,9 @@ describe('Allocate from the board', () => {
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Allocate' }));
     expect(
-      await within(dialog).findByText('The allocation could not be sent. Try again.'),
+      await within(dialog).findByText(
+        'The result is not known. Press again: sending it again is safe.',
+      ),
     ).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: /Allocate/ }));
 

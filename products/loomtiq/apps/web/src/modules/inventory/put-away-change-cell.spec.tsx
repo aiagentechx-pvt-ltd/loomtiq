@@ -475,6 +475,45 @@ describe('put-away footer', () => {
     expect(await screen.findByText('Put-away complete (2 selected).')).toBeInTheDocument();
   });
 
+  it('#967 TC1 after the pallet moved and the answer for the loose line was lost, the rows are locked and the next press, even after midnight, sends the same commands', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-18T23:59:00Z'));
+    try {
+      const otherLoose = { ...looseRow, rowKey: 'stock_line:k9' };
+      let rows: readonly PutAwayQueueRow[] = [unitRow, looseRow];
+      const putAwayUnits = vi.fn<HandlingUnitApi['putAwayUnits']>().mockResolvedValue(unitResult);
+      const putAway = vi.fn<InventoryCommandApi['putAway']>().mockImplementationOnce(() => {
+        // Both moved on the server, so neither row comes back when the queue is read again.
+        rows = [otherLoose];
+        return Promise.reject(new TypeError('Failed to fetch'));
+      });
+      putAway.mockResolvedValueOnce(placeResult);
+      renderScreen(
+        readApiOver(() => rows),
+        { putAway, putAwayUnits },
+      );
+      await putAwayTable();
+      await pickBothAndPutAway();
+      expect(
+        await screen.findByText('The result is not known. Press again: sending it again is safe.'),
+      ).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.queryByText('PAL-1')).toBeNull();
+      });
+      expect(await screen.findByRole('checkbox', { name: `Select ${looseName}` })).toBeDisabled();
+      expect(screen.getByRole('button', { name: changeLooseName })).toBeDisabled();
+
+      vi.setSystemTime(new Date('2026-12-19T00:01:00Z'));
+      fireEvent.click(await screen.findByRole('button', { name: /Put away selected \(2\)/ }));
+
+      expect(await screen.findByText('Put-away complete (2 selected).')).toBeInTheDocument();
+      expect(putAwayUnits.mock.calls[1]).toEqual(putAwayUnits.mock.calls[0]);
+      expect(putAway.mock.calls[1]).toEqual(putAway.mock.calls[0]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('#718 TC5 a retry after the branch midnight sends a new command id with the new date', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-18T23:59:00Z'));

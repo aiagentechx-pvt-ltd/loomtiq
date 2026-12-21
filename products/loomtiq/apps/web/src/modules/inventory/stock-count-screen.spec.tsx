@@ -111,7 +111,9 @@ describe('StockCountScreen', () => {
     await userEvent.type(within(itemB).getByRole('textbox'), '2');
 
     await userEvent.click(saveButton());
-    expect(await screen.findByText('The count could not be sent. Try again.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('The result is not known. Press again: sending it again is safe.'),
+    ).toBeInTheDocument();
     await userEvent.click(saveButton());
 
     expect(record).toHaveBeenCalledTimes(2);
@@ -256,10 +258,12 @@ describe('StockCountScreen', () => {
     });
   });
 
-  it('CNT-T10 save uses a new command id when counted quantities change before retry', async () => {
+  it('CNT-T10 save uses a new command id when counted quantities change after a refusal', async () => {
     const api = new MemoryStockCountApi();
     const record = vi.spyOn(api, 'record');
-    record.mockRejectedValueOnce(new Error('offline'));
+    record.mockRejectedValueOnce(
+      new InventoryCommandFailure({ code: 'WRITE-001', message: 'Server words.' }),
+    );
     if (counting === undefined) {
       throw new Error('The sample has no counting sheet.');
     }

@@ -23,6 +23,14 @@ export interface InventoryPorts {
     tx: AppDatabase,
     unitIds: readonly string[],
   ) => Promise<ReadonlyMap<string, string>>;
+  /**
+   * Decimals a quantity may carry, by the tenant's own unit code, for the codes asked; read once per
+   * posting. A code the table lacks is absent. Without this port the standard unit table decides.
+   */
+  readonly unitDecimals?: (
+    tx: AppDatabase,
+    unitCodes: readonly string[],
+  ) => Promise<ReadonlyMap<string, number>>;
   /** The company a branch belongs to; its number series numbers the branch's documents. */
   readonly companyOfBranch: (tx: AppDatabase, branchId: string) => Promise<string>;
   /** The edition's attributes and handling-unit types, loaded and checked once at start. */

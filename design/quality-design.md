@@ -59,6 +59,8 @@ State: `needs_standard` (nothing matched: visible, never silent) → `requested`
 
 ### 4.2 Standards and characteristics
 
+> **Phase 1 (21 Dec 2026):** there are no standards tables. Standards come from the pack topic `quality/standards.json`, and the inspector chooses one at Start ([ADR-0026 amendment, D1 and D2](decisions/0026-quality-and-inspection.md#amendment-21-dec-2026-4-point-inspection-in-phase-1)). The versioned, tenant-editable standards below are a later lane.
+
 `inspection_standard` is versioned and effective-dated. A published version is immutable; a change is a new version (rule 7). It holds:
 
 - a name, a scope (item class, optional item, optional supplier, optional buyer) and a level (`lot` or `unit`);
@@ -73,6 +75,8 @@ A **characteristic**: code, label key, value type (decimal with unit, text, bool
 **Which standard applies** comes from the decision table `quality.inspection_standard` in `platform/rules`, by the precedence the approved screen design shows: supplier, then buyer and material, then buyer, then item class default. The first match wins and its id and version are stored on the request. Packs seed the default standards.
 
 ### 4.3 Sampling plans
+
+> **Phase 1 (21 Dec 2026):** there are no sampling plans. The inspector picks or scans the next unit, and a standard's `minimumUnits` (default 1) is enforced when the inspection finishes ([ADR-0026 amendment, D2 and D7](decisions/0026-quality-and-inspection.md#amendment-21-dec-2026-4-point-inspection-in-phase-1)). The plans below come later and change how a request is created.
 
 A sampling plan is configuration, a row set per tenant seeded from the pack. A plan has a `method`:
 
@@ -152,6 +156,8 @@ Core carries everything except two things. Standards for fabric, the AQL tables,
 | Shade grouping | Same module, command `GroupShades` | Reads each roll's measured colour values, puts rolls into bands from the pack's tolerance, and writes `shade_group` as a measured HU attribute through inventory. The disposition screen then selects rolls by shade group for a partial release |
 | Four-point capture screen | Same module, `ui/` | Registered against method key `four_point`. It records defects by metre and zone and shows points per 100 as the roll is inspected. It calls the core capture commands |
 | Pack data | `packs/industry/apparel/quality/` | `defects.json`, `sampling-plans.json`, `standards.json` (defaults), `disposition-reasons.json`, `scorecard.json`, and for the edition's method `four-point.json` (extent bands, roll and lot limits, grade bands) and `shade-bands.json` |
+
+**Phase 1 (21 Dec 2026):** only the defect catalogue and the standards are pack topics. The `four_point` parameters (extent bands, limits, grade bands) sit inside the standard in `quality/standards.json`, so there is no `four-point.json` and the edition module declares no topic of its own ([ADR-0026 amendment, D1 and D8](decisions/0026-quality-and-inspection.md#amendment-21-dec-2026-4-point-inspection-in-phase-1)). Sampling plans, shade grouping and the scorecard come later. The paragraph below applies from then.
 
 The edition module declares the schema of its own pack topics and exports them from its `index.ts`, the way a core module does in ADR-0024. This extends that rule to edition modules (open point in the ADR).
 
@@ -309,6 +315,8 @@ Also: the two-tenant suite on every table; acceptance suites for apparel (rolls,
 ## 13. Milestones
 
 The order is the one used for inventory: contract first, screens on an in-memory API, then schema, commands and the read API. Each milestone ends with a demo and checks in CI.
+
+> **Phase 1 (21 Dec 2026):** 4-point inspection is built first, as a slice through Q0 to Q6, in tasks FPI-01 to FPI-27 (#937). It leaves out sampling plans, tenant standards, `acceptance_count`, approvals, overrides and the scorecard ([ADR-0026 amendment](decisions/0026-quality-and-inspection.md#amendment-21-dec-2026-4-point-inspection-in-phase-1)). The milestones below keep that later scope.
 
 | Milestone | Scope | Needs | Exit |
 | --- | --- | --- | --- |

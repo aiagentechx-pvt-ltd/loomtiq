@@ -205,6 +205,8 @@ export const hi: Catalogue = {
   'floor.receive.action.forbidden': 'आप उतारना रोक या फिर शुरू नहीं कर सकते',
   'floor.receive.action.signedOut':
     'आपका साइन-इन खत्म हो गया है। फिर से साइन इन करें, फिर कोशिश करें।',
+  'floor.receive.action.signedOutUnknown':
+    'आपका साइन-इन खत्म हो गया है, और यह सेव हुआ या नहीं, पता नहीं है। फिर से साइन इन करें और दोबारा करने से पहले जाँच लें।',
   'floor.receive.action.unknown': 'नतीजा पता नहीं है। फिर से दबाएँ: दोबारा भेजना सुरक्षित है।',
   'floor.receive.lot': 'लॉट {code}',
   'floor.receive.moreThanDeclared': 'घोषित से {count} ज़्यादा',

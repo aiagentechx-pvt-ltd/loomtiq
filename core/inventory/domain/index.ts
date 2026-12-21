@@ -11,7 +11,13 @@ export {
   type AttributeValueProblem,
   type AttributeValuesInput,
 } from './attribute-values';
-export { toBaseQuantity, type BaseQuantity, type ItemUnits } from './base-quantity';
+export {
+  hasTooManyDecimals,
+  takesWholeRest,
+  toBaseQuantity,
+  type BaseQuantity,
+  type ItemUnits,
+} from './base-quantity';
 export { parseGs1, type Gs1Elements, type Gs1Problem } from './gs1';
 export { LOCATION_CODE_PATTERN, locationPath } from './location-path';
 export {
@@ -47,12 +53,7 @@ export {
   type StockStateInput,
   type StockStateRule,
 } from './stock-state';
-export {
-  ownerKindSchema,
-  ownerKinds,
-  type OwnerKind,
-  type StockKeyDimensions,
-} from './stock-key';
+export { ownerKindSchema, ownerKinds, type OwnerKind, type StockKeyDimensions } from './stock-key';
 export { inventoryPackTopics, stockStatesPackSchema } from './stock-states-pack';
 export {
   attributeDefinitionsPackSchema,

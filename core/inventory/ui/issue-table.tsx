@@ -1,7 +1,7 @@
 import type { ReservationRow } from '@loomtiq/contracts';
 import { Checkbox, Input, quantityText } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
-import type { QuantityProblem } from './use-issue-request';
+import type { QuantityProblem, RefusedLine } from './use-issue-request';
 
 export interface IssueTableProps {
   rows: readonly ReservationRow[];
@@ -9,6 +9,10 @@ export interface IssueTableProps {
   picked: ReadonlySet<string> | null;
   quantityOf: (row: ReservationRow) => string;
   problemOf: (row: ReservationRow) => QuantityProblem | null;
+  /** The line the server refused, with its words; null when no line was named. */
+  refusedLine: RefusedLine | null;
+  /** The picks and quantities cannot change while a send runs or its result is not known. */
+  isLocked: boolean;
   onToggle: (reservationId: string) => void;
   onQuantity: (reservationId: string, text: string) => void;
 }
@@ -29,6 +33,8 @@ function IssueRow({
   picked,
   quantityOf,
   problemOf,
+  refusedLine,
+  isLocked,
   onToggle,
   onQuantity,
 }: Omit<IssueTableProps, 'rows'> & { row: ReservationRow }) {
@@ -42,6 +48,7 @@ function IssueRow({
           <Checkbox
             aria-label={t('inventory.issue.select', place)}
             checked={picked.has(row.reservationId)}
+            disabled={isLocked}
             onChange={() => {
               onToggle(row.reservationId);
             }}
@@ -58,11 +65,17 @@ function IssueRow({
           <Input
             aria-label={t('inventory.issue.quantity', place)}
             value={quantityOf(row)}
+            disabled={isLocked}
             onChange={(text) => {
               onQuantity(row.reservationId, text);
             }}
           />
           {problem === null ? null : <ProblemText row={row} problem={problem} />}
+          {refusedLine?.reservationId === row.reservationId ? (
+            <p className="lq-field-error" role="alert">
+              {refusedLine.words}
+            </p>
+          ) : null}
         </td>
       )}
     </tr>

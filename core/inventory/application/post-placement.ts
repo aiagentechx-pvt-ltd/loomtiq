@@ -10,7 +10,13 @@ import {
   type MovementType,
 } from '../domain/movement-type';
 import type { LocationRecord } from '../infra/location-repository';
-import { baseQuantityOf, refuse, refuseWith } from './line-support';
+import {
+  baseQuantityOf,
+  refuse,
+  quantitiesTakenFrom,
+  refuseTooManyDecimals,
+  refuseWith,
+} from './line-support';
 import type { MoveLineDraft } from './move-stock';
 import {
   dimensionsWithLocation,
@@ -31,6 +37,8 @@ const SAME_LOCATION = 'The from and to locations must differ.';
 export interface PlacementContext {
   readonly branchId: string;
   readonly ports: InventoryPorts;
+  /** Set only by a caller that checked the quantities itself; never read from a command body. */
+  readonly quantitiesAlreadyChecked?: true;
 }
 
 /** Shared body for put-away, transfer, issue to production and return from production. */
@@ -189,6 +197,13 @@ export async function postPlacement(
     itemIds: [],
     locationIds: lines.map((line) => line.toLocationId),
   });
+  if (context.quantitiesAlreadyChecked !== true) {
+    await refuseTooManyDecimals(
+      session.tx,
+      { ports: context.ports, unitCodes: lookups.unitCodes },
+      quantitiesTakenFrom(lines),
+    );
+  }
   const drafts = lines.map((line, index) =>
     preparePlacement({ session, context, type, placed: { line, index, lookups } }),
   );

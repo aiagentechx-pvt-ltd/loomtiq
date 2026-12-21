@@ -1,7 +1,9 @@
 import {
+  CommandNotJudgedError,
   WriteError,
   WriteErrorCode,
   fieldsFromIssues,
+  readCommandRefusal,
   writeFailureSchema,
   writeSuccessSchema,
 } from '../src';
@@ -72,5 +74,49 @@ describe('write envelope', () => {
       { field: 'lines[0].qty', message: 'Quantity must be a whole number.' },
       { field: 'body', message: 'The request is not valid.' },
     ]);
+  });
+});
+
+function answer(status: number, body: unknown) {
+  return { status, json: () => Promise.resolve(body) };
+}
+
+describe('the answer to a refused command', () => {
+  it.each([
+    [400, 'WRITE-001'],
+    [404, 'WRITE-002'],
+    [409, 'WRITE-003'],
+    [409, 'WRITE-004'],
+    [409, 'idempotency_conflict'],
+    [422, 'insufficient_stock'],
+  ])('#967 TC3 a %i with code %s is the server judging the command', async (status, code) => {
+    const body = { code, message: 'Refused.' };
+
+    expect(await readCommandRefusal(answer(status, body))).toEqual(body);
+  });
+
+  it.each([
+    [401, { code: 'AUTH-007', message: 'Session ended.' }],
+    [403, { code: 'AUTH-005', message: 'Not allowed.' }],
+  ])('#967 TC2 a %i turns the command away before it is judged', async (status, body) => {
+    await expect(readCommandRefusal(answer(status, body))).rejects.toMatchObject({
+      outcome: 'notJudged',
+      status,
+      message: body.message,
+    });
+  });
+
+  it.each([
+    ['a 500 with a code', answer(500, { code: 'WRITE-001', message: 'Failed.' })],
+    ['a 404 with no code', answer(404, { statusCode: 404, message: 'Cannot POST /v1/x' })],
+    [
+      'a 504 that is not JSON',
+      { status: 504, json: () => Promise.reject(new SyntaxError('not JSON')) },
+    ],
+  ])('#967 TC1 %s leaves the outcome unknown', async (_name, response) => {
+    const failure = await readCommandRefusal(response).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(CommandNotJudgedError);
+    expect(failure).toMatchObject({ outcome: 'unknown', status: response.status });
   });
 });

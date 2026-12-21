@@ -1,4 +1,5 @@
 import { type ReceiveCommand } from '@loomtiq/contracts';
+import type { AppDatabase } from '@loomtiq/db';
 import { type CommandSession } from '@loomtiq/write';
 import { locationTypeSchema } from '../domain/location-type';
 import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
@@ -21,6 +22,7 @@ import {
 import { lineUnitOf, resolveInboundUnits, type LineUnit } from './inbound-handling-units';
 import { lotIdOf, resolveInboundLots } from './inbound-lots';
 import { finishInboundUnitLines } from './handling-unit-contents';
+import { newQuantities, refuseTooManyDecimals } from './line-support';
 import type { InventoryPorts } from './ports';
 import { loadPostingLookups, type PostingLookups } from './posting-lookups';
 
@@ -96,6 +98,15 @@ function prepareLine(
   });
 }
 
+function refuseTooPreciseLines(
+  tx: AppDatabase,
+  checked: { context: ReceiptContext; lookups: PostingLookups },
+  lines: readonly ReceiveLine[],
+): Promise<void> {
+  const units = { ports: checked.context.ports, unitCodes: checked.lookups.unitCodes };
+  return refuseTooManyDecimals(tx, units, newQuantities(lines));
+}
+
 export type PostedReceipt = PostedInbound;
 
 /** Posts the whole receipt in the command's transaction: keys, ledger, then balances. */
@@ -122,6 +133,7 @@ export async function postReceipt(
     itemIds,
     locationIds: lines.map((line) => line.toLocationId),
   });
+  await refuseTooPreciseLines(session.tx, { context, lookups }, lines);
   const inspectionRequired = await findInspectionRequiredForItems(session.tx, itemIds);
   const tracking = {
     definitions: context.ports.trackingDefinitions(),

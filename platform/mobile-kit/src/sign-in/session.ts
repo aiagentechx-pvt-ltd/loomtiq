@@ -18,8 +18,9 @@ export { SignInError };
 export const ACCESS_TOKEN_REFRESH_LEAD_MS = 120_000;
 
 /**
- * A token request waits longer than a read. A refresh cut off after the server rotated the
- * refresh token signs the person out, because the old token is refused when it comes back.
+ * A token request waits longer than a read. When a refresh is cut off after the server rotated the
+ * refresh token, the server repeats its answer to the old token for 60 seconds. This limit stays
+ * well below that, so the next try can still use it; after it the old token signs the person out.
  */
 export const REFRESH_TIMEOUT_MS = 30_000;
 

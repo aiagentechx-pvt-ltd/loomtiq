@@ -32,6 +32,7 @@ interface LineRowProps {
   unit: string | undefined;
   itemOptions: readonly SelectOption<string>[];
   problems: Problems;
+  isLocked: boolean;
   canRemove: boolean;
   onChange: (change: Partial<LineDraft>) => void;
   onRemove: () => void;
@@ -43,6 +44,7 @@ function LineRow({
   unit,
   itemOptions,
   problems,
+  isLocked,
   canRemove,
   onChange,
   onRemove,
@@ -57,6 +59,7 @@ function LineRow({
           value={line.itemId}
           options={itemOptions}
           searchable
+          disabled={isLocked}
           onChange={(itemId) => {
             onChange({ itemId });
           }}
@@ -67,6 +70,7 @@ function LineRow({
         <Input
           aria-label={t('inventory.raise.quantityOfLine', { number: lineNo })}
           value={line.quantity}
+          disabled={isLocked}
           onChange={(quantity) => {
             onChange({ quantity });
           }}
@@ -77,7 +81,7 @@ function LineRow({
       <td>
         <Button
           kind="link"
-          disabled={!canRemove}
+          disabled={isLocked || !canRemove}
           aria-label={t('inventory.raise.removeLine', { number: lineNo })}
           onClick={onRemove}
         >
@@ -85,6 +89,22 @@ function LineRow({
         </Button>
       </td>
     </tr>
+  );
+}
+
+function LinesTableHead() {
+  const t = useMessages();
+  return (
+    <thead>
+      <tr>
+        <th scope="col">{t('inventory.column.item')}</th>
+        <th scope="col" className="lq-qty">
+          {t('inventory.raise.column.quantity')}
+        </th>
+        <th scope="col">{t('inventory.raise.column.unit')}</th>
+        <th scope="col">{t('inventory.raise.column.actions')}</th>
+      </tr>
+    </thead>
   );
 }
 
@@ -103,7 +123,11 @@ export function LinesTable({
   return (
     <PlanTableCard
       label={t('inventory.raise.table')}
-      toolbar={<Button onClick={form.addLine}>{t('inventory.raise.addLine')}</Button>}
+      toolbar={
+        <Button disabled={form.isLocked} onClick={form.addLine}>
+          {t('inventory.raise.addLine')}
+        </Button>
+      }
       footer={
         form.problems['lines'] === undefined ? undefined : (
           <ProblemText words={form.problems['lines']} />
@@ -111,16 +135,7 @@ export function LinesTable({
       }
     >
       <table className="lq-plan-table" aria-label={t('inventory.raise.table')}>
-        <thead>
-          <tr>
-            <th scope="col">{t('inventory.column.item')}</th>
-            <th scope="col" className="lq-qty">
-              {t('inventory.raise.column.quantity')}
-            </th>
-            <th scope="col">{t('inventory.raise.column.unit')}</th>
-            <th scope="col">{t('inventory.raise.column.actions')}</th>
-          </tr>
-        </thead>
+        <LinesTableHead />
         <tbody>
           {form.lines.map((line, index) => (
             <LineRow
@@ -130,6 +145,7 @@ export function LinesTable({
               unit={unitOf(items, line.itemId)}
               itemOptions={itemOptions}
               problems={form.problems}
+              isLocked={form.isLocked}
               canRemove={form.lines.length > 1}
               onChange={(change) => {
                 form.changeLine(line.key, change);

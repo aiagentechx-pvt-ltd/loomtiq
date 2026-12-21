@@ -68,11 +68,8 @@ export { countUsers, listActiveUserIds } from './infra/repository';
 export { pushTokensForUsers, type PushToken } from './infra/push-device-repository';
 export { removeDeadPushTokens } from './application/push-device-removal';
 export { usersHoldingPermissionAtBranch, type BranchPlace } from './infra/permission-holders';
-export {
-  bootstrapOwnersOf,
-  grantedKeysOf,
-  type BootstrapOwner,
-} from './application/granted-keys';
+export { bootstrapOwnersOf, grantedKeysOf, type BootstrapOwner } from './application/granted-keys';
+export { iamAnswerWithin } from './application/iam-time-limit';
 export { pendingOrgScopeResolver } from './domain/resolver';
 export {
   pendingWriters,

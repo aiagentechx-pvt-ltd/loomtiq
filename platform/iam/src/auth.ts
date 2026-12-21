@@ -6,13 +6,19 @@ import { jwt } from 'better-auth/plugins';
 import { organization } from 'better-auth/plugins/organization';
 import { eq } from 'drizzle-orm';
 import { KEEP_SIGNED_IN_CLAIM, singleTenantId, tenantClaims } from './claims.js';
-import { deleteSessionTokens } from './device-sessions.js';
 import { employeeCodeLogin } from './employee-code-login.js';
 import { hashPassword, verifyPassword } from './password-hash.js';
 import { PASSWORD_POLICY } from './password-policy.js';
 import type { IamDatabase } from './db.js';
 import type { IamEnv } from './env.js';
+import {
+  NATIVE_REFRESH_REUSE_SECONDS,
+  NO_REFRESH_REUSE_SECONDS,
+  refreshGraceHook,
+} from './refresh-grace.js';
+import { endSessions } from './revoke-user.js';
 import { iamTables, login, member, session } from './schema.js';
+import { endsItsTokens } from './session-end.js';
 
 // No email scope: the email Better Auth holds is a placeholder and must not leave IAM.
 const scopes = ['openid', 'offline_access'] as const;
@@ -64,7 +70,15 @@ function trustedClientIds(env: IamEnv): Set<string> {
   return clientIds;
 }
 
-export function createAuth(db: IamDatabase, env: IamEnv) {
+interface RefreshReuse {
+  seconds: number;
+  /** Runs before every endpoint. */
+  before?: ReturnType<typeof refreshGraceHook>;
+  /** Left out: the library's default, on in production. */
+  rateLimit?: { enabled: false };
+}
+
+function buildAuth(db: IamDatabase, env: IamEnv, reuse: RefreshReuse) {
   return betterAuth({
     appName: 'iam',
     baseURL: env.IAM_BASE_URL,
@@ -102,14 +116,18 @@ export function createAuth(db: IamDatabase, env: IamEnv) {
         deviceId: { type: 'string', required: false, input: false },
       },
     },
+    rateLimit: reuse.rateLimit,
+    hooks: { before: reuse.before },
     databaseHooks: {
       session: {
         delete: {
-          // Better Auth ends a session on sign-out, end-session, revoke and expiry. A floor session's
-          // tokens must go with it: the session's foreign key would only clear their link and leave them live.
-          before: async (ended) => {
-            if (ended.deviceId) {
-              await deleteSessionTokens(db, [ended.id]);
+          // The provider keeps `offline_access` refresh tokens when their session goes, and the
+          // foreign key only clears their link, so ending a session has to delete them here. The
+          // session goes in the same transaction, so no token can be stored in between; Better Auth
+          // then finds no session to delete.
+          before: async (deleted, context) => {
+            if (endsItsTokens(deleted, context?.path, new Date())) {
+              await endSessions(db, [deleted.id]);
             }
           },
         },
@@ -137,7 +155,7 @@ export function createAuth(db: IamDatabase, env: IamEnv) {
         codeExpiresIn: PASSWORD_POLICY.changeTicketTtlMs / 1000,
         accessTokenExpiresIn: 15 * 60,
         refreshTokenExpiresIn: 30 * 24 * 60 * 60,
-        refreshTokenReuseInterval: 0,
+        refreshTokenReuseInterval: reuse.seconds,
         generateClientId: () => env.IAM_WEB_CLIENT_ID,
         resources: [
           {
@@ -187,6 +205,31 @@ export function createAuth(db: IamDatabase, env: IamEnv) {
         },
       }),
     ],
+  });
+}
+
+/**
+ * The provider has one reuse interval for all clients, so there are two providers on the same
+ * database, secret and settings. Every request goes to the strict one; its hook hands over only the
+ * refreshes of tokens that belong to the native client.
+ */
+export function createAuth(db: IamDatabase, env: IamEnv) {
+  let reusing: ReturnType<typeof buildAuth> | undefined;
+  return buildAuth(db, env, {
+    seconds: NO_REFRESH_REUSE_SECONDS,
+    before: refreshGraceHook({
+      db,
+      nativeClientId: env.nativeClient?.clientId,
+      answerWithReuse: (request) => {
+        // Made at the first use: a process that only calls IAM functions never needs it.
+        reusing ??= buildAuth(db, env, {
+          seconds: NATIVE_REFRESH_REUSE_SECONDS,
+          // The strict provider has counted the request already, in the same counters.
+          rateLimit: { enabled: false },
+        });
+        return reusing.handler(request);
+      },
+    }),
   });
 }
 

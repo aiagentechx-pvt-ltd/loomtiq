@@ -3,6 +3,7 @@ import { permissionKey } from '@loomtiq/auth';
 import { withTenantTransaction, type AppDatabase } from '@loomtiq/db';
 import {
   blockExitedUser,
+  iamAnswerWithin,
   userExitEdit,
   type IdentityDirectory,
   type UserDeactivatedHook,
@@ -182,22 +183,7 @@ export class EmploymentExitConsumer {
 
 /** Every IAM call the consumer makes fails after `ms`, so a claimed event never waits on IAM. */
 function withTimeout(identity: IdentityDirectory, ms: number): IdentityDirectory {
-  const bounded = <T>(call: Promise<T>): Promise<T> =>
-    new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        reject(new Error(`IAM did not answer within ${ms} ms.`));
-      }, ms);
-      call.then(
-        (value) => {
-          clearTimeout(timer);
-          resolve(value);
-        },
-        (error: unknown) => {
-          clearTimeout(timer);
-          reject(error instanceof Error ? error : new Error(String(error)));
-        },
-      );
-    });
+  const bounded = <T>(call: Promise<T>): Promise<T> => iamAnswerWithin(call, ms);
   return {
     ...identity,
     revokeSessions: (userId) => bounded(identity.revokeSessions(userId)),

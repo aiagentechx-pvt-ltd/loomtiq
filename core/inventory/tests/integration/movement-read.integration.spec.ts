@@ -104,9 +104,9 @@ describe('movement read', () => {
 
   it('INV-MV02 TC1 a movement is read with its lines', async () => {
     const itemIds = [
-      await seedItem({ unit: 'NAR' }),
       await seedItem({ unit: 'KGM' }),
-      await seedItem({ unit: 'NAR' }),
+      await seedItem({ unit: 'MTR' }),
+      await seedItem({ unit: 'KGM' }),
     ];
     const place = await seedLocation('storage');
     const [variantRow] = await asUser(database, clerk(), (tx) =>
@@ -123,7 +123,7 @@ describe('movement read', () => {
         itemId,
         toLocationId: place,
         value: `${index + 1}.5`,
-        unit: index === 1 ? 'KGM' : 'NAR',
+        unit: index === 1 ? 'MTR' : 'KGM',
         ...(index === 0 ? { variantId: variantRow.id } : {}),
       })),
       { note: 'dock 2' },
@@ -150,13 +150,13 @@ describe('movement read', () => {
     expect(view.lines.map((line) => line.lineNumber)).toEqual([1, 2, 3]);
     expect(view.lines.map((line) => line.item.id)).toEqual(itemIds);
     expect(view.lines.map((line) => line.baseQuantity)).toEqual([
-      { value: '1.5', unit: 'NAR' },
-      { value: '2.5', unit: 'KGM' },
-      { value: '3.5', unit: 'NAR' },
+      { value: '1.5', unit: 'KGM' },
+      { value: '2.5', unit: 'MTR' },
+      { value: '3.5', unit: 'KGM' },
     ]);
     expect(view.lines[0]).toMatchObject({
       variant: { id: variantRow.id, code: variantRow.code, label: variantRow.label },
-      quantity: { value: '1.5', unit: 'NAR' },
+      quantity: { value: '1.5', unit: 'KGM' },
       from: { status: 'available' },
       to: { locationId: place, status: 'available' },
     });

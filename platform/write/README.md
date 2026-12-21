@@ -21,6 +21,7 @@ The envelope schemas are also exported from `@loomtiq/write/envelope` so a web a
 | Replay | Same `commandId` and hash: return the stored result |
 | Idempotency conflict | Same `commandId`, different hash or command type |
 | Nested command | A command run through `executeNested` inside another command's transaction |
+| Judged answer | A coded 400, 404, 409 or 422: the server refused the command, so a browser may drop its id. `readCommandRefusal` returns it, and throws `CommandNotJudgedError` for every other error answer |
 | Derived command id | `deriveCommandId(outerCommandId, purpose)`: a UUIDv7-shaped id that is the same on every retry, for a nested command |
 
 ## Troubleshooting

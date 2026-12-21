@@ -1,0 +1,36 @@
+# shipping
+
+Tier `core`. Postgres schema `shipping.*`. Nx tags: `tier:core`, `module:shipping`, `type:domain`, `type:application`, `type:infra`, `type:api`, `runtime:server`. Screens for this module go in a `ui/` folder with its own `project.json` tagged `runtime:web`.
+
+Other modules import only `index.ts` (`@loomtiq/shipping`).
+
+Migrations live in `infra/migrations` and are applied by the platform migration runner. See `platform/db/README.md`.
+
+## Glossary
+
+| Term               | Meaning                                                                                                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dispatch           | A customer document: the stock that leaves in one vehicle, made `ready` with its gate pass and `shipped` at gate-out. Table `shipping.dispatch`.                          |
+| Dispatch line      | One row per stock key shipped, as it was when the dispatch was made: item, place, variant, quantity and unit, and the handling unit that holds it. Insert-only.           |
+| Handling unit      | A package, pallet or similar that holds stock. A dispatch line names the unit that holds its key (`unit_*`) and the unit the clerk named (`named_unit_*`, an outer unit). |
+| Customer reference | The customer's order number, as text: there is no sales order yet.                                                                                                        |
+| Outbound gate pass | The pass the vehicle shows at the gate. Its number comes from the shared gate pass series; its code is `dp-` and a UUID, and the QR holds it.                             |
+| Pass number        | The number of the outbound gate pass. Unique per tenant.                                                                                                                  |
+| Ready              | A dispatch that is numbered and has its pass, and has not gone through the gate.                                                                                          |
+| Shipped            | A dispatch whose stock was posted out at gate-out. It has the instant, the person and at least one movement id (loose stock, whole units, or both).                       |
+| Gate-out           | The moment the guard records the dispatch leaving. Needs `shipping.gate-out.save`.                                                                                        |
+
+Permission keys: `shipping.dispatch.view`, `shipping.dispatch.save`, `shipping.gate-out.save`.
+
+## Ports
+
+`ShippingPorts` (in `application/ports.ts`) is what the host wires: `companyOfBranch`, `describeStockLines`, `describeHandlingUnits`, `shipStock` and `shipUnits`. The describe results are shipping's own structural types that match what inventory returns, so the host passes them straight through. `ShippingRefusal` is exported so the host can rethrow a nested refusal as `dispatch_stock_gone`.
+
+## Troubleshooting
+
+| Symptom                                                    | Likely cause                                                                                  |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Insert refused with `dispatch_shipped_chk`                 | A `shipped` dispatch lacks its instant, person or movement id, or a `ready` one has them      |
+| Insert refused with `dispatch_pass_code_chk`               | The pass code is not `dp-` and a lowercase UUID                                               |
+| Insert refused with a unique violation on a pass or number | The number, pass number or pass code is already used in the tenant                            |
+| Update or delete of a line refused with 42501              | `dispatch_line` is insert-only: the app role has no UPDATE or DELETE on it (`migration.json`) |

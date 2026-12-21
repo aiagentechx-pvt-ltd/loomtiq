@@ -37,7 +37,13 @@ import {
   type LineUnit,
 } from './inbound-handling-units';
 import { attributeRow, definitionOf, policyOf } from './inbound-lots';
-import { baseQuantityOf, refuse, refuseWith } from './line-support';
+import {
+  baseQuantityOf,
+  refuse,
+  quantitiesTakenFrom,
+  refuseTooManyDecimals,
+  refuseWith,
+} from './line-support';
 import {
   dimensionsWithLocation,
   finishMoveLines,
@@ -244,12 +250,22 @@ async function storeKeptPlaceLedger(
   };
 }
 
-function lookupsFor(session: CommandSession<PackCommand | UnpackCommand>, ports: InventoryPorts) {
-  return loadPostingLookups(session.tx, ports, {
-    stockKeyIds: session.input.lines.map((line) => line.stockKeyId),
+async function loadCheckedLookups(
+  session: CommandSession<PackCommand | UnpackCommand>,
+  ports: InventoryPorts,
+) {
+  const { lines } = session.input;
+  const lookups = await loadPostingLookups(session.tx, ports, {
+    stockKeyIds: lines.map((line) => line.stockKeyId),
     itemIds: [],
     locationIds: [],
   });
+  await refuseTooManyDecimals(
+    session.tx,
+    { ports: ports, unitCodes: lookups.unitCodes },
+    quantitiesTakenFrom(lines),
+  );
+  return lookups;
 }
 
 /**
@@ -268,7 +284,7 @@ export async function postPack(
     input.handlingUnit.kind === 'existing'
       ? await existingTarget(targetSession, input.handlingUnit.handlingUnitId)
       : await newTarget(targetSession, input.handlingUnit, definitions);
-  const lookups = await lookupsFor(session, context.ports);
+  const lookups = await loadCheckedLookups(session, context.ports);
   const policies = await findTrackingDimensionsForItems(
     tx,
     input.lines.flatMap((line) => lookups.stockKey(line.stockKeyId)?.itemId ?? []),
@@ -312,7 +328,7 @@ export async function postUnpack(
   session: CommandSession<UnpackCommand>,
   context: PackContext,
 ): Promise<PlaceResult> {
-  const lookups = await lookupsFor(session, context.ports);
+  const lookups = await loadCheckedLookups(session, context.ports);
   const unpack = movementTypeNamed(UNPACK_KEY);
   const drafts = session.input.lines.map((line, index) => {
     const field = `lines.${index}`;

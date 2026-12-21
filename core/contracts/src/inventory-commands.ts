@@ -54,6 +54,10 @@ export const inventoryCommandErrors = {
     code: 'unit_not_convertible',
     message: 'This unit has no conversion to the item base unit.',
   },
+  quantityTooPrecise: {
+    code: 'quantity_too_precise',
+    message: 'This quantity has more decimals than its unit allows.',
+  },
   notSupportedYet: {
     code: 'not_supported_yet',
     message: 'Lots, handling units and variants are not supported yet.',

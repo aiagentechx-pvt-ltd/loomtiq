@@ -3,10 +3,11 @@ import {
   inventoryCommandLimits,
   inventoryReadLimits,
   raiseMaterialRequestCommandSchema,
+  type RaiseMaterialRequestCommand,
   type RaiseMaterialRequestResult,
   type RequestableItem,
 } from '@loomtiq/contracts';
-import { branchPlainDate, useIntentCommandId, useLoaded } from '@loomtiq/ui/form';
+import { branchPlainDate, useHeldCommand, useIntentCommandId, useLoaded } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { InventoryCommandFailure } from './http-inventory-command-api';
 import type { RaiseApi } from './material-request-api';
@@ -91,10 +92,6 @@ export function describeIssue(
   return words === undefined ? null : [head, words];
 }
 
-function failureWords(error: unknown, t: Messages): string {
-  return error instanceof InventoryCommandFailure ? error.message : t('inventory.raise.error.send');
-}
-
 interface Header {
   toLocationId: string;
   neededBy: string;
@@ -160,6 +157,7 @@ export function useRaiseMaterialRequest(api: RaiseApi, items: readonly Requestab
   const t = useMessages();
   const { timeZone } = useBranchClock();
   const ids = useIntentCommandId();
+  const { held, send, notJudgedWords } = useHeldCommand<RaiseMaterialRequestCommand>();
   const today = () => branchPlainDate(new Date(), timeZone);
   const draft = useDraft(today);
   const [problems, setProblems] = useState<Problems>({});
@@ -168,6 +166,10 @@ export function useRaiseMaterialRequest(api: RaiseApi, items: readonly Requestab
   const [raised, setRaised] = useState<RaiseMaterialRequestResult | null>(null);
 
   async function raise() {
+    if (held !== null) {
+      await sendRaise(held);
+      return;
+    }
     const body = raiseBody({ ...draft, items, businessDate: today() });
     const command = raiseMaterialRequestCommandSchema.safeParse({
       commandId: ids.commandIdFor(JSON.stringify(body)),
@@ -180,20 +182,24 @@ export function useRaiseMaterialRequest(api: RaiseApi, items: readonly Requestab
       setFailure(placed.includes(null) ? t('inventory.raise.error.invalid') : null);
       return;
     }
+    await sendRaise(command.data);
+  }
+
+  async function sendRaise(command: RaiseMaterialRequestCommand) {
     setProblems({});
     setFailure(null);
     setIsBusy(true);
     try {
-      setRaised(await api.raise(command.data));
+      setRaised(await send(command, (sent) => api.raise(sent)));
       ids.finish();
     } catch (error) {
-      setFailure(failureWords(error, t));
+      setFailure(error instanceof InventoryCommandFailure ? error.message : notJudgedWords(error));
     } finally {
       setIsBusy(false);
     }
   }
 
-  return { ...draft, problems, failure, isBusy, raised, raise };
+  return { ...draft, problems, failure, isBusy, isLocked: isBusy || held !== null, raised, raise };
 }
 
 export type RaiseFormState = ReturnType<typeof useRaiseMaterialRequest>;

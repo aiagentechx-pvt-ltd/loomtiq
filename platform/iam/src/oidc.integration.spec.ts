@@ -15,7 +15,7 @@ import {
   type Iam,
 } from './login.js';
 import { addOrganizationHost } from './host.js';
-import { account, login, organization, organizationHost, session } from './schema.js';
+import { account, login, organization, organizationHost, session, verification } from './schema.js';
 import { revokeUser } from './revoke-user.js';
 import { ensureNativeClient } from './ensure-client.js';
 import { startIam } from './server.js';
@@ -202,6 +202,88 @@ describe('iam oidc', () => {
       jwks: createRemoteJWKSet(new URL(jwksUri)),
     };
   }
+
+  type OidcContext = Awaited<ReturnType<typeof oidc>>;
+
+  const refreshWith = (context: OidcContext, refreshToken: string): Promise<Response> =>
+    oauth.refreshTokenGrantRequest(context.as, context.client, oauth.None(), refreshToken, {
+      additionalParameters: { resource: audience },
+      [oauth.allowInsecureRequests]: true,
+    });
+
+  async function expectRefreshRefused(context: OidcContext, refreshToken: string): Promise<void> {
+    const refused = await refreshWith(context, refreshToken);
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ error: 'invalid_grant' });
+  }
+
+  /** The web app's sign-out: the browser goes to the end-session endpoint with the ID token. */
+  async function endSession(signedIn: {
+    jar: Map<string, string>;
+    idToken: string;
+  }): Promise<void> {
+    const endUrl = new URL(`${base}/api/auth/oauth2/end-session`);
+    endUrl.searchParams.set('id_token_hint', signedIn.idToken);
+    endUrl.searchParams.set('client_id', 'loomtiq-web');
+    endUrl.searchParams.set('post_logout_redirect_uri', `${base}/signed-out`);
+    const answer = await request(base, signedIn.jar, endUrl);
+    const body: unknown = answer.headers.get('location') ? null : await answer.json();
+    const endedAt = answer.headers.get('location') ?? (isRedirectBody(body) ? body.url : '');
+    expect(endedAt.startsWith(`${base}/signed-out`)).toBe(true);
+  }
+
+  /** Moves the end of the session named by the ID token into the past. */
+  async function expireSession(idToken: string): Promise<string> {
+    const { sid } = decodeJwt(idToken);
+    if (typeof sid !== 'string') {
+      throw new Error('The ID token names no session.');
+    }
+    const expired = await running.db
+      .update(session)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(session.id, sid))
+      .returning({ id: session.id });
+    expect(expired).toHaveLength(1);
+    return sid;
+  }
+
+  const sessionRows = (id: string) =>
+    running.db.select({ id: session.id }).from(session).where(eq(session.id, id));
+
+  it('#969 TC1 TC2 TC3 signing out of the web app ends its own refresh token and no other', async () => {
+    const context = await oidc();
+    const signedOut = await passwordLogin(context);
+    const other = await passwordLogin(context);
+
+    await endSession(signedOut);
+
+    await expectRefreshRefused(context, signedOut.refreshToken);
+    // After the refused refresh, so that a refusal that ends the whole family would show here.
+    expect((await refreshWith(context, other.refreshToken)).status).toBe(200);
+  });
+
+  it('#969 TC3 signing out ends the refresh token when the session has already expired', async () => {
+    const context = await oidc();
+    const signedIn = await passwordLogin(context);
+    await expireSession(signedIn.idToken);
+
+    await endSession(signedIn);
+
+    await expectRefreshRefused(context, signedIn.refreshToken);
+  });
+
+  it('#969 a session that only expired leaves its refresh token working', async () => {
+    const context = await oidc();
+    const signedIn = await passwordLogin(context);
+    const sessionId = await expireSession(signedIn.idToken);
+
+    // Better Auth clears the expired session away when the browser comes back with its cookie.
+    const answer = await request(base, signedIn.jar, new URL(`${base}/api/auth/get-session`));
+    expect(answer.status).toBe(200);
+    expect(await sessionRows(sessionId)).toEqual([]);
+
+    expect((await refreshWith(context, signedIn.refreshToken)).status).toBe(200);
+  });
 
   async function nativeOidc() {
     const context = await oidc();
@@ -610,27 +692,31 @@ describe('iam oidc', () => {
   }
 
   /**
-   * Runs the next IAM transaction for real, but makes the `call`-th `method` call inside it
-   * throw, so the statements before it have run when the transaction fails.
+   * Runs IAM transactions for real, but makes the first `method` call on `table` inside one of
+   * them throw, so the statements before it have run when that transaction fails. Transactions
+   * that do not write to `table` that way, such as ending the sessions first, are left alone.
    */
-  function failInsideTransaction(method: 'update' | 'delete', call: number) {
+  function failInsideTransaction(
+    method: 'update' | 'delete',
+    table: typeof account | typeof verification,
+  ) {
     const realTransaction = running.db.transaction.bind(running.db);
-    let calls = 0;
-    const spy = vi.spyOn(running.db, 'transaction').mockImplementationOnce(((
+    let reached = false;
+    const spy = vi.spyOn(running.db, 'transaction').mockImplementation(((
       work: (tx: object) => Promise<unknown>,
     ) =>
       realTransaction(async (tx) => {
         const original = tx[method].bind(tx) as (...args: unknown[]) => unknown;
         vi.spyOn(tx, method).mockImplementation(((...args: unknown[]) => {
-          calls += 1;
-          if (calls === call) {
+          if (!reached && args[0] === table) {
+            reached = true;
             throw new Error('disk full');
           }
           return original(...args);
         }) as never);
         return work(tx);
       })) as never);
-    return { reached: () => calls >= call, restore: () => spy.mockRestore() };
+    return { reached: () => reached, restore: () => spy.mockRestore() };
   }
 
   /** A user with a temporary password used at sign-in: the change ticket is outstanding. */
@@ -710,7 +796,7 @@ describe('iam oidc', () => {
     const pending = await withOutstandingTicket('Z');
     const before = await credentialState(pending.created.userId);
     // Both updates run, then the ticket delete fails: the rollback must undo them.
-    const failure = failInsideTransaction('delete', 1);
+    const failure = failInsideTransaction('delete', verification);
     try {
       const failed = await changePassword(base, pending.ticket, 'a-fine-new-password');
       expect(failed.status).toBe(500);
@@ -765,7 +851,7 @@ describe('iam oidc', () => {
     });
     const before = await credentialState(created.userId);
     // The must-change flag and expiry are written, then the hash update fails: both roll back.
-    const failure = failInsideTransaction('update', 2);
+    const failure = failInsideTransaction('update', account);
     try {
       await expect(
         issueTemporaryPassword(iam(), { userId: created.userId, identityCheck: deskCheck() }),
@@ -965,7 +1051,7 @@ describe('iam oidc', () => {
     expect(isErrorBody(body) ? body.error : '').toBe('invalid_request');
   });
 
-  it('F04 TC6 a refresh returns a new refresh token and the old one is refused', async () => {
+  it('F04 TC6 a refresh returns a new refresh token and the old one, sent again at once, returns the same one', async () => {
     const context = await nativeOidc();
     const tokens = await passwordLogin(context);
     const refreshed = await oauth.refreshTokenGrantRequest(
@@ -988,9 +1074,9 @@ describe('iam oidc', () => {
       tokens.refreshToken,
       { additionalParameters: { resource: audience }, [oauth.allowInsecureRequests]: true },
     );
-    expect(replay.ok).toBe(false);
-    const replayBody: unknown = await replay.json();
-    expect(isErrorBody(replayBody) ? replayBody.error : '').toBe('invalid_grant');
+    // The answer to a refresh can be lost; `refresh-grace.integration.spec.ts` covers the window.
+    const repeated = await oauth.processRefreshTokenResponse(context.as, context.client, replay);
+    expect(repeated.refresh_token).toBe(rotated.refresh_token);
   });
 
   it('F04 TC7 an unregistered redirect is refused', async () => {

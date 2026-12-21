@@ -1,14 +1,8 @@
 import 'reflect-metadata';
-import type { INestApplication } from '@nestjs/common';
-import { permissionKey } from '@loomtiq/auth';
-import { BRANCH_HEADER } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import { createTestIssuer, useTestDatabase, type TestIssuer } from '@loomtiq/testing';
-import { orgScopeResolver } from '@loomtiq/org';
-import { seedDemo } from '../demo/seed';
-import { demoRoles } from '../demo/seed-data';
-import { registeredPermissions } from '../permissions';
-import { hostUsers, receiptLinesFor, startHostApi } from './host-support';
+import { useTestDatabase } from '@loomtiq/testing';
+import { receiptLinesFor } from './host-support';
+import { locationIdOf, useInspectionHost, type InspectionShift } from './inspection-host-support';
 
 const database = useTestDatabase();
 const FABRIC_CODE = 'FAB-WOV-01';
@@ -37,73 +31,9 @@ interface LedgerEntry {
 }
 
 describe('INS-T09 inspection move through the host', () => {
-  let app: INestApplication;
-  let baseUrl: string;
-  let issuer: TestIssuer;
-  const { makeOwner, makeUser } = hostUsers(database, () => issuer);
+  const { step, startShift, saveDraftReceipt, confirmReceipt } = useInspectionHost(database);
 
-  /** A setup or action step must succeed; a refusal names the request and the server's answer. */
-  async function step<T>(
-    shift: { branchId: string },
-    request: { method: 'GET' | 'POST'; path: string; bearer: string; body?: unknown },
-  ): Promise<T> {
-    const response = await fetch(`${baseUrl}${request.path}`, {
-      method: request.method,
-      headers: {
-        authorization: `Bearer ${request.bearer}`,
-        [BRANCH_HEADER]: shift.branchId,
-        ...(request.body === undefined ? {} : { 'content-type': 'application/json' }),
-      },
-      ...(request.body === undefined ? {} : { body: JSON.stringify(request.body) }),
-    });
-    const parsed = (await response.json()) as { ['data']?: T };
-    if (response.status >= 400 || parsed['data'] === undefined) {
-      throw new Error(
-        `${request.method} ${request.path} answered ${response.status}: ${JSON.stringify(parsed)}`,
-      );
-    }
-    return parsed['data'];
-  }
-
-  function keysOf(roleCode: string): readonly string[] {
-    const role = demoRoles.find((candidate) => candidate.code === roleCode);
-    if (!role) {
-      throw new Error(`The demo has no role "${roleCode}".`);
-    }
-    return role.permissionKeys;
-  }
-
-  async function tokenOf(code: string, roleCode: string, branchId: string): Promise<string> {
-    return (await makeUser(code, keysOf(roleCode), branchId)).token();
-  }
-
-  async function startShift() {
-    const owner = await makeOwner();
-    const seeded = await seedDemo({
-      db: database.app,
-      resolver: orgScopeResolver(database.app),
-      tenantId: owner.tenantId,
-      userId: owner.id,
-      granted: new Set(registeredPermissions.map(permissionKey)),
-    });
-    return {
-      seeded,
-      branchId: seeded.branchId,
-      clerk: await tokenOf('CLERK-1', 'receiving-clerk', seeded.branchId),
-      inspector: await tokenOf('INSP-1', 'quality-inspector', seeded.branchId),
-      storekeeper: await tokenOf('STORE-1', 'storekeeper', seeded.branchId),
-    };
-  }
-
-  type Shift = Awaited<ReturnType<typeof startShift>>;
-
-  function locationIdOf(shift: Shift, code: string): string {
-    const locationId = shift.seeded.locationIds[code];
-    if (!locationId) {
-      throw new Error(`Location ${code} is missing.`);
-    }
-    return locationId;
-  }
+  type Shift = InspectionShift;
 
   /** The clerk confirms the first expected receipt: the fabric to QUA-01, the rest to RCV-01. */
   async function receiveFabricIntoQuarantine(shift: Shift): Promise<void> {
@@ -123,33 +53,13 @@ describe('INS-T09 inspection move through the host', () => {
       path: `/v1/purchasing/expected-receipts/${expectedReceiptId}`,
       bearer: shift.clerk,
     });
-    const draft = await step<{ goodsReceiptId: string; version: number }>(shift, {
-      method: 'POST',
-      path: '/v1/purchasing/goods-receipts',
+    const draft = await saveDraftReceipt(shift, {
       bearer: shift.clerk,
-      body: {
-        commandId: uuidv7(),
-        businessDate: shift.seeded.businessDate,
-        supplierId: detail.supplier.id,
-        expectedReceiptId,
-        deliveryNoteRef: 'DN-INS-0001',
-        vehicleRef: null,
-        goodsReceiptId: null,
-        expectedVersion: null,
-        lines: receiptLinesFor(detail.lines, FABRIC_CODE, (code) => locationIdOf(shift, code)),
-      },
+      supplierId: detail.supplier.id,
+      expectedReceiptId,
+      lines: receiptLinesFor(detail.lines, FABRIC_CODE, (code) => locationIdOf(shift, code)),
     });
-    await step(shift, {
-      method: 'POST',
-      path: `/v1/purchasing/goods-receipts/${draft.goodsReceiptId}/confirm`,
-      bearer: shift.clerk,
-      body: {
-        commandId: uuidv7(),
-        businessDate: shift.seeded.businessDate,
-        goodsReceiptId: draft.goodsReceiptId,
-        expectedVersion: draft.version,
-      },
-    });
+    await confirmReceipt(shift, shift.clerk, draft);
   }
 
   async function fabricRequest(shift: Shift): Promise<WorklistRow> {
@@ -164,19 +74,6 @@ describe('INS-T09 inspection move through the host', () => {
     }
     return row;
   }
-
-  beforeAll(async () => {
-    issuer = await createTestIssuer();
-    ({ app, baseUrl } = await startHostApi(database, issuer, orgScopeResolver(database.app)));
-  });
-
-  beforeEach(async () => {
-    await database.reset();
-  });
-
-  afterAll(async () => {
-    await app.close();
-  });
 
   it('INS-T09 TC2 the storekeeper moves a held lot to the inspection area, the ledger names the request, and the released lot waits there for put-away', async () => {
     const shift = await startShift();

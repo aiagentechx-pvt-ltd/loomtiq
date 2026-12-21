@@ -1,0 +1,24 @@
+/** How long a sign-in, a sign-out or an expiry waits for one IAM call that only cleans up after it. */
+export const IAM_CLEANUP_LIMIT_MS = 3_000;
+
+/**
+ * The answer of an IAM call, or an error after `ms`. The call itself is not stopped and may still
+ * succeed later; a late failure is dropped, so it is never an unhandled rejection.
+ */
+export function iamAnswerWithin<T>(call: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`IAM did not answer within ${ms} ms.`));
+    }, ms);
+    call.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      },
+    );
+  });
+}
