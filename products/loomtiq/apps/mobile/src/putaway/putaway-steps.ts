@@ -82,25 +82,31 @@ export function splitQueue(rows: readonly PutAwayQueueRow[]): {
   return { units, looseLines: rows.length - units.length };
 }
 
-/** The unit to take now: the first one not skipped, or the first of all once every one was skipped. */
+/** The skipped units that count now: once every unit present was skipped, the round starts again. */
+function skippedThisRound(
+  units: readonly HandlingUnitRow[],
+  skipped: ReadonlySet<string>,
+): ReadonlySet<string> {
+  const roundOver = units.every((unit) => skipped.has(unit.handlingUnit.id));
+  return roundOver ? new Set() : skipped;
+}
+
+/** The unit to take now: the first one not skipped in this round. */
 export function unitToTake(
   units: readonly HandlingUnitRow[],
   skipped: ReadonlySet<string>,
 ): { unit: HandlingUnitRow; position: number } | undefined {
-  const index = Math.max(
-    units.findIndex((unit) => !skipped.has(unit.handlingUnit.id)),
-    0,
-  );
+  const thisRound = skippedThisRound(units, skipped);
+  const index = units.findIndex((unit) => !thisRound.has(unit.handlingUnit.id));
   const unit = units[index];
   return unit === undefined ? undefined : { unit, position: index + 1 };
 }
 
-/** The skipped set after skipping one more; once every unit was skipped the round starts again. */
+/** The skipped set after skipping one more: the units now in the queue decide whether the round was over. */
 export function skipUnit(
   skipped: ReadonlySet<string>,
   unitId: string,
-  unitCount: number,
+  units: readonly HandlingUnitRow[],
 ): ReadonlySet<string> {
-  const next = new Set(skipped).add(unitId);
-  return next.size >= unitCount ? new Set() : next;
+  return new Set(skippedThisRound(units, skipped)).add(unitId);
 }

@@ -5,6 +5,7 @@ import {
   moveHandlingUnitsCommandSchema,
   moveHandlingUnitsResultSchema,
   scanResultSchema,
+  type MoveHandlingUnitsCommand,
 } from '@loomtiq/contracts';
 import type { Reachability } from '@loomtiq/mobile-kit';
 import { newUuidV7 } from '@loomtiq/mobile-kit/device';
@@ -13,10 +14,11 @@ import { useFieldApi } from '../api/field-api-context';
 import {
   scanFailureNotice,
   scanRefusalNotice,
-  sendFailureNotice,
+  sendFailure,
   wordsNotice,
   type Notice,
 } from './putaway-notices';
+import type { BusinessDateLoad } from './putaway-queue';
 import {
   NOTHING_SCANNED,
   applyScan,
@@ -24,41 +26,53 @@ import {
   type PutawayProgress,
 } from './putaway-steps';
 
+/**
+ * A put-away sent whose outcome is not known, by unit. It is kept by the screen, so it outlives the
+ * unit's own screen: the same body, with the same `commandId`, is the only thing that may be sent
+ * for that unit until the server answers (rule 11), and its bin cannot change.
+ */
+interface UnansweredSend {
+  command: MoveHandlingUnitsCommand;
+  progress: PutawayProgress;
+}
+export type UnansweredSends = Map<string, UnansweredSend>;
+
+/** Forgets the sends of units that left the queue: they were applied, or the unit went another way. */
+export function forgetGoneUnits(unanswered: UnansweredSends, units: readonly HandlingUnitRow[]) {
+  const present = new Set(units.map((unit) => unit.handlingUnit.id));
+  for (const unitId of unanswered.keys()) {
+    if (!present.has(unitId)) unanswered.delete(unitId);
+  }
+}
+
 interface UnitPutawayInput {
   unit: HandlingUnitRow;
   connection: Reachability;
-  /** Null when the person has no branch; undefined until the working context answers. */
-  businessDate: string | null | undefined;
+  businessDate: BusinessDateLoad;
+  unanswered: UnansweredSends;
   onPutAway: (code: string) => void;
 }
 
-/** One id per intent: the same unit, bin and date reuse it on every retry (rule 11). */
-function useIntentCommandId(): (intentKey: string) => string {
-  const intent = useRef<{ intentKey: string; commandId: string } | undefined>(undefined);
-  return (intentKey) => {
-    if (intent.current?.intentKey !== intentKey) {
-      intent.current = { intentKey, commandId: newUuidV7() };
-    }
-    return intent.current.commandId;
-  };
+/** What decides whether a scan may start and whether its answer still counts. */
+interface ScanGuards {
+  /** A put-away is being sent: nothing else may be. */
+  sending: { current: boolean };
+  /** Counts scans, sends and leaving the screen: only the newest scan's answer counts. */
+  turn: { current: number };
 }
 
-/** The scans of one put-away. A newer scan or leaving the screen drops an older answer. */
+/** The scans of one put-away: the unit, then the bin. Only the newest scan's answer counts. */
 function useScanSteps(
-  { unit, connection }: UnitPutawayInput,
-  busy: { current: boolean },
+  { unit, connection, unanswered }: UnitPutawayInput,
+  { sending, turn }: ScanGuards,
   setNotice: (notice: Notice | undefined) => void,
 ) {
   const api = useFieldApi();
-  const [progress, setProgress] = useState<PutawayProgress>(NOTHING_SCANNED);
-  const [lastCode, setLastCode] = useState<string>();
-  const latestScan = useRef(0);
-  useEffect(
-    () => () => {
-      latestScan.current += 1;
-    },
-    [],
+  const unitId = unit.handlingUnit.id;
+  const [progress, setProgress] = useState<PutawayProgress>(
+    () => unanswered.get(unitId)?.progress ?? NOTHING_SCANNED,
   );
+  const [lastCode, setLastCode] = useState<string>();
 
   const refuse = (notice: Notice) => {
     scanRefused();
@@ -66,9 +80,16 @@ function useScanSteps(
   };
 
   const handleScan = async (code: string) => {
-    if (busy.current) return;
-    latestScan.current += 1;
-    const mine = latestScan.current;
+    if (sending.current) {
+      refuse(wordsNotice('floor.putaway.off.sending'));
+      return;
+    }
+    if (unanswered.has(unitId)) {
+      refuse(wordsNotice('floor.putaway.locked'));
+      return;
+    }
+    turn.current += 1;
+    const mine = turn.current;
     setLastCode(code);
     setNotice(undefined);
     if (connection === 'offline') {
@@ -78,8 +99,8 @@ function useScanSteps(
     try {
       const path = `${inventoryReadPaths.scan}?scanned=${encodeURIComponent(code)}`;
       const { references } = await api.read(path, scanResultSchema);
-      if (mine !== latestScan.current) return;
-      const verdict = applyScan(progress, unit.handlingUnit.id, references);
+      if (mine !== turn.current) return;
+      const verdict = applyScan(progress, unitId, references);
       if (verdict.kind === 'accepted') {
         scanAccepted();
         setProgress(verdict.progress);
@@ -89,46 +110,77 @@ function useScanSteps(
         refuse(scanRefusalNotice(verdict.reason, unit.handlingUnit.code));
       }
     } catch (error) {
-      if (mine === latestScan.current) refuse(scanFailureNotice(error));
+      if (mine === turn.current) refuse(scanFailureNotice(error));
     }
   };
 
   return { progress, lastCode, handleScan };
 }
 
+/** The command for this unit and bin, or nothing without a business date; a new `commandId` is made once per intent. */
+function newCommand(
+  unitId: string,
+  toLocationId: string,
+  businessDate: BusinessDateLoad,
+): MoveHandlingUnitsCommand | undefined {
+  if (businessDate.kind !== 'date') return undefined;
+  return moveHandlingUnitsCommandSchema.parse({
+    commandId: newUuidV7(),
+    businessDate: businessDate.date,
+    lines: [{ handlingUnitId: unitId, toLocationId }],
+  });
+}
+
 /** The one put-away for a unit: its scans, its notice, and the confirm that posts it. */
 export function useUnitPutaway(input: UnitPutawayInput) {
-  const { unit, businessDate, onPutAway } = input;
+  const { unit, businessDate, unanswered, onPutAway } = input;
+  const unitId = unit.handlingUnit.id;
   const api = useFieldApi();
-  const busy = useRef(false);
-  const commandIdFor = useIntentCommandId();
-  const [notice, setNotice] = useState<Notice>();
-  const { progress, lastCode, handleScan } = useScanSteps(input, busy, setNotice);
+  const sendingNow = useRef(false);
+  const turn = useRef(0);
+  const here = useRef(true);
+  const [sending, setSending] = useState(false);
+  const [notice, setNotice] = useState<Notice | undefined>(() =>
+    unanswered.has(unitId) ? wordsNotice('floor.putaway.sendFailed') : undefined,
+  );
+  const { progress, lastCode, handleScan } = useScanSteps(
+    input,
+    { sending: sendingNow, turn },
+    setNotice,
+  );
+  useEffect(
+    () => () => {
+      here.current = false;
+      turn.current += 1;
+    },
+    [],
+  );
 
   const confirm = async () => {
     const toLocationId = progress.bin?.locationId;
-    if (busy.current || toLocationId === undefined || typeof businessDate !== 'string') return;
-    busy.current = true;
+    if (sendingNow.current || toLocationId === undefined) return;
+    const command =
+      unanswered.get(unitId)?.command ?? newCommand(unitId, toLocationId, businessDate);
+    if (command === undefined) return;
+    sendingNow.current = true;
+    // An answer to a scan still on its way must not change the bin that is being sent.
+    turn.current += 1;
+    setSending(true);
     setNotice(undefined);
-    const lines = [{ handlingUnitId: unit.handlingUnit.id, toLocationId }];
-    const command = moveHandlingUnitsCommandSchema.safeParse({
-      commandId: commandIdFor(JSON.stringify({ lines, businessDate })),
-      businessDate,
-      lines,
-    });
     try {
-      if (!command.success) {
-        setNotice(wordsNotice('floor.putaway.sendFailed'));
-        return;
-      }
-      await api.send(handlingUnitPaths.putAway, command.data, moveHandlingUnitsResultSchema);
+      await api.send(handlingUnitPaths.putAway, command, moveHandlingUnitsResultSchema);
+      unanswered.delete(unitId);
       onPutAway(unit.handlingUnit.code);
     } catch (error) {
-      setNotice(sendFailureNotice(error));
+      const failure = sendFailure(error);
+      if (failure.outcome === 'refused') unanswered.delete(unitId);
+      if (failure.outcome === 'unknown') unanswered.set(unitId, { command, progress });
+      if (here.current) setNotice(failure.notice);
     } finally {
-      busy.current = false;
+      sendingNow.current = false;
+      if (here.current) setSending(false);
     }
   };
 
-  return { progress, notice, setNotice, lastCode, handleScan, confirm };
+  return { progress, notice, setNotice, lastCode, handleScan, confirm, sending };
 }

@@ -85,13 +85,43 @@ it('APP-FA07 TC1 loose lines are counted and the units keep queue order', () => 
   expect(split.units.map((unit) => unit.handlingUnit.id)).toEqual(['b', 'c']);
 });
 
+const ids = (...codes: string[]) =>
+  splitQueue(codes.map((code) => row('handling_unit', code))).units;
+const takenId = (units: ReturnType<typeof ids>, skipped: ReadonlySet<string>) =>
+  unitToTake(units, skipped)?.unit.handlingUnit.id;
+
 it('APP-FA07 TC1 a skipped unit passes to the next, and skipping the last starts the round again', () => {
-  const { units } = splitQueue([row('handling_unit', 'a'), row('handling_unit', 'b')]);
+  const units = ids('a', 'b');
   expect(unitToTake(units, new Set())?.position).toBe(1);
-  const afterFirst = skipUnit(new Set(), 'a', 2);
-  expect(unitToTake(units, afterFirst)?.unit.handlingUnit.id).toBe('b');
+  const afterFirst = skipUnit(new Set(), 'a', units);
+  expect(takenId(units, afterFirst)).toBe('b');
   expect(unitToTake(units, afterFirst)?.position).toBe(2);
-  const afterAll = skipUnit(afterFirst, 'b', 2);
-  expect(unitToTake(units, afterAll)?.unit.handlingUnit.id).toBe('a');
+  const afterAll = skipUnit(afterFirst, 'b', units);
+  expect(takenId(units, afterAll)).toBe('a');
   expect(unitToTake([], new Set())).toBeUndefined();
+});
+
+it('APP-FA07 TC1 skipping the only unit offers it again', () => {
+  const units = ids('a');
+  expect(takenId(units, skipUnit(new Set(), 'a', units))).toBe('a');
+});
+
+it('APP-FA07 TC1 after a unit leaves the queue, the round ends only when every unit now present was skipped', () => {
+  const skippedBeforeReread = skipUnit(
+    skipUnit(new Set(), 'a', ids('a', 'b', 'c', 'd')),
+    'b',
+    ids('b', 'c', 'd'),
+  );
+  const present = ids('b', 'c', 'd');
+  expect(takenId(present, skippedBeforeReread)).toBe('c');
+  const afterC = skipUnit(skippedBeforeReread, 'c', present);
+  expect(takenId(present, afterC)).toBe('d');
+  expect(takenId(present, skipUnit(afterC, 'd', present))).toBe('b');
+});
+
+it('APP-FA07 TC1 when the units left were all skipped, the next skip moves on instead of showing the same unit', () => {
+  const stale = new Set(['b', 'c']);
+  const present = ids('b', 'c');
+  expect(takenId(present, stale)).toBe('b');
+  expect(takenId(present, skipUnit(stale, 'b', present))).toBe('c');
 });

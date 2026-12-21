@@ -143,14 +143,28 @@ export const ta: Catalogue = {
   'floor.putaway.scanUnit': 'யூனிட் {code} ஸ்கேன் செய்யவும்',
   'floor.putaway.wrongUnit': 'இது {code} அல்ல. எடுத்த யூனிட்டை ஸ்கேன் செய்யவும்.',
   'floor.putaway.notOneBin': 'இந்த குறியீடு ஒரு பின் அல்ல. பின் லேபிளை ஸ்கேன் செய்யவும்.',
-  'floor.putaway.looseLines': '{count} தனி வரிகள்: வலையில் வைக்கவும்',
+  'floor.putaway.looseLines.one': '1 தனி வரி: வலையில் வைக்கவும்',
+  'floor.putaway.looseLines.many': '{count} தனி வரிகள்: வலையில் வைக்கவும்',
   'floor.putaway.loading': 'வைக்கும் வரிசை ஏற்றப்படுகிறது',
   'floor.putaway.failed': 'வைக்கும் வரிசையை ஏற்ற முடியவில்லை',
   'floor.putaway.forbidden': 'நீங்கள் பொருளை வைக்க அனுமதி இல்லை',
-  'floor.putaway.sendFailed': 'வைப்பு சேவையகத்தை அடையவில்லை. மீண்டும் உறுதிசெய்து முயலவும்.',
+  'floor.putaway.sendFailed':
+    'வைப்பின் முடிவு தெரியவில்லை. மீண்டும் உறுதிசெய்யவும்: மீண்டும் அனுப்புவது பாதுகாப்பானது.',
   'floor.putaway.off.noBranchDate':
     'உங்கள் கிளையின் தேதி அமைக்கப்படவில்லை, எனவே எதையும் வைக்க முடியாது',
   'floor.putaway.skip': 'இந்த யூனிட்டைத் தவிர்க்கவும்',
+  'floor.putaway.unitsInside.one': 'உள்ளே 1 யூனிட்',
+  'floor.putaway.unitsInside.many': 'உள்ளே {count} யூனிட்கள்',
+  'floor.putaway.off.dateLoading': 'உங்கள் கிளையின் தேதி படிக்கப்படுகிறது',
+  'floor.putaway.off.dateFailed':
+    'உங்கள் கிளையின் தேதியைப் படிக்க முடியவில்லை. பிணையம் தேவை: மீண்டும் முயலவும்',
+  'floor.putaway.off.sending': 'வைப்பு அனுப்பப்படுகிறது: பதிலுக்குக் காத்திருக்கவும்',
+  'floor.putaway.tryAgain': 'மீண்டும் முயலவும்',
+  'floor.putaway.signedOut':
+    'உங்கள் உள்நுழைவு முடிந்துவிட்டது. மீண்டும் உள்நுழைந்து, பிறகு உறுதிசெய்யவும்.',
+  'floor.putaway.locked':
+    'கடைசி அனுப்புதலின் முடிவு தெரியவில்லை, எனவே தொட்டியை மாற்ற முடியாது. அறிய மீண்டும் உறுதிசெய்யவும்.',
+  'floor.putaway.scanUnitHint': 'எடுத்த யூனிட்டை ஸ்கேன் செய்யவும்',
   'floor.receive.title': '{number} · இறக்கப்படுகிறது',
   'floor.receive.pause': 'இறக்குவதை இடைநிறுத்து',
   'floor.receive.resume': 'இறக்குவதைத் தொடர்',

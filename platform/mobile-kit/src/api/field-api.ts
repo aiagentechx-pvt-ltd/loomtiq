@@ -18,6 +18,8 @@ export interface FieldApiErrorDetails {
   code?: string;
   /** The first field a 422 names. */
   field?: string;
+  /** The message of that field: for a 400 it is the sentence to show, the top message being general. */
+  fieldMessage?: string;
 }
 
 export class FieldApiError extends Error {
@@ -25,6 +27,7 @@ export class FieldApiError extends Error {
   readonly status: number | undefined;
   readonly code: string | undefined;
   readonly field: string | undefined;
+  readonly fieldMessage: string | undefined;
 
   constructor(kind: FieldApiErrorKind, message: string, details: FieldApiErrorDetails = {}) {
     super(message);
@@ -33,6 +36,7 @@ export class FieldApiError extends Error {
     this.status = details.status;
     this.code = details.code;
     this.field = details.field;
+    this.fieldMessage = details.fieldMessage;
   }
 }
 
@@ -168,6 +172,7 @@ async function failureOf(path: string, response: Response): Promise<FieldApiErro
       status,
       code: body.data.code,
       field: body.data.fields?.[0]?.field,
+      fieldMessage: body.data.fields?.[0]?.message,
     });
   }
   return failed(path, status, `status ${status}`);

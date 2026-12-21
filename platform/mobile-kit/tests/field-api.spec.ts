@@ -104,6 +104,33 @@ describe('field api', () => {
     expect(error).toMatchObject({ kind: 'refused', code: 'WRITE-001', field: 'weight' });
   });
 
+  it('KIT-FA02 TC3 keeps the message of the first field of a coded 400, where the server puts its sentence', async () => {
+    const refusal = {
+      code: 'WRITE-001',
+      message: 'The request is not valid.',
+      fields: [
+        { field: 'lines[0].toLocationId', message: 'Choose a place that can hold this unit.' },
+        { field: 'businessDate', message: 'Not a date.' },
+      ],
+    };
+    const error = await failureOf(
+      apiWith(() => Promise.resolve(json(400, refusal))).send('/v1/put-away', {}, unitSchema),
+    );
+    expect(error.fieldMessage).toBe('Choose a place that can hold this unit.');
+    expect(error.message).toBe('The request is not valid.');
+  });
+
+  it('KIT-FA02 TC3 has no field message when the refusal names no field', async () => {
+    const error = await failureOf(
+      apiWith(() => Promise.resolve(json(422, { code: 'route_not_allowed', message: 'No.' }))).send(
+        '/v1/put-away',
+        {},
+        unitSchema,
+      ),
+    );
+    expect(error.fieldMessage).toBeUndefined();
+  });
+
   it('KIT-FA02 TC3 keeps the server code of a 403', async () => {
     const error = await failureOf(
       apiWith(() => Promise.resolve(json(403, { code: 'AUTH-005', message: 'No access.' }))).read(
