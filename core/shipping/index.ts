@@ -1,5 +1,6 @@
 export { ShippingModule } from './api';
 export { createDispatchCommand, type CreateDispatchOptions } from './application/create-dispatch';
+export { recordDispatchGateOutCommand } from './application/dispatch-gate-out';
 export { ShippingRefusal } from './application/refusal';
 export type {
   CrossModuleCall,

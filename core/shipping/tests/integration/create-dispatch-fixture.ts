@@ -149,6 +149,16 @@ export class FakeStock {
     return id;
   }
 
+  /** The stock keys in the given units, each with the unit it is shipped with. */
+  contentKeysOf(unitIds: readonly string[]): { handlingUnitId: string; fromStockKeyId: string }[] {
+    return unitIds.flatMap((handlingUnitId) =>
+      (this.units.get(handlingUnitId)?.contents ?? []).map((content) => ({
+        handlingUnitId,
+        fromStockKeyId: content.stockKeyId,
+      })),
+    );
+  }
+
   ports(): ShippingPorts {
     const company = companyOf(home());
     return {

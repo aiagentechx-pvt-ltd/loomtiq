@@ -22,6 +22,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 
 `createDispatchCommand` (`application/create-dispatch.ts`) needs `shipping.dispatch.save`. It checks the stock through the ports, numbers the dispatch and its pass last, and stores the dispatch `ready` with one line per stock key. There is no hold on the stock: the soft check counts the other ready dispatches.
 
+`recordDispatchGateOutCommand` (`application/dispatch-gate-out.ts`) needs `shipping.gate-out.save`. It locks the dispatch, checks that each named unit still holds the keys and quantities on the dispatch, takes the units and then the loose lines out through the ports and marks the dispatch `shipped`, all in one transaction. The two nested command ids come from the gate-out's own id, so a retry sends the same ones.
+
 Permission keys: `shipping.dispatch.view`, `shipping.dispatch.save`, `shipping.gate-out.save`.
 
 ## Ports
@@ -47,3 +49,9 @@ Permission keys: `shipping.dispatch.view`, `shipping.dispatch.save`, `shipping.g
 | Create refused with `quantity_too_precise`                 | The loose quantity has more decimals than its unit allows (trailing zeros do not count; all of an old fractional balance may still go) |
 | Create refused with `dispatch_too_many_keys`               | The loose lines and the keys inside the named units together pass 500: make two dispatches                                             |
 | Create refused with `WRITE-001` naming a document type     | The company has no `dispatch` or `gate_pass` number series                                                                             |
+| Gate-out refused with `dispatch_not_found`                 | The id is unknown, or the dispatch belongs to another branch                                                                           |
+| Gate-out refused with `dispatch_already_shipped`           | The dispatch has gone through the gate, perhaps a moment ago from another device                                                       |
+| Gate-out refused with `dispatch_unit_changed`              | A named unit was shipped, emptied, packed or unpacked since the dispatch was made: make a new dispatch                                 |
+| The same code for a unit that only moved                   | Moving a whole unit to another place gives it new stock keys, so it counts as changed: make a new dispatch                             |
+| The same code, naming units that changed while it waited   | Another posting touched the units at that moment: a second scan may pass                                                               |
+| Gate-out refused with `dispatch_stock_gone`                | The host's ship port found too little unreserved stock at a listed stock key                                                           |

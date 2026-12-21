@@ -1,6 +1,6 @@
-import { and, eq, inArray, sum } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql, sum } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
-import { stampInsert, type WriteStamp } from '@loomtiq/write';
+import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import { dispatch, dispatchLine } from './schema';
 
 export interface NewDispatch {
@@ -121,4 +121,63 @@ export async function findOpenDispatchTargets(
     }
   }
   return { openByStockKey, namedUnitIds };
+}
+
+/** Holds the dispatch row until the transaction ends, so only one command can change its status. */
+export async function lockDispatch(
+  tx: AppDatabase,
+  target: { dispatchId: string; branchId: string },
+) {
+  const [locked] = await tx
+    .select({ id: dispatch.id, number: dispatch.number, status: dispatch.status })
+    .from(dispatch)
+    .where(and(eq(dispatch.id, target.dispatchId), eq(dispatch.branchId, target.branchId)))
+    .for('update');
+  return locked;
+}
+
+/** The lines of one dispatch in line order. The named unit is null for loose stock. */
+export function findDispatchLines(tx: AppDatabase, dispatchId: string) {
+  return tx
+    .select({
+      stockKeyId: dispatchLine.stockKeyId,
+      quantityValue: dispatchLine.quantityValue,
+      quantityUnit: dispatchLine.quantityUnit,
+      namedUnitId: dispatchLine.namedUnitId,
+      namedUnitCode: dispatchLine.namedUnitCode,
+    })
+    .from(dispatchLine)
+    .where(eq(dispatchLine.dispatchId, dispatchId))
+    .orderBy(asc(dispatchLine.lineNumber));
+}
+
+export type StoredDispatchLine = Awaited<ReturnType<typeof findDispatchLines>>[number];
+
+/** Marks a `ready` dispatch `shipped`. False when it was not ready, and then nothing changed. */
+export async function markDispatchShipped(
+  tx: AppDatabase,
+  shipment: {
+    dispatchId: string;
+    shippedBy: { id: string; name: string };
+    shipMovementId: string | null;
+    shipUnitsMovementId: string | null;
+    stamp: WriteStamp;
+  },
+): Promise<boolean> {
+  const { dispatchId, shippedBy, shipMovementId, shipUnitsMovementId, stamp } = shipment;
+  const shipped = await tx
+    .update(dispatch)
+    .set({
+      ...stampUpdate(stamp),
+      version: sql`${dispatch.version} + 1`,
+      status: 'shipped',
+      shippedAt: stamp.at,
+      shippedById: shippedBy.id,
+      shippedByName: shippedBy.name,
+      shipMovementId,
+      shipUnitsMovementId,
+    })
+    .where(and(eq(dispatch.id, dispatchId), eq(dispatch.status, 'ready')))
+    .returning({ id: dispatch.id });
+  return shipped.length > 0;
 }
