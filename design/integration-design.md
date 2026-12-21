@@ -122,13 +122,15 @@ Intake decides by the event name and the movement type. Types in the second tabl
 
 ## 6. The record shapes
 
-INT-T02 defines one record shape per flow in `core/contracts`, as ADR-0012 §2 says. Every record has the delivery's reference (the command id), the connection's branch id, the movement's `businessDate` and `occurredAt`, and the mapping set version used. Quantities are `{ value, unit }` with the value as a decimal string of at most six decimals, never a number (rule 3). Where each field comes from:
+INT-T02 defines one record shape per flow in `core/contracts`, as ADR-0012 §2 says. Every record has the movement's id and command id, the branch, the movement's `businessDate` and `occurredAt`, and `reversalOf`. The delivery's reference and the mapping set version used are not in the record: the dispatcher passes the reference to the adapter with the record, and both are stored on the delivery (glossary). Quantities are `{ value, unit }` with the value as a decimal string of at most six decimals, never a number (rule 3). Where each field comes from:
 
 | Field group | Source | Port |
 | --- | --- | --- |
-| Movement id, type, branch, `businessDate`, `occurredAt`, `reversalOf`, reason code, source document, movement line ids, movement line numbers, quantity as entered, base quantity, both ends' location, status, status reason, owner, lot id, handling unit id | The outbox event | The outbox port (§4) |
+| Movement id, type, branch, `businessDate`, `occurredAt`, `reversalOf`, reason code, source document, movement line ids, movement line numbers, quantity as entered, base quantity, both ends' location, status, owner, lot id | The outbox event | The outbox port (§4) |
 | Item code and name, variant code, unit codes (from ids), location codes, lot code | Master data and inventory's read side, looked up by the ids on the event | The master codes port: ids in, codes out. An id with no code is a data error that names the id |
 | Goods receipt number, supplier, the order number per line (nullable), the purchase order line id, accepted quantity per line, receipt photos and units | Purchasing's `readGoodsReceipt` | The goods-receipt port (Q5) |
+
+**What stays in loomtiq.** The event's status reason and handling unit are not in the record. No external system in this phase holds them, and packing is not sent (§5).
 
 **The goods-receipt port.** The record needs its order link, and movements do not carry it (Q5). The host wires purchasing's `readGoodsReceipt` (`core/purchasing/application/read-goods-receipt.ts`) as a read-time port, and builds the `PurchasingReadCaller` it needs. The port maps only the fields in the table. It drops the names of people: `readGoodsReceipt` returns `createdBy` and `lastSavedBy`, and a record holds no person (below). It accepts only a confirmed receipt (`status` is `confirmed`), and a confirmed receipt never changes, so a read at send time equals a read at posting time. It carries the order number per line, nullable, because a receipt can span orders. On `develop` today `readGoodsReceipt` is used inside `core/purchasing` only and is not in its `index.ts`. INT-T17 adds `readGoodsReceipt` to purchasing's `index.ts`.
 

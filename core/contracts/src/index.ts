@@ -1127,6 +1127,19 @@ export {
 } from './inventory-events';
 
 export {
+  adjustmentDirections,
+  adjustmentRecordSchema,
+  goodsReceiptRecordSchema,
+  outboundRecordKinds,
+  outboundRecordSchema,
+  productionIssueRecordSchema,
+  statusChangeRecordSchema,
+  transferRecordSchema,
+  type OutboundRecord,
+  type OutboundRecordKind,
+} from './integration-records';
+
+export {
   cancelInspectionRequestSchema,
   createInspectionRequestSchema,
   inspectionKinds,
