@@ -1,8 +1,8 @@
 # ADR-0024: Packs, version 0: JSON data, validated by core schemas, loaded by the host
 
-| | |
-| --- | --- |
-| Status | Accepted by the owner and the CTO office (D23), 25 Nov 2026 |
+|           |                                                                                                                                                                                                                                                                                                                                                            |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status    | Accepted by the owner and the CTO office (D23), 25 Nov 2026                                                                                                                                                                                                                                                                                                |
 | Builds on | [ADR-0002](0002-tiers-platform-core-editions.md) (the `packs/` tier), [ADR-0003](0003-editions-and-packs-on-main.md) (industry differences are packs), the [platform plan §3.1](../platform-plan.md) ("packs are data, validated by zod schemas that core modules export"), technical plan D32 (country packs) and D38 (configuration lifecycle: not used) |
 
 ## Context
@@ -24,12 +24,12 @@ Core modules hold no industry words or rules (rule 8). The first one that needs 
 
 - INV-T08 can ship the apparel stock states as data, and paints can follow with its own pack and no code change.
 - A pack change is a code-review change on `main`, deployed with the release. That is acceptable until a tenant needs a different version from another tenant.
-- The edition's list of packs (proposed in ADR-0002) becomes real: the host reads it.
+- The edition's list of packs (ADR-0002) becomes real: the host reads it.
 
 ## Alternatives
 
-| Option | Why not |
-| --- | --- |
-| Packs as TypeScript modules | A pack would be code: harder to review as data, and it could import anything |
+| Option                               | Why not                                                                                            |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| Packs as TypeScript modules          | A pack would be code: harder to review as data, and it could import anything                       |
 | Packs in the database from the start | Needs the configuration lifecycle (D38, not used) and per-tenant upgrades, which nothing needs yet |
-| Each module reads its own files | Couples core modules to the file system and to `packs/`, against the tier rules |
+| Each module reads its own files      | Couples core modules to the file system and to `packs/`, against the tier rules                    |
