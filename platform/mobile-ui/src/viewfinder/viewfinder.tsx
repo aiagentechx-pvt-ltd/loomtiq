@@ -16,6 +16,8 @@ const LINE_SWEEP_MS = 2400;
 export interface ViewfinderProps {
   /** Height of the dark view, in points. */
   height: number;
+  /** Holds the line still, as when the system reduces motion: the view is turned off. */
+  still?: boolean;
   /** The camera, which fills the view behind the frame and the line. */
   children?: ReactNode;
 }
@@ -94,7 +96,7 @@ function ScanLine({ colour, height, reducedMotion }: ScanLineProps) {
 }
 
 /** A dark view with a cyan frame and a moving scan line over its children (the camera). */
-export function Viewfinder({ height, children }: ViewfinderProps) {
+export function Viewfinder({ height, still = false, children }: ViewfinderProps) {
   const { colours } = useMobileUi();
   const reducedMotion = useReducedMotion();
   const frameColour = colours.tones.cyan.base;
@@ -125,7 +127,7 @@ export function Viewfinder({ height, children }: ViewfinderProps) {
           borderRadius: FRAME_RADIUS,
         }}
       />
-      <ScanLine colour={frameColour} height={height} reducedMotion={reducedMotion} />
+      <ScanLine colour={frameColour} height={height} reducedMotion={reducedMotion || still} />
     </View>
   );
 }

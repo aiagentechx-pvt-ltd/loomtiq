@@ -1,13 +1,17 @@
 import { act, render, screen, within } from '@testing-library/react-native';
 import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
+import type { MessageKey } from '@loomtiq/i18n';
+import { translate } from '@loomtiq/i18n';
 import { MobileUiProvider } from '../provider/mobile-ui-provider';
 import { ViewfinderCard } from './viewfinder-card';
 
-async function renderCard(reduceMotion: boolean, camera?: string) {
+async function renderCard(reduceMotion: boolean, camera?: string, offReasonKey?: MessageKey) {
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(reduceMotion);
   await render(
     <MobileUiProvider>
-      <ViewfinderCard>{camera ? <Text>{camera}</Text> : null}</ViewfinderCard>
+      <ViewfinderCard offReasonKey={offReasonKey}>
+        {camera ? <Text>{camera}</Text> : null}
+      </ViewfinderCard>
     </MobileUiProvider>,
   );
   await act(async () => undefined);
@@ -42,4 +46,15 @@ it('MUI-02 TC3 the line stays still when the system reduces motion and moves oth
   await renderCard(false);
   const movingLine = StyleSheet.flatten(screen.getByTestId('viewfinder-line').props.style);
   expect(movingLine.transform).toBeDefined();
+});
+
+it('MUI-FA06 TC1 a turned-off card keeps the line still, shows its reason and reads as disabled', async () => {
+  await renderCard(false, undefined, 'floor.signIn.off.badgeCard');
+  const line = StyleSheet.flatten(screen.getByTestId('viewfinder-line').props.style);
+  expect(line.transform).toBeUndefined();
+  const reason = translate('floor.signIn.off.badgeCard');
+  expect(screen.getByText(reason, { includeHiddenElements: true })).toBeTruthy();
+  const card = screen.getByTestId('viewfinder-card');
+  expect(card.props.accessibilityState).toEqual({ disabled: true });
+  expect(card.props.accessibilityHint).toBe(reason);
 });
