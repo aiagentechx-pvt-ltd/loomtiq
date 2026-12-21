@@ -138,4 +138,7 @@ export const hi: Catalogue = {
   'floor.receive.off.varianceRule': 'मात्रा के अंतर का कोई नियम अभी तय नहीं है',
   'floor.receive.off.sampling': 'नमूना योजनाएँ अभी बनी नहीं हैं',
   'floor.progress.value': '{total} में से {done}',
+  'floor.step.done': 'हो गया',
+  'floor.step.current': 'अभी',
+  'floor.step.waiting': 'प्रतीक्षा में',
 };

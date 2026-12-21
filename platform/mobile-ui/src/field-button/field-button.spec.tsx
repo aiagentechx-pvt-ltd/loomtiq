@@ -32,5 +32,21 @@ it('MUI-FA03 TC2 a turned-off button ignores a press and shows its reason', asyn
   expect(onPress).not.toHaveBeenCalled();
   expect(button.props.accessibilityState).toEqual({ disabled: true });
   expect(button.props.accessibilityHint).toBe(translate('floor.signIn.off.tapRow'));
-  expect(screen.getByText(translate('floor.signIn.off.tapRow'))).toBeTruthy();
+  expect(
+    screen.getByText(translate('floor.signIn.off.tapRow'), { includeHiddenElements: true }),
+  ).toBeTruthy();
+});
+
+it('MUI-FA03 TC2 a button with no action is turned off as not built yet, and the line is not read twice', async () => {
+  await render(
+    <MobileUiProvider>
+      <FieldButton labelKey="floor.signIn.passwordAction" />
+    </MobileUiProvider>,
+  );
+  const button = screen.getByRole('button', { name: label });
+  expect(button.props.accessibilityState).toEqual({ disabled: true });
+  expect(button.props.accessibilityHint).toBe(translate('floor.off.notBuilt'));
+  const reason = screen.getByText(translate('floor.off.notBuilt'), { includeHiddenElements: true });
+  expect(reason.props.importantForAccessibility).toBe('no-hide-descendants');
+  expect(reason.props.accessibilityElementsHidden).toBe(true);
 });

@@ -143,4 +143,7 @@ export const ta: Catalogue = {
   'floor.receive.off.varianceRule': 'அளவு வேறுபாட்டுக்கான விதி இன்னும் அமைக்கப்படவில்லை',
   'floor.receive.off.sampling': 'மாதிரி திட்டங்கள் இன்னும் உருவாக்கப்படவில்லை',
   'floor.progress.value': '{total}-ல் {done}',
+  'floor.step.done': 'முடிந்தது',
+  'floor.step.current': 'இப்போது',
+  'floor.step.waiting': 'காத்திருக்கிறது',
 };

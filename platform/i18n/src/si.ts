@@ -139,4 +139,7 @@ export const si: Catalogue = {
   'floor.receive.off.varianceRule': 'ප්‍රමාණ වෙනස සඳහා රීතියක් තවම සකසා නැත',
   'floor.receive.off.sampling': 'නියැදි සැලසුම් තවම සාදා නැත',
   'floor.progress.value': '{total}න් {done}',
+  'floor.step.done': 'අවසන්',
+  'floor.step.current': 'දැන්',
+  'floor.step.waiting': 'රැඳී සිටී',
 };
