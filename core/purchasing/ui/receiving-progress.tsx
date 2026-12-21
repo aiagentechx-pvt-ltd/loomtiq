@@ -9,9 +9,11 @@ export function ReceivingProgress(props: {
   session: ReceivingSession;
   timer: UnloadingTimer;
   hasGateVisit: boolean;
+  page: 'work' | 'review';
 }) {
   const t = useMessages();
   const states = receivingStepStates({
+    page: props.page,
     hasGateVisit: props.hasGateVisit,
     confirmedNumber: props.session.confirmedNumber,
     lines: props.session.lines,

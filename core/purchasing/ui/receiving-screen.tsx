@@ -285,8 +285,8 @@ function ReceivingWorkspace(props: ReceivingWorkspaceProps) {
   const headingRef = useHeadingFocusOnViewChange(session.reviewShown);
   const hasGateVisit = useGateVisitSeen(expected.id, waiting);
   const startedAt = session.draftDiscarded ? null : (props.openDraft?.startedAt ?? null);
-  const progress = (
-    <ReceivingProgress session={session} timer={timer} hasGateVisit={hasGateVisit} />
+  const progressOn = (page: 'work' | 'review') => (
+    <ReceivingProgress session={session} timer={timer} hasGateVisit={hasGateVisit} page={page} />
   );
   // A review nobody opened, or with no saved draft, has nothing to show, so the receiving page does.
   if (session.reviewShown && session.savedDraft !== null) {
@@ -300,7 +300,7 @@ function ReceivingWorkspace(props: ReceivingWorkspaceProps) {
         canApprove={props.canApprove}
         waiting={waiting}
         startedAt={startedAt}
-        progress={progress}
+        progress={progressOn('review')}
       />
     );
   }
@@ -311,7 +311,7 @@ function ReceivingWorkspace(props: ReceivingWorkspaceProps) {
       waiting={waiting}
       packages={packages}
       headingRef={headingRef}
-      progress={progress}
+      progress={progressOn('work')}
       startedAt={startedAt}
     />
   );
