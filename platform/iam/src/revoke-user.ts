@@ -27,7 +27,7 @@ export async function revokeUser(auth: IamAuth, userId: string): Promise<void> {
 }
 
 /** How Better Auth stores a refresh token: the SHA-256 of the token, base64url without padding. */
-function storedRefreshToken(token: string): string {
+export function storedRefreshToken(token: string): string {
   return createHash('sha256').update(token).digest('base64url');
 }
 

@@ -965,7 +965,7 @@ describe('iam oidc', () => {
     expect(isErrorBody(body) ? body.error : '').toBe('invalid_request');
   });
 
-  it('F04 TC6 a refresh returns a new refresh token and the old one is refused', async () => {
+  it('F04 TC6 a refresh returns a new refresh token and the old one, sent again at once, returns the same one', async () => {
     const context = await nativeOidc();
     const tokens = await passwordLogin(context);
     const refreshed = await oauth.refreshTokenGrantRequest(
@@ -988,9 +988,9 @@ describe('iam oidc', () => {
       tokens.refreshToken,
       { additionalParameters: { resource: audience }, [oauth.allowInsecureRequests]: true },
     );
-    expect(replay.ok).toBe(false);
-    const replayBody: unknown = await replay.json();
-    expect(isErrorBody(replayBody) ? replayBody.error : '').toBe('invalid_grant');
+    // The answer to a refresh can be lost; `refresh-grace.integration.spec.ts` covers the window.
+    const repeated = await oauth.processRefreshTokenResponse(context.as, context.client, replay);
+    expect(repeated.refresh_token).toBe(rotated.refresh_token);
   });
 
   it('F04 TC7 an unregistered redirect is refused', async () => {

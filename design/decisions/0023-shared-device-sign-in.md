@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Accepted by the owner and the CTO office (F-D1), 25 Nov 2026. **Amendment A1 (in-app sign-in through the authorisation code flow) proposed 17 Dec 2026; awaits the CTO office** |
+| Status | Accepted by the owner and the CTO office (F-D1), 25 Nov 2026. **Amendment A1 (in-app sign-in through the authorisation code flow) proposed 17 Dec 2026; awaits the CTO office**. **Amendment A2 (a lost refresh answer) accepted by the owner, 21 Dec 2026** |
 | Builds on | [ADR-0005](0005-native-expo-field-app.md) (the field app; "shared-device badge and PIN sign-in" is listed there but not designed), [ADR-0008](0008-idempotent-commands.md), [ADR-0010](0010-enterprise-identity.md) (floor users keep badge and PIN; external identities are linked), [ADR-0022](0022-branch-step-in-the-product.md) |
 | Design | AUTH-04 "floor device sign-in" in the approved screen design (scan a badge, or tap an ID card, or type an employee ID and PIN; recent people on this device; signed out after idle) |
 
@@ -80,4 +80,14 @@ If either fails, fall back to the system browser on an IAM page that takes the b
 | A custom grant (`grant_type=floor`) at the token endpoint | A second token path outside the provider, to secure and keep in step |
 | IAM page in the system browser, camera and NFC in the page | The page cannot reach the handheld's scanner or NFC reader; a browser per sign-in is slow on a shared device |
 | Mint tokens in the API host | Moves identity out of IAM (decision 10) |
+
+## Amendment A2, 21 Dec 2026: a lost refresh answer does not sign the person out
+
+Status: **Accepted by the owner, 21 Dec 2026.** It qualifies "refresh-token rotation" in decision 2.
+
+- **For the field app only,** a rotated refresh token sent again within 60 seconds of its use gets the same answer again. Before this, the old token was refused and every session of that person in the app ended, although the app had only lost the answer on the way.
+- Every other client stays strict: the old token is refused at once and the family ends. So does the field app after the 60 seconds.
+- Sign-out closes the window of that sign-in first, and fails if it cannot. A revoked user or an ended device session has no tokens left to repeat. The person's other devices keep their own window.
+- **One case still ends the person's other field devices, as before:** the app lost a refresh answer and the person signs out before the app tries again. The app then sends the old token, and the provider ends the whole family.
+- **Accepted risk:** inside 60 seconds of a refresh, a stolen old refresh token returns the current tokens, and this does not end the family, so nothing shows the theft at that moment.
 
