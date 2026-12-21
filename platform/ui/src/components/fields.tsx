@@ -485,7 +485,7 @@ export function LookupSelect(props: LookupSelectProps) {
         placeholder={placeholder}
         aria-invalid={invalid || undefined}
         aria-required={required || undefined}
-        showSearch
+        showSearch={{ optionFilterProp: 'label' }}
         variant={filter ? 'filled' : 'outlined'}
         loading={loading}
         disabled={disabled}

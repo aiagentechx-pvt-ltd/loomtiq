@@ -13,6 +13,7 @@ function packageRow(code: string, weighedAt: string | null): ReceivedPackageRow 
     typeKey: 'carton',
     lotCode: null,
     purchaseOrderLineId: 'line-1',
+    keptInUnits: true,
     quantity: { value: '10.000', unit: 'PCS' },
     declaredGrossWeight: { value: '30.000', unit: 'KGM' },
     weighing:

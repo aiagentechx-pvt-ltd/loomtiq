@@ -2,7 +2,7 @@ import { and, asc, eq, ne } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { expectedReceiptUnit, expectedReceiptUnitAttribute } from './declared-package-schema';
 import { goodsReceiptPallet, goodsReceiptReceivedUnit } from './received-unit-schema';
-import { goodsReceipt } from './schema';
+import { expectedReceiptLine, goodsReceipt, purchaseOrderLine } from './schema';
 
 type SupplierAttributeRow = typeof expectedReceiptUnitAttribute.$inferSelect;
 
@@ -41,6 +41,23 @@ export async function findDeclaredPackageForScan(
     .from(expectedReceiptUnit)
     .where(eq(expectedReceiptUnit.id, packageId));
   return row ?? null;
+}
+
+/** The item of the order line a declared package belongs to, or null when none is visible to the caller. */
+export async function findItemIdOfDeclaredPackage(
+  tx: AppDatabase,
+  packageId: string,
+): Promise<string | null> {
+  const [row] = await tx
+    .select({ itemId: purchaseOrderLine.itemId })
+    .from(expectedReceiptUnit)
+    .innerJoin(
+      expectedReceiptLine,
+      eq(expectedReceiptLine.id, expectedReceiptUnit.expectedReceiptLineId),
+    )
+    .innerJoin(purchaseOrderLine, eq(purchaseOrderLine.id, expectedReceiptLine.purchaseOrderLineId))
+    .where(eq(expectedReceiptUnit.id, packageId));
+  return row?.itemId ?? null;
 }
 
 /** The values the supplier declared for one package. */

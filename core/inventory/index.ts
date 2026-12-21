@@ -170,6 +170,7 @@ export {
 export { describeStockLines, type StockLineOfKey } from './application/describe-stock-lines';
 export { InventoryRefusal, type InventoryRefusalCode } from './application/line-support';
 export { readHandlingUnit } from './application/read-handling-unit';
+export { readItemsKeptInUnits } from './application/read-items-kept-in-units';
 export { readScan } from './application/read-scan';
 export { readStock, readStockLine } from './application/read-stock';
 export { readStockKeyLocationType } from './application/read-stock-key-location';

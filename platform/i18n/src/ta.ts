@@ -234,6 +234,11 @@ export const ta: Catalogue = {
   'floor.receive.palletNeeded': 'முதலில் பேலட் லேபிளை ஸ்கேன் செய்யவும், பிறகு பொதியை',
   'floor.receive.pickPalletType': 'பேலட் {code} எந்த வகை?',
   'floor.receive.typeNotHeld': '{type} பேலட் {pallet}-இல் வைக்க முடியாது',
+  'floor.receive.itemNotKept':
+    '{code} கையாளும் அலகுகளில் வைக்கப்படுவதில்லை. அதை எண்ணுங்கள், பேலட்டில் வைக்காதீர்கள்',
+  'floor.receive.notKeptInUnits':
+    'கையாளும் அலகுகளில் வைக்கப்படாத பொதிகள்: {names}. அவற்றின் ஸ்கேன்கள் பதிவாகாது.',
+  'floor.receive.notKeptMore': 'மேலும் {count}',
   'floor.receive.locked': 'ஒரு ஸ்கேனுக்கு இன்னும் பதில் வரவில்லை. முதலில் அதை மீண்டும் அனுப்பவும்.',
   'floor.receive.sendAgain': 'ஸ்கேனை மீண்டும் அனுப்பு',
   'floor.receive.record.forbidden': 'பெறப்பட்ட அலகுகளைப் பதிவு செய்ய உங்களுக்கு அனுமதி இல்லை',

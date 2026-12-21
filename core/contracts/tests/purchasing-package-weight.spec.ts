@@ -84,6 +84,17 @@ describe('package weighing contract', () => {
     expect(receivedPackagesSchema.safeParse(packagesRead).success).toBe(true);
   });
 
+  it('#966 TC1 says per package whether its item is kept in handling units, and assumes yes when the read is silent', () => {
+    const silent = receivedPackagesSchema.parse(packagesRead);
+    expect(silent.rows.map((row) => row.keptInUnits)).toEqual(silent.rows.map(() => true));
+    const [first, ...others] = packagesRead.rows;
+    const told = receivedPackagesSchema.parse({
+      ...packagesRead,
+      rows: [{ ...first, keptInUnits: false }, ...others],
+    });
+    expect(told.rows[0]?.keptInUnits).toBe(false);
+  });
+
   it('RCV-T00b TC3 refuses a negative count of reasons missing', () => {
     const parsed = receivedPackagesSchema.safeParse({ ...packagesRead, reasonsMissing: -1 });
     expect(issuePaths(parsed)).toEqual(['reasonsMissing']);

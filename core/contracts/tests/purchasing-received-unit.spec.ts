@@ -136,4 +136,10 @@ describe('received unit contract', () => {
     expect(refusal.code).toBe('pallet_type_may_not_hold');
     expect(refusal.message).toContain('may not hold');
   });
+
+  it('#966 TC1 gives the refusal of an item not kept in handling units its own code and message', () => {
+    const refusal = receivedUnitErrors.itemNotKeptInUnits;
+    expect(refusal.code).toBe('item_not_kept_in_units');
+    expect(refusal.message).toContain('not kept in handling units');
+  });
 });

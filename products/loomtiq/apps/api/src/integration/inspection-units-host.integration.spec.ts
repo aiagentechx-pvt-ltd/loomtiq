@@ -6,16 +6,15 @@ import {
 } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { useTestDatabase } from '@loomtiq/testing';
+import { THREAD_CODE, announceThreadCartons } from './carton-announcement-support';
 import { receiptLinesFor } from './host-support';
 import { locationIdOf, useInspectionHost, type InspectionShift } from './inspection-host-support';
 
 const database = useTestDatabase();
-const THREAD_CODE = 'THR-POLY-01';
 const PALLET = { code: 'PAL-1', typeKey: 'pallet' };
 const CARTON_COUNT = 3;
 const CARTON_PIECES = '10';
 const LINE_PIECES = '30';
-const THREAD_RECEIPT_INDEX = 1;
 /** A short line the clerk marks for inspection; goods that never arrived stay in the counted quantity. */
 const SHORT_MARKED_INSPECT = {
   kind: 'short',
@@ -61,99 +60,16 @@ describe('QUA-U8 inspection of a line of units through the host', () => {
    * pallet into the place and confirmed.
    */
   async function receiveCartons(shift: Shift, placeCode: string): Promise<void> {
-    const seededId = shift.seeded.expectedReceiptIds[THREAD_RECEIPT_INDEX];
-    if (!seededId) {
-      throw new Error('QUA-U8 needs the seeded expected receipt of the thread');
-    }
-    const seeded = await step<{
-      version: number;
-      supplier: { id: string };
-      lines: { purchaseOrderLineId: string; item: { id: string; code: string } }[];
-    }>(shift, {
-      method: 'GET',
-      path: `/v1/purchasing/expected-receipts/${seededId}`,
-      bearer: shift.owner,
-    });
-    const threadLine = seeded.lines.find((line) => line.item.code === THREAD_CODE);
-    if (!threadLine) {
-      throw new Error('QUA-U8 expected a thread line on the seeded expected receipt');
-    }
-    await step(shift, {
-      method: 'POST',
-      path: `/v1/purchasing/expected-receipts/${seededId}/void`,
-      bearer: shift.owner,
-      body: {
-        commandId: uuidv7(),
-        expectedReceiptId: seededId,
-        expectedVersion: seeded.version,
-        reason: 'Announced again with its cartons',
-      },
-    });
-    await step(shift, {
-      method: 'POST',
-      path: '/v1/inventory/tracking-policy/dimensions',
-      bearer: shift.owner,
-      body: {
-        commandId: uuidv7(),
-        itemId: threadLine.item.id,
-        lotTracked: false,
-        expiryRequired: false,
-        handlingUnitTracked: true,
-      },
-    });
-    const announced = await step<{ expectedReceiptId: string }>(shift, {
-      method: 'POST',
-      path: '/v1/purchasing/expected-receipts',
-      bearer: shift.owner,
-      body: {
-        commandId: uuidv7(),
-        expectedReceiptId: null,
-        expectedVersion: null,
-        supplierId: seeded.supplier.id,
-        expectedArrivalDate: shift.seeded.businessDate,
-        supplierDocumentRef: null,
-        vehicleRef: null,
-        replaces: null,
-        source: null,
-        lines: [
-          {
-            purchaseOrderLineId: threadLine.purchaseOrderLineId,
-            quantity: { value: LINE_PIECES, unit: 'H87' },
-            supplierLotCode: null,
-            units: Array.from({ length: CARTON_COUNT }, (_, index) => ({
-              label: `CARTON-${index + 1}`,
-              typeKey: 'carton',
-              quantity: { value: CARTON_PIECES, unit: 'H87' },
-              attributes: [],
-            })),
-          },
-        ],
-      },
-    });
-    const { expectedReceiptId } = announced;
-    await step(shift, {
-      method: 'POST',
-      path: `/v1/purchasing/expected-receipts/${expectedReceiptId}/submit`,
-      bearer: shift.owner,
-      body: { commandId: uuidv7(), expectedReceiptId, expectedVersion: 1 },
-    });
-    const detail = await step<{
-      supplier: { id: string };
-      lines: {
-        purchaseOrderLineId: string;
-        item: { code: string };
-        quantity: { value: string; unit: string };
-        units: { unitId: string }[];
-      }[];
-    }>(shift, {
-      method: 'GET',
-      path: `/v1/purchasing/expected-receipts/${expectedReceiptId}`,
-      bearer: shift.owner,
+    const detail = await announceThreadCartons(step, shift, {
+      cartonCount: CARTON_COUNT,
+      cartonPieces: CARTON_PIECES,
+      linePieces: LINE_PIECES,
+      keptInUnits: true,
     });
     const draft = await saveDraftReceipt(shift, {
       bearer: shift.owner,
       supplierId: detail.supplier.id,
-      expectedReceiptId,
+      expectedReceiptId: detail.expectedReceiptId,
       lines: receiptLinesFor(detail.lines, THREAD_CODE, () => locationIdOf(shift, placeCode)).map(
         (line) => ({ ...line, discrepancies: [SHORT_MARKED_INSPECT] }),
       ),

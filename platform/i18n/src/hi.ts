@@ -223,6 +223,11 @@ export const hi: Catalogue = {
   'floor.receive.palletNeeded': 'पहले पैलेट का लेबल स्कैन करें, फिर पैकेज',
   'floor.receive.pickPalletType': 'पैलेट {code} किस प्रकार का है?',
   'floor.receive.typeNotHeld': '{type} को पैलेट {pallet} पर नहीं रखा जा सकता',
+  'floor.receive.itemNotKept':
+    '{code} हैंडलिंग यूनिट में नहीं रखा जाता। इसे गिनें, पैलेट पर न रखें',
+  'floor.receive.notKeptInUnits':
+    'हैंडलिंग यूनिट में न रखे जाने वाले पैकेज: {names}। इनके स्कैन दर्ज नहीं होते।',
+  'floor.receive.notKeptMore': 'और {count}',
   'floor.receive.locked': 'एक स्कैन का जवाब अभी नहीं मिला है। पहले उसे फिर से भेजें।',
   'floor.receive.sendAgain': 'स्कैन फिर से भेजें',
   'floor.receive.record.forbidden': 'आप प्राप्त यूनिट दर्ज नहीं कर सकते',

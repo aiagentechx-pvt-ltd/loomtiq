@@ -55,6 +55,26 @@ describe('ScanField', () => {
     expect(onScan).not.toHaveBeenCalled();
   });
 
+  it('RCV-K01 TC4 reports the text that is not entered yet, and an empty text once it is entered or cleared', async () => {
+    const onScan = vi.fn();
+    const onPendingText = vi.fn();
+    wrap(<ScanField labelKey="scan.label" onScan={onScan} onPendingText={onPendingText} />);
+    const box = screen.getByRole('textbox');
+
+    await userEvent.type(box, ' U1');
+    expect(onPendingText.mock.calls).toEqual([[''], ['U'], ['U1']]);
+
+    await userEvent.type(box, '{Enter}');
+    expect(onScan).toHaveBeenCalledWith('U1');
+    expect(onPendingText).toHaveBeenLastCalledWith('');
+
+    await userEvent.type(box, 'U2');
+    expect(onPendingText).toHaveBeenLastCalledWith('U2');
+    await userEvent.clear(box);
+    expect(onPendingText).toHaveBeenLastCalledWith('');
+    expect(onScan).toHaveBeenCalledTimes(1);
+  });
+
   it('RCV-K01 TC1 stops the browser from suggesting codes typed before', () => {
     wrap(<ScanField labelKey="scan.label" onScan={vi.fn()} />);
 

@@ -7,6 +7,7 @@ import {
   applyItemChange,
   changeStatusCommand,
   checkAttributeValues,
+  readItemsKeptInUnits,
   readLocationsByIds,
   readStockKeyLocationType,
   readStockKeyPlaces,
@@ -210,6 +211,7 @@ function purchasingPorts(
       return (await readBranch(caller, branchId)).companyId;
     },
     findGateArrivals,
+    itemsKeptInUnits: readItemsKeptInUnits,
     receiveStock: (call) =>
       call.executeNested(
         receiveStockCommand({ branchId: call.branchId, ports: inventory }),
