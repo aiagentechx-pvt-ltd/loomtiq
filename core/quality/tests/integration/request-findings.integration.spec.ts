@@ -96,4 +96,28 @@ describe('request receiving findings', () => {
       code: 'WRITE-002',
     });
   });
+
+  it('QUA-U4 TC6 reads the findings of a unit request by its source line', async () => {
+    const stockKeys = [
+      { stockKeyId: uuidv7(), handlingUnitCode: 'ROLL-1', quantity: { value: '60', unit: 'MTR' } },
+      {
+        stockKeyId: uuidv7(),
+        handlingUnitCode: 'ROLL-2',
+        quantity: { value: '60.5', unit: 'MTR' },
+      },
+    ];
+    const requestId = await addRequest(requestBody({ stockKeyId: null, stockKeys }));
+    const asked: unknown[] = [];
+    const result = await readRequestFindings(
+      reader(async (_tx, source) => {
+        asked.push(source);
+        return [finding];
+      }),
+      requestId,
+    );
+    expect(result).toEqual({ rows: [finding] });
+    expect(asked).toEqual([
+      { module: 'purchasing', type: 'goods_receipt', id: 'GR-1', lineId: 'L-1' },
+    ]);
+  });
 });
