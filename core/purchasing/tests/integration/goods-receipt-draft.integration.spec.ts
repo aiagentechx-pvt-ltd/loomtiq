@@ -7,6 +7,7 @@ import {
   discardGoodsReceiptDraftCommand,
   saveGoodsReceiptDraftCommand,
 } from '../../index';
+import { findDiscrepancies } from '../../infra/goods-receipt-repository';
 import { readExpectedReceipt } from '../../application/read-expected-receipt';
 import { goodsReceipt, goodsReceiptDiscrepancy, goodsReceiptLine } from '../../infra/schema';
 import {
@@ -207,6 +208,36 @@ describe('purchasing goods receipt draft', () => {
       code: 'WRITE-003',
       conflict: { changedBy: { displayName: home().user.email } },
     });
+  });
+
+  it('PUR-F1 TC1 reads a line discrepancies in the order they were entered after more saves', async () => {
+    const lineIds = await placeOrder(directory, parties);
+    const discrepancy = (note: string) => ({
+      kind: 'damaged',
+      quantity: { value: '1', unit: 'EA' },
+      reasonCode: 'broken',
+      disposition: 'return',
+      note,
+      photoFileIds: [],
+    });
+    const base = draftBody(parties, lineIds);
+    const lines = [
+      { ...base.lines[0], discrepancies: ['A', 'B', 'C'].map(discrepancy) },
+      ...base.lines.slice(1),
+    ];
+    const first = await saveDraft({ ...base, lines });
+    const id = first.data.goodsReceiptId;
+    for (const expectedVersion of [1, 2]) {
+      await saveDraft({ ...base, commandId: uuidv7(), goodsReceiptId: id, expectedVersion, lines });
+    }
+    const saved = await stored(id);
+    const rows = await readAs(home().user, (tx) =>
+      findDiscrepancies(
+        tx,
+        saved.lines.map((line) => line.id),
+      ),
+    );
+    expect(rows.map((row) => row.note)).toEqual(['A', 'B', 'C']);
   });
 
   it('PUR-T04 TC2 refuses a change to a confirmed receipt', async () => {

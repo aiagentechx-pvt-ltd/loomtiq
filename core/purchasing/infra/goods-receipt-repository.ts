@@ -218,6 +218,7 @@ export function findGoodsReceiptLines(
     .orderBy(goodsReceiptLine.lineNumber);
 }
 
+/** The discrepancies in the order the clerk entered them: a save writes them in that order with time-ordered ids. */
 export function findDiscrepancies(
   tx: AppDatabase,
   lineIds: readonly string[],
@@ -225,7 +226,8 @@ export function findDiscrepancies(
   return tx
     .select()
     .from(goodsReceiptDiscrepancy)
-    .where(inArray(goodsReceiptDiscrepancy.goodsReceiptLineId, [...lineIds]));
+    .where(inArray(goodsReceiptDiscrepancy.goodsReceiptLineId, [...lineIds]))
+    .orderBy(goodsReceiptDiscrepancy.id);
 }
 
 /** The photo file ids of each discrepancy, in the order they were saved. */
