@@ -1,6 +1,6 @@
 {
-  "id": "6a62b91c-9357-4ed1-b330-aa1570622e7a",
-  "prevId": "1c9b026c-7699-469f-9deb-0075308b356c",
+  "id": "82cd9456-ff1c-4869-b103-f57bd3f37960",
+  "prevId": "e06f43d0-9fde-4ce5-bc5f-fbf15987f1ad",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2707,6 +2707,16 @@
             "code"
           ],
           "nullsNotDistinct": false
+        },
+        "goods_receipt_pallet_receipt_id_uk": {
+          "name": "goods_receipt_pallet_receipt_id_uk",
+          "columns": [
+            "tenant_id",
+            "branch_id",
+            "goods_receipt_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -3011,6 +3021,7 @@
           "columnsFrom": [
             "tenant_id",
             "branch_id",
+            "goods_receipt_id",
             "goods_receipt_pallet_id"
           ],
           "tableTo": "goods_receipt_pallet",
@@ -3018,6 +3029,7 @@
           "columnsTo": [
             "tenant_id",
             "branch_id",
+            "goods_receipt_id",
             "id"
           ],
           "onUpdate": "no action",

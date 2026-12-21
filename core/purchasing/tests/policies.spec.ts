@@ -92,6 +92,27 @@ function migrationBody(): string {
 }
 
 describe('purchasing party scope', () => {
+  it('PUR-FA02 TC5 the four received-unit tables carry the branch policy and the closed party scope', () => {
+    const receivedUnitTables = [
+      'goods_receipt_pallet',
+      'goods_receipt_received_unit',
+      'goods_receipt_received_unit_attribute',
+      'goods_receipt_pallet_closure',
+    ];
+    const sql = readdirSync(folder)
+      .filter((name) => name.endsWith('.sql'))
+      .sort()
+      .map((name) => readFileSync(join(folder, name), 'utf8'))
+      .join('\n');
+    for (const table of receivedUnitTables) {
+      expect(sql).toContain(
+        rowLevelSecuritySql({ schema: 'purchasing', table, ownership: 'branch' }),
+      );
+      expect(partyScopes).toContainEqual({ table, kind: 'closed' });
+      expect(sql).toContain(partyScopeSql({ table, kind: 'closed' }));
+    }
+  });
+
   it('SUP-U01 TC6 every purchasing table has a party-scope kind and no kind is left over', () => {
     const declared = declaredTableNames().sort();
     const described = partyScopes.map((scope) => scope.table).sort();

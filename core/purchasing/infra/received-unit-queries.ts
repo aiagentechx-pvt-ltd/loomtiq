@@ -22,6 +22,7 @@ export interface ReceivedUnitOfReceipt {
   quantityValue: string;
   quantityUnit: string;
   receivedAt: Date;
+  receivedById: string;
   receivedByName: string;
   attributes: AttributeRow[];
 }
@@ -33,7 +34,7 @@ export interface PalletOfReceipt {
   openedAt: Date;
   openedByName: string;
   unitCount: number;
-  closure: { closedAt: Date; closedByName: string } | null;
+  closure: { closedAt: Date; closedById: string; closedByName: string } | null;
 }
 
 /** Every unit a goods receipt received in the caller's scope, in received order, with its attributes: two queries. */
@@ -52,6 +53,7 @@ export async function findReceivedUnitsOfReceipt(
       quantityValue: goodsReceiptReceivedUnit.quantityValue,
       quantityUnit: goodsReceiptReceivedUnit.quantityUnit,
       receivedAt: goodsReceiptReceivedUnit.receivedAt,
+      receivedById: goodsReceiptReceivedUnit.receivedById,
       receivedByName: goodsReceiptReceivedUnit.receivedByName,
     })
     .from(goodsReceiptReceivedUnit)
@@ -102,6 +104,7 @@ export async function findPalletsOfReceipt(
       openedByName: goodsReceiptPallet.openedByName,
       unitCount: count(goodsReceiptReceivedUnit.id),
       closedAt: goodsReceiptPalletClosure.closedAt,
+      closedById: goodsReceiptPalletClosure.closedById,
       closedByName: goodsReceiptPalletClosure.closedByName,
     })
     .from(goodsReceiptPallet)
@@ -116,8 +119,11 @@ export async function findPalletsOfReceipt(
     .where(eq(goodsReceiptPallet.goodsReceiptId, goodsReceiptId))
     .groupBy(goodsReceiptPallet.id, goodsReceiptPalletClosure.id)
     .orderBy(asc(goodsReceiptPallet.openedAt), asc(goodsReceiptPallet.id));
-  return rows.map(({ closedAt, closedByName, ...pallet }) => ({
+  return rows.map(({ closedAt, closedById, closedByName, ...pallet }) => ({
     ...pallet,
-    closure: closedAt === null || closedByName === null ? null : { closedAt, closedByName },
+    closure:
+      closedAt === null || closedById === null || closedByName === null
+        ? null
+        : { closedAt, closedById, closedByName },
   }));
 }

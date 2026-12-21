@@ -14,7 +14,8 @@ CREATE TABLE "purchasing"."goods_receipt_pallet" (
 	"opened_by_id" uuid NOT NULL,
 	"opened_by_name" text NOT NULL,
 	CONSTRAINT "goods_receipt_pallet_tenant_branch_id_uk" UNIQUE("tenant_id","branch_id","id"),
-	CONSTRAINT "goods_receipt_pallet_code_uk" UNIQUE("tenant_id","goods_receipt_id","code")
+	CONSTRAINT "goods_receipt_pallet_code_uk" UNIQUE("tenant_id","goods_receipt_id","code"),
+	CONSTRAINT "goods_receipt_pallet_receipt_id_uk" UNIQUE("tenant_id","branch_id","goods_receipt_id","id")
 );
 --> statement-breakpoint
 CREATE TABLE "purchasing"."goods_receipt_pallet_closure" (
@@ -85,6 +86,6 @@ ALTER TABLE "purchasing"."goods_receipt_pallet" ADD CONSTRAINT "goods_receipt_pa
 ALTER TABLE "purchasing"."goods_receipt_pallet_closure" ADD CONSTRAINT "goods_receipt_pallet_closure_pallet_fk" FOREIGN KEY ("tenant_id","branch_id","goods_receipt_pallet_id") REFERENCES "purchasing"."goods_receipt_pallet"("tenant_id","branch_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "purchasing"."goods_receipt_received_unit" ADD CONSTRAINT "goods_receipt_received_unit_receipt_fk" FOREIGN KEY ("tenant_id","branch_id","goods_receipt_id") REFERENCES "purchasing"."goods_receipt"("tenant_id","branch_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "purchasing"."goods_receipt_received_unit" ADD CONSTRAINT "goods_receipt_received_unit_package_fk" FOREIGN KEY ("tenant_id","branch_id","expected_receipt_unit_id") REFERENCES "purchasing"."expected_receipt_unit"("tenant_id","branch_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "purchasing"."goods_receipt_received_unit" ADD CONSTRAINT "goods_receipt_received_unit_pallet_fk" FOREIGN KEY ("tenant_id","branch_id","goods_receipt_pallet_id") REFERENCES "purchasing"."goods_receipt_pallet"("tenant_id","branch_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "purchasing"."goods_receipt_received_unit" ADD CONSTRAINT "goods_receipt_received_unit_pallet_fk" FOREIGN KEY ("tenant_id","branch_id","goods_receipt_id","goods_receipt_pallet_id") REFERENCES "purchasing"."goods_receipt_pallet"("tenant_id","branch_id","goods_receipt_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "purchasing"."goods_receipt_received_unit_attribute" ADD CONSTRAINT "goods_receipt_received_unit_attribute_unit_fk" FOREIGN KEY ("tenant_id","branch_id","goods_receipt_received_unit_id") REFERENCES "purchasing"."goods_receipt_received_unit"("tenant_id","branch_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "goods_receipt_received_unit_pallet_idx" ON "purchasing"."goods_receipt_received_unit" USING btree ("tenant_id","goods_receipt_pallet_id");

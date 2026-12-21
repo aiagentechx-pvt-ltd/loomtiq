@@ -39,6 +39,7 @@ import {
 const database = useTestDatabase();
 
 const UNIQUE_VIOLATION = '23505';
+const FOREIGN_KEY_VIOLATION = '23503';
 const INSUFFICIENT_PRIVILEGE = '42501';
 
 function homeTenant(): SeededTenant {
@@ -182,7 +183,7 @@ function subject({
   attemptUpdate,
 }: TableUnderTest): AppendOnlyTenantIsolationSubject {
   return {
-    name: `purchasing.${table}`,
+    name: `PUR-FA02 TC6 purchasing.${table}`,
     schema: 'purchasing',
     table,
     ownership: 'branch',
@@ -195,7 +196,7 @@ function subject({
   };
 }
 
-// PUR-FA02 TC6: two-tenant isolation, and the app role cannot update a row, for each of the four tables.
+// Two-tenant isolation, and the app role cannot update a row, for each of the four tables (the suite names carry PUR-FA02 TC6).
 defineAppendOnlyTenantIsolation(
   subject({
     table: 'goods_receipt_pallet',
@@ -282,6 +283,7 @@ describe('received units, pallets and closures', () => {
       typeKey: 'roll',
       quantityValue: '12.500000',
       quantityUnit: 'MTR',
+      receivedById: writer.tenant.users.corporate.id,
       receivedByName: 'Sample Clerk',
     });
     const attributes = read.units[0]?.attributes ?? [];
@@ -301,7 +303,7 @@ describe('received units, pallets and closures', () => {
       id: seeded.palletId,
       code: 'PAL-1',
       typeKey: 'wooden',
-      closure: { closedByName: 'Sample Clerk' },
+      closure: { closedById: writer.tenant.users.corporate.id, closedByName: 'Sample Clerk' },
     });
     expect(read.pallet?.closure?.closedAt.toISOString()).toBe('2026-12-21T09:30:00.000Z');
   });
@@ -354,6 +356,25 @@ describe('received units, pallets and closures', () => {
     await inTenant(tenant, (tx) => receiveUnit(tx, writer, where));
     await expectPostgres(UNIQUE_VIOLATION, () =>
       inTenant(tenant, (tx) => receiveUnit(tx, writer, where)),
+    );
+  });
+
+  it('PUR-FA02 TC2 refuses a unit of one receipt on a pallet of another receipt in the same branch', async () => {
+    const tenant = homeTenant();
+    const writer = writerAt(tenant, 0);
+    const receiptA = await inTenant(tenant, (tx) => insertReceipt(tx, writer));
+    const receiptB = await inTenant(tenant, (tx) => insertReceipt(tx, writer));
+    const palletOfB = await inTenant(tenant, (tx) =>
+      openPallet(tx, writer, { goodsReceiptId: receiptB.chain.receiptId, code: 'PAL-1' }),
+    );
+    await expectPostgres(FOREIGN_KEY_VIOLATION, () =>
+      inTenant(tenant, (tx) =>
+        receiveUnit(tx, writer, {
+          goodsReceiptId: receiptA.chain.receiptId,
+          palletId: palletOfB,
+          packageId: receiptA.packageIds[0],
+        }),
+      ),
     );
   });
 

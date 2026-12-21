@@ -36,6 +36,12 @@ export const goodsReceiptPallet = purchasing.table(
   (table) => [
     unique('goods_receipt_pallet_tenant_branch_id_uk').on(table.tenantId, table.branchId, table.id),
     unique('goods_receipt_pallet_code_uk').on(table.tenantId, table.goodsReceiptId, table.code),
+    unique('goods_receipt_pallet_receipt_id_uk').on(
+      table.tenantId,
+      table.branchId,
+      table.goodsReceiptId,
+      table.id,
+    ),
     foreignKey({
       name: 'goods_receipt_pallet_receipt_fk',
       columns: [table.tenantId, table.branchId, table.goodsReceiptId],
@@ -90,10 +96,11 @@ export const goodsReceiptReceivedUnit = purchasing.table(
     }).onDelete('restrict'),
     foreignKey({
       name: 'goods_receipt_received_unit_pallet_fk',
-      columns: [table.tenantId, table.branchId, table.goodsReceiptPalletId],
+      columns: [table.tenantId, table.branchId, table.goodsReceiptId, table.goodsReceiptPalletId],
       foreignColumns: [
         goodsReceiptPallet.tenantId,
         goodsReceiptPallet.branchId,
+        goodsReceiptPallet.goodsReceiptId,
         goodsReceiptPallet.id,
       ],
     }).onDelete('restrict'),
