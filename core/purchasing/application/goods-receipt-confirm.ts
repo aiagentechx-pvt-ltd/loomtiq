@@ -9,7 +9,6 @@ import {
   type CreateInspectionRequestInput,
   type GoodsReceiptResult,
   type ReceiveCommand,
-  type ReceiveResult,
 } from '@loomtiq/contracts';
 import { allocate } from '@loomtiq/numbering';
 import type { AppDatabase } from '@loomtiq/db';
@@ -38,6 +37,7 @@ import { findWeighingsOfReceipt } from '../infra/package-weight-queries';
 import { findUnloadingEvents, lockGoodsReceipt } from '../infra/unloading-repository';
 import { findOrderLines, type OrderLineRecord } from '../infra/purchase-order-repository';
 import { acceptedLines, type AcceptedLine } from './accepted-lines';
+import { heldLinesOf, type HeldLine } from './held-lines';
 import { assertBranchInScope, invalid, refuseWith } from './errors';
 import { loadDraft, staleDraft } from './goods-receipt-load';
 import type { PurchasingCommandOptions } from './options';
@@ -113,10 +113,10 @@ function receiveCommandOf(
 
 function inspectionRequestOf(
   input: ConfirmGoodsReceiptInput,
-  context: { receipt: GoodsReceiptRecord; number: string; itemId: string },
-  entry: { sent: AcceptedLine; stockKeyId: string },
+  context: { receipt: GoodsReceiptRecord; number: string },
+  held: HeldLine,
 ): CreateInspectionRequestInput {
-  const { line, accepted } = entry.sent;
+  const { line } = held.line;
   return {
     commandId: deriveCommandId(input.commandId, `inspection-request:${line.id}`),
     kind: 'incoming',
@@ -127,14 +127,14 @@ function inspectionRequestOf(
       id: context.receipt.id,
       lineId: line.id,
     },
-    itemId: context.itemId,
+    itemId: held.itemId,
     variantId: null,
     supplierId: context.receipt.supplierId,
-    stockKeyId: entry.stockKeyId,
-    stockKeys: [],
+    stockKeyId: held.stockKeyId,
+    stockKeys: [...held.stockKeys],
     lot: {
       lotCode: line.lotCode ?? `${context.number}-${line.lineNumber}`,
-      quantity: { value: accepted, unit: line.unit },
+      quantity: { value: held.quantityValue, unit: line.unit },
       units: [],
     },
     dueDate: null,
@@ -142,11 +142,6 @@ function inspectionRequestOf(
     previousRequestId: null,
     note: null,
   };
-}
-
-/** A line that landed on hold awaiting a quality decision needs an inspection request. */
-function awaitsQuality(result: ReceiveResult['lines'][number]): boolean {
-  return result.status === 'quality_hold' && result.statusReason === 'awaiting_qc';
 }
 
 /** Holds the receipt row first, so a timer action cannot slip in between this read and the confirm. A timer that is running or paused must be completed first; one that never started is fine. */
@@ -201,7 +196,7 @@ async function confirmableDraft(
   return { receipt, lines, orderLines, units };
 }
 
-/** Posts the receive lines through the inventory port and opens a request for each line that landed on hold. A scanned unit that landed on hold refuses the confirm, so everything rolls back. */
+/** Posts the receive lines through the inventory port and opens one request for each line that landed on hold, covering all its held units. A refused request refuses the confirm, so everything rolls back. */
 async function postStock(
   options: PurchasingCommandOptions,
   posting: {
@@ -222,27 +217,12 @@ async function postStock(
     companyId: options.companyId,
     command: receiveCommandOf(input, receipt, { number, lines: toPost.lines }),
   });
-  for (const [index, result] of received.lines.entries()) {
-    const origin = toPost.origins[index];
-    if (!origin || !awaitsQuality(result)) {
-      continue;
-    }
-    if (origin.unit !== null) {
-      refuseWith(
-        receivedUnitErrors.receivedUnitsOnHoldNotSupported,
-        'units',
-        `line ${origin.line.line.lineNumber}`,
-      );
-    }
+  for (const held of heldLinesOf(received.lines, toPost)) {
     await options.ports.createInspectionRequest({
       executeNested,
       branchId: options.branchId,
       companyId: options.companyId,
-      command: inspectionRequestOf(
-        input,
-        { receipt, number, itemId: result.itemId },
-        { sent: origin.line, stockKeyId: result.toStockKeyId },
-      ),
+      command: inspectionRequestOf(input, { receipt, number }, held),
     });
   }
   return received.movementId;
