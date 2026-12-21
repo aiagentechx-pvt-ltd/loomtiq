@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { FieldApiError, createFieldApi } from '../src/api/field-api';
+import {
+  COMMAND_TIMEOUT_MS,
+  FieldApiError,
+  READ_TIMEOUT_MS,
+  createFieldApi,
+} from '../src/api/field-api';
 import { SignInError, SignInErrorCode } from '../src/sign-in/sign-in-error';
 
 const API = 'https://api.example.test';
@@ -173,5 +178,88 @@ describe('field api', () => {
       new Headers(call[1]?.headers).get('authorization'),
     );
     expect(sent).toEqual(['Bearer token-one', 'Bearer token-two']);
+  });
+
+  describe('time limit', () => {
+    beforeEach(() => {
+      neverAnswers.mockClear();
+      vi.useFakeTimers();
+    });
+    afterEach(() => vi.useRealTimers());
+
+    const neverAnswers = vi.fn(
+      (_url: RequestInfo | URL, _init?: RequestInit) => new Promise<Response>(() => undefined),
+    );
+
+    it('#898 TC1 a read that never answers fails as unreachable after the read limit', async () => {
+      const failure = failureOf(apiWith(neverAnswers).read('/v1/units/u1', unitSchema));
+      await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS - 1);
+      expect(vi.getTimerCount()).toBe(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect((await failure).kind).toBe('unreachable');
+      expect(neverAnswers.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('#898 TC1 a read whose body never arrives fails as unreachable after the limit', async () => {
+      const hungBody = new Response(new ReadableStream({ start: () => undefined }), {
+        status: 200,
+      });
+      const failure = failureOf(
+        apiWith(() => Promise.resolve(hungBody)).read('/v1/units/u1', unitSchema),
+      );
+      await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS);
+      expect((await failure).kind).toBe('unreachable');
+    });
+
+    it('#898 TC2 a command whose access token comes after the limit is never sent', async () => {
+      let giveToken: (token: string) => void = () => undefined;
+      const lateToken = () =>
+        new Promise<string>((resolve) => {
+          giveToken = resolve;
+        });
+      const failure = failureOf(
+        apiWith(neverAnswers, lateToken).send('/v1/put-away', {}, unitSchema),
+      );
+      await vi.advanceTimersByTimeAsync(COMMAND_TIMEOUT_MS);
+      expect((await failure).kind).toBe('unreachable');
+      giveToken(SECRET_TOKEN);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(neverAnswers).not.toHaveBeenCalled();
+    });
+
+    it('#898 TC2 a command that never answers fails as unreachable after the command limit, and a retry sends the same commandId', async () => {
+      const body = { commandId: '0190a3c4-0000-7000-8000-000000000001', code: 'A1' };
+      const api = apiWith(neverAnswers);
+      const first = failureOf(api.send('/v1/put-away', body, unitSchema));
+      await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS);
+      // Still waiting: a command has longer than a read.
+      expect(vi.getTimerCount()).toBe(1);
+      expect(neverAnswers).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(COMMAND_TIMEOUT_MS - READ_TIMEOUT_MS);
+      expect((await first).kind).toBe('unreachable');
+      const retry = failureOf(api.send('/v1/put-away', body, unitSchema));
+      await vi.advanceTimersByTimeAsync(COMMAND_TIMEOUT_MS);
+      await retry;
+      const sent = neverAnswers.mock.calls.map((call) => call[1]?.body);
+      expect(sent).toEqual([JSON.stringify(body), JSON.stringify(body)]);
+    });
+
+    it('#898 TC3 an answer inside the limit is returned and leaves no timer running', async () => {
+      const fetchImpl = () =>
+        Promise.resolve(json(200, { ['data']: { unitId: 'u1', weight: '1.000000' } }));
+      const unit = await apiWith(fetchImpl).read('/v1/units/u1', unitSchema);
+      expect(unit.unitId).toBe('u1');
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('#898 TC3 a refused command inside the limit keeps its refusal and leaves no timer running', async () => {
+      const refusal = { code: 'route_not_allowed', message: 'No.' };
+      const error = await failureOf(
+        apiWith(() => Promise.resolve(json(422, refusal))).send('/v1/put-away', {}, unitSchema),
+      );
+      expect(error.kind).toBe('refused');
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 });
