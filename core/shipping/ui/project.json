@@ -1,0 +1,8 @@
+{
+  "name": "core-shipping-ui",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "core/shipping/ui",
+  "tags": ["tier:core", "module:shipping", "type:ui", "runtime:web"],
+  "targets": {}
+}

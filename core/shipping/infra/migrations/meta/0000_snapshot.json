@@ -1,0 +1,601 @@
+{
+  "id": "2206f613-800e-4a26-ba62-20970eb6a2d7",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "shipping.dispatch": {
+      "name": "dispatch",
+      "schema": "shipping",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "number": {
+          "name": "number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "business_date": {
+          "name": "business_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "customer_name": {
+          "name": "customer_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "customer_reference": {
+          "name": "customer_reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "destination": {
+          "name": "destination",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vehicle_ref": {
+          "name": "vehicle_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "driver_name": {
+          "name": "driver_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seal_ref": {
+          "name": "seal_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pass_number": {
+          "name": "pass_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pass_code": {
+          "name": "pass_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "shipped_at": {
+          "name": "shipped_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "shipped_by_id": {
+          "name": "shipped_by_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "shipped_by_name": {
+          "name": "shipped_by_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ship_movement_id": {
+          "name": "ship_movement_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ship_units_movement_id": {
+          "name": "ship_units_movement_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "dispatch_tenant_number_uidx": {
+          "name": "dispatch_tenant_number_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "dispatch_tenant_pass_number_uidx": {
+          "name": "dispatch_tenant_pass_number_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "pass_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "dispatch_tenant_pass_code_uidx": {
+          "name": "dispatch_tenant_pass_code_uidx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "pass_code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "dispatch_tenant_branch_status_idx": {
+          "name": "dispatch_tenant_branch_status_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "branch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "dispatch_tenant_branch_id_uk": {
+          "name": "dispatch_tenant_branch_id_uk",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "dispatch_status_chk": {
+          "name": "dispatch_status_chk",
+          "value": "\"shipping\".\"dispatch\".\"status\" in ('ready', 'shipped')"
+        },
+        "dispatch_pass_code_chk": {
+          "name": "dispatch_pass_code_chk",
+          "value": "\"shipping\".\"dispatch\".\"pass_code\" ~ '^dp-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'"
+        },
+        "dispatch_customer_name_chk": {
+          "name": "dispatch_customer_name_chk",
+          "value": "char_length(\"shipping\".\"dispatch\".\"customer_name\") between 1 and 200"
+        },
+        "dispatch_customer_reference_chk": {
+          "name": "dispatch_customer_reference_chk",
+          "value": "char_length(\"shipping\".\"dispatch\".\"customer_reference\") between 1 and 100"
+        },
+        "dispatch_destination_chk": {
+          "name": "dispatch_destination_chk",
+          "value": "\"shipping\".\"dispatch\".\"destination\" is null or char_length(\"shipping\".\"dispatch\".\"destination\") between 1 and 200"
+        },
+        "dispatch_vehicle_ref_chk": {
+          "name": "dispatch_vehicle_ref_chk",
+          "value": "char_length(\"shipping\".\"dispatch\".\"vehicle_ref\") between 1 and 30"
+        },
+        "dispatch_driver_name_chk": {
+          "name": "dispatch_driver_name_chk",
+          "value": "char_length(\"shipping\".\"dispatch\".\"driver_name\") between 1 and 80"
+        },
+        "dispatch_seal_ref_chk": {
+          "name": "dispatch_seal_ref_chk",
+          "value": "\"shipping\".\"dispatch\".\"seal_ref\" is null or char_length(\"shipping\".\"dispatch\".\"seal_ref\") between 1 and 100"
+        },
+        "dispatch_shipped_chk": {
+          "name": "dispatch_shipped_chk",
+          "value": "(\"shipping\".\"dispatch\".\"status\" = 'shipped' and \"shipping\".\"dispatch\".\"shipped_at\" is not null and \"shipping\".\"dispatch\".\"shipped_by_id\" is not null and \"shipping\".\"dispatch\".\"shipped_by_name\" is not null and (\"shipping\".\"dispatch\".\"ship_movement_id\" is not null or \"shipping\".\"dispatch\".\"ship_units_movement_id\" is not null)) or (\"shipping\".\"dispatch\".\"status\" = 'ready' and \"shipping\".\"dispatch\".\"shipped_at\" is null and \"shipping\".\"dispatch\".\"shipped_by_id\" is null and \"shipping\".\"dispatch\".\"shipped_by_name\" is null and \"shipping\".\"dispatch\".\"ship_movement_id\" is null and \"shipping\".\"dispatch\".\"ship_units_movement_id\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "shipping.dispatch_line": {
+      "name": "dispatch_line",
+      "schema": "shipping",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dispatch_id": {
+          "name": "dispatch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "line_number": {
+          "name": "line_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stock_key_id": {
+          "name": "stock_key_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "place_id": {
+          "name": "place_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_code": {
+          "name": "item_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_name": {
+          "name": "item_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "place_code": {
+          "name": "place_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "variant_id": {
+          "name": "variant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "variant_code": {
+          "name": "variant_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "variant_label": {
+          "name": "variant_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "quantity_value": {
+          "name": "quantity_value",
+          "type": "numeric(20, 6)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quantity_unit": {
+          "name": "quantity_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unit_id": {
+          "name": "unit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unit_code": {
+          "name": "unit_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unit_type_key": {
+          "name": "unit_type_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "named_unit_id": {
+          "name": "named_unit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "named_unit_code": {
+          "name": "named_unit_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "dispatch_line_stock_key_idx": {
+          "name": "dispatch_line_stock_key_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "stock_key_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "dispatch_line_named_unit_idx": {
+          "name": "dispatch_line_named_unit_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "named_unit_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "dispatch_line_dispatch_fk": {
+          "name": "dispatch_line_dispatch_fk",
+          "tableFrom": "dispatch_line",
+          "tableTo": "dispatch",
+          "schemaTo": "shipping",
+          "columnsFrom": [
+            "tenant_id",
+            "branch_id",
+            "dispatch_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "branch_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "dispatch_line_number_uk": {
+          "name": "dispatch_line_number_uk",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "dispatch_id",
+            "line_number"
+          ]
+        },
+        "dispatch_line_stock_key_uk": {
+          "name": "dispatch_line_stock_key_uk",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "dispatch_id",
+            "stock_key_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "dispatch_line_number_chk": {
+          "name": "dispatch_line_number_chk",
+          "value": "\"shipping\".\"dispatch_line\".\"line_number\" >= 1"
+        },
+        "dispatch_line_quantity_chk": {
+          "name": "dispatch_line_quantity_chk",
+          "value": "\"shipping\".\"dispatch_line\".\"quantity_value\" > 0"
+        },
+        "dispatch_line_quantity_unit_chk": {
+          "name": "dispatch_line_quantity_unit_chk",
+          "value": "\"shipping\".\"dispatch_line\".\"quantity_unit\" ~ '^[A-Za-z0-9]{1,10}$'"
+        },
+        "dispatch_line_variant_chk": {
+          "name": "dispatch_line_variant_chk",
+          "value": "(\"shipping\".\"dispatch_line\".\"variant_id\" is null) = (\"shipping\".\"dispatch_line\".\"variant_code\" is null) and (\"shipping\".\"dispatch_line\".\"variant_id\" is null) = (\"shipping\".\"dispatch_line\".\"variant_label\" is null)"
+        },
+        "dispatch_line_unit_chk": {
+          "name": "dispatch_line_unit_chk",
+          "value": "(\"shipping\".\"dispatch_line\".\"unit_id\" is null) = (\"shipping\".\"dispatch_line\".\"unit_code\" is null) and (\"shipping\".\"dispatch_line\".\"unit_id\" is null) = (\"shipping\".\"dispatch_line\".\"unit_type_key\" is null)"
+        },
+        "dispatch_line_named_unit_chk": {
+          "name": "dispatch_line_named_unit_chk",
+          "value": "(\"shipping\".\"dispatch_line\".\"named_unit_id\" is null) = (\"shipping\".\"dispatch_line\".\"named_unit_code\" is null)"
+        },
+        "dispatch_line_named_unit_held_chk": {
+          "name": "dispatch_line_named_unit_held_chk",
+          "value": "\"shipping\".\"dispatch_line\".\"named_unit_id\" is null or \"shipping\".\"dispatch_line\".\"unit_id\" is not null"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {
+    "shipping": "shipping"
+  },
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

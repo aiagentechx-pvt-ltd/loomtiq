@@ -1,0 +1,82 @@
+CREATE TABLE "shipping"."dispatch" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"created_by" uuid NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_by" uuid NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"version" integer DEFAULT 1 NOT NULL,
+	"branch_id" uuid NOT NULL,
+	"number" text NOT NULL,
+	"status" text NOT NULL,
+	"business_date" date NOT NULL,
+	"customer_name" text NOT NULL,
+	"customer_reference" text NOT NULL,
+	"destination" text,
+	"vehicle_ref" text NOT NULL,
+	"driver_name" text NOT NULL,
+	"seal_ref" text,
+	"pass_number" text NOT NULL,
+	"pass_code" text NOT NULL,
+	"shipped_at" timestamp with time zone,
+	"shipped_by_id" uuid,
+	"shipped_by_name" text,
+	"ship_movement_id" uuid,
+	"ship_units_movement_id" uuid,
+	CONSTRAINT "dispatch_tenant_branch_id_uk" UNIQUE("tenant_id","branch_id","id"),
+	CONSTRAINT "dispatch_status_chk" CHECK ("shipping"."dispatch"."status" in ('ready', 'shipped')),
+	CONSTRAINT "dispatch_pass_code_chk" CHECK ("shipping"."dispatch"."pass_code" ~ '^dp-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'),
+	CONSTRAINT "dispatch_customer_name_chk" CHECK (char_length("shipping"."dispatch"."customer_name") between 1 and 200),
+	CONSTRAINT "dispatch_customer_reference_chk" CHECK (char_length("shipping"."dispatch"."customer_reference") between 1 and 100),
+	CONSTRAINT "dispatch_destination_chk" CHECK ("shipping"."dispatch"."destination" is null or char_length("shipping"."dispatch"."destination") between 1 and 200),
+	CONSTRAINT "dispatch_vehicle_ref_chk" CHECK (char_length("shipping"."dispatch"."vehicle_ref") between 1 and 30),
+	CONSTRAINT "dispatch_driver_name_chk" CHECK (char_length("shipping"."dispatch"."driver_name") between 1 and 80),
+	CONSTRAINT "dispatch_seal_ref_chk" CHECK ("shipping"."dispatch"."seal_ref" is null or char_length("shipping"."dispatch"."seal_ref") between 1 and 100),
+	CONSTRAINT "dispatch_shipped_chk" CHECK (("shipping"."dispatch"."status" = 'shipped' and "shipping"."dispatch"."shipped_at" is not null and "shipping"."dispatch"."shipped_by_id" is not null and "shipping"."dispatch"."shipped_by_name" is not null and ("shipping"."dispatch"."ship_movement_id" is not null or "shipping"."dispatch"."ship_units_movement_id" is not null)) or ("shipping"."dispatch"."status" = 'ready' and "shipping"."dispatch"."shipped_at" is null and "shipping"."dispatch"."shipped_by_id" is null and "shipping"."dispatch"."shipped_by_name" is null and "shipping"."dispatch"."ship_movement_id" is null and "shipping"."dispatch"."ship_units_movement_id" is null))
+);
+--> statement-breakpoint
+CREATE TABLE "shipping"."dispatch_line" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"created_by" uuid NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_by" uuid NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"version" integer DEFAULT 1 NOT NULL,
+	"branch_id" uuid NOT NULL,
+	"dispatch_id" uuid NOT NULL,
+	"line_number" integer NOT NULL,
+	"stock_key_id" uuid NOT NULL,
+	"item_id" uuid NOT NULL,
+	"place_id" uuid NOT NULL,
+	"item_code" text NOT NULL,
+	"item_name" text NOT NULL,
+	"place_code" text NOT NULL,
+	"variant_id" uuid,
+	"variant_code" text,
+	"variant_label" text,
+	"quantity_value" numeric(20, 6) NOT NULL,
+	"quantity_unit" text NOT NULL,
+	"unit_id" uuid,
+	"unit_code" text,
+	"unit_type_key" text,
+	"named_unit_id" uuid,
+	"named_unit_code" text,
+	CONSTRAINT "dispatch_line_number_uk" UNIQUE("tenant_id","dispatch_id","line_number"),
+	CONSTRAINT "dispatch_line_stock_key_uk" UNIQUE("tenant_id","dispatch_id","stock_key_id"),
+	CONSTRAINT "dispatch_line_number_chk" CHECK ("shipping"."dispatch_line"."line_number" >= 1),
+	CONSTRAINT "dispatch_line_quantity_chk" CHECK ("shipping"."dispatch_line"."quantity_value" > 0),
+	CONSTRAINT "dispatch_line_quantity_unit_chk" CHECK ("shipping"."dispatch_line"."quantity_unit" ~ '^[A-Za-z0-9]{1,10}$'),
+	CONSTRAINT "dispatch_line_variant_chk" CHECK (("shipping"."dispatch_line"."variant_id" is null) = ("shipping"."dispatch_line"."variant_code" is null) and ("shipping"."dispatch_line"."variant_id" is null) = ("shipping"."dispatch_line"."variant_label" is null)),
+	CONSTRAINT "dispatch_line_unit_chk" CHECK (("shipping"."dispatch_line"."unit_id" is null) = ("shipping"."dispatch_line"."unit_code" is null) and ("shipping"."dispatch_line"."unit_id" is null) = ("shipping"."dispatch_line"."unit_type_key" is null)),
+	CONSTRAINT "dispatch_line_named_unit_chk" CHECK (("shipping"."dispatch_line"."named_unit_id" is null) = ("shipping"."dispatch_line"."named_unit_code" is null)),
+	CONSTRAINT "dispatch_line_named_unit_held_chk" CHECK ("shipping"."dispatch_line"."named_unit_id" is null or "shipping"."dispatch_line"."unit_id" is not null)
+);
+--> statement-breakpoint
+ALTER TABLE "shipping"."dispatch_line" ADD CONSTRAINT "dispatch_line_dispatch_fk" FOREIGN KEY ("tenant_id","branch_id","dispatch_id") REFERENCES "shipping"."dispatch"("tenant_id","branch_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "dispatch_tenant_number_uidx" ON "shipping"."dispatch" USING btree ("tenant_id","number");--> statement-breakpoint
+CREATE UNIQUE INDEX "dispatch_tenant_pass_number_uidx" ON "shipping"."dispatch" USING btree ("tenant_id","pass_number");--> statement-breakpoint
+CREATE UNIQUE INDEX "dispatch_tenant_pass_code_uidx" ON "shipping"."dispatch" USING btree ("tenant_id","pass_code");--> statement-breakpoint
+CREATE INDEX "dispatch_tenant_branch_status_idx" ON "shipping"."dispatch" USING btree ("tenant_id","branch_id","status");--> statement-breakpoint
+CREATE INDEX "dispatch_line_stock_key_idx" ON "shipping"."dispatch_line" USING btree ("tenant_id","stock_key_id");--> statement-breakpoint
+CREATE INDEX "dispatch_line_named_unit_idx" ON "shipping"."dispatch_line" USING btree ("tenant_id","named_unit_id");
