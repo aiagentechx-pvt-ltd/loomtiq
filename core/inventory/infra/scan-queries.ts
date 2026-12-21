@@ -33,7 +33,7 @@ export interface ScannedPlaceRow {
   path: string;
 }
 
-/** Equal ignoring case, folded in Postgres on both sides. Only `location.path` has a `lower()` index. */
+/** Equal ignoring case, folded in Postgres on both sides; `lower()` indexes on the unit, lot and place codes back it. */
 function equalsIgnoringCase(column: AnyPgColumn, term: string): SQL {
   return sql`lower(${column}) = lower(${term})`;
 }

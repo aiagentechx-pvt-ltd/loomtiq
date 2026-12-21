@@ -31,6 +31,7 @@ export const handlingUnit = inventory.table(
     }).onDelete('restrict'),
     index('handling_unit_tenant_parent_idx').on(table.tenantId, table.parentHandlingUnitId),
     index('handling_unit_tenant_branch_idx').on(table.tenantId, table.branchId),
+    index('handling_unit_tenant_code_lower_idx').on(table.tenantId, sql`lower(${table.code})`),
     check(
       'handling_unit_code_chk',
       sql`char_length(${table.code}) between 1 and ${sql.raw(String(inventoryCommandLimits.referenceLength))}`,

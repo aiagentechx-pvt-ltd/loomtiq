@@ -79,6 +79,7 @@ export const itemVariantCopy = inventory.table(
       columns: [table.tenantId, table.itemId],
       foreignColumns: [itemCopy.tenantId, itemCopy.id],
     }).onDelete('restrict'),
+    index('item_variant_copy_tenant_gtin_idx').on(table.tenantId, table.gtin),
   ],
 );
 
@@ -152,6 +153,7 @@ export const lot = inventory.table(
     unique('lot_tenant_id_uk').on(table.tenantId, table.id),
     unique('lot_tenant_item_id_uk').on(table.tenantId, table.itemId, table.id),
     unique('lot_tenant_item_code_uk').on(table.tenantId, table.itemId, table.code),
+    index('lot_tenant_code_lower_idx').on(table.tenantId, sql`lower(${table.code})`),
     foreignKey({
       name: 'lot_item_fk',
       columns: [table.tenantId, table.itemId],
