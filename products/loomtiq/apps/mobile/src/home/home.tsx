@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { inventoryReadPaths, scanResultSchema, workingContextSchema } from '@loomtiq/contracts';
 import type { MessageKey, MessageValues } from '@loomtiq/i18n';
-import type { Reachability } from '@loomtiq/mobile-kit';
+import { FieldApiError, FieldApiErrorKind, type Reachability } from '@loomtiq/mobile-kit';
 import { BarcodeCamera } from '@loomtiq/mobile-kit/device';
 import {
   ButtonRow,
@@ -10,10 +10,13 @@ import {
   FieldCard,
   FloorFrame,
   LabelValueGrid,
+  MenuSheet,
   MessageText,
+  PickRow,
   ScanDock,
   scanAccepted,
   scanRefused,
+  StatusTag,
   useMobileUi,
 } from '@loomtiq/mobile-ui';
 import { useFieldApi } from '../api/field-api-context';
@@ -30,8 +33,19 @@ const NO_COUNT = '—';
 function useMinuteClock(): string {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), MINUTE_MS);
-    return () => clearInterval(timer);
+    let ticker: ReturnType<typeof setInterval> | undefined;
+    // The first tick waits for the next minute boundary, so the strip changes with the clock on the wall.
+    const alignment = setTimeout(
+      () => {
+        setNow(new Date());
+        ticker = setInterval(() => setNow(new Date()), MINUTE_MS);
+      },
+      MINUTE_MS - (Date.now() % MINUTE_MS),
+    );
+    return () => {
+      clearTimeout(alignment);
+      clearInterval(ticker);
+    };
   }, []);
   return now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
 }
@@ -62,7 +76,18 @@ type ScanNotice =
   | { kind: 'nothing'; code: string }
   | { kind: 'several'; code: string; matches: readonly ScanMatch[] }
   | { kind: 'unavailable' }
+  | { kind: 'forbidden' }
+  | { kind: 'failed' }
+  | { kind: 'notBuilt' }
   | { kind: 'cameraRefused' };
+
+/** Why a scan call failed, in the person's words: no network, no right to look up stock, or anything else. */
+function noticeForFailure(error: unknown): ScanNotice {
+  if (!(error instanceof FieldApiError)) return { kind: 'failed' };
+  if (error.kind === FieldApiErrorKind.unreachable) return { kind: 'unavailable' };
+  if (error.kind === FieldApiErrorKind.forbidden) return { kind: 'forbidden' };
+  return { kind: 'failed' };
+}
 
 /** The scan route, then the vibration, then the screen or the refusal. A newer scan or leaving home drops an older answer. */
 function useScanHandling(connection: Reachability, openRoute: (route: AppRoute) => void) {
@@ -99,19 +124,32 @@ function useScanHandling(connection: Reachability, openRoute: (route: AppRoute) 
         refuse({ kind: 'nothing', code });
         return;
       }
-      scanAccepted();
       if (outcome.kind === 'open') {
+        if (!isBuilt(outcome.route.name)) {
+          refuse({ kind: 'notBuilt' });
+          return;
+        }
+        scanAccepted();
         openRoute(outcome.route);
         return;
       }
+      scanAccepted();
       setNotice({ kind: 'several', code, matches: outcome.matches });
-    } catch {
-      // No word for "the scan failed" exists in the field catalogue, so a failed call reads as the network reason.
-      if (mine === latest.current) refuse({ kind: 'unavailable' });
+    } catch (error) {
+      if (mine === latest.current) refuse(noticeForFailure(error));
     }
   };
 
-  return { notice, lastCode, setNotice, handleScan };
+  const pickMatch = (route: AppRoute) => {
+    if (!isBuilt(route.name)) {
+      refuse({ kind: 'notBuilt' });
+      return;
+    }
+    setNotice(undefined);
+    openRoute(route);
+  };
+
+  return { notice, lastCode, setNotice, handleScan, pickMatch };
 }
 
 function noticeWords(notice: ScanNotice): { key: MessageKey; values?: MessageValues } {
@@ -122,34 +160,15 @@ function noticeWords(notice: ScanNotice): { key: MessageKey; values?: MessageVal
       return { key: 'floor.home.severalMatches', values: { code: notice.code } };
     case 'unavailable':
       return { key: 'floor.off.needsNetwork' };
+    case 'forbidden':
+      return { key: 'floor.home.scanForbidden' };
+    case 'failed':
+      return { key: 'floor.home.scanFailed' };
+    case 'notBuilt':
+      return { key: 'floor.off.notBuilt' };
     case 'cameraRefused':
       return { key: 'floor.dock.device.cameraRefused' };
   }
-}
-
-function MatchRow({ match, onPick }: { match: ScanMatch; onPick: (route: AppRoute) => void }) {
-  const { colours, density, fontFamily } = useMobileUi();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={() => onPick(match.route)}
-      style={{
-        minHeight: density.controlHeightLG,
-        justifyContent: 'center',
-        paddingHorizontal: 14,
-        borderRadius: 14,
-        borderWidth: 1.5,
-        borderColor: colours.controlBorder,
-        backgroundColor: colours.surface,
-      }}
-    >
-      <Text
-        style={{ fontFamily: fontFamily('800'), fontSize: density.fontSize, color: colours.text }}
-      >
-        {match.code}
-      </Text>
-    </Pressable>
-  );
 }
 
 /** What the last scan found when it did not open a screen; several matches are listed to pick from. */
@@ -166,10 +185,10 @@ function ScanNoticeCard({
       <MessageText messageKey={key} values={values} />
       {notice.kind === 'several' &&
         notice.matches.map((match) => (
-          <MatchRow
+          <PickRow
             key={`${match.code}-${JSON.stringify(match.route)}`}
-            match={match}
-            onPick={onPick}
+            text={match.code}
+            onPress={() => onPick(match.route)}
           />
         ))}
     </FieldCard>
@@ -186,6 +205,11 @@ function QueueCard() {
   ] as const;
   return (
     <FieldCard labelKey="floor.home.queue.title">
+      <StatusTag
+        tone="neutral"
+        labelKey="floor.home.queueWaiting"
+        values={{ count: NO_COUNT, minutes: NO_COUNT }}
+      />
       <LabelValueGrid items={items} />
       <MessageText messageKey="floor.off.withInbox" variant="support" />
     </FieldCard>
@@ -230,7 +254,7 @@ function HomeShortcuts({ open }: { open: (route: AppRoute) => void }) {
       </ButtonRow>
       <FieldCard labelKey="floor.home.scan.title">
         <MessageText messageKey="floor.home.scan.body" variant="support" />
-        <MessageText messageKey="floor.off.notBuilt" variant="support" />
+        <MessageText messageKey="floor.home.scanAnything.off" variant="support" />
       </FieldCard>
     </>
   );
@@ -242,18 +266,14 @@ export function Home({ person, device, connection, push, onSignOut }: ScreenProp
   const time = useMinuteClock();
   const name = useEmployeeName(person.employeeCode);
   const [menuOpen, setMenuOpen] = useState(false);
-  const { notice, lastCode, setNotice, handleScan } = useScanHandling(connection, push);
-  const pickMatch = (route: AppRoute) => {
-    setNotice(undefined);
-    push(route);
-  };
+  const { notice, lastCode, setNotice, handleScan, pickMatch } = useScanHandling(connection, push);
 
   return (
     <FloorFrame
       titleKey="floor.home.greeting"
       titleValues={{ name }}
-      subtitleKey="floor.header.subtitle"
-      subtitleValues={{ unit: device.deviceUnitCode, gate: device.deviceGateName }}
+      subtitleKey="floor.home.subtitle"
+      subtitleValues={{ gate: device.deviceGateName }}
       placeText={t('floor.frame.status', { time, unit: device.deviceUnitCode })}
       connection={connection}
       leading={{ kind: 'menu', onPress: () => setMenuOpen((open) => !open) }}
@@ -274,15 +294,13 @@ export function Home({ person, device, connection, push, onSignOut }: ScreenProp
         />
       }
     >
-      {menuOpen && (
-        <FieldCard>
-          <MessageText
-            messageKey="shell.signIn.employeeCode"
-            values={{ code: person.employeeCode }}
-          />
-          <FieldButton labelKey="shell.user.signOut" onPress={onSignOut} />
-        </FieldCard>
-      )}
+      <MenuSheet visible={menuOpen} onClose={() => setMenuOpen(false)} titleKey="shell.user.menu">
+        <MessageText
+          messageKey="shell.signIn.employeeCode"
+          values={{ code: person.employeeCode }}
+        />
+        <FieldButton labelKey="shell.user.signOut" onPress={onSignOut} />
+      </MenuSheet>
       {notice !== undefined && <ScanNoticeCard notice={notice} onPick={pickMatch} />}
       <HomeShortcuts open={push} />
     </FloorFrame>

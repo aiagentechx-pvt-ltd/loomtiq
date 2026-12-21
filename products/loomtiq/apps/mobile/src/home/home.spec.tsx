@@ -1,14 +1,21 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ScanResult } from '@loomtiq/contracts';
 import { translate } from '@loomtiq/i18n';
 import type { Reachability, SignInSession } from '@loomtiq/mobile-kit';
 import { MobileUiProvider, scanAccepted, scanRefused } from '@loomtiq/mobile-ui';
 import { FieldApiProvider } from '../api/field-api-context';
 import type { ScreenProps } from '../navigation/routes';
+import * as routes from '../navigation/routes';
 import { Home } from './home';
 
 // The device index loads every Expo native module; the camera is not what these tests are about.
-jest.mock('@loomtiq/mobile-kit/device', () => ({ BarcodeCamera: () => null }));
+let mockCameraRefused: (() => void) | undefined;
+jest.mock('@loomtiq/mobile-kit/device', () => ({
+  BarcodeCamera: ({ onRefused }: { onRefused: () => void }) => {
+    mockCameraRefused = onRefused;
+    return null;
+  },
+}));
 
 jest.mock('@loomtiq/mobile-ui', () => ({
   ...jest.requireActual<typeof import('@loomtiq/mobile-ui')>('@loomtiq/mobile-ui'),
@@ -57,6 +64,25 @@ function serverAnswers(scanResult: ScanResult = emptyScan) {
 const scanRequests = (fetchSpy: jest.SpyInstance) =>
   fetchSpy.mock.calls.filter(([url]) => String(url).includes('/inventory/scan'));
 
+function failingScan(status: number) {
+  return jest
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation((url) =>
+      String(url).includes('/auth/context')
+        ? Promise.resolve(answer(workingContext))
+        : Promise.resolve({ ok: false, status, json: () => Promise.resolve({}) } as Response),
+    );
+}
+
+/** A scan answer the test releases itself, so two scans can overlap. */
+function heldAnswer() {
+  let release: (response: Response) => void = () => undefined;
+  const response = new Promise<Response>((resolve) => {
+    release = resolve;
+  });
+  return { response, release };
+}
+
 async function renderHome(overrides: { connection?: Reachability } & Partial<ScreenProps> = {}) {
   const props: ScreenProps = {
     route: { name: 'home' },
@@ -69,7 +95,7 @@ async function renderHome(overrides: { connection?: Reachability } & Partial<Scr
     ...overrides,
   };
   const report = { callSucceeded: jest.fn(), callFailed: jest.fn() };
-  await render(
+  const view = await render(
     <MobileUiProvider>
       <FieldApiProvider
         session={session}
@@ -80,7 +106,7 @@ async function renderHome(overrides: { connection?: Reachability } & Partial<Scr
       </FieldApiProvider>
     </MobileUiProvider>,
   );
-  return props;
+  return { ...props, unmount: view.unmount };
 }
 
 async function scanCode(code: string) {
@@ -89,7 +115,12 @@ async function scanCode(code: string) {
 }
 
 afterEach(() => jest.restoreAllMocks());
-beforeEach(() => jest.clearAllMocks());
+let isBuiltSpy: jest.SpyInstance;
+beforeEach(() => {
+  jest.clearAllMocks();
+  // Lookup is not built yet; the specs that open it say it is, and the refusal spec uses the real answer.
+  isBuiltSpy = jest.spyOn(routes, 'isBuilt').mockReturnValue(true);
+});
 
 it('APP-FA04 TC1 a signed-in person named Ravi is greeted by name', async () => {
   serverAnswers();
@@ -125,9 +156,7 @@ it('APP-FA04 TC2 every mockup element is drawn, the gate under the greeting', as
     'floor.dock.mode.rfid',
   ] as const;
   words.forEach((word) => expect(screen.getByText(translate(word))).toBeTruthy());
-  expect(
-    screen.getByText(translate('floor.header.subtitle', { unit: 'P03', gate: 'Main gate' })),
-  ).toBeTruthy();
+  expect(screen.getByText('Main gate')).toBeTruthy();
   expect(screen.getByLabelText(translate('floor.frame.openMenu'))).toBeTruthy();
   expect(screen.getByLabelText(translate('floor.frame.notifications'))).toBeTruthy();
 });
@@ -142,9 +171,12 @@ it('APP-FA04 TC2 the queue card, inbox, notifications and RFID sweep show their 
   expect(
     screen.getByLabelText(translate('floor.frame.notifications')).props.accessibilityHint,
   ).toBe(translate('floor.off.withInbox'));
+  const rfidButton = screen.getByText(translate('floor.home.rfidSweep')).parent;
+  expect(rfidButton?.props.accessibilityHint).toBe(translate('floor.off.noHardware'));
   expect(
-    screen.getAllByText(translate('floor.off.noHardware'), { includeHiddenElements: true }),
+    screen.getByText(translate('floor.home.queueWaiting', { count: '—', minutes: '—' })),
   ).toBeTruthy();
+  expect(screen.getByText(translate('floor.home.scanAnything.off'))).toBeTruthy();
 });
 
 it('APP-FA04 TC3 a scan that finds one handling unit opens its lookup and accepts the scan', async () => {
@@ -179,7 +211,7 @@ it('APP-FA04 TC5 offline, a scan is refused with the network reason and no call 
   expect(push).not.toHaveBeenCalled();
 });
 
-it('APP-FA04 TC3 a scan that finds several things lists them and the chosen one opens', async () => {
+it('APP-FA04 Q7 a scan that finds several things lists them and the chosen one opens', async () => {
   serverAnswers({ ...emptyScan, scanned: 'X', references: [unit, place] });
   const { push } = await renderHome();
   await scanCode('X');
@@ -194,18 +226,126 @@ it('APP-FA04 TC3 a scan that finds several things lists them and the chosen one 
   expect(screen.queryByText(translate('floor.home.severalMatches', { code: 'X' }))).toBeNull();
 });
 
-it('APP-FA04 a scan the server fails to answer is refused with the network reason', async () => {
+it('APP-FA04 a scan the server cannot reach is refused with the network reason', async () => {
   jest
     .spyOn(globalThis, 'fetch')
     .mockImplementation((url) =>
       String(url).includes('/auth/context')
         ? Promise.resolve(answer(workingContext))
-        : Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({}) } as Response),
+        : Promise.reject(new TypeError('Network request failed')),
     );
   await renderHome();
   await scanCode('HU-7');
   expect(await screen.findByText(translate('floor.off.needsNetwork'))).toBeTruthy();
   expect(scanRefused).toHaveBeenCalledTimes(1);
+});
+
+it('APP-FA04 a scan the person may not make says they may not look up stock', async () => {
+  failingScan(403);
+  await renderHome();
+  await scanCode('HU-7');
+  expect(await screen.findByText(translate('floor.home.scanForbidden'))).toBeTruthy();
+  expect(scanRefused).toHaveBeenCalledTimes(1);
+});
+
+it('APP-FA04 a scan the server fails on says it could not be checked', async () => {
+  failingScan(500);
+  await renderHome();
+  await scanCode('HU-7');
+  expect(await screen.findByText(translate('floor.home.scanFailed'))).toBeTruthy();
+  expect(screen.queryByText(translate('floor.off.needsNetwork'))).toBeNull();
+});
+
+it('APP-FA04 a scan that finds a screen not built yet is refused and opens nothing', async () => {
+  isBuiltSpy.mockRestore();
+  serverAnswers({ ...emptyScan, scanned: 'HU-7', references: [unit] });
+  const { push } = await renderHome();
+  await scanCode('HU-7');
+  expect(await screen.findByText(translate('floor.off.notBuilt'))).toBeTruthy();
+  expect(scanRefused).toHaveBeenCalledTimes(1);
+  expect(scanAccepted).not.toHaveBeenCalled();
+  expect(push).not.toHaveBeenCalled();
+});
+
+it('APP-FA04 a newer scan wins over an older answer that arrives late', async () => {
+  const first = heldAnswer();
+  const bin = { ...emptyScan, scanned: 'B', references: [place] };
+  let scans = 0;
+  jest.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+    if (String(url).includes('/auth/context')) return Promise.resolve(answer(workingContext));
+    scans += 1;
+    return scans === 1 ? first.response : Promise.resolve(answer(bin));
+  });
+  const { push } = await renderHome();
+  await scanCode('A');
+  await scanCode('B');
+  await waitFor(() => expect(push).toHaveBeenCalledWith({ name: 'lookup', locationId: PLACE_ID }));
+  await act(async () => {
+    first.release(answer({ ...emptyScan, scanned: 'A', references: [unit] }));
+  });
+  expect(push).toHaveBeenCalledTimes(1);
+  expect(scanAccepted).toHaveBeenCalledTimes(1);
+});
+
+it('APP-FA04 an answer that arrives after leaving home opens nothing and does not vibrate', async () => {
+  const held = heldAnswer();
+  jest
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation((url) =>
+      String(url).includes('/auth/context')
+        ? Promise.resolve(answer(workingContext))
+        : held.response,
+    );
+  const { push, unmount } = await renderHome();
+  await scanCode('HU-7');
+  await unmount();
+  await act(async () => {
+    held.release(answer({ ...emptyScan, scanned: 'HU-7', references: [unit] }));
+  });
+  expect(push).not.toHaveBeenCalled();
+  expect(scanAccepted).not.toHaveBeenCalled();
+  expect(scanRefused).not.toHaveBeenCalled();
+});
+
+it('APP-FA04 a scanned GS1 code keeps its group separator as %1D in the request', async () => {
+  const fetchSpy = serverAnswers();
+  await renderHome();
+  await scanCode('0109501101530003\u001D10B1');
+  await waitFor(() => expect(scanRequests(fetchSpy)).toHaveLength(1));
+  expect(String(scanRequests(fetchSpy)[0]?.[0])).toContain('scanned=0109501101530003%1D10B1');
+});
+
+it('APP-FA04 TC1 a working context that is refused keeps the employee code as the greeting', async () => {
+  const fetchSpy = jest
+    .spyOn(globalThis, 'fetch')
+    .mockRejectedValue(new TypeError('Network request failed'));
+  await renderHome();
+  await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+  expect(screen.getByText(translate('floor.home.greeting', { name: 'E0042' }))).toBeTruthy();
+});
+
+it('APP-FA04 a camera the person refused says so', async () => {
+  serverAnswers();
+  await renderHome();
+  await fireEvent.press(screen.getByText(translate('floor.dock.mode.camera')));
+  await act(async () => mockCameraRefused?.());
+  expect(await screen.findByText(translate('floor.dock.device.cameraRefused'))).toBeTruthy();
+});
+
+it('APP-FA04 the clock in the status strip changes on the minute', async () => {
+  jest.useFakeTimers({ now: new Date(2026, 11, 21, 9, 5, 40) });
+  try {
+    serverAnswers();
+    await renderHome();
+    const strip = (time: string) => translate('floor.frame.status', { time, unit: 'P03' });
+    expect(screen.getByText(strip('09:05'))).toBeTruthy();
+    await act(async () => jest.advanceTimersByTime(20_000));
+    expect(screen.getByText(strip('09:06'))).toBeTruthy();
+    await act(async () => jest.advanceTimersByTime(60_000));
+    expect(screen.getByText(strip('09:07'))).toBeTruthy();
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 it('APP-FA04 TC6 Menu offers Sign out, which signs out', async () => {
@@ -219,6 +359,7 @@ it('APP-FA04 TC6 Menu offers Sign out, which signs out', async () => {
 });
 
 it('APP-FA04 shortcuts to screens that are not built are turned off', async () => {
+  isBuiltSpy.mockRestore();
   serverAnswers();
   const { push } = await renderHome();
   await fireEvent.press(screen.getByText(translate('floor.home.receive')));

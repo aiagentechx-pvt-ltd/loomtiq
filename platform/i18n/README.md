@@ -31,7 +31,6 @@ pnpm exec nx test platform-i18n
 | bn, hi, ta, si                           | `floor.signIn.scanHint`                  |
 | bn, hi, ta, si                           | `floor.signIn.scanTitle`                 |
 | bn, hi, ta, si                           | `floor.header.subtitle`                  |
-| bn, hi, ta, si                           | `floor.home.signedIn`                    |
 | bn, hi, ta, si                           | `floor.language.label`                   |
 | bn, hi, ta, si                           | `floor.signIn.eyebrow`                   |
 | bn, hi, ta, si                           | `floor.signIn.idleNotice`                |
@@ -54,6 +53,7 @@ pnpm exec nx test platform-i18n
 | bn, hi, ta, si                           | `shell.signIn.employeeCode`              |
 | bn, hi, ta, si                           | `shell.signIn.failed`                    |
 | bn, hi, ta, si                           | `shell.signIn.signingIn`                 |
+| bn, hi, ta, si                           | `shell.user.menu`                        |
 | bn, hi, ta, si                           | `shell.user.signOut`                     |
 | bn, hi, ta, si                           | `floor.frame.status`                     |
 | bn, hi, ta, si                           | `floor.frame.back`                       |
@@ -94,6 +94,11 @@ pnpm exec nx test platform-i18n
 | bn, hi, ta, si                           | `floor.home.scan.hint`                   |
 | bn, hi, ta, si                           | `floor.home.noMatch`                     |
 | bn, hi, ta, si                           | `floor.home.severalMatches`              |
+| bn, hi, ta, si                           | `floor.home.subtitle`                    |
+| bn, hi, ta, si                           | `floor.home.scanForbidden`               |
+| bn, hi, ta, si                           | `floor.home.scanFailed`                  |
+| bn, hi, ta, si                           | `floor.home.queueWaiting`                |
+| bn, hi, ta, si                           | `floor.home.scanAnything.off`            |
 | bn, hi, ta, si                           | `floor.signIn.off.badgeCard`             |
 | bn, hi, ta, si                           | `floor.signIn.off.tapRow`                |
 | bn, hi, ta, si                           | `floor.signIn.off.recent`                |

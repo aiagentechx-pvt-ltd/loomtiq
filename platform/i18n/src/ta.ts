@@ -10,7 +10,6 @@ export const ta: Catalogue = {
   'floor.enrol.mismatch': 'இரண்டு பின்களும் பொருந்தவில்லை.',
   'floor.enrol.done': 'பின் சேமிக்கப்பட்டது',
   'floor.header.subtitle': 'பிரிவு {unit} · {gate} · பகிரப்பட்ட சாதனம்',
-  'floor.home.signedIn': 'நீங்கள் உள்நுழைந்துள்ளீர்கள்',
   'floor.language.label': 'மொழி',
   'floor.signIn.eyebrow': 'உள்நுழைக',
   'floor.signIn.idleNotice':
@@ -50,6 +49,7 @@ export const ta: Catalogue = {
   'shell.signIn.employeeCode': 'ஊழியர் குறியீடு {code}',
   'shell.signIn.failed': 'உள்நுழைவு முடியவில்லை.',
   'shell.signIn.signingIn': 'உள்நுழைகிறது',
+  'shell.user.menu': 'பயனர் பட்டி',
   'shell.user.signOut': 'வெளியேறு',
   'floor.frame.status': '{time} · பிரிவு {unit}',
   'floor.frame.back': 'திரும்பு',
@@ -91,6 +91,12 @@ export const ta: Catalogue = {
   'floor.home.scan.hint': 'கேட் பாஸ், வாகனம், அலகு அல்லது தொட்டியை ஸ்கேன் செய்யவும்',
   'floor.home.noMatch': '{code} எதனுடனும் பொருந்தவில்லை',
   'floor.home.severalMatches': '{code} பல பொருட்களுடன் பொருந்துகிறது',
+  'floor.home.subtitle': '{gate}',
+  'floor.home.scanForbidden': 'இருப்பைப் பார்க்க உங்களுக்கு அனுமதி இல்லை',
+  'floor.home.scanFailed': 'ஸ்கேனைச் சரிபார்க்க முடியவில்லை. மீண்டும் முயலவும்.',
+  'floor.home.queueWaiting': '{count} காத்திருப்பு > {minutes} நிமிடம்',
+  'floor.home.scanAnything.off':
+    'நுழைவுச் சீட்டுகள், வாகனங்கள், பேக்கிங் பட்டியல்கள் இன்னும் உருவாக்கப்படவில்லை',
   'floor.signIn.off.badgeCard': 'பேட்ஜ் மூலம் உள்நுழைவு இன்னும் இயக்கப்படவில்லை',
   'floor.signIn.off.tapRow': 'கார்டைத் தொட்டு உள்நுழைவு இன்னும் இயக்கப்படவில்லை',
   'floor.signIn.off.recent':

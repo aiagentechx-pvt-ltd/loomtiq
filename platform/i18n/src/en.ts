@@ -3251,7 +3251,6 @@ export const en = {
   'floor.signIn.pinAction': 'Type employee ID and PIN',
   'floor.signIn.scanHint': 'Hold the QR on your badge inside the frame. No password needed.',
   'floor.signIn.scanTitle': 'Scan your ID badge',
-  'floor.home.signedIn': 'You are signed in',
   'floor.startup.title': 'loomtiq cannot start',
   'floor.startup.setting': 'The setting {setting} is missing or invalid.',
   'floor.startup.device':
@@ -3296,6 +3295,11 @@ export const en = {
   'floor.home.scan.hint': 'Scan a gate pass, vehicle, unit or bin',
   'floor.home.noMatch': 'Nothing matches {code}',
   'floor.home.severalMatches': '{code} matches several things',
+  'floor.home.subtitle': '{gate}',
+  'floor.home.scanForbidden': 'You may not look up stock',
+  'floor.home.scanFailed': 'The scan could not be checked. Try again.',
+  'floor.home.queueWaiting': '{count} waiting > {minutes} min',
+  'floor.home.scanAnything.off': 'Gate passes, vehicles and packing lists are not built yet',
   'floor.signIn.off.badgeCard': 'Badge sign-in is not switched on yet',
   'floor.signIn.off.tapRow': 'Tap-card sign-in is not switched on yet',
   'floor.signIn.off.recent':

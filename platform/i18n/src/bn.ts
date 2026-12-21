@@ -9,7 +9,6 @@ export const bn: Catalogue = {
   'floor.enrol.mismatch': 'দুটি পিন মেলেনি।',
   'floor.enrol.done': 'পিন সংরক্ষিত হয়েছে',
   'floor.header.subtitle': 'ইউনিট {unit} · {gate} · শেয়ার্ড ডিভাইস',
-  'floor.home.signedIn': 'আপনি সাইন ইন করেছেন',
   'floor.language.label': 'ভাষা',
   'floor.signIn.eyebrow': 'সাইন ইন',
   'floor.signIn.idleNotice':
@@ -46,6 +45,7 @@ export const bn: Catalogue = {
   'shell.signIn.employeeCode': 'কর্মী কোড {code}',
   'shell.signIn.failed': 'সাইন ইন সম্পন্ন হয়নি।',
   'shell.signIn.signingIn': 'সাইন ইন হচ্ছে',
+  'shell.user.menu': 'ব্যবহারকারী মেনু',
   'shell.user.signOut': 'সাইন আউট',
   'floor.frame.status': '{time} · ইউনিট {unit}',
   'floor.frame.back': 'পিছনে',
@@ -87,6 +87,11 @@ export const bn: Catalogue = {
   'floor.home.scan.hint': 'গেট পাস, গাড়ি, ইউনিট বা বিন স্ক্যান করুন',
   'floor.home.noMatch': '{code} কিছুর সঙ্গে মেলেনি',
   'floor.home.severalMatches': '{code} একাধিক জিনিসের সঙ্গে মেলে',
+  'floor.home.subtitle': '{gate}',
+  'floor.home.scanForbidden': 'আপনি স্টক খুঁজে দেখতে পারেন না',
+  'floor.home.scanFailed': 'স্ক্যান যাচাই করা যায়নি। আবার চেষ্টা করুন।',
+  'floor.home.queueWaiting': '{count} অপেক্ষায় > {minutes} মিনিট',
+  'floor.home.scanAnything.off': 'গেট পাস, যানবাহন ও প্যাকিং লিস্ট এখনও তৈরি হয়নি',
   'floor.signIn.off.badgeCard': 'ব্যাজ দিয়ে সাইন ইন এখনও চালু হয়নি',
   'floor.signIn.off.tapRow': 'কার্ড ছুঁয়ে সাইন ইন এখনও চালু হয়নি',
   'floor.signIn.off.recent':
