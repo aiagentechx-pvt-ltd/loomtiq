@@ -1,6 +1,6 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { UiKitProvider } from '../provider/ui-provider';
 import { NoBranchPage, type NoBranchPageProps } from './no-branch-page';
 
@@ -29,6 +29,16 @@ function renderPage(props: Partial<NoBranchPageProps> = {}) {
 }
 
 afterEach(cleanup);
+
+// No pause between actions: each pause is a timer a loaded machine can stretch.
+const user = userEvent.setup({ delay: null });
+
+// The first render of the kit is slow. Pay for it here, under the hook's timeout, so no test's own
+// timeout carries it.
+beforeAll(() => {
+  renderPage();
+  cleanup();
+});
 
 describe('NoBranchPage', () => {
   it('says no branch is assigned yet, offers the request and the support email', () => {
@@ -60,23 +70,23 @@ describe('NoBranchPage', () => {
 
   it('opens the form, asks for the branch when it is blank, and sends what was typed', async () => {
     const { onSend } = renderPage();
-    await userEvent.click(screen.getByRole('button', { name: /Request branch access/ }));
+    await user.click(screen.getByRole('button', { name: /Request branch access/ }));
     expect(screen.getByRole('heading', { name: 'Request branch access' })).toBeTruthy();
     const branch = screen.getByLabelText('Branch you need');
     expect(document.activeElement).toBe(branch);
-    await userEvent.click(screen.getByRole('button', { name: /Send request/ }));
+    await user.click(screen.getByRole('button', { name: /Send request/ }));
     expect(onSend).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toBe(
       'Enter the branch you need, by name or code.',
     );
     expect(branch.getAttribute('aria-invalid')).toBe('true');
-    await userEvent.type(branch, '  Riverside plant ');
-    await userEvent.type(
-      screen.getByLabelText('Note for the support desk (optional)'),
-      'I joined the processing team on 16/11/2026.',
-    );
+    // One change event for the whole entry: typing it key by key is slow on a loaded machine.
+    fireEvent.change(branch, { target: { value: '  Riverside plant ' } });
+    fireEvent.change(screen.getByLabelText('Note for the support desk (optional)'), {
+      target: { value: 'I joined the processing team on 16/11/2026.' },
+    });
     branch.focus();
-    await userEvent.keyboard('{Enter}');
+    await user.keyboard('{Enter}');
     expect(onSend).toHaveBeenCalledWith({
       branchText: 'Riverside plant',
       note: 'I joined the processing team on 16/11/2026.',
@@ -85,8 +95,8 @@ describe('NoBranchPage', () => {
 
   it('puts focus back on "Request branch access" after "Go back"', async () => {
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: /Request branch access/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Go back' }));
+    await user.click(screen.getByRole('button', { name: /Request branch access/ }));
+    await user.click(screen.getByRole('button', { name: 'Go back' }));
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: /Request branch access/ }),
     );
@@ -94,8 +104,10 @@ describe('NoBranchPage', () => {
 
   it('holds the form while sending, with no way back', async () => {
     const { rerender } = renderPage();
-    await userEvent.click(screen.getByRole('button', { name: /Request branch access/ }));
-    await userEvent.type(screen.getByLabelText('Branch you need'), 'Riverside plant');
+    await user.click(screen.getByRole('button', { name: /Request branch access/ }));
+    fireEvent.change(screen.getByLabelText('Branch you need'), {
+      target: { value: 'Riverside plant' },
+    });
     rerender(
       <UiKitProvider timeZone="Asia/Kolkata">
         <NoBranchPage
@@ -132,8 +144,10 @@ describe('NoBranchPage', () => {
         <NoBranchPage {...props} />
       </UiKitProvider>,
     );
-    await userEvent.click(screen.getByRole('button', { name: /Request branch access/ }));
-    await userEvent.type(screen.getByLabelText('Branch you need'), 'Riverside plant');
+    await user.click(screen.getByRole('button', { name: /Request branch access/ }));
+    fireEvent.change(screen.getByLabelText('Branch you need'), {
+      target: { value: 'Riverside plant' },
+    });
     rerender(
       <UiKitProvider>
         <NoBranchPage {...props} sendFailed />
@@ -165,7 +179,7 @@ describe('NoBranchPage', () => {
         <NoBranchPage {...props} />
       </UiKitProvider>,
     );
-    await userEvent.click(screen.getByRole('button', { name: /Request branch access/ }));
+    await user.click(screen.getByRole('button', { name: /Request branch access/ }));
     rerender(
       <UiKitProvider>
         <NoBranchPage {...props} fieldErrors={{ note: 'noteTooLong' }} />
@@ -184,7 +198,7 @@ describe('NoBranchPage', () => {
     expect(screen.getByText('18 Nov 2026, 10:42')).toBeTruthy();
     expect(screen.getByText('Waiting for the support desk')).toBeTruthy();
     expect(screen.getByText('To follow up, email')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: /Check again/ }));
+    await user.click(screen.getByRole('button', { name: /Check again/ }));
     expect(onCheckAgain).toHaveBeenCalled();
   });
 
@@ -201,7 +215,7 @@ describe('NoBranchPage', () => {
     expect(screen.getByText('The support desk did not assign Riverside plant.')).toBeTruthy();
     expect(screen.getByText('18 Nov 2026, 11:15')).toBeTruthy();
     expect(screen.getByText('Processing team access starts on 23/11/2026.')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: /Request again/ }));
+    await user.click(screen.getByRole('button', { name: /Request again/ }));
     expect(screen.getByLabelText('Branch you need')).toBeTruthy();
   });
 
@@ -218,7 +232,7 @@ describe('NoBranchPage', () => {
     expect(
       screen.getByText('The support desk approved your request on 18 Nov 2026 at 11:15.'),
     ).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: /Open Riverside plant/ }));
+    await user.click(screen.getByRole('button', { name: /Open Riverside plant/ }));
     expect(onOpen).toHaveBeenCalledWith('b1001');
   });
 

@@ -1,7 +1,7 @@
 import { cleanup, render, waitFor } from '@testing-library/react';
 import type { ColDef } from 'ag-grid-community';
 import type { ReactNode, CSSProperties } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { DataGrid } from './data-grid';
 import { UiKitProvider } from '../provider/ui-provider';
 
@@ -55,11 +55,21 @@ function mount(
   return container;
 }
 
+// The first grid mount loads the grid engine and is slow. Pay for it here, under the hook's timeout,
+// so no test's own timeout carries it.
+beforeAll(() => {
+  mount();
+  cleanup();
+});
+
 describe('DataGrid totals and highlight', () => {
   it('#549 TC2 pins a totals row on the inset fill', async () => {
     const container = mount({ totalsRow: totals });
+    // The pinned container appears before its row is drawn, so wait for the row itself.
     await waitFor(() => {
-      expect(container.querySelector('.ag-grid-pinned-bottom-rows')).toBeTruthy();
+      expect(
+        container.querySelector('.ag-grid-pinned-bottom-rows .lq-grid-row-totals'),
+      ).toBeTruthy();
     });
     const pinned = container.querySelector('.ag-grid-pinned-bottom-rows .lq-grid-row-totals');
     expect(pinned).toBeTruthy();
@@ -70,7 +80,9 @@ describe('DataGrid totals and highlight', () => {
   it('#549 TC2 hides the selection checkbox on a pinned totals row', async () => {
     const container = mount({ totalsRow: totals, showSelection: true });
     await waitFor(() => {
-      expect(container.querySelector('.ag-grid-pinned-bottom-rows')).toBeTruthy();
+      expect(
+        container.querySelector('.ag-grid-pinned-bottom-rows .lq-grid-row-totals'),
+      ).toBeTruthy();
     });
     const pinned = container.querySelector('.ag-grid-pinned-bottom-rows');
     expect(pinned?.querySelector('input[type="checkbox"]')).toBeNull();

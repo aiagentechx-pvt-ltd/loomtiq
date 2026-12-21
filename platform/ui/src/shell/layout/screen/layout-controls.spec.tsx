@@ -113,13 +113,13 @@ describe('LayoutControls', () => {
 
   it('#562 TC1 offers floor density only where a screen allows it', () => {
     setup();
-    expect(
-      group(groupNames.density).queryByRole('radio', { name: en['shell.layout.density.floor'] }),
-    ).toBeNull();
+    expect(group(groupNames.density).queryByLabelText(en['shell.layout.density.floor'])).toBeNull();
     cleanup();
     setup(undefined, ['compact', 'comfortable', 'spacious', 'floor']);
     expect(
-      group(groupNames.density).getByRole('radio', { name: en['shell.layout.density.floor'] }),
+      group(groupNames.density).getByLabelText(en['shell.layout.density.floor'], {
+        selector: 'input[type="radio"]',
+      }),
     ).toBeTruthy();
   });
 

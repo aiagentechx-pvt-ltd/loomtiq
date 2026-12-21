@@ -91,8 +91,14 @@ function renderG(
 
 let viewport: ReturnType<typeof installViewport>;
 
+// The first render of the kit is slow too: pay for it here, under the hook's timeout, so no test
+// carries it.
 beforeAll(async () => {
   await preloadNavParts();
+  const viewportForWarmUp = installViewport(1400);
+  renderG();
+  cleanup();
+  viewportForWarmUp.restore();
 });
 
 beforeEach(() => {

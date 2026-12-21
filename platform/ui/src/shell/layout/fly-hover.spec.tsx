@@ -27,9 +27,14 @@ const navigation: NavGroup[] = [
 
 let viewport: ReturnType<typeof installViewport>;
 
-// The fly-out part loads in its own chunk; loaded first, it renders as soon as it opens.
+// The fly-out part loads in its own chunk; loaded first, it renders as soon as it opens. The first
+// render of the kit is slow too: pay for it here, under the hook's timeout, so no test carries it.
 beforeAll(async () => {
   await preloadNavParts();
+  const viewportForWarmUp = installViewport(1400);
+  frame();
+  cleanup();
+  viewportForWarmUp.restore();
 });
 
 beforeEach(() => {
