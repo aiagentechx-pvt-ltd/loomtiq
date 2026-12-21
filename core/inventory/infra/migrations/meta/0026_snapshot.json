@@ -1,5 +1,5 @@
 {
-  "id": "b48e3e6c-e021-4e10-a50e-73d0b078313c",
+  "id": "4d0076f8-2785-43b4-8e0e-aaf5ecad6a69",
   "prevId": "179e0e42-c8dd-48af-af05-e13e77c00c05",
   "version": "7",
   "dialect": "postgresql",
@@ -474,6 +474,16 @@
           "primaryKey": false,
           "notNull": true
         },
+        "path_folded": {
+          "name": "path_folded",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "generated": {
+            "as": "lower(\"inventory\".\"location\".\"path\")",
+            "type": "stored"
+          }
+        },
         "active": {
           "name": "active",
           "type": "boolean",
@@ -506,6 +516,27 @@
             }
           ],
           "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "location_tenant_path_folded_idx": {
+          "name": "location_tenant_path_folded_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "path_folded",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -688,6 +719,16 @@
           "primaryKey": false,
           "notNull": true
         },
+        "code_folded": {
+          "name": "code_folded",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "generated": {
+            "as": "lower(\"inventory\".\"lot\".\"code\")",
+            "type": "stored"
+          }
+        },
         "origin_party_id": {
           "name": "origin_party_id",
           "type": "uuid",
@@ -720,8 +761,8 @@
         }
       },
       "indexes": {
-        "lot_tenant_code_lower_idx": {
-          "name": "lot_tenant_code_lower_idx",
+        "lot_tenant_code_folded_idx": {
+          "name": "lot_tenant_code_folded_idx",
           "columns": [
             {
               "expression": "tenant_id",
@@ -730,9 +771,9 @@
               "nulls": "last"
             },
             {
-              "expression": "lower(\"code\")",
+              "expression": "code_folded",
+              "isExpression": false,
               "asc": true,
-              "isExpression": true,
               "nulls": "last"
             }
           ],
@@ -1852,6 +1893,16 @@
           "primaryKey": false,
           "notNull": true
         },
+        "code_folded": {
+          "name": "code_folded",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "generated": {
+            "as": "lower(\"inventory\".\"handling_unit\".\"code\")",
+            "type": "stored"
+          }
+        },
         "type_key": {
           "name": "type_key",
           "type": "text",
@@ -1908,8 +1959,8 @@
           "method": "btree",
           "with": {}
         },
-        "handling_unit_tenant_code_lower_idx": {
-          "name": "handling_unit_tenant_code_lower_idx",
+        "handling_unit_tenant_code_folded_idx": {
+          "name": "handling_unit_tenant_code_folded_idx",
           "columns": [
             {
               "expression": "tenant_id",
@@ -1918,9 +1969,9 @@
               "nulls": "last"
             },
             {
-              "expression": "lower(\"code\")",
+              "expression": "code_folded",
+              "isExpression": false,
               "asc": true,
-              "isExpression": true,
               "nulls": "last"
             }
           ],

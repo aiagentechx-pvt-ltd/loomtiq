@@ -33,9 +33,13 @@ export interface ScannedPlaceRow {
   path: string;
 }
 
-/** Equal ignoring case, folded in Postgres on both sides; `lower()` indexes on the unit, lot and place codes back it. */
-function equalsIgnoringCase(column: AnyPgColumn, term: string): SQL {
-  return sql`lower(${column}) = lower(${term})`;
+/**
+ * Equal ignoring case, folded in Postgres. It compares a stored folded column and lowers only the
+ * term: row-level security will not use an index on `lower(column)` because `lower()` is not
+ * leakproof, so the lookup would read every row of the tenant.
+ */
+function equalsFolded(foldedColumn: AnyPgColumn, term: string): SQL {
+  return sql`${foldedColumn} = lower(${term})`;
 }
 
 /** Active variants of active items whose stored GTIN is one of `gtins`, with their item. */
@@ -95,7 +99,7 @@ export function findLotsByCode(tx: AppDatabase, scanned: string): Promise<Scanne
     .select(lotColumns)
     .from(lot)
     .innerJoin(itemCopy, and(eq(itemCopy.tenantId, lot.tenantId), eq(itemCopy.id, lot.itemId)))
-    .where(and(equalsIgnoringCase(lot.code, scanned), eq(itemCopy.active, true)))
+    .where(and(equalsFolded(lot.codeFolded, scanned), eq(itemCopy.active, true)))
     .orderBy(asc(itemCopy.code), asc(lot.id));
 }
 
@@ -115,7 +119,7 @@ export function findUnitsByCode(
     .from(handlingUnit)
     .where(
       and(
-        equalsIgnoringCase(handlingUnit.code, input.scanned),
+        equalsFolded(handlingUnit.codeFolded, input.scanned),
         inArray(handlingUnit.branchId, [...input.branchIds]),
       ),
     )
@@ -141,6 +145,6 @@ export function findPlacesByPath(tx: AppDatabase, scanned: string): Promise<Scan
   return tx
     .select({ locationId: location.id, path: location.path })
     .from(location)
-    .where(and(equalsIgnoringCase(location.path, scanned), eq(location.active, true)))
+    .where(and(equalsFolded(location.pathFolded, scanned), eq(location.active, true)))
     .orderBy(asc(location.path), asc(location.id));
 }

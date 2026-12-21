@@ -1,25 +1,45 @@
 import { describe, expect, it } from 'vitest';
-import { useTestDatabase } from '@loomtiq/testing';
+import { eq } from 'drizzle-orm';
+import { asUser, useTestDatabase } from '@loomtiq/testing';
+import { applyItemChange } from '../../index';
+import { findOrCreateLots } from '../../infra/lot-repository';
+import { lot } from '../../infra/schema';
+import { homeTenant } from './branch-fixture';
+import { sampleItem } from './item-copy-fixtures';
+import { writeStamp } from './stock-seed';
 import { readIndexDefinition } from './stock-count-index.sql-escape';
 
 const database = useTestDatabase();
 
 describe('INV-F2 indexes for the scan resolver', () => {
-  it('INV-F2 TC3 indexes handling unit and lot codes by lower case within a tenant', async () => {
-    const unitIndex = await readIndexDefinition(
-      database.adminUrl,
-      'handling_unit_tenant_code_lower_idx',
-    );
-    const lotIndex = await readIndexDefinition(database.adminUrl, 'lot_tenant_code_lower_idx');
-    expect(unitIndex).toContain('(tenant_id, lower(code))');
-    expect(lotIndex).toContain('(tenant_id, lower(code))');
+  it.each([
+    ['handling_unit_tenant_code_folded_idx', '(tenant_id, code_folded)'],
+    ['lot_tenant_code_folded_idx', '(tenant_id, code_folded)'],
+    ['location_tenant_path_folded_idx', '(tenant_id, path_folded)'],
+    ['item_variant_copy_tenant_gtin_idx', '(tenant_id, gtin)'],
+  ])('INV-F2 TC3 has index %s on %s within a tenant', async (indexName, columns) => {
+    const definition = await readIndexDefinition(database.adminUrl, indexName);
+    expect(definition).toContain(columns);
   });
 
-  it('INV-F2 TC3 indexes variant GTINs within a tenant', async () => {
-    const definition = await readIndexDefinition(
-      database.adminUrl,
-      'item_variant_copy_tenant_gtin_idx',
-    );
-    expect(definition).toContain('(tenant_id, gtin)');
+  it('INV-F2 TC3 keeps the code of a new lot folded to lower case without the writer setting it', async () => {
+    const user = homeTenant(database).users.corporate;
+    const folded = await asUser(database, user, async (tx) => {
+      const item = sampleItem({ code: 'FOLD' });
+      await applyItemChange({ tx, tenantId: user.tenantId, change: { item, variant: null } });
+      await findOrCreateLots(tx, writeStamp(user), [
+        {
+          itemId: item.id,
+          code: 'Lot-Mixed-7',
+          originPartyId: null,
+          originLotCode: null,
+          manufactureDate: null,
+          expiryDate: null,
+          retestDate: null,
+        },
+      ]);
+      return tx.select({ codeFolded: lot.codeFolded }).from(lot).where(eq(lot.itemId, item.id));
+    });
+    expect(folded).toEqual([{ codeFolded: 'lot-mixed-7' }]);
   });
 });
