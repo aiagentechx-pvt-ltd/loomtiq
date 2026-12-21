@@ -1,15 +1,19 @@
 import {
+  handlingUnitViewSchema,
   ledgerPageSchema,
   locationListSchema,
+  scanResultSchema,
   stockPageSchema,
   stockStateLabelsSchema,
   stockSummarySchema,
 } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import { useTestDatabase } from '@loomtiq/testing';
+import { asUser, useTestDatabase } from '@loomtiq/testing';
 import { WriteError, WriteErrorCode } from '@loomtiq/write';
+import { findOrCreateHandlingUnits } from '../../infra/handling-unit-repository';
 import {
   branchId,
+  clerk,
   qty,
   seedItem,
   seedLocation,
@@ -21,9 +25,31 @@ import {
   inventoryHttpRequest,
   inventoryMovementController,
 } from './inventory-http-fixture';
+import { writeStamp } from './stock-seed';
 
 const database = useTestDatabase();
 useFixtureDatabase(database);
+
+const BUSINESS_DATE = '2026-12-17';
+
+async function seedUnit(code: string): Promise<string> {
+  const user = clerk();
+  const stored = await asUser(database, user, (tx) =>
+    findOrCreateHandlingUnits(tx, writeStamp(user), [
+      { branchId: branchId(), code, typeKey: 'type_box', parentCode: null },
+    ]),
+  );
+  const unitId = stored.get(code)?.id;
+  if (unitId === undefined) {
+    throw new Error(`handling unit ${code} was not stored`);
+  }
+  return unitId;
+}
+
+/** What Express hands the controller for `?scanned=<encoded>`: the decoded value, untouched. */
+function queryOfEncoded(scanned: string): unknown {
+  return Object.fromEntries(new URLSearchParams(`scanned=${encodeURIComponent(scanned)}`));
+}
 
 describe('inventory http', () => {
   beforeEach(async () => {
@@ -156,5 +182,52 @@ describe('inventory http', () => {
       expect(error.code).toBe(WriteErrorCode.invalid);
       expect(error.fields?.some((field) => field.field === 'stockKeyId')).toBe(true);
     }
+  });
+
+  it('INV-FA05 TC2 a principal with an active branch reads a unit and a scan in their contract shapes', async () => {
+    const unitId = await seedUnit('HU-API');
+    const controller = inventoryHttpController(database, {
+      businessDateOf: async () => BUSINESS_DATE,
+    });
+    const request = inventoryHttpRequest(branchId());
+    const unit = handlingUnitViewSchema.parse(
+      (await controller.handlingUnit(request, unitId)).data,
+    );
+    expect(unit).toMatchObject({ id: unitId, code: 'HU-API', typeKey: 'type_box' });
+    const result = scanResultSchema.parse(
+      (await controller.scan(request, { scanned: 'hu-api' })).data,
+    );
+    expect(result.references).toEqual([
+      { kind: 'handling_unit', handlingUnitId: unitId, code: 'HU-API', typeKey: 'type_box' },
+    ]);
+  });
+
+  it('INV-FA05 TC3 an unknown handling unit is a 404', async () => {
+    const controller = inventoryHttpController(database);
+    await expect(
+      controller.handlingUnit(inventoryHttpRequest(branchId()), uuidv7()),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('INV-FA05 TC4 a scan with a group separator, URL-encoded, reaches the resolver untrimmed', async () => {
+    const code = `BOX1${String.fromCharCode(0x1d)}`;
+    const unitId = await seedUnit(code);
+    await seedUnit('BOX1');
+    const controller = inventoryHttpController(database, {
+      businessDateOf: async () => BUSINESS_DATE,
+    });
+    const result = scanResultSchema.parse(
+      (await controller.scan(inventoryHttpRequest(branchId()), queryOfEncoded(code))).data,
+    );
+    expect(result.scanned).toBe(code);
+    expect(result.references.map((reference) => reference.kind)).toEqual(['handling_unit']);
+    expect(result.references[0]).toMatchObject({ handlingUnitId: unitId, code });
+  });
+
+  it('INV-FA05 extra a scan is refused when the host gave no business date', async () => {
+    const controller = inventoryHttpController(database);
+    await expect(
+      controller.scan(inventoryHttpRequest(branchId()), { scanned: 'HU-1' }),
+    ).rejects.toMatchObject({ status: 500 });
   });
 });
