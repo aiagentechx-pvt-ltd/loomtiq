@@ -138,4 +138,5 @@ export const si: Catalogue = {
   'floor.receive.off.recording': 'පැලට් මත සටහන් කිරීම තවම සාදා නැත',
   'floor.receive.off.varianceRule': 'ප්‍රමාණ වෙනස සඳහා රීතියක් තවම සකසා නැත',
   'floor.receive.off.sampling': 'නියැදි සැලසුම් තවම සාදා නැත',
+  'floor.progress.value': '{total}න් {done}',
 };

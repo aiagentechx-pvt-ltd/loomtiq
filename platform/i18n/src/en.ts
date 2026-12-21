@@ -3347,6 +3347,7 @@ export const en = {
   'floor.receive.off.recording': 'Recording onto pallets is not built yet',
   'floor.receive.off.varianceRule': 'No quantity-variance rule is set yet',
   'floor.receive.off.sampling': 'Sampling plans are not built yet',
+  'floor.progress.value': '{done} of {total}',
   'push.vehicle_arrived.title': 'Vehicle at the gate',
   'push.vehicle_arrived.body': 'Vehicle {vehicle} has checked in. Get ready to receive.',
   'push.inspection_requested.title': 'Inspection requested',

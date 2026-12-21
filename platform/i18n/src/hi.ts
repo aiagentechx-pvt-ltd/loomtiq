@@ -137,4 +137,5 @@ export const hi: Catalogue = {
   'floor.receive.off.recording': 'पैलेट पर दर्ज करना अभी बना नहीं है',
   'floor.receive.off.varianceRule': 'मात्रा के अंतर का कोई नियम अभी तय नहीं है',
   'floor.receive.off.sampling': 'नमूना योजनाएँ अभी बनी नहीं हैं',
+  'floor.progress.value': '{total} में से {done}',
 };

@@ -138,4 +138,5 @@ export const bn: Catalogue = {
   'floor.receive.off.recording': 'প্যালেটে রেকর্ড করা এখনও তৈরি হয়নি',
   'floor.receive.off.varianceRule': 'পরিমাণের পার্থক্যের কোনো নিয়ম এখনও ঠিক করা হয়নি',
   'floor.receive.off.sampling': 'নমুনা পরিকল্পনা এখনও তৈরি হয়নি',
+  'floor.progress.value': '{total}-এর মধ্যে {done}',
 };
