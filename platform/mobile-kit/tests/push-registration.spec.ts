@@ -5,6 +5,7 @@ import {
 } from '../src/push/push-registration';
 import type { PushPlatform, PushStore } from '../src/push/ports';
 import { uuidV7 } from '../src/push/uuid-v7';
+import { READ_TIMEOUT_MS } from '../src/api/field-api';
 
 const API = 'https://api.example.test';
 const FIRST_TOKEN = 'fcm-token-1';
@@ -215,6 +216,38 @@ describe('PUSH-T03 push registration', () => {
     await push.start();
 
     expect(screens).toEqual(['approvals']);
+  });
+});
+
+describe('#901 push registration time limit', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('#901 push registration that is never answered is reported after the read limit, and start still ends', async () => {
+    vi.useFakeTimers();
+    const device = fakeDevice({ granted: true });
+    const problems: string[] = [];
+    const push = createPushRegistration({
+      platform: device.platform,
+      store: device.store,
+      apiBaseUrl: API,
+      appVersion: '1.2.3',
+      accessToken: () => Promise.resolve('access-1'),
+      newId: () => uuidV7(new Uint8Array(10).fill(1), 1_800_000_000_000),
+      openScreen: () => undefined,
+      report: (message) => problems.push(message),
+      fetchImpl: () => new Promise<Response>(() => undefined),
+    });
+
+    const started = push.start();
+    await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS - 1);
+    expect(problems).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    await started;
+
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('Push token not registered');
   });
 });
 

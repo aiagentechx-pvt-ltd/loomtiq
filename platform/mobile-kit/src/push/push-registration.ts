@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { READ_TIMEOUT_MS } from '../api/field-api';
+import { withTimeLimit } from '../time-limit';
 import type { PushPlatform, PushStore, Unsubscribe } from './ports';
 
 /** The key of the id made once per install. */
@@ -129,18 +131,23 @@ async function postCommand(
   fields: Record<string, string>,
 ): Promise<void> {
   const fetchImpl = input.fetchImpl ?? fetch;
-  const response = await fetchImpl(`${input.apiBaseUrl}${path}`, {
-    method: 'POST',
-    headers: {
-      authorization: `Bearer ${await input.accessToken()}`,
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify({
-      commandId: input.newId(),
-      deviceInstallId: await installId(input),
-      ...fields,
-    }),
+  const authorization = `Bearer ${await input.accessToken()}`;
+  const body = JSON.stringify({
+    commandId: input.newId(),
+    deviceInstallId: await installId(input),
+    ...fields,
   });
+  const response = await withTimeLimit(
+    READ_TIMEOUT_MS,
+    (signal) =>
+      fetchImpl(`${input.apiBaseUrl}${path}`, {
+        method: 'POST',
+        signal,
+        headers: { authorization, 'content-type': 'application/json' },
+        body,
+      }),
+    () => new Error(`Push request ${path} was not answered within ${READ_TIMEOUT_MS} ms.`),
+  );
   if (!response.ok) {
     throw new Error(`Push request ${path} was refused with status ${response.status}.`);
   }
