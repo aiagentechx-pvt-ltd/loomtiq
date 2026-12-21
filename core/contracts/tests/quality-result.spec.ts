@@ -1,10 +1,15 @@
 import {
   decideDispositionSchema,
+  dispositionActions,
   dispositionMessages,
   dispositionResultSchema,
+  dispositionStates,
+  storedDispositionActions,
 } from '../src/quality-result';
 
 const id = '0199b2a0-7c31-7abc-8def-000000000010';
+const unitKey = '0199b2a0-7c31-7abc-8def-000000000011';
+const otherUnitKey = '0199b2a0-7c31-7abc-8def-000000000012';
 const decision = { commandId: id, requestId: id, expectedRequestVersion: 1, action: 'release' };
 
 describe('decide disposition', () => {
@@ -24,6 +29,56 @@ describe('decide disposition', () => {
     ).toBe(true);
     expect(
       dispositionResultSchema.safeParse({ ...result, state: 'recorded', movementId: null }).success,
+    ).toBe(true);
+  });
+
+  it('FPI-05 TC1 reads an old body with no unit actions as an empty list', () => {
+    const parsed = decideDispositionSchema.safeParse(decision);
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.unitActions).toEqual([]);
+  });
+
+  it.each([
+    ['as written', (stockKeyId: string) => stockKeyId],
+    ['in capitals', (stockKeyId: string) => stockKeyId.toUpperCase()],
+  ])('FPI-05 TC2 refuses a stock key named again %s at the second entry', (_name, again) => {
+    const repeated = decideDispositionSchema.safeParse({
+      ...decision,
+      unitActions: [
+        { stockKeyId: unitKey, action: 'release' },
+        { stockKeyId: again(unitKey), action: 'release' },
+      ],
+    });
+    expect(repeated.success).toBe(false);
+    expect(repeated.error?.issues[0]?.path).toEqual(['unitActions', 1, 'stockKeyId']);
+  });
+
+  it('FPI-05 TC3 asks for a reason when any unit is rejected, even in a release', () => {
+    const body = {
+      ...decision,
+      unitActions: [
+        { stockKeyId: unitKey, action: 'release' },
+        { stockKeyId: otherUnitKey, action: 'reject' },
+      ],
+    };
+    const withoutReason = decideDispositionSchema.safeParse(body);
+    expect(withoutReason.success).toBe(false);
+    expect(withoutReason.error?.issues[0]?.path).toEqual(['reason']);
+    expect(decideDispositionSchema.safeParse({ ...body, reason: 'Torn edge' }).success).toBe(true);
+  });
+
+  it('FPI-05 TC4 keeps the merged actions and states and stores a split as partial_release', () => {
+    expect(dispositionActions).toEqual(['release', 'reject']);
+    expect(storedDispositionActions).toEqual(['release', 'reject', 'partial_release']);
+    expect(dispositionStates).toContain('posted');
+    expect(
+      dispositionResultSchema.safeParse({
+        commandId: id,
+        dispositionId: id,
+        version: 1,
+        state: 'posted',
+        movementId: null,
+      }).success,
     ).toBe(true);
   });
 });

@@ -125,6 +125,17 @@ describe('decide disposition', () => {
     expect(stored).toMatchObject({ action: 'reject', reason: 'Failed the visual check' });
   });
 
+  it('#942 refuses a decision that names units, so a rejected unit is never released with its lot', async () => {
+    const requestId = await heldRequest();
+    const unitActions = [{ stockKeyId: uuidv7(), action: 'reject' }];
+    await expect(
+      decide(decisionBody(requestId, { reason: 'Torn edge', unitActions })),
+    ).rejects.toMatchObject({ fields: [{ field: 'unitActions' }] });
+    expect(status.calls).toHaveLength(0);
+    expect(await storedRequest(requestId)).toMatchObject({ state: 'ready', version: 1 });
+    expect(await storedDispositions(requestId)).toEqual([]);
+  });
+
   it('QA-T03 TC3 stores nothing when inventory refuses, and a retry then succeeds once', async () => {
     const requestId = await heldRequest();
     const body = decisionBody(requestId);
