@@ -31,6 +31,7 @@ export const hi: Catalogue = {
   'floor.startup.setting': 'सेटिंग {setting} मौजूद नहीं है या गलत है।',
   'floor.startup.title': 'loomtiq शुरू नहीं हो सकता',
   'floor.status.unit': 'यूनिट {unit}',
+  'scan.hint': 'कोड स्कैन करें, या लिखकर Enter दबाएँ।',
   'scan.label': 'कोड स्कैन करें',
   'scanResult.lastScans': 'पिछले स्कैन',
   'shell.connection.offline': 'ऑफ़लाइन',

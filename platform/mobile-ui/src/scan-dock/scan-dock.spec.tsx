@@ -17,7 +17,7 @@ function modeButton(key: MessageKey) {
   return screen.getByRole('button', { name: translate(key) });
 }
 
-it('MUI-FA05 TC1 a typed code and Enter give the trimmed code once and clear the field', async () => {
+it('MUI-FA05 TC1 F03b-1 TC1 a typed code and Enter give the trimmed code once and clear the field', async () => {
   const onScan = jest.fn();
   const field = await renderDock(onScan);
 
@@ -29,7 +29,7 @@ it('MUI-FA05 TC1 a typed code and Enter give the trimmed code once and clear the
   expect(field.props.value).toBe('');
 });
 
-it('MUI-FA05 TC1 the field keeps focus after Enter and holds the soft keyboard down', async () => {
+it('MUI-FA05 TC1 F03b-1 TC1 the field keeps focus after Enter and holds the soft keyboard down', async () => {
   const field = await renderDock(jest.fn());
 
   expect(field.props.autoFocus).toBe(true);
@@ -37,7 +37,7 @@ it('MUI-FA05 TC1 the field keeps focus after Enter and holds the soft keyboard d
   expect(field.props.showSoftInputOnFocus).toBe(false);
 });
 
-it('MUI-FA05 TC1 a blank Enter does nothing', async () => {
+it('MUI-FA05 TC1 F03b-1 TC2 a blank Enter does nothing', async () => {
   const onScan = jest.fn();
   const field = await renderDock(onScan);
 
@@ -65,7 +65,12 @@ it('MUI-FA05 TC3 a code from the camera calls onScan once and the mode returns t
   const onScan = jest.fn();
   await renderDock(onScan, {
     camera: (onCode) => (
-      <Pressable onPress={() => onCode(' ROLL-7 ')}>
+      <Pressable
+        onPress={() => {
+          onCode(' ROLL-7 ');
+          onCode(' ROLL-7 ');
+        }}
+      >
         <Text>camera preview</Text>
       </Pressable>
     ),

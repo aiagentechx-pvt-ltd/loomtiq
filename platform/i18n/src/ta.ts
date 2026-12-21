@@ -34,6 +34,7 @@ export const ta: Catalogue = {
   'floor.startup.setting': '{setting} அமைப்பு இல்லை அல்லது தவறானது.',
   'floor.startup.title': 'loomtiq தொடங்க முடியவில்லை',
   'floor.status.unit': 'பிரிவு {unit}',
+  'scan.hint': 'குறியீட்டை ஸ்கேன் செய்யவும், அல்லது தட்டச்சு செய்து Enter அழுத்தவும்.',
   'scan.label': 'குறியீட்டை ஸ்கேன் செய்க',
   'scanResult.lastScans': 'கடைசி ஸ்கேன்கள்',
   'shell.connection.offline': 'ஆஃப்லைன்',

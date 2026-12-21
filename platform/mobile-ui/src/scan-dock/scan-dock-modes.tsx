@@ -1,12 +1,14 @@
 import { Pressable, View } from 'react-native';
 import type { MessageKey } from '@loomtiq/i18n';
-import { useMobileUi } from '../provider/mobile-ui-provider';
+import { useMobileUi, type MobileUi } from '../provider/mobile-ui-provider';
 import { KitText } from '../kit-text/kit-text';
+import { ModeGlyph } from './scan-dock-glyphs';
 import type { scanDockStyles } from './scan-dock-styles';
 
 export type CaptureMode = 'camera' | 'scanner' | 'type' | 'rfid';
 
 const MODE_ORDER: readonly CaptureMode[] = ['camera', 'scanner', 'type', 'rfid'];
+const MODE_GLYPH_SIZE = 18;
 const MODE_LABEL: Record<CaptureMode, MessageKey> = {
   camera: 'floor.dock.mode.camera',
   scanner: 'floor.dock.mode.scanner',
@@ -22,9 +24,16 @@ interface ScanDockModesProps {
   onSelect: (mode: CaptureMode) => void;
 }
 
+function glyphColour(colours: MobileUi['colours'], isOn: boolean, isOff: boolean) {
+  if (isOff) {
+    return colours.disabled;
+  }
+  return isOn ? colours.surface : colours.text;
+}
+
 /** The four capture mode buttons: Camera, Scanner, Type and RFID. */
 export function ScanDockModes({ styles, current, offReasons, onSelect }: ScanDockModesProps) {
-  const { t } = useMobileUi();
+  const { t, colours } = useMobileUi();
   return (
     <View style={styles.modes}>
       {MODE_ORDER.map((mode) => {
@@ -41,6 +50,11 @@ export function ScanDockModes({ styles, current, offReasons, onSelect }: ScanDoc
             onPress={() => onSelect(mode)}
             style={[styles.mode, isOn && styles.modeOn, isOff && styles.modeOff]}
           >
+            <ModeGlyph
+              mode={mode}
+              size={MODE_GLYPH_SIZE}
+              color={glyphColour(colours, isOn, isOff)}
+            />
             <KitText
               style={[styles.modeLabel, isOn && styles.modeLabelOn, isOff && styles.modeLabelOff]}
             >

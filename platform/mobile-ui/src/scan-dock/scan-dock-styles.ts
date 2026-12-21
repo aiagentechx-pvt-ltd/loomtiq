@@ -3,7 +3,7 @@ import type { MobileUi } from '../provider/mobile-ui-provider';
 
 const DOCK_GAP = 8;
 const MODE_GAP = 6;
-const MODE_HEIGHT = 48;
+const MODE_CONTENT_GAP = 2;
 const MODE_RADIUS = 12;
 const MODE_BORDER = 1.5;
 const MODE_FONT_SIZE = 12;
@@ -28,7 +28,8 @@ export function scanDockStyles({ colours, density }: MobileUi) {
     modes: { flexDirection: 'row', gap: MODE_GAP },
     mode: {
       flex: 1,
-      minHeight: MODE_HEIGHT,
+      minHeight: density.controlHeight,
+      gap: MODE_CONTENT_GAP,
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: MODE_RADIUS,
@@ -66,7 +67,7 @@ export function scanDockStyles({ colours, density }: MobileUi) {
       backgroundColor: colours.primary,
     },
     submitLabel: { fontSize: SUBMIT_FONT_SIZE, fontWeight: '900', color: colours.surface },
-    statusRow: { ...lineGap, justifyContent: 'space-between' },
+    statusRow: { ...lineGap, justifyContent: 'space-between', flexWrap: 'wrap' },
     device: { ...lineGap, flex: 1, gap: MODE_GAP },
     deviceDot: {
       width: DEVICE_DOT_SIZE,

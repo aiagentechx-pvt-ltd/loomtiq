@@ -3221,6 +3221,7 @@ export const en = {
   'photoCapture.uploadFailed': 'Did not upload',
   'photoCapture.uploading': 'Uploading…',
   'scan.label': 'Scan a code',
+  'scan.hint': 'Scan the code, or type it and press Enter.',
   'scanResult.undo': 'Undo',
   'scanResult.lastScans': 'Last scans',
   'scanResult.lastScansEmpty': 'No scans yet this session. The newest appears at the top.',

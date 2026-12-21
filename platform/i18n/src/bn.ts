@@ -31,6 +31,7 @@ export const bn: Catalogue = {
   'floor.startup.setting': '{setting} সেটিংটি নেই বা সঠিক নয়।',
   'floor.startup.title': 'loomtiq চালু করা যাচ্ছে না',
   'floor.status.unit': 'ইউনিট {unit}',
+  'scan.hint': 'কোড স্ক্যান করুন, অথবা লিখে Enter চাপুন।',
   'scan.label': 'কোড স্ক্যান করুন',
   'scanResult.lastScans': 'শেষ স্ক্যান',
   'shell.connection.offline': 'অফলাইন',

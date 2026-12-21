@@ -32,6 +32,7 @@ export const si: Catalogue = {
   'floor.startup.setting': '{setting} සැකසුම නොමැත හෝ වලංගු නැත.',
   'floor.startup.title': 'loomtiq ආරම්භ කළ නොහැක',
   'floor.status.unit': 'ඒකකය {unit}',
+  'scan.hint': 'කේතය ස්කෑන් කරන්න, නැතහොත් ටයිප් කර Enter ඔබන්න.',
   'scan.label': 'කේතයක් ස්කෑන් කරන්න',
   'scanResult.lastScans': 'අවසාන ස්කෑන්',
   'shell.connection.offline': 'නොබැඳි',
