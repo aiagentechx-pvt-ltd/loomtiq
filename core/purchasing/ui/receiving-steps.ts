@@ -43,8 +43,10 @@ function stateOf(key: WorkedStepKey, currentIndex: number): ReceivingStepState {
 /**
  * Where the person is in receiving. Display only: no step gates an action. Gate in is done when
  * the delivery has a gate visit. Dimensions and Putaway happen on other pages, so they only wait.
+ * On the review page Confirm is current, and an earlier step the stage has not finished waits.
  */
 export function receivingStepStates(args: {
+  page?: 'work' | 'review';
   hasGateVisit: boolean;
   confirmedNumber: string | null;
   lines: readonly ReceivingLineState[];
@@ -52,12 +54,19 @@ export function receivingStepStates(args: {
 }): Record<ReceivingStepKey, ReceivingStepState> {
   const current = currentStep(args);
   const currentIndex = current === null ? workedSteps.length : workedSteps.indexOf(current);
+  const onReview = args.page === 'review' && args.confirmedNumber === null;
+  const shown = (key: WorkedStepKey): ReceivingStepState => {
+    const state = stateOf(key, currentIndex);
+    if (!onReview) return state;
+    if (key === 'confirm') return 'current';
+    return state === 'current' ? 'waiting' : state;
+  };
   return {
     gate: args.hasGateVisit ? 'done' : 'waiting',
     dimensions: 'waiting',
-    receive: stateOf('receive', currentIndex),
-    resolve: stateOf('resolve', currentIndex),
-    confirm: stateOf('confirm', currentIndex),
+    receive: shown('receive'),
+    resolve: shown('resolve'),
+    confirm: shown('confirm'),
     putaway: 'waiting',
   };
 }

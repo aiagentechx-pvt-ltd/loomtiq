@@ -14,11 +14,14 @@ import {
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { executeCommand, type CommandDefinition } from '@loomtiq/write';
 import { issueGatePassCommand } from '../application/gate-pass';
+import { closePalletCommand } from '../application/pallet-close';
 import { recordPackageWeightCommand } from '../application/package-weighing';
 import { readGatePassByCode, readGatePassSheet } from '../application/read-gate-pass';
 import { readPackageWeightReasons } from '../application/read-package-weight-reasons';
 import type { PurchasingCommandOptions } from '../application/options';
 import { readReceivedPackages } from '../application/read-received-packages';
+import { recordReceivedUnitCommand } from '../application/received-unit-record';
+import { readReceivedUnits } from '../application/read-received-units';
 import {
   expectedReceiptView,
   gatePassSave,
@@ -69,10 +72,40 @@ export class ReceivingDepthController {
     return this.run(request, recordPackageWeightCommand, body);
   }
 
+  @Post('goods-receipts/:id/received-units')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(goodsReceiptSave))
+  async recordReceivedUnit(
+    @Req() request: PurchasingRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    assertSameReceipt(id, body, 'goodsReceiptId');
+    return this.run(request, recordReceivedUnitCommand, body);
+  }
+
+  @Post('goods-receipts/:id/pallets/close')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(goodsReceiptSave))
+  async closePallet(
+    @Req() request: PurchasingRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    assertSameReceipt(id, body, 'goodsReceiptId');
+    return this.run(request, closePalletCommand, body);
+  }
+
   @Get('goods-receipts/:id/packages')
   @RequirePermission(permissionKey(goodsReceiptView))
   async receivedPackages(@Req() request: PurchasingRequest, @Param('id') id: string) {
     return { ['data']: await readReceivedPackages(reader(request, this.deps), id) };
+  }
+
+  @Get('goods-receipts/:id/received-units')
+  @RequirePermission(permissionKey(goodsReceiptView))
+  async receivedUnits(@Req() request: PurchasingRequest, @Param('id') id: string) {
+    return { ['data']: await readReceivedUnits(reader(request, this.deps), id) };
   }
 
   @Get('package-weight-reasons')

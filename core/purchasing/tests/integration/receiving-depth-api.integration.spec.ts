@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { InMemoryObjectStorage } from '@loomtiq/files';
 import { PermissionCatalogue } from '@loomtiq/auth';
-import { gatePassCode, gatePassErrors, packageWeightErrors } from '@loomtiq/contracts';
+import {
+  gatePassCode,
+  gatePassErrors,
+  packageWeightErrors,
+  receivedUnitErrors,
+} from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { saveSeries } from '@loomtiq/numbering';
 import { asUser } from '@loomtiq/testing';
@@ -103,6 +108,26 @@ function weightBody(goodsReceiptId: string, packageId: string, overrides = {}) {
     grossWeight: { value: '9', unit: 'KGM' },
     reasonCode: null,
     ...overrides,
+  };
+}
+
+function unitBody(goodsReceiptId: string, packageId: string) {
+  return {
+    commandId: uuidv7(),
+    businessDate: HOST_BUSINESS_DATE,
+    goodsReceiptId,
+    packageId,
+    attributes: [],
+    pallet: { code: 'PAL-1', typeKey: 'pallet' },
+  };
+}
+
+function closeBody(goodsReceiptId: string) {
+  return {
+    commandId: uuidv7(),
+    businessDate: HOST_BUSINESS_DATE,
+    goodsReceiptId,
+    palletCode: 'PAL-1',
   };
 }
 
@@ -215,6 +240,91 @@ describe('receiving depth routes through the controller', () => {
     await expect(
       depth.recordPackageWeight(request(), uuidv7(), weightBody(goodsReceiptId, packageId)),
     ).rejects.toMatchObject({ code: 'WRITE-001' });
+  });
+
+  it('PUR-FA03 TC1 records a scanned unit through the route and answers with its pallet', async () => {
+    const { depth } = controllers();
+    const { goodsReceiptId, packageId } = await submittedWithDraft();
+
+    const recorded = await depth.recordReceivedUnit(
+      request(),
+      goodsReceiptId,
+      unitBody(goodsReceiptId, packageId),
+    );
+
+    expect(recorded.data).toMatchObject({
+      goodsReceiptId,
+      packageId,
+      pallet: { code: 'PAL-1', typeKey: 'pallet', unitCount: 1 },
+    });
+  });
+
+  it('PUR-FA03 TC3 answers 422 with the code for a package already received', async () => {
+    const { depth } = controllers();
+    const { goodsReceiptId, packageId } = await submittedWithDraft();
+    await depth.recordReceivedUnit(request(), goodsReceiptId, unitBody(goodsReceiptId, packageId));
+
+    const answer = await answerOf(
+      depth.recordReceivedUnit(request(), goodsReceiptId, unitBody(goodsReceiptId, packageId)),
+    );
+
+    expect(answer.status).toBe(422);
+    expect(answer.body.code).toBe(receivedUnitErrors.packageAlreadyReceived.code);
+  });
+
+  it('PUR-FA03 TC8 refuses a scan whose body names another goods receipt than the address', async () => {
+    const { depth } = controllers();
+    const { goodsReceiptId, packageId } = await submittedWithDraft();
+
+    const answer = await answerOf(
+      depth.recordReceivedUnit(request(), uuidv7(), unitBody(goodsReceiptId, packageId)),
+    );
+
+    expect(answer.status).toBe(400);
+    expect(answer.body.fields).toMatchObject([{ field: 'goodsReceiptId' }]);
+  });
+
+  it('PUR-FA05 TC1 reads the units of a goods receipt with none received through the controller', async () => {
+    const { depth } = controllers();
+    const { goodsReceiptId } = await submittedWithDraft();
+
+    const read = await depth.receivedUnits(request(), goodsReceiptId);
+
+    expect(read.data).toEqual({ goodsReceiptId, units: [], pallets: [] });
+  });
+
+  it('PUR-FA04 TC1 closes a pallet through the route and answers with its unit count', async () => {
+    const { depth } = controllers();
+    const { goodsReceiptId, packageId } = await submittedWithDraft();
+    await depth.recordReceivedUnit(request(), goodsReceiptId, unitBody(goodsReceiptId, packageId));
+
+    const closed = await depth.closePallet(request(), goodsReceiptId, closeBody(goodsReceiptId));
+
+    expect(closed.data).toMatchObject({ goodsReceiptId, palletCode: 'PAL-1', unitCount: 1 });
+  });
+
+  it('PUR-FA04 TC3 answers 422 with the code for a pallet not on the receipt', async () => {
+    const { depth } = controllers();
+    const { goodsReceiptId } = await submittedWithDraft();
+
+    const answer = await answerOf(
+      depth.closePallet(request(), goodsReceiptId, closeBody(goodsReceiptId)),
+    );
+
+    expect(answer.status).toBe(422);
+    expect(answer.body.code).toBe(receivedUnitErrors.palletNotOnReceipt.code);
+  });
+
+  it('PUR-FA04 TC4 refuses a close whose body names another goods receipt than the address', async () => {
+    const { depth } = controllers();
+    const { goodsReceiptId } = await submittedWithDraft();
+
+    const answer = await answerOf(
+      depth.closePallet(request(), uuidv7(), closeBody(goodsReceiptId)),
+    );
+
+    expect(answer.status).toBe(400);
+    expect(answer.body.fields).toMatchObject([{ field: 'goodsReceiptId' }]);
   });
 
   it('RCV-T10 TC3 answers 422 with the code for a second pass for one expected receipt', async () => {

@@ -7,6 +7,7 @@ import * as declaredPackageSchema from '../infra/declared-package-schema';
 import * as gatePassSchema from '../infra/gate-pass-schema';
 import { partyScopes } from '../infra/party-scope';
 import { partyScopeSql } from '../infra/party-scope.sql-escape';
+import * as receivedUnitSchema from '../infra/received-unit-schema';
 import * as schema from '../infra/schema';
 import * as unloadingSchema from '../infra/unloading-schema';
 
@@ -21,6 +22,10 @@ const branchTables = [
   'goods_receipt_discrepancy',
   'goods_receipt_package_weight',
   'gate_pass',
+  'goods_receipt_pallet',
+  'goods_receipt_received_unit',
+  'goods_receipt_received_unit_attribute',
+  'goods_receipt_pallet_closure',
 ];
 
 describe('purchasing row level security', () => {
@@ -39,7 +44,13 @@ describe('purchasing row level security', () => {
 
 // The spec's own copy, so a change to the helper's separator fails the drift test instead of following it.
 const BREAKPOINT = '\n--> statement-breakpoint\n';
-const schemaModules = [schema, declaredPackageSchema, gatePassSchema, unloadingSchema] as const;
+const schemaModules = [
+  schema,
+  declaredPackageSchema,
+  gatePassSchema,
+  receivedUnitSchema,
+  unloadingSchema,
+] as const;
 
 function declaredTableNames(): string[] {
   return schemaModules
@@ -61,19 +72,47 @@ function tablesDeclaredUnderInfra(): string[] {
     .filter((name): name is string => name !== undefined);
 }
 
+/** The party-scope migrations in order, comments dropped, joined as the helper joins its statements. */
 function migrationBody(): string {
-  const name = readdirSync(folder).find((file) => file.endsWith('_party_scope.sql'));
-  if (!name) {
+  const names = readdirSync(folder)
+    .filter((file) => file.endsWith('_party_scope.sql'))
+    .sort();
+  if (names.length === 0) {
     throw new Error('infra/migrations has no party_scope migration.');
   }
-  return readFileSync(join(folder, name), 'utf8')
-    .split('\n')
-    .filter((line) => !line.startsWith('-- '))
-    .join('\n')
-    .trim();
+  return names
+    .map((name) =>
+      readFileSync(join(folder, name), 'utf8')
+        .split('\n')
+        .filter((line) => !line.startsWith('-- '))
+        .join('\n')
+        .trim(),
+    )
+    .join(BREAKPOINT);
 }
 
 describe('purchasing party scope', () => {
+  it('PUR-FA02 TC5 the four received-unit tables carry the branch policy and the closed party scope', () => {
+    const receivedUnitTables = [
+      'goods_receipt_pallet',
+      'goods_receipt_received_unit',
+      'goods_receipt_received_unit_attribute',
+      'goods_receipt_pallet_closure',
+    ];
+    const sql = readdirSync(folder)
+      .filter((name) => name.endsWith('.sql'))
+      .sort()
+      .map((name) => readFileSync(join(folder, name), 'utf8'))
+      .join('\n');
+    for (const table of receivedUnitTables) {
+      expect(sql).toContain(
+        rowLevelSecuritySql({ schema: 'purchasing', table, ownership: 'branch' }),
+      );
+      expect(partyScopes).toContainEqual({ table, kind: 'closed' });
+      expect(sql).toContain(partyScopeSql({ table, kind: 'closed' }));
+    }
+  });
+
   it('SUP-U01 TC6 every purchasing table has a party-scope kind and no kind is left over', () => {
     const declared = declaredTableNames().sort();
     const described = partyScopes.map((scope) => scope.table).sort();

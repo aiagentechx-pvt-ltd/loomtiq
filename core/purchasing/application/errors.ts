@@ -5,6 +5,7 @@ import {
   packageWeightErrors,
   packingListErrors,
   purchasingCommandErrors,
+  receivedUnitErrors,
   supplierPortalErrors,
 } from '@loomtiq/contracts';
 import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
@@ -23,6 +24,7 @@ type PurchasingCommandError =
   | (typeof packingListErrors)[keyof typeof packingListErrors]
   | (typeof packageWeightErrors)[keyof typeof packageWeightErrors]
   | (typeof gatePassErrors)[keyof typeof gatePassErrors]
+  | (typeof receivedUnitErrors)[keyof typeof receivedUnitErrors]
   | (typeof supplierPortalErrors)['supplierNotYours' | 'notASupplierUser'];
 
 /** Union of every `purchasingCommandErrors[*].code`. */

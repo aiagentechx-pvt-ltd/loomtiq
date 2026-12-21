@@ -4,13 +4,13 @@ import {
   goodsReceiptResultSchema,
   packageWeightErrors,
   purchasingCommandErrors,
+  receivedUnitErrors,
   type ConfirmGoodsReceiptInput,
   type CreateInspectionRequestInput,
   type GoodsReceiptResult,
   type ReceiveCommand,
   type ReceiveResult,
 } from '@loomtiq/contracts';
-import { compareDecimal } from '@loomtiq/decimal';
 import { allocate } from '@loomtiq/numbering';
 import type { AppDatabase } from '@loomtiq/db';
 import {
@@ -29,7 +29,11 @@ import {
   moveGoodsReceipt,
   type GoodsReceiptRecord,
 } from '../infra/goods-receipt-repository';
-import { findDeclaredPackages } from '../infra/declared-package-repository';
+import {
+  findDeclaredPackageLabels,
+  findDeclaredPackages,
+} from '../infra/declared-package-repository';
+import { findPalletsOfReceipt, findReceivedUnitsOfReceipt } from '../infra/received-unit-queries';
 import { findWeighingsOfReceipt } from '../infra/package-weight-queries';
 import { findUnloadingEvents, lockGoodsReceipt } from '../infra/unloading-repository';
 import { findOrderLines, type OrderLineRecord } from '../infra/purchase-order-repository';
@@ -37,7 +41,13 @@ import { acceptedLines, type AcceptedLine } from './accepted-lines';
 import { assertBranchInScope, invalid, refuseWith } from './errors';
 import { loadDraft, staleDraft } from './goods-receipt-load';
 import type { PurchasingCommandOptions } from './options';
+import { stockAttributeOf } from './package-attribute-check';
 import { isBeyondTolerance, latestByPackage } from './package-weighing-view';
+import {
+  receiveLinesOf,
+  type ReceiveLinesToPost,
+  type ReceivedUnitToPost,
+} from './received-unit-posting';
 import { recordWaitingCharge } from './waiting-charge-record';
 
 const GOODS_RECEIPT_NUMBER = 'goods_receipt';
@@ -88,30 +98,16 @@ function assertApproved(field: string, approval: Approval): void {
   }
 }
 
-function itemOf(items: ReadonlyMap<string, string>, orderLineId: string): string {
-  const itemId = items.get(orderLineId);
-  if (!itemId) {
-    throw new Error('Order line ' + orderLineId + ' has no item.');
-  }
-  return itemId;
-}
-
 function receiveCommandOf(
   input: ConfirmGoodsReceiptInput,
   receipt: { id: string; businessDate: string },
-  sent: { number: string; lines: readonly AcceptedLine[]; items: Map<string, string> },
+  sent: { number: string; lines: ReceiveCommand['lines'] },
 ): ReceiveCommand {
   return {
     commandId: deriveCommandId(input.commandId, 'receive-stock'),
     businessDate: receipt.businessDate,
     sourceDocument: { type: 'goods_receipt', id: receipt.id, code: sent.number },
-    lines: sent.lines.map(({ line, accepted, holdForInspection }) => ({
-      itemId: itemOf(sent.items, line.purchaseOrderLineId),
-      variantId: null,
-      quantity: { value: accepted, unit: line.unit },
-      toLocationId: line.toLocationId,
-      ...(holdForInspection ? { holdForInspection } : {}),
-    })),
+    lines: sent.lines,
   };
 }
 
@@ -200,10 +196,11 @@ async function confirmableDraft(
     storedLines.map((line) => line.purchaseOrderLineId),
   );
   assertConfirmable(lines, orderLines, { ...who, lastSavedBy: receipt.lastSavedBy });
-  return { receipt, lines, orderLines };
+  const units = await receivedUnitsToPost(tx, receipt);
+  return { receipt, lines, orderLines, units };
 }
 
-/** Posts the accepted lines through the inventory port and opens a request for each that landed on hold. */
+/** Posts the receive lines through the inventory port and opens a request for each line that landed on hold. A scanned unit that landed on hold refuses the confirm, so everything rolls back. */
 async function postStock(
   options: PurchasingCommandOptions,
   posting: {
@@ -211,37 +208,94 @@ async function postStock(
     input: ConfirmGoodsReceiptInput;
     receipt: GoodsReceiptRecord;
     number: string;
-    lines: readonly AcceptedLine[];
-    items: Map<string, string>;
+    toPost: ReceiveLinesToPost;
   },
 ): Promise<string | null> {
-  const { executeNested, input, receipt, number, items } = posting;
-  const sent = posting.lines.filter(({ accepted }) => compareDecimal(accepted, '0') > 0);
-  if (sent.length === 0) {
+  const { executeNested, input, receipt, number, toPost } = posting;
+  if (toPost.lines.length === 0) {
     return null;
   }
   const received = await options.ports.receiveStock({
     executeNested,
     branchId: options.branchId,
     companyId: options.companyId,
-    command: receiveCommandOf(input, receipt, { number, lines: sent, items }),
+    command: receiveCommandOf(input, receipt, { number, lines: toPost.lines }),
   });
   for (const [index, result] of received.lines.entries()) {
-    const entry = sent[index];
-    if (entry && awaitsQuality(result)) {
-      await options.ports.createInspectionRequest({
-        executeNested,
-        branchId: options.branchId,
-        companyId: options.companyId,
-        command: inspectionRequestOf(
-          input,
-          { receipt, number, itemId: result.itemId },
-          { sent: entry, stockKeyId: result.toStockKeyId },
-        ),
-      });
+    const origin = toPost.origins[index];
+    if (!origin || !awaitsQuality(result)) {
+      continue;
     }
+    if (origin.unit !== null) {
+      refuseWith(
+        receivedUnitErrors.receivedUnitsOnHoldNotSupported,
+        'units',
+        `line ${origin.line.line.lineNumber}`,
+      );
+    }
+    await options.ports.createInspectionRequest({
+      executeNested,
+      branchId: options.branchId,
+      companyId: options.companyId,
+      command: inspectionRequestOf(
+        input,
+        { receipt, number, itemId: result.itemId },
+        { sent: origin.line, stockKeyId: result.toStockKeyId },
+      ),
+    });
   }
   return received.movementId;
+}
+
+/** The units scanned on the receipt, each with its pallet and the supplier's values before the measured ones. */
+async function receivedUnitsToPost(
+  tx: AppDatabase,
+  receipt: GoodsReceiptRecord,
+): Promise<ReceivedUnitToPost[]> {
+  const units = await findReceivedUnitsOfReceipt(tx, receipt.id);
+  if (units.length === 0) {
+    return [];
+  }
+  const pallets = await findPalletsOfReceipt(tx, receipt.id);
+  const declared = await findDeclaredPackages(
+    tx,
+    receipt.expectedReceiptId === null ? [] : [receipt.expectedReceiptId],
+  );
+  const strays = units.filter(
+    ({ expectedReceiptUnitId }) =>
+      !declared.packages.some(({ id }) => id === expectedReceiptUnitId),
+  );
+  if (strays.length > 0) {
+    const labels = await findDeclaredPackageLabels(
+      tx,
+      strays.map(({ expectedReceiptUnitId }) => expectedReceiptUnitId),
+    );
+    refuseWith(receivedUnitErrors.receivedUnitWithoutLine, 'units', labels.join(', '));
+  }
+  return units.map((unit) => {
+    const pallet = pallets.find(({ code }) => code === unit.palletCode);
+    const declaredPackage = declared.packages.find(({ id }) => id === unit.expectedReceiptUnitId);
+    if (!pallet || !declaredPackage) {
+      throw new Error('Received unit ' + unit.id + ' has no pallet or no declared package.');
+    }
+    const supplier = declared.attributes
+      .filter((attribute) => attribute.expectedReceiptUnitId === declaredPackage.id)
+      .map(stockAttributeOf);
+    const measured = unit.attributes.map((row) => ({
+      ...stockAttributeOf(row),
+      source: 'measured' as const,
+    }));
+    return {
+      code: unit.code,
+      label: declaredPackage.label,
+      typeKey: unit.typeKey,
+      quantityValue: unit.quantityValue,
+      quantityUnit: unit.quantityUnit,
+      purchaseOrderLineId: unit.purchaseOrderLineId,
+      pallet: { code: pallet.code, typeKey: pallet.typeKey },
+      attributes: [...supplier, ...measured],
+    };
+  });
 }
 
 function confirmedAudit(
@@ -274,9 +328,14 @@ export function confirmGoodsReceiptCommand(
     resultSchema: goodsReceiptResultSchema,
     handle: async ({ tx, input, scope, stamp, actor, executeNested }) => {
       assertBranchInScope(scope, options.branchId);
-      const { receipt, lines, orderLines } = await confirmableDraft(tx, input, {
+      const { receipt, lines, orderLines, units } = await confirmableDraft(tx, input, {
         granted: options.granted,
         actorId: actor.id,
+      });
+      const toPost = receiveLinesOf({
+        lines,
+        items: new Map(orderLines.map((line) => [line.id, line.itemId])),
+        units,
       });
       const { number } = await allocate(tx, {
         companyId: options.companyId,
@@ -287,8 +346,7 @@ export function confirmGoodsReceiptCommand(
         input,
         receipt,
         number,
-        lines,
-        items: new Map(orderLines.map((line) => [line.id, line.itemId])),
+        toPost,
       });
       const written = await moveGoodsReceipt(tx, {
         current: receipt,

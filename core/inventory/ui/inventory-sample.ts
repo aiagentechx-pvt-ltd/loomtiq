@@ -138,7 +138,7 @@ function stockLine(index: number): StockLine {
         : {
             id: sampleId(idKind.handlingUnit, index),
             code: `HU-${index}`,
-            typeKey: index % 4 === 0 ? 'roll' : 'pallet',
+            typeKey: index % 4 === 0 ? 'box' : 'pallet',
             attributes: attributes('measured'),
           },
     lastMovementAt: `2026-11-${String(1 + (index % 24)).padStart(2, '0')}T09:00:00.000Z`,

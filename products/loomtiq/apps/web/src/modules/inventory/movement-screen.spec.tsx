@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
-import type { MovementView } from '@loomtiq/contracts';
+import type { MovementQuery, MovementView } from '@loomtiq/contracts';
 import {
   MemoryInventoryReadApi,
   MovementScreen,
@@ -41,6 +41,19 @@ class AnsweringApi extends MemoryInventoryReadApi {
 
   override movement(): Promise<MovementView | null> {
     return this.answer();
+  }
+}
+
+/** The sample api, whose first request for a further page of lines is refused. */
+class NextPageDownOnceApi extends MemoryInventoryReadApi {
+  private isNextPageDown = true;
+
+  override movement(movementId: string, query: MovementQuery): Promise<MovementView | null> {
+    if (query.pageToken !== undefined && this.isNextPageDown) {
+      this.isNextPageDown = false;
+      return Promise.reject(new Error('The next page is down.'));
+    }
+    return super.movement(movementId, query);
   }
 }
 
@@ -109,6 +122,20 @@ describe('movement screen', () => {
     const table = await linesTable();
     expect(bodyRows(table)).toHaveLength(receiptLines);
     expect(attempts).toBe(2);
+  });
+
+  it('#705 TC4 a failed Load more keeps the lines, and Try again loads the next page', async () => {
+    renderScreen(new NextPageDownOnceApi(), movementSampleIds.large);
+    const table = await linesTable();
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+
+    const tryAgain = await screen.findByRole('button', { name: 'Try again' });
+    expect(bodyRows(table)).toHaveLength(firstPageLines);
+
+    fireEvent.click(tryAgain);
+    await waitFor(() => {
+      expect(bodyRows(table)).toHaveLength(firstPageLines + secondPageLines);
+    });
   });
 
   it('INV-MV05 TC6 the lines table has a name, Load more is a button, and the page has no accessibility violations', async () => {

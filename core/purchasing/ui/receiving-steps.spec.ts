@@ -131,4 +131,39 @@ describe('receivingStepStates', () => {
     expect(states.dimensions).toBe('waiting');
     expect(states.putaway).toBe('waiting');
   });
+
+  it('#868 TC1 marks Confirm current with Gate in and Unload done on review once unloading closed', () => {
+    expect(
+      receivingStepStates({
+        page: 'review',
+        hasGateVisit: true,
+        confirmedNumber: null,
+        lines: [line],
+        unloadingState: 'completed',
+      }),
+    ).toEqual({ ...outsideFlow, receive: 'done', resolve: 'done', confirm: 'current' });
+  });
+
+  it('#868 TC2 keeps Unload not done and Confirm current on review while unloading is open', () => {
+    expect(
+      receivingStepStates({
+        page: 'review',
+        hasGateVisit: true,
+        confirmedNumber: null,
+        lines: [line],
+        unloadingState: 'running',
+      }),
+    ).toEqual({ ...outsideFlow, receive: 'waiting', resolve: 'waiting', confirm: 'current' });
+  });
+
+  it('#868 TC3 leaves the work page unchanged', () => {
+    const args = {
+      hasGateVisit: true,
+      confirmedNumber: null,
+      lines: [line],
+      unloadingState: 'running',
+    } as const;
+    expect(receivingStepStates({ ...args, page: 'work' })).toEqual(receivingStepStates(args));
+    expect(receivingStepStates({ ...args, page: 'work' }).receive).toBe('current');
+  });
 });

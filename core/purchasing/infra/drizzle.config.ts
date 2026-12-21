@@ -6,6 +6,7 @@ export default defineConfig({
     './schema.ts',
     './declared-package-schema.ts',
     './gate-pass-schema.ts',
+    './received-unit-schema.ts',
     './unloading-schema.ts',
   ],
   out: './migrations',

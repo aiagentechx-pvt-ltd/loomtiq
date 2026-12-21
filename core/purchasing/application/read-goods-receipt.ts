@@ -13,6 +13,7 @@ import { acceptedLines, type AcceptedLine } from './accepted-lines';
 import type { NamedRecord } from './ports';
 import { notFound } from './errors';
 import { receiptPhotoIds } from './goods-receipt-photos';
+import { receivedUnitsOfLines } from './read-received-units';
 import { named, quantityOf, readInScope, type PurchasingReadCaller } from './read-support';
 
 type Check = ReturnType<typeof checkTolerance>;
@@ -77,6 +78,7 @@ interface Lookups {
   readonly items: ReadonlyMap<string, NamedRecord>;
   readonly locations: ReadonlyMap<string, { readonly id: string; readonly code: string }>;
   readonly discrepancyPhotos: ReadonlyMap<string, readonly string[]>;
+  readonly unitsOfLine: Awaited<ReturnType<typeof receivedUnitsOfLines>>;
 }
 
 function lineView(entry: AcceptedLine, check: Check | undefined, lookups: Lookups) {
@@ -98,7 +100,7 @@ function lineView(entry: AcceptedLine, check: Check | undefined, lookups: Lookup
     acceptedQuantity: quantityOf(entry.accepted, line.unit),
     toLocation: { id: location.id, code: location.code },
     lot: line.lotCode ? { code: line.lotCode, attributes: [] } : null,
-    units: [],
+    units: lookups.unitsOfLine.get(line.id) ?? [],
     discrepancies: discrepancyViews(entry, lookups.discrepancyPhotos),
     toleranceCheck: toleranceView(entry, check),
     needsApproval: check.needsApproval,
@@ -138,9 +140,8 @@ export async function readGoodsReceipt(
       stored.map((line) => line.toLocationId),
     );
     const suppliers = await ports.lookupSuppliers(tx, [receipt.supplierId]);
-    const unloadingEvents = await findUnloadingEvents(tx, id);
-    const recordedCharge = await findWaitingChargeOf(tx, id);
-    const lookups = { heads, items, locations, discrepancyPhotos };
+    const unitsOfLine = await receivedUnitsOfLines(tx, id, stored);
+    const lookups = { heads, items, locations, discrepancyPhotos, unitsOfLine };
     const checks = entries.map(({ line }) => checkTolerance(line.openValue, line.countedValue));
     return goodsReceiptDetailSchema.parse({
       id: receipt.id,
@@ -158,8 +159,8 @@ export async function readGoodsReceipt(
       lastSavedBy: { id: receipt.lastSavedBy, name: receipt.lastSavedByName },
       needsApproval: checks.some((check) => check.needsApproval),
       movementId: receipt.movementId,
-      unloading: unloadingView(unloadingEvents),
-      waitingCharge: waitingChargeView(recordedCharge),
+      unloading: unloadingView(await findUnloadingEvents(tx, id)),
+      waitingCharge: waitingChargeView(await findWaitingChargeOf(tx, id)),
       photoFileIds: await receiptPhotoIds(tx, { goodsReceiptId: id, discrepancyPhotos }),
       lines: entries.map((entry, index) => lineView(entry, checks[index], lookups)),
     });

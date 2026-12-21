@@ -93,6 +93,13 @@ export class FakeInventory {
     },
   };
 
+  /** The handling units, with their parents, that the receive calls sent, in sent order. */
+  get handlingUnitsSent() {
+    return this.receiveCalls.flatMap(({ lines }) =>
+      lines.flatMap(({ handlingUnit }) => (handlingUnit ? [handlingUnit] : [])),
+    );
+  }
+
   ports(): Pick<PurchasingPorts, 'receiveStock' | 'createInspectionRequest'> {
     return {
       receiveStock: async (call: CrossModuleCall<ReceiveCommand>) => {

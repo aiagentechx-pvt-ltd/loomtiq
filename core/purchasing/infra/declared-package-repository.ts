@@ -84,3 +84,18 @@ export async function findDeclaredPackages(
     .where(inArray(expectedReceiptUnit.expectedReceiptId, receiptIds));
   return { packages, attributes: attributes.map((row) => row.attribute) };
 }
+
+/** The supplier's package numbers of these packages, whichever expected receipt they are on. */
+export async function findDeclaredPackageLabels(
+  tx: AppDatabase,
+  packageIds: readonly string[],
+): Promise<string[]> {
+  if (packageIds.length === 0) {
+    return [];
+  }
+  const rows = await tx
+    .select({ label: expectedReceiptUnit.label })
+    .from(expectedReceiptUnit)
+    .where(inArray(expectedReceiptUnit.id, [...packageIds]));
+  return rows.map(({ label }) => label);
+}
