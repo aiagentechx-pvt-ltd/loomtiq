@@ -24,6 +24,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 
 `recordDispatchGateOutCommand` (`application/dispatch-gate-out.ts`) needs `shipping.gate-out.save`. It locks the dispatch, checks that each named unit still holds the keys and quantities on the dispatch, takes the units and then the loose lines out through the ports and marks the dispatch `shipped`, all in one transaction. The two nested command ids come from the gate-out's own id, so a retry sends the same ones.
 
+Reads (`application/read-dispatches.ts`) take a `ShippingReader` (the controller checks `shipping.dispatch.view`): `readDispatches` (newest 100, optionally of one status, with line and unit counts from one grouped query), `readDispatch` (the sheet, null when not in scope) and `lookupDispatch` (exact pass code, then pass number, then dispatch number). The reader carries `personNames`, because a dispatch keeps only its creator's id: the host wires it. A named unit's type is not stored, so the sheet shows its id and code only.
+
 Permission keys: `shipping.dispatch.view`, `shipping.dispatch.save`, `shipping.gate-out.save`.
 
 ## Ports

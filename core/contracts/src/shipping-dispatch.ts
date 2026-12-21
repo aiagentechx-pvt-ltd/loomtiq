@@ -98,7 +98,7 @@ const unitRef = z.object({ id, code: z.string(), typeKey: z.string() });
 
 /**
  * One row per stock key shipped, as it was when the dispatch was made. `handlingUnit` holds the
- * key; `namedUnit` is the unit the clerk named (a pallet when the key sits in a package on it).
+ * key; `namedUnit` is the unit the clerk named (a pallet when the key sits in a package on it); its type is not kept.
  * Both are null for a loose line.
  */
 export const dispatchLineSchema = z.object({
@@ -109,7 +109,7 @@ export const dispatchLineSchema = z.object({
   place: z.object({ id, code: z.string() }),
   quantity: quantitySchema,
   handlingUnit: unitRef.nullable(),
-  namedUnit: unitRef.nullable(),
+  namedUnit: z.object({ id, code: z.string() }).nullable(),
 });
 
 export const dispatchSheetSchema = z.object({
