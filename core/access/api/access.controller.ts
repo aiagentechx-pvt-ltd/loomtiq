@@ -9,6 +9,7 @@ import {
   Query,
   Req,
   Res,
+  UseFilters,
 } from '@nestjs/common';
 import { AuthError, AuthErrorCode, Authenticated, Public } from '@loomtiq/auth';
 import type { UntrustedRequestScope } from '@loomtiq/tenancy';
@@ -31,12 +32,14 @@ import {
 } from '@loomtiq/contracts';
 import type { AccessPrincipal, MenuResponse } from '../application/principal';
 import { PartyAllowed } from './party-allowed';
+import { WriteErrorFilter } from './write-error.filter';
 
 interface HttpReply {
   setHeader(name: string, value: string | readonly string[]): void;
   redirect(status: number, url: string): void;
 }
 
+@UseFilters(new WriteErrorFilter())
 @Controller('auth')
 export class AccessController {
   constructor(private readonly sessions: AccessService) {}

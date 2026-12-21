@@ -10,6 +10,7 @@ import {
   Put,
   Query,
   Req,
+  UseFilters,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission, type PermissionCatalogue } from '@loomtiq/auth';
 import type { AppDatabase } from '@loomtiq/db';
@@ -43,6 +44,7 @@ import {
 } from '@loomtiq/contracts';
 import { settingsEdit, settingsView } from './permissions';
 import { SETTINGS_HOST } from './tokens';
+import { WriteErrorFilter } from './write-error.filter';
 
 export interface SettingsHost {
   readonly db: AppDatabase;
@@ -63,6 +65,7 @@ const VIEW = permissionKey(settingsView);
 const EDIT = permissionKey(settingsEdit);
 
 /** Scope rules and locks are enforced in `@loomtiq/settings`; this class maps HTTP. */
+@UseFilters(new WriteErrorFilter())
 @Controller('settings')
 export class SettingsController {
   constructor(@Inject(SETTINGS_HOST) private readonly host: SettingsHost) {}

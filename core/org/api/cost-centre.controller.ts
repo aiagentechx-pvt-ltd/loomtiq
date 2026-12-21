@@ -10,6 +10,7 @@ import {
   Post,
   Query,
   Req,
+  UseFilters,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import {
@@ -24,7 +25,9 @@ import { costCentreEdit, costCentreSave, costCentreView } from '../domain/permis
 import type { OrgDeps } from './deps';
 import { signedIn, type OrgRequest } from './request';
 import { ORG_DEPS } from './tokens';
+import { WriteErrorFilter } from './write-error.filter';
 
+@UseFilters(new WriteErrorFilter())
 @Controller('master-data/organisation/cost-centres')
 export class CostCentreController {
   constructor(@Inject(ORG_DEPS) private readonly deps: OrgDeps) {}

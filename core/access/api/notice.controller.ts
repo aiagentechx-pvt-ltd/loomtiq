@@ -10,6 +10,7 @@ import {
   Post,
   Query,
   Req,
+  UseFilters,
 } from '@nestjs/common';
 import {
   AuthError,
@@ -23,12 +24,14 @@ import { createNotice, listNotices, updateNotice } from '../application/notices'
 import type { AccessPrincipal } from '../application/principal';
 import { noticesEdit, noticesSave, noticesView } from '../domain/permissions';
 import { ADMIN_DEPS } from './admin.controller';
+import { WriteErrorFilter } from './write-error.filter';
 
 interface NoticeRequest {
   accessPrincipal?: AccessPrincipal;
 }
 
 /** Sign-in notices. The public read before sign-in is a separate task. */
+@UseFilters(new WriteErrorFilter())
 @Controller('access/notices')
 export class NoticeController {
   constructor(@Inject(ADMIN_DEPS) private readonly deps: AdminDeps) {}

@@ -9,6 +9,7 @@ import {
   Put,
   Query,
   Req,
+  UseFilters,
 } from '@nestjs/common';
 import { Authenticated, AuthError, AuthErrorCode, type PermissionCatalogue } from '@loomtiq/auth';
 import type { AppDatabase } from '@loomtiq/db';
@@ -28,6 +29,7 @@ import {
   type UploadTicket,
 } from '@loomtiq/contracts';
 import { FILES_HOST } from './tokens';
+import { WriteErrorFilter } from './write-error.filter';
 
 export interface FilesHost {
   db: AppDatabase;
@@ -57,6 +59,7 @@ interface FilesRequest {
  * storage it sends them to `PUT :uploadId/content`, which is the only route that reads a body
  * as a stream.
  */
+@UseFilters(new WriteErrorFilter())
 @Controller('files/uploads')
 export class FilesController {
   constructor(@Inject(FILES_HOST) private readonly host: FilesHost) {}

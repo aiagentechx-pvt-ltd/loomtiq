@@ -1,9 +1,10 @@
-import { Controller, Get, Inject, Req } from '@nestjs/common';
+import { Controller, Get, Inject, Req, UseFilters } from '@nestjs/common';
 import { AuthError, AuthErrorCode, permissionKey, RequirePermission } from '@loomtiq/auth';
 import type { AdminPrincipal } from '../application/admin';
 import { getPlanUsage, type PlanDeps } from '../application/plan';
 import type { AccessPrincipal } from '../application/principal';
 import { planView } from '../domain/permissions';
+import { WriteErrorFilter } from './write-error.filter';
 
 export const PLAN_DEPS = Symbol('PLAN_DEPS');
 
@@ -12,6 +13,7 @@ interface PlanRequest {
 }
 
 /** Read-only. There is no route in this module that writes a plan. */
+@UseFilters(new WriteErrorFilter())
 @Controller('access')
 export class PlanController {
   constructor(@Inject(PLAN_DEPS) private readonly deps: PlanDeps) {}

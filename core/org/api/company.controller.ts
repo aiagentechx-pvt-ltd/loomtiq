@@ -10,6 +10,7 @@ import {
   Post,
   Query,
   Req,
+  UseFilters,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { companyEdit, companySave, companyView } from '../domain/permissions';
@@ -26,7 +27,9 @@ import type { OrgWriteDeps } from '../application/writes';
 import type { OrgDeps } from './deps';
 import { ORG_DEPS } from './tokens';
 import { signedIn, type OrgRequest } from './request';
+import { WriteErrorFilter } from './write-error.filter';
 
+@UseFilters(new WriteErrorFilter())
 @Controller('master-data/organisation/companies')
 export class CompanyController {
   constructor(@Inject(ORG_DEPS) private readonly deps: OrgDeps) {}

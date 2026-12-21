@@ -5,7 +5,6 @@ import {
   type DynamicModule,
   type OnModuleDestroy,
 } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
 import type { PermissionCatalogue } from '@loomtiq/auth';
 import type { ObjectStorage } from '@loomtiq/files';
 import { createDatabase, createPool, type AppDatabase } from '@loomtiq/db';
@@ -17,7 +16,6 @@ import { PurchasingController } from './purchasing.controller';
 import { ReceivingDepthController } from './receiving-depth.controller';
 import { SupplierPortalController } from './supplier-portal.controller';
 import { PURCHASING_DEPS, PURCHASING_OWNS_POOL, PURCHASING_POOL } from './tokens';
-import { WriteErrorFilter } from './write-error.filter';
 
 export interface PurchasingModuleOptions {
   databaseUrl: string;
@@ -56,7 +54,6 @@ export class PurchasingModule {
         { provide: PURCHASING_DEPS, useValue: deps },
         { provide: PURCHASING_POOL, useValue: pool },
         { provide: PURCHASING_OWNS_POOL, useValue: ownsPool },
-        { provide: APP_FILTER, useClass: WriteErrorFilter },
         PurchasingPoolShutdown,
       ],
     };

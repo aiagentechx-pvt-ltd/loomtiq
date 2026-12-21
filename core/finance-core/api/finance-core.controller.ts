@@ -10,6 +10,7 @@ import {
   Post,
   Query,
   Req,
+  UseFilters,
 } from '@nestjs/common';
 import { Authenticated, permissionKey, RequirePermission } from '@loomtiq/auth';
 import {
@@ -49,12 +50,14 @@ import {
 import type { FinanceCoreDeps } from './deps';
 import { signedIn, type FinanceRequest } from './request';
 import { FINANCE_CORE_DEPS } from './tokens';
+import { WriteErrorFilter } from './write-error.filter';
 
 /**
  * Finance core routes. The lookups need sign-in only; everything else holds
  * a `finance-core.<screen>.<action>` key. `lookups/*` and `next-number` come before `:id` so they
  * are not read as ids.
  */
+@UseFilters(new WriteErrorFilter())
 @Controller('finance-core')
 export class FinanceCoreController {
   constructor(@Inject(FINANCE_CORE_DEPS) private readonly deps: FinanceCoreDeps) {}

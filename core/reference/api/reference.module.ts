@@ -5,7 +5,6 @@ import {
   type DynamicModule,
   type OnModuleDestroy,
 } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
 import type { PermissionCatalogue } from '@loomtiq/auth';
 import { createDatabase, createPool, type AppDatabase } from '@loomtiq/db';
 import type { ScopeResolver } from '@loomtiq/tenancy';
@@ -15,7 +14,6 @@ import { referenceWhereUsedRegistry, referenceWhereUsedProviders } from '../appl
 import type { ReferenceDeps } from './deps';
 import { ReferenceController } from './reference.controller';
 import { REFERENCE_DEPS, REFERENCE_OWNS_POOL, REFERENCE_POOL } from './tokens';
-import { WriteErrorFilter } from './write-error.filter';
 
 export interface ReferenceModuleOptions {
   databaseUrl: string;
@@ -51,7 +49,6 @@ export class ReferenceModule {
         { provide: REFERENCE_DEPS, useValue: deps },
         { provide: REFERENCE_POOL, useValue: pool },
         { provide: REFERENCE_OWNS_POOL, useValue: ownsPool },
-        { provide: APP_FILTER, useClass: WriteErrorFilter },
         ReferencePoolShutdown,
       ],
     };

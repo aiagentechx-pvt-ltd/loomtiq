@@ -5,7 +5,6 @@ import {
   type DynamicModule,
   type OnModuleDestroy,
 } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
 import type { PermissionCatalogue } from '@loomtiq/auth';
 import { createDatabase, createPool, type AppDatabase } from '@loomtiq/db';
 import type { ScopeResolver } from '@loomtiq/tenancy';
@@ -14,7 +13,6 @@ import type { Pool } from 'pg';
 import type { FinanceCoreDeps } from './deps';
 import { FinanceCoreController } from './finance-core.controller';
 import { FINANCE_CORE_DEPS, FINANCE_CORE_OWNS_POOL, FINANCE_CORE_POOL } from './tokens';
-import { WriteErrorFilter } from './write-error.filter';
 
 export interface FinanceCoreModuleOptions {
   databaseUrl: string;
@@ -45,7 +43,6 @@ export class FinanceCoreModule {
         { provide: FINANCE_CORE_DEPS, useValue: deps },
         { provide: FINANCE_CORE_POOL, useValue: pool },
         { provide: FINANCE_CORE_OWNS_POOL, useValue: ownsPool },
-        { provide: APP_FILTER, useClass: WriteErrorFilter },
         FinanceCorePoolShutdown,
       ],
     };

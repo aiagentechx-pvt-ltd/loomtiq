@@ -5,7 +5,6 @@ import {
   type DynamicModule,
   type OnModuleDestroy,
 } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
 import type { PermissionCatalogue } from '@loomtiq/auth';
 import { createDatabase, createPool, type AppDatabase } from '@loomtiq/db';
 import type { ScopeResolver } from '@loomtiq/tenancy';
@@ -18,7 +17,6 @@ import { MaterialRequestController } from './material-request.controller';
 import { MovementController } from './movement.controller';
 import { StockCountController } from './stock-count.controller';
 import { INVENTORY_DEPS, INVENTORY_OWNS_POOL, INVENTORY_POOL } from './tokens';
-import { WriteErrorFilter } from './write-error.filter';
 
 export interface InventoryModuleOptions {
   databaseUrl: string;
@@ -57,7 +55,6 @@ export class InventoryModule {
         { provide: INVENTORY_DEPS, useValue: deps },
         { provide: INVENTORY_POOL, useValue: pool },
         { provide: INVENTORY_OWNS_POOL, useValue: ownsPool },
-        { provide: APP_FILTER, useClass: WriteErrorFilter },
         InventoryPoolShutdown,
       ],
     };

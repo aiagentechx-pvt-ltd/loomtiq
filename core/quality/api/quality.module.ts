@@ -5,7 +5,6 @@ import {
   type DynamicModule,
   type OnModuleDestroy,
 } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
 import type { PermissionCatalogue } from '@loomtiq/auth';
 import { createDatabase, createPool, type AppDatabase } from '@loomtiq/db';
 import type { ScopeResolver } from '@loomtiq/tenancy';
@@ -14,7 +13,6 @@ import type { QualityPorts } from '../application/ports';
 import type { QualityDeps } from './deps';
 import { QualityController } from './quality.controller';
 import { QUALITY_DEPS, QUALITY_OWNS_POOL, QUALITY_POOL } from './tokens';
-import { WriteErrorFilter } from './write-error.filter';
 
 export interface QualityModuleOptions {
   databaseUrl: string;
@@ -46,7 +44,6 @@ export class QualityModule {
         { provide: QUALITY_DEPS, useValue: deps },
         { provide: QUALITY_POOL, useValue: pool },
         { provide: QUALITY_OWNS_POOL, useValue: ownsPool },
-        { provide: APP_FILTER, useClass: WriteErrorFilter },
         QualityPoolShutdown,
       ],
     };

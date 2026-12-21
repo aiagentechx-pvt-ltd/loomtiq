@@ -11,6 +11,7 @@ import {
   Post,
   Query,
   Req,
+  UseFilters,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import type { EmployeeData, EmployeeOptions } from '@loomtiq/contracts';
@@ -42,7 +43,9 @@ import type { WorkforceDeps } from './deps';
 import { assertSeparationFilter, redactEmployee, redactList } from './guards';
 import { signedIn, type WorkforceRequest } from './request';
 import { HR_DEPS } from './tokens';
+import { WriteErrorFilter } from './write-error.filter';
 
+@UseFilters(new WriteErrorFilter())
 @Controller('workforce/employees')
 export class EmployeeController {
   constructor(@Inject(HR_DEPS) private readonly deps: WorkforceDeps) {}

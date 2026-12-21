@@ -5,7 +5,6 @@ import {
   type DynamicModule,
   type OnModuleDestroy,
 } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
 import type { PermissionCatalogue } from '@loomtiq/auth';
 import { createDatabase, createPool, type AppDatabase } from '@loomtiq/db';
 import { GroupRegistry } from '@loomtiq/settings';
@@ -15,7 +14,6 @@ import { declaredGroups } from './groups';
 import { orgHierarchy } from './org-hierarchy';
 import { SettingsController, type SettingsHost } from './settings.controller';
 import { SETTINGS_HOST, SETTINGS_OWNS_POOL, SETTINGS_POOL } from './tokens';
-import { WriteErrorFilter } from './write-error.filter';
 
 export interface SettingsModuleOptions {
   databaseUrl: string;
@@ -43,7 +41,6 @@ export class SettingsModule {
         { provide: SETTINGS_HOST, useValue: host },
         { provide: SETTINGS_POOL, useValue: pool },
         { provide: SETTINGS_OWNS_POOL, useValue: ownsPool },
-        { provide: APP_FILTER, useClass: WriteErrorFilter },
         SettingsPoolShutdown,
       ],
     };

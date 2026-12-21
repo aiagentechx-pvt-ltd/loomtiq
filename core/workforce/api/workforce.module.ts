@@ -5,7 +5,6 @@ import {
   type DynamicModule,
   type OnModuleDestroy,
 } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
 import type { PermissionCatalogue } from '@loomtiq/auth';
 import { createDatabase, createPool, type AppDatabase } from '@loomtiq/db';
 import type { ScopeResolver } from '@loomtiq/tenancy';
@@ -14,7 +13,6 @@ import type { ExitPolicySource } from '../application/exit-policy';
 import type { WorkforceDeps } from './deps';
 import { EmployeeController } from './employee.controller';
 import { HR_DEPS, HR_OWNS_POOL, HR_POOL } from './tokens';
-import { WriteErrorFilter } from './write-error.filter';
 
 export interface WorkforceModuleOptions {
   databaseUrl: string;
@@ -45,7 +43,6 @@ export class WorkforceModule {
         { provide: HR_DEPS, useValue: deps },
         { provide: HR_POOL, useValue: pool },
         { provide: HR_OWNS_POOL, useValue: ownsPool },
-        { provide: APP_FILTER, useClass: WriteErrorFilter },
         WorkforcePoolShutdown,
       ],
     };

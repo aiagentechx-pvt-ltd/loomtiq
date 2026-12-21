@@ -5,7 +5,6 @@ import {
   type DynamicModule,
   type OnModuleDestroy,
 } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
 import type { PermissionCatalogue } from '@loomtiq/auth';
 import { createDatabase, createPool, type AppDatabase } from '@loomtiq/db';
 import type { ScopeResolver } from '@loomtiq/tenancy';
@@ -14,7 +13,6 @@ import type { GatePorts } from '../application/ports';
 import type { GateDeps } from './deps';
 import { GateController } from './gate.controller';
 import { GATE_DEPS, GATE_OWNS_POOL, GATE_POOL } from './tokens';
-import { WriteErrorFilter } from './write-error.filter';
 
 export interface GateModuleOptions {
   databaseUrl: string;
@@ -44,7 +42,6 @@ export class GateModule {
         { provide: GATE_DEPS, useValue: deps },
         { provide: GATE_POOL, useValue: pool },
         { provide: GATE_OWNS_POOL, useValue: ownsPool },
-        { provide: APP_FILTER, useClass: WriteErrorFilter },
         GatePoolShutdown,
       ],
     };
