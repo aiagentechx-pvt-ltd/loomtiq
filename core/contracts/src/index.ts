@@ -1119,6 +1119,14 @@ export {
 } from './purchasing-events';
 
 export {
+  inventoryEventNames,
+  statusChangedEventSchema,
+  stockMovedEventSchema,
+  type StatusChangedEvent,
+  type StockMovedEvent,
+} from './inventory-events';
+
+export {
   cancelInspectionRequestSchema,
   createInspectionRequestSchema,
   inspectionKinds,
