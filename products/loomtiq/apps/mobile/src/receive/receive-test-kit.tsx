@@ -3,6 +3,7 @@ import {
   purchasingCommandErrors,
   type GoodsReceiptDetail,
   type ReceivedPackages,
+  type ReceivedUnits,
   type Unloading,
   type UnloadingResult,
 } from '@loomtiq/contracts';
@@ -35,6 +36,10 @@ export const UNLOADING_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}/unloa
 export const PACKAGES_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}/packages`;
 const RECEIPT_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}`;
 const TYPES_PATH = '/v1/purchasing/package-types';
+export const UNITS_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}/received-units`;
+export const CLOSE_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}/pallets/close`;
+const CONTEXT_PATH = '/auth/context';
+export const BUSINESS_DATE = '2026-12-18';
 /** The device's clock for the specs that tick: it is the instant the server says the stretch began. */
 const STRETCH_BEGAN = '2026-12-21T09:00:00.000Z';
 /** The sentence the server refuses an action with when it does not fit the unloading state. */
@@ -156,7 +161,51 @@ export function packagesOf(declared = 120): ReceivedPackages {
   };
 }
 
+/** A pack that does not say what its types may hold: recording is off. */
 const packageTypes = { rows: [{ typeKey: 'roll', label: 'Rolls', attributes: [] }] };
+
+/** A pack whose pallet may hold rolls and cartons, and whose roll and carton hold nothing. */
+export const palletTypes = {
+  rows: [
+    { typeKey: 'roll', label: 'Rolls', attributes: [], mayContain: [] },
+    { typeKey: 'carton', label: 'Cartons', attributes: [], mayContain: [] },
+    { typeKey: 'pallet', label: 'Pallet', attributes: [], mayContain: ['roll', 'carton'] },
+  ],
+};
+/** A second type that may hold rolls: a new pallet then asks which. */
+export const twoPalletTypes = {
+  rows: [
+    ...palletTypes.rows,
+    { typeKey: 'crate', label: 'Crate', attributes: [], mayContain: ['roll'] },
+  ],
+};
+
+export const unitsReply =
+  (units: ReceivedUnits['units'], pallets: ReceivedUnits['pallets']) => (): Promise<Response> =>
+    reply({ goodsReceiptId: RECEIPT_ID, units, pallets });
+
+export const palletOf = (
+  code: string,
+  unitCount: number,
+  { closedAt = null, typeKey = 'pallet' }: { closedAt?: string | null; typeKey?: string } = {},
+): ReceivedUnits['pallets'][number] => ({
+  code,
+  typeKey,
+  unitCount,
+  openedAt: '2026-12-21T08:30:00.000Z',
+  closedAt,
+  closedBy: closedAt === null ? null : PERSON,
+});
+
+export const workingContext = {
+  company: null,
+  division: null,
+  branch: null,
+  financialYear: null,
+  employee: { code: 'E0042', name: 'Ravi' },
+  lastSignInAt: null,
+  businessDate: BUSINESS_DATE,
+};
 
 export const unloadingResult = (state: UnloadingResult['state']): UnloadingResult => ({
   commandId: '0190a3c4-0000-7000-8000-000000000001',
@@ -174,6 +223,10 @@ export interface Server {
   posts?: Answer[];
   packages?: Answer;
   types?: Answer;
+  /** The received units and pallets, one entry per read; the last one repeats. */
+  units?: Answer[];
+  /** The working context, one entry per read; the last one repeats. */
+  context?: Answer[];
 }
 
 /** A receipt answer for the server: the receipt as it reads with this unloading. */
@@ -188,10 +241,14 @@ export function serverAnswers({
   posts = [],
   packages = () => reply(packagesOf()),
   types = () => reply(packageTypes),
+  units = [unitsReply([], [])],
+  context = [() => reply(workingContext)],
 }: Server): Call[] {
   resetCommandIds();
   const calls: Call[] = [];
   let receiptReads = 0;
+  let unitReads = 0;
+  let contextReads = 0;
   globalThis.fetch = (input, init) => {
     const url = new URL(String(input), 'http://localhost');
     const method = init?.method ?? 'GET';
@@ -203,6 +260,14 @@ export function serverAnswers({
     }
     if (url.pathname === PACKAGES_PATH) return packages();
     if (url.pathname === TYPES_PATH) return types();
+    if (url.pathname === CONTEXT_PATH) {
+      contextReads += 1;
+      return lastOr(context, contextReads - 1)?.() ?? reply({});
+    }
+    if (url.pathname === UNITS_PATH) {
+      unitReads += 1;
+      return lastOr(units, unitReads - 1)?.() ?? reply({});
+    }
     if (url.pathname !== RECEIPT_PATH) return reply({});
     receiptReads += 1;
     return lastOr(receipts, receiptReads - 1)?.() ?? reply({});

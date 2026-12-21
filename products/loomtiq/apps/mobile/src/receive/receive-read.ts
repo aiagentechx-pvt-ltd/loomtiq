@@ -13,6 +13,11 @@ import { useRead, type ReadResult } from '../lookup/use-read';
 import type { DeliveryRead } from './receive-notices';
 
 type PackageTypes = z.infer<typeof packageTypesSchema>;
+export type PackageTypeRow = PackageTypes['rows'][number];
+
+/** The pack's package types: still being read, not readable, or read. */
+export type PackageTypesLoad =
+  { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; rows: readonly PackageTypeRow[] };
 
 const RECEIPT_ID = '{goodsReceiptId}';
 
@@ -33,6 +38,8 @@ export type DeliveryLoad =
       freshness: ReceiptFreshness;
       packages: ReceivedPackages;
       typeLabels: ReadonlyMap<string, string>;
+      /** The pack's package types, with what each may hold. The screen draws without them. */
+      packageTypes: PackageTypesLoad;
     };
 
 type Receipt =
@@ -62,15 +69,22 @@ function useReceipt(goodsReceiptId: string, receiptRound: number): Receipt {
   return { kind: 'shown', value: shown, freshness };
 }
 
-/** The pack's names for the package types; until they are read, or when that fails, a type shows by its key. */
-function typeLabelsOf(types: ReadResult<PackageTypes>): ReadonlyMap<string, string> {
-  const rows = types.kind === 'ready' ? types.value.rows : [];
-  return new Map(rows.map((type) => [type.typeKey, type.label]));
+/**
+ * The pack's package types, read again with `round`. Once read they stay on show until a newer
+ * answer arrives, so reading them again after a scan never turns recording off.
+ */
+function usePackageTypes(round: number): PackageTypesLoad {
+  const result = useRead(purchasingReadPaths.packageTypes, round, packageTypesSchema);
+  const [shown, setShown] = useState<readonly PackageTypeRow[]>();
+  if (result.kind === 'ready' && result.value.rows !== shown) setShown(result.value.rows);
+  if (result.kind === 'ready') return { kind: 'ready', rows: result.value.rows };
+  if (shown !== undefined) return { kind: 'ready', rows: shown };
+  return result.kind === 'failed' ? { kind: 'failed' } : { kind: 'loading' };
 }
 
 /**
  * One delivery's three reads. `round` reads them all again (after a failure); `receiptRound` is the
- * receipt's own round and always includes `round`.
+ * round of the receipt and the package types, and always includes `round`.
  */
 export function useDelivery(
   goodsReceiptId: string,
@@ -83,9 +97,7 @@ export function useDelivery(
     round,
     receivedPackagesSchema,
   );
-  const typeLabels = typeLabelsOf(
-    useRead(purchasingReadPaths.packageTypes, round, packageTypesSchema),
-  );
+  const packageTypes = usePackageTypes(receiptRound);
   if (receipt.kind === 'failed') return { kind: 'failed', error: receipt.error, read: 'receipt' };
   if (packages.kind === 'failed')
     return { kind: 'failed', error: packages.error, read: 'packages' };
@@ -95,7 +107,13 @@ export function useDelivery(
       receipt: receipt.value,
       freshness: receipt.freshness,
       packages: packages.value,
-      typeLabels,
+      typeLabels: new Map(
+        (packageTypes.kind === 'ready' ? packageTypes.rows : []).map((type) => [
+          type.typeKey,
+          type.label,
+        ]),
+      ),
+      packageTypes,
     };
   }
   return { kind: 'loading' };

@@ -1,28 +1,32 @@
 import { useRef, useState, type ReactNode } from 'react';
-import {
-  FieldButton,
-  FieldCard,
-  FloorFrame,
-  MessageText,
-  scanAccepted,
-  scanRefused,
-  useMobileUi,
-} from '@loomtiq/mobile-ui';
+import { FieldButton, FieldCard, FloorFrame, MessageText, useMobileUi } from '@loomtiq/mobile-ui';
 import { useMinuteClock } from '../clock/use-minute-clock';
 import { NoticeCard } from '../commands/notice-card';
 import { useWhenConnectionReturns } from '../connection/use-when-connection-returns';
 import type { ScreenProps } from '../navigation/routes';
+import { useBusinessDate } from '../putaway/putaway-queue';
 import { FieldScanDock } from '../scan/scan-handling';
 import { NotOnDeliveryCard, PackageFoundCard, ProgressCard, TurnedOffSlots } from './receive-cards';
 import { PauseReasons, useUnloadingControl } from './receive-control';
 import { failedForNetwork, readFailureKey, rereadFailureKey } from './receive-notices';
-import { declaredPackageFor, progressByType } from './receive-packages';
+import {
+  CloseAskCard,
+  PalletClosedCard,
+  PalletRow,
+  PalletTypeCard,
+  ReceiveButtons,
+  closeOffReason,
+} from './receive-pallet-cards';
+import { progressByType } from './receive-packages';
+import { isReadFailure } from './receive-pallets';
 import { useDelivery, type DeliveryLoad } from './receive-read';
-import { useUnloadingAction, type UnansweredSends } from './use-unloading-action';
+import { useReceiveScans } from './use-receive-scans';
+import { useReceivedUnits } from './use-received-units';
+import type { UnansweredScans } from './use-scan-sends';
+import { useUnloadingAction, type Judgement, type UnansweredSends } from './use-unloading-action';
 import { useWorkedClock } from './use-worked-clock';
 
 type Ready = Extract<DeliveryLoad, { kind: 'ready' }>;
-type Declared = Ready['packages']['rows'][number];
 type Frame = Pick<ScreenProps, 'back' | 'connection' | 'device'>;
 type Action = ReturnType<typeof useUnloadingAction>;
 
@@ -48,8 +52,13 @@ interface DeliveryProps {
   frame: Frame;
   delivery: Ready;
   action: Action;
+  /** Counts the receipt's reads: the units, pallets and branch date are read with it. */
+  readRound: number;
+  unansweredScans: UnansweredScans;
   /** Whether the last send was applied by the server: it decides what a failed re-read says. */
   actionSaved: boolean;
+  /** A send was answered, either way: the receipt is read again and `actionSaved` follows. */
+  onJudged: (judgement: Judgement) => void;
   readReceiptAgain: () => void;
 }
 
@@ -71,25 +80,14 @@ function OldReceiptCard({
   );
 }
 
-/** The last scan, and whether the camera was refused: a scan finds a declared package or is refused. */
-function useScanned(declared: readonly Declared[]) {
-  const [scan, setScan] = useState<{ code: string; found: Declared | undefined }>();
-  const [cameraRefused, setCameraRefused] = useState(false);
-  const handleScan = (code: string) => {
-    const found = declaredPackageFor(declared, code);
-    if (found === undefined) scanRefused();
-    else scanAccepted();
-    setCameraRefused(false);
-    setScan({ code, found });
-  };
-  return { scan, cameraRefused, handleScan, onCameraRefused: () => setCameraRefused(true) };
-}
-
 /** What the last scan found: the declared package, "not on this delivery", or a refused camera. */
-function ScanCards({ scan, cameraRefused }: ReturnType<typeof useScanned>) {
+function ScanCards({ scans }: { scans: ReturnType<typeof useReceiveScans> }) {
+  const { scan, cameraRefused, recordedOn } = scans;
+  const onPallet =
+    recordedOn?.packageId === scan?.found?.packageId ? recordedOn?.palletCode : undefined;
   return (
     <>
-      {scan?.found !== undefined && <PackageFoundCard row={scan.found} />}
+      {scan?.found !== undefined && <PackageFoundCard row={scan.found} palletCode={onPallet} />}
       {scan !== undefined && scan.found === undefined && <NotOnDeliveryCard code={scan.code} />}
       {cameraRefused && (
         <FieldCard tone="error">
@@ -100,9 +98,111 @@ function ScanCards({ scan, cameraRefused }: ReturnType<typeof useScanned>) {
   );
 }
 
+/** Why Pause or Resume is off, the reasons a pause asks for, and what the last send said. */
+function ControlCards({
+  control,
+  action,
+}: {
+  control: ReturnType<typeof useUnloadingControl>;
+  action: Action;
+}) {
+  return (
+    <>
+      {control.offReasonKey !== undefined && (
+        <MessageText messageKey={control.offReasonKey} variant="support" />
+      )}
+      {control.asking && (
+        <PauseReasons choose={control.choose} keepUnloading={control.keepUnloading} />
+      )}
+      {action.notice !== undefined && <NoticeCard notice={action.notice} />}
+    </>
+  );
+}
+
+interface ScansInput {
+  delivery: Ready;
+  readRound: number;
+  unansweredScans: UnansweredScans;
+  frame: Frame;
+  onJudged: (judgement: Judgement) => void;
+}
+
+/** The scans of one delivery, with the units, pallets and branch date they need, read again with every round. */
+function useDeliveryScans({ delivery, readRound, unansweredScans, frame, onJudged }: ScansInput) {
+  const { receipt, packages, typeLabels, packageTypes } = delivery;
+  return useReceiveScans({
+    goodsReceiptId: receipt.id,
+    receiptStatus: receipt.status,
+    packages: packages.rows,
+    packageTypes,
+    typeLabels,
+    units: useReceivedUnits(receipt.id, readRound),
+    businessDate: useBusinessDate(readRound),
+    connection: frame.connection,
+    unanswered: unansweredScans,
+    readAgain: onJudged,
+  });
+}
+
+interface CardsProps {
+  delivery: Ready;
+  scans: ReturnType<typeof useReceiveScans>;
+  readReceiptAgain: () => void;
+}
+
+/** Progress and the pallet in hand, what the scans asked or answered, the turned-off slots and the two buttons. */
+function ReceiveCards({ delivery, scans, readReceiptAgain }: CardsProps) {
+  const { receipt, packages, typeLabels } = delivery;
+  return (
+    <>
+      <ProgressCard
+        rows={progressByType(
+          receipt.lines.flatMap((line) => line.units),
+          packages.rows,
+          typeLabels,
+        )}
+      >
+        <PalletRow
+          inHand={scans.inHand}
+          unitCount={scans.unitCount}
+          offReasonKey={scans.offReasonKey}
+          takeAnother={scans.takeAnother}
+          readAgain={isReadFailure(scans.offReasonKey) ? readReceiptAgain : undefined}
+        />
+      </ProgressCard>
+      {scans.typeChoices !== undefined && (
+        <PalletTypeCard {...scans.typeChoices} choose={scans.choosePalletType} />
+      )}
+      {scans.closing && scans.inHand !== undefined && closeOffReason(scans) === undefined && (
+        <CloseAskCard
+          pallet={scans.inHand.code}
+          count={scans.unitCount}
+          close={scans.closePallet}
+          keepOpen={scans.keepOpen}
+        />
+      )}
+      {scans.closed !== undefined && (
+        <PalletClosedCard pallet={scans.closed.palletCode} count={scans.closed.unitCount} />
+      )}
+      <ScanCards scans={scans} />
+      <TurnedOffSlots />
+      <ReceiveButtons closeOffKey={closeOffReason(scans)} askToClose={scans.askToClose} />
+    </>
+  );
+}
+
 /** The unloading of one delivery, as MOB-Receive lays it out. */
-function DeliveryView({ frame, delivery, action, actionSaved, readReceiptAgain }: DeliveryProps) {
-  const { receipt, packages, typeLabels, freshness } = delivery;
+function DeliveryView({
+  frame,
+  delivery,
+  action,
+  readRound,
+  unansweredScans,
+  actionSaved,
+  onJudged,
+  readReceiptAgain,
+}: DeliveryProps) {
+  const { receipt, freshness } = delivery;
   const { t } = useMobileUi();
   const time = useMinuteClock();
   const clock = useWorkedClock(receipt);
@@ -112,7 +212,7 @@ function DeliveryView({ frame, delivery, action, actionSaved, readReceiptAgain }
     action,
     connection: frame.connection,
   });
-  const scanned = useScanned(packages.rows);
+  const scans = useDeliveryScans({ delivery, readRound, unansweredScans, frame, onJudged });
   return (
     <FloorFrame
       titleKey="floor.receive.title"
@@ -125,20 +225,18 @@ function DeliveryView({ frame, delivery, action, actionSaved, readReceiptAgain }
       trailing={control.trailing}
       dock={
         <FieldScanDock
-          onScan={scanned.handleScan}
-          lastCode={scanned.scan?.code}
+          onScan={scans.handleScan}
+          lastCode={scans.lastCode}
           placeholderKey="floor.receive.hint"
-          onCameraRefused={scanned.onCameraRefused}
+          onCameraRefused={scans.onCameraRefused}
         />
       }
     >
-      {control.offReasonKey !== undefined && (
-        <MessageText messageKey={control.offReasonKey} variant="support" />
+      <ControlCards control={control} action={action} />
+      {scans.notice !== undefined && <NoticeCard notice={scans.notice} />}
+      {scans.sendAgain !== undefined && !scans.sending && (
+        <FieldButton labelKey="floor.receive.sendAgain" onPress={scans.sendAgain} />
       )}
-      {control.asking && (
-        <PauseReasons choose={control.choose} keepUnloading={control.keepUnloading} />
-      )}
-      {action.notice !== undefined && <NoticeCard notice={action.notice} />}
       {freshness.kind === 'old' && (
         <OldReceiptCard
           error={freshness.error}
@@ -146,15 +244,7 @@ function DeliveryView({ frame, delivery, action, actionSaved, readReceiptAgain }
           readReceiptAgain={readReceiptAgain}
         />
       )}
-      <ProgressCard
-        rows={progressByType(
-          receipt.lines.flatMap((line) => line.units),
-          packages.rows,
-          typeLabels,
-        )}
-      />
-      <ScanCards {...scanned} />
-      <TurnedOffSlots />
+      <ReceiveCards delivery={delivery} scans={scans} readReceiptAgain={readReceiptAgain} />
     </FloorFrame>
   );
 }
@@ -162,19 +252,21 @@ function DeliveryView({ frame, delivery, action, actionSaved, readReceiptAgain }
 interface UnloadingProps extends Frame {
   goodsReceiptId: string;
   unanswered: UnansweredSends;
+  unansweredScans: UnansweredScans;
 }
 
-function Unloading({ goodsReceiptId, unanswered, ...frame }: UnloadingProps) {
+function Unloading({ goodsReceiptId, unanswered, unansweredScans, ...frame }: UnloadingProps) {
   const [round, setRound] = useState(0);
   const [refreshes, setRefreshes] = useState(0);
   const [actionSaved, setActionSaved] = useState(false);
   const delivery = useDelivery(goodsReceiptId, round, round + refreshes);
   const readAll = () => setRound((before) => before + 1);
   const readReceiptAgain = () => setRefreshes((before) => before + 1);
-  const action = useUnloadingAction(goodsReceiptId, unanswered, (judgement) => {
+  const onJudged = (judgement: Judgement) => {
     setActionSaved(judgement === 'applied');
     readReceiptAgain();
-  });
+  };
+  const action = useUnloadingAction(goodsReceiptId, unanswered, onJudged);
   useWhenConnectionReturns(frame.connection, () => {
     if (delivery.kind === 'failed' && failedForNetwork(delivery.error)) readAll();
     else if (delivery.kind === 'ready' && delivery.freshness.kind === 'old') {
@@ -187,7 +279,10 @@ function Unloading({ goodsReceiptId, unanswered, ...frame }: UnloadingProps) {
         frame={frame}
         delivery={delivery}
         action={action}
+        readRound={round + refreshes}
+        unansweredScans={unansweredScans}
         actionSaved={actionSaved}
+        onJudged={onJudged}
         readReceiptAgain={readReceiptAgain}
       />
     );
@@ -212,12 +307,14 @@ function Unloading({ goodsReceiptId, unanswered, ...frame }: UnloadingProps) {
 /** MOB-Receive: the unloading of one goods receipt, its progress, and a scan that finds a declared package. */
 export function ReceiveScreen({ route, back, connection, device }: ScreenProps) {
   const unanswered = useRef<UnansweredSends>(new Map());
+  const unansweredScans = useRef<UnansweredScans>(new Map());
   if (route.name !== 'receiving') return null;
   return (
     <Unloading
       key={route.goodsReceiptId}
       goodsReceiptId={route.goodsReceiptId}
       unanswered={unanswered.current}
+      unansweredScans={unansweredScans.current}
       back={back}
       connection={connection}
       device={device}

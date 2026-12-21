@@ -181,8 +181,9 @@ it('APP-FA09 TC5 each turned-off element says why and cannot be pressed', async 
   serverAnswers({ receipts: [receiptReply(runningUnloading)] });
   await renderReceive();
   await screen.findByText('74 / 120');
-  // The current pallet row, Flag issue and Close pallet.
-  expect(reasonsOf('floor.receive.off.recording')).toHaveLength(3);
+  // The pack does not say what its types hold: the pallet row and Close pallet say so; Flag issue has its own reason.
+  expect(reasonsOf('floor.receive.off.hostSilent')).toHaveLength(2);
+  expect(reasonsOf('floor.receive.off.flag')).toHaveLength(1);
   expect(screen.getByText(translate('floor.receive.off.varianceRule'))).toBeTruthy();
   expect(screen.getByText(translate('floor.receive.off.sampling'))).toBeTruthy();
   for (const key of ['floor.receive.flagIssue', 'floor.receive.closePallet'] as const) {
@@ -190,12 +191,14 @@ it('APP-FA09 TC5 each turned-off element says why and cannot be pressed', async 
   }
 });
 
-it('APP-FA09 TC5 a scanned package shows its pallet result turned off with the reason', async () => {
+it('APP-FA09 TC5 with recording off a scanned package shows its values and no pallet result', async () => {
   serverAnswers({ receipts: [receiptReply(runningUnloading)] });
   await renderReceive();
   await screen.findByText('74 / 120');
   await scanCode('R-0074');
   await screen.findByText('92.4 M · 31.2 KG · lot L-2292');
-  expect(screen.getByText(translate('floor.receive.toPallet'))).toBeTruthy();
-  expect(reasonsOf('floor.receive.off.recording')).toHaveLength(4);
+  expect(
+    screen.queryByText(translate('floor.receive.toPallet', { code: 'R-0074', pallet: 'PAL-1' })),
+  ).toBeNull();
+  expect(reasonsOf('floor.receive.off.hostSilent')).toHaveLength(2);
 });
