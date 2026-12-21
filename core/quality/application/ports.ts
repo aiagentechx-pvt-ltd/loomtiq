@@ -1,6 +1,8 @@
-import type { ReceivingFinding } from '@loomtiq/contracts';
+import type { InspectionSetup, InspectionStandard, ReceivingFinding } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { CommandSession } from '@loomtiq/write';
+import type { ScoringParameters } from '../domain/scoring/method';
+import type { ScoringRegistry } from '../domain/scoring/registry';
 
 /** A master record the request names. Quality never imports master-data; the host looks it up. */
 export interface NamedRecord {
@@ -75,4 +77,16 @@ export interface QualityPorts {
     tx: AppDatabase,
     source: { module: string; type: string; id: string; lineId: string },
   ) => Promise<readonly ReceivingFinding[]>;
+  /**
+   * The standards the pack lists, with the words resolved, each with the parameters its scoring
+   * method judges by. Without it, no standard can be chosen.
+   */
+  readonly standards?: () => readonly {
+    readonly standard: InspectionStandard;
+    readonly parameters: ScoringParameters;
+  }[];
+  /** The severity classes, zones and defects the pack lists, with the words resolved. */
+  readonly defectCatalogue?: () => Pick<InspectionSetup, 'severityClasses' | 'zones' | 'defects'>;
+  /** The scoring methods the host registered. Without it, nothing can be scored. */
+  readonly scoringMethods?: ScoringRegistry;
 }

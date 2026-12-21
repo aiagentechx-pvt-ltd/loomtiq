@@ -28,3 +28,27 @@ export {
 } from './domain/permissions';
 export { moduleName, postgresSchema } from './domain';
 export { disposition, inspectionRequest, quality } from './infra';
+export {
+  canonicalParams,
+  checkQualityPack,
+  createScoringRegistry,
+  defectsPackSchema,
+  DuplicateScoringMethodError,
+  MissingCharacteristicsError,
+  qualityPackTopics,
+  standardsPackSchema,
+  UnknownScoringMethodError,
+  type DefectsPack,
+  type JsonValue,
+  type QualityPackProblem,
+  type ScoreLotInput,
+  type ScoreResult,
+  type ScoreUnitInput,
+  type ScoredMeasure,
+  type ScoringMethod,
+  type ScoringParameters,
+  type ScoringRegistry,
+  type StandardsPack,
+  type UnitDefect,
+  type UnitMeasurement,
+} from './domain';
