@@ -1,0 +1,182 @@
+import { z } from 'zod';
+import { code, commandEnvelope, commandId } from './inventory-commands';
+import { quantitySchema, signedQuantitySchema } from './inventory-read';
+import { inspectionStates, inspectionVerdicts } from './quality-inspection';
+import { inspectionRequestStates, qualityLimits, qualityMessages } from './quality-request';
+
+export const capturePaths = {
+  run: '/v1/quality/requests/{requestId}/inspection',
+  result: '/v1/quality/inspection-units/{inspectionUnitId}/results',
+  defect: '/v1/quality/inspection-units/{inspectionUnitId}/defects',
+  voidLine: '/v1/quality/inspection-units/{inspectionUnitId}/voids',
+  finishUnit: '/v1/quality/inspection-units/{inspectionUnitId}/finish',
+  finishInspection: '/v1/quality/requests/{requestId}/inspection/finish',
+} as const;
+
+export const resultLineKinds = ['characteristic_result', 'defect'] as const;
+
+export const captureErrors = {
+  unitFinished: {
+    code: 'inspection_unit_finished',
+    message: 'This unit is finished, so it cannot change.',
+  },
+  inspectionNotOpen: { code: 'inspection_not_open', message: 'This inspection is finished.' },
+  characteristicNotInStandard: {
+    code: 'characteristic_not_in_standard',
+    message: 'The standard does not measure this.',
+  },
+  characteristicUnitInvalid: {
+    code: 'characteristic_unit_invalid',
+    message: 'This unit does not fit what the standard measures.',
+  },
+  characteristicAlreadyRecorded: {
+    code: 'characteristic_already_recorded',
+    message: 'This is already recorded. Void it first to record it again.',
+  },
+  defectNotInCatalogue: {
+    code: 'defect_not_in_catalogue',
+    message: 'No such defect in the catalogue.',
+  },
+  severityClassNotAllowed: {
+    code: 'severity_class_not_allowed',
+    message: 'This defect does not take that severity class.',
+  },
+  zoneNotInCatalogue: { code: 'zone_not_in_catalogue', message: 'No such zone.' },
+  alongUnitInvalid: {
+    code: 'along_unit_invalid',
+    message: 'A position along the unit is a length.',
+  },
+  lineAlreadyVoided: { code: 'line_already_voided', message: 'This line is already voided.' },
+  measurementsMissing: {
+    code: 'unit_measurements_missing',
+    message: 'Record what the standard needs before finishing this unit.',
+  },
+  unitNotFinished: {
+    code: 'inspection_unit_not_finished',
+    message: 'Finish every unit with results before finishing the lot.',
+  },
+  tooFewUnits: {
+    code: 'too_few_units_inspected',
+    message: 'The standard needs more units finished.',
+  },
+  scoringMethodChanged: {
+    code: 'scoring_method_changed',
+    message: 'The scoring method changed since this inspection started.',
+  },
+} as const;
+
+const id = z.uuid();
+const version = z.number().int().min(1, qualityMessages.version);
+const decimal = signedQuantitySchema.shape.value;
+const reason = z
+  .string()
+  .trim()
+  .min(1, qualityMessages.reasonRequired)
+  .max(qualityLimits.reasonLength, qualityMessages.reasonTooLong);
+
+export const recordCharacteristicResultSchema = z.object({
+  ...commandEnvelope,
+  inspectionUnitId: id,
+  characteristicCode: code,
+  /** Stored as measured, never clamped. The method refuses a value it cannot use. */
+  value: signedQuantitySchema,
+});
+
+export const recordDefectSchema = z.object({
+  ...commandEnvelope,
+  inspectionUnitId: id,
+  defectCode: code,
+  /** Chosen by the inspector on each record, from the classes the defect allows. */
+  severityClass: code,
+  /** Where along the unit, as a length. */
+  along: quantitySchema.nullable(),
+  zone: code.nullable(),
+});
+
+export const voidResultLineSchema = z.object({
+  ...commandEnvelope,
+  inspectionUnitId: id,
+  lineKind: z.enum(resultLineKinds),
+  lineId: id,
+  reason,
+});
+
+export const finishUnitSchema = z.object({ ...commandEnvelope, inspectionUnitId: id });
+export const finishInspectionSchema = z.object({
+  ...commandEnvelope,
+  requestId: id,
+  expectedRequestVersion: version,
+});
+
+export const captureResultSchema = z.object({ commandId, lineId: id.nullable() });
+
+export const measureSchema = z.object({
+  code,
+  value: decimal,
+  unit: quantitySchema.shape.unit.nullable(),
+  decimals: z.number().int().min(0).max(6),
+  /** The limit this figure was judged against. */
+  limit: decimal.nullable(),
+});
+
+export const scoreSchema = z.object({
+  verdict: z.enum(inspectionVerdicts),
+  grade: z.string().nullable(),
+  measures: z.array(measureSchema),
+});
+
+const recordedBy = z.object({ recordedBy: z.string(), recordedAt: z.iso.datetime() });
+
+export const measurementLineSchema = z
+  .object({ lineId: id, characteristicCode: code, value: signedQuantitySchema })
+  .extend(recordedBy.shape);
+
+export const defectLineSchema = z
+  .object({
+    lineId: id,
+    defectCode: code,
+    severityClass: code,
+    along: quantitySchema.nullable(),
+    zone: code.nullable(),
+  })
+  .extend(recordedBy.shape);
+
+/** Lines not voided. Stored score once finished; computed from the lines now while open. */
+export const inspectionUnitViewSchema = z.object({
+  inspectionUnitId: id,
+  label: z.string(),
+  quantity: quantitySchema.nullable(),
+  state: z.enum(inspectionStates),
+  measurements: z.array(measurementLineSchema),
+  defects: z.array(defectLineSchema),
+  score: scoreSchema.nullable(),
+  scoreIsLive: z.boolean(),
+  missingCharacteristics: z.array(code),
+});
+
+export const inspectionRunSchema = z.object({
+  inspectionId: id,
+  requestId: id,
+  requestVersion: version,
+  requestState: z.enum(inspectionRequestStates),
+  state: z.enum(inspectionStates),
+  standard: z.object({
+    code,
+    version: z.number().int().min(1),
+    label: z.string(),
+    unitLabel: z.string(),
+    minimumUnits: z.number().int().min(1),
+  }),
+  units: z.array(inspectionUnitViewSchema),
+  /** Null until the lot is finished. */
+  lotResult: scoreSchema.extend({ unitsInspected: z.number().int().min(1) }).nullable(),
+});
+
+export type RecordCharacteristicResultInput = z.infer<typeof recordCharacteristicResultSchema>;
+export type RecordDefectInput = z.infer<typeof recordDefectSchema>;
+export type VoidResultLineInput = z.infer<typeof voidResultLineSchema>;
+export type FinishUnitInput = z.infer<typeof finishUnitSchema>;
+export type FinishInspectionInput = z.infer<typeof finishInspectionSchema>;
+export type InspectionRun = z.infer<typeof inspectionRunSchema>;
+export type InspectionUnitView = z.infer<typeof inspectionUnitViewSchema>;
+export type Score = z.infer<typeof scoreSchema>;
