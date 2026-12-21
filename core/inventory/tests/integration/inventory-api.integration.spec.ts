@@ -47,10 +47,6 @@ async function seedUnit(code: string): Promise<string> {
 }
 
 /** What Express hands the controller for `?scanned=<encoded>`: the decoded value, untouched. */
-function queryOfEncoded(scanned: string): unknown {
-  return Object.fromEntries(new URLSearchParams(`scanned=${encodeURIComponent(scanned)}`));
-}
-
 describe('inventory http', () => {
   beforeEach(async () => {
     await database.reset();
@@ -209,15 +205,15 @@ describe('inventory http', () => {
     ).rejects.toMatchObject({ status: 404 });
   });
 
-  it('INV-FA05 TC4 a scan with a group separator, URL-encoded, reaches the resolver untrimmed', async () => {
-    const code = `BOX1${String.fromCharCode(0x1d)}`;
+  it('INV-FA05 TC4 a scan with a group separator and a trailing space reaches the resolver untrimmed', async () => {
+    const code = `BOX1${String.fromCharCode(0x1d)} `;
     const unitId = await seedUnit(code);
     await seedUnit('BOX1');
     const controller = inventoryHttpController(database, {
       businessDateOf: async () => BUSINESS_DATE,
     });
     const result = scanResultSchema.parse(
-      (await controller.scan(inventoryHttpRequest(branchId()), queryOfEncoded(code))).data,
+      (await controller.scan(inventoryHttpRequest(branchId()), { scanned: code })).data,
     );
     expect(result.scanned).toBe(code);
     expect(result.references.map((reference) => reference.kind)).toEqual(['handling_unit']);
