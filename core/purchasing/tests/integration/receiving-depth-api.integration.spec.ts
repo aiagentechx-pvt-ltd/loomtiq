@@ -275,6 +275,15 @@ describe('receiving depth routes through the controller', () => {
     expect(answer.body.fields).toMatchObject([{ field: 'goodsReceiptId' }]);
   });
 
+  it('PUR-FA05 TC1 reads the units of a goods receipt with none received through the controller', async () => {
+    const { depth } = controllers();
+    const { goodsReceiptId } = await submittedWithDraft();
+
+    const read = await depth.receivedUnits(request(), goodsReceiptId);
+
+    expect(read.data).toEqual({ goodsReceiptId, units: [], pallets: [] });
+  });
+
   it('RCV-T10 TC3 answers 422 with the code for a second pass for one expected receipt', async () => {
     const { depth } = controllers();
     const { expectedReceiptId } = await submittedWithDraft();
