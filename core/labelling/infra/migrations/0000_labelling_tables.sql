@@ -1,5 +1,3 @@
-CREATE SCHEMA "labelling";
---> statement-breakpoint
 CREATE TABLE "labelling"."print_job" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"tenant_id" uuid NOT NULL,
