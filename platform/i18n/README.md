@@ -40,8 +40,6 @@ pnpm exec nx test platform-i18n
 | bn, hi, ta, si                           | `floor.startup.setting`                  |
 | bn, hi, ta, si                           | `floor.startup.title`                    |
 | bn, hi, ta, si                           | `floor.status.unit`                      |
-| bn, hi, ta, si                           | `scan.hint`                              |
-| bn, hi, ta, si                           | `scan.keyboard`                          |
 | bn, hi, ta, si                           | `scan.label`                             |
 | bn, hi, ta, si                           | `scanResult.lastScans`                   |
 | bn, hi, ta, si                           | `shell.connection.offline`               |
