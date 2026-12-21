@@ -36,7 +36,7 @@ export function scanRefusalNotice(reason: 'wrongUnit' | 'notOneBin', unitCode: s
  *   send of the same command may still have been applied;
  * - `unknown`: this send may have been applied.
  */
-export type SendOutcome = 'refused' | 'notJudged' | 'unknown';
+type SendOutcome = 'refused' | 'notJudged' | 'unknown';
 
 /** What a failed send tells the worker, and what it says about the put-away. */
 export interface SendFailure {
