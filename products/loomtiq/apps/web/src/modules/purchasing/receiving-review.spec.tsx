@@ -80,6 +80,22 @@ describe('review and confirm page', () => {
     expect(screen.getByText(/Saved \d{2}:\d{2}/)).toBeInTheDocument();
   });
 
+  it('#868 TC1 marks Confirm GRN as the current step on the review page and Unload & scan on the work page', async () => {
+    renderReceiving(newApi());
+    await screen.findByRole('heading', { name: workHeading });
+    const workSteps = within(screen.getByRole('navigation', { name: 'Receiving progress' }));
+    await waitFor(() => {
+      expect(workSteps.getByText('Unload & scan')).toHaveAttribute('aria-current', 'step');
+    });
+    expect(workSteps.getByText('Confirm GRN')).not.toHaveAttribute('aria-current');
+
+    await openReview();
+
+    const reviewSteps = within(screen.getByRole('navigation', { name: 'Receiving progress' }));
+    expect(reviewSteps.getByText('Confirm GRN')).toHaveAttribute('aria-current', 'step');
+    expect(reviewSteps.getByText('Unload & scan')).not.toHaveAttribute('aria-current');
+  });
+
   it('RCV-U7 TC2 stays on the receiving page for a bad quantity and for another clerk’s open draft', async () => {
     const api = newApi();
     const save = vi.spyOn(api, 'saveGoodsReceiptDraft');
