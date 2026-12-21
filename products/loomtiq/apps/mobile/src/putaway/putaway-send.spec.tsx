@@ -28,7 +28,7 @@ import {
   serverAnswers,
 } from './putaway-test-kit';
 
-jest.mock('@loomtiq/mobile-kit/device', () => jest.requireActual('./putaway-device-mock'));
+jest.mock('@loomtiq/mobile-kit/device', () => jest.requireActual('../testing/device-mock'));
 
 beforeEach(() => jest.useFakeTimers(DEVICE_DAY_TIMERS));
 afterEach(() => jest.useRealTimers());

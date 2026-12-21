@@ -15,7 +15,7 @@ import {
   serverAnswers,
 } from './putaway-test-kit';
 
-jest.mock('@loomtiq/mobile-kit/device', () => jest.requireActual('./putaway-device-mock'));
+jest.mock('@loomtiq/mobile-kit/device', () => jest.requireActual('../testing/device-mock'));
 
 const WAITS_THAT_RUN_ON_THE_TIMER = ['setTimeout', 'clearTimeout'];
 

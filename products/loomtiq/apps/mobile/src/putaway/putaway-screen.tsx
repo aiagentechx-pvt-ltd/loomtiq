@@ -1,13 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { FieldButton, FieldCard, MessageText } from '@loomtiq/mobile-ui';
+import { useWhenConnectionReturns } from '../connection/use-when-connection-returns';
 import type { ScreenProps } from '../navigation/routes';
 import { DoneCard, LooseLines, PutawayFrame } from './putaway-frame';
-import {
-  useBusinessDate,
-  useQueue,
-  useWhenConnectionReturns,
-  type QueueLoad,
-} from './putaway-queue';
+import { useBusinessDate, useQueue, type QueueLoad } from './putaway-queue';
 import { skipUnit, splitQueue, unitToTake } from './putaway-steps';
 import { UnitPutaway } from './unit-putaway';
 import { forgetGoneUnits, type UnansweredSends } from './use-unit-putaway';

@@ -14,6 +14,8 @@ export interface FloorTrailing {
   labelKey: MessageKey;
   /** Drawn in the button, such as the number of notifications. */
   count?: number;
+  /** Drawn in the button in place of a count: the mockups' pause "II" or a resume triangle. */
+  glyph?: 'pause' | 'resume';
   onPress?: () => void;
   /** Turns the button off and is read out as its hint. */
   offReasonKey?: MessageKey;
@@ -23,6 +25,8 @@ export interface FloorTrailing {
 const LEADING_GLYPH = { menu: '\u2630', back: '\u2039' } as const;
 /** A trailing button with no action and no reason of its own still says why it is off (N10). */
 const NO_ACTION_REASON: MessageKey = 'floor.off.notBuilt';
+// The variation selector keeps Android from drawing the triangle as a colour emoji.
+const TRAILING_GLYPH = { pause: 'II', resume: '\u25b6\ufe0e' } as const;
 const LEADING_LABEL = { menu: 'floor.frame.openMenu', back: 'floor.frame.back' } as const;
 
 interface FloorHeaderProps {
@@ -108,7 +112,7 @@ function TrailingButton({
       style={trailingPressable ? styles.iconButton : [styles.iconButton, styles.iconButtonOff]}
     >
       <KitText style={{ ...glyph, color: trailingPressable ? chrome.textActive : chrome.disabled }}>
-        {trailing.count ?? ''}
+        {trailing.glyph === undefined ? (trailing.count ?? '') : TRAILING_GLYPH[trailing.glyph]}
       </KitText>
     </Pressable>
   );

@@ -1,0 +1,248 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  purchasingCommandErrors,
+  type GoodsReceiptDetail,
+  type ReceivedPackages,
+  type Unloading,
+  type UnloadingResult,
+} from '@loomtiq/contracts';
+import { translate } from '@loomtiq/i18n';
+import type { Reachability } from '@loomtiq/mobile-kit';
+import { resetCommandIds } from '../testing/device-mock';
+import {
+  answer,
+  inFieldApp,
+  lastOr,
+  reply,
+  screenPropsFor,
+  type Call,
+} from '../testing/field-app-frame';
+import { ReceiveScreen } from './receive-screen';
+
+/** What the receive specs share: a fake server for one goods receipt, and the screen to render. */
+export const RECEIPT_ID = '0190a3c4-0000-7000-8000-0000000b0001';
+export const OTHER_RECEIPT_ID = '0190a3c4-0000-7000-8000-0000000b0009';
+const PERSON = { id: '0190a3c4-0000-7000-8000-0000000b0002', name: 'Ravi' };
+const SUPPLIER = {
+  id: '0190a3c4-0000-7000-8000-0000000b0003',
+  code: 'ACME',
+  name: 'Acme Textiles',
+};
+const ITEM = { id: '0190a3c4-0000-7000-8000-0000000b0004', code: 'TW-2/1-140', name: 'Twill' };
+const ORDER_LINE_ID = '0190a3c4-0000-7000-8000-0000000b0005';
+const LOCATION_ID = '0190a3c4-0000-7000-8000-0000000b0006';
+export const UNLOADING_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}/unloading`;
+export const PACKAGES_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}/packages`;
+const RECEIPT_PATH = `/v1/purchasing/goods-receipts/${RECEIPT_ID}`;
+const TYPES_PATH = '/v1/purchasing/package-types';
+/** The device's clock for the specs that tick: it is the instant the server says the stretch began. */
+const STRETCH_BEGAN = '2026-12-21T09:00:00.000Z';
+/** The sentence the server refuses an action with when it does not fit the unloading state. */
+export const REFUSAL = purchasingCommandErrors.unloadingNotAllowed.message;
+
+/**
+ * The server's real refusal of an unloading action: a 400 `WRITE-001` with the sentence in the
+ * first field (`WriteError` through `WriteErrorFilter`). The other statuses are the coded refusals
+ * the field client also reads as the server refusing the request.
+ */
+export const unloadingRefusal =
+  (status = 400) =>
+  () =>
+    status === 400
+      ? answer(400, {
+          code: 'WRITE-001',
+          message: 'The request is not valid.',
+          fields: [{ field: 'action', message: REFUSAL }],
+        })
+      : answer(status, { code: 'WRITE-003', message: REFUSAL });
+
+export const runningUnloading: Unloading = {
+  state: 'running',
+  workedSeconds: 2280,
+  runningSince: STRETCH_BEGAN,
+  events: [],
+};
+export const pausedUnloading: Unloading = {
+  state: 'paused',
+  workedSeconds: 2280,
+  runningSince: null,
+  events: [],
+};
+
+const quantity = (value: string, unit: string) => ({ value, unit });
+
+/** `count` received units of one type; the unit ids count up from 1 within the type. */
+function unitsOf(typeKey: string, count: number): GoodsReceiptDetail['lines'][number]['units'] {
+  const idEnd = typeKey === 'roll' ? '1' : '3';
+  return Array.from({ length: count }, (_, index) => ({
+    unitId: `0190a3c4-0000-7000-8000-${String(index + 1).padStart(12, idEnd)}`,
+    code: null,
+    typeKey,
+    quantity: quantity('92.4', 'M'),
+    attributes: [],
+    matchesDeclaredUnitId: null,
+    pallet: null,
+  }));
+}
+
+/** A receipt of one line holding `unitsReceived` units of type `roll`, and `cartons` of type `carton`. */
+function receiptOf(unloading: Unloading, unitsReceived = 74, cartons = 0): GoodsReceiptDetail {
+  return {
+    id: RECEIPT_ID,
+    number: null,
+    version: 1,
+    status: 'draft',
+    businessDate: '2026-12-21',
+    supplier: SUPPLIER,
+    expectedReceiptId: null,
+    deliveryNoteRef: 'PL-77134',
+    vehicleRef: 'TRK-4471',
+    startedAt: '2026-12-21T08:00:00.000Z',
+    confirmedAt: null,
+    createdBy: PERSON,
+    lastSavedBy: PERSON,
+    needsApproval: false,
+    movementId: null,
+    unloading,
+    waitingCharge: null,
+    photoFileIds: [],
+    lines: [
+      {
+        lineId: '0190a3c4-0000-7000-8000-0000000b0007',
+        lineNumber: 1,
+        purchaseOrder: { id: '0190a3c4-0000-7000-8000-0000000b0008', number: 'PO-1' },
+        purchaseOrderLineId: ORDER_LINE_ID,
+        item: ITEM,
+        variant: null,
+        expectedQuantity: quantity('120', 'EA'),
+        countedQuantity: quantity(String(unitsReceived), 'EA'),
+        acceptedQuantity: quantity(String(unitsReceived), 'EA'),
+        toLocation: { id: LOCATION_ID, code: 'RCV' },
+        lot: null,
+        units: [...unitsOf('roll', unitsReceived), ...unitsOf('carton', cartons)],
+        discrepancies: [],
+        toleranceCheck: {
+          openQuantity: quantity('120', 'EA'),
+          overPercent: '10',
+          underPercent: '10',
+          approvalBeyond: false,
+          result: 'within',
+        },
+        needsApproval: false,
+      },
+    ],
+  };
+}
+
+/** `declared` packages of type `roll`: R-0001 with the supplier's number SUP-0001, and so on. */
+export function packagesOf(declared = 120): ReceivedPackages {
+  return {
+    goodsReceiptId: RECEIPT_ID,
+    reasonsMissing: 0,
+    rows: Array.from({ length: declared }, (_, index) => {
+      const number = String(index + 1).padStart(4, '0');
+      return {
+        packageId: `0190a3c4-0000-7000-8000-${String(index + 1).padStart(12, '2')}`,
+        packageCode: `R-${number}`,
+        label: `SUP-${number}`,
+        typeKey: 'roll',
+        lotCode: 'L-2292',
+        purchaseOrderLineId: ORDER_LINE_ID,
+        quantity: quantity('92.4', 'M'),
+        declaredGrossWeight: quantity('31.2', 'KG'),
+        weighing: null,
+      };
+    }),
+  };
+}
+
+const packageTypes = { rows: [{ typeKey: 'roll', label: 'Rolls', attributes: [] }] };
+
+export const unloadingResult = (state: UnloadingResult['state']): UnloadingResult => ({
+  commandId: '0190a3c4-0000-7000-8000-000000000001',
+  goodsReceiptId: RECEIPT_ID,
+  state,
+  workedSeconds: 2280,
+});
+
+type Answer = () => Promise<Response>;
+
+export interface Server {
+  /** The receipt, one entry per read, by order of reads; the last one repeats. */
+  receipts: Answer[];
+  /** What each unloading POST answers, in order; the last one repeats. */
+  posts?: Answer[];
+  packages?: Answer;
+  types?: Answer;
+}
+
+/** A receipt answer for the server: the receipt as it reads with this unloading. */
+export const receiptReply =
+  (unloading: Unloading, unitsReceived?: number, cartons?: number): Answer =>
+  () =>
+    reply(receiptOf(unloading, unitsReceived, cartons));
+
+/** The API the screen uses: the receipt, its declared packages, the package types and the unloading POST. */
+export function serverAnswers({
+  receipts,
+  posts = [],
+  packages = () => reply(packagesOf()),
+  types = () => reply(packageTypes),
+}: Server): Call[] {
+  resetCommandIds();
+  const calls: Call[] = [];
+  let receiptReads = 0;
+  globalThis.fetch = (input, init) => {
+    const url = new URL(String(input), 'http://localhost');
+    const method = init?.method ?? 'GET';
+    const body = typeof init?.body === 'string' ? init.body : undefined;
+    calls.push({ url: String(input), method, body });
+    if (method === 'POST') {
+      const posted = calls.filter((call) => call.method === 'POST').length - 1;
+      return lastOr(posts, posted)?.() ?? reply({});
+    }
+    if (url.pathname === PACKAGES_PATH) return packages();
+    if (url.pathname === TYPES_PATH) return types();
+    if (url.pathname !== RECEIPT_PATH) return reply({});
+    receiptReads += 1;
+    return lastOr(receipts, receiptReads - 1)?.() ?? reply({});
+  };
+  return calls;
+}
+
+/** The reads of the goods receipt itself (not its packages). */
+export const receiptReadsOf = (calls: Call[]) =>
+  calls.filter(
+    (call) =>
+      call.method === 'GET' && new URL(call.url, 'http://localhost').pathname === RECEIPT_PATH,
+  );
+
+const tree = (connection: Reachability, locale?: string, goodsReceiptId = RECEIPT_ID) =>
+  inFieldApp(
+    <ReceiveScreen {...screenPropsFor({ name: 'receiving', goodsReceiptId }, connection)} />,
+    locale,
+  );
+
+/** The screen is one instance: it can show another receipt and come back, as the route stack does. */
+export async function renderReceive(connection: Reachability = 'online', locale?: string) {
+  const view = await render(tree(connection, locale));
+  return {
+    setConnection: (next: Reachability) => view.rerender(tree(next, locale)),
+    showReceipt: (goodsReceiptId: string) => view.rerender(tree('online', locale, goodsReceiptId)),
+  };
+}
+
+type Words = Parameters<typeof translate>[0];
+
+const buttonNamed = (key: Words, locale?: string) =>
+  screen.getByRole('button', { name: translate(key, undefined, locale) });
+
+/** What a button says about itself to a screen reader: `{ disabled: true }` when it is turned off. */
+export const stateOf = (key: Words) => buttonNamed(key).props.accessibilityState;
+
+export async function press(key: Words, locale?: string) {
+  await fireEvent.press(buttonNamed(key, locale));
+}
+
+export const subtitleOf = (clock: string) =>
+  translate('floor.receive.subtitle', { vehicle: 'TRK-4471', clock });

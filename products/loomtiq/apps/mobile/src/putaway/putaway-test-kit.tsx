@@ -1,19 +1,30 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { PutAwayQueuePage, PutAwayQueueRow, ScanResult } from '@loomtiq/contracts';
 import { translate } from '@loomtiq/i18n';
-import type { Reachability, SignInSession } from '@loomtiq/mobile-kit';
-import { MobileUiProvider } from '@loomtiq/mobile-ui';
-import { FieldApiProvider } from '../api/field-api-context';
-import type { ScreenProps } from '../navigation/routes';
-import { resetCommandIds } from './putaway-device-mock';
+import type { Reachability } from '@loomtiq/mobile-kit';
+import { resetCommandIds } from '../testing/device-mock';
+import {
+  inFieldApp,
+  lastOr,
+  reply,
+  screenPropsFor,
+  scanCode,
+  type Call,
+} from '../testing/field-app-frame';
 import { PutawayScreen } from './putaway-screen';
 
 /** What the put-away specs share: the units and bins of a fake server, its answers, and the screen to render. */
-const session: SignInSession = {
-  accessToken: () => Promise.resolve('token'),
-  signOut: () => Promise.resolve({ signedOut: true, revokeFailed: false }),
-  signIn: () => Promise.resolve(),
-};
+export {
+  COMMAND_ID_V7,
+  answer,
+  bodyOf,
+  held,
+  networkFailure,
+  postsTo,
+  readsOf,
+  reply,
+  scanCode,
+} from '../testing/field-app-frame';
 
 export const FIRST_UNIT_ID = '0190a3c4-0000-7000-8000-000000000a01';
 const SECOND_UNIT_ID = '0190a3c4-0000-7000-8000-000000000a02';
@@ -27,8 +38,6 @@ const RECEIVING_ID = '0190a3c4-0000-7000-8000-000000000d01';
 /** The branch date the working context answers: it is never the day the device clock shows. */
 export const BUSINESS_DATE = '2026-12-18';
 export const NEXT_BUSINESS_DATE = '2026-12-19';
-export const COMMAND_ID_V7 =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export const REFUSAL = 'This stock cannot go to that place.';
 /** A bin label holds the bin's full path: the server finds a place by its path. */
 export const BIN_PATH = 'Fabric store/F-B07-03';
@@ -115,27 +124,13 @@ export function page(
   return { rows, nextPageToken, counts: { released: rows.length, to_inspection: 0, qc_hold: 0 } };
 }
 
-export const answer = (status: number, body: unknown): Promise<Response> =>
-  Promise.resolve(new Response(JSON.stringify(body), { status }));
-export const reply = (body: unknown): Promise<Response> => answer(200, { ['data']: body });
 const putAwayResult = (commandId: string) => ({
   commandId,
   movementId: '0190a3c4-0000-7000-8000-000000000f01',
   lineIds: [],
   lines: [],
 });
-export const networkFailure = (): Promise<Response> =>
-  Promise.reject(new TypeError('Network request failed'));
 export const putAwayDone = () => reply(putAwayResult('0190a3c4-0000-7000-8000-000000000001'));
-
-/** A call the test answers by hand, whenever it likes. */
-export function held() {
-  let release: (response: Promise<Response>) => void = () => undefined;
-  const response = new Promise<Response>((resolve) => {
-    release = (answerNow) => resolve(answerNow);
-  });
-  return { answer: () => response, release };
-}
 
 type Held = () => Promise<Response>;
 type Answer<T> = T | Held;
@@ -156,15 +151,6 @@ export interface Server {
   /** What a scan of this code answers instead of the known unit and bin labels. */
   scans?: Record<string, () => Promise<Response>>;
 }
-
-export interface Call {
-  url: string;
-  method: string;
-  body: string | undefined;
-}
-
-const lastOr = <T,>(list: T[], index: number): T | undefined =>
-  list[Math.min(index, list.length - 1)];
 
 function contextOf(businessDate: string | null) {
   return {
@@ -217,42 +203,8 @@ export function serverAnswers({
   return calls;
 }
 
-export const postsTo = (calls: Call[]) => calls.filter((call) => call.method === 'POST');
-/** The reads (GET) whose address holds this part. */
-export const readsOf = (calls: Call[], part: string) =>
-  calls.filter((call) => call.method !== 'POST' && call.url.includes(part));
-export function bodyOf(call: Call | undefined): Record<string, unknown> {
-  const parsed: unknown = JSON.parse(call?.body ?? '{}');
-  return typeof parsed === 'object' && parsed !== null
-    ? Object.fromEntries(Object.entries(parsed))
-    : {};
-}
-
-function propsFor(connection: Reachability): ScreenProps {
-  return {
-    route: { name: 'putaway' },
-    push: () => undefined,
-    back: () => undefined,
-    person: { employeeCode: 'E0042' },
-    device: { deviceUnitCode: 'P03', deviceGateName: 'Main gate' },
-    connection,
-    onSignOut: () => undefined,
-  };
-}
-
-// One client for the whole test: a rerender with a new one would read the queue again.
-const settings = { apiBaseUrl: 'http://localhost:3000' };
-const report = { callSucceeded: () => undefined, callFailed: () => undefined };
-
-function tree(connection: Reachability) {
-  return (
-    <MobileUiProvider>
-      <FieldApiProvider session={session} settings={settings} report={report}>
-        <PutawayScreen {...propsFor(connection)} />
-      </FieldApiProvider>
-    </MobileUiProvider>
-  );
-}
+const tree = (connection: Reachability) =>
+  inFieldApp(<PutawayScreen {...screenPropsFor({ name: 'putaway' }, connection)} />);
 
 export async function renderPutaway(connection: Reachability = 'online') {
   const view = await render(tree(connection));
@@ -260,11 +212,6 @@ export async function renderPutaway(connection: Reachability = 'online') {
     setConnection: (next: Reachability) => view.rerender(tree(next)),
     unmount: () => view.unmount(),
   };
-}
-
-export async function scanCode(code: string) {
-  await fireEvent.changeText(screen.getByLabelText(translate('floor.dock.label')), code);
-  await fireEvent.press(screen.getByLabelText(translate('floor.dock.submit')));
 }
 
 /** What the steps list says once a bin was scanned: the last part of its path. */
