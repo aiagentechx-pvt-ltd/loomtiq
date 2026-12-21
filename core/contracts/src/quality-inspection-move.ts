@@ -50,6 +50,10 @@ export const inspectionMoveErrors = {
     code: 'not_an_inspection_place',
     message: 'Material for inspection goes only to a quality place of this branch.',
   },
+  unitsNotMovable: {
+    code: 'inspection_request_units_not_movable',
+    message: 'A request made of handling units cannot be moved to inspection from here yet.',
+  },
 } as const;
 
 export type MoveToInspectionInput = z.infer<typeof moveToInspectionSchema>;
