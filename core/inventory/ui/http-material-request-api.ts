@@ -90,7 +90,7 @@ async function readRequestOrNull(fetchImpl: typeof fetch, materialRequestId: str
   return materialRequestSchema.parse(await readData(response));
 }
 
-/** Issues whole handling units (rolls) against a material request's lines (INV-M2-T23b). */
+/** Issues whole handling units (packages) against a material request's lines (INV-M2-T23b). */
 export function issueUnitsAgainstRequest(
   command: IssueUnitsAgainstRequestCommand,
   fetchImpl: typeof fetch = fetch,
