@@ -24,15 +24,24 @@ export function nextId(prefix: number, sequence: number): string {
 
 export const fail = writeRefusal;
 
+const removedDispositions: readonly string[] = ['return', 'claim'];
+
+/** Mirrors the server rule in domain/accepted-quantity.ts: short goods never reached the count. */
+function isRemovedFromCount(discrepancy: { kind: string; disposition: string }): boolean {
+  if (discrepancy.kind === 'short') return false;
+  return (
+    unpostedDiscrepancyKinds.some((kind) => kind === discrepancy.kind) ||
+    removedDispositions.includes(discrepancy.disposition)
+  );
+}
+
 function acceptedFrom(
   counted: Quantity,
-  discrepancies: readonly { kind: string; quantity: Quantity }[],
+  discrepancies: readonly { kind: string; disposition: string; quantity: Quantity }[],
 ): Quantity {
   let accepted = counted.value;
-  for (const discrepancy of discrepancies) {
-    if (unpostedDiscrepancyKinds.some((kind) => kind === discrepancy.kind)) {
-      accepted = subtractDecimal(accepted, discrepancy.quantity.value);
-    }
+  for (const discrepancy of discrepancies.filter(isRemovedFromCount)) {
+    accepted = subtractDecimal(accepted, discrepancy.quantity.value);
   }
   return {
     value: compareDecimal(accepted, '0') < 0 ? '0' : accepted,
