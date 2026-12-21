@@ -32,6 +32,15 @@ export async function insertRequestStockKeys(
     .values(keys.map((key) => ({ ...key, requestId, branchId, ...stampInsert(stamp) })));
 }
 
+/** The keys of one request, empty when it is not made of handling units. */
+export async function findStockKeysOfRequest(
+  tx: AppDatabase,
+  requestId: string,
+): Promise<readonly RequestStockKey[]> {
+  const keysByRequest = await findStockKeysOfRequests(tx, [requestId]);
+  return keysByRequest.get(requestId) ?? [];
+}
+
 /** One query for any number of requests. A request with no key rows has no entry in the map. */
 export async function findStockKeysOfRequests(
   tx: AppDatabase,

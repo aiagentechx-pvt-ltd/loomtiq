@@ -179,6 +179,32 @@ export async function create(
   return executeCommand(await callerOf(user), command, body);
 }
 
+/** Three handling units, listed out of key order, that add up to the lot of 120.5 MTR. */
+export function unitKeys() {
+  const [first, second, third] = [uuidv7(), uuidv7(), uuidv7()].sort();
+  if (first === undefined || second === undefined || third === undefined) {
+    throw new Error('three stock key ids were made');
+  }
+  return [
+    { stockKeyId: third, handlingUnitCode: 'ROLL-3', quantity: { value: '30.25', unit: 'MTR' } },
+    { stockKeyId: first, handlingUnitCode: 'ROLL-1', quantity: { value: '50', unit: 'MTR' } },
+    { stockKeyId: second, handlingUnitCode: 'ROLL-2', quantity: { value: '40.25', unit: 'MTR' } },
+  ];
+}
+
+/** Makes a request made of three handling units; its own stock key column stays null. */
+export async function createUnitRequest(
+  user: SeededUser,
+  overrides: Partial<CreateInspectionRequestInput> = {},
+) {
+  const stockKeys = unitKeys();
+  const { data: created } = await create(
+    user,
+    requestBody({ stockKeyId: null, stockKeys, ...overrides }),
+  );
+  return { requestId: created.requestId, stockKeys };
+}
+
 /** Stands in for inventory's status change: records each command and can be told to refuse. */
 export function fakeStatusPort() {
   const calls: ChangeStatusCommand[] = [];

@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
+import { findStockKeysOfRequest } from './request-stock-key-repository';
 import { inspectionRequest } from './schema';
 
 export type NewInspectionRequest = Omit<
@@ -32,6 +33,8 @@ export interface RequestToMove {
   readonly stockKeyId: string | null;
   readonly lotValue: string;
   readonly lotUnit: string;
+  /** How many stock key rows the request has; above zero it is made of handling units. */
+  readonly unitCount: number;
 }
 
 export async function findRequestToMove(
@@ -51,7 +54,12 @@ export async function findRequestToMove(
     .from(inspectionRequest)
     .where(eq(inspectionRequest.id, requestId))
     .limit(1);
-  return rows[0] ?? null;
+  const [found] = rows;
+  if (!found) {
+    return null;
+  }
+  const units = await findStockKeysOfRequest(tx, found.id);
+  return { ...found, unitCount: units.length };
 }
 
 /** The stamp carries the new version. False when the stored version moved on. */

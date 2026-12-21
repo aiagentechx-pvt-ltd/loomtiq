@@ -58,6 +58,9 @@ function loadMovable(found: RequestToMove | null, input: MoveToInspectionInput):
   if (!movableRequestStates.some((state) => state === found.state)) {
     refuse('requestId', inspectionMoveErrors.requestNotMovable.message);
   }
+  if (found.unitCount > 0) {
+    refuse('requestId', inspectionMoveErrors.unitsNotMovable.message);
+  }
   if (found.stockKeyId === null) {
     refuse('requestId', inspectionMoveErrors.noStock.message);
   }

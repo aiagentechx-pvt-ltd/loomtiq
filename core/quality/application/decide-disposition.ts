@@ -64,9 +64,33 @@ function loadDecidable(found: RequestToDecide | null, input: DecideDispositionIn
   return found;
 }
 
+interface HeldStock {
+  readonly stockKeyId: string;
+  readonly quantity: { value: string; unit: string };
+}
+
+/** Key rows win over the column; a request with neither holds nothing to move. */
+function heldStock(request: RequestToDecide): readonly HeldStock[] {
+  if (request.stockKeys.length > 0) {
+    return request.stockKeys.map((key) => ({
+      stockKeyId: key.stockKeyId,
+      quantity: { value: key.quantityValue, unit: key.quantityUnit },
+    }));
+  }
+  if (request.stockKeyId === null) {
+    return [];
+  }
+  return [
+    {
+      stockKeyId: request.stockKeyId,
+      quantity: { value: request.lotValue, unit: request.lotUnit },
+    },
+  ];
+}
+
 function statusChangeBody(
   input: DecideDispositionInput,
-  request: RequestToDecide & { stockKeyId: string },
+  held: readonly HeldStock[],
   context: { dispositionId: string; businessDate: string },
 ): ChangeStatusCommand {
   const target = STOCK_TARGETS[input.action];
@@ -75,36 +99,30 @@ function statusChangeBody(
     businessDate: context.businessDate,
     reasonCode: target.reasonCode,
     dispositionId: context.dispositionId,
-    lines: [
-      {
-        stockKeyId: request.stockKeyId,
-        quantity: { value: request.lotValue, unit: request.lotUnit },
-        toStatus: target.toStatus,
-        toStatusReason: target.toStatusReason,
-      },
-    ],
+    lines: held.map((line) => ({
+      ...line,
+      toStatus: target.toStatus,
+      toStatusReason: target.toStatusReason,
+    })),
   };
 }
 
-/** Moves the held stock through inventory. Null when the lot has no stock key to move. */
+/** Moves every held stock key through inventory. Null when the request holds no stock key. */
 async function postStock(
   session: CommandSession<DecideDispositionInput>,
   factory: DecideDispositionFactoryInput,
   decision: { request: RequestToDecide; dispositionId: string },
 ): Promise<string | null> {
   const { request, dispositionId } = decision;
-  if (request.stockKeyId === null) {
+  const held = heldStock(request);
+  if (held.length === 0) {
     return null;
   }
   const businessDate = factory.businessDate ?? session.stamp.at.toISOString().slice(0, 10);
   const result = await factory.ports.changeStockStatus({
     executeNested: session.executeNested,
     branchId: factory.branchId,
-    command: statusChangeBody(
-      session.input,
-      { ...request, stockKeyId: request.stockKeyId },
-      { dispositionId, businessDate },
-    ),
+    command: statusChangeBody(session.input, held, { dispositionId, businessDate }),
   });
   return movementResultSchema.parse(result).movementId;
 }
