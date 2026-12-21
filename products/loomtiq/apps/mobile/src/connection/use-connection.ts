@@ -57,12 +57,13 @@ export function useConnection(apiBaseUrl: string, fetchImpl?: typeof fetch) {
         latest.current += 1;
         setConnection('online');
       },
-      // Any other failure means the server answered, so it says nothing against the connection.
+      // Any other API failure means the server answered, so the device is online.
       callFailed: (error) => {
-        if (error instanceof FieldApiError && error.kind === FieldApiErrorKind.unreachable) {
-          latest.current += 1;
-          setConnection('offline');
+        if (!(error instanceof FieldApiError)) {
+          return;
         }
+        latest.current += 1;
+        setConnection(error.kind === FieldApiErrorKind.unreachable ? 'offline' : 'online');
       },
     }),
     [],

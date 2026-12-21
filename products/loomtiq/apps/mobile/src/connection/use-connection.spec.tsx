@@ -51,7 +51,6 @@ it('APP-FA02 TC1 when /health answers the connection is Online', async () => {
 
 it('APP-FA02 TC1 when /health times out the connection turns Offline after being Online', async () => {
   const fetchImpl = healthAnswers(true);
-  fetchImpl.mockResolvedValueOnce({ ok: true } as Response);
   const { result } = await renderHook(() => useConnection(API, fetchImpl));
   await act(async () => undefined);
   expect(result.current.connection).toBe('online');
@@ -62,11 +61,40 @@ it('APP-FA02 TC1 when /health times out the connection turns Offline after being
   expect(result.current.connection).toBe('offline');
 });
 
-it('APP-FA02 TC2 a slow check that ends after a successful call does not undo it', async () => {
+it('APP-FA02 extra a slow check that ends after a successful call does not undo it', async () => {
   const fetchImpl = silentServer();
   const { result } = await renderHook(() => useConnection(API, fetchImpl));
   await act(async () => result.current.report.callSucceeded());
   await act(async () => jest.advanceTimersByTime(PROBE_TIMEOUT_MS));
+  expect(result.current.connection).toBe('online');
+});
+
+it('APP-FA02 extra a slow check that ends after a server refusal does not undo it', async () => {
+  const fetchImpl = silentServer();
+  const { result } = await renderHook(() => useConnection(API, fetchImpl));
+  await act(async () =>
+    result.current.report.callFailed(
+      new FieldApiError(FieldApiErrorKind.forbidden, 'Not allowed.', { status: 403 }),
+    ),
+  );
+  await act(async () => jest.advanceTimersByTime(PROBE_TIMEOUT_MS));
+  expect(result.current.connection).toBe('online');
+});
+
+it('APP-FA02 extra an older check that answers after a newer one does not undo it', async () => {
+  let answerFirstCheck: (response: Response) => void = () => undefined;
+  const fetchImpl = jest.fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>();
+  fetchImpl.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        answerFirstCheck = resolve;
+      }),
+  );
+  fetchImpl.mockResolvedValue({ ok: true } as Response);
+  const { result } = await renderHook(() => useConnection(API, fetchImpl));
+  await act(async () => appStateChanges.forEach((onChange) => onChange('active')));
+  expect(result.current.connection).toBe('online');
+  await act(async () => answerFirstCheck({ ok: false } as Response));
   expect(result.current.connection).toBe('online');
 });
 
