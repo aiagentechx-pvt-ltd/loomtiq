@@ -30,11 +30,16 @@ const tooManyDecimals = {
 class RecordingApi extends MemoryPurchasingApi {
   readonly commands: RecordPackageWeightInput[] = [];
   refusals = 0;
+  networkFailures = 0;
 
   override recordPackageWeight(
     command: RecordPackageWeightInput,
   ): Promise<PackageWeightWriteResult> {
     this.commands.push(command);
+    if (this.networkFailures > 0) {
+      this.networkFailures -= 1;
+      return Promise.reject(new Error('The network dropped.'));
+    }
     if (this.refusals > 0) {
       this.refusals -= 1;
       return Promise.resolve(tooManyDecimals);
@@ -159,6 +164,27 @@ describe('scanning and weighing packages on the receiving screen', () => {
     expect(rowOf('PKG-000004')).toHaveTextContent('30.123456 kg');
   });
 
+  it('RCV-U7 TC12 reuses the command id when a weighing that failed on the network is sent again after the review and Back', async () => {
+    const api = new RecordingApi(counter);
+    await openDraftScreen(api);
+    api.networkFailures = 1;
+    await userEvent.type(weightBox('PKG-000004'), '30.1{Enter}');
+    expect(
+      await screen.findByText('The weight could not be saved. Try again.'),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Back to receiving' }));
+    await screen.findByRole('table', { name: 'Packages' });
+    await userEvent.type(weightBox('PKG-000004'), '30.1{Enter}');
+
+    await waitFor(() => {
+      expect(api.commands).toHaveLength(2);
+    });
+    const [failed, retried] = api.commands;
+    expect(retried?.commandId).toBe(failed?.commandId);
+  });
+
   it('RCV-T16 TC4 sends the same weight again with the reason chosen and lowers the warning count', async () => {
     const api = new RecordingApi(counter);
     await openDraftScreen(api);
@@ -179,7 +205,8 @@ describe('scanning and weighing packages on the receiving screen', () => {
   it('RCV-T16 TC5 names the packages that need a reason when confirm is refused', async () => {
     await openDraftScreen(new ReasonMissingApi(counter));
 
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirm GRN' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Give a reason for each package beyond tolerance before confirming: PKG-000003.',
@@ -194,7 +221,10 @@ describe('scanning and weighing packages on the receiving screen', () => {
 
     await openDraftScreen(new MemoryPurchasingApi(counter));
     expect(scanBox()).toBeEnabled();
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirm GRN' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Back to receiving' }));
+    await screen.findByRole('table', { name: 'Packages' });
 
     await waitFor(() => {
       expect(scanBox()).toBeDisabled();

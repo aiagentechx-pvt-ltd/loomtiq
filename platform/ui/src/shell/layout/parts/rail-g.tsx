@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { useMessages } from '../../../provider/use-ui';
 import { shellMetrics } from '../../../theme/shell-metrics';
 import { BrandMark, IconGrid, moduleIcons } from '../../glyphs';
+import { moduleNavCount, NavCountBadge, navModuleWaitingText } from '../../nav-count';
 import type { NavGroup } from '../../nav-types';
 import { homeScreenKey } from '../../open-screens';
 import { moduleScreens } from '../nav-model';
@@ -160,6 +161,43 @@ function MoreButton({
   );
 }
 
+function ModuleRailCount({ waitingCount }: { waitingCount: number }) {
+  if (waitingCount <= 0) {
+    return null;
+  }
+  return <NavCountBadge count={waitingCount} />;
+}
+
+function moduleFlyHandlers(flies: NavFly | undefined, moduleKey: string, onPick: () => void) {
+  return {
+    onClick: (event: { currentTarget: HTMLElement }) =>
+      flies ? flies.toggle(moduleKey, event.currentTarget) : onPick(),
+    onPointerEnter: (event: { currentTarget: HTMLElement }) =>
+      flies?.preview(moduleKey, event.currentTarget),
+    onPointerLeave: () => flies?.clearPreview(),
+    onFocus: (event: { currentTarget: HTMLElement }) =>
+      flies?.preview(moduleKey, event.currentTarget),
+    onBlur: () => flies?.clearPreview(),
+  };
+}
+
+function RailModuleLabel({ label }: { label: string }) {
+  const { token } = theme.useToken();
+  return (
+    <span
+      className="lq-frame-rail-label"
+      style={{
+        fontSize: shellMetrics.railLabelFontSize,
+        fontWeight: token.fontWeightStrong,
+        whiteSpace: 'normal',
+        overflowWrap: 'anywhere',
+      }}
+    >
+      {label}
+    </span>
+  );
+}
+
 function ModuleItemButton({
   module,
   label,
@@ -183,42 +221,37 @@ function ModuleItemButton({
   markerWidth: number;
   onPick: () => void;
 }) {
+  const t = useMessages();
   const { token } = theme.useToken();
+  const waitingCount = moduleNavCount(module);
   // A module with one screen has nothing to fly out: it opens its screen and keeps its tooltip.
   const flies = fly && moduleScreens(module).length > 1 ? fly : undefined;
   const flyProps = flies
     ? { 'aria-haspopup': true as const, 'aria-expanded': flies.module === module.key }
     : {};
+  let moduleAria: string | undefined;
+  if (waitingCount > 0) {
+    moduleAria = navModuleWaitingText(label, waitingCount, t);
+  } else if (rail === 'icons') {
+    moduleAria = label;
+  }
   return (
-    <Button
-      type="text"
-      block
-      aria-label={rail === 'icons' ? label : undefined}
-      aria-current={current ? 'page' : undefined}
-      {...flyProps}
-      icon={moduleIcon(module, label)}
-      onClick={(event) => (flies ? flies.toggle(module.key, event.currentTarget) : onPick())}
-      onPointerEnter={(event) => flies?.preview(module.key, event.currentTarget)}
-      onPointerLeave={() => flies?.clearPreview()}
-      onFocus={(event) => flies?.preview(module.key, event.currentTarget)}
-      onBlur={() => flies?.clearPreview()}
-      style={itemStyle({ token, itemMinHeight, onPage, current })}
-    >
-      {rail === 'labels' ? (
-        <span
-          className="lq-frame-rail-label"
-          style={{
-            fontSize: shellMetrics.railLabelFontSize,
-            fontWeight: token.fontWeightStrong,
-            whiteSpace: 'normal',
-            overflowWrap: 'anywhere',
-          }}
-        >
-          {label}
-        </span>
-      ) : null}
-      {current ? <CurrentMarker side={side} onPage={onPage} markerWidth={markerWidth} /> : null}
-    </Button>
+    <span className={waitingCount > 0 ? 'lq-nav-rail-item' : undefined}>
+      <Button
+        type="text"
+        block
+        aria-label={moduleAria}
+        aria-current={current ? 'page' : undefined}
+        {...flyProps}
+        icon={moduleIcon(module, label)}
+        {...moduleFlyHandlers(flies, module.key, onPick)}
+        style={itemStyle({ token, itemMinHeight, onPage, current })}
+      >
+        {rail === 'labels' ? <RailModuleLabel label={label} /> : null}
+        {current ? <CurrentMarker side={side} onPage={onPage} markerWidth={markerWidth} /> : null}
+      </Button>
+      <ModuleRailCount waitingCount={waitingCount} />
+    </span>
   );
 }
 
@@ -276,7 +309,16 @@ function RailModuleItem({
 
 type RailItemListProps = Pick<
   NavPartProps,
-  'nav' | 'rail' | 'side' | 'inDrawer' | 'selectedKey' | 'onPick' | 'railKeys' | 'onMore' | 'fly' | 'chrome'
+  | 'nav'
+  | 'rail'
+  | 'side'
+  | 'inDrawer'
+  | 'selectedKey'
+  | 'onPick'
+  | 'railKeys'
+  | 'onMore'
+  | 'fly'
+  | 'chrome'
 > & {
   onPage: boolean;
   itemMinHeight: number;

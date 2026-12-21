@@ -1,6 +1,8 @@
 import type { ComponentType } from 'react';
 import type { Crumb, MessageKey } from '@loomtiq/ui/shell';
 import type { MenuResponse, ScopeAssignment } from '../session/menu';
+import { trailingRoutes } from './floor-routes';
+import { movementRoutes } from './inventory-routes';
 
 export interface WebRoute {
   path: string;
@@ -135,7 +137,7 @@ export const webRoutes: readonly WebRoute[] = [
       moduleKey: 'nav.purchasing',
       screenKey: 'nav.purchasing.inbound',
     },
-    subtitleKey: 'purchasing.subtitle',
+    ownsFrame: true,
     lazy: () => import('./purchasing/inbound-page'),
   },
   {
@@ -182,6 +184,7 @@ export const webRoutes: readonly WebRoute[] = [
       moduleKey: 'nav.purchasing',
       screenKey: 'nav.purchasing.putAway',
     },
+    ownsFrame: true,
     lazy: () => import('./inventory/put-away-page'),
   },
   {
@@ -192,7 +195,7 @@ export const webRoutes: readonly WebRoute[] = [
       moduleKey: 'nav.quality',
       screenKey: 'nav.quality.inspections',
     },
-    subtitleKey: 'quality.subtitle',
+    ownsFrame: true,
     lazy: () => import('./quality/worklist-page'),
   },
   {
@@ -215,7 +218,7 @@ export const webRoutes: readonly WebRoute[] = [
       moduleKey: 'nav.inventory',
       screenKey: 'nav.inventory.home',
     },
-    subtitleKey: 'inventory.home.subtitle',
+    ownsFrame: true,
     lazy: () => import('./inventory/home-page'),
   },
   {
@@ -226,7 +229,7 @@ export const webRoutes: readonly WebRoute[] = [
       moduleKey: 'nav.inventory',
       screenKey: 'nav.inventory.stock',
     },
-    subtitleKey: 'inventory.subtitle',
+    ownsFrame: true,
     lazy: () => import('./inventory/stock-page'),
   },
   {
@@ -237,7 +240,7 @@ export const webRoutes: readonly WebRoute[] = [
       moduleKey: 'nav.inventory',
       screenKey: 'nav.inventory.allocation',
     },
-    subtitleKey: 'inventory.allocation.subtitle',
+    ownsFrame: true,
     lazy: () => import('./inventory/allocation-board-page'),
   },
   {
@@ -262,6 +265,7 @@ export const webRoutes: readonly WebRoute[] = [
     ownsFrame: true,
     lazy: () => import('./inventory/stock-count-page'),
   },
+  ...movementRoutes,
   {
     path: 'inventory/issue/*',
     href: 'inventory/issue',
@@ -348,11 +352,15 @@ export const webRoutes: readonly WebRoute[] = [
     permission: 'access.users.view',
     corporateOnly: true,
     nav: { group: 'administration', link: 'users' },
-    title: {
-      moduleKey: 'nav.administration',
-      screenKey: 'nav.administration.users',
-    },
+    title: { moduleKey: 'nav.administration', screenKey: 'nav.administration.users' },
     lazy: () => import('./access/users-page'),
+  },
+  {
+    path: 'administration/supplier-invite',
+    permission: 'access.supplier-users.save',
+    nav: { group: 'administration', link: 'supplier-invite' },
+    title: { moduleKey: 'nav.administration', screenKey: 'nav.administration.supplierInvite' },
+    lazy: () => import('./access/supplier-invite-page'),
   },
   {
     path: 'administration/roles',
@@ -374,6 +382,7 @@ export const webRoutes: readonly WebRoute[] = [
       moduleKey: 'nav.administration',
       screenKey: 'nav.administration.security',
     },
+    ownsFrame: true,
     lazy: () => import('./access/policy-page'),
   },
   {
@@ -409,18 +418,5 @@ export const webRoutes: readonly WebRoute[] = [
     },
     lazy: () => import('./access/plan-page'),
   },
-  {
-    // The person's own tickets and one ticket (`/helpdesk/tickets/<id>`). Reached from the footer
-    // Helpdesk menu, not the rail. Not under `/support`, which the dev server sends to the API.
-    path: 'helpdesk/tickets/*',
-    href: 'helpdesk/tickets',
-    permission: 'support.tickets.view',
-    nav: { group: 'support', link: 'my-tickets' },
-    title: {
-      moduleKey: 'support.helpdesk',
-      screenKey: 'support.view.mine',
-    },
-    ownsFrame: true,
-    lazy: () => import('./access/my-tickets-page'),
-  },
+  ...trailingRoutes,
 ];

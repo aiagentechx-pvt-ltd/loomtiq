@@ -1,51 +1,70 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   decideDispositionSchema,
-  dispositionMessages,
   type DispositionResult,
   type WorklistRow,
 } from '@loomtiq/contracts';
-import { Button, InlineAlert, newCommandId, TextField } from '@loomtiq/ui/form';
+import {
+  Button,
+  ChoiceTiles,
+  DisabledReason,
+  InlineAlert,
+  quantityText,
+  SectionCard,
+  TextField,
+  useIntentCommandId,
+  type ChoiceTileItem,
+} from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
+import {
+  dispositionOptions,
+  isDecidable,
+  type DecidableChoice,
+  type DispositionChoice,
+} from './disposition-options';
 import type { QualityDecisionApi } from './quality-read-api';
 
 export interface DecisionFormProps {
   api: QualityDecisionApi;
   row: WorklistRow;
+  choice: DecidableChoice;
+  onChoiceChange: (choice: DecidableChoice) => void;
   onDecided: (result: DispositionResult) => void;
 }
 
-type Action = 'release' | 'reject';
-
-/** Sends one decision. The command id is made once per intent and reused on a retry. */
-function useDecision({ api, row, onDecided }: DecisionFormProps) {
+/** Sends one decision. The command id is made once per choice and reused on a retry. */
+function useDecision({
+  api,
+  row,
+  onDecided,
+}: Pick<DecisionFormProps, 'api' | 'row' | 'onDecided'>) {
   const t = useMessages();
-  const [reason, setReason] = useState('');
-  const [reasonError, setReasonError] = useState<string | undefined>(undefined);
+  const [remarks, setRemarks] = useState('');
+  const [remarksError, setRemarksError] = useState<string | undefined>(undefined);
   const [failure, setFailure] = useState<string | null>(null);
-  const [decidedAction, setDecidedAction] = useState<Action | null>(null);
+  const [decidedChoice, setDecidedChoice] = useState<DecidableChoice | null>(null);
   const [isBusy, setIsBusy] = useState(false);
-  const commandId = useRef(newCommandId());
+  const intent = useIntentCommandId();
 
-  async function submit(action: Action) {
+  async function submit(choice: DecidableChoice) {
     setFailure(null);
     const command = decideDispositionSchema.safeParse({
-      commandId: commandId.current,
+      commandId: intent.commandIdFor(choice),
       requestId: row.requestId,
       expectedRequestVersion: row.version,
-      action,
-      reason: action === 'reject' ? reason : null,
+      action: choice,
+      reason: remarks.trim() === '' ? null : remarks,
     });
     if (!command.success) {
-      setReasonError(dispositionMessages.rejectNeedsReason);
+      setRemarksError(command.error.issues[0]?.message);
       return;
     }
-    setReasonError(undefined);
+    setRemarksError(undefined);
     setIsBusy(true);
     try {
       const outcome = await api.decide(command.data);
       if (outcome.ok) {
-        setDecidedAction(action);
+        setDecidedChoice(choice);
         onDecided(outcome.result);
       } else {
         setFailure(outcome.failure.message);
@@ -57,53 +76,73 @@ function useDecision({ api, row, onDecided }: DecisionFormProps) {
     }
   }
 
-  return { reason, setReason, reasonError, failure, decidedAction, isBusy, submit };
+  return {
+    remarks,
+    setRemarks,
+    remarksError,
+    clearErrors: () => {
+      setRemarksError(undefined);
+      setFailure(null);
+    },
+    failure,
+    decidedChoice,
+    isBusy,
+    submit,
+  };
 }
 
-/** Release (primary) and Reject. Reject asks for a reason first. */
-export function DecisionForm(props: DecisionFormProps) {
+/** The Disposition card: the choice, the remarks, and one button that carries the choice out. */
+export function DecisionForm({ choice, onChoiceChange, ...decisionProps }: DecisionFormProps) {
   const t = useMessages();
-  const [isRejecting, setIsRejecting] = useState(false);
-  const decision = useDecision(props);
-  const { isBusy } = decision;
+  const decision = useDecision(decisionProps);
+  const quantity = quantityText(decisionProps.row.lot.quantity);
 
-  if (decision.decidedAction !== null) {
+  if (decision.decidedChoice !== null) {
     return (
       <p role="status">
-        {t(`quality.disposition.${decision.decidedAction === 'release' ? 'released' : 'rejected'}`)}
+        {t(`quality.disposition.${decision.decidedChoice === 'release' ? 'released' : 'rejected'}`)}
       </p>
     );
   }
+  const items: ChoiceTileItem<DispositionChoice>[] = dispositionOptions.map((option) => ({
+    key: option.choice,
+    title: t(option.titleKey),
+    description: t(option.descriptionKey, { quantity }),
+    disabled: !isDecidable(option.choice),
+  }));
+  const isRejecting = choice === 'reject';
   return (
-    <div className="lq-sticky-actions">
+    <SectionCard title={t('quality.disposition.card')}>
+      <ChoiceTiles
+        aria-label={t('quality.disposition.card')}
+        items={items}
+        value={choice}
+        onChange={(next) => {
+          // A choice changed while a decision is on its way would label a result it did not send.
+          if (decision.isBusy || !isDecidable(next)) return;
+          decision.clearErrors();
+          onChoiceChange(next);
+        }}
+      />
+      <TextField
+        name="remarks"
+        labelKey={isRejecting ? 'quality.disposition.reason' : 'quality.disposition.remarks'}
+        value={decision.remarks}
+        onChange={decision.setRemarks}
+        {...(decision.remarksError === undefined ? {} : { error: decision.remarksError })}
+        multiline
+        required={isRejecting}
+        optional={!isRejecting}
+      />
       {decision.failure ? <InlineAlert tone="error" title={decision.failure} /> : null}
-      {isRejecting ? (
-        <>
-          <TextField
-            name="reason"
-            labelKey="quality.disposition.reason"
-            value={decision.reason}
-            onChange={decision.setReason}
-            {...(decision.reasonError === undefined ? {} : { error: decision.reasonError })}
-            required
-          />
-          <Button kind="text" onClick={() => setIsRejecting(false)} disabled={isBusy}>
-            {t('quality.disposition.cancel')}
-          </Button>
-          <Button primary onClick={() => void decision.submit('reject')} disabled={isBusy}>
-            {t('quality.disposition.confirmReject')}
-          </Button>
-        </>
-      ) : (
-        <>
-          <Button kind="text" onClick={() => setIsRejecting(true)} disabled={isBusy}>
-            {t('quality.disposition.reject')}
-          </Button>
-          <Button primary onClick={() => void decision.submit('release')} disabled={isBusy}>
-            {t('quality.disposition.release')}
-          </Button>
-        </>
-      )}
-    </div>
+      <div className="lq-sticky-actions">
+        <DisabledReason reason={t('quality.disposition.saveDraft.reason')}>
+          {t('quality.disposition.saveDraft')}
+        </DisabledReason>
+        <Button primary onClick={() => void decision.submit(choice)} disabled={decision.isBusy}>
+          {t(isRejecting ? 'quality.disposition.confirmReject' : 'quality.disposition.release')}
+        </Button>
+      </div>
+    </SectionCard>
   );
 }

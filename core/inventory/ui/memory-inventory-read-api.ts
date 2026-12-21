@@ -1,15 +1,28 @@
 import { addDecimal } from '@loomtiq/decimal';
 import { memoryPage } from '@loomtiq/ui/form';
-import type {
-  LedgerPage,
-  LedgerQuery,
-  StockLine,
-  StockPage,
-  StockQuery,
-  StockStateLabels,
-  StockSummary,
-  StockSummaryQuery,
-  StockSummaryRow,
+import {
+  movementListQuerySchema,
+  movementQuerySchema,
+  movementSummarySchema,
+  putAwayQueueQuerySchema,
+  type LedgerPage,
+  type LedgerQuery,
+  type MovementListQuery,
+  type MovementPage,
+  type MovementQuery,
+  type MovementView,
+  type PlaceRack,
+  type PutAwayBucket,
+  type PutAwayQueuePage,
+  type PutAwayQueueQuery,
+  type PutAwayQueueRow,
+  type StockLine,
+  type StockPage,
+  type StockQuery,
+  type StockStateLabels,
+  type StockSummary,
+  type StockSummaryQuery,
+  type StockSummaryRow,
 } from '@loomtiq/contracts';
 import type { InventoryReadApi } from './inventory-read-api';
 import { inventorySample, type InventorySample } from './inventory-sample';
@@ -50,6 +63,20 @@ function summarize(lines: readonly StockLine[], query: StockSummaryQuery): Stock
   return { rows: [...rowsByStateAndUnit.values()] };
 }
 
+function containsText(row: PutAwayQueueRow, search: string): boolean {
+  const unitCode = row.kind === 'handling_unit' ? [row.handlingUnit.code] : [];
+  const texts = [
+    row.location.code,
+    ...unitCode,
+    ...row.contents.flatMap((content) => [
+      content.item.code,
+      content.item.name,
+      ...(content.lot === null ? [] : [content.lot.code]),
+    ]),
+  ];
+  return texts.some((text) => text.toLowerCase().includes(search.toLowerCase()));
+}
+
 /** In-memory stock for the screen tests and for building screens before the backend exists. */
 export class MemoryInventoryReadApi implements InventoryReadApi {
   constructor(private readonly sample: InventorySample = inventorySample) {}
@@ -78,5 +105,54 @@ export class MemoryInventoryReadApi implements InventoryReadApi {
     }
     const rows = this.sample.ledger[query.stockKeyId] ?? [];
     return Promise.resolve(memoryPage(rows, query.pageToken, query.pageSize));
+  }
+
+  /** Pages the lines like the server does: the header repeats and the token is the offset of the next line. */
+  movement(movementId: string, query: MovementQuery): Promise<MovementView | null> {
+    const found = this.sample.movements.find((movement) => movement.movementId === movementId);
+    if (found === undefined) {
+      return Promise.resolve(null);
+    }
+    const { pageSize, pageToken } = movementQuerySchema.parse(query);
+    const linePage = memoryPage(found.lines, pageToken, pageSize);
+    return Promise.resolve({
+      ...found,
+      lines: linePage.rows,
+      nextPageToken: linePage.nextPageToken,
+    });
+  }
+
+  movements(query: MovementListQuery): Promise<MovementPage> {
+    const { pageSize, pageToken } = movementListQuerySchema.parse(query);
+    const summaries = this.sample.movements.map((movement) =>
+      movementSummarySchema.parse(movement),
+    );
+    return Promise.resolve(memoryPage(summaries, pageToken, pageSize));
+  }
+
+  /** Filters by bucket and search, then pages by offset. The counts ignore the search, as the heading count does. */
+  putAwayQueue(query: PutAwayQueueQuery): Promise<PutAwayQueuePage> {
+    const { bucket, search, pageSize, pageToken } = putAwayQueueQuerySchema.parse(query);
+    const queue = this.sample.putAwayQueue;
+    const inBucket = queue.filter((row) => row.bucket === bucket);
+    const found =
+      search === undefined ? inBucket : inBucket.filter((row) => containsText(row, search));
+    const countOf = (name: PutAwayBucket) => queue.filter((row) => row.bucket === name).length;
+    return Promise.resolve({
+      ...memoryPage(found, pageToken, pageSize),
+      counts: {
+        released: countOf('released'),
+        to_inspection: countOf('to_inspection'),
+        qc_hold: countOf('qc_hold'),
+      },
+    });
+  }
+
+  /** The sample rack that holds the place; a place on no sample rack has no rack. */
+  placeRack(locationId: string): Promise<PlaceRack> {
+    const found = (this.sample.placeRacks ?? []).find((rack) =>
+      rack.places.some((place) => place.id === locationId),
+    );
+    return Promise.resolve(found ?? { rack: null, places: [] });
   }
 }

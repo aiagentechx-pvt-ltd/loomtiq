@@ -69,7 +69,7 @@ Purchasing defines the port `InspectionPolicy.requires(item, supplier, branch)` 
 - New permission keys: `master-data.party.*`, `purchasing.purchase-order.*`, `purchasing.expected-receipt.*`, `purchasing.goods-receipt.*`, `purchasing.discrepancy.*`, and later `gate.*`. Only the allowed actions are used.
 - One decision key is added: `purchasing.receipt_tolerance`.
 - Inventory needs: a way to call `ReceiveStock` inside the caller's transaction (INV-T03), and a ledger filter by source document (INV-T17) for the put-away stage on the control tower.
-- The `ReceiveStock` contract has no status or PO-line field today. Status comes from policy; the PO line stays on the GRN. If a movement-level PO line reference is wanted, that is an inventory contract change.
+- The `ReceiveStock` contract has no status or PO-line field today. Status comes from policy (and, since the 20 Dec 2026 amendment, a line's `holdForInspection` request); the PO line stays on the GRN. If a movement-level PO line reference is wanted, that is an inventory contract change.
 - Screens can be built first against an in-memory API, then the backend follows (see the milestones in the design).
 - ERP connectors and the supplier portal add adapters and screens only; they use the same commands and tables.
 
@@ -257,3 +257,17 @@ Status: **Accepted by the CTO office, 7 Dec 2026.** The owner decided on 6 Dec 2
 - **Q13:** the demo seed uses 5 free minutes and 600.00 per hour in the demo currency.
 - **Q14:** the demo gate role gets `gate.visit.*` and `purchasing.expected-receipt.view`.
 - **Task ids:** the waiting tasks are PUR-T30 to PUR-T37, because PUR-T16 to PUR-T29 are taken.
+
+## Amendment, 19 Dec 2026: visit details are stored at gate-in
+
+Status: **Accepted by the CTO office, 19 Dec 2026** (answer Q1 of the gate entry rebuild). This supersedes the items listed in the 7 Dec "Later" list for weights, seal, container, invoice and delivery note numbers, the security checklist and photos (#708 Q1): the gate stores them now, at gate-in, as optional details of the visit (`gateVisitDetailsSchema`, driver phone, container, seal, invoice and delivery note references, the gross weights, the four security checks and up to ten photo ids). The details are nullable and are written only when the visit is created. The visit still changes once, at gate-out (D3). Visits recorded before this have no details. Exit (tare) weight and the variance stay later: the variance is computed in the screen, not stored. Reject vehicle and dock assignment stay later work.
+
+## Amendment, 20 Dec 2026: an inspect decision holds the goods
+
+Status: **Accepted by the CTO office, 20 Dec 2026** (#753). This narrows §5 ("Purchasing passes no stock status") and its Consequences line on the `ReceiveStock` contract.
+
+- **Decision.** A receipt line may ask inventory to hold it for inspection. Inventory's receive line gets one optional field, `holdForInspection` (a boolean). Inventory holds the line, in `quality_hold` with reason `awaiting_qc`, when the field is true **or** the item's tracking policy says so. Purchasing still passes no status and no reason: only this request to hold.
+- **When purchasing sets it.** On a line with a `short` or `excess` discrepancy whose disposition is `inspect`. The whole line's accepted quantity is held. `damaged` and `wrong_item` stay unposted, so `inspect` is not offered for them.
+- **What follows unchanged.** Purchasing's existing request path (a line that lands awaiting quality opens an inspection request) and quality's release rule (stock leaves `awaiting_qc` only through a disposition) work as before. No migration, no raw SQL, no new port; the host adapter passes the command through.
+- **Rejected.** Passing a status (`quality_hold` without `awaiting_qc` opens no request and skips the guarded reason). Posting `available` and then `ChangeStatus` (two movements, a ledger that briefly shows usable goods, a new port).
+- **Tasks.** T1 contract (`receiveLineSchema.holdForInspection`), T2 inventory (hold when flag or policy), T3 purchasing (set the flag for short/excess marked inspect). Tasks and their acceptance tests are on #753.

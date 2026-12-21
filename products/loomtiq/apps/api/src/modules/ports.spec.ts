@@ -6,6 +6,7 @@ import {
   stockStatesPackSchema,
   transferCommand,
 } from '@loomtiq/inventory';
+import { en } from '@loomtiq/i18n';
 import { readItemsByCodes, readPartiesByCodes } from '@loomtiq/master-data';
 import { createInspectionRequestCommand } from '@loomtiq/quality';
 import { readUnitsByCodes } from '@loomtiq/reference';
@@ -18,9 +19,11 @@ import {
   loadApparelStockStates,
   loadPackageWeightRules,
   loadStockCountRules,
+  loadApparelPackageTypes,
   loadTrackingDefinitions,
 } from './pack-source';
 import { buildModulePorts } from './ports';
+import type { FloorPushEvent } from '../push/floor-push';
 
 describe('HOST-1 module ports', () => {
   it('HOST-1 TC3 nested adapters pass the call branch, company and command', async () => {
@@ -254,7 +257,63 @@ describe('#111 purchasing package types', () => {
 
   it('#111 only attributes a supplier may state are offered on a package', () => {
     const codes = purchasing.packageTypes().flatMap((type) => type.attributes.map((a) => a.code));
-    expect(new Set(codes)).toEqual(new Set(['actual_length', 'actual_width', 'shade_band']));
+    expect(new Set(codes)).toEqual(
+      new Set([
+        'actual_length',
+        'actual_width',
+        'shade_band',
+        'cone_type',
+        'cones_per_package',
+        'weight_per_cone',
+      ]),
+    );
+  });
+
+  it('INV-M2-T05c TC2 lists only attributes a type carries when the pack names them', () => {
+    const trackingDefinitions = loadTrackingDefinitions();
+    const handlingUnitTypes = trackingDefinitions.handlingUnitTypes.map((type) => {
+      if (type.key === 'roll') {
+        return { ...type, attributes: ['actual_length'] };
+      }
+      if (type.key === 'carton') {
+        return { ...type, attributes: ['shade_band'] };
+      }
+      if (type.key === 'cone') {
+        return { ...type, attributes: undefined };
+      }
+      return type;
+    });
+    const packageTypes = loadApparelPackageTypes(
+      { attributes: trackingDefinitions.attributes, handlingUnitTypes },
+      DEFAULT_APPAREL_PACK_ROOT,
+    );
+    expect(
+      packageTypes.find((type) => type.typeKey === 'roll')?.attributes.map((a) => a.code),
+    ).toEqual(['actual_length']);
+    expect(
+      packageTypes.find((type) => type.typeKey === 'carton')?.attributes.map((a) => a.code),
+    ).toEqual(['shade_band']);
+    expect(
+      packageTypes.find((type) => type.typeKey === 'cone')?.attributes.map((a) => a.code),
+    ).toEqual([
+      'cone_type',
+      'cones_per_package',
+      'weight_per_cone',
+      'actual_length',
+      'actual_width',
+      'shade_band',
+    ]);
+  });
+
+  it('PACK-T04 TC2 roll packages offer no cone attribute; carton and cone offer the three package-level ones', () => {
+    const coneCodes = ['cone_type', 'cones_per_package', 'weight_per_cone'];
+    const coneCodeSet = new Set(coneCodes);
+    const packageTypes = purchasing.packageTypes();
+    const codesOf = (typeKey: string) =>
+      packageTypes.find((type) => type.typeKey === typeKey)?.attributes.map((a) => a.code) ?? [];
+    expect(codesOf('roll').some((code) => coneCodeSet.has(code))).toBe(false);
+    expect(codesOf('carton')).toEqual(coneCodes);
+    expect(codesOf('cone')).toEqual(coneCodes);
   });
 });
 
@@ -434,5 +493,133 @@ describe('RCV-T18 package weight rules', () => {
       ports.quality.receivingFindings?.({} as never, { module, type, id, lineId: id });
     expect(await answer('purchasing', 'expected_receipt')).toEqual([]);
     expect(await answer('inventory', 'goods_receipt')).toEqual([]);
+  });
+});
+
+/** Module ports whose floor push is the given function. */
+function portsPushingTo(push: (event: FloorPushEvent) => Promise<void>) {
+  return buildModulePorts({
+    db: {} as never,
+    resolver: { resolve: () => Promise.reject(new Error('not used')) },
+    floorPush: push,
+  });
+}
+
+/** A floor push that keeps every event it is given. */
+function collecting(events: FloorPushEvent[]) {
+  return (event: FloorPushEvent) => {
+    events.push(event);
+    return Promise.resolve();
+  };
+}
+
+describe('PUSH-T04b vehicle arrived', () => {
+  it('PUSH-T04b TC2 sends the vehicle-arrived push to the receivers of the branch', async () => {
+    const events: FloorPushEvent[] = [];
+    const ports = portsPushingTo(collecting(events));
+
+    await ports.gate.vehicleArrived?.({
+      tenantId: '01900000-0000-7000-8000-0000000000a1',
+      branchId: '01900000-0000-7000-8000-0000000000b1',
+      gateVisitId: '01900000-0000-7000-8000-0000000000e1',
+      vehicleRef: 'TRK-4471',
+    });
+
+    expect(events).toEqual([
+      {
+        tenantId: '01900000-0000-7000-8000-0000000000a1',
+        branchId: '01900000-0000-7000-8000-0000000000b1',
+        permissionKey: 'purchasing.goods-receipt.save',
+        eventKey: 'vehicle_arrived',
+        eventId: '01900000-0000-7000-8000-0000000000e1',
+        variables: { vehicle: 'TRK-4471' },
+        screen: 'gate.arrivals',
+      },
+    ]);
+  });
+
+  it('PUSH-T04b TC2 without a floor push the gate tells nobody', () => {
+    const ports = buildModulePorts({
+      db: {} as never,
+      resolver: { resolve: () => Promise.reject(new Error('not used')) },
+    });
+
+    expect(ports.gate.vehicleArrived).toBeUndefined();
+  });
+
+  it('PUSH-T04b TC3 the catalogue has the vehicle-arrived title and body', () => {
+    expect(en['push.vehicle_arrived.title']).toBe('Vehicle at the gate');
+    expect(en['push.vehicle_arrived.body']).toContain('{vehicle}');
+  });
+});
+
+describe('PUSH-T04c inspection requested', () => {
+  const request = {
+    tenantId: '01900000-0000-7000-8000-0000000000a1',
+    branchId: '01900000-0000-7000-8000-0000000000b1',
+    requestId: '01900000-0000-7000-8000-0000000000f1',
+    number: 'INSP-00007',
+  };
+
+  it('PUSH-T04c TC2 pushes the new request to the people who move material to inspection', async () => {
+    const events: FloorPushEvent[] = [];
+
+    await portsPushingTo(collecting(events)).quality.inspectionRequested?.(request);
+
+    expect(events).toEqual([
+      {
+        tenantId: request.tenantId,
+        branchId: request.branchId,
+        permissionKey: 'quality.inspection-move.save',
+        eventKey: 'inspection_requested',
+        eventId: request.requestId,
+        variables: { number: 'INSP-00007' },
+        screen: 'quality.worklist',
+      },
+    ]);
+  });
+
+  it('PUSH-T04c TC2 a failed push does not reach the command that made the request', async () => {
+    const ports = portsPushingTo(() => Promise.reject(new Error('push down')));
+
+    await expect(ports.quality.inspectionRequested?.(request)).resolves.toBeUndefined();
+  });
+
+  it('PUSH-T04c TC3 the catalogue has the inspection-requested title and body', () => {
+    expect(en['push.inspection_requested.title']).toBe('Inspection requested');
+    expect(en['push.inspection_requested.body']).toContain('{number}');
+  });
+});
+
+describe('PUSH-T04d count awaiting review', () => {
+  const count = {
+    tenantId: '01900000-0000-7000-8000-0000000000a1',
+    branchId: '01900000-0000-7000-8000-0000000000b1',
+    stockCountId: '01900000-0000-7000-8000-0000000000c9',
+    number: 'CNT-00012',
+  };
+
+  it('PUSH-T04d TC2 pushes the count to the people who approve counts at the branch', async () => {
+    const events: FloorPushEvent[] = [];
+    const ports = portsPushingTo(collecting(events));
+
+    await ports.inventory.countAwaitingReview?.(count);
+
+    expect(events).toEqual([
+      {
+        tenantId: count.tenantId,
+        branchId: count.branchId,
+        permissionKey: 'inventory.stock-count.approve',
+        eventKey: 'count_awaiting_review',
+        eventId: count.stockCountId,
+        variables: { number: 'CNT-00012' },
+        screen: 'inventory.count-review',
+      },
+    ]);
+  });
+
+  it('PUSH-T04d TC3 the catalogue has the count-review title and body', () => {
+    expect(en['push.count_awaiting_review.title']).toBe('Count ready for review');
+    expect(en['push.count_awaiting_review.body']).toContain('{number}');
   });
 });

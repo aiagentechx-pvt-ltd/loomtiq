@@ -57,16 +57,17 @@ describe('design theme (T03)', () => {
       marker: '#7FD8F0',
     });
     expect(tableHeader.light.toLowerCase()).toBe('#00789b');
+    expect(tableHeader.dark.toLowerCase()).toBe('#0b5a70');
     expect(light.tones.indigo.strong.toLowerCase()).toBe('#4d5f91');
     expect(light.tones.indigo.soft.toLowerCase()).toBe('#f0f3fa');
   });
 
-  it('ships Nunito and the synced radii 8 and 16 (TC2)', () => {
+  it('ships Nunito and the synced radius 8 for fields and cards (TC2)', () => {
     expect(fontFamily.startsWith('"Nunito')).toBe(true);
     const token = theme.getDesignToken(buildTheme('light', 'compact'));
     expect(token.fontFamily.startsWith('"Nunito')).toBe(true);
     expect(token.borderRadius).toBe(8);
-    expect(token.borderRadiusLG).toBe(16);
+    expect(token.borderRadiusLG).toBe(8);
   });
 
   it('keeps the sign-in brand panel readable against the kit tokens (TC6)', () => {

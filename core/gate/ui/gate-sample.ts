@@ -1,4 +1,4 @@
-import type { GateVisit, WaitingStatus } from '@loomtiq/contracts';
+import type { GatePassSheet, GateVisit, WaitingStatus } from '@loomtiq/contracts';
 
 function sampleId(kind: number, index: number): string {
   return `0199b2a0-7c31-7abc-8def-${String(kind).padStart(2, '0')}${String(index).padStart(10, '0')}`;
@@ -9,11 +9,16 @@ export const gateSampleIds = {
   expectedReceipt: sampleId(21, 1),
   expectedReceiptOther: sampleId(21, 2),
   guard: sampleId(22, 1),
+  gatePass: sampleId(23, 1),
+  supplier: sampleId(24, 1),
 } as const;
 
 export const gateSamplePeople = {
   guard: { id: gateSampleIds.guard, name: 'Guard One' },
 } as const;
+
+/** The code a scan of the sample gate pass reads. */
+export const gateSamplePassCode = 'gp-0199b2a0-7c31-4abc-8def-000000000001';
 
 const bdt = (amount: string) => ({ amount, currency: 'BDT' });
 
@@ -54,4 +59,35 @@ export function createGateSample(): {
     amount: bdt('300.00'),
   };
   return { visit, waitingStatus, choice };
+}
+
+/** The sheet of a gate pass for the sample receipt, signed by the supplier portal. */
+export function createGatePassSheet(
+  expectedArrivalDate: string,
+  sealRef: string | null = null,
+): GatePassSheet {
+  const { choice } = createGateSample();
+  return {
+    expectedReceipt: {
+      id: choice.expectedReceiptId,
+      number: choice.expectedReceiptNumber,
+      status: 'submitted',
+      supplier: { id: gateSampleIds.supplier, ...choice.supplier },
+      supplierDocumentRef: null,
+      expectedArrivalDate,
+      vehicleRef: null,
+    },
+    lines: [],
+    packageCount: 120,
+    gatePass: {
+      gatePassId: gateSampleIds.gatePass,
+      number: 'GP-00001',
+      passCode: gateSamplePassCode,
+      vehicleRef: 'TRK-4471',
+      driverName: 'Rahul K',
+      sealRef,
+      issuedBy: { kind: 'supplier', id: gateSampleIds.supplier, name: 'First Supplier' },
+      issuedAt: '2026-12-01T06:00:00.000Z',
+    },
+  };
 }

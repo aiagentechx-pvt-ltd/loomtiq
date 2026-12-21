@@ -7,6 +7,9 @@ import { busyButton } from './busy';
 
 export { UnsavedChangesGuard, type UnsavedChangesGuardProps } from './unsaved-changes';
 
+/** A modal renders outside `.lq-root`: its body re-provides the kit for the `--lq-*` variables and drops the canvas background. */
+const dialogBodyClassNames = { body: 'lq-dialog-body' };
+
 export interface WhereUsedItem {
   key: string;
   label: string;
@@ -76,6 +79,7 @@ export function ConfirmDialog({
       title={t(titleKey, titleVars)}
       onCancel={onCancel}
       afterClose={afterClose}
+      classNames={dialogBodyClassNames}
       footer={[
         // A destructive confirm starts on Cancel, so Enter alone does not destroy anything.
         <Button key="cancel" autoFocus={danger} onClick={onCancel}>
@@ -93,64 +97,79 @@ export function ConfirmDialog({
         </Button>,
       ]}
     >
-      <p>{body}</p>
-      {children}
-      <WhereUsedList items={whereUsed} />
-      {expectedCode ? (
-        <label>
-          {t('form.confirm.typeCode')}
-          <Input value={typed} onChange={(event) => setTyped(event.target.value)} />
-        </label>
-      ) : null}
+      <UiKitProvider>
+        <p>{body}</p>
+        {children}
+        <WhereUsedList items={whereUsed} />
+        {expectedCode ? (
+          <label>
+            {t('form.confirm.typeCode')}
+            <Input value={typed} onChange={(event) => setTyped(event.target.value)} />
+          </label>
+        ) : null}
+      </UiKitProvider>
     </Modal>
   );
 }
 
-export interface FormDialogProps {
+interface FormDialogBaseProps {
   open: boolean;
   title: string;
-  confirmLabel: string;
   children: ReactNode;
-  confirmDisabled?: boolean;
-  busy?: boolean;
-  onConfirm: () => void;
   onCancel: () => void;
 }
 
-/** A small dialog that holds a few fields and one confirming action. */
-export function FormDialog({
-  open,
-  title,
-  confirmLabel,
-  children,
-  confirmDisabled = false,
-  busy = false,
-  onConfirm,
-  onCancel,
-}: FormDialogProps) {
+/** With a confirm the dialog offers Cancel and the action. Without one it only closes. */
+export type FormDialogProps = FormDialogBaseProps &
+  (
+    | {
+        confirmLabel: string;
+        confirmDisabled?: boolean;
+        busy?: boolean;
+        onConfirm: () => void;
+      }
+    | {
+        confirmLabel?: undefined;
+        confirmDisabled?: undefined;
+        busy?: undefined;
+        onConfirm?: undefined;
+      }
+  );
+
+/** A small dialog that holds a few fields and one confirming action, or only a Close. */
+export function FormDialog(props: FormDialogProps) {
   const t = useMessages();
-  return (
-    <Modal
-      open={open}
-      title={title}
-      onCancel={onCancel}
-      destroyOnHidden
-      footer={[
+  const { open, title, children, onCancel } = props;
+  const footer = props.confirmLabel
+    ? [
         <Button key="cancel" onClick={onCancel}>
           {t('form.cancel')}
         </Button>,
         <Button
           key="ok"
           type="primary"
-          {...busyButton(busy)}
-          disabled={confirmDisabled}
-          onClick={onConfirm}
+          {...busyButton(props.busy ?? false)}
+          disabled={props.confirmDisabled ?? false}
+          onClick={props.onConfirm}
         >
-          {confirmLabel}
+          {props.confirmLabel}
         </Button>,
-      ]}
+      ]
+    : [
+        <Button key="close" type="primary" onClick={onCancel}>
+          {t('action.close')}
+        </Button>,
+      ];
+  return (
+    <Modal
+      open={open}
+      title={title}
+      onCancel={onCancel}
+      destroyOnHidden
+      classNames={dialogBodyClassNames}
+      footer={footer}
     >
-      {children}
+      <UiKitProvider>{children}</UiKitProvider>
     </Modal>
   );
 }
@@ -171,19 +190,22 @@ export function WhereUsedDialog({ open, rows, onClose, afterClose }: WhereUsedDi
       title={t('form.whereUsed.title')}
       onCancel={onClose}
       afterClose={afterClose}
+      classNames={dialogBodyClassNames}
       footer={null}
     >
-      {rows.length === 0 ? (
-        <p>{t('form.whereUsed.empty')}</p>
-      ) : (
-        <Table
-          pagination={false}
-          rowKey="key"
-          dataSource={rows}
-          columns={[{ title: t('form.whereUsed.inUse'), dataIndex: 'label', key: 'label' }]}
-        />
-      )}
-      {rows.length === 0 ? <p>{t('form.whereUsed.notInUse')}</p> : null}
+      <UiKitProvider>
+        {rows.length === 0 ? (
+          <p>{t('form.whereUsed.empty')}</p>
+        ) : (
+          <Table
+            pagination={false}
+            rowKey="key"
+            dataSource={rows}
+            columns={[{ title: t('form.whereUsed.inUse'), dataIndex: 'label', key: 'label' }]}
+          />
+        )}
+        {rows.length === 0 ? <p>{t('form.whereUsed.notInUse')}</p> : null}
+      </UiKitProvider>
     </Modal>
   );
 }
@@ -275,6 +297,8 @@ export interface ReviewDialogProps {
   busy?: boolean;
   /** Holds the confirm button back, for example while the content is still loading. */
   confirmDisabled?: boolean;
+  /** For content shown once, such as a new credential: a click outside or Esc keeps the dialog open, so only its buttons and close icon end it. */
+  keepOpenOnOutside?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -288,6 +312,7 @@ export function ReviewDialog({
   confirmLabel,
   busy = false,
   confirmDisabled = false,
+  keepOpenOnOutside = false,
   onConfirm,
   onCancel,
 }: ReviewDialogProps) {
@@ -296,6 +321,7 @@ export function ReviewDialog({
       open={open}
       title={title}
       onCancel={onCancel}
+      {...(keepOpenOnOutside ? { mask: { closable: false }, keyboard: false } : {})}
       footer={[
         <Button key="cancel" onClick={onCancel}>
           {cancelLabel}

@@ -186,6 +186,57 @@ describe('tracking pack topics', () => {
     ]);
   });
 
+  it('INV-M2-T05c TC1 refuses a required attribute missing from the attributes a type carries', () => {
+    const { attributes } = attributeDefinitionsPackSchema.parse({
+      attributes: [
+        {
+          ...attribute,
+          code: 'attr_length',
+          appliesTo: ['handling_unit'],
+          valueType: 'decimal',
+          unitCode: 'MTR',
+        },
+        { ...attribute, code: 'attr_band', appliesTo: ['handling_unit'] },
+      ],
+    });
+    const { types } = handlingUnitTypesPackSchema.parse({
+      types: [
+        {
+          ...box,
+          requiredAttributes: ['attr_length'],
+          attributes: ['attr_band'],
+        },
+      ],
+    });
+
+    const problems = checkTrackingPack(attributes, types);
+
+    expect(problems).toEqual([
+      {
+        path: ['types', 0, 'requiredAttributes', 0],
+        message: 'Type "type_box" requires "attr_length", which it does not carry.',
+      },
+    ]);
+  });
+
+  it('INV-M2-T05c TC1 names a type that carries an unknown or lot-only attribute', () => {
+    const { attributes } = attributeDefinitionsPackSchema.parse({
+      attributes: [attribute, { ...attribute, code: 'attr_unit', appliesTo: ['handling_unit'] }],
+    });
+    const { types } = handlingUnitTypesPackSchema.parse({
+      types: [{ ...box, attributes: ['attr_unit', 'attr_a', 'attr_missing'] }],
+    });
+
+    const problems = checkTrackingPack(attributes, types);
+
+    expect(problems.map((problem) => problem.path.join('.'))).toEqual([
+      'types.0.attributes.1',
+      'types.0.attributes.2',
+    ]);
+    expect(problems[0]?.message).toContain('type_box');
+    expect(problems[0]?.message).toContain('attr_a');
+  });
+
   it('INV-M2-T05 TC5 lists every inventory pack topic by file name', () => {
     expect(Object.keys(inventoryPackTopics)).toEqual([
       'allocation-policy',

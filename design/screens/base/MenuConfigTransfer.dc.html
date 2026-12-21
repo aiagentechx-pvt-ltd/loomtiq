@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Menu configuration, Stock transfer out</title>
+<script src="./../_runtime/react.js"></script>
+<script src="./../_runtime/react-dom.js"></script>
+<script src="./../_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+body{margin:0}
+a{color:#146f7e}a:hover{color:#2c808a}
+
+body{margin:0}
+a{color:#146f7e}a:hover{color:#2c808a}
+
+.m-in{box-sizing:border-box;width:100%;height:32px;padding:0 11px;font:inherit;font-size:13px;line-height:20px;color:#283739;background:#fff;border:1px solid #7c8e90;border-radius:8px}
+.m-in[readonly]{background:#f4f7f7;border-color:#e4e4e4;color:#283739}
+.m-in:disabled,.m-sel[aria-disabled="true"]{background:#eeeeee;border-color:#e4e4e4;color:#5f6f72;cursor:not-allowed}
+.m-in.bad,.m-sel.bad{border-color:#98343f}
+.m-in.chg,.m-sel.chg{border-color:#74551b;background:#fff7e8}
+.m-sel{box-sizing:border-box;width:100%;height:32px;padding:0 11px;display:flex;align-items:center;justify-content:space-between;gap:8px;font:inherit;font-size:13px;line-height:20px;color:#283739;background:#fff;border:1px solid #7c8e90;border-radius:8px;cursor:pointer;text-align:left}
+.m-sel .ph{color:#5f6f72}
+.m-sel span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-seg{display:inline-flex;border:1px solid #7c8e90;border-radius:8px;overflow:hidden;height:32px}
+.m-seg label{display:inline-flex;align-items:center;padding:0 12px;font-size:13px;line-height:20px;color:#283739;background:#fff;cursor:pointer;border-left:1px solid #7c8e90;white-space:nowrap}
+.m-seg label:first-child{border-left:0}
+.m-seg label.on{background:#146f7e;color:#fff}
+.m-seg input{position:absolute;opacity:0;width:1px;height:1px}
+.m-seg.off{opacity:.55}
+.m-sw{display:inline-flex;align-items:center;gap:8px;font-size:13px;line-height:20px;cursor:pointer}
+.m-sw .t{position:relative;width:28px;height:16px;border-radius:9999px;background:#a9b5b7;flex:none}
+.m-sw .t::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:9999px;background:#fff}
+.m-sw.on .t{background:#146f7e}
+.m-sw.on .t::after{left:14px}
+.m-lab{display:flex;align-items:baseline;gap:6px;margin-bottom:4px;font-size:13px;line-height:20px;color:#283739}
+.m-req{color:#98343f}
+.m-opt{color:#58696c}
+.m-err{margin:4px 0 0;font-size:12px;line-height:18px;color:#98343f}
+.m-help{margin:4px 0 0;font-size:12px;line-height:18px;color:#58696c}
+.m-from{display:inline-flex;align-items:center;gap:4px;margin-left:auto;font-size:12px;line-height:18px;color:#58696c;white-space:nowrap}
+.m-from.chg{color:#74551b}
+.m-tbl{width:100%;border-collapse:collapse}
+.m-tbl th{padding:8px 12px;text-align:left;font-size:13px;line-height:20px;font-weight:600;color:#283739;background:#f4f7f7;border-bottom:1px solid #e4e4e4;white-space:nowrap}
+.m-tbl td{padding:6px 12px;font-size:13px;line-height:20px;border-bottom:1px solid #e4e4e4;vertical-align:middle}
+.m-tbl td.num,.m-tbl th.num{text-align:right;font-variant-numeric:tabular-nums}
+.m-tbl tr.sel td{background:#e6ffff}
+.m-code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:12.5px;color:#283739}
+.m-ib{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;color:#58696c;background:none;border:0;border-radius:8px;cursor:pointer}
+.m-link{padding:0;font:inherit;font-size:13px;color:#146f7e;background:none;border:0;cursor:pointer}
+.m-banner{display:flex;gap:12px;padding:12px 16px;border-radius:8px;border:1px solid}
+.m-banner.info{background:#f0f6fc;border-color:#d6e6f5}
+.m-banner.warn{background:#fff3e9;border-color:#f7d9c0}
+.m-banner.err{background:#fff0f0;border-color:#f8d2d5}
+.m-banner.ok{background:#eafbf5;border-color:#c7eee2}
+
+
+/* modern refresh, item type page */
+.it-page{background:#f4f7f7}
+.it-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 14px;font:inherit;font-size:13px;line-height:20px;font-weight:600;border-radius:8px;cursor:pointer;white-space:nowrap;color:#283739;background:#ffffff;border:1px solid #7c8e90}
+.it-btn:hover{background:#f4f7f7}
+.it-btn.pri{color:#ffffff;background:#146f7e;border-color:#146f7e}
+.it-btn.pri:hover{background:#0f5f6c}
+.it-btn.ghost{border-color:transparent;background:transparent;color:#283739}
+.it-btn.ghost:hover{background:#e9eeee}
+.it-btn:focus-visible,.it-tab:focus-visible,.m-in:focus-visible,.m-sel:focus-visible,.m-link:focus-visible,.m-ib:focus-visible,.it-chip:focus-visible{outline:2px solid #146f7e;outline-offset:2px}
+.it-crumb{display:flex;align-items:center;gap:6px;margin:0;padding:0;list-style:none;font-size:12px;line-height:20px;color:#58696c}
+.it-crumb li{display:inline-flex;align-items:center;gap:6px}
+.it-crumb li+li::before{content:"";width:5px;height:5px;border-right:1.5px solid #8a999b;border-top:1.5px solid #8a999b;transform:rotate(45deg);margin-right:2px}
+.it-crumb li:last-child{color:#283739}
+.it-mono{display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;border-radius:8px;background:#e1f3f4;color:#146f7e}
+.it-codechip{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:8px;background:#eef2f2;border:1px solid #e4e4e4;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:12px;color:#283739}
+.it-badge{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;font-size:12px;line-height:20px;font-weight:600;border-radius:9999px;white-space:nowrap}
+.it-badge::before{content:"";width:6px;height:6px;border-radius:9999px;background:currentColor}
+.it-badge.ok{background:#eafbf5;color:#16634f}
+.it-badge.warn{background:#fff3e9;color:#854416}
+.it-tabs{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:#e9eeee;align-self:flex-start}
+.it-tab{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;font:inherit;font-size:13px;line-height:20px;font-weight:600;color:#465659;background:transparent;border:1px solid transparent;border-radius:8px;cursor:pointer;white-space:nowrap}
+.it-tab:hover{color:#283739}
+.it-tab[aria-selected="true"]{color:#146f7e;background:#ffffff;border-color:#d9e0e0}
+.it-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:18px;padding:0 6px;border-radius:9999px;font-size:11px;line-height:18px;background:#dde5e5;color:#283739;font-variant-numeric:tabular-nums}
+.it-tab[aria-selected="true"] .it-count{background:#e1f3f4;color:#0f5f6c}
+.it-card{box-sizing:border-box;background:#ffffff;border:1px solid #e4e4e4;border-radius:16px;overflow:hidden}
+.it-card-h{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid #eef1f1}
+.it-card-b{padding:16px 20px 20px}
+.it-step{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;border-radius:8px;background:#e1f3f4;color:#146f7e;font-size:12px;font-weight:600}
+.it-chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;font:inherit;font-size:13px;color:#283739;background:#ffffff;border:1px dashed #7c8e90;border-radius:9999px;cursor:pointer;white-space:nowrap}
+.it-chip b{font-weight:600}
+.it-yes{display:inline-flex;align-items:center;gap:4px;color:#16634f;font-weight:600}
+.it-no{display:inline-flex;align-items:center;gap:4px;color:#58696c}
+/* refreshed base controls */
+.m-in,.m-sel{border-radius:8px;transition:border-color .12s,box-shadow .12s}
+.m-in:hover:not([readonly]):not(:disabled),.m-sel:hover:not([aria-disabled="true"]){border-color:#465659}
+.m-in[readonly]{background:#f4f7f7;border-color:#e4e4e4}
+.m-seg{border:0;border-radius:10px;background:#e9eeee;padding:3px;gap:2px;height:32px;box-sizing:border-box}
+.m-seg label{border:1px solid transparent;border-left:1px solid transparent;border-radius:8px;background:transparent;color:#465659;padding:0 12px;font-weight:600;font-size:12.5px}
+.m-seg label:first-child{border-left:1px solid transparent}
+.m-seg label.on{background:#ffffff;color:#146f7e;border-color:#d9e0e0}
+.m-tbl th{height:40px;box-sizing:border-box;padding:0 12px;font-size:12px;font-weight:600;color:#465659;background:#f7f9f9;border-bottom:1px solid #e4e4e4}
+.m-tbl td{height:36px;box-sizing:border-box;padding:4px 12px;border-bottom:1px solid #eef1f1}
+.m-tbl tbody tr:hover td,.m-tbl tbody tr:hover th[scope="row"]{background:#f7fbfb}
+.m-tbl tbody tr:last-child td,.m-tbl tbody tr:last-child th{border-bottom:0}
+.m-code{font-size:12px}
+.m-link{font-weight:600}
+.m-link:hover{text-decoration:underline}
+.m-ib:hover{background:#e9eeee;color:#283739}
+.m-banner{border-radius:12px;padding:12px 16px}
+
+.it-btn.dgr{color:#ffffff;background:#98343f;border-color:#98343f}
+.it-btn.soft{color:#146f7e;background:#e1f3f4;border-color:#b7e8ee}
+.it-badge.info{background:#f0f6fc;color:#2c6090}
+.it-badge.neu{background:#eef2f2;color:#465659}
+.it-badge.err{background:#fff0f0;color:#98343f}
+.it-view{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:#e9eeee}
+.it-view button{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;font:inherit;font-size:12.5px;font-weight:600;color:#465659;background:transparent;border:1px solid transparent;border-radius:8px;cursor:pointer}
+.it-view button[aria-checked="true"]{color:#146f7e;background:#ffffff;border-color:#d9e0e0}
+.it-view button:focus-visible{outline:2px solid #146f7e;outline-offset:2px}
+.it-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;padding:16px}
+.it-gcard{display:flex;flex-direction:column;background:#ffffff;border:1px solid #e4e4e4;border-radius:16px;transition:border-color .12s}
+.it-gcard:hover{border-color:#a9b5b7}
+.it-gcard-top{display:flex;align-items:flex-start;gap:12px;padding:16px 16px 12px}
+.it-gmono{display:flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border-radius:8px;background:#e1f3f4;color:#146f7e;font-size:14px;font-weight:600}
+.it-gcard-t{font-size:14px;line-height:22px;font-weight:600;color:#283739;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it-gcard-dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:0;padding:0 16px 14px}
+.it-gcard-dl div{min-width:0}
+.it-gcard-dl dt{font-size:12px;line-height:18px;color:#58696c}
+.it-gcard-dl dd{margin:0;font-size:13px;line-height:20px;color:#283739;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it-gcard-f{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:auto;padding:8px 12px;border-top:1px solid #eef1f1}
+
+
+a.m-link{text-decoration:none;display:inline-flex;align-items:center}
+.fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px 20px}
+.fg>.s2{grid-column:span 2}
+.fg>.s3{grid-column:1/-1}
+.tbl-scroll{overflow-x:auto}
+.m-tbl tr.bad td{background:#fff0f0}
+.m-tbl tr.new td{background:#f0f6fc}
+.m-tbl tr.ret td{color:#58696c}
+.m-tbl td.wrap{white-space:normal}
+.m-tbl td .m-in,.m-tbl td .m-sel{height:32px}
+.ax-row{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.ax-main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.ax-side{flex:1 1 280px;min-width:0;max-width:340px;display:flex;flex-direction:column;gap:16px}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:8px 12px;margin:0}
+.kv dt{font-size:12px;line-height:20px;font-weight:600;color:#465659}
+.kv dd{margin:0;font-size:13px;line-height:20px;color:#283739}
+.ax-ta{height:auto;padding:6px 11px;resize:none}
+.ax-pop{position:absolute;right:0;top:36px;z-index:5;width:220px;padding:6px;background:#ffffff;border:1px solid #e4e4e4;border-radius:12px;box-shadow:0 12px 36px rgba(34,58,79,0.12)}
+.ax-pop button{display:flex;align-items:center;justify-content:space-between;width:100%;height:32px;padding:0 10px;font:inherit;font-size:13px;color:#283739;background:none;border:0;border-radius:8px;cursor:pointer;text-align:left}
+.ax-pop button:hover{background:#f4f7f7}
+.ax-scrim{position:absolute;inset:0;z-index:10;background:rgba(21,39,43,0.45)}
+.ax-drawer{position:absolute;top:0;right:0;bottom:0;z-index:11;display:flex;flex-direction:column;width:440px;max-width:100%;background:#ffffff;box-shadow:0 12px 36px rgba(34,58,79,0.12)}
+.ax-dlg{position:absolute;left:50%;top:180px;z-index:11;width:440px;max-width:calc(100% - 32px);transform:translateX(-50%);background:#ffffff;border:1px solid #e4e4e4;border-radius:16px;box-shadow:0 12px 36px rgba(34,58,79,0.12)}
+.ax-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:64px 24px;text-align:center}
+.ax-chips{display:flex;flex-wrap:wrap;gap:6px}
+.ax-meter{height:6px;border-radius:9999px;background:#e9eeee;overflow:hidden}
+.ax-meter span{display:block;height:100%;background:#146f7e}
+@media (max-width:760px){
+.it-btn,.m-in,.m-sel,.m-seg,.it-tab,.m-link,.it-chip{min-height:44px}
+.m-ib{min-width:44px;min-height:44px}
+.m-seg label{min-height:36px}
+.fg>.s2{grid-column:auto}
+.shl{display:none !important}
+.ax-drawer{width:100%}
+.kv{grid-template-columns:1fr}
+}
+
+.fg{grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr))}
+.px-rc{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:1px solid #7c8e90;border-radius:8px;background:#ffffff;cursor:pointer}
+.px-rc.on{padding:9px 11px;border:2px solid #146f7e;background:#e6ffff}
+.px-rc b{display:flex;align-items:center;gap:6px;font-weight:600;color:#283739}
+.px-rc span{font-size:12px;line-height:18px;color:#465659}
+.px-ck{display:inline-flex;align-items:center;gap:8px;min-height:32px;font-size:13px;color:#283739;cursor:pointer}
+.px-ck input,.px-rc input{margin:0;width:16px;height:16px;accent-color:#146f7e}
+.px-fact{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 20px;margin:0}
+.px-fact dt{font-size:12px;line-height:18px;color:#58696c}
+.px-fact dd{margin:2px 0 0;font-size:13px;line-height:20px;color:#283739;font-weight:600}
+.px-lock{display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:18px;color:#58696c}
+.px-route{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:13px}
+.px-hop{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:8px;background:#eef2f2;border:1px solid #e4e4e4;font-size:12px;font-weight:600;color:#283739;white-space:nowrap}
+.px-mx th.c,.px-mx td.c{text-align:center;width:92px}
+.px-mx td.chg{background:#fff7e8}
+.px-mx th small{display:block;font-weight:400;color:#58696c;font-size:11px;line-height:16px}
+.px-who{display:flex;flex-direction:column;gap:12px;margin:0;padding:0;list-style:none}
+.px-who li{display:flex;gap:10px;align-items:flex-start}
+.px-ava{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;border-radius:9999px;background:#e1f3f4;color:#0f5f6c;font-size:11px;font-weight:600}
+.px-sub{margin:0 0 12px;font-size:12px;line-height:18px;font-weight:600;color:#465659}
+
+</style>
+</helmet>
+<div style="position: relative; box-sizing: border-box; height: 100vh; min-height: 640px; overflow: hidden; display: flex; flex-direction: column; background: #f4f7f7; color: #283739; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 22px">
+<div style="flex: none; height: 48px; background: #15272b"><dc-import name="AppHeader" branch="Head office" person="Sanjay Rao" initials="SR" hint-size="100%,48px"></dc-import></div>
+<div style="flex: 1; min-height: 0; display: flex">
+<div style="flex: none; width: 64px; background: #15272b; overflow: hidden"><dc-import name="ModuleRail" active="admin" hint-size="64px,852px"></dc-import></div>
+<div class="shl" style="flex: none; width: 232px; overflow: hidden"><dc-import name="AdminNavProposed" active="Menu configuration" hint-size="232px,852px"></dc-import></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative">
+<div style="flex: none; padding: 16px 24px 14px; background: #ffffff; border-bottom: 1px solid #e4e4e4">
+<nav aria-label="Breadcrumb"><ol class="it-crumb" style="flex-wrap:wrap"><li>Admin</li><li>Menu configuration</li><li>Stock transfer out</li></ol></nav>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; min-height: 40px; margin-top: 8px"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0"><span class="it-mono"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg></span><h1 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; color: #283739">Stock transfer out</h1><span class="it-codechip">TI001</span><span class="it-badge info">Draft</span></div><div style="display: flex; flex-wrap: wrap; gap: 8px"></div></div>
+</div>
+<main style="flex: 1; min-height: 0; overflow: auto; padding: 20px 24px 24px">
+<div style="display:flex;flex-direction:column;gap:16px;"><div class="ax-row"><div class="ax-main"><section aria-labelledby="c-facts" class="it-card"><div class="it-card-h" style="flex-wrap:wrap"><h2 id="c-facts" style="margin:0;font-size:16px;line-height:24px;font-weight:600;color:#283739">What this menu does</h2><div style="margin-left:auto;display:flex;align-items:center;gap:8px"><span class="px-lock"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>View only</span></div></div><div class="it-card-b"><dl class="px-fact"><div><dt>Menu ID</dt><dd><span class="m-code">TI001</span></dd></div><div><dt>Menu type</dt><dd style="font-weight:400">Inventory. Item type is chosen on every rule.</dd></div><div><dt>Document prefix</dt><dd><span class="m-code">STO</span> <span style="font-weight:400;color:#465659">Numbers are generated from it.</span></dd></div><div><dt>Updates stock</dt><dd><span class="it-yes"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M20 6 9 17l-5-5"/></svg>Yes</span></dd></div><div><dt>Posts to accounts</dt><dd><span class="it-no">No</span></dd></div><div style="grid-column:1/-1"><dt>Actions on the screen</dt><dd style="font-weight:400"><span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px"><span class="it-yes"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M20 6 9 17l-5-5"/></svg>Save</span></span><span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px"><span class="it-yes"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M20 6 9 17l-5-5"/></svg>View</span></span><span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px"><span class="it-yes"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M20 6 9 17l-5-5"/></svg>Edit</span></span><span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px"><span class="it-yes"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M20 6 9 17l-5-5"/></svg>Cancel</span></span><span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px"><span class="it-yes"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M20 6 9 17l-5-5"/></svg>Print</span></span></dd></div></dl><p class="m-help" style="margin-top:12px">These are fixed for the menu. A role decides who may use each action. Clear and Exit are on every screen. <a class="m-link" href="RolesMatrix.dc.html">Open roles and permissions</a></p></div></section><section aria-labelledby="c-div" class="it-card"><div class="it-card-h" style="flex-wrap:wrap"><h2 id="c-div" style="margin:0;font-size:16px;line-height:24px;font-weight:600;color:#283739">Divisions</h2><div style="margin-left:auto;display:flex;align-items:center;gap:8px"></div></div><div class="it-card-b"><fieldset style="margin:0;padding:0;border:0"><legend style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Divisions</legend><div style="display:flex;flex-wrap:wrap;gap:4px 28px"><label class="px-ck"><input type="checkbox" checked>Select all</label><label class="px-ck"><input type="checkbox" checked>Commercial Broiler</label><label class="px-ck"><input type="checkbox" checked>Breeder</label></div></fieldset><p class="m-help" style="margin-top:8px">The menu is shown only to users working in a ticked division. Choose at least one.</p></div></section><section aria-labelledby="c-ap" class="it-card"><div class="it-card-h" style="flex-wrap:wrap"><h2 id="c-ap" style="margin:0;font-size:16px;line-height:24px;font-weight:600;color:#283739">Approval</h2><div style="margin-left:auto;display:flex;align-items:center;gap:8px"><button type="button" role="switch" aria-checked="true" class="m-sw on" style="background:none;border:0;padding:0;font:inherit;font-size:13px;color:#283739"><span class="t"></span>Approval required</button></div></div><div class="it-card-b"><fieldset style="margin:0;padding:0;border:0"><legend class="px-sub" style="padding:0">Approval category</legend><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px"><label class="px-rc"><b><input type="radio" name="cat">Audit</b><span>The document posts when it is saved. An authoriser reviews it afterwards.</span></label><label class="px-rc"><b><input type="radio" name="cat">Normal</b><span>The document waits. It posts only after the last level approves.</span></label><label class="px-rc on"><b><input type="radio" name="cat" checked>Value based</b><span>The document waits. The amount decides how many levels approve.</span></label></div></fieldset><div class="fg" style="margin-top:16px"><div class=""><label class="m-lab" for="amt">Amount that is checked <span class="m-req" aria-hidden="true">*</span></label><button id="amt" type="button" aria-haspopup="listbox" class="m-sel"><span class="">Transfer value at cost</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#58696c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="m6 9 6 6 6-6"/></svg></button><p class="m-help">Chosen from this form's amounts.</p></div><div class=""><label class="m-lab" for="dec">What an approver can do <span class="m-req" aria-hidden="true">*</span></label><button id="dec" type="button" aria-haspopup="listbox" class="m-sel"><span class="">Approve or reject</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#58696c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="m6 9 6 6 6-6"/></svg></button><p class="m-help">Or: approve, reject, or send back for correction.</p></div></div></div></section><section aria-labelledby="c-rules" class="it-card"><div class="it-card-h" style="flex-wrap:wrap"><h2 id="c-rules" style="margin:0;font-size:16px;line-height:24px;font-weight:600;color:#283739">Approval rules</h2><div style="margin-left:auto;display:flex;align-items:center;gap:8px"><button type="button" class="it-btn "><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Add rule</button></div></div><div class="it-card-b"><div style="display:flex;flex-direction:column;gap:16px"><div class="fg"><div class=""><label class="m-lab" for="r-it">Item type <span class="m-req" aria-hidden="true">*</span></label><button id="r-it" type="button" aria-haspopup="listbox" class="m-sel"><span class="">Raw material</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#58696c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="m6 9 6 6 6-6"/></svg></button><p class="m-help">One item type per document.</p></div><div class=""><label class="m-lab" for="r-br">Branches <span class="m-req" aria-hidden="true">*</span></label><button id="r-br" type="button" aria-haspopup="listbox" class="m-sel"><span class="">All branches of the ticked divisions (24)</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#58696c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="m6 9 6 6 6-6"/></svg></button><p class="m-help">Required. Select all is allowed.</p></div><div class=""><label class="m-lab" for="r-from">Effective from <span class="m-req" aria-hidden="true">*</span></label><input id="r-from" type="text" class="m-in" value="01/01/2027"></div></div><div><p class="px-sub">Levels</p><div class="tbl-scroll" style="border:1px solid #e4e4e4;border-radius:12px"><table class="m-tbl" aria-label="Approval levels"><thead><tr><th scope="col" style="width:56px">Level</th><th scope="col">Approver role</th><th scope="col">From</th><th scope="col">Up to</th><th scope="col">Move on after</th><th scope="col" style="width:44px"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Remove</span></th></tr></thead><tbody><tr><td><span class="it-step">1</span></td><td style="min-width:180px"><div style="display:flex;flex-direction:column;gap:6px"><button type="button" aria-haspopup="listbox" class="m-sel" aria-label="Level 1 approver role"><span>Branch manager</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#58696c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" aria-haspopup="listbox" class="m-sel" aria-label="Level 1, who in the role"><span>Everyone in the role</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#58696c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="m6 9 6 6 6-6"/></svg></button></div></td><td style="white-space:nowrap;font-variant-numeric:tabular-nums;color:#465659">₹ 0.10</td><td><div style="display:flex;align-items:center;gap:6px"><span style="color:#465659">₹</span><input type="text" class="m-in" style="width:104px;text-align:right;font-variant-numeric:tabular-nums" value="5,00,000" aria-label="Level 1 applies up to this amount, in rupees"></div></td><td><div style="display:flex;align-items:center;gap:8px"><input type="text" class="m-in" style="width:48px;text-align:right" value="1" aria-label="Level 1 moves to the next level after"><div style="width:84px"><button type="button" aria-haspopup="listbox" class="m-sel" aria-label="Level 1 time unit"><span>Days</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#58696c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="m6 9 6 6 6-6"/></svg></button></div></div></td><td><button type="button" class="m-ib" aria-label="Remove level 1" disabled style="opacity:.55;cursor:not-allowed"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></td></tr><tr><td><span class="it-step">2</span></td><td style="min-width:180px"><div style="display:flex;flex-direction:column;gap:6px"><button type="button" aria-haspopup="listbox" class="m-sel" aria-label="Level 2 approver role"><span>Regional operations head</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#58696c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" aria-haspopup="listbox" class="m-sel" aria-label="Level 2, who in the role"><span>Everyone in the role</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#58696c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="m6 9 6 6 6-6"/></svg></button></div></td><td style="white-space:nowrap;font-variant-numeric:tabular-nums;color:#465659">₹ 5,00,000</td><td style="white-space:nowrap;color:#465659">and above</td><td><div style="display:flex;align-items:center;gap:8px"><input type="text" class="m-in" style="width:48px;text-align:right" value="1" aria-label="Level 2 moves to the next level after"><div style="width:84px"><button type="button" aria-haspopup="listbox" class="m-sel" aria-label="Level 2 time unit"><span>Days</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#58696c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="m6 9 6 6 6-6"/></svg></button></div></div></td><td><button type="button" class="m-ib" aria-label="Remove level 2"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></td></tr></tbody></table></div><p class="m-help" style="margin-top:8px">Under each role, choose everyone holding the role at the document's branch, or selected employees who hold it there. Move on after: if the level does not decide in that time, the request moves to the next level. Before a selected employee is made inactive, you are asked to name someone else. Nobody approves their own document.</p></div><p class="m-help" style="margin:0">Stock transfer out is approved at the branch that sends the stock, before it leaves. Stock transfer in is a separate menu (TI002) with its own approval, set for the branch that receives it.</p></div></div></section></div><div class="ax-side"><section aria-labelledby="c-pub" class="it-card"><div class="it-card-h" style="flex-wrap:wrap"><h2 id="c-pub" style="margin:0;font-size:16px;line-height:24px;font-weight:600;color:#283739">Publish</h2><div style="margin-left:auto;display:flex;align-items:center;gap:8px"></div></div><div class="it-card-b"><div class=""><label class="m-lab" for="ef">Effective from <span class="m-req" aria-hidden="true">*</span></label><input id="ef" type="text" class="m-in" value="01/01/2027"><p class="m-help">Today or later.</p></div><p class="m-help" style="margin-top:12px">Publishing makes version 1. A document already waiting for approval keeps the version it started on.</p></div></section><section aria-labelledby="c-who" class="it-card"><div class="it-card-h" style="flex-wrap:wrap"><h2 id="c-who" style="margin:0;font-size:16px;line-height:24px;font-weight:600;color:#283739">Who approves today</h2><div style="margin-left:auto;display:flex;align-items:center;gap:8px"></div></div><div class="it-card-b"><div class=""><label class="m-lab" for="w-br">Branch</label><button id="w-br" type="button" aria-haspopup="listbox" class="m-sel"><span class="">1001 Hyderabad</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#58696c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="m6 9 6 6 6-6"/></svg></button></div><ul class="px-who" style="margin-top:14px"><li><span class="it-step">1</span><div style="min-width:0"><div style="font-size:13px;line-height:20px;font-weight:600">Branch manager, 1001 Hyderabad</div><div style="font-size:13px;line-height:20px;color:#465659">Suresh Babu</div></div></li><li><span class="it-step">2</span><div style="min-width:0"><div style="font-size:13px;line-height:20px;font-weight:600">Regional operations head</div><div style="font-size:13px;line-height:20px;color:#465659">Priya Nair</div></div></li></ul><p class="m-help" style="margin-top:12px">Names come from the <a class="m-link" href="UserRoleMap.dc.html">User role map</a>.</p></div></section></div></div></div>
+</main>
+<div style="flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:8px 24px;border-top:1px solid #e4e4e4;background:#ffffff"><div style="display:flex;align-items:center;gap:8px;color:#58696c;font-size:13px">Draft saved 12/12/2026 10:05.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="it-btn ">Cancel</button><button type="button" class="it-btn ">Save draft</button><button type="button" class="it-btn pri">Publish version 1</button></div></div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2000}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

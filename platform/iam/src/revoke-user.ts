@@ -180,6 +180,23 @@ export async function endOtherSessions(
   return { endedRefreshTokenIds: ended };
 }
 
+/** What a query needs to run on the database or inside one of its transactions. */
+export type IamExecutor = Pick<IamDatabase, 'select' | 'delete'>;
+
+/** Deletes refresh tokens and the access tokens issued from them. The access tokens go first. */
+export async function deleteRefreshTokens(
+  executor: IamExecutor,
+  refreshIds: readonly string[],
+): Promise<void> {
+  if (refreshIds.length === 0) {
+    return;
+  }
+  await executor
+    .delete(oauthAccessToken)
+    .where(inArray(oauthAccessToken.refreshId, [...refreshIds]));
+  await executor.delete(oauthRefreshToken).where(inArray(oauthRefreshToken.id, [...refreshIds]));
+}
+
 export interface EndSignInsInput {
   /** The organisation of the caller. A user of another organisation has nothing here. */
   organizationId: string;
@@ -204,11 +221,9 @@ export async function endSignIns(iam: { db: IamDatabase }, input: EndSignInsInpu
       .where(
         and(eq(oauthRefreshToken.userId, input.userId), inArray(oauthRefreshToken.token, stored)),
       );
-    const ids = named.map((row) => row.id);
-    if (ids.length === 0) {
-      return;
-    }
-    await tx.delete(oauthAccessToken).where(inArray(oauthAccessToken.refreshId, ids));
-    await tx.delete(oauthRefreshToken).where(inArray(oauthRefreshToken.id, ids));
+    await deleteRefreshTokens(
+      tx,
+      named.map((row) => row.id),
+    );
   });
 }

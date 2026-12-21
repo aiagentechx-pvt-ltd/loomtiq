@@ -15,8 +15,8 @@ import { WriteError } from '@loomtiq/write';
 import { branchAccessSchema } from '@loomtiq/contracts';
 import type { IdentityDirectory } from '../../application/identity';
 import { permissions as accessPermissions } from '../../domain/permissions';
-import { AccessService, type AccessRuntime } from '../../application/session';
-import type { BranchNameReader } from '../../application/working-context';
+import { AccessService, type AccessDeps, type AccessRuntime } from '../../application/session';
+import type { BranchNameListReader, BranchNameReader } from '../../application/working-context';
 import { appUser, branchAccessRequest, role, scopeAssignment } from '../../infra/schema';
 import { PRODUCT_KEY } from '../product-key';
 
@@ -27,6 +27,7 @@ const database = useTestDatabase();
 describe('Branch access for a user with no branch', () => {
   let issuer: TestIssuer;
   let sessions: AccessService;
+  let deps: AccessDeps;
   /** What the org module would hold, by tenant and branch id. */
   const names = new Map<string, { tenantId: string; code: string; name: string }>();
   /** When set, every name read fails, as an org outage would. */
@@ -47,6 +48,9 @@ describe('Branch access for a user with no branch', () => {
     }
     return { id: branchId, active: true, code: found.code, name: found.name, division: null };
   };
+
+  const branchNameList: BranchNameListReader = (caller, branchIds) =>
+    Promise.all(branchIds.map((branchId) => branchNames(caller, branchId)));
 
   beforeAll(async () => {
     issuer = await createTestIssuer();
@@ -78,7 +82,7 @@ describe('Branch access for a user with no branch', () => {
       endSessionEndpoint: `${iss}/end`,
       jwksUri: `${iss}/jwks`,
     };
-    sessions = new AccessService({
+    deps = {
       db: database.app,
       productKey: PRODUCT_KEY,
       runtime,
@@ -107,7 +111,6 @@ describe('Branch access for a user with no branch', () => {
           ),
       },
       businessToday: () => Promise.resolve('2026-11-23'),
-      branchNames,
       identity: {
         readPolicy: () =>
           Promise.resolve({
@@ -119,7 +122,8 @@ describe('Branch access for a user with no branch', () => {
             values: {},
           }),
       } as unknown as IdentityDirectory,
-    });
+    };
+    sessions = new AccessService({ ...deps, branchNames, branchNameList });
   });
 
   beforeEach(async () => {
@@ -138,12 +142,12 @@ describe('Branch access for a user with no branch', () => {
   }
 
   /** A signed-in user with no grant at all: the first sign-in makes their access row. */
-  async function newUser(tenantId = uuidv7()) {
+  async function newUser(tenantId = uuidv7(), service: AccessService = sessions) {
     const userId = uuidv7();
     const loginId = `E-${userId}`;
     const token = await issuer.issueAccessToken({ id: userId, tenantId, loginId });
     const principal = (branch?: string) =>
-      sessions.authenticate({
+      service.authenticate({
         headers: {
           authorization: `Bearer ${token}`,
           ...(branch ? { 'x-loomtiq-branch': branch } : {}),
@@ -155,8 +159,8 @@ describe('Branch access for a user with no branch', () => {
       userId,
       loginId,
       principal,
-      read: async () => sessions.branchAccess(await principal()),
-      send: async (body: unknown) => sessions.requestBranchAccess(await principal(), body),
+      read: async () => service.branchAccess(await principal()),
+      send: async (body: unknown) => service.requestBranchAccess(await principal(), body),
     };
   }
 

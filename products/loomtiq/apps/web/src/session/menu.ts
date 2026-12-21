@@ -32,7 +32,14 @@ export type BranchOption = AuthorisedBranch;
 /** `GET /auth/menu`, read for the tab's branch. */
 export interface MenuResponse {
   /** `displayName` is absent from an older api. */
-  user: { id: string; loginId: string; displayName?: string; tenantId: string };
+  user: {
+    id: string;
+    loginId: string;
+    displayName?: string;
+    tenantId: string;
+    /** The supplier a portal user belongs to; null for staff. Absent from an older api. */
+    party?: { id: string; code: string; name: string } | null;
+  };
   activeBranchId: string | null;
   assignment: ScopeAssignment | null;
   branches: readonly string[];

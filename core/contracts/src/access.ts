@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { securityActivities } from './security-events';
+import { userKinds } from './user-kinds';
 
 const email = z.string().trim().toLowerCase().pipe(z.email('Enter a valid email address.'));
 
@@ -382,6 +383,8 @@ export const userDataSchema = z.object({
   /** The branch the user starts in. It must be one of the branches in their scope. */
   defaultBranchId: z.string().nullable(),
   accessState: z.enum(accessStates),
+  /** Staff, or a supplier user, who has no floor badge or PIN. Missing means staff. */
+  userKind: z.enum(userKinds).optional(),
   /** The user's most recent successful sign-in, an instant. Null until they first sign in. */
   lastSignInAt: z.string().nullable(),
   /** The Workforce employee behind the sign-in code. Null when the tenant has no such employee record. */

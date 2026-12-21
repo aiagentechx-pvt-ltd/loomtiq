@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { inventoryReadLimits } from '@loomtiq/contracts';
 import type { SelectOption } from '@loomtiq/ui/form';
 import { AccessDenied } from '@loomtiq/ui/shell';
 import { listLocations } from '@loomtiq/inventory/ui';
@@ -16,7 +17,7 @@ function useInspectionPlaces(canMove: boolean): readonly SelectOption<string>[] 
       return;
     }
     let cancelled = false;
-    listLocations(fetch, { type: 'quality' }).then(
+    listLocations(fetch, { type: 'quality', pageSize: inventoryReadLimits.pageSizeMax }).then(
       (list) => {
         if (!cancelled) {
           setPlaces(list.rows.map((row) => ({ value: row.id, label: `${row.code} ${row.name}` })));
@@ -44,6 +45,7 @@ export default function WorklistPage() {
   const [api] = useState(() => httpQualityApi());
   const menu = session.menu;
   const canMove = allows(menu, 'quality.inspection-move.save');
+  const canDecide = allows(menu, 'quality.disposition.save');
   const inspectionPlaces = useInspectionPlaces(canMove);
   if (!menu || !allowsScreen(menu, 'quality.request.view')) {
     return <AccessDenied code="AUTH-005" />;
@@ -52,6 +54,7 @@ export default function WorklistPage() {
     <InspectorWorklist
       api={api}
       canMove={canMove}
+      canDecide={canDecide}
       inspectionPlaces={inspectionPlaces}
       onOpenRequest={(row) => {
         void navigate(`/quality/requests/${encodeURIComponent(row.requestId)}`);

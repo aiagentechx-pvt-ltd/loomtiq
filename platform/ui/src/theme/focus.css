@@ -56,6 +56,11 @@
   font-weight: 600;
 }
 
+/* Every tab label is heavy, as in the mockup, so the strip does not shift when the selection moves. */
+.lq-root .ant-tabs-tab .ant-tabs-tab-btn {
+  font-weight: var(--lq-font-weight-heading);
+}
+
 .lq-chrome {
   --lq-color-focus-ring: var(--lq-chrome-text-active);
   color: var(--lq-chrome-text-active);
@@ -91,6 +96,7 @@
 /* Drawers, review dialogs and a confirmation's person card re-provide the kit; it keeps their surface. */
 .lq-entity-drawer .lq-root,
 .lq-review-body .lq-root,
+.lq-dialog-body .lq-root,
 .lq-root:has(> .lq-confirm-person) {
   background: transparent;
 }
@@ -106,13 +112,30 @@
   margin-block: 0;
 }
 
+/* The page body: its blocks (tiles, filter rows, cards) are a column with one token gap, set inline. */
+.lq-page-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Like Stack: the gap is the only space between blocks, so their own margins go. */
+.lq-page-body > * {
+  margin-block: 0;
+}
+
+/* The body's gap already spaces a filter row from the block below it. */
+.lq-page-body > .lq-page-filter {
+  margin-bottom: 0;
+}
+
 /* A list sits in one flat card: tabs, toolbar, grid and pager. */
 .lq-list-card {
   display: flex;
   flex-direction: column;
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 16px;
+  border-radius: 8px;
   overflow: hidden;
 }
 
@@ -197,6 +220,31 @@
   color: var(--lq-text-secondary);
 }
 
+.lq-report-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.lq-report-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(100%, 200px);
+  font-size: 13px;
+}
+
+.lq-report-filter-label {
+  font-size: 13px;
+  font-weight: var(--lq-font-weight-label);
+  color: var(--lq-text-secondary);
+}
+
+.lq-report-filter-action {
+  align-self: flex-end;
+}
+
 .lq-list-tool {
   color: var(--lq-text-secondary);
 }
@@ -215,12 +263,77 @@
   font-weight: 600;
 }
 
+.lq-bulk-bar-leading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .lq-row-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 4px;
   height: 100%;
+}
+
+.lq-grid .ag-row.lq-grid-row-highlight {
+  background: var(--lq-primary-soft);
+}
+
+.lq-grid .ag-row.lq-grid-row-highlight .ag-cell {
+  background: transparent;
+}
+
+.lq-grid .ag-row-pinned.lq-grid-row-totals,
+.lq-grid .ag-row-pinned.lq-grid-row-totals .ag-cell {
+  background: var(--lq-inset);
+  font-weight: var(--lq-font-weight-label);
+}
+
+.lq-grid .ag-cell.lq-grid-toggle-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.lq-grid-row-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--lq-text-secondary);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.lq-grid-row-toggle:hover {
+  background: var(--lq-muted);
+  color: var(--lq-text);
+}
+
+.lq-grid-row-toggle[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+
+.lq-grid-row-detail {
+  height: 100%;
+  padding: 12px 16px;
+  overflow: auto;
+  background: var(--lq-inset);
+  color: var(--lq-text);
+}
+
+.lq-grid-row-detail-empty {
+  margin: 0;
+  color: var(--lq-text-secondary);
 }
 
 .lq-grid-pager {
@@ -633,6 +746,60 @@
   font-weight: 600;
 }
 
+/* A table or list beside the open record in one flat card; stacks under 760px. */
+.lq-master-detail {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.lq-master-detail[hidden] {
+  display: none;
+}
+
+.lq-master-detail-list {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.lq-master-detail-list > .lq-list-card {
+  border: 0;
+  border-radius: 0;
+}
+
+.lq-master-detail-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  flex: 0 0 clamp(360px, 38vw, 440px);
+  min-width: 0;
+  padding: 16px 20px 20px;
+  border-inline-start: 1px solid var(--lq-border);
+}
+
+.lq-master-detail-panel .lq-heading-row > h2 {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+@media (max-width: 760px) {
+  .lq-master-detail {
+    flex-direction: column;
+  }
+
+  .lq-master-detail-panel {
+    flex: none;
+    width: auto;
+    border-inline-start: 0;
+    border-top: 1px solid var(--lq-border);
+  }
+}
+
 .lq-nav-item {
   display: flex;
   align-items: center;
@@ -678,6 +845,12 @@
 }
 
 /* Hidden visually, kept for screen readers. */
+/* The KpiTile icon well draws its glyph at one size, whatever size the glyph has on its own. */
+.lq-kpi-well > svg {
+  width: 20px;
+  height: 20px;
+}
+
 .lq-sr-only {
   position: absolute;
   width: 1px;
@@ -713,8 +886,8 @@
 .lq-matrix thead th {
   font-size: 12px;
   font-weight: 600;
-  color: var(--lq-text-secondary);
-  background: var(--lq-muted);
+  color: var(--lq-table-header-text);
+  background: var(--lq-table-header);
 }
 
 .lq-matrix tr {
@@ -844,6 +1017,53 @@
   margin: 0;
 }
 
+/* Switch field: label and hint on the left, the switch on the right. */
+.lq-switch-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.lq-switch-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.lq-switch-label {
+  margin-bottom: 0;
+}
+
+.lq-switch-hint {
+  margin-top: 0;
+}
+
+/* Number field in stepper mode: a compact value between the − and + buttons, then the unit. */
+.lq-number-stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lq-number-stepper-input.ant-input-number {
+  width: 56px;
+}
+
+.lq-number-stepper-text {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.lq-number-step {
+  min-width: 32px;
+  padding-inline: 0;
+  background: var(--lq-muted);
+}
+
+.lq-number-unit {
+  color: var(--lq-text-secondary);
+}
+
 .lq-form,
 .lq-record-section {
   display: flex;
@@ -881,7 +1101,7 @@
 .lq-section-card {
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 16px;
+  border-radius: 8px;
   overflow: hidden;
 }
 
@@ -907,6 +1127,63 @@
 
 .lq-form-grid-3 {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+
+/* A card header with an end slot, the flat inner panel, and the two-column layouts. */
+.lq-section-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--lq-border);
+}
+
+.lq-section-card-heading {
+  min-width: 0;
+  margin: 0;
+  font-size: 16px;
+  font-weight: var(--lq-font-weight-heading);
+}
+
+.lq-section-card-end {
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.lq-section-inset {
+  background: var(--lq-muted);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.lq-column-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+  gap: 16px;
+}
+
+.lq-main-aside {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.lq-main-aside-main {
+  flex: 999 1 560px;
+  min-width: 0;
+}
+
+.lq-main-aside-side {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.lq-plan-table tbody tr[aria-selected='true'] {
+  background: var(--lq-primary-soft);
 }
 
 @media (min-width: 900px) {
@@ -982,7 +1259,7 @@
   padding: 20px 24px;
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 16px;
+  border-radius: 8px;
 }
 
 /* Nothing to show yet: a short title and at most one action, centred in a quiet panel. */
@@ -995,7 +1272,7 @@
   text-align: center;
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 16px;
+  border-radius: 8px;
 }
 
 .lq-empty-title {
@@ -1024,6 +1301,13 @@
   padding: 12px 0;
 }
 
+.lq-action-bar-slot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 /* A drawer's Cancel and primary button, apart by the same gap as a record page's bar. */
 .lq-drawer-actions {
   display: flex;
@@ -1035,6 +1319,13 @@
 .lq-entity-page > .lq-sticky-actions {
   justify-content: flex-end;
   background: var(--lq-canvas);
+}
+
+/* Actions at both ends: each end wraps its own, and the ends stack when narrow. Below the
+   entity-page rule so a split bar there keeps its two ends apart. */
+.lq-sticky-actions.lq-sticky-actions-split {
+  flex-wrap: wrap;
+  justify-content: space-between;
 }
 
 .lq-icon-button {
@@ -1071,7 +1362,7 @@
 
 .lq-table-skeleton-head {
   height: var(--lq-grid-header-height);
-  background: var(--lq-inset);
+  background: var(--lq-table-header);
 }
 
 @media (max-width: 575px) {
@@ -1114,7 +1405,7 @@
   padding: 0 16px;
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 16px;
+  border-radius: 8px;
 }
 
 /* Settings on the left, what they mean for people on the right. */
@@ -1144,20 +1435,42 @@
   padding: 0;
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 16px;
+  border-radius: 8px;
   overflow: hidden;
 }
 
-.lq-policy-card > legend {
-  float: left;
-  width: 100%;
-  padding: 16px 20px 12px;
-  font-size: 14px;
+.lq-policy-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+}
+
+.lq-policy-card-head h2 {
+  margin: 0;
+  font-size: 15px;
   font-weight: 600;
 }
 
+.lq-policy-card-head p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+}
+
+.lq-policy-card-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--lq-primary);
+  background: var(--lq-primary-tint);
+  border-radius: 8px;
+}
+
 .lq-policy-row {
-  clear: both;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1171,32 +1484,45 @@
   margin: 0;
 }
 
-.lq-policy-number {
-  display: flex;
-  align-items: flex-end;
-  gap: 10px;
+/* A value's field takes the whole row: label and help on the left, the control on the right. */
+.lq-policy-field {
+  flex: 1 1 100%;
   min-width: 0;
 }
 
-.lq-policy-number > :first-child {
-  flex: none;
-  width: 240px;
+.lq-policy-field > .lq-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 16px;
+  align-items: center;
 }
 
-.lq-policy-number label {
-  display: block;
-  margin-bottom: 6px;
-  font-size: 14px;
+.lq-policy-field > .lq-field > .lq-field-label {
+  grid-column: 1;
+  margin: 0;
+}
+
+.lq-policy-field > .lq-field > .lq-field-hint {
+  grid-column: 1;
+  margin: 0;
+}
+
+.lq-policy-field > .lq-field > .lq-number-stepper {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.lq-policy-field > .lq-field > .lq-field-error {
+  grid-column: 1 / -1;
+}
+
+.lq-policy-always {
+  flex: 1 1 280px;
+  min-width: 0;
 }
 
 .lq-policy-source .lq-changed-label {
   font-size: 13px;
-}
-
-.lq-policy-unit {
-  padding-bottom: 6px;
-  font-size: 13px;
-  color: var(--lq-text-secondary);
 }
 
 .lq-policy-source {
@@ -1204,7 +1530,6 @@
   flex: none;
   align-items: center;
   gap: 8px;
-  margin-inline-start: auto;
 }
 
 .lq-policy-preview {
@@ -1213,7 +1538,7 @@
   padding: 20px;
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 16px;
+  border-radius: 8px;
 }
 
 .lq-policy-preview > h2 {
@@ -1223,9 +1548,34 @@
 }
 
 .lq-policy-preview > h3 {
-  margin: 0 0 12px;
+  margin: 16px 0 12px;
   font-size: 13px;
   font-weight: 600;
+  color: var(--lq-text-secondary);
+}
+
+.lq-policy-mask {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  letter-spacing: 3px;
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-control-border);
+  border-radius: 8px;
+}
+
+.lq-policy-savebar {
+  align-items: center;
+  margin-top: 16px;
+  padding: 10px 16px;
+  border: 1px solid var(--lq-border);
+  border-radius: 12px;
+}
+
+.lq-policy-savebar > span {
+  flex: 1;
+  font-size: 13px;
   color: var(--lq-text-secondary);
 }
 
@@ -1265,7 +1615,7 @@
   padding: 16px 20px 20px;
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 16px;
+  border-radius: 8px;
 }
 
 .lq-plan-card > h2 {
@@ -1325,6 +1675,11 @@
   font-size: 14px;
 }
 
+.lq-plan-table-scroll-single-line .lq-plan-table th,
+.lq-plan-table-scroll-single-line .lq-plan-table td {
+  white-space: nowrap;
+}
+
 .lq-plan-table th,
 .lq-plan-table td {
   height: 44px;
@@ -1342,8 +1697,132 @@
   background: var(--lq-table-header);
 }
 
+/* The primary ring is 1.15:1 on the teal header, so every list header draws its ring, icons and checkboxes in the header text colour. */
+.lq-plan-table thead,
+.lq-line-items thead,
+.lq-matrix thead,
+.lq-movements thead,
+.lq-root .ant-table-thead,
+.lq-root .ag-header {
+  --lq-color-focus-ring: var(--lq-table-header-text);
+}
+
+.lq-root .ag-header-cell:focus-visible,
+.lq-root .ant-table-thead th:focus-visible,
+.lq-plan-table thead th:focus-visible,
+.lq-plan-table thead [role='button']:focus-visible,
+.lq-line-items thead th:focus-visible,
+.lq-line-items thead [role='button']:focus-visible,
+.lq-matrix thead th:focus-visible,
+.lq-movements thead th:focus-visible {
+  outline: 2px solid var(--lq-color-focus-ring);
+  outline-offset: -2px;
+}
+
+.lq-root .ant-table-thead th.ant-table-column-has-sorters:focus-visible {
+  color: var(--lq-table-header-text);
+}
+
+.lq-root .ag-header .ag-icon,
+.lq-root .ag-header-cell-text {
+  color: var(--lq-table-header-text);
+}
+
+/* Idle sort arrows are the paler header tint; the active arrow, and every arrow under the pointer, is the header text colour. */
+.lq-root .ant-table-thead .ant-table-column-sorter,
+.lq-root .ant-table-thead .ant-table-filter-trigger {
+  color: var(--lq-table-header-idle);
+}
+
+.lq-root .ant-table-thead .ant-table-column-sorter-up.active,
+.lq-root .ant-table-thead .ant-table-column-sorter-down.active,
+.lq-root .ant-table-thead .ant-table-filter-trigger.active,
+.lq-root .ant-table-thead .ant-table-column-sorters:hover .ant-table-column-sorter,
+.lq-root .ant-table-thead .ant-table-filter-trigger:hover {
+  color: var(--lq-table-header-text);
+}
+
+/* A header checkbox is a white box with a teal check, so it holds 3:1 on the teal. */
+.lq-root .ag-header {
+  --ag-focus-shadow: 0 0 0 2px var(--lq-table-header-text);
+  --ag-checkbox-unchecked-background-color: transparent;
+  --ag-checkbox-unchecked-border-color: var(--lq-table-header-text);
+  --ag-checkbox-checked-background-color: var(--lq-table-header-text);
+  --ag-checkbox-checked-border-color: var(--lq-table-header-text);
+  --ag-checkbox-checked-shape-color: var(--lq-table-header);
+  --ag-checkbox-indeterminate-background-color: var(--lq-table-header-text);
+  --ag-checkbox-indeterminate-border-color: var(--lq-table-header-text);
+  --ag-checkbox-indeterminate-shape-color: var(--lq-table-header);
+}
+
+.lq-root .ant-table-thead .ant-checkbox .ant-checkbox-inner {
+  background: transparent;
+  border-color: var(--lq-table-header-text);
+}
+
+.lq-root .ant-table-thead .ant-checkbox-checked .ant-checkbox-inner,
+.lq-root .ant-table-thead .ant-checkbox-indeterminate .ant-checkbox-inner {
+  background: var(--lq-table-header-text);
+  border-color: var(--lq-table-header-text);
+}
+
+.lq-root .ant-table-thead .ant-checkbox-checked .ant-checkbox-inner::after {
+  border-color: var(--lq-table-header);
+}
+
+.lq-root .ant-table-thead .ant-checkbox-indeterminate .ant-checkbox-inner::after {
+  background: var(--lq-table-header);
+}
+
+.lq-root .ant-table-thead .ant-checkbox-wrapper:has(.ant-checkbox-input:focus-visible) {
+  outline-color: var(--lq-table-header-text);
+}
+
 .lq-plan-table tbody th {
   font-weight: normal;
+}
+
+.lq-line-items {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.lq-line-items th,
+.lq-line-items td {
+  padding: 8px 12px;
+  text-align: start;
+  vertical-align: top;
+  border-bottom: 1px solid var(--lq-border);
+  font-variant-numeric: tabular-nums;
+}
+
+.lq-line-items thead th {
+  height: 36px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lq-table-header-text);
+  background: var(--lq-table-header);
+}
+
+.lq-line-items .ant-input,
+.lq-line-items .ant-select {
+  width: 100%;
+}
+
+.lq-line-items-cell-error {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--lq-negative);
+}
+
+.lq-line-items-actions-cell {
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.lq-line-items-bar {
+  margin-top: 12px;
 }
 
 /* Branch requests: a person, then short cells. Below 640px each row is a short stack. */
@@ -1448,10 +1927,165 @@
   gap: 2px;
 }
 
+/* In a content-sized table cell the inline 100% width collapses, so the cell size sets a floor. */
+.lq-stacked-meter[data-size='cell'] {
+  min-width: 240px;
+  height: 14px;
+  border-radius: 4px;
+}
+
 .lq-stacked-meter > span {
   display: block;
   height: 100%;
   flex: none;
+}
+
+.lq-stacked-meter-group {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* A grid of small labelled tiles in tone fills; a marked tile has a 3px outline. */
+.lq-tile-map {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lq-tile-map-grid {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  list-style: none;
+  text-align: center;
+}
+
+.lq-tile-map-tile {
+  display: flex;
+  padding: 10px 2px;
+  flex-direction: column;
+  border-radius: 4px;
+}
+
+.lq-tile-map-tile[data-marked] {
+  outline: 3px solid var(--lq-text);
+}
+
+/* A swatch, a word and an optional value for each part of a chart or meter. */
+.lq-chart-legend {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12px;
+  list-style: none;
+}
+
+.lq-chart-legend > li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lq-chart-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 2px;
+}
+
+.lq-chart-swatch-marker {
+  flex: none;
+}
+
+.lq-chart-legend-value {
+  color: var(--lq-text-secondary);
+}
+
+/* Rows of a label, a bar, a value and a share. The bar repeats the text. */
+.lq-bar-list {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+}
+
+.lq-bar-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(110px, 170px) 1fr auto auto;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.lq-bar-track {
+  display: block;
+  height: 18px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--lq-muted);
+}
+
+.lq-bar-track > i {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--lq-primary);
+}
+
+.lq-bar-track > i[data-tone='neutral'] {
+  background: var(--lq-text-secondary);
+}
+
+.lq-bar-value {
+  min-width: 56px;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.lq-bar-share {
+  min-width: 40px;
+  color: var(--lq-text-secondary);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* Lines or columns over a category axis. The text table beside the drawing is for screen readers. */
+.lq-trend-chart {
+  position: relative;
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lq-trend-chart svg text {
+  fill: var(--lq-text-secondary);
+  font-size: 11px;
+}
+
+.lq-trend-grid {
+  stroke: var(--lq-border);
+  stroke-width: 1;
+}
+
+.lq-trend-target {
+  stroke: var(--lq-warning);
+  stroke-width: 1.5;
+}
+
+.lq-trend-chart svg .lq-trend-target-label {
+  fill: var(--lq-warning);
+  font-weight: 700;
 }
 
 .lq-org-screen {
@@ -1769,7 +2403,7 @@
 .lq-table-card {
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 16px;
+  border-radius: 8px;
   overflow: hidden;
 }
 
@@ -1822,6 +2456,62 @@
   background: var(--lq-surface);
 }
 
+.lq-kanban-column-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: var(--lq-font-weight-heading);
+}
+
+.lq-kanban-column-head .lq-count {
+  margin-inline-start: 0;
+  background: var(--lq-surface);
+}
+
+.lq-kanban-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.lq-kanban-card-title {
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: var(--lq-font-weight-heading);
+  color: var(--lq-text);
+  text-align: start;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.lq-kanban-card-title:hover {
+  color: var(--lq-primary);
+}
+
+.lq-kanban-line {
+  min-width: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.lq-kanban-line-muted {
+  color: var(--lq-text-secondary);
+}
+
+.lq-kanban-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
 .lq-code-link {
   padding: 0;
   font: inherit;
@@ -1864,7 +2554,7 @@
   padding: 20px;
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 16px;
+  border-radius: 8px;
 }
 
 .lq-overview-card-head {
@@ -2242,6 +2932,75 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Choices drawn as tiles: one pick or several toggles. Focus ring is on `.lq-choice-tile` above. */
+.lq-choice-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.lq-choice-tiles > .lq-choice-tile {
+  display: flex;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.lq-choice-tile-body {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 12px;
+  font: inherit;
+  font-size: 13px;
+  line-height: inherit;
+  text-align: start;
+  color: var(--lq-text);
+  cursor: pointer;
+  background: var(--lq-surface);
+  border: 1px solid var(--lq-border);
+  border-radius: 8px;
+}
+
+.lq-choice-tiles-large .lq-choice-tile-body {
+  min-height: 72px;
+}
+
+.lq-choice-tile-body:hover:not(:disabled) {
+  background: var(--lq-hover);
+}
+
+.lq-choice-tile-body:disabled {
+  color: var(--lq-disabled);
+  cursor: not-allowed;
+}
+
+.lq-root .lq-choice-tile > .lq-choice-tile-body:focus-visible {
+  outline: none;
+}
+
+.lq-choice-tile-body[aria-checked='true'],
+.lq-choice-tile-body[aria-pressed='true'] {
+  background: var(--lq-primary-soft);
+  border-color: var(--lq-primary);
+}
+
+.lq-choice-tile-icon {
+  color: var(--lq-primary);
+}
+
+.lq-choice-tile-title {
+  font-weight: 600;
+}
+
+.lq-choice-tile-description {
+  color: var(--lq-text-secondary);
+  font-size: 12px;
+}
+
 /* A list shown as cards: the same rows, a few labelled values each (Users, Cards view). */
 .lq-card-grid {
   display: grid;
@@ -2299,6 +3058,13 @@
   font-size: 13px;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.lq-record-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
 }
 
 /* A record's code (`Code`, the grid's code column): the body font in tabular figures, no colour of its own. */
@@ -2370,7 +3136,7 @@
   padding: 16px 20px 20px;
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 16px;
+  border-radius: 8px;
 }
 
 .lq-panel-head {
@@ -2570,7 +3336,7 @@
   outline-offset: 2px;
 }
 
-/* A page heading with a tile: the glyph, the title at record size, a line under it, then the actions. */
+/* A page heading with a tile: the glyph, the title, a line under it, then the actions. */
 .lq-page-heading-tile {
   align-items: center;
 }
@@ -2587,19 +3353,16 @@
   border-radius: 8px;
 }
 
-.lq-page-heading-text {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
+/* One title size for a title with or without a subtitle, so the two kinds match. */
+.lq-page-heading > header > h1,
 .lq-page-heading-text > header > h1 {
   margin: 0;
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 28px;
+  font-size: var(--lq-page-title-size);
+  font-weight: var(--lq-font-weight-heading);
+  line-height: 32px;
 }
 
-.lq-page-heading-text > p {
+.lq-page-heading-text > header > p {
   margin: 0;
   font-size: 13px;
   color: var(--lq-text-secondary);
@@ -2710,8 +3473,8 @@
 
 .lq-movements thead th {
   padding: 10px 12px;
-  background: var(--lq-inset);
-  color: var(--lq-text-secondary);
+  background: var(--lq-table-header);
+  color: var(--lq-table-header-text);
   font-size: 12px;
   font-weight: 600;
   text-align: start;
@@ -3400,6 +4163,213 @@
   font-size: 16px;
 }
 
+.lq-scan-result {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--lq-text);
+}
+
+.lq-scan-result-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  padding: 16px;
+  border: 2px solid currentColor;
+  border-radius: 8px;
+}
+
+.lq-scan-result[data-tone='ok'] {
+  color: var(--lq-tone-blue-strong);
+}
+
+.lq-scan-result[data-tone='warning'] {
+  color: var(--lq-warning);
+}
+
+.lq-scan-result[data-tone='problem'] {
+  color: var(--lq-negative);
+}
+
+.lq-scan-result-live {
+  display: flex;
+  flex: 1 1 260px;
+  gap: 16px;
+  align-items: center;
+  min-width: 0;
+}
+
+.lq-scan-result-shape {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  background: currentColor;
+}
+
+.lq-scan-result-shape[data-tone='ok'] {
+  border-radius: 50%;
+}
+
+.lq-scan-result-shape[data-tone='warning'] {
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.lq-scan-result-shape[data-tone='problem'] {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.lq-scan-result-copy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.lq-scan-result-word {
+  margin: 0;
+  font-size: 26px;
+  font-weight: var(--lq-font-weight-figure);
+  line-height: 1.1;
+  color: inherit;
+}
+
+.lq-scan-result-detail {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--lq-text);
+}
+
+.lq-scan-last-heading {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: var(--lq-font-weight-heading);
+  color: var(--lq-text);
+}
+
+.lq-scan-last-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--lq-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.lq-scan-last-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 8px 12px;
+  background: var(--lq-surface);
+  border-top: 1px solid var(--lq-border);
+}
+
+.lq-scan-last-item:first-child {
+  border-top: 0;
+}
+
+.lq-scan-last-empty {
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+  background: var(--lq-surface);
+}
+
+.lq-scan-last-word {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lq-text);
+}
+
+.lq-scan-last-shape {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+.lq-scan-last-shape[data-tone='ok'] {
+  background: var(--lq-tone-blue-strong);
+  border-radius: 50%;
+}
+
+.lq-scan-last-shape[data-tone='warning'] {
+  background: var(--lq-warning);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.lq-scan-last-shape[data-tone='problem'] {
+  background: var(--lq-negative);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.lq-scan-last-when {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.lq-activity-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--lq-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.lq-activity-list-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: baseline;
+  padding: 8px 12px;
+  background: var(--lq-surface);
+  border-top: 1px solid var(--lq-border);
+}
+
+.lq-activity-list-item:first-child {
+  border-top: 0;
+}
+
+.lq-activity-list-what {
+  display: flex;
+  flex: 1 1 200px;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.lq-activity-list-text {
+  font-size: 13px;
+  color: var(--lq-text);
+}
+
+.lq-activity-list-actor {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lq-text);
+}
+
+.lq-activity-list-when {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Printable document page: one A4 document, bordered on screen. Tokens only. */
 .lq-print-document {
   box-sizing: border-box;
@@ -3410,6 +4380,219 @@
   background: var(--lq-surface);
   border: 2px solid var(--lq-text);
   page: a4-document;
+}
+
+.lq-status-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lq-status-rows-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lq-status-rows-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lq-status-rows-label {
+  font-size: 13px;
+  color: var(--lq-text);
+}
+
+.lq-status-rows-detail {
+  margin: 0;
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+}
+
+.lq-status-rows-chip {
+  flex: none;
+}
+
+/* A status chip at the end of an alert can match the alert's fill, so its text colour draws a 1px edge. */
+.lq-alert-end .lq-status-chip {
+  border-color: currentColor;
+}
+
+.lq-approval-trail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lq-approval-trail-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.lq-approval-trail-lead {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lq-text);
+}
+
+.lq-approval-trail-sub {
+  margin: 0;
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.lq-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lq-checklist-item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.lq-checklist-state-word {
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+}
+
+.lq-checklist-body {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lq-checklist-label {
+  font-size: 13px;
+  font-weight: var(--lq-font-weight-label);
+  color: var(--lq-text);
+}
+
+.lq-checklist-detail {
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+}
+
+.lq-photo-capture {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.lq-photo-capture-count,
+.lq-photo-capture-min {
+  margin: 0;
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.lq-photo-capture-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  max-width: 480px;
+  list-style: none;
+}
+
+.lq-photo-capture-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lq-photo-capture-row-main {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.lq-photo-capture-thumb {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--lq-border);
+  background: var(--lq-muted);
+}
+
+.lq-photo-capture-thumb-empty {
+  display: block;
+}
+
+.lq-photo-capture-copy {
+  display: flex;
+  flex: 1 1 120px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.lq-photo-capture-name {
+  font-size: 13px;
+  font-weight: var(--lq-font-weight-label);
+  color: var(--lq-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lq-photo-capture-status {
+  font-size: 12px;
+  color: var(--lq-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.lq-disabled-reason {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.lq-root .lq-disabled-reason button.ant-btn:disabled {
+  --lq-btn-border-style: dashed;
+  --lq-btn-bg-color-disabled: var(--lq-surface);
+  border-style: dashed;
+  border-color: var(--lq-disabled);
+  background: var(--lq-surface);
+  color: var(--lq-disabled);
+  cursor: not-allowed;
+}
+
+.lq-root .lq-disabled-reason-danger button.ant-btn:disabled {
+  border-color: var(--lq-negative);
+  color: var(--lq-negative);
+}
+
+.lq-disabled-reason-text {
+  flex: 1 1 200px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--lq-text-secondary);
 }
 
 @page a4-document {
@@ -3432,4 +4615,55 @@
     max-width: none;
     padding: 0;
   }
+}
+
+/* One line cut with an ellipsis. The tall line height keeps the marks above and below Sinhala, Tamil, Bengali and Devanagari letters inside the clipped box. */
+.lq-truncate {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.7;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lq-multi-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 6px 2px 0;
+  padding: 3px 4px 3px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--lq-primary);
+  background: var(--lq-primary-soft);
+  border-radius: 999px;
+}
+
+.lq-multi-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  font-size: 11px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.lq-multi-chip-remove:hover:not(:disabled) {
+  background: var(--lq-hover);
+}
+
+.lq-multi-chip-remove:disabled {
+  cursor: not-allowed;
+}
+
+.lq-multi-chip-disabled {
+  color: var(--lq-disabled);
+  background: var(--lq-inset);
 }

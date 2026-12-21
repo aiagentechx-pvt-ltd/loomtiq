@@ -1,3 +1,5 @@
+import { Logger } from '@nestjs/common';
+import { permissionKey } from '@loomtiq/auth';
 import type { StockAttribute } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import type { ScopeResolver } from '@loomtiq/tenancy';
@@ -9,13 +11,15 @@ import {
   readStockKeyLocationType,
   readStockKeyPlaces,
   receiveStockCommand,
+  stockCountApprove,
   type AllocationPolicyPack,
+  type CountAwaitingReview,
   type InventoryHttpPorts,
   type StockCountPack,
   transferCommand,
   type TrackingDefinitions,
 } from '@loomtiq/inventory';
-import { findGateArrivals, type GatePorts } from '@loomtiq/gate';
+import { findGateArrivals, type GatePorts, type VehicleArrival } from '@loomtiq/gate';
 import {
   ItemChangeListeners,
   readItemsByCodes,
@@ -25,6 +29,7 @@ import {
 } from '@loomtiq/master-data';
 import { companyIdOfBranch, readBranch, type OrgCaller } from '@loomtiq/org';
 import {
+  goodsReceiptSave,
   readExpectedReceiptsByIds,
   readPackageWeightFindings,
   type PackageAttributeProblem,
@@ -32,7 +37,12 @@ import {
   type PackageWeightRules,
   type PurchasingPorts,
 } from '@loomtiq/purchasing';
-import { createInspectionRequestCommand, type QualityPorts } from '@loomtiq/quality';
+import {
+  createInspectionRequestCommand,
+  inspectionMoveSave,
+  type InspectionRequested,
+  type QualityPorts,
+} from '@loomtiq/quality';
 import { isActiveUnit, readUnitCodes, readUnitsByCodes } from '@loomtiq/reference';
 import {
   loadAllocationPolicy,
@@ -43,12 +53,15 @@ import {
   loadTrackingDefinitions,
   type ResolvedStockStates,
 } from './pack-source';
+import type { FloorPushEvent } from '../push/floor-push';
 
 export interface ModulePortsInput {
   readonly db: AppDatabase;
   readonly resolver: ScopeResolver;
   /** Override the apparel pack root in tests. */
   readonly apparelPackRoot?: string;
+  /** Tells the people who act on a floor event (`createFloorPush`). Left out, nobody is told. */
+  readonly floorPush?: (event: FloorPushEvent) => Promise<void>;
 }
 
 export interface ModulePorts {
@@ -71,16 +84,17 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     trackingDefinitions,
     allocationPolicy,
     stockCountRules,
+    floorPush: input.floorPush,
   });
   const packageWeightRules = loadPackageWeightRules(input.apparelPackRoot);
-  const quality = qualityPorts(inventory, packageWeightRules);
+  const quality = qualityPorts(inventory, { packageWeightRules, floorPush: input.floorPush });
   const purchasing = purchasingPorts(input, { inventory, quality, packageWeightRules });
   const itemListeners = new ItemChangeListeners();
   itemListeners.register(applyItemChange);
   return {
     inventory,
     purchasing,
-    gate: gatePorts(),
+    gate: gatePorts(input.floorPush),
     quality,
     itemListeners,
     isActiveUnit,
@@ -88,15 +102,34 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
 }
 
 interface InventoryPortSetup {
+  readonly floorPush: ModulePortsInput['floorPush'];
   readonly stockStates: ResolvedStockStates;
   readonly trackingDefinitions: TrackingDefinitions;
   readonly allocationPolicy: AllocationPolicyPack | undefined;
   readonly stockCountRules: StockCountPack | undefined;
 }
 
+/** The people who approve stock counts at a branch hear when a count waits for review. */
+const COUNT_REVIEW_PERMISSION = permissionKey(stockCountApprove);
+
 function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
-  const { stockStates, trackingDefinitions, allocationPolicy, stockCountRules } = setup;
+  const { stockStates, trackingDefinitions, allocationPolicy, stockCountRules, floorPush } = setup;
   return {
+    ...(floorPush && {
+      countAwaitingReview: (count: CountAwaitingReview) =>
+        pushQuietly(
+          floorPush({
+            tenantId: count.tenantId,
+            branchId: count.branchId,
+            permissionKey: COUNT_REVIEW_PERMISSION,
+            eventKey: 'count_awaiting_review',
+            eventId: count.stockCountId,
+            variables: { number: count.number },
+            screen: 'inventory.count-review',
+          }),
+          `stock count ${count.stockCountId}`,
+        ),
+    }),
     unitCodes: readUnitCodes,
     companyOfBranch: companyIdOfBranch,
     stockStates: () => stockStates,
@@ -127,6 +160,8 @@ function checkPackageAttributes(
   const invalid = checkAttributeValues(packages.trackingDefinitions.attributes, {
     target: 'handling_unit',
     values: attributes,
+    handlingUnitTypeKey: typeKey,
+    handlingUnitTypes: packages.trackingDefinitions.handlingUnitTypes,
   }).map(({ attributeCode }) => ({ attributeCode, problem: 'invalid' as const }));
   const declaredCodes = new Set(attributes.map((attribute) => attribute.code));
   const missing = type.attributes
@@ -185,8 +220,23 @@ function purchasingPorts(
   };
 }
 
-function gatePorts(): GatePorts {
+/** The people who receive goods at a branch hear when a vehicle checks in at its gate. */
+const VEHICLE_ARRIVED_PERMISSION = permissionKey(goodsReceiptSave);
+
+function gatePorts(floorPush: ModulePortsInput['floorPush']): GatePorts {
   return {
+    ...(floorPush && {
+      vehicleArrived: (arrival: VehicleArrival) =>
+        floorPush({
+          tenantId: arrival.tenantId,
+          branchId: arrival.branchId,
+          permissionKey: VEHICLE_ARRIVED_PERMISSION,
+          eventKey: 'vehicle_arrived',
+          eventId: arrival.gateVisitId,
+          variables: { vehicle: arrival.vehicleRef },
+          screen: 'gate.arrivals',
+        }),
+    }),
     lookupExpectedReceipts: async (tx, ids) => {
       const rows = await readExpectedReceiptsByIds(tx, ids);
       return new Map(
@@ -199,11 +249,44 @@ function gatePorts(): GatePorts {
   };
 }
 
+/** The people who move material to inspection at a branch hear about each new request. */
+const INSPECTION_REQUESTED_PERMISSION = permissionKey(inspectionMoveSave);
+
+const pushLogger = new Logger('floor-push');
+
+/** Runs after the command committed: a failed push is logged and changes nothing. */
+async function pushQuietly(push: Promise<void>, about: string): Promise<void> {
+  try {
+    await push;
+  } catch (error) {
+    pushLogger.warn(`Floor push for ${about} failed: ${String(error)}`);
+  }
+}
+
 function qualityPorts(
   inventory: InventoryHttpPorts,
-  packageWeightRules: PackageWeightRules | undefined,
+  setup: {
+    readonly packageWeightRules: PackageWeightRules | undefined;
+    readonly floorPush: ModulePortsInput['floorPush'];
+  },
 ): QualityPorts {
+  const { packageWeightRules, floorPush } = setup;
   return {
+    ...(floorPush && {
+      inspectionRequested: (request: InspectionRequested) =>
+        pushQuietly(
+          floorPush({
+            tenantId: request.tenantId,
+            branchId: request.branchId,
+            permissionKey: INSPECTION_REQUESTED_PERMISSION,
+            eventKey: 'inspection_requested',
+            eventId: request.requestId,
+            variables: { number: request.number },
+            screen: 'quality.worklist',
+          }),
+          `inspection request ${request.requestId}`,
+        ),
+    }),
     lookupItems: namedItems,
     lookupSuppliers: namedParties,
     lookupStockLocationType: readStockKeyLocationType,

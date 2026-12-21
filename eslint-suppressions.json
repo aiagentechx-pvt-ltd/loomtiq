@@ -19,9 +19,6 @@
     "max-lines": {
       "count": 1
     },
-    "max-lines-per-function": {
-      "count": 1
-    },
     "no-restricted-syntax": {
       "count": 11
     }
@@ -204,7 +201,7 @@
       "count": 1
     },
     "no-nested-ternary": {
-      "count": 4
+      "count": 2
     }
   },
   "core/access/ui/change-password-dialog.tsx": {
@@ -315,17 +312,11 @@
     }
   },
   "core/access/ui/policy-screen.tsx": {
-    "max-lines": {
-      "count": 1
-    },
     "max-lines-per-function": {
-      "count": 4
-    },
-    "no-nested-ternary": {
-      "count": 3
+      "count": 2
     },
     "sonarjs/cognitive-complexity": {
-      "count": 3
+      "count": 2
     }
   },
   "core/access/ui/raise-ticket-form.tsx": {
@@ -873,7 +864,7 @@
   },
   "core/org/ui/hierarchy-screen.tsx": {
     "id-denylist": {
-      "count": 4
+      "count": 2
     },
     "max-depth": {
       "count": 1
@@ -1276,9 +1267,6 @@
   "platform/iam/src/ensure-client.ts": {
     "id-denylist": {
       "count": 3
-    },
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "platform/iam/src/login.ts": {
@@ -2299,11 +2287,6 @@
   },
   "platform/ui/src/grid/server-row-adapter.ts": {
     "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "platform/ui/src/i18n/en.ts": {
-    "max-lines": {
       "count": 1
     }
   },

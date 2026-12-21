@@ -24,6 +24,7 @@ import {
 } from '@loomtiq/migration';
 import { invalid, PurchasingRefusal } from './errors';
 import { parseQuery, type PurchasingReadCaller } from './read-support';
+import { assertOwnSupplier } from './supplier-party';
 
 /** Total digits a quantity/weight may carry (NUMERIC precision); decimals stay as in the file. */
 const quantityPrecision = inventoryReadLimits.integerDigits;
@@ -266,6 +267,7 @@ export async function parseAndMap(
     refuse(packingListErrors.fileTooLarge, 'file'),
   );
   const request = parseQuery(packingListImportSchema, input.payload);
+  assertOwnSupplier(caller.partyId, request.supplierId);
   const table = await parseTable(input.fileBytes, request.fileFormat, {
     sheet: 'Packages',
     headerRow: 3,

@@ -481,6 +481,18 @@ describe('password rules, throttling and sign-in events (integration)', () => {
       expect(rest).toEqual([]);
     });
 
+    it('IAM-D07 TC2 leaves the device id empty on an employee-code sign-in', async () => {
+      const customer = await makeCustomer();
+      const user = await makeUser(customer, `NODEV-${stamp}`, 'the-right-password');
+      expect((await signIn(customer, user.code, 'the-right-password', '10.8.2.1')).status).toBe(
+        200,
+      );
+      const events = (
+        await takeSignInEvents(running.db, { limit: 500, organizationIds: [customer.id] })
+      ).filter((event) => event.organizationId === customer.id);
+      expect(events.map((event) => [event.outcome, event.deviceId])).toEqual([['success', null]]);
+    });
+
     it('records a refusal after a verified password as access not active', async () => {
       const customer = await makeCustomer();
       const user = await makeUser(customer, `OFF-${stamp}`, 'the-right-password');

@@ -47,10 +47,7 @@ describe('module boundaries', () => {
 
   // First lint pays for config load; keep it out of the 5s per-test budget.
   beforeAll(async () => {
-    await lintText(
-      'products/loomtiq/apps/api/src/warmup.sample.ts',
-      'export const warmup = 1;\n',
-    );
+    await lintText('products/loomtiq/apps/api/src/warmup.sample.ts', 'export const warmup = 1;\n');
   }, 60_000);
 
   it('fails lint when the api imports a module file instead of its index', async () => {
@@ -101,18 +98,54 @@ describe('module boundaries', () => {
   it('keeps the entitlements test entry out of production code and allows it in tests', async () => {
     const code =
       "import { setEntitlementForTest } from '@loomtiq/entitlements/testing';\nexport const value = setEntitlementForTest;\n";
-    const production = await lintText(
-      'core/access/application/forbidden-testing.sample.ts',
-      code,
-    );
+    const production = await lintText('core/access/application/forbidden-testing.sample.ts', code);
     expect(production.status).not.toBe(0);
     expect(production.output).toMatch(/Import it only from tests/);
 
-    const test = await lintText(
-      'core/access/tests/allowed-testing.sample.ts',
-      code,
-    );
+    const test = await lintText('core/access/tests/allowed-testing.sample.ts', code);
     expect(test.output).not.toMatch(/Import it only from tests|public index\.ts/);
+  });
+
+  it('F02 TC5 fails lint when a web-tagged file imports @loomtiq/mobile-kit', async () => {
+    const result = await lintText(
+      'platform/ui/src/forbidden-mobile-kit.sample.ts',
+      "import { platformLibraryName } from '@loomtiq/mobile-kit';\nexport const value = platformLibraryName;\n",
+    );
+    expect(result.status).not.toBe(0);
+    expect(result.output).toMatch(/runtime:mobile|only depend on libs/i);
+  });
+
+  it('F02 TC5 fails lint when a universal-tagged file imports @loomtiq/mobile-kit', async () => {
+    const result = await lintText(
+      'platform/decimal/src/forbidden-mobile-kit.sample.ts',
+      "import { platformLibraryName } from '@loomtiq/mobile-kit';\nexport const value = platformLibraryName;\n",
+    );
+    expect(result.status).not.toBe(0);
+    expect(result.output).toMatch(/runtime:mobile|only depend on libs/i);
+  });
+
+  it('F03 TC1 an app file importing @loomtiq/ui or @loomtiq/db fails lint', async () => {
+    const ui = await lintText(
+      'products/loomtiq/apps/mobile/src/forbidden-ui.sample.ts',
+      "import { en } from '@loomtiq/ui';\nexport const value = en;\n",
+    );
+    expect(ui.status).not.toBe(0);
+    expect(ui.output).toMatch(/runtime:web|only depend on libs/i);
+
+    const db = await lintText(
+      'products/loomtiq/apps/mobile/src/forbidden-db.sample.ts',
+      "import { uuidv7 } from '@loomtiq/db';\nexport const value = uuidv7;\n",
+    );
+    expect(db.status).not.toBe(0);
+    expect(db.output).toMatch(/runtime:server|only depend on libs/i);
+  });
+
+  it('F03 TC2 importing @loomtiq/contracts lints clean', async () => {
+    const result = await lintText(
+      'products/loomtiq/apps/mobile/src/allowed-contracts.sample.ts',
+      "import { workingContextSchema } from '@loomtiq/contracts';\nexport const value = workingContextSchema;\n",
+    );
+    expect(result.status).toBe(0);
   });
 
   it('fails lint on raw SQL outside an escape hatch and allows the health hatch', async () => {

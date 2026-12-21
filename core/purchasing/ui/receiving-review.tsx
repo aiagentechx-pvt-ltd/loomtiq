@@ -1,0 +1,110 @@
+import { useEffect, useRef, type ReactNode, type Ref } from 'react';
+import type { GoodsReceiptDetail } from '@loomtiq/contracts';
+import { Button, InlineAlert, Stack, StatusChip } from '@loomtiq/ui/form';
+import { PageFrame, useMessages, type Crumb, type PageFrameProps } from '@loomtiq/ui/shell';
+import { ReceivingActionError, SavedStamp } from './receiving-actions';
+import type { ReceivingSession } from './receiving-session';
+import { ReviewConfirmCards } from './review-confirm-cards';
+import { ReviewDecisionsCard } from './review-decisions-card';
+import { ReviewTiles } from './review-tiles';
+import type { ReceivedPackagesView } from './use-received-packages';
+import type { WaitingFigures } from './waiting-panel';
+
+/** What the receiving page and the review page share in their heading. */
+export type ReceivingHeading = Pick<PageFrameProps, 'crumbs' | 'titleVars' | 'subtitle'>;
+
+const reviewCrumb: Crumb = { labelKey: 'purchasing.receiving.review.crumb' };
+
+/** Tells a clerk without the approve permission why a line beyond tolerance will be refused. */
+export function ReceivingApprovalHint(props: { session: ReceivingSession; canApprove: boolean }) {
+  const t = useMessages();
+  const needed = props.session.lines.some((line) => line.needsApproval);
+  return needed && !props.canApprove ? <p>{t('purchasing.receiving.approvalHint')}</p> : null;
+}
+
+/** The confirmed receipt's number, on both pages. A ref lets the review move focus to it. */
+export function ReceivingConfirmedAlert(props: {
+  session: ReceivingSession;
+  ref?: Ref<HTMLDivElement>;
+}) {
+  const t = useMessages();
+  const { confirmedNumber } = props.session;
+  if (confirmedNumber === null) return null;
+  return (
+    <div ref={props.ref} tabIndex={-1}>
+      <InlineAlert
+        tone="success"
+        title={t('purchasing.receiving.confirmed', { number: confirmedNumber })}
+      />
+    </div>
+  );
+}
+
+function ReviewHeaderActions(props: { session: ReceivingSession; startedAt: string | null }) {
+  const t = useMessages();
+  const { session } = props;
+  return (
+    <div className="lq-page-actions">
+      <SavedStamp savedAt={session.savedAt} startedAt={props.startedAt} />
+      {session.lines.some((line) => line.needsApproval) ? (
+        <StatusChip tone="warning">{t('purchasing.receiving.needsApproval')}</StatusChip>
+      ) : null}
+      <Button onClick={session.closeReview} disabled={session.busy}>
+        {t('purchasing.receiving.backToReceiving')}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * The page that reviews the counts before the receipt is confirmed. It reads the draft the server
+ * stored, and after the receipt is confirmed it only shows the number.
+ */
+export function ReceivingReview(props: {
+  session: ReceivingSession;
+  /** The packages read the receiving page shares, so a weighing keeps its command id across views. */
+  packages: ReceivedPackagesView;
+  /** The draft as the server saved it, which the tiles read. */
+  draft: GoodsReceiptDetail;
+  heading: ReceivingHeading;
+  canApprove: boolean;
+  /** The waiting figures of the delivery's gate visit, which the effects list reads. */
+  waiting: WaitingFigures;
+  /** When the draft this page opened with was started; null for none. */
+  startedAt: string | null;
+  /** The step pills, which need the unloading timer the receiving page owns. */
+  progress: ReactNode;
+  headingRef: Ref<HTMLHeadingElement>;
+}) {
+  const { session } = props;
+  const confirmedRef = useRef<HTMLDivElement>(null);
+  const confirmed = session.confirmedNumber !== null;
+  // The card's buttons go when the receipt is confirmed, so focus moves to what was said.
+  useEffect(() => {
+    if (confirmed) confirmedRef.current?.focus();
+  }, [confirmed]);
+  return (
+    <PageFrame
+      titleKey="purchasing.receiving.review.heading"
+      headingRef={props.headingRef}
+      {...props.heading}
+      crumbs={[...props.heading.crumbs, reviewCrumb]}
+      actions={<ReviewHeaderActions session={session} startedAt={props.startedAt} />}
+    >
+      <Stack>
+        <ReceivingConfirmedAlert session={session} ref={confirmedRef} />
+        <ReceivingActionError session={session} />
+        <ReceivingApprovalHint session={session} canApprove={props.canApprove} />
+        {props.progress}
+        <ReviewTiles draft={props.draft} packages={props.packages.state} />
+        <ReviewDecisionsCard
+          key={props.draft.version}
+          session={session}
+          draft={props.draft}
+          packages={props.packages.state}
+        />
+        <ReviewConfirmCards session={session} draft={props.draft} waiting={props.waiting} />
+      </Stack>
+    </PageFrame>
+  );
+}

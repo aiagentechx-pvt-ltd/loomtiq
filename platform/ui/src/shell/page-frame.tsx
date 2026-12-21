@@ -1,12 +1,21 @@
-import { Button, Tooltip } from 'antd';
-import { useId, type ReactNode } from 'react';
+import { Button, theme, Tooltip } from 'antd';
+import { useId, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import type { MessageKey, MessageValues } from '../i18n/en';
 import { useMessages } from '../provider/use-ui';
-import { IconBoxTile, IconWarehouse } from './glyphs';
+import { IconBoxTile, IconMonitorTile, IconWarehouse } from './glyphs';
+import { IconShieldTile } from './glyphs-kit';
 import { IconPanel } from './icons';
 import { PageChromePortal, useAsideClaim, useShellSlots } from './layout/slots';
 import { Breadcrumbs, PageHeader, type Crumb } from './page';
+
+/** The glyph of each page tile a screen may ask for. */
+const PAGE_TILES = {
+  warehouse: IconWarehouse,
+  box: IconBoxTile,
+  monitor: IconMonitorTile,
+  shield: IconShieldTile,
+} as const;
 
 export interface PageFrameProps {
   crumbs: Crumb[];
@@ -14,11 +23,13 @@ export interface PageFrameProps {
   onCrumb?: (href: string) => void;
   titleKey: MessageKey;
   titleVars?: MessageValues;
+  /** Put on the title, so the page can move focus to it when its view changes. */
+  headingRef?: Ref<HTMLHeadingElement>;
   detail?: string;
   /** One line under the title. */
   subtitle?: string;
-  /** A teal tile with a glyph before the title, and the title at the size of a record page. */
-  icon?: 'warehouse' | 'box';
+  /** A teal tile with a glyph before the title, before the title. */
+  icon?: keyof typeof PAGE_TILES;
   actions?: ReactNode;
   /** Context for the page, shown in the shell's side panel. Not shown outside the shell. */
   aside?: { titleKey: MessageKey; content: ReactNode };
@@ -57,6 +68,7 @@ export function PageFrame({
   onCrumb,
   titleKey,
   titleVars,
+  headingRef,
   detail,
   subtitle,
   icon,
@@ -66,11 +78,19 @@ export function PageFrame({
   footerStart,
   children,
 }: PageFrameProps) {
+  const { token } = theme.useToken();
   const slots = useShellSlots();
   const id = useId();
   const owner = useAsideClaim(aside?.titleKey, id);
-  const hasAside = Boolean(slots && aside);
-  const hasFooter = footer !== undefined || footerStart !== undefined;
+  const heading = (
+    <PageHeader
+      titleKey={titleKey}
+      titleVars={titleVars}
+      detail={detail}
+      scopeNote={subtitle}
+      headingRef={headingRef}
+    />
+  );
   // The children keep one position, so moving the chrome never remounts them.
   return (
     <div className="lq-page">
@@ -83,31 +103,39 @@ export function PageFrame({
         <div className={icon ? 'lq-page-heading lq-page-heading-tile' : 'lq-page-heading'}>
           {icon ? (
             <span className="lq-page-tile" aria-hidden="true">
-              {icon === 'box' ? <IconBoxTile /> : <IconWarehouse />}
+              <PageTile icon={icon} />
             </span>
           ) : null}
-          {icon || subtitle ? (
-            <div className="lq-page-heading-text">
-              <PageHeader titleKey={titleKey} titleVars={titleVars} detail={detail} />
-              {subtitle ? <p>{subtitle}</p> : null}
-            </div>
-          ) : (
-            <PageHeader titleKey={titleKey} titleVars={titleVars} detail={detail} />
-          )}
+          {icon || subtitle ? <div className="lq-page-heading-text">{heading}</div> : heading}
           {actions}
-          {hasAside ? <AsideToggle owner={owner} /> : null}
+          {slots && aside ? <AsideToggle owner={owner} /> : null}
         </div>
       </PageChromePortal>
-      {children}
-      <PageChromePortal slot="footer">
-        {hasFooter ? (
-          <div className="lq-page-footer">
-            <div className="lq-page-footer-start">{footerStart}</div>
-            <div className="lq-page-footer-end">{footer}</div>
-          </div>
-        ) : null}
-      </PageChromePortal>
+      <div className="lq-page-body" style={{ gap: token.margin }}>
+        {children}
+      </div>
+      <PageFooter start={footerStart} end={footer} />
       {slots && aside && owner ? createPortal(aside.content, slots.asideBody) : null}
     </div>
   );
+}
+
+/** The footer slot: drawn only when the page gives a start or an end. */
+function PageFooter({ start, end }: { start: ReactNode; end: ReactNode }) {
+  const hasFooter = start !== undefined || end !== undefined;
+  return (
+    <PageChromePortal slot="footer">
+      {hasFooter ? (
+        <div className="lq-page-footer">
+          <div className="lq-page-footer-start">{start}</div>
+          <div className="lq-page-footer-end">{end}</div>
+        </div>
+      ) : null}
+    </PageChromePortal>
+  );
+}
+
+function PageTile({ icon }: { icon: keyof typeof PAGE_TILES }) {
+  const Drawn = PAGE_TILES[icon];
+  return <Drawn />;
 }

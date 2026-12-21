@@ -42,14 +42,23 @@ import {
   type WorkingContext,
 } from '@loomtiq/contracts';
 import type { BusinessToday } from './business-date';
-import { allowedFeatures, catalogueModules } from './module-plan';
+import { allowedFeaturesIn, catalogueModules } from './module-plan';
 import { takeSeat } from './seats';
+import {
+  activeSupplier,
+  supplierCodeOf,
+  type SupplierDirectory,
+  type SupplierIdentity,
+  type SupplierPortal,
+} from './suppliers';
 import {
   emptyBranchContext,
   type BranchContextReader,
+  type BranchNameListReader,
   type BranchNameReader,
 } from './working-context';
 import { readBranchAccess, sendBranchAccessRequest } from './branch-access';
+import { PartyRateLimit } from './party-rate-limit';
 import { pendingOrgScopeResolver } from '../domain/resolver';
 import {
   assessSession,
@@ -60,6 +69,7 @@ import {
 import {
   focusOf,
   defaultBranchOf,
+  groupByWinningAssignment,
   listBranches,
   selectActive,
   selectRequested,
@@ -149,10 +159,16 @@ export interface AccessDeps {
   businessToday: BusinessToday;
   /** Names and the financial year for `GET /auth/context`. Without it those parts are null. */
   branchContext?: BranchContextReader;
-  /** Code and name of a branch, for `GET /auth/branches`. Without it nothing is listed. */
+  /** Code and name of a branch, for the branch label. */
   branchNames?: BranchNameReader;
+  /** Names of several branches in one call, for `GET /auth/branches`. Without it nothing is listed. */
+  branchNameList?: BranchNameListReader;
   /** IAM, for the password rules, the change of password, the session policy and the unlock check. */
   identity: IdentityDirectory;
+  /** Finds a supplier user's supplier. Without it every supplier user is refused. */
+  suppliers?: SupplierDirectory;
+  /** The key lists of the supplier portal. Without them a supplier user has no menu. */
+  supplierPortal?: SupplierPortal;
   /** Says what went wrong where the sign-in carries on regardless. The host sends it to its log. */
   report?: (message: string) => void;
   /** The clock every session time is read from. Tests set it; the default is the system clock. */
@@ -164,6 +180,7 @@ const BRANCH_HEADER_NAME = BRANCH_HEADER.toLowerCase();
 export interface AccessHttpRequest {
   /** The peer address, for the throttle on a wrong current password. */
   ip?: string;
+  method?: string;
   headers: {
     'user-agent'?: string | string[];
     authorization?: string | string[];
@@ -208,12 +225,14 @@ function refuseUnlessActive(assessment: SessionAssessment): void {
 export class AccessService {
   readonly catalogue: PermissionCatalogue;
   private readonly clock: () => Date;
+  private readonly partyLimit: PartyRateLimit;
   private readonly policies: SessionPolicyReader;
   private readonly lifecycle: SessionDeps;
 
   constructor(@Inject(ACCESS_DEPS) private readonly deps: AccessDeps) {
     this.catalogue = deps.catalogue;
     this.clock = deps.now ?? (() => new Date());
+    this.partyLimit = new PartyRateLimit(this.clock);
     this.policies = new SessionPolicyReader(deps.identity, this.clock);
     this.lifecycle = {
       db: deps.db,
@@ -221,6 +240,23 @@ export class AccessService {
       resolver: deps.resolver,
       now: this.clock,
     };
+  }
+
+  /** Public for the guard, which refuses a supplier user a key outside this list. Undefined means none. */
+  get supplierRouteKeys(): readonly string[] | undefined {
+    return this.deps.supplierPortal?.routeKeys;
+  }
+
+  /**
+   * Counts one request of a supplier user. Returns the seconds to wait (the `Retry-After`) when a
+   * limit is passed, else null.
+   */
+  limitParty(principal: AccessPrincipal, request: AccessHttpRequest): number | null {
+    return this.partyLimit.admit({
+      userId: principal.userId,
+      write: request.method !== 'GET' && request.method !== 'HEAD',
+      address: request.ip,
+    });
   }
 
   get webOrigin(): string {
@@ -404,13 +440,13 @@ export class AccessService {
     }
     const branchId = principal.activeBranchId;
     const read = this.deps.branchContext;
-    const found =
-      branchId && principal.auth && read
-        ? await read(
-            { db: this.deps.db, auth: principal.auth, resolver: this.deps.resolver },
-            branchId,
-          )
-        : emptyBranchContext;
+    const caller =
+      branchId && principal.auth
+        ? { db: this.deps.db, auth: principal.auth, resolver: this.deps.resolver }
+        : null;
+    // The reader returns the branch's own date (rule 4) with the year it found, so a client never
+    // works the date out from an instant and the two cannot disagree at midnight.
+    const found = caller && branchId && read ? await read(caller, branchId) : emptyBranchContext;
     return {
       ...found,
       employee: { code: user.employeeCode, name: user.displayName },
@@ -424,7 +460,7 @@ export class AccessService {
    */
   async branches(principal: AccessPrincipal): Promise<AuthorisedBranch[]> {
     const identity = { tenantId: principal.tenantId, userId: principal.userId };
-    const read = this.deps.branchNames;
+    const read = this.deps.branchNameList;
     const user = await this.accessTx(identity, (tx) => findUser(tx, identity.userId));
     if (!user) {
       throw new AuthError(AuthErrorCode.sessionEnded, 'The sign-in session is no longer valid.');
@@ -438,15 +474,23 @@ export class AccessService {
     // The scope reaches inactive branches too (their records stay readable). They are not offered, and
     // never chosen as the default.
     const offered: Omit<AuthorisedBranch, 'isDefault'>[] = [];
-    for (const id of ids) {
-      const winner = winningAssignment(assignments, scopes, id);
-      if (!winner) {
-        continue;
-      }
-      const auth = verifiedAuthOnly({ ...identity, assignment: toScopeAssignment(winner) });
-      const name = await read({ db: this.deps.db, auth, resolver: this.deps.resolver }, id);
-      if (name.active) {
-        offered.push({ id, code: name.code, name: name.name, division: name.division });
+    for (const group of groupByWinningAssignment(assignments, scopes, ids)) {
+      const auth = verifiedAuthOnly({
+        ...identity,
+        assignment: toScopeAssignment(group.assignment),
+      });
+      const names = await read(
+        { db: this.deps.db, auth, resolver: this.deps.resolver },
+        group.branchIds,
+      );
+      for (const id of group.branchIds) {
+        const name = names.find((found) => found.id === id);
+        if (!name) {
+          throw new Error(`The branch name reader gave no answer for branch ${id}.`);
+        }
+        if (name.active) {
+          offered.push({ id, code: name.code, name: name.name, division: name.division });
+        }
       }
     }
     const defaultId = defaultBranchOf(
@@ -553,7 +597,7 @@ export class AccessService {
       principal.accessExpiresAt,
       request,
     );
-    return toMenu(refreshed, this.deps.catalogue);
+    return this.menuOf(refreshed);
   }
 
   /** `GET /auth/password-rules`. */
@@ -715,7 +759,11 @@ export class AccessService {
   }
 
   menu(principal: AccessPrincipal): MenuResponse {
-    return toMenu(principal, this.deps.catalogue);
+    return this.menuOf(principal);
+  }
+
+  private menuOf(principal: AccessPrincipal): MenuResponse {
+    return toMenu(principal, this.deps.catalogue, this.deps.supplierPortal?.routeKeys);
   }
 
   private async authenticateBearer(
@@ -770,10 +818,10 @@ export class AccessService {
     } catch {
       throw new AuthError(AuthErrorCode.unauthenticated, 'Sign in is required.');
     }
-    const session = await this.accessTx(parsed, (tx) =>
-      findSession(tx, parsed.sessionId, parsed.userId),
-    );
-    const user = await this.accessTx(parsed, (tx) => findUser(tx, parsed.userId));
+    const { session, user } = await this.accessTx(parsed, async (tx) => ({
+      session: await findSession(tx, parsed.sessionId, parsed.userId),
+      user: await findUser(tx, parsed.userId),
+    }));
     if (!session) {
       if (user && !user.active) {
         throw new AuthError(AuthErrorCode.accountInactive, 'This user is inactive.');
@@ -845,11 +893,16 @@ export class AccessService {
     if (open.assessment.state === 'locked') {
       // An employee Workforce has made inactive is refused before IAM is asked, as every other route does,
       // so they cannot unlock (and leave an audit row) before the exit consumer has run.
-      const workforce = await this.accessTx(open.parsed, (tx) =>
-        employeeAccessState(tx, open.user.employeeCode),
-      );
-      if (!open.user.active || (workforce !== 'active' && workforce !== 'no-master')) {
-        throw new AuthError(AuthErrorCode.accountInactive, 'This user is inactive.');
+      // A supplier user skips Workforce and is judged on its supplier instead.
+      if (open.user.userKind === 'supplier') {
+        await this.supplierIdentity(open.parsed, open.user);
+      } else {
+        const workforce = await this.accessTx(open.parsed, (tx) =>
+          employeeAccessState(tx, open.user.employeeCode),
+        );
+        if (!open.user.active || (workforce !== 'active' && workforce !== 'no-master')) {
+          throw new AuthError(AuthErrorCode.accountInactive, 'This user is inactive.');
+        }
       }
       const checked = await this.deps.identity.checkUnlockPassword({
         organizationId: open.parsed.tenantId,
@@ -869,7 +922,7 @@ export class AccessService {
     }
     // The session is judged again: an unlock another request made first is not a failure, and a
     // session that ended meanwhile is refused here.
-    return toMenu(await this.authenticateSession(sessionCookie), this.deps.catalogue);
+    return this.menuOf(await this.authenticateSession(sessionCookie));
   }
 
   private async rotate(parsed: {
@@ -933,16 +986,23 @@ export class AccessService {
     if (!user.active) {
       throw new AuthError(AuthErrorCode.accountInactive, 'This user is inactive.');
     }
-    // An employee Workforce has made inactive is refused now, without waiting for the exit consumer.
-    // The error is the one an administrator's deactivation gives, so it does not say who blocked.
-    if (workforce !== 'active' && workforce !== 'no-master') {
+    let party: SupplierIdentity | null = null;
+    if (user.userKind === 'supplier') {
+      // A supplier user skips Workforce: it is judged on its supplier, and refused when that check fails.
+      party = await this.supplierIdentity(identity, user, request);
+    } else if (workforce !== 'active' && workforce !== 'no-master') {
+      // An employee Workforce has made inactive is refused now, without waiting for the exit consumer.
+      // The error is the one an administrator's deactivation gives, so it does not say who blocked.
       throw new AuthError(AuthErrorCode.accountInactive, 'This user is inactive.');
     }
     let assignments = await this.accessTx(identity, (tx) => listAssignments(tx, identity.userId), {
       request,
     });
-    const population = await this.accessTx(identity, (tx) => countUsers(tx), { request });
-    if (this.deps.runtime.bootstrapOwner && assignments.length === 0 && population === 1) {
+    if (
+      this.deps.runtime.bootstrapOwner &&
+      assignments.length === 0 &&
+      (await this.accessTx(identity, (tx) => countUsers(tx), { request })) === 1
+    ) {
       try {
         await grantBootstrapOwner(this.deps, identity, request);
       } catch (error) {
@@ -986,16 +1046,24 @@ export class AccessService {
       );
     }
     const roleId = selected.roleId;
-    const activeRole = roleId
-      ? await this.accessTx(identity, (tx) => findRole(tx, roleId), { request, assignment })
-      : null;
-    const granted =
-      activeRole?.active === true
-        ? await this.accessTx(identity, (tx) => permissionKeys(tx, activeRole.id), {
-            request,
-            assignment,
-          })
-        : new Set<string>();
+    const { granted, features } = await this.accessTx(
+      identity,
+      async (tx) => {
+        const activeRole = roleId ? await findRole(tx, roleId) : null;
+        return {
+          granted:
+            activeRole?.active === true
+              ? await permissionKeys(tx, activeRole.id)
+              : new Set<string>(),
+          features: await allowedFeaturesIn(
+            tx,
+            this.deps.productKey,
+            catalogueModules(this.deps.catalogue).keys(),
+          ),
+        };
+      },
+      { request, assignment },
+    );
     const permissions = new Set([...granted].filter((key) => this.deps.catalogue.has(key)));
     const auth = assignment
       ? verifiedAuthOnly(
@@ -1007,12 +1075,6 @@ export class AccessService {
     if (auth && scope) {
       assertAssignmentInScope(auth, scope);
     }
-    const features = await allowedFeatures(
-      this.deps,
-      identity,
-      assignment,
-      catalogueModules(this.deps.catalogue).keys(),
-    );
     return {
       tenantId: identity.tenantId,
       userId: identity.userId,
@@ -1025,7 +1087,27 @@ export class AccessService {
       activeBranchId: selected.activeBranchId,
       accessExpiresAt,
       features,
+      party,
     };
+  }
+
+  /**
+   * The supplier of a supplier user, read on every request. Refused with AUTH-010, like a deactivation,
+   * unless the port is wired, the supplier is found and active, and the plan holds the portals
+   * feature. Anything missing refuses: it never lets a supplier user through as staff.
+   */
+  private async supplierIdentity(
+    identity: { tenantId: string; userId: string },
+    user: UserRecord,
+    request?: UntrustedRequestScope,
+  ): Promise<SupplierIdentity> {
+    const found = user.active
+      ? await this.accessTx(identity, (tx) => activeSupplier(tx, this.deps, user), { request })
+      : null;
+    if (!found) {
+      throw new AuthError(AuthErrorCode.accountInactive, 'This user is inactive.');
+    }
+    return { id: found.id, code: found.code, name: found.name };
   }
 
   /**
@@ -1038,9 +1120,17 @@ export class AccessService {
   private async readOrCreateUser(
     identity: { tenantId: string; userId: string; loginId: string },
     request?: UntrustedRequestScope,
-  ): Promise<{ user: UserRecord; workforce: EmployeeAccessState }> {
+  ): Promise<{ user: UserRecord; workforce: EmployeeAccessState | null }> {
     const withHr = async (tx: AppDatabase, found: UserRecord | null) =>
-      found ? { user: found, workforce: await employeeAccessState(tx, found.employeeCode) } : null;
+      found
+        ? {
+            user: found,
+            workforce:
+              found.userKind === 'supplier'
+                ? null
+                : await employeeAccessState(tx, found.employeeCode),
+          }
+        : null;
     const existing = await this.accessTx(
       identity,
       async (tx) => withHr(tx, await findUser(tx, identity.userId)),
@@ -1055,6 +1145,8 @@ export class AccessService {
       }
       return existing;
     }
+    // A login that starts with a supplier's code never makes a user here: the invitation does (ADR-0031 D4).
+    await this.refuseSupplierLogin(identity, request);
     // A person who first signs in takes a seat like any other new user. When the plan has none
     // left, the user is made inactive and refused, so nobody gets a login past the limit.
     const today = await this.deps.businessToday(
@@ -1108,6 +1200,23 @@ export class AccessService {
         );
       }
       return raced;
+    }
+  }
+
+  private async refuseSupplierLogin(
+    identity: { tenantId: string; userId: string; loginId: string },
+    request?: UntrustedRequestScope,
+  ): Promise<void> {
+    const code = supplierCodeOf(identity.loginId);
+    const suppliers = this.deps.suppliers;
+    if (code === null || !suppliers) {
+      return;
+    }
+    const supplier = await this.accessTx(identity, (tx) => suppliers.supplierByCode(tx, code), {
+      request,
+    });
+    if (supplier) {
+      throw new AuthError(AuthErrorCode.accountInactive, 'This user is inactive.');
     }
   }
 

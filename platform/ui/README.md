@@ -2,12 +2,12 @@
 
 Shared look and components for every loomtiq host. Ant Design 6, AG Grid Community, and the loomtiq theme (light and dark, compact and comfortable; technical plan D21).
 
-This library currently ships the 29 P0 components (shell, master list, simple form, conflict, and deactivate). P1 and P3 components wait until a product needs them.
+This library currently ships the 29 P0 components (shell, master list, simple form, conflict, and deactivate). A component is added when a planned screen mockup draws it (see "The kit follows the design" in `AGENTS.md`).
 
 ## Public entries
 
-| Import                       | What it loads                                            |
-| ---------------------------- | -------------------------------------------------------- |
+| Import                      | What it loads                                            |
+| --------------------------- | -------------------------------------------------------- |
 | `@loomtiq/ui`               | Office shell, forms, lists, and the grid                 |
 | `@loomtiq/ui/shell`         | Login shell, page frame, and catalog. No grid            |
 | `@loomtiq/ui/layout-screen` | The Layout and colours screen. Load it from a lazy route |
@@ -18,9 +18,15 @@ Wrap screens in `UiKitProvider`. `timeZone` is the branch IANA zone. Dates on sc
 `UiKitProvider` also takes:
 
 - `colorScheme`: `light`, `dark` or `system`. The default is `system`, which follows the operating system.
-- `density`: `compact`, `comfortable` or `spacious`. The default is `compact`.
+- `density`: `compact`, `comfortable`, `spacious` or `floor`. The default is `compact`.
 
 The design rules are in `DESIGN.md`.
+
+## Troubleshooting
+
+| Symptom                                                     | Fix                                    |
+| ----------------------------------------------------------- | -------------------------------------- |
+| Your branch added keys to the old `en.ts` under `src/i18n/` | Move them to `platform/i18n/src/en.ts` |
 
 ## Stale page code after a deploy
 

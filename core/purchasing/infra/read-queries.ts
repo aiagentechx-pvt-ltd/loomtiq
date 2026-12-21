@@ -11,13 +11,12 @@ import {
   lt,
   lte,
   ne,
-  notExists,
   or,
   sql,
   sum,
 } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
-import type { InboundStage } from '@loomtiq/contracts';
+import { inboundStages, type InboundStage } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { compareDecimal } from '@loomtiq/decimal';
 import { expectedReceiptUnit } from './declared-package-schema';
@@ -25,10 +24,17 @@ import {
   expectedReceipt,
   expectedReceiptLine,
   goodsReceipt,
+  goodsReceiptDiscrepancy,
   goodsReceiptLine,
   purchaseOrder,
   purchaseOrderLine,
 } from './schema';
+import {
+  newestDraftHasDiscrepancy,
+  newestDraftOf,
+  stageCondition,
+  unloadingCompleted,
+} from './read-stage-queries';
 
 export interface BoardFilter {
   supplierId?: string | undefined;
@@ -52,30 +58,6 @@ const LIKE_SPECIALS = /[\\%_]/g;
 /** The text as a contains-pattern, with the characters LIKE treats as special taken literally. */
 function containsPattern(text: string): string {
   return `%${text.replace(LIKE_SPECIALS, '\\$&')}%`;
-}
-
-/** The expected receipt's goods receipts with one of these statuses (inside a subquery). */
-function receiptsOf(tx: AppDatabase, condition: SQL | undefined) {
-  return tx
-    .select({ id: goodsReceipt.id })
-    .from(goodsReceipt)
-    .where(and(eq(goodsReceipt.expectedReceiptId, expectedReceipt.id), condition));
-}
-
-/** Confirmed wins over draft; a receipt with only discarded goods receipts is still expected. */
-function stageCondition(tx: AppDatabase, stage: InboundStage): SQL | undefined {
-  const confirmed = receiptsOf(tx, eq(goodsReceipt.status, 'confirmed'));
-  switch (stage) {
-    case 'expected':
-      return notExists(receiptsOf(tx, ne(goodsReceipt.status, 'discarded')));
-    case 'unloading':
-      return and(exists(receiptsOf(tx, eq(goodsReceipt.status, 'draft'))), notExists(confirmed));
-    case 'confirmed':
-      return exists(confirmed);
-    case 'in_review':
-      // Unused in the demo slice: no goods receipt is ever in review, so nothing matches.
-      return and(eq(expectedReceipt.status, 'submitted'), eq(expectedReceipt.status, 'received'));
-  }
 }
 
 /** A purchase order number on any line of the expected receipt (inside a subquery). */
@@ -144,26 +126,62 @@ export async function countBoardReceipts(tx: AppDatabase, filter: BoardFilter): 
 export interface TileBounds {
   today: BoardFilter;
   overdue: BoardFilter;
+  nextSevenDays: BoardFilter;
 }
 
 export interface BoardTiles {
   expectedToday: number;
   overdue: number;
   unloading: number;
+  openGoodsReceipts: number;
+  openWithDiscrepancies: number;
+  activeTotal: number;
+  nextSevenDaysTotal: number;
 }
 
-/** The three inbound tile counts, in one statement. Each tile uses the same conditions as the board. */
+const ACTIVE_STAGES = inboundStages.filter((stage) => stage !== 'confirmed');
+const LIVE_DRAFT_STAGES = ['unloading', 'in_review'] as const;
+
+/**
+ * The inbound tile counts, in one statement. Each uses the same conditions as the board, so the
+ * two totals equal the row counts of the Active and Next 7 days tabs with no search or filter.
+ */
 export async function countBoardTiles(tx: AppDatabase, bounds: TileBounds): Promise<BoardTiles> {
-  const tile = (filter: BoardFilter) =>
-    sql<number>`count(*) filter (where ${boardConditions(tx, filter)})`.mapWith(Number);
+  const tile = (filter: BoardFilter, extra?: SQL) =>
+    sql<number>`count(*) filter (where ${and(boardConditions(tx, filter), extra)})`.mapWith(Number);
+  const liveDrafts = { stages: LIVE_DRAFT_STAGES };
   const [row] = await tx
     .select({
       expectedToday: tile({ stages: ['expected'], ...bounds.today }),
       overdue: tile({ stages: ['expected'], ...bounds.overdue }),
       unloading: tile({ stages: ['unloading'] }),
+      openGoodsReceipts: tile(liveDrafts),
+      openWithDiscrepancies: tile(liveDrafts, newestDraftHasDiscrepancy(tx)),
+      activeTotal: tile({ stages: ACTIVE_STAGES }),
+      nextSevenDaysTotal: tile({ stages: ACTIVE_STAGES, ...bounds.nextSevenDays }),
     })
     .from(expectedReceipt);
-  return row ?? { expectedToday: 0, overdue: 0, unloading: 0 };
+  return (
+    row ?? {
+      expectedToday: 0,
+      overdue: 0,
+      unloading: 0,
+      openGoodsReceipts: 0,
+      openWithDiscrepancies: 0,
+      activeTotal: 0,
+      nextSevenDaysTotal: 0,
+    }
+  );
+}
+
+/** When each goods receipt still unloading started: the newest draft of each such expected receipt, in one query. */
+export async function findUnloadingStarts(tx: AppDatabase): Promise<Date[]> {
+  const rows = await tx
+    .select({ startedAt: goodsReceipt.startedAt })
+    .from(expectedReceipt)
+    .innerJoin(goodsReceipt, eq(goodsReceipt.expectedReceiptId, expectedReceipt.id))
+    .where(and(boardConditions(tx, { stages: ['unloading'] }), newestDraftOf(tx)));
+  return rows.map((row) => row.startedAt);
 }
 
 /** Numbers of the purchase orders on each expected receipt's lines, in line order, in one query. */
@@ -232,7 +250,7 @@ export async function countDeclaredPackagesByType(
   return counts;
 }
 
-/** Goods receipts that are not discarded, for the expected receipts on a page. */
+/** Goods receipts that are not discarded, for the expected receipts on a page, each with whether its unloading is complete. */
 export function findLiveReceiptsOf(tx: AppDatabase, expectedReceiptIds: readonly string[]) {
   return tx
     .select({
@@ -241,6 +259,8 @@ export function findLiveReceiptsOf(tx: AppDatabase, expectedReceiptIds: readonly
       status: goodsReceipt.status,
       expectedReceiptId: goodsReceipt.expectedReceiptId,
       startedAt: goodsReceipt.startedAt,
+      confirmedAt: goodsReceipt.confirmedAt,
+      unloadingComplete: unloadingCompleted(tx).mapWith(Boolean),
     })
     .from(goodsReceipt)
     .where(
@@ -249,6 +269,26 @@ export function findLiveReceiptsOf(tx: AppDatabase, expectedReceiptIds: readonly
         ne(goodsReceipt.status, 'discarded'),
       ),
     );
+}
+
+/** Discrepancies recorded on each of these goods receipts, in one grouped query. */
+export async function countDiscrepanciesByReceipt(
+  tx: AppDatabase,
+  goodsReceiptIds: readonly string[],
+): Promise<Map<string, number>> {
+  if (goodsReceiptIds.length === 0) {
+    return new Map();
+  }
+  const rows = await tx
+    .select({ goodsReceiptId: goodsReceiptLine.goodsReceiptId, discrepancies: count() })
+    .from(goodsReceiptDiscrepancy)
+    .innerJoin(
+      goodsReceiptLine,
+      eq(goodsReceiptLine.id, goodsReceiptDiscrepancy.goodsReceiptLineId),
+    )
+    .where(inArray(goodsReceiptLine.goodsReceiptId, [...goodsReceiptIds]))
+    .groupBy(goodsReceiptLine.goodsReceiptId);
+  return new Map(rows.map((row) => [row.goodsReceiptId, row.discrepancies]));
 }
 
 interface PurchaseOrderListPage {

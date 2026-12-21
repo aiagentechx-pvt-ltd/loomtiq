@@ -79,7 +79,8 @@ function reservationOf(hold: Hold, reservedByName: string): NewReservation {
   };
 }
 
-function auditedRowOf(row: NewReservation): AuditedRow {
+/** The audited insert of a reservation; a whole-unit issue also records what it consumed at once. */
+export function reservationInsertRowOf(row: NewReservation): AuditedRow {
   return {
     entity: 'reservation',
     entityId: row.id,
@@ -91,6 +92,9 @@ function auditedRowOf(row: NewReservation): AuditedRow {
       { field: 'reserved_base', after: row.reservedBase },
       { field: 'policy_id', after: row.policyId },
       { field: 'policy_version', after: row.policyVersion },
+      ...(row.consumedBase === undefined
+        ? []
+        : [{ field: 'consumed_base', after: row.consumedBase }]),
     ],
   };
 }
@@ -164,7 +168,7 @@ export function allocateCommand(
             short: { value: line.short, unit: line.unit },
           })),
         },
-        auditedRows: [...plan.lines.map(allocatedLineRowOf), ...rows.map(auditedRowOf)],
+        auditedRows: [...plan.lines.map(allocatedLineRowOf), ...rows.map(reservationInsertRowOf)],
       };
     },
   };

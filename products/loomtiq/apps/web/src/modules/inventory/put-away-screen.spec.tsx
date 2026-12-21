@@ -1,189 +1,201 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PlaceResult, PutAwayCommand, StockLine } from '@loomtiq/contracts';
+import type { PutAwayQueuePage, PutAwayQueueRow } from '@loomtiq/contracts';
+import { MemoryInventoryReadApi } from '@loomtiq/inventory/ui';
 import {
-  InventoryCommandFailure,
-  MemoryInventoryReadApi,
-  PutAwayScreen,
-  type InventoryCommandApi,
-} from '@loomtiq/inventory/ui';
-import { UiKitProvider } from '@loomtiq/ui/shell';
+  cellTexts,
+  findSamplePlaces,
+  heldRow,
+  inspectionRow,
+  looseRow,
+  looseRowOf,
+  putAwayTable,
+  readApiOver,
+  renderScreen,
+  renderScreenWith,
+  rowOf,
+  unitRow,
+} from './put-away-screen-fixtures';
 
 afterEach(cleanup);
 
-const storageLocations = [
-  { value: '0199b2a0-7c31-7abc-8def-770000000001', label: 'S-01' },
-  { value: '0199b2a0-7c31-7abc-8def-770000000002', label: 'S-02' },
-];
-const placeResult: PlaceResult = {
-  commandId: '0199b2a0-7c31-7abc-8def-880000000001',
-  movementId: '0199b2a0-7c31-7abc-8def-880000000002',
-  lineIds: [],
-  lines: [],
-};
-
-async function sampleLines(): Promise<readonly StockLine[]> {
-  const { rows } = await new MemoryInventoryReadApi().stock({ pageSize: 5 });
-  return rows;
-}
-
-/** The checkbox name carries the lot, so two lots of one item differ. */
-function pickName(line: StockLine) {
-  return `Select ${line.item.code} ${line.lot?.code ?? '—'}`;
-}
-
-function inQuality(line: StockLine, change: Partial<StockLine>): StockLine {
-  return { ...line, location: { ...line.location, code: 'QC-1', type: 'quality' }, ...change };
-}
-
-/** Released and blocked lines in quality, and a released line already in storage. */
-async function stockInQuality() {
-  const [first, second, third, fourth] = await sampleLines();
-  if (!first || !second || !third || !fourth) {
-    throw new Error('The sample has too few lines.');
-  }
-  return {
-    released: inQuality(first, { status: 'available', onHand: { value: '12.500', unit: 'MTR' } }),
-    alsoReleased: inQuality(second, { status: 'available' }),
-    blocked: inQuality(third, { status: 'blocked' }),
-    held: inQuality(fourth, { status: 'quality_hold' }),
-  };
-}
-
-/** A read api whose stock lines can change between loads, as they do after a put-away. */
-function readApiOver(getLines: () => readonly StockLine[]) {
-  const api = new MemoryInventoryReadApi();
-  vi.spyOn(api, 'stock').mockImplementation((query) =>
-    new MemoryInventoryReadApi({ labels: [], lines: getLines(), ledger: {} }).stock(query),
-  );
-  return api;
-}
-
-function renderScreen(
-  api: MemoryInventoryReadApi,
-  putAway: InventoryCommandApi['putAway'],
-  canSave = true,
-) {
-  return render(
-    <UiKitProvider timeZone="UTC">
-      <PutAwayScreen
-        api={api}
-        commands={{ putAway }}
-        storageLocations={storageLocations}
-        canSave={canSave}
-      />
-    </UiKitProvider>,
-  );
-}
-
-function chooseDestination(label: string) {
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Storage location' }));
-  fireEvent.click(screen.getByTitle(label));
-}
-
-async function putAwayTable() {
-  return screen.findByRole('table', { name: 'Released stock to put away' });
-}
-
 describe('put-away screen', () => {
-  it('#79 TC1 lists released stock in a quality location, not blocked or held stock', async () => {
-    const stock = await stockInQuality();
-    renderScreen(readApiOver(() => Object.values(stock)), vi.fn());
+  it('#717 TC1 opens on Released and counts the pallets of the open tab', async () => {
+    renderScreen(new MemoryInventoryReadApi());
+
+    expect(await screen.findByRole('heading', { name: 'Pallets ready (6)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Released' })).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'QC hold' }));
+
+    expect(await screen.findByRole('heading', { name: 'Pallets ready (2)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'QC hold' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('#717 TC2 shows no Pick and no Change on the QC hold tab', async () => {
+    renderScreen(readApiOver(() => [unitRow, looseRow, inspectionRow, heldRow]));
+    await putAwayTable();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'QC hold' }));
 
     const table = await putAwayTable();
-
-    const bodyRows = within(table).getAllByRole('row').slice(1);
-    expect(bodyRows).toHaveLength(2);
-    expect(within(table).getByText('12.500 m')).toBeInTheDocument();
-    expect(within(table).getAllByText('QC-1')).toHaveLength(2);
-    expect(within(table).getByText(stock.released.lot?.code ?? 'no lot')).toBeInTheDocument();
-    expect(within(table).getByText(stock.alsoReleased.lot?.code ?? 'no lot')).toBeInTheDocument();
-    expect(within(table).queryByText(stock.held.lot?.code ?? 'no lot')).toBeNull();
-  });
-
-  it('#79 TC2 sends one put-away with the whole quantity and one command id, and the lines leave', async () => {
-    const stock = await stockInQuality();
-    let lines: readonly StockLine[] = [stock.released, stock.alsoReleased];
-    const putAway = vi.fn<InventoryCommandApi['putAway']>().mockImplementation(() => {
-      lines = [];
-      return Promise.resolve(placeResult);
-    });
-    renderScreen(readApiOver(() => lines), putAway);
-    await putAwayTable();
-
-    fireEvent.click(screen.getByRole('checkbox', { name: pickName(stock.released) }));
-    chooseDestination('S-02');
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm put-away' }));
-
-    expect(await screen.findByText('No released stock is waiting for put-away.')).toBeInTheDocument();
-    expect(putAway).toHaveBeenCalledTimes(1);
-    const [command] = putAway.mock.calls[0] ?? [];
-    expect(command?.lines).toEqual([
-      {
-        stockKeyId: stock.released.stockKeyId,
-        quantity: { value: '12.500', unit: 'MTR' },
-        toLocationId: storageLocations[1]?.value,
-      },
-    ]);
-    expect(command?.commandId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7/);
-  });
-
-  it('#79 TC3 shows a refusal, keeps the lines and retries with the same command id', async () => {
-    const stock = await stockInQuality();
-    const putAway = vi
-      .fn<InventoryCommandApi['putAway']>()
-      .mockRejectedValueOnce(
-        new InventoryCommandFailure({ code: 'route_not_allowed', message: 'This route is closed.' }),
-      )
-      .mockResolvedValueOnce(placeResult);
-    renderScreen(readApiOver(() => [stock.released]), putAway);
-    const table = await putAwayTable();
-    fireEvent.click(screen.getByRole('checkbox', { name: pickName(stock.released) }));
-    chooseDestination('S-01');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm put-away' }));
-
-    expect(await screen.findByText('This route is closed.')).toBeInTheDocument();
-    expect(within(table).getAllByRole('row')).toHaveLength(2);
-
-    // The name briefly carries the spinner's label after a failed send.
-    fireEvent.click(await screen.findByRole('button', { name: /Confirm put-away/ }));
-    await waitFor(() => {
-      expect(putAway).toHaveBeenCalledTimes(2);
-    });
-    const sent = putAway.mock.calls.map(([command]: [PutAwayCommand]) => command.commandId);
-    expect(sent[1]).toBe(sent[0]);
-  });
-
-  it('#79 TC4 turns Confirm off until a line and a storage location are chosen', async () => {
-    const stock = await stockInQuality();
-    renderScreen(readApiOver(() => [stock.released]), vi.fn());
-    await putAwayTable();
-    const confirm = screen.getByRole('button', { name: 'Confirm put-away' });
-    expect(confirm).toBeDisabled();
-
-    fireEvent.click(screen.getByRole('checkbox', { name: pickName(stock.released) }));
-    expect(confirm).toBeDisabled();
-
-    chooseDestination('S-01');
-    expect(confirm).toBeEnabled();
-  });
-
-  it('#79 TC5 hides the actions from a user without the put-away save right', async () => {
-    const stock = await stockInQuality();
-    renderScreen(readApiOver(() => [stock.released]), vi.fn(), false);
-    await putAwayTable();
-
-    expect(screen.queryByRole('button', { name: 'Confirm put-away' })).toBeNull();
+    expect(await within(table).findByText('QC hold')).toBeInTheDocument();
+    expect(within(table).queryByText('Waiting')).toBeNull();
+    expect(within(table).queryByRole('columnheader', { name: 'Pick' })).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
-    expect(screen.queryByRole('combobox', { name: 'Storage location' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Change the place of/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Put away selected/ })).toBeNull();
   });
 
-  it('#79 TC6 has no axe violations', async () => {
-    const stock = await stockInQuality();
-    const { container } = renderScreen(readApiOver(() => [stock.released]), vi.fn());
+  it('#717 TC3 a pallet row shows its code and type, contents, no bin yet with Change, why and status', async () => {
+    renderScreen(readApiOver(() => [unitRow, looseRow]));
+    const table = await putAwayTable();
+
+    const cells = cellTexts(rowOf(table, 'PAL-1'));
+
+    expect(cells).toEqual([
+      '',
+      'PAL-1pallet',
+      '1 unit · Packing film · LOT-1 + 2 more',
+      '—',
+      'No suggestion rules are set up yet',
+      'Waiting',
+      'Change',
+    ]);
+    expect(
+      within(rowOf(table, 'PAL-1')).getByRole('checkbox', { name: 'Select PAL-1 RCV-1' }),
+    ).toBeInTheDocument();
+  });
+
+  it('#717 TC3 the units inside a pallet come from its unit count, and a lone pallet shows none', async () => {
+    const lonePallet: PutAwayQueueRow = {
+      ...unitRow,
+      rowKey: 'handling_unit:u3',
+      handlingUnit: {
+        id: '0199b2a0-7c31-7abc-8def-770000000095',
+        code: 'PAL-3',
+        typeKey: 'pallet',
+      },
+      unitCount: 1,
+    };
+    renderScreen(readApiOver(() => [{ ...unitRow, unitCount: 4 }, lonePallet]));
+    const table = await putAwayTable();
+
+    expect(cellTexts(rowOf(table, 'PAL-1'))[2]).toBe('3 units · Packing film · LOT-1 + 2 more');
+    expect(cellTexts(rowOf(table, 'PAL-3'))[2]).toBe('Packing film · LOT-1 + 2 more');
+  });
+
+  it('#717 TC4 a loose row shows a dash for the pallet and its own item, lot and quantity', async () => {
+    renderScreen(readApiOver(() => [looseRow]));
+    const table = await putAwayTable();
+
+    const cells = cellTexts(looseRowOf(table));
+
+    expect(cells).toEqual([
+      '',
+      '—',
+      '7.5 PCE · Corrugated board',
+      '—',
+      'No suggestion rules are set up yet',
+      'Waiting',
+      'Change',
+    ]);
+  });
+
+  it('#717 TC6 without unit commands a pallet cannot be picked but a loose line can', async () => {
+    renderScreenWith({
+      api: readApiOver(() => [unitRow, looseRow]),
+      putAway: vi.fn(),
+      canSave: true,
+      findPlaces: findSamplePlaces,
+    });
+    const table = await putAwayTable();
+
+    expect(within(table).queryByRole('checkbox', { name: 'Select PAL-1 RCV-1' })).toBeNull();
+    expect(
+      within(table).getByRole('checkbox', { name: 'Select ITEM-200 — RCV-1' }),
+    ).toBeInTheDocument();
+  });
+
+  it('#717 TC7 shows no Pick, no Change and no footer without the put-away save right', async () => {
+    renderScreen(
+      readApiOver(() => [unitRow, looseRow]),
+      {},
+      false,
+    );
+    const table = await putAwayTable();
+
+    expect(within(table).queryByRole('columnheader', { name: 'Pick' })).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Change the place of/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Put away selected/ })).toBeNull();
+  });
+
+  it('#717 TC8 shows loading, empty, failed with Try again, and Load more', async () => {
+    const waiting = new MemoryInventoryReadApi();
+    vi.spyOn(waiting, 'putAwayQueue').mockReturnValue(new Promise(() => undefined));
+    renderScreen(waiting);
+    expect(screen.getByText('Loading')).toBeInTheDocument();
+    cleanup();
+
+    renderScreen(readApiOver(() => []));
+    expect(
+      await screen.findByText('No released stock is waiting for put-away.'),
+    ).toBeInTheDocument();
+    cleanup();
+
+    const failing = new MemoryInventoryReadApi();
+    vi.spyOn(failing, 'putAwayQueue')
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockImplementation(() =>
+        new MemoryInventoryReadApi().putAwayQueue({ bucket: 'released', pageSize: 50 }),
+      );
+    renderScreen(failing);
+    expect(await screen.findByText('Stock could not be loaded.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await putAwayTable()).toBeInTheDocument();
+    cleanup();
+
+    const counts = { released: 2, to_inspection: 0, qc_hold: 0 };
+    const paged = new MemoryInventoryReadApi();
+    vi.spyOn(paged, 'putAwayQueue')
+      .mockResolvedValueOnce({
+        rows: [unitRow],
+        nextPageToken: 'next',
+        counts,
+      } satisfies PutAwayQueuePage)
+      .mockResolvedValueOnce({
+        rows: [looseRow],
+        nextPageToken: null,
+        counts: { ...counts, released: 99 },
+      });
+    renderScreen(paged);
     await putAwayTable();
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(await screen.findByText('Corrugated board', { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Pallets ready (2)' })).toBeInTheDocument();
+    expect(paged.putAwayQueue).toHaveBeenLastCalledWith(
+      expect.objectContaining({ bucket: 'released', pageToken: 'next' }),
+    );
+  });
+
+  it('#717 TC9 marks a picked row as selected', async () => {
+    renderScreen(readApiOver(() => [unitRow, looseRow]));
+    const table = await putAwayTable();
+    const row = rowOf(table, 'PAL-1');
+    expect(row).toHaveAttribute('aria-selected', 'false');
+
+    fireEvent.click(within(row).getByRole('checkbox', { name: 'Select PAL-1 RCV-1' }));
+
+    expect(row).toHaveAttribute('aria-selected', 'true');
+    expect(looseRowOf(table)).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('#717 TC9 has no axe violations with a row picked', async () => {
+    const { container } = renderScreen(readApiOver(() => [unitRow, looseRow]));
+    await putAwayTable();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select PAL-1 RCV-1' }));
 
     const results = await axe.run(container, { resultTypes: ['violations'] });
 

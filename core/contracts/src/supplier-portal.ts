@@ -5,9 +5,7 @@ import { packingListImportSchema } from './purchasing-import';
 import { expectedReceiptStatuses } from './purchasing-read';
 import { count, date, id, namedRef } from './purchasing-refs';
 
-/** Our staff, or a person at a supplier who acts only for that supplier (ADR-0031 D1). */
-export const userKinds = ['staff', 'supplier'] as const;
-export type UserKind = (typeof userKinds)[number];
+export { userKinds, type UserKind } from './user-kinds';
 
 export const supplierPortalLimits = {
   branchesPerSupplierUserMax: 20,

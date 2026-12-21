@@ -67,14 +67,13 @@ export interface ModulePlanDeps {
 }
 
 /**
- * The features of `modules` that the tenant's plan includes. One read of the plan row per distinct
- * feature (at most two), inside the user's own scoped transaction. A plan that is suspended or
- * expired still lists its features: it only blocks new users and sites (ADR-0019 E1).
+ * The features of `modules` that the tenant's plan includes, read inside the caller's own scoped
+ * transaction. One read of the plan row per distinct feature (at most two). A plan that is
+ * suspended or expired still lists its features: it only blocks new users and sites (ADR-0019 E1).
  */
-export async function allowedFeatures(
-  deps: ModulePlanDeps,
-  identity: { tenantId: string; userId: string },
-  assignment: ScopeAssignment | undefined,
+export async function allowedFeaturesIn(
+  tx: AppDatabase,
+  productKey: string,
   modules: Iterable<string>,
 ): Promise<Set<string>> {
   const wanted = new Set<string>();
@@ -84,23 +83,28 @@ export async function allowedFeatures(
     }
   }
   const allowed = new Set<string>();
-  if (wanted.size === 0) {
-    return allowed;
+  for (const feature of wanted) {
+    if (await hasFeature(tx, productKey, feature)) {
+      allowed.add(feature);
+    }
   }
-  await withAccessTransaction(
+  return allowed;
+}
+
+/** `allowedFeaturesIn` in the user's own scoped transaction. */
+export async function allowedFeatures(
+  deps: ModulePlanDeps,
+  identity: { tenantId: string; userId: string },
+  assignment: ScopeAssignment | undefined,
+  modules: Iterable<string>,
+): Promise<Set<string>> {
+  return withAccessTransaction(
     deps.db,
     identity,
     deps.resolver,
-    async (tx) => {
-      for (const feature of wanted) {
-        if (await hasFeature(tx, deps.productKey, feature)) {
-          allowed.add(feature);
-        }
-      }
-    },
+    (tx) => allowedFeaturesIn(tx, deps.productKey, modules),
     assignment ? { assignment } : undefined,
   );
-  return allowed;
 }
 
 export function moduleAllowed(module: string, allowed: ReadonlySet<string>): boolean {

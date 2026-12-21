@@ -232,6 +232,25 @@ describe('user and role administration', () => {
     expect(rows.map((row) => row.id)).toEqual([data.id]);
   });
 
+  it('PERF-F13 TC1 the saved user equals the listed user', async () => {
+    const tenantId = uuidv7();
+    const actorId = uuidv7();
+    const roleId = await seedRole(tenantId, actorId, manageUsers);
+    await seedUser(tenantId, actorId, `${actorId}@example.com`, roleId);
+    const deps = adminDeps(new FakeDirectory());
+    const actor = principal(tenantId, actorId);
+    const created = await createUser(deps, actor, userBody('EMP-1', roleId));
+    const account = created['data'] as { id: string; version: number };
+    const updated = await updateUser(deps, actor, account.id, {
+      ...userBody('EMP-1', roleId),
+      version: account.version,
+      email: 'saved.user@example.com',
+    });
+    const listed = await listUserDirectory(deps, actor, { search: 'EMP-1', page: 1, pageSize: 25 });
+    expect(listed['data'].rows).toHaveLength(1);
+    expect(updated['data']).toEqual(listed['data'].rows[0]);
+  });
+
   it('removes the new login when the user row cannot be saved', async () => {
     const tenantId = uuidv7();
     const actorId = uuidv7();
@@ -392,15 +411,23 @@ describe('user and role administration', () => {
       principal(uuidv7(), uuidv7()),
     );
     expect(listed.data.map((item) => item.key).sort()).toEqual([
+      'access.badges.edit',
+      'access.badges.save',
+      'access.badges.view',
+      'access.devices.edit',
+      'access.devices.save',
+      'access.devices.view',
       'access.notices.edit',
       'access.notices.save',
       'access.notices.view',
+      'access.pins.save',
       'access.plan.view',
       'access.policy.edit',
       'access.policy.view',
       'access.roles.edit',
       'access.roles.save',
       'access.roles.view',
+      'access.supplier-users.save',
       'access.users.edit',
       'access.users.save',
       'access.users.view',

@@ -17,8 +17,12 @@ import { executeCommand } from '@loomtiq/write';
 import { createLocationCommand } from '../application/create-location';
 import type { InventoryReadPorts, InventoryReader } from '../application/read-deps';
 import { readLedger } from '../application/read-ledger';
+import { readMovement } from '../application/read-movement';
+import { readMovements } from '../application/read-movements';
+import { readPutAwayQueue } from '../application/read-put-away-queue';
 import { readStockStateLabels } from '../application/read-labels';
 import { readLocations } from '../application/read-locations';
+import { readPlaceRack } from '../application/read-place-rack';
 import { readRequestableItems } from '../application/read-requestable-items';
 import { readStock, readStockLine } from '../application/read-stock';
 import { readStockSummary } from '../application/read-summary';
@@ -101,10 +105,51 @@ export class InventoryController {
     return { ['data']: await readLedger(reader(request, this.deps), readPorts(this.deps), query) };
   }
 
+  @Get('movements')
+  @RequirePermission(permissionKey(ledgerView))
+  async movements(@Req() request: InventoryRequest, @Query() query: unknown) {
+    return { ['data']: await readMovements(reader(request, this.deps), query) };
+  }
+
+  @Get('movements/:movementId')
+  @RequirePermission(permissionKey(ledgerView))
+  async movement(
+    @Req() request: InventoryRequest,
+    @Param('movementId') movementId: string,
+    @Query() query: unknown,
+  ) {
+    const view = await readMovement(reader(request, this.deps), readPorts(this.deps), {
+      movementId,
+      query,
+    });
+    if (view === null) {
+      throw new NotFoundException();
+    }
+    return { ['data']: view };
+  }
+
+  @Get('put-away-queue')
+  @RequirePermission(permissionKey(stockView))
+  async putAwayQueue(@Req() request: InventoryRequest, @Query() query: unknown) {
+    return {
+      ['data']: await readPutAwayQueue(reader(request, this.deps), readPorts(this.deps), query),
+    };
+  }
+
   @Get('locations')
   @RequirePermission(permissionKey(stockView))
   async locations(@Req() request: InventoryRequest, @Query() query: unknown) {
     return { ['data']: await readLocations(reader(request, this.deps), query) };
+  }
+
+  @Get('locations/:locationId/rack')
+  @RequirePermission(permissionKey(stockView))
+  async placeRack(@Req() request: InventoryRequest, @Param('locationId') locationId: string) {
+    const rack = await readPlaceRack(reader(request, this.deps), locationId);
+    if (rack === null) {
+      throw new NotFoundException();
+    }
+    return { ['data']: rack };
   }
 
   @Get('items')

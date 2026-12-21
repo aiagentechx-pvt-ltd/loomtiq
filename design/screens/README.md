@@ -17,6 +17,10 @@ Then open `http://localhost:8800/Main.dc.html`. Opening a file straight from dis
 
 Each page has a desktop version (`<name>.dc.html`) and most have tablet versions: `.tl.dc.html` (landscape) and `.tp.dc.html` (portrait). `SUP-Loading.ph.dc.html` is a phone version.
 
+## Base structure
+
+`base/` holds setup and administration mockups (users, roles, sign-in, organisation, masters, approvals, menu configuration, form studio, plan and usage) kept as base structure. They are not the reference: see `base/README.md`.
+
 ## Screens
 
 **Overview and system**
@@ -31,6 +35,7 @@ Each page has a desktop version (`<name>.dc.html`) and most have tablet versions
 - `AUTH-Verify` — AUTH-02 two-step check
 - `AUTH-Workspace` — AUTH-03 choose plant
 - `AUTH-Floor` — AUTH-04 floor device sign-in (badge)
+- `ACC-SupplierInvite` — ACC-01 invite a supplier user (buyer)
 
 **Supplier portal and gate passes**
 

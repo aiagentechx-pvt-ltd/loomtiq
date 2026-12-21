@@ -112,7 +112,7 @@ describe('inbound summary', () => {
     counting.reset();
     const summary = await readInboundSummary(caller);
 
-    expect(summary).toEqual({ businessDate: BUSINESS_DATE, ...countedOneByOne });
+    expect(summary).toMatchObject({ businessDate: BUSINESS_DATE, ...countedOneByOne });
     expect(countedOneByOne).toEqual({ expectedToday: 1, overdue: 2, unloading: 1 });
     expect(counting.statements()).toBe(scopeStatements + 1);
   });

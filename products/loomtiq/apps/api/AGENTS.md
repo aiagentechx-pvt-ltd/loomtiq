@@ -15,13 +15,15 @@ A new purpose adds its own internal key to the owning module's `permissions`, a 
 
 ## Employment exit consumer
 
-`src/system/employment-exit-consumer.ts` processes unprocessed `workforce.employment_event` rows with the purpose `employment exit` (internal keys `workforce.employment-event.edit` and `access.user-exit.edit`). `EmploymentExitWorker` runs it every 15 seconds from API start and stops with the API. `runOnce()` is the entry point for tests; `AppModuleOptions.employmentExit.intervalMs: 0` builds the consumer without a timer.
+`src/system/employment-exit-consumer.ts` processes unprocessed `workforce.employment_event` rows with the purpose `employment exit` (internal keys `workforce.employment-event.edit` and `access.user-exit.edit`). `EmploymentExitWorker` runs it every 15 seconds from API start and stops with the API. It starts only when `BACKGROUND_WORKERS` is not `off` (set `off` on extra replicas). `runOnce()` is the entry point for tests; `AppModuleOptions.employmentExit.intervalMs: 0` builds the consumer without a timer.
 
 - Why not `platform/jobs`: it is not wired into the API, and it starts one durable workflow per business key. This is a poll over an outbox, so a timer with row locks fits and adds nothing to start-up.
 - One event, one transaction: `FOR UPDATE SKIP LOCKED` claims the row, the access write, the IAM disable and the mark commit together. Two instances never take one event. An IAM failure, or an IAM call slower than `iamTimeoutMs` (default 10 seconds), rolls everything back, the event stays unprocessed, and the next pass retries. The claimed event id is known before anything else is read, so an event that fails, its employee lookup included, is skipped for the rest of the pass and does not hold up the others.
 - The employee's current Workforce status decides, not the event's: an exit Workforce has undone before the consumer ran is only marked processed.
 - Shutdown: the worker calls `consumer.stop()`, which ends the pass after the event in flight, waits for that event, then closes the consumer's pool. The IAM pool closes in `onApplicationShutdown`, after every `onModuleDestroy`, so it outlives the worker.
-- Tenants come from IAM organisations (`listOrganizationIds`), because the product tables show nothing until a tenant is set. A test that injects its own identity passes `employmentExit.tenants`, or gets no consumer.
+- Tenants come from IAM organisations (`listOrganizationIds`), because the product tables show nothing until a tenant is set. The list is cached for 5 minutes (`cached-tenants.ts`), so an exit for a tenant created in the last 5 minutes can take up to 5 minutes longer. A test that injects its own identity passes `employmentExit.tenants`, or gets no consumer.
+- A host or spec that injects `access.identity` gets no floor, so the device, badge, PIN and floor-state routes answer `WRITE-002` unless it also passes `access.floor`.
+- `identity/floor-directory.ts` answers IAM's `already-revoked` (another call revoked the device first) as the port's `stale` outcome, so the loser of two concurrent device revokes gets `WRITE-003` and writes no audit row. Only `revoked` is a win.
 
 ## Seats, sites and the access-request mark
 
@@ -44,3 +46,11 @@ A new purpose adds its own internal key to the owning module's `permissions`, a 
 - A client `X-Request-Id` is kept only when it matches `^[A-Za-z0-9._-]{8,128}$`; anything else is replaced by a UUID.
 - Every line carries `request_id`, and `tenant_id` and `user_id` once the access guard has verified the caller. They are read from the guard's verified auth, never from a header.
 - Never log a query string, a token, a password or a request body. The request line has the method, path, status and duration only.
+
+## Push provider
+
+`src/push/` builds the push channel's provider for `@loomtiq/notify`. `FCM_SERVICE_ACCOUNT_JSON` (the JSON itself or the path of a secret file that holds it) and `FCM_PROJECT_ID` (required when the account is set) are checked by zod at start-up in `env.ts`; a bad account is reported by name and never echoes its text. `loadEnv` puts the result in `env.fcm` and drops the raw values. With no account, `createPushProvider` returns the fake sender, so local runs and CI need nothing. With one, it returns `FcmProvider`, whose `onDeadToken` hook calls `deadPushTokenRemover` (system purpose `push token removal`, internal key `access.push-device.edit`) to remove the refused token through `@loomtiq/access`. `AppModule` registers the provider under the `PUSH_PROVIDER` symbol; the task that first sends push messages exports it and injects it.
+
+## Request scope
+
+`src/scope/request-scope.ts` wraps the product resolver once in `scopeFor`, so one HTTP request reads each tenant, user and assignment scope once, and the next request reads again. `AppModule.configure` runs every route inside `runWithRequestScope`. `OrgModule` keeps the plain resolver (a branch created in a request must show at once), and the exit and sign-in workers keep theirs. Never cache a scope across requests.

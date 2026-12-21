@@ -40,6 +40,7 @@ export {
   permissions,
   postgresSchema,
   receiptSave,
+  stockCountApprove,
   receiptStatus,
   stockStatesPackSchema,
   stockStateRulesSchema,
@@ -68,6 +69,17 @@ export {
   createLocationCommand,
   type CreateLocationFactoryInput,
 } from './application/create-location';
+export { packCommand, unpackCommand, type PackStockFactoryInput } from './application/pack-stock';
+export {
+  issueHandlingUnitsToProductionCommand,
+  putAwayHandlingUnitsCommand,
+  returnHandlingUnitsFromProductionCommand,
+  transferHandlingUnitsCommand,
+} from './application/move-handling-units';
+export {
+  nestHandlingUnitCommand,
+  type NestHandlingUnitFactoryInput,
+} from './application/nest-handling-unit';
 export {
   issueToProductionCommand,
   putAwayCommand,
@@ -124,12 +136,19 @@ export {
   type IssueAgainstRequestFactoryInput,
 } from './application/issue-against-request';
 export {
+  issueUnitsAgainstRequestCommand,
+  WHOLE_UNIT_ISSUE_POLICY,
+  type IssueUnitsAgainstRequestFactoryInput,
+} from './application/issue-units-against-request';
+export {
   releaseReservationsCommand,
   type ReleaseReservationsFactoryInput,
 } from './application/release-reservations';
-export type { InventoryPorts } from './application/ports';
+export type { CountAwaitingReview, InventoryPorts } from './application/ports';
 export type { InventoryReadPorts, InventoryReader } from './application/read-deps';
 export { readLedger } from './application/read-ledger';
+export { readMovement } from './application/read-movement';
+export { readMovements } from './application/read-movements';
 export {
   readMaterialRequest,
   readMaterialRequests,
@@ -146,7 +165,12 @@ export { readStock, readStockLine } from './application/read-stock';
 export { readStockKeyLocationType } from './application/read-stock-key-location';
 export { readStockKeyPlaces, type StockKeyPlace } from './application/read-stock-key-places';
 export { readStockSummary } from './application/read-summary';
+export {
+  recordAttributesCommand,
+  type RecordAttributesFactoryInput,
+} from './application/record-attributes';
 export { setInspectionRequiredCommand } from './application/set-inspection-required';
+export { setTrackingDimensionsCommand } from './application/set-tracking-dimensions';
 export { receiveStockCommand, type ReceiveStockFactoryInput } from './application/receive-stock';
 export {
   openingBalanceCommand,

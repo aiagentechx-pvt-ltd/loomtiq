@@ -99,7 +99,7 @@ async function start(token: string, size = 4, contentType = PDF): Promise<Ticket
 async function put(
   ticket: Ticket,
   token: string | null,
-  bytes: Uint8Array = new Uint8Array(4),
+  bytes: Uint8Array<ArrayBuffer> = new Uint8Array(4),
   headers: Record<string, string> = { 'content-type': PDF },
   url: string = ticket.url,
 ) {

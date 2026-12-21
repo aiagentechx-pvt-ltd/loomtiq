@@ -3,16 +3,23 @@ import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { createMemoryRouter, MemoryRouter, Route, Routes } from 'react-router';
 import {
+  allocationBoardPaths,
   inventoryReadPaths,
   purchasingCommandPaths,
   purchasingReadPaths,
   qualityCommandPaths,
   qualityReadPaths,
+  stockCountListQuerySchema,
+  stockCountPaths,
   type GoodsReceiptDetail,
   type InboundBoardRow,
   type SaveGoodsReceiptDraftInput,
 } from '@loomtiq/contracts';
-import { MemoryInventoryReadApi } from '@loomtiq/inventory/ui';
+import {
+  MemoryInventoryReadApi,
+  MemoryMaterialRequestApi,
+  MemoryStockCountApi,
+} from '@loomtiq/inventory/ui';
 import {
   MemoryPurchasingApi,
   purchasingReceivingSample,
@@ -146,7 +153,7 @@ async function answerReceivingFetch(args: {
   const method = (args.init?.method ?? 'GET').toUpperCase();
   const body = String(args.init?.body ?? '{}');
   if (path.startsWith(inventoryReadPaths.locations)) {
-    return envelope({ rows: locationRows });
+    return envelope({ rows: locationRows, nextPageToken: null });
   }
   if (path.includes(`/expected-receipts/${receivingSampleIds.expectedReceipt}`)) {
     return envelope(args.expectedReceipt);
@@ -171,9 +178,9 @@ async function answerReceivingFetch(args: {
   return json({ code: 'missing' }, 404);
 }
 
-function menuWith(grants: MenuResponse['menus']): MenuResponse {
+function menuWith(grants: MenuResponse['menus'], displayName?: string): MenuResponse {
   return {
-    user: { id: 'user-1', loginId: 'EMP-0001', tenantId: 'tenant-1' },
+    user: { id: 'user-1', loginId: 'EMP-0001', tenantId: 'tenant-1', displayName },
     activeBranchId: 'branch-a',
     assignment: { level: 'branch', branchId: 'branch-a' },
     branches: ['branch-a'],
@@ -189,6 +196,18 @@ const sliceGrants: MenuResponse['menus'] = [
   { module: 'quality', menu: 'request', actions: ['view'] },
   { module: 'quality', menu: 'disposition', actions: ['save'] },
 ];
+
+const workGrants: MenuResponse['menus'] = [
+  ...sliceGrants,
+  { module: 'inventory', menu: 'put-away', actions: ['save'] },
+  { module: 'inventory', menu: 'material-request', actions: ['view'] },
+  { module: 'inventory', menu: 'stock-count', actions: ['view'] },
+];
+
+/** The requests the fetch stub saw for a path, whatever the query. */
+function requestsTo(fetchImpl: ReturnType<typeof vi.fn>, path: string): readonly string[] {
+  return fetchImpl.mock.calls.map(([url]) => String(url)).filter((url) => url.startsWith(path));
+}
 
 const locationRows = [
   {
@@ -284,6 +303,39 @@ async function openStockPage(path: string) {
     );
 }
 
+/**
+ * Answers the inventory reads the home and stock pages make from the sample, and leaves the
+ * session, menu and other shell reads to the shell stub. The labels path comes before the stock
+ * path because it starts with it.
+ */
+async function inventoryPagesFetch(menu: MenuResponse) {
+  const sample = new MemoryInventoryReadApi();
+  const counts = new MemoryStockCountApi();
+  const answers: readonly (readonly [string, unknown])[] = [
+    [inventoryReadPaths.stockStateLabels, await sample.stockStateLabels()],
+    [inventoryReadPaths.stockSummary, await sample.stockSummary({})],
+    [
+      inventoryReadPaths.putAwayQueue,
+      await sample.putAwayQueue({ bucket: 'released', pageSize: 20 }),
+    ],
+    [
+      allocationBoardPaths.summary,
+      await new MemoryMaterialRequestApi().boardSummary('next_7_days'),
+    ],
+    [inventoryReadPaths.stock, await sample.stock({ pageSize: 2 })],
+  ];
+  const shellFetch = installShellFetch(menu);
+  return vi.fn(async (url: RequestInfo | URL) => {
+    const requested = new URL(String(url), 'http://localhost');
+    if (requested.pathname === stockCountPaths.counts) {
+      const query = stockCountListQuerySchema.parse(Object.fromEntries(requested.searchParams));
+      return envelope(await counts.counts(query));
+    }
+    const answer = answers.find(([path]) => String(url).startsWith(path));
+    return answer === undefined ? shellFetch(url) : envelope(answer[1]);
+  });
+}
+
 describe('HOST-3 slice pages', () => {
   it('HOST-3 TC2 renders stock and home from the contract paths', async () => {
     sessionState.menu = menuWith(sliceGrants);
@@ -323,6 +375,123 @@ describe('HOST-3 slice pages', () => {
         String(url).startsWith(inventoryReadPaths.stockStateLabels),
       ),
     ).toBe(true);
+  });
+
+  it('INV-W1 TC2 TC3 the routed home greets the person by name, and home and stock each show one h1 and one crumb trail', async () => {
+    const menu = menuWith(sliceGrants, 'Sam Lee');
+    sessionState.menu = menu;
+    vi.stubGlobal('fetch', await inventoryPagesFetch(menu));
+
+    renderAt('/inventory/home', webRoutes);
+    expect(await screen.findByRole('heading', { level: 1, name: /Sam Lee/ })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getAllByRole('navigation', { name: /breadcrumb/i })).toHaveLength(1);
+    cleanup();
+
+    renderAt('/inventory/stock', webRoutes);
+    await screen.findByRole('table', { name: 'Stock' });
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1, name: 'Stock explorer' })).toBeInTheDocument();
+    expect(screen.getAllByRole('navigation', { name: /breadcrumb/i })).toHaveLength(1);
+  });
+
+  it.each([
+    { tile: /Waiting for put-away/, heading: 'Putaway' },
+    { tile: /Ready to issue/, heading: 'Allocation board' },
+    { tile: /Open counts/, heading: 'Stock counts' },
+  ])(
+    'INV-W2 TC1 the $tile tile opens its route when every grant is given',
+    async ({ tile, heading }) => {
+      const menu = menuWith(workGrants, 'Sam Lee');
+      sessionState.menu = menu;
+      const fetchImpl = await inventoryPagesFetch(menu);
+      vi.stubGlobal('fetch', fetchImpl);
+
+      renderAt('/inventory/home', webRoutes);
+      const button = await screen.findByRole('button', { name: tile });
+      expect(requestsTo(fetchImpl, inventoryReadPaths.putAwayQueue).length).toBeGreaterThan(0);
+      expect(requestsTo(fetchImpl, allocationBoardPaths.summary).length).toBeGreaterThan(0);
+      expect(requestsTo(fetchImpl, stockCountPaths.counts).length).toBeGreaterThan(0);
+      fireEvent.click(button);
+
+      expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+    },
+  );
+
+  it('INV-W2 TC1 the home opens the stock explorer from the state card', async () => {
+    const menu = menuWith(workGrants);
+    sessionState.menu = menu;
+    vi.stubGlobal('fetch', await inventoryPagesFetch(menu));
+
+    renderAt('/inventory/home', webRoutes);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open stock explorer' }));
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Stock explorer' }),
+    ).toBeInTheDocument();
+  });
+
+  it('INV-W2 TC2 with only the stock view the home makes no board or count request and says what access is missing', async () => {
+    const menu = menuWith(sliceGrants);
+    sessionState.menu = menu;
+    const fetchImpl = await inventoryPagesFetch(menu);
+    vi.stubGlobal('fetch', fetchImpl);
+
+    renderAt('/inventory/home', webRoutes);
+
+    expect(await screen.findByText('Needs access to material requests')).toBeInTheDocument();
+    expect(screen.getByText('Needs access to stock counts')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Ready to issue/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Open counts/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Waiting for put-away/ })).toBeNull();
+    expect(requestsTo(fetchImpl, allocationBoardPaths.summary)).toHaveLength(0);
+    expect(requestsTo(fetchImpl, stockCountPaths.counts)).toHaveLength(0);
+  });
+
+  it('INV-W2 TC2 a person who may only edit counts gets no count read and is told the access is missing', async () => {
+    const menu = menuWith([
+      ...sliceGrants,
+      { module: 'inventory', menu: 'stock-count', actions: ['edit'] },
+    ]);
+    sessionState.menu = menu;
+    const fetchImpl = await inventoryPagesFetch(menu);
+    vi.stubGlobal('fetch', fetchImpl);
+
+    renderAt('/inventory/home', webRoutes);
+
+    expect(await screen.findByText('Needs access to stock counts')).toBeInTheDocument();
+    expect(requestsTo(fetchImpl, stockCountPaths.counts)).toHaveLength(0);
+  });
+
+  it('INV-W2 TC1 with the request grant but no count grant, Ready to issue opens and Open counts does not', async () => {
+    const menu = menuWith([
+      ...sliceGrants,
+      { module: 'inventory', menu: 'material-request', actions: ['view'] },
+    ]);
+    sessionState.menu = menu;
+    vi.stubGlobal('fetch', await inventoryPagesFetch(menu));
+
+    renderAt('/inventory/home', webRoutes);
+
+    expect(await screen.findByRole('button', { name: /Ready to issue/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Open counts/ })).toBeNull();
+  });
+
+  it('INV-W2 TC3 the stock explorer offers Allocate only with the request grant', async () => {
+    sessionState.menu = menuWith(workGrants);
+    vi.stubGlobal('fetch', await inventoryPagesFetch(sessionState.menu));
+    renderAt('/inventory/stock', webRoutes);
+    fireEvent.click(await screen.findByRole('button', { name: 'Allocate' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Allocation board' }),
+    ).toBeInTheDocument();
+    cleanup();
+
+    sessionState.menu = menuWith(sliceGrants);
+    vi.stubGlobal('fetch', await inventoryPagesFetch(sessionState.menu));
+    renderAt('/inventory/stock', webRoutes);
+    await screen.findByRole('table', { name: 'Stock' });
+    expect(screen.queryByRole('button', { name: 'Allocate' })).toBeNull();
   });
 
   it('#93 TC1 the stock page opens the explorer on the state in the address', async () => {
@@ -387,6 +556,11 @@ describe('HOST-3 slice pages', () => {
             expectedToday: 0,
             overdue: 0,
             unloading: 0,
+            openGoodsReceipts: 0,
+            openWithDiscrepancies: 0,
+            unloadingAverageMinutes: null,
+            activeTotal: 0,
+            nextSevenDaysTotal: 0,
           });
         }
         if (String(url).startsWith(purchasingReadPaths.inboundBoard)) {
@@ -439,7 +613,7 @@ describe('HOST-3 slice pages', () => {
       <ReceivingPage />,
     );
     expect(
-      await screen.findByRole('heading', { name: /Goods receipt · ER-/ }),
+      await screen.findByRole('heading', { name: /^ER-\S+ · / }),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
@@ -453,9 +627,10 @@ describe('HOST-3 slice pages', () => {
       ).toBe(true);
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm GRN' }));
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent(/Confirmed as GRN-/);
+      expect(screen.getByText(/Confirmed as GRN-/).closest('[role="status"]')).not.toBeNull();
     });
     expect(
       fetchImpl.mock.calls.some(
@@ -571,5 +746,80 @@ describe('HOST-3 slice pages', () => {
       const current = Array.from(document.querySelectorAll('[aria-current="page"]'));
       expect(current.map((node) => node.textContent?.trim())).toContain(selected);
     });
+  });
+
+  it('#720 TC3 the routed put-away page shows one Putaway heading and one crumb trail', async () => {
+    sessionState.menu = menuWith([{ module: 'inventory', menu: 'put-away', actions: ['save'] }]);
+    const queue = await new MemoryInventoryReadApi().putAwayQueue({
+      bucket: 'released',
+      pageSize: 20,
+    });
+    const shellFetch = installShellFetch(sessionState.menu);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: RequestInfo | URL) =>
+        String(url).startsWith(inventoryReadPaths.putAwayQueue)
+          ? envelope(queue)
+          : shellFetch(url),
+      ),
+    );
+    renderAt('/inventory/put-away', webRoutes);
+    await screen.findByRole('region', { name: 'Rack' });
+
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1, name: 'Putaway' })).toBeInTheDocument();
+    expect(screen.getAllByRole('navigation', { name: /breadcrumb/i })).toHaveLength(1);
+  });
+
+  it('INS-U10 TC2 the routed worklist shows one Inspection worklist heading and one crumb trail', async () => {
+    sessionState.menu = menuWith([{ module: 'quality', menu: 'request', actions: ['view'] }]);
+    const worklist = await new MemoryQualityReadApi().worklist({ pageSize: 20 });
+    const shellFetch = installShellFetch(sessionState.menu);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: RequestInfo | URL) =>
+        String(url).startsWith(qualityReadPaths.worklist) ? envelope(worklist) : shellFetch(url),
+      ),
+    );
+    renderAt('/quality/worklist', webRoutes);
+    await screen.findByRole('heading', { level: 1, name: 'Inspection worklist' });
+
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getAllByRole('navigation', { name: /breadcrumb/i })).toHaveLength(1);
+  });
+
+  it('#751 TC1 the routed inbound board shows one heading and one crumb trail', async () => {
+    sessionState.menu = menuWith([
+      { module: 'purchasing', menu: 'expected-receipt', actions: ['view'] },
+    ]);
+    const summary = {
+      businessDate: '2026-12-09',
+      expectedToday: 0,
+      overdue: 0,
+      unloading: 0,
+      openGoodsReceipts: 0,
+      openWithDiscrepancies: 0,
+      unloadingAverageMinutes: null,
+      activeTotal: 0,
+      nextSevenDaysTotal: 0,
+    };
+    const shellFetch = installShellFetch(sessionState.menu);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: RequestInfo | URL) => {
+        if (String(url).startsWith(purchasingReadPaths.inboundSummary)) {
+          return envelope(summary);
+        }
+        if (String(url).startsWith(purchasingReadPaths.inboundBoard)) {
+          return envelope({ rows: [], nextPageToken: null });
+        }
+        return shellFetch(url);
+      }),
+    );
+    renderAt('/purchasing/inbound', webRoutes);
+    await screen.findByRole('tablist', { name: 'View' });
+
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getAllByRole('navigation', { name: /breadcrumb/i })).toHaveLength(1);
   });
 });

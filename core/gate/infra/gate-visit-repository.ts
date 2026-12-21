@@ -1,13 +1,17 @@
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import type { GateVisitDetails } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
-import { gateVisit, gateVisitExpectedReceipt } from './schema';
+import type { OnSiteCursor } from '../domain/page-cursor';
+import { gateVisit, gateVisitCheck, gateVisitExpectedReceipt, gateVisitPhoto } from './schema';
 
 export interface NewGateVisit {
   branchId: string;
   vehicleRef: string;
   driverName: string;
+  /** Written here only: the visit changes once, at gate-out, and never its details. */
+  details: GateVisitDetails;
   expectedReceiptIds: readonly string[];
   recordedBy: { id: string; name: string };
   /** Its instant is the gate-in. */
@@ -23,7 +27,7 @@ export interface VisitLinkRow {
   visitReceiptId: string;
 }
 
-/** Writes the visit and one link per expected receipt, all on site. Returns the visit id. */
+/** Writes the visit, one link per expected receipt (all on site), and each check and photo it came with. Returns the visit id. */
 export async function insertGateVisit(tx: AppDatabase, visit: NewGateVisit): Promise<string> {
   const id = uuidv7();
   const stamp = stampInsert({ ...visit.stamp, version: 1 });
@@ -36,6 +40,15 @@ export async function insertGateVisit(tx: AppDatabase, visit: NewGateVisit): Pro
     gateInAt: visit.stamp.at,
     recordedById: visit.recordedBy.id,
     recordedByName: visit.recordedBy.name,
+    driverPhone: visit.details.driverPhone,
+    containerRef: visit.details.containerRef,
+    sealRef: visit.details.sealRef,
+    invoiceRef: visit.details.invoiceRef,
+    deliveryNoteRef: visit.details.deliveryNoteRef,
+    grossWeightValue: visit.details.grossWeight?.value ?? null,
+    grossWeightUnit: visit.details.grossWeight?.unit ?? null,
+    invoiceGrossWeightValue: visit.details.invoiceGrossWeight?.value ?? null,
+    invoiceGrossWeightUnit: visit.details.invoiceGrossWeight?.unit ?? null,
   });
   await tx.insert(gateVisitExpectedReceipt).values(
     visit.expectedReceiptIds.map((expectedReceiptId) => ({
@@ -47,6 +60,29 @@ export async function insertGateVisit(tx: AppDatabase, visit: NewGateVisit): Pro
       onSite: true,
     })),
   );
+  if (visit.details.checks.length > 0) {
+    await tx.insert(gateVisitCheck).values(
+      visit.details.checks.map((answer) => ({
+        ...stamp,
+        id: uuidv7(),
+        branchId: visit.branchId,
+        gateVisitId: id,
+        checkKey: answer.key,
+        passed: answer.passed,
+      })),
+    );
+  }
+  if (visit.details.photoFileIds.length > 0) {
+    await tx.insert(gateVisitPhoto).values(
+      visit.details.photoFileIds.map((attachmentId) => ({
+        ...stamp,
+        id: uuidv7(),
+        branchId: visit.branchId,
+        gateVisitId: id,
+        attachmentId,
+      })),
+    );
+  }
   return id;
 }
 
@@ -87,11 +123,31 @@ export interface VisitRow {
   gateOutAt: Date | null;
   recordedById: string;
   recordedByName: string;
+  driverPhone: string | null;
+  containerRef: string | null;
+  sealRef: string | null;
+  invoiceRef: string | null;
+  deliveryNoteRef: string | null;
+  grossWeightValue: string | null;
+  grossWeightUnit: string | null;
+  invoiceGrossWeightValue: string | null;
+  invoiceGrossWeightUnit: string | null;
 }
 
 export interface ReceiptLinkRow {
   gateVisitId: string;
   expectedReceiptId: string;
+}
+
+export interface VisitCheckRow {
+  gateVisitId: string;
+  checkKey: string;
+  passed: boolean;
+}
+
+export interface VisitPhotoRow {
+  gateVisitId: string;
+  attachmentId: string;
 }
 
 const visitColumns = {
@@ -103,15 +159,52 @@ const visitColumns = {
   gateOutAt: gateVisit.gateOutAt,
   recordedById: gateVisit.recordedById,
   recordedByName: gateVisit.recordedByName,
+  driverPhone: gateVisit.driverPhone,
+  containerRef: gateVisit.containerRef,
+  sealRef: gateVisit.sealRef,
+  invoiceRef: gateVisit.invoiceRef,
+  deliveryNoteRef: gateVisit.deliveryNoteRef,
+  grossWeightValue: gateVisit.grossWeightValue,
+  grossWeightUnit: gateVisit.grossWeightUnit,
+  invoiceGrossWeightValue: gateVisit.invoiceGrossWeightValue,
+  invoiceGrossWeightUnit: gateVisit.invoiceGrossWeightUnit,
 };
 
+/** The rows that come after the cursor in newest-first order; every row when there is no cursor. */
+function startsAfter(cursor: OnSiteCursor | undefined) {
+  if (cursor === undefined) {
+    return undefined;
+  }
+  const gateInAt = new Date(cursor.gateInAt);
+  return or(
+    lt(gateVisit.gateInAt, gateInAt),
+    and(eq(gateVisit.gateInAt, gateInAt), lt(gateVisit.id, cursor.gateVisitId)),
+  );
+}
+
 /** The visits that have not left, newest gate-in first; the id breaks a tie (UUIDv7 grows with time). */
-export function findOnSiteVisits(tx: AppDatabase): Promise<VisitRow[]> {
+export function findOnSiteVisits(
+  tx: AppDatabase,
+  page: { after: OnSiteCursor | undefined; limit: number },
+): Promise<VisitRow[]> {
   return tx
     .select(visitColumns)
     .from(gateVisit)
-    .where(isNull(gateVisit.gateOutAt))
-    .orderBy(desc(gateVisit.gateInAt), desc(gateVisit.id));
+    .where(and(isNull(gateVisit.gateOutAt), startsAfter(page.after)))
+    .orderBy(desc(gateVisit.gateInAt), desc(gateVisit.id))
+    .limit(page.limit);
+}
+
+/** How many visits are on site in the caller's scope, whatever page is being read. One query. */
+export async function countOnSiteVisits(tx: AppDatabase): Promise<number> {
+  const [row] = await tx
+    .select({ onSite: count() })
+    .from(gateVisit)
+    .where(isNull(gateVisit.gateOutAt));
+  if (!row) {
+    throw new Error('The count of visits on site was not read.');
+  }
+  return row.onSite;
 }
 
 export async function findVisitById(tx: AppDatabase, id: string): Promise<VisitRow | undefined> {
@@ -132,6 +225,34 @@ export function findReceiptLinks(
     .from(gateVisitExpectedReceipt)
     .where(inArray(gateVisitExpectedReceipt.gateVisitId, [...gateVisitIds]))
     .orderBy(gateVisitExpectedReceipt.id);
+}
+
+/** The checks of these visits, in the order they were sent. One query. */
+export function findVisitChecks(
+  tx: AppDatabase,
+  gateVisitIds: readonly string[],
+): Promise<VisitCheckRow[]> {
+  return tx
+    .select({
+      gateVisitId: gateVisitCheck.gateVisitId,
+      checkKey: gateVisitCheck.checkKey,
+      passed: gateVisitCheck.passed,
+    })
+    .from(gateVisitCheck)
+    .where(inArray(gateVisitCheck.gateVisitId, [...gateVisitIds]))
+    .orderBy(gateVisitCheck.id);
+}
+
+/** The photo ids of these visits, in the order they were sent. One query. */
+export function findVisitPhotos(
+  tx: AppDatabase,
+  gateVisitIds: readonly string[],
+): Promise<VisitPhotoRow[]> {
+  return tx
+    .select({ gateVisitId: gateVisitPhoto.gateVisitId, attachmentId: gateVisitPhoto.attachmentId })
+    .from(gateVisitPhoto)
+    .where(inArray(gateVisitPhoto.gateVisitId, [...gateVisitIds]))
+    .orderBy(gateVisitPhoto.id);
 }
 
 /**

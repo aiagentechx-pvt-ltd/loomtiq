@@ -28,3 +28,9 @@ knip-err.txt
 
 # Office lock files
 ~$*
+
+# Expo
+.expo/
+web-build/
+products/loomtiq/apps/mobile/android/
+

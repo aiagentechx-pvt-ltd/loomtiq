@@ -23,7 +23,9 @@ import {
   withTolerance,
 } from './receiving-draft';
 import type { ReceivingLineState } from './receiving-line';
-import { useReceivingUiState } from './receiving-ui-state';
+import { useReceivingUiState, type ReceivingView } from './receiving-ui-state';
+import { useReviewState } from './receiving-view-effects';
+import { withDisposition, type DiscrepancyDisposition } from './review-decision-rows';
 
 type ReceivingLoadState =
   | { kind: 'loading' }
@@ -45,6 +47,21 @@ export interface ReceivingSession {
   expandedLine: string | null;
   discrepancyLineId: string | null;
   goodsReceiptId: string | null;
+  view: ReceivingView;
+  /**
+   * True when the review page shows: the view is `review` and the draft has been saved, after Review
+   * & confirm GRN here or because the page opened with an open draft.
+   */
+  reviewShown: boolean;
+  /**
+   * The draft as the server last stored it: the read after the last save or refused confirm, or the
+   * draft this page opened with. Null before a save and after a discard.
+   */
+  savedDraft: GoodsReceiptDetail | null;
+  /** The instant of the last save that went through this session; null before one. */
+  savedAt: string | null;
+  /** True once the draft this page loaded was discarded here. */
+  draftDiscarded: boolean;
   busy: boolean;
   actionError: string | null;
   confirmedNumber: string | null;
@@ -64,9 +81,19 @@ export interface ReceivingSession {
   setDiscardReason: (value: string) => void;
   updateLine: (next: ReceivingLineState) => void;
   addDiscrepancy: (lineId: string, discrepancy: DiscrepancyDraft) => void;
+  /** Changes one discrepancy's decision, kept with the draft at the next save. The decision a kind may not take is ignored. */
+  setDisposition: (
+    lineId: string,
+    discrepancyIndex: number,
+    disposition: DiscrepancyDisposition,
+  ) => void;
   saveDraft: () => Promise<string | null>;
   confirmReceipt: () => Promise<void>;
   discardDraft: () => Promise<void>;
+  /** Saves the draft, then shows the review page. A refused save keeps the receiving page and says why. */
+  openReview: () => Promise<void>;
+  /** Back to the receiving page; the edits stay. */
+  closeReview: () => void;
   /** Loads the page again, which opens the draft that is open now. */
   reload: () => void;
 }
@@ -133,6 +160,7 @@ function draftHandlesFor(args: {
   reasonsMissingText: (packageCodes: string) => string;
   photos: PhotoList;
   setLines: (update: (current: ReceivingLineState[]) => ReceivingLineState[]) => void;
+  closeReview: () => void;
 }): DraftHandles {
   return {
     api: args.api,
@@ -144,6 +172,12 @@ function draftHandlesFor(args: {
     reasonsMissingText: args.reasonsMissingText,
     photoFileIds: args.photos.fileIds,
     markPhotosSaved: args.photos.markSaved,
+    setSavedAt: args.ui.setSavedAt,
+    setSavedDraft: args.ui.setSavedDraft,
+    setDraftDiscarded: (discarded) => {
+      args.ui.setDraftDiscarded(discarded);
+      if (discarded) args.closeReview();
+    },
     setBusy: args.ui.setBusy,
     setActionError: args.ui.setActionError,
     setGoodsReceiptId: args.ui.setGoodsReceiptId,
@@ -160,19 +194,30 @@ function sessionCommands(args: {
   onConfirmed: (goodsReceiptId: string) => void;
   loadError: string;
   reload: () => void;
+  setView: (view: ReceivingView) => void;
 }) {
+  async function saveDraft() {
+    if (args.loadState.kind !== 'ready') {
+      args.ui.setActionError(args.loadError);
+      return null;
+    }
+    return runSave(args.draftHandles(args.loadState.value.expected));
+  }
   return {
     reload: () => {
       args.ui.setActionError(null);
+      args.ui.setSavedAt(null);
+      args.ui.setSavedDraft(null);
+      args.ui.setDraftDiscarded(false);
       args.reload();
     },
-    saveDraft: async () => {
-      if (args.loadState.kind !== 'ready') {
-        args.ui.setActionError(args.loadError);
-        return null;
-      }
-      return runSave(args.draftHandles(args.loadState.value.expected));
+    saveDraft,
+    openReview: async () => {
+      if ((await saveDraft()) === null) return;
+      args.ui.setReviewOpened(true);
+      args.setView('review');
     },
+    closeReview: () => args.setView('work'),
     confirmReceipt: async () => {
       if (args.loadState.kind !== 'ready') return;
       await runConfirm({
@@ -217,7 +262,20 @@ function lineEditors(
     updateLine({ ...current, discrepancies: [...current.discrepancies, discrepancy] });
     clearDiscrepancy();
   }
-  return { updateLine, addDiscrepancy };
+  function setDisposition(
+    lineId: string,
+    discrepancyIndex: number,
+    disposition: DiscrepancyDisposition,
+  ) {
+    setLines((current) =>
+      current.map((line) =>
+        line.purchaseOrderLineId === lineId
+          ? withDisposition(line, discrepancyIndex, disposition)
+          : line,
+      ),
+    );
+  }
+  return { updateLine, addDiscrepancy, setDisposition };
 }
 
 function photoRoomForDiscrepancy(onDiscrepancies: number, onReceipt: number): number {
@@ -243,22 +301,60 @@ function useAdoptOpenDraft(
   }, [draft, setGoodsReceiptId, setVersion, showSaved]);
 }
 
+/** The receipt's photo list, and how many photos one more discrepancy may still take. */
+function useReceiptPhotos(
+  api: PurchasingReceivingApi,
+  loaded: { lines: ReceivingLineState[]; draft: GoodsReceiptDetail | null },
+  ui: ReturnType<typeof useReceivingUiState>,
+) {
+  const onDiscrepancies = discrepancyPhotoCount(loaded.lines);
+  const receiptPhotos = usePhotoList(
+    (file) => api.uploadPhoto(file),
+    purchasingLimits.photosPerReceiptMax - onDiscrepancies,
+  );
+  useAdoptOpenDraft(loaded.draft, ui, receiptPhotos);
+  return {
+    receiptPhotos,
+    discrepancyPhotoLimit: photoRoomForDiscrepancy(onDiscrepancies, receiptPhotos.photos.length),
+  };
+}
+
+/** The page's own view, unless the host controls it; either way the host hears each change. */
+function useReceivingViewState(
+  ui: ReturnType<typeof useReceivingUiState>,
+  loaded: { loadState: ReceivingLoadState; draft: GoodsReceiptDetail | null },
+  host: { view?: ReceivingView; onViewChange?: (view: ReceivingView) => void },
+) {
+  const { setView: setOwnView } = ui;
+  const setView = (next: ReceivingView) => {
+    setOwnView(next);
+    host.onViewChange?.(next);
+  };
+  const view = host.view ?? ui.view;
+  const shown = useReviewState({
+    ui,
+    openedWith: loaded.draft,
+    ready: loaded.loadState.kind === 'ready',
+    view,
+    leaveReview: () => setView('work'),
+  });
+  return { view, setView, ...shown };
+}
+
 export function useReceivingSession(args: {
   api: PurchasingReceivingApi;
   expectedReceiptId: string;
   defaultLocationId: string;
   onConfirmed: (goodsReceiptId: string) => void;
+  /** Controls the view from outside, such as the page's address; without it the screen keeps its own. */
+  view?: ReceivingView;
+  onViewChange?: (view: ReceivingView) => void;
 }): ReceivingSession {
   const t = useMessages();
   const ui = useReceivingUiState();
   const loaded = useLoadedReceiving(args.api, args.expectedReceiptId, args.defaultLocationId);
-  const onDiscrepancies = discrepancyPhotoCount(loaded.lines);
-  const receiptPhotos = usePhotoList(
-    (file) => args.api.uploadPhoto(file),
-    purchasingLimits.photosPerReceiptMax - onDiscrepancies,
-  );
-  useAdoptOpenDraft(loaded.draft, ui, receiptPhotos);
-  const editors = lineEditors(loaded.lines, loaded.setLines, () => ui.setDiscrepancyLineId(null));
+  const { receiptPhotos, discrepancyPhotoLimit } = useReceiptPhotos(args.api, loaded, ui);
+  const { view, setView, savedDraft, reviewShown } = useReceivingViewState(ui, loaded, args);
   const commands = sessionCommands({
     loadState: loaded.loadState,
     draftHandles: (expected) =>
@@ -271,11 +367,13 @@ export function useReceivingSession(args: {
         reasonsMissingText: (packages) => t('purchasing.packages.confirmRefused', { packages }),
         photos: receiptPhotos,
         setLines: loaded.setLines,
+        closeReview: () => setView('work'),
       }),
     ui,
     onConfirmed: args.onConfirmed,
     loadError: t('purchasing.receiving.error'),
     reload: loaded.reload,
+    setView,
   });
   return {
     loadState: loaded.loadState,
@@ -283,6 +381,11 @@ export function useReceivingSession(args: {
     expandedLine: ui.expandedLine,
     discrepancyLineId: ui.discrepancyLineId,
     goodsReceiptId: ui.goodsReceiptId,
+    view,
+    reviewShown,
+    savedDraft,
+    savedAt: ui.savedAt,
+    draftDiscarded: ui.draftDiscarded,
     busy: ui.busy,
     actionError: ui.actionError,
     confirmedNumber: ui.confirmedNumber,
@@ -290,12 +393,12 @@ export function useReceivingSession(args: {
     discardReason: ui.discardReason,
     draftAlreadyOpen: ui.actionError === purchasingCommandErrors.draftAlreadyOpen.message,
     receiptPhotos,
-    discrepancyPhotoLimit: photoRoomForDiscrepancy(onDiscrepancies, receiptPhotos.photos.length),
+    discrepancyPhotoLimit,
     setExpandedLine: ui.setExpandedLine,
     setDiscrepancyLineId: ui.setDiscrepancyLineId,
     setDiscardOpen: ui.setDiscardOpen,
     setDiscardReason: ui.setDiscardReason,
-    ...editors,
+    ...lineEditors(loaded.lines, loaded.setLines, () => ui.setDiscrepancyLineId(null)),
     ...commands,
   };
 }

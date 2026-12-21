@@ -54,14 +54,14 @@ describe('rendered copy', () => {
       <AuditMeta
         createdBy="Demo Manager"
         createdAt="2026-03-12T02:32:00.000Z"
-        updatedBy="ERP integration"
+        updatedBy="Sync integration"
         updatedAt="2026-10-26T03:44:00.000Z"
         version={7}
       />,
     );
     expect(screen.getByText('Created by Demo Manager · 12 Mar 2026, 08:02')).toBeInTheDocument();
     expect(
-      screen.getByText('Updated by ERP integration · 26 Oct 2026, 09:14 · version 7'),
+      screen.getByText('Updated by Sync integration · 26 Oct 2026, 09:14 · version 7'),
     ).toBeInTheDocument();
   });
 

@@ -46,6 +46,11 @@ import {
 } from './open-screens';
 import { IconGrid } from './glyphs';
 import { ModulesLauncherPanel, type ModulesLauncherProps } from './modules-launcher';
+import {
+  ConnectionStatusChip,
+  OfflineConnectionBanner,
+  type ShellConnectionState,
+} from './connection-state';
 import { NotificationMenu, type NotificationMenuProps } from './notification-menu';
 import { ShellFrame } from './shell-frame';
 import { YearMenu, YearSwitchedToast, useYearChange, type YearSwitcherProps } from './year-menu';
@@ -311,6 +316,8 @@ function SwitchedToast({
   );
 }
 
+export type { ShellConnectionState } from './connection-state';
+
 export interface AppShellProps {
   products: ProductOption[];
   scope: ScopeSwitcherProps;
@@ -352,6 +359,8 @@ export interface AppShellProps {
   statusBar?: StatusBarProps;
   /** The All modules launcher and the user's pins. Without it the rail shows every module. */
   modules?: ModulesLauncherProps;
+  /** Offline state and queued changes for the header chip and offline banner. */
+  connection?: ShellConnectionState;
 }
 
 /** A host that passes no notifications: the bell reads "All caught up". */
@@ -498,6 +507,7 @@ export function AppShell({
   onCreate,
   statusBar,
   modules,
+  connection,
 }: AppShellProps) {
   const t = useMessages();
   const { colorScheme } = useUiKit();
@@ -569,6 +579,7 @@ export function AppShell({
     <ConfigProvider getPopupContainer={inChrome}>
       {globalSearch ? search.trigger : <span aria-hidden="true" style={{ flex: 1 }} />}
       <HeaderActions year={yearMenu} onCreate={onCreate}>
+        {connection ? <ConnectionStatusChip {...connection} /> : null}
         <NotificationMenu {...(notifications ?? noNotifications)} />
         <UserMenu
           name={userName}
@@ -614,6 +625,9 @@ export function AppShell({
             yearChange.choose(yearId);
           }}
         >
+          {connection && !connection.online ? (
+            <OfflineConnectionBanner queued={connection.queued} />
+          ) : null}
           {children}
         </ShellPageBody>
       </ShellFrame>

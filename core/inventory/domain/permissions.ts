@@ -130,6 +130,36 @@ export const reversalSave = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
+export const packSave = {
+  module: 'inventory',
+  menu: 'pack',
+  action: 'save',
+  label: 'Pack stock into a handling unit',
+  group: 'transaction',
+  menuLabel: 'Pack',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
+export const unpackSave = {
+  module: 'inventory',
+  menu: 'unpack',
+  action: 'save',
+  label: 'Unpack stock from a handling unit',
+  group: 'transaction',
+  menuLabel: 'Unpack',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
+export const handlingUnitSave = {
+  module: 'inventory',
+  menu: 'handling-unit',
+  action: 'save',
+  label: 'Put handling units in one another',
+  group: 'transaction',
+  menuLabel: 'Handling units',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
 export const locationSave = {
   module: 'inventory',
   menu: 'location',
@@ -144,9 +174,19 @@ export const trackingPolicySave = {
   module: 'inventory',
   menu: 'tracking-policy',
   action: 'save',
-  label: 'Set the inspection rule of an item',
+  label: 'Set the tracking policy of an item',
   group: 'transaction',
   menuLabel: 'Tracking policy',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
+export const attributeSave = {
+  module: 'inventory',
+  menu: 'attribute',
+  action: 'save',
+  label: 'Record measured attribute values',
+  group: 'transaction',
+  menuLabel: 'Attributes',
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
@@ -285,8 +325,12 @@ export const permissions = [
   openingBalanceSave,
   productionSave,
   reversalSave,
+  packSave,
+  unpackSave,
+  handlingUnitSave,
   locationSave,
   trackingPolicySave,
+  attributeSave,
   materialRequestSave,
   materialRequestCancel,
   allocationSave,

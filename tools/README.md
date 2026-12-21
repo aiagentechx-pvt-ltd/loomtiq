@@ -17,6 +17,22 @@ Supporting names: master-data, reference, finance-core, org, access, integration
 
 A name outside these lists is placed at `products/<product>/modules/<name>` and the generator prints a warning.
 
+## Pre-commit hook
+
+`pnpm install` points git at `.githooks/` (the `prepare` script sets `core.hooksPath`; it does nothing where there is no git, as in the Docker builds). Before each commit, `tools/git-hooks/pre-commit.mjs` runs:
+
+- ESLint on staged `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs` files, from the root with `eslint-suppressions.json`, as the Nx lint target does;
+- Prettier on staged code, JSON, CSS and YAML files, new problems only: a file that is new, or was formatted at HEAD, must stay formatted; a file that was already unformatted before the commit (at HEAD under its earlier name if it was moved, or on the branch being merged in) passes, so a small fix, a move or a merge never forces a reformat of the whole file. Markdown and drizzle-kit's `migrations/meta/` files are not checked. CI has no Prettier step, so this is the only format check.
+
+It reads the working-tree copy of each staged file, so stage the whole file. It prints the fix commands when it fails. `git commit --no-verify` skips it; CI still lints, but nothing else checks formatting. `pnpm hooks:test` runs its tests (CI runs them too).
+
+| Problem | Fix |
+| --- | --- |
+| The hook does not run | Run `pnpm install`, or `git config core.hooksPath .githooks` once in the clone |
+| "No cached ProjectGraph is available" | The module-boundary rule needs the Nx graph; run any `nx` command once (for example `pnpm exec nx show projects`). CI checks the boundaries either way |
+| Hooks you kept in `.git/hooks/` stopped running | `core.hooksPath` replaces that folder for every worktree of the clone; move them into `.githooks/` |
+| You had your own `core.hooksPath` | `pnpm install` replaces it; put your hooks in `.githooks/` locally or set the path back after install |
+
 ## Dependency licences
 
 `pnpm licenses:check` fails when a production dependency has a licence outside `tools/licenses/policy.json`. CI runs it on every pull request.

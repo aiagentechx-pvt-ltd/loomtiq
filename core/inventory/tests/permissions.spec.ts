@@ -1,11 +1,15 @@
 import { permissionKey } from '@loomtiq/auth';
 import { coreMovementTypes } from '../domain/movement-type';
 import {
+  attributeSave,
+  handlingUnitSave,
   ledgerView,
+  packSave,
   permissions,
   receiptSave,
   statusChangeSave,
   stockView,
+  unpackSave,
 } from '../domain/permissions';
 
 function movementKey(type: string): string | undefined {
@@ -55,5 +59,24 @@ describe('inventory permissions', () => {
     for (const type of coreMovementTypes) {
       expect(catalogueKeys.has(type.permissionKey), type.key).toBe(true);
     }
+  });
+
+  it('INV-M2-T12 TC7 lists the measured attribute permission as a transaction', () => {
+    expect(permissions.map(permissionKey)).toContain('inventory.attribute.save');
+    expect(attributeSave.group).toBe('transaction');
+  });
+
+  it('INV-M2-T13 TC9 keys pack and unpack like their movement types, as transactions', () => {
+    expect(permissionKey(packSave)).toBe(movementKey('pack'));
+    expect(permissionKey(unpackSave)).toBe(movementKey('unpack'));
+    expect(permissions.map(permissionKey)).toEqual(
+      expect.arrayContaining(['inventory.pack.save', 'inventory.unpack.save']),
+    );
+    expect([packSave.group, unpackSave.group]).toEqual(['transaction', 'transaction']);
+  });
+
+  it('INV-M2-T14b TC8 lists putting handling units in one another as a transaction', () => {
+    expect(permissions.map(permissionKey)).toContain('inventory.handling-unit.save');
+    expect(handlingUnitSave.group).toBe('transaction');
   });
 });

@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Design studio: versions and publishing</title>
+<script src="./../_runtime/react.js"></script>
+<script src="./../_runtime/react-dom.js"></script>
+<script src="./../_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+body{margin:0}
+a{color:#146f7e}a:hover{color:#2c808a}
+
+body{margin:0}
+a{color:#146f7e}a:hover{color:#2c808a}
+
+.m-in{box-sizing:border-box;width:100%;height:32px;padding:0 11px;font:inherit;font-size:13px;line-height:20px;color:#283739;background:#fff;border:1px solid #7c8e90;border-radius:8px}
+.m-in[readonly]{background:#f4f7f7;border-color:#e4e4e4;color:#283739}
+.m-in:disabled,.m-sel[aria-disabled="true"]{background:#eeeeee;border-color:#e4e4e4;color:#5f6f72;cursor:not-allowed}
+.m-in.bad,.m-sel.bad{border-color:#98343f}
+.m-in.chg,.m-sel.chg{border-color:#74551b;background:#fff7e8}
+.m-sel{box-sizing:border-box;width:100%;height:32px;padding:0 11px;display:flex;align-items:center;justify-content:space-between;gap:8px;font:inherit;font-size:13px;line-height:20px;color:#283739;background:#fff;border:1px solid #7c8e90;border-radius:8px;cursor:pointer;text-align:left}
+.m-sel .ph{color:#5f6f72}
+.m-sel span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-seg{display:inline-flex;border:1px solid #7c8e90;border-radius:8px;overflow:hidden;height:32px}
+.m-seg label{display:inline-flex;align-items:center;padding:0 12px;font-size:13px;line-height:20px;color:#283739;background:#fff;cursor:pointer;border-left:1px solid #7c8e90;white-space:nowrap}
+.m-seg label:first-child{border-left:0}
+.m-seg label.on{background:#146f7e;color:#fff}
+.m-seg input{position:absolute;opacity:0;width:1px;height:1px}
+.m-seg.off{opacity:.55}
+.m-sw{display:inline-flex;align-items:center;gap:8px;font-size:13px;line-height:20px;cursor:pointer}
+.m-sw .t{position:relative;width:28px;height:16px;border-radius:9999px;background:#a9b5b7;flex:none}
+.m-sw .t::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:9999px;background:#fff}
+.m-sw.on .t{background:#146f7e}
+.m-sw.on .t::after{left:14px}
+.m-lab{display:flex;align-items:baseline;gap:6px;margin-bottom:4px;font-size:13px;line-height:20px;color:#283739}
+.m-req{color:#98343f}
+.m-opt{color:#58696c}
+.m-err{margin:4px 0 0;font-size:12px;line-height:18px;color:#98343f}
+.m-help{margin:4px 0 0;font-size:12px;line-height:18px;color:#58696c}
+.m-from{display:inline-flex;align-items:center;gap:4px;margin-left:auto;font-size:12px;line-height:18px;color:#58696c;white-space:nowrap}
+.m-from.chg{color:#74551b}
+.m-tbl{width:100%;border-collapse:collapse}
+.m-tbl th{padding:8px 12px;text-align:left;font-size:13px;line-height:20px;font-weight:600;color:#283739;background:#f4f7f7;border-bottom:1px solid #e4e4e4;white-space:nowrap}
+.m-tbl td{padding:6px 12px;font-size:13px;line-height:20px;border-bottom:1px solid #e4e4e4;vertical-align:middle}
+.m-tbl td.num,.m-tbl th.num{text-align:right;font-variant-numeric:tabular-nums}
+.m-tbl tr.sel td{background:#e6ffff}
+.m-code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:12.5px;color:#283739}
+.m-ib{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;color:#58696c;background:none;border:0;border-radius:8px;cursor:pointer}
+.m-link{padding:0;font:inherit;font-size:13px;color:#146f7e;background:none;border:0;cursor:pointer}
+.m-banner{display:flex;gap:12px;padding:12px 16px;border-radius:8px;border:1px solid}
+.m-banner.info{background:#f0f6fc;border-color:#d6e6f5}
+.m-banner.warn{background:#fff3e9;border-color:#f7d9c0}
+.m-banner.err{background:#fff0f0;border-color:#f8d2d5}
+.m-banner.ok{background:#eafbf5;border-color:#c7eee2}
+
+
+/* modern refresh, item type page */
+.it-page{background:#f4f7f7}
+.it-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 14px;font:inherit;font-size:13px;line-height:20px;font-weight:600;border-radius:8px;cursor:pointer;white-space:nowrap;color:#283739;background:#ffffff;border:1px solid #7c8e90}
+.it-btn:hover{background:#f4f7f7}
+.it-btn.pri{color:#ffffff;background:#146f7e;border-color:#146f7e}
+.it-btn.pri:hover{background:#0f5f6c}
+.it-btn.ghost{border-color:transparent;background:transparent;color:#283739}
+.it-btn.ghost:hover{background:#e9eeee}
+.it-btn:focus-visible,.it-tab:focus-visible,.m-in:focus-visible,.m-sel:focus-visible,.m-link:focus-visible,.m-ib:focus-visible,.it-chip:focus-visible{outline:2px solid #146f7e;outline-offset:2px}
+.it-crumb{display:flex;align-items:center;gap:6px;margin:0;padding:0;list-style:none;font-size:12px;line-height:20px;color:#58696c}
+.it-crumb li{display:inline-flex;align-items:center;gap:6px}
+.it-crumb li+li::before{content:"";width:5px;height:5px;border-right:1.5px solid #8a999b;border-top:1.5px solid #8a999b;transform:rotate(45deg);margin-right:2px}
+.it-crumb li:last-child{color:#283739}
+.it-mono{display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;border-radius:8px;background:#e1f3f4;color:#146f7e}
+.it-codechip{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:8px;background:#eef2f2;border:1px solid #e4e4e4;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:12px;color:#283739}
+.it-badge{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;font-size:12px;line-height:20px;font-weight:600;border-radius:9999px;white-space:nowrap}
+.it-badge::before{content:"";width:6px;height:6px;border-radius:9999px;background:currentColor}
+.it-badge.ok{background:#eafbf5;color:#16634f}
+.it-badge.warn{background:#fff3e9;color:#854416}
+.it-tabs{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:#e9eeee;align-self:flex-start}
+.it-tab{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;font:inherit;font-size:13px;line-height:20px;font-weight:600;color:#465659;background:transparent;border:1px solid transparent;border-radius:8px;cursor:pointer;white-space:nowrap}
+.it-tab:hover{color:#283739}
+.it-tab[aria-selected="true"]{color:#146f7e;background:#ffffff;border-color:#d9e0e0}
+.it-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:18px;padding:0 6px;border-radius:9999px;font-size:11px;line-height:18px;background:#dde5e5;color:#283739;font-variant-numeric:tabular-nums}
+.it-tab[aria-selected="true"] .it-count{background:#e1f3f4;color:#0f5f6c}
+.it-card{box-sizing:border-box;background:#ffffff;border:1px solid #e4e4e4;border-radius:16px;overflow:hidden}
+.it-card-h{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid #eef1f1}
+.it-card-b{padding:16px 20px 20px}
+.it-step{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;border-radius:8px;background:#e1f3f4;color:#146f7e;font-size:12px;font-weight:600}
+.it-chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;font:inherit;font-size:13px;color:#283739;background:#ffffff;border:1px dashed #7c8e90;border-radius:9999px;cursor:pointer;white-space:nowrap}
+.it-chip b{font-weight:600}
+.it-yes{display:inline-flex;align-items:center;gap:4px;color:#16634f;font-weight:600}
+.it-no{display:inline-flex;align-items:center;gap:4px;color:#58696c}
+/* refreshed base controls */
+.m-in,.m-sel{border-radius:8px;transition:border-color .12s,box-shadow .12s}
+.m-in:hover:not([readonly]):not(:disabled),.m-sel:hover:not([aria-disabled="true"]){border-color:#465659}
+.m-in[readonly]{background:#f4f7f7;border-color:#e4e4e4}
+.m-seg{border:0;border-radius:10px;background:#e9eeee;padding:3px;gap:2px;height:32px;box-sizing:border-box}
+.m-seg label{border:1px solid transparent;border-left:1px solid transparent;border-radius:8px;background:transparent;color:#465659;padding:0 12px;font-weight:600;font-size:12.5px}
+.m-seg label:first-child{border-left:1px solid transparent}
+.m-seg label.on{background:#ffffff;color:#146f7e;border-color:#d9e0e0}
+.m-tbl th{height:40px;box-sizing:border-box;padding:0 12px;font-size:12px;font-weight:600;color:#465659;background:#f7f9f9;border-bottom:1px solid #e4e4e4}
+.m-tbl td{height:36px;box-sizing:border-box;padding:4px 12px;border-bottom:1px solid #eef1f1}
+.m-tbl tbody tr:hover td,.m-tbl tbody tr:hover th[scope="row"]{background:#f7fbfb}
+.m-tbl tbody tr:last-child td,.m-tbl tbody tr:last-child th{border-bottom:0}
+.m-code{font-size:12px}
+.m-link{font-weight:600}
+.m-link:hover{text-decoration:underline}
+.m-ib:hover{background:#e9eeee;color:#283739}
+.m-banner{border-radius:12px;padding:12px 16px}
+
+.it-btn.dgr{color:#ffffff;background:#98343f;border-color:#98343f}
+.it-btn.soft{color:#146f7e;background:#e1f3f4;border-color:#b7e8ee}
+.it-badge.info{background:#f0f6fc;color:#2c6090}
+.it-badge.neu{background:#eef2f2;color:#465659}
+.it-badge.err{background:#fff0f0;color:#98343f}
+.it-view{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:#e9eeee}
+.it-view button{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;font:inherit;font-size:12.5px;font-weight:600;color:#465659;background:transparent;border:1px solid transparent;border-radius:8px;cursor:pointer}
+.it-view button[aria-checked="true"]{color:#146f7e;background:#ffffff;border-color:#d9e0e0}
+.it-view button:focus-visible{outline:2px solid #146f7e;outline-offset:2px}
+.it-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;padding:16px}
+.it-gcard{display:flex;flex-direction:column;background:#ffffff;border:1px solid #e4e4e4;border-radius:16px;transition:border-color .12s}
+.it-gcard:hover{border-color:#a9b5b7}
+.it-gcard-top{display:flex;align-items:flex-start;gap:12px;padding:16px 16px 12px}
+.it-gmono{display:flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border-radius:8px;background:#e1f3f4;color:#146f7e;font-size:14px;font-weight:600}
+.it-gcard-t{font-size:14px;line-height:22px;font-weight:600;color:#283739;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it-gcard-dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:0;padding:0 16px 14px}
+.it-gcard-dl div{min-width:0}
+.it-gcard-dl dt{font-size:12px;line-height:18px;color:#58696c}
+.it-gcard-dl dd{margin:0;font-size:13px;line-height:20px;color:#283739;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it-gcard-f{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:auto;padding:8px 12px;border-top:1px solid #eef1f1}
+
+
+a.m-link{text-decoration:none;display:inline-flex;align-items:center}
+.fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px 20px}
+.fg>.s2{grid-column:span 2}
+.fg>.s3{grid-column:1/-1}
+.tbl-scroll{overflow-x:auto}
+.m-tbl tr.bad td{background:#fff0f0}
+.m-tbl tr.new td{background:#f0f6fc}
+.m-tbl tr.ret td{color:#58696c}
+.m-tbl td.wrap{white-space:normal}
+.m-tbl td .m-in,.m-tbl td .m-sel{height:32px}
+.ax-row{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.ax-main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.ax-side{flex:1 1 280px;min-width:0;max-width:340px;display:flex;flex-direction:column;gap:16px}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:8px 12px;margin:0}
+.kv dt{font-size:12px;line-height:20px;font-weight:600;color:#465659}
+.kv dd{margin:0;font-size:13px;line-height:20px;color:#283739}
+.ax-ta{height:auto;padding:6px 11px;resize:none}
+.ax-pop{position:absolute;right:0;top:36px;z-index:5;width:220px;padding:6px;background:#ffffff;border:1px solid #e4e4e4;border-radius:12px;box-shadow:0 12px 36px rgba(34,58,79,0.12)}
+.ax-pop button{display:flex;align-items:center;justify-content:space-between;width:100%;height:32px;padding:0 10px;font:inherit;font-size:13px;color:#283739;background:none;border:0;border-radius:8px;cursor:pointer;text-align:left}
+.ax-pop button:hover{background:#f4f7f7}
+.ax-scrim{position:absolute;inset:0;z-index:10;background:rgba(21,39,43,0.45)}
+.ax-drawer{position:absolute;top:0;right:0;bottom:0;z-index:11;display:flex;flex-direction:column;width:440px;max-width:100%;background:#ffffff;box-shadow:0 12px 36px rgba(34,58,79,0.12)}
+.ax-dlg{position:absolute;left:50%;top:180px;z-index:11;width:440px;max-width:calc(100% - 32px);transform:translateX(-50%);background:#ffffff;border:1px solid #e4e4e4;border-radius:16px;box-shadow:0 12px 36px rgba(34,58,79,0.12)}
+.ax-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:64px 24px;text-align:center}
+.ax-chips{display:flex;flex-wrap:wrap;gap:6px}
+.ax-meter{height:6px;border-radius:9999px;background:#e9eeee;overflow:hidden}
+.ax-meter span{display:block;height:100%;background:#146f7e}
+@media (max-width:760px){
+.it-btn,.m-in,.m-sel,.m-seg,.it-tab,.m-link,.it-chip{min-height:44px}
+.m-ib{min-width:44px;min-height:44px}
+.m-seg label{min-height:36px}
+.fg>.s2{grid-column:auto}
+.shl{display:none !important}
+.ax-drawer{width:100%}
+.kv{grid-template-columns:1fr}
+}
+
+</style>
+</helmet>
+<div style="position: relative; box-sizing: border-box; height: 100vh; min-height: 640px; overflow: hidden; display: flex; flex-direction: column; background: #f4f7f7; color: #283739; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 22px">
+<div style="flex: none; height: 48px; background: #15272b"><dc-import name="AppHeader" branch="Head office" person="Sanjay Rao" initials="SR" hint-size="100%,48px"></dc-import></div>
+<div style="flex: 1; min-height: 0; display: flex">
+<div style="flex: none; width: 64px; background: #15272b; overflow: hidden"><dc-import name="ModuleRail" active="admin" hint-size="64px,852px"></dc-import></div>
+<div class="shl" style="flex: none; width: 232px; overflow: hidden"><dc-import name="StudioNav" set="studio" active="Entities" hint-size="232px,852px"></dc-import></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative">
+<div style="flex: none; padding: 16px 24px 14px; background: #ffffff; border-bottom: 1px solid #e4e4e4">
+<nav aria-label="Breadcrumb"><ol class="it-crumb" style="flex-wrap:wrap"><li>Administration</li><li>Design studio</li><li>Entities</li><li>Trip sheet</li></ol></nav>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; min-height: 40px; margin-top: 8px"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0"><span class="it-mono"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect width="7" height="7" x="14" y="3" rx="1"/><path d="M10 21V8a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1H3"/></svg></span><h1 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; color: #283739">Trip sheet</h1><span class="it-badge info">Document</span><span class="it-badge ok">Published version 4</span><span class="it-badge warn">Draft waiting for a second person</span></div><div style="display: flex; flex-wrap: wrap; align-items:center; gap: 8px"><span class="it-badge info" style="height:18px;padding:0 6px;font-size:11px;line-height:18px">Proposed</span><button type="button" class="it-btn ">Save draft</button><button type="button" class="it-btn pri">Submit for publishing</button></div></div>
+</div>
+<main style="flex: 1; min-height: 0; overflow: auto; padding: 20px 24px 24px">
+<div style="display:flex;flex-direction:column;gap:16px;"><div class="m-banner warn" role="status" style="align-items:flex-start"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#854416" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:2px"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><div style="flex:1;min-width:200px"><strong style="font-weight:600">Proposed: from the studio product study, waiting for the Office of the CTO. Do not build until decided.</strong></div></div><div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px"><div class="it-tabs" role="tablist" aria-label="Trip sheet"><button type="button" role="tab" id="tab-Design" class="it-tab" aria-selected="false">Design</button><button type="button" role="tab" id="tab-Rules" class="it-tab" aria-selected="false">Rules<span class="it-count">3</span></button><button type="button" role="tab" id="tab-Versions" class="it-tab" aria-selected="true">Versions<span class="it-count">4</span></button></div><span class="it-badge info" style="height:18px;padding:0 6px;font-size:11px;line-height:18px">Proposed</span><span class="m-help" style="margin:0">The Rules and Versions tabs are new.</span></div><div role="tabpanel" aria-labelledby="tab-Versions" style="display:flex;flex-direction:column;gap:16px"><div class="m-banner info" role="status" style="align-items:flex-start"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2c6090" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:2px"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><div style="flex:1;min-width:200px"><strong style="font-weight:600">Publishing needs a second person: Priya Nair or Arjun Mehta can publish.</strong> You saved this draft, so you can't publish it yourself. Submit it for publishing and they will be asked to review it. <span class="it-badge info" style="height:18px;padding:0 6px;font-size:11px;line-height:18px">Proposed</span></div></div><div class="ax-row"><div class="ax-main"><section aria-labelledby="c-hist" class="it-card"><div class="it-card-h" style="flex-wrap:wrap"><h2 id="c-hist" style="margin:0;font-size:16px;line-height:24px;font-weight:600;color:#283739">Version history</h2><div style="margin-left:auto;display:flex;align-items:center;gap:8px;position:relative"><span class="it-badge info" style="height:18px;padding:0 6px;font-size:11px;line-height:18px">Proposed</span></div></div><div class="tbl-scroll"><table class="m-tbl" aria-label="Version history"><thead><tr><th scope="col">Compare</th><th scope="col">Version</th><th scope="col">Published on</th><th scope="col">Published by</th><th scope="col">Draft saved by</th><th scope="col">How it was drafted</th><th scope="col"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Actions</span></th></tr></thead><tbody>
+<tr class="sel"><td><input type="checkbox" checked aria-label="Compare version 4"></td><td><span style="font-weight:600">Version 4</span> <span class="it-badge ok">Current</span></td><td>03/12/2026 15:05</td><td>Arjun Mehta</td><td>Sanjay Rao</td><td><span style="color:#58696c">Drafted by a person</span></td><td></td></tr>
+<tr class="sel"><td><input type="checkbox" checked aria-label="Compare version 3"></td><td><span style="font-weight:600">Version 3</span></td><td>01/12/2026 11:42</td><td>Priya Nair</td><td>Sanjay Rao</td><td><span class="it-badge info"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15v4"/><path d="M17 17h4"/></svg> Drafted with the assistant</span></td><td><a class="m-link" href="#" aria-label="Reinstate version 3">Reinstate</a></td></tr>
+<tr class=""><td><input type="checkbox"  aria-label="Compare version 2"></td><td><span style="font-weight:600">Version 2</span></td><td>27/11/2026 16:12</td><td>Priya Nair</td><td>Sanjay Rao</td><td><span style="color:#58696c">Drafted by a person</span></td><td><a class="m-link" href="#" aria-label="Reinstate version 2">Reinstate</a></td></tr>
+<tr class=""><td><input type="checkbox"  aria-label="Compare version 1"></td><td><span style="font-weight:600">Version 1</span></td><td>12/11/2026 09:30</td><td>Priya Nair</td><td>Priya Nair</td><td><span style="color:#58696c">Drafted by a person</span></td><td><a class="m-link" href="#" aria-label="Reinstate version 1">Reinstate</a></td></tr>
+</tbody></table></div><p class="m-help" style="padding:8px 20px 14px">Versions are never changed or removed. Records keep the version they were approved with.</p></section><section aria-labelledby="c-cmp" class="it-card"><div class="it-card-h" style="flex-wrap:wrap"><h2 id="c-cmp" style="margin:0;font-size:16px;line-height:24px;font-weight:600;color:#283739">Compare two versions</h2><div style="margin-left:auto;display:flex;align-items:center;gap:8px;position:relative"><span class="it-badge info" style="height:18px;padding:0 6px;font-size:11px;line-height:18px">Proposed</span></div></div><div class="it-card-b"><div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;margin-bottom:12px"><div style="flex:1 1 200px"><div class=""><label class="m-lab" for="cv-a">Older version</label><button id="cv-a" type="button" aria-haspopup="listbox" class="m-sel "><span class="">Version 3</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#58696c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="m6 9 6 6 6-6"/></svg></button></div></div><div style="flex:1 1 200px"><div class=""><label class="m-lab" for="cv-b">Newer version</label><button id="cv-b" type="button" aria-haspopup="listbox" class="m-sel "><span class="">Version 4</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#58696c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="m6 9 6 6 6-6"/></svg></button></div></div><label class="m-sw" style="padding-bottom:6px"><input type="checkbox" role="switch" style="position:absolute;opacity:0;width:1px;height:1px"><span class="t" aria-hidden="true"></span>Show 6 unchanged fields</label></div>
+<div class="tbl-scroll"><table class="m-tbl" aria-label="Differences between version 3 and version 4"><thead><tr><th scope="col">Field</th><th scope="col">Version 3</th><th scope="col">Version 4</th><th scope="col">Change</th></tr></thead><tbody>
+<tr><th scope="row" style="text-align:left;font-weight:600;padding:4px 12px;background:#f0f6fc">Distance (km)</th><td class="wrap" style="background:#f0f6fc"><span style="color:#58696c">Not in this version</span></td><td class="wrap" style="background:#f0f6fc">Decimal, required, unit km</td><td style="background:#f0f6fc"><span class="it-badge ok">Added</span></td></tr>
+<tr><th scope="row" style="text-align:left;font-weight:600;padding:4px 12px;background:#fff7e8">Driver</th><td class="wrap" style="background:#fff7e8">Text, optional</td><td class="wrap" style="background:#fff7e8">Text, required</td><td style="background:#fff7e8"><span class="it-badge warn">Changed: now required</span></td></tr>
+<tr><th scope="row" style="text-align:left;font-weight:600;padding:4px 12px;background:#fff7e8">Purpose</th><td class="wrap" style="background:#fff7e8">Choice: 3 options</td><td class="wrap" style="background:#fff7e8">Choice: 4 options (adds Other)</td><td style="background:#fff7e8"><span class="it-badge warn">Changed: 1 option added</span></td></tr>
+<tr><th scope="row" style="text-align:left;font-weight:600;padding:4px 12px;background:#fff0f0">Gate pass number</th><td class="wrap" style="background:#fff0f0">Text, active</td><td class="wrap" style="background:#fff0f0"><span style="color:#58696c">Retired. Still shown on old records.</span></td><td style="background:#fff0f0"><span class="it-badge err">Removed (retired)</span></td></tr>
+</tbody></table></div><p class="m-help">Every change is named in words. A published field is retired, not deleted, so "Removed" means retired.</p></div></section></div><div class="ax-side"><section aria-labelledby="c-rein" class="it-card"><div class="it-card-h" style="flex-wrap:wrap"><h2 id="c-rein" style="margin:0;font-size:16px;line-height:24px;font-weight:600;color:#283739">Reinstate version 3</h2><div style="margin-left:auto;display:flex;align-items:center;gap:8px;position:relative"><span class="it-badge info" style="height:18px;padding:0 6px;font-size:11px;line-height:18px">Proposed</span></div></div><div class="it-card-b"><p style="margin:0;font-size:13px">This publishes the content of version 3 as <strong style="font-weight:600">version 5</strong>. Versions 3 and 4 stay in the history, unchanged.</p><ul style="margin:8px 0 0;padding-left:18px;font-size:13px;line-height:22px"><li>Driver becomes optional again.</li><li>Distance (km) was added after version 3 and holds values on 38 trip sheets, so it is retired, not removed.</li><li>It goes through the same checks, simulation and publishing rule as any change.</li></ul><div style="display:flex;justify-content:flex-end;margin-top:12px"><button type="button" class="it-btn pri">Reinstate version 3</button></div></div></section><section aria-labelledby="c-who" class="it-card"><div class="it-card-h" style="flex-wrap:wrap"><h2 id="c-who" style="margin:0;font-size:16px;line-height:24px;font-weight:600;color:#283739">Who can publish</h2><div style="margin-left:auto;display:flex;align-items:center;gap:8px;position:relative"><span class="it-badge info" style="height:18px;padding:0 6px;font-size:11px;line-height:18px">Proposed</span></div></div><div class="it-card-b"><dl class="kv" style="grid-template-columns:90px 1fr"><dt>Customer rule</dt><dd>Publishing needs a second person</dd><dt>May publish</dt><dd>Priya Nair, Arjun Mehta</dd><dt>Saved draft</dt><dd>Sanjay Rao (you), who cannot publish it</dd></dl></div></section></div></div></div></div>
+</main>
+<div style="flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:8px 24px;border-top:1px solid #e4e4e4;background:#ffffff"><div style="display:flex;align-items:center;gap:8px;color:#58696c;font-size:13px">Draft saved by Sanjay Rao. Opened on version 4.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="it-btn ">Discard changes</button></div></div>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

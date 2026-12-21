@@ -1,11 +1,13 @@
-import { DatePicker, Input, InputNumber, Segmented, Select, theme } from 'antd';
+import { DatePicker, Input, InputNumber, Segmented, Select, Switch, theme } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { useId, type ReactNode, type Ref } from 'react';
+import { useId, type ComponentProps, type ReactNode, type Ref } from 'react';
 import type { MessageKey } from '../i18n/en';
 import { branchCalendarDateToUtc, formatBranchDate } from '../datetime/format';
 import { useBranchClock, useMessages } from '../provider/use-ui';
+import { useServerSearch } from './server-search';
+import { NumberControl } from './number-stepper';
 
-function FieldChrome({
+export function FieldChrome({
   id,
   labelKey,
   label,
@@ -244,6 +246,13 @@ export interface NumberFieldProps {
   derived?: boolean;
   /** A line under the field, such as the allowed range. Tied to the input for screen readers. */
   hint?: string;
+  /** Draws − and + buttons either side of the value, in place of the small arrows. */
+  stepper?: boolean;
+  min?: number;
+  max?: number;
+  step?: number;
+  /** The unit, shown after the value. */
+  unitKey?: MessageKey;
 }
 
 export function NumberField({
@@ -259,12 +268,26 @@ export function NumberField({
   error,
   derived,
   hint,
+  stepper,
+  unitKey,
+  ...range
 }: NumberFieldProps) {
   const t = useMessages();
   const generated = useId();
   const id = idProp ?? generated;
   const invalid = Boolean(error);
   const hintId = `${id}-hint`;
+  const input: ComponentProps<typeof InputNumber> = {
+    id,
+    name,
+    readOnly: derived || readOnly,
+    status: invalid ? 'error' : '',
+    'aria-invalid': invalid || undefined,
+    'aria-required': required || undefined,
+    'aria-describedby':
+      [invalid ? `${id}-error` : '', hint ? hintId : ''].filter(Boolean).join(' ') || undefined,
+    onBlur,
+  };
   return (
     <FieldChrome
       id={id}
@@ -274,20 +297,14 @@ export function NumberField({
       error={error}
       errorId={`${id}-error`}
     >
-      <InputNumber
-        id={id}
-        name={name}
+      <NumberControl
+        stepper={stepper}
+        input={input}
+        label={t(labelKey)}
         value={value}
-        readOnly={derived || readOnly}
-        status={invalid ? 'error' : ''}
-        aria-invalid={invalid || undefined}
-        aria-required={required || undefined}
-        aria-describedby={
-          [invalid ? `${id}-error` : '', hint ? hintId : ''].filter(Boolean).join(' ') || undefined
-        }
-        style={{ width: '100%' }}
-        onBlur={onBlur}
-        onChange={(next) => onChange?.(typeof next === 'number' ? next : null)}
+        onChange={onChange}
+        unit={unitKey ? t(unitKey) : undefined}
+        {...range}
       />
       {hint ? (
         <p id={hintId} className="lq-field-hint">
@@ -296,6 +313,74 @@ export function NumberField({
       ) : null}
       {derived ? <p>{t('form.number.derived')}</p> : null}
     </FieldChrome>
+  );
+}
+
+export interface SwitchFieldProps {
+  labelKey: MessageKey;
+  id?: string;
+  checked: boolean;
+  onChange?: (checked: boolean) => void;
+  disabled?: boolean;
+  /** Shows the value and refuses a change; the switch stays focusable, as a read-only field does. */
+  readOnly?: boolean;
+  error?: string;
+  /** A line under the label that says what turning it on does. Tied to the switch for screen readers. */
+  hint?: string;
+}
+
+/** An on or off value with its label on the left and the switch on the right. */
+export function SwitchField({
+  labelKey,
+  id: idProp,
+  checked,
+  onChange,
+  disabled,
+  readOnly,
+  error,
+  hint,
+}: SwitchFieldProps) {
+  const t = useMessages();
+  const generated = useId();
+  const id = idProp ?? generated;
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  const describedBy = [error ? errorId : '', hint ? hintId : ''].filter(Boolean).join(' ');
+  return (
+    <div className="lq-field">
+      <div className="lq-switch-field">
+        <div className="lq-switch-text">
+          <label className="lq-field-label lq-switch-label" htmlFor={id}>
+            {t(labelKey)}
+          </label>
+          {hint ? (
+            <p id={hintId} className="lq-field-hint lq-switch-hint">
+              {hint}
+            </p>
+          ) : null}
+        </div>
+        <Switch
+          id={id}
+          checked={checked}
+          disabled={disabled}
+          onChange={(next) => {
+            if (!readOnly) {
+              onChange?.(next);
+            }
+          }}
+          {...{
+            'aria-readonly': readOnly || undefined,
+            'aria-describedby': describedBy || undefined,
+            'aria-invalid': error ? true : undefined,
+          }}
+        />
+      </div>
+      {error ? (
+        <p id={errorId} className="lq-field-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -317,6 +402,10 @@ export interface LookupSelectProps {
   value?: string;
   options: LookupOption[];
   loading?: boolean;
+  /** Server search: `options` are what the server returned for the text. See `Select`. */
+  onSearch?: (text: string) => void;
+  hasMore?: boolean;
+  onLoadMore?: () => void;
   required?: boolean;
   optional?: boolean;
   disabled?: boolean;
@@ -328,7 +417,7 @@ export interface LookupSelectProps {
   filter?: boolean;
 }
 
-function LookupSelectNotes({
+export function LookupSelectNotes({
   hintId,
   hint,
   loading,
@@ -354,6 +443,15 @@ function LookupSelectNotes({
   );
 }
 
+/** The field id, its hint id and the select's accessible name. */
+export function useLookupNames(input: { idProp?: string; label?: string; labelKey?: MessageKey }) {
+  const t = useMessages();
+  const generated = useId();
+  const id = input.idProp ?? generated;
+  const ariaLabel = input.label ?? (input.labelKey ? t(input.labelKey) : undefined);
+  return { id, hintId: `${id}-hint`, ariaLabel };
+}
+
 export function LookupSelect(props: LookupSelectProps) {
   const {
     labelKey,
@@ -374,12 +472,10 @@ export function LookupSelect(props: LookupSelectProps) {
     onBlur,
     filter = false,
   } = props;
+  const serverSearch = useServerSearch({ ...props, value: value || undefined });
   const t = useMessages();
-  const generated = useId();
-  const id = idProp ?? generated;
+  const { id, hintId, ariaLabel } = useLookupNames({ idProp, label, labelKey });
   const invalid = Boolean(error);
-  const hintId = `${id}-hint`;
-  const ariaLabel = label ?? (labelKey ? t(labelKey) : undefined);
   return (
     <FieldChrome id={id} labelKey={labelKey} label={label} required={required} optional={optional} error={error} errorId={`${id}-error`}>
       <Select
@@ -396,9 +492,13 @@ export function LookupSelect(props: LookupSelectProps) {
         status={invalid ? 'error' : ''}
         value={value || undefined}
         options={options}
+        {...serverSearch?.props}
         style={{ width: '100%' }}
         onBlur={onBlur}
-        onChange={(next) => onChange?.(next)}
+        onChange={(next) => {
+          if (serverSearch?.takeLoadMore(next)) return;
+          onChange?.(next);
+        }}
       />
       <input type="hidden" name={name} value={value ?? ''} />
       <LookupSelectNotes hintId={hintId} hint={hint} loading={loading} restrictedCount={restrictedCount} t={t} />

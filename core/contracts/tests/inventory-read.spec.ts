@@ -1,10 +1,15 @@
 import { inventoryCommandPaths } from '../src/inventory-commands';
 import {
+  handlingUnitViewSchema,
+  inventoryReadLimits,
   inventoryReadPaths,
   ledgerQuerySchema,
   ledgerRowSchema,
   locationListSchema,
   quantitySchema,
+  scanQuerySchema,
+  scanReferenceSchema,
+  scanResultSchema,
   signedQuantitySchema,
   stockAttributeSchema,
   stockLineSchema,
@@ -124,6 +129,143 @@ describe('inventory read contract', () => {
 describe('location list', () => {
   it('DEMO-C1 TC8 reads from the path the location command writes to, and accepts an empty list', () => {
     expect(inventoryReadPaths.locations).toBe(inventoryCommandPaths.location);
-    expect(locationListSchema.parse({ rows: [] }).rows).toEqual([]);
+    expect(locationListSchema.parse({ rows: [], nextPageToken: null }).rows).toEqual([]);
+  });
+});
+
+describe('handling unit view and scan', () => {
+  const scannedItem = { id, code: 'FAB-001', name: 'Cotton poplin' };
+
+  it('INV-M2-T04 TC1 parses an empty handling unit view with no location, parent or contents', () => {
+    const emptyHandlingUnitView = {
+      id,
+      code: 'HU-EMPTY',
+      typeKey: 'pallet',
+      parent: null,
+      location: null,
+      attributes: [],
+      children: [],
+      contents: [],
+    };
+    expect(handlingUnitViewSchema.parse(emptyHandlingUnitView)).toEqual(emptyHandlingUnitView);
+  });
+
+  it('INV-M2-T04 TC2 refuses an empty scan or one over the max length and keeps a group separator as sent', () => {
+    expect(scanQuerySchema.safeParse({ scanned: '' }).success).toBe(false);
+    expect(
+      scanQuerySchema.safeParse({ scanned: 'x'.repeat(inventoryReadLimits.scanLengthMax + 1) })
+        .success,
+    ).toBe(false);
+    const maxLengthScan = 'x'.repeat(inventoryReadLimits.scanLengthMax);
+    expect(scanQuerySchema.parse({ scanned: maxLengthScan }).scanned).toBe(maxLengthScan);
+    const groupSeparator = '\u001d';
+    const scannedWithGs = `01${groupSeparator}12345678901234`;
+    expect(scanQuerySchema.parse({ scanned: scannedWithGs }).scanned).toBe(scannedWithGs);
+  });
+
+  it('INV-M2-T04 TC3 parses each reference kind, refuses serial, accepts null gs1 elements and duplicate lot codes', () => {
+    const variantRefInput = {
+      kind: 'variant' as const,
+      item: scannedItem,
+      variantId: id,
+      gtin: '01234567890123',
+    };
+    expect(scanReferenceSchema.parse(variantRefInput)).toEqual(variantRefInput);
+
+    const lotRefInput = {
+      kind: 'lot' as const,
+      lotId: id,
+      item: scannedItem,
+      code: 'LOT-A',
+      originLotCode: null,
+    };
+    expect(scanReferenceSchema.parse(lotRefInput)).toEqual(lotRefInput);
+
+    const handlingUnitRefInput = {
+      kind: 'handling_unit' as const,
+      handlingUnitId: id,
+      code: 'HU-1',
+      typeKey: 'carton',
+    };
+    expect(scanReferenceSchema.parse(handlingUnitRefInput)).toEqual(handlingUnitRefInput);
+
+    const locationRefInput = {
+      kind: 'location' as const,
+      locationId: id,
+      path: 'Main store / Rack A1',
+    };
+    expect(scanReferenceSchema.parse(locationRefInput)).toEqual(locationRefInput);
+
+    expect(
+      scanReferenceSchema.safeParse({
+        kind: 'serial',
+        serialId: id,
+        code: 'SN-1',
+      }).success,
+    ).toBe(false);
+
+    const gs1Elements = [{ applicationIdentifier: '01', value: '12345678901234' }];
+    const scanResultWithGs1 = scanResultSchema.parse({
+      scanned: '01',
+      gs1Elements,
+      references: [],
+    });
+    expect(scanResultWithGs1.gs1Elements).toEqual(gs1Elements);
+    expect(
+      scanResultSchema.safeParse({
+        scanned: '01',
+        gs1Elements: [{ applicationIdentifier: '1', value: 'x' }],
+        references: [],
+      }).success,
+    ).toBe(false);
+
+    const lotIdB = '0199b2a0-7c31-7abc-8def-000000000011';
+    const scanResult = scanResultSchema.parse({
+      scanned: 'LOT-A',
+      gs1Elements: null,
+      references: [
+        {
+          kind: 'lot',
+          lotId: id,
+          item: scannedItem,
+          code: 'LOT-A',
+          originLotCode: 'ORIG-A',
+        },
+        {
+          kind: 'lot',
+          lotId: lotIdB,
+          item: scannedItem,
+          code: 'LOT-A',
+          originLotCode: null,
+        },
+      ],
+    });
+    expect(scanResult).toEqual({
+      scanned: 'LOT-A',
+      gs1Elements: null,
+      references: [
+        {
+          kind: 'lot',
+          lotId: id,
+          item: scannedItem,
+          code: 'LOT-A',
+          originLotCode: 'ORIG-A',
+        },
+        {
+          kind: 'lot',
+          lotId: lotIdB,
+          item: scannedItem,
+          code: 'LOT-A',
+          originLotCode: null,
+        },
+      ],
+    });
+  });
+
+  it('INV-M2-T04 TC4 keeps every inventory read path unique', () => {
+    expect(inventoryReadPaths.handlingUnit).toBe('/v1/inventory/handling-units/{handlingUnitId}');
+    expect(inventoryReadPaths.scan).toBe('/v1/inventory/scan');
+    const paths = Object.values(inventoryReadPaths);
+    expect(new Set(paths).size).toBe(paths.length);
   });
 });

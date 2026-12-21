@@ -51,11 +51,14 @@ export {
   type LookupSelectProps,
   NumberField,
   type NumberFieldProps,
+  SwitchField,
+  type SwitchFieldProps,
   TextField,
   type TextFieldProps,
 } from './components/fields';
 export {
   BulkActionBar,
+  type BulkBarAction,
   Breadcrumbs,
   type Crumb,
   ColumnChooser,
@@ -65,6 +68,9 @@ export {
   type MasterListProps,
   PageHeader,
   type PageHeaderProps,
+  ReportFilterField,
+  ReportFilters,
+  type ReportFilterAction,
   StatusTabs,
   CountTabs,
   RowMenu,
@@ -85,6 +91,7 @@ export { AccessDenied, NotFound, UnexpectedError } from './shell/status-pages';
 export {
   AppShell,
   type AppShellProps,
+  type ShellConnectionState,
   NotificationMenu,
   type NotificationMenuProps,
   type NotificationRow,

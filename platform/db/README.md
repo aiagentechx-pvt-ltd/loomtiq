@@ -90,7 +90,7 @@ pnpm integration-test
 
 Role creation, alteration, and grants take an advisory lock on the `postgres` database. Advisory locks do not cross databases, and roles are shared by the whole cluster, so two migrators on different databases would otherwise update the same role row together. The per-database migration lock still orders journal writes on one database.
 
-The api uses `DATABASE_URL` (`loomtiq_app`). Start it after the first migrate. `GET /health` pings through `@loomtiq/db`.
+The api uses `DATABASE_URL` (`loomtiq_app`). Start it after the first migrate. `GET /health` pings through `@loomtiq/db`. A host that pings often creates one `createProbePool(url)` once and calls `pingPool(pool)` on it: one connection is reused, the call returns `true` or `false` and never throws, and the host ends the pool.
 
 `pnpm test` does not need Postgres. `pnpm integration-test` does. It checks ownership, DML, the app role's inability to run DDL, the three timeouts, a full rollback, and the compiled runner's exit code.
 

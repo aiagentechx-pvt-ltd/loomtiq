@@ -25,3 +25,29 @@ Prepares one demo tenant for the receiving → inspection flow.
 ## Logs
 
 The API writes JSON logs to stdout, one line per response with `request_id`, `tenant_id`, `user_id`, `method`, `path` (no query string), `status` and `duration_ms`. Every response has an `X-Request-Id` header: send one (8 to 128 letters, digits, `.`, `_` or `-`) to follow your own request, otherwise the API makes one. Quote it when reporting a problem and search the logs for `request_id`.
+
+## Supplier portal
+
+`src/modules/supplier-directory.ts` gives access its `SupplierDirectory` over master data's party reads (role `supplier` only), and `AccessModule.register` passes `supplierPortal` with purchasing's `supplierPortalRouteKeys` and `supplierRoleKeys`. The demo seed makes the role `supplier-dispatch` (exactly `supplierRoleKeys`) and no people. Invite the demo supplier user on the Invite supplier user page as `SUP-BG-02.dispatch`, for supplier `SUP-BG-02` at the demo branch (`SUP-BG-02` has an open order, which the invite page's supplier list needs). A tenant with no plan row has every feature on; one with a plan row needs the `portals` feature for supplier users to sign in.
+
+The portal's address rate limit counts `request.ip` under `TRUSTED_PROXY_HOPS`. The API refuses to start without it. Set `0` only when nothing is in front of the API; behind a load balancer set the number of hops, or every supplier shares one address bucket (see `core/access/AGENTS.md` and `.env.example`).
+
+## Environment
+
+| Variable             | Default | Meaning                                                                                                                               |
+| -------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_POOL_MAX`  | `10`    | Most connections the main pool opens in one replica, a whole number from 1 to 100. A bad value stops start-up and names the variable. |
+| `BACKGROUND_WORKERS` | `on`    | `off` on an extra replica: the employment-exit and sign-in event workers do not start there. Run them on one replica only.            |
+
+The workers read the tenant lists (IAM's organisations, and those with a user) at most once every 5 minutes (`TENANT_LIST_REFRESH_MS`). A tenant that signs its first user in is picked up within that time.
+
+## Troubleshooting
+
+| Symptom                                                                       | Cause and fix                                                                                                                                                                                                                                                                           |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A reorganisation (a branch moved) reaches a user on their next request        | The host reads each tenant, user and assignment scope once per request (`src/scope/request-scope.ts`) and never across requests. Nothing to clear: the request that was already running keeps its answer, the next one reads again.                                                     |
+| The API stops at start with `DATABASE_POOL_MAX` or `BACKGROUND_WORKERS` named | The value is not a whole number from 1 to 100, or not `on` or `off`. Correct it, or remove it for the default.                                                                                                                                                                          |
+| Employment exits or sign-in events are not processed on a replica             | `BACKGROUND_WORKERS=off` is set there. Another replica must run the workers.                                                                                                                                                                                                            |
+| A new tenant's sign-in events wait a few minutes                              | The workers keep the tenant list for 5 minutes. Wait, or restart the worker replica.                                                                                                                                                                                                    |
+| `GET /auth/branches` gets slower as a user's branches grow                    | The host gives access `branchNameList` (`orgBranchNameList` in `src/branch-context.ts`), which reads all names in one org call. If the option is missing, access falls back to one read per branch. `branchNames` stays for the single-branch label.                                    |
+| `GET /health` answers 503 `down` after the API ran well                       | The check pings one small probe pool (`HEALTH_POOL`, one connection) created at start-up and closed at shutdown. It opens its connection on the first call and reuses it. A 503 means the database did not answer within the probe timeout; the next call tries again on the same pool. |

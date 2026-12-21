@@ -31,13 +31,20 @@ function receivedOnLine(tx: AppDatabase) {
     );
 }
 
-/** An open line of a confirmed order at the branch, with more ordered than confirmed receipts accepted. */
+/** A line still open: more ordered than confirmed goods receipts have accepted. */
+export function isOpenLine(tx: AppDatabase): SQL | undefined {
+  return and(
+    eq(purchaseOrderLine.status, 'open'),
+    gt(purchaseOrderLine.orderedValue, sql`coalesce((${receivedOnLine(tx)}), 0)`),
+  );
+}
+
+/** An open line of a confirmed order at the branch. */
 function openLineConditions(tx: AppDatabase, branchId: string): SQL | undefined {
   return and(
     eq(purchaseOrder.status, 'confirmed'),
     eq(purchaseOrder.branchId, branchId),
-    eq(purchaseOrderLine.status, 'open'),
-    gt(purchaseOrderLine.orderedValue, sql`coalesce((${receivedOnLine(tx)}), 0)`),
+    isOpenLine(tx),
   );
 }
 

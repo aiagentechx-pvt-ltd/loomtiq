@@ -1,3 +1,5 @@
+import type { PinState } from '@loomtiq/contracts';
+
 /** The support desk's record of how it checked who is asking, before it issues a password. */
 export interface IdentityCheckRecord {
   checkedBy: string;
@@ -135,6 +137,8 @@ export interface SignInEventData {
   userId: string | null;
   ip: string;
   userAgent: string | null;
+  /** The floor device the attempt came from. Absent or null for a sign-in that is not from a device. */
+  deviceId?: string | null;
 }
 
 /** The sign-ins to end: the refresh tokens as the product's sessions held them. */
@@ -226,6 +230,101 @@ export interface IdentityDirectory {
   acknowledgeSignInEvents(ids: readonly string[]): Promise<void>;
 }
 
+/** A floor device as IAM keeps it. The credential is not part of it. */
+export interface FloorDeviceRecord {
+  id: string;
+  branchId: string;
+  locationLabel: string | null;
+  state: 'active' | 'revoked';
+  enrolledAt: Date;
+  revokedAt: Date | null;
+  lastSeenAt: Date | null;
+  version: number;
+  updatedAt: Date;
+  updatedBy: string;
+}
+
+/** A device at enrolment. The credential is shown once and never stored in a readable form. */
+export interface EnrolledFloorDevice extends FloorDeviceRecord {
+  deviceCredential: string;
+}
+
+/** What `FloorDirectory.revokeDevice` found: the device revoked, a newer version than expected, or no such device. */
+export type RevokeDeviceOutcome =
+  | { status: 'revoked'; device: FloorDeviceRecord }
+  | { status: 'stale'; current: FloorDeviceRecord }
+  | { status: 'not-found' };
+
+/** A person's floor badge. The QR payload is shown once. */
+export interface IssuedFloorBadge {
+  badgeId: string;
+  userId: string;
+  issuedAt: Date;
+  expiresAt: Date | null;
+  qrPayload: string;
+}
+
+/** A temporary PIN. It is shown once to the caller and never stored in a readable form. */
+export interface IssuedFloorPin {
+  temporaryPin: string;
+  expiresAt: Date;
+}
+
+/**
+ * Floor sign-in at IAM: devices, badges and PINs. A separate optional port, so a directory that
+ * knows nothing of the floor still compiles. The organisation is always the caller's tenant.
+ */
+export interface FloorDirectory {
+  enrolDevice(input: {
+    organizationId: string;
+    branchId: string;
+    locationLabel: string | null;
+    enrolledBy: string;
+  }): Promise<EnrolledFloorDevice>;
+  listDevices(input: {
+    organizationId: string;
+    state: 'active' | 'revoked' | 'all';
+  }): Promise<FloorDeviceRecord[]>;
+  /** The version check and the revoke are one step in IAM. */
+  revokeDevice(input: {
+    organizationId: string;
+    id: string;
+    expectedVersion: number;
+    revokedBy: string;
+  }): Promise<RevokeDeviceOutcome>;
+  /** The badge the person holds now, without its QR text, or null when they hold none. */
+  readBadge(input: {
+    organizationId: string;
+    userId: string;
+  }): Promise<{ badgeId: string; issuedAt: Date; expiresAt: Date | null } | null>;
+  /** Issues a badge, or replaces the one the person holds. */
+  issueBadge(input: {
+    organizationId: string;
+    userId: string;
+    issuedBy: string;
+  }): Promise<IssuedFloorBadge>;
+  /**
+   * Revokes that badge only if it is still the one its person holds: `not-live` when it was
+   * revoked, expired or replaced already. Safe to repeat.
+   */
+  revokeBadge(input: {
+    organizationId: string;
+    badgeId: string;
+    revokedBy: string;
+  }): Promise<'revoked' | 'not-live'>;
+  /**
+   * Issues a temporary PIN, replacing any PIN the person holds; the person must set their own at
+   * the next floor sign-in.
+   */
+  issuePin(input: {
+    organizationId: string;
+    userId: string;
+    issuedBy: string;
+  }): Promise<IssuedFloorPin>;
+  /** Where the person's PIN stands: none, a temporary one to change at the next floor sign-in, or their own. */
+  readPinState(input: { organizationId: string; userId: string }): Promise<PinState>;
+}
+
 /**
  * IAM refused a password change. `busy` means too many password checks were running: try again. `current-password` says only that the current password was not
  * accepted (a wrong one and a throttled attempt look the same). `rules` lists every rule not met.
@@ -253,6 +352,8 @@ export class IdentityDirectoryError extends Error {
       | 'text'
       | 'validTo',
     message: string,
+    /** One message per value the refusal is about. Without them, `field` carries the message. */
+    readonly valueIssues: readonly { field: string; message: string }[] = [],
   ) {
     super(message);
     this.name = 'IdentityDirectoryError';

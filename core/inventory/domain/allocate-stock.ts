@@ -45,6 +45,9 @@ export const issueSourceLocationTypes: ReadonlySet<string> = new Set(
 
 /** ADR-0011 step 1: the part of eligibility that is fixed in code. */
 function ineligibleReason(candidate: AllocationCandidate): SkipReason | null {
+  if (candidate.inHandlingUnit) {
+    return 'in_handling_unit';
+  }
   if (!issuableStatuses.has(candidate.status)) {
     return 'not_available';
   }

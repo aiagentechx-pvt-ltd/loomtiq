@@ -217,6 +217,7 @@ export function PurchaseOrderList({ api, orderImportApi, onOpenOrder }: Purchase
             <LoadMore
               nextPageToken={state.nextPageToken}
               isLoadingMore={state.isLoadingMore}
+              hasFailed={state.hasLoadMoreFailed}
               onLoadMore={loadMore}
             />
           ) : null

@@ -1,9 +1,12 @@
 import {
   gateCommandErrors,
   gateVisitSchema,
+  onSiteVisitsQuerySchema,
   onSiteVisitsSchema,
   type GateVisit,
+  type GateVisitDetails,
   type OnSiteVisits,
+  type Quantity,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import {
@@ -11,10 +14,15 @@ import {
   type ScopeResolver,
   type VerifiedAuthContext,
 } from '@loomtiq/tenancy';
+import { fieldsFromIssues, WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
+import { decodeOnSiteCursor, encodeOnSiteCursor } from '../domain/page-cursor';
 import {
+  countOnSiteVisits,
   findOnSiteVisits,
   findReceiptLinks,
   findVisitById,
+  findVisitChecks,
+  findVisitPhotos,
   type VisitRow,
 } from '../infra/gate-visit-repository';
 import type { GatePorts } from './ports';
@@ -28,7 +36,24 @@ export interface GateReadCaller {
   readonly ports: GatePorts;
 }
 
-/** Each visit with the numbers of its expected receipts: one links query and one port call for all. */
+/** A weight is stored as a value and a unit, both or neither. */
+function weightOf(value: string | null, unit: string | null): Quantity | null {
+  return value === null || unit === null ? null : { value, unit };
+}
+
+function detailsOf(visit: VisitRow): Omit<GateVisitDetails, 'checks' | 'photoFileIds'> {
+  return {
+    driverPhone: visit.driverPhone,
+    containerRef: visit.containerRef,
+    sealRef: visit.sealRef,
+    invoiceRef: visit.invoiceRef,
+    deliveryNoteRef: visit.deliveryNoteRef,
+    grossWeight: weightOf(visit.grossWeightValue, visit.grossWeightUnit),
+    invoiceGrossWeight: weightOf(visit.invoiceGrossWeightValue, visit.invoiceGrossWeightUnit),
+  };
+}
+
+/** Each visit with the numbers of its expected receipts: one query for each child list and one port call for all. */
 async function withReceiptNumbers(
   tx: AppDatabase,
   ports: GatePorts,
@@ -37,10 +62,10 @@ async function withReceiptNumbers(
   if (visits.length === 0) {
     return [];
   }
-  const links = await findReceiptLinks(
-    tx,
-    visits.map((visit) => visit.id),
-  );
+  const visitIds = visits.map((visit) => visit.id);
+  const links = await findReceiptLinks(tx, visitIds);
+  const checks = await findVisitChecks(tx, visitIds);
+  const photos = await findVisitPhotos(tx, visitIds);
   const receipts = await ports.lookupExpectedReceipts(
     tx,
     links.map((link) => link.expectedReceiptId),
@@ -53,6 +78,15 @@ async function withReceiptNumbers(
       gateInAt: visit.gateInAt.toISOString(),
       gateOutAt: visit.gateOutAt?.toISOString() ?? null,
       recordedBy: { id: visit.recordedById, name: visit.recordedByName },
+      details: {
+        ...detailsOf(visit),
+        checks: checks
+          .filter((answer) => answer.gateVisitId === visit.id)
+          .map((answer) => ({ key: answer.checkKey, passed: answer.passed })),
+        photoFileIds: photos
+          .filter((photo) => photo.gateVisitId === visit.id)
+          .map((photo) => photo.attachmentId),
+      },
       expectedReceipts: links
         .filter((link) => link.gateVisitId === visit.id)
         .map((link) => {
@@ -66,12 +100,38 @@ async function withReceiptNumbers(
   );
 }
 
-export function readOnSiteVisits(caller: GateReadCaller): Promise<OnSiteVisits> {
-  return withScopedTransaction(caller.db, caller.auth, caller.resolver, async (tx) =>
-    onSiteVisitsSchema.parse({
-      rows: await withReceiptNumbers(tx, caller.ports, await findOnSiteVisits(tx)),
-    }),
-  );
+/** A query that does not fit its schema is WRITE-001 with the fields, never a server error. */
+function parseOnSiteQuery(query: unknown) {
+  const parsed = onSiteVisitsQuerySchema.safeParse(query);
+  if (parsed.success) {
+    return parsed.data;
+  }
+  throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
+    fields: fieldsFromIssues(parsed.error.issues),
+  });
+}
+
+/** One page of the visits on site, newest gate-in first. */
+export async function readOnSiteVisits(
+  caller: GateReadCaller,
+  query: unknown,
+): Promise<OnSiteVisits> {
+  const { pageSize, pageToken } = parseOnSiteQuery(query);
+  const after = decodeOnSiteCursor(pageToken);
+  return withScopedTransaction(caller.db, caller.auth, caller.resolver, async (tx) => {
+    const found = await findOnSiteVisits(tx, { after, limit: pageSize + 1 });
+    const total = await countOnSiteVisits(tx);
+    const page = found.slice(0, pageSize);
+    const last = page[page.length - 1];
+    return onSiteVisitsSchema.parse({
+      rows: await withReceiptNumbers(tx, caller.ports, page),
+      nextPageToken:
+        found.length > pageSize && last !== undefined
+          ? encodeOnSiteCursor({ gateInAt: last.gateInAt.toISOString(), gateVisitId: last.id })
+          : null,
+      total,
+    });
+  });
 }
 
 /** The visit by id, whether it is on site or has left. */

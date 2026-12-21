@@ -17,6 +17,7 @@ function candidate(overrides: Partial<AllocationCandidate> & { stockKeyId: strin
     status: 'available',
     locationType: 'storage',
     unreserved: '10',
+    inHandlingUnit: false,
     firstInAt: new Date(Date.UTC(2026, 0, 1)),
     ...overrides,
   } satisfies AllocationCandidate;
@@ -27,6 +28,7 @@ const candidateArbitrary = fc.record({
   status: fc.constantFrom('available', 'available', 'quality_hold', 'blocked'),
   locationType: fc.constantFrom('storage', 'staging', 'receiving', 'production'),
   unreserved: fc.integer({ min: 0, max: 50 }).map(String),
+  inHandlingUnit: fc.boolean(),
   firstInAt: fc.integer({ min: 0, max: 5 }).map((day) => new Date(Date.UTC(2026, 0, 1 + day))),
 });
 
@@ -38,6 +40,7 @@ const needArbitrary = fc.integer({ min: 0, max: 200 }).map(String);
 
 function isEligible(item: AllocationCandidate): boolean {
   return (
+    !item.inHandlingUnit &&
     item.status === 'available' &&
     ['storage', 'staging'].includes(item.locationType) &&
     compareDecimal(item.unreserved, ZERO) > 0
@@ -128,5 +131,22 @@ describe('allocate stock', () => {
       { stockKeyId: 'key_4', reason: 'no_unreserved_quantity' },
       { stockKeyId: 'key_5', reason: 'need_met' },
     ]);
+  });
+
+  it('INV-M2-T23a TC1 skips stock in a handling unit, even the oldest or the only stock', () => {
+    const roll = candidate({
+      stockKeyId: 'key_roll',
+      inHandlingUnit: true,
+      firstInAt: new Date(Date.UTC(2025, 0, 1)),
+    });
+    const loose = candidate({ stockKeyId: 'key_loose', unreserved: '4' });
+
+    const mixed = allocateStock(policy, '6', [roll, loose]);
+    expect(mixed.taken).toEqual([{ stockKeyId: 'key_loose', quantity: '4' }]);
+    expect(mixed.skipped).toContainEqual({ stockKeyId: 'key_roll', reason: 'in_handling_unit' });
+
+    const onlyRoll = allocateStock(policy, '6', [roll]);
+    expect(onlyRoll.taken).toEqual([]);
+    expect(onlyRoll.short).toBe('6');
   });
 });

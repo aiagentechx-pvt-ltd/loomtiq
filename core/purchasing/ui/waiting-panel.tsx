@@ -7,7 +7,7 @@ import type { PurchasingReceivingApi } from './purchasing-read-api';
 
 const DISPLAY_LOCALE = 'en';
 
-type WaitingFigures =
+export type WaitingFigures =
   | { kind: 'loading' }
   | { kind: 'none' }
   | { kind: 'failed' }
@@ -38,7 +38,7 @@ async function readFigures(args: {
  * The waiting figures of this delivery's gate visit: the status while the receipt is open, the
  * recorded charge once it is confirmed. A failed read is a state to show, never a blocker.
  */
-function useWaitingFigures(args: {
+export function useWaitingFigures(args: {
   api: PurchasingReceivingApi;
   expectedReceiptId: string;
   /** Set once the receipt is confirmed, when the recorded charge replaces the status. */
@@ -126,15 +126,12 @@ function ChargeFigures({ charge }: { charge: WaitingCharge }) {
 }
 
 export interface WaitingPanelProps {
-  api: PurchasingReceivingApi;
-  expectedReceiptId: string;
-  confirmedReceiptId: string | null;
+  figures: WaitingFigures;
 }
 
 /** How long the vehicle waited, the free time and the charge. No visit, no panel. */
-export function WaitingPanel(props: WaitingPanelProps) {
+export function WaitingPanel({ figures }: WaitingPanelProps) {
   const t = useMessages();
-  const figures = useWaitingFigures(props);
   if (figures.kind === 'loading' || figures.kind === 'none') return null;
   return (
     <FormSection titleKey="purchasing.waiting.title">

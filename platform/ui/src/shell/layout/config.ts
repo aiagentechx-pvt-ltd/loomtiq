@@ -54,7 +54,7 @@ export const layoutSchema: z.ZodMiniType<LayoutConfig> = z.object({
   pageChrome: z.enum(['shell', 'page']),
   statusBar: z.boolean(),
   theme: z.enum(['light', 'dark', 'system']),
-  density: z.enum(['compact', 'comfortable', 'spacious']),
+  density: z.enum(['compact', 'comfortable', 'spacious', 'floor']),
 });
 
 /**

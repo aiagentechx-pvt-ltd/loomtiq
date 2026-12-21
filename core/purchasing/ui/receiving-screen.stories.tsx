@@ -1,0 +1,196 @@
+import { useState } from 'react';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { userEvent, within } from 'storybook/test';
+import { MemoryPurchasingApi } from './memory-purchasing-api';
+import {
+  createPurchasingReceivingSample,
+  receivingSampleIds,
+  receivingSampleLocations,
+  receivingSamplePeople,
+  receivingSampleReasons,
+} from './purchasing-receiving-sample';
+import { ReceivingScreen, type ReceivingScreenProps } from './receiving-screen';
+
+/** Each render gets its own store, so a saved draft or a confirm never leaks into another story. */
+function FreshReceivingScreen(props: Omit<ReceivingScreenProps, 'api'>) {
+  const [api] = useState(
+    () => new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id }),
+  );
+  return <ReceivingScreen api={api} {...props} />;
+}
+
+/** A delivery that has not been through the gate, so the Gate in step waits. */
+function NoGateVisitReceivingScreen(props: Omit<ReceivingScreenProps, 'api'>) {
+  const [api] = useState(() => {
+    const sample = createPurchasingReceivingSample();
+    sample.waitingStatus = null;
+    return new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id, sample });
+  });
+  return <ReceivingScreen api={api} {...props} />;
+}
+
+const meta = {
+  title: 'Purchasing/Receiving screen',
+  component: FreshReceivingScreen,
+  args: {
+    expectedReceiptId: receivingSampleIds.expectedReceipt,
+    defaultLocationId: receivingSampleIds.location,
+    locations: receivingSampleLocations,
+    reasonOptions: receivingSampleReasons,
+    canApprove: false,
+    onConfirmed: () => undefined,
+  },
+} satisfies Meta<typeof FreshReceivingScreen>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** A submitted expected receipt with one line, counted at its open quantity. */
+export const Ready: Story = {};
+
+/** No gate visit: Gate in waits and the Waiting section is not shown. */
+export const NoGateVisit: Story = {
+  render: (args) => <NoGateVisitReceivingScreen {...args} />,
+};
+
+/** After Save draft the package weights section lists each package: within, under, over and not weighed. */
+export const PackageWeights: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Save draft' }));
+    await canvas.findByRole('table', { name: 'Packages' });
+  },
+};
+
+/** The stamp beside the title reads Not saved yet, then Saved with the time after Save draft. */
+export const SavedStamp: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText('Not saved yet');
+    await userEvent.click(await canvas.findByRole('button', { name: 'Save draft' }));
+    await canvas.findByText(/^Saved \d{2}:\d{2}$/);
+  },
+};
+
+/** Start unloading adds the first row to Activity in the side column. */
+export const UnloadingActivity: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Start unloading' }));
+    await canvas.findByText('Unloading started');
+  },
+};
+
+/** Unloading started: the vehicle tab counts the weighed packages, and a scan shows its result strip. */
+export const UnloadingInProgress: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Start unloading' }));
+    await canvas.findByRole('timer');
+    await canvas.findByRole('table', { name: 'Packages' });
+    await userEvent.type(
+      await canvas.findByRole('textbox', { name: 'Scan a package label' }),
+      'PKG-000002{Enter}',
+    );
+    await canvas.findByText('Package PKG-000002 · SUP-PKG-002');
+  },
+};
+
+/** With a handler, Print package labels is a real button; without one it is turned off with its reason. */
+export const PrintLabels: Story = {
+  args: { onPrintLabels: () => undefined },
+};
+
+/** A count over the open quantity: the Over chip, Needs approval, and progress stops at 100. */
+export const LineOverCount: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const counted = await canvas.findByRole('textbox', { name: 'Counted, line 1, ITEM-001' });
+    await userEvent.clear(counted);
+    await userEvent.type(counted, '120.000');
+    await canvas.findByText('Over');
+    await canvas.findByText('Needs approval');
+  },
+};
+
+/** Show declared units lists them under the line's row. */
+export const LineDeclaredUnits: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Show declared units' }));
+    await canvas.findByText('Carton 1: 100 PCS');
+  },
+};
+
+/** Add discrepancy opens the form for the line. */
+export const Discrepancy: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Add discrepancy' }));
+  },
+};
+
+/** Review & confirm GRN saves the draft and opens the review page, with the steps and its buttons. */
+export const Review: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
+    await canvas.findByRole('heading', { name: /^Review & confirm — / });
+    await canvas.findByRole('button', { name: 'Confirm GRN' });
+  },
+};
+
+/** The review's five tiles after four are counted short: expected, received, short with its percent, mismatch and damaged. */
+export const ReviewTiles: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(await canvas.findByLabelText(/^Counted/), '{Control>}a{/Control}96');
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
+    await canvas.findByText('Quantity mismatch');
+    await canvas.findByText('−4.0% (tol. 5%)');
+  },
+};
+
+/** A line counted ten percent over: the review shows the approval trail, with the confirm waiting for an approver. */
+export const ReviewNeedsApproval: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(await canvas.findByLabelText(/^Counted/), '{Control>}a{/Control}110');
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
+    await canvas.findByText(/^Submitted by /);
+  },
+};
+
+/** Four short with no discrepancy recorded, then one recorded: the decision table shows the count row, then the discrepancy with its decision. */
+export const ReviewDecisions: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(await canvas.findByLabelText(/^Counted/), '{Control>}a{/Control}96');
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
+    await userEvent.click(await canvas.findByRole('button', { name: /^Add discrepancy, / }));
+    await userEvent.type(await canvas.findByLabelText(/^Quantity/), '4');
+    await userEvent.click(await canvas.findByRole('button', { name: 'Add' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
+    await canvas.findByRole('combobox', { name: /^Decision, / });
+  },
+};
+
+/** Confirm GRN posts the receipt: the review shows its number and offers no editing. */
+export const ReviewConfirmed: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Confirm GRN' }));
+    await canvas.findByText(/^Confirmed as /);
+  },
+};
+
+/** After the review's Confirm GRN, Back to receiving shows the receiving page for the confirmed receipt. */
+export const Confirmed: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review & confirm GRN' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Confirm GRN' }));
+    await canvas.findByText(/^Confirmed as /);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Back to receiving' }));
+  },
+};

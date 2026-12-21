@@ -1,0 +1,3 @@
+#!/bin/sh
+# Lints and formats the staged files. Installed by `pnpm install` (the prepare script).
+exec node tools/git-hooks/pre-commit.mjs

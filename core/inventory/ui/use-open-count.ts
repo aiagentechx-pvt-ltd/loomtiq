@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import { openStockCountCommandSchema, stockCountLimits } from '@loomtiq/contracts';
-import { branchPlainDate, useIntentCommandId } from '@loomtiq/ui/form';
+import { branchPlainDate, useIntentCommandId, type SelectOption } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { openCountFailureWords } from './open-count-failure';
 import type { StockCountApi } from './stock-count-api';
-import { useCountablePlaces, type CountablePlaceOption } from './use-countable-places';
-
-export type { CountablePlaceOption };
+import { usePlaceSearch, type PlaceFinder } from './use-place-search';
 
 type Messages = ReturnType<typeof useMessages>;
 
@@ -32,26 +30,50 @@ function openCountValidationWords(
   return t('inventory.stockCount.open.error.invalid');
 }
 
+/** The places chosen so far, by id with their code, in the order they were added. */
+function usePickedPlaces(options: readonly SelectOption<string>[]) {
+  const [picked, setPicked] = useState<ReadonlyMap<string, string>>(new Map());
+
+  function addPlace(placeId: string) {
+    const label = options.find((option) => option.value === placeId)?.label;
+    if (label === undefined) {
+      return;
+    }
+    setPicked((previous) => new Map(previous).set(placeId, label));
+  }
+
+  function removePlace(placeId: string) {
+    setPicked((previous) => {
+      const next = new Map(previous);
+      next.delete(placeId);
+      return next;
+    });
+  }
+
+  return { picked, addPlace, removePlace };
+}
+
 export interface UseOpenCountOptions {
   api: StockCountApi;
-  loadPlaces: () => Promise<readonly CountablePlaceOption[]>;
+  /** Finds the places a count may cover, one page at a time. */
+  findPlaces: PlaceFinder;
   /** Runs once the count is opened, before the dialog closes. */
   onOpened: () => void;
 }
 
-/** Loads countable places and sends one open command when the user confirms. */
-export function useOpenCount({ api, loadPlaces, onOpened }: UseOpenCountOptions) {
+/** Finds countable places by search and sends one open command when the user confirms. */
+export function useOpenCount({ api, findPlaces, onOpened }: UseOpenCountOptions) {
   const t = useMessages();
   const { timeZone } = useBranchClock();
   const ids = useIntentCommandId();
-  const { places, retryPlaces } = useCountablePlaces(loadPlaces);
-  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const places = usePlaceSearch(findPlaces, undefined);
+  const { picked, addPlace, removePlace } = usePickedPlaces(places.options);
   const [blind, setBlind] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
   async function confirm() {
-    const locationIds = sortedLocationIds([...picked]);
+    const locationIds = sortedLocationIds([...picked.keys()]);
     const command = openStockCountCommandSchema.safeParse({
       commandId: ids.commandIdFor(intentKey(locationIds, blind)),
       businessDate: branchPlainDate(new Date(), timeZone),
@@ -76,16 +98,6 @@ export function useOpenCount({ api, loadPlaces, onOpened }: UseOpenCountOptions)
     }
   }
 
-  function togglePlace(placeId: string) {
-    setPicked((previous) => {
-      const next = new Set(previous);
-      if (!next.delete(placeId)) {
-        next.add(placeId);
-      }
-      return next;
-    });
-  }
-
   return {
     places,
     picked,
@@ -93,9 +105,9 @@ export function useOpenCount({ api, loadPlaces, onOpened }: UseOpenCountOptions)
     failure,
     isBusy,
     canConfirm: picked.size > 0,
-    togglePlace,
+    addPlace,
+    removePlace,
     setBlind,
     confirm,
-    retryPlaces,
   };
 }

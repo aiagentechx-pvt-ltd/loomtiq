@@ -3,13 +3,32 @@ import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { quantityText, textOrDash } from '@loomtiq/ui/form';
 import { StateChip, type StateLabels } from './state-chip';
 
+/** Shown between the lot and the handling unit of one line. */
+const LOT_UNIT_SEPARATOR = ' · ';
+
+function LotUnitCell({ line }: { line: StockLine }) {
+  const { lot, handlingUnit } = line;
+  if (lot === null && handlingUnit === null) {
+    return <>{textOrDash(null)}</>;
+  }
+  return (
+    <>
+      {lot === null ? null : <span>{lot.code}</span>}
+      {lot !== null && handlingUnit !== null ? LOT_UNIT_SEPARATOR : null}
+      {handlingUnit === null ? null : <span>{handlingUnit.code}</span>}
+    </>
+  );
+}
+
 export interface StockTableProps {
   rows: readonly StockLine[];
   labels: StateLabels;
+  /** The line shown in the card beside the table, if any. */
+  selectedStockKeyId: string | null;
   onOpen: (stockKeyId: string) => void;
 }
 
-export function StockTable({ rows, labels, onOpen }: StockTableProps) {
+export function StockTable({ rows, labels, selectedStockKeyId, onOpen }: StockTableProps) {
   const t = useMessages();
   const { formatDateTime } = useBranchClock();
   return (
@@ -17,20 +36,25 @@ export function StockTable({ rows, labels, onOpen }: StockTableProps) {
       <thead>
         <tr>
           <th scope="col">{t('inventory.column.item')}</th>
+          <th scope="col">{t('inventory.stock.column.lotUnit')}</th>
           <th scope="col">{t('inventory.column.variant')}</th>
-          <th scope="col">{t('inventory.column.location')}</th>
-          <th scope="col">{t('inventory.column.state')}</th>
           <th scope="col" className="lq-qty">
             {t('inventory.column.onHand')}
           </th>
-          <th scope="col">{t('inventory.column.lot')}</th>
-          <th scope="col">{t('inventory.column.handlingUnit')}</th>
+          <th scope="col">{t('inventory.column.location')}</th>
+          <th scope="col">{t('inventory.column.state')}</th>
+          <th scope="col" className="lq-qty">
+            {t('inventory.stock.column.reserved')}
+          </th>
           <th scope="col">{t('inventory.column.lastMovement')}</th>
         </tr>
       </thead>
       <tbody>
         {rows.map((line) => (
-          <tr key={line.stockKeyId}>
+          <tr
+            key={line.stockKeyId}
+            aria-selected={line.stockKeyId === selectedStockKeyId ? true : undefined}
+          >
             <td>
               <button
                 type="button"
@@ -43,14 +67,16 @@ export function StockTable({ rows, labels, onOpen }: StockTableProps) {
               </button>{' '}
               {line.item.name}
             </td>
+            <td>
+              <LotUnitCell line={line} />
+            </td>
             <td>{textOrDash(line.variant?.code)}</td>
+            <td className="lq-qty">{quantityText(line.onHand)}</td>
             <td>{line.location.code}</td>
             <td>
               <StateChip stateKey={line.stateKey} labels={labels} />
             </td>
-            <td className="lq-qty">{quantityText(line.onHand)}</td>
-            <td>{textOrDash(line.lot?.code)}</td>
-            <td>{textOrDash(line.handlingUnit?.code)}</td>
+            <td className="lq-qty">{quantityText(line.reserved)}</td>
             <td>{formatDateTime(line.lastMovementAt)}</td>
           </tr>
         ))}

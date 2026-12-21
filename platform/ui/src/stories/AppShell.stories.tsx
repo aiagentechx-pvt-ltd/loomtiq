@@ -10,6 +10,7 @@ import {
 } from '../shell/layout/config';
 import { LayoutProvider } from '../shell/layout/layout-provider';
 import { sampleNavigation } from '../shell/layout/screen/sample';
+import { DisabledReason } from '../components/disabled-reason';
 import { PageFrame } from '../shell/page-frame';
 import { AppShell } from '../shell/shell';
 
@@ -178,6 +179,10 @@ const sample = {
   body: 'The page content goes here.',
   action: 'New order',
   count: '12 orders',
+  subtitle: 'Everything arriving this week, from the order to the receipt, in one place.',
+  secondaryAction: 'Upload a list of expected orders',
+  disabledAction: 'New expected order',
+  disabledReason: 'Creating an expected order here is not built yet.',
 };
 
 function SamplePage({ withAside = false }: { withAside?: boolean }) {
@@ -204,10 +209,35 @@ function SamplePage({ withAside = false }: { withAside?: boolean }) {
 
 const page = <SamplePage />;
 
+/** A title with a subtitle and header actions: beside the title when wide, under it when narrow. */
+function HeadingWithActionsPage() {
+  return (
+    <PageFrame
+      crumbs={[{ labelKey: 'nav.purchasing' }, { labelKey: 'nav.purchasing.orders' }]}
+      titleKey="nav.purchasing.orders"
+      subtitle={sample.subtitle}
+      actions={
+        <span className="lq-page-actions">
+          <button type="button">{sample.secondaryAction}</button>
+          <DisabledReason primary reason={sample.disabledReason}>
+            {sample.disabledAction}
+          </DisabledReason>
+        </span>
+      }
+    >
+      <p>{sample.body}</p>
+    </PageFrame>
+  );
+}
+
 export const LaptopExpanded: Story = { args: { ...base, children: page } };
 export const LaptopRail: Story = {
   args: { ...base, children: page },
   parameters: { shellLayout: { collapsed: true } },
+};
+/** Take its screenshots at 1440 (actions beside the title) and 768 (actions under it). */
+export const HeadingWithActions: Story = {
+  args: { ...base, children: <HeadingWithActionsPage /> },
 };
 export const SkipLink: Story = { args: { ...base, children: page } };
 

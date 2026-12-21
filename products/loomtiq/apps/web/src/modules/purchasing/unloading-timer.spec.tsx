@@ -147,8 +147,10 @@ describe('unloading timer', () => {
     await waitFor(() => expect(retry).not.toHaveAttribute('aria-busy'));
     fireEvent.click(retry);
     await screen.findByRole('timer');
-    await press('Confirm');
+    await press('Review & confirm GRN');
+    await press('Confirm GRN');
     await screen.findByText(/Confirmed as GRN-/);
+    await press('Back to receiving');
 
     expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Unloading complete' })).toBeNull();

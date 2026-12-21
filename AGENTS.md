@@ -26,6 +26,7 @@ These apply to people and AI assistants alike. Each one protects something speci
 7. **History never changes.** No deletes on masters and no updates to posted documents. A merged migration is never edited: add a new one.
 8. **Nothing about a country, an industry or a client in platform or core code.** It belongs in a pack (data) or an edition module. User-facing text goes through the translation catalogue.
 9. **Screens use `@loomtiq/ui` only.** Don't import `antd` directly in core or edition code, and don't override `.ant-*` styles.
+   Field-app screens use `@loomtiq/mobile-ui` only, never `react-native` view components outside it, the same way web screens use `@loomtiq/ui`.
 10. **Never weaken a control to make a test pass.** Validation at trust boundaries, error handling that prevents data loss, security checks and accessibility are not optional.
 
 11. **Commands are idempotent.** Every command contract has a required `commandId` (a UUIDv7 the client makes once per user intent and reuses on every retry). `platform/write` keeps a receipt in the same transaction: the same id and payload return the stored result; the same id with a different payload fails with `idempotency_conflict`. Connectors derive the id from the external document number ([ADR-0008](design/decisions/0008-idempotent-commands.md)).
@@ -106,6 +107,9 @@ Every line meets [design/readability-guide.md](design/readability-guide.md), who
 
 Read `platform/ui/DESIGN.md` before building or reviewing a screen. It names the tokens and `--lq-*` variables a screen uses.
 
+- **The kit follows the design.** Where a mockup in `design/screens` shows a component `@loomtiq/ui` lacks, add it to `platform/ui` in its own task and pull request, merged before the screen's (see `platform/ui/AGENTS.md`). Do not use a near-match component in its place, and do not build it inside a module. "The kit has no such component" is not a reason for a screen to differ from its mockup.
+- **Values follow the kit.** Where a mockup's colour, radius, type size or table header differs from `platform/ui/DESIGN.md`, the screen uses the kit's value and the difference is reported to the CTO office, which corrects the mockup or records an exception.
+
 - Before using an antd component, query the installed version: `pnpm antd info|doc|demo|token|semantic <Component> --version 6.6.8 --format json`, or use the `antd` MCP tools.
 - `node_modules/antd/es/<component>/index.d.ts` is the final word on props.
 - `https://ant.design/llms.txt` and `https://ant.design/components/<name>.md` may describe a newer antd.
@@ -115,6 +119,8 @@ Read `platform/ui/DESIGN.md` before building or reviewing a screen. It names the
 ## Before you hand work over
 
 CI is the merge gate. The local gate catches mistakes sooner; it doesn't repeat CI.
+
+Every commit first runs the pre-commit hook: ESLint and Prettier on the staged files (`pnpm install` turns it on; see [tools/README.md](tools/README.md#pre-commit-hook)). Fix what it reports; don't skip it with `--no-verify`.
 
 ```bash
 git fetch origin

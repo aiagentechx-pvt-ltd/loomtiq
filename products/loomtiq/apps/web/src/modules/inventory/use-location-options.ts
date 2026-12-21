@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { inventoryReadLimits } from '@loomtiq/contracts';
 import type { SelectOption } from '@loomtiq/ui/form';
 import { listLocations } from '@loomtiq/inventory/ui';
 
@@ -13,7 +14,7 @@ export function useLocationOptions(type: string): LocationOptions {
 
   useEffect(() => {
     let cancelled = false;
-    listLocations(fetch, { type }).then(
+    listLocations(fetch, { type, pageSize: inventoryReadLimits.pageSizeMax }).then(
       (list) => {
         if (!cancelled) {
           setState({

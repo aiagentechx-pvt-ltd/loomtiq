@@ -26,6 +26,8 @@ export const allocationLimits = {
 
 /** Why a stock line was left out of a proposal (ADR-0011 §1). */
 export const allocationSkipReasons = [
+  /** The key sits in a handling unit: issue the whole unit, or unpack it first (ADR-0028 D5). */
+  'in_handling_unit',
   'not_available',
   'not_issuable_place',
   'no_unreserved_quantity',

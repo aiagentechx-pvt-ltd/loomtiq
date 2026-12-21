@@ -21,9 +21,15 @@ describe('sign-in page', () => {
     expect(html).toContain('/api/auth/sign-in/change-password');
     expect(html).toContain('Set a new password');
     expect(html).toContain('The temporary password has been used');
-    expect(html).toContain('Contact the ERP support desk for a new one.');
+    expect(html).toContain('Contact the support desk for a new one.');
     expect(html).toContain('autocomplete="new-password"');
     expect(html).not.toContain('Sign in again');
+  });
+
+  it('#541 TC1 never calls the product an ERP', () => {
+    const page = renderSignInPage({ product: 'loomtiq' });
+    const visibleText = page.replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ');
+    expect(visibleText).not.toMatch(/\bERP\b/);
   });
 
   it('stays free of the product ui', () => {
@@ -33,7 +39,7 @@ describe('sign-in page', () => {
 
   it('asks for the employee code and password on one card, with labelled fields', () => {
     expect(html).toContain('<h1 id="heading">Sign in</h1>');
-    expect(html).toContain('Use your employee code and ERP password.');
+    expect(html).toContain('Use your employee code and password.');
     expect(html).toContain('<label for="code">Employee code</label>');
     expect(html).toContain('<label for="password">Password</label>');
     expect(html).toContain('autocomplete="username"');
@@ -49,12 +55,12 @@ describe('sign-in page', () => {
       'Employee code or password is incorrect',
       'Check both and try again.',
       'Your access is not active',
-      'Contact the ERP support desk to have it restored.',
+      'Contact the support desk to have it restored.',
       'Signed out after 5 minutes without activity',
       'Signed out on this device',
       'Only one session can be active.',
       'Signing in',
-      "Can't sign in? The ERP support desk sets and resets passwords: extension 4100.",
+      "Can't sign in? The support desk sets and resets passwords: extension 4100.",
     ]) {
       expect(html).toContain(words);
     }
@@ -67,7 +73,7 @@ describe('sign-in page', () => {
   });
 
   it('shows the notice board and footer, and hides the board when there are no notices', () => {
-    expect(html).toContain('From the ERP support desk');
+    expect(html).toContain('From the support desk');
     expect(html).toContain('Demo Industries Pvt Ltd');
     expect(html).toContain('loomtiq');
     const bare = renderSignInPage({ product: 'loomtiq', notices: [], footer: [] });

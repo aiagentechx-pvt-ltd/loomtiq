@@ -75,7 +75,6 @@ export function TabsBar({ screens, selectedKey, onPick, onClose }: TabsBarProps)
                 }}
                 aria-current={current ? 'page' : undefined}
                 onClick={() => onPick(screen.key)}
-                style={{ fontWeight: current ? token.fontWeightStrong : undefined }}
               >
                 {name}
               </Button>

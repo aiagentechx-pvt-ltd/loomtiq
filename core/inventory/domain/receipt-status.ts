@@ -11,7 +11,18 @@ const ON_HOLD_FOR_INSPECTION: ReceiptStatus = {
 
 const AVAILABLE: ReceiptStatus = { status: 'available', statusReason: null };
 
-/** The item's tracking policy decides. An item with no policy row needs no inspection. */
-export function receiptStatus(inspectionRequired: boolean | null): ReceiptStatus {
-  return inspectionRequired === true ? ON_HOLD_FOR_INSPECTION : AVAILABLE;
+/**
+ * The item's tracking policy or the receipt line's own request holds the stock.
+ * No policy row and no request: ready to use.
+ */
+export function receiptStatus({
+  inspectionRequired,
+  holdForInspection,
+}: {
+  inspectionRequired: boolean | null;
+  holdForInspection: boolean | undefined;
+}): ReceiptStatus {
+  return inspectionRequired === true || holdForInspection === true
+    ? ON_HOLD_FOR_INSPECTION
+    : AVAILABLE;
 }

@@ -1,6 +1,9 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { z } from 'zod';
+import { dbPoolFields, splitDbPool } from './db-pool-settings.js';
+import type { IamPoolSettings } from './db.js';
+import { readNativeClient, type NativeClient } from './native-redirect.js';
 
 const postgresUrl = z
   .string()
@@ -223,6 +226,7 @@ const baseSchema = z.object({
   IAM_TRUSTED_ORIGINS: absoluteUrlList,
   /** How many reverse proxies in front of IAM add to X-Forwarded-For. 0: none, the socket's address is the client's. */
   IAM_TRUSTED_PROXY_HOPS: trustedProxyHops,
+  ...dbPoolFields,
   /** A label for a deployment that is not production ("Staging", "Demo"), shown in the sign-in footer. Unset: nothing is shown. */
   IAM_ENVIRONMENT_LABEL: z.union([z.string(), z.undefined()]).transform((value) => {
     const trimmed = value?.trim() ?? '';
@@ -281,8 +285,14 @@ export type IamSeed = {
   hosts: string[];
 };
 
-export type IamEnv = z.infer<typeof baseSchema> & {
+export type IamEnv = Omit<
+  z.infer<typeof baseSchema>,
+  'IAM_DB_POOL_MAX' | 'IAM_DB_CONNECTION_TIMEOUT_MS' | 'IAM_DB_IDLE_TIMEOUT_MS'
+> & {
   seed: IamSeed | null;
+  /** Null when `IAM_NATIVE_CLIENT_ID` is unset: this deployment has no native client. */
+  nativeClient: NativeClient | null;
+  dbPool: IamPoolSettings;
 };
 
 export class EnvironmentSettingsError extends Error {
@@ -290,6 +300,22 @@ export class EnvironmentSettingsError extends Error {
     super(`Invalid environment settings:\n${details}`);
     this.name = 'EnvironmentSettingsError';
   }
+}
+
+/** Optional native public client. A missing id means there is none. */
+function nativeClientOf(source: NodeJS.ProcessEnv, webClientId: string): NativeClient | null {
+  const read = readNativeClient(
+    source.IAM_NATIVE_CLIENT_ID,
+    source.IAM_NATIVE_REDIRECT_URIS,
+    webClientId,
+  );
+  if (read.status === 'invalid') {
+    throw new EnvironmentSettingsError(read.detail);
+  }
+  if (read.status === 'absent') {
+    return null;
+  }
+  return read.client;
 }
 
 function formatIssues(issues: readonly { path: PropertyKey[]; message: string }[]): string {
@@ -354,10 +380,15 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): IamEnv {
     IAM_TRUSTED_ORIGINS: source.IAM_TRUSTED_ORIGINS,
     IAM_TRUSTED_PROXY_HOPS: source.IAM_TRUSTED_PROXY_HOPS,
     IAM_ENVIRONMENT_LABEL: source.IAM_ENVIRONMENT_LABEL,
+    IAM_DB_POOL_MAX: source.IAM_DB_POOL_MAX,
+    IAM_DB_CONNECTION_TIMEOUT_MS: source.IAM_DB_CONNECTION_TIMEOUT_MS,
+    IAM_DB_IDLE_TIMEOUT_MS: source.IAM_DB_IDLE_TIMEOUT_MS,
   });
   if (!parsed.success) {
     throw new EnvironmentSettingsError(formatIssues(parsed.error.issues));
   }
+  const { dbPool, rest } = splitDbPool(parsed.data);
+  const nativeClient = nativeClientOf(source, parsed.data.IAM_WEB_CLIENT_ID);
   if (
     parsed.data.NODE_ENV === 'production' &&
     (source.IAM_TRUSTED_PROXY_HOPS === undefined || source.IAM_TRUSTED_PROXY_HOPS === '')
@@ -367,7 +398,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): IamEnv {
     );
   }
   if (parsed.data.NODE_ENV !== 'development') {
-    return { ...parsed.data, seed: null };
+    return { ...rest, nativeClient, dbPool, seed: null };
   }
   const seed = seedSchema.safeParse({
     IAM_SEED_LOGIN_ID: source.IAM_SEED_LOGIN_ID,
@@ -380,7 +411,9 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): IamEnv {
     throw new EnvironmentSettingsError(formatIssues(seed.error.issues));
   }
   return {
-    ...parsed.data,
+    ...rest,
+    nativeClient,
+    dbPool,
     seed: {
       loginId: seed.data.IAM_SEED_LOGIN_ID,
       password: seed.data.IAM_SEED_PASSWORD,

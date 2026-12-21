@@ -2,6 +2,10 @@
 
 Semver, see [ADR-0024](../../../design/decisions/0024-pack-format-and-loading.md): renaming or removing a key, or changing what a rule matches, is a major version; adding is a minor one.
 
+## 0.6.0
+
+- Tracking: yarn lot attributes (yarn count) and package attributes (cone type, cones per package, weight per cone) on cartons and cones; rolls keep fabric package attributes only.
+
 ## 0.5.0
 
 - Inventory: a stock count may hold at most 5,000 lines.
@@ -17,7 +21,7 @@ Semver, see [ADR-0024](../../../design/decisions/0024-pack-format-and-loading.md
 
 ## 0.2.0
 
-- Tracking: lot attributes (shade, width, weight per area, shrinkage), roll attributes (actual length, actual width, shade band) and handling-unit types (roll, cone, bale, bundle, carton, bag, drum, pallet).
+- Tracking: lot attributes (shade, width, weight per area, shrinkage), roll package attributes (actual length, actual width, shade band) and handling-unit types (roll, cone, bale, bundle, carton, bag, drum, pallet).
 
 ## 0.1.1
 

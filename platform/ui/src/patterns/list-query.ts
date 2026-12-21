@@ -1,7 +1,7 @@
+import type { ColDef } from 'ag-grid-community';
 import { gridPageSizes, type GridPageSize } from '../theme/grid';
 
-/** Wait after the last keystroke before a list search is sent to the server. */
-export const LIST_SEARCH_DEBOUNCE_MS = 300;
+export { LIST_SEARCH_DEBOUNCE_MS } from './search-debounce';
 
 export interface ListRequest {
   status: 'active' | 'inactive';
@@ -39,14 +39,42 @@ export type ListQueryAction =
   | { type: 'filters'; columnFilters: Record<string, string> }
   | { type: 'clear' };
 
-export function initialListQuery(sortField = 'code'): ListQueryState {
+export interface ListSort {
+  field: string;
+  direction: 'asc' | 'desc';
+}
+
+const DEFAULT_LIST_SORT: ListSort = { field: 'code', direction: 'asc' };
+
+export function columnId<T>(column: ColDef<T>): string {
+  if (column.colId) {
+    return column.colId;
+  }
+  return typeof column.field === 'string' ? column.field : '';
+}
+
+/**
+ * The sort the grid shows before anyone clicks a header: the first column whose definition sets
+ * `sort`. AG Grid sends no sort-changed event for it, so the first request must start from it.
+ */
+export function initialSortFrom<T>(columns: readonly ColDef<T>[]): ListSort {
+  for (const column of columns) {
+    const field = columnId(column);
+    if (field.length > 0 && (column.sort === 'asc' || column.sort === 'desc')) {
+      return { field, direction: column.sort };
+    }
+  }
+  return DEFAULT_LIST_SORT;
+}
+
+export function initialListQuery(sort: ListSort = DEFAULT_LIST_SORT): ListQueryState {
   return {
     status: 'active',
     search: '',
     page: 1,
     pageSize: 25,
-    sortField,
-    sortDirection: 'asc',
+    sortField: sort.field,
+    sortDirection: sort.direction,
     columnFilters: {},
   };
 }
@@ -158,4 +186,26 @@ export function sortFromModel(
     return fallback;
   }
   return { field: first.colId, direction: first.sort };
+}
+
+/**
+ * A saved row can replace the one on the page without a refetch when the page cannot change:
+ * the row is on it, nothing filters the list, and the sorted column's value is unchanged.
+ * `sortField` is the row property behind the sorted column; without one, or with a dotted path
+ * that a plain property read cannot follow, the order is unknown.
+ */
+export function canReplaceInPlace<T extends { id: string }>(input: {
+  rows: readonly T[];
+  replacement: T;
+  filtered: boolean;
+  sortField: string | undefined;
+}): boolean {
+  const { rows, replacement, filtered, sortField } = input;
+  const current = rows.find((row) => row.id === replacement.id);
+  if (!current || filtered || sortField === undefined || sortField.includes('.')) {
+    return false;
+  }
+  const before: unknown = Reflect.get(current, sortField);
+  const after: unknown = Reflect.get(replacement, sortField);
+  return Object.is(before, after);
 }

@@ -1,8 +1,9 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  listLocations,
   MemoryStockCountApi,
   stockCountSample,
   stockCountSampleId,
@@ -24,7 +25,7 @@ const store = vi.hoisted((): { api: StockCountApi | null } => ({ api: null }));
 vi.mock('@loomtiq/inventory/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/inventory/ui')>()),
   httpStockCountApi: () => store.api,
-  listLocations: vi.fn().mockResolvedValue({ rows: [] }),
+  listLocations: vi.fn().mockResolvedValue({ rows: [], nextPageToken: null }),
 }));
 
 vi.mock('../../session/session', () => ({
@@ -46,6 +47,7 @@ afterEach(() => {
   cleanup();
   session.grants = [];
   store.api = null;
+  vi.mocked(listLocations).mockClear();
 });
 
 function renderAt(path: string) {
@@ -76,6 +78,24 @@ describe('stock count pages', () => {
 
     expect(await screen.findByRole('table', { name: 'Stock counts' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Open count' })).toBeNull();
+  });
+
+  it('PICK-09 TC2 the counts page asks for one page of storage, staging and quality places', async () => {
+    session.grants = [viewRight, saveRight];
+    store.api = new MemoryStockCountApi();
+    renderAt('/inventory/counts');
+    await screen.findByRole('table', { name: 'Stock counts' });
+    await userEvent.click(screen.getByRole('button', { name: 'Open count' }));
+
+    await waitFor(() => {
+      expect(listLocations).toHaveBeenCalledTimes(1);
+    });
+    expect(listLocations).toHaveBeenCalledWith(fetch, {
+      type: 'storage,staging,quality',
+      search: undefined,
+      pageSize: 50,
+      pageToken: undefined,
+    });
   });
 
   it('CNT-T12 TC1 denies the counts list without the view right', async () => {
@@ -140,6 +160,23 @@ describe('stock count pages', () => {
     store.api = new MemoryStockCountApi();
     renderAt(`/inventory/count/${reviewId}`);
     expect(await screen.findByRole('button', { name: 'Cancel count' })).toBeInTheDocument();
+  });
+
+  it('INV-MV07 TC3 links each posted movement to its encoded movement page', async () => {
+    class TwoMovementsApi extends MemoryStockCountApi {
+      override async review(stockCountId: string) {
+        const review = await super.review(stockCountId);
+        return { ...review, postedMovementIds: ['movement a', 'movement/b'] };
+      }
+    }
+    session.grants = [viewRight, approveRight];
+    store.api = new TwoMovementsApi();
+    renderAt(`/inventory/count/${stockCountSampleId('count', 3)}`);
+
+    const first = await screen.findByRole('link', { name: 'movement a' });
+    expect(first.getAttribute('href')).toBe('/inventory/movement/movement%20a');
+    const second = screen.getByRole('link', { name: 'movement/b' });
+    expect(second.getAttribute('href')).toBe('/inventory/movement/movement%2Fb');
   });
 
   it('CNT-T12 TC2 denies the count page without the view right', async () => {

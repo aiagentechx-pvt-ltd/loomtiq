@@ -1,7 +1,7 @@
 export { createAuth } from './auth.js';
 export type { IamAuth } from './auth.js';
-export { createDatabase } from './db.js';
-export type { IamDatabase } from './db.js';
+export { createDatabase, DEFAULT_POOL_SETTINGS } from './db.js';
+export type { IamDatabase, IamPoolSettings } from './db.js';
 export { loadEnv } from './env.js';
 export type { IamEnv } from './env.js';
 export { listOrganizationIds } from './organization.js';
@@ -85,3 +85,52 @@ export {
 } from './sign-in-attempts.js';
 export { HashPoolBusyError } from './password-hash.js';
 export { checkUnlockPassword, type UnlockCheckInput, type UnlockCheckResult } from './unlock.js';
+export { endSessionsOnDevice, type EndSessionsOnDeviceInput } from './device-sessions.js';
+export {
+  enrolDevice,
+  findDeviceByCredential,
+  FloorDeviceError,
+  listDevices,
+  readDevice,
+  revokeDevice,
+  type EnrolDeviceInput,
+  type FloorDevice,
+  type FloorDeviceState,
+  type RevokeDeviceInput,
+  type RevokeDeviceResult,
+} from './floor-device.js';
+export {
+  listRecent,
+  noteRecent,
+  type ListRecentInput,
+  type NoteRecentInput,
+  type RecentPerson,
+} from './floor-recent.js';
+export {
+  BadgeError,
+  findBadgeUser,
+  issueBadge,
+  readBadge,
+  revokeBadge,
+  type IssuedBadge,
+  type IssueBadgeInput,
+  type LiveBadge,
+  type RevokeBadgeInput,
+} from './badge.js';
+export {
+  checkFloorCredential,
+  type FloorCheckInput,
+  type FloorCheckResult,
+  type FloorPerson,
+} from './floor-check.js';
+export {
+  assertPinLength,
+  generatePin,
+  issuePin,
+  PinError,
+  readPinState,
+  verifyPinHash,
+  type IssuedPin,
+  type IssuePinInput,
+  type PinState,
+} from './pin.js';

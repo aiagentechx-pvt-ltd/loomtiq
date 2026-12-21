@@ -1,9 +1,11 @@
 import { type ArgumentsHost, Catch, type ExceptionFilter } from '@nestjs/common';
 import {
   allocationErrors,
+  handlingUnitErrors,
   inventoryCommandErrors,
   materialRequestErrors,
   stockCountErrors,
+  trackingErrors,
 } from '@loomtiq/contracts';
 import { WriteError, type WriteFailureBody } from '@loomtiq/write';
 import { InventoryRefusal } from '../application/line-support';
@@ -27,6 +29,8 @@ const UNPROCESSABLE_REFUSALS = [
   stockCountErrors.linesUncounted,
   stockCountErrors.lineNotOnCount,
   stockCountErrors.posterCounted,
+  ...Object.values(trackingErrors),
+  ...Object.values(handlingUnitErrors),
 ] as const;
 
 /** Inventory command codes that need a fixed HTTP status (design §7 / INV-T28). */

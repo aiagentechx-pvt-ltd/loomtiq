@@ -1,13 +1,20 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
+import { inventoryReadLimits } from '@loomtiq/contracts';
 import { InlineAlert } from '@loomtiq/ui/form';
 import { AccessDenied, Button, translate } from '@loomtiq/ui/shell';
 import { listLocations } from '@loomtiq/inventory/ui';
-import { httpDocumentHistoryApi, httpPurchasingApi, ReceivingScreen } from '@loomtiq/purchasing/ui';
+import {
+  httpDocumentHistoryApi,
+  httpPurchasingApi,
+  ReceivingScreen,
+  type ReceivingScreenProps,
+} from '@loomtiq/purchasing/ui';
 import { useSession } from '../../session/session';
 import { allows, allowsScreen } from '../registry';
 import { receivingReasonOptions } from './receiving-reasons';
 
+type ReceivingView = NonNullable<ReceivingScreenProps['view']>;
 type LocationChoice = { id: string; code: string };
 
 function useReceivingLocations() {
@@ -17,14 +24,13 @@ function useReceivingLocations() {
 
   useEffect(() => {
     let cancelled = false;
-    void listLocations()
+    void listLocations(fetch, { type: 'quality', pageSize: inventoryReadLimits.pageSizeMax })
       .then((list) => {
         if (cancelled) {
           return;
         }
-        const quarantine = list.rows.filter((row) => row.type === 'quality');
-        setLocations(quarantine.map((row) => ({ id: row.id, code: row.code })));
-        setDefaultLocationId(quarantine[0]?.id ?? null);
+        setLocations(list.rows.map((row) => ({ id: row.id, code: row.code })));
+        setDefaultLocationId(list.rows[0]?.id ?? null);
         setReady(true);
       })
       .catch(() => {
@@ -42,6 +48,29 @@ function useReceivingLocations() {
   return { locations, defaultLocationId, ready };
 }
 
+const reviewStepParam = 'step';
+const reviewStepValue = 'review';
+
+/** The review is a page of its own in the URL, so a link or a reload opens it. */
+function useReviewStepParam() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view: ReceivingView =
+    searchParams.get(reviewStepParam) === reviewStepValue ? 'review' : 'work';
+
+  const changeView = (next: ReceivingView) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (next === 'review') {
+      nextParams.set(reviewStepParam, reviewStepValue);
+    } else {
+      nextParams.delete(reviewStepParam);
+    }
+    // Leaving the review replaces its entry, so browser Back never lands on a review that
+    // falls back to the receiving page again (and cannot trap the user).
+    setSearchParams(nextParams, { replace: next === 'work' });
+  };
+  return { view, changeView };
+}
+
 /** Route chunk. Receiving loads with this page, not with the shell entry. */
 export default function ReceivingPage() {
   const session = useSession();
@@ -54,6 +83,7 @@ export default function ReceivingPage() {
   const { locations, defaultLocationId, ready } = useReceivingLocations();
   const menu = session.menu;
   const expectedReceiptId = (params['*'] ?? '').split('/').find((part) => part !== '');
+  const { view, changeView } = useReviewStepParam();
 
   if (!menu || !allowsScreen(menu, 'purchasing.goods-receipt.save')) {
     return <AccessDenied code="AUTH-005" />;
@@ -82,6 +112,15 @@ export default function ReceivingPage() {
         locations={locations}
         reasonOptions={receivingReasonOptions}
         canApprove={allows(menu, 'purchasing.goods-receipt.approve')}
+        view={view}
+        onViewChange={changeView}
+        onPrintLabels={
+          allowsScreen(menu, 'purchasing.expected-receipt.view')
+            ? () => {
+                void navigate(`/purchasing/labels/${encodeURIComponent(expectedReceiptId)}`);
+              }
+            : undefined
+        }
         onConfirmed={() => {
           setConfirmed(true);
         }}

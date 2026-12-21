@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { queryText } from './query-text';
 
 /** Rule 3: quantities are decimal strings with their unit, never JavaScript numbers. */
 export const inventoryReadLimits = {
@@ -7,6 +8,8 @@ export const inventoryReadLimits = {
   unitCodeLength: 10,
   pageSizeMax: 500,
   pageSizeDefault: 50,
+  scanLengthMax: 200,
+  searchLengthMax: 100,
 } as const;
 
 /** One place for the endpoint paths, so the screens and the API cannot drift apart. */
@@ -17,6 +20,10 @@ export const inventoryReadPaths = {
   stockLine: '/v1/inventory/stock/{stockKeyId}',
   ledger: '/v1/inventory/ledger',
   locations: '/v1/inventory/locations',
+  handlingUnit: '/v1/inventory/handling-units/{handlingUnitId}',
+  scan: '/v1/inventory/scan',
+  putAwayQueue: '/v1/inventory/put-away-queue',
+  placeRack: '/v1/inventory/locations/{locationId}/rack',
 } as const;
 
 export const ledgerQueryNeedsOneTarget =
@@ -158,13 +165,13 @@ export const stockSummaryQuerySchema = z.object({ locationId: id.optional() });
 export type StockSummaryQuery = z.infer<typeof stockSummaryQuerySchema>;
 
 export const stockQuerySchema = z.object({
-  search: z.string().optional(),
+  search: queryText('search').optional(),
   itemId: id.optional(),
   variantId: id.optional(),
   locationId: id.optional(),
-  locationType: z.string().min(1).optional(),
+  locationType: queryText('locationType').min(1).optional(),
   status: z.enum(stockStatuses).optional(),
-  stateKey: z.string().optional(),
+  stateKey: queryText('stateKey').optional(),
   pageSize,
   pageToken: pageToken.optional(),
 });
@@ -177,7 +184,7 @@ export const ledgerQuerySchema = z
     itemId: id.optional(),
     from: businessDate.optional(),
     to: businessDate.optional(),
-    movementType: z.string().optional(),
+    movementType: queryText('movementType').optional(),
     pageSize,
     pageToken: pageToken.optional(),
   })
@@ -221,7 +228,87 @@ export const locationRowSchema = z.object({
   type: z.string(),
   path: z.string(),
 });
-export const locationListQuerySchema = z.object({ type: z.string().optional() });
-export const locationListSchema = z.object({ rows: z.array(locationRowSchema) });
+export const locationListQuerySchema = z.object({
+  /** One location type, or several joined by commas ("storage,staging"). An unknown type matches nothing. */
+  type: queryText('type').min(1).optional(),
+  /** Part of the code or the name, any case. */
+  search: queryText('search').trim().min(1).max(inventoryReadLimits.searchLengthMax).optional(),
+  pageSize,
+  pageToken: pageToken.optional(),
+});
+export type LocationListQuery = z.input<typeof locationListQuerySchema>;
+export const locationListSchema = z.object({
+  rows: z.array(locationRowSchema),
+  nextPageToken: z.string().nullable(),
+});
 export type LocationRow = z.infer<typeof locationRowSchema>;
 export type LocationList = z.infer<typeof locationListSchema>;
+
+const unitRef = z.object({ id, code: z.string(), typeKey: z.string() });
+
+export const handlingUnitViewSchema = unitRef.extend({
+  parent: unitRef.nullable(),
+  /** Null when the unit and everything nested in it hold nothing (D4). */
+  location: z.object({ id, code: z.string(), path: z.string() }).nullable(),
+  attributes: z.array(stockAttributeSchema),
+  children: z.array(unitRef),
+  /** Stock lines the unit holds directly. */
+  contents: z.array(stockLineSchema),
+});
+
+export type HandlingUnitView = z.infer<typeof handlingUnitViewSchema>;
+
+/** As the scanner sent it, group separator included; never trimmed. */
+export const scanQuerySchema = z.object({
+  scanned: queryText('scanned').min(1).max(inventoryReadLimits.scanLengthMax),
+});
+
+export type ScanQuery = z.infer<typeof scanQuerySchema>;
+
+const scannedItem = z.object({ id, code: z.string(), name: z.string() });
+
+export const scanReferenceSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('variant'),
+    item: scannedItem,
+    variantId: id,
+    gtin: z.string(),
+  }),
+  z.object({
+    kind: z.literal('lot'),
+    lotId: id,
+    item: scannedItem,
+    code: z.string(),
+    originLotCode: z.string().nullable(),
+  }),
+  z.object({
+    kind: z.literal('handling_unit'),
+    handlingUnitId: id,
+    code: z.string(),
+    typeKey: z.string(),
+  }),
+  z.object({
+    kind: z.literal('location'),
+    locationId: id,
+    path: z.string(),
+  }),
+]);
+
+export type ScanReference = z.infer<typeof scanReferenceSchema>;
+
+export const scanResultSchema = z.object({
+  scanned: z.string(),
+  /** Every element of a GS1 label as read; null when the scan is not GS1 (D11). */
+  gs1Elements: z
+    .array(
+      z.object({
+        applicationIdentifier: z.string().regex(/^\d{2,4}$/),
+        value: z.string(),
+      }),
+    )
+    .nullable(),
+  /** Every match in this tenant; empty when none. */
+  references: z.array(scanReferenceSchema),
+});
+
+export type ScanResult = z.infer<typeof scanResultSchema>;

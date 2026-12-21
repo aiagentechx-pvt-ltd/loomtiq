@@ -12,6 +12,7 @@ import type { ScopeResolver } from '@loomtiq/tenancy';
 import type { Pool } from 'pg';
 import type { InventoryDeps, InventoryHttpPorts } from './deps';
 import { AllocationController } from './allocation.controller';
+import { HandlingUnitController } from './handling-unit.controller';
 import { InventoryController } from './inventory.controller';
 import { MaterialRequestController } from './material-request.controller';
 import { MovementController } from './movement.controller';
@@ -47,6 +48,7 @@ export class InventoryModule {
       controllers: [
         InventoryController,
         MovementController,
+        HandlingUnitController,
         MaterialRequestController,
         StockCountController,
         AllocationController,

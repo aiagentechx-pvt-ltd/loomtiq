@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Top bar</title>
+<script src="./../_runtime/react.js"></script>
+<script src="./../_runtime/react-dom.js"></script>
+<script src="./../_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<header style="box-sizing: border-box; display: flex; align-items: center; gap: 16px; width: 100%; height: 52px; padding: 0 16px; background: #16243b; color: #f9fafc; border-bottom: 1px solid rgb(255 255 255 / 0.08); font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif; font-size: 14px; line-height: 20px">
+<div style="flex: none; display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; white-space: nowrap">
+<button type="button" aria-label="All modules" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; color: #f9fafc; background: none; border: 0; border-radius: 6px; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="14" rx="1"></rect><rect width="7" height="7" x="3" y="14" rx="1"></rect></svg></button>
+<span style="display: flex; align-items: center; gap: 8px"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9" fill="none" stroke="currentColor" stroke-width="2.2"></circle><circle cx="11" cy="11" r="3.4" fill="#d9a948"></circle></svg>Loomtiq</span>
+<button type="button" aria-label="Branch: {{branch}}" style="display: inline-flex; align-items: center; gap: 8px; height: 36px; margin-left: 4px; padding: 0 8px; font: inherit; font-size: 14px; font-weight: 400; color: #f9fafc; background: none; border: 0; border-left: 1px solid rgb(255 255 255 / 0.08); cursor: pointer">Demo Industries <span style="color: #aab2bd">{{branch}}</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+</div>
+<div style="flex: 0 1 480px; min-width: 160px; margin: 0 auto">
+<div style="box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; background: #253142; border: 1px solid #8b939f; border-radius: 6px; color: #aab2bd"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></svg><label for="topsearch" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Search</label><input id="topsearch" type="text" placeholder="Search screens and documents" style="flex: 1; min-width: 0; padding: 0; font: inherit; font-size: 14px; color: #f9fafc; background: transparent; border: 0; outline: none"><kbd style="font: inherit; font-size: 11px; padding: 1px 4px; border: 1px solid #344052; border-radius: 4px; color: #aab2bd">Ctrl K</kbd></div>
+</div>
+<div style="flex: none; display: flex; align-items: center; gap: 4px">
+<button type="button" aria-label="Financial year: FY 2026–27" style="display: inline-flex; align-items: center; gap: 6px; height: 28px; margin-right: 4px; padding: 0 8px; font: inherit; font-size: 12px; line-height: 18px; background: #253142; border: 0; border-radius: 6px; color: #f9fafc; cursor: pointer">FY 2026–27<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+<button type="button" aria-label="Create" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; color: #f9fafc; background: #253142; border: 1px solid #8b939f; border-radius: 6px; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+<button type="button" aria-label="Notifications" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; color: #f9fafc; background: none; border: 0; border-radius: 6px; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"></path><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"></path></svg></button>
+<button type="button" aria-label="Account: {{person}}" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; color: #f9fafc; background: none; border: 0; border-radius: 6px; cursor: pointer"><span style="display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 9999px; background: #d9a948; color: #1a1d21; font-size: 11px; font-weight: 500">{{initials}}</span></button>
+</div>
+</header>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"branch":{"editor":null,"default":"Head office"},"person":{"editor":null,"default":"Sanjay Rao"},"initials":{"editor":null,"default":"SR"},"$preview":{"width":1440,"height":52}}'>
+class Component extends DCLogic {
+renderVals() {
+return {
+branch: this.props.branch ?? 'Head office',
+person: this.props.person ?? 'Sanjay Rao',
+initials: this.props.initials ?? 'SR'
+};
+}
+}
+</script>
+</body>
+</html>

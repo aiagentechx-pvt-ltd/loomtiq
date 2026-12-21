@@ -54,18 +54,18 @@ Which purchase order became `ER-00001` and which `ER-00002` depends on the seed 
 | # | Do | Expected | 📸 |
 | --- | --- | --- | --- |
 | A1 | Side menu: **Purchasing → Inbound** (or press **Ctrl+K**, type "Inbound", press Enter) | The inbound board lists expected receipts, including **ER-00002**, at the stage "Expected" | 📸 |
-| A2 | Open **ER-00002** (click its number) | The **Goods receipt · ER-00002** screen opens. The breadcrumb ends in "ER-00002", not a long id. There is one page heading | 📸 |
-| A3 | Read the screen without changing anything | The summary shows the purchase order, the supplier (Chittagong Trim Supply) and the expected date. The **Lines** table lists each item with **Expected**, **Counted**, **Location** and **Difference**. Write down every line: item, expected quantity and unit | 📸 |
+| A2 | Open **ER-00002** (click its number) | The receiving screen opens with the heading **ER-00002 · {supplier}**. The breadcrumb ends in "ER-00002", not a long id. There is one page heading | 📸 |
+| A3 | Read the screen without changing anything | The heading names the supplier (Chittagong Trim Supply); the line under it shows the purchase order and the expected total. The **Lines** table lists each item with **Expected**, **Counted**, **Location** and **Difference**. Write down every line: item, expected quantity and unit | 📸 |
 | A4 | For every line, check **Counted** equals **Expected** (type the expected quantity if it's empty) and **Location** is **Receiving dock (RCV-01)** | Each line's **Difference** is zero or "Within". No "Needs approval" note appears | |
 | A5 | Click **Save draft** | A confirmation that the draft is saved. No error | 📸 |
-| A6 | Click **Confirm** | The screen shows **"Confirmed as GRN-…"**. Write down the GRN number | 📸 |
+| A6 | Click **Review & confirm GRN**, then on the review page click **Confirm GRN** | The screen shows **"Confirmed as GRN-…"**. Write down the GRN number | 📸 |
 | A7 | Go back to **Purchasing → Inbound** | ER-00002 has moved on from "Expected" (it shows as received or confirmed) | 📸 |
 
 ### B. Stock that waits for inspection (Inventory)
 
 | # | Do | Expected | 📸 |
 | --- | --- | --- | --- |
-| B1 | Side menu: **Inventory → Stock** | The stock explorer lists stock at the Receiving dock | 📸 |
+| B1 | Side menu: **Inventory → Stock explorer** | The stock explorer lists stock at the Receiving dock | 📸 |
 | B2 | Find the item that **needs inspection** from your A3 list (fabric or thread) | Its state is **"QC pending"**, with the exact quantity and unit you counted (for example "100 MTR" or "50" pieces). It is not counted as available | 📸 |
 | B3 | Find an item that **needs no inspection** (buttons, zips or care labels) | Its state is **"Received"** or **"Available"**, quantity exact | |
 | B4 | Open the QC-pending line's detail, if the screen offers one | It shows the receipt movement with the GRN from A6 | 📸 |
@@ -74,16 +74,16 @@ Which purchase order became `ER-00001` and which `ER-00002` depends on the seed 
 
 | # | Do | Expected | 📸 |
 | --- | --- | --- | --- |
-| C1 | Side menu: **Quality → Inspections** | The inspector worklist shows **one request (INSP-…) for each line that needs inspection**, state "ready", with the item, the lot or GRN reference, and the quantity. Write down the INSP number | 📸 |
-| C2 | Open the request for the QC-pending item | The **Inspection · INSP-…** screen opens, showing the request summary with **Release** and **Reject** buttons | 📸 |
-| C3 | Click **Release** | The screen shows **"Released"**. Opening it again says "This request has already been decided." | 📸 |
+| C1 | Side menu: **Quality → Inspections** | The inspector worklist shows **one request (INSP-…) for each line that needs inspection**, in the **Ready to inspect** column, with the item, the lot or GRN reference, and the quantity. Write down the INSP number | 📸 |
+| C2 | Open the request for the QC-pending item | The **Lot … — result & disposition** screen opens. The subtitle shows the request number, supplier, item and lot quantity, and the header says **Decision needed**. The **Disposition** card has the **Release the lot** tile chosen and a **Release** button; **Reject the lot** is the other tile you can choose | 📸 |
+| C3 | Click **Release** (the **Release the lot** tile is already chosen) | The screen shows **"Released"**. Opening it again says "This request has already been decided." | 📸 |
 
 ### D. Stock after release (Inventory)
 
 | # | Do | Expected | 📸 |
 | --- | --- | --- | --- |
-| D1 | Side menu: **Inventory → Stock** (reload the page) | The item from B2 is now **"Available"**, same quantity and unit. No "QC pending" line remains for it | 📸 |
-| D2 | Open that line's detail or ledger, if offered | Two rows: the receipt (GRN-…) and the status change (the release) | 📸 |
+| D1 | Side menu: **Inventory → Stock explorer** (reload the page) | The item from B2 is now **"Available"**, same quantity and unit. No "QC pending" line remains for it | 📸 |
+| D2 | Choose that line; read its **History** in the stock line card | Two rows: the receipt (GRN-…) and the status change (the release) | 📸 |
 | D3 | **Quality → Inspections** | The released request is no longer waiting (decided) | |
 
 ### E. Optional: the reject path
@@ -92,8 +92,8 @@ Only if `ER-00001` is still "Expected" on the inbound board. **Ask the owner fir
 
 | # | Do | Expected | 📸 |
 | --- | --- | --- | --- |
-| E1 | Receive and **Confirm** `ER-00001` as in A2 to A6 | Confirmed as a new GRN | 📸 |
-| E2 | **Quality → Inspections**, open its request, click **Reject**, enter a reason (for example "Shade off standard"), click **Confirm reject** | The screen shows **"Rejected"** | 📸 |
+| E1 | Receive and confirm (**Review & confirm GRN**, then **Confirm GRN**) `ER-00001` as in A2 to A6 | Confirmed as a new GRN | 📸 |
+| E2 | **Quality → Inspections**, open its request, choose the **Reject the lot** tile, enter a reason in **Reason for rejecting** (for example "Shade off standard"), click **Confirm reject** | The screen shows **"Rejected"** | 📸 |
 | E3 | **Inventory → Stock** | That item shows the state **"Rejected"** (blocked), not available | 📸 |
 
 ## 5. Also look at (the new UI)

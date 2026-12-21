@@ -47,7 +47,7 @@ import type { AccessPrincipal } from '../application/principal';
 
 export const ADMIN_DEPS = Symbol('ADMIN_DEPS');
 
-interface AdminRequest {
+export interface AdminRequest {
   accessPrincipal?: AccessPrincipal;
 }
 
@@ -182,10 +182,10 @@ export class AdminController {
   }
 }
 
-function principal(request: AdminRequest): AdminPrincipal {
+export function principal(request: AdminRequest, permission = 'access.users.view'): AdminPrincipal {
   const signedIn = request.accessPrincipal;
   if (!signedIn?.auth || !signedIn.scope) {
-    throw new AuthError(AuthErrorCode.missingPermission, 'Missing permission access.users.view.');
+    throw new AuthError(AuthErrorCode.missingPermission, `Missing permission ${permission}.`);
   }
   return {
     loginId: signedIn.loginId,

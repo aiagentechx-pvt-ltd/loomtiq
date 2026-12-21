@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { gatePassCode, type GatePassSheet } from '@loomtiq/contracts';
+import { gatePassCode, type GatePass, type GatePassSheet } from '@loomtiq/contracts';
 import { InlineAlert, ScanField } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import type { ExpectedReceiptChoice } from './gate-api';
@@ -7,20 +7,29 @@ import type { ExpectedReceiptChoice } from './gate-api';
 /** Resolves a scanned pass code to its sheet; null when this branch has no such pass. */
 export type FindGatePass = (code: string) => Promise<GatePassSheet | null>;
 
-/** What a scan fills in. The choice rides along so it can be added when it is outside the loaded list. */
+/** A receipt picked by its typed number. */
 export interface GateInPreset {
   choice: ExpectedReceiptChoice;
-  vehicleRef?: string;
-  driverName?: string;
+}
+
+/**
+ * A gate pass the server found for a receipt that may come in. The choice rides along so it can
+ * be added when it is outside the loaded list.
+ */
+export interface VerifiedPass {
+  sheet: GatePassSheet;
+  pass: GatePass;
+  choice: ExpectedReceiptChoice;
 }
 
 export interface ArrivalScanProps {
   choices: readonly ExpectedReceiptChoice[];
   findGatePass: FindGatePass;
   onPreset: (preset: GateInPreset) => void;
+  onVerified: (verified: VerifiedPass) => void;
 }
 
-type ScanResult = { tone: 'success' | 'error'; text: string } | null;
+type ScanResult = { text: string } | null;
 
 function choiceOfSheet(sheet: GatePassSheet): ExpectedReceiptChoice {
   const { expectedReceipt } = sheet;
@@ -33,15 +42,15 @@ function choiceOfSheet(sheet: GatePassSheet): ExpectedReceiptChoice {
 
 type Translate = ReturnType<typeof useMessages>;
 
-/** What a looked-up sheet means for the form: a message, and the preset when the receipt may come in. */
+/** What a looked-up sheet means for the form: a refusal to show, or the verified pass. */
 function readSheet(
   sheet: GatePassSheet | null,
   code: string,
   t: Translate,
-): { result: ScanResult; preset: GateInPreset | null } {
+): { result: ScanResult; verified: VerifiedPass | null } {
   const pass = sheet?.gatePass;
   if (!sheet || !pass) {
-    return { result: { tone: 'error', text: t('gate.scan.noPass', { code }) }, preset: null };
+    return { result: { text: t('gate.scan.noPass', { code }) }, verified: null };
   }
   const { status } = sheet.expectedReceipt;
   const choice = choiceOfSheet(sheet);
@@ -50,36 +59,26 @@ function readSheet(
       number: choice.expectedReceiptNumber,
       status: t(`gate.scan.status.${status}`),
     });
-    return { result: { tone: 'error', text }, preset: null };
+    return { result: { text }, verified: null };
   }
-  const text = t('gate.scan.found', {
-    number: pass.number,
-    receipt: choice.expectedReceiptNumber,
-    supplier: choice.supplier.name,
-    packages: sheet.packageCount,
-    vehicle: pass.vehicleRef,
-  });
-  return {
-    result: { tone: 'success', text },
-    preset: { choice, vehicleRef: pass.vehicleRef, driverName: pass.driverName },
-  };
+  return { result: null, verified: { sheet, pass, choice } };
 }
 
 /** The scan box on the gate-in card: a gate pass QR, or an expected receipt number typed by hand. */
-export function ArrivalScan({ choices, findGatePass, onPreset }: ArrivalScanProps) {
+export function ArrivalScan({ choices, findGatePass, onPreset, onVerified }: ArrivalScanProps) {
   const t = useMessages();
   const [result, setResult] = useState<ScanResult>(null);
 
   async function scanGatePass(code: string): Promise<ScanResult> {
     const outcome = readSheet(await findGatePass(code), code, t);
-    if (outcome.preset) onPreset(outcome.preset);
+    if (outcome.verified) onVerified(outcome.verified);
     return outcome.result;
   }
 
   function scanReceiptNumber(text: string): ScanResult {
     const wanted = text.toLowerCase();
     const choice = choices.find((c) => c.expectedReceiptNumber.toLowerCase() === wanted);
-    if (!choice) return { tone: 'error', text: t('gate.scan.noMatch', { text }) };
+    if (!choice) return { text: t('gate.scan.noMatch', { text }) };
     onPreset({ choice });
     return null;
   }
@@ -93,7 +92,7 @@ export function ArrivalScan({ choices, findGatePass, onPreset }: ArrivalScanProp
     try {
       setResult(await scanGatePass(code.data));
     } catch {
-      setResult({ tone: 'error', text: t('gate.scan.lookupFailed') });
+      setResult({ text: t('gate.scan.lookupFailed') });
     }
   }
 
@@ -104,7 +103,7 @@ export function ArrivalScan({ choices, findGatePass, onPreset }: ArrivalScanProp
         hintKey="gate.scan.hint"
         onScan={(text) => void scan(text)}
       />
-      {result ? <InlineAlert tone={result.tone} title={result.text} /> : null}
+      {result ? <InlineAlert tone="error" title={result.text} /> : null}
     </div>
   );
 }

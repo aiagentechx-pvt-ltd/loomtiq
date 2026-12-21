@@ -14,12 +14,12 @@ import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import type { OrgCaller } from '../application/records';
 import {
   createUnit,
-  listUnitParentOptions,
   moveUnit,
   readUnitDetail,
   readUnitTree,
   setUnitInactive,
 } from '../application/unit';
+import { listUnitParentOptions } from '../application/unit-parent-options';
 import type { OrgWriteDeps } from '../application/writes';
 import { orgUnitEdit, orgUnitSave, orgUnitView } from '../domain/permissions';
 import type { OrgDeps } from './deps';

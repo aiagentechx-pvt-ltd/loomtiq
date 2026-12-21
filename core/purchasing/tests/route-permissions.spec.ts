@@ -3,6 +3,7 @@ import { REQUIRED_PERMISSION, permissionKey } from '@loomtiq/auth';
 import { permissions } from '../domain/permissions';
 import { PurchasingController } from '../api/purchasing.controller';
 import { ReceivingDepthController } from '../api/receiving-depth.controller';
+import { SupplierPortalController } from '../api/supplier-portal.controller';
 
 function requiredKey(method: string): unknown {
   const handler = (PurchasingController.prototype as unknown as Record<string, unknown>)[method];
@@ -63,6 +64,23 @@ describe('receiving depth routes check their own action', () => {
     ['packageWeightReasons', 'purchasing.goods-receipt.view'],
   ])('RCV-T10 TC1 %s requires %s, a registered key', (method, key) => {
     expect(receivingDepthKey(method)).toBe(key);
+    expect(permissions.map(permissionKey)).toContain(key);
+  });
+});
+
+describe('supplier portal routes check a portal key', () => {
+  it.each([
+    ['home', 'purchasing.supplier-portal.view'],
+    ['packingListTemplate', 'purchasing.supplier-portal.view'],
+    ['gatePassSheet', 'purchasing.supplier-portal.view'],
+    ['packingListPreview', 'purchasing.supplier-portal.save'],
+    ['packingListCommit', 'purchasing.supplier-portal.save'],
+    ['gatePassIssue', 'purchasing.supplier-portal.save'],
+  ])('SUP-U04 TC3 %s requires %s, a registered key', (method, key) => {
+    const handler = (SupplierPortalController.prototype as unknown as Record<string, unknown>)[
+      method
+    ];
+    expect(Reflect.getMetadata(REQUIRED_PERMISSION, handler as object)).toBe(key);
     expect(permissions.map(permissionKey)).toContain(key);
   });
 });

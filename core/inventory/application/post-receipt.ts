@@ -1,14 +1,16 @@
-import { inventoryCommandErrors, type ReceiveCommand } from '@loomtiq/contracts';
+import { type ReceiveCommand } from '@loomtiq/contracts';
 import { type CommandSession } from '@loomtiq/write';
 import { locationTypeSchema } from '../domain/location-type';
 import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
 import { receiptStatus } from '../domain/receipt-status';
 import { ensureVirtualLocation } from '../infra/location-repository';
-import { findInspectionRequiredForItems } from '../infra/tracking-policy-repository';
+import {
+  findInspectionRequiredForItems,
+  findTrackingDimensionsForItems,
+} from '../infra/tracking-policy-repository';
 import {
   asStockStatus,
   assertInboundVariantsBelong,
-  finishInboundLines,
   increaseInboundBalances,
   prepareInboundLineBody,
   refuseMovementLineProblem,
@@ -16,7 +18,9 @@ import {
   type InboundLineDraft,
   type PostedInbound,
 } from './create-stock';
-import { refuseWith } from './line-support';
+import { lineUnitOf, resolveInboundUnits, type LineUnit } from './inbound-handling-units';
+import { lotIdOf, resolveInboundLots } from './inbound-lots';
+import { finishInboundUnitLines } from './handling-unit-contents';
 import type { InventoryPorts } from './ports';
 import { loadPostingLookups, type PostingLookups } from './posting-lookups';
 
@@ -46,20 +50,22 @@ function prepareLine(
     supplierLocationId: string;
     lookups: PostingLookups;
     inspectionRequired: ReadonlyMap<string, boolean>;
+    lotId: string | null;
+    unit: LineUnit;
   },
 ): InboundLineDraft {
-  const { line, index, supplierLocationId, lookups, inspectionRequired } = placed;
+  const { line, index, supplierLocationId, lookups, inspectionRequired, lotId } = placed;
   const field = `lines.${index}`;
   const { input } = session;
-  if (line.lot !== undefined || line.handlingUnit !== undefined) {
-    refuseWith(inventoryCommandErrors.notSupportedYet, `${field}.lot`, 'lot or handling unit');
-  }
   const item = lookups.activeItem(line.itemId, field);
   const target = lookups.branchTargetLocation({
     branchId: context.branchId,
     locationId: line.toLocationId,
   });
-  const receipt = receiptStatus(inspectionRequired.get(item.id) ?? null);
+  const receipt = receiptStatus({
+    inspectionRequired: inspectionRequired.get(item.id) ?? null,
+    holdForInspection: line.holdForInspection,
+  });
   const status = asStockStatus(receipt.status);
   const [problem] = checkMovementLine(receiptMovementType(), {
     from: { locationId: supplierLocationId, locationType: 'supplier', status },
@@ -80,6 +86,8 @@ function prepareLine(
     item,
     quantity: line.quantity,
     variantId: line.variantId,
+    lotId,
+    handlingUnitId: placed.unit?.id ?? null,
     branchId: context.branchId,
     status,
     statusReason: receipt.statusReason,
@@ -115,6 +123,13 @@ export async function postReceipt(
     locationIds: lines.map((line) => line.toLocationId),
   });
   const inspectionRequired = await findInspectionRequiredForItems(session.tx, itemIds);
+  const tracking = {
+    definitions: context.ports.trackingDefinitions(),
+    policies: await findTrackingDimensionsForItems(session.tx, itemIds),
+  };
+  const resolved = await resolveInboundLots(session, tracking, lines);
+  const unitSession = { tx: session.tx, stamp: session.stamp, branchId: context.branchId };
+  const { units, unitsMade } = await resolveInboundUnits(unitSession, tracking, lines);
   const drafts = lines.map((line, index) =>
     prepareLine(session, context, {
       line,
@@ -122,9 +137,12 @@ export async function postReceipt(
       supplierLocationId,
       lookups,
       inspectionRequired,
+      lotId: lotIdOf(resolved.lotIds, index),
+      unit: lineUnitOf(units, index),
     }),
   );
-  const prepared = await finishInboundLines(session, drafts);
+  const handlingUnitTypes = tracking.definitions.handlingUnitTypes;
+  const prepared = await finishInboundUnitLines(session, drafts, { units, handlingUnitTypes });
   const posted = await storeInboundLedger(session, {
     branchId: context.branchId,
     movementType: RECEIPT_KEY,
@@ -135,5 +153,5 @@ export async function postReceipt(
     prepared,
   });
   await increaseInboundBalances(session, context.branchId, prepared);
-  return posted;
+  return { ...posted, lotsMade: resolved.lotsMade, unitsMade };
 }

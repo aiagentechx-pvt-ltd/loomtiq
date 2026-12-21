@@ -1,10 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  purchasingCommandErrors,
-  purchasingMessages,
-} from '@loomtiq/contracts';
+import { purchasingCommandErrors, purchasingMessages } from '@loomtiq/contracts';
 import {
   MemoryPurchasingApi,
   ReceivingScreen,
@@ -47,9 +44,20 @@ function renderReceiving(
 }
 
 async function waitReady() {
-  expect(
-    await screen.findByRole('heading', { name: /Goods receipt · ER-/ }),
-  ).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: /^ER-\S+ · / })).toBeInTheDocument();
+}
+
+/** The two clicks that confirm: Review & confirm GRN saves and opens the review, then Confirm GRN. */
+async function reviewAndConfirm() {
+  fireEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm GRN' }));
+}
+
+function statusTexts(): string {
+  return screen
+    .getAllByRole('status')
+    .map((notice) => notice.textContent ?? '')
+    .join(' ');
 }
 
 function countedInput() {
@@ -67,17 +75,17 @@ async function choose(selectName: string, optionLabel: string) {
 }
 
 describe('receiving screen', () => {
-  it('PUR-T01b TC1 counts equal to expected, confirms, shows the number and reduces open quantity', async () => {
+  it('PUR-T01b TC1 RCV-U7 TC4 counts equal to expected, confirms, shows the number and reduces open quantity', async () => {
     const api = new MemoryPurchasingApi({
       currentUserId: receivingSamplePeople.counter.id,
     });
     const { onConfirmed } = renderReceiving(api);
     await waitReady();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await reviewAndConfirm();
 
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent(/Confirmed as GRN-/);
+      expect(statusTexts()).toMatch(/Confirmed as GRN-/);
     });
     expect(onConfirmed).toHaveBeenCalledTimes(1);
 
@@ -95,7 +103,7 @@ describe('receiving screen', () => {
 
     fireEvent.change(countedInput(), { target: { value: '96.500' } });
 
-    expect(screen.getByText(/3\.500 PCS/)).toBeInTheDocument();
+    expect(screen.getByText(/3\.5 PCS/)).toBeInTheDocument();
   });
 
   it('PUR-T01b TC3 keeps a short discrepancy after save draft and reload', async () => {
@@ -112,11 +120,11 @@ describe('receiving screen', () => {
     await choose('Disposition', 'Claim');
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
-    expect(screen.getByText(/Short · 3.500 PCS · Claim/)).toBeInTheDocument();
+    expect(screen.getByText(/Short · 3.5 PCS · Claim/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => {
-      expect(screen.getByText(/Short · 3.500 PCS · Claim/)).toBeInTheDocument();
+      expect(screen.getByText(/Short · 3.5 PCS · Claim/)).toBeInTheDocument();
     });
   });
 
@@ -140,7 +148,7 @@ describe('receiving screen', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
-  it('PUR-T01b TC5 marks ten percent over as needing approval and blocks the counter', async () => {
+  it('PUR-T01b TC5 RCV-U7 TC5 marks ten percent over as needing approval and blocks the counter', async () => {
     const api = new MemoryPurchasingApi({
       currentUserId: receivingSamplePeople.counter.id,
     });
@@ -157,7 +165,7 @@ describe('receiving screen', () => {
     await choose('Disposition', 'Accept');
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await reviewAndConfirm();
     expect(
       await screen.findByText(purchasingCommandErrors.samePersonApproval.message),
     ).toBeInTheDocument();
@@ -166,7 +174,7 @@ describe('receiving screen', () => {
     expect(order?.lines[0]?.openQuantity.value).toBe('100.000');
   });
 
-  it('PUR-T01b TC6 lets another approver confirm and refuses a user without approve', async () => {
+  it('PUR-T01b TC6 RCV-U7 TC5 lets another approver confirm and refuses a user without approve', async () => {
     const counterApi = new MemoryPurchasingApi({
       currentUserId: receivingSamplePeople.counter.id,
     });
@@ -229,19 +237,20 @@ describe('receiving screen', () => {
     expect(approved.ok).toBe(true);
   });
 
-  it('PUR-T01b TC7 confirms once when Confirm is pressed twice with one command id', async () => {
+  it('PUR-T01b TC7 confirms once when Confirm GRN is pressed twice with one command id', async () => {
     const api = new MemoryPurchasingApi({
       currentUserId: receivingSamplePeople.counter.id,
     });
     renderReceiving(api);
     await waitReady();
 
-    const confirm = screen.getByRole('button', { name: 'Confirm' });
+    fireEvent.click(screen.getByRole('button', { name: 'Review & confirm GRN' }));
+    const confirm = await screen.findByRole('button', { name: 'Confirm GRN' });
     fireEvent.click(confirm);
     fireEvent.click(confirm);
 
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent(/Confirmed as GRN-/);
+      expect(statusTexts()).toMatch(/Confirmed as GRN-/);
     });
 
     const order = await api.purchaseOrder(receivingSampleIds.purchaseOrder);
@@ -328,16 +337,25 @@ describe('receiving screen', () => {
     },
   );
 
-  it('#89 TC4 shows the three steps and has no axe violations', async () => {
+  it('#89 TC4 RCV-U1 TC2 TC8 shows the six steps and has no axe violations', async () => {
     const api = new MemoryPurchasingApi({
       currentUserId: receivingSamplePeople.counter.id,
     });
     const { container } = renderReceiving(api);
     await waitReady();
 
-    expect(screen.getByText('Unload & scan')).toHaveAttribute('aria-current', 'step');
-    expect(screen.getByText('Resolve discrepancies')).toBeVisible();
-    expect(screen.getByText('Confirm GRN')).toBeVisible();
+    const steps = within(screen.getByRole('navigation', { name: 'Receiving progress' }));
+    await waitFor(() => {
+      expect(steps.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+        'Done1 · Gate in',
+        'Waiting2 · Dimensions',
+        'Current3 · Unload & scan',
+        'Waiting4 · Resolve discrepancies',
+        'Waiting5 · Confirm GRN',
+        'Waiting6 · Putaway',
+      ]);
+    });
+    expect(steps.getByText('Unload & scan')).toHaveAttribute('aria-current', 'step');
     const result = await axe.run(container, { resultTypes: ['violations'] });
     expect(result.violations).toEqual([]);
   });
@@ -358,12 +376,15 @@ describe('receiving screen business date', () => {
     await waitReady();
 
     vi.useFakeTimers({ toFake: ['Date'], now: browserClock });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await reviewAndConfirm();
 
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent(/Confirmed as GRN-/);
+      expect(statusTexts()).toMatch(/Confirmed as GRN-/);
     });
-    expect(save).toHaveBeenCalledTimes(1);
-    expect(save.mock.calls[0]?.[0]).not.toHaveProperty('businessDate');
+    // One save opens the review and the confirm saves again; neither carries the browser's day.
+    expect(save).toHaveBeenCalledTimes(2);
+    for (const [command] of save.mock.calls) {
+      expect(command).not.toHaveProperty('businessDate');
+    }
   });
 });

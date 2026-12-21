@@ -5,6 +5,7 @@ import {
   packageWeightErrors,
   packingListErrors,
   purchasingCommandErrors,
+  supplierPortalErrors,
 } from '@loomtiq/contracts';
 import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import type { ResolvedScope } from '@loomtiq/tenancy';
@@ -21,7 +22,8 @@ type PurchasingCommandError =
   | (typeof orderImportErrors)[keyof typeof orderImportErrors]
   | (typeof packingListErrors)[keyof typeof packingListErrors]
   | (typeof packageWeightErrors)[keyof typeof packageWeightErrors]
-  | (typeof gatePassErrors)[keyof typeof gatePassErrors];
+  | (typeof gatePassErrors)[keyof typeof gatePassErrors]
+  | (typeof supplierPortalErrors)['supplierNotYours' | 'notASupplierUser'];
 
 /** Union of every `purchasingCommandErrors[*].code`. */
 export type PurchasingRefusalCode = PurchasingCommandError['code'];

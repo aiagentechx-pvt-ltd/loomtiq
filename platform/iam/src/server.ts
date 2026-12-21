@@ -13,7 +13,7 @@ import {
   REMEMBERED_COOKIE,
 } from './remembered-employee.js';
 import { createDatabase, type IamDatabase } from './db.js';
-import { ensureWebClient } from './ensure-client.js';
+import { ensureNativeClient, ensureWebClient } from './ensure-client.js';
 import type { Iam } from './login.js';
 import { migrateIam } from './migrate.js';
 import { seedDevIdentity } from './seed.js';
@@ -128,11 +128,12 @@ export type RunningIam = {
 };
 
 export async function startIam(env: IamEnv): Promise<RunningIam> {
-  const { pool, db } = createDatabase(env.IAM_DATABASE_URL);
+  const { pool, db } = createDatabase(env.IAM_DATABASE_URL, env.dbPool);
   try {
     await migrateIam(db);
     const auth = createAuth(db, env);
     await ensureWebClient(auth, env);
+    await ensureNativeClient(auth, env);
     await seedDevIdentity({ auth, db } satisfies Iam, env);
     const server = createHttpServer(auth, db, {
       trustedProxyHops: env.IAM_TRUSTED_PROXY_HOPS,

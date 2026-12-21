@@ -43,7 +43,14 @@ function newApi() {
 }
 
 async function waitReady() {
-  await screen.findByRole('heading', { name: /Goods receipt · ER-/ });
+  await screen.findByRole('heading', { name: /^ER-\S+ · / });
+}
+
+function statusTexts(): string {
+  return screen
+    .getAllByRole('status')
+    .map((notice) => notice.textContent ?? '')
+    .join(' ');
 }
 
 function pick(label: string, files: File[]) {
@@ -141,7 +148,7 @@ describe('receiving photos', () => {
 
     expect(await screen.findByText(`p${max - 1}.jpg`)).toBeInTheDocument();
     expect(screen.queryByText(`p${max}.jpg`)).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent(`at most ${max} photos`);
+    expect(statusTexts()).toContain(`at most ${max} photos`);
     expect(screen.getByLabelText('Receipt photos')).toBeDisabled();
   });
 
@@ -158,7 +165,7 @@ describe('receiving photos', () => {
     pick('Discrepancy photos', [photo('box.jpg')]);
     await screen.findByText('box.jpg');
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-    expect(await screen.findByText(/Short · 1.000 PCS · Claim · Photos: 1/)).toBeInTheDocument();
+    expect(await screen.findByText(/Short · 1 PCS · Claim · Photos: 1/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
 
     const command = (await savedCommand(save)) as {

@@ -7,6 +7,7 @@ import { contrastRatio } from './contrast';
 import { extraCssVariables } from './extra';
 import {
   buttonFills,
+  tonalButtonFills,
   chromeColourIds,
   chromeSet,
   loomtiqTheme,
@@ -197,6 +198,7 @@ function buildPairs(scheme: ColorScheme, density: Density): Pair[] {
   text('Body on canvas', t.colorText, c.canvas);
   text('Body on muted', t.colorText, c.muted);
   text('Body on selected row', t.colorText, c.primarySoft);
+  text('Secondary on selected row', t.colorTextSecondary, c.primarySoft);
   text('Body on changed field', t.colorText, c.changedBg);
   text(
     'Warning text on changed fill',
@@ -228,6 +230,26 @@ function buildPairs(scheme: ColorScheme, density: Density): Pair[] {
   for (const [fillName, fill] of Object.entries(buttonFills)) {
     text(`Label on ${fillName} button`, '#FFFFFF', fill);
   }
+  text('Tonal button label on its fill', t.colorPrimaryText, t.colorPrimaryBg);
+  text('Tonal button label on its hover fill', t.colorPrimaryText, tonalButtonFills[scheme].hover);
+  text(
+    'Tonal button label on its pressed fill',
+    t.colorPrimaryText,
+    tonalButtonFills[scheme].pressed,
+  );
+  // A tile map tile is a soft fill with strong text, or a strong fill with surface text.
+  for (const [name, tone] of Object.entries(c.tones)) {
+    text(`KIT-11 TC4 ${name} tile text on its soft fill`, tone.strong, tone.soft);
+    text(`KIT-11 TC4 ${name} solid tile text on its strong fill`, c.surface, tone.strong);
+  }
+  // A legend swatch is a square in the tile's fill with an edge, so a pale fill still shows.
+  for (const [name, tone] of Object.entries(c.tones)) {
+    nonText(`KIT-11 TC4 ${name} soft swatch edge on surface`, tone.strong, c.surface);
+  }
+  nonText('KIT-11 TC4 Neutral soft swatch edge on surface', c.controlBorder, c.surface);
+  nonText('KIT-11 TC4 Neutral strong swatch on surface', c.secondary, c.surface);
+  text('KIT-11 TC4 Neutral tile text on its fill', c.secondary, c.muted);
+  text('KIT-11 TC4 Solid neutral tile text on its fill', c.surface, c.secondary);
   // antd derives the default button's hover and pressed colours from the primary hover and active.
   const defaultHover = button.defaultHoverColor ?? button.colorPrimaryHover ?? t.colorPrimaryHover;
   const defaultActive =
@@ -283,6 +305,17 @@ function buildPairs(scheme: ColorScheme, density: Density): Pair[] {
     button.defaultActiveBorderColor ?? button.colorPrimaryActive ?? t.colorPrimaryActive,
     t.colorBgContainer,
   );
+  // A disabled danger button (DisabledReason danger) is drawn in --lq-negative on --lq-surface.
+  text(
+    'KIT-14 TC3 Disabled danger label on surface',
+    extras['--lq-negative'] ?? '',
+    extras['--lq-surface'] ?? '',
+  );
+  nonText(
+    'KIT-14 TC3 Disabled danger edge on surface',
+    extras['--lq-negative'] ?? '',
+    extras['--lq-surface'] ?? '',
+  );
   nonText('Invalid field border on surface', extras['--lq-negative'] ?? '', c.surface);
   nonText('Changed border on changed field', c.changedBorder, c.changedBg);
   nonText('Current rail marker on the light rail', c.primary, c.canvas);
@@ -290,6 +323,19 @@ function buildPairs(scheme: ColorScheme, density: Density): Pair[] {
   nonText('Alert icon on its error fill', t.colorError, flatten(t.colorErrorBg, c.surface));
   nonText('Alert icon on its info fill', t.colorInfo, flatten(t.colorInfoBg, c.surface));
   nonText('Alert icon on its success fill', t.colorSuccess, flatten(t.colorSuccessBg, c.surface));
+  // A status shape is drawn in the chip's text colour, on the chip's fill.
+  for (const tone of ['Success', 'Warning', 'Error', 'Info', 'Primary'] as const) {
+    nonText(
+      `#555 TC2 ${tone} status shape on its chip fill`,
+      t[`color${tone}Text`],
+      flatten(t[`color${tone}Bg`], c.surface),
+    );
+  }
+  nonText(
+    '#555 TC2 Neutral status shape on its chip fill',
+    t.colorText,
+    flatten(t.colorFillTertiary, c.surface),
+  );
 
   // The decorative divider is not a control boundary. It is the only pair allowed under 3:1.
   pairs.push({
@@ -321,6 +367,17 @@ function buildPairs(scheme: ColorScheme, density: Density): Pair[] {
   c.avatars.forEach((colour, i) => {
     text(`Initials on avatar ${i + 1}`, c.onAvatar, colour.solid);
   });
+  for (const series of [1, 2, 3, 4, 5, 6]) {
+    nonText(
+      `#561 TC1 chart series ${series} on surface`,
+      extras[`--lq-chart-series-${series}`] ?? '',
+      c.surface,
+    );
+  }
+  nonText('#544 TC3 neutral meter segment on the track', c.secondary, c.muted);
+  nonText('#544 TC1 bar list bar on the track', c.primary, c.muted);
+  nonText('#544 TC2 target line on the chart surface', c.warning, c.surface);
+  text('#544 TC2 target label on the chart surface', c.warning, c.surface);
   text('Selected segment', segmented.itemSelectedColor ?? '', segmented.itemSelectedBg ?? '');
   text('Unselected segment', segmented.itemColor ?? '', segmented.trackBg ?? '');
   text('Body on an elevated popup', t.colorText, t.colorBgElevated);
@@ -337,8 +394,55 @@ function buildPairs(scheme: ColorScheme, density: Density): Pair[] {
     const bg = alert[`color${tone}Bg`] ?? '';
     text(`${tone} alert text on its fill`, fg, bg);
   }
+  // A status chip at the end of an alert can match the alert's fill, so the colour antd paints its
+  // text draws a 1px edge. Every chip tone meets 3:1 against every alert fill.
+  const chipEdges = {
+    success: t.colorSuccess,
+    warning: t.colorWarning,
+    error: t.colorError,
+    info: t.colorInfo,
+    primary: t.colorPrimaryText,
+    neutral: t.colorText,
+  };
+  for (const alertTone of ['Success', 'Info', 'Warning', 'Error'] as const) {
+    const alertFill = flatten(alert[`color${alertTone}Bg`] ?? '', c.surface);
+    for (const [chip, edge] of Object.entries(chipEdges)) {
+      nonText(
+        `KIT-12b TC3 ${chip} status chip edge on the ${alertTone.toLowerCase()} alert fill`,
+        edge,
+        alertFill,
+      );
+    }
+  }
   nonText('Switch off track on surface', components?.Switch?.colorTextQuaternary ?? '', c.surface);
   nonText('Field focus ring on surface', c.primary, c.surface);
+  const header = c.tableHeader;
+  nonText('KIT-12a TC3 table header focus ring on its fill', header.text, header.fill);
+  text('KIT-12a TC3 table header text on a hovered or sorted header', header.text, header.active);
+  nonText('KIT-12a TC3 table header idle sort arrow on its fill', header.idle, header.fill);
+  nonText(
+    'KIT-12a TC3 table header idle sort arrow on a sorted header',
+    header.idle,
+    header.active,
+  );
+  nonText('KIT-12a TC3 table header focus ring on a sorted header', header.text, header.active);
+  nonText('KIT-12a TC3 table header checked box on its fill', header.text, header.fill);
+  nonText('KIT-12a TC3 table header checkmark on the checked box', header.fill, header.text);
+  nonText('KIT-12a TC3 table header column resize handle on its fill', header.idle, header.fill);
+  text('KIT-12c TC4 error detail line on the tile surface', t.colorErrorText, t.colorBgContainer);
+  text(
+    'KIT-12c TC4 success detail line on the tile surface',
+    t.colorSuccessText,
+    t.colorBgContainer,
+  );
+  text('KIT-12d TC4 done pill label on its fill', t.colorSuccessText, t.colorSuccessBg);
+  const tabs = { ...components?.Tabs };
+  text('KIT-12e TC4 selected tab label on the surface', tabs.itemSelectedColor ?? '', c.surface);
+  text('KIT-12e TC4 idle tab label on the surface', tabs.itemColor ?? '', c.surface);
+  nonText('KIT-12e TC4 tab ink bar on the surface', tabs.inkBarColor ?? '', c.surface);
+  // The access screens draw their tabs on the canvas.
+  text('KIT-12e TC4 selected tab label on the canvas', tabs.itemSelectedColor ?? '', c.canvas);
+  nonText('KIT-12e TC4 tab ink bar on the canvas', tabs.inkBarColor ?? '', c.canvas);
   return pairs;
 }
 
@@ -352,7 +456,7 @@ afterEach(() => {
 
 describe.each(
   (['light', 'dark'] as const).flatMap((scheme) =>
-    (['compact', 'spacious'] as const).map((density) => [scheme, density] as const),
+    (['compact', 'spacious', 'floor'] as const).map((density) => [scheme, density] as const),
   ),
 )('contrast contract (%s, %s)', (scheme, density) => {
   it('keeps text at 4.5:1 and non-text at 3:1, with one decorative exception', () => {

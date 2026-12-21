@@ -3,10 +3,10 @@ import { type CommandSession } from '@loomtiq/write';
 import { locationTypeSchema } from '../domain/location-type';
 import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
 import { ensureVirtualLocation } from '../infra/location-repository';
+import { findTrackingDimensionsForItems } from '../infra/tracking-policy-repository';
 import {
   asStockStatus,
   assertInboundVariantsBelong,
-  finishInboundLines,
   increaseInboundBalances,
   prepareInboundLineBody,
   refuseMovementLineProblem,
@@ -14,6 +14,9 @@ import {
   type InboundLineDraft,
   type PostedInbound,
 } from './create-stock';
+import { lineUnitOf, resolveInboundUnits, type LineUnit } from './inbound-handling-units';
+import { lotIdOf, resolveInboundLots } from './inbound-lots';
+import { finishInboundUnitLines } from './handling-unit-contents';
 import { refuseWith } from './line-support';
 import type { InventoryPorts } from './ports';
 import { loadPostingLookups, type PostingLookups } from './posting-lookups';
@@ -25,6 +28,14 @@ const OPENING_BALANCE_KEY = 'opening_balance';
 export interface OpeningContext {
   readonly branchId: string;
   readonly ports: InventoryPorts;
+}
+
+function refuseUnsupportedOpeningCost(lines: readonly OpeningLine[]): void {
+  for (const [index, line] of lines.entries()) {
+    if (line.unitCost !== undefined) {
+      refuseWith(inventoryCommandErrors.notSupportedYet, `lines.${index}.unitCost`, 'unitCost');
+    }
+  }
 }
 
 function openingMovementType(): MovementType {
@@ -42,13 +53,12 @@ function prepareLine(
     index: number;
     openingLocationId: string;
     lookups: PostingLookups;
+    lotId: string | null;
+    unit: LineUnit;
   },
 ): InboundLineDraft {
-  const { line, index, openingLocationId, lookups } = placed;
+  const { line, index, openingLocationId, lookups, lotId } = placed;
   const field = `lines.${index}`;
-  if (line.unitCost !== undefined) {
-    refuseWith(inventoryCommandErrors.notSupportedYet, `${field}.unitCost`, 'unitCost');
-  }
   const item = lookups.activeItem(line.itemId, field);
   const target = lookups.branchTargetLocation({
     branchId: context.branchId,
@@ -74,6 +84,8 @@ function prepareLine(
     item,
     quantity: line.quantity,
     variantId: line.variantId,
+    lotId,
+    handlingUnitId: placed.unit?.id ?? null,
     branchId: context.branchId,
     status,
     statusReason: null,
@@ -100,15 +112,32 @@ export async function postOpening(
   }));
   await assertInboundVariantsBelong(session.tx, openingVariantLines);
   const { lines } = session.input;
+  refuseUnsupportedOpeningCost(lines);
+  const itemIds = lines.map((line) => line.itemId);
   const lookups = await loadPostingLookups(session.tx, context.ports, {
     stockKeyIds: [],
-    itemIds: lines.map((line) => line.itemId),
+    itemIds,
     locationIds: lines.map((line) => line.toLocationId),
   });
+  const tracking = {
+    definitions: context.ports.trackingDefinitions(),
+    policies: await findTrackingDimensionsForItems(session.tx, itemIds),
+  };
+  const resolved = await resolveInboundLots(session, tracking, lines);
+  const unitSession = { tx: session.tx, stamp: session.stamp, branchId: context.branchId };
+  const { units, unitsMade } = await resolveInboundUnits(unitSession, tracking, lines);
   const drafts = lines.map((line, index) =>
-    prepareLine(context, { line, index, openingLocationId, lookups }),
+    prepareLine(context, {
+      line,
+      index,
+      openingLocationId,
+      lookups,
+      lotId: lotIdOf(resolved.lotIds, index),
+      unit: lineUnitOf(units, index),
+    }),
   );
-  const prepared = await finishInboundLines(session, drafts);
+  const handlingUnitTypes = tracking.definitions.handlingUnitTypes;
+  const prepared = await finishInboundUnitLines(session, drafts, { units, handlingUnitTypes });
   const posted = await storeInboundLedger(session, {
     branchId: context.branchId,
     movementType: OPENING_BALANCE_KEY,
@@ -119,5 +148,5 @@ export async function postOpening(
     prepared,
   });
   await increaseInboundBalances(session, context.branchId, prepared);
-  return posted;
+  return { ...posted, lotsMade: resolved.lotsMade, unitsMade };
 }

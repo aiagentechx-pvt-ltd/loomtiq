@@ -1,6 +1,12 @@
+import { listRecordHistory } from '@loomtiq/audit';
+import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
 import { uuidv7 } from '@loomtiq/db';
 import { applyOrgSeed, useTestDatabase } from '@loomtiq/testing';
 import { orgScopeResolver } from '@loomtiq/org';
+import type { WriteCaller } from '@loomtiq/write';
+import type { SignInEventData } from '../../application/identity';
+import { recordSignInEvent } from '../../application/sign-in-events';
+import { permissions, signInEventEdit } from '../../domain/permissions';
 import { withAccessTransaction } from '../../infra/transaction';
 import { findUser, insertUser, recordSignIn, saveLastBranch } from '../../infra/repository';
 
@@ -68,5 +74,73 @@ describe('sign-in history and the last branch used', () => {
     const after = await inUserTx(userId, (tx) => findUser(tx, userId));
     expect(after?.focus).toEqual({ level: 'corporate', branchId: branch.id, companyId: null });
     expect(after?.version).toBe(created.version);
+  });
+
+  describe('ACC-S01 the device of a sign-in event in the audit record', () => {
+    const catalogue = new PermissionCatalogue();
+    catalogue.register(permissions);
+
+    function systemCaller(): WriteCaller {
+      const actorId = uuidv7();
+      return {
+        db: database.app,
+        catalogue,
+        resolver: orgScopeResolver(database.app),
+        auth: { tenantId: tenant().id, userId: actorId, assignment: { level: 'corporate' } },
+        granted: new Set([permissionKey(signInEventEdit)]),
+        scope: { branchIds: [], companyIds: [] },
+        actor: { type: 'system', id: actorId, label: 'system: sign-in events' },
+      };
+    }
+
+    function signInEvent(over: Partial<SignInEventData>): SignInEventData {
+      return {
+        id: uuidv7(),
+        organizationId: tenant().id,
+        at: new Date(),
+        outcome: 'failure',
+        category: 'wrong-password',
+        userId: null,
+        ip: '198.51.100.4',
+        userAgent: 'Mozilla/5.0',
+        ...over,
+      };
+    }
+
+    async function auditedFields(eventId: string, entity: string) {
+      const history = await inUserTx(uuidv7(), (tx) =>
+        listRecordHistory(tx, { module: 'access', entity, entityId: eventId, limit: 50 }, []),
+      );
+      return history.items.map((entry) => ({ field: entry.fieldName, after: entry.after }));
+    }
+
+    it('ACC-S01 TC1 holds the device id of a floor device sign-in in the audit row', async () => {
+      const deviceId = uuidv7();
+      const event = signInEvent({ deviceId });
+
+      expect(await recordSignInEvent(systemCaller(), event)).toBe('written');
+
+      const fields = await auditedFields(event.id, 'failed_sign_in');
+      expect(fields).toContainEqual({ field: 'device_id', after: deviceId });
+    });
+
+    it('ACC-S01 TC2 leaves the audit row as it was when the event has no device', async () => {
+      const withoutDevice = signInEvent({});
+      const withNullDevice = signInEvent({ deviceId: null });
+
+      await recordSignInEvent(systemCaller(), withoutDevice);
+      await recordSignInEvent(systemCaller(), withNullDevice);
+
+      const expected = [
+        { field: 'category', after: 'wrong-password' },
+        { field: 'client_ip', after: '198.51.100.4' },
+        { field: 'user_agent', after: 'Mozilla/5.0' },
+        { field: 'write_outcome', after: 'created' },
+      ];
+      for (const event of [withoutDevice, withNullDevice]) {
+        const fields = await auditedFields(event.id, 'failed_sign_in');
+        expect([...fields].sort((a, b) => a.field.localeCompare(b.field))).toEqual(expected);
+      }
+    });
   });
 });

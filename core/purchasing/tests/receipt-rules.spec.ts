@@ -47,8 +47,19 @@ describe('accepted quantity', () => {
   });
 
   it('PUR-T02 TC3 removes goods that are returned or claimed', () => {
-    expect(acceptedQuantity('10', [discrepancy('short', '3', 'claim')])).toBe('7');
     expect(acceptedQuantity('10', [discrepancy('excess', '3', 'return')])).toBe('7');
+    expect(acceptedQuantity('10', [discrepancy('excess', '3', 'claim')])).toBe('7');
+  });
+
+  it('#752 TC1 keeps the counted quantity for a short discrepancy marked claim or return', () => {
+    expect(acceptedQuantity('96.500', [discrepancy('short', '3.500', 'claim')])).toBe('96.5');
+    expect(acceptedQuantity('96.500', [discrepancy('short', '3.500', 'return')])).toBe('96.5');
+    expect(
+      acceptedQuantity('96.500', [
+        discrepancy('short', '3.500', 'claim'),
+        discrepancy('damaged', '2', 'return'),
+      ]),
+    ).toBe('94.5');
   });
 
   it('PUR-T02 TC3 keeps short and excess goods that are accepted or inspected', () => {

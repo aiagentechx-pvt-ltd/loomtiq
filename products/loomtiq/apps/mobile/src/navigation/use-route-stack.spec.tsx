@@ -1,0 +1,55 @@
+import { act, renderHook } from '@testing-library/react-native';
+import { BackHandler } from 'react-native';
+import { useRouteStack } from './use-route-stack';
+import { isBuilt } from './routes';
+
+let backPresses: Array<() => boolean> = [];
+
+beforeEach(() => {
+  backPresses = [];
+  jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, onBack) => {
+    backPresses.push(onBack);
+    return {
+      remove: () => {
+        backPresses = backPresses.filter((registered) => registered !== onBack);
+      },
+    };
+  });
+});
+
+afterEach(() => jest.restoreAllMocks());
+
+it('APP-FA01 TC1 after a push to lookup, Back shows home', async () => {
+  const { result } = await renderHook(() => useRouteStack());
+  await act(async () => result.current.push({ name: 'lookup', handlingUnitId: 'hu-1' }));
+  expect(result.current.route).toEqual({ name: 'lookup', handlingUnitId: 'hu-1' });
+
+  await act(async () => {
+    expect(backPresses.at(-1)?.()).toBe(true);
+  });
+  expect(result.current.route).toEqual({ name: 'home' });
+});
+
+it('APP-FA01 TC2 Back on home is left to Android, so the app is not trapped', async () => {
+  const { result } = await renderHook(() => useRouteStack());
+  expect(result.current.route).toEqual({ name: 'home' });
+  expect(backPresses).toHaveLength(0);
+
+  await act(async () => result.current.push({ name: 'receive' }));
+  await act(async () => result.current.back());
+  expect(backPresses).toHaveLength(0);
+});
+
+it('APP-FA01 TC3 a reset clears the stack to home', async () => {
+  const { result } = await renderHook(() => useRouteStack());
+  await act(async () => result.current.push({ name: 'receive' }));
+  await act(async () => result.current.push({ name: 'lookup', handlingUnitId: 'hu-1' }));
+  await act(async () => result.current.reset());
+  expect(result.current.route).toEqual({ name: 'home' });
+  expect(backPresses).toHaveLength(0);
+});
+
+it('APP-FA01 TC5 Putaway is not built before its screen is registered', () => {
+  expect(isBuilt('putaway')).toBe(false);
+  expect(isBuilt('home')).toBe(true);
+});

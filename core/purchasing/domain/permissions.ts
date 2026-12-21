@@ -130,6 +130,26 @@ export const gatePassSave = {
   moduleLabel: 'Purchasing',
 } as const satisfies PermissionDefinition;
 
+export const supplierPortalView = {
+  module: 'purchasing',
+  menu: 'supplier-portal',
+  action: 'view',
+  label: 'View the supplier portal',
+  group: 'transaction',
+  menuLabel: 'Supplier portal',
+  moduleLabel: 'Purchasing',
+} as const satisfies PermissionDefinition;
+
+export const supplierPortalSave = {
+  module: 'purchasing',
+  menu: 'supplier-portal',
+  action: 'save',
+  label: 'Submit packing lists and gate passes in the supplier portal',
+  group: 'transaction',
+  menuLabel: 'Supplier portal',
+  moduleLabel: 'Purchasing',
+} as const satisfies PermissionDefinition;
+
 /** Registered from this module's index.ts. */
 export const permissions = [
   purchaseOrderSave,
@@ -145,4 +165,6 @@ export const permissions = [
   goodsReceiptView,
   supplierTermsSave,
   gatePassSave,
+  supplierPortalView,
+  supplierPortalSave,
 ];

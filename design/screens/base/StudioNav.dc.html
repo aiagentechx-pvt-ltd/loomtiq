@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Loomtiq screen list, design studio</title>
+<script src="./../_runtime/react.js"></script>
+<script src="./../_runtime/react-dom.js"></script>
+<script src="./../_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+body{margin:0}
+.sl:hover{background:#f4f7f7}
+.sl:focus-visible{outline:2px solid #146f7e;outline-offset:-2px}
+</style>
+</helmet>
+<aside style="box-sizing: border-box; width: 232px; height: 100vh; min-height: 560px; display: flex; flex-direction: column; background: #ffffff; border-right: 1px solid #e4e4e4; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 13px; line-height: 20px; color: #283739">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 48px; padding: 0 12px 0 16px; border-bottom: 1px solid #eef1f1">
+<h2 style="margin: 0; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .06em; color: #465659">{{title}}</h2>
+<span style="display: inline-flex; align-items: center; height: 20px; padding: 0 6px; font-size: 11px; color: #465659; background: #eef2f2; border-radius: 4px; white-space: nowrap">{{count}} screens</span>
+</div>
+<nav aria-label="Screens" style="flex: 1; min-height: 0; overflow: auto; padding: 8px">
+<ul style="margin: 0; padding: 0; list-style: none">
+<sc-for list="{{items}}" as="it" hint-placeholder-count="10">
+<li style="margin: 2px 0"><a href="{{it.href}}" aria-current="{{it.cur}}" class="sl" style="box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px 0 12px; border-radius: 8px; text-decoration: none; white-space: nowrap; color: {{it.fg}}; background: {{it.bg}}; font-weight: {{it.weight}}; box-shadow: {{it.ring}}"><sc-if value="{{it.on}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="flex: none; width: 6px; height: 6px; border-radius: 9999px; background: #146f7e"></span></sc-if><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis">{{it.label}}</span><sc-if value="{{it.proposed}}" hint-placeholder-val="{{false}}"><span title="Proposed link" aria-label="proposed" style="flex: none; width: 6px; height: 6px; border-radius: 9999px; background: #c98a1b"></span></sc-if></a></li>
+</sc-for>
+</ul>
+</nav>
+<div style="flex: none; display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 16px; border-top: 1px solid #eef1f1; font-size: 12px; color: #58696c"><span>Loomtiq</span><a href="#" style="font-weight: 600; color: #146f7e; text-decoration: none">Doc guide</a></div>
+</aside>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"set":{"editor":"enum","options":["studio","masters","documents"],"default":"studio"},"active":{"editor":null,"default":"Entities"},"$preview":{"width":232,"height":852}}'>
+class Component extends DCLogic {
+renderVals() {
+const a = this.props.active ?? 'Entities';
+const set = this.props.set ?? 'studio';
+const studio = [
+['Entities', 'StudioEntities.dc.html', true],
+['Screen fields', 'StudioScreenFields.dc.html', true],
+['Approval flows', 'WorkflowDefinitions.dc.html', true]
+];
+const masters = [
+['Organisation', 'OrgTree.dc.html'],
+['Companies', '#'],
+['Branches', '#'],
+['Sheds', '#'],
+['Activities', '#'],
+['Breeds and products', '#'],
+['Items and units', 'ItemList.dc.html'],
+['Item types', 'ItemTypeList.dc.html'],
+['Item categories', 'ItemCategory.dc.html'],
+['Quality parameters', 'QualityList.dc.html'],
+['Suppliers', '#'],
+['Godowns and stores', 'GodownList.dc.html'],
+['Shifts', '#'],
+['Vehicles', 'StudioRecordList.dc.html', true],
+['Feed formulas', '#', true]
+];
+const documents = [
+['Vehicle trip logs', 'StudioDocumentList.dc.html', true],
+['Shed inspections', '#', true],
+['Cull records', '#', true]
+];
+const raw = set === 'masters' ? masters : set === 'documents' ? documents : studio;
+const items = raw.map(([label, href, proposed]) => {
+const on = label === a;
+return { label, href, proposed: !!proposed && !on, on, cur: on ? 'page' : undefined, fg: on ? '#0f5f6c' : '#283739', bg: on ? '#e6f4f4' : 'transparent', weight: on ? 600 : 400, ring: on ? 'inset 0 0 0 1px #c5e3e6' : 'none' };
+});
+const titles = { studio: 'DESIGN STUDIO', masters: 'MASTER DATA', documents: 'CUSTOM DOCUMENTS' };
+return { items, count: items.length, title: titles[set] ?? 'DESIGN STUDIO' };
+}
+}
+</script>
+</body>
+</html>

@@ -6,7 +6,8 @@ import { promisify } from 'node:util';
 import {
   createDatabase,
   createPool,
-  pingDatabase,
+  createProbePool,
+  pingPool,
   readSessionSetting,
   uuidv7,
   withTenantTransaction,
@@ -254,7 +255,12 @@ describe('database foundation', () => {
       await pool.end();
     }
 
-    await expect(pingDatabase(appUrl)).resolves.toBe(true);
+    const probePool = createProbePool(appUrl);
+    try {
+      await expect(pingPool(probePool)).resolves.toBe(true);
+    } finally {
+      await probePool.end();
+    }
 
     const badRoot = mkdtempSync(join(tmpdir(), 'loomtiq-cli-fail-'));
     const badInfra = join(badRoot, 'mig-fail', 'infra');
@@ -270,6 +276,41 @@ describe('database foundation', () => {
     expect(failed.code).toBe(1);
     expect(failed.stderr).toMatch(/rolled back/);
     expect(await tableExists(migrationUrl, 'mig_fail', 'schema_migration')).toBe(true);
+  });
+});
+
+describe('probe pool', () => {
+  it('PERF-F07 TC1 three pings share one connection', async () => {
+    const pool = createProbePool(MAINTENANCE_URL);
+    let connections = 0;
+    pool.on('connect', () => {
+      connections += 1;
+    });
+    try {
+      await expect(pingPool(pool)).resolves.toBe(true);
+      await expect(pingPool(pool)).resolves.toBe(true);
+      await expect(pingPool(pool)).resolves.toBe(true);
+      expect(connections).toBe(1);
+    } finally {
+      await pool.end();
+    }
+  });
+
+  it('PERF-F07 TC2 answers false after the timeout when its only connection is held', async () => {
+    const pool = createProbePool(MAINTENANCE_URL);
+    const heldConnection = await pool.connect();
+    try {
+      await expect(pingPool(pool)).resolves.toBe(false);
+    } finally {
+      heldConnection.release();
+      await pool.end();
+    }
+  }, 10_000);
+
+  it('PERF-F07 TC4 answers false once the pool has ended', async () => {
+    const pool = createProbePool(MAINTENANCE_URL);
+    await pool.end();
+    await expect(pingPool(pool)).resolves.toBe(false);
   });
 });
 

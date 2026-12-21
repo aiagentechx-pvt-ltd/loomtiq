@@ -1,0 +1,28 @@
+# platform/mobile-ui
+
+Platform library `@loomtiq/mobile-ui` (`runtime:mobile`). The field app's screens are built from this kit only, as web screens are built from `@loomtiq/ui`.
+
+`MobileUiProvider` builds the look from `@loomtiq/tokens` (the light scheme and `floorDensity`) and the words from `@loomtiq/i18n`. It holds the chosen language (`initialLocale`, English when none; `onLocaleChange` tells the app to keep a pick), `t()` reads in it, and `fontFamily(weight)` names the font face for it: Nunito for Latin text and Noto Sans Bengali, Devanagari, Tamil or Sinhala for bn, hi, ta and si, in the five weights 400, 600, 700, 800 and 900. `KitText` is the kit's `Text`: it turns a style's `fontWeight` into that face, because a custom font on Android ignores `fontWeight`. The app loads the faces with expo-font; the kit only names them. `FloorFrame` is the page: a 28px status strip (`placeText` and `connection`), a header (`leading` menu or back, `titleKey` and `subtitleKey` with values, `trailing` with a count or an `offReasonKey`), scrolling content and a `dock` slot; `actions` (a bottom bar of 56px buttons) stays for now. `ScanDock` is the scan field. `PinPad` is the PIN keypad: a dot per digit entered, ten digit keys and a delete key of 56px or more, `onComplete` with the PIN, and it clears itself when `errorKey` is set. `MessageText` is a line of catalogue text (title, body or small support line). The signed-out launcher is `LauncherFrame` (status strip, header, content, footer) with `BrandHeader`, `LanguageRow` (pressing a chip calls `onSelect` with its code), `LauncherCard`, `OutlinedAction` and `NoticeLine`. `ViewfinderCard` is the "Scan your ID badge" card: a 150px dark view with a cyan frame and a scan line over its `children` (the app passes the camera), and the line stays still when the system reduces motion. The kit has no SVG library, so the logo, key and shield glyphs are drawn from views.
+
+```bash
+pnpm exec nx test platform-mobile-ui
+```
+
+## Glossary
+
+| Term         | Meaning                                                                                                                               |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Floor frame  | The page frame every field screen sits in. Title, subtitle and labels are catalogue keys; the place line arrives already written out. |
+| Scan dock    | A text field that keeps focus. A handheld scanner types the code and Enter (DataWedge keystroke output).                              |
+| Face         | One loaded font file, such as `NotoSansTamil_700Bold`: a family at one weight.                                                        |
+| PIN pad      | Digit keys and a delete key for gloved hands; the screen shows one dot per digit, never the digits.                                   |
+| Keyboard key | The button beside the scan dock that brings the soft keyboard up for typing a code by hand.                                           |
+
+## Troubleshooting
+
+| Symptom                                        | Cause and fix                                                                                            |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `useMobileUi was called outside ...`           | The screen is not under `MobileUiProvider`. The app root mounts it.                                      |
+| A scan types into the field but sends nothing  | The scanner profile does not send Enter after the code. Set the DataWedge keystroke output to add Enter. |
+| Text draws in the system font, or boxes appear | The app did not load that face, or a part uses `Text` from `react-native` instead of `KitText`.          |
+| The title draws under the status bar           | The frame adds `StatusBar.currentHeight` on Android. A new screen that skips `FloorFrame` does not.      |

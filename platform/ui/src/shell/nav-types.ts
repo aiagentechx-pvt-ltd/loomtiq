@@ -3,6 +3,8 @@ import type { MessageKey } from '../i18n/en';
 export interface NavLink {
   key: string;
   labelKey: MessageKey;
+  /** A count the rail and fly-out show as a solid badge, read as “{count} waiting”. */
+  count?: number;
 }
 
 /** A module's area. Its screens show in the screen list when it is selected in the module bar. */

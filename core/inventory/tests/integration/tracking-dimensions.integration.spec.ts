@@ -1,0 +1,297 @@
+import { and, eq } from 'drizzle-orm';
+import { itemMasterMessages } from '@loomtiq/contracts';
+import { uuidv7 } from '@loomtiq/db';
+import {
+  asUser,
+  auditEntryProbe,
+  expectPostgres,
+  useTestDatabase,
+  type SeededUser,
+} from '@loomtiq/testing';
+import { executeCommand, stampInsert, type CommandDefinition } from '@loomtiq/write';
+import {
+  applyItemChange,
+  scrapCommand,
+  setInspectionRequiredCommand,
+  setTrackingDimensionsCommand,
+} from '../../index';
+import { findTrackingDimensionsForItems } from '../../infra/tracking-policy-repository';
+import { trackingPolicy } from '../../infra/schema';
+import { writeStamp } from './stock-seed';
+import { sampleItem, sampleVariant } from './item-copy-fixtures';
+import {
+  branchId,
+  callerOf,
+  clerk,
+  ports,
+  qty,
+  receiveStockAt,
+  seedItem,
+  seedLocation,
+  unitCodeOf,
+  useFixtureDatabase,
+} from './inventory-fixtures';
+
+const database = useTestDatabase();
+useFixtureDatabase(database);
+
+describe('tracking dimensions', () => {
+  beforeEach(async () => {
+    await database.reset();
+    unitCodeOf.clear();
+  });
+
+  async function run<Input, Result>(command: CommandDefinition<Input, Result>, body: unknown) {
+    return executeCommand(await callerOf(clerk()), command, body);
+  }
+
+  interface DimensionFlags {
+    lotTracked: boolean;
+    expiryRequired: boolean;
+    handlingUnitTracked: boolean;
+  }
+
+  function setDimensions(itemId: string, flags: DimensionFlags, commandId = uuidv7()) {
+    return run(setTrackingDimensionsCommand, { commandId, itemId, ...flags });
+  }
+
+  async function policyOf(itemId: string) {
+    const [row] = await asUser(database, clerk(), (tx) =>
+      tx.select().from(trackingPolicy).where(eq(trackingPolicy.itemId, itemId)),
+    );
+    return row;
+  }
+
+  async function receiveOne(itemId: string): Promise<string> {
+    const bin = await seedLocation('storage');
+    const received = await receiveStockAt(itemId, bin, qty('1', 'NAR'));
+    const stockKeyId = received.data.lines[0]?.toStockKeyId;
+    if (stockKeyId === undefined) {
+      throw new Error(`Receipt for item ${itemId} stored no stock key.`);
+    }
+    return stockKeyId;
+  }
+
+  async function seedItemFor(user: SeededUser): Promise<string> {
+    const item = sampleItem({ code: `ITEM-${uuidv7().slice(-6)}` });
+    await asUser(database, user, (tx) =>
+      applyItemChange({
+        tx,
+        tenantId: user.tenantId,
+        change: { item, variant: sampleVariant(item.id) },
+      }),
+    );
+    return item.id;
+  }
+
+  it('INV-M2-T07 TC1 stores lot tracking with expiry and bumps the version', async () => {
+    const itemId = await seedItem({ unit: 'NAR' });
+    const absentId = uuidv7();
+    const before = await asUser(database, clerk(), (tx) =>
+      findTrackingDimensionsForItems(tx, [itemId, absentId]),
+    );
+    expect(before.get(itemId)).toEqual({
+      lotTracked: false,
+      expiryRequired: false,
+      handlingUnitTracked: false,
+    });
+    expect(before.get(absentId)).toEqual({
+      lotTracked: false,
+      expiryRequired: false,
+      handlingUnitTracked: false,
+    });
+
+    const flags = { lotTracked: true, expiryRequired: true, handlingUnitTracked: false };
+    const commandId = uuidv7();
+    const first = await setDimensions(itemId, flags, commandId);
+    expect(first.data).toEqual({ commandId, itemId, ...flags });
+    expect(await policyOf(itemId)).toMatchObject({
+      ...flags,
+      inspectionRequired: false,
+      version: 1,
+    });
+
+    const audits = await asUser(database, clerk(), (tx) =>
+      tx
+        .select({ fieldName: auditEntryProbe.fieldName })
+        .from(auditEntryProbe)
+        .where(
+          and(eq(auditEntryProbe.entity, 'tracking_policy'), eq(auditEntryProbe.entityId, itemId)),
+        ),
+    );
+    expect(audits.map((row) => row.fieldName)).toEqual(
+      expect.arrayContaining(['lot_tracked', 'expiry_required', 'handling_unit_tracked']),
+    );
+
+    const second = await setDimensions(itemId, flags);
+    expect(second.data).toMatchObject(flags);
+    expect((await policyOf(itemId))?.version).toBe(2);
+  });
+
+  it('INV-M2-T07 TC2 refuses lot tracking while unlotted stock is on hand', async () => {
+    const itemId = await seedItem({ unit: 'NAR' });
+    const stockKeyId = await receiveOne(itemId);
+    const flags = { lotTracked: true, expiryRequired: false, handlingUnitTracked: false };
+    const commandId = uuidv7();
+    await expect(setDimensions(itemId, flags, commandId)).rejects.toMatchObject({
+      refusalCode: 'tracking_change_strands_stock',
+      fields: [{ field: 'lotTracked', message: expect.stringContaining(itemId) }],
+    });
+    expect(await policyOf(itemId)).toBeUndefined();
+
+    await run(scrapCommand({ branchId: branchId(), ports }), {
+      commandId: uuidv7(),
+      businessDate: '2026-12-03',
+      reasonCode: 'write_off',
+      lines: [{ stockKeyId, quantity: qty('1', 'NAR') }],
+    });
+    const stored = await setDimensions(itemId, flags, commandId);
+    expect(stored.data).toEqual({ commandId, itemId, ...flags });
+    expect(await policyOf(itemId)).toMatchObject(flags);
+  });
+
+  it('INV-M2-T07 TC3 refuses handling-unit tracking while untracked stock is on hand', async () => {
+    const itemId = await seedItem({ unit: 'NAR' });
+    await receiveOne(itemId);
+    const flags = { lotTracked: false, expiryRequired: false, handlingUnitTracked: true };
+    await expect(setDimensions(itemId, flags)).rejects.toMatchObject({
+      refusalCode: 'tracking_change_strands_stock',
+      fields: [{ field: 'handlingUnitTracked', message: expect.stringContaining(itemId) }],
+    });
+    expect(await policyOf(itemId)).toBeUndefined();
+  });
+
+  it('INV-M2-T07 TC4 refuses expiry required without lot tracking', async () => {
+    const itemId = await seedItem({ unit: 'NAR' });
+    await expectPostgres('23514', () =>
+      asUser(database, clerk(), (tx) =>
+        tx.insert(trackingPolicy).values({
+          id: uuidv7(),
+          ...stampInsert(writeStamp(clerk())),
+          itemId,
+          lotTracked: false,
+          expiryRequired: true,
+          handlingUnitTracked: false,
+        }),
+      ),
+    );
+  });
+
+  it('INV-M2-T07 TC5 leaves the other policy flags untouched', async () => {
+    const itemId = await seedItem({ unit: 'NAR' });
+    const flags = { lotTracked: true, expiryRequired: true, handlingUnitTracked: false };
+    await run(setInspectionRequiredCommand, {
+      commandId: uuidv7(),
+      itemId,
+      inspectionRequired: true,
+    });
+    await setDimensions(itemId, flags);
+    expect(await policyOf(itemId)).toMatchObject({ ...flags, inspectionRequired: true });
+
+    await run(setInspectionRequiredCommand, {
+      commandId: uuidv7(),
+      itemId,
+      inspectionRequired: false,
+    });
+    expect(await policyOf(itemId)).toMatchObject({ ...flags, inspectionRequired: false });
+  });
+
+  it('INV-M2-T07 TC6 replays, refuses a changed body, and hides another tenant item', async () => {
+    const itemId = await seedItem({ unit: 'NAR' });
+    const commandId = uuidv7();
+    const body = {
+      commandId,
+      itemId,
+      lotTracked: true,
+      expiryRequired: false,
+      handlingUnitTracked: false,
+    };
+    const first = await run(setTrackingDimensionsCommand, body);
+    const replay = await run(setTrackingDimensionsCommand, body);
+    expect(replay.data).toEqual(first.data);
+    expect((await policyOf(itemId))?.version).toBe(1);
+    await expect(
+      run(setTrackingDimensionsCommand, { ...body, handlingUnitTracked: true }),
+    ).rejects.toMatchObject({ code: 'idempotency_conflict' });
+    expect(await policyOf(itemId)).toMatchObject({
+      lotTracked: true,
+      expiryRequired: false,
+      handlingUnitTracked: false,
+      version: 1,
+    });
+
+    const otherTenant = database.fixture.tenants[1];
+    if (!otherTenant) {
+      throw new Error('The fixture needs a second tenant.');
+    }
+    const foreignItemId = await seedItemFor(otherTenant.users.corporate);
+    await expect(
+      run(setTrackingDimensionsCommand, {
+        commandId: uuidv7(),
+        itemId: foreignItemId,
+        lotTracked: true,
+        expiryRequired: false,
+        handlingUnitTracked: false,
+      }),
+    ).rejects.toMatchObject({
+      fields: [
+        {
+          field: 'itemId',
+          message: expect.stringContaining(itemMasterMessages.itemNotFound),
+        },
+      ],
+    });
+    const [foreignPolicy] = await asUser(database, otherTenant.users.corporate, (tx) =>
+      tx.select().from(trackingPolicy).where(eq(trackingPolicy.itemId, foreignItemId)),
+    );
+    expect(foreignPolicy).toBeUndefined();
+  });
+
+  it('INV-M2-T07 refuses a company or branch user and stores no tracking policy', async () => {
+    const tenant = database.fixture.tenants[0];
+    if (!tenant) {
+      throw new Error('The fixture needs a tenant.');
+    }
+    const companyUser = tenant.users.company[0];
+    const branchUser = tenant.users.branch[0];
+    const firstCompany = tenant.companies[0];
+    const otherBranch = tenant.branches[1];
+    if (!companyUser || !branchUser || !firstCompany || !otherBranch) {
+      throw new Error('The fixture needs a company user, a branch user and a second branch.');
+    }
+    if (otherBranch.companyId === firstCompany.id) {
+      throw new Error(`Branch ${otherBranch.id} belongs to the first company.`);
+    }
+    const itemId = await seedItem({ unit: 'NAR' });
+    const bin = await seedLocation('storage', 1);
+    await receiveStockAt(itemId, bin, { ...qty('1', 'NAR'), onBranch: 1 });
+    const flags = { lotTracked: true, expiryRequired: false, handlingUnitTracked: false };
+    const scopeMessage =
+      'Setting tracking dimensions needs a scope that covers every branch of the tenant.';
+    for (const user of [companyUser, branchUser]) {
+      await expect(
+        executeCommand(await callerOf(user), setTrackingDimensionsCommand, {
+          commandId: uuidv7(),
+          itemId,
+          ...flags,
+        }),
+      ).rejects.toMatchObject({
+        code: 'WRITE-001',
+        fields: [{ field: 'itemId', message: expect.stringContaining(scopeMessage) }],
+      });
+    }
+    expect(await policyOf(itemId)).toBeUndefined();
+  });
+
+  it('INV-M2-T07 refuses a corporate user when stock outside the first company would strand', async () => {
+    const itemId = await seedItem({ unit: 'NAR' });
+    const bin = await seedLocation('storage', 1);
+    await receiveStockAt(itemId, bin, { ...qty('1', 'NAR'), onBranch: 1 });
+    const flags = { lotTracked: true, expiryRequired: false, handlingUnitTracked: false };
+    await expect(setDimensions(itemId, flags)).rejects.toMatchObject({
+      refusalCode: 'tracking_change_strands_stock',
+      fields: [{ field: 'lotTracked', message: expect.stringContaining(itemId) }],
+    });
+    expect(await policyOf(itemId)).toBeUndefined();
+  });
+});

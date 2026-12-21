@@ -36,17 +36,60 @@ const p0 = [
   'IconButton',
 ] as const;
 
-const patterns = ['EntityForm', 'ListPage', 'SaveConflict'] as const;
+const patterns = ['EntityForm', 'FloorDensity', 'ListPage', 'SaveConflict'] as const;
 
 /** Kit controls with their own looks (gradient/AI Button stories stay out: branding). */
-const controls = ['KpiTile', 'FactList', 'StackedMeter', 'ScanField', 'RecordHistory'] as const;
+const controls = [
+  'Button',
+  'KpiTile',
+  'FactList',
+  'StackedMeter',
+  'TileMap',
+  'BarList',
+  'TrendChart',
+  'ChartLegend',
+  'SwitchField',
+  'ScanField',
+  'ScanResult',
+  'PhotoCapture',
+  'ActivityList',
+  'Checklist',
+  'DisabledReason',
+  'ActionBar',
+  'RecordHistory',
+  'StatusRows',
+  'ApprovalTrail',
+  'MasterDetail',
+  'PlanTableCard',
+  'LineItems',
+  'DataGrid',
+  'ChoiceTiles',
+  'RecordCard',
+  'Board',
+  'ReportFilters',
+  'ReviewDialog',
+  'FormDialog',
+  'Steps',
+  'ProcessLane',
+  'StepDots',
+  'StatusChip',
+  'ToneChip',
+  'DirectionChip',
+  'ScriptFonts',
+  'SectionCard',
+  'InlineAlert',
+  'MultiLookupSelect',
+  'PageFrame',
+] as const;
 
 /** Shell screens outside the P0 list. */
 const screens = [
   'ChooseBranchPage',
+  'ConnectionState',
   'LayoutScreen',
   'MyHome',
   'MyProfile',
+  'NavCount',
   'NoBranchPage',
   'SessionTimeoutDialog',
   'SignInPage',

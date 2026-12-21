@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cards: Backdate relaxations</title>
+<script src="./../_runtime/react.js"></script>
+<script src="./../_runtime/react-dom.js"></script>
+<script src="./../_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+body{margin:0}
+a{color:#146f7e}a:hover{color:#0f5f6c}
+
+/* modern refresh */
+:focus-visible{outline:2px solid #146f7e;outline-offset:2px}
+table tbody tr:hover > td{background:#f7fbfb}
+button{transition:background-color .12s,border-color .12s}
+.it-mono{display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;border-radius:8px;background:#e1f3f4;color:#146f7e}
+
+.it-btn.dgr{color:#ffffff;background:#98343f;border-color:#98343f}
+.it-btn.soft{color:#146f7e;background:#e1f3f4;border-color:#b7e8ee}
+.it-badge.info{background:#f0f6fc;color:#2c6090}
+.it-badge.neu{background:#eef2f2;color:#465659}
+.it-badge.err{background:#fff0f0;color:#98343f}
+.it-view{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:#e9eeee}
+.it-view button{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;font:inherit;font-size:12.5px;font-weight:600;color:#465659;background:transparent;border:1px solid transparent;border-radius:8px;cursor:pointer}
+.it-view button[aria-checked="true"]{color:#146f7e;background:#ffffff;border-color:#d9e0e0}
+.it-view button:focus-visible{outline:2px solid #146f7e;outline-offset:2px}
+.it-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;padding:16px}
+.it-gcard{display:flex;flex-direction:column;background:#ffffff;border:1px solid #e4e4e4;border-radius:16px;transition:border-color .12s}
+.it-gcard:hover{border-color:#a9b5b7}
+.it-gcard-top{display:flex;align-items:flex-start;gap:12px;padding:16px 16px 12px}
+.it-gmono{display:flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border-radius:8px;background:#e1f3f4;color:#146f7e;font-size:14px;font-weight:600}
+.it-gcard-t{font-size:14px;line-height:22px;font-weight:600;color:#283739;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it-gcard-dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:0;padding:0 16px 14px}
+.it-gcard-dl div{min-width:0}
+.it-gcard-dl dt{font-size:12px;line-height:18px;color:#58696c}
+.it-gcard-dl dd{margin:0;font-size:13px;line-height:20px;color:#283739;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it-gcard-f{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:auto;padding:8px 12px;border-top:1px solid #eef1f1}
+</style>
+</helmet>
+<div style="box-sizing: border-box; height: 100vh; min-height: 640px; overflow: hidden; display: flex; flex-direction: column; background: #f4f7f7; color: #58696c; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 22px">
+<div style="flex: none; height: 48px; background: #15272b"><dc-import name="AppHeader" branch="Head office" person="Sanjay Rao" initials="SR" hint-size="100%,48px"></dc-import></div>
+<div style="flex: 1; min-height: 0; display: flex">
+<div style="flex: none; width: 64px; background: #15272b; overflow: hidden"><dc-import name="ModuleRail" active="admin" hint-size="64px,852px"></dc-import></div>
+
+<div style="flex: none; width: 232px; overflow: hidden"><dc-import name="ScreenNav" module="administration" active="Backdate relaxations" hint-size="232px,852px"></dc-import></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="flex: none; display: flex; align-items: center; gap: 12px; padding: 20px 24px 4px">
+<span class="it-mono"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg></span>
+<h1 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; color: #283739">Backdate relaxations</h1>
+<span style="flex: 1"></span>
+<button type="button" aria-label="Export" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; color: #283739; background: #ffffff; border: 1px solid #7c8e90; border-radius: 8px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"></path><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path></svg></button>
+</div>
+<p style="flex: none; margin: 0; padding: 0 24px 12px; font-size: 13px">Every request across branches, with who decided and how many backdated entries it allowed.</p>
+<main style="flex: 1; min-height: 0; overflow: auto; padding: 4px 24px 20px">
+<div style="background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px; overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px">
+<div role="tablist" aria-label="Status" style="display: inline-flex; gap: 2px; padding: 3px; border-radius: 8px; background: #f4f7f7; border: 1px solid #e4e4e4">
+<span role="tab" aria-selected="true" style="padding: 0 12px; font-size: 13px; font-weight: 600; line-height: 26px; border-radius: 8px; background: #15272b; color: #ffffff">All 8</span>
+<span role="tab" aria-selected="false" style="padding: 0 12px; font-size: 13px; font-weight: 600; line-height: 26px; border-radius: 8px; color: #58696c">Pending 1</span>
+<span role="tab" aria-selected="false" style="padding: 0 12px; font-size: 13px; font-weight: 600; line-height: 26px; border-radius: 8px; color: #58696c">Approved 3</span>
+<span role="tab" aria-selected="false" style="padding: 0 12px; font-size: 13px; font-weight: 600; line-height: 26px; border-radius: 8px; color: #58696c">Rejected 2</span>
+<span role="tab" aria-selected="false" style="padding: 0 12px; font-size: 13px; font-weight: 600; line-height: 26px; border-radius: 8px; color: #58696c">Expired 2</span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; background: #eef2f2; border-radius: 8px; color: #283739">Branch: all<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#58696c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></div>
+<div style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; background: #eef2f2; border-radius: 8px; color: #283739">Asked: last 30 days<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#58696c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></div>
+<span style="flex: 1"></span><div class="it-view" role="radiogroup" aria-label="View"><button type="button" role="radio" aria-checked="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3 5h18"></path><path d="M3 12h18"></path><path d="M3 19h18"></path></svg>Grid</button><button type="button" role="radio" aria-checked="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg>Cards</button></div></div>
+<div class="it-cards" role="list" aria-label="Cards"><sc-for list="{{rows}}" as="r" hint-placeholder-count="8"><article role="listitem" class="it-gcard"><div class="it-gcard-top"><div style="flex:1;min-width:0"><div class="it-gcard-t">{{r.by}}</div><div style="margin-top:2px;font-size:13px"><a href="{{r.href}}" style="text-decoration: none">{{r.no}}</a></div></div><span style="display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; font-size: 12px; font-weight: 600; border-radius: 9999px; background: {{r.bg}}; color: {{r.fg}}"><span style="width: 6px; height: 6px; border-radius: 9999px; background: {{r.dot}}"></span>{{r.status}}</span></div><dl class="it-gcard-dl"><div><dt>Transaction</dt><dd>{{r.txn}}</dd></div><div><dt>Branch</dt><dd>{{r.br}}</dd></div><div><dt>Date needed</dt><dd>{{r.need}}</dd></div><div><dt>Asked on</dt><dd>{{r.asked}}</dd></div><div><dt>Valid until</dt><dd>{{r.until}}</dd></div><div><dt>Decided by</dt><dd>{{r.dec}}</dd></div></dl></article></sc-for></div>
+</div>
+</main>
+</div>
+
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = {
+Pending: ['#fff3e9', '#854416', '#c98a1b'],
+Approved: ['#eafbf5', '#16634f', '#16634f'],
+Rejected: ['#fff0f0', '#98343f', '#98343f'],
+Expired: ['#e4e4e4', '#283739', '#58696c']
+};
+const raw = [
+['BR26/1002/12', 'Farhan Shaikh', 'Stock issue', '1002', '16/11/2026', '18/11/2026', '19/11/2026', 'Waiting on Suresh Patil', '–', 'Pending'],
+['BR26/1001/7', 'Meena Joshi', 'Goods receipt note', '1001', '14/11/2026', '18/11/2026', '20/11/2026', 'Priya Nair', '1', 'Approved', 'BRApprove.dc.html'],
+['BR26/1003/5', 'Anita Gaikwad', 'Production entry', '1003', '15/11/2026', '17/11/2026', '18/11/2026', 'Suresh Patil', '3', 'Approved'],
+['BR26/1001/6', 'Meena Joshi', 'Stock receipt', '1001', '09/11/2026', '12/11/2026', '13/11/2026', 'Priya Nair', '0', 'Expired'],
+['BR26/1000/3', 'Ravi Menon', 'Journal voucher', '1000', '31/10/2026', '05/11/2026', '06/11/2026', 'Arvind Kulkarni', '0', 'Rejected'],
+['BR26/1002/11', 'Farhan Shaikh', 'Goods receipt note', '1002', '02/11/2026', '04/11/2026', '05/11/2026', 'Suresh Patil', '0', 'Expired'],
+['BR26/1001/5', 'Rakesh Jadhav', 'Sales invoice', '1001', '28/10/2026', '29/10/2026', '30/10/2026', 'Priya Nair', '2', 'Approved'],
+['BR26/1003/4', 'Anita Gaikwad', 'Stock issue', '1003', '20/10/2026', '26/10/2026', '27/10/2026', 'Suresh Patil', '0', 'Rejected']
+];
+const rows = raw.map(([no, by, txn, br, need, asked, until, dec, used, status, href]) => ({
+no, by, txn, br, need, asked, until, dec, used, status, href: href || '#',
+bg: st[status][0], fg: st[status][1], dot: st[status][2]
+}));
+return { rows };
+}
+}
+</script>
+</body>
+</html>

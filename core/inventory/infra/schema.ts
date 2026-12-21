@@ -1,50 +1,35 @@
-import { sql, type SQL } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   boolean,
   check,
   date,
   foreignKey,
   index,
   integer,
-  numeric,
   primaryKey,
   text,
-  timestamp,
   unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { itemMasterLimits, itemRoundModes, stockStatuses } from '@loomtiq/contracts';
-import { moduleSchema, standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
+import {
+  inventoryCommandLimits,
+  itemMasterLimits,
+  itemRoundModes,
+  stockStatuses,
+} from '@loomtiq/contracts';
+import { standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
+import { inventory } from './inventory-pg';
 import { quantityColumn } from '@loomtiq/quantity/columns';
 import { branchScopeColumns } from '@loomtiq/tenancy';
-import {
-  locationTypes,
-  virtualLocationTypes,
-} from '../domain/location-type';
-import { coreMovementTypes } from '../domain/movement-type';
+import { locationTypes, virtualLocationTypes } from '../domain/location-type';
 import { ownerKinds } from '../domain/stock-key';
+import { handlingUnit } from './handling-unit-schema';
+import { checkInList } from './schema-checks';
 
-const conversionTiers = ['same', 'standard', 'item'] as const;
-const movementTypeKeys = coreMovementTypes.map((type) => type.key);
-
-/**
- * NUMERIC(28,12) conversion factor as an exact decimal string.
- * `@loomtiq/quantity/columns` has no factor helper yet.
- */
-function conversionFactorColumn(name: string) {
-  return numeric(name, { precision: 28, scale: 12, mode: 'string' });
-}
-
-
-/** Postgres schema inventory. Stock and the master-data copies stock joins. */
-export const inventory = moduleSchema('inventory');
-
-/** CHECK `column in ('a', 'b')` from a contract list (our values, never user input). */
-export function checkInList(column: SQL, values: readonly string[]): SQL {
-  const list = values.map((value) => `'${value.replaceAll("'", "''")}'`).join(', ');
-  return sql`${column} in (${sql.raw(list)})`;
-}
+export { inventory } from './inventory-pg';
+export { checkInList } from './schema-checks';
 
 /**
  * Inventory's read-only copy of a master-data item. The id is master-data's item id.
@@ -130,11 +115,7 @@ export const location = inventory.table(
       table.branchId,
       sql`lower(${table.path})`,
     ),
-    index('location_tenant_branch_parent_idx').on(
-      table.tenantId,
-      table.branchId,
-      table.parentId,
-    ),
+    index('location_tenant_branch_parent_idx').on(table.tenantId, table.branchId, table.parentId),
     uniqueIndex('location_one_per_branch_type_uidx')
       .on(table.tenantId, table.branchId, table.locationType)
       .where(checkInList(sql`${table.locationType}`, onePerBranchTypes)),
@@ -149,8 +130,59 @@ export const location = inventory.table(
 );
 
 /**
- * One stored combination where stock is held. Lot, serial, handling unit and
- * segment columns are nullable for now; their foreign keys arrive with those tables.
+ * A lot of one item. The code is unique for that item in the tenant, so two
+ * origins that share a code are still one lot. `origin_party_id` is a checked
+ * id with no foreign key.
+ */
+export const lot = inventory.table(
+  'lot',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    itemId: uuid('item_id').notNull(),
+    code: text('code').notNull(),
+    /** Checked id of who made or numbered the lot. No foreign key. */
+    originPartyId: uuid('origin_party_id'),
+    originLotCode: text('origin_lot_code'),
+    manufactureDate: date('manufacture_date', { mode: 'string' }),
+    expiryDate: date('expiry_date', { mode: 'string' }),
+    retestDate: date('retest_date', { mode: 'string' }),
+  },
+  (table) => [
+    unique('lot_tenant_id_uk').on(table.tenantId, table.id),
+    unique('lot_tenant_item_id_uk').on(table.tenantId, table.itemId, table.id),
+    unique('lot_tenant_item_code_uk').on(table.tenantId, table.itemId, table.code),
+    foreignKey({
+      name: 'lot_item_fk',
+      columns: [table.tenantId, table.itemId],
+      foreignColumns: [itemCopy.tenantId, itemCopy.id],
+    }).onDelete('restrict'),
+    check(
+      'lot_code_chk',
+      sql`char_length(${table.code}) between 1 and ${sql.raw(String(inventoryCommandLimits.referenceLength))}`,
+    ),
+    check(
+      'lot_origin_lot_code_chk',
+      sql`${table.originLotCode} is null or char_length(${table.originLotCode}) between 1 and ${sql.raw(String(inventoryCommandLimits.referenceLength))}`,
+    ),
+    check(
+      'lot_manufacture_expiry_chk',
+      sql`${table.manufactureDate} is null or ${table.expiryDate} is null or ${table.manufactureDate} <= ${table.expiryDate}`,
+    ),
+  ],
+);
+
+/** Keys without a handling unit cost nothing: every posting that names a unit reads its keys here. */
+function stockKeyHandlingUnitIndex(tenantId: AnyPgColumn, handlingUnitId: AnyPgColumn) {
+  return index('stock_key_tenant_handling_unit_idx')
+    .on(tenantId, handlingUnitId)
+    .where(sql`${handlingUnitId} is not null`);
+}
+
+/**
+ * One stored combination where stock is held. A lot id, when set, is a foreign
+ * key to that item's lot. A handling unit id is a foreign key to that tenant's
+ * handling unit. Serial and segment stay nullable until their foreign keys arrive.
  */
 export const stockKey = inventory.table(
   'stock_key',
@@ -161,11 +193,11 @@ export const stockKey = inventory.table(
     itemId: uuid('item_id').notNull(),
     variantId: uuid('variant_id'),
     locationId: uuid('location_id').notNull(),
-    /** FK arrives with the lot table (M2). */
+    /** This item's lot (`stock_key_lot_fk`). Null when the key carries no lot. */
     lotId: uuid('lot_id'),
     /** FK arrives with the serial table (M2). */
     serialId: uuid('serial_id'),
-    /** FK arrives with the handling-unit table (M2). */
+    /** This tenant's handling unit (`stock_key_handling_unit_fk`). */
     handlingUnitId: uuid('handling_unit_id'),
     /** FK arrives with the segment table. */
     segmentId: uuid('segment_id'),
@@ -197,6 +229,7 @@ export const stockKey = inventory.table(
       .nullsNotDistinct(),
     index('stock_key_item_variant_idx').on(table.tenantId, table.itemId, table.variantId),
     index('stock_key_location_idx').on(table.tenantId, table.locationId),
+    stockKeyHandlingUnitIndex(table.tenantId, table.handlingUnitId),
     foreignKey({
       name: 'stock_key_item_fk',
       columns: [table.tenantId, table.itemId],
@@ -211,6 +244,16 @@ export const stockKey = inventory.table(
       name: 'stock_key_location_fk',
       columns: [table.tenantId, table.branchId, table.locationId],
       foreignColumns: [location.tenantId, location.branchId, location.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'stock_key_lot_fk',
+      columns: [table.tenantId, table.itemId, table.lotId],
+      foreignColumns: [lot.tenantId, lot.itemId, lot.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'stock_key_handling_unit_fk',
+      columns: [table.tenantId, table.handlingUnitId],
+      foreignColumns: [handlingUnit.tenantId, handlingUnit.id],
     }).onDelete('restrict'),
     check('stock_key_status_chk', checkInList(sql`${table.status}`, stockStatuses)),
     check(
@@ -255,110 +298,8 @@ export const balance = inventory.table(
 );
 
 /**
- * One posted stock change. Append-only: the application role inserts, never
- * updates or deletes. At most one reversal points at a given movement.
- */
-export const movement = inventory.table(
-  'movement',
-  {
-    id: uuidV7PrimaryKey(),
-    ...standardColumns(),
-    ...branchScopeColumns(),
-    movementType: text('movement_type').notNull(),
-    commandId: uuid('command_id').notNull(),
-    businessDate: date('business_date', { mode: 'string' }).notNull(),
-    postedAt: timestamp('posted_at', { withTimezone: true, mode: 'date' }).notNull(),
-    sourceDocumentType: text('source_document_type'),
-    sourceDocumentId: uuid('source_document_id'),
-    sourceDocumentCode: text('source_document_code'),
-    reasonCode: text('reason_code'),
-    note: text('note'),
-    /** Owner: quality.disposition.id. Checked by the posting path. */
-    dispositionId: uuid('disposition_id'),
-    postedByName: text('posted_by_name').notNull(),
-    reversalOf: uuid('reversal_of'),
-  },
-  (table) => [
-    unique('movement_tenant_id_uk').on(table.tenantId, table.id),
-    unique('movement_tenant_branch_id_uk').on(table.tenantId, table.branchId, table.id),
-    unique('movement_tenant_command_id_uk').on(table.tenantId, table.commandId),
-    index('movement_tenant_branch_posted_at_idx').on(
-      table.tenantId,
-      table.branchId,
-      table.postedAt,
-    ),
-    uniqueIndex('movement_reversal_once_uidx')
-      .on(table.tenantId, table.branchId, table.reversalOf)
-      .where(sql`${table.reversalOf} is not null`),
-    foreignKey({
-      name: 'movement_reversal_of_fk',
-      columns: [table.tenantId, table.branchId, table.reversalOf],
-      foreignColumns: [table.tenantId, table.branchId, table.id],
-    }).onDelete('restrict'),
-    check('movement_type_chk', checkInList(sql`${table.movementType}`, movementTypeKeys)),
-  ],
-);
-
-/**
- * One positive quantity moving from a from key to a to key. Append-only with
- * its movement. A virtual location may hold a stock key but never a balance.
- */
-export const movementLine = inventory.table(
-  'movement_line',
-  {
-    id: uuidV7PrimaryKey(),
-    ...standardColumns(),
-    ...branchScopeColumns(),
-    movementId: uuid('movement_id').notNull(),
-    lineNumber: integer('line_number').notNull(),
-    fromStockKeyId: uuid('from_stock_key_id').notNull(),
-    toStockKeyId: uuid('to_stock_key_id').notNull(),
-    quantityValue: quantityColumn('quantity_value').notNull(),
-    quantityUnit: text('quantity_unit').notNull(),
-    baseQuantity: quantityColumn('base_quantity').notNull(),
-    conversionTier: text('conversion_tier').notNull(),
-    conversionFactor: conversionFactorColumn('conversion_factor').notNull(),
-  },
-  (table) => [
-    unique('movement_line_tenant_id_uk').on(table.tenantId, table.id),
-    unique('movement_line_tenant_branch_id_uk').on(table.tenantId, table.branchId, table.id),
-    unique('movement_line_number_uk').on(
-      table.tenantId,
-      table.branchId,
-      table.movementId,
-      table.lineNumber,
-    ),
-    index('movement_line_to_stock_key_idx').on(table.tenantId, table.toStockKeyId),
-    index('movement_line_from_stock_key_idx').on(table.tenantId, table.fromStockKeyId),
-    foreignKey({
-      name: 'movement_line_movement_fk',
-      columns: [table.tenantId, table.branchId, table.movementId],
-      foreignColumns: [movement.tenantId, movement.branchId, movement.id],
-    }).onDelete('restrict'),
-    foreignKey({
-      name: 'movement_line_from_stock_key_fk',
-      columns: [table.tenantId, table.fromStockKeyId, table.branchId],
-      foreignColumns: [stockKey.tenantId, stockKey.id, stockKey.branchId],
-    }).onDelete('restrict'),
-    foreignKey({
-      name: 'movement_line_to_stock_key_fk',
-      columns: [table.tenantId, table.toStockKeyId, table.branchId],
-      foreignColumns: [stockKey.tenantId, stockKey.id, stockKey.branchId],
-    }).onDelete('restrict'),
-    check('movement_line_number_chk', sql`${table.lineNumber} >= 1`),
-    check('movement_line_keys_differ_chk', sql`${table.fromStockKeyId} <> ${table.toStockKeyId}`),
-    check('movement_line_quantity_value_chk', sql`${table.quantityValue} > 0`),
-    check('movement_line_base_quantity_chk', sql`${table.baseQuantity} > 0`),
-    check(
-      'movement_line_conversion_tier_chk',
-      checkInList(sql`${table.conversionTier}`, conversionTiers),
-    ),
-    check('movement_line_conversion_factor_chk', sql`${table.conversionFactor} > 0`),
-  ],
-);
-
-/**
- * Tracking policy, version 0 (inventory design 6.1): only the inspection flag.
+ * Tracking policy for one item (ADR-0028). Inspection and the tracking dimensions.
+ * An expiry date can be required only when the item is tracked by lot.
  * The standard `version` is the row version.
  */
 export const trackingPolicy = inventory.table(
@@ -368,6 +309,9 @@ export const trackingPolicy = inventory.table(
     ...standardColumns(),
     itemId: uuid('item_id').notNull(),
     inspectionRequired: boolean('inspection_required').notNull().default(false),
+    lotTracked: boolean('lot_tracked').notNull().default(false),
+    expiryRequired: boolean('expiry_required').notNull().default(false),
+    handlingUnitTracked: boolean('handling_unit_tracked').notNull().default(false),
   },
   (table) => [
     unique('tracking_policy_tenant_id_uk').on(table.tenantId, table.id),
@@ -377,5 +321,11 @@ export const trackingPolicy = inventory.table(
       columns: [table.tenantId, table.itemId],
       foreignColumns: [itemCopy.tenantId, itemCopy.id],
     }).onDelete('restrict'),
+    check(
+      'tracking_policy_expiry_needs_lot_chk',
+      sql`${table.expiryRequired} = false or ${table.lotTracked} = true`,
+    ),
   ],
 );
+
+export { movement, movementLine } from './movement-schema';

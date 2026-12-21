@@ -1,8 +1,10 @@
 import {
   allocationErrors,
+  handlingUnitErrors,
   inventoryCommandErrors,
   materialRequestErrors,
   stockCountErrors,
+  trackingErrors,
 } from '@loomtiq/contracts';
 import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
 import { httpWriteFailure } from '../api/write-error.filter';
@@ -21,7 +23,23 @@ const phaseCodes = [
   allocationErrors.noAllocationPolicy,
 ] as const;
 
+const handlingUnitCodes = [
+  ...Object.values(trackingErrors),
+  ...Object.values(handlingUnitErrors),
+] as const;
+
 describe('httpWriteFailure', () => {
+  it.each(handlingUnitCodes)(
+    'INV-M2-T22 TC5 maps InventoryRefusal $code to 422 with the contract message',
+    (entry) => {
+      const refusal = new InventoryRefusal(entry.code, 'handlingUnitId', entry.message, 'x');
+      const mapped = httpWriteFailure(refusal);
+      expect(mapped.status).toBe(422);
+      expect(mapped.body.code).toBe(entry.code);
+      expect(mapped.body.message).toBe(entry.message);
+    },
+  );
+
   it.each(threeCodes)(
     'INV-T30 TC2 maps InventoryRefusal $code to 422 with the contract message',
     (entry) => {

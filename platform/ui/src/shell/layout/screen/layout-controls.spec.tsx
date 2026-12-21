@@ -4,11 +4,11 @@ import { theme } from 'antd';
 import type { GlobalToken } from 'antd/es/theme/interface';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { en, type MessageKey } from '../../../i18n/en';
 import { contrastRatio } from '../../../theme/contrast';
 import { extraTokens } from '../../../theme/extra';
-import { chromeColourIds, chromeSet } from '../../../theme/palette';
+import { chromeColourIds, chromeSet, type Density } from '../../../theme/palette';
 import { buildTheme } from '../../../theme/themes';
 import { availablePresets } from '../available-presets';
 import type { LayoutConfig, LayoutPatch } from '../config';
@@ -33,7 +33,7 @@ function memoryStorage() {
 // The controls were tested from the rail-and-screen-list frame: the default until ADR-0015.
 const classicPatch: LayoutPatch = { nav: 'A', tabs: false, topColour: 'ink', railColour: 'ink' };
 
-function setup(initialLayout?: LayoutPatch) {
+function setup(initialLayout?: LayoutPatch, densities?: readonly Density[]) {
   const storage = memoryStorage();
   const ref: { api?: ReturnType<typeof useLayoutDraft> } = {};
   function Probe() {
@@ -42,7 +42,7 @@ function setup(initialLayout?: LayoutPatch) {
   }
   render(
     <LayoutProvider storage={storage} initialLayout={{ ...classicPatch, ...initialLayout }}>
-      <LayoutControls />
+      <LayoutControls densities={densities} />
       <Probe />
     </LayoutProvider>,
   );
@@ -52,8 +52,17 @@ function setup(initialLayout?: LayoutPatch) {
     }
     return ref.api;
   };
-  return { api, draft: () => api().draft, storage, user: userEvent.setup() };
+  // No pause between key presses: each pause is a timer a loaded machine can stretch, and the
+  // keyboard tests press Tab dozens of times.
+  return { api, draft: () => api().draft, storage, user: userEvent.setup({ delay: null }) };
 }
+
+// The first render of the kit is slow. Pay for it here, under the hook's timeout, so no test's own
+// timeout carries it.
+beforeAll(() => {
+  setup();
+  cleanup();
+});
 
 afterEach(cleanup);
 
@@ -79,14 +88,16 @@ const availableRows = navLayouts.filter((row) => isAvailable(row, navParts));
 describe('LayoutControls', () => {
   it('shows each group as a radio group named with its section, in order', () => {
     setup();
-    const names = screen.getAllByRole('radiogroup').map((el) => {
+    const groups = screen.getAllByRole('radiogroup');
+    const names = groups.map((el) => {
       const ids = (el.getAttribute('aria-labelledby') ?? '').split(' ');
       return ids.map((id) => document.getElementById(id)?.textContent).join(' ');
     });
     expect(names).toEqual(Object.values(groupNames));
-    for (const name of Object.values(groupNames)) {
-      expect(screen.getByRole('radiogroup', { name })).toBeInTheDocument();
-    }
+    // One accessible-name check per group, not one role query over the whole tree for each.
+    groups.forEach((group, index) => {
+      expect(group).toHaveAccessibleName(Object.values(groupNames)[index]);
+    });
   });
 
   it('names every colour and every available row from the catalogue', () => {
@@ -98,6 +109,18 @@ describe('LayoutControls', () => {
     for (const row of availableRows) {
       expect(en[row.nameKey].length, row.nameKey).toBeGreaterThan(0);
     }
+  });
+
+  it('#562 TC1 offers floor density only where a screen allows it', () => {
+    setup();
+    expect(
+      group(groupNames.density).queryByRole('radio', { name: en['shell.layout.density.floor'] }),
+    ).toBeNull();
+    cleanup();
+    setup(undefined, ['compact', 'comfortable', 'spacious', 'floor']);
+    expect(
+      group(groupNames.density).getByRole('radio', { name: en['shell.layout.density.floor'] }),
+    ).toBeTruthy();
   });
 
   it('picks a density', async () => {
@@ -261,7 +284,10 @@ describe('LayoutControls', () => {
       const off = [groupNames.show, groupNames.railColour].map((name) =>
         screen.getByRole('radiogroup', { name }),
       );
-      for (let press = 0; press < 30; press++) {
+      // One full turn of the Tab key is enough: it stops when a control comes round again.
+      const visited = new Set<Element | null>();
+      for (let press = 0; press < 30 && !visited.has(document.activeElement); press++) {
+        visited.add(document.activeElement);
         await user.tab();
         for (const element of off) {
           expect(element.contains(document.activeElement)).toBe(false);

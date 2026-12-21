@@ -17,7 +17,8 @@
     "platform/*/infra/drizzle.config.ts",
     "platform/*/vitest*.config.ts",
     "tools/**/*.{mjs,js,ts}",
-    "eslint.config.mjs"
+    "eslint.config.mjs",
+    "products/loomtiq/apps/mobile/run-android.mjs"
   ],
   "project": [
     "{platform,core,products,tools}/**/*.{ts,tsx,mjs,js}",
@@ -38,11 +39,34 @@
     "**/meta/**",
     "design/**"
   ],
-  "ignoreDependencies": [
-    "eslint-plugin-sonarjs",
-    "knip",
-    "jscpd"
-  ],
+  "ignoreDependencies": ["eslint-plugin-sonarjs", "knip", "jscpd", "@babel/core"],
+  "expo": {
+    "config": [
+      "app.json",
+      "app.config.{json,ts,js,mts,cts,mjs,cjs}",
+      "products/loomtiq/apps/mobile/app.config.ts"
+    ]
+  },
+  "babel": {
+    "config": [
+      "babel.config.{json,js,cjs,mjs,cts,ts,mts}",
+      ".babelrc.{json,js,cjs,mjs,cts}",
+      ".babelrc",
+      "package.json",
+      "products/loomtiq/apps/mobile/babel.config.js"
+    ]
+  },
+  "metro": {
+    "config": [
+      "metro.config.{js,cjs,mjs,ts,cts,mts,json}",
+      ".config/metro.{js,cjs,mjs,ts,cts,mts,json}",
+      "package.json",
+      "products/loomtiq/apps/mobile/metro.config.js"
+    ]
+  },
+  "jest": {
+    "config": ["products/loomtiq/apps/mobile/jest.config.ts", "platform/mobile-ui/jest.config.ts"]
+  },
   "ignoreIssues": {
     "tools/readability/nx-eslint-plugin.mjs": ["duplicates"]
   }

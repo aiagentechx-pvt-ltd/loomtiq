@@ -3,6 +3,9 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   root: __dirname,
+  resolve: {
+    tsconfigPaths: true,
+  },
   plugins: [react()],
   test: {
     environment: 'jsdom',

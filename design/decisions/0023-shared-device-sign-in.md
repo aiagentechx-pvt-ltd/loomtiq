@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Accepted by the owner and the CTO office (F-D1), 25 Nov 2026 |
+| Status | Accepted by the owner and the CTO office (F-D1), 25 Nov 2026. **Amendment A1 (in-app sign-in through the authorisation code flow) proposed 17 Dec 2026; awaits the CTO office** |
 | Builds on | [ADR-0005](0005-native-expo-field-app.md) (the field app; "shared-device badge and PIN sign-in" is listed there but not designed), [ADR-0008](0008-idempotent-commands.md), [ADR-0010](0010-enterprise-identity.md) (floor users keep badge and PIN; external identities are linked), [ADR-0022](0022-branch-step-in-the-product.md) |
 | Design | AUTH-04 "floor device sign-in" in the approved screen design (scan a badge, or tap an ID card, or type an employee ID and PIN; recent people on this device; signed out after idle) |
 
@@ -41,3 +41,43 @@ Today `platform/iam` signs people in with an employee code and password (`employ
 | Verify the PIN on the device, to allow offline sign-in | A cached verifier on a shared, often lost device can be brute-forced off-line; a 4–6 digit PIN space is small |
 | Any device, no enrolment | Badge and PIN would work from any phone that installs the app, so a stolen badge plus a shoulder-surfed PIN works anywhere |
 | A separate floor identity store | Two identity systems to secure, audit and keep in step |
+
+## Amendment A1, proposed 17 Dec 2026: how an in-app floor sign-in ends in OIDC tokens
+
+Status: **Proposed by the product owner, 17 Dec 2026, to the CTO office.** Planning for F06 to F09 goes ahead on this default; building the sign-in endpoint (task IAM-F05 in the floor sign-in plan) waits for acceptance.
+
+**Context.** Decision 2 makes the app an OIDC native public client: authorisation code with PKCE. Today an IAM sign-in endpoint ends in `setSessionCookie`, and the OAuth provider's hooks then finish the pending authorisation request. That works when a browser carries the request. The F05a password route uses the system browser for this. A badge scan (camera or DataWedge keystrokes), an NFC tap and a PIN pad are native screens: the IAM page cannot read the camera, the handheld's scanner or the NFC reader.
+
+**A1.1 The authorisation code flow stays the only way to get tokens.** The app starts an authorisation request (PKCE, `client_id` of the native client, its custom-scheme redirect) with a plain HTTP request, not a browser. It does not follow the redirect to the sign-in page. It keeps the authorisation request's state as IAM returns it.
+
+**A1.2 One new IAM sign-in endpoint for floor devices,** beside `/sign-in/employee-code`: `POST /api/auth/sign-in/floor`, body = device credential + (badge token **or** employee code) + PIN + the authorisation request's state. It:
+- refuses a device that is not enrolled or is revoked;
+- applies the policy that allows employee code + PIN;
+- checks the PIN with the password hash and the attempt counter (decision 4);
+- ends the previous person's session on that device (decision 5).
+
+Like the employee-code endpoint, it ends in `setSessionCookie`, so the provider's hooks finish the authorisation request. The answer is the redirect to the custom scheme with the code, which the app exchanges with the PKCE verifier at the token endpoint. No new grant type, no token minted outside the provider, and no long-lived secret beyond the device credential.
+
+**A1.3 The device credential is not a client secret.** The app stays a public client. The device credential only proves an enrolled device to the floor endpoint. It is sent over TLS and stored hashed in IAM. Revoking the device stops the endpoint at once. It never authenticates the token endpoint.
+
+**A1.4 Spike before building.** Confirm with the installed better-auth OAuth provider that:
+- an authorisation request started without a browser can be completed by a sign-in that carries its state;
+- the redirect with the code comes back to a non-browser caller.
+
+If either fails, fall back to the system browser on an IAM page that takes the badge token and PIN as typed fields (a DataWedge scan types into a focused field), with the camera and NFC readers in the app handing the token over by deep link. The fallback needs its own amendment.
+
+**A1.5 Spike result, 17 Dec 2026 (IAM-SP1, #609): the default holds; the fallback is not needed.**
+- With the installed provider, a plain authorise request (PKCE, no cookies, no browser `Accept`) answers 200 JSON whose `url` carries the signed request (`sig`, the original `state`).
+- A sign-in that posts that signed query as `oauth_query` answers 200 JSON whose `url` is the custom-scheme redirect with the `code` and the original `state`.
+- The code exchanges for tokens with the PKCE verifier. A wrong verifier, a reused code and a changed state (`invalid_signature`) are refused.
+- The floor endpoint must require a non-empty signed query: without one, a sign-in answers a session and no code.
+- `platform/iam/src/floor-flow-spike.integration.spec.ts` keeps this as a regression test against provider upgrades. React Native `fetch` is checked in KIT-02.
+
+**Alternatives.**
+
+| Option | Why not |
+| --- | --- |
+| A custom grant (`grant_type=floor`) at the token endpoint | A second token path outside the provider, to secure and keep in step |
+| IAM page in the system browser, camera and NFC in the page | The page cannot reach the handheld's scanner or NFC reader; a browser per sign-in is slow on a shared device |
+| Mint tokens in the API host | Moves identity out of IAM (decision 10) |
+

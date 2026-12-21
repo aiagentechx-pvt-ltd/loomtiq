@@ -1,5 +1,5 @@
 import { Button, Dropdown, Input, Tabs } from 'antd';
-import { useState, type ReactNode } from 'react';
+import { cloneElement, isValidElement, useId, useState, type ReactNode } from 'react';
 import type { MessageKey } from '../i18n/en';
 import { useMessages } from '../provider/use-ui';
 import { IconColumns, IconMore, IconSearch } from '../shell/glyphs';
@@ -131,6 +131,14 @@ function TabLabel({ text, count }: { text: string; count: number | null }) {
   );
 }
 
+export interface BulkBarAction {
+  key: string;
+  label: string;
+  onClick: () => void;
+  primary?: boolean;
+  disabled?: boolean;
+}
+
 export function BulkActionBar({
   count,
   inactive,
@@ -139,6 +147,8 @@ export function BulkActionBar({
   onDeactivate,
   onExport,
   onClear,
+  actions,
+  leading,
 }: {
   count: number;
   inactive?: boolean;
@@ -147,6 +157,10 @@ export function BulkActionBar({
   onDeactivate?: () => void;
   onExport?: () => void;
   onClear?: () => void;
+  /** Extra actions such as Assign or Retry selected (4). The label may include the selected count. */
+  actions?: readonly BulkBarAction[];
+  /** A disposition select with Apply, or similar controls before the buttons. */
+  leading?: ReactNode;
 }) {
   const t = useMessages();
   if (count === 0) {
@@ -155,13 +169,93 @@ export function BulkActionBar({
   return (
     <div className="lq-bulk-bar">
       <p>{t('list.bulk.selected', { count })}</p>
+      {leading ? <div className="lq-bulk-bar-leading">{leading}</div> : null}
       {showDeactivate ? (
         <Button onClick={onDeactivate}>
           {inactive ? t('list.bulk.reactivate') : t('list.bulk.deactivate')}
         </Button>
       ) : null}
       {showExport ? <Button onClick={onExport}>{t('list.bulk.export')}</Button> : null}
+      {actions?.map((action) => (
+        <Button
+          key={action.key}
+          type={action.primary ? 'primary' : 'default'}
+          disabled={action.disabled}
+          onClick={action.onClick}
+        >
+          {action.label}
+        </Button>
+      ))}
       <Button onClick={onClear}>{t('list.bulk.clear')}</Button>
+    </div>
+  );
+}
+
+export interface ReportFilterAction {
+  key: string;
+  label: string;
+  onClick: () => void;
+  primary?: boolean;
+  /** Drawn as a default button, not primary (for Export). */
+  export?: boolean;
+}
+
+/**
+ * One labelled control in a `ReportFilters` bar. The label stays visible above the field.
+ */
+export function ReportFilterField({
+  labelKey,
+  children,
+}: {
+  labelKey: MessageKey;
+  children: ReactNode;
+}) {
+  const t = useMessages();
+  const labelId = useId();
+  const controlId = useId();
+  const control = isValidElement(children)
+    ? cloneElement(children, {
+        id: controlId,
+        'aria-labelledby': labelId,
+      } as Record<string, string>)
+    : children;
+  return (
+    <div className="lq-report-filter-field">
+      <label className="lq-report-filter-label" htmlFor={controlId}>
+        <span id={labelId}>{t(labelKey)}</span>
+      </label>
+      {control}
+    </div>
+  );
+}
+
+/**
+ * Labelled report fields and action buttons for MIS-style pages. Fields are `children`, `fields`, or
+ * both; actions sit after them. At most one action should set `primary`. Export uses a default button.
+ */
+export function ReportFilters({
+  children,
+  fields,
+  actions,
+}: {
+  children?: ReactNode;
+  fields?: ReactNode;
+  actions: readonly ReportFilterAction[];
+}) {
+  return (
+    <div className="lq-report-filters">
+      {fields}
+      {children}
+      {actions.map((action) => (
+        <Button
+          key={action.key}
+          className="lq-report-filter-action"
+          type={action.primary && !action.export ? 'primary' : 'default'}
+          onClick={action.onClick}
+        >
+          {action.label}
+        </Button>
+      ))}
     </div>
   );
 }

@@ -8,7 +8,7 @@ const meta = {
     signInHref: '/api/auth/login',
     notices: [
       { when: 'Today, 06:00', what: 'The weighbridge integration is down for maintenance.' },
-      { when: 'Yesterday', what: 'Fabric grading reports now show the packing date.' },
+      { when: 'Yesterday', what: 'Grading reports now show the packing date.' },
     ],
     environment: 'Production',
     businessDate: '20 Nov 2026',

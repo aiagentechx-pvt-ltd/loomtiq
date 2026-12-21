@@ -1,6 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { boolean, check, index, jsonb, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import { userKinds } from '@loomtiq/contracts';
+import { pushPlatforms, userKinds } from '@loomtiq/contracts';
 import { moduleSchema, standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
 
 /** Postgres schema access. Grants stay in the product, not in IAM. */
@@ -262,5 +262,31 @@ export const userPreference = access.table(
   },
   (table) => [
     uniqueIndex('user_preference_tenant_user_uidx').on(table.tenantId, table.userId),
+  ],
+);
+
+/**
+ * The push token of the device a person uses in the field app. One row per install of the app: a
+ * sign-in on the same device by another person moves the row to them. A token is not a master or a
+ * posted document, so signing out deletes the row.
+ */
+export const pushDevice = access.table(
+  'push_device',
+  {
+    id: uuidV7PrimaryKey(),
+    ...standardColumns(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => appUser.id),
+    /** Made once per install by the app. It is the key a token is replaced by. */
+    deviceInstallId: uuid('device_install_id').notNull(),
+    platform: text('platform').notNull(),
+    token: text('token').notNull(),
+    appVersion: text('app_version').notNull(),
+  },
+  (table) => [
+    uniqueIndex('push_device_tenant_install_uidx').on(table.tenantId, table.deviceInstallId),
+    index('push_device_tenant_user_idx').on(table.tenantId, table.userId),
+    check('push_device_platform_chk', checkInList(sql`${table.platform}`, pushPlatforms)),
   ],
 );

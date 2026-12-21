@@ -2,10 +2,13 @@ import { and, asc, eq, gt, ilike, inArray, isNotNull, not, or, sql, type SQL } f
 import type { AppDatabase } from '@loomtiq/db';
 import { physicalLocationTypes } from '../domain/location-type';
 import { unclassifiedStateKey, type StockStateRule } from '../domain/stock-state';
+import { handlingUnit } from './handling-unit-schema';
 import {
   balance,
   itemCopy,
+  itemVariantCopy,
   location,
+  lot,
   movement,
   movementLine,
   stockKey,
@@ -20,6 +23,13 @@ export interface StockLineRow {
   itemName: string;
   baseUnitId: string;
   variantId: string | null;
+  variantCode: string | null;
+  variantLabel: string | null;
+  lotId: string | null;
+  lotCode: string | null;
+  handlingUnitId: string | null;
+  handlingUnitCode: string | null;
+  handlingUnitTypeKey: string | null;
   locationId: string;
   locationCode: string;
   locationType: string;
@@ -149,6 +159,53 @@ export async function pageStockKeyIds(
   return rows.map((row) => row.id);
 }
 
+/** What identifies a line: every column `loadStockLines` reads that is not summed. */
+const stockLineGroupColumns = [
+  stockKey.id,
+  itemCopy.id,
+  itemCopy.code,
+  itemCopy.name,
+  itemCopy.baseUnitId,
+  stockKey.variantId,
+  itemVariantCopy.code,
+  itemVariantCopy.label,
+  lot.id,
+  lot.code,
+  handlingUnit.id,
+  handlingUnit.code,
+  handlingUnit.typeKey,
+  location.id,
+  location.code,
+  location.locationType,
+  location.path,
+  stockKey.status,
+  stockKey.statusReason,
+];
+
+const stockLineFields = {
+  stockKeyId: stockKey.id,
+  itemId: itemCopy.id,
+  itemCode: itemCopy.code,
+  itemName: itemCopy.name,
+  baseUnitId: itemCopy.baseUnitId,
+  variantId: stockKey.variantId,
+  variantCode: itemVariantCopy.code,
+  variantLabel: itemVariantCopy.label,
+  lotId: lot.id,
+  lotCode: lot.code,
+  handlingUnitId: handlingUnit.id,
+  handlingUnitCode: handlingUnit.code,
+  handlingUnitTypeKey: handlingUnit.typeKey,
+  locationId: location.id,
+  locationCode: location.code,
+  locationType: location.locationType,
+  locationPath: location.path,
+  status: stockKey.status,
+  statusReason: stockKey.statusReason,
+  onHand: sql<string>`coalesce(sum(${balance.qtyBase}), 0)::text`.mapWith(String),
+  reserved: sql<string>`coalesce(sum(${balance.reservedBase}), 0)::text`.mapWith(String),
+};
+
 /** Full stock line fields for the page's ids, ordered by stock key id. */
 export async function loadStockLines(
   tx: AppDatabase,
@@ -158,22 +215,7 @@ export async function loadStockLines(
     return [];
   }
   return tx
-    .select({
-      stockKeyId: stockKey.id,
-      itemId: itemCopy.id,
-      itemCode: itemCopy.code,
-      itemName: itemCopy.name,
-      baseUnitId: itemCopy.baseUnitId,
-      variantId: stockKey.variantId,
-      locationId: location.id,
-      locationCode: location.code,
-      locationType: location.locationType,
-      locationPath: location.path,
-      status: stockKey.status,
-      statusReason: stockKey.statusReason,
-      onHand: sql<string>`coalesce(sum(${balance.qtyBase}), 0)::text`.mapWith(String),
-      reserved: sql<string>`coalesce(sum(${balance.reservedBase}), 0)::text`.mapWith(String),
-    })
+    .select(stockLineFields)
     .from(stockKey)
     .innerJoin(
       location,
@@ -187,23 +229,25 @@ export async function loadStockLines(
       balance,
       and(eq(balance.tenantId, stockKey.tenantId), eq(balance.stockKeyId, stockKey.id)),
     )
+    .leftJoin(
+      itemVariantCopy,
+      and(
+        eq(itemVariantCopy.tenantId, stockKey.tenantId),
+        eq(itemVariantCopy.id, stockKey.variantId),
+      ),
+    )
+    .leftJoin(lot, and(eq(lot.tenantId, stockKey.tenantId), eq(lot.id, stockKey.lotId)))
+    .leftJoin(
+      handlingUnit,
+      and(
+        eq(handlingUnit.tenantId, stockKey.tenantId),
+        eq(handlingUnit.id, stockKey.handlingUnitId),
+      ),
+    )
     .where(
       and(inArray(stockKey.id, [...stockKeyIds]), inArray(location.locationType, physicalTypes)),
     )
-    .groupBy(
-      stockKey.id,
-      itemCopy.id,
-      itemCopy.code,
-      itemCopy.name,
-      itemCopy.baseUnitId,
-      stockKey.variantId,
-      location.id,
-      location.code,
-      location.locationType,
-      location.path,
-      stockKey.status,
-      stockKey.statusReason,
-    )
+    .groupBy(...stockLineGroupColumns)
     .having(onHandAboveZero())
     .orderBy(asc(stockKey.id));
 }

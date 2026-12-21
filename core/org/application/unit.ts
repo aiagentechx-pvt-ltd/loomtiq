@@ -29,8 +29,6 @@ import {
   unitNodeSchema,
   unitParentInactive,
   unitParentNotFound,
-  unitParentOptionsQuerySchema,
-  unitParentOptionsSchema,
   unitParentWrongLevel,
   unitSourceDateNotFuture,
   unitTreeQuerySchema,
@@ -42,7 +40,6 @@ import {
   type UnitDetailData,
   type UnitLevel,
   type UnitNode,
-  type UnitParentOptions,
   type UnitPathStep,
   type UnitTreeData,
 } from '@loomtiq/contracts';
@@ -156,37 +153,6 @@ export async function readUnitDetail(
       createdAt: found.createdAt.toISOString(),
       updatedAt: found.updatedAt.toISOString(),
     });
-  });
-}
-
-/** Active parents a unit at `level` may sit under on a date, each with its path for the hint. */
-export async function listUnitParentOptions(
-  caller: OrgCaller,
-  query: unknown,
-): Promise<UnitParentOptions> {
-  assertCorporate(caller.auth, VIEW);
-  const parsed = unitParentOptionsQuerySchema.parse(query);
-  const asOf = parsed.asOf ?? utcDate(new Date());
-  const parentLevel = parentLevelOf(parsed.level);
-  if (!parentLevel) {
-    throw new Error('A level that has a parent picker always has a parent level.');
-  }
-  return withScopedTransaction(caller.db, caller.auth, caller.resolver, async (tx) => {
-    const candidates = (await listUnits(tx)).filter(
-      (row) => row.level === parentLevel && !row.hidden && isActiveOn(row, asOf),
-    );
-    const rows = [];
-    for (const row of candidates) {
-      const path = visibleSteps(await unitPathAsOfTx(tx, row.id, asOf));
-      rows.push({
-        id: row.id,
-        level: row.level,
-        code: row.displayCode ?? '',
-        name: row.displayName ?? '',
-        path: [...path].reverse().slice(0, -1),
-      });
-    }
-    return unitParentOptionsSchema.parse({ level: parsed.level, parentLevel, rows });
   });
 }
 
@@ -679,7 +645,7 @@ function visibleParentId(
 }
 
 /** Path nodes without hidden units, still nearest first. */
-function visibleSteps(path: readonly UnitPathNode[]): UnitPathStep[] {
+export function visibleSteps(path: readonly UnitPathNode[]): UnitPathStep[] {
   return path
     .filter((node) => !node.hidden)
     .map((node) => ({
@@ -698,7 +664,7 @@ function invalid(field: string, message: string): WriteError {
   return new WriteError(WriteErrorCode.invalid, message, { fields: [{ field, message }] });
 }
 
-function assertCorporate(auth: VerifiedAuthContext, key: string): void {
+export function assertCorporate(auth: VerifiedAuthContext, key: string): void {
   if (auth.assignment.level !== 'corporate') {
     throw new AuthError(AuthErrorCode.missingPermission, `Missing permission ${key}.`);
   }

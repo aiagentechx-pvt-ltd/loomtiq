@@ -105,6 +105,28 @@ export function winningAssignment(
 }
 
 /**
+ * The branch ids each winning assignment reaches, in the order the ids are given. An id no
+ * assignment reaches is dropped.
+ */
+export function groupByWinningAssignment(
+  assignments: readonly AssignmentRow[],
+  scopes: ReadonlyMap<string, ResolvedScope>,
+  ids: readonly string[],
+): { assignment: AssignmentRow; branchIds: string[] }[] {
+  const groups = new Map<string, { assignment: AssignmentRow; branchIds: string[] }>();
+  for (const id of ids) {
+    const winner = winningAssignment(assignments, scopes, id);
+    if (!winner) {
+      continue;
+    }
+    const group = groups.get(winner.id) ?? { assignment: winner, branchIds: [] };
+    group.branchIds.push(id);
+    groups.set(winner.id, group);
+  }
+  return [...groups.values()];
+}
+
+/**
  * Keeps the stored branch when the resolver still covers it.
  * Otherwise picks the user's default branch when it is in scope, then the first resolved branch, then corporate, then a company, then a unit
  * (an RO user whose unit has no branch today), then nothing.

@@ -34,6 +34,13 @@ export interface CommandSession<TInput> {
     command: CommandDefinition<NestedInput, NestedResult>,
     body: unknown,
   ) => Promise<NestedResult>;
+  /**
+   * Runs a task once the outermost transaction has committed, for example a notice to people.
+   * Never on a replay, never when the command fails. Best effort: a task handles its own errors;
+   * a task that rejects anyway is ignored here, so the committed command still succeeds.
+   * Optional only so hand-built sessions in unit tests need not supply it.
+   */
+  readonly afterCommit?: (task: () => Promise<void>) => void;
 }
 
 export interface CommandDefinition<TInput, TResult> {
@@ -63,16 +70,30 @@ export async function executeCommand<TInput, TResult>(
   const auth = verifiedAuthOnly(caller.auth, caller.request);
   const type = `${command.module}.${command.name}`;
   const scope = await caller.resolver.resolve(auth);
+  const committedTasks: (() => Promise<void>)[] = [];
   try {
-    return await withAuditedTransaction(
+    const written = await withAuditedTransaction(
       caller.db,
       auth,
       fixedScopeResolver(scope),
       caller.actor,
       async (tx, changeSetId) =>
-        success(await runCommandSteps({ tx, changeSetId, caller, command, body, auth, scope })),
+        success(
+          await runCommandSteps({
+            tx,
+            changeSetId,
+            caller,
+            command,
+            body,
+            auth,
+            scope,
+            afterCommit: (task) => committedTasks.push(task),
+          }),
+        ),
       caller.request,
     );
+    await Promise.allSettled(committedTasks.map((task) => task()));
+    return written;
   } catch (error) {
     // Auth only: never leak a replayed result. WriteError still recovers (INV-T03d decision 9).
     if (error instanceof AuthError) {
@@ -94,8 +115,9 @@ async function runCommandSteps<TInput, TResult>(input: {
   body: unknown;
   auth: VerifiedAuthContext;
   scope: ResolvedScope;
+  afterCommit: (task: () => Promise<void>) => void;
 }): Promise<TResult> {
-  const { tx, changeSetId, caller, command, body, auth, scope } = input;
+  const { tx, changeSetId, caller, command, body, auth, scope, afterCommit } = input;
   const type = `${command.module}.${command.name}`;
   await assertAllowed({ caller, permission: command.permission, tx, auth, scope });
   const parsed = parseWriteBody(command.schema, body);
@@ -114,7 +136,7 @@ async function runCommandSteps<TInput, TResult>(input: {
   const executeNested = <NestedInput, NestedResult>(
     nested: CommandDefinition<NestedInput, NestedResult>,
     nestedBody: unknown,
-  ) => runCommandSteps({ tx, changeSetId, caller, command: nested, body: nestedBody, auth, scope });
+  ) => runCommandSteps({ ...input, command: nested, body: nestedBody });
   const handled = await command.handle({
     tx,
     auth,
@@ -124,6 +146,7 @@ async function runCommandSteps<TInput, TResult>(input: {
     stamp,
     changeSetId,
     executeNested,
+    afterCommit,
   });
   await appendAuditedRows(tx, { module: command.module, rows: handled.auditedRows });
   await insertReceipt(tx, {

@@ -8,6 +8,7 @@ import {
   updateUserSchema,
   userExitSchema,
   userListCountsSchema,
+  userDataSchema,
   userListQuerySchema,
   userSignInSchema,
 } from '../src';
@@ -307,5 +308,33 @@ describe('Users redesign', () => {
       userExitSchema.safeParse({ ...exit, events: [{ ...exit.events[0], activity: 'locked' }] })
         .success,
     ).toBe(false);
+  });
+});
+
+describe('#660 user data kind', () => {
+  const userData = {
+    id: roleId,
+    employeeCode: 'EMP-0042',
+    email: null,
+    displayName: 'Ada',
+    active: true,
+    version: 1,
+    updatedAt: '2026-12-18T09:00:00.000Z',
+    assignments: [],
+    userClass: 'CO',
+    defaultBranchId: null,
+    accessState: 'active',
+    lastSignInAt: null,
+    employee: null,
+  };
+
+  it('#660 TC1 accepts a staff user, a supplier user and a user with no kind', () => {
+    expect(userDataSchema.safeParse({ ...userData, userKind: 'staff' }).success).toBe(true);
+    expect(userDataSchema.safeParse({ ...userData, userKind: 'supplier' }).success).toBe(true);
+    expect(userDataSchema.safeParse(userData).success).toBe(true);
+  });
+
+  it('#660 TC1 refuses a kind that is neither staff nor supplier', () => {
+    expect(userDataSchema.safeParse({ ...userData, userKind: 'contractor' }).success).toBe(false);
   });
 });

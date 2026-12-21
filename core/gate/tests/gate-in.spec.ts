@@ -1,6 +1,7 @@
-import { gateCommandErrors, recordGateInSchema } from '@loomtiq/contracts';
+import { gateCommandErrors, gateVisitDetailsSchema, recordGateInSchema } from '@loomtiq/contracts';
 import { WriteError, type CommandSession } from '@loomtiq/write';
 import { recordGateInCommand } from '../application/gate-in';
+import { detailAuditFields } from '../application/gate-in-details';
 import type { ExpectedReceiptRecord, GatePorts } from '../application/ports';
 import { insertGateVisit } from '../infra/gate-visit-repository';
 import { EXPECTED_RECEIPT_ON_SITE_INDEX } from '../infra/schema';
@@ -47,10 +48,10 @@ function sessionOf(input: unknown): CommandSession<ReturnType<typeof recordGateI
   };
 }
 
-async function refusalOf(ports: GatePorts): Promise<WriteError> {
+async function refusalOf(ports: GatePorts, sent: object = body): Promise<WriteError> {
   const command = recordGateInCommand({ branchId, ports });
   try {
-    await command.handle(sessionOf(body));
+    await command.handle(sessionOf(sent));
   } catch (error) {
     if (error instanceof WriteError) {
       return error;
@@ -81,6 +82,60 @@ describe('record gate-in command', () => {
       gateInAt: serverInstant.toISOString(),
       gateOutAt: null,
     });
+  });
+
+  it('#723 TC1c hands the details to the insert and audits each one that was sent', async () => {
+    vi.mocked(insertGateVisit).mockResolvedValue(visitId);
+    const command = recordGateInCommand({ branchId, ports: portsKnowing(submitted) });
+    const details = {
+      sealRef: 'SEAL-77',
+      grossWeight: { value: '18250.500000', unit: 'kg' },
+    };
+
+    const { auditedRows } = await command.handle(sessionOf({ ...body, details }));
+
+    expect(vi.mocked(insertGateVisit).mock.calls[0]?.[1].details).toMatchObject(details);
+    const fields = auditedRows[0]?.fields.map((field) => field.field);
+    expect(fields).toEqual(expect.arrayContaining(['vehicle_ref', 'seal_ref', 'gross_weight']));
+    expect(fields).not.toContain('driver_phone');
+    expect(fields).not.toContain('invoice_gross_weight');
+    expect(auditedRows[0]?.fields).toContainEqual({
+      field: 'gross_weight',
+      after: '18250.500000 kg',
+    });
+  });
+
+  it('#724 TC6a audits each check with its answer and the photo ids, in the order sent', () => {
+    const photoFileIds = [receiptId];
+    const details = gateVisitDetailsSchema.parse({
+      checks: [
+        { key: 'seal_intact', passed: true },
+        { key: 'vehicle_clean', passed: false },
+      ],
+      photoFileIds,
+    });
+
+    const fields = detailAuditFields(details);
+
+    expect(fields).toContainEqual({
+      field: 'checks',
+      after: ['seal_intact: passed', 'vehicle_clean: failed'],
+    });
+    expect(fields).toContainEqual({ field: 'photo_file_ids', after: photoFileIds });
+  });
+
+  it('#723 TC4a audits no detail when none was sent', async () => {
+    vi.mocked(insertGateVisit).mockResolvedValue(visitId);
+    const command = recordGateInCommand({ branchId, ports: portsKnowing(submitted) });
+
+    const { auditedRows } = await command.handle(sessionOf(body));
+
+    expect(auditedRows[0]?.fields.map((field) => field.field)).toEqual([
+      'vehicle_ref',
+      'driver_name',
+      'gate_in_at',
+      'expected_receipt_ids',
+    ]);
   });
 
   it('#116 TC2 refuses an expected receipt the port does not know, naming it', async () => {

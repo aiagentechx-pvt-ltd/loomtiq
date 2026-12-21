@@ -38,7 +38,7 @@ export interface LinkRecord {
   createdBy: string;
 }
 
-const displayColumns = {
+export const displayColumns = {
   displayCode: sql<string | null>`coalesce(${unit.code}, ${company.code}, ${branch.code})`,
   displayName: sql<string | null>`coalesce(${unit.name}, ${company.name}, ${branch.name})`,
 };
@@ -374,7 +374,7 @@ function toRecord(row: typeof unit.$inferSelect): UnitRecord {
   };
 }
 
-function toView(
+export function toView(
   row: typeof unit.$inferSelect,
   displayCode: string | null,
   displayName: string | null,

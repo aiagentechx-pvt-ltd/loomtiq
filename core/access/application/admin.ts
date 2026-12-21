@@ -21,6 +21,7 @@ import {
   type VersionedRecord,
   type WriteCaller,
   type WriteCommand,
+  type WriteStamp,
 } from '@loomtiq/write';
 import {
   employeeAccessState,
@@ -55,6 +56,7 @@ import {
   setDefaultBranchSchema,
   type UserActiveInput,
   type UserClass,
+  type UserKind,
   type UserData,
 } from '@loomtiq/contracts';
 import {
@@ -67,9 +69,10 @@ import {
   usersView,
 } from '../domain/permissions';
 import type { BusinessToday } from './business-date';
-import { IdentityDirectoryError, type IdentityDirectory } from './identity';
+import { IdentityDirectoryError, type FloorDirectory, type IdentityDirectory } from './identity';
 import { assertSeatFree, takeSeat } from './seats';
 import { scopeBranchIds } from './scope-branches';
+import type { SupplierDirectory, SupplierPortal } from './suppliers';
 import type { UnitDirectory } from './units';
 import { lockTenantManagerChanges } from './manager-lock.sql-escape';
 import { withAccessTransaction } from '../infra/transaction';
@@ -154,6 +157,12 @@ export interface AdminDeps {
    * repeat. Without it a request cannot be fulfilled.
    */
   readonly markAccessRequestFulfilled?: AccessRequestMarker;
+  /** Finds the supplier of an invitation. Without it no supplier can be invited. */
+  readonly suppliers?: SupplierDirectory;
+  /** The key list a supplier role may hold, from the host. Without it a supplier role may hold none. */
+  readonly supplierPortal?: SupplierPortal;
+  /** Floor devices, badges and PINs at IAM. Without it every device route is refused (fail closed). */
+  readonly floor?: FloorDirectory;
 }
 
 /** Closes a Workforce access request after its user exists. Idempotent: a request already fulfilled is success. */
@@ -307,7 +316,7 @@ export async function ensureSeat(
 }
 
 /** Today's business date for the caller, read before a write because it reads on its own. */
-function todayFor(deps: AdminDeps, principal: ReadyPrincipal): Promise<string> {
+export function todayFor(deps: AdminDeps, principal: ReadyPrincipal): Promise<string> {
   return deps.businessToday(
     { db: deps.db, auth: principal.auth, resolver: deps.resolver },
     principal.activeBranchId ?? null,
@@ -454,6 +463,10 @@ export async function blockExitedUser(
     (tx) => findUserByEmployeeCode(tx, input.employeeCode),
     { assignment: deps.auth.assignment },
   );
+  // A supplier login may equal an employee code: the exit must not touch it (ADR-0031 Q16).
+  if (found?.userKind === 'supplier') {
+    return { outcome: 'no-user', iamUserId: null };
+  }
   if (!found) {
     const iamUserId = await deps.identity.findLoginUserId({
       organizationId: deps.auth.tenantId,
@@ -760,43 +773,63 @@ function createUserCommand(
       );
       await assertAssignableUnits(units, session.tx, drafts);
       await options.check?.(session.tx);
-      const user = await insertAdminUser(session.tx, {
-        id: userId,
-        employeeCode: session.input.employeeCode,
-        email: session.input.email,
-        displayName: session.input.displayName,
-        defaultBranchId: options.defaultBranchId,
-        stamp: session.stamp,
-      });
-      await takeSeat(session.tx, {
-        productKey: options.productKey,
-        userId: user.id,
-        today: options.today,
-      });
-      const assignmentChanges = await replaceAssignments(
-        session.tx,
-        user.id,
+      return insertNewUser(session.tx, session.stamp, {
+        ...options,
+        ...session.input,
+        userId,
+        units,
         drafts,
-        session.stamp,
-      );
-      const assignments = await assignmentsFor(session.tx, user.id, units);
-      const passwordIssue = await insertPasswordIssue(session.tx, {
-        userId: user.id,
-        reason: 'first',
-        ...identityCheckColumns(session.input.identityCheck),
-        stamp: session.stamp,
       });
-      return {
-        ...user,
-        assignments,
-        assignmentChanges,
-        passwordIssue,
-        employee: await employeeOf(session.tx, user.employeeCode),
-      };
     },
     auditedRows: (_session, record) => userAuditRows(null, record, 'insert'),
     toData: (record) => toUserData(record, record.assignments, record.employee),
     uniqueField: { field: 'email', message: 'Email is already in use.' },
+  };
+}
+
+/**
+ * The rows of a new user: the user, its seat, its assignments and its first password issue. A staff
+ * user by default; a supplier user also carries its kind and party (ADR-0031 D1).
+ */
+export async function insertNewUser(
+  tx: AppDatabase,
+  stamp: WriteStamp,
+  input: Pick<CreateUserInput, 'employeeCode' | 'email' | 'displayName' | 'identityCheck'> & {
+    userId: string;
+    units: UnitDirectory | undefined;
+    productKey: string;
+    today: string;
+    defaultBranchId: string | null;
+    drafts: readonly AssignmentDraft[];
+    userKind?: UserKind;
+    partyId?: string | null;
+  },
+): Promise<UserAdminRecord> {
+  const user = await insertAdminUser(tx, {
+    id: input.userId,
+    employeeCode: input.employeeCode,
+    email: input.email,
+    displayName: input.displayName,
+    defaultBranchId: input.defaultBranchId,
+    userKind: input.userKind ?? 'staff',
+    partyId: input.partyId ?? null,
+    stamp,
+  });
+  await takeSeat(tx, { productKey: input.productKey, userId: user.id, today: input.today });
+  const assignmentChanges = await replaceAssignments(tx, user.id, input.drafts, stamp);
+  const assignments = await assignmentsFor(tx, user.id, input.units);
+  const passwordIssue = await insertPasswordIssue(tx, {
+    userId: user.id,
+    reason: 'first',
+    ...identityCheckColumns(input.identityCheck),
+    stamp,
+  });
+  return {
+    ...user,
+    assignments,
+    assignmentChanges,
+    passwordIssue,
+    employee: await employeeOf(tx, user.employeeCode),
   };
 }
 
@@ -1012,7 +1045,8 @@ function exitBlockCommand(
  * Reactivation also enables the IAM login an employee exit disabled. It is refused
  * while Workforce does not show the employee as active, because the session check would
  * refuse the user anyway. A tenant with no employee master is allowed, as it is at
- * sign-in. The IAM call is last, so a failure rolls the reactivation back.
+ * sign-in. A supplier user skips the Workforce check (ADR-0031). The IAM call is last, so a
+ * failure rolls the reactivation back.
  */
 function reactivateUserCommand(
   deps: AdminDeps,
@@ -1031,12 +1065,15 @@ function reactivateUserCommand(
       if (!session.existing) {
         return 'conflict';
       }
-      const workforce = await employeeAccessState(session.tx, session.existing.employeeCode);
-      if (workforce !== 'active' && workforce !== 'no-master') {
-        throw fieldError(
-          'employee',
-          'Make the employee active in Workforce before reactivating the user.',
-        );
+      // A supplier user has no Workforce record: its supplier is checked at every request instead.
+      if (session.existing.userKind !== 'supplier') {
+        const workforce = await employeeAccessState(session.tx, session.existing.employeeCode);
+        if (workforce !== 'active' && workforce !== 'no-master') {
+          throw fieldError(
+            'employee',
+            'Make the employee active in Workforce before reactivating the user.',
+          );
+        }
       }
       // Coming back into service is a new grant of access, so every unit is checked as on create.
       await assertAssignableUnits(units, session.tx, session.existing.assignments);
@@ -1302,7 +1339,7 @@ async function listDirectory<Sort extends string, T>(
   }));
 }
 
-function assertCan(
+export function assertCan(
   deps: AdminDeps,
   principal: AdminPrincipal,
   key: string,
@@ -1548,6 +1585,7 @@ export function toUserData(
     userClass: userClassOf(own.map((row) => row.level)),
     defaultBranchId: user.defaultBranchId,
     accessState: accessStateOf(user, employee),
+    userKind: user.userKind,
     lastSignInAt: user.lastSignInAt?.toISOString() ?? null,
     employee: employee
       ? {
@@ -1600,7 +1638,7 @@ function toRoleData(
   };
 }
 
-function userAuditRows(
+export function userAuditRows(
   before: UserAdminRecord | null,
   after: UserAdminRecord,
   action: 'insert' | 'update',
@@ -1622,6 +1660,13 @@ function userAuditRows(
           after.defaultBranchId,
           before === null,
         ),
+        // Only a supplier user's row names its kind and party, so a staff user's row is as it was.
+        ...(after.userKind === 'supplier'
+          ? [
+              valueField('user_kind', before?.userKind, after.userKind, before === null),
+              valueField('party_id', before?.partyId, after.partyId, before === null),
+            ]
+          : []),
       ],
     },
     ...after.assignmentChanges.deleted.map(assignmentAudit(after.id, 'delete')),
@@ -1659,7 +1704,10 @@ function toIdentityCheck(check: IdentityCheckInput) {
   return { checkedBy: check.checkedBy, method: check.method, checkedAt: new Date(check.checkedAt) };
 }
 
-function toIssue(input: { temporaryPassword: string; expiresAt: Date }): TemporaryPasswordIssue {
+export function toIssue(input: {
+  temporaryPassword: string;
+  expiresAt: Date;
+}): TemporaryPasswordIssue {
   return { temporaryPassword: input.temporaryPassword, expiresAt: input.expiresAt.toISOString() };
 }
 
@@ -1796,7 +1844,10 @@ export function notFound(): WriteError {
 export function mapIdentity(error: unknown): Error {
   if (error instanceof IdentityDirectoryError) {
     return new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-      fields: [{ field: error.field, message: error.message }],
+      fields:
+        error.valueIssues.length > 0
+          ? [...error.valueIssues]
+          : [{ field: error.field, message: error.message }],
     });
   }
   return error instanceof Error ? error : new Error('The identity provider failed.');

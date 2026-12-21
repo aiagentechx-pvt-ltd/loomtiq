@@ -1,14 +1,16 @@
 import type { AllocationBoardRow, CoverageKind } from '@loomtiq/contracts';
-import { parseDecimal } from '@loomtiq/decimal';
 import {
   Button,
   Checkbox,
   formatPlainDate,
   quantityText,
   StackedMeter,
-  type StackedMeterSegment,
+  StatusChip,
+  textOrDash,
+  type ChipTone,
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
+import { meterSegments } from './allocation-coverage';
 
 export interface AllocationBoardTableProps {
   rows: readonly AllocationBoardRow[];
@@ -22,54 +24,14 @@ export interface AllocationBoardTableProps {
   issueHref: (materialRequestId: string) => string;
 }
 
-const WHOLE = 100;
-
-/** Whole percent of the need, rounded down so the four parts never sum over 100. */
-function percentOfNeed(part: string, need: string): number {
-  const needed = parseDecimal(need);
-  if (needed.isZero()) {
-    return 0;
-  }
-  return parseDecimal(part).times(WHOLE).dividedBy(needed).floor().toNumber();
-}
-
 type Messages = ReturnType<typeof useMessages>;
 
-function meterSegments(row: AllocationBoardRow, t: Messages): readonly StackedMeterSegment[] {
-  const parts = [
-    {
-      tone: 'teal',
-      words: t('inventory.allocation.meter.allocated', { quantity: quantityText(row.allocated) }),
-      quantity: row.allocated,
-    },
-    {
-      tone: 'blue',
-      words: t('inventory.allocation.meter.available', {
-        quantity: quantityText(row.availableToAllocate),
-      }),
-      quantity: row.availableToAllocate,
-    },
-    {
-      tone: 'amber',
-      words: t('inventory.allocation.meter.waiting', {
-        quantity: quantityText(row.waitingOnInspection),
-      }),
-      quantity: row.waitingOnInspection,
-    },
-    {
-      tone: 'rose',
-      words: t('inventory.allocation.meter.gap', { quantity: quantityText(row.gap) }),
-      quantity: row.gap,
-    },
-  ] as const;
-  return parts
-    .filter(({ quantity }) => !parseDecimal(quantity.value).isZero())
-    .map(({ tone, words, quantity }) => ({
-      tone,
-      label: words,
-      percent: percentOfNeed(quantity.value, row.need.value),
-    }));
-}
+const statusTone = {
+  allocated: 'info',
+  can_allocate: 'neutral',
+  waiting_on_inspection: 'warning',
+  short: 'error',
+} as const satisfies Record<CoverageKind, ChipTone>;
 
 function statusWords(row: AllocationBoardRow, t: Messages): string {
   const words: Record<CoverageKind, string> = {
@@ -103,7 +65,7 @@ function StatusCell({ row, canAllocate, onAllocate, issueHref }: StatusCellProps
           })}
         </Button>
       ) : (
-        statusWords(row, t)
+        <StatusChip tone={statusTone[row.coverage]}>{statusWords(row, t)}</StatusChip>
       )}
       {row.coverage === 'allocated' ? (
         <>
@@ -130,7 +92,7 @@ function AllocationRow({
   const t = useMessages();
   const requestFor = row.forDocument ? `${row.number} · ${row.forDocument.code}` : row.number;
   return (
-    <tr>
+    <tr aria-selected={canAllocate ? selected : undefined}>
       {canAllocate ? (
         <td>
           <Checkbox
@@ -152,8 +114,9 @@ function AllocationRow({
       </td>
       <td className="lq-qty">{quantityText(row.need)}</td>
       <td>
-        <StackedMeter segments={meterSegments(row, t)} />
+        <StackedMeter size="cell" segments={meterSegments(row, t)} />
       </td>
+      <td>{textOrDash(null)}</td>
       <StatusCell
         row={row}
         canAllocate={canAllocate}
@@ -185,6 +148,7 @@ export function AllocationBoardTable({
             {t('inventory.allocation.column.need')}
           </th>
           <th scope="col">{t('inventory.allocation.column.coverage')}</th>
+          <th scope="col">{t('inventory.allocation.column.policy')}</th>
           <th scope="col">{t('inventory.allocation.column.status')}</th>
         </tr>
       </thead>

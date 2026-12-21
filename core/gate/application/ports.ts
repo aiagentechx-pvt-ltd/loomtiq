@@ -14,8 +14,22 @@ type Lookup<TRecord> = (
   ids: readonly string[],
 ) => Promise<ReadonlyMap<string, TRecord>>;
 
+/** A vehicle that has just checked in at a branch's gate. */
+export interface VehicleArrival {
+  readonly tenantId: string;
+  readonly branchId: string;
+  readonly gateVisitId: string;
+  readonly vehicleRef: string;
+}
+
 /** The host wires each port to the module that owns the data. Gate imports no peer module. */
 export interface GatePorts {
   /** Runs under the caller's row-level security; an id the caller cannot see is left out. */
   readonly lookupExpectedReceipts: Lookup<ExpectedReceiptRecord>;
+  /**
+   * Called after a gate-in commits, so the people who receive at the branch hear about it. Best
+   * effort: a failure is logged and the gate-in stands. A replay calls it again with the same
+   * visit, and the host sends nothing new for it.
+   */
+  readonly vehicleArrived?: (arrival: VehicleArrival) => Promise<void>;
 }

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps } from 'react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LocationRow } from '@loomtiq/contracts';
 import { listLocations } from '@loomtiq/inventory/ui';
@@ -38,7 +38,10 @@ vi.mock('@loomtiq/purchasing/ui', async (importOriginal) => {
 vi.mock('../../session/session', () => ({
   useSession: () => ({
     menu: {
-      menus: [{ module: 'purchasing', menu: 'goods-receipt', actions: ['save'] }],
+      menus: [
+        { module: 'purchasing', menu: 'goods-receipt', actions: ['save'] },
+        { module: 'purchasing', menu: 'expected-receipt', actions: ['view'] },
+      ],
     } satisfies Pick<MenuResponse, 'menus'>,
   }),
 }));
@@ -55,11 +58,28 @@ function location(id: string, code: string, type: string): LocationRow {
 }
 
 function answerLocations(rows: LocationRow[]) {
-  vi.mocked(listLocations).mockResolvedValue({ rows });
+  vi.mocked(listLocations).mockImplementation((_fetch, query) =>
+    Promise.resolve({
+      rows: rows.filter(
+        (row) => query?.type === undefined || query.type.split(',').includes(row.type),
+      ),
+      nextPageToken: null,
+    }),
+  );
 }
 
-function renderPage(search = ''): MemoryPurchasingApi {
-  const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
+function LabelsRoute() {
+  return <p>Labels route {useLocation().pathname}</p>;
+}
+
+function SearchProbe() {
+  return <output aria-label="Current search">{useLocation().search}</output>;
+}
+
+function renderPage(
+  search = '',
+  api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id }),
+): MemoryPurchasingApi {
   memoryApi.current = api;
   render(
     <UiKitProvider timeZone="UTC">
@@ -68,7 +88,9 @@ function renderPage(search = ''): MemoryPurchasingApi {
       >
         <Routes>
           <Route path="/purchasing/receiving/*" element={<ReceivingPage />} />
+          <Route path="/purchasing/labels/*" element={<LabelsRoute />} />
         </Routes>
+        <SearchProbe />
       </MemoryRouter>
     </UiKitProvider>,
   );
@@ -97,6 +119,29 @@ describe('receiving page quarantine location', () => {
     expect(await screen.findAllByTitle('QUAR-02')).not.toHaveLength(0);
     expect(screen.queryByTitle('DOCK-01')).toBeNull();
     expect(screen.queryByTitle('BIN-01')).toBeNull();
+  });
+
+  it('PICK-09 TC3 asks for quality places only, with 40 storage places around', async () => {
+    const storagePlaces = Array.from({ length: 40 }, (_, index) =>
+      location(
+        `0199b2a0-7c31-7abc-8def-0000000b${String(index).padStart(4, '0')}`,
+        `BIN-${index}`,
+        'storage',
+      ),
+    );
+    answerLocations([
+      ...storagePlaces,
+      location(quarantineIds.first, 'QUAR-01', 'quality'),
+      location(quarantineIds.second, 'QUAR-02', 'quality'),
+    ]);
+    renderPage();
+
+    const choice = await screen.findByRole('combobox', { name: /Location/ });
+    expect(listLocations).toHaveBeenCalledWith(fetch, { type: 'quality', pageSize: 500 });
+    expect(screen.getByTitle('QUAR-01')).toBeInTheDocument();
+    fireEvent.mouseDown(choice);
+    expect(await screen.findAllByTitle('QUAR-02')).not.toHaveLength(0);
+    expect(screen.queryByTitle('BIN-0')).toBeNull();
   });
 
   it('#63 TC2 shows the no-quarantine message instead of access denied', async () => {
@@ -145,5 +190,66 @@ describe('receiving page quarantine location', () => {
 
     expect(screenProps.historyGoodsReceiptId).not.toHaveLength(0);
     expect(new Set(screenProps.historyGoodsReceiptId)).toEqual(new Set([undefined]));
+  });
+});
+
+describe('receiving page review and labels wiring', () => {
+  async function openPage(search = '', api?: MemoryPurchasingApi) {
+    answerLocations([location(quarantineIds.first, 'QUAR-01', 'quality')]);
+    return renderPage(search, api);
+  }
+
+  const reviewHeading = /^Review & confirm — ER-/;
+  const workHeading = /^ER-\S+ · /;
+
+  it('RCV-U11 TC1 shows the review for ?step=review once a draft exists', async () => {
+    const api = await openPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Save draft' }));
+    await screen.findByText(/^Saved \d{2}:\d{2}$/);
+    cleanup();
+    await openPage('?step=review', api);
+
+    expect(
+      await screen.findByRole('heading', { name: reviewHeading }, { timeout: 15_000 }),
+    ).toBeInTheDocument();
+  });
+
+  it('RCV-U11 TC1 shows the receiving page for ?step=review when there is no draft', async () => {
+    await openPage('?step=review');
+
+    expect(await screen.findByRole('heading', { name: workHeading })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: reviewHeading })).toBeNull();
+    // The page is told the review cannot show and removes step from the address.
+    await waitFor(() => {
+      const search = screen.getByLabelText('Current search');
+      expect(new URLSearchParams(search.textContent ?? '').get('step')).toBeNull();
+    });
+  });
+
+  it('RCV-U11 TC2 writes ?step=review when the review opens and removes it on Back, keeping goodsReceipt', async () => {
+    await openPage(`?goodsReceipt=${goodsReceiptId}`);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Review & confirm GRN' }));
+    await screen.findByRole('heading', { name: reviewHeading }, { timeout: 15_000 });
+    const search = screen.getByLabelText('Current search');
+    expect(new URLSearchParams(search.textContent ?? '').get('step')).toBe('review');
+    expect(new URLSearchParams(search.textContent ?? '').get('goodsReceipt')).toBe(goodsReceiptId);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to receiving' }));
+    await screen.findByRole('heading', { name: workHeading });
+    expect(new URLSearchParams(search.textContent ?? '').get('step')).toBeNull();
+    expect(new URLSearchParams(search.textContent ?? '').get('goodsReceipt')).toBe(goodsReceiptId);
+  });
+
+  it('RCV-U11 TC3 sends Print package labels to the labels route of this receipt', async () => {
+    await openPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Print package labels/ }));
+
+    expect(
+      await screen.findByText(
+        `Labels route /purchasing/labels/${receivingSampleIds.expectedReceipt}`,
+      ),
+    ).toBeInTheDocument();
   });
 });

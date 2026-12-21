@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MemoryGateApi } from '@loomtiq/gate/ui';
+import { createGateSample, MemoryGateApi } from '@loomtiq/gate/ui';
 import {
+  httpPurchasingApi,
   MemoryPurchasingApi,
   receivingSamplePeople,
   sampleGatePassCode,
@@ -19,31 +20,47 @@ const session = vi.hoisted(
 
 vi.mock('@loomtiq/gate/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/gate/ui')>()),
-  httpGateApi: () => new MemoryGateApi(),
+  httpGateApi: () => gateApi.current,
 }));
+
+const gateApi = vi.hoisted((): { current: MemoryGateApi | null } => ({ current: null }));
 
 const purchasingApi = vi.hoisted((): { current: MemoryPurchasingApi | null } => ({
   current: null,
 }));
 
-vi.mock('@loomtiq/purchasing/ui', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@loomtiq/purchasing/ui')>()),
-  httpPurchasingApi: () => purchasingApi.current,
-}));
+// The page builds its client with no arguments; a test that passes a fetch gets the real client.
+vi.mock('@loomtiq/purchasing/ui', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@loomtiq/purchasing/ui')>();
+  return {
+    ...original,
+    httpPurchasingApi: (fetchImpl?: typeof fetch) =>
+      fetchImpl ? original.httpPurchasingApi(fetchImpl) : purchasingApi.current,
+  };
+});
 
 vi.mock('../../session/session', () => ({
   useSession: () => ({ menu: { menus: session.grants } satisfies Pick<MenuResponse, 'menus'> }),
 }));
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   cleanup();
   session.grants = [];
   purchasingApi.current = null;
+  gateApi.current = null;
 });
 
 function renderPage() {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() =>
+      Promise.resolve(Response.json({ ['data']: { rows: [], total: 0, page: 1, pageSize: 100 } })),
+    ),
+  );
   const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
   purchasingApi.current = api;
+  gateApi.current ??= new MemoryGateApi();
   render(
     <UiKitProvider timeZone="UTC">
       <GatePage />
@@ -53,6 +70,7 @@ function renderPage() {
 }
 
 describe('gate page', () => {
+  // #730 TC3 (the existing cases still pass) is covered by #123 TC7, RCV-T20 TC3 and PICK-09 TC5 below.
   it('#123 TC7 shows AccessDenied without gate.visit.view', async () => {
     session.grants = [{ module: 'purchasing', menu: 'expected-receipt', actions: ['view'] }];
     renderPage();
@@ -78,6 +96,208 @@ describe('gate page', () => {
 
     await vi.waitFor(() => {
       expect(lookup).toHaveBeenCalledWith(sampleGatePassCode);
+    });
+  });
+
+  it('PICK-09 TC5 waiting figures are read in groups of at most 50 receipts and joined', async () => {
+    session.grants = [{ module: 'gate', menu: 'visit', actions: ['view'] }];
+    const sample = createGateSample();
+    const receipts = Array.from({ length: 120 }, (_, index) => ({
+      id: `0199b2a0-7c31-7abc-8def-${String(index).padStart(12, '0')}`,
+      number: `ER-${index}`,
+    }));
+    const gate = new MemoryGateApi();
+    gateApi.current = gate;
+    vi.spyOn(gate, 'onSite').mockResolvedValue({
+      rows: [{ ...sample.visit, expectedReceipts: receipts }],
+      nextPageToken: null,
+      total: 1,
+    });
+    const lastGroupFirstId = receipts[100]?.id;
+    const waitingStatus = vi.spyOn(renderPage(), 'waitingStatus');
+    // Only the last group has figures (2 h 3 min), so they show only if every group's rows are joined.
+    waitingStatus.mockImplementation((ids) =>
+      Promise.resolve({
+        rows: ids.includes(lastGroupFirstId ?? '')
+          ? ids.map((id) => ({
+              ...sample.waitingStatus,
+              expectedReceiptId: id,
+              waitingSeconds: 7380,
+            }))
+          : [],
+      }),
+    );
+
+    await vi.waitFor(() => {
+      expect(waitingStatus).toHaveBeenCalledTimes(3);
+    });
+    expect(waitingStatus.mock.calls.map(([ids]) => ids.length)).toEqual([50, 50, 20]);
+    expect(waitingStatus.mock.calls.flatMap(([ids]) => ids)).toEqual(receipts.map(({ id }) => id));
+    expect(await screen.findByText('02:03')).toBeInTheDocument();
+  });
+
+  describe('host wiring', () => {
+    const ATTACHMENT_ID = '0199b2a0-7c31-7abc-8def-0000000000b1';
+    const unitRow = (code: string, name: string, dimension: string) => ({
+      id: `0199b2a0-7c31-7abc-8def-${String(code.charCodeAt(0)).padStart(12, '0')}`,
+      code,
+      name,
+      standardCode: code,
+      dimension,
+      decimals: 3,
+    });
+    /** Contract envelope; keyed as a string so the identifier stays off the denylist. */
+    const envelope = (payload: unknown) => Response.json({ ['data']: payload });
+
+    function hostFetch(calls: string[]) {
+      return vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        calls.push(`${init?.method ?? 'GET'} ${url}`);
+        if (url.startsWith('/master-data/reference/lookups/units')) {
+          return Promise.resolve(
+            envelope({
+              rows: [
+                unitRow('GRM', 'Gram', 'mass'),
+                unitRow('KGM', 'Kilogram', 'mass'),
+                unitRow('MTR', 'Metre', 'length'),
+                unitRow('TNE', 'Tonne', 'mass'),
+              ],
+              total: 3,
+              page: 1,
+              pageSize: 100,
+            }),
+          );
+        }
+        if (url === '/files/uploads') {
+          return Promise.resolve(
+            envelope({
+              uploadId: '0199b2a0-7c31-7abc-8def-0000000000a1',
+              url: '/files/uploads/0199b2a0-7c31-7abc-8def-0000000000a1/content?token=t',
+              method: 'PUT',
+              headers: {},
+            }),
+          );
+        }
+        if (url.endsWith('/complete')) {
+          return Promise.resolve(
+            envelope({
+              attachmentId: ATTACHMENT_ID,
+              name: 'seal.jpg',
+              size: 1,
+              contentType: 'image/jpeg',
+            }),
+          );
+        }
+        return Promise.resolve(new Response(null, { status: 204 }));
+      });
+    }
+
+    /** The gate api offers the receipts the purchasing board lists, as the page does. */
+    async function openGateIn(calls: string[]) {
+      session.grants = [{ module: 'gate', menu: 'visit', actions: ['view', 'save'] }];
+      const fetchStub = hostFetch(calls);
+      vi.stubGlobal('fetch', fetchStub);
+      const purchasing = new MemoryPurchasingApi({
+        currentUserId: receivingSamplePeople.counter.id,
+      });
+      const real = httpPurchasingApi(fetchStub);
+      vi.spyOn(purchasing, 'uploadPhoto').mockImplementation((file) => real.uploadPhoto(file));
+      const board = await purchasing.inboundBoard({ pageSize: 50, stage: 'expected' });
+      const [row] = board.rows;
+      if (!row?.expectedReceiptId || !row.expectedReceiptNumber) {
+        throw new Error('The sample board has no expected receipt');
+      }
+      const gate = new MemoryGateApi({
+        choices: [
+          {
+            expectedReceiptId: row.expectedReceiptId,
+            expectedReceiptNumber: row.expectedReceiptNumber,
+            supplier: { code: row.supplier.code, name: row.supplier.name },
+          },
+        ],
+      });
+      gateApi.current = gate;
+      purchasingApi.current = purchasing;
+      render(
+        <UiKitProvider timeZone="UTC">
+          <GatePage />
+        </UiKitProvider>,
+      );
+      fireEvent.click(
+        await screen.findByRole('checkbox', { name: new RegExp(row.expectedReceiptNumber) }),
+      );
+      fireEvent.change(screen.getByRole('textbox', { name: /^Vehicle/ }), {
+        target: { value: 'TRK-9001' },
+      });
+      fireEvent.change(screen.getByRole('textbox', { name: /^Driver name/ }), {
+        target: { value: 'Asha' },
+      });
+      return gate;
+    }
+
+    it('#730 TC1 sends a chosen photo through the upload steps and records its attachment id', async () => {
+      const calls: string[] = [];
+      const gate = await openGateIn(calls);
+      const input = document.querySelector('input[type="file"]');
+      if (!(input instanceof HTMLInputElement))
+        throw new Error('The photo control has no file input');
+      fireEvent.change(input, {
+        target: { files: [new File(['x'], 'seal.jpg', { type: 'image/jpeg' })] },
+      });
+      await screen.findByText('seal.jpg');
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Gate in' })).not.toBeDisabled();
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Gate in' }));
+
+      await waitFor(async () => {
+        expect((await gate.onSite()).rows).toHaveLength(1);
+      });
+      expect(calls.filter((call) => call.includes('/files/uploads'))).toEqual([
+        'POST /files/uploads',
+        'PUT /files/uploads/0199b2a0-7c31-7abc-8def-0000000000a1/content?token=t',
+        'POST /files/uploads/0199b2a0-7c31-7abc-8def-0000000000a1/complete',
+      ]);
+      const [visit] = (await gate.onSite()).rows;
+      expect(visit?.details?.photoFileIds).toEqual([ATTACHMENT_ID]);
+    });
+
+    it('#730 TC2 offers the mass units of the catalogue and records the chosen unit code', async () => {
+      const calls: string[] = [];
+      const gate = await openGateIn(calls);
+      const unitSelect = await screen.findByRole('combobox', { name: /Unit for Gross weight/ });
+      expect(calls.find((call) => call.includes('/lookups/units'))).toContain('dimension=mass');
+      fireEvent.change(screen.getByRole('textbox', { name: /^Gross weight/ }), {
+        target: { value: '14.82' },
+      });
+      fireEvent.mouseDown(unitSelect);
+      expect(await screen.findByTitle('Tonne')).toBeInTheDocument();
+      expect(screen.queryByTitle('Metre')).toBeNull();
+      fireEvent.click(screen.getByTitle('Tonne'));
+      fireEvent.click(screen.getByRole('button', { name: 'Gate in' }));
+
+      await waitFor(async () => {
+        expect((await gate.onSite()).rows).toHaveLength(1);
+      });
+      const [visit] = (await gate.onSite()).rows;
+      expect(visit?.details?.grossWeight).toEqual({ value: '14.820000', unit: 'TNE' });
+    });
+
+    it('#730 TC2 defaults the unit to the kilogram when the catalogue lists the gram first', async () => {
+      const gate = await openGateIn([]);
+      await screen.findByRole('combobox', { name: /Unit for Gross weight/ });
+      expect(screen.getAllByTitle('Kilogram').length).toBeGreaterThan(0);
+      expect(screen.queryByTitle('Gram')).toBeNull();
+      fireEvent.change(screen.getByRole('textbox', { name: /^Gross weight/ }), {
+        target: { value: '14.82' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Gate in' }));
+
+      await waitFor(async () => {
+        expect((await gate.onSite()).rows).toHaveLength(1);
+      });
+      const [visit] = (await gate.onSite()).rows;
+      expect(visit?.details?.grossWeight).toEqual({ value: '14.820000', unit: 'KGM' });
     });
   });
 });

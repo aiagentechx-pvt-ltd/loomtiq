@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cards: Users</title>
+<script src="./../_runtime/react.js"></script>
+<script src="./../_runtime/react-dom.js"></script>
+<script src="./../_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+body{margin:0}
+a{color:#146f7e}a:hover{color:#0f5f6c}
+
+/* modern refresh */
+:focus-visible{outline:2px solid #146f7e;outline-offset:2px}
+table tbody tr:hover > td{background:#f7fbfb}
+button{transition:background-color .12s,border-color .12s}
+.it-mono{display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;border-radius:8px;background:#e1f3f4;color:#146f7e}
+
+.it-btn.dgr{color:#ffffff;background:#98343f;border-color:#98343f}
+.it-btn.soft{color:#146f7e;background:#e1f3f4;border-color:#b7e8ee}
+.it-badge.info{background:#f0f6fc;color:#2c6090}
+.it-badge.neu{background:#eef2f2;color:#465659}
+.it-badge.err{background:#fff0f0;color:#98343f}
+.it-view{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:#e9eeee}
+.it-view button{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;font:inherit;font-size:12.5px;font-weight:600;color:#465659;background:transparent;border:1px solid transparent;border-radius:8px;cursor:pointer}
+.it-view button[aria-checked="true"]{color:#146f7e;background:#ffffff;border-color:#d9e0e0}
+.it-view button:focus-visible{outline:2px solid #146f7e;outline-offset:2px}
+.it-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;padding:16px}
+.it-gcard{display:flex;flex-direction:column;background:#ffffff;border:1px solid #e4e4e4;border-radius:16px;transition:border-color .12s}
+.it-gcard:hover{border-color:#a9b5b7}
+.it-gcard-top{display:flex;align-items:flex-start;gap:12px;padding:16px 16px 12px}
+.it-gmono{display:flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border-radius:8px;background:#e1f3f4;color:#146f7e;font-size:14px;font-weight:600}
+.it-gcard-t{font-size:14px;line-height:22px;font-weight:600;color:#283739;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it-gcard-dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:0;padding:0 16px 14px}
+.it-gcard-dl div{min-width:0}
+.it-gcard-dl dt{font-size:12px;line-height:18px;color:#58696c}
+.it-gcard-dl dd{margin:0;font-size:13px;line-height:20px;color:#283739;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it-gcard-f{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:auto;padding:8px 12px;border-top:1px solid #eef1f1}
+</style>
+</helmet>
+<div style="box-sizing: border-box; height: 100vh; min-height: 640px; overflow: hidden; display: flex; flex-direction: column; background: #f4f7f7; color: #58696c; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 22px">
+<div style="flex: none; height: 48px; background: #15272b"><dc-import name="AppHeader" branch="Head office" person="Sanjay Rao" initials="SR" hint-size="100%,48px"></dc-import></div>
+<div style="flex: 1; min-height: 0; display: flex">
+<div style="flex: none; width: 64px; background: #15272b; overflow: hidden"><dc-import name="ModuleRail" active="admin" hint-size="64px,852px"></dc-import></div>
+
+<div style="flex: none; width: 232px; overflow: hidden"><dc-import name="ScreenNav" module="administration" active="Users" hint-size="232px,852px"></dc-import></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="flex: none; display: flex; align-items: center; gap: 12px; padding: 20px 24px 4px">
+<span class="it-mono"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg></span>
+<h1 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; color: #283739">Users</h1>
+<span style="padding: 0 8px; font-size: 12px; font-weight: 600; line-height: 22px; border-radius: 9999px; background: #e4e4e4; color: #283739">312</span>
+<span style="flex: 1"></span>
+<button type="button" aria-label="Export" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; color: #283739; background: #ffffff; border: 1px solid #7c8e90; border-radius: 8px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"></path><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path></svg></button>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; font: inherit; font-size: 13px; font-weight: 600; color: #ffffff; background: #146f7e; border: 0; border-radius: 8px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>Give an employee access</button>
+</div>
+<p style="flex: none; margin: 0; padding: 0 24px 12px; font-size: 13px">People come from the HR employee master; the employee code is the user ID. A Left entry approved in HR blocks access straight away.</p>
+<main style="flex: 1; min-height: 0; overflow: auto; padding: 4px 24px 20px">
+<div style="background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px; overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px">
+<div style="box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 240px; height: 36px; padding: 0 12px; background: #eef2f2; border-radius: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#58696c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></svg><span>Code or name</span></div>
+<div style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; background: #eef2f2; border-radius: 8px; color: #283739">Class: CO, RO, BR<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#58696c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></div>
+<div style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; background: #eef2f2; border-radius: 8px; color: #283739">Access: all<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#58696c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></div>
+<div style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; background: #eef2f2; border-radius: 8px; color: #283739">Branch: all<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#58696c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></div>
+<span style="flex: 1"></span><div class="it-view" role="radiogroup" aria-label="View"><button type="button" role="radio" aria-checked="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3 5h18"></path><path d="M3 12h18"></path><path d="M3 19h18"></path></svg>Grid</button><button type="button" role="radio" aria-checked="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg>Cards</button></div></div>
+<div class="it-cards" role="list" aria-label="Cards"><sc-for list="{{rows}}" as="r" hint-placeholder-count="9"><article role="listitem" class="it-gcard"><div class="it-gcard-top"><div style="flex:1;min-width:0"><div class="it-gcard-t">{{r.name}}</div><div style="margin-top:2px;font-size:13px"><a href="{{r.href}}" style="text-decoration: none">{{r.code}}</a></div></div><span style="display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; font-size: 12px; font-weight: 600; border-radius: 9999px; background: {{r.chipBg}}; color: {{r.chipFg}}"><span style="width: 6px; height: 6px; border-radius: 9999px; background: {{r.chipFg}}"></span>{{r.access}}</span></div><dl class="it-gcard-dl"><div><dt>Class</dt><dd><span title="{{r.classLong}}" style="display: inline-block; min-width: 28px; padding: 0 6px; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; border: 1px solid #7c8e90; border-radius: 4px; color: #283739">{{r.cls}}</span></dd></div><div><dt>Roles</dt><dd>{{r.roles}}</dd></div><div><dt>Branches</dt><dd>{{r.branches}}</dd></div><div><dt>Last sign-in</dt><dd>{{r.last}}</dd></div></dl></article></sc-for></div>
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; font-size: 13px"><span>1–9 of 312</span><span style="display: inline-flex; gap: 8px"><button type="button" style="height: 32px; padding: 0 12px; font: inherit; font-size: 13px; color: #283739; background: #ffffff; border: 1px solid #7c8e90; border-radius: 8px; cursor: pointer">Previous</button><button type="button" style="height: 32px; padding: 0 12px; font: inherit; font-size: 13px; color: #283739; background: #ffffff; border: 1px solid #7c8e90; border-radius: 8px; cursor: pointer">Next</button></span></div>
+</div>
+</main>
+</div>
+
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const kinds = {
+ok: ['#eafbf5', '#16634f'],
+locked: ['#fff3e9', '#b45700'],
+first: ['#e6ffff', '#146f7e'],
+left: ['#fff0f0', '#98343f']
+};
+const long = { CO: 'Corporate user', RO: 'Regional user', BR: 'Branch user' };
+const raw = [
+['100217', 'Sanjay Rao', 'CO', 'administrator', 'All branches', 'Active', 'ok', '18/11/2026, 08:40', '#'],
+['101145', 'Arvind Kulkarni', 'RO', 'Finance controller', 'West region zone, 6', 'Active', 'ok', '18/11/2026, 10:05', '#'],
+['104382', 'Priya Nair', 'BR', 'Plant manager', '1001 Pune plant', 'Active', 'ok', '17/11/2026, 18:04', 'UserAccess.dc.html'],
+['105620', 'Meena Joshi', 'BR', 'Stores officer', '1001 Pune plant', 'Active', 'ok', '18/11/2026, 09:12', '#'],
+['103870', 'Farhan Shaikh', 'BR', 'Hatchery manager', '1002 Baramati hatchery', 'Locked, wrong passwords', 'locked', '18/11/2026, 07:58', '#'],
+['106011', 'Kavya Reddy', 'BR', 'Purchase officer', '1001, 1002', 'First sign-in pending', 'first', 'Never', '#'],
+['102298', 'Rohit Pawar', 'BR', 'Farm supervisor', '1003 Daund breeder farm', 'Blocked, left in HR', 'left', '15/11/2026, 13:47', 'UserExited.dc.html'],
+['104990', 'Lakshmi Iyer', 'RO', 'Sales manager', 'South region zone, 4', 'Active', 'ok', '17/11/2026, 16:30', '#'],
+['100856', 'Deepak More', 'CO', 'Internal auditor', 'All branches', 'Active', 'ok', '12/11/2026, 11:20', '#']
+];
+const rows = raw.map(([code, name, cls, roles, branches, access, k, last, href]) => ({
+code, name, cls, classLong: long[cls], roles, branches, access, last, href,
+chipBg: kinds[k][0], chipFg: kinds[k][1],
+bg: 'transparent'
+}));
+return { rows };
+}
+}
+</script>
+</body>
+</html>

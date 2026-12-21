@@ -1,6 +1,8 @@
 import 'reflect-metadata';
 import { permissionKey, REQUIRED_PERMISSION } from '@loomtiq/auth';
 import { AllocationController } from '../api/allocation.controller';
+import { HandlingUnitController } from '../api/handling-unit.controller';
+import { WriteErrorFilter } from '../api/write-error.filter';
 import { InventoryController } from '../api/inventory.controller';
 import { MaterialRequestController } from '../api/material-request.controller';
 import { MovementController } from '../api/movement.controller';
@@ -59,6 +61,7 @@ describe('inventory routes check their own action', () => {
     ['stockLine', 'inventory.stock.view'],
     ['ledger', 'inventory.ledger.view'],
     ['locations', 'inventory.stock.view'],
+    ['placeRack', 'inventory.stock.view'],
   ] as const)('INV-T28 TC1 %s requires %s', (method, key) => {
     expect(requiredKey(InventoryController.prototype, method)).toBe(key);
     expect(permissions.map(permissionKey)).toContain(key);
@@ -66,7 +69,12 @@ describe('inventory routes check their own action', () => {
     if (definition === undefined) {
       throw new Error(`missing permission ${key}`);
     }
-    if (method === 'ledger' || method.startsWith('stock') || method === 'locations') {
+    if (
+      method === 'ledger' ||
+      method.startsWith('stock') ||
+      method === 'locations' ||
+      method === 'placeRack'
+    ) {
       expect(definition.group).toBe('report');
     } else {
       expect(definition.group).toBe('transaction');
@@ -77,6 +85,7 @@ describe('inventory routes check their own action', () => {
     [InventoryController, 'items', 'inventory.material-request.save'],
     [MaterialRequestController, 'cancel', 'inventory.material-request.cancel'],
     [MaterialRequestController, 'issue', 'inventory.issue-production.save'],
+    [MaterialRequestController, 'issueUnits', 'inventory.issue-production.save'],
     [MaterialRequestController, 'list', 'inventory.material-request.view'],
     [MaterialRequestController, 'one', 'inventory.material-request.view'],
     [MaterialRequestController, 'reservations', 'inventory.material-request.view'],
@@ -118,6 +127,15 @@ describe('inventory routes check their own action', () => {
     expect(definition.group).toBe('transaction');
   });
 
+  it('INV-MV02 TC7 the movement read requires the ledger view permission', () => {
+    expect(requiredKey(InventoryController.prototype, 'movement')).toBe('inventory.ledger.view');
+    expect(byKey.get('inventory.ledger.view')?.group).toBe('report');
+  });
+
+  it('INV-MV03 TC6 the movement list requires the ledger view permission', () => {
+    expect(requiredKey(InventoryController.prototype, 'movements')).toBe('inventory.ledger.view');
+  });
+
   it('INV-T28 TC1 each movement route uses its own type permission key', () => {
     const used = new Set<string>();
     for (const { method, typeKey } of movementRoutes) {
@@ -130,5 +148,27 @@ describe('inventory routes check their own action', () => {
       used.add(type.permissionKey);
     }
     expect(used.size).toBe(movementRoutes.length);
+  });
+
+  it.each([
+    ['setTrackingDimensions', 'inventory.tracking-policy.save'],
+    ['recordAttributes', 'inventory.attribute.save'],
+    ['pack', 'inventory.pack.save'],
+    ['unpack', 'inventory.unpack.save'],
+    ['putAwayUnits', 'inventory.put-away.save'],
+    ['transferUnits', 'inventory.transfer.save'],
+    ['issueUnitsToProduction', 'inventory.issue-production.save'],
+    ['returnUnitsFromProduction', 'inventory.return-production.save'],
+    ['nest', 'inventory.handling-unit.save'],
+  ] as const)('INV-M2-T22 TC4 %s requires %s, a transaction permission', (method, key) => {
+    expect(requiredKey(HandlingUnitController.prototype, method)).toBe(key);
+    expect(byKey.get(key)?.group).toBe('transaction');
+  });
+
+  it("INV-M2-T22 TC4 binds inventory's WriteErrorFilter on the handling-unit controller", () => {
+    // Without it the API's global filter answers, and clients lose the refusal codes.
+    const filters: unknown[] =
+      Reflect.getMetadata('__exceptionFilters__', HandlingUnitController) ?? [];
+    expect(filters.some((filter) => filter instanceof WriteErrorFilter)).toBe(true);
   });
 });

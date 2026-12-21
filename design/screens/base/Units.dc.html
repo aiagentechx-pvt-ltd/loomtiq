@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Units of measure</title>
+<script src="./../_runtime/react.js"></script>
+<script src="./../_runtime/react-dom.js"></script>
+<script src="./../_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+body{margin:0}
+a{color:#146f7e}a:hover{color:#0f5f6c}
+:focus-visible{outline:2px solid #146f7e;outline-offset:2px}
+button{font:inherit;transition:background-color .12s,border-color .12s,color .12s}
+/* admin kit */
+.ax-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.ax-head{flex:none;display:flex;align-items:flex-start;gap:14px;padding:20px 24px 14px}
+.ax-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:#e1f3f4;color:#146f7e}
+.ax-title{display:flex;align-items:center;gap:10px;margin:0;font-size:22px;line-height:30px;font-weight:600;color:#283739}
+.ax-sub{margin:2px 0 0;max-width:760px;font-size:13px;line-height:20px;color:#58696c}
+.ax-actions{display:flex;align-items:center;gap:8px;margin-left:auto;padding-top:4px}
+.ax-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;height:36px;padding:0 14px;font-size:13px;line-height:20px;font-weight:600;white-space:nowrap;color:#283739;background:#ffffff;border:1px solid #d5dede;border-radius:8px;text-decoration:none;cursor:pointer}
+.ax-btn:hover{background:#f4f7f7;border-color:#b9c6c7;color:#283739}
+.ax-btn.pri{color:#ffffff;background:#146f7e;border-color:#146f7e}
+.ax-btn.pri:hover{background:#0f5f6c;border-color:#0f5f6c;color:#ffffff}
+.ax-btn.dgr{color:#ffffff;background:#a3313e;border-color:#a3313e}
+.ax-btn.dgr:hover{background:#8a2833;color:#ffffff}
+.ax-btn.soft{color:#146f7e;background:#e1f3f4;border-color:#e1f3f4}
+.ax-btn.soft:hover{background:#d0ecee;color:#0f5f6c}
+.ax-btn.ghost{background:transparent;border-color:transparent}
+.ax-btn.ghost:hover{background:#e9eeee}
+.ax-btn.sm{height:28px;padding:0 10px;font-size:12px}
+.ax-btn.icon{width:36px;padding:0}
+.ax-btn.icon.sm{width:28px}
+.ax-btn[aria-disabled="true"]{color:#9aa8a9;background:#eef2f2;border-color:#eef2f2;cursor:not-allowed}
+.ax-body{flex:1;min-height:0;overflow:auto;padding:0 24px 24px}
+.ax-body>*{flex-shrink:0}
+.ax-panel{background:#ffffff;border:1px solid #e8eded;border-radius:16px;box-shadow:0 1px 2px rgba(21,39,43,.05),0 6px 20px rgba(21,39,43,.05)}
+.ax-tabs{display:flex;align-items:flex-end;gap:4px;padding:0 16px;border-bottom:1px solid #eef2f2;overflow-x:auto}
+.ax-tab{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 10px;margin-bottom:-1px;font-size:13px;font-weight:600;white-space:nowrap;color:#58696c;text-decoration:none;background:none;border:0;border-bottom:2px solid transparent;cursor:pointer}
+.ax-tab:hover{color:#283739}
+.ax-tab[aria-selected="true"]{color:#146f7e;border-bottom-color:#146f7e}
+.ax-n{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;font-size:11px;font-weight:600;border-radius:9999px;background:#eef2f2;color:#465659;font-variant-numeric:tabular-nums}
+.ax-tab[aria-selected="true"] .ax-n{background:#e1f3f4;color:#146f7e}
+.ax-n.warn{background:#fff3e9;color:#854416}
+.ax-n.err{background:#fff0f0;color:#98343f}
+.ax-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px}
+.ax-search{box-sizing:border-box;display:flex;align-items:center;gap:8px;width:300px;height:36px;padding:0 12px;color:#58696c;background:#f4f7f7;border:1px solid #e4ebeb;border-radius:8px}
+.ax-search:focus-within{background:#ffffff;border-color:#146f7e}
+.ax-search input{flex:1;min-width:0;padding:0;font:inherit;font-size:13px;color:#283739;background:transparent;border:0;outline:none}
+.ax-kbd{font-size:11px;line-height:16px;padding:0 5px;color:#7c8e90;border:1px solid #d5dede;border-radius:4px}
+.ax-filter{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;font-size:13px;white-space:nowrap;color:#283739;background:#ffffff;border:1px dashed #c3cdce;border-radius:9999px;cursor:pointer}
+.ax-filter:hover{border-color:#7c8e90}
+.ax-filter.on{color:#146f7e;background:#f0f8f9;border:1px solid #9fd3d9}
+.ax-filter b{font-weight:600}
+.ax-clear{padding:0 4px;font-size:13px;font-weight:600;color:#146f7e;background:none;border:0;cursor:pointer}
+.ax-clear:hover{text-decoration:underline}
+.ax-seg{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:#eef2f2}
+.ax-seg a,.ax-seg button{white-space:nowrap;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;font-size:12.5px;font-weight:600;color:#58696c;background:transparent;border:1px solid transparent;border-radius:8px;text-decoration:none;cursor:pointer}
+.ax-seg [aria-checked="true"],.ax-seg [aria-current="true"]{color:#146f7e;background:#ffffff;border-color:#d9e0e0;box-shadow:0 1px 2px rgba(21,39,43,.06)}
+.ax-table{width:100%;border-collapse:collapse;font-size:14px}
+.ax-table th{height:38px;padding:0 12px;font-size:11px;line-height:16px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;text-align:left;white-space:nowrap;color:#7c8e90;background:#f9fbfb;border-top:1px solid #eef2f2;border-bottom:1px solid #eef2f2}
+.ax-table td{height:56px;padding:0 12px;border-bottom:1px solid #eef2f2;color:#283739;white-space:nowrap}
+.ax-table th:first-child,.ax-table td:first-child{padding-left:16px}
+.ax-table th:last-child,.ax-table td:last-child{padding-right:16px}
+.ax-table tbody tr:hover>td{background:#f7fbfb}
+.ax-table tr.sel>td{background:#eef8f9}
+.ax-table tr.sel>td:first-child{box-shadow:inset 3px 0 0 #146f7e}
+.ax-table tr.dim>td{color:#8a999b}
+.ax-table .r{text-align:right}
+.ax-group td{height:34px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#58696c;background:#f9fbfb}
+.ax-pill{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;font-size:12px;font-weight:600;white-space:nowrap;border-radius:9999px}
+.ax-pill i{flex:none;width:12px;height:12px;border-radius:0;background:currentColor;-webkit-mask:var(--ax-m) center/contain no-repeat;mask:var(--ax-m) center/contain no-repeat}
+.ax-pill.ok i{--ax-m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")}
+.ax-pill.warn i{--ax-m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E")}
+.ax-pill.err i{--ax-m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18'/%3E%3Cpath d='m6 6 12 12'/%3E%3C/svg%3E")}
+.ax-pill.neu i{--ax-m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E")}
+.ax-pill.info i{--ax-m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E")}
+.ax-pill.blue i{--ax-m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E")}
+:focus-visible{outline:3px solid #146f7e;outline-offset:2px;border-radius:6px}
+.ax-table tbody tr:focus-within>td{background:#eef8f9}
+.dense .ax-table td{height:44px}
+.dense .ax-who .ax-av{width:28px;height:28px;font-size:11px}
+.floor .ax-table td{height:60px;font-size:16px}
+.floor .ax-btn{min-height:48px;font-size:15px}
+.floor .ax-cb{width:22px;height:22px}
+.ax-state{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:56px 24px 64px}
+.ax-state .ax-icon{width:56px;height:56px;border-radius:16px}
+.ax-state h3{margin:6px 0 0;font-size:17px;line-height:24px;font-weight:600;color:#283739}
+.ax-state p{margin:0;max-width:440px;font-size:14px;line-height:22px;color:#58696c}
+.ax-state .acts{display:flex;gap:8px;margin-top:8px}
+.ax-skel{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,#eef2f2 0%,#f7f9f9 50%,#eef2f2 100%);background-size:200% 100%;animation:ax-sh 1.4s linear infinite}
+@keyframes ax-sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.ax-net{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#58696c;white-space:nowrap}
+.ax-net i{width:8px;height:8px;border-radius:9999px;background:#1f9d6e}
+.ax-net.off i{background:#a3313e}
+.ax-toast{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;color:#ffffff;background:#15272b;border-radius:12px;box-shadow:0 8px 24px rgba(21,39,43,.25);font-size:13px}
+.ax-toast button{padding:4px 10px;font-weight:600;color:#7fdbe6;background:none;border:0;border-radius:6px;cursor:pointer}
+.ax-pill.ok{background:#eafbf5;color:#16634f}
+.ax-pill.warn{background:#fff3e9;color:#854416}
+.ax-pill.err{background:#fff0f0;color:#98343f}
+.ax-pill.info{background:#e6f6f7;color:#146f7e}
+.ax-pill.neu{background:#eef2f2;color:#465659}
+.ax-pill.blue{background:#f0f6fc;color:#2c6090}
+.ax-chip{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:22px;padding:0 6px;font-family:'SFMono-Regular',ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:#146f7e;background:#e1f3f4;border-radius:4px;white-space:nowrap}
+.ax-chip.neu{color:#465659;background:#eef2f2}
+.ax-av{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9999px;font-size:12px;font-weight:600;color:#146f7e;background:#e1f3f4}
+.ax-who{display:flex;align-items:center;gap:12px;min-width:0}
+.ax-who b{display:block;font-weight:600;color:#283739;line-height:20px}
+.ax-who small{display:block;font-size:12px;line-height:16px;color:#7c8e90}
+.ax-muted{font-size:12px;line-height:16px;color:#7c8e90}
+.ax-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;font-size:13px;color:#58696c}
+.ax-pager{display:inline-flex;align-items:center;gap:6px}
+.ax-banner{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;font-size:13px;line-height:20px;border-radius:12px;border:1px solid}
+.ax-banner.warn{color:#6b4a0f;background:#fff8ec;border-color:#f3dfb8}
+.ax-banner.err{color:#7c2530;background:#fff4f4;border-color:#f4cfd3}
+.ax-banner.info{color:#21525a;background:#eef8f9;border-color:#cbe7ea}
+.ax-banner.neu{color:#465659;background:#f4f7f7;border-color:#e4ebeb}
+.ax-banner b{font-weight:600}
+.ax-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.ax-stat{display:block;padding:14px 16px;background:#ffffff;border:1px solid #e8eded;border-radius:12px;text-decoration:none;color:#58696c;box-shadow:0 1px 2px rgba(21,39,43,.04)}
+.ax-stat b{display:block;margin-top:2px;font-size:22px;line-height:30px;font-weight:600;color:#283739;font-variant-numeric:tabular-nums}
+.ax-stat small{display:block;font-size:12px;line-height:16px;color:#7c8e90}
+a.ax-stat:hover{border-color:#b9dfe3}
+a.ax-stat:hover b{color:#146f7e}
+.ax-stat.warn{border-color:#f3dfb8;background:#fffcf6}
+.ax-stat.warn b{color:#854416}
+.ax-lbl{font-size:11px;line-height:16px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#7c8e90}
+.ax-card{background:#ffffff;border:1px solid #e8eded;border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(21,39,43,.04)}
+.ax-card-h{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid #eef2f2}
+.ax-card-h h2,.ax-card-h h3{flex:1;margin:0;font-size:15px;line-height:22px;font-weight:600;color:#283739}
+.ax-card-h p{margin:0;font-size:12px;line-height:18px;color:#7c8e90}
+.ax-set{display:flex;align-items:center;gap:16px;min-height:60px;padding:10px 20px;border-bottom:1px solid #eef2f2}
+.ax-set:last-child{border-bottom:0}
+.ax-set-t{flex:1;min-width:0}
+.ax-set-t b{display:block;font-weight:600;color:#283739}
+.ax-set-t small{display:block;font-size:12px;line-height:18px;color:#7c8e90}
+.ax-sw{flex:none;display:inline-flex;align-items:center;box-sizing:border-box;width:36px;height:20px;padding:2px;border-radius:9999px;background:#c3cdce;border:0;cursor:pointer}
+.ax-sw::after{content:"";width:16px;height:16px;border-radius:9999px;background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.ax-sw[aria-checked="true"]{background:#146f7e;justify-content:flex-end}
+.ax-in{box-sizing:border-box;height:36px;padding:0 12px;font:inherit;font-size:14px;color:#283739;background:#ffffff;border:1px solid #c3cdce;border-radius:8px;outline:none}
+.ax-in:hover{border-color:#7c8e90}
+.ax-in:focus{border-color:#146f7e;box-shadow:0 0 0 3px rgba(20,111,126,.15)}
+.ax-in.bad{border:2px solid #a3313e;padding:0 11px}
+.ax-in.num{width:76px;text-align:right;font-variant-numeric:tabular-nums}
+.ax-sel{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:space-between;gap:8px;height:34px;padding:0 10px;font-size:13px;color:#283739;background:#ffffff;border:1px solid #c3cdce;border-radius:8px;cursor:pointer;white-space:nowrap}
+.ax-sel:hover{border-color:#7c8e90}
+.ax-sel.changed{border:2px solid #c98a1b;background:#fffaf1;padding:0 9px}
+.ax-field{display:flex;flex-direction:column;gap:6px}
+.ax-field label,.ax-field .ax-fl{font-size:13px;font-weight:600;color:#283739}
+.ax-field label em,.ax-field .ax-fl em{font-style:normal;color:#a3313e}
+.ax-help{margin:0;font-size:12px;line-height:18px;color:#7c8e90}
+.ax-err{display:flex;align-items:flex-start;gap:6px;margin:0;font-size:12px;line-height:18px;color:#98343f}
+.ax-savebar{flex:none;display:flex;align-items:center;gap:12px;margin:0 24px 16px;padding:10px 12px 10px 16px;color:#ffffff;background:#15272b;border-radius:12px;box-shadow:0 8px 24px rgba(21,39,43,.25)}
+.ax-savebar span{flex:1;font-size:13px}
+.ax-savebar .ax-btn{border-color:#3b4f53;background:#22383c;color:#ffffff}
+.ax-savebar .ax-btn:hover{background:#2c4448}
+.ax-savebar .ax-btn.pri{background:#2bb3c4;border-color:#2bb3c4;color:#0d2125}
+.ax-savebar .ax-btn.pri:hover{background:#4fc4d2}
+.ax-dot{flex:none;width:8px;height:8px;border-radius:9999px}
+.ax-meter{display:block;height:6px;border-radius:9999px;background:#eef2f2;overflow:hidden}
+.ax-meter span{display:block;height:6px;border-radius:9999px;background:#146f7e}
+.ax-link{font-weight:600;text-decoration:none}
+.ax-link:hover{text-decoration:underline}
+.ax-rowact{display:inline-flex;align-items:center;gap:4px;opacity:.9}
+.ax-cb{margin:0;width:16px;height:16px;accent-color:#146f7e;cursor:pointer}
+.ax-sortable{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.ax-sortable.on{color:#146f7e}
+.ax-gcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;padding:16px;background:#f9fbfb}
+.ax-gcard{display:flex;flex-direction:column;background:#ffffff;border:1px solid #e8eded;border-radius:14px;transition:border-color .12s,box-shadow .12s}
+.ax-gcard:hover{border-color:#b9dfe3;box-shadow:0 6px 18px rgba(21,39,43,.08)}
+.ax-gcard.dim{opacity:.65}
+.ax-gcard-top{display:flex;align-items:center;gap:8px;padding:14px 16px 0}
+.ax-gcard h3{margin:10px 16px 0;font-size:15px;line-height:22px;font-weight:600;color:#283739;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ax-gcard .sub{margin:0 16px;font-size:12px;line-height:18px;color:#7c8e90}
+.ax-gcard dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin:12px 16px 14px}
+.ax-gcard dl div{min-width:0}
+.ax-gcard dt{font-size:11px;line-height:16px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#8a999b}
+.ax-gcard dd{margin:2px 0 0;font-size:13px;line-height:18px;color:#283739;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ax-gcard-f{display:flex;align-items:center;gap:6px;margin-top:auto;padding:8px 10px 8px 16px;border-top:1px solid #eef2f2}
+.ax-yes{display:inline-flex;align-items:center;gap:4px;font-weight:600;color:#16634f}
+.ax-no{display:inline-flex;align-items:center;gap:4px;color:#8a999b}
+.ax-menu-btn{display:inline-flex;align-items:center;gap:6px}
+
+
+</style>
+</helmet>
+<div style="box-sizing: border-box; height: 100vh; min-height: 640px; overflow: hidden; display: flex; flex-direction: column; background: #f4f7f7; color: #58696c; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 22px">
+<div style="flex: none; height: 48px; background: #15272b"><dc-import name="AppHeader" branch="Head office" person="Sanjay Rao" initials="SR" hint-size="100%,48px"></dc-import></div>
+<div style="position: relative; flex: 1; min-height: 0; display: flex">
+<div style="flex: none; width: 64px; background: #15272b; overflow: hidden"><dc-import name="ModuleRail" active="master-data" hint-size="64px,852px"></dc-import></div>
+<div style="flex: none; width: 232px; overflow: hidden"><dc-import name="ScreenNav" module="master-data" active="Items and units" hint-size="232px,852px"></dc-import></div>
+<div class="ax-main">
+<div class="ax-head">
+<span class="ax-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg></span>
+<div style="min-width: 0">
+<h1 class="ax-title">Units of measure</h1>
+<p class="ax-sub">The units this company uses and prints. Each is mapped to one standard code that fixes its dimension and decimals.</p>
+</div>
+<div class="ax-actions"><button type="button" class="ax-btn "><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>Load standard units</button><button type="button" class="ax-btn pri"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>New unit</button></div>
+</div>
+<div class="ax-body" style="display: flex; gap: 16px; align-items: flex-start">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<div class="ax-banner info" role="status" style=""><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><div style="flex: 1"><b>Bags and trays.</b> A 50 kg bag or a 30 egg tray is not a fixed relation. Set it per item, in the conversions of the Item screen.</div></div>
+<section class="ax-panel dense" aria-label="Units of measure">
+<div class="ax-tabs" role="tablist" aria-label="Status"><button type="button" role="tab" class="ax-tab" aria-selected="true">Active <span class="ax-n">9</span></button><button type="button" role="tab" class="ax-tab" aria-selected="false">Inactive <span class="ax-n">1</span></button><button type="button" role="tab" class="ax-tab" aria-selected="false">All <span class="ax-n">10</span></button><span style="flex: 1"></span></div>
+<div class="ax-tools"><label class="ax-search" style="width: 280px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Search code or name</span><input type="search" placeholder="Search code or name"><span class="ax-kbd">/</span></label><button type="button" class="ax-filter"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Dimension</button></div>
+<div style="overflow-x: auto"><table class="ax-table" style="min-width: 680px"><thead><tr><th scope="col">Code</th><th scope="col">Name</th><th scope="col">Standard code</th><th scope="col">Dimension</th><th scope="col" class="r">Decimals</th><th scope="col">Status</th><th scope="col" class="r"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Actions</span></th></tr></thead><tbody>
+<tr class=""><td><span class="ax-chip ">BIRD</span></td><td><b style="font-weight: 600">Birds</b></td><td><span style="display: inline-flex; align-items: center; gap: 8px"><span class="ax-chip neu">H87</span>Piece</span></td><td>Count</td><td class="r" style="font-variant-numeric: tabular-nums">0</td><td><span class="ax-pill ok"><i></i>Active</span></td><td class="r"><span class="ax-rowact"><a href="Units.dc.html" class="ax-btn ghost sm" style="color: #146f7e" aria-label="Edit Birds"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit</a></span></td></tr>
+<tr class=""><td><span class="ax-chip ">EGG</span></td><td><b style="font-weight: 600">Eggs</b></td><td><span style="display: inline-flex; align-items: center; gap: 8px"><span class="ax-chip neu">H87</span>Piece</span></td><td>Count</td><td class="r" style="font-variant-numeric: tabular-nums">0</td><td><span class="ax-pill ok"><i></i>Active</span></td><td class="r"><span class="ax-rowact"><a href="Units.dc.html" class="ax-btn ghost sm" style="color: #146f7e" aria-label="Edit Eggs"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit</a></span></td></tr>
+<tr class=""><td><span class="ax-chip ">TRAY</span></td><td><b style="font-weight: 600">Egg tray (30 eggs)</b></td><td><span style="display: inline-flex; align-items: center; gap: 8px"><span class="ax-chip neu">XPU</span>Tray</span></td><td>Count</td><td class="r" style="font-variant-numeric: tabular-nums">0</td><td><span class="ax-pill ok"><i></i>Active</span></td><td class="r"><span class="ax-rowact"><a href="Units.dc.html" class="ax-btn ghost sm" style="color: #146f7e" aria-label="Edit Egg tray (30 eggs)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit</a></span></td></tr>
+<tr class=""><td><span class="ax-chip ">BAG</span></td><td><b style="font-weight: 600">Feed bag</b></td><td><span style="display: inline-flex; align-items: center; gap: 8px"><span class="ax-chip neu">XBG</span>Bag</span></td><td>Count</td><td class="r" style="font-variant-numeric: tabular-nums">0</td><td><span class="ax-pill ok"><i></i>Active</span></td><td class="r"><span class="ax-rowact"><a href="Units.dc.html" class="ax-btn ghost sm" style="color: #146f7e" aria-label="Edit Feed bag"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit</a></span></td></tr>
+<tr class=""><td><span class="ax-chip ">KG</span></td><td><b style="font-weight: 600">Kilogram</b></td><td><span style="display: inline-flex; align-items: center; gap: 8px"><span class="ax-chip neu">KGM</span>Kilogram</span></td><td>Mass</td><td class="r" style="font-variant-numeric: tabular-nums">3</td><td><span class="ax-pill ok"><i></i>Active</span></td><td class="r"><span class="ax-rowact"><a href="Units.dc.html" class="ax-btn ghost sm" style="color: #146f7e" aria-label="Edit Kilogram"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit</a></span></td></tr>
+<tr class=""><td><span class="ax-chip ">TON</span></td><td><b style="font-weight: 600">Tonne</b></td><td><span style="display: inline-flex; align-items: center; gap: 8px"><span class="ax-chip neu">TNE</span>Tonne</span></td><td>Mass</td><td class="r" style="font-variant-numeric: tabular-nums">3</td><td><span class="ax-pill ok"><i></i>Active</span></td><td class="r"><span class="ax-rowact"><a href="Units.dc.html" class="ax-btn ghost sm" style="color: #146f7e" aria-label="Edit Tonne"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit</a></span></td></tr>
+<tr class=""><td><span class="ax-chip ">GM</span></td><td><b style="font-weight: 600">Gram</b></td><td><span style="display: inline-flex; align-items: center; gap: 8px"><span class="ax-chip neu">GRM</span>Gram</span></td><td>Mass</td><td class="r" style="font-variant-numeric: tabular-nums">3</td><td><span class="ax-pill ok"><i></i>Active</span></td><td class="r"><span class="ax-rowact"><a href="Units.dc.html" class="ax-btn ghost sm" style="color: #146f7e" aria-label="Edit Gram"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit</a></span></td></tr>
+<tr class=""><td><span class="ax-chip ">LTR</span></td><td><b style="font-weight: 600">Litre</b></td><td><span style="display: inline-flex; align-items: center; gap: 8px"><span class="ax-chip neu">LTR</span>Litre</span></td><td>Volume</td><td class="r" style="font-variant-numeric: tabular-nums">3</td><td><span class="ax-pill ok"><i></i>Active</span></td><td class="r"><span class="ax-rowact"><a href="Units.dc.html" class="ax-btn ghost sm" style="color: #146f7e" aria-label="Edit Litre"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit</a></span></td></tr>
+<tr class=""><td><span class="ax-chip ">SQFT</span></td><td><b style="font-weight: 600">Square foot</b></td><td><span style="display: inline-flex; align-items: center; gap: 8px"><span class="ax-chip neu">FTK</span>Square foot</span></td><td>Area</td><td class="r" style="font-variant-numeric: tabular-nums">2</td><td><span class="ax-pill ok"><i></i>Active</span></td><td class="r"><span class="ax-rowact"><a href="Units.dc.html" class="ax-btn ghost sm" style="color: #146f7e" aria-label="Edit Square foot"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit</a></span></td></tr>
+<tr class="dim"><td><span class="ax-chip neu">DOSE</span></td><td><b style="font-weight: 600">Vaccine dose</b></td><td><span style="display: inline-flex; align-items: center; gap: 8px"><span class="ax-chip neu">H87</span>Piece</span></td><td>Count</td><td class="r" style="font-variant-numeric: tabular-nums">0</td><td><span class="ax-pill neu"><i></i>Inactive</span></td><td class="r"><span class="ax-rowact"><a href="Units.dc.html" class="ax-btn ghost sm" style="color: #146f7e" aria-label="Edit Vaccine dose"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit</a></span></td></tr>
+</tbody></table></div>
+<div class="ax-foot"><span>Showing <b style="color: #283739">1–10</b> of 10 units</span><span class="ax-pager"><span>Rows per page</span><button type="button" class="ax-sel" style="height: 30px">25<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" class="ax-btn sm" aria-disabled="true">Previous</button><button type="button" class="ax-btn sm" aria-disabled="true">Next</button></span></div>
+</section>
+</div>
+<aside aria-labelledby="nu-title" class="ax-panel" style="flex: none; width: 340px; align-self: flex-start"><h2 id="nu-title" style="margin: 0; padding: 16px 20px 12px; font-size: 16px; line-height: 24px; font-weight: 600; color: #283739; border-bottom: 1px solid #eef2f2">New unit</h2><form style="display: flex; flex-direction: column; gap: 16px; padding: 16px 20px"><div class="ax-field"><label for="nu-code">Code <em aria-hidden="true">*</em></label><div style="display: flex; align-items: center; gap: 10px"><input id="nu-code" class="ax-in" type="text" value="TRAY2" aria-describedby="nu-code-h" style="width: 120px; font-family:'SFMono-Regular',ui-monospace,Menlo,Consolas,monospace" maxlength="5"><span class="ax-muted" aria-hidden="true">5 of 5</span></div><p class="ax-help" id="nu-code-h">Up to 5 characters. Printed on documents. Not the same as another unit code, whatever the case.</p></div><div class="ax-field"><label for="nu-name">Name <em aria-hidden="true">*</em></label><input id="nu-name" class="ax-in" type="text" value="Egg tray (12 eggs)" aria-describedby="nu-name-h" style="width: 100%" ><p class="ax-help" id="nu-name-h">Up to 60 characters.</p></div><div class="ax-field"><label for="nu-std">Standard code <em aria-hidden="true">*</em></label><button type="button" id="nu-std" class="ax-sel" style="height: 36px; width: 100%; font-size: 14px" aria-haspopup="listbox" aria-describedby="nu-std-h"><span style="display: inline-flex; align-items: center; gap: 8px"><span class="ax-chip neu">XPU</span>Tray</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><p class="ax-help" id="nu-std-h">UN/ECE Recommendation 20 or 21 code. Fixed once saved: quantities already written would change meaning.</p></div><dl style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 12px 14px; background: #f9fbfb; border: 1px solid #eef2f2; border-radius: 10px"><div><dt class="ax-lbl">Dimension</dt><dd style="margin: 2px 0 0">Count</dd></div><div><dt class="ax-lbl">Decimals</dt><dd style="margin: 2px 0 0">0</dd></div><div style="grid-column: 1 / -1; font-size: 12px; line-height: 18px; color: #7c8e90">Both come from the standard code. A tray holds whole trays only.</div></dl></form><div style="display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px 16px; border-top: 1px solid #eef2f2"><button type="button" class="ax-btn ">Cancel</button><button type="button" class="ax-btn pri">Add unit</button></div></aside>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":914}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

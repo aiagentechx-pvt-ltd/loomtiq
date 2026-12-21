@@ -1,4 +1,6 @@
 export { InboundBoard, type InboundBoardProps } from './inbound-board';
+export { NO_ACCESS, type TileCountSource, type TileSource } from './inbound-tile-ports';
+export { InboundTable, type InboundTableProps } from './inbound-table';
 export { GatePassSheet, type GatePassSheetProps } from './gate-pass-sheet';
 export { sampleGatePassCode, sampleGatePassSheet } from './gate-pass-sample';
 export { PackageLabelSheet, type PackageLabelSheetProps } from './package-label-sheet';
@@ -50,7 +52,13 @@ export type { DocumentHistoryApi, DocumentHistoryTarget } from './document-histo
 export { httpDocumentHistoryApi } from './http-document-history-api';
 export { MemoryDocumentHistoryApi } from './memory-document-history-api';
 export { PackageWeightsSection, type PackageWeightsSectionProps } from './package-weights-section';
-export { WaitingPanel, type WaitingPanelProps } from './waiting-panel';
+export { useReceivedPackages, type ReceivedPackagesView } from './use-received-packages';
+export {
+  useWaitingFigures,
+  WaitingPanel,
+  type WaitingFigures,
+  type WaitingPanelProps,
+} from './waiting-panel';
 export { ReceivingScreen, type ReceivingScreenProps } from './receiving-screen';
 export {
   PurchaseOrderDetailScreen,

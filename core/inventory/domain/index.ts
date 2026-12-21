@@ -29,7 +29,7 @@ export {
   type MovementType,
 } from './movement-type';
 export { moduleName, postgresSchema } from './name';
-export { permissions, receiptSave } from './permissions';
+export { permissions, receiptSave, stockCountApprove } from './permissions';
 export { stockCountPackSchema, type StockCountPack } from './stock-count-pack';
 export {
   countablePlaceTypes,

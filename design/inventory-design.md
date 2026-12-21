@@ -137,7 +137,7 @@ Each item has a **tracking policy** (chosen from templates the pack provides). I
 - which optional dimensions are active (lot, serial, handling unit);
 - whether lot and expiry are required at receipt;
 - whether the item is catch-weight;
-- whether the item is status-controlled (new receipts land in quality hold);
+- whether the item is status-controlled (new receipts land in quality hold). A receipt line may also ask to be held (`holdForInspection` on the receive line, [ADR-0025](decisions/0025-purchasing-and-goods-receipt.md) amendment of 20 Dec 2026); it lands in quality hold, reason `awaiting_qc`, whatever the policy;
 - the negative-stock rule (`block`, the default, or `allow` for named location types such as production backflush);
 - the default allocation strategy.
 

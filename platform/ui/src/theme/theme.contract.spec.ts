@@ -1,7 +1,14 @@
 import { theme, type ThemeConfig } from 'antd';
 import { describe, expect, it } from 'vitest';
 import { chromeVars, extraCssVariables } from './extra';
-import { chromeColourIds, chromeSet, loomtiqTheme, type ColorScheme, type Density } from './palette';
+import {
+  chromeColourIds,
+  chromeSet,
+  floorDensity,
+  loomtiqTheme,
+  type ColorScheme,
+  type Density,
+} from './palette';
 import { motion } from './motion';
 import { shellMetrics } from './shell-metrics';
 import { buildChromeTheme, buildTheme } from './themes';
@@ -132,7 +139,7 @@ describe('design token contract', () => {
     same(token.fontSizeSM, 12);
     same(token.fontSizeHeading1, 20);
     same(token.borderRadius, 8);
-    same(token.borderRadiusLG, 16);
+    same(token.borderRadiusLG, 8);
     expect(token.fontFamily.startsWith('"Nunito')).toBe(true);
   });
 
@@ -206,6 +213,29 @@ describe('design token contract', () => {
     }
   });
 
+  it('#562 TC1 locks floor at 48px controls and 18px text in both schemes', () => {
+    for (const scheme of ['light', 'dark'] as const) {
+      const config = buildTheme(scheme, 'floor');
+      const token = theme.getDesignToken(config);
+      same(token.controlHeight, 48);
+      same(token.fontSize, 18);
+      same(config.components?.Input?.inputFontSize, 18);
+      same(config.components?.Select?.optionFontSize, 18);
+      same(config.components?.Table?.cellFontSize, 18);
+      same(config.components?.Table?.cellPaddingBlock, floorDensity.cellPaddingBlock);
+      same(config.components?.Button?.contentFontSize, 18);
+      same(token.padding, floorDensity.spacing);
+      const vars = extraCssVariables(scheme, 'floor') as Record<string, unknown>;
+      expect(vars['--lq-grid-row-height']).toBe(`${floorDensity.rowHeight}px`);
+    }
+  });
+
+  it('#562 TC1 keeps the scheme text colour on the surface in floor, black on white in light', () => {
+    const token = theme.getDesignToken(buildTheme('light', 'floor'));
+    same(token.colorText, loomtiqTheme.light.text);
+    same(token.colorBgContainer, loomtiqTheme.light.surface);
+  });
+
   it('locks dark compact with antd-derived seeds', () => {
     const token = theme.getDesignToken(buildTheme('dark', 'compact'));
     same(token.colorText, '#EAF2F3');
@@ -259,7 +289,7 @@ describe('design token contract', () => {
 
   it('folds a menu to the collapsed sider width, page and chrome, every scheme and density', () => {
     for (const scheme of ['light', 'dark'] as const) {
-      for (const density of ['compact', 'comfortable', 'spacious'] as const) {
+      for (const density of ['compact', 'comfortable', 'spacious', 'floor'] as const) {
         const sider = extraCssVariables(scheme, density) as Record<string, string>;
         const width = sider['--lq-sider-collapsed-width'];
         for (const config of [buildTheme(scheme, density), buildChromeTheme(scheme, density)]) {
@@ -273,17 +303,17 @@ describe('design token contract', () => {
     const key = (config: ReturnType<typeof buildTheme>) =>
       typeof config.cssVar === 'object' ? config.cssVar.key : undefined;
     const keys = (['light', 'dark'] as const).flatMap((scheme) =>
-      (['compact', 'comfortable', 'spacious'] as const).flatMap((density) => [
+      (['compact', 'comfortable', 'spacious', 'floor'] as const).flatMap((density) => [
         buildTheme(scheme, density),
         buildChromeTheme(scheme, density),
       ]),
     );
-    expect(new Set(keys.map(key)).size).toBe(12);
+    expect(new Set(keys.map(key)).size).toBe(16);
   });
 
   it('times every transition from the motion tokens, page and chrome, every scheme and density', () => {
     for (const scheme of ['light', 'dark'] as const) {
-      for (const density of ['compact', 'comfortable', 'spacious'] as const) {
+      for (const density of ['compact', 'comfortable', 'spacious', 'floor'] as const) {
         for (const config of [buildTheme(scheme, density), buildChromeTheme(scheme, density)]) {
           const token = theme.getDesignToken(config);
           expect(token.motionDurationFast).toBe('0.12s');
@@ -336,7 +366,7 @@ describe('design token contract', () => {
   it('builds the ink chrome exactly as before colour sets, css key aside', () => {
     const withoutKey = (config: ThemeConfig) => ({ ...config, cssVar: undefined });
     for (const scheme of ['light', 'dark'] as const) {
-      for (const density of ['compact', 'comfortable', 'spacious'] as const) {
+      for (const density of ['compact', 'comfortable', 'spacious', 'floor'] as const) {
         for (const options of [{}, { motion: false }]) {
           expect(withoutKey(buildChromeTheme(scheme, density, options))).toEqual(
             withoutKey(inkChromeBeforeColourSets(scheme, density, options)),

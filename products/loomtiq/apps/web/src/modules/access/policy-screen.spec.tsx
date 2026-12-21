@@ -32,6 +32,11 @@ function view(
       'throttle.attempts': { value: 5, source: 'default' },
       'throttle.windowMinutes': { value: 15, source: 'default' },
       'mfa.requiredForPrivileged': { value: true, source: 'default' },
+      'pin.length': { value: 4, source: application ? 'application' : 'default' },
+      'floor.recentShown': { value: true, source: 'default' },
+      'floor.recentCount': { value: 3, source: 'default' },
+      'floor.codePinAllowed': { value: true, source: 'default' },
+      'badge.lifetimeDays': { value: 365, source: 'customer' },
       ...overrides,
     },
   };
@@ -94,12 +99,122 @@ describe('Security settings screen', () => {
     renderScreen(makeApi());
     expect(await screen.findByRole('heading', { name: 'Security settings' })).toBeTruthy();
     await ready();
-    const legends = [...document.querySelectorAll('legend')].map((legend) => legend.textContent);
-    expect(legends).toEqual(['Password rules', 'Sessions', 'Wrong passwords', 'Two-step sign-in']);
+    const legends = [...document.querySelectorAll('fieldset h2')].map(
+      (legend) => legend.textContent,
+    );
+    expect(legends).toEqual([
+      'Password rules',
+      'Sessions',
+      'Wrong passwords',
+      'Two-step sign-in',
+      'Floor sign-in',
+    ]);
     expect(within(row('idleMinutes')).getByText('Set for all applications')).toBeTruthy();
     expect(within(row('absoluteHours')).getByText('Default')).toBeTruthy();
     expect(within(row('idleMinutes')).getByText('minutes')).toBeTruthy();
     expect(numberInput('Sign out after no activity for').value).toBe('30');
+  });
+
+  it('ACC-P01 TC1 shows the five floor sign-in values with their ranges and sources', async () => {
+    renderScreen(makeApi());
+    await ready();
+    const group = within(screen.getByRole('group', { name: 'Floor sign-in' }));
+    expect(group.getAllByRole('group')).toHaveLength(5);
+    expect(numberInput('PIN length').value).toBe('4');
+    expect(within(row('pin.length')).getByText('digits')).toBeTruthy();
+    expect(within(row('pin.length')).getByText('Default')).toBeTruthy();
+    expect(numberInput('Recent people shown').value).toBe('3');
+    expect(within(row('floor.recentCount')).getByText('people')).toBeTruthy();
+    expect(numberInput('A badge works for').value).toBe('365');
+    expect(within(row('badge.lifetimeDays')).getByText('days')).toBeTruthy();
+    expect(within(row('badge.lifetimeDays')).getByText('Set for all applications')).toBeTruthy();
+    expect(
+      within(row('floor.recentShown'))
+        .getByRole('switch', { name: 'Show recent people on the sign-in screen' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(
+      within(row('floor.codePinAllowed')).getByRole('switch', {
+        name: 'Allow employee code and PIN',
+      }),
+    ).toBeTruthy();
+  });
+
+  it('ACC-P01 TC2 shows the range message for a PIN length of 7 and does not save', async () => {
+    const api = makeApi();
+    renderScreen(api);
+    await ready();
+    setNumber('PIN length', '7');
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('Enter a whole number from 4 to 6.')).toBeTruthy();
+    expect(api.savePolicy).not.toHaveBeenCalled();
+  });
+
+  it('#659 TC7 sets floor values for the field app level', async () => {
+    const api = makeApi();
+    renderScreen(api);
+    await ready();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Field app' }));
+    await waitFor(() => {
+      expect(api.readPolicy).toHaveBeenLastCalledWith('mobile');
+    });
+    await screen.findByText('Set for this application');
+    setNumber('PIN length', '6');
+    setNumber('Recent people shown', '5');
+    fireEvent.click(saveButton());
+    await waitFor(() => {
+      expect(api.savePolicy).toHaveBeenCalledTimes(1);
+    });
+    expect(api.savePolicy).toHaveBeenCalledWith({
+      application: 'mobile',
+      version: 7,
+      values: { pin: { length: 6 }, floor: { recentCount: 5 } },
+    });
+  });
+
+  it('#659 TC3 shows every group for the customer, the floor group and the temporary-hours row for the Mobile app and a note for the Web app', async () => {
+    const api = makeApi();
+    renderScreen(api);
+    await ready();
+    const legends = () =>
+      [...document.querySelectorAll('fieldset h2')].map((legend) => legend.textContent);
+    expect(legends()).toHaveLength(5);
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'Field app' }));
+    await screen.findByText('Set for this application');
+    expect(legends()).toEqual(['Password rules', 'Floor sign-in']);
+    expect(row('password.temporaryHours')).toBeTruthy();
+    expect(document.querySelectorAll('[data-field^="password."]')).toHaveLength(1);
+    expect(screen.queryByRole('group', { name: 'Minimum length' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Your new password needs' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Web app' }));
+    expect(
+      await screen.findByText(
+        'Nothing is set per application for this app yet. The customer values apply.',
+      ),
+    ).toBeTruthy();
+    expect(legends()).toEqual([]);
+    expect(document.querySelectorAll('[data-field]')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Save settings' })).toBeNull();
+  });
+
+  it('#659 TC4 saves only the changed floor value on the Mobile app tab', async () => {
+    const api = makeApi();
+    renderScreen(api);
+    await ready();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Field app' }));
+    await screen.findByText('Set for this application');
+    setNumber('Recent people shown', '5');
+    fireEvent.click(saveButton());
+    await waitFor(() => {
+      expect(api.savePolicy).toHaveBeenCalledTimes(1);
+    });
+    expect(api.savePolicy).toHaveBeenCalledWith({
+      application: 'mobile',
+      version: 7,
+      values: { floor: { recentCount: 5 } },
+    });
   });
 
   it('previews the password rules people are asked for', async () => {
@@ -123,7 +238,7 @@ describe('Security settings screen', () => {
       expect(api.readPolicy).toHaveBeenLastCalledWith('mobile');
     });
     expect(await screen.findByText('Set for this application')).toBeTruthy();
-    expect(within(row('keepSignedInAllowed')).getByText('Set for all applications')).toBeTruthy();
+    expect(within(row('badge.lifetimeDays')).getByText('Set for all applications')).toBeTruthy();
   });
 
   it('drops a slow answer for a level that is no longer shown', async () => {
@@ -143,11 +258,11 @@ describe('Security settings screen', () => {
     await act(async () => {
       answerWeb({
         ok: true,
-        data: view('web', { idleMinutes: { value: 99, source: 'application' } }),
+        data: view('web', { 'pin.length': { value: 6, source: 'application' } }),
       });
       await Promise.resolve();
     });
-    expect(numberInput('Sign out after no activity for').value).toBe('30');
+    expect(numberInput('PIN length').value).toBe('4');
   });
 
   it('saves only the changed values, nested, with the version read', async () => {
@@ -157,7 +272,7 @@ describe('Security settings screen', () => {
     setNumber('Sign out after no activity for', '45');
     setNumber('Minimum length', '12');
     fireEvent.click(
-      screen.getByRole('checkbox', { name: 'At least one special character, like @ # $' }),
+      screen.getByRole('switch', { name: 'At least one special character, like @ # $' }),
     );
     expect(within(row('idleMinutes')).getByText('Changed')).toBeTruthy();
     fireEvent.click(saveButton());
@@ -176,7 +291,7 @@ describe('Security settings screen', () => {
     const api = makeApi();
     renderScreen(api);
     await ready();
-    const special = screen.getByRole('checkbox', {
+    const special = screen.getByRole('switch', {
       name: 'At least one special character, like @ # $',
     });
     fireEvent.click(special);
@@ -194,18 +309,18 @@ describe('Security settings screen', () => {
     const api = makeApi();
     renderScreen(api);
     await ready();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Web app' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Field app' }));
     await screen.findByText('Set for this application');
     fireEvent.click(
-      within(row('idleMinutes')).getByRole('button', { name: 'Use the all-applications value' }),
+      within(row('pin.length')).getByRole('button', { name: 'Use the all-applications value' }),
     );
-    expect(within(row('idleMinutes')).getByText('Inherited after saving')).toBeTruthy();
+    expect(within(row('pin.length')).getByText('Inherited after saving')).toBeTruthy();
     fireEvent.click(saveButton());
     await waitFor(() => {
       expect(api.savePolicy).toHaveBeenCalledWith({
-        application: 'web',
+        application: 'mobile',
         version: 7,
-        values: { idleMinutes: null },
+        values: { pin: { length: null } },
       });
     });
   });
@@ -235,6 +350,25 @@ describe('Security settings screen', () => {
       expect(document.activeElement).toBe(summary);
     });
     expect(api.savePolicy).not.toHaveBeenCalled();
+  });
+
+  it('KIT-09 TC1 states the range on the stepper, stops + at the maximum and keeps a typed value out of range', async () => {
+    renderScreen(makeApi());
+    await ready();
+    const input = numberInput('Minimum length');
+    expect(input.getAttribute('aria-valuemin')).toBe('8');
+    expect(input.getAttribute('aria-valuemax')).toBe('64');
+    setNumber('Minimum length', '64');
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Increase Minimum length' }).disabled,
+    ).toBe(true);
+    setNumber('Minimum length', '65');
+    fireEvent.blur(input);
+    expect(input.value).toBe('65');
+    expect(input.getAttribute('aria-valuenow')).toBe('65');
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('Enter a whole number from 8 to 64.')).toBeTruthy();
+    expect(input.value).toBe('65');
   });
 
   it('shows a server message on the value it names, without the values. prefix', async () => {
@@ -441,7 +575,7 @@ describe('Security settings screen', () => {
       ),
     ).toBeTruthy();
     expect(
-      screen.queryByRole('checkbox', { name: 'Ask privileged roles for a second step' }),
+      screen.queryByRole('switch', { name: 'Ask privileged roles for a second step' }),
     ).toBeNull();
   });
 
@@ -464,9 +598,9 @@ describe('Security settings screen', () => {
     expect(within(row('idleMinutes')).getByText('Set for all applications')).toBeTruthy();
     expect(
       (
-        screen.getByRole('checkbox', {
+        screen.getByRole('switch', {
           name: 'At least one special character, like @ # $',
-        }) as HTMLInputElement
+        }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
   });

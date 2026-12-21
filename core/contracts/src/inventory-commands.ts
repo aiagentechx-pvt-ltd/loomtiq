@@ -12,6 +12,7 @@ export const inventoryCommandLimits = {
   noteLength: 500,
   codeLength: 40,
   referenceLength: 100,
+  attributesMax: 50,
 } as const;
 
 /** One place for the endpoint paths, so the screens, the floor app and the API cannot drift apart. */
@@ -80,6 +81,9 @@ export const inventoryCommandMessages = {
   quantityNotZero: 'The change must not be zero.',
   sequence: 'The sequence is a whole number from 1.',
   locationCode: 'A location code uses letters, digits, dots, underscores and hyphens.',
+  attributesTooMany: `A lot or handling unit takes at most ${inventoryCommandLimits.attributesMax} attribute values at once.`,
+  attributeRepeated: 'An attribute is listed twice with the same source.',
+  lotDatesReversed: 'The manufacture date must not be after the expiry date.',
 } as const;
 
 const id = z.uuid();
@@ -93,6 +97,49 @@ export const code = z
   );
 
 export const reference = z.string().min(1).max(inventoryCommandLimits.referenceLength);
+
+const plainDate = z.iso.date(inventoryCommandMessages.businessDate);
+
+export const stockAttributeValuesSchema = z
+  .array(stockAttributeSchema)
+  .max(inventoryCommandLimits.attributesMax, inventoryCommandMessages.attributesTooMany)
+  .refine(
+    (values) =>
+      new Set(values.map((value) => `${value.code}:${value.source}`)).size === values.length,
+    {
+      message: inventoryCommandMessages.attributeRepeated,
+    },
+  );
+
+/** Found by item and code, or made (ADR-0028 D3). Stated origin and dates must agree with an existing lot. */
+export const lotInputSchema = z
+  .object({
+    code: reference,
+    /** Checked party id of who made or numbered the lot; null when unknown or our own. */
+    originPartyId: id.nullable().default(null),
+    /** The origin's own lot code, where ours differs. */
+    originLotCode: reference.nullable().default(null),
+    manufactureDate: plainDate.nullable().default(null),
+    expiryDate: plainDate.nullable().default(null),
+    retestDate: plainDate.nullable().default(null),
+    attributes: stockAttributeValuesSchema.default([]),
+  })
+  .refine(
+    (lot) =>
+      lot.manufactureDate === null ||
+      lot.expiryDate === null ||
+      lot.manufactureDate <= lot.expiryDate,
+    { message: inventoryCommandMessages.lotDatesReversed, path: ['expiryDate'] },
+  );
+
+/** Found by code (unique per tenant), or made. The caller sends the code (M2-Q7). */
+export const handlingUnitInputSchema = z.object({
+  code: reference,
+  typeKey: code,
+  /** The unit it sits in, joined by code or made (ADR-0028 D6). One level. */
+  parent: z.object({ code: reference, typeKey: code }).nullable().default(null),
+  attributes: stockAttributeValuesSchema.default([]),
+});
 
 /** A decimal string with no digit from 1 to 9 is zero ("0", "0.0", "-0"). */
 const hasNonZeroDigit = (value: string) => /[1-9]/.test(value);
@@ -153,19 +200,14 @@ const receiveLineSchema = z.object({
   variantId: id.nullable(),
   quantity: positiveQuantity,
   toLocationId: id,
-  lot: z.object({ code: reference, attributes: z.array(stockAttributeSchema) }).optional(),
-  handlingUnit: z
-    .object({
-      /** Null: the server numbers it. */
-      code: reference.nullable(),
-      typeKey: code,
-      attributes: z.array(stockAttributeSchema),
-    })
-    .optional(),
+  lot: lotInputSchema.optional(),
+  handlingUnit: handlingUnitInputSchema.optional(),
+  /** Asks for the received stock to land on quality hold. Left optional so callers need not send it. */
+  holdForInspection: z.boolean().optional(),
 });
 
 /** Existing stock that leaves its place (issue, ship, scrap). Not the on-hand read row. */
-const commandStockLineSchema = z.object({
+export const commandStockLineSchema = z.object({
   stockKeyId: id,
   quantity: positiveQuantity,
 });
@@ -192,6 +234,8 @@ const openingBalanceLineSchema = z.object({
   toLocationId: id,
   status: openingOrHoldStatus.default('available'),
   unitCost: unitPriceSchema.optional(),
+  lot: lotInputSchema.optional(),
+  handlingUnit: handlingUnitInputSchema.optional(),
 });
 
 const producedLineSchema = z.object({
@@ -285,6 +329,7 @@ export const productionReportCommandSchema = z
     message: inventoryCommandMessages.productionLinesRequired,
   })
   .refine(
+    // prettier-ignore
     (command) => command.consumed.length + command.produced.length <= inventoryCommandLimits.linesMax,
     { message: inventoryCommandMessages.productionLinesTooMany },
   );
@@ -389,4 +434,6 @@ export type ReceiveResult = z.infer<typeof receiveResultSchema>;
 export type PlaceResult = z.infer<typeof placeResultSchema>;
 export type ProductionResult = z.infer<typeof productionResultSchema>;
 export type SetInspectionRequiredInput = z.infer<typeof setInspectionRequiredSchema>;
+export type LotInput = z.infer<typeof lotInputSchema>;
+export type HandlingUnitInput = z.infer<typeof handlingUnitInputSchema>;
 export type CreateLocationInput = z.infer<typeof createLocationSchema>;

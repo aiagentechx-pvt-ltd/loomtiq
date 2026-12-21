@@ -33,7 +33,10 @@ export interface CreateInspectionRequestFactoryInput {
   /** The principal's active branch, never a body field. */
   readonly branchId: string;
   readonly companyId: string;
-  readonly ports: Pick<QualityPorts, 'lookupItems' | 'lookupSuppliers' | 'lookupStockLocationType'>;
+  readonly ports: Pick<
+    QualityPorts,
+    'lookupItems' | 'lookupSuppliers' | 'lookupStockLocationType' | 'inspectionRequested'
+  >;
 }
 
 function refuse(fields: readonly FieldError[]): never {
@@ -178,6 +181,12 @@ export function createInspectionRequestCommand(
       const state = await startingState(session, factory.ports);
       const row = requestRow(input, { id: uuidv7(), branchId: factory.branchId, number, state });
       await storeRequest(session, row);
+      const tell = factory.ports.inspectionRequested;
+      if (tell) {
+        session.afterCommit?.(() =>
+          tell({ tenantId: stamp.tenantId, branchId: factory.branchId, requestId: row.id, number }),
+        );
+      }
       return {
         result: {
           commandId: input.commandId,

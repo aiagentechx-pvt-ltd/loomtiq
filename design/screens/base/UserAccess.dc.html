@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One user's access</title>
+<script src="./../_runtime/react.js"></script>
+<script src="./../_runtime/react-dom.js"></script>
+<script src="./../_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+body{margin:0}
+a{color:#146f7e}a:hover{color:#0f5f6c}
+
+/* modern refresh */
+:focus-visible{outline:2px solid #146f7e;outline-offset:2px}
+table tbody tr:hover > td{background:#f7fbfb}
+button{transition:background-color .12s,border-color .12s}
+.it-mono{display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;border-radius:8px;background:#e1f3f4;color:#146f7e}
+</style>
+</helmet>
+<div style="box-sizing: border-box; height: 100vh; min-height: 640px; overflow: hidden; display: flex; flex-direction: column; background: #f4f7f7; color: #58696c; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 22px">
+<div style="flex: none; height: 48px; background: #15272b"><dc-import name="AppHeader" branch="Head office" person="Sanjay Rao" initials="SR" hint-size="100%,48px"></dc-import></div>
+<div style="flex: 1; min-height: 0; display: flex">
+<div style="flex: none; width: 64px; background: #15272b; overflow: hidden"><dc-import name="ModuleRail" active="admin" hint-size="64px,852px"></dc-import></div>
+
+<div style="flex: none; width: 232px; overflow: hidden"><dc-import name="ScreenNav" module="administration" active="Users" hint-size="232px,852px"></dc-import></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="flex: none; padding: 16px 24px 12px">
+<nav aria-label="Breadcrumb" style="display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px"><a href="UsersList.dc.html" style="color: #58696c; text-decoration: none">Users</a><span style="opacity: 0.6">›</span><span style="color: #283739; font-weight: 600">104382</span></nav>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 6px">
+<a href="UsersList.dc.html" aria-label="Back to users" style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; color: #58696c; border-radius: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg></a>
+<h1 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; color: #283739">Priya Nair</h1>
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; font-size: 12px; font-weight: 600; border-radius: 9999px; background: #eafbf5; color: #16634f"><span style="width: 6px; height: 6px; border-radius: 9999px; background: #16634f"></span>Active</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; font-size: 12px; font-weight: 600; border-radius: 9999px; background: #fff3e9; color: #854416"><span style="width: 6px; height: 6px; border-radius: 9999px; background: #c98a1b"></span>Unsaved</span>
+<span style="flex: 1"></span>
+<button type="button" style="height: 36px; padding: 0 14px; font: inherit; font-size: 13px; font-weight: 600; color: #283739; background: #ffffff; border: 1px solid #7c8e90; border-radius: 8px; cursor: pointer">Reset password</button>
+<button type="button" style="height: 36px; padding: 0 14px; font: inherit; font-size: 13px; font-weight: 600; color: #283739; background: #ffffff; border: 1px solid #7c8e90; border-radius: 8px; cursor: pointer">Sign out everywhere</button>
+<button type="button" style="height: 36px; padding: 0 14px; font: inherit; font-size: 13px; font-weight: 600; color: #ffffff; background: #146f7e; border: 1px solid #146f7e; border-radius: 8px; cursor: pointer">Save access</button>
+</div>
+</div>
+<main style="flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 16px; align-content: start; padding: 0 24px 20px">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<section style="background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px; padding: 16px 20px">
+<div style="display: flex; align-items: baseline; gap: 8px"><h2 style="flex: 1; margin: 0; font-size: 14px; font-weight: 600; color: #283739">From HR</h2><span style="font-size: 12px">Read only. Change in the HR module.</span></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; margin-top: 14px">
+<div><div style="font-size: 12px; font-weight: 600">Employee code, user ID</div><div style="margin-top: 2px; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px; color: #283739">104382</div></div>
+<div><div style="font-size: 12px; font-weight: 600">Employment status</div><div style="margin-top: 2px; color: #283739">Active</div></div>
+<div><div style="font-size: 12px; font-weight: 600">Designation</div><div style="margin-top: 2px; color: #283739">Plant manager</div></div>
+<div><div style="font-size: 12px; font-weight: 600">Division</div><div style="margin-top: 2px; color: #283739">Processing</div></div>
+</div>
+</section>
+<section style="background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px; padding: 16px 20px">
+<h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #283739">User class</h2>
+<div role="radiogroup" aria-label="User class" style="display: inline-flex; gap: 2px; margin-top: 12px; padding: 3px; border-radius: 8px; background: #f4f7f7; border: 1px solid #e4e4e4">
+<span role="radio" aria-checked="false" style="padding: 0 12px; font-size: 13px; font-weight: 600; line-height: 26px; border-radius: 8px; color: #58696c">CO Corporate</span>
+<span role="radio" aria-checked="false" style="padding: 0 12px; font-size: 13px; font-weight: 600; line-height: 26px; border-radius: 8px; color: #58696c">RO Regional</span>
+<span role="radio" aria-checked="true" style="padding: 0 12px; font-size: 13px; font-weight: 600; line-height: 26px; border-radius: 8px; background: #15272b; color: #ffffff">BR Branch</span>
+</div>
+<p style="margin: 8px 0 0; font-size: 13px">Branch users reach only the branches ticked on the right.</p>
+</section>
+<section style="background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px; padding: 16px 20px">
+<div style="display: flex; align-items: center"><h2 style="flex: 1; margin: 0; font-size: 14px; font-weight: 600; color: #283739">Roles</h2><a href="RolesMatrix.dc.html" style="font-size: 13px; text-decoration: none">See what each role allows</a></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px">
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px 0 10px; font-size: 13px; color: #283739; background: #f4f7f7; border: 1px solid #e4e4e4; border-radius: 8px">Plant manager<button type="button" aria-label="Remove Plant manager" style="display: inline-flex; width: 20px; height: 20px; align-items: center; justify-content: center; padding: 0; color: #58696c; background: none; border: 0; cursor: pointer"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></span>
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px 0 10px; font-size: 13px; color: #283739; background: #e6ffff; border: 1px solid #b7e8ee; border-radius: 8px">Purchase approver<span style="font-size: 11px; color: #146f7e">added</span><button type="button" aria-label="Remove Purchase approver" style="display: inline-flex; width: 20px; height: 20px; align-items: center; justify-content: center; padding: 0; color: #58696c; background: none; border: 0; cursor: pointer"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></span>
+<button type="button" style="height: 28px; padding: 0 10px; font: inherit; font-size: 13px; color: #146f7e; background: none; border: 1px dashed #7c8e90; border-radius: 8px; cursor: pointer">Add role</button>
+</div>
+</section>
+<section style="background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px; padding: 16px 20px">
+<h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #283739">Sign-in</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; margin-top: 14px">
+<div><div style="font-size: 12px; font-weight: 600">Password last changed</div><div style="margin-top: 2px; color: #283739">02/10/2026</div></div>
+<div><div style="font-size: 12px; font-weight: 600">Wrong passwords today</div><div style="margin-top: 2px; color: #283739">0</div></div>
+<div style="grid-column: 1 / -1"><div style="font-size: 12px; font-weight: 600">Signed in now</div><div style="margin-top: 2px; color: #283739">Chrome on Windows, since 18/11/2026 08:55. One session per employee code.</div></div>
+</div>
+</section>
+</div>
+<section style="align-self: start; background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px">
+<div style="padding: 16px 20px 12px; border-bottom: 1px solid #e4e4e4">
+<h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #283739">Branches</h2>
+<p style="margin: 4px 0 0; font-size: 13px">Ticked branches appear in her branch menu. The default opens at sign-in while it stays active.</p>
+</div>
+<div style="padding: 8px 0">
+<div style="padding: 8px 20px 4px; font-size: 12px; font-weight: 600">Processing › West › Maharashtra › Pune</div>
+<div style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 20px"><span aria-hidden="true" style="display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 18px; height: 18px; border-radius: 4px; background: #146f7e; color: #ffffff"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px">1001</span><span style="flex: 1; color: #283739">Pune plant</span><span style="display: inline-flex; align-items: center; height: 22px; padding: 0 8px; font-size: 12px; font-weight: 600; border-radius: 4px; background: #15272b; color: #ffffff">Default</span></div>
+<div style="padding: 12px 20px 4px; font-size: 12px; font-weight: 600">Poultry › West › Maharashtra › Pune</div>
+<div style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 20px; background: #e6ffff"><span aria-hidden="true" style="display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 18px; height: 18px; border-radius: 4px; background: #146f7e; color: #ffffff"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px">1002</span><span style="flex: 1; color: #283739">Baramati hatchery</span><button type="button" style="height: 28px; padding: 0 10px; font: inherit; font-size: 12px; color: #283739; background: #ffffff; border: 1px solid #7c8e90; border-radius: 8px; cursor: pointer">Make default</button></div>
+<div style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 20px"><span aria-hidden="true" style="display: inline-block; box-sizing: border-box; width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid #7c8e90; background: #ffffff"></span><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px">1003</span><span style="flex: 1; color: #283739">Daund breeder farm</span></div>
+<div style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 20px; opacity: 0.5"><span aria-hidden="true" style="display: inline-block; box-sizing: border-box; width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid #7c8e90; background: #e4e4e4"></span><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px">1004</span><span style="flex: 1; color: #283739">Shirur broiler farm</span><span style="font-size: 12px">Inactive</span></div>
+<div style="padding: 12px 20px 4px; font-size: 12px; font-weight: 600">Poultry › West › Maharashtra › Nashik</div>
+<div style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 20px"><span aria-hidden="true" style="display: inline-block; box-sizing: border-box; width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid #7c8e90; background: #ffffff"></span><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px">1011</span><span style="flex: 1; color: #283739">Sinnar broiler farm</span></div>
+</div>
+<div style="display: flex; gap: 10px; margin: 0 20px 16px; padding: 10px 12px; background: #e6ffff; border-radius: 8px; font-size: 13px; color: #283739"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#146f7e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>Adding 1002 takes effect at her next branch switch. Every change here is written to the audit log.</div>
+</section>
+</main>
+</div>
+
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

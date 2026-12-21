@@ -7,8 +7,10 @@ import {
   savePurchaseOrderSchema,
   saveSupplierWaitingTermsSchema,
 } from '@loomtiq/contracts';
-import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import { Pool } from 'pg';
+import { createDatabase, uuidv7 } from '@loomtiq/db';
 import { permissionKey } from '@loomtiq/auth';
+import { supplierRoleKeys } from '@loomtiq/purchasing';
 import { registeredPermissions } from '../permissions';
 import { assertNeededGrants, NEEDED_SEED_KEYS } from './grants';
 import {
@@ -28,6 +30,11 @@ import {
 import { demoBusinessDate, demoDatesOf } from './seed-documents';
 import { parseSeedArgs } from './seed-cli';
 import { seedDemo } from './seed';
+
+/** A typed database no test reaches: its pool never connects unless a query runs, and none runs. */
+const unusedDatabase = createDatabase(
+  new Pool({ connectionString: 'postgresql://unused@127.0.0.1:1/unused' }),
+);
 
 vi.mock('@loomtiq/master-data', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/master-data')>()),
@@ -131,7 +138,7 @@ describe('HOST-2 demo seed contracts and grants', () => {
     expect(() => assertNeededGrants(almost)).toThrow(/purchasing\.expected-receipt\.edit/);
     await expect(
       seedDemo({
-        db: null as unknown as AppDatabase,
+        db: unusedDatabase,
         tenantId: uuidv7(),
         userId: uuidv7(),
         granted: almost,
@@ -145,7 +152,7 @@ describe('HOST-2 demo seed contracts and grants', () => {
     withoutRoles.delete('access.roles.save');
     await expect(
       seedDemo({
-        db: null as unknown as AppDatabase,
+        db: unusedDatabase,
         tenantId: uuidv7(),
         userId: uuidv7(),
         granted: withoutRoles,
@@ -161,6 +168,29 @@ describe('HOST-2 demo seed contracts and grants', () => {
     expect(unknown).toEqual([]);
   });
 
+  it('HOST-M2 TC1: the receiving clerk can measure and pack, and the storekeeper can also unpack and nest', () => {
+    const keysOf = (code: string) =>
+      demoRoles.find((role) => role.code === code)?.permissionKeys ?? [];
+    expect(keysOf('receiving-clerk')).toEqual(
+      expect.arrayContaining(['inventory.attribute.save', 'inventory.pack.save']),
+    );
+    expect(keysOf('storekeeper')).toEqual(
+      expect.arrayContaining([
+        'inventory.pack.save',
+        'inventory.unpack.save',
+        'inventory.handling-unit.save',
+        'inventory.attribute.save',
+      ]),
+    );
+  });
+
+  it('HOST-M2 TC2: no working role may set tracking dimensions', () => {
+    const holders = demoRoles.filter((role) =>
+      role.permissionKeys.some((key) => key === 'inventory.tracking-policy.save'),
+    );
+    expect(holders).toEqual([]);
+  });
+
   it('DEMO-T05 TC1: the gate guard holds exactly the gate keys and the expected-receipt view, all registered', () => {
     const guard = demoRoles.find((role) => role.code === 'gate-guard');
     expect(guard?.name).toBe('Gate guard');
@@ -172,6 +202,13 @@ describe('HOST-2 demo seed contracts and grants', () => {
     ]);
     const registered = new Set(registeredPermissions.map(permissionKey));
     expect(guard?.permissionKeys.filter((key) => !registered.has(key))).toEqual([]);
+  });
+
+  it('SUP-H01 TC3 the supplier role holds exactly the portal role keys, all registered', () => {
+    const role = demoRoles.find((candidate) => candidate.code === 'supplier-dispatch');
+    expect([...(role?.permissionKeys ?? [])].sort()).toEqual([...supplierRoleKeys].sort());
+    const registered = new Set(registeredPermissions.map(permissionKey));
+    expect(role?.permissionKeys.filter((key) => !registered.has(key))).toEqual([]);
   });
 
   it('DEMO-T02 TC4: the storekeeper puts away but neither receives nor decides; the clerk neither puts away nor decides', () => {
@@ -192,6 +229,7 @@ describe('HOST-2 demo seed contracts and grants', () => {
     const buyer = demoRoles.find((role) => role.code === 'buyer');
     expect(buyer?.name).toBe('Buyer');
     expect([...(buyer?.permissionKeys ?? [])].sort()).toEqual([
+      'access.supplier-users.save',
       'purchasing.expected-receipt.save',
       'purchasing.expected-receipt.view',
       'purchasing.gate-pass.save',
@@ -243,7 +281,7 @@ describe('HOST-2 demo seed contracts and grants', () => {
     withoutTerms.delete('purchasing.supplier-terms.save');
     await expect(
       seedDemo({
-        db: null as unknown as AppDatabase,
+        db: unusedDatabase,
         tenantId: uuidv7(),
         userId: uuidv7(),
         granted: withoutTerms,
@@ -411,7 +449,7 @@ describe('HOST-2 demo seed contracts and grants', () => {
   it('MRI-T20 TC4: seeding a tenant that already has items is refused with the demo reset message', async () => {
     await expect(
       seedDemo({
-        db: null as unknown as AppDatabase,
+        db: unusedDatabase,
         tenantId: uuidv7(),
         userId: uuidv7(),
         granted: new Set(NEEDED_SEED_KEYS),

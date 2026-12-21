@@ -3,7 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { createLocalJWKSet } from 'jose';
 import { Client } from 'pg';
-import { createAccessTokenVerifier } from '@loomtiq/auth';
+import { createAccessTokenVerifier, PermissionCatalogue } from '@loomtiq/auth';
 import { uuidv7 } from '@loomtiq/db';
 import { createFiscalYear } from '@loomtiq/periods';
 import {
@@ -21,9 +21,10 @@ import {
   branchAccessSchema,
   workingContextSchema,
 } from '@loomtiq/contracts';
-import { orgScopeResolver } from '@loomtiq/org';
+import { orgScopeResolver, setBranchTimeZone } from '@loomtiq/org';
 import { AppModule } from '../app.module';
 import { applyApiVersionPrefix } from '../api-prefix';
+import { plainDateIn } from '../business-date';
 import type { AppEnv } from '../env';
 
 const database = useTestDatabase();
@@ -215,6 +216,22 @@ describe('working context: the branch per tab and GET /auth/context', () => {
     return row;
   }
 
+  async function setZone(branchId: string, timeZone: string): Promise<void> {
+    const head = home().users.corporate;
+    await setBranchTimeZone(
+      {
+        db: database.app,
+        auth: { tenantId: home().id, userId: head.id, assignment: head.assignment },
+        resolver,
+        catalogue: new PermissionCatalogue(),
+        granted: new Set(),
+        actor: { type: 'user', id: head.id, label: head.email },
+      },
+      branchId,
+      { version: 1, timeZone },
+    );
+  }
+
   /** A fiscal year that holds today, for the company of the branch. */
   async function seedYear(tenant: SeededTenant, companyId: string) {
     const head = tenant.users.corporate;
@@ -350,6 +367,7 @@ describe('working context: the branch per tab and GET /auth/context', () => {
           endsOn: year.endsOn,
           state: 'open',
         },
+        businessDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
         employee: { code: 'CO-1', name: 'Name of CO-1' },
         lastSignInAt: null,
       });
@@ -409,6 +427,36 @@ describe('working context: the branch per tab and GET /auth/context', () => {
       const context = await contextOf(await user.token());
 
       expect(context.lastSignInAt).toBe('2026-11-20T08:30:00.000Z');
+    });
+
+    it('ACC-FA01 TC1 gives the business date of the branch, not the UTC date', async () => {
+      const [first] = branches();
+      // At any moment one of these two zones is on another calendar day than UTC.
+      const now = new Date();
+      const zone = ['Pacific/Kiritimati', 'Pacific/Pago_Pago'].find(
+        (candidate) => plainDateIn(candidate, now) !== plainDateIn(null, now),
+      );
+      if (!zone) {
+        throw new Error('one of the two zones differs from UTC at any moment');
+      }
+      await setZone(first.id, zone);
+      const user = await makeUser('CO-12', [{ level: 'corporate' }]);
+
+      const context = await contextOf(await user.token(), first.id);
+
+      expect(context.businessDate).toBe(plainDateIn(zone, now));
+      expect(context.businessDate).not.toBe(plainDateIn(null, now));
+    });
+
+    it('ACC-FA01 TC2 gives a null business date when the user has no branch', async () => {
+      const [first] = branches();
+      const { empty } = await seedDivisions(first.companyId, first.id);
+      const user = await makeUser('RO-5', [{ level: 'unit', unitId: empty }]);
+
+      const context = await contextOf(await user.token());
+
+      expect(context.branch).toBeNull();
+      expect(context.businessDate).toBeNull();
     });
 
     it('is refused without a sign-in', async () => {

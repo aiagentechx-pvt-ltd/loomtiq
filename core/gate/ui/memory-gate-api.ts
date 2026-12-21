@@ -1,13 +1,17 @@
 import {
   gateCommandErrors,
+  onSiteVisitsQuerySchema,
   recordGateInSchema,
   recordGateOutSchema,
   type GateVisit,
   type GateVisitResult,
   type OnSiteVisits,
+  type OnSiteVisitsQuery,
+  type Quantity,
   type RecordGateInInput,
   type RecordGateOutInput,
 } from '@loomtiq/contracts';
+import { fixedDecimal } from '@loomtiq/decimal';
 import { writeRefusal } from '@loomtiq/write/envelope';
 import type { ExpectedReceiptChoice, GateApi, GateWriteResult } from './gate-api';
 import { createGateSample, gateSamplePeople } from './gate-sample';
@@ -27,11 +31,24 @@ function nextVisitId(seq: number): string {
   return `0199b2a0-7c31-7abc-8def-${String(30).padStart(2, '0')}${String(seq).padStart(10, '0')}`;
 }
 
+const WEIGHT_PRECISION = 20;
+const WEIGHT_SCALE = 6;
+
+/** A weight the way the server stores it: numeric(20, 6), so "14820" reads back as "14820.000000". */
+function storedWeight(weight: Quantity | null): Quantity | null {
+  if (weight === null) return null;
+  return {
+    value: fixedDecimal(weight.value, WEIGHT_PRECISION, WEIGHT_SCALE, 'Gate weight'),
+    unit: weight.unit,
+  };
+}
+
 function payloadKeyOf(command: RecordGateInInput): string {
   return JSON.stringify({
     vehicleRef: command.vehicleRef,
     driverName: command.driverName,
     expectedReceiptIds: command.expectedReceiptIds,
+    details: command.details,
   });
 }
 
@@ -67,11 +84,25 @@ export class MemoryGateApi implements GateApi {
     };
   }
 
-  onSite(): Promise<OnSiteVisits> {
-    const rows = [...this.state.visits.values()]
+  /** Newest gate-in first; the page token is the id of the last visit already read. */
+  onSite(query: OnSiteVisitsQuery = {}): Promise<OnSiteVisits> {
+    const { pageSize, pageToken } = onSiteVisitsQuerySchema.parse(query);
+    const onSite = [...this.state.visits.values()]
       .filter((visit) => visit.gateOutAt === null)
-      .map((visit) => structuredClone(visit));
-    return Promise.resolve({ rows });
+      .sort((a, b) => b.gateInAt.localeCompare(a.gateInAt) || b.id.localeCompare(a.id));
+    const tokenAt = onSite.findIndex((visit) => visit.id === pageToken);
+    if (pageToken !== undefined && tokenAt === -1) {
+      return Promise.resolve({ rows: [], nextPageToken: null, total: onSite.length });
+    }
+    const start = pageToken === undefined ? 0 : tokenAt + 1;
+    const page = onSite.slice(start, start + pageSize);
+    const last = page[page.length - 1];
+    const hasMore = start + pageSize < onSite.length;
+    return Promise.resolve({
+      rows: page.map((visit) => structuredClone(visit)),
+      nextPageToken: hasMore && last ? last.id : null,
+      total: onSite.length,
+    });
   }
 
   visit(gateVisitId: string): Promise<GateVisit | null> {
@@ -119,6 +150,11 @@ export class MemoryGateApi implements GateApi {
       gateInAt,
       gateOutAt: null,
       recordedBy: gateSamplePeople.guard,
+      details: {
+        ...input.details,
+        grossWeight: storedWeight(input.details.grossWeight),
+        invoiceGrossWeight: storedWeight(input.details.invoiceGrossWeight),
+      },
       expectedReceipts: input.expectedReceiptIds.map((id) => {
         const choice = this.state.choices.get(id);
         return { id, number: choice?.expectedReceiptNumber ?? id };

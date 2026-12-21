@@ -6,6 +6,7 @@ import { jwt } from 'better-auth/plugins';
 import { organization } from 'better-auth/plugins/organization';
 import { eq } from 'drizzle-orm';
 import { KEEP_SIGNED_IN_CLAIM, singleTenantId, tenantClaims } from './claims.js';
+import { deleteSessionTokens } from './device-sessions.js';
 import { employeeCodeLogin } from './employee-code-login.js';
 import { hashPassword, verifyPassword } from './password-hash.js';
 import { PASSWORD_POLICY } from './password-policy.js';
@@ -55,6 +56,14 @@ async function loginIdForUser(db: IamDatabase, userId: string): Promise<string> 
   return loginId;
 }
 
+function trustedClientIds(env: IamEnv): Set<string> {
+  const clientIds = new Set<string>([env.IAM_WEB_CLIENT_ID]);
+  if (env.nativeClient) {
+    clientIds.add(env.nativeClient.clientId);
+  }
+  return clientIds;
+}
+
 export function createAuth(db: IamDatabase, env: IamEnv) {
   return betterAuth({
     appName: 'iam',
@@ -89,6 +98,21 @@ export function createAuth(db: IamDatabase, env: IamEnv) {
       additionalFields: {
         // Set by the sign-in endpoints from the checkbox; a client cannot send it to Better Auth's own routes.
         keepSignedIn: { type: 'boolean', defaultValue: false, input: false },
+        // Set by the floor sign-in from the device's own credential; never from a request body.
+        deviceId: { type: 'string', required: false, input: false },
+      },
+    },
+    databaseHooks: {
+      session: {
+        delete: {
+          // Better Auth ends a session on sign-out, end-session, revoke and expiry. A floor session's
+          // tokens must go with it: the session's foreign key would only clear their link and leave them live.
+          before: async (ended) => {
+            if (ended.deviceId) {
+              await deleteSessionTokens(db, [ended.id]);
+            }
+          },
+        },
       },
     },
     advanced: {
@@ -122,7 +146,7 @@ export function createAuth(db: IamDatabase, env: IamEnv) {
             allowedScopes: [...scopes],
           },
         ],
-        cachedTrustedClients: new Set([env.IAM_WEB_CLIENT_ID]),
+        cachedTrustedClients: trustedClientIds(env),
         advertisedMetadata: {
           scopes_supported: [...scopes],
           claims_supported: [...claimsSupported],

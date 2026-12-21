@@ -9,6 +9,8 @@ export interface AllocationCandidate {
   locationType: string;
   /** Decimal string: on hand minus reserved. */
   unreserved: string;
+  /** Stock in a handling unit is issued as a whole unit, never through a reservation. */
+  inHandlingUnit: boolean;
   /** The instant stock first came in; the `first_in` order reads it. */
   firstInAt: Date;
 }

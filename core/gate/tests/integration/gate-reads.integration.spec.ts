@@ -1,5 +1,5 @@
 import { uuidv7 } from '@loomtiq/db';
-import { gateCommandErrors } from '@loomtiq/contracts';
+import { gateCommandErrors, gateVisitDetailsSchema } from '@loomtiq/contracts';
 import { WriteError } from '@loomtiq/write';
 import { readGateVisit, readOnSiteVisits } from '../../application/read-gate-visit';
 import type { GateReadCaller } from '../../application/read-gate-visit';
@@ -51,8 +51,8 @@ describe('gate reads', () => {
       throw new Error('the fixture needs a user of the first branch');
     }
 
-    const all = await readOnSiteVisits(readerFor(home().user, anyReceipt));
-    const own = await readOnSiteVisits(readerFor(branchUser, anyReceipt));
+    const all = await readOnSiteVisits(readerFor(home().user, anyReceipt), {});
+    const own = await readOnSiteVisits(readerFor(branchUser, anyReceipt), {});
 
     expect(all.rows.map((row) => row.id)).toEqual([newest, elsewhere, oldest]);
     expect(own.rows.map((row) => row.id)).toEqual([newest, oldest]);
@@ -65,7 +65,7 @@ describe('gate reads', () => {
     await visitAt(evening, [third]);
     const lookup = vi.fn(receipts.lookup);
 
-    const { rows } = await readOnSiteVisits(readerFor(home().user, lookup));
+    const { rows } = await readOnSiteVisits(readerFor(home().user, lookup), {});
 
     expect(lookup).toHaveBeenCalledTimes(1);
     expect(
@@ -77,7 +77,7 @@ describe('gate reads', () => {
   it('#117 TC8 reads one visit by id in the same shape, also after it has left', async () => {
     const id = receipts.add('submitted');
     const visit = await visitAt(morning, [id]);
-    const onSite = await readOnSiteVisits(readerFor(home().user));
+    const onSite = await readOnSiteVisits(readerFor(home().user), {});
 
     await storeGateOut(home().user, visit, noon);
     const left = await readGateVisit(readerFor(home().user), visit);
@@ -90,6 +90,40 @@ describe('gate reads', () => {
     expect(left.expectedReceipts).toEqual([{ id, number: expect.stringMatching(/^ER-\d+$/) }]);
   });
 
+  it('#723 TC1 gives equal details, with both weights and their units, on both reads', async () => {
+    const details = gateVisitDetailsSchema.parse({
+      driverPhone: '+91 98450 12345',
+      containerRef: 'MSKU7712345',
+      sealRef: 'SEAL-77',
+      invoiceRef: 'INV-2026-114',
+      deliveryNoteRef: 'DN-8812',
+      grossWeight: { value: '18250.500000', unit: 'kg' },
+      invoiceGrossWeight: { value: '18190.000000', unit: 'kg' },
+    });
+    const visit = await storeVisit(home().user, {
+      branchId: home().branch.id,
+      expectedReceiptIds: [uuidv7()],
+      gateInAt: morning,
+      details,
+    });
+
+    const list = await readOnSiteVisits(readerFor(home().user, anyReceipt), {});
+    const one = await readGateVisit(readerFor(home().user, anyReceipt), visit);
+
+    expect(one.details).toEqual(details);
+    expect(list.rows[0]?.details).toEqual(one.details);
+  });
+
+  it('#723 TC2 reads a visit stored without details as null details', async () => {
+    const visit = await visitAt(morning, [uuidv7()]);
+
+    const list = await readOnSiteVisits(readerFor(home().user, anyReceipt), {});
+    const one = await readGateVisit(readerFor(home().user, anyReceipt), visit);
+
+    expect(one.details).toEqual(gateVisitDetailsSchema.parse({}));
+    expect(list.rows[0]?.details).toEqual(one.details);
+  });
+
   it('#117 TC10 shows another tenant no visit, on the list or by id', async () => {
     const visit = await visitAt(morning, [receipts.add('submitted')]);
     const other = database.fixture.tenants[1]?.users.corporate;
@@ -97,7 +131,7 @@ describe('gate reads', () => {
       throw new Error('the fixture needs a second tenant');
     }
 
-    const list = await readOnSiteVisits(readerFor(other, anyReceipt));
+    const list = await readOnSiteVisits(readerFor(other, anyReceipt), {});
     const outcome = await readGateVisit(readerFor(other, anyReceipt), visit).catch(
       (error: unknown) => error,
     );
@@ -125,7 +159,7 @@ describe('gate reads', () => {
       ports: { lookupExpectedReceipts: receipts.lookup },
     });
 
-    const list = await controller.onSite(request);
+    const list = await controller.onSite(request, {});
     const one = await controller.visit(request, visit);
 
     expect(list.data.rows.map((row) => row.id)).toEqual([visit]);

@@ -4,12 +4,20 @@
   min-height: 32px;
 }
 
+/* The heading text asks for this much room; when the actions would squeeze it below that, they wrap under it. */
 .lq-page-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
   min-height: 40px;
+}
+
+.lq-page-heading > header,
+.lq-page-heading-text {
+  flex: 1 1 320px;
+  min-width: 0;
 }
 
 .lq-page-actions {
@@ -270,6 +278,18 @@
   border-radius: 2px;
   vertical-align: middle;
   background: var(--lq-chrome-marker);
+}
+
+.lq-nav-rail-item {
+  position: relative;
+  display: block;
+}
+
+.lq-nav-rail-item > .lq-nav-count-badge {
+  position: absolute;
+  top: 2px;
+  inset-inline-end: 0;
+  pointer-events: none;
 }
 
 /* Shell frame regions (ShellFrame). DOM order follows the visual order for both navigation sides. */
@@ -1077,7 +1097,7 @@ a.lq-home-row:hover {
 
 
 .lq-home-tile--drop {
-  border-radius: 16px;
+  border-radius: 8px;
   outline: 2px dashed var(--lq-primary);
   outline-offset: 2px;
 }

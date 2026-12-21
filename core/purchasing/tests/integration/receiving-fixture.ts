@@ -8,7 +8,7 @@ import {
   submitExpectedReceiptCommand,
   type PurchasingCommandOptions,
 } from '../../index';
-import { purchaseOrderLine } from '../../infra/schema';
+import { goodsReceipt, goodsReceiptLine, purchaseOrderLine } from '../../infra/schema';
 import {
   callerWith,
   home,
@@ -141,4 +141,16 @@ export async function submitExpected(
     expectedVersion: 1,
   });
   return id;
+}
+
+/** The stored receipt and its lines in line order. */
+export function storedReceipt(id: string) {
+  return readAs(home().user, async (tx) => ({
+    receipt: (await tx.select().from(goodsReceipt).where(eq(goodsReceipt.id, id)))[0],
+    lines: await tx
+      .select()
+      .from(goodsReceiptLine)
+      .where(eq(goodsReceiptLine.goodsReceiptId, id))
+      .orderBy(goodsReceiptLine.lineNumber),
+  }));
 }

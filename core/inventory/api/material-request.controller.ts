@@ -17,6 +17,7 @@ import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { executeCommand } from '@loomtiq/write';
 import { cancelMaterialRequestCommand } from '../application/cancel-material-request';
 import { issueAgainstRequestCommand } from '../application/issue-against-request';
+import { issueUnitsAgainstRequestCommand } from '../application/issue-units-against-request';
 import { raiseMaterialRequestCommand } from '../application/raise-material-request';
 import { readMaterialRequestHistory } from '../application/read-material-request-history';
 import {
@@ -84,6 +85,21 @@ export class MaterialRequestController {
     return executeCommand(
       await writeCaller(principal, this.deps),
       issueAgainstRequestCommand({ branchId: principal.branchId, ports: writePorts(this.deps) }),
+      body,
+    );
+  }
+
+  @Post('issue-units')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(issueProductionSave))
+  async issueUnits(@Req() request: InventoryRequest, @Body() body: unknown) {
+    const principal = signedInWithBranch(request);
+    return executeCommand(
+      await writeCaller(principal, this.deps),
+      issueUnitsAgainstRequestCommand({
+        branchId: principal.branchId,
+        ports: writePorts(this.deps),
+      }),
       body,
     );
   }

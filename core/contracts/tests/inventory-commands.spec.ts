@@ -257,3 +257,31 @@ describe('slice contracts', () => {
     expect(inventoryCommandPaths.location).toBe('/v1/inventory/locations');
   });
 });
+
+describe('receive line hold for inspection', () => {
+  const receiveWith = (line: Record<string, unknown>) => ({
+    ...envelope,
+    lines: [{ ...receiveLine, ...line }],
+  });
+
+  it('#828 TC1 keeps the flag when it is sent', () => {
+    const [heldLine] = receiveCommandSchema.parse(receiveWith({ holdForInspection: true })).lines;
+    const [freeLine] = receiveCommandSchema.parse(receiveWith({ holdForInspection: false })).lines;
+    expect(heldLine?.holdForInspection).toBe(true);
+    expect(freeLine?.holdForInspection).toBe(false);
+  });
+
+  it('#828 TC2 parses a line without the flag and leaves the key out', () => {
+    const [line] = receiveCommandSchema.parse(commands.receive.body).lines;
+    expect(line).not.toHaveProperty('holdForInspection');
+  });
+
+  it('#828 TC3 refuses a flag that is not a boolean', () => {
+    for (const holdForInspection of ['true', 1, null]) {
+      expect(
+        receiveCommandSchema.safeParse(receiveWith({ holdForInspection })).success,
+        `holdForInspection ${String(holdForInspection)}`,
+      ).toBe(false);
+    }
+  });
+});

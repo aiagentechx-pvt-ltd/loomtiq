@@ -4,15 +4,27 @@ import type { ReceivingLineState } from './receiving-line';
 export type ReceivingStepState = 'done' | 'current' | 'waiting';
 
 /** The steps in the order the page shows them. */
-export const receivingStepOrder = ['receive', 'resolve', 'confirm'] as const;
+export const receivingStepOrder = [
+  'gate',
+  'dimensions',
+  'receive',
+  'resolve',
+  'confirm',
+  'putaway',
+] as const;
 
 export type ReceivingStepKey = (typeof receivingStepOrder)[number];
+
+/** The steps this page works through, in the order it works through them. */
+const workedSteps = ['receive', 'resolve', 'confirm'] as const;
+
+type WorkedStepKey = (typeof workedSteps)[number];
 
 function currentStep(args: {
   confirmedNumber: string | null;
   lines: readonly ReceivingLineState[];
   unloadingState: Unloading['state'];
-}): ReceivingStepKey | null {
+}): WorkedStepKey | null {
   if (args.confirmedNumber !== null) return null;
   const waitsForDiscrepancy = args.lines.some(
     (line) => line.toleranceResult !== 'within' && line.discrepancies.length === 0,
@@ -22,24 +34,30 @@ function currentStep(args: {
   return 'receive';
 }
 
-function stateOf(key: ReceivingStepKey, currentIndex: number): ReceivingStepState {
-  const index = receivingStepOrder.indexOf(key);
+function stateOf(key: WorkedStepKey, currentIndex: number): ReceivingStepState {
+  const index = workedSteps.indexOf(key);
   if (index < currentIndex) return 'done';
   return index === currentIndex ? 'current' : 'waiting';
 }
 
-/** Where the person is in receiving. Display only: no step gates an action. */
+/**
+ * Where the person is in receiving. Display only: no step gates an action. Gate in is done when
+ * the delivery has a gate visit. Dimensions and Putaway happen on other pages, so they only wait.
+ */
 export function receivingStepStates(args: {
+  hasGateVisit: boolean;
   confirmedNumber: string | null;
   lines: readonly ReceivingLineState[];
   unloadingState: Unloading['state'];
 }): Record<ReceivingStepKey, ReceivingStepState> {
   const current = currentStep(args);
-  const currentIndex =
-    current === null ? receivingStepOrder.length : receivingStepOrder.indexOf(current);
+  const currentIndex = current === null ? workedSteps.length : workedSteps.indexOf(current);
   return {
+    gate: args.hasGateVisit ? 'done' : 'waiting',
+    dimensions: 'waiting',
     receive: stateOf('receive', currentIndex),
     resolve: stateOf('resolve', currentIndex),
     confirm: stateOf('confirm', currentIndex),
+    putaway: 'waiting',
   };
 }

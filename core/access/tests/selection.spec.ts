@@ -1,5 +1,6 @@
 import type { ResolvedScope } from '@loomtiq/tenancy';
 import {
+  groupByWinningAssignment,
   listBranches,
   selectActive,
   selectRequested,
@@ -195,5 +196,46 @@ describe('a branch named by the request', () => {
   it('refuses a branch outside every assignment', () => {
     expect(selectRequested(stored, [branchGrant], scopes, branchB)).toBeNull();
     expect(selectRequested(stored, [], new Map(), branchA)).toBeNull();
+  });
+});
+
+describe('PERF-F02 branches grouped by the assignment that wins them', () => {
+  it('groups the branches each winner reaches, branch level first', () => {
+    const grants = [branchGrant, companyGrant];
+    expect(groupByWinningAssignment(grants, scopes, [branchA, branchB])).toEqual([
+      { assignment: branchGrant, branchIds: [branchA] },
+      { assignment: companyGrant, branchIds: [branchB] },
+    ]);
+  });
+
+  it('keeps branches of one winner together, in the order given', () => {
+    expect(groupByWinningAssignment([headGrant], scopes, [branchB, branchA])).toEqual([
+      { assignment: headGrant, branchIds: [branchB, branchA] },
+    ]);
+  });
+
+  it('gives a branch two company assignments reach to the one winningAssignment picks', () => {
+    const otherCompany = '018f4d1a-7c3a-7b2a-8f1e-6c0a9b8d7e45';
+    const otherGrant: AssignmentRow = {
+      ...companyGrant,
+      id: '018f4d1a-7c3a-7b2a-8f1e-6c0a9b8d7e65',
+      companyId: otherCompany,
+    };
+    const overlap = new Map<string, ResolvedScope>([
+      [companyGrant.id, { branchIds: [branchA, branchB], companyIds: [companyId] }],
+      [otherGrant.id, { branchIds: [branchB], companyIds: [otherCompany] }],
+    ]);
+    // Equal rank: the lower assignment id wins, whatever the order given.
+    expect(winningAssignment([otherGrant, companyGrant], overlap, branchB)).toBe(companyGrant);
+    expect(
+      groupByWinningAssignment([otherGrant, companyGrant], overlap, [branchA, branchB]),
+    ).toEqual([{ assignment: companyGrant, branchIds: [branchA, branchB] }]);
+  });
+
+  it('drops a branch no assignment reaches', () => {
+    expect(groupByWinningAssignment([branchGrant], scopes, [branchA, branchB])).toEqual([
+      { assignment: branchGrant, branchIds: [branchA] },
+    ]);
+    expect(groupByWinningAssignment([], new Map(), [branchA])).toEqual([]);
   });
 });

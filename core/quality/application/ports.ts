@@ -25,7 +25,21 @@ export interface StockPlace {
   readonly locationType: string;
 }
 
+/** A new inspection request, once its command (or the confirm that made it) has committed. */
+export interface InspectionRequested {
+  readonly tenantId: string;
+  readonly branchId: string;
+  readonly requestId: string;
+  readonly number: string;
+}
+
 export interface QualityPorts {
+  /**
+   * Tells the inspectors of the branch about a new request, after the outermost command commits
+   * (a request made by a goods-receipt confirm waits for the confirm). Best effort; never on a
+   * replay. Without it nobody is told.
+   */
+  readonly inspectionRequested?: (request: InspectionRequested) => Promise<void>;
   readonly lookupItems: (
     tx: AppDatabase,
     itemIds: readonly string[],
@@ -35,10 +49,7 @@ export interface QualityPorts {
     supplierIds: readonly string[],
   ) => Promise<ReadonlyMap<string, NamedRecord>>;
   /** The type of the location a stock key sits in; null when the key is unknown. Runs in the command's transaction. */
-  readonly lookupStockLocationType: (
-    tx: AppDatabase,
-    stockKeyId: string,
-  ) => Promise<string | null>;
+  readonly lookupStockLocationType: (tx: AppDatabase, stockKeyId: string) => Promise<string | null>;
   /** Changes a stock status through inventory (QA-T03). */
   readonly changeStockStatus: (call: NestedCall) => Promise<unknown>;
   /**

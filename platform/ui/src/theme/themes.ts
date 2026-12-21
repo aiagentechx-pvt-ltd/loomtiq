@@ -5,9 +5,11 @@ import {
   loomtiqTheme,
   fontFamily,
   fontFamilyCode,
+  fontWeightHeading,
   type ChromeColour,
   type ColorScheme,
   type Density,
+  floorDensity,
 } from './palette';
 import { motion } from './motion';
 import { shellMetrics } from './shell-metrics';
@@ -18,6 +20,12 @@ export const densityMetrics: Record<
     controlHeight: number;
     controlHeightSM: number;
     controlHeightLG: number;
+    /** The base text size: the page text, the button label and the form label's size. */
+    fontSize: number;
+    /** Button and form label text. */
+    controlFontSize: number;
+    /** Padding and margin tokens, or null to keep antd's. */
+    spacing: number | null;
     /** Text in fields, select options, table cells and grid cells. */
     dataFontSize: number;
     gridRowHeight: number;
@@ -30,6 +38,9 @@ export const densityMetrics: Record<
     controlHeight: 32,
     controlHeightSM: 24,
     controlHeightLG: 40,
+    fontSize: 14,
+    controlFontSize: 13,
+    spacing: null,
     dataFontSize: 13,
     gridRowHeight: 36,
     gridHeaderHeight: 40,
@@ -41,6 +52,9 @@ export const densityMetrics: Record<
     controlHeight: 36,
     controlHeightSM: 28,
     controlHeightLG: 40,
+    fontSize: 14,
+    controlFontSize: 13,
+    spacing: null,
     dataFontSize: 14,
     gridRowHeight: 44,
     gridHeaderHeight: 36,
@@ -51,16 +65,36 @@ export const densityMetrics: Record<
     controlHeight: 48,
     controlHeightSM: 36,
     controlHeightLG: 60,
+    fontSize: 14,
+    controlFontSize: 13,
+    spacing: null,
     dataFontSize: 13,
     gridRowHeight: 56,
     gridHeaderHeight: 52,
     gridCellPadding: 16,
     tableCellPaddingBlock: 18,
   },
+  // Factory floor screens: 48 controls, 18 text, black on white (Status-System, Floor).
+  floor: {
+    controlHeight: floorDensity.controlHeight,
+    controlHeightSM: floorDensity.controlHeightSM,
+    controlHeightLG: floorDensity.controlHeightLG,
+    fontSize: floorDensity.fontSize,
+    controlFontSize: floorDensity.fontSize,
+    spacing: floorDensity.spacing,
+    dataFontSize: floorDensity.fontSize,
+    gridRowHeight: floorDensity.rowHeight,
+    gridHeaderHeight: floorDensity.headerHeight,
+    gridCellPadding: floorDensity.spacing,
+    tableCellPaddingBlock: floorDensity.cellPaddingBlock,
+  },
 };
 
 /** Folded side list width in px: `--lq-sider-collapsed-width` and the menu's collapsed width. */
 export const siderCollapsedWidth = 64;
+
+/** Page title size in px: `--lq-page-title-size`, the one size of a `PageFrame` title, as the mockups draw it. */
+export const pageTitleSize = 24;
 
 /** Seeds and aliases from loomtiq theme; the algorithm derives the rest. */
 export function buildTheme(
@@ -153,7 +187,13 @@ function pageColourComponents(scheme: ColorScheme): Components {
       itemSelectedBg: c.inverse,
       itemSelectedColor: c.onInverse,
     },
-    Tabs: { itemColor: c.secondary },
+    Tabs: {
+      itemColor: c.secondary,
+      itemSelectedColor: c.primary,
+      inkBarColor: c.primary,
+      // antd uses this token only for the ink bar; the mockup's bar is 3px.
+      lineWidthBold: 3,
+    },
     Breadcrumb: {
       itemColor: c.secondary,
       linkColor: c.secondary,
@@ -163,7 +203,12 @@ function pageColourComponents(scheme: ColorScheme): Components {
     Pagination: { itemActiveBg: c.primarySoft },
     Progress: { defaultColor: c.primary, remainingColor: c.border },
     Table: {
-      headerBg: c.inset,
+      headerBg: c.tableHeader.fill,
+      headerColor: c.tableHeader.text,
+      headerSortHoverBg: c.tableHeader.active,
+      headerSortActiveBg: c.tableHeader.active,
+      fixedHeaderSortActiveBg: c.tableHeader.active,
+      headerFilterHoverBg: c.tableHeader.active,
       headerSplitColor: 'transparent',
       rowHoverBg: c.hover,
       rowSelectedBg: c.primarySoft,
@@ -176,7 +221,8 @@ function pageColourComponents(scheme: ColorScheme): Components {
 /** Sizes from the C1–C3 canvas that antd does not derive from the 36 control height. */
 const comfortableSizes: Components = {
   Button: { paddingInline: 14, paddingInlineSM: 10, iconGap: 6 },
-  Tabs: { horizontalItemPadding: '9px 0', horizontalItemGutter: 24 },
+  // 9 + 9 padding and a 22px line make the 40px tab of the mockup.
+  Tabs: { horizontalItemPadding: '9px 0', horizontalItemGutter: 24, lineHeight: 22 / 13 },
   Pagination: { itemSize: 28 },
   Checkbox: { controlInteractiveSize: 18 },
   Radio: { radioSize: 18, dotSize: 8 },
@@ -253,17 +299,18 @@ function coreTheme(
 
       fontFamily,
       fontFamilyCode,
-      fontSize: 14,
+      fontSize: metrics.fontSize,
       fontSizeHeading1: 20,
       fontSizeHeading2: 16,
       fontSizeHeading3: 14,
       borderRadius: 8,
-      borderRadiusLG: 16,
+      borderRadiusLG: 8,
       sizeUnit: 4,
       sizeStep: 4,
       controlHeight: metrics.controlHeight,
       controlHeightSM: metrics.controlHeightSM,
       controlHeightLG: metrics.controlHeightLG,
+      ...(metrics.spacing === null ? {} : { padding: metrics.spacing, margin: metrics.spacing }),
       wireframe: false,
       motion: options.motion ?? true,
       motionDurationFast: `${motion.fast / 1000}s`,
@@ -274,8 +321,8 @@ function coreTheme(
     },
     components: {
       Button: {
-        contentFontSize: 13,
-        fontWeight: 600,
+        contentFontSize: metrics.controlFontSize,
+        fontWeight: Number(fontWeightHeading),
         primaryShadow: 'none',
         defaultShadow: 'none',
         dangerShadow: 'none',
@@ -318,6 +365,7 @@ function coreTheme(
         optionSelectedFontWeight: 400,
         borderRadiusLG: 8,
       },
+      Tabs: { titleFontSize: metrics.controlFontSize, titleFontSizeSM: metrics.controlFontSize },
       Menu: { fontSize: 13, collapsedWidth: siderCollapsedWidth },
       Table: {
         cellFontSize: data,
@@ -341,7 +389,7 @@ function coreTheme(
       Dropdown: { borderRadiusLG: 8, borderRadiusSM: 8 },
       Popover: { borderRadiusLG: 8 },
       Tooltip: { borderRadius: 8, fontSize: 12 },
-      Form: { labelFontSize: 13, verticalLabelPadding: '0 0 6px' },
+      Form: { labelFontSize: metrics.controlFontSize, verticalLabelPadding: '0 0 6px' },
       Checkbox: { borderRadiusSM: 4 },
       Breadcrumb: { fontSize: 13, separatorMargin: 6 },
       Progress: { lineBorderRadius: 2 },

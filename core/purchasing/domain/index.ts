@@ -1,6 +1,7 @@
 export { moduleName, postgresSchema } from './name';
 export { acceptedQuantity, type DiscrepancyLine } from './accepted-quantity';
 export { differenceNeedsDiscrepancy } from './line-difference';
+export { needsInspectionHold } from './inspection-hold';
 export { checkTolerance, receiptTolerance, type ToleranceCheck } from './receipt-tolerance';
 export {
   checkPackageWeight,

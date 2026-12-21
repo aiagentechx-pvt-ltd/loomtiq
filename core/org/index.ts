@@ -16,7 +16,12 @@ export {
   readCompany,
   type OrgCaller,
 } from './application/records';
+export { readBranchNames, type BranchNameRecord } from './application/branch-names';
 export { companyIdOfBranch } from './application/company-of-branch';
+export {
+  listCompaniesWithActiveBranches,
+  type CompanyBranchOptions,
+} from './application/company-branch-options';
 export { orgScopeResolver } from './application/scope-resolver';
 export {
   createBranchSetting,
@@ -53,12 +58,12 @@ export {
 } from './application/cost-centre';
 export {
   createUnit,
-  listUnitParentOptions,
   moveUnit,
   readUnitDetail,
   readUnitTree,
   setUnitInactive,
 } from './application/unit';
+export { listUnitParentOptions } from './application/unit-parent-options';
 export { type SiteLedger } from './application/writes';
 export { listActiveBranchIds } from './infra/repository';
 export { assignableScopeUnits, describeScopeUnits } from './application/scope-units';

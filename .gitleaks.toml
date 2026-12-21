@@ -37,3 +37,27 @@ description = "A made-up key in the shape of an AWS access key id, which the red
 condition = "AND"
 paths = ['''^platform/ai/tests/redaction\.spec\.ts$''']
 regexes = ['''^AKIAABCDEFGHIJKLMNOP$''']
+
+[[allowlists]]
+description = "The same local-only session key as a fixed value in the API module and push settings tests"
+condition = "AND"
+paths = ['''^products/loomtiq/apps/api/src/app\.module\.spec\.ts$''', '''^products/loomtiq/apps/api/src/push/fcm-settings\.spec\.ts$''']
+regexes = ['''^bG9jYWwtb25seS1zZXNzaW9uLWtleS0zMi1ieXRlcyE=$''']
+
+[[allowlists]]
+description = "A made-up device enrolment credential in the device screen's test fixture and spec; it is not issued anywhere"
+condition = "AND"
+paths = ['''^products/loomtiq/apps/web/src/modules/access/device-screen-fixtures\.tsx$''', '''^products/loomtiq/apps/web/src/modules/access/device-screen\.spec\.tsx$''']
+regexes = ['''^FLR-7K2M-Q9XP-4TDA$''']
+
+[[allowlists]]
+description = "A made-up device enrolment credential shown in the device screen's Storybook story"
+condition = "AND"
+paths = ['''^core/access/ui/device-screen\.stories\.tsx$''']
+regexes = ['''^K7QM-4XRT-92HD$''']
+
+[[allowlists]]
+description = "A made-up first password typed into the supplier invite dialog's spec"
+condition = "AND"
+paths = ['''^products/loomtiq/apps/web/src/modules/access/supplier-invite-dialog\.spec\.tsx$''']
+regexes = ['''^k7Pq-4mXw-Zt92$''']

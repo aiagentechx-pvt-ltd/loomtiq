@@ -1,6 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
-import type { CostCentreData, UnitDetailData, UnitNode } from '@loomtiq/contracts';
+import type {
+  CostCentreData,
+  UnitDetailData,
+  UnitNode,
+  UnitParentOptions,
+} from '@loomtiq/contracts';
 import { HierarchyScreen } from './hierarchy-screen';
 import type { UnitApi } from './unit-api';
 
@@ -103,7 +108,7 @@ const sample: UnitApi = {
     return id === riversideZone.id ? riversideZone : null;
   },
   async parentOptions(level) {
-    return { level, parentLevel: 'division', rows: [] };
+    return { level, parentLevel: 'division', rows: [], nextPageToken: null };
   },
   async costCentres() {
     return [
@@ -152,3 +157,44 @@ export const OrganisationHierarchy: Story = {
 
 /** Nothing chosen yet. */
 export const NoUnitChosen: Story = { args };
+
+function parentPage(rows: UnitParentOptions['rows'], nextPageToken: string | null) {
+  return { level: 'branch' as const, parentLevel: 'zone' as const, rows, nextPageToken };
+}
+
+const zoneParents: UnitParentOptions['rows'] = [8, 5].map((n) => ({
+  ...step(n),
+  level: 'zone' as const,
+  path: [step(1), step(2), step(3), step(4)],
+}));
+
+/** The New unit drawer with its parent list open, the parents read by `parentOptions`. */
+function parentPickerStory(parentOptions: UnitApi['parentOptions']): Story {
+  return {
+    args: { ...args, api: { ...sample, parentOptions } },
+    play: async ({ canvasElement }) => {
+      const canvas = within(canvasElement);
+      await userEvent.click(await canvas.findByRole('button', { name: 'New unit' }));
+      // The drawer is drawn outside the canvas.
+      const page = within(canvasElement.ownerDocument.body);
+      await userEvent.click(await page.findByRole('combobox', { name: 'Parent unit' }));
+    },
+  };
+}
+
+/** The first page of parents is still being read. */
+export const ParentsLoading = parentPickerStory(() => new Promise(() => {}));
+
+/** Every parent fits on the first page. */
+export const ParentsReady = parentPickerStory(async () => parentPage(zoneParents, null));
+
+/** More parents exist: the list ends with Load more. */
+export const ParentsMoreAvailable = parentPickerStory(async () =>
+  parentPage(zoneParents, 'next-page'),
+);
+
+/** No active parent exists for the level. */
+export const ParentsEmpty = parentPickerStory(async () => parentPage([], null));
+
+/** The read failed: the picker shows its empty state. */
+export const ParentsFailed = parentPickerStory(() => Promise.reject(new Error('offline')));

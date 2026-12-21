@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { trackingErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, useTestDatabase } from '@loomtiq/testing';
 import { openingBalanceCommand } from '../../index';
@@ -27,10 +28,7 @@ import {
 const database = useTestDatabase();
 useFixtureDatabase(database);
 
-function openingBody(
-  lines: unknown[],
-  overrides: Record<string, unknown> = {},
-) {
+function openingBody(lines: unknown[], overrides: Record<string, unknown> = {}) {
   return {
     commandId: uuidv7(),
     businessDate: '2026-12-03',
@@ -136,7 +134,9 @@ describe('opening balance', () => {
     const other = await seedItem({ unit: 'KGM' });
     await expect(
       postOpening(
-        openingBody([openingLine({ itemId: other, toLocationId: rack, quantity: qty('1', 'NAR') })]),
+        openingBody([
+          openingLine({ itemId: other, toLocationId: rack, quantity: qty('1', 'NAR') }),
+        ]),
       ),
     ).rejects.toMatchObject({
       fields: [{ field: 'lines.0.quantity' }],
@@ -154,7 +154,9 @@ describe('opening balance', () => {
     const dock = await seedLocation('receiving');
     const before = await countRows(movement);
     await expect(
-      postOpening(openingBody([openingLine({ itemId, toLocationId: dock, quantity: qty('1', 'NAR') })])),
+      postOpening(
+        openingBody([openingLine({ itemId, toLocationId: dock, quantity: qty('1', 'NAR') })]),
+      ),
     ).rejects.toMatchObject({
       fields: [{ field: 'lines.0.toLocationId' }],
     });
@@ -199,6 +201,31 @@ describe('opening balance', () => {
       openingBody([openingLine({ itemId, toLocationId: rack, quantity: qty('3', 'NAR') })]),
     );
     expect(await balanceOf(posted.lines[0]?.toStockKeyId ?? '')).toBe('3.000000');
+  });
+
+  it('INV-M2-T02b TC1 refuses an opening line with a lot or a handling unit and stores nothing', async () => {
+    const itemId = await seedItem({ unit: 'NAR' });
+    const rack = await seedLocation('storage');
+    const line = openingLine({ itemId, toLocationId: rack, quantity: qty('10', 'NAR') });
+    await expect(
+      postOpening(openingBody([{ ...line, lot: { code: 'LOT-1' } }])),
+    ).rejects.toMatchObject({
+      refusalCode: trackingErrors.lotNotTracked.code,
+      fields: [{ field: 'lines.0.lot' }],
+    });
+    expect(await countRows(movement)).toBe(0);
+    expect(await countRows(stockKey)).toBe(0);
+    expect(await countRows(balance)).toBe(0);
+
+    await expect(
+      postOpening(openingBody([{ ...line, handlingUnit: { code: 'HU-1', typeKey: 'type_box' } }])),
+    ).rejects.toMatchObject({
+      refusalCode: trackingErrors.handlingUnitNotTracked.code,
+      fields: [{ field: 'lines.0.handlingUnit', message: expect.stringContaining('HU-1') }],
+    });
+    expect(await countRows(movement)).toBe(0);
+    expect(await countRows(stockKey)).toBe(0);
+    expect(await countRows(balance)).toBe(0);
   });
 
   it('INV-T35 TC4b refuses a variant of another item on opening and stores nothing', async () => {
@@ -252,10 +279,9 @@ describe('opening balance', () => {
     expect(openings).toHaveLength(1);
     await expect(
       postOpening(
-        openingBody(
-          [openingLine({ itemId, toLocationId: homeRack, quantity: qty('9', 'NAR') })],
-          { commandId: body.commandId },
-        ),
+        openingBody([openingLine({ itemId, toLocationId: homeRack, quantity: qty('9', 'NAR') })], {
+          commandId: body.commandId,
+        }),
       ),
     ).rejects.toMatchObject({ code: 'idempotency_conflict' });
   });

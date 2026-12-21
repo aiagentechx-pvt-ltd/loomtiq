@@ -134,3 +134,22 @@ describe('policy view and applications', () => {
     expect(policyQuerySchema.safeParse({ application: 'x' }).success).toBe(false);
   });
 });
+
+describe('#613 floor sign-in policy values', () => {
+  it('#613 TC5 refuses a floor value the contract does not know', () => {
+    expect(
+      issuesOf({ application: null, values: { floor: { recentFoo: 2 } }, version: 0 }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('#613 TC2 refuses a PIN length of 3 or 7 and accepts 4 and 6', () => {
+    for (const length of [3, 7]) {
+      expect(issuesOf({ application: null, values: { pin: { length } }, version: 0 })).toHaveLength(
+        1,
+      );
+    }
+    for (const length of [4, 6]) {
+      expect(issuesOf({ application: null, values: { pin: { length } }, version: 0 })).toEqual([]);
+    }
+  });
+});

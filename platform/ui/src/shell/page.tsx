@@ -1,5 +1,5 @@
 import { Breadcrumb, Button } from 'antd';
-import type { MouseEvent } from 'react';
+import type { MouseEvent, Ref } from 'react';
 import type { MessageKey, MessageValues } from '../i18n/en';
 import { useMessages } from '../provider/use-ui';
 
@@ -11,6 +11,8 @@ export interface PageHeaderProps {
   primaryKey?: MessageKey;
   primaryVars?: MessageValues;
   onPrimary?: () => void;
+  /** Lets a page move focus to its title when its view changes. */
+  headingRef?: Ref<HTMLHeadingElement>;
 }
 
 export function PageHeader({
@@ -21,11 +23,12 @@ export function PageHeader({
   primaryKey,
   primaryVars,
   onPrimary,
+  headingRef,
 }: PageHeaderProps) {
   const t = useMessages();
   return (
     <header>
-      <h1>
+      <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
         {t(titleKey, titleVars)}
         {detail ? ` ${detail}` : ''}
       </h1>

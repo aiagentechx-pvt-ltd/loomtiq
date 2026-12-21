@@ -34,4 +34,8 @@ export const shellMetrics = {
   statusBarHeight: 26,
   statusDotSize: 8,
   keyHintFontSize: 11,
+  /** Gap between title and body in the offline connection banner. */
+  connectionBannerLineGap: 2,
+  /** Minimum width of the banner text block before the waiting chip wraps beside it. */
+  connectionBannerTextMinWidth: 300,
 } as const;

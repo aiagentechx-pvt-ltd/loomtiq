@@ -4,6 +4,7 @@ export type {
   BranchContext,
   BranchContextReader,
   BranchName,
+  BranchNameListReader,
   BranchNameReader,
 } from './application/working-context';
 export {
@@ -15,6 +16,12 @@ export {
   type IdentityDirectory,
   type IssuedTemporaryPassword,
   type CreateNoticeRecordInput,
+  type EnrolledFloorDevice,
+  type FloorDeviceRecord,
+  type FloorDirectory,
+  type IssuedFloorBadge,
+  type IssuedFloorPin,
+  type RevokeDeviceOutcome,
   type NoticeRecord,
   type OtherSessionsRequest,
   type PolicyLevelData,
@@ -42,15 +49,25 @@ export {
   featureForModule,
   isModuleMapped,
 } from './application/module-plan';
+export type {
+  SupplierDirectory,
+  SupplierIdentity,
+  SupplierParty,
+  SupplierPortal,
+} from './application/suppliers';
 export { type UnitDescription, type UnitDirectory } from './application/units';
 export { moduleName, postgresSchema } from './domain/name';
 export {
   allocationBackfillEdit,
   permissions,
+  pushDeviceEdit,
   signInEventEdit,
   userExitEdit,
 } from './domain/permissions';
 export { countUsers, listActiveUserIds } from './infra/repository';
+export { pushTokensForUsers, type PushToken } from './infra/push-device-repository';
+export { removeDeadPushTokens } from './application/push-device-removal';
+export { usersHoldingPermissionAtBranch, type BranchPlace } from './infra/permission-holders';
 export {
   bootstrapOwnersOf,
   grantedKeysOf,

@@ -2,6 +2,7 @@ import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
 import type { TestDatabase } from '@loomtiq/testing';
 import type { InventoryDeps } from '../../api/deps';
 import { AllocationController } from '../../api/allocation.controller';
+import { HandlingUnitController } from '../../api/handling-unit.controller';
 import { InventoryController } from '../../api/inventory.controller';
 import { MaterialRequestController } from '../../api/material-request.controller';
 import { MovementController } from '../../api/movement.controller';
@@ -33,8 +34,18 @@ export function inventoryHttpController(database: TestDatabase): InventoryContro
   return new InventoryController(inventoryHttpDeps(database));
 }
 
-export function inventoryMovementController(database: TestDatabase): MovementController {
-  return new MovementController(inventoryHttpDeps(database));
+export function inventoryMovementController(
+  database: TestDatabase,
+  extra: Partial<InventoryDeps> = {},
+): MovementController {
+  return new MovementController(inventoryHttpDeps(database, extra));
+}
+
+export function handlingUnitController(
+  database: TestDatabase,
+  extra: Partial<InventoryDeps> = {},
+): HandlingUnitController {
+  return new HandlingUnitController(inventoryHttpDeps(database, extra));
 }
 
 export function materialRequestController(

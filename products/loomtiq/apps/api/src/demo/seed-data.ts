@@ -3,6 +3,8 @@
  * its name says so. Places are in Bangladesh. Money is BDT.
  */
 
+import { supplierRoleKeys } from '@loomtiq/purchasing';
+
 export const demoOrganisation = {
   code: 'LOOM-DEMO',
   name: 'Loomtiq Demo Mills',
@@ -202,6 +204,9 @@ const clerkPermissionKeys = [
   'purchasing.goods-receipt.save',
   'purchasing.goods-receipt.view',
   'inventory.receipt.save',
+  // Measure a roll or carton at receipt, and put received stock in a carton or on a pallet.
+  'inventory.attribute.save',
+  'inventory.pack.save',
   'inventory.stock.view',
   'inventory.ledger.view',
   'quality.request.view',
@@ -235,6 +240,10 @@ export const demoRoles = [
       'inventory.transfer.save',
       'inventory.stock-count.view',
       'inventory.stock-count.edit',
+      'inventory.pack.save',
+      'inventory.unpack.save',
+      'inventory.handling-unit.save',
+      'inventory.attribute.save',
     ],
   },
   {
@@ -284,6 +293,14 @@ export const demoRoles = [
       'purchasing.expected-receipt.view',
       'purchasing.expected-receipt.save',
       'purchasing.gate-pass.save',
+      // A buyer invites the people at its suppliers (ADR-0031 D3).
+      'access.supplier-users.save',
     ],
+  },
+  {
+    code: 'supplier-dispatch',
+    name: 'Supplier dispatch',
+    // A supplier user sends packing lists and issues gate passes, and holds nothing else (ADR-0031 D3).
+    permissionKeys: supplierRoleKeys,
   },
 ] as const;

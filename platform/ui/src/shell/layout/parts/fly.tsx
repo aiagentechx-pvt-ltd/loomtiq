@@ -3,6 +3,7 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { useMessages, useUiKit } from '../../../provider/use-ui';
 import { shellMetrics } from '../../../theme/shell-metrics';
 import { shellRegionThemes } from '../../../theme/themes';
+import { navScreenMenuLabel } from '../../nav-count';
 import type { NavGroup, NavLink } from '../../nav-types';
 import type { DerivedNav } from '../nav-model';
 import { ScreenMenu } from './side-list';
@@ -197,7 +198,7 @@ export function FlyMega(props: NavPartProps) {
                 onClick={({ key }) => onPick(key)}
                 items={column.links.map((link) => ({
                   key: link.key,
-                  label: t(link.labelKey),
+                  label: navScreenMenuLabel(link, t),
                   'aria-current': link.key === selectedKey ? ('page' as const) : undefined,
                 }))}
                 style={{ borderInlineEnd: 0, background: 'transparent' }}

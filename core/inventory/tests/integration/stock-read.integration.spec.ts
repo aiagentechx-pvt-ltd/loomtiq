@@ -353,6 +353,7 @@ describe('stock reads', () => {
     ]);
     const physical = await readLocations(readerOf(), {});
     expect(physical.rows.every((row) => row.type !== 'supplier')).toBe(true);
+    expect(physical.nextPageToken).toBeNull();
     expect(physical.rows.map((row) => row.path)).toEqual(
       [...physical.rows.map((row) => row.path)].sort(),
     );

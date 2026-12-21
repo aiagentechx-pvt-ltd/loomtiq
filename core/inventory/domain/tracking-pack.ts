@@ -5,13 +5,13 @@ import { messageKeySchema } from './message-key';
 import { stockStateKeySchema } from './stock-state';
 
 /** ADR-0028 D6: the longest chain of handling-unit types, one inside the next. */
-const MAX_CONTAINMENT_CHAIN = 5;
+export const MAX_CONTAINMENT_CHAIN = 5;
 
 const attributeCodeSchema = stockStateKeySchema;
 const handlingUnitTypeKeySchema = stockStateKeySchema;
 
 const attributeOwners = ['lot', 'handling_unit'] as const;
-const attributeValueTypes = ['text', 'decimal', 'date', 'boolean', 'enumerated'] as const;
+export const attributeValueTypes = ['text', 'decimal', 'date', 'boolean', 'enumerated'] as const;
 
 const allowedValueSchema = z.object({
   value: z.string().min(1, 'Value must not be empty.'),
@@ -98,6 +98,7 @@ const handlingUnitTypeSchema = z.object({
   maxContentKeys: z.number().int().min(0),
   mayContain: z.array(handlingUnitTypeKeySchema).default([]),
   requiredAttributes: z.array(attributeCodeSchema).default([]),
+  attributes: z.array(attributeCodeSchema).optional(),
 });
 
 export type AttributeDefinition = z.infer<typeof attributeDefinitionSchema>;
@@ -184,29 +185,88 @@ export const handlingUnitTypesPackSchema = z
     containmentIssues(pack.types).forEach((issue) => ctx.addIssue({ code: 'custom', ...issue }));
   });
 
-/** Cross-topic check: every attribute a type requires is defined and can sit on a handling unit. */
+interface HandlingUnitAttributeIssueInput {
+  readonly type: HandlingUnitType;
+  readonly typeIndex: number;
+  readonly field: 'requiredAttributes' | 'attributes';
+  readonly codes: readonly string[];
+  readonly attributesByCode: ReadonlyMap<string, AttributeDefinition>;
+}
+
+function handlingUnitAttributeIssues({
+  type,
+  typeIndex,
+  field,
+  codes,
+  attributesByCode,
+}: HandlingUnitAttributeIssueInput): TrackingPackProblem[] {
+  const verb = field === 'requiredAttributes' ? 'requires' : 'carries';
+  return codes.flatMap((code, position) => {
+    const attribute = attributesByCode.get(code);
+    const path = ['types', typeIndex, field, position];
+    if (attribute === undefined) {
+      return [
+        {
+          path,
+          message: `Type "${type.key}" ${verb} "${code}", which is not defined.`,
+        },
+      ];
+    }
+    if (!attribute.appliesTo.includes('handling_unit')) {
+      return [
+        {
+          path,
+          message: `Type "${type.key}" ${verb} "${code}", which does not apply to handling units.`,
+        },
+      ];
+    }
+    return [];
+  });
+}
+
+function requiredAttributesNotCarried(
+  type: HandlingUnitType,
+  typeIndex: number,
+): TrackingPackProblem[] {
+  if (type.attributes === undefined) {
+    return [];
+  }
+  const carried = new Set(type.attributes);
+  return type.requiredAttributes.flatMap((code, position) =>
+    carried.has(code)
+      ? []
+      : [
+          {
+            path: ['types', typeIndex, 'requiredAttributes', position],
+            message: `Type "${type.key}" requires "${code}", which it does not carry.`,
+          },
+        ],
+  );
+}
+
+/** Cross-topic check: every attribute a type requires or carries is defined and can sit on a handling unit. */
 export function checkTrackingPack(
   definitions: AttributeDefinition[],
   types: HandlingUnitType[],
 ): TrackingPackProblem[] {
   const attributesByCode = new Map(definitions.map((attribute) => [attribute.code, attribute]));
-  const problems: TrackingPackProblem[] = [];
-  types.forEach((type, index) => {
-    type.requiredAttributes.forEach((code, position) => {
-      const attribute = attributesByCode.get(code);
-      const path = ['types', index, 'requiredAttributes', position];
-      if (attribute === undefined) {
-        problems.push({
-          path,
-          message: `Type "${type.key}" requires "${code}", which is not defined.`,
-        });
-      } else if (!attribute.appliesTo.includes('handling_unit')) {
-        problems.push({
-          path,
-          message: `Type "${type.key}" requires "${code}", which does not apply to handling units.`,
-        });
-      }
-    });
-  });
-  return problems;
+  return types.flatMap((type, index) => [
+    ...handlingUnitAttributeIssues({
+      type,
+      typeIndex: index,
+      field: 'requiredAttributes',
+      codes: type.requiredAttributes,
+      attributesByCode,
+    }),
+    ...(type.attributes === undefined
+      ? []
+      : handlingUnitAttributeIssues({
+          type,
+          typeIndex: index,
+          field: 'attributes',
+          codes: type.attributes,
+          attributesByCode,
+        })),
+    ...requiredAttributesNotCarried(type, index),
+  ]);
 }

@@ -90,6 +90,7 @@ export function RecordHistory({ load, describeField }: RecordHistoryProps) {
       <LoadMore
         nextPageToken={state.nextPageToken}
         isLoadingMore={state.isLoadingMore}
+        hasFailed={state.hasLoadMoreFailed}
         onLoadMore={loadMore}
       />
     </section>

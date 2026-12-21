@@ -50,6 +50,48 @@
       "when": 1795413291027,
       "tag": "0006_iam_session_keep_signed_in",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797530083287,
+      "tag": "0007_iam_floor_device",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797566095297,
+      "tag": "0008_iam_badge",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797569547985,
+      "tag": "0009_iam_pin_credential",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797571765674,
+      "tag": "0010_iam_session_device",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797574887292,
+      "tag": "0011_iam_floor_recent",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797576238769,
+      "tag": "0012_iam_sign_in_attempt_device",
+      "breakpoints": true
     }
   ]
 }

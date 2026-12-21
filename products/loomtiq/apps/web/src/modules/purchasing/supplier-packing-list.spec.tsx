@@ -78,7 +78,7 @@ describe('supplier packing list screen', () => {
     await uploadNamed(packingListSampleFiles.clean);
     const rows = await screen.findByRole('table', { name: 'Package rows' });
     expect(stepStates()).toEqual(['Done', 'Done', 'Current', 'Waiting', 'Waiting']);
-    expect(within(rows).getByText('40.000 PCS')).toBeInTheDocument();
+    expect(within(rows).getByText('40 PCS')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Import' }));
 
     expect(await screen.findByText('Packing list ER-0002 submitted.')).toBeInTheDocument();

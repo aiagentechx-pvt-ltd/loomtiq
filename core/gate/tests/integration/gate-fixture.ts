@@ -1,9 +1,10 @@
 import { eq } from 'drizzle-orm';
-import { jsonb, pgSchema, text, uuid } from 'drizzle-orm/pg-core';
 import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
+import { gateVisitDetailsSchema, type GateVisitDetails } from '@loomtiq/contracts';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
   asUser,
+  auditEntryProbe,
   useTestDatabase,
   type SeededBranch,
   type SeededTenant,
@@ -93,10 +94,14 @@ export function readAs<T>(user: SeededUser, run: (tx: AppDatabase) => Promise<T>
   return withScopedTransaction(database.app, verifiedAuth(user), database.resolver, run);
 }
 
+/** What a visit recorded without any detail holds. */
+const noDetails = gateVisitDetailsSchema.parse({});
+
 export interface StoredVisit {
   branchId: string;
   expectedReceiptIds: readonly string[];
   gateInAt: Date;
+  details?: GateVisitDetails;
 }
 
 /** A visit the way gate-in would store it, at a branch and an instant the test chooses. */
@@ -109,6 +114,7 @@ export function insertVisitIn(
     branchId: visit.branchId,
     vehicleRef: 'TRK-4471',
     driverName: 'Ravi',
+    details: visit.details ?? noDetails,
     expectedReceiptIds: visit.expectedReceiptIds,
     recordedBy: { id: user.id, name: user.email },
     stamp: { tenantId: user.tenantId, actorId: user.id, at: visit.gateInAt, version: 1 },
@@ -134,16 +140,13 @@ export function storeGateOut(
   });
 }
 
-const auditProbe = pgSchema('audit').table('audit_entry', {
-  entityId: uuid('entity_id').notNull(),
-  fieldName: text('field_name').notNull(),
-  afterValue: jsonb('after_value'),
-});
-
 /** What the audit rows of one record say each field became. */
 export function auditedValues(user: SeededUser, entityId: string) {
   return readAs(user, async (tx) => {
-    const rows = await tx.select().from(auditProbe).where(eq(auditProbe.entityId, entityId));
+    const rows = await tx
+      .select()
+      .from(auditEntryProbe)
+      .where(eq(auditEntryProbe.entityId, entityId));
     return new Map(rows.map((row) => [row.fieldName, row.afterValue]));
   });
 }

@@ -12,6 +12,7 @@ import {
   uniqueIndex,
   unique,
   check,
+  primaryKey,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
@@ -48,8 +49,13 @@ export const session = iamSchema.table(
     activeOrganizationId: text('active_organization_id'),
     // The "Keep me logged in" choice made at the sign-in that created this session.
     keepSignedIn: boolean('keep_signed_in').default(false).notNull(),
+    // The floor device the sign-in was made on; null for a browser sign-in.
+    deviceId: uuid('device_id'),
   },
-  (table) => [index('session_userId_idx').on(table.userId)],
+  (table) => [
+    index('session_userId_idx').on(table.userId),
+    index('session_deviceId_idx').on(table.deviceId),
+  ],
 );
 
 export const account = iamSchema.table(
@@ -234,6 +240,115 @@ export const notice = iamSchema.table(
 );
 
 /**
+ * Floor devices: one row per enrolled device, for one customer and one branch. `branch_id` has no
+ * foreign key because the product owns branches. Only the SHA-256 hash of the credential is kept.
+ * A device is never deleted: revoking sets `revoked_at`. Every query filters on `organization_id`
+ * except the credential lookup, which the unique hash makes safe. This schema has no row-level security.
+ */
+export const floorDevice = iamSchema.table(
+  'floor_device',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    branchId: uuid('branch_id').notNull(),
+    locationLabel: text('location_label'),
+    credentialHash: text('credential_hash').notNull(),
+    enrolledAt: timestamp('enrolled_at', { withTimezone: true }).defaultNow().notNull(),
+    enrolledBy: text('enrolled_by').notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    revokedBy: text('revoked_by'),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+    version: integer('version').notNull(),
+  },
+  (table) => [
+    index('floor_device_organization_idx').on(table.organizationId, table.revokedAt),
+    uniqueIndex('floor_device_credential_hash_idx').on(table.credentialHash),
+  ],
+);
+
+/**
+ * A person's floor badge. Only the SHA-256 of the QR text is stored. The partial unique index
+ * allows one badge per person that has not been revoked; an expired one still holds the place until
+ * it is replaced. A badge is never deleted. Every query filters on `organization_id` except the
+ * revoke inside `issueBadge`, which clears all of the person's rows because the per-user unique index
+ * needs that. This schema has no row-level security.
+ */
+export const badge = iamSchema.table(
+  'badge',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull(),
+    issuedAt: timestamp('issued_at', { withTimezone: true }).defaultNow().notNull(),
+    issuedBy: text('issued_by').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    revokedBy: text('revoked_by'),
+  },
+  (table) => [
+    uniqueIndex('badge_token_hash_idx').on(table.tokenHash),
+    uniqueIndex('badge_one_active_per_user_idx')
+      .on(table.userId)
+      .where(sql`"revoked_at" is null`),
+    index('badge_organization_user_idx').on(table.organizationId, table.userId),
+  ],
+);
+
+/**
+ * Who signed in on a floor device, one row per device and person, with the time of the latest
+ * sign-in. It holds no role and no credential. It is not the session table: sessions are deleted at
+ * sign-out. Every query filters on the device's `organization_id`, through `floor_device`. This
+ * schema has no row-level security.
+ */
+export const floorRecent = iamSchema.table(
+  'floor_recent',
+  {
+    deviceId: uuid('device_id')
+      .notNull()
+      .references(() => floorDevice.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    lastSignedInAt: timestamp('last_signed_in_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.deviceId, table.userId] }),
+    index('floor_recent_device_last_idx').on(table.deviceId, table.lastSignedInAt),
+  ],
+);
+
+/**
+ * A person's floor PIN: one row per person, replaced when a new one is issued. Only the scrypt hash
+ * is stored (the same scheme as passwords). `must_change` is set by an issue and cleared when the
+ * person sets their own PIN; `expires_at` bounds a temporary one. Every query filters on
+ * `organization_id`. This schema has no row-level security.
+ */
+export const pinCredential = iamSchema.table(
+  'pin_credential',
+  {
+    userId: uuid('user_id')
+      .primaryKey()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    hash: text('hash').notNull(),
+    mustChange: boolean('must_change').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    issuedAt: timestamp('issued_at', { withTimezone: true }).notNull(),
+    issuedBy: text('issued_by').notNull(),
+  },
+  (table) => [index('pin_credential_organization_idx').on(table.organizationId)],
+);
+
+/**
  * The hashes a person used before, newest last, so a password cannot come back within
  * `password.historyCount` changes. Hashes only. Every query filters on `user_id` and `organization_id`.
  */
@@ -271,6 +386,8 @@ export const signInAttempt = iamSchema.table(
     accountKey: text('account_key').notNull(),
     ip: text('ip').notNull(),
     userAgent: text('user_agent'),
+    /** The floor device the attempt came from, or null for a browser. */
+    deviceId: uuid('device_id'),
     userId: uuid('user_id').references(() => user.id, { onDelete: 'set null' }),
     outcome: text('outcome').notNull(),
     category: text('category'),

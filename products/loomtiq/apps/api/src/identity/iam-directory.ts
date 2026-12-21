@@ -5,6 +5,7 @@ import {
   countOtherSessions,
   createAuth,
   createDatabase,
+  DEFAULT_POOL_SETTINGS,
   createLogin,
   createNotice,
   disableLogin,
@@ -36,15 +37,19 @@ import {
 import {
   IdentityDirectoryError,
   PasswordChangeRefusedError,
+  type FloorDirectory,
   type IdentityDirectory,
   type PolicyLevelData,
 } from '@loomtiq/access';
 import type { Pool } from 'pg';
 import type { AppEnv } from '../env';
+import { createFloorDirectory, iamFloorOperations } from './floor-directory';
 
 /** Opens IAM only for in-process login changes. The product database stays separate. */
 export function openIamDirectory(env: AppEnv): {
   directory: IdentityDirectory;
+  /** Floor devices, badges and PINs, over the same IAM database. */
+  floor: FloorDirectory;
   pool: Pool;
   /** Every tenant id. A tenant is an IAM organisation: the product tables hide other tenants' rows. */
   tenantIds: () => Promise<string[]>;
@@ -53,6 +58,7 @@ export function openIamDirectory(env: AppEnv): {
   const iam: Iam = { auth: createAuth(db, iamEnv(env)), db };
   return {
     pool,
+    floor: createFloorDirectory(iamFloorOperations(iam)),
     tenantIds: () => listOrganizationIds(iam.db),
     directory: {
       async createLogin(input) {
@@ -210,6 +216,9 @@ function iamEnv(env: AppEnv): IamEnv {
     IAM_TRUSTED_ORIGINS: [env.AUTH_WEB_ORIGIN],
     IAM_TRUSTED_PROXY_HOPS: 0,
     IAM_ENVIRONMENT_LABEL: null,
+    // This process calls createAuth only. It does not register OAuth clients.
+    nativeClient: null,
+    dbPool: DEFAULT_POOL_SETTINGS,
     seed: null,
   };
 }
@@ -246,6 +255,15 @@ function asDirectoryError(error: unknown): unknown {
         return new IdentityDirectoryError('application', error.message);
       case 'value-invalid':
         return new IdentityDirectoryError('values', error.message);
+      case 'value-not-read':
+        return new IdentityDirectoryError(
+          'values',
+          error.message,
+          error.fields.map((field) => ({
+            field: `values.${field}`,
+            message: 'This value is not used at this level; set it for the customer.',
+          })),
+        );
     }
   }
   if (!(error instanceof IdentityError)) {

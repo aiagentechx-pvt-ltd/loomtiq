@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
 import { executeCommand, WriteError } from '@loomtiq/write';
-import { gateCommandErrors } from '@loomtiq/contracts';
+import { gateCommandErrors, gateVisitDetailsSchema } from '@loomtiq/contracts';
+import { asUser, expectPostgres } from '@loomtiq/testing';
 import { GateController } from '../../api/gate.controller';
 import type { GateRequest } from '../../api/request';
 import { recordGateInCommand } from '../../index';
@@ -17,6 +18,7 @@ import {
   optionsFor,
   readAs,
   storeGateOut,
+  storeVisit,
 } from './gate-fixture';
 
 const receipts = new ExpectedReceipts();
@@ -47,6 +49,16 @@ function storedVisits() {
 function storedLinks() {
   return readAs(home().user, (tx) => tx.select().from(gateVisitExpectedReceipt));
 }
+
+const fullDetails = {
+  driverPhone: '+91 98450 12345',
+  containerRef: 'MSKU7712345',
+  sealRef: 'SEAL-77',
+  invoiceRef: 'INV-2026-114',
+  deliveryNoteRef: 'DN-8812',
+  grossWeight: { value: '18250.5', unit: 'kg' },
+  invoiceGrossWeight: { value: '18190', unit: 'kg' },
+};
 
 const RECORDED = 'recorded';
 
@@ -192,6 +204,108 @@ describe('gate-in', () => {
     await expect(recordGateIn({ ...body, driverName: 'Someone Else' })).rejects.toMatchObject({
       code: 'idempotency_conflict',
     });
+  });
+});
+
+describe('gate-in details', () => {
+  beforeEach(async () => {
+    await database.reset();
+  });
+
+  it('#723 TC1a stores every detail on the visit row, with weights as six-decimal strings', async () => {
+    const saved = await recordGateIn(
+      gateInBody([receipts.add('submitted')], { details: fullDetails }),
+    );
+
+    const [visit] = await readAs(home().user, (tx) =>
+      tx.select().from(gateVisit).where(eq(gateVisit.id, saved.data.gateVisitId)),
+    );
+    expect(visit).toMatchObject({
+      driverPhone: fullDetails.driverPhone,
+      containerRef: fullDetails.containerRef,
+      sealRef: fullDetails.sealRef,
+      invoiceRef: fullDetails.invoiceRef,
+      deliveryNoteRef: fullDetails.deliveryNoteRef,
+      grossWeightValue: '18250.500000',
+      grossWeightUnit: 'kg',
+      invoiceGrossWeightValue: '18190.000000',
+      invoiceGrossWeightUnit: 'kg',
+    });
+  });
+
+  it('#723 TC2a stores no detail for the old payload', async () => {
+    await recordGateIn(gateInBody([receipts.add('submitted')]));
+
+    const [visit] = await storedVisits();
+    expect(visit).toMatchObject({
+      driverPhone: null,
+      containerRef: null,
+      sealRef: null,
+      invoiceRef: null,
+      deliveryNoteRef: null,
+      grossWeightValue: null,
+      grossWeightUnit: null,
+      invoiceGrossWeightValue: null,
+      invoiceGrossWeightUnit: null,
+    });
+  });
+
+  it('#723 TC3 returns the stored result for the same id and body, and refuses another seal', async () => {
+    const body = gateInBody([receipts.add('submitted')], { details: fullDetails });
+
+    const first = await recordGateIn(body);
+    const retry = await recordGateIn(body);
+
+    expect(retry.data).toEqual(first.data);
+    expect(await storedVisits()).toHaveLength(1);
+    await expect(
+      recordGateIn({ ...body, details: { ...fullDetails, sealRef: 'SEAL-78' } }),
+    ).rejects.toMatchObject({ code: 'idempotency_conflict' });
+  });
+
+  it('#723 TC4 audits the details that were sent and no others', async () => {
+    const saved = await recordGateIn(
+      gateInBody([receipts.add('submitted')], {
+        details: { sealRef: 'SEAL-77', grossWeight: { value: '18250.5', unit: 'kg' } },
+      }),
+    );
+
+    const audit = await auditedValues(home().user, saved.data.gateVisitId);
+
+    expect(audit.get('seal_ref')).toBe('SEAL-77');
+    expect(audit.get('gross_weight')).toBe('18250.5 kg');
+    for (const unsent of ['driver_phone', 'container_ref', 'invoice_ref', 'delivery_note_ref']) {
+      expect(audit.has(unsent)).toBe(false);
+    }
+    expect(audit.has('invoice_gross_weight')).toBe(false);
+  });
+
+  it('#723 TC5 refuses a weight with a bad unit code, a zero value or no unit in the database', async () => {
+    const stored = (grossWeight: { value: string; unit: string }) =>
+      storeVisit(home().user, {
+        branchId: home().branch.id,
+        expectedReceiptIds: [uuidv7()],
+        gateInAt: new Date(),
+        details: { ...gateVisitDetailsSchema.parse({}), grossWeight },
+      });
+
+    await expectPostgres('23514', () => stored({ value: '100', unit: 'kg!' }));
+    await expectPostgres('23514', () => stored({ value: '100', unit: '' }));
+    await expectPostgres('23514', () => stored({ value: '0', unit: 'kg' }));
+    expect(await storedVisits()).toHaveLength(0);
+    const visitId = await storeVisit(home().user, {
+      branchId: home().branch.id,
+      expectedReceiptIds: [uuidv7()],
+      gateInAt: new Date(),
+    });
+    await expectPostgres('23514', () =>
+      asUser(database, home().user, (tx) =>
+        tx
+          .update(gateVisit)
+          .set({ grossWeightValue: '5.000000', grossWeightUnit: null })
+          .where(eq(gateVisit.id, visitId)),
+      ),
+    );
   });
 });
 

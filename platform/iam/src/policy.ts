@@ -6,6 +6,7 @@ import {
   checkPolicyPatch,
   isPolicyApplication,
   isPolicyField,
+  isReadAt,
   layerPolicy,
   policyValuesOf,
   type PolicyApplication,
@@ -18,8 +19,11 @@ import { organization, policy } from './schema.js';
 
 export class PolicyError extends Error {
   constructor(
-    readonly code: 'organisation-missing' | 'application-unknown' | 'value-invalid',
+    readonly code:
+      'organisation-missing' | 'application-unknown' | 'value-invalid' | 'value-not-read',
     message: string,
+    /** The dotted names of the values a refusal is about. */
+    readonly fields: readonly string[] = [],
   ) {
     super(message);
     this.name = 'PolicyError';
@@ -163,6 +167,25 @@ export async function resolvePolicy(
   return { level: own, resolved, values: policyValuesOf(resolved) };
 }
 
+/** Refuses a value set at a level no check reads it at. Removing an override (`null`) is always allowed. */
+function assertValuesRead(
+  application: PolicyApplication | null,
+  patch: Readonly<Record<string, PolicyValue | null>>,
+): void {
+  const fields = Object.entries(patch)
+    .filter(
+      ([field, value]) => value !== null && isPolicyField(field) && !isReadAt(field, application),
+    )
+    .map(([field]) => field);
+  if (fields.length > 0) {
+    throw new PolicyError(
+      'value-not-read',
+      `Nothing reads ${fields.join(', ')} at the ${application ?? 'customer'} level.`,
+      fields,
+    );
+  }
+}
+
 export interface SavePolicyInput {
   organizationId: string;
   application: string | null;
@@ -189,6 +212,7 @@ export async function savePolicyLevel(
   if (issues.length > 0) {
     throw new PolicyError('value-invalid', issues.map((issue) => issue.field).join(', '));
   }
+  assertValuesRead(application, input.patch);
   return db.transaction(async (tx) => {
     const [row] = await tx
       .select()

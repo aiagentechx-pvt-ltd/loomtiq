@@ -3,17 +3,19 @@ import {
   Checkbox as AntCheckbox,
   Input as AntInput,
   Segmented as AntSegmented,
-  Select as AntSelect,
   Tabs as AntTabs,
   Tag as AntTag,
   theme,
 } from 'antd';
-import { useId, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useUiKit } from '../provider/use-ui';
 import { IconCheckSmall, IconGrid } from '../shell/glyphs';
 import { IconPencil, IconRows } from '../shell/glyphs-kit';
 import { loomtiqTheme, type ToneName } from '../theme/palette';
+import { tonalButtonFills } from '../theme/palette-fills';
 import { busyButton } from './busy';
+import { pillChip, StatusShapeMark, type StatusShape } from './chips';
+import { antButtonType, buttonLookStyle } from './button-look';
 
 // Bare controls for places a labelled field does not fit. The props stay narrow so screens never
 // depend on Ant Design's API.
@@ -21,8 +23,11 @@ import { busyButton } from './busy';
 export interface ButtonProps {
   children: ReactNode;
   primary?: boolean;
-  /** A lighter button than the default outline, for a low-weight action inside a control or a list. */
-  kind?: 'text' | 'link';
+  /**
+   * A lighter button than the default outline, for a low-weight action inside a control or a list.
+   * `tonal` is a soft-filled secondary action; `primary` wins over `kind`.
+   */
+  kind?: 'text' | 'link' | 'tonal';
   disabled?: boolean;
   /** A glyph before the label. */
   icon?: 'edit';
@@ -55,17 +60,28 @@ export function Button({
   busy = false,
   onClick,
 }: ButtonProps) {
-  // An outlined danger button draws its text and border in the scheme's error text colour. antd
-  // takes them from the danger fill, which dark keeps at the light value for white labels.
-  const negative = loomtiqTheme[useUiKit().colorScheme].negative;
+  const { colorScheme } = useUiKit();
+  const { token } = theme.useToken();
+  const tonal = kind === 'tonal' && !primary;
   return (
     <AntButton
-      type={primary ? 'primary' : (kind ?? 'default')}
+      type={antButtonType(primary, kind)}
+      color={tonal ? 'primary' : undefined}
+      variant={tonal ? 'filled' : undefined}
       danger={danger}
       size={size}
-      style={
-        danger && !primary && !disabled ? { color: negative, borderColor: negative } : undefined
-      }
+      style={buttonLookStyle({
+        primary,
+        danger,
+        disabled,
+        tonal,
+        colors: {
+          negative: loomtiqTheme[colorScheme].negative,
+          primaryText: token.colorPrimaryText,
+          tonalHover: tonalButtonFills[colorScheme].hover,
+          tonalPressed: tonalButtonFills[colorScheme].pressed,
+        },
+      })}
       disabled={disabled}
       icon={icon === 'edit' ? <IconPencil /> : undefined}
       aria-current={ariaCurrent}
@@ -83,6 +99,9 @@ export interface CheckboxProps {
   children?: ReactNode;
   /** Names a box that has no visible text beside it, such as a cell in a matrix. */
   'aria-label'?: string;
+  /** The id of a line that names what is wrong, such as an inline cell error. */
+  'aria-describedby'?: string;
+  'aria-invalid'?: boolean;
   checked: boolean;
   disabled?: boolean;
   onChange?: (checked: boolean) => void;
@@ -91,6 +110,8 @@ export interface CheckboxProps {
 export function Checkbox({
   children,
   'aria-label': ariaLabel,
+  'aria-describedby': ariaDescribedBy,
+  'aria-invalid': ariaInvalid,
   checked,
   disabled,
   onChange,
@@ -98,6 +119,8 @@ export function Checkbox({
   return (
     <AntCheckbox
       aria-label={ariaLabel}
+      aria-describedby={ariaDescribedBy}
+      aria-invalid={ariaInvalid || undefined}
       checked={checked}
       disabled={disabled}
       onChange={(event) => onChange?.(event.target.checked)}
@@ -109,15 +132,29 @@ export function Checkbox({
 
 export interface InputProps {
   'aria-label': string;
+  'aria-describedby'?: string;
+  'aria-invalid'?: boolean;
   value?: string;
   disabled?: boolean;
+  status?: '' | 'error';
   onChange?: (value: string) => void;
 }
 
-export function Input({ 'aria-label': ariaLabel, value, disabled, onChange }: InputProps) {
+export function Input({
+  'aria-label': ariaLabel,
+  'aria-describedby': ariaDescribedBy,
+  'aria-invalid': ariaInvalid,
+  value,
+  disabled,
+  status,
+  onChange,
+}: InputProps) {
   return (
     <AntInput
       aria-label={ariaLabel}
+      aria-describedby={ariaDescribedBy}
+      aria-invalid={ariaInvalid || undefined}
+      status={status}
       value={value}
       disabled={disabled}
       onChange={(event) => onChange?.(event.target.value)}
@@ -125,48 +162,7 @@ export function Input({ 'aria-label': ariaLabel, value, disabled, onChange }: In
   );
 }
 
-export interface SelectOption<T extends string> {
-  value: T;
-  label: string;
-}
-
-export interface SelectProps<T extends string> {
-  'aria-label': string;
-  value?: T;
-  options: readonly SelectOption<T>[];
-  disabled?: boolean;
-  /** `filled` in filter bars and toolbars, outlined everywhere else. */
-  variant?: 'outlined' | 'filled';
-  /** Type to narrow a long list of options by their label. */
-  searchable?: boolean;
-  onChange?: (value: T) => void;
-}
-
-export function Select<T extends string>({
-  'aria-label': ariaLabel,
-  value,
-  options,
-  disabled,
-  variant,
-  searchable,
-  onChange,
-}: SelectProps<T>) {
-  // Its own id: antd falls back to one shared id in tests, which breaks other labels on the page.
-  const id = useId();
-  return (
-    <AntSelect<T>
-      id={id}
-      aria-label={ariaLabel}
-      value={value}
-      options={[...options]}
-      disabled={disabled}
-      variant={variant}
-      showSearch={searchable ? { optionFilterProp: 'label' } : undefined}
-      style={{ width: '100%' }}
-      onChange={(next) => onChange?.(next)}
-    />
-  );
-}
+export { Select, type SelectOption, type SelectProps } from './select';
 
 export interface TabItem {
   key: string;
@@ -180,15 +176,23 @@ export interface TabsProps {
   onChange: (key: string) => void;
 }
 
-/** Tab strip only. The caller renders the panel for the active key. */
+/**
+ * Tab strip only. The caller renders the panel for the active key. antd puts a label on its role-less
+ * root, so the label is set on the `tablist` element itself, where assistive technology reads it.
+ */
 export function Tabs({ 'aria-label': ariaLabel, items, active, onChange }: TabsProps) {
+  const stripRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    stripRef.current?.querySelector('[role="tablist"]')?.setAttribute('aria-label', ariaLabel);
+  }, [ariaLabel]);
   return (
-    <AntTabs
-      aria-label={ariaLabel}
-      activeKey={active}
-      items={items.map((item) => ({ key: item.key, label: item.label }))}
-      onChange={onChange}
-    />
+    <div ref={stripRef}>
+      <AntTabs
+        activeKey={active}
+        items={items.map((item) => ({ key: item.key, label: item.label }))}
+        onChange={onChange}
+      />
+    </div>
   );
 }
 
@@ -228,13 +232,15 @@ export interface StatusChipProps {
   dot?: boolean | ToneName;
   /** A check before the word, for a state that is settled, such as Active. Instead of a dot. */
   icon?: 'check';
+  /** A shape before the word as a second cue next to colour. It replaces `dot`. The word stays. */
+  shape?: StatusShape;
 }
 
 /**
  * A status as a word on its tone's pale fill. The tone groups. The word decides, so
  * the chip always carries text.
  */
-export function StatusChip({ tone, children, dot = false, icon }: StatusChipProps) {
+export function StatusChip({ tone, children, dot = false, icon, shape }: StatusChipProps) {
   const { token } = theme.useToken();
   // From context, not `--lq-tone-*`: a chip in a drawer or popover is portalled outside the provider.
   const tones = loomtiqTheme[useUiKit().colorScheme].tones;
@@ -245,13 +251,16 @@ export function StatusChip({ tone, children, dot = false, icon }: StatusChipProp
     <AntTag
       color={CHIP_COLOR[tone]}
       variant="filled"
+      className="lq-status-chip"
       style={{
+        ...pillChip,
         ...primary,
-        ...(dot || icon ? { display: 'inline-flex', alignItems: 'center', gap: 6 } : {}),
+        ...(dot || icon || shape ? { display: 'inline-flex', alignItems: 'center', gap: 6 } : {}),
       }}
     >
       {icon === 'check' ? <IconCheckSmall /> : null}
-      {dot ? (
+      {shape ? <StatusShapeMark shape={shape} /> : null}
+      {dot && !shape ? (
         <span
           aria-hidden="true"
           style={{

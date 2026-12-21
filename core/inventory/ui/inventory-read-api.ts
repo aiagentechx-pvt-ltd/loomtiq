@@ -1,6 +1,13 @@
 import type {
   LedgerPage,
   LedgerQuery,
+  MovementListQuery,
+  MovementPage,
+  MovementQuery,
+  MovementView,
+  PlaceRack,
+  PutAwayQueuePage,
+  PutAwayQueueQuery,
   StockLine,
   StockPage,
   StockQuery,
@@ -18,4 +25,12 @@ export interface InventoryReadApi {
   /** Resolves to null when no line has this key. */
   stockLine(stockKeyId: string): Promise<StockLine | null>;
   ledger(query: LedgerQuery): Promise<LedgerPage>;
+  /** One posted movement with a page of its lines. Resolves to null when no movement has this id. */
+  movement(movementId: string, query: MovementQuery): Promise<MovementView | null>;
+  /** Posted movements, newest first. */
+  movements(query: MovementListQuery): Promise<MovementPage>;
+  /** Received stock waiting for put-away, one row per outermost handling unit or loose stock line, with the rows per bucket. */
+  putAwayQueue(query: PutAwayQueueQuery): Promise<PutAwayQueuePage>;
+  /** The rack a place sits on and every place on it; no rack gives no places. A place out of scope rejects. */
+  placeRack(locationId: string): Promise<PlaceRack>;
 }

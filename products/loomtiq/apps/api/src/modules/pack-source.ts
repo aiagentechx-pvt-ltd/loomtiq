@@ -221,6 +221,7 @@ function packageAttributeOf(
 /**
  * Turns the pack's handling-unit types into purchasing's package types, with English words.
  * A package carries the attributes that apply to handling units and that a supplier may state.
+ * When a type sets `attributes`, only the intersection with that set is offered.
  */
 export function loadApparelPackageTypes(
   definitions: TrackingDefinitions,
@@ -231,11 +232,17 @@ export function loadApparelPackageTypes(
     (definition) =>
       definition.appliesTo.includes('handling_unit') && definition.sources.includes('supplier'),
   );
-  return definitions.handlingUnitTypes.map((type) => ({
-    typeKey: type.key,
-    label: englishText(messages, type.messageKey, 'handling-unit type'),
-    attributes: supplierAttributes.map((definition) =>
-      packageAttributeOf(definition, type.requiredAttributes, messages),
-    ),
-  }));
+  return definitions.handlingUnitTypes.map((type) => {
+    const offeredAttributes =
+      type.attributes === undefined
+        ? supplierAttributes
+        : supplierAttributes.filter((definition) => type.attributes?.includes(definition.code));
+    return {
+      typeKey: type.key,
+      label: englishText(messages, type.messageKey, 'handling-unit type'),
+      attributes: offeredAttributes.map((definition) =>
+        packageAttributeOf(definition, type.requiredAttributes, messages),
+      ),
+    };
+  });
 }

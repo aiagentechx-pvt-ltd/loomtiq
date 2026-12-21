@@ -1,4 +1,5 @@
 import { UNIT_PRICE_SCALE, money, unitPrice } from '@loomtiq/money';
+import { type OnSiteVisits, onSiteVisitsSchema } from '../src/gate-visit';
 import * as contractsIndex from '../src/index';
 import { currencyCode, moneySchema, unitPriceSchema } from '../src/money';
 import {
@@ -16,6 +17,8 @@ import {
   expectedReceiptDetailSchema,
   inboundBoardQuerySchema,
   inboundArrivalWindows,
+  type InboundBoardRow,
+  type InboundSummary,
   inboundBoardRowSchema,
   inboundStages,
   inboundSummarySchema,
@@ -333,6 +336,9 @@ describe('purchasing reads', () => {
     purchaseOrderNumbers: ['PO-1'],
     packageCounts: [{ typeKey: 'unit_a', count: 3 }],
     receivingStartedAt: '2026-12-10T08:12:00.000Z',
+    arrivedAt: '2026-12-10T07:50:00.000Z',
+    confirmedAt: null,
+    discrepancyCount: 0,
     isLate: false,
   };
   const fullRow = { ...boardRow, ...listingFields };
@@ -454,7 +460,24 @@ describe('purchasing reads', () => {
     expect(issuePaths(inboundBoardRowSchema.safeParse(neither))).toContain('expectedReceiptId');
   });
 
-  const summary = { businessDate: '2026-12-10', expectedToday: 14, overdue: 2, unloading: 3 };
+  const summary = {
+    businessDate: '2026-12-10',
+    expectedToday: 14,
+    overdue: 2,
+    unloading: 3,
+    openGoodsReceipts: 5,
+    openWithDiscrepancies: 1,
+    unloadingAverageMinutes: 42,
+    activeTotal: 20,
+    nextSevenDaysTotal: 9,
+  };
+  const newSummaryFields = [
+    'openGoodsReceipts',
+    'openWithDiscrepancies',
+    'unloadingAverageMinutes',
+    'activeTotal',
+    'nextSevenDaysTotal',
+  ] as const;
 
   it('PUR-T00c TC8 parses a summary and refuses a bad count or date', () => {
     expect(inboundSummarySchema.safeParse(summary).success).toBe(true);
@@ -469,6 +492,82 @@ describe('purchasing reads', () => {
       inboundSummarySchema.safeParse({ ...summary, businessDate: '2026-12-10T00:00:00.000Z' })
         .success,
     ).toBe(false);
+  });
+
+  it('#741 TC1 refuses a row missing arrivedAt, confirmedAt or discrepancyCount', () => {
+    for (const field of ['arrivedAt', 'confirmedAt', 'discrepancyCount'] as const) {
+      const { [field]: _left, ...missing } = fullRow;
+      expect(issuePaths(inboundBoardRowSchema.safeParse(missing)), field).toContain(field);
+    }
+  });
+
+  it('#741 TC2 refuses a bad instant or a negative or fractional count and accepts null', () => {
+    for (const field of ['arrivedAt', 'confirmedAt'] as const) {
+      expect(inboundBoardRowSchema.safeParse({ ...fullRow, [field]: null }).success).toBe(true);
+      expect(
+        inboundBoardRowSchema.safeParse({ ...fullRow, [field]: '2026-12-10T07:50:00.000Z' })
+          .success,
+      ).toBe(true);
+      for (const bad of [
+        '2026-12-10',
+        'yesterday',
+        5,
+        '2026-12-10T07:50:00+05:30',
+        '2026-12-10T07:50:00',
+      ]) {
+        expect(inboundBoardRowSchema.safeParse({ ...fullRow, [field]: bad }).success, field).toBe(
+          false,
+        );
+      }
+    }
+    for (const bad of [-1, 1.5, '2', null]) {
+      expect(inboundBoardRowSchema.safeParse({ ...fullRow, discrepancyCount: bad }).success).toBe(
+        false,
+      );
+    }
+    expect(inboundBoardRowSchema.safeParse({ ...fullRow, discrepancyCount: 3 }).success).toBe(true);
+  });
+
+  it('#741 TC3 needs each new summary field and lets the unloading average be null', () => {
+    for (const field of newSummaryFields) {
+      const { [field]: _left, ...missing } = summary;
+      expect(inboundSummarySchema.safeParse(missing).success, field).toBe(false);
+      for (const bad of [-1, 1.5, '3']) {
+        expect(inboundSummarySchema.safeParse({ ...summary, [field]: bad }).success, field).toBe(
+          false,
+        );
+      }
+    }
+    expect(
+      inboundSummarySchema.safeParse({ ...summary, unloadingAverageMinutes: null }).success,
+    ).toBe(true);
+    expect(inboundSummarySchema.safeParse({ ...summary, activeTotal: null }).success).toBe(false);
+  });
+
+  it('#741 TC5 types a row and a summary with the new fields', () => {
+    const row: InboundBoardRow = inboundBoardRowSchema.parse(fullRow);
+    const parsed: InboundSummary = inboundSummarySchema.parse(summary);
+    const onSite: OnSiteVisits = onSiteVisitsSchema.parse({
+      rows: [],
+      nextPageToken: null,
+      total: 4,
+    });
+    const arrivedAt: string | null = row.arrivedAt;
+    const confirmedAt: string | null = row.confirmedAt;
+    const discrepancyCount: number = row.discrepancyCount;
+    const openGoodsReceipts: number = parsed.openGoodsReceipts;
+    const openWithDiscrepancies: number = parsed.openWithDiscrepancies;
+    const average: number | null = parsed.unloadingAverageMinutes;
+    const activeTotal: number = parsed.activeTotal;
+    const nextSevenDaysTotal: number = parsed.nextSevenDaysTotal;
+    const onSiteTotal: number = onSite.total;
+    expect([arrivedAt, confirmedAt, discrepancyCount]).toEqual([
+      '2026-12-10T07:50:00.000Z',
+      null,
+      0,
+    ]);
+    expect([openGoodsReceipts, openWithDiscrepancies, average]).toEqual([5, 1, 42]);
+    expect([activeTotal, nextSevenDaysTotal, onSiteTotal]).toEqual([20, 9, 4]);
   });
 
   it('PUR-T00c TC9 names the summary path and exports the new names from the index', () => {

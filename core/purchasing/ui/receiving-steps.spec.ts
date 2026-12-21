@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { DiscrepancyDraft } from './discrepancy-form';
 import type { ReceivingLineState } from './receiving-line';
-import { receivingStepStates } from './receiving-steps';
+import { receivingStepOrder, receivingStepStates } from './receiving-steps';
 
 const quantity = { value: '100.000', unit: 'PCS' };
 
 const line: ReceivingLineState = {
   purchaseOrderLineId: 'pol-1',
+  purchaseOrderNumber: 'PO-1',
+  lineNumber: 10,
+  variantLabel: null,
   lineId: null,
   item: { code: 'FAB-1', name: 'Cotton' },
   expectedQuantity: quantity,
@@ -36,43 +39,96 @@ const recordedDiscrepancy = {
   photoFileIds: [],
 } as const satisfies DiscrepancyDraft;
 
+/** The steps the page only shows: the gate visit exists in these tests, the other two never move. */
+const outsideFlow = { gate: 'done', dimensions: 'waiting', putaway: 'waiting' } as const;
+
 describe('receivingStepStates', () => {
-  it('#89 TC1 starts at receive on a fresh page', () => {
-    expect(
-      receivingStepStates({ confirmedNumber: null, lines: [line], unloadingState: 'not_started' }),
-    ).toEqual({ receive: 'current', resolve: 'waiting', confirm: 'waiting' });
+  it('RCV-U1 TC1 lists the six steps in the order of the page', () => {
+    expect(receivingStepOrder).toEqual([
+      'gate',
+      'dimensions',
+      'receive',
+      'resolve',
+      'confirm',
+      'putaway',
+    ]);
   });
 
-  it('#89 TC2 asks to resolve a line beyond tolerance with no discrepancy', () => {
+  it('#89 TC1 RCV-U1 TC6 starts at receive on a fresh page', () => {
     expect(
       receivingStepStates({
+        hasGateVisit: true,
+        confirmedNumber: null,
+        lines: [line],
+        unloadingState: 'not_started',
+      }),
+    ).toEqual({ ...outsideFlow, receive: 'current', resolve: 'waiting', confirm: 'waiting' });
+  });
+
+  it('#89 TC2 RCV-U1 TC6 asks to resolve a line beyond tolerance with no discrepancy', () => {
+    expect(
+      receivingStepStates({
+        hasGateVisit: true,
         confirmedNumber: null,
         lines: [outsideTolerance],
         unloadingState: 'running',
       }),
-    ).toEqual({ receive: 'done', resolve: 'current', confirm: 'waiting' });
+    ).toEqual({ ...outsideFlow, receive: 'done', resolve: 'current', confirm: 'waiting' });
   });
 
-  it('#89 TC2 moves on once the line carries a discrepancy', () => {
+  it('#89 TC2 RCV-U1 TC6 moves on once the line carries a discrepancy', () => {
     const resolved = { ...outsideTolerance, discrepancies: [recordedDiscrepancy] };
     expect(
-      receivingStepStates({ confirmedNumber: null, lines: [resolved], unloadingState: 'running' }),
-    ).toEqual({ receive: 'current', resolve: 'waiting', confirm: 'waiting' });
+      receivingStepStates({
+        hasGateVisit: true,
+        confirmedNumber: null,
+        lines: [resolved],
+        unloadingState: 'running',
+      }),
+    ).toEqual({ ...outsideFlow, receive: 'current', resolve: 'waiting', confirm: 'waiting' });
   });
 
-  it('#89 TC3 marks every step done once confirmed', () => {
+  it('#89 TC3 RCV-U1 TC6 marks every step done once confirmed', () => {
     expect(
       receivingStepStates({
+        hasGateVisit: true,
         confirmedNumber: 'GRN-1',
         lines: [outsideTolerance],
         unloadingState: 'not_started',
       }),
-    ).toEqual({ receive: 'done', resolve: 'done', confirm: 'done' });
+    ).toEqual({ ...outsideFlow, receive: 'done', resolve: 'done', confirm: 'done' });
   });
 
-  it('#89 TC3 offers confirm when unloading is completed and nothing waits', () => {
+  it('#89 TC3 RCV-U1 TC6 offers confirm when unloading is completed and nothing waits', () => {
     expect(
-      receivingStepStates({ confirmedNumber: null, lines: [line], unloadingState: 'completed' }),
-    ).toEqual({ receive: 'done', resolve: 'done', confirm: 'current' });
+      receivingStepStates({
+        hasGateVisit: true,
+        confirmedNumber: null,
+        lines: [line],
+        unloadingState: 'completed',
+      }),
+    ).toEqual({ ...outsideFlow, receive: 'done', resolve: 'done', confirm: 'current' });
+  });
+
+  it('RCV-U1 TC3 shows Gate in as waiting when the delivery has no gate visit', () => {
+    const states = receivingStepStates({
+      hasGateVisit: false,
+      confirmedNumber: null,
+      lines: [line],
+      unloadingState: 'not_started',
+    });
+    expect(states.gate).toBe('waiting');
+    expect(states.receive).toBe('current');
+  });
+
+  it('RCV-U1 TC5 keeps Dimensions and Putaway waiting even after confirm', () => {
+    const states = receivingStepStates({
+      hasGateVisit: true,
+      confirmedNumber: 'GRN-1',
+      lines: [line],
+      unloadingState: 'completed',
+    });
+    expect(states.dimensions).toBe('waiting');
+    expect(states.putaway).toBe('waiting');
   });
 });

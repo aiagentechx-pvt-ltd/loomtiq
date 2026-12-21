@@ -1,8 +1,13 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { pgSchema, text, uuid, jsonb } from 'drizzle-orm/pg-core';
 import { inventoryCommandErrors, stockCountErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import { asUser, countingDatabase, useTestDatabase, type CountingDatabase } from '@loomtiq/testing';
+import {
+  asUser,
+  auditEntryProbe,
+  countingDatabase,
+  useTestDatabase,
+  type CountingDatabase,
+} from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import {
   cancelStockCountCommand,
@@ -12,7 +17,7 @@ import {
   transferCommand,
 } from '../../index';
 import { InventoryRefusal } from '../../application/line-support';
-import type { InventoryPorts } from '../../application/ports';
+import type { CountAwaitingReview, InventoryPorts } from '../../application/ports';
 import { internStockKey } from '../../infra/stock-key-repository';
 import { balance } from '../../infra/schema';
 import { stockCount } from '../../infra/stock-count-schema';
@@ -52,15 +57,6 @@ import { availableOwnKey, writeStamp } from './stock-seed';
 const database = useTestDatabase();
 useFixtureDatabase(database);
 
-const countAudit = pgSchema('audit').table('audit_entry', {
-  fieldName: text('field_name').notNull(),
-  entityId: uuid('entity_id').notNull(),
-  entity: text('entity').notNull(),
-  action: text('action').notNull(),
-  beforeValue: jsonb('before_value').$type<unknown>(),
-  afterValue: jsonb('after_value').$type<unknown>(),
-});
-
 let counting: CountingDatabase;
 
 async function prepareCountDatabase(): Promise<void> {
@@ -88,8 +84,8 @@ function recordCommand() {
   return recordCountedQuantitiesCommand({ branchId: branchId(), ports });
 }
 
-function finishCommand() {
-  return finishCountingCommand({ branchId: branchId() });
+function finishCommand(ports?: Pick<InventoryPorts, 'countAwaitingReview'>) {
+  return finishCountingCommand({ branchId: branchId(), ...(ports && { ports }) });
 }
 
 function cancelCommand() {
@@ -114,12 +110,16 @@ async function runRecord(
 
 async function runFinish(
   body: unknown,
-  options: { granted?: ReadonlySet<string>; db?: CountingDatabase['db'] } = {},
+  options: {
+    granted?: ReadonlySet<string>;
+    db?: CountingDatabase['db'];
+    ports?: Pick<InventoryPorts, 'countAwaitingReview'>;
+  } = {},
 ) {
   const caller = await callerOf(clerk(), options.granted ?? COUNT_EDIT);
   return executeCommand(
     options.db === undefined ? caller : { ...caller, db: options.db },
-    finishCommand(),
+    finishCommand(options.ports),
     body,
   );
 }
@@ -147,15 +147,18 @@ async function auditOfLines(lineIds: readonly string[]) {
   return asUser(database, clerk(), (tx) =>
     tx
       .select({
-        fieldName: countAudit.fieldName,
-        entityId: countAudit.entityId,
+        fieldName: auditEntryProbe.fieldName,
+        entityId: auditEntryProbe.entityId,
         // As text: Drizzle's jsonb column parses the driver's string again, so '3.000000' would read as 3.
-        beforeValue: sql<string | null>`${countAudit.beforeValue} #>> '{}'`,
-        afterValue: sql<string | null>`${countAudit.afterValue} #>> '{}'`,
+        beforeValue: sql<string | null>`${auditEntryProbe.beforeValue} #>> '{}'`,
+        afterValue: sql<string | null>`${auditEntryProbe.afterValue} #>> '{}'`,
       })
-      .from(countAudit)
+      .from(auditEntryProbe)
       .where(
-        and(eq(countAudit.entity, 'stock_count_line'), inArray(countAudit.entityId, [...lineIds])),
+        and(
+          eq(auditEntryProbe.entity, 'stock_count_line'),
+          inArray(auditEntryProbe.entityId, [...lineIds]),
+        ),
       ),
   );
 }
@@ -163,9 +166,11 @@ async function auditOfLines(lineIds: readonly string[]) {
 async function auditOfCount(stockCountId: string) {
   return asUser(database, clerk(), (tx) =>
     tx
-      .select({ fieldName: countAudit.fieldName, action: countAudit.action })
-      .from(countAudit)
-      .where(and(eq(countAudit.entity, 'stock_count'), eq(countAudit.entityId, stockCountId))),
+      .select({ fieldName: auditEntryProbe.fieldName, action: auditEntryProbe.action })
+      .from(auditEntryProbe)
+      .where(
+        and(eq(auditEntryProbe.entity, 'stock_count'), eq(auditEntryProbe.entityId, stockCountId)),
+      ),
   );
 }
 
@@ -475,6 +480,33 @@ describe('CNT-T04 record, finish and cancel a stock count', () => {
     expect(stored?.finishedByName).toBe(clerk().email);
     const audits = await auditOfCount(arranged.opened.data.stockCountId);
     expect(audits.some((row) => row.fieldName === 'write_outcome')).toBe(true);
+  });
+
+  it('PUSH-T04d TC1 tells the count approvers once after the finish commits, not on a replay or a refusal', async () => {
+    const told: CountAwaitingReview[] = [];
+    const countAwaitingReview = async (count: CountAwaitingReview) => {
+      told.push(count);
+    };
+    const arranged = await openCountingPlace({ unit: 'NAR', quantities: ['4'] });
+    const stockCountId = arranged.opened.data.stockCountId;
+    await recordAllLines({
+      runRecord,
+      stockCountId,
+      lines: arranged.lines,
+      counted: qty('4', 'NAR'),
+    });
+    const before = await storedCount(stockCountId);
+    const body = finishBody(stockCountId, before?.version ?? 0);
+
+    await runFinish(body, { ports: { countAwaitingReview } });
+    await runFinish(body, { ports: { countAwaitingReview } });
+    await expect(
+      runFinish(finishBody(stockCountId, before?.version ?? 0), { ports: { countAwaitingReview } }),
+    ).rejects.toBeDefined();
+
+    expect(told).toEqual([
+      { tenantId: clerk().tenantId, branchId: branchId(), stockCountId, number: 'CNT-00001' },
+    ]);
   });
 
   it('CNT-T04 TC6 refuses finish with two uncounted lines, and refuses a stale version', async () => {

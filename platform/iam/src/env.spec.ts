@@ -1,3 +1,9 @@
+import {
+  DEFAULT_CONNECTION_TIMEOUT_MS,
+  DEFAULT_IDLE_TIMEOUT_MS,
+  DEFAULT_POOL_MAX,
+  DEFAULT_POOL_SETTINGS,
+} from './db.js';
 import { EnvironmentSettingsError, loadEnv } from './env.js';
 
 const secret = 'local-only-iam-secret-change-me-now';
@@ -114,6 +120,49 @@ describe('loadEnv', () => {
     );
   });
 
+  it('PERF-F10 TC1 uses the named pool defaults when no IAM_DB setting is given', () => {
+    expect(loadEnv(base).dbPool).toEqual({
+      max: DEFAULT_POOL_MAX,
+      connectionTimeoutMs: DEFAULT_CONNECTION_TIMEOUT_MS,
+      idleTimeoutMs: DEFAULT_IDLE_TIMEOUT_MS,
+    });
+    expect(DEFAULT_POOL_SETTINGS).toEqual({
+      max: 10,
+      connectionTimeoutMs: 10_000,
+      idleTimeoutMs: 10_000,
+    });
+  });
+
+  it('PERF-F10 TC2 reads the pool size and timeouts from the IAM_DB settings', () => {
+    const env = loadEnv({
+      ...base,
+      IAM_DB_POOL_MAX: '25',
+      IAM_DB_CONNECTION_TIMEOUT_MS: '3000',
+      IAM_DB_IDLE_TIMEOUT_MS: '5000',
+    });
+    expect(env.dbPool).toEqual({ max: 25, connectionTimeoutMs: 3000, idleTimeoutMs: 5000 });
+  });
+
+  it.each([
+    ['IAM_DB_POOL_MAX', '0'],
+    ['IAM_DB_POOL_MAX', '-1'],
+    ['IAM_DB_POOL_MAX', 'many'],
+    ['IAM_DB_POOL_MAX', '101'],
+    ['IAM_DB_CONNECTION_TIMEOUT_MS', '0'],
+    ['IAM_DB_CONNECTION_TIMEOUT_MS', '-1'],
+    ['IAM_DB_CONNECTION_TIMEOUT_MS', 'many'],
+    ['IAM_DB_CONNECTION_TIMEOUT_MS', '120001'],
+    ['IAM_DB_IDLE_TIMEOUT_MS', '0'],
+    ['IAM_DB_IDLE_TIMEOUT_MS', '-1'],
+    ['IAM_DB_IDLE_TIMEOUT_MS', 'many'],
+    ['IAM_DB_IDLE_TIMEOUT_MS', '3600001'],
+  ])('PERF-F10 TC3 refuses %s=%s and names the setting and the value', (name, value) => {
+    const load = () => loadEnv({ ...base, [name]: value });
+    expect(load).toThrow(EnvironmentSettingsError);
+    expect(load).toThrow(name);
+    expect(load).toThrow(`"${value}"`);
+  });
+
   it('refuses to start in production without an explicit proxy hop count, and accepts 0 set on purpose', () => {
     const production = { ...base, NODE_ENV: 'production', IAM_BASE_URL: 'https://iam.example.com' };
     expect(() => loadEnv(production)).toThrow(/IAM_TRUSTED_PROXY_HOPS: must be set in production/);
@@ -154,6 +203,74 @@ describe('loadEnv', () => {
   it('requires the development seed', () => {
     const { IAM_SEED_LOGIN_ID: _loginId, ...rest } = base;
     expect(() => loadEnv({ ...rest, NODE_ENV: 'development' })).toThrow(/IAM_SEED_LOGIN_ID/);
+  });
+
+  it('F04 TC1 both settings unset registers no native client', () => {
+    expect(loadEnv(base).nativeClient).toBeNull();
+    expect(
+      loadEnv({ ...base, IAM_NATIVE_CLIENT_ID: ' ', IAM_NATIVE_REDIRECT_URIS: '' }).nativeClient,
+    ).toBeNull();
+    expect(
+      loadEnv({
+        ...base,
+        IAM_NATIVE_REDIRECT_URIS: 'com.loomtiq.field:/oauth/callback',
+      }).nativeClient,
+    ).toBeNull();
+  });
+
+  it('F04 TC2 an id without redirect URIs stops start-up', () => {
+    expect(() => loadEnv({ ...base, IAM_NATIVE_CLIENT_ID: 'loomtiq-field' })).toThrow(
+      /IAM_NATIVE_REDIRECT_URIS/,
+    );
+    expect(() =>
+      loadEnv({ ...base, IAM_NATIVE_CLIENT_ID: 'loomtiq-field', IAM_NATIVE_REDIRECT_URIS: '  ' }),
+    ).toThrow(/IAM_NATIVE_REDIRECT_URIS/);
+    expect(() =>
+      loadEnv({ ...base, IAM_NATIVE_CLIENT_ID: 'loomtiq-field', IAM_NATIVE_REDIRECT_URIS: ' , ' }),
+    ).toThrow(/IAM_NATIVE_REDIRECT_URIS/);
+  });
+
+  it('F04 TC3 an https or javascript redirect is refused, naming the value', () => {
+    const refused = [
+      'https://app.example/callback',
+      'javascript:alert(1)',
+      'http://127.0.0.1/callback',
+      'data:text/plain',
+      'loomtiq://callback',
+      'com.loomtiq.field:/oauth/callback#frag',
+      'loomtiq://user:pass@field/callback',
+    ];
+    for (const uri of refused) {
+      expect(() =>
+        loadEnv({
+          ...base,
+          IAM_NATIVE_CLIENT_ID: 'loomtiq-field',
+          IAM_NATIVE_REDIRECT_URIS: uri,
+        }),
+      ).toThrow(uri);
+    }
+  });
+
+  it('accepts custom-scheme redirects when the native client id is set', () => {
+    const env = loadEnv({
+      ...base,
+      IAM_NATIVE_CLIENT_ID: ' loomtiq-field ',
+      IAM_NATIVE_REDIRECT_URIS: 'com.loomtiq.field:/oauth/callback, loomtiq://field/oauth/callback',
+    });
+    expect(env.nativeClient).toEqual({
+      clientId: 'loomtiq-field',
+      redirectUris: ['com.loomtiq.field:/oauth/callback', 'loomtiq://field/oauth/callback'],
+    });
+  });
+
+  it('refuses a native client id that matches the web client', () => {
+    expect(() =>
+      loadEnv({
+        ...base,
+        IAM_NATIVE_CLIENT_ID: 'loomtiq-web',
+        IAM_NATIVE_REDIRECT_URIS: 'com.loomtiq.field:/oauth/callback',
+      }),
+    ).toThrow(/IAM_NATIVE_CLIENT_ID/);
   });
 
   it('does not require the seed outside development', () => {

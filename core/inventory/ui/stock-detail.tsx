@@ -1,65 +1,81 @@
-import { useCallback } from 'react';
 import type { StockLine } from '@loomtiq/contracts';
-import {
-  ErrorState,
-  LoadingState,
-  quantityText,
-  textOrDash,
-  useLoaded,
-} from '@loomtiq/ui/form';
+import { FactList, quantityText, textOrDash } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { AttributeSection } from './attribute-section';
 import type { InventoryReadApi } from './inventory-read-api';
-import { LedgerSection } from './ledger-section';
-import { StateChip, type StateLabels } from './state-chip';
+import { StockLineActions } from './stock-line-actions';
+import { StockLineHistory } from './stock-line-history';
 
-function LineFields({ line, labels }: { line: StockLine; labels: StateLabels }) {
+function LineFields({ line }: { line: StockLine }) {
   const t = useMessages();
   const { formatDateTime } = useBranchClock();
+  const { handlingUnit } = line;
+  const handlingUnitText =
+    handlingUnit === null ? textOrDash(null) : `${handlingUnit.code} (${handlingUnit.typeKey})`;
   return (
-    <dl className="lq-detail-list">
-      <dt>{t('inventory.column.item')}</dt>
-      <dd>{`${line.item.code} ${line.item.name}`}</dd>
-      <dt>{t('inventory.column.variant')}</dt>
-      <dd>{textOrDash(line.variant?.label)}</dd>
-      <dt>{t('inventory.column.location')}</dt>
-      <dd>{line.location.path}</dd>
-      <dt>{t('inventory.column.state')}</dt>
-      <dd>
-        <StateChip stateKey={line.stateKey} labels={labels} />
-      </dd>
-      <dt>{t('inventory.detail.status')}</dt>
-      <dd>{t(`inventory.status.${line.status}`)}</dd>
-      <dt>{t('inventory.detail.statusReason')}</dt>
-      <dd>{textOrDash(line.statusReason)}</dd>
-      <dt>{t('inventory.detail.segment')}</dt>
-      <dd>{textOrDash(line.segment?.code)}</dd>
-      <dt>{t('inventory.column.onHand')}</dt>
-      <dd className="lq-qty">{quantityText(line.onHand)}</dd>
-      <dt>{t('inventory.detail.reserved')}</dt>
-      <dd className="lq-qty">{quantityText(line.reserved)}</dd>
-      <dt>{t('inventory.detail.availableToPromise')}</dt>
-      <dd className="lq-qty">{quantityText(line.availableToPromise)}</dd>
-      <dt>{t('inventory.column.lastMovement')}</dt>
-      <dd>{formatDateTime(line.lastMovementAt)}</dd>
-    </dl>
+    <FactList
+      entries={[
+        {
+          key: 'item',
+          label: t('inventory.column.item'),
+          value: `${line.item.code} ${line.item.name}`,
+        },
+        {
+          key: 'variant',
+          label: t('inventory.column.variant'),
+          value: textOrDash(line.variant?.label),
+        },
+        { key: 'lot', label: t('inventory.detail.lot'), value: textOrDash(line.lot?.code) },
+        { key: 'handlingUnit', label: t('inventory.detail.handlingUnit'), value: handlingUnitText },
+        { key: 'place', label: t('inventory.column.location'), value: line.location.path },
+        { key: 'onHand', label: t('inventory.column.onHand'), value: quantityText(line.onHand) },
+        {
+          key: 'reserved',
+          label: t('inventory.detail.reserved'),
+          value: quantityText(line.reserved),
+        },
+        {
+          key: 'availableToPromise',
+          label: t('inventory.detail.availableToPromise'),
+          value: quantityText(line.availableToPromise),
+        },
+        {
+          key: 'status',
+          label: t('inventory.detail.status'),
+          value: t(`inventory.status.${line.status}`),
+        },
+        {
+          key: 'statusReason',
+          label: t('inventory.detail.statusReason'),
+          value: textOrDash(line.statusReason),
+        },
+        {
+          key: 'segment',
+          label: t('inventory.detail.segment'),
+          value: textOrDash(line.segment?.code),
+        },
+        {
+          key: 'lastMovement',
+          label: t('inventory.column.lastMovement'),
+          value: formatDateTime(line.lastMovementAt),
+        },
+      ]}
+    />
   );
 }
 
-function LineDetail({
-  api,
-  line,
-  labels,
-}: {
+export interface StockLineDetailProps {
   api: InventoryReadApi;
   line: StockLine;
-  labels: StateLabels;
-}) {
+}
+
+/** One stock line: its fields, its lot and handling unit attributes, and its history. */
+export function StockLineDetail({ api, line }: StockLineDetailProps) {
   const t = useMessages();
   const { lot, handlingUnit } = line;
   return (
     <div className="lq-detail-section">
-      <LineFields line={line} labels={labels} />
+      <LineFields line={line} />
       {lot === null ? null : (
         <AttributeSection
           heading={`${t('inventory.detail.lot')} ${lot.code}`}
@@ -72,27 +88,8 @@ function LineDetail({
           attributes={handlingUnit.attributes}
         />
       )}
-      <LedgerSection api={api} stockKeyId={line.stockKeyId} />
+      <StockLineActions />
+      <StockLineHistory api={api} stockKeyId={line.stockKeyId} />
     </div>
   );
-}
-
-export interface StockDetailProps {
-  api: InventoryReadApi;
-  stockKeyId: string;
-  labels: StateLabels;
-}
-
-/** One stock line: its fields, its lot and handling unit attributes, and its ledger. */
-export function StockDetail({ api, stockKeyId, labels }: StockDetailProps) {
-  const loadLine = useCallback(() => api.stockLine(stockKeyId), [api, stockKeyId]);
-  const line = useLoaded(loadLine);
-
-  if (line.kind === 'loading') {
-    return <LoadingState />;
-  }
-  if (line.kind === 'failed' || line.value === null) {
-    return <ErrorState titleKey="inventory.detail.error" />;
-  }
-  return <LineDetail api={api} line={line.value} labels={labels} />;
 }

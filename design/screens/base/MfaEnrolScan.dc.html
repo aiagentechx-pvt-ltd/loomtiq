@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Set up two-step sign-in</title>
+<script src="./../_runtime/react.js"></script>
+<script src="./../_runtime/react-dom.js"></script>
+<script src="./../_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+body{margin:0}
+
+.si{position:relative;box-sizing:border-box;min-height:100vh;display:flex;flex-direction:column;overflow:hidden;background:#F4F7F7;color:#58696C;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:14px;line-height:20px}
+.si *{box-sizing:border-box}
+.si a{color:#146F7E}
+.si .art{position:absolute;right:-306px;bottom:-396px;width:810px;height:810px;pointer-events:none}
+.si .stage{position:relative;flex:1;display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;gap:48px 96px;padding:64px 24px 32px}
+.si .card{flex:0 1 400px;min-width:0;padding:32px;background:#FFFFFF;color:#58696C;border:1px solid #E4E4E4;border-radius:8px;box-shadow:0 8px 24px -4px rgb(34 58 79 / 0.16),0 2px 6px -2px rgb(34 58 79 / 0.10)}
+.si .brand{display:flex;align-items:center;gap:8px;margin-bottom:32px;font-size:16px;line-height:24px;font-weight:600;color:#283739}
+.si .brand .kind{font-weight:400;color:#58696C}
+.si h1{margin:0;font-size:24px;line-height:32px;font-weight:600;letter-spacing:-0.01em;color:#283739}
+.si .intro{margin:4px 0 0}
+.si form{display:flex;flex-direction:column;gap:12px;margin:24px 0 0}
+.si .banner{display:flex;gap:12px;padding:16px;border-radius:8px;color:#283739;border:1px solid}
+.si .banner.error{background:#FFF0F0;border-color:#F8D2D5}
+.si .banner.error .banner-icon{color:#98343F}
+.si .banner.info{background:#E6FFFF;border-color:#7DD5E1}
+.si .banner.info .banner-icon{color:#146F7E}
+.si .banner-icon{flex:none;margin-top:1px}
+.si .banner-text{display:flex;flex-direction:column;gap:4px}
+.si .banner-text strong{font-weight:600}
+.si .person{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #E4E4E4;border-radius:8px}
+.si .avatar{flex:none;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:9999px;background:#E4BD73;color:#283739;font-size:13px;font-weight:600}
+.si .who{flex:1;min-width:0;display:flex;flex-direction:column}
+.si .who strong{font-weight:600;color:#283739;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.si .linkish{border:0;background:none;padding:12px 4px;font:inherit;font-weight:600;color:#146F7E;cursor:pointer}
+.si .field{display:flex;align-items:center;gap:8px;height:60px;padding:0 16px;background:#FFFFFF;border:1px solid #7C8E90;border-radius:8px}
+.si .field.focus{border-color:#146F7E;box-shadow:0 0 0 1px #146F7E}
+.si .field.focus label{color:#146F7E}
+.si .field.bad{border-color:#98343F;box-shadow:0 0 0 1px #98343F}
+.si .field.bad label{color:#98343F}
+.si .field.off{opacity:0.55}
+.si .field-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.si .field label{font-size:12px;line-height:16px;font-weight:600;color:#58696C}
+.si .field input{width:100%;height:24px;padding:0;border:0;outline:none;background:transparent;color:#283739;font:inherit;font-size:16px;line-height:24px}
+.si .field input.digits{font-variant-numeric:tabular-nums;letter-spacing:0.3em}
+.si .field input.codey{font-variant-numeric:tabular-nums;letter-spacing:0.08em;text-transform:uppercase}
+.si .field-error{margin:-6px 0 0;padding-left:2px;font-size:12px;line-height:16px;color:#98343F}
+.si .submit{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:56px;margin-top:4px;border:0;border-radius:8px;background:#146F7E;color:#FFFFFF;font:inherit;font-size:16px;line-height:24px;font-weight:600;letter-spacing:0.005em;cursor:pointer}
+.si .submit[disabled]{opacity:0.55;cursor:not-allowed}
+.si .submit kbd{position:absolute;right:16px;top:50%;transform:translateY(-50%);padding:2px 8px;border:1px solid rgb(255 255 255 / 0.45);border-radius:4px;font:inherit;font-size:12px;line-height:16px;font-weight:600}
+.si .support{margin:8px 0 0}
+.si .alt{display:flex;justify-content:center;margin-top:-4px}
+.si .notices{flex:0 1 360px;min-width:0}
+.si .notices h2{margin:0 0 16px;font-size:16px;line-height:24px;font-weight:600;color:#283739}
+.si .notice{padding:16px 0;border-top:1px solid #E4E4E4}
+.si .notice:last-child{padding-bottom:0}
+.si .notice .when{font-weight:600;color:#283739}
+.si footer{position:relative;display:flex;flex-wrap:wrap;gap:4px 24px;padding:16px 24px;font-size:12px;line-height:16px}
+.si .mono{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;color:#283739}
+.si .tag{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;margin-bottom:12px;border-radius:4px;background:#F4F7F7;color:#283739;font-size:12px;line-height:16px;font-weight:600}
+
+</style>
+</helmet>
+<div class="si">
+<svg class="art" viewBox="0 0 200 200" fill="none" aria-hidden="true"><circle cx="100" cy="100" r="96" stroke="#146F7E" stroke-width="0.5" opacity="0.4"></circle><circle cx="100" cy="100" r="74" stroke="#146F7E" stroke-width="0.5" opacity="0.4"></circle><circle cx="100" cy="100" r="52" stroke="#146F7E" stroke-width="0.5" opacity="0.4"></circle><circle cx="100" cy="100" r="30" stroke="#146F7E" stroke-width="1.6" opacity="0.55"></circle><circle cx="100" cy="100" r="11" fill="#E4BD73"></circle></svg>
+<div class="stage">
+<main class="card">
+<div class="brand"><svg width="26" height="26" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9" fill="none" stroke="currentColor" stroke-width="2.2"></circle><circle cx="11" cy="11" r="3.4" fill="#E4BD73"></circle></svg><span>Loomtiq</span><span class="kind">MES</span></div>
+<h1>Set up two-step sign-in</h1>
+<p class="intro">Your role asks for a second step at sign-in. Set it up once, then enter a code from your phone each time you sign in.</p>
+<form>
+<div class="person"><div class="avatar" aria-hidden="true">SR</div><div class="who"><strong>Sanjay Rao</strong><span>E1042</span></div></div>
+<ol style="display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0 0 0 20px">
+<li>Open an authenticator app on your phone and add an account.</li>
+<li>Scan this code, or type the key below it.</li>
+</ol>
+<div style="display: flex; align-items: center; gap: 16px; padding: 12px; border: 1px solid #E4E4E4; border-radius: 8px">
+<svg width="104" height="104" viewBox="-1 -1 23 23" role="img" aria-label="Set-up code for an authenticator app" style="flex: none; background: #FFFFFF" fill="#283739" shape-rendering="crispEdges"><rect x="0" y="0" width="1" height="1"></rect><rect x="1" y="0" width="1" height="1"></rect><rect x="2" y="0" width="1" height="1"></rect><rect x="3" y="0" width="1" height="1"></rect><rect x="4" y="0" width="1" height="1"></rect><rect x="5" y="0" width="1" height="1"></rect><rect x="6" y="0" width="1" height="1"></rect><rect x="8" y="0" width="1" height="1"></rect><rect x="10" y="0" width="1" height="1"></rect><rect x="13" y="0" width="1" height="1"></rect><rect x="14" y="0" width="1" height="1"></rect><rect x="15" y="0" width="1" height="1"></rect><rect x="16" y="0" width="1" height="1"></rect><rect x="17" y="0" width="1" height="1"></rect><rect x="18" y="0" width="1" height="1"></rect><rect x="19" y="0" width="1" height="1"></rect><rect x="20" y="0" width="1" height="1"></rect><rect x="0" y="1" width="1" height="1"></rect><rect x="1" y="1" width="1" height="1"></rect><rect x="4" y="1" width="1" height="1"></rect><rect x="6" y="1" width="1" height="1"></rect><rect x="9" y="1" width="1" height="1"></rect><rect x="11" y="1" width="1" height="1"></rect><rect x="14" y="1" width="1" height="1"></rect><rect x="16" y="1" width="1" height="1"></rect><rect x="19" y="1" width="1" height="1"></rect><rect x="20" y="1" width="1" height="1"></rect><rect x="0" y="2" width="1" height="1"></rect><rect x="1" y="2" width="1" height="1"></rect><rect x="2" y="2" width="1" height="1"></rect><rect x="3" y="2" width="1" height="1"></rect><rect x="4" y="2" width="1" height="1"></rect><rect x="5" y="2" width="1" height="1"></rect><rect x="6" y="2" width="1" height="1"></rect><rect x="10" y="2" width="1" height="1"></rect><rect x="11" y="2" width="1" height="1"></rect><rect x="14" y="2" width="1" height="1"></rect><rect x="15" y="2" width="1" height="1"></rect><rect x="16" y="2" width="1" height="1"></rect><rect x="17" y="2" width="1" height="1"></rect><rect x="18" y="2" width="1" height="1"></rect><rect x="20" y="2" width="1" height="1"></rect><rect x="0" y="3" width="1" height="1"></rect><rect x="2" y="3" width="1" height="1"></rect><rect x="3" y="3" width="1" height="1"></rect><rect x="4" y="3" width="1" height="1"></rect><rect x="6" y="3" width="1" height="1"></rect><rect x="14" y="3" width="1" height="1"></rect><rect x="16" y="3" width="1" height="1"></rect><rect x="17" y="3" width="1" height="1"></rect><rect x="18" y="3" width="1" height="1"></rect><rect x="20" y="3" width="1" height="1"></rect><rect x="0" y="4" width="1" height="1"></rect><rect x="2" y="4" width="1" height="1"></rect><rect x="3" y="4" width="1" height="1"></rect><rect x="4" y="4" width="1" height="1"></rect><rect x="6" y="4" width="1" height="1"></rect><rect x="8" y="4" width="1" height="1"></rect><rect x="9" y="4" width="1" height="1"></rect><rect x="13" y="4" width="1" height="1"></rect><rect x="14" y="4" width="1" height="1"></rect><rect x="16" y="4" width="1" height="1"></rect><rect x="17" y="4" width="1" height="1"></rect><rect x="18" y="4" width="1" height="1"></rect><rect x="19" y="4" width="1" height="1"></rect><rect x="20" y="4" width="1" height="1"></rect><rect x="0" y="5" width="1" height="1"></rect><rect x="3" y="5" width="1" height="1"></rect><rect x="5" y="5" width="1" height="1"></rect><rect x="6" y="5" width="1" height="1"></rect><rect x="8" y="5" width="1" height="1"></rect><rect x="10" y="5" width="1" height="1"></rect><rect x="13" y="5" width="1" height="1"></rect><rect x="14" y="5" width="1" height="1"></rect><rect x="15" y="5" width="1" height="1"></rect><rect x="18" y="5" width="1" height="1"></rect><rect x="20" y="5" width="1" height="1"></rect><rect x="0" y="6" width="1" height="1"></rect><rect x="1" y="6" width="1" height="1"></rect><rect x="2" y="6" width="1" height="1"></rect><rect x="3" y="6" width="1" height="1"></rect><rect x="4" y="6" width="1" height="1"></rect><rect x="5" y="6" width="1" height="1"></rect><rect x="6" y="6" width="1" height="1"></rect><rect x="9" y="6" width="1" height="1"></rect><rect x="11" y="6" width="1" height="1"></rect><rect x="14" y="6" width="1" height="1"></rect><rect x="15" y="6" width="1" height="1"></rect><rect x="16" y="6" width="1" height="1"></rect><rect x="17" y="6" width="1" height="1"></rect><rect x="18" y="6" width="1" height="1"></rect><rect x="19" y="6" width="1" height="1"></rect><rect x="20" y="6" width="1" height="1"></rect><rect x="0" y="7" width="1" height="1"></rect><rect x="1" y="7" width="1" height="1"></rect><rect x="5" y="7" width="1" height="1"></rect><rect x="6" y="7" width="1" height="1"></rect><rect x="10" y="7" width="1" height="1"></rect><rect x="11" y="7" width="1" height="1"></rect><rect x="15" y="7" width="1" height="1"></rect><rect x="16" y="7" width="1" height="1"></rect><rect x="20" y="7" width="1" height="1"></rect><rect x="3" y="9" width="1" height="1"></rect><rect x="4" y="9" width="1" height="1"></rect><rect x="8" y="9" width="1" height="1"></rect><rect x="9" y="9" width="1" height="1"></rect><rect x="13" y="9" width="1" height="1"></rect><rect x="14" y="9" width="1" height="1"></rect><rect x="18" y="9" width="1" height="1"></rect><rect x="19" y="9" width="1" height="1"></rect><rect x="0" y="10" width="1" height="1"></rect><rect x="3" y="10" width="1" height="1"></rect><rect x="5" y="10" width="1" height="1"></rect><rect x="8" y="10" width="1" height="1"></rect><rect x="10" y="10" width="1" height="1"></rect><rect x="13" y="10" width="1" height="1"></rect><rect x="15" y="10" width="1" height="1"></rect><rect x="18" y="10" width="1" height="1"></rect><rect x="20" y="10" width="1" height="1"></rect><rect x="1" y="11" width="1" height="1"></rect><rect x="4" y="11" width="1" height="1"></rect><rect x="6" y="11" width="1" height="1"></rect><rect x="9" y="11" width="1" height="1"></rect><rect x="11" y="11" width="1" height="1"></rect><rect x="14" y="11" width="1" height="1"></rect><rect x="16" y="11" width="1" height="1"></rect><rect x="19" y="11" width="1" height="1"></rect><rect x="0" y="12" width="1" height="1"></rect><rect x="1" y="12" width="1" height="1"></rect><rect x="5" y="12" width="1" height="1"></rect><rect x="6" y="12" width="1" height="1"></rect><rect x="10" y="12" width="1" height="1"></rect><rect x="11" y="12" width="1" height="1"></rect><rect x="15" y="12" width="1" height="1"></rect><rect x="16" y="12" width="1" height="1"></rect><rect x="20" y="12" width="1" height="1"></rect><rect x="0" y="14" width="1" height="1"></rect><rect x="1" y="14" width="1" height="1"></rect><rect x="2" y="14" width="1" height="1"></rect><rect x="3" y="14" width="1" height="1"></rect><rect x="4" y="14" width="1" height="1"></rect><rect x="5" y="14" width="1" height="1"></rect><rect x="6" y="14" width="1" height="1"></rect><rect x="8" y="14" width="1" height="1"></rect><rect x="9" y="14" width="1" height="1"></rect><rect x="13" y="14" width="1" height="1"></rect><rect x="14" y="14" width="1" height="1"></rect><rect x="18" y="14" width="1" height="1"></rect><rect x="19" y="14" width="1" height="1"></rect><rect x="0" y="15" width="1" height="1"></rect><rect x="3" y="15" width="1" height="1"></rect><rect x="5" y="15" width="1" height="1"></rect><rect x="6" y="15" width="1" height="1"></rect><rect x="8" y="15" width="1" height="1"></rect><rect x="10" y="15" width="1" height="1"></rect><rect x="13" y="15" width="1" height="1"></rect><rect x="15" y="15" width="1" height="1"></rect><rect x="18" y="15" width="1" height="1"></rect><rect x="20" y="15" width="1" height="1"></rect><rect x="0" y="16" width="1" height="1"></rect><rect x="1" y="16" width="1" height="1"></rect><rect x="2" y="16" width="1" height="1"></rect><rect x="3" y="16" width="1" height="1"></rect><rect x="4" y="16" width="1" height="1"></rect><rect x="6" y="16" width="1" height="1"></rect><rect x="9" y="16" width="1" height="1"></rect><rect x="11" y="16" width="1" height="1"></rect><rect x="14" y="16" width="1" height="1"></rect><rect x="16" y="16" width="1" height="1"></rect><rect x="19" y="16" width="1" height="1"></rect><rect x="0" y="17" width="1" height="1"></rect><rect x="1" y="17" width="1" height="1"></rect><rect x="2" y="17" width="1" height="1"></rect><rect x="3" y="17" width="1" height="1"></rect><rect x="4" y="17" width="1" height="1"></rect><rect x="5" y="17" width="1" height="1"></rect><rect x="6" y="17" width="1" height="1"></rect><rect x="10" y="17" width="1" height="1"></rect><rect x="11" y="17" width="1" height="1"></rect><rect x="15" y="17" width="1" height="1"></rect><rect x="16" y="17" width="1" height="1"></rect><rect x="20" y="17" width="1" height="1"></rect><rect x="0" y="18" width="1" height="1"></rect><rect x="2" y="18" width="1" height="1"></rect><rect x="3" y="18" width="1" height="1"></rect><rect x="4" y="18" width="1" height="1"></rect><rect x="6" y="18" width="1" height="1"></rect><rect x="0" y="19" width="1" height="1"></rect><rect x="3" y="19" width="1" height="1"></rect><rect x="4" y="19" width="1" height="1"></rect><rect x="6" y="19" width="1" height="1"></rect><rect x="8" y="19" width="1" height="1"></rect><rect x="9" y="19" width="1" height="1"></rect><rect x="13" y="19" width="1" height="1"></rect><rect x="14" y="19" width="1" height="1"></rect><rect x="18" y="19" width="1" height="1"></rect><rect x="19" y="19" width="1" height="1"></rect><rect x="0" y="20" width="1" height="1"></rect><rect x="1" y="20" width="1" height="1"></rect><rect x="2" y="20" width="1" height="1"></rect><rect x="3" y="20" width="1" height="1"></rect><rect x="4" y="20" width="1" height="1"></rect><rect x="5" y="20" width="1" height="1"></rect><rect x="6" y="20" width="1" height="1"></rect><rect x="8" y="20" width="1" height="1"></rect><rect x="10" y="20" width="1" height="1"></rect><rect x="13" y="20" width="1" height="1"></rect><rect x="15" y="20" width="1" height="1"></rect><rect x="18" y="20" width="1" height="1"></rect><rect x="20" y="20" width="1" height="1"></rect></svg>
+<div style="min-width: 0"><div style="font-size: 12px; line-height: 16px; font-weight: 600">Key</div><div class="mono" style="margin-top: 2px; font-size: 14px; line-height: 20px; letter-spacing: 0.04em; overflow-wrap: anywhere">JBSW Y3DP EHPK 3PXP</div><button type="button" class="linkish" style="padding: 8px 0 0">Copy key</button></div>
+</div>
+<div class="field focus"><div class="field-body"><label for="otp">Code from the app</label><input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" value="" class="digits"></div></div>
+
+<button type="submit" class="submit">Turn on two-step sign-in<kbd>Enter</kbd></button>
+<p class="support">Lost your phone? The support desk can reset two-step sign-in: extension 4100.</p>
+</form>
+</main>
+<aside class="notices" aria-label="Notices from the support desk">
+<h2>From the support desk</h2>
+<div class="notice"><div class="when">Saturday 21/11/2026, 22:00 to 23:30</div><div>Loomtiq will be unavailable for planned maintenance. Save and sign out before 22:00.</div></div>
+<div class="notice"><div class="when">Monday 30/11/2026</div><div>Stock count in the main store. Finish pending goods receipts before the end of the shift.</div></div>
+</aside>
+</div>
+<footer><span>Demo Industries Pvt Ltd</span><span>support@loomtiq.example</span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

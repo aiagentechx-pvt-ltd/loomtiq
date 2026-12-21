@@ -35,6 +35,36 @@ export interface StockFiltersProps {
   onChange: (values: StockFilterValues) => void;
 }
 
+/** The one value an unbuilt filter shows; LookupSelect reads an empty value as nothing chosen. */
+const UNBUILT_CHOICE = 'all';
+
+/** Store and Group by are drawn for the mockup's slots; each says why it is turned off. */
+function UnbuiltFilters() {
+  const t = useMessages();
+  return (
+    <>
+      <LookupSelect
+        labelKey="inventory.stock.store.label"
+        name="storeId"
+        filter
+        disabled
+        hint={t('inventory.stock.store.reason')}
+        value={UNBUILT_CHOICE}
+        options={[{ value: UNBUILT_CHOICE, label: t('inventory.stock.store.all') }]}
+      />
+      <LookupSelect
+        labelKey="inventory.stock.groupBy.label"
+        name="groupBy"
+        filter
+        disabled
+        hint={t('inventory.stock.groupBy.reason')}
+        value={UNBUILT_CHOICE}
+        options={[{ value: UNBUILT_CHOICE, label: t('inventory.stock.groupBy.none') }]}
+      />
+    </>
+  );
+}
+
 export function StockFilters({ values, locations, states, onChange }: StockFiltersProps) {
   const t = useMessages();
   const allLabel = t('inventory.filter.all');
@@ -90,6 +120,7 @@ export function StockFilters({ values, locations, states, onChange }: StockFilte
           onChange({ ...values, stateKey });
         }}
       />
+      <UnbuiltFilters />
     </div>
   );
 }

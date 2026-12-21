@@ -39,8 +39,8 @@ import type { InventoryPorts } from './ports';
 import { loadPostingLookups } from './posting-lookups';
 import { compareLockOrder, heldOf, isOpen } from './release-reservations';
 
-const REQUEST_OPEN_STATE = 'open';
-const REQUEST_CLOSED_STATE = 'closed';
+export const REQUEST_OPEN_STATE = 'open';
+export const REQUEST_CLOSED_STATE = 'closed';
 const NESTED_STEP = 'issue_production';
 
 export interface IssueAgainstRequestFactoryInput {
@@ -55,7 +55,7 @@ interface IssueLine {
   quantity: { value: string; unit: string };
 }
 
-function notFound(): WriteError {
+export function notFound(): WriteError {
   return new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound));
 }
 
@@ -67,7 +67,7 @@ function postedLineOf(posted: PlaceResult, index: number): PlaceResult['lines'][
   return line;
 }
 
-function requestRowOf(request: MaterialRequestRecord, state: string): AuditedRow {
+export function requestRowOf(request: MaterialRequestRecord, state: string): AuditedRow {
   return {
     entity: 'material_request',
     entityId: request.id,
@@ -195,7 +195,7 @@ async function everyLineIssued(tx: AppDatabase, request: MaterialRequestRecord):
 }
 
 /** Closes the request when every line is issued; says whether it did. */
-async function closeWhenIssued(
+export async function closeWhenIssued(
   tx: AppDatabase,
   request: MaterialRequestRecord,
   stamp: WriteStamp,

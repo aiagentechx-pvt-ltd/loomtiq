@@ -6,20 +6,24 @@ import type { MessageKey } from '../i18n/en';
 import { UiKitProvider } from '../provider/ui-provider';
 import { installViewport } from '../test/viewport';
 import type { HomeLayout, HomeWidget, WidgetSpan } from './home/model';
-import { greetingKey, MyHome, type HomeGreeting } from './my-home';
+import { greetingKey } from './entry';
+import { MyHome, type HomeGreeting } from './my-home';
 
 // Fixture widgets are named A to D, so region and button names read as the plan writes them.
-vi.mock('../i18n/en', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../i18n/en')>();
+vi.mock('@loomtiq/i18n', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@loomtiq/i18n')>();
+  const en = {
+    ...actual.en,
+    'test.widget.a': 'A',
+    'test.widget.b': 'B',
+    'test.widget.c': 'C',
+    'test.widget.d': 'D',
+  };
   return {
     ...actual,
-    en: {
-      ...actual.en,
-      'test.widget.a': 'A',
-      'test.widget.b': 'B',
-      'test.widget.c': 'C',
-      'test.widget.d': 'D',
-    },
+    en,
+    translate: (key: keyof typeof en, values?: Record<string, string | number>) =>
+      actual.formatMessage(en[key], values),
   };
 });
 
@@ -382,6 +386,12 @@ describe('MyHome', () => {
       expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
     });
 
+    it('#796 TC1 the shell entry gives the morning, afternoon and evening keys at 09:00, 13:00 and 18:00', () => {
+      expect(greetingKey(new Date(2026, 10, 23, 9, 0))).toBe('shell.home.greeting.morning');
+      expect(greetingKey(new Date(2026, 10, 23, 13, 0))).toBe('shell.home.greeting.afternoon');
+      expect(greetingKey(new Date(2026, 10, 23, 18, 0))).toBe('shell.home.greeting.evening');
+    });
+
     it('follows the browser clock: morning, afternoon, evening', () => {
       expect(greetingKey(new Date(2026, 10, 23, 0, 0))).toBe('shell.home.greeting.morning');
       expect(greetingKey(new Date(2026, 10, 23, 11, 59))).toBe('shell.home.greeting.morning');
@@ -730,7 +740,9 @@ describe('MyHome', () => {
         );
       });
       // The add did not happen, so focus has not moved off it.
-      expect(document.activeElement).toBe(panel().getByRole('button', { name: 'Add A' }));
+      await waitFor(() => {
+        expect(document.activeElement).toBe(panel().getByRole('button', { name: 'Add A' }));
+      });
     });
 
     it('opens the panel from the empty state without Customise', async () => {
@@ -795,23 +807,39 @@ describe('MyHome', () => {
         return this.isConnected ? document.body : null;
       });
       renderDashboard({ home: null });
-      await customise();
-      await userEvent.click(button('Remove A'));
-      const opener = await openPanel();
+      fireEvent.click(button('Customise'));
+      fireEvent.click(button('Remove A'));
+      const opener = headerAdd();
+      if (!opener) {
+        throw new Error('no header Add widget');
+      }
+      fireEvent.click(opener);
+      // The panel hands focus to the search when its slide-in ends; Tab before that would be
+      // pulled back to the search.
+      const slideIn = screen
+        .getByRole('dialog', { name: 'Add widget' })
+        .closest<HTMLElement>('.ant-drawer-content-wrapper');
+      await waitFor(() => expect(slideIn?.className).not.toContain('motion-right-appear'), {
+        timeout: 3000,
+      });
       const search = panel().getByLabelText('Search widgets');
       const close = panel().getByRole('button', { name: 'Close' });
       const addA = panel().getByRole('button', { name: 'Add A' });
-      expect(document.activeElement).toBe(search);
+      const expectFocusOn = (element: HTMLElement) =>
+        waitFor(() => {
+          expect(document.activeElement).toBe(element);
+        });
+      await expectFocusOn(search);
       await userEvent.tab();
-      expect(document.activeElement).toBe(addA);
+      await expectFocusOn(addA);
       await userEvent.tab({ shift: true });
       await userEvent.tab({ shift: true });
-      expect(document.activeElement).toBe(close);
+      await expectFocusOn(close);
       // Back past the first control wraps round to the last, not out to the page.
       await userEvent.tab({ shift: true });
-      expect(document.activeElement).toBe(addA);
+      await expectFocusOn(addA);
       await userEvent.keyboard('{Escape}');
-      expect(document.activeElement).toBe(opener);
+      await expectFocusOn(opener);
       // Escape closed the panel only: the page is still in Customise.
       expect(screen.getByRole('heading', { level: 2, name: 'Customise' })).toBeTruthy();
     });

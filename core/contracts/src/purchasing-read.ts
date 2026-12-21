@@ -261,6 +261,12 @@ export const inboundBoardRowSchema = z
     packageCounts: z.array(z.object({ typeKey: code, count })),
     /** An instant in UTC: the start of the newest goods receipt that is not discarded. Not the vehicle's arrival. */
     receivingStartedAt: z.iso.datetime().nullable(),
+    /** An instant in UTC: the newest gate-in of the expected receipt. Null when no vehicle has been gated in. */
+    arrivedAt: z.iso.datetime().nullable(),
+    /** An instant in UTC: when the newest goods receipt that is not discarded was confirmed. Null until then. */
+    confirmedAt: z.iso.datetime().nullable(),
+    /** Discrepancies recorded on the newest goods receipt that is not discarded. */
+    discrepancyCount: count,
     /** Decided by the server from the branch business date; a screen never computes it. */
     isLate: z.boolean(),
     stage: z.enum(inboundStages),
@@ -281,6 +287,20 @@ export const inboundSummarySchema = z.object({
   expectedToday: count,
   overdue: count,
   unloading: count,
+  /** Every live draft goods receipt, unloading or in review. */
+  openGoodsReceipts: count,
+  /** Live drafts with at least one discrepancy. */
+  openWithDiscrepancies: count,
+  /**
+   * Whole minutes, rounded down, that the goods receipts still unloading have been unloading on average as of
+   * the host clock, from unloading start (receivingStartedAt), not gate-in. Null when none is unloading or the
+   * host gives no clock.
+   */
+  unloadingAverageMinutes: count.nullable(),
+  /** Rows on the Active tab, ignoring search and filters. */
+  activeTotal: count,
+  /** Rows on the Next 7 days tab, ignoring search and filters. */
+  nextSevenDaysTotal: count,
 });
 
 /** Decimal places a quantity in a unit may carry, from the unit list. A screen never hard-codes one. */

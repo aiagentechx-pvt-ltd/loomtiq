@@ -26,7 +26,16 @@ Call it from a durable workflow step after the business transaction commits. It 
 - `ChannelProvider` per channel (`send(request)`; throw `ProviderError` with an error class).
 - `TemplateRepository` (`find`), `ConsentStore` (`get`, `set`), and `IdempotencyStore` (`begin` must be atomic, for example an insert with a unique key on tenant and key; `complete`, `release`). All are tenant-scoped, so back them with tables that have `tenant_id` and row-level security.
 
-Shipped adapters: `WhatsAppCloudProvider` (plain HTTP, injectable `fetch`), `LoggingProvider` (sends nothing, logs masked addresses), `FakeProvider` (tests), and in-memory template, consent and idempotency stores.
+Shipped adapters: `WhatsAppCloudProvider` (plain HTTP, injectable `fetch`), `FcmProvider` (push, below), `LoggingProvider` (sends nothing, logs masked addresses), `FakeProvider` (tests), and in-memory template, consent and idempotency stores.
+
+## Push through FCM
+
+`FcmProvider` sends one FCM HTTP v1 call per device token (`POST /v1/projects/{project}/messages:send`). `subject` is the title, `body` the text and `data` (strings, for example the screen `route`) goes to the app untouched.
+
+- **Access token**: the service account signs an RS256 JWT with `node:crypto` and trades it at its `token_uri` for an access token, kept until one minute before expiry. A 401 from FCM drops the cached token.
+- **Errors**: `UNREGISTERED`, `INVALID_ARGUMENT` and 404 are `invalid_recipient` (no retry), and `onDeadToken(tenantId, token)` is awaited first so the host can remove the token. 429 and `QUOTA_EXCEEDED` are `rate_limited` (honours `Retry-After`). `UNAVAILABLE`, `INTERNAL`, 5xx and 401 are `transient`. Anything else is `permanent`.
+- **Secrets**: the key, the signed request and the access token are never logged and never in an error message. Errors carry the HTTP status and FCM status only.
+- **Host**: the API host builds it from `FCM_SERVICE_ACCOUNT_JSON` and `FCM_PROJECT_ID`, or uses `FakeProvider` when no account is set.
 
 ## Tests
 
@@ -34,7 +43,7 @@ Shipped adapters: `WhatsAppCloudProvider` (plain HTTP, injectable `fetch`), `Log
 
 ## Not built yet
 
-- Email, SMS and push vendor adapters (only the ports, logging and fake exist).
+- Email and SMS vendor adapters (only the ports, logging and fake exist).
 - Database-backed template, consent and idempotency stores and their migrations.
 - Inbound webhooks (delivery receipts, replies, opt-out keywords).
 - Per-person channel preferences beyond consent, quiet hours, batching and a NestJS module.

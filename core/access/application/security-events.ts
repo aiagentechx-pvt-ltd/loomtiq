@@ -209,6 +209,8 @@ function detailOf(
           : 'securityEvent.passwordReset',
         { actor },
       );
+    case 'pin-issue':
+      return securityEventMessage('securityEvent.pinIssued', { actor });
     case 'password-change':
       return securityEventMessage('securityEvent.passwordChanged');
     case 'sign-in':

@@ -119,6 +119,7 @@ function planLine(input: LinePlanInput): PlannedLine {
     status: row.status,
     locationType: row.locationType,
     unreserved: unreservedOf.get(row.stockKeyId) ?? ZERO,
+    inHandlingUnit: row.handlingUnitId !== null,
     firstInAt: row.firstInAt,
   }));
   const freeBefore = new Map(

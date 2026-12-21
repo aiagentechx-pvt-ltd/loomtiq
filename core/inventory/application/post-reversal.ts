@@ -25,6 +25,12 @@ import {
 } from '../infra/ledger-repository';
 import { decreaseBalanceUnreserved, increaseBalance } from '../infra/posting.sql-escape';
 import { refuseMovementLineProblem } from './create-stock';
+import {
+  handlingUnitOfKey,
+  lockAndReadUnitContents,
+  refuseMovesIntoUnitsElsewhereOrFull,
+  type MoveIntoPlacedKey,
+} from './handling-unit-contents';
 import { refuseWith } from './line-support';
 import {
   refuseInsufficientStock,
@@ -58,6 +64,7 @@ interface PreparedReversalMove extends PreparedMove {
   /** Only physical keys change balance; virtual ends hold none. */
   readonly balanceFrom: boolean;
   readonly balanceTo: boolean;
+  readonly toLocationId: string;
 }
 
 function movementTypeOf(key: string): MovementType {
@@ -176,6 +183,7 @@ function prepareMirrorLine(prepared: {
     quantityField: `lines.${index}.quantity`,
     balanceFrom: !fromEnd.virtual,
     balanceTo: !toEnd.virtual,
+    toLocationId: toEnd.locationId,
   };
 }
 
@@ -223,7 +231,39 @@ async function applyReversalBalances(
   }
 }
 
-/** Posts a mirror movement that nets the original to zero. */
+/**
+ * Locks the units the mirror lines add to and refuses a unit whose tree holds stock at another
+ * place, or a unit or tree that would be full. Only a physical to-key gains stock, so only its
+ * unit is checked.
+ */
+async function refuseMirrorIntoUnits(
+  session: ReverseSession,
+  prepared: readonly PreparedReversalMove[],
+  checked: { readonly lookups: PostingLookups; readonly ports: InventoryPorts },
+): Promise<void> {
+  const moves: MoveIntoPlacedKey[] = prepared.map((move) => ({
+    index: move.index,
+    fromStockKeyId: move.fromStockKeyId,
+    toStockKeyId: move.toStockKeyId,
+    toHandlingUnitId: move.balanceTo ? handlingUnitOfKey(checked.lookups, move.toStockKeyId) : null,
+    toLocationId: move.toLocationId,
+    baseQuantity: move.base.baseQuantity.value,
+  }));
+  const trees = await lockAndReadUnitContents(
+    session.tx,
+    moves.flatMap((move) => move.toHandlingUnitId ?? []),
+  );
+  refuseMovesIntoUnitsElsewhereOrFull(
+    trees,
+    moves,
+    checked.ports.trackingDefinitions().handlingUnitTypes,
+  );
+}
+
+/**
+ * Posts a mirror movement that nets the original to zero; a to-key's unit must sit at its place,
+ * and a to-key new to its unit must fit it.
+ */
 export async function postReversal(
   session: ReverseSession,
   context: ReverseContext,
@@ -245,6 +285,7 @@ export async function postReversal(
     }
     return prepareMirrorLine({ original: loaded.movement, type, line, baseUnit, lookups });
   });
+  await refuseMirrorIntoUnits(session, prepared, { lookups, ports: context.ports });
   // Ledger first so a second reversal hits the unique index before balances move.
   let stored: { movementId: string; lineIds: string[] };
   try {

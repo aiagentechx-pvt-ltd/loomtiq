@@ -154,6 +154,23 @@ export async function findVisibleBranch(tx: AppDatabase, id: string): Promise<Br
   return branchIds.includes(row.id) ? row : null;
 }
 
+/** The branches among `ids` that the session branch list includes. An empty list sends no query. */
+export async function listVisibleBranchesById(
+  tx: AppDatabase,
+  ids: readonly string[],
+): Promise<BranchRecord[]> {
+  if (ids.length === 0) {
+    return [];
+  }
+  const sessionBranchIds = await sessionIds(tx, 'app.branch_ids');
+  const visibleIds = ids.filter((id) => sessionBranchIds.includes(id));
+  if (visibleIds.length === 0) {
+    return [];
+  }
+  const rows = await tx.select().from(branch).where(inArray(branch.id, visibleIds));
+  return rows.map(toBranch);
+}
+
 export async function insertCompany(
   tx: AppDatabase,
   input: {
@@ -465,6 +482,34 @@ export async function listVisibleCompanyOptions(
     .orderBy(asc(company.code));
 }
 
+/** The active branches in the session's scope that belong to the given companies, by company code then branch code. */
+export async function listVisibleActiveBranchOptions(
+  tx: AppDatabase,
+  companyIds: readonly string[],
+): Promise<readonly { id: string; code: string; name: string; companyId: string }[]> {
+  const branchIds = await sessionIds(tx, 'app.branch_ids');
+  if (branchIds.length === 0 || companyIds.length === 0) {
+    return [];
+  }
+  return tx
+    .select({
+      id: branch.id,
+      code: branch.code,
+      name: branch.name,
+      companyId: branch.companyId,
+    })
+    .from(branch)
+    .innerJoin(company, eq(company.id, branch.companyId))
+    .where(
+      and(
+        inArray(branch.id, branchIds),
+        inArray(branch.companyId, [...companyIds]),
+        eq(branch.active, true),
+      ),
+    )
+    .orderBy(asc(company.code), asc(branch.code));
+}
+
 export interface BranchLabel {
   id: string;
   code: string;
@@ -500,6 +545,7 @@ export async function listVisibleBranchLabels(tx: AppDatabase): Promise<BranchLa
       name: branch.name,
       companyId: branch.companyId,
       companyName: company.name,
+      active: branch.active,
     })
     .from(branch)
     .innerJoin(company, eq(company.id, branch.companyId))

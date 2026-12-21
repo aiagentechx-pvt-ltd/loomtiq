@@ -27,6 +27,32 @@ describe('policy defaults', () => {
   });
 });
 
+describe('#613 floor sign-in policy defaults', () => {
+  it('#613 TC1 gives the five floor values their defaults with source default', () => {
+    const resolved = layerPolicy({}, null);
+    expect(resolved['pin.length']).toEqual({ value: 4, source: 'default' });
+    expect(resolved['floor.recentShown']).toEqual({ value: true, source: 'default' });
+    expect(resolved['floor.recentCount']).toEqual({ value: 3, source: 'default' });
+    expect(resolved['floor.codePinAllowed']).toEqual({ value: true, source: 'default' });
+    expect(resolved['badge.lifetimeDays']).toEqual({ value: 365, source: 'default' });
+    const values = policyValuesOf(resolved);
+    expect(values.pin).toEqual({ length: 4 });
+    expect(values.floor).toEqual({ recentShown: true, recentCount: 3, codePinAllowed: true });
+    expect(values.badge).toEqual({ lifetimeDays: 365 });
+  });
+
+  it('#613 TC2 refuses a PIN length of 3 or 7 and accepts 4 and 6', () => {
+    expect(checkPolicyPatch({ 'pin.length': 3 }).map((issue) => issue.field)).toEqual([
+      'pin.length',
+    ]);
+    expect(checkPolicyPatch({ 'pin.length': 7 }).map((issue) => issue.field)).toEqual([
+      'pin.length',
+    ]);
+    expect(checkPolicyPatch({ 'pin.length': 4 })).toEqual([]);
+    expect(checkPolicyPatch({ 'pin.length': 6 })).toEqual([]);
+  });
+});
+
 describe('layerPolicy', () => {
   it('uses the default when no level sets a value', () => {
     const resolved = layerPolicy({}, {});

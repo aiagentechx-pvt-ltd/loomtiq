@@ -54,7 +54,7 @@ describe('gate pass sheet', () => {
     const rows = within(within(document).getByRole('table')).getAllByRole('row');
     expect(within(rows[1] ?? document).getByText('PO-00001 · 1')).toBeInTheDocument();
     expect(within(rows[1] ?? document).getByText('3')).toBeInTheDocument();
-    expect(within(rows[1] ?? document).getByText('300.000 kg')).toBeInTheDocument();
+    expect(within(rows[1] ?? document).getByText('300 kg')).toBeInTheDocument();
     expect(within(rows[2] ?? document).getByText('2')).toBeInTheDocument();
 
     const passCode = sheet.gatePass?.passCode ?? '';

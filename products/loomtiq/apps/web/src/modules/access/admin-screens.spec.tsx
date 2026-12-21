@@ -20,19 +20,21 @@ vi.mock('../../../../../../../platform/ui/src/grid/data-grid', () => ({
       name?: string;
     }>;
     onSelectedChange?: (selected: unknown[]) => void;
-  }) => (
-    <div>
-      {(rows ?? []).map((row) => (
-        <div key={row.id}>
-          <span>{row.displayName ?? row.name}</span>
-          <span>{row.email ?? row.code}</span>
-        </div>
-      ))}
-      <button type="button" onClick={() => onSelectedChange?.(rows ?? [])}>
-        Select rows
-      </button>
-    </div>
-  ),
+  }) => {
+    return (
+      <div>
+        {(rows ?? []).map((row) => (
+          <div key={row.id}>
+            <span>{row.displayName ?? row.name}</span>
+            <span>{row.email ?? row.code}</span>
+          </div>
+        ))}
+        <button type="button" onClick={() => onSelectedChange?.(rows ?? [])}>
+          Select rows
+        </button>
+      </div>
+    );
+  },
 }));
 
 const LOCK_OUT = 'The tenant must keep an active user who can keep managing users.';
@@ -108,7 +110,13 @@ const NORTH = '66666666-6666-4666-8666-666666666661';
 const METALS = '66666666-6666-4666-8666-666666666662';
 
 const PLACES = [
-  { id: RIVERSIDE, code: 'RIV', name: 'Riverside plant', companyId: NORTH, companyName: 'Northwind' },
+  {
+    id: RIVERSIDE,
+    code: 'RIV',
+    name: 'Riverside plant',
+    companyId: NORTH,
+    companyName: 'Northwind',
+  },
   { id: OAKDALE, code: 'OAK', name: 'Oakdale mill', companyId: NORTH, companyName: 'Northwind' },
   {
     id: '55555555-5555-4555-8555-555555555553',
@@ -156,6 +164,10 @@ function userApi(options?: {
       options?.onCreate ??
       vi.fn(async () => ({ ok: true as const, data: { user: ada, issued: ISSUED } })),
     resetPassword: vi.fn(async () => ({ ok: true as const, data: ISSUED })),
+    inviteSupplierUser: vi.fn(async () => ({
+      ok: false as const,
+      failure: { code: 'WRITE-001', message: 'Not used here.' },
+    })),
     updateUser: options?.onUpdate ?? vi.fn(async () => ({ ok: true as const, data: ada })),
     deactivateUser:
       options?.onDeactivate ??
@@ -524,5 +536,237 @@ describe('administration permission gating', () => {
     expect(allows(saveOnly, 'access.users.view')).toBe(false);
     expect(allowsScreen(saveOnly, 'access.users.view')).toBe(true);
     expect(allowsScreen(saveOnly, 'access.roles.view')).toBe(false);
+  });
+});
+
+describe('PERF-F13 swap a saved user into the list', () => {
+  const SAVED_EMAIL = 'saved.user@example.com';
+
+  function savedAs(patch: Partial<UserData>) {
+    const saved = { ...user(USER_ID, 'Demo Admin'), version: 3, ...patch };
+    return { onUpdate: vi.fn(async () => ({ ok: true as const, ['data']: saved })) };
+  }
+
+  /** Opens the user, waits for the first list read, edits the email and presses Save. */
+  async function saveEmail(api: UserAdminApi) {
+    renderUsers(api, manageUsers, USER_ID);
+    const email = await screen.findByRole('textbox', { name: /Email/ });
+    await waitFor(() => {
+      expect(api.listUsers).toHaveBeenCalledTimes(1);
+    });
+    fireEvent.change(email, { target: { value: SAVED_EMAIL } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(api.updateUser).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  it('PERF-F13 TC2 a user save does not reload the list', async () => {
+    const { onUpdate } = savedAs({ email: SAVED_EMAIL });
+    const api = userApi({ onUpdate });
+    await saveEmail(api);
+    expect(await screen.findByText(SAVED_EMAIL)).toBeInTheDocument();
+    expect(api.listUsers).toHaveBeenCalledTimes(1);
+  });
+
+  it('PERF-F13 TC3 a changed display name reads the list again', async () => {
+    const { onUpdate } = savedAs({ email: SAVED_EMAIL, displayName: 'Another Name' });
+    const api = userApi({ onUpdate });
+    await saveEmail(api);
+    await waitFor(() => {
+      expect(api.listUsers).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('PERF-F13 TC4 an active search reads the list again', async () => {
+    const { onUpdate } = savedAs({ email: SAVED_EMAIL });
+    const api = userApi({ onUpdate });
+    renderUsers(api, manageUsers, USER_ID);
+    const email = await screen.findByRole('textbox', { name: /Email/ });
+    await waitFor(() => {
+      expect(api.listUsers).toHaveBeenCalledTimes(1);
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), { target: { value: 'ada' } });
+    await waitFor(() => {
+      expect(api.listUsers).toHaveBeenCalledWith(expect.objectContaining({ search: 'ada' }));
+    });
+    const before = vi.mocked(api.listUsers).mock.calls.length;
+    fireEvent.change(email, { target: { value: SAVED_EMAIL } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(api.listUsers).toHaveBeenCalledTimes(before + 1);
+    });
+  });
+
+  it('PERF-F13 TC5 a created user reads the list again', async () => {
+    const created = userApi();
+    renderUsers(created, manageUsers);
+    await waitFor(() => {
+      expect(created.listUsers).toHaveBeenCalledTimes(1);
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'New user' }));
+    fireEvent.change(screen.getByRole('textbox', { name: /Employee code/ }), {
+      target: { value: 'EMP-0042' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: /Name/ }), {
+      target: { value: 'New User' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: /Checked by/ }), {
+      target: { value: 'Desk Dev' },
+    });
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'How identity was checked' }));
+    fireEvent.click(await screen.findByTitle('ID card seen'));
+    await chooseRole('Planner');
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await waitFor(() => {
+      expect(created.listUsers).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('PERF-F13 TC5 deactivate and reactivate read the list again', async () => {
+    const api = userApi();
+    renderUsers(api, manageUsers);
+    expect(await screen.findByText('Demo Admin')).toBeInTheDocument();
+    await confirmSelection('Deactivate');
+    await waitFor(() => {
+      expect(api.listUsers).toHaveBeenCalledTimes(2);
+    });
+    fireEvent.click(screen.getByRole('tab', { name: /Inactive/ }));
+    expect(await screen.findByText('Demo Reviewer')).toBeInTheDocument();
+    const before = vi.mocked(api.listUsers).mock.calls.length;
+    await confirmSelection('Reactivate');
+    await waitFor(() => {
+      expect(api.listUsers).toHaveBeenCalledTimes(before + 1);
+    });
+  });
+
+  it('PERF-F13 TC6 a refused save neither swaps the row nor reads the list again', async () => {
+    const failure = { code: 'WRITE-001', message: 'The request is not valid.' };
+    const api = userApi({ onUpdate: vi.fn(async () => ({ ok: false as const, failure })) });
+    await saveEmail(api);
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText(SAVED_EMAIL)).not.toBeInTheDocument();
+    expect(api.listUsers).toHaveBeenCalledTimes(1);
+  });
+
+  it('PERF-F13 TC6 a conflict neither swaps the row nor reads the list again', async () => {
+    const failure = {
+      code: 'WRITE-003',
+      message: 'Changed by someone else.',
+      conflict: {
+        version: 3,
+        server: { ...user(USER_ID, 'Demo Admin'), version: 3, email: 'other@example.com' },
+        changedBy: { type: 'user' as const, displayName: 'Suresh Patil' },
+        changedAt: '2026-10-26T05:00:00.000Z',
+      },
+    };
+    const api = userApi({ onUpdate: vi.fn(async () => ({ ok: false as const, failure })) });
+    await saveEmail(api);
+    expect(await screen.findByText(/Updated by Suresh Patil/)).toBeInTheDocument();
+    expect(screen.getByText('22222222@example.com')).toBeInTheDocument();
+    expect(api.listUsers).toHaveBeenCalledTimes(1);
+  });
+
+  describe('#698 the save-conflict view', () => {
+    const conflicting = {
+      code: 'WRITE-003',
+      message: 'Changed by someone else.',
+      conflict: {
+        version: 3,
+        server: { ...user(USER_ID, 'Demo Admin'), version: 3, email: 'other@example.com' },
+        changedBy: { type: 'user' as const, displayName: 'Suresh Patil' },
+        changedAt: '2026-10-26T05:00:00.000Z',
+      },
+    };
+
+    function conflictingApi() {
+      return userApi({
+        onUpdate: vi.fn(async () => ({ ok: false as const, failure: conflicting })),
+      });
+    }
+
+    it('#698 TC1 a conflict names who changed the user and the fields you edited', async () => {
+      const api = conflictingApi();
+      await saveEmail(api);
+      expect(await screen.findByText(/Updated by Suresh Patil/)).toBeInTheDocument();
+      const edits = screen.getByRole('complementary', { name: 'Your edits' });
+      expect(within(edits).getByText('Email')).toBeInTheDocument();
+      expect(within(edits).getByText(SAVED_EMAIL)).toBeInTheDocument();
+    });
+
+    it('#698 TC2 the conflict view stays and the user is not read again', async () => {
+      const api = conflictingApi();
+      await saveEmail(api);
+      expect(await screen.findByText(/Updated by Suresh Patil/)).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: 'Save again' }).length).toBeGreaterThan(0);
+      expect(api.getUser).toHaveBeenCalledTimes(1);
+    });
+
+    it('#698 TC3 discarding the conflict reads the user again', async () => {
+      const api = conflictingApi();
+      await saveEmail(api);
+      expect(await screen.findByText(/Updated by Suresh Patil/)).toBeInTheDocument();
+      fireEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1) as HTMLElement);
+      fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+      await waitFor(() => {
+        expect(api.getUser).toHaveBeenCalledTimes(2);
+      });
+      await waitFor(() => {
+        expect(screen.queryByText(/Updated by Suresh Patil/)).not.toBeInTheDocument();
+      });
+    });
+
+    it('#698 TC4 a refused Save again keeps the conflict view and the re-applied value', async () => {
+      const refused = {
+        code: 'WRITE-001',
+        message: 'The request is not valid.',
+        fields: [{ field: 'email', message: 'This email is already used.' }],
+      };
+      const onUpdate = vi
+        .fn<UserAdminApi['updateUser']>()
+        .mockResolvedValueOnce({ ok: false, failure: conflicting })
+        .mockResolvedValue({ ok: false, failure: refused });
+      const api = userApi({ onUpdate });
+      await saveEmail(api);
+      expect(await screen.findByText(/Updated by Suresh Patil/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Re-apply all' }));
+      fireEvent.click(screen.getAllByRole('button', { name: 'Save again' })[0] as HTMLElement);
+      await waitFor(() => {
+        expect(api.updateUser).toHaveBeenCalledTimes(2);
+      });
+      expect((await screen.findAllByText('This email is already used.')).length).toBeGreaterThan(0);
+      expect(screen.getByText(/Updated by Suresh Patil/)).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: /Email/ })).toHaveValue(SAVED_EMAIL);
+    });
+
+    it('#698 TC5 discarding a conflict while leaving the page lets the navigation go ahead', async () => {
+      const api = conflictingApi();
+      const onLeavingLeave = vi.fn();
+      function Harness({ leaving }: { leaving: boolean }) {
+        return (
+          <UiKitProvider timeZone="Asia/Kolkata">
+            <UserScreen
+              api={api}
+              grants={manageUsers}
+              edit={USER_ID}
+              onEdit={vi.fn()}
+              leaving={leaving}
+              onLeavingLeave={onLeavingLeave}
+            />
+          </UiKitProvider>
+        );
+      }
+      const { rerender } = render(<Harness leaving={false} />);
+      const email = await screen.findByRole('textbox', { name: /Email/ });
+      fireEvent.change(email, { target: { value: SAVED_EMAIL } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(await screen.findByText(/Updated by Suresh Patil/)).toBeInTheDocument();
+      rerender(<Harness leaving />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+      await waitFor(() => {
+        expect(onLeavingLeave).toHaveBeenCalledTimes(1);
+      });
+      expect(api.getUser).toHaveBeenCalledTimes(1);
+    });
   });
 });

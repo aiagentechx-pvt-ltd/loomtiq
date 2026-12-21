@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { uuidv7, type AppDatabase } from '@loomtiq/db';
+import type { AppDatabase } from '@loomtiq/db';
 import {
   asUser,
   defineTenantIsolation,
@@ -9,11 +9,10 @@ import {
   type TenantIsolationSubject,
 } from '@loomtiq/testing';
 import { gatePass } from '../../infra/gate-pass-schema';
-import { insertExpectedReceipt, writerAt, type Writer } from './purchasing-fixtures';
+import { insertExpectedReceipt, insertPass, PASS_CODE_A, writerAt } from './purchasing-fixtures';
 
 const database = useTestDatabase();
 
-const PASS_CODE_A = 'gp-0190a1b2-c3d4-4e5f-8a6b-7c8d9e0f1a2b';
 const PASS_CODE_B = 'gp-0190a1b2-c3d4-4e5f-8a6b-7c8d9e0f1a2c';
 
 function homeTenant(): SeededTenant {
@@ -26,33 +25,6 @@ function homeTenant(): SeededTenant {
 
 function inTenant<T>(tenant: SeededTenant, work: (tx: AppDatabase) => Promise<T>): Promise<T> {
   return asUser(database, tenant.users.corporate, work);
-}
-
-async function insertPass(
-  tx: AppDatabase,
-  writer: Writer,
-  overrides: Partial<typeof gatePass.$inferInsert> = {},
-): Promise<string> {
-  const id = uuidv7();
-  const actor = writer.tenant.users.corporate.id;
-  await tx.insert(gatePass).values({
-    tenantId: writer.tenant.id,
-    branchId: writer.branchId,
-    createdBy: actor,
-    updatedBy: actor,
-    id,
-    expectedReceiptId: await insertExpectedReceipt(tx, writer),
-    number: 'GP-00001',
-    passCode: PASS_CODE_A,
-    vehicleRef: 'VEH-0001',
-    driverName: 'Sample Driver',
-    issuedByKind: 'buyer',
-    issuedById: actor,
-    issuedByName: 'Sample Buyer',
-    issuedAt: new Date(),
-    ...overrides,
-  });
-  return id;
 }
 
 const passSubject: TenantIsolationSubject = {

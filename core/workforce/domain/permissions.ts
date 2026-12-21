@@ -99,9 +99,9 @@ export const accessRequestApprove = {
   module: 'workforce',
   menu: 'access-request',
   action: 'approve',
-  label: 'Fulfil ERP access requests',
+  label: 'Fulfil access requests',
   group: 'setup',
-  menuLabel: 'ERP access requests',
+  menuLabel: 'Access requests',
   moduleLabel: 'Workforce',
   internal: true,
 } as const satisfies PermissionDefinition;

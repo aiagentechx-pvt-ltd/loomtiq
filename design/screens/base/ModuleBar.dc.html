@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Module bar</title>
+<script src="./../_runtime/react.js"></script>
+<script src="./../_runtime/react-dom.js"></script>
+<script src="./../_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="box-sizing: border-box; display: flex; align-items: center; gap: 24px; width: 100%; height: 44px; padding: 0 24px; background: #ffffff; border-bottom: 1px solid #e3e6ec; color: #555b65; font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif; font-size: 14px; line-height: 20px">
+<strong style="font-size: 14px; font-weight: 600; color: #1a1d21">{{module}}</strong>
+<nav aria-label="{{module}}" style="display: flex; gap: 24px">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
+<a href="#" aria-current="{{t.cur}}" style="display: inline-flex; align-items: center; height: 44px; padding: 0 2px; font-size: 14px; font-weight: {{t.weight}}; white-space: nowrap; text-decoration: none; color: {{t.color}}; box-shadow: inset 0 -2px 0 {{t.line}}">{{t.label}}</a>
+</sc-for>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"section":{"editor":"enum","options":["organisation","access","controls","coding","audit","purchasing"],"default":"organisation"},"$preview":{"width":1364,"height":44}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = this.props.section ?? 'organisation';
+const admin = [['organisation', 'Organisation'], ['access', 'Access'], ['controls', 'Controls'], ['coding', 'Coding'], ['audit', 'Audit']];
+const purch = [['master', 'Master'], ['purchasing', 'Transaction'], ['reports', 'Reports']];
+const isPurch = s === 'purchasing';
+const list = isPurch ? purch : admin;
+const tabs = list.map(([k, label]) => {
+const on = k === s;
+return { label, cur: on ? 'page' : undefined, weight: on ? 500 : 400, color: on ? '#1f5eb8' : '#555b65', line: on ? '#1f5eb8' : 'transparent' };
+});
+return { module: isPurch ? 'Purchasing' : 'Administration', tabs };
+}
+}
+</script>
+</body>
+</html>

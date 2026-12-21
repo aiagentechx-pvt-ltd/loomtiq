@@ -1,60 +1,47 @@
-import {
-  Checkbox,
-  ErrorState,
-  FormDialog,
-  InlineAlert,
-  LoadingState,
-  Stack,
-  type LookupOption,
-} from '@loomtiq/ui/form';
+import { Checkbox, ErrorState, FormDialog, InlineAlert, Select, Stack } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import type { StockCountApi } from './stock-count-api';
-import { useOpenCount, type CountablePlaceOption } from './use-open-count';
+import { useOpenCount } from './use-open-count';
+import type { PlaceFinder } from './use-place-search';
 
 export interface OpenCountDialogProps {
   api: StockCountApi;
-  loadPlaces: () => Promise<readonly CountablePlaceOption[]>;
+  findPlaces: PlaceFinder;
   onClose: () => void;
   /** Runs once the count is opened, before the dialog closes. */
   onOpened: () => void;
 }
 
-function PlaceChoices({
-  options,
+function ChosenPlaces({
   picked,
-  onToggle,
+  onRemove,
 }: {
-  options: readonly LookupOption[];
-  picked: ReadonlySet<string>;
-  onToggle: (placeId: string) => void;
+  picked: ReadonlyMap<string, string>;
+  onRemove: (placeId: string) => void;
 }) {
   const t = useMessages();
   return (
-    <fieldset className="lq-field">
-      <legend className="lq-field-label">{t('inventory.stockCount.open.places')}</legend>
-      <Stack gap="small">
-        {options.map((place) => (
-          <Checkbox
-            key={place.value}
-            aria-label={t('inventory.stockCount.open.place', { code: place.label })}
-            checked={picked.has(place.value)}
-            onChange={() => {
-              onToggle(place.value);
-            }}
-          >
-            {place.label}
-          </Checkbox>
-        ))}
-      </Stack>
-      <p className="lq-field-hint">{t('inventory.stockCount.open.freezeHint')}</p>
-    </fieldset>
+    <Stack gap="small">
+      {[...picked].map(([placeId, code]) => (
+        <Checkbox
+          key={placeId}
+          aria-label={t('inventory.stockCount.open.place', { code })}
+          checked
+          onChange={() => {
+            onRemove(placeId);
+          }}
+        >
+          {code}
+        </Checkbox>
+      ))}
+    </Stack>
   );
 }
 
 /** Chooses places and whether the count is blind, then opens it with a freeze on the scope. */
-export function OpenCountDialog({ api, loadPlaces, onClose, onOpened }: OpenCountDialogProps) {
+export function OpenCountDialog({ api, findPlaces, onClose, onOpened }: OpenCountDialogProps) {
   const t = useMessages();
-  const open = useOpenCount({ api, loadPlaces, onOpened });
+  const open = useOpenCount({ api, findPlaces, onOpened });
 
   return (
     <FormDialog
@@ -67,20 +54,31 @@ export function OpenCountDialog({ api, loadPlaces, onClose, onOpened }: OpenCoun
       onCancel={onClose}
     >
       {open.failure === null ? null : <InlineAlert tone="error" title={open.failure} />}
-      {open.places.kind === 'loading' ? <LoadingState /> : null}
-      {open.places.kind === 'failed' ? (
-        <ErrorState
-          titleKey="inventory.stockCount.open.error.loadPlaces"
-          onRetry={open.retryPlaces}
-        />
-      ) : null}
-      {open.places.kind === 'ready' ? (
-        <PlaceChoices
-          options={[...open.places.options]}
-          picked={open.picked}
-          onToggle={open.togglePlace}
-        />
-      ) : null}
+      <fieldset className="lq-field">
+        <legend className="lq-field-label">{t('inventory.stockCount.open.places')}</legend>
+        <Stack gap="small">
+          <Select
+            aria-label={t('inventory.stockCount.open.addPlace')}
+            placeholder={t('inventory.stockCount.open.addPlace')}
+            options={open.places.options}
+            loading={open.places.loading}
+            hasMore={open.places.hasMore}
+            onSearch={open.places.search}
+            onLoadMore={open.places.loadMore}
+            onChange={open.addPlace}
+          />
+          {open.places.failed ? (
+            <ErrorState
+              titleKey="inventory.stockCount.open.error.loadPlaces"
+              onRetry={() => {
+                open.places.search('');
+              }}
+            />
+          ) : null}
+          <ChosenPlaces picked={open.picked} onRemove={open.removePlace} />
+        </Stack>
+        <p className="lq-field-hint">{t('inventory.stockCount.open.freezeHint')}</p>
+      </fieldset>
       <Checkbox
         checked={open.blind}
         onChange={(checked) => {

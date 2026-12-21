@@ -14,6 +14,7 @@ loomtiq is an industry-neutral manufacturing platform. Apparel is its first edit
 7. [Readability guide](readability-guide.md) (rules R1–R25) and [readability programme](readability.md): two-key review and readability certification.
 8. [Engineering standards](engineering-standards.md): the rules every pull request meets, including API design.
 9. [Requirements baseline](requirements-baseline.md): the capabilities an apparel manufacturer needs and where each part lands in loomtiq.
+10. [Warehouse go-live plan](warehouse-go-live-plan.md): Phase 1 for the first warehouse client (fabric and cones, file exchange, 4-point, Android handhelds, Zebra printers). Accepted by the owner, 16 Dec 2026.
 
 Runbooks: [deploy loomtiq on the droplet](runbooks/deploy-droplet.md), the services, images, Traefik rules, first owner, backups, rollback and the live-steps checklist.
 

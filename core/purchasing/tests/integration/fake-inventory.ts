@@ -47,7 +47,7 @@ export class FakeInventory {
             itemId: line.itemId,
             variantId: null,
             toStockKeyId: uuidv7(),
-            ...this.landing(index),
+            ...(line.holdForInspection ? awaitingQc : this.landing(index)),
           })),
         },
         auditedRows: [

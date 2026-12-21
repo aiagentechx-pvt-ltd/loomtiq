@@ -30,6 +30,8 @@ export const workingContextSchema = z.object({
   employee: z.object({ code: z.string(), name: z.string() }),
   /** The sign-in before this one, as an instant. Null on a first sign-in. */
   lastSignInAt: z.string().nullable(),
+  /** The active branch's business date, `YYYY-MM-DD`. Null when `branch` is null. Optional so the contract can merge before the server fills it (ACC-FA01). */
+  businessDate: z.iso.date().nullable().optional(),
 });
 
 export type WorkingContext = z.infer<typeof workingContextSchema>;

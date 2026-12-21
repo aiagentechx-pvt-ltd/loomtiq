@@ -1,6 +1,8 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, gt, ilike, inArray, or, type SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { physicalLocationTypes } from '../domain/location-type';
+import type { LocationCursor } from '../domain/page-cursor';
+import { escapeLikeTerm } from './requestable-item-queries';
 import { location } from './schema';
 
 const physicalTypes = [...physicalLocationTypes];
@@ -13,11 +15,35 @@ export interface LocationListRow {
   path: string;
 }
 
-/** Active locations in scope, ordered by path. Virtual types only when asked. */
-export async function listLocations(
+export interface LocationPageFilter {
+  /** Types to list; undefined means every physical type. */
+  readonly types: readonly string[] | undefined;
+  readonly search: string | undefined;
+  readonly after: LocationCursor | undefined;
+  readonly limit: number;
+}
+
+function matchesSearch(search: string): SQL | undefined {
+  const pattern = `%${escapeLikeTerm(search)}%`;
+  return or(ilike(location.code, pattern), ilike(location.name, pattern));
+}
+
+function comesAfter(cursor: LocationCursor): SQL | undefined {
+  return or(
+    gt(location.path, cursor.path),
+    and(eq(location.path, cursor.path), gt(location.id, cursor.locationId)),
+  );
+}
+
+/** Active locations in scope by path then id, one row past the page for the cursor. */
+export async function pageLocations(
   tx: AppDatabase,
-  type: string | undefined,
+  filter: LocationPageFilter,
 ): Promise<LocationListRow[]> {
+  const types = filter.types ?? physicalTypes;
+  if (types.length === 0) {
+    return [];
+  }
   return tx
     .select({
       id: location.id,
@@ -30,12 +56,13 @@ export async function listLocations(
     .where(
       and(
         eq(location.active, true),
-        type === undefined
-          ? inArray(location.locationType, physicalTypes)
-          : eq(location.locationType, type),
+        inArray(location.locationType, [...types]),
+        filter.search === undefined ? undefined : matchesSearch(filter.search),
+        filter.after === undefined ? undefined : comesAfter(filter.after),
       ),
     )
-    .orderBy(asc(location.path));
+    .orderBy(asc(location.path), asc(location.id))
+    .limit(filter.limit);
 }
 
 /** Locations by id in one query (for purchasing's port). */

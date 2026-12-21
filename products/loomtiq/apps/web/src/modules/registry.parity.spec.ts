@@ -5,6 +5,7 @@ import { en } from '@loomtiq/ui';
 import { navigationFor } from '../shell/navigation';
 import type { MenuResponse } from '../session/menu';
 import { webRoutes } from './registry';
+import { supplierRoutes } from './supplier-routes';
 
 /**
  * The public `@loomtiq/master-data` entry loads Nest and `@loomtiq/auth`.
@@ -60,6 +61,8 @@ describe('route catalogue', () => {
       'inventory.material-request.view',
       'inventory.stock-count.view',
       'inventory.stock-count.view',
+      'inventory.ledger.view',
+      'inventory.ledger.view',
       'inventory.issue-production.save',
       'inventory.material-request.save',
       'master-data.organisation.view',
@@ -68,13 +71,19 @@ describe('route catalogue', () => {
       'workforce.employee.view',
       'access.users.view',
       'access.users.view',
+      'access.supplier-users.save',
       'access.roles.view',
       'access.policy.view',
       'master-data.org-unit.view',
       'master-data.cost-centre.view',
       'access.plan.view',
+      'access.devices.view',
       'support.tickets.view',
+      'purchasing.supplier-portal.view',
+      'purchasing.supplier-portal.view',
+      'purchasing.supplier-portal.view',
     ]);
+    // The portal permission is listed once for each of the three supplier routes.
     for (const route of webRoutes) {
       expect(keys.has(route.permission)).toBe(true);
     }
@@ -95,6 +104,9 @@ describe('route catalogue', () => {
         'purchasing/receiving/*',
         'purchasing/labels/*',
         'purchasing/gate-pass/*',
+        'purchasing/supplier',
+        'purchasing/supplier/packing-list',
+        'purchasing/supplier/gate-pass/*',
         'quality/worklist',
         'quality/requests/*',
       ].includes(item.path),
@@ -147,18 +159,18 @@ describe('route catalogue', () => {
     );
   });
 
-  it('#9 TC4 gives the inbound board, stock explorer, storekeeper home and inspector worklist a subtitle', () => {
-    const subtitled = {
-      'purchasing/inbound': 'purchasing.subtitle',
-      'inventory/stock': 'inventory.subtitle',
-      'inventory/home': 'inventory.home.subtitle',
-      'quality/worklist': 'quality.subtitle',
-    } as const;
-    for (const [path, subtitleKey] of Object.entries(subtitled)) {
+  it('#9 TC4 INV-W1 TC1 the stock explorer and storekeeper home draw their own frame', () => {
+    for (const path of ['inventory/stock', 'inventory/home']) {
       const route = webRoutes.find((candidate) => candidate.path === path);
-      expect(route?.subtitleKey).toBe(subtitleKey);
-      expect(en[subtitleKey]).toMatch(/\S/);
+      expect(route?.ownsFrame).toBe(true);
+      expect(route?.subtitleKey).toBeUndefined();
     }
+  });
+
+  it('INS-U10 TC1 gives the inspector worklist its own frame and no route subtitle', () => {
+    const route = webRoutes.find((candidate) => candidate.path === 'quality/worklist');
+    expect(route?.ownsFrame).toBe(true);
+    expect(route?.subtitleKey).toBeUndefined();
   });
 
   it('SP-T04 TC1 lists the mockup groups first, with their item names, and no step page', () => {
@@ -238,6 +250,12 @@ describe('route catalogue', () => {
     expect(detail?.ownsFrame).toBe(true);
   });
 
+  it('#656 TC8 registers the security settings route as a page that draws its own frame', () => {
+    const route = webRoutes.find((item) => item.path === 'administration/security');
+    expect(route?.permission).toBe('access.policy.view');
+    expect(route?.ownsFrame).toBe(true);
+  });
+
   it('#74 TC3 registers the labels route for expected-receipt view; print hides the shell via .lq-label-sheet', () => {
     const route = webRoutes.find((item) => item.path === 'purchasing/labels/*');
     expect(route?.permission).toBe('purchasing.expected-receipt.view');
@@ -267,5 +285,29 @@ describe('route catalogue', () => {
     expect(detail?.parent).toBe('inventory/counts');
     expect(detail?.nav).toBeUndefined();
     expect(detail?.ownsFrame).toBe(true);
+  });
+
+  it('INV-MV07 TC2 registers the movements list and detail; both own their frame', () => {
+    const list = webRoutes.find((item) => item.path === 'inventory/movements');
+    const detail = webRoutes.find((item) => item.path === 'inventory/movement/*');
+    expect(list?.permission).toBe('inventory.ledger.view');
+    expect(list?.nav).toEqual({ group: 'inventory', link: 'movements' });
+    expect(list?.ownsFrame).toBe(true);
+    expect(detail?.permission).toBe('inventory.ledger.view');
+    expect(detail?.href).toBe('inventory/movement');
+    expect(detail?.parent).toBe('inventory/movements');
+    expect(detail?.nav).toBeUndefined();
+    expect(detail?.ownsFrame).toBe(true);
+  });
+
+  it('SUP-W03 TC3 lists the three supplier routes, the gate pass owning its frame', () => {
+    expect(
+      supplierRoutes.map((route) => [route.path, route.ownsFrame === true, route.parent ?? null]),
+    ).toEqual([
+      ['purchasing/supplier', false, null],
+      ['purchasing/supplier/packing-list', false, 'purchasing/supplier'],
+      ['purchasing/supplier/gate-pass/*', true, 'purchasing/supplier'],
+    ]);
+    expect(webRoutes.slice(-3)).toEqual(supplierRoutes);
   });
 });

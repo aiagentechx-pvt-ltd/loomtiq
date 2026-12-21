@@ -7,7 +7,7 @@ import type { ActionGrant, ScreenActions } from '@loomtiq/ui/form';
  */
 export function accessScreenActions(
   grants: readonly ActionGrant[],
-  menu: 'users' | 'roles' | 'notices',
+  menu: 'users' | 'roles' | 'notices' | 'devices',
 ): ScreenActions {
   const grant = grants.find((item) => item.module === 'access' && item.menu === menu);
   const names = new Set(grant?.actions ?? []);

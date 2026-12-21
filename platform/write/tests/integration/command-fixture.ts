@@ -1,9 +1,8 @@
-import { pgSchema, uuid } from 'drizzle-orm/pg-core';
 import { Pool } from 'pg';
 import { z } from 'zod';
 import { PermissionCatalogue } from '@loomtiq/auth';
 import { createDatabase, uuidv7, type AppDatabase } from '@loomtiq/db';
-import { useTestDatabase, type SeededUser } from '@loomtiq/testing';
+import { auditEntryProbe, useTestDatabase, type SeededUser } from '@loomtiq/testing';
 import {
   withScopedTransaction,
   type ScopeResolver,
@@ -11,16 +10,7 @@ import {
 } from '@loomtiq/tenancy';
 import { findReceipt } from '../../infra/receipt-repository';
 import { commandReceipt } from '../../infra/schema';
-import {
-  type CommandDefinition,
-  type WriteCaller,
-} from '../../src';
-
-/** Read-only probe of audit rows written by executeCommand (one row per field). */
-export const auditProbe = pgSchema('audit').table('audit_entry', {
-  id: uuid('id').primaryKey().notNull(),
-  changeSetId: uuid('change_set_id').notNull(),
-});
+import { type CommandDefinition, type WriteCaller } from '../../src';
 
 export const database = useTestDatabase();
 export const FIXTURE_KEY = 'write.fixture.edit';
@@ -127,7 +117,7 @@ export async function asTenant<T>(user: SeededUser, run: (tx: AppDatabase) => Pr
 export async function counts(user: SeededUser) {
   return asTenant(user, async (tx) => ({
     receipts: (await tx.select().from(commandReceipt)).length,
-    audits: (await tx.select().from(auditProbe)).length,
+    audits: (await tx.select().from(auditEntryProbe)).length,
   }));
 }
 

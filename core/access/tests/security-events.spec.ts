@@ -59,6 +59,7 @@ describe('security event vocabulary', () => {
     expect(rulesFor('failed-login').map((rule) => rule.key)).toEqual(['failed-sign-in']);
     expect(rulesFor('password-change').map((rule) => rule.key)).toEqual([
       'password-issue',
+      'pin-issue',
       'password-change',
     ]);
     expect(rulesFor('logout').map((rule) => rule.key)).toEqual(['logout']);
@@ -68,6 +69,18 @@ describe('security event vocabulary', () => {
       'session-unlocked',
     ]);
     expect(rulesFor('year-change')).toEqual([]);
+  });
+
+  it('ACC-A03 TC6 a temporary PIN issue is the password-change activity, matched by exactly one rule', () => {
+    const matching = securityEventRules.filter(
+      (rule) =>
+        rule.module === 'access' &&
+        rule.entity === 'pin_issue' &&
+        (rule.actions ?? ['insert']).includes('insert'),
+    );
+    expect(matching.map((rule) => [rule.key, rule.activity])).toEqual([
+      ['pin-issue', 'password-change'],
+    ]);
   });
 
   it('keeps rules from picking the same stored row', () => {
@@ -94,6 +107,15 @@ describe('security event vocabulary', () => {
         }
       }
     }
+  });
+
+  it('SUP-A04 TC1 a supplier invitation is the user-created event and its new fields have labels', () => {
+    const rule = securityEventRules.find((item) => item.key === 'user-created');
+    // The rule reads the app_user insert whatever its fields, so user_kind and party_id need no new rule.
+    expect(rule).toMatchObject({ module: 'access', entity: 'app_user', actions: ['insert'] });
+    expect(rule?.fields).toBeUndefined();
+    expect(securityEventFieldLabel('user_kind')).toBe('Kind of user');
+    expect(securityEventFieldLabel('party_id')).toBe('Supplier');
   });
 
   it('fills a message template, leaving an unknown name as written', () => {

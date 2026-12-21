@@ -1,0 +1,127 @@
+import { useCallback } from 'react';
+import { inventoryReadLimits, type MovementSummary } from '@loomtiq/contracts';
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  LoadMore,
+  PlanTableCard,
+  StatusChip,
+  textOrDash,
+  usePagedLoad,
+  type PagedState,
+} from '@loomtiq/ui/form';
+import { PageFrame, useBranchClock, useMessages, type Crumb } from '@loomtiq/ui/shell';
+import type { InventoryReadApi } from './inventory-read-api';
+
+export interface MovementListProps {
+  api: InventoryReadApi;
+  /** The page of one movement; the host owns routes. */
+  movementHref: (movementId: string) => string;
+}
+
+const crumbs: Crumb[] = [{ labelKey: 'nav.inventory' }];
+
+function MovementTable({
+  rows,
+  movementHref,
+}: {
+  rows: readonly MovementSummary[];
+  movementHref: (movementId: string) => string;
+}) {
+  const t = useMessages();
+  const { formatDateTime } = useBranchClock();
+  return (
+    <table className="lq-plan-table" aria-label={t('inventory.movementList.title')}>
+      <thead>
+        <tr>
+          <th scope="col">{t('inventory.movementList.column.postedAt')}</th>
+          <th scope="col">{t('inventory.movementList.column.type')}</th>
+          <th scope="col" className="lq-qty">
+            {t('inventory.movementList.column.lines')}
+          </th>
+          <th scope="col">{t('inventory.movementList.column.document')}</th>
+          <th scope="col">{t('inventory.movementList.column.postedBy')}</th>
+          <th scope="col">{t('inventory.movementList.column.reversal')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.movementId}>
+            <td>
+              <a className="lq-code-link" href={movementHref(row.movementId)}>
+                {formatDateTime(row.postedAt)}
+              </a>
+            </td>
+            <td>
+              <StatusChip tone="neutral">{row.movementType}</StatusChip>
+            </td>
+            <td className="lq-qty">{row.lineCount}</td>
+            <td>{textOrDash(row.sourceDocument?.code)}</td>
+            <td>{row.postedBy.name}</td>
+            <td>
+              {row.reversalOf === null ? null : (
+                <StatusChip tone="warning">{t('inventory.movementList.reversal')}</StatusChip>
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function MovementResults({
+  state,
+  movementHref,
+  onRetry,
+}: {
+  state: PagedState<MovementSummary>;
+  movementHref: (movementId: string) => string;
+  onRetry: () => void;
+}) {
+  if (state.kind === 'loading') {
+    return <LoadingState />;
+  }
+  if (state.kind === 'failed') {
+    return <ErrorState titleKey="inventory.movementList.error" onRetry={onRetry} />;
+  }
+  if (state.rows.length === 0) {
+    return <EmptyState kind="nothing-yet" titleKey="inventory.movementList.empty" />;
+  }
+  return <MovementTable rows={state.rows} movementHref={movementHref} />;
+}
+
+/** Posted movements, newest first as the API returns them; each Posted time opens its movement. */
+export function MovementList({ api, movementHref }: MovementListProps) {
+  const t = useMessages();
+  const fetchPage = useCallback(
+    (pageToken: string | undefined) =>
+      api.movements({
+        pageSize: inventoryReadLimits.pageSizeDefault,
+        ...(pageToken === undefined ? {} : { pageToken }),
+      }),
+    [api],
+  );
+  const { state, loadMore, retry } = usePagedLoad(fetchPage);
+  const hasMore = state.kind === 'ready' && state.nextPageToken !== null;
+  return (
+    <PageFrame crumbs={crumbs} titleKey="inventory.movementList.title">
+      <PlanTableCard
+        label={t('inventory.movementList.title')}
+        footer={
+          hasMore ? (
+            <LoadMore
+              nextPageToken={state.nextPageToken}
+              isLoadingMore={state.isLoadingMore}
+              hasFailed={state.hasLoadMoreFailed}
+              onLoadMore={loadMore}
+            />
+          ) : undefined
+        }
+      >
+        <MovementResults state={state} movementHref={movementHref} onRetry={retry} />
+      </PlanTableCard>
+    </PageFrame>
+  );
+}

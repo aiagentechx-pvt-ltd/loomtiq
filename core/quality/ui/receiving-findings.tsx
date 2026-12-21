@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ReceivingFinding, ReceivingFindings } from '@loomtiq/contracts';
-import { FormSection, InlineAlert, quantityText, unitSymbol } from '@loomtiq/ui/form';
+import { InlineAlert, SectionCard, quantityText, unitSymbol } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import type { QualityDecisionApi } from './quality-read-api';
 
@@ -101,29 +101,27 @@ export function ReceivingFindingsSection({ api, requestId }: ReceivingFindingsPr
   }
   if (state.findings.rows.length === 0) return null;
   return (
-    <FormSection titleKey="quality.findings.title">
-      <div className="lq-field-wide">
-        <table className="lq-plan-table" aria-label={t('quality.findings.title')}>
-          <thead>
-            <tr>
-              {columnWords.map((word) => (
-                <th
-                  key={word}
-                  scope="col"
-                  className={numericColumns.has(word) ? 'lq-qty' : undefined}
-                >
-                  {t(word)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {state.findings.rows.map((finding) => (
-              <FindingRow key={finding.packageCode} finding={finding} />
+    <SectionCard title={t('quality.findings.title')}>
+      <table className="lq-plan-table" aria-label={t('quality.findings.title')}>
+        <thead>
+          <tr>
+            {columnWords.map((word) => (
+              <th
+                key={word}
+                scope="col"
+                className={numericColumns.has(word) ? 'lq-qty' : undefined}
+              >
+                {t(word)}
+              </th>
             ))}
-          </tbody>
-        </table>
-      </div>
-    </FormSection>
+          </tr>
+        </thead>
+        <tbody>
+          {state.findings.rows.map((finding) => (
+            <FindingRow key={finding.packageCode} finding={finding} />
+          ))}
+        </tbody>
+      </table>
+    </SectionCard>
   );
 }

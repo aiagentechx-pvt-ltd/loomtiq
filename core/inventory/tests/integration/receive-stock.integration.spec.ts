@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { trackingErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, useTestDatabase } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
@@ -204,6 +205,20 @@ describe('receive stock', () => {
         receive(receiptBody([line(itemId, bin)]), { branch: uuidv7() }),
       ).rejects.toMatchObject({
         fields: [{ field: 'branch' }],
+      });
+      await expectNothingStored();
+    });
+
+    it('INV-M2-T02b TC2 refuses a receipt line that sends only a handling unit', async () => {
+      const itemId = await seedItem({ unit: 'NAR' });
+      const bin = await seedLocation('storage');
+      const withHandlingUnit = {
+        ...line(itemId, bin),
+        handlingUnit: { code: 'HU-1', typeKey: 'type_box' },
+      };
+      await expect(receive(receiptBody([withHandlingUnit]))).rejects.toMatchObject({
+        refusalCode: trackingErrors.handlingUnitNotTracked.code,
+        fields: [{ field: 'lines.0.handlingUnit', message: expect.stringContaining('HU-1') }],
       });
       await expectNothingStored();
     });

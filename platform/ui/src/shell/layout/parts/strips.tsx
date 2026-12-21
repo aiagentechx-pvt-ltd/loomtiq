@@ -4,6 +4,7 @@ import type { MessageKey } from '../../../i18n/en';
 import { useMessages, useUiKit } from '../../../provider/use-ui';
 import { shellMetrics } from '../../../theme/shell-metrics';
 import { shellRegionThemes } from '../../../theme/themes';
+import { navScreenMenuLabel } from '../../nav-count';
 import type { NavLink } from '../../nav-types';
 import { IconChevronDown } from '../../glyphs';
 import { moduleScreens } from '../nav-model';
@@ -23,7 +24,6 @@ function Strip({
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
   children: ReactNode;
 }) {
-
   const t = useMessages();
   const { token } = theme.useToken();
   const { colorScheme } = useUiKit();
@@ -53,7 +53,7 @@ function useScreenItem(selectedKey: string | undefined) {
   const t = useMessages();
   return (link: NavLink) => ({
     key: link.key,
-    label: t(link.labelKey),
+    label: navScreenMenuLabel(link, t),
     'aria-current': link.key === selectedKey ? ('page' as const) : undefined,
   });
 }
@@ -153,7 +153,6 @@ interface CrumbProps {
 /** One step of the trail: a button naming where you are, with a menu of the places beside it. */
 function Crumb({ labelKey, name, current = false, items, onPick }: CrumbProps) {
   const t = useMessages();
-  const { token } = theme.useToken();
   return (
     <Dropdown
       trigger={['click']}
@@ -175,7 +174,6 @@ function Crumb({ labelKey, name, current = false, items, onPick }: CrumbProps) {
         size="small"
         aria-label={t(labelKey, { name })}
         aria-haspopup="menu"
-        style={current ? { fontWeight: token.fontWeightStrong } : undefined}
       >
         {name}
         <IconChevronDown />
@@ -205,7 +203,12 @@ export function StripCrumb({ nav, selectedKey, onPick }: NavPartProps) {
         component="ol"
         align="center"
         gap={token.sizeXXS}
-        style={{ margin: 0, padding: 0, listStyle: 'none', minHeight: shellMetrics.moduleBarHeight }}
+        style={{
+          margin: 0,
+          padding: 0,
+          listStyle: 'none',
+          minHeight: shellMetrics.moduleBarHeight,
+        }}
       >
         <li>
           <Crumb

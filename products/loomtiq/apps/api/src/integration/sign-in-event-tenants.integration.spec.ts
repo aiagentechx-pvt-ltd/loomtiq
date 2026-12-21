@@ -1,9 +1,10 @@
 import { Client } from 'pg';
 import { PermissionCatalogue } from '@loomtiq/auth';
 import { uuidv7 } from '@loomtiq/db';
-import { useTestDatabase } from '@loomtiq/testing';
+import { countingDatabase, useTestDatabase } from '@loomtiq/testing';
 import { permissions, type IdentityDirectory, type SignInEventData } from '@loomtiq/access';
 import { orgScopeResolver } from '@loomtiq/org';
+import { cachedTenantList, TENANT_LIST_REFRESH_MS } from '../system/cached-tenants';
 import { productTenants } from '../system/product-tenants';
 import { SIGN_IN_EVENT_ACTOR_ID, SignInEventDrain } from '../system/sign-in-events';
 
@@ -73,5 +74,38 @@ describe('which IAM organisations the sign-in event drain takes', () => {
     expect(asked).toEqual([[ours]]);
     // Nothing was delivered, and IAM is still told, so it can remove what nothing will read again.
     expect(acknowledged).toEqual([[]]);
+  });
+
+  it('PERF-T13 TC1 thirty drain passes list the organisations and count each tenant user list once', async () => {
+    const first = uuidv7();
+    const second = uuidv7();
+    await seedUser(first, 'EMP-1');
+    await seedUser(second, 'EMP-2');
+    const organisations = vi.fn(() => Promise.resolve([first, second]));
+    const counting = countingDatabase(database.appUrl, 2);
+    let now = 0;
+    // Built as app.module builds the sign-in drain's tenant source.
+    const tenants = cachedTenantList(
+      productTenants(counting.db, SIGN_IN_EVENT_ACTOR_ID, organisations),
+      TENANT_LIST_REFRESH_MS,
+      () => now,
+    );
+    try {
+      expect(await tenants()).toEqual([first, second]);
+      const statementsPerRefresh = counting.statements();
+      expect(statementsPerRefresh).toBeGreaterThan(0);
+      for (let pass = 1; pass < 30; pass += 1) {
+        now = pass * 9_000;
+        await tenants();
+      }
+      expect(organisations).toHaveBeenCalledTimes(1);
+      expect(counting.statements()).toBe(statementsPerRefresh);
+      now = TENANT_LIST_REFRESH_MS;
+      await tenants();
+      expect(organisations).toHaveBeenCalledTimes(2);
+      expect(counting.statements()).toBe(statementsPerRefresh * 2);
+    } finally {
+      await counting.end();
+    }
   });
 });

@@ -87,11 +87,11 @@ describe('packing list upload', () => {
     await uploadNamed(packingListSampleFiles.clean);
 
     const rows = await screen.findByRole('table', { name: 'Package rows' });
-    expect(within(rows).getByText('40.000 PCS')).toBeInTheDocument();
-    expect(within(rows).getByText('60.000 PCS')).toBeInTheDocument();
+    expect(within(rows).getByText('40 PCS')).toBeInTheDocument();
+    expect(within(rows).getByText('60 PCS')).toBeInTheDocument();
     const lines = screen.getByRole('table', { name: 'Order lines' });
-    expect(within(lines).getAllByText('100.000 PCS')).toHaveLength(2);
-    expect(within(lines).getByText('0.000 PCS')).toBeInTheDocument();
+    expect(within(lines).getAllByText('100 PCS')).toHaveLength(2);
+    expect(within(lines).getByText('0 PCS')).toBeInTheDocument();
   });
 
   it('PUR-T10f TC4 imports with the preview command id and shows the receipt package count', async () => {
@@ -111,6 +111,21 @@ describe('packing list upload', () => {
     const sent = commit.mock.calls[0]?.[0];
     expect(sent?.request.commandId).toBe(packingListSampleCommandId);
     expect(await screen.findByText(/Imported ER-0002 with 2 packages/)).toBeInTheDocument();
+  });
+
+  it('#748 TC5 an import raises the Active tab count by one', async () => {
+    const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
+    const { activeTotal } = await api.inboundSummary();
+    renderBoard(api);
+    await screen.findByRole('tab', { name: `Active (${activeTotal})` });
+    await openUpload();
+    await chooseArrival('2026-12-10');
+    await uploadNamed(packingListSampleFiles.clean);
+    await screen.findByRole('table', { name: 'Package rows' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Import' }));
+
+    expect(await screen.findByRole('tab', { name: `Active (${activeTotal + 1})` })).toBeVisible();
   });
 
   it('PUR-T10f TC5 a second upload of the same file shows the same receipt', async () => {
@@ -140,7 +155,7 @@ describe('packing list upload', () => {
     const cells = within(lines)
       .getAllByRole('cell')
       .map((cell) => cell.textContent);
-    expect(cells).toEqual(expect.arrayContaining(['100.000 PCS', '100.000 PCS', '0.000 PCS']));
+    expect(cells).toEqual(expect.arrayContaining(['100 PCS', '100 PCS', '0 PCS']));
   });
 
   it('PUR-T10f TC7 shows the suggested mapping and re-previews after confirm', async () => {

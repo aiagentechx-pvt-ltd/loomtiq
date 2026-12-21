@@ -22,6 +22,8 @@ export interface NewReservation {
   materialRequestLineId: string;
   stockKeyId: string;
   reservedBase: string;
+  /** Set only when the stock is issued in the same command (a whole-unit issue). */
+  consumedBase?: string;
   policyId: string;
   policyVersion: number;
   reservedByName: string;

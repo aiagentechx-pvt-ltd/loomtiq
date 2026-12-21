@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { WriteError, WriteErrorCode } from '@loomtiq/write';
 import {
+  decodeIdCursor,
   decodeItemCursor,
+  decodeLineNumberCursor,
+  decodeLocationCursor,
+  decodeMovementCursor,
   decodeLedgerCursor,
   decodeStockCursor,
+  encodeIdCursor,
   encodeItemCursor,
+  encodeLineNumberCursor,
+  encodeLocationCursor,
+  encodeMovementCursor,
   encodeLedgerCursor,
   encodeStockCursor,
 } from '../domain/page-cursor';
@@ -69,5 +77,133 @@ describe('page cursors', () => {
         });
       }
     }
+  });
+
+  it('INV-MV02 TC8 encodes and decodes a line number cursor', () => {
+    expect(decodeLineNumberCursor(encodeLineNumberCursor(50))).toBe(50);
+    expect(decodeLineNumberCursor(undefined)).toBeUndefined();
+  });
+
+  it.each(['0', '-3', '1.5', '1e3', 'abc', '', '2147483648', '99999999999999999999'])(
+    'INV-MV02 TC8 refuses the line number page token %j',
+    (text) => {
+      expect(() => decodeLineNumberCursor(Buffer.from(text).toString('base64url'))).toThrowError(
+        expect.objectContaining({
+          code: WriteErrorCode.invalid,
+          fields: [{ field: 'pageToken', message: expect.any(String) }],
+        }),
+      );
+    },
+  );
+});
+
+describe('movement cursor', () => {
+  it('INV-MV03 TC4 encodes and decodes a movement cursor', () => {
+    const cursor = { postedAt: '2026-12-02T10:00:00.000Z', movementId: sampleId };
+    expect(decodeMovementCursor(encodeMovementCursor(cursor))).toEqual(cursor);
+    expect(decodeMovementCursor(undefined)).toBeUndefined();
+  });
+
+  it.each([
+    'not-base64-json',
+    '{"postedAt":"nope","movementId":"019a0000-0000-7000-8000-000000000001"}',
+    '{"postedAt":"2026-12-02T10:00:00.000Z","movementId":"nope"}',
+    '{"postedAt":"2026-12-02T10:00:00.000Z","movementId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}',
+    '{"postedAt":"2026-02-30T10:00:00.000Z","movementId":"019a0000-0000-7000-8000-000000000001"}',
+    '{"postedAt":"2026-12-02T10:00:00Z","movementId":"019a0000-0000-7000-8000-000000000001"}',
+    '{"postedAt":"0000-01-01T00:00:00.000Z","movementId":"019a0000-0000-7000-8000-000000000001"}',
+  ])('INV-MV03 TC4 refuses the movement page token %j', (text) => {
+    expect(() => decodeMovementCursor(Buffer.from(text).toString('base64url'))).toThrowError(
+      expect.objectContaining({
+        code: WriteErrorCode.invalid,
+        fields: [{ field: 'pageToken', message: expect.any(String) }],
+      }),
+    );
+  });
+});
+
+const nulText = 'AB\u0000CD';
+const dashes = '-'.repeat(36);
+const hexWithoutDashes = 'a'.repeat(36);
+const encodeText = (text: string) => Buffer.from(text).toString('base64url');
+const encodeJson = (value: object) => encodeText(JSON.stringify(value));
+
+const refusesPageToken = expect.objectContaining({
+  code: WriteErrorCode.invalid,
+  fields: [{ field: 'pageToken', message: expect.any(String) }],
+});
+
+const refusedIds = [
+  ['36 dashes', dashes],
+  ['36 hex digits without dashes', hexWithoutDashes],
+  ['a number', '12345'],
+] as const;
+
+describe('strict cursors', () => {
+  it.each(refusedIds)('#701 TC2 refuses a stock cursor with %s', (_name, id) => {
+    expect(() => decodeStockCursor(encodeText(id))).toThrowError(refusesPageToken);
+  });
+
+  it.each(refusedIds)('#701 TC3 refuses a ledger cursor whose line id is %s', (_name, lineId) => {
+    const token = encodeJson({ postedAt: '2026-12-02T10:00:00.000Z', lineId });
+    expect(() => decodeLedgerCursor(token)).toThrowError(refusesPageToken);
+  });
+
+  it.each([
+    ['not JSON', encodeText('not-json')],
+    ['an array', encodeJson([])],
+    ['a missing instant', encodeJson({ lineId: sampleId })],
+    ['a date without a time', encodeJson({ postedAt: '2026-12-02', lineId: sampleId })],
+    ['year 0000', encodeJson({ postedAt: '0000-01-01T00:00:00.000Z', lineId: sampleId })],
+  ])('#701 TC3 refuses a ledger cursor that is %s', (_name, token) => {
+    expect(() => decodeLedgerCursor(token)).toThrowError(refusesPageToken);
+  });
+
+  it.each(refusedIds)('#701 TC4 refuses an item cursor whose item id is %s', (_name, itemId) => {
+    expect(() => decodeItemCursor(encodeJson({ code: 'ITEM-A', itemId }))).toThrowError(
+      refusesPageToken,
+    );
+  });
+
+  it.each([
+    ['not JSON', encodeText('not-json')],
+    ['a NUL in the code', encodeJson({ code: nulText, itemId: sampleId })],
+    ['a code over the bound', encodeJson({ code: 'A'.repeat(101), itemId: sampleId })],
+    ['a code that is a number', encodeJson({ code: 7, itemId: sampleId })],
+  ])('#701 TC4 refuses an item cursor with %s', (_name, token) => {
+    expect(() => decodeItemCursor(token)).toThrowError(refusesPageToken);
+  });
+
+  it.each([
+    ['36 dashes', encodeJson({ path: 'A', locationId: dashes })],
+    ['36 hex digits without dashes', encodeJson({ path: 'A', locationId: hexWithoutDashes })],
+    ['not JSON', encodeText('not-json')],
+    ['a NUL in the path', encodeJson({ path: nulText, locationId: sampleId })],
+  ])('#701 TC5 refuses a location cursor with %s', (_name, token) => {
+    expect(() => decodeLocationCursor(token)).toThrowError(refusesPageToken);
+  });
+
+  it.each([
+    ['36 dashes', encodeJson({ postedAt: '2026-12-02T10:00:00.000Z', movementId: dashes })],
+    ['not JSON', encodeText('not-json')],
+  ])('#701 TC6 refuses a movement cursor with %s', (_name, token) => {
+    expect(() => decodeMovementCursor(token)).toThrowError(refusesPageToken);
+  });
+
+  it.each([
+    ['36 dashes', dashes],
+    ['36 hex digits without dashes', hexWithoutDashes],
+    ['not an id', 'nope'],
+  ])('#701 TC7 refuses an id cursor with %s', (_name, id) => {
+    expect(() => decodeIdCursor(encodeText(id))).toThrowError(refusesPageToken);
+  });
+
+  it('#701 TC5 encodes and decodes a location cursor', () => {
+    const cursor = { path: 'A/B', locationId: sampleId };
+    expect(decodeLocationCursor(encodeLocationCursor(cursor))).toEqual(cursor);
+  });
+
+  it('#701 TC7 encodes and decodes an id cursor', () => {
+    expect(decodeIdCursor(encodeIdCursor(sampleId))).toBe(sampleId);
   });
 });

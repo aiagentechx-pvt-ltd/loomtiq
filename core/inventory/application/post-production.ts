@@ -6,18 +6,11 @@ import {
 import { type CommandSession } from '@loomtiq/write';
 import { z } from 'zod';
 import { locationTypeSchema } from '../domain/location-type';
-import {
-  checkMovementLine,
-  coreMovementTypes,
-  type MovementType,
-} from '../domain/movement-type';
+import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
 import type { StockKeyDimensions } from '../domain/stock-key';
 import { ensureVirtualLocation } from '../infra/location-repository';
 import { decreaseBalanceUnreserved, increaseBalance } from '../infra/posting.sql-escape';
-import {
-  internStockKeysInOrder,
-  requireInternedKeyId,
-} from '../infra/stock-key-repository';
+import { internStockKeysInOrder, requireInternedKeyId } from '../infra/stock-key-repository';
 import {
   asStockStatus,
   assertInboundVariantsBelong,
@@ -170,6 +163,8 @@ function prepareProducedLine(
     item,
     quantity: line.quantity,
     variantId: line.variantId,
+    lotId: null,
+    handlingUnitId: null,
     branchId: context.branchId,
     status,
     statusReason: null,

@@ -2,7 +2,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GatePassSheet } from '@loomtiq/contracts';
 import {
+  createGatePassSheet,
   createGateSample,
+  gateSamplePassCode,
   GateScreen,
   MemoryGateApi,
   type ExpectedReceiptChoice,
@@ -76,27 +78,45 @@ async function scan(text: string) {
 }
 
 describe('gate arrival scan', () => {
-  it('RCV-T17 TC1 a scanned pass ticks its expected receipt and fills vehicle and driver', async () => {
+  it('#726 TC1 the verified card names the receipt and supplier, and vehicle and driver hold the pass values', async () => {
     renderGate(async () => sheetFor(createGateSample().choice));
     await scan(PASS_CODE);
 
-    expect(
-      await screen.findByText(
-        'Gate pass GP-00001 · ER-7701 · First Supplier · 4 packages · TRK-1001',
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: /^ER-7701/ })).toBeChecked();
+    const card = await screen.findByText(/^Gate pass GP-00001 verified/);
+    expect(card.textContent).toContain('ER-7701 · First Supplier · 4 packages · TRK-1001');
     expect(screen.getByRole('textbox', { name: /^Vehicle/ })).toHaveValue('TRK-1001');
     expect(screen.getByRole('textbox', { name: /^Driver name/ })).toHaveValue('Driver One');
   });
 
-  it('RCV-T17 TC2 a pass for a receipt outside the loaded choices adds and ticks it', async () => {
-    renderGate(async () => sheetFor(outsideChoice));
+  it('#726 TC2 a pass for a receipt outside the loaded choices shows the card and the command carries its id', async () => {
+    const sample = createGateSample();
+    const api = new MemoryGateApi({ choices: [sample.choice, outsideChoice] });
+    const recordGateIn = vi.spyOn(api, 'recordGateIn');
+    renderGate(async () => sheetFor(outsideChoice), api);
+    await screen.findByRole('heading', { name: 'Vehicles on site' });
+    fireEvent.click(screen.getByRole('checkbox', { name: /^ER-7701/ }));
     await scan(PASS_CODE);
 
-    const added = await screen.findByRole('checkbox', { name: /^ER-00009/ });
-    expect(added).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: /^ER-7701/ })).not.toBeChecked();
+    const card = await screen.findByText(/^Gate pass GP-00001 verified/);
+    expect(card.textContent).toContain('ER-00009 · Second Supplier');
+    fireEvent.click(screen.getByRole('button', { name: 'Gate in' }));
+
+    await waitFor(() => {
+      expect(recordGateIn).toHaveBeenCalledTimes(1);
+    });
+    expect(recordGateIn.mock.calls[0]?.[0]).toMatchObject({
+      expectedReceiptIds: [OUTSIDE_RECEIPT_ID],
+    });
+  });
+
+  it('#726 TC6 after a scan no checkbox named after the receipts is on screen', async () => {
+    renderGate(async () => sheetFor(createGateSample().choice));
+    expect(await screen.findByRole('heading', { name: 'Vehicles on site' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /^ER-7701/ })).toBeInTheDocument();
+    await scan(PASS_CODE);
+
+    await screen.findByText(/^Gate pass GP-00001 verified/);
+    expect(screen.queryByRole('group', { name: 'Expected receipts' })).not.toBeInTheDocument();
   });
 
   const unknownCode = 'gp-0199b2a0-7c31-4abc-8def-0000000000ff';
@@ -183,5 +203,49 @@ describe('gate arrival scan', () => {
       screen.queryByRole('textbox', { name: 'Gate pass or expected receipt' }),
     ).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /^Vehicle/ })).toBeInTheDocument();
+  });
+
+  describe('#727 seal check', () => {
+    const passSeal = 'SL-220931';
+
+    async function scanSealedPass() {
+      renderGate(async () => createGatePassSheet('2026-12-14', passSeal));
+      await scan(gateSamplePassCode);
+      await screen.findByText(/^Gate pass GP-00001 verified/);
+    }
+
+    function typeSeal(value: string) {
+      fireEvent.change(screen.getByRole('textbox', { name: /^Seal no\./ }), { target: { value } });
+    }
+
+    it('#727 TC8 leaves the seal field empty after a scan and compares what the guard types', async () => {
+      await scanSealedPass();
+      expect(screen.getByRole('textbox', { name: /^Seal no\./ })).toHaveValue('');
+      expect(screen.getByText('Seal not entered')).toBeInTheDocument();
+
+      typeSeal('SL-1');
+      expect(screen.getByText(`Seal differs from the gate pass (${passSeal})`)).toBeInTheDocument();
+
+      typeSeal(passSeal);
+      expect(screen.getByText(`Seal ${passSeal} matches`)).toBeInTheDocument();
+    });
+
+    it('#727 TC8 clears a typed seal when a pass is scanned again', async () => {
+      await scanSealedPass();
+      typeSeal('SL-1');
+      await scan(gateSamplePassCode);
+
+      await waitFor(() => {
+        expect(screen.getByRole('textbox', { name: /^Seal no\./ })).toHaveValue('');
+      });
+    });
+
+    it('#727 TC8 shows no seal chip before a pass is verified', async () => {
+      renderGate(async () => null);
+      await screen.findByRole('heading', { name: 'Vehicles on site' });
+      typeSeal('SL-1');
+
+      expect(screen.queryByText(/^Seal (not entered|differs|\S+ matches)/)).not.toBeInTheDocument();
+    });
   });
 });

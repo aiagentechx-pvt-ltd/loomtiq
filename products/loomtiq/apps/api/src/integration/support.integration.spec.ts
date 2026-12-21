@@ -131,7 +131,11 @@ describe('support tickets over HTTP', () => {
     method: string,
     path: string,
     bearer: string | null,
-    options: { body?: unknown; bytes?: Uint8Array; headers?: Record<string, string> } = {},
+    options: {
+      body?: unknown;
+      bytes?: Uint8Array<ArrayBuffer>;
+      headers?: Record<string, string>;
+    } = {},
   ): Promise<Reply> {
     const response = await fetch(`${baseUrl}${path}`, {
       method,

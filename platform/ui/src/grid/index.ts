@@ -1,4 +1,5 @@
 export { DataGrid, type DataGridProps } from './data-grid';
+export { isDetailRow } from './data-grid-detail';
 export { lqColumnTypes, lqColumnTypeNames, type LqColumnType } from './column-types';
 export {
   createInfiniteDatasource,

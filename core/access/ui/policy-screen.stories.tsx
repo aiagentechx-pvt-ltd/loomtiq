@@ -35,21 +35,29 @@ const customerLevel: PolicyView = {
     'throttle.attempts': entry(5),
     'throttle.windowMinutes': entry(15),
     'mfa.requiredForPrivileged': entry(false),
+    'pin.length': entry(4),
+    'floor.recentShown': entry(true),
+    'floor.recentCount': entry(3),
+    'floor.codePinAllowed': entry(true),
+    'badge.lifetimeDays': entry(365, 'customer'),
   },
 };
 
-/** Reads one sample policy. Saves echo it back, so a story never changes. */
-const sample: PolicyApi = {
-  async readPolicy() {
-    return { ok: true, data: customerLevel };
-  },
-  async savePolicy() {
-    return { ok: true, data: customerLevel };
-  },
-  async listApplications() {
-    return { ok: true, data: applications.map((item) => ({ ...item })) };
-  },
-};
+/** Reads one sample policy at any level. Saves echo it back, so a story never changes. */
+function sampleApi(overrides: Partial<PolicyApi> = {}): PolicyApi {
+  return {
+    async readPolicy(application) {
+      return { ok: true, data: { ...customerLevel, application } };
+    },
+    async savePolicy() {
+      return { ok: true, data: customerLevel };
+    },
+    async listApplications() {
+      return { ok: true, data: applications.map((item) => ({ ...item })) };
+    },
+    ...overrides,
+  };
+}
 
 const meta = {
   title: 'Administration/Security settings',
@@ -58,18 +66,79 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** With no change yet. */
+/** The customer level with no change yet. */
 export const SecuritySettings: Story = {
-  args: { api: sample, grants: editor },
+  args: { api: sampleApi(), grants: editor },
+};
+
+/** The Field app level: only the values the field app reads. */
+export const FieldApp: Story = {
+  args: { api: sampleApi(), grants: editor },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Field app' }));
+  },
+};
+
+/** The Web app level reads nothing of its own yet, so it shows a note and no save bar. */
+export const WebAppNote: Story = {
+  args: { api: sampleApi(), grants: editor },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Web app' }));
+  },
 };
 
 /** The minimum length raised, not saved yet. */
 export const OneChange: Story = {
-  args: { api: sample, grants: editor },
+  args: { api: sampleApi(), grants: editor },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const field = await canvas.findByRole('spinbutton', { name: /Minimum length/ });
     await userEvent.clear(field);
     await userEvent.type(field, '10');
+  },
+};
+
+/** Someone else saved first: their values are loaded and this person's change stays marked. */
+export const Conflict: Story = {
+  args: {
+    api: sampleApi({
+      async savePolicy() {
+        return {
+          ok: false,
+          failure: {
+            code: 'WRITE-003',
+            message: 'Someone saved first',
+            conflict: {
+              version: 4,
+              changedBy: { type: 'user', displayName: 'Ravi Kumar' },
+              changedAt: '2026-11-22T05:00:00.000Z',
+              server: null,
+            },
+          },
+        };
+      },
+    }),
+    grants: editor,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const field = await canvas.findByRole('spinbutton', { name: /Minimum length/ });
+    await userEvent.clear(field);
+    await userEvent.type(field, '10');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save settings' }));
+  },
+};
+
+/** The settings could not be read. */
+export const LoadError: Story = {
+  args: {
+    api: sampleApi({
+      async readPolicy() {
+        return { ok: false, failure: { code: 'AUTH-005', message: 'No access' } };
+      },
+    }),
+    grants: editor,
   },
 };

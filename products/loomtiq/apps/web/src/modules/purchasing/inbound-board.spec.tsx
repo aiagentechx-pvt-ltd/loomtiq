@@ -86,13 +86,13 @@ const boardColumnHeaders = [
   'Expected receipt',
   'Supplier',
   'Purchase order',
-  'Supplier document',
+  'Category',
   'Packages',
-  'Expected arrival',
+  'ETA / arrived',
   'Stage',
-  'Goods receipt',
-  'Vehicle',
-  'Lines',
+  'Inspection',
+  'Connected system',
+  'Row actions',
 ];
 
 function columnHeadersOf(table: HTMLElement): (string | null)[] {
@@ -102,6 +102,13 @@ function columnHeadersOf(table: HTMLElement): (string | null)[] {
 }
 
 describe('inbound board', () => {
+  it('#792 the inbound table opts into single-line cells so it scrolls sideways on a narrow screen', async () => {
+    renderBoard(new MemoryPurchasingReadApi());
+    const table = await inboundTable();
+    const region = table.closest('.lq-plan-table-scroll');
+    expect(region?.classList.contains('lq-plan-table-scroll-single-line')).toBe(true);
+  });
+
   it('PUR-T01 TC2 pages with a cursor: Load more appends the rest and then disappears', async () => {
     const activeCount = await sampleRowCount();
     renderBoard(new MemoryPurchasingReadApi());
@@ -145,7 +152,7 @@ describe('inbound board', () => {
     expect(await screen.findByText('No inbound documents match.')).toBeInTheDocument();
   });
 
-  it('PUR-T01 TC4 shows a missing vehicle as a dash and a missing expected receipt as its goods receipt number', async () => {
+  it('PUR-T01 TC4 shows no vehicle line when there is none, and a missing expected receipt as its goods receipt number', async () => {
     const [sample] = await sampleRows();
     if (!sample) {
       throw new Error('The sample has no rows.');
@@ -156,6 +163,10 @@ describe('inbound board', () => {
       goodsReceiptId: sample.goodsReceiptId ?? sample.expectedReceiptId,
       goodsReceiptNumber: 'GRN-0042',
       vehicleRef: null,
+      arrivedAt: null,
+      confirmedAt: null,
+      expectedArrivalDate: '2026-12-09',
+      isLate: false,
     };
     renderBoard(apiOf([row]));
     const table = await inboundTable();
@@ -165,8 +176,8 @@ describe('inbound board', () => {
     }
 
     expect(within(bodyRow).getByRole('button', { name: 'GRN-0042' })).toBeInTheDocument();
-    const vehicleCell = bodyRow.querySelectorAll('td')[8];
-    expect(vehicleCell?.textContent).toBe('—');
+    const arrivalCell = bodyRow.querySelectorAll('td')[5];
+    expect(arrivalCell?.textContent).toBe('ETA 9 Dec 2026');
   });
 
   it('PUR-T01 TC4 shows the key of a stage that has no word, and does not fail', async () => {
@@ -189,6 +200,11 @@ describe('inbound board', () => {
           expectedToday: 0,
           overdue: 0,
           unloading: 0,
+          openGoodsReceipts: 0,
+          openWithDiscrepancies: 0,
+          unloadingAverageMinutes: null,
+          activeTotal: 0,
+          nextSevenDaysTotal: 0,
         }),
     };
     renderBoard(api);
@@ -325,14 +341,14 @@ describe('inbound board', () => {
     expect(onOpenRow).toHaveBeenCalledTimes(1);
   });
 
-  it('PUR-T01d TC4 shows Expected today and Unloading tiles from the summary', async () => {
+  it('PUR-T01d TC4 shows the Expected today and Unloading tiles from the summary among six', async () => {
     const api = new MemoryPurchasingReadApi();
     const summary = await api.inboundSummary();
     renderBoard(api);
     await inboundTable();
 
     const tiles = summaryTilesRoot();
-    expect(tiles.children).toHaveLength(2);
+    expect(tiles.children).toHaveLength(6);
     expect(within(tiles).getByText('Expected today')).toBeInTheDocument();
     expect(within(tiles).getByText('Unloading')).toBeInTheDocument();
     expect(screen.queryByText('Overdue')).not.toBeInTheDocument();
@@ -341,13 +357,13 @@ describe('inbound board', () => {
     expect(within(tiles).getByText(String(summary.unloading))).toBeInTheDocument();
   });
 
-  it('PUR-T01d TC5 shows a summary error without counts while the table still loads', async () => {
+  it('PUR-T01d TC5 marks the summary tiles as not loaded while the table still loads', async () => {
     const api = new MemoryPurchasingReadApi();
     vi.spyOn(api, 'inboundSummary').mockRejectedValueOnce(new Error('The service is down.'));
     renderBoard(api);
 
-    expect(await screen.findByText('Inbound counts could not be loaded.')).toBeInTheDocument();
-    expect(screen.queryByText('Expected today')).not.toBeInTheDocument();
+    expect(await screen.findAllByText('Could not be loaded')).toHaveLength(3);
+    expect(screen.getByText('Expected today')).toBeInTheDocument();
     expect(screen.queryByText(/overdue/)).not.toBeInTheDocument();
     expect(await inboundTable()).toBeInTheDocument();
   });
@@ -359,6 +375,7 @@ describe('inbound board', () => {
     }
     const withOrders: InboundBoardRow = {
       ...sample,
+      supplierDocumentRef: null,
       purchaseOrderNumbers: ['PO-0001', 'PO-0002'],
     };
     const withoutOrders: InboundBoardRow = {
@@ -366,6 +383,7 @@ describe('inbound board', () => {
       expectedReceiptId: sample.goodsReceiptId,
       expectedReceiptNumber: 'ER-0099',
       purchaseOrderNumbers: [],
+      supplierDocumentRef: null,
     };
     renderBoard(apiOf([withOrders, withoutOrders]));
     const table = await inboundTable();
@@ -399,25 +417,26 @@ describe('inbound board', () => {
     expect(rows[1]?.querySelectorAll('td')[4]?.textContent).toBe('2 unit_a, 1 unit_b');
   });
 
-  it('PUR-T01d TC9 shows receiving started in the branch time zone, never Arrived', async () => {
+  it('PUR-T01d TC9 shows the arrival time in the branch time zone', async () => {
     const [sample] = await sampleRows();
     if (!sample) {
       throw new Error('The sample has no rows.');
     }
     const utcRow: InboundBoardRow = {
       ...sample,
-      receivingStartedAt: '2026-12-01T08:12:00.000Z',
+      arrivedAt: '2026-12-01T08:12:00.000Z',
+      confirmedAt: null,
       isLate: false,
     };
     const { unmount } = renderBoard(apiOf([utcRow]));
     const utcTable = await inboundTable();
-    expect(within(utcTable).getByText('Receiving started 1 Dec 2026, 08:12')).toBeInTheDocument();
-    expect(utcTable.textContent).not.toContain('Arrived');
+    expect(within(utcTable).getByText('Arrived 1 Dec 2026, 08:12')).toBeInTheDocument();
     unmount();
 
     const kolkataRow: InboundBoardRow = {
       ...sample,
-      receivingStartedAt: '2026-12-01T20:00:00.000Z',
+      arrivedAt: '2026-12-01T20:00:00.000Z',
+      confirmedAt: null,
       isLate: false,
     };
     const kolkata = renderBoard(apiOf([kolkataRow]), vi.fn(), {
@@ -425,15 +444,18 @@ describe('inbound board', () => {
       timeZone: 'Asia/Kolkata',
     });
     const kolkataTable = await inboundTable();
-    expect(
-      within(kolkataTable).getByText('Receiving started 2 Dec 2026, 01:30'),
-    ).toBeInTheDocument();
+    expect(within(kolkataTable).getByText('Arrived 2 Dec 2026, 01:30')).toBeInTheDocument();
     kolkata.unmount();
 
-    const noStart: InboundBoardRow = { ...sample, receivingStartedAt: null, isLate: false };
+    const noStart: InboundBoardRow = {
+      ...sample,
+      arrivedAt: null,
+      confirmedAt: null,
+      isLate: false,
+    };
     renderBoard(apiOf([noStart]));
     const noStartTable = await inboundTable();
-    expect(within(noStartTable).queryByText(/Receiving started/)).not.toBeInTheDocument();
+    expect(within(noStartTable).queryByText(/Arrived/)).not.toBeInTheDocument();
   });
 
   it('PUR-T01d TC10 shows Late only when the server sets isLate', async () => {
@@ -508,7 +530,7 @@ describe('inbound board', () => {
     renderBoard(api);
     const table = await inboundTable();
     const tablist = screen.getByRole('tablist', { name: 'View' });
-    expect(within(tablist).getByRole('tab', { name: 'Active' })).toHaveAttribute(
+    expect(within(tablist).getByRole('tab', { name: /^Active/ })).toHaveAttribute(
       'aria-selected',
       'true',
     );
@@ -521,7 +543,7 @@ describe('inbound board', () => {
     }
     expect(screen.queryByRole('combobox', { name: 'Stage' })).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('tab', { name: 'Next 7 days' }));
+    await userEvent.click(screen.getByRole('tab', { name: /^Next 7 days/ }));
     const nextTable = await inboundTable();
     expect(within(nextTable).queryByText('Confirmed')).not.toBeInTheDocument();
     expect(bodyRows(nextTable)).toHaveLength(nextWeekRows.length);
@@ -532,9 +554,14 @@ describe('inbound board', () => {
     expect(screen.queryByLabelText(/Arrival from/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Arrival to/)).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('tab', { name: 'Active' }));
-    fireEvent.keyDown(screen.getByRole('tab', { name: 'Active' }), { key: 'ArrowRight' });
-    expect(screen.getByRole('tab', { name: 'Next 7 days' })).toHaveAttribute(
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: /^Active/ }));
+    await user.keyboard('{ArrowRight}');
+    const inTransit = screen.getByRole('tab', { name: /In transit$/ });
+    expect(inTransit).toHaveFocus();
+    expect(inTransit).toHaveAttribute('aria-selected', 'false');
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('tab', { name: /In transit$/ })).toHaveAttribute(
       'aria-selected',
       'true',
     );
@@ -551,7 +578,7 @@ describe('inbound board', () => {
     expect(supplierId).toBeTruthy();
 
     await userEvent.click(screen.getByRole('tab', { name: 'History' }));
-    await userEvent.click(screen.getByRole('tab', { name: 'Active' }));
+    await userEvent.click(screen.getByRole('tab', { name: /^Active/ }));
 
     await waitFor(() => {
       const last = spy.mock.calls.at(-1)?.[0];
@@ -579,32 +606,28 @@ describe('inbound board', () => {
       screen.getByText('Expected receipt, purchase order or supplier document number'),
     ).toBeInTheDocument();
 
-    await userEvent.clear(search);
-    await userEvent.type(search, withReceipt.expectedReceiptNumber);
+    fireEvent.change(search, { target: { value: withReceipt.expectedReceiptNumber } });
     await waitFor(() => {
       expect(bodyRows(screen.getByRole('table', { name: 'Inbound' }))).toHaveLength(1);
     });
 
-    await userEvent.clear(search);
-    await userEvent.type(search, withOrder.purchaseOrderNumbers[0] ?? '');
+    fireEvent.change(search, { target: { value: withOrder.purchaseOrderNumbers[0] ?? '' } });
     await waitFor(() => {
       expect(bodyRows(screen.getByRole('table', { name: 'Inbound' })).length).toBeGreaterThan(0);
     });
 
-    await userEvent.clear(search);
-    await userEvent.type(search, '   ');
+    fireEvent.change(search, { target: { value: '   ' } });
     await waitFor(() => {
       const lastQuery = spy.mock.calls.at(-1)?.[0];
       expect(lastQuery?.search).toBeUndefined();
     });
 
-    await userEvent.clear(search);
-    await userEvent.type(search, 'a'.repeat(100));
+    fireEvent.change(search, { target: { value: 'a'.repeat(100) } });
     await waitFor(() => {
       expect(spy.mock.calls.at(-1)?.[0]?.search).toHaveLength(100);
     });
     const callsAtHundred = spy.mock.calls.length;
-    await userEvent.type(search, 'a');
+    fireEvent.change(search, { target: { value: 'a'.repeat(101) } });
     expect(screen.getByText('A search is at most 100 characters.')).toBeInTheDocument();
     expect(spy.mock.calls.length).toBe(callsAtHundred);
   });
@@ -630,17 +653,19 @@ describe('inbound board', () => {
       receivingStartedAt: null,
     };
     const outside = renderBoard(apiOf([outsideWindow]));
-    await userEvent.click(screen.getByRole('tab', { name: 'Next 7 days' }));
+    await userEvent.click(screen.getByRole('tab', { name: /^Next 7 days/ }));
     expect(await screen.findByText('Nothing is expected in the next 7 days.')).toBeInTheDocument();
     outside.unmount();
 
     renderBoard(new MemoryPurchasingReadApi());
     await inboundTable();
-    await userEvent.type(screen.getByRole('textbox', { name: 'Search' }), 'NO-SUCH-RECEIPT');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), {
+      target: { value: 'NO-SUCH-RECEIPT' },
+    });
     expect(await screen.findByText('No inbound documents match.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(screen.getByRole('textbox', { name: 'Search' })).toHaveValue('');
-    expect(screen.getByRole('tab', { name: 'Active' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /^Active/ })).toHaveAttribute('aria-selected', 'true');
     expect(await inboundTable()).toBeInTheDocument();
   });
 
@@ -664,4 +689,117 @@ describe('inbound board', () => {
       );
     },
   );
+
+  it('#748 TC1 shows the tabs in order, with counts as the mockup draws them', async () => {
+    const api = new MemoryPurchasingReadApi();
+    const summary = await api.inboundSummary();
+    renderBoard(api);
+    await inboundTable();
+
+    const tablist = screen.getByRole('tablist', { name: 'View' });
+    const names = within(tablist)
+      .getAllByRole('tab')
+      .map((tab) => tab.textContent);
+    expect(names).toEqual([
+      `Active (${summary.activeTotal})`,
+      'In transit',
+      `Next 7 days (${summary.nextSevenDaysTotal})`,
+      'History',
+    ]);
+  });
+
+  it('#748 TC2 a search narrows the table and leaves the tab counts as they were', async () => {
+    const api = new MemoryPurchasingReadApi();
+    const summary = await api.inboundSummary();
+    const [first] = await sampleRows();
+    if (!first?.expectedReceiptNumber) {
+      throw new Error('The sample needs a receipt number.');
+    }
+    renderBoard(api);
+    await inboundTable();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), {
+      target: { value: first.expectedReceiptNumber },
+    });
+    await waitFor(() => {
+      expect(bodyRows(screen.getByRole('table', { name: 'Inbound' }))).toHaveLength(1);
+    });
+
+    expect(screen.getByRole('tab', { name: `Active (${summary.activeTotal})` })).toBeVisible();
+    expect(
+      screen.getByRole('tab', { name: `Next 7 days (${summary.nextSevenDaysTotal})` }),
+    ).toBeVisible();
+  });
+
+  it('#748 TC3 In transit asks the board for nothing and says tracking is not set up', async () => {
+    const api = new MemoryPurchasingReadApi();
+    const board = vi.spyOn(api, 'inboundBoard');
+    renderBoard(api);
+    await inboundTable();
+    const callsBefore = board.mock.calls.length;
+
+    await userEvent.click(screen.getByRole('tab', { name: 'In transit' }));
+
+    expect(await screen.findByText('Vehicle tracking is not set up yet')).toBeInTheDocument();
+    expect(board.mock.calls).toHaveLength(callsBefore);
+    expect(screen.getByRole('tab', { name: 'In transit' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.queryByRole('textbox', { name: 'Search' })).not.toBeInTheDocument();
+  });
+
+  it('#748 TC4 puts Search and a disabled Category in one row, with Supplier and Stage in a second', async () => {
+    renderBoard(new MemoryPurchasingReadApi());
+    await inboundTable();
+
+    const search = screen.getByRole('textbox', { name: 'Search' });
+    const category = screen.getByRole('combobox', { name: 'Category' });
+    const supplier = screen.getByRole('combobox', { name: 'Supplier' });
+    const stage = screen.getByRole('combobox', { name: 'Stage' });
+    const firstRow = search.closest('.lq-list-toolbar');
+    const secondRow = supplier.closest('.lq-filter-row');
+    if (!(firstRow instanceof HTMLElement)) {
+      throw new Error('The search is not in a toolbar row.');
+    }
+    expect(secondRow).not.toBe(firstRow);
+    expect(firstRow).toContainElement(category);
+    expect(secondRow).toContainElement(stage);
+    expect(secondRow).toContainElement(screen.getByLabelText(/Arrival from/));
+    expect(within(firstRow).getByText('All categories')).toBeInTheDocument();
+    expect(category).toBeDisabled();
+    expect(category).toHaveAccessibleDescription('Categories are not set up yet');
+    expect(within(firstRow).getByText('Categories are not set up yet')).toBeVisible();
+  });
+
+  it('#748 TC6 changing the tab clears the stage filter and keeps the search', async () => {
+    const api = new MemoryPurchasingReadApi();
+    const board = vi.spyOn(api, 'inboundBoard');
+    renderBoard(api);
+    await inboundTable();
+    await choose('Stage', 'Unloading');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), { target: { value: 'ER' } });
+
+    await userEvent.click(screen.getByRole('tab', { name: /^Next 7 days/ }));
+
+    await waitFor(() => {
+      const last = board.mock.calls.at(-1)?.[0];
+      expect(last?.arrivalWindow).toBe('next_7_days');
+      expect(last?.stages).toEqual(['expected', 'unloading', 'in_review']);
+      expect(last?.search).toBe('ER');
+    });
+    expect(screen.getByRole('combobox', { name: 'Stage' })).not.toHaveTextContent('Unloading');
+  });
+
+  it('#748 TC7 when the summary fails, the tabs show without counts and the table still loads', async () => {
+    const api = new MemoryPurchasingReadApi();
+    vi.spyOn(api, 'inboundSummary').mockRejectedValue(new Error('The service is down.'));
+    renderBoard(api);
+
+    expect(await inboundTable()).toBeInTheDocument();
+    const names = within(screen.getByRole('tablist', { name: 'View' }))
+      .getAllByRole('tab')
+      .map((tab) => tab.textContent);
+    expect(names).toEqual(['Active', 'In transit', 'Next 7 days', 'History']);
+  });
 });

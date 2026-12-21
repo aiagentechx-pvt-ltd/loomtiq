@@ -1,8 +1,13 @@
 import { and, eq } from 'drizzle-orm';
-import { pgSchema, text, uuid } from 'drizzle-orm/pg-core';
 import { itemMasterMessages, stockCountErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import { asUser, countingDatabase, useTestDatabase, type CountingDatabase } from '@loomtiq/testing';
+import {
+  asUser,
+  auditEntryProbe,
+  countingDatabase,
+  useTestDatabase,
+  type CountingDatabase,
+} from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import { openStockCountCommand, receiveStockCommand } from '../../index';
 import { InventoryRefusal } from '../../application/line-support';
@@ -43,12 +48,6 @@ useFixtureDatabase(database);
 const UNIT = 'NAR';
 const BUSINESS_DATE = '2026-12-14';
 const COUNT_SAVE = new Set(['inventory.stock-count.save']);
-
-const countAudit = pgSchema('audit').table('audit_entry', {
-  fieldName: text('field_name').notNull(),
-  entityId: uuid('entity_id').notNull(),
-  entity: text('entity').notNull(),
-});
 
 let counting: CountingDatabase;
 
@@ -142,9 +141,11 @@ async function storedItems(stockCountId: string) {
 async function auditRowsOf(stockCountId: string) {
   return asUser(database, clerk(), (tx) =>
     tx
-      .select({ fieldName: countAudit.fieldName })
-      .from(countAudit)
-      .where(and(eq(countAudit.entityId, stockCountId), eq(countAudit.entity, 'stock_count'))),
+      .select({ fieldName: auditEntryProbe.fieldName })
+      .from(auditEntryProbe)
+      .where(
+        and(eq(auditEntryProbe.entityId, stockCountId), eq(auditEntryProbe.entity, 'stock_count')),
+      ),
   );
 }
 

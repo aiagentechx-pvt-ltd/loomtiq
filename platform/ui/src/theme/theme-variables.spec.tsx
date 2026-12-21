@@ -150,7 +150,7 @@ function undefinedVariables(config: ThemeConfig): string[] {
 }
 
 const schemes: readonly ColorScheme[] = ['light', 'dark'];
-const densities: readonly Density[] = ['compact', 'comfortable', 'spacious'];
+const densities: readonly Density[] = ['compact', 'comfortable', 'spacious', 'floor'];
 
 describe('theme CSS variables', () => {
   afterEach(cleanup);

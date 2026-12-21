@@ -1,14 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { pingDatabase } from '@loomtiq/db';
-import type { AppEnv } from '../env';
-
-export const APP_ENV = Symbol('APP_ENV');
+import type { Pool } from 'pg';
+import { pingPool } from '@loomtiq/db';
+import { HEALTH_POOL } from '../pool-shutdown';
 
 @Injectable()
 export class HealthService {
-  constructor(@Inject(APP_ENV) private readonly env: AppEnv) {}
+  constructor(@Inject(HEALTH_POOL) private readonly pool: Pool) {}
 
   checkDatabase(): Promise<boolean> {
-    return pingDatabase(this.env.DATABASE_URL);
+    return pingPool(this.pool);
   }
 }

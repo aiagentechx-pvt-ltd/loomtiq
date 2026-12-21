@@ -1,16 +1,32 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
+import { theme } from 'antd';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Density } from '../theme/palette';
 import { UiKitProvider } from '../provider/ui-provider';
+import { buildTheme } from '../theme/themes';
 import { KpiTile, KpiTiles } from './kpi-tile';
 
 afterEach(cleanup);
 
-const wrap = (node: React.ReactNode, scheme: 'light' | 'dark' = 'light') =>
-  render(<UiKitProvider colorScheme={scheme}>{node}</UiKitProvider>);
+const wrap = (
+  node: React.ReactNode,
+  scheme: 'light' | 'dark' = 'light',
+  density: Density = 'compact',
+) =>
+  render(
+    <UiKitProvider colorScheme={scheme} density={density}>
+      {node}
+    </UiKitProvider>,
+  );
 
 describe('KpiTile', () => {
+  it('#559 TC2 draws the value at the figure weight', () => {
+    wrap(<KpiTile label="Open tasks" value="21" detail="6 urgent" />);
+    expect(screen.getByText('21')).toHaveStyle({ fontWeight: 'var(--lq-font-weight-figure)' });
+  });
+
   it('INV-T10 TC1 is one button named by its label and value, and Enter and click call it once each', async () => {
     const onOpen = vi.fn();
     const user = userEvent.setup();
@@ -59,7 +75,11 @@ describe('KpiTile', () => {
 
   it('KIT-T01 TC2 names a used meter and fills to the percent with the figure still visible', () => {
     wrap(
-      <KpiTile label="Rolls scanned" value="74 / 120" meter={{ percent: 62, measure: 'used' }} />,
+      <KpiTile
+        label="Packages scanned"
+        value="74 / 120"
+        meter={{ percent: 62, measure: 'used' }}
+      />,
     );
     const bar = screen.getByRole('img', { name: '62% used' });
     expect(bar.querySelector('span')).toHaveStyle({ width: '62%' });
@@ -85,7 +105,7 @@ describe('KpiTile', () => {
 
     rerender(
       <UiKitProvider>
-        <KpiTile label="Rolls" value="40 / 120" meter={{ percent: 33.4, measure: 'done' }} />
+        <KpiTile label="Packages" value="40 / 120" meter={{ percent: 33.4, measure: 'done' }} />
       </UiKitProvider>,
     );
     expect(screen.getByRole('img', { name: '33% done' })).toBeInTheDocument();
@@ -146,21 +166,120 @@ describe('KpiTile', () => {
   it('KIT-T01 TC6 joins the meter name into a link tile name', () => {
     wrap(
       <KpiTile
-        label="Rolls loaded"
+        label="Packages loaded"
         value="40 / 120"
         href="#lots"
         meter={{ percent: 33, measure: 'done' }}
       />,
     );
     expect(
-      screen.getByRole('link', { name: /Rolls loaded.*40 \/ 120.*33% done/ }),
+      screen.getByRole('link', { name: /Packages loaded.*40 \/ 120.*33% done/ }),
     ).toBeInTheDocument();
+  });
+
+  it.each(['compact', 'comfortable', 'spacious'] as const)(
+    '#543 TC1 draws the value at 24px in %s density',
+    (density) => {
+      wrap(<KpiTile label="Open tasks" value="21" detail="6 urgent" />, 'light', density);
+      expect(screen.getByText('21').parentElement).toHaveStyle({ fontSize: '24px' });
+    },
+  );
+
+  it('#543 TC2 draws delta with a hidden direction word and a tone colour, not colour alone', () => {
+    wrap(
+      <KpiTiles>
+        <KpiTile
+          label="GRNs confirmed"
+          value="78%"
+          delta={{ direction: 'up', text: '6 pts', tone: 'positive' }}
+        />
+        <KpiTile
+          label="Supplier OTIF"
+          value="82%"
+          delta={{ direction: 'down', text: '3 pts', tone: 'negative' }}
+        />
+      </KpiTiles>,
+    );
+    expect(screen.getByText('▲')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByText('▼')).toHaveAttribute('aria-hidden', 'true');
+    const upLine = screen.getByText(/6 pts/);
+    const downLine = screen.getByText(/3 pts/);
+    expect(within(upLine).getByText('Up')).toHaveClass('lq-sr-only');
+    expect(within(downLine).getByText('Down')).toHaveClass('lq-sr-only');
+    expect(upLine).toHaveTextContent('6 pts');
+    expect(downLine).toHaveTextContent('3 pts');
+    const token = theme.getDesignToken(buildTheme('light', 'compact'));
+    expect(upLine).toHaveStyle({
+      color: token.colorSuccessText,
+      fontWeight: String(token.fontWeightStrong),
+    });
+    expect(downLine).toHaveStyle({
+      color: token.colorErrorText,
+      fontWeight: String(token.fontWeightStrong),
+    });
+  });
+
+  it('#543 TC3 draws suffix, a negative value and an icon well beside the label', () => {
+    const { container } = wrap(
+      <KpiTiles>
+        <KpiTile label="Plain" value="98.1%" />
+        <KpiTile
+          label="Packages loaded"
+          value="40"
+          suffix="/ 120"
+          valueTone="negative"
+          icon="tray-check"
+        />
+      </KpiTiles>,
+    );
+    const token = theme.getDesignToken(buildTheme('light', 'compact'));
+    expect(screen.getByText('98.1%').parentElement).toHaveStyle({ color: token.colorText });
+    expect(screen.getByText('40').parentElement).toHaveStyle({
+      fontSize: '24px',
+      color: token.colorErrorText,
+    });
+    expect(screen.getByText('/ 120')).toHaveStyle({ color: token.colorTextSecondary });
+    const wells = container.querySelectorAll('.lq-kpi-well');
+    expect(wells).toHaveLength(1);
+    expect(wells[0]?.querySelector('svg')).not.toBeNull();
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'KIT-12c TC1 paints an error detail line in the error text colour and keeps the value at 24/900 in %s',
+    (scheme) => {
+      wrap(
+        <KpiTile label="Receipts" value="3" detail="2 with discrepancies" detailTone="negative" />,
+        scheme,
+      );
+      const token = theme.getDesignToken(buildTheme(scheme, 'compact'));
+      expect(screen.getByText('2 with discrepancies')).toHaveStyle({ color: token.colorErrorText });
+      expect(screen.getByText('3')).toHaveStyle({ fontWeight: 'var(--lq-font-weight-figure)' });
+      expect(screen.getByText('3').parentElement).toHaveStyle({ fontSize: '24px' });
+    },
+  );
+
+  it.each(['light', 'dark'] as const)(
+    'KIT-12c TC2 paints a success detail line in the success text colour in %s',
+    (scheme) => {
+      wrap(
+        <KpiTile label="Receipts" value="9" detail="all matched" detailTone="positive" />,
+        scheme,
+      );
+      const token = theme.getDesignToken(buildTheme(scheme, 'compact'));
+      expect(screen.getByText('all matched')).toHaveStyle({ color: token.colorSuccessText });
+    },
+  );
+
+  it('KIT-12c TC3 keeps the secondary colour on a detail line without a tone', () => {
+    wrap(<KpiTile label="Receipts" value="9" detail="6 urgent" />);
+    const token = theme.getDesignToken(buildTheme('light', 'compact'));
+    expect(screen.getByText('6 urgent')).toHaveStyle({ color: token.colorTextSecondary });
   });
 
   it.each(['light', 'dark'] as const)('KIT-T01 TC7 has no axe violations in %s', async (scheme) => {
     const { container } = wrap(
       <KpiTile
-        label="Rolls loaded"
+        label="Packages loaded"
         value="40 / 120"
         detail="33% · 80 to go"
         meter={{ percent: 33, measure: 'done', limit: 30 }}

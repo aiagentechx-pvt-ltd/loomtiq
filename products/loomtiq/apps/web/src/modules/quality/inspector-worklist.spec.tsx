@@ -21,7 +21,7 @@ const readyRequestCount = 25;
 
 const boardColumns = [
   { state: 'requested', word: 'Material requested' },
-  { state: 'ready', word: 'Ready' },
+  { state: 'ready', word: 'Ready to inspect' },
   { state: 'in_progress', word: 'In progress' },
   { state: 'awaiting_decision', word: 'Awaiting decision' },
 ] as const;
@@ -65,6 +65,25 @@ function renderMovable(api: QualityReadApi, canMove = true) {
   );
 }
 
+/** The worklist for someone who may both move lots and decide them. */
+function renderDeciding(
+  api: QualityReadApi,
+  onOpenRequest = vi.fn(),
+  colorScheme: UiKitProviderProps['colorScheme'] = 'light',
+) {
+  return render(
+    <UiKitProvider timeZone="UTC" colorScheme={colorScheme}>
+      <InspectorWorklist
+        api={api}
+        onOpenRequest={onOpenRequest}
+        canMove
+        canDecide
+        inspectionPlaces={moveOptions}
+      />
+    </UiKitProvider>,
+  );
+}
+
 function cardOf(number: string): HTMLElement {
   const card = screen.getByRole('button', { name: number }).closest('article');
   if (!card) {
@@ -99,8 +118,12 @@ function columnOf(word: string): HTMLElement {
 /** The sum of the four counts in the column headings. */
 function headingCounts(): number {
   return screen
-    .getAllByRole('heading')
+    .getAllByRole('heading', { level: 3 })
     .reduce((sum, heading) => sum + Number(heading.textContent?.match(/\d+$/)?.[0] ?? 0), 0);
+}
+
+function headingOf(word: string): HTMLElement {
+  return screen.getByRole('heading', { level: 3, name: new RegExp(`^${word}( \\d+)?$`) });
 }
 
 async function boardLoaded() {
@@ -120,12 +143,133 @@ async function manyReady(count: number): Promise<WorklistRow[]> {
 }
 
 describe('inspector worklist', () => {
-  it('QA-T09 TC1 shows four columns in order, each with its count and no heading of its own', async () => {
+  it('INS-U5 TC1 draws one title, the subtitle and the crumbs above four column headings', async () => {
+    renderWorklist(new MemoryQualityReadApi());
+    await boardLoaded();
+
+    expect(
+      screen.getAllByRole('heading', { level: 1 }).map((heading) => heading.textContent),
+    ).toEqual(['Inspection worklist']);
+    expect(
+      screen.getByText('Every inspection request in one queue, by where it is.'),
+    ).toBeInTheDocument();
+    const crumbs = screen.getByRole('navigation', { name: /breadcrumb/i });
+    expect(crumbs).toHaveTextContent('Inspection');
+    expect(crumbs).toHaveTextContent('Worklist');
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(boardColumns.length);
+  });
+
+  it('INS-U5 TC2 starts on Team, shows a message with no columns and no read on My work, and Team brings the board back', async () => {
+    const api = new MemoryQualityReadApi();
+    const read = vi.spyOn(api, 'worklist');
+    renderWorklist(api);
+    await boardLoaded();
+    const team = screen.getByRole('radio', { name: 'Team' });
+    expect(team).toBeChecked();
+    const readsAtLoad = read.mock.calls.length;
+
+    fireEvent.click(screen.getByRole('radio', { name: 'My work' }));
+
+    expect(screen.getByText('Requests are not assigned to inspectors yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('region')).not.toBeInTheDocument();
+    expect(read).toHaveBeenCalledTimes(readsAtLoad);
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Team' }));
+    await waitFor(() => {
+      expect(screen.getAllByRole('region')).toHaveLength(boardColumns.length);
+    });
+    expect(
+      screen.queryByText('Requests are not assigned to inspectors yet.'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('INS-U5 TC3 turns Request material to inspection off and says why', async () => {
+    renderWorklist(new MemoryQualityReadApi());
+    await boardLoaded();
+
+    const request = screen.getByRole('button', { name: 'Request material to inspection' });
+    expect(request).toBeDisabled();
+    const reason = screen.getByText(
+      'Asking the store for material is not built yet. Use Move to inspection on a card.',
+    );
+    expect(request).toHaveAttribute('aria-describedby', reason.id);
+  });
+
+  it('INS-U5 TC4 shows the Awaiting decision count as its column count, a dash before the counts, and follows search', async () => {
+    const rows = await sampleRows();
+    const awaiting = rows.filter((row) => row.state === 'awaiting_decision');
+    const searched = awaiting.filter((row) => row.item.code === awaiting[0]?.item.code);
+    renderWorklist(new MemoryQualityReadApi());
+    const tile = () => screen.getByText('Awaiting decision', { selector: 'span' }).parentElement;
+    expect(tile()).toHaveTextContent('—');
+    await boardLoaded();
+
+    expect(tile()).toHaveTextContent(String(awaiting.length));
+    expect(headingOf('Awaiting decision')).toHaveTextContent(String(awaiting.length));
+
+    fireEvent.change(screen.getByLabelText('Search item, lot code'), {
+      target: { value: awaiting[0]?.item.code ?? '' },
+    });
+    await waitFor(() => {
+      expect(tile()).toHaveTextContent(String(searched.length));
+    });
+    expect(searched.length).toBeLessThan(awaiting.length);
+    expect(headingOf('Awaiting decision')).toHaveTextContent(String(searched.length));
+  });
+
+  it('INS-U5 TC5 reads the worklist exactly four times per load, one per column', async () => {
+    const api = new MemoryQualityReadApi();
+    const read = vi.spyOn(api, 'worklist');
+    renderWorklist(api);
+    await boardLoaded();
+
+    expect(read).toHaveBeenCalledTimes(boardColumns.length);
+    expect(read.mock.calls.map(([query]) => query.state)).toEqual(
+      boardColumns.map((column) => column.state),
+    );
+  });
+
+  it('INS-U5 TC6 shows Due today, Overdue and Median turnaround as dashes with their reasons', async () => {
+    renderWorklist(new MemoryQualityReadApi());
+    await boardLoaded();
+
+    for (const label of ['Due today', 'Overdue', 'Median turnaround']) {
+      const [tile] = screen.getAllByText(label, { selector: 'span' });
+      expect(tile?.parentElement).toHaveTextContent('—');
+    }
+    expect(screen.getAllByText('Counts by due date are not built yet')).toHaveLength(2);
+    expect(screen.getByText('Turnaround time is not recorded yet')).toBeInTheDocument();
+  });
+
+  it('INS-U5 TC8 says there is nothing yet under the frame and tiles when no request exists', async () => {
+    renderWorklist(new MemoryQualityReadApi([]));
+
+    expect(await screen.findByText('No inspection requests match.')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Inspection worklist' }),
+    ).toBeInTheDocument();
+    expect(screen.queryAllByRole('region')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'INS-U5 TC9 has no axe violations with the frame, header and tiles in %s',
+    async (scheme) => {
+      const { container } = renderWorklist(new MemoryQualityReadApi(), vi.fn(), scheme);
+      await boardLoaded();
+      const results = await axe.run(container, { resultTypes: ['violations'] });
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    },
+  );
+
+  it('QA-T09 TC1 INS-U3 TC1 shows four columns in order, each with its count and no heading of its own', async () => {
     const rows = await sampleRows();
     renderWorklist(new MemoryQualityReadApi());
     await boardLoaded();
 
-    const headings = screen.getAllByRole('heading').map((heading) => heading.textContent);
+    const headings = screen
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => heading.textContent);
     expect(headings).toHaveLength(boardColumns.length);
     boardColumns.forEach(({ state, word }, index) => {
       const count = rows.filter((row) => row.state === state).length;
@@ -134,7 +278,7 @@ describe('inspector worklist', () => {
     });
   });
 
-  it('QA-T09 TC2 puts each request in its own state column, with what the inspector needs and without what is missing', async () => {
+  it('QA-T09 TC2 INS-U3 TC2 puts each request in its own state column, with what the inspector needs and without what is missing', async () => {
     const sample = await sampleRowIn('ready');
     const full: WorklistRow = {
       ...sample,
@@ -157,7 +301,7 @@ describe('inspector worklist', () => {
     renderWorklist(new MemoryQualityReadApi([full, bare, requested]));
     await boardLoaded();
 
-    const ready = within(columnOf('Ready'));
+    const ready = within(columnOf('Ready to inspect'));
     expect(ready.getByRole('button', { name: full.number })).toBeInTheDocument();
     expect(ready.getByRole('button', { name: 'QR-BARE' })).toBeInTheDocument();
     expect(ready.queryByRole('button', { name: 'QR-REQUESTED' })).not.toBeInTheDocument();
@@ -170,7 +314,7 @@ describe('inspector worklist', () => {
       throw new Error('The request has no card.');
     }
     expect(card).toHaveTextContent('Overdue');
-    expect(card).toHaveTextContent('LOT-9 12.500 kg');
+    expect(card).toHaveTextContent('Ad hoc · LOT-9 12.5 kg');
     expect(card).toHaveTextContent(`${full.item.code} ${full.item.name}`);
     expect(card).toHaveTextContent(full.supplier?.name ?? 'no supplier');
     expect(card).toHaveTextContent('Due 3 Dec 2026');
@@ -180,7 +324,7 @@ describe('inspector worklist', () => {
     expect(bareCard).not.toHaveTextContent('—');
   });
 
-  it('QA-T09 TC3 shows the inspector on an In progress card', async () => {
+  it('QA-T09 TC3 INS-U3 TC3 shows the inspector on an In progress card', async () => {
     const started = await sampleRowIn('in_progress');
     renderWorklist(new MemoryQualityReadApi([started]));
     await boardLoaded();
@@ -189,7 +333,19 @@ describe('inspector worklist', () => {
     expect(card.closest('article')).toHaveTextContent(started.inspector?.name ?? 'no inspector');
   });
 
-  it('QA-T09 TC4 loads the next page of one column only', async () => {
+  it('INS-U3 TC4 says progress is not recorded only on the In progress cards', async () => {
+    const started = await sampleRowIn('in_progress');
+    const ready = await sampleRowIn('ready');
+    renderWorklist(new MemoryQualityReadApi([started, ready]));
+    await boardLoaded();
+
+    const progressNote = 'Progress is not recorded yet';
+    expect(cardOf(started.number)).toHaveTextContent(progressNote);
+    expect(cardOf(ready.number)).not.toHaveTextContent(progressNote);
+    expect(screen.getAllByText(progressNote)).toHaveLength(1);
+  });
+
+  it('QA-T09 TC4 INS-U3 TC6 loads the next page of one column only', async () => {
     const api = new MemoryQualityReadApi([
       ...(await manyReady(readyRequestCount)),
       await sampleRowIn('requested'),
@@ -198,7 +354,7 @@ describe('inspector worklist', () => {
     await boardLoaded();
     const requestedBefore = within(columnOf('Material requested')).getAllByRole('article');
 
-    const ready = within(columnOf('Ready'));
+    const ready = within(columnOf('Ready to inspect'));
     expect(ready.getAllByRole('article')).toHaveLength(columnPageSize);
     fireEvent.click(ready.getByRole('button', { name: 'Load more' }));
 
@@ -209,7 +365,7 @@ describe('inspector worklist', () => {
     expect(within(columnOf('Material requested')).getAllByRole('article')).toEqual(requestedBefore);
   });
 
-  it('QA-T09 TC5 narrows every column by search and kind, and the counts follow', async () => {
+  it('QA-T09 TC5 INS-U2 TC3 narrows every column by search and kind, and the counts follow', async () => {
     const rows = await sampleRows();
     const boardRows = rows.filter((row) =>
       boardColumns.some((column) => column.state === row.state),
@@ -228,20 +384,43 @@ describe('inspector worklist', () => {
     expect(headingCounts()).toBe(searched.length);
 
     fireEvent.change(screen.getByLabelText('Search item, lot code'), { target: { value: '' } });
-    fireEvent.mouseDown(screen.getByLabelText('Kind'));
-    fireEvent.click(await screen.findByTitle('Retest'));
+    fireEvent.click(screen.getByRole('tab', { name: 'Retest' }));
     const retests = boardRows.filter((row) => row.kind === 'retest');
     await waitFor(() => {
       expect(screen.getAllByRole('article')).toHaveLength(retests.length);
     });
     expect(retests.length).toBeLessThan(boardRows.length);
     expect(headingCounts()).toBe(retests.length);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'All' }));
+    await waitFor(() => {
+      expect(screen.getAllByRole('article')).toHaveLength(boardRows.length);
+    });
+    expect(screen.getByLabelText(/^Due by/)).toBeInTheDocument();
   });
 
-  it('QA-T09 TC6 says nothing matches and Clear filters restores the board', async () => {
+  it('INS-U2 TC2 offers All, Incoming, Retest and Ad hoc as kind tabs, with All active', async () => {
     renderWorklist(new MemoryQualityReadApi());
     await boardLoaded();
 
+    const tabs = within(screen.getByRole('tablist', { name: 'Inspection kind' })).getAllByRole(
+      'tab',
+    );
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['All', 'Incoming', 'Retest', 'Ad hoc']);
+    expect(tabs.map((tab) => tab.getAttribute('aria-selected'))).toEqual([
+      'true',
+      'false',
+      'false',
+      'false',
+    ]);
+    expect(screen.queryByLabelText('Kind')).not.toBeInTheDocument();
+  });
+
+  it('QA-T09 TC6 INS-U2 TC4 says nothing matches and Clear filters restores the board', async () => {
+    renderWorklist(new MemoryQualityReadApi());
+    await boardLoaded();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Retest' }));
     fireEvent.change(screen.getByLabelText('Search item, lot code'), {
       target: { value: 'no such item' },
     });
@@ -253,20 +432,23 @@ describe('inspector worklist', () => {
       expect(screen.getAllByRole('region')).toHaveLength(boardColumns.length);
     });
     expect(screen.getByLabelText('Search item, lot code')).toHaveValue('');
+    expect(screen.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('QA-T09 TC7 opens a request from its number, once', async () => {
+  it('QA-T09 TC7 INS-U3 TC6 opens a request from its number, once', async () => {
     const ready = await sampleRowIn('ready');
     const { onOpenRequest } = renderWorklist(new MemoryQualityReadApi());
     await boardLoaded();
 
-    fireEvent.click(within(columnOf('Ready')).getByRole('button', { name: ready.number }));
+    fireEvent.click(
+      within(columnOf('Ready to inspect')).getByRole('button', { name: ready.number }),
+    );
 
     expect(onOpenRequest).toHaveBeenCalledTimes(1);
     expect(onOpenRequest).toHaveBeenCalledWith(ready);
   });
 
-  it('QA-T09 TC8 fails one column with Retry and leaves the other three', async () => {
+  it('QA-T09 TC8 INS-U3 TC6 fails one column with Retry and leaves the other three', async () => {
     let failReady = true;
     const api = new MemoryQualityReadApi();
     const read = api.worklist.bind(api);
@@ -278,7 +460,9 @@ describe('inspector worklist', () => {
     renderWorklist(api);
 
     expect(
-      await within(columnOf('Ready')).findByText('Inspection requests could not be loaded.'),
+      await within(columnOf('Ready to inspect')).findByText(
+        'Inspection requests could not be loaded.',
+      ),
     ).toBeInTheDocument();
     for (const word of ['Material requested', 'In progress', 'Awaiting decision']) {
       expect(await within(columnOf(word)).findAllByRole('article')).not.toHaveLength(0);
@@ -286,9 +470,11 @@ describe('inspector worklist', () => {
     const callsBefore = vi.mocked(api.worklist).mock.calls.length;
 
     failReady = false;
-    fireEvent.click(within(columnOf('Ready')).getByRole('button', { name: 'Try again' }));
+    fireEvent.click(
+      within(columnOf('Ready to inspect')).getByRole('button', { name: 'Try again' }),
+    );
 
-    expect(await within(columnOf('Ready')).findAllByRole('article')).not.toHaveLength(0);
+    expect(await within(columnOf('Ready to inspect')).findAllByRole('article')).not.toHaveLength(0);
     const retried = vi.mocked(api.worklist).mock.calls.slice(callsBefore);
     expect(retried.map(([query]) => query.state)).toEqual(['ready']);
   });
@@ -311,15 +497,18 @@ describe('inspector worklist', () => {
     expect(screen.queryByText(/have no standard yet/)).not.toBeInTheDocument();
   });
 
-  it.each(['light', 'dark'] as const)('QA-T09 TC10 has no axe violations in %s', async (scheme) => {
-    const { container } = renderWorklist(new MemoryQualityReadApi(), vi.fn(), scheme);
-    await boardLoaded();
-    expect(screen.getAllByRole('region')).toHaveLength(boardColumns.length);
-    const results = await axe.run(container, { resultTypes: ['violations'] });
-    expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
-  });
+  it.each(['light', 'dark'] as const)(
+    'QA-T09 TC10 INS-U2 TC6 INS-U3 TC8 has no axe violations in %s',
+    async (scheme) => {
+      const { container } = renderWorklist(new MemoryQualityReadApi(), vi.fn(), scheme);
+      await boardLoaded();
+      expect(screen.getAllByRole('region')).toHaveLength(boardColumns.length);
+      const results = await axe.run(container, { resultTypes: ['violations'] });
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    },
+  );
 
-  it('INS-T06 TC1 shows where the lot is on the card, and no place line without a place', async () => {
+  it('INS-T06 TC1 INS-U3 TC7 shows where the lot is on the card, and no place line without a place', async () => {
     const placed = { ...(await heldRow('ready', 'QR-PLACED')), place: inspectionPlacesSample[0] };
     const nullPlace: WorklistRow = { ...placed, number: 'QR-NULL', place: null };
     const absentPlace: WorklistRow = { ...placed, number: 'QR-ABSENT' };
@@ -332,7 +521,7 @@ describe('inspector worklist', () => {
     expect(cardOf('QR-ABSENT')).not.toHaveTextContent('At ');
   });
 
-  it('INS-T06 TC2 offers the move on requested and ready cards that have a place, for a user with the right', async () => {
+  it('INS-T06 TC2 INS-U3 TC7 offers the move on requested and ready cards that have a place, for a user with the right', async () => {
     const rows = [
       await heldRow('requested', 'QR-REQUESTED'),
       await heldRow('ready', 'QR-READY'),
@@ -354,7 +543,74 @@ describe('inspector worklist', () => {
     expect(screen.queryByRole('button', { name: move })).toBeNull();
   });
 
-  it('INS-T06 TC3 moves the lot to the picked place, closes the dialog and shows the new place after a reload', async () => {
+  it('INS-U4 TC2 opens the request once from the primary Decide on an awaiting-decision card', async () => {
+    const awaiting = await heldRow('awaiting_decision', 'QR-AWAITING');
+    const onOpen = vi.fn();
+    renderDeciding(new MemoryQualityReadApi([awaiting]), onOpen);
+    await boardLoaded();
+
+    const decide = within(cardOf('QR-AWAITING')).getByRole('button', { name: 'Decide' });
+    fireEvent.click(decide);
+
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith(awaiting);
+  });
+
+  it('INS-U4 TC3 offers no Decide without the right to decide', async () => {
+    const rows = [
+      await heldRow('ready', 'QR-READY'),
+      await heldRow('awaiting_decision', 'QR-AWAITING'),
+    ];
+    renderMovable(new MemoryQualityReadApi(rows));
+    await boardLoaded();
+
+    expect(screen.queryByRole('button', { name: 'Decide' })).toBeNull();
+  });
+
+  it('INS-U4 TC4 shows Start turned off on a ready card, with its reason linked', async () => {
+    renderDeciding(new MemoryQualityReadApi([await heldRow('ready', 'QR-READY')]));
+    await boardLoaded();
+
+    const card = within(cardOf('QR-READY'));
+    const start = card.getByRole('button', { name: 'Start' });
+    expect(start).toBeDisabled();
+    const reason = card.getByText('Result capture is not built yet');
+    expect(start).toHaveAttribute('aria-describedby', reason.id);
+    expect(card.getByRole('button', { name: 'Decide' })).toBeEnabled();
+  });
+
+  it('INS-U4 TC5 offers a requested card only Move and an in-progress card nothing', async () => {
+    const rows = [
+      await heldRow('requested', 'QR-REQUESTED'),
+      await heldRow('in_progress', 'QR-PROGRESS'),
+    ];
+    renderDeciding(new MemoryQualityReadApi(rows));
+    await boardLoaded();
+
+    expect(
+      within(cardOf('QR-REQUESTED'))
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['QR-REQUESTED', 'Move to inspection']);
+    expect(within(cardOf('QR-PROGRESS')).getAllByRole('button')).toHaveLength(1);
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'INS-U4 TC7 has no axe violations with Start, Move and Decide on the cards in %s',
+    async (scheme) => {
+      const rows = [
+        await heldRow('ready', 'QR-READY'),
+        await heldRow('awaiting_decision', 'QR-AWAITING'),
+      ];
+      const { container } = renderDeciding(new MemoryQualityReadApi(rows), vi.fn(), scheme);
+      await boardLoaded();
+      expect(within(cardOf('QR-AWAITING')).getByRole('button', { name: 'Decide' })).toBeEnabled();
+      const results = await axe.run(container, { resultTypes: ['violations'] });
+      expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+    },
+  );
+
+  it('INS-T06 TC3 INS-U3 TC7 moves the lot to the picked place, closes the dialog and shows the new place after a reload', async () => {
     const requested = await heldRow('requested', 'QR-MOVING');
     const api = new MemoryQualityReadApi([requested]);
     const move = vi.spyOn(api, 'moveToInspection');
@@ -381,13 +637,13 @@ describe('inspector worklist', () => {
     });
     await waitFor(() => {
       expect(
-        within(columnOf('Ready')).getByRole('button', { name: 'QR-MOVING' }),
+        within(columnOf('Ready to inspect')).getByRole('button', { name: 'QR-MOVING' }),
       ).toBeInTheDocument();
     });
     expect(cardOf('QR-MOVING')).toHaveTextContent('At INS-01 Inspection area');
   });
 
-  it('INS-T06 TC4 shows the refusal message in the dialog and reuses the command id on the next confirm', async () => {
+  it('INS-T06 TC4 INS-U3 TC7 shows the refusal message in the dialog and reuses the command id on the next confirm', async () => {
     const api = new MemoryQualityReadApi([await heldRow('ready', 'QR-REFUSED')]);
     const move = vi.spyOn(api, 'moveToInspection');
     move.mockResolvedValueOnce({ ok: false, failure: inspectionMoveErrors.notInspectionPlace });

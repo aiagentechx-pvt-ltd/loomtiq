@@ -1,0 +1,179 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import axe from 'axe-core';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  MemoryPurchasingApi,
+  ReceivingScreen,
+  receivingSampleIds,
+  receivingSampleLocations,
+  receivingSamplePeople,
+  receivingSampleReasons,
+} from '@loomtiq/purchasing/ui';
+import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
+
+afterEach(() => {
+  cleanup();
+});
+
+const screenProps = {
+  expectedReceiptId: receivingSampleIds.expectedReceipt,
+  defaultLocationId: receivingSampleIds.location,
+  locations: receivingSampleLocations,
+  reasonOptions: receivingSampleReasons,
+  canApprove: false,
+};
+
+function renderReceiving(
+  api: MemoryPurchasingApi,
+  colorScheme: UiKitProviderProps['colorScheme'] = 'light',
+) {
+  const screenElement = <ReceivingScreen api={api} onConfirmed={vi.fn()} {...screenProps} />;
+  return render(
+    <UiKitProvider colorScheme={colorScheme} timeZone="UTC">
+      {screenElement}
+    </UiKitProvider>,
+  );
+}
+
+function newApi() {
+  return new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
+}
+
+async function openReview() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Review & confirm GRN' }));
+  await screen.findByRole('heading', { name: /^Review & confirm — ER-/ });
+}
+
+function card(name: string) {
+  return within(screen.getByRole('region', { name }));
+}
+
+describe('review confirm cards', () => {
+  it('RCV-U10 TC1 says no approval is needed when every line is within tolerance', async () => {
+    renderReceiving(newApi());
+    await openReview();
+
+    const approval = card('Approval');
+    expect(
+      approval.getByText('No approval needed: every line is within tolerance.'),
+    ).toBeInTheDocument();
+    expect(approval.queryByRole('list')).toBeNull();
+  });
+
+  it('RCV-U10 TC2 shows who submitted and that approval is waiting when a line needs it', async () => {
+    renderReceiving(newApi());
+    fireEvent.change(await screen.findByLabelText(/^Counted/), { target: { value: '110.000' } });
+    await openReview();
+
+    const approval = card('Approval');
+    expect(
+      approval.getByText(`Submitted by ${receivingSamplePeople.counter.name}`),
+    ).toBeInTheDocument();
+    expect(approval.getByText('Waiting')).toBeInTheDocument();
+    expect(approval.getByText(/beyond tolerance/)).toBeInTheDocument();
+  });
+
+  it('RCV-U10 TC3 lists the real effects as On confirm and the missing parts as Not set up', async () => {
+    renderReceiving(newApi());
+    await openReview();
+
+    const effects = card('What happens on confirm');
+    expect(effects.getByText('The goods receipt number is issued')).toBeInTheDocument();
+    expect(effects.getByText(/^Accepted quantities post to stock: 100/)).toBeInTheDocument();
+    expect(effects.getAllByText('On confirm').length).toBeGreaterThanOrEqual(3);
+    expect(effects.getAllByText('Not set up')).toHaveLength(4);
+    expect(effects.getByText('Put-away tasks')).toBeInTheDocument();
+  });
+
+  it('RCV-U10 TC4 says nothing is posted when the accepted quantity is 0', async () => {
+    renderReceiving(newApi());
+    fireEvent.change(await screen.findByLabelText(/^Counted/), { target: { value: '0' } });
+    await openReview();
+
+    expect(
+      card('What happens on confirm').getByText('Nothing is posted to stock'),
+    ).toBeInTheDocument();
+  });
+
+  it('RCV-U10 TC5 reads Done for the number and the posting after the confirm', async () => {
+    renderReceiving(newApi());
+    await openReview();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm GRN' }));
+
+    await screen.findByText(/^Confirmed as GRN-/);
+    const effects = card('What happens on confirm');
+    expect(effects.getByText(/^Goods receipt GRN-\S+ was issued/)).toBeInTheDocument();
+    expect(effects.getByText(/^Posted to stock: 100/)).toBeInTheDocument();
+    expect(effects.getAllByText('Done').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('RCV-U10 TC5 does not read Done for the posting when the confirmed receipt has no movement', async () => {
+    const api = newApi();
+    const read = api.goodsReceipt.bind(api);
+    vi.spyOn(api, 'goodsReceipt').mockImplementation(async (id) => {
+      const receipt = await read(id);
+      return receipt && receipt.status === 'confirmed' ? { ...receipt, movementId: null } : receipt;
+    });
+    renderReceiving(api);
+    await openReview();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm GRN' }));
+
+    await screen.findByText(/^Confirmed as GRN-/);
+    const effects = card('What happens on confirm');
+    expect(effects.getByText('Nothing is posted to stock')).toBeInTheDocument();
+    expect(effects.queryByText(/^Posted to stock/)).toBeNull();
+  });
+
+  it('RCV-U10 TC6 turns off Partial GRN and Reject GRN and says why', async () => {
+    renderReceiving(newApi());
+    await openReview();
+
+    const full = screen.getByRole('radio', { name: 'Full GRN' });
+    const partial = screen.getByRole('radio', { name: 'Partial GRN' });
+    expect(full).toBeChecked();
+    expect(partial).toBeDisabled();
+    expect(partial).toHaveAccessibleDescription(/partial receipts and backorders are not set up/);
+    const reject = screen.getByRole('button', { name: 'Reject GRN' });
+    expect(reject).toBeDisabled();
+    expect(reject).toHaveAccessibleDescription(
+      'Not available yet. To drop this draft, use Discard.',
+    );
+  });
+
+  it('RCV-U10 TC7 asks for a reason before it discards from the card', async () => {
+    const api = newApi();
+    const discard = vi.spyOn(api, 'discardGoodsReceiptDraft');
+    renderReceiving(api);
+    await openReview();
+
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'How to confirm' })).getByRole('button', {
+        name: 'Discard',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(/^Reason/), {
+      target: { value: 'Wrong truck' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Discard' }));
+
+    await screen.findByRole('heading', { name: /^ER-\S+ · / });
+    expect(discard).toHaveBeenCalledWith(expect.objectContaining({ reason: 'Wrong truck' }));
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'RCV-U10 TC8 has no axe violations in the %s scheme with both cards showing',
+    async (scheme) => {
+      const { container } = renderReceiving(newApi(), scheme);
+      fireEvent.change(await screen.findByLabelText(/^Counted/), { target: { value: '110.000' } });
+      await openReview();
+      await screen.findByRole('region', { name: 'Approval' });
+
+      const result = await axe.run(container, { resultTypes: ['violations'] });
+
+      expect(result.violations).toEqual([]);
+    },
+  );
+});

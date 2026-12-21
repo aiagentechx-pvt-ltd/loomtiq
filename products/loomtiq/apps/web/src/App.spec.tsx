@@ -1337,7 +1337,7 @@ describe('App shell', () => {
 
   describe('page subtitle from the route', () => {
     const subtitle =
-      'Everything arriving at this branch, from expected receipt to put-away, in one place.';
+      'Everything arriving at this branch, from expected receipt to put-away, in one place. Confirmed goods receipts stay visible under History.';
     const page = async () => ({ default: () => <p>page body</p> });
 
     it('#9 TC1 shows the route subtitle once, under the one page heading', async () => {
@@ -1577,7 +1577,8 @@ describe('Session states', () => {
     expect(note.closest('[inert]')).not.toBeNull();
     // A dialog antd portalled out of the app root is covered too, and data calls wait.
     expect(openDialog.closest('[inert]')).not.toBeNull();
-    expect(screen.getByLabelText('Password').closest('[inert]')).toBeNull();
+    // The lock screen's form renders after its heading, so wait for the field.
+    expect((await screen.findByLabelText('Password')).closest('[inert]')).toBeNull();
     expect(onlineManager.isOnline()).toBe(false);
 
     fireEvent.change(await screen.findByLabelText('Password'), { target: { value: 'typo' } });

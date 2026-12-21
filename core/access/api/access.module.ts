@@ -25,19 +25,30 @@ import {
 } from '../application/session';
 import type { AccessRequestMarker, AdminDeps, UserDeactivatedHook } from '../application/admin';
 import type { BusinessToday } from '../application/business-date';
-import type { BranchContextReader, BranchNameReader } from '../application/working-context';
-import type { IdentityDirectory } from '../application/identity';
+import type {
+  BranchContextReader,
+  BranchNameListReader,
+  BranchNameReader,
+} from '../application/working-context';
+import type { FloorDirectory, IdentityDirectory } from '../application/identity';
+import type { SupplierDirectory, SupplierPortal } from '../application/suppliers';
 import type { UnitDirectory } from '../application/units';
 import type { PlanDeps } from '../application/plan';
 import { pendingOrgScopeResolver } from '../domain/resolver';
 import { AccessController } from './access.controller';
 import { AccessGuard } from './access.guard';
+import { BadgeController } from './badge.controller';
+import { DeviceController } from './device.controller';
 import { AuthErrorFilter } from './auth-error.filter';
 import { EntitlementErrorFilter } from './entitlement-error.filter';
+import { FloorStateController } from './floor-state.controller';
 import { NoticeController } from './notice.controller';
+import { PinController } from './pin.controller';
 import { PLAN_DEPS, PlanController } from './plan.controller';
 import { PolicyController } from './policy.controller';
+import { PushDeviceController } from './push-device.controller';
 import { SecurityEventsController } from './security-events.controller';
+import { SupplierUsersController } from './supplier-users.controller';
 
 const accessLogger = new Logger('access');
 
@@ -54,16 +65,24 @@ export interface AccessModuleOptions {
   db?: AppDatabase;
   pool?: Pool;
   identity: IdentityDirectory;
+  /** Floor devices, badges and PINs at IAM. Without it every device route is refused. */
+  floor?: FloorDirectory;
   /** Runs inside every user deactivation. Default: nothing. */
   onUserDeactivated?: UserDeactivatedHook;
   /** Checks a regional assignment's unit. Without it, such an assignment is refused. */
   units?: UnitDirectory;
+  /** Finds a supplier user's supplier. Without it every supplier user is refused. */
+  suppliers?: SupplierDirectory;
+  /** The key lists of the supplier portal, from the host. Without them a supplier user has no menu. */
+  supplierPortal?: SupplierPortal;
   /** Today's business date for the signed-in user. Required: the host builds it from org. */
   businessToday: BusinessToday;
   /** Names and the financial year for `GET /auth/context`. The host builds it from org and periods. */
   branchContext?: BranchContextReader;
-  /** Code and name of a branch, for `GET /auth/branches`. The host builds it from org. */
+  /** Code and name of a branch, for the branch label. The host builds it from org. */
   branchNames?: BranchNameReader;
+  /** The same names read once per winning assignment. Without it nothing is listed. */
+  branchNameList?: BranchNameListReader;
   /**
    * Builds the function that marks a Workforce access request fulfilled, from this module's own database
    * handle. The host supplies it because it holds the system caller (api AGENTS.md). Without it
@@ -88,8 +107,11 @@ export class AccessModule {
       report: (message) => {
         accessLogger.error(message);
       },
+      ...(options.suppliers ? { suppliers: options.suppliers } : {}),
+      ...(options.supplierPortal ? { supplierPortal: options.supplierPortal } : {}),
       ...(options.branchContext ? { branchContext: options.branchContext } : {}),
       ...(options.branchNames ? { branchNames: options.branchNames } : {}),
+      ...(options.branchNameList ? { branchNameList: options.branchNameList } : {}),
       db,
       runtime: options.runtime,
       catalogue: options.catalogue,
@@ -117,8 +139,11 @@ export class AccessModule {
       catalogue: options.catalogue,
       resolver: deps.resolver,
       identity: options.identity,
+      ...(options.floor ? { floor: options.floor } : {}),
       ...(options.onUserDeactivated ? { onUserDeactivated: options.onUserDeactivated } : {}),
       ...(options.units ? { units: options.units } : {}),
+      ...(options.suppliers ? { suppliers: options.suppliers } : {}),
+      ...(options.supplierPortal ? { supplierPortal: options.supplierPortal } : {}),
       businessToday: options.businessToday,
       ...(options.accessRequestMarker
         ? {
@@ -145,10 +170,16 @@ export class AccessModule {
       controllers: [
         AccessController,
         AdminController,
+        BadgeController,
+        DeviceController,
+        FloorStateController,
         NoticeController,
+        PinController,
         PlanController,
         PolicyController,
+        PushDeviceController,
         SecurityEventsController,
+        SupplierUsersController,
       ],
       providers: [
         { provide: ACCESS_DEPS, useValue: deps },

@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import type { WorklistRow } from '@loomtiq/contracts';
+import { inspectionPlacesSample } from './quality-sample';
+import { worklistCardActions, type WorklistCardActionKind } from './worklist-card-actions';
+
+const place = inspectionPlacesSample[0] ?? null;
+
+function kindsOf(
+  state: WorklistRow['state'],
+  options: { canMove: boolean; canDecide: boolean; hasPlace: boolean },
+): WorklistCardActionKind[] {
+  const row = { state, place: options.hasPlace ? place : null };
+  return worklistCardActions(row, options).map((action) => action.kind);
+}
+
+describe('worklist card actions', () => {
+  it.each([
+    { state: 'requested', canMove: false, canDecide: false, hasPlace: true, expected: [] },
+    { state: 'requested', canMove: true, canDecide: false, hasPlace: true, expected: ['move'] },
+    { state: 'requested', canMove: true, canDecide: false, hasPlace: false, expected: [] },
+    { state: 'requested', canMove: true, canDecide: true, hasPlace: true, expected: ['move'] },
+    { state: 'ready', canMove: false, canDecide: false, hasPlace: true, expected: ['start'] },
+    {
+      state: 'ready',
+      canMove: true,
+      canDecide: false,
+      hasPlace: true,
+      expected: ['start', 'move'],
+    },
+    { state: 'ready', canMove: true, canDecide: false, hasPlace: false, expected: ['start'] },
+    {
+      state: 'ready',
+      canMove: false,
+      canDecide: true,
+      hasPlace: true,
+      expected: ['start', 'decide'],
+    },
+    {
+      state: 'ready',
+      canMove: true,
+      canDecide: true,
+      hasPlace: true,
+      expected: ['start', 'move', 'decide'],
+    },
+    { state: 'in_progress', canMove: true, canDecide: true, hasPlace: true, expected: [] },
+    { state: 'awaiting_decision', canMove: true, canDecide: false, hasPlace: true, expected: [] },
+    {
+      state: 'awaiting_decision',
+      canMove: true,
+      canDecide: true,
+      hasPlace: true,
+      expected: ['decide'],
+    },
+    {
+      state: 'awaiting_decision',
+      canMove: false,
+      canDecide: true,
+      hasPlace: false,
+      expected: ['decide'],
+    },
+  ] as const)(
+    'INS-U4 TC1 a $state card with canMove $canMove, canDecide $canDecide, place $hasPlace offers $expected',
+    ({ expected, ...options }) => {
+      expect(kindsOf(options.state, options)).toEqual(expected);
+    },
+  );
+
+  it('INS-U4 TC1 makes Decide primary only where no Start comes first', () => {
+    const access = { canMove: true, canDecide: true };
+
+    const ready = worklistCardActions({ state: 'ready', place }, access);
+    const awaiting = worklistCardActions({ state: 'awaiting_decision', place }, access);
+
+    expect(ready.filter((action) => action.primary).map((action) => action.kind)).toEqual([
+      'start',
+    ]);
+    expect(awaiting.map((action) => action.primary)).toEqual([true]);
+  });
+});

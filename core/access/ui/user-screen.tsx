@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ColDef } from 'ag-grid-community';
 import { z } from 'zod';
 import {
@@ -22,6 +22,7 @@ import {
   LookupSelect,
   SaveConflictView,
   Select,
+  Stack,
   TextField,
   UnsavedChangesGuard,
   type ActionGrant,
@@ -137,10 +138,15 @@ export interface IssuedView {
 export function IdentityCheckFields({
   draft,
   disabled,
+  errors,
+  children,
   onChange,
 }: {
   draft: IdentityCheckDraft;
   disabled: boolean;
+  errors?: { method?: string; checkedBy?: string };
+  /** An extra row after the two fields, such as when the check was made. */
+  children?: ReactNode;
   onChange: (next: IdentityCheckDraft) => void;
 }) {
   return (
@@ -148,14 +154,6 @@ export function IdentityCheckFields({
       <legend>{translate('access.identityCheck.heading')}</legend>
       <p className="lq-section-note">{translate('access.identityCheck.intro')}</p>
       <div className="lq-field-row">
-        <TextField
-          labelKey="access.identityCheck.checkedBy"
-          name="identityCheck.checkedBy"
-          value={draft.checkedBy}
-          disabled={disabled}
-          required
-          onChange={(value) => onChange({ ...draft, checkedBy: value })}
-        />
         <label className="lq-select-field">
           <span aria-hidden="true">{translate('access.identityCheck.method')}</span>
           <Select
@@ -169,7 +167,22 @@ export function IdentityCheckFields({
             onChange={(value) => onChange({ ...draft, method: value })}
           />
         </label>
+        <TextField
+          labelKey="access.identityCheck.checkedBy"
+          name="identityCheck.checkedBy"
+          value={draft.checkedBy}
+          disabled={disabled}
+          required
+          error={errors?.checkedBy}
+          onChange={(value) => onChange({ ...draft, checkedBy: value })}
+        />
       </div>
+      {errors?.method ? (
+        <p role="alert" className="lq-field-error">
+          {errors.method}
+        </p>
+      ) : null}
+      {children}
     </fieldset>
   );
 }
@@ -238,6 +251,8 @@ export interface UserScreenProps {
   leaving?: boolean;
   onLeavingStay?: () => void;
   onLeavingLeave?: () => void;
+  /** Host content shown in the drawer under an existing person, never under a new one. */
+  personExtra?: (person: Pick<UserData, 'id' | 'displayName' | 'active' | 'userKind'>) => ReactNode;
 }
 
 function emptyAssignment(): DraftAssignment {
@@ -351,6 +366,7 @@ export function UserScreen({
   leaving = false,
   onLeavingStay,
   onLeavingLeave,
+  personExtra,
 }: UserScreenProps) {
   const actions = accessScreenActions(grants, 'users');
   const [record, setRecord] = useState<UserData | null>(null);
@@ -370,6 +386,7 @@ export function UserScreen({
   const [assignmentsDirty, setAssignmentsDirty] = useState(false);
   const [closing, setClosing] = useState(false);
   const [reload, setReload] = useState(0);
+  const [replacement, setReplacement] = useState<{ row: UserData; token: number } | undefined>();
   const [generation, setGeneration] = useState(0);
   const baseline = useRef<UserData | null>(null);
   const draftsRef = useRef(drafts);
@@ -639,9 +656,12 @@ export function UserScreen({
       setFormDirty(false);
       setAssignmentsDirty(false);
       onDirtyRef.current?.(false);
-      setReload((value) => value + 1);
       if (closeOnSuccess) {
+        const saved = result.data;
+        setReplacement((previous) => ({ row: saved, token: (previous?.token ?? 0) + 1 }));
         onEdit(null);
+      } else {
+        setReload((value) => value + 1);
       }
       return true;
     }
@@ -694,10 +714,8 @@ export function UserScreen({
         fields,
       });
       setFailure(null);
-      setGeneration((value) => value + 1);
       return false;
     }
-    setConflict(null);
     setFailure(
       presentFailure(result.failure, ['employeeCode', 'email', 'displayName']) as WriteFailure,
     );
@@ -729,7 +747,7 @@ export function UserScreen({
     setFormDirty(false);
     setAssignmentsDirty(false);
     onDirtyRef.current?.(false);
-    if (conflict) {
+    if (conflict && !leaving) {
       setGeneration((value) => value + 1);
       onLeavingStay?.();
       return;
@@ -980,6 +998,15 @@ export function UserScreen({
       )}
     </div>
   );
+  const extra = mode === 'edit' && record && personExtra ? personExtra(record) : null;
+  const drawerBody = extra ? (
+    <Stack>
+      {form}
+      {extra}
+    </Stack>
+  ) : (
+    form
+  );
 
   return (
     <>
@@ -992,6 +1019,7 @@ export function UserScreen({
         columns={columns}
         actions={actions}
         reloadToken={reload}
+        replaceRow={replacement}
         codeOf={(row) => row.employeeCode}
         load={load}
         onCreate={
@@ -1037,10 +1065,10 @@ export function UserScreen({
               void formRef.current?.submit();
             }}
           >
-            {form}
+            {drawerBody}
           </SaveConflictView>
         ) : (
-          form
+          drawerBody
         )}
       </EntityDrawer>
       <UnsavedChangesGuard

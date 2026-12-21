@@ -105,11 +105,12 @@ function receiveCommandOf(
     commandId: deriveCommandId(input.commandId, 'receive-stock'),
     businessDate: receipt.businessDate,
     sourceDocument: { type: 'goods_receipt', id: receipt.id, code: sent.number },
-    lines: sent.lines.map(({ line, accepted }) => ({
+    lines: sent.lines.map(({ line, accepted, holdForInspection }) => ({
       itemId: itemOf(sent.items, line.purchaseOrderLineId),
       variantId: null,
       quantity: { value: accepted, unit: line.unit },
       toLocationId: line.toLocationId,
+      ...(holdForInspection ? { holdForInspection } : {}),
     })),
   };
 }

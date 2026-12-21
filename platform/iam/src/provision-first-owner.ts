@@ -24,7 +24,7 @@ export async function provisionFirstOwner(
   env: IamEnv,
   firstOwner: IamSeed,
 ): Promise<ProvisionFirstOwnerResult> {
-  const { pool, db } = createDatabase(env.IAM_DATABASE_URL);
+  const { pool, db } = createDatabase(env.IAM_DATABASE_URL, env.dbPool);
   try {
     await migrateIam(db);
     const auth = createAuth(db, env);

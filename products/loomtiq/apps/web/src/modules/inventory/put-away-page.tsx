@@ -1,30 +1,27 @@
 import { useState } from 'react';
-import { ErrorState, LoadingState } from '@loomtiq/ui/form';
 import { AccessDenied } from '@loomtiq/ui/shell';
 import {
+  httpHandlingUnitApi,
   httpInventoryCommandApi,
   httpInventoryReadApi,
   PutAwayScreen,
 } from '@loomtiq/inventory/ui';
-import { useLocationOptions } from './use-location-options';
+import { placeFinder } from './place-finder';
 import { useSession } from '../../session/session';
 import { allows, allowsScreen } from '../registry';
 
-function PutAwayWithLocations({ canSave }: { canSave: boolean }) {
+const findStoragePlaces = placeFinder('storage');
+
+function PutAwayWithPlaces({ canSave }: { canSave: boolean }) {
   const [api] = useState(() => httpInventoryReadApi());
   const [commands] = useState(() => httpInventoryCommandApi());
-  const locations = useLocationOptions('storage');
-  if (locations.kind === 'loading') {
-    return <LoadingState />;
-  }
-  if (locations.kind === 'failed') {
-    return <ErrorState titleKey="inventory.error.load" />;
-  }
+  const [unitCommands] = useState(() => httpHandlingUnitApi());
   return (
     <PutAwayScreen
       api={api}
       commands={commands}
-      storageLocations={locations.options}
+      unitCommands={unitCommands}
+      findPlaces={findStoragePlaces}
       canSave={canSave}
     />
   );
@@ -36,5 +33,5 @@ export default function PutAwayPage() {
   if (!menu || !allowsScreen(menu, 'inventory.put-away.save')) {
     return <AccessDenied code="AUTH-005" />;
   }
-  return <PutAwayWithLocations canSave={allows(menu, 'inventory.put-away.save')} />;
+  return <PutAwayWithPlaces canSave={allows(menu, 'inventory.put-away.save')} />;
 }

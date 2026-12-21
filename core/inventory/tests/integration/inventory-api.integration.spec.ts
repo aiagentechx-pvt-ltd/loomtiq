@@ -126,7 +126,9 @@ describe('inventory http', () => {
     const stock = stockPageSchema.parse((await controller.stock(request, { pageSize: 50 })).data);
     expect(stock.rows).toHaveLength(1);
     expect(stock.rows[0]?.status).toBe('available');
-    expect(locationListSchema.parse((await controller.locations(request, {})).data));
+    expect(locationListSchema.parse((await controller.locations(request, {})).data)).toMatchObject({
+      nextPageToken: null,
+    });
     expect(
       ledgerPageSchema.parse(
         (
@@ -138,6 +140,9 @@ describe('inventory http', () => {
       ),
     );
     await expect(controller.stockLine(request, uuidv7())).rejects.toMatchObject({
+      status: 404,
+    });
+    await expect(controller.movement(request, uuidv7(), {})).rejects.toMatchObject({
       status: 404,
     });
     try {

@@ -33,8 +33,8 @@ export interface MyProfileProps {
   onRetry: () => void;
   theme: ProfileTheme;
   onTheme: (theme: ProfileTheme) => void;
-  /** The layout density. Spacious shows neither table row choice. */
-  density: 'compact' | 'comfortable' | 'spacious';
+  /** The layout density. Spacious and floor show neither table row choice. */
+  density: 'compact' | 'comfortable' | 'spacious' | 'floor';
   onDensity: (density: 'compact' | 'comfortable') => void;
   /** A screen key, or null for My Home. */
   startOn: string | null;
@@ -51,7 +51,7 @@ export interface MyProfileProps {
 
 const homeValue = '__home__';
 // Segmented picks its first option when the value is undefined; a value that
-// matches no option keeps both table row choices unchosen for a spacious layout.
+// matches no option keeps both table row choices unchosen for a spacious or floor layout.
 const noTableRowChoice = '';
 
 function initials(name: string): string {
@@ -486,7 +486,7 @@ function Ready({
               <Segmented
                 aria-labelledby="lq-profile-rows"
                 role="radiogroup"
-                value={density === 'spacious' ? noTableRowChoice : density}
+                value={density === 'spacious' || density === 'floor' ? noTableRowChoice : density}
                 onChange={(value) => onDensity(value as 'compact' | 'comfortable')}
                 options={[
                   { value: 'comfortable', label: t('profile.comfortable') },

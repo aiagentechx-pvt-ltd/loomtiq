@@ -1,5 +1,6 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AllocationBoard,
@@ -34,6 +35,84 @@ async function boardRow(text: string) {
   return row;
 }
 
+/** The status chip in a row that carries the text; its class names say its tone (Q7). */
+function chipOf(row: HTMLElement, text: string): Element {
+  const chip = within(row).getByText(text).closest('.lq-status-chip');
+  if (chip === null) throw new Error(`"${text}" is not in a status chip.`);
+  return chip;
+}
+
+describe('AllocationBoard demand card', () => {
+  it('#823 TC1 titles the card and names the four parts in the legend', async () => {
+    renderBoard(new MemoryMaterialRequestApi());
+    await boardRow('MR-1 · ORD-1');
+
+    const card = screen.getByRole('region', { name: 'Demand vs. supply' });
+    const legend = within(card).getByRole('list', { name: /legend/i });
+    expect(
+      within(legend)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Allocated', 'Available to allocate', 'Waiting on inspection or put-away', 'Gap']);
+  });
+
+  it('#823 TC3 says each coverage kind in a chip and keeps Issue on the allocated row', async () => {
+    const api = new MemoryMaterialRequestApi();
+    await api.allocate({
+      commandId,
+      businessDate: '2026-12-11',
+      requestLineIds: [firstRequest.lines[0].lineId],
+    });
+    renderBoard(api);
+
+    const allocated = await boardRow('MR-1 · ORD-1');
+    expect(chipOf(allocated, 'Allocated').className).toMatch(/processing/);
+    expect(within(allocated).getByRole('link', { name: 'Issue' })).toBeInTheDocument();
+    const canAllocate = await boardRow('ITEM-B Item B2 PCE');
+    expect(chipOf(canAllocate, 'Can allocate 2 PCE').className).not.toMatch(
+      /processing|warning|error/,
+    );
+    const waiting = await boardRow('ITEM-B Item B5 PCE');
+    expect(chipOf(waiting, 'Waiting on inspection or put-away').className).toMatch(/warning/);
+    const short = await boardRow('ITEM-A Item A30 m');
+    expect(chipOf(short, 'Short 24 m').className).toMatch(/error/);
+    expect(within(short).queryByRole('link', { name: 'Issue' })).toBeNull();
+  });
+
+  it('#823 TC4 shows a dash for the allocation policy and a note under the table', async () => {
+    renderBoard(new MemoryMaterialRequestApi());
+
+    const row = await boardRow('MR-1 · ORD-1');
+    const headers = screen.getAllByRole('columnheader').map((header) => header.textContent);
+    const policyCell = within(row).getAllByRole('cell')[headers.indexOf('Allocation policy')];
+    expect(policyCell).toHaveTextContent('—');
+    expect(
+      screen.getByText('The allocation policy of each line is not shown yet.'),
+    ).toBeInTheDocument();
+  });
+
+  it('#823 TC5 marks a ticked row selected and a clear row not', async () => {
+    renderBoard(new MemoryMaterialRequestApi(), true);
+
+    const row = await boardRow('ITEM-A Item A30 m');
+    expect(row).toHaveAttribute('aria-selected', 'false');
+    await userEvent.click(within(row).getByRole('checkbox'));
+    expect(row).toHaveAttribute('aria-selected', 'true');
+  });
+});
+
+describe('AllocationBoard accessibility', () => {
+  it('#823 TC7 the demand card with its legend, chips and ticked row has no axe violations', async () => {
+    const { container } = renderBoard(new MemoryMaterialRequestApi(), true);
+    const row = await boardRow('ITEM-A Item A30 m');
+    await userEvent.click(within(row).getByRole('checkbox'));
+
+    const results = await axe.run(container, { resultTypes: ['violations'] });
+
+    expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+  });
+});
+
 describe('AllocationBoard', () => {
   it('MRI-T15 TC1 shows each open line with its exact need and the four counts', async () => {
     renderBoard(new MemoryMaterialRequestApi());
@@ -42,7 +121,7 @@ describe('AllocationBoard', () => {
     expect(within(row).getByText('ITEM-A Item A')).toBeInTheDocument();
     expect(within(row).getByText('10 m')).toBeInTheDocument();
     expect(within(row).getByText('14 Dec 2026')).toBeInTheDocument();
-    expect(await screen.findByText('Lines needed')).toBeInTheDocument();
+    expect(await screen.findByText('Lines needed, next 7 days')).toBeInTheDocument();
     expect(screen.getByText('Fully covered')).toBeInTheDocument();
     expect(screen.getByText('Covered after inspection')).toBeInTheDocument();
     expect(screen.getByText('Short')).toBeInTheDocument();

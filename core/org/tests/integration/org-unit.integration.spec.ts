@@ -3,6 +3,7 @@ import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
   applyOrgSeed,
+  countingDatabase,
   defineTenantIsolation,
   useTestDatabase,
   type SeededTenant,
@@ -15,6 +16,7 @@ import {
   type VerifiedAuthContext,
 } from '@loomtiq/tenancy';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
+import type { UnitLevel, UnitParentOptions } from '@loomtiq/contracts';
 import {
   branchesUnderAsOf,
   createBranch,
@@ -39,7 +41,14 @@ import { branchEdit, branchSave, companyEdit, companySave } from '../../domain/p
 import { orgScopeResolver } from '../../application/scope-resolver';
 import { branch, company, unit, unitLink } from '../../infra/schema';
 import { businessToday } from '../../application/unit-sync';
-import { findLatestLink, findUnit, insertLink, insertUnit } from '../../infra/unit-repository';
+import {
+  findLatestLink,
+  findUnit,
+  insertHiddenUnit,
+  insertLink,
+  insertUnit,
+  setUnitInactiveFrom,
+} from '../../infra/unit-repository';
 
 const database = useTestDatabase();
 const catalogue = new PermissionCatalogue();
@@ -52,6 +61,16 @@ catalogue.register([
   companySave,
   companyEdit,
 ]);
+
+/** Paged parent options: units are active from this date and read on the next one. */
+const PAGED_FROM = '2024-04-01';
+const PAGED_ON = '2025-01-01';
+/**
+ * Beyond the scope read, a zone page under a company filter takes 6 statements: 1 for the page
+ * (the company filter is nested subqueries inside it), 1 for the page's units and 4 walking up to
+ * the company.
+ */
+const PAGED_STATEMENTS = 6;
 
 const SAVE = permissionKey(orgUnitSave);
 const EDIT = permissionKey(orgUnitEdit);
@@ -1202,6 +1221,368 @@ describe('organisation hierarchy', () => {
     expect(
       await readUnitDetail(caller(tenant.users.corporate, resolver), foreign.data.id, undefined),
     ).toBeNull();
+  });
+
+  /** A division, a region zone and a region under a company, all active from `PAGED_FROM`. */
+  async function addRegion(head: SeededUser, companyId: string, tag: string): Promise<string> {
+    const stamp = stampOf(head);
+    return scoped(head, async (tx) => {
+      let parent: { id: string; level: UnitLevel } = { id: companyId, level: 'company' };
+      for (const level of ['division', 'region_zone', 'region'] as const) {
+        const id = uuidv7();
+        await insertUnit(tx, {
+          id,
+          level,
+          code: `${level}-${tag}`,
+          name: `${level} ${tag}`,
+          hidden: false,
+          activeFrom: PAGED_FROM,
+          stamp,
+        });
+        await insertLink(tx, {
+          id: uuidv7(),
+          childId: id,
+          childLevel: level,
+          parentId: parent.id,
+          parentLevel: parent.level,
+          validFrom: PAGED_FROM,
+          stamp,
+        });
+        parent = { id, level };
+      }
+      return parent.id;
+    });
+  }
+
+  /** Zones under a region, one per code, each active from `PAGED_FROM`. Returns their ids. */
+  async function addZones(
+    head: SeededUser,
+    regionId: string,
+    zones: readonly { code: string; name?: string }[],
+  ): Promise<string[]> {
+    const stamp = stampOf(head);
+    return scoped(head, async (tx) => {
+      const ids: string[] = [];
+      for (const zone of zones) {
+        const id = uuidv7();
+        await insertUnit(tx, {
+          id,
+          level: 'zone',
+          code: zone.code,
+          name: zone.name ?? `Zone ${zone.code}`,
+          hidden: false,
+          activeFrom: PAGED_FROM,
+          stamp,
+        });
+        await insertLink(tx, {
+          id: uuidv7(),
+          childId: id,
+          childLevel: 'zone',
+          parentId: regionId,
+          parentLevel: 'region',
+          validFrom: PAGED_FROM,
+          stamp,
+        });
+        ids.push(id);
+      }
+      return ids;
+    });
+  }
+
+  /** Every page of the options, following the token until it is null. */
+  async function readAllPages(
+    head: SeededUser,
+    query: Record<string, unknown>,
+  ): Promise<UnitParentOptions[]> {
+    const pages: UnitParentOptions[] = [];
+    let pageToken: string | undefined;
+    do {
+      const page = await listUnitParentOptions(caller(head, orgScopeResolver(database.app)), {
+        level: 'branch',
+        asOf: PAGED_ON,
+        ...query,
+        ...(pageToken === undefined ? {} : { pageToken }),
+      });
+      pages.push(page);
+      pageToken = page.nextPageToken ?? undefined;
+    } while (pageToken !== undefined);
+    return pages;
+  }
+
+  function zoneCodes(count: number, start = 1, step = 1): { code: string }[] {
+    return Array.from({ length: count }, (_, index) => {
+      const number = String(start + index * step).padStart(3, '0');
+      // Mixed case: the order is by lower-case code.
+      return { code: index % 2 === 0 ? `Z${number}` : `z${number}` };
+    });
+  }
+
+  it('PICK-06 TC1 parents come in pages with a cursor', async () => {
+    const head = home().users.corporate;
+    const regionId = await addRegion(head, firstCompany(home()), 'a');
+    await addZones(head, regionId, zoneCodes(120));
+    const pages = await readAllPages(head, { pageSize: 50 });
+    expect(pages.map((page) => page.rows.length)).toEqual([50, 50, 20]);
+    expect(pages.map((page) => page.nextPageToken === null)).toEqual([false, false, true]);
+    const codes = pages.flatMap((page) => page.rows.map((row) => row.code));
+    expect(new Set(codes).size).toBe(120);
+    expect(codes.map((code) => code.toLowerCase())).toEqual(
+      zoneCodes(120).map((zone) => zone.code.toLowerCase()),
+    );
+  });
+
+  it('PICK-06 TC2 inactive, not yet started and hidden units are not listed', async () => {
+    const head = home().users.corporate;
+    const regionId = await addRegion(head, firstCompany(home()), 'a');
+    const [open, stopped, later] = await addZones(head, regionId, [
+      { code: 'OPEN' },
+      { code: 'STOPPED' },
+      { code: 'LATER' },
+    ]);
+    const stamp = stampOf(head);
+    await scoped(head, async (tx) => {
+      await setUnitInactiveFrom(tx, { id: stopped ?? '', version: 1 }, '2024-12-31', stamp);
+      await tx
+        .update(unit)
+        .set({ activeFrom: '2025-06-01' })
+        .where(eq(unit.id, later ?? ''));
+      const hiddenId = uuidv7();
+      await insertHiddenUnit(tx, {
+        id: hiddenId,
+        level: 'zone',
+        parentId: regionId,
+        activeFrom: PAGED_FROM,
+        stamp,
+      });
+      await insertLink(tx, {
+        id: uuidv7(),
+        childId: hiddenId,
+        childLevel: 'zone',
+        parentId: regionId,
+        parentLevel: 'region',
+        validFrom: PAGED_FROM,
+        stamp,
+      });
+    });
+    const [page] = await readAllPages(head, {});
+    expect(page?.rows.map((row) => row.id)).toEqual([open]);
+  });
+
+  it('PICK-06 TC3 search matches code or name in any case, with % and _ as themselves', async () => {
+    const head = home().users.corporate;
+    const regionId = await addRegion(head, firstCompany(home()), 'a');
+    await addZones(head, regionId, [
+      { code: 'AB%1', name: 'Percent place' },
+      { code: 'AB_2', name: 'Underscore place' },
+      { code: 'ABX3', name: 'Plain Alpha place' },
+    ]);
+    const codesFor = async (search: string) =>
+      (await readAllPages(head, { search })).flatMap((page) => page.rows.map((row) => row.code));
+    expect(await codesFor('%')).toEqual(['AB%1']);
+    expect(await codesFor('_')).toEqual(['AB_2']);
+    expect([...(await codesFor('ab'))].sort()).toEqual(['AB%1', 'AB_2', 'ABX3'].sort());
+    expect(await codesFor('ALPHA')).toEqual(['ABX3']);
+    expect(await codesFor('underscore PLACE')).toEqual(['AB_2']);
+    expect(await codesFor('nothing like this')).toEqual([]);
+  });
+
+  it('PICK-06 TC4 the company filter is part of the query, so no page is short', async () => {
+    const tenant = home();
+    const head = tenant.users.corporate;
+    const [companyA, companyB] = tenant.companies;
+    if (!companyA || !companyB) {
+      throw new Error('the fixture needs two companies');
+    }
+    const regionA = await addRegion(head, companyA.id, 'a');
+    const regionB = await addRegion(head, companyB.id, 'b');
+    await addZones(head, regionA, zoneCodes(60, 1, 2));
+    await addZones(head, regionB, zoneCodes(60, 2, 2));
+    const pages = await readAllPages(head, { companyId: companyA.id, pageSize: 50 });
+    expect(pages.map((page) => page.rows.length)).toEqual([50, 10]);
+    for (const row of pages.flatMap((page) => page.rows)) {
+      expect(row.path[0]?.id).toBe(companyA.id);
+    }
+    const everyone = await readAllPages(head, { pageSize: 50 });
+    expect(everyone.map((page) => page.rows.length)).toEqual([50, 50, 20]);
+  });
+
+  it('PICK-06 TC5 each path equals the one unitPathAsOf returns, hidden levels skipped', async () => {
+    const tenant = home();
+    const head = tenant.users.corporate;
+    const resolver = orgScopeResolver(database.app);
+    const companyId = firstCompany(tenant);
+    const stamp = stampOf(head);
+    const regionId = await addRegion(head, companyId, 'a');
+    const [shown] = await addZones(head, regionId, [{ code: 'SHOWN' }]);
+    // A zone under a region that sits under a hidden region zone.
+    const hiddenZoneId = await scoped(head, async (tx) => {
+      const division = uuidv7();
+      await insertUnit(tx, {
+        id: division,
+        level: 'division',
+        code: 'DIV-H',
+        name: 'Division H',
+        hidden: false,
+        activeFrom: PAGED_FROM,
+        stamp,
+      });
+      const links: { id: string; level: UnitLevel; parent: string; parentLevel: UnitLevel }[] = [
+        { id: division, level: 'division', parent: companyId, parentLevel: 'company' },
+      ];
+      let parent = { id: division, level: 'division' as UnitLevel };
+      for (const level of ['region_zone', 'region'] as const) {
+        const id = uuidv7();
+        if (level === 'region_zone') {
+          await insertHiddenUnit(tx, {
+            id,
+            level,
+            parentId: parent.id,
+            activeFrom: PAGED_FROM,
+            stamp,
+          });
+        } else {
+          await insertUnit(tx, {
+            id,
+            level,
+            code: 'REG-H',
+            name: 'Region H',
+            hidden: false,
+            activeFrom: PAGED_FROM,
+            stamp,
+          });
+        }
+        links.push({ id, level, parent: parent.id, parentLevel: parent.level });
+        parent = { id, level };
+      }
+      const zone = uuidv7();
+      await insertUnit(tx, {
+        id: zone,
+        level: 'zone',
+        code: 'DEEP',
+        name: 'Deep zone',
+        hidden: false,
+        activeFrom: PAGED_FROM,
+        stamp,
+      });
+      links.push({ id: zone, level: 'zone', parent: parent.id, parentLevel: parent.level });
+      for (const link of links) {
+        await insertLink(tx, {
+          id: uuidv7(),
+          childId: link.id,
+          childLevel: link.level,
+          parentId: link.parent,
+          parentLevel: link.parentLevel,
+          validFrom: PAGED_FROM,
+          stamp,
+        });
+      }
+      return zone;
+    });
+    const rows = (await readAllPages(head, {})).flatMap((page) => page.rows);
+    expect(rows.map((row) => row.id).sort()).toEqual([shown ?? '', hiddenZoneId].sort());
+    for (const row of rows) {
+      const full = await unitPathAsOf(caller(head, resolver), row.id, PAGED_ON);
+      expect(full.some((node) => node.hidden)).toBe(row.id === hiddenZoneId);
+      const expected = full
+        .filter((node) => !node.hidden)
+        .slice(1)
+        .reverse()
+        .map((node) => ({ id: node.id, level: node.level, code: node.code, name: node.name }));
+      expect(row.path).toEqual(expected);
+    }
+  });
+
+  it('PICK-06 TC6 the statement count does not depend on the page size', async () => {
+    const tenant = home();
+    const head = tenant.users.corporate;
+    const regionId = await addRegion(head, firstCompany(tenant), 'a');
+    await addZones(head, regionId, zoneCodes(60));
+    const counting = countingDatabase(database.appUrl, 2);
+    try {
+      const resolver = orgScopeResolver(counting.db);
+      const countingCaller = { db: counting.db, auth: authOf(head), resolver };
+      const statementsFor = async (pageSize: number) => {
+        counting.reset();
+        const page = await listUnitParentOptions(countingCaller, {
+          level: 'branch',
+          asOf: PAGED_ON,
+          companyId: firstCompany(tenant),
+          pageSize,
+        });
+        expect(page.rows).toHaveLength(pageSize);
+        return counting.statements();
+      };
+      counting.reset();
+      await withScopedTransaction(counting.db, authOf(head), resolver, () => Promise.resolve());
+      const scopeRead = counting.statements();
+      const small = await statementsFor(10);
+      const large = await statementsFor(50);
+      expect(small).toBe(large);
+      expect(large - scopeRead).toBe(PAGED_STATEMENTS);
+    } finally {
+      await counting.end();
+    }
+  });
+
+  it('PICK-06 TC7 a bad page token is refused, naming pageToken', async () => {
+    const head = home().users.corporate;
+    const resolver = orgScopeResolver(database.app);
+    const tokens = [
+      '',
+      'not-a-token',
+      Buffer.from(JSON.stringify({ lowerCode: 'a', unitId: 'abc' })).toString('base64url'),
+      Buffer.from(JSON.stringify({ lowerCode: 'a\0b', unitId: uuidv7() })).toString('base64url'),
+    ];
+    for (const pageToken of tokens) {
+      await expect(
+        listUnitParentOptions(caller(head, resolver), { level: 'branch', pageToken }),
+      ).rejects.toMatchObject({ fields: [{ field: 'pageToken' }] });
+    }
+  });
+
+  it('PICK-06 TC7 any other query that does not fit is WRITE-001 with its field', async () => {
+    const head = home().users.corporate;
+    const resolver = orgScopeResolver(database.app);
+    const refused: [Record<string, unknown>, string][] = [
+      [{ search: ' ' }, 'search'],
+      [{ search: 'a\0b' }, 'search'],
+      [{ search: 'a'.repeat(101) }, 'search'],
+      [{ pageSize: 0 }, 'pageSize'],
+      [{ pageSize: 501 }, 'pageSize'],
+      [{ pageSize: 'abc' }, 'pageSize'],
+      [{ companyId: 'abc' }, 'companyId'],
+      [{ level: 'company' }, 'level'],
+    ];
+    for (const [query, field] of refused) {
+      await expect(
+        listUnitParentOptions(caller(head, resolver), { level: 'branch', ...query }),
+      ).rejects.toMatchObject({ fields: [{ field }] });
+    }
+  });
+
+  it('PICK-06 TC8 a company user cannot read parent options', async () => {
+    const tenant = home();
+    const companyUser = tenant.users.company[0];
+    if (!companyUser) {
+      throw new Error('the fixture needs a company user');
+    }
+    await expect(
+      listUnitParentOptions(caller(companyUser, orgScopeResolver(database.app)), {
+        level: 'branch',
+      }),
+    ).rejects.toMatchObject({ name: 'AuthError' });
+  });
+
+  it('PICK-06 TC4 a company of another tenant gives no parents', async () => {
+    const head = home().users.corporate;
+    const regionId = await addRegion(head, firstCompany(home()), 'a');
+    await addZones(head, regionId, zoneCodes(5));
+    const foreignCompany = away().companies[0];
+    if (!foreignCompany) {
+      throw new Error('the fixture needs a company in the second tenant');
+    }
+    const pages = await readAllPages(head, { companyId: foreignCompany.id });
+    expect(pages.flatMap((page) => page.rows)).toEqual([]);
   });
 });
 

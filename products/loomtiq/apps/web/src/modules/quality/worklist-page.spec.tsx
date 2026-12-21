@@ -30,6 +30,7 @@ vi.mock('../../session/session', () => ({
 
 const viewRight = { module: 'quality', menu: 'request', actions: ['view'] };
 const moveRight = { module: 'quality', menu: 'inspection-move', actions: ['save'] };
+const decideRight = { module: 'quality', menu: 'disposition', actions: ['save'] };
 const inspectionPlace: LocationRow = {
   id: '0199b2a0-7c31-7abc-8def-770000000002',
   code: 'INS-01',
@@ -45,7 +46,7 @@ afterEach(() => {
 });
 
 function renderPage() {
-  vi.mocked(listLocations).mockResolvedValue({ rows: [inspectionPlace] });
+  vi.mocked(listLocations).mockResolvedValue({ rows: [inspectionPlace], nextPageToken: null });
   render(
     <UiKitProvider timeZone="UTC">
       <MemoryRouter>
@@ -56,12 +57,12 @@ function renderPage() {
 }
 
 describe('worklist page', () => {
-  it('INS-T10 TC2 loads the quality places and offers the move for the move right', async () => {
+  it('PICK-09 TC4 loads one page of 500 quality places and offers the move for the move right', async () => {
     session.grants = [viewRight, moveRight];
     renderPage();
 
     await waitFor(() => {
-      expect(listLocations).toHaveBeenCalledWith(fetch, { type: 'quality' });
+      expect(listLocations).toHaveBeenCalledWith(fetch, { type: 'quality', pageSize: 500 });
     });
     expect(
       (await screen.findAllByRole('button', { name: /Move to inspection/ })).length,
@@ -75,5 +76,18 @@ describe('worklist page', () => {
     expect(await screen.findByRole('heading', { name: /Ready/ })).toBeInTheDocument();
     expect(listLocations).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: /Move to inspection/ })).toBeNull();
+  });
+
+  it('INS-U10 TC3 offers Decide with the disposition right and not without it', async () => {
+    session.grants = [viewRight, decideRight];
+    renderPage();
+    expect((await screen.findAllByRole('button', { name: 'Decide' })).length).toBeGreaterThan(0);
+    cleanup();
+
+    session.grants = [viewRight];
+    renderPage();
+    // Wait for the cards, so the missing Decide comes from the right and not from an empty board.
+    await screen.findAllByRole('button', { name: /^IR-\d+/ });
+    expect(screen.queryByRole('button', { name: 'Decide' })).toBeNull();
   });
 });

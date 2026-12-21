@@ -54,9 +54,7 @@ describe('package label sheet', () => {
       expect(within(block).getByText(label.packageCode)).toBeInTheDocument();
       expect(within(block).getByText(`${label.number} of ${label.total}`)).toBeInTheDocument();
       expect(within(block).getByText(`${label.item.code} ${label.item.name}`)).toBeInTheDocument();
-      expect(
-        within(block).getByText(`${label.quantity.value} ${label.quantity.unit}`),
-      ).toBeInTheDocument();
+      expect(within(block).getByText(`${String(100 * label.number)} PCS`)).toBeInTheDocument();
       // Code 128 and QR share the same accessible name; both must be present.
       expect(within(block).getAllByRole('img', { name: label.packageCode })).toHaveLength(2);
     }

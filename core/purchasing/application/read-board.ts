@@ -5,8 +5,10 @@ import {
   type InboundBoardQuery,
   type InboundStage,
 } from '@loomtiq/contracts';
+import type { AppDatabase } from '@loomtiq/db';
 import {
   countDeclaredPackagesByType,
+  countDiscrepanciesByReceipt,
   countExpectedLines,
   findLiveReceiptsOf,
   findPurchaseOrderNumbers,
@@ -29,6 +31,8 @@ interface LiveReceipt {
   status: string;
   expectedReceiptId: string | null;
   startedAt: Date;
+  confirmedAt: Date | null;
+  unloadingComplete: boolean;
 }
 
 /** A confirmed goods receipt wins; otherwise the newest draft. */
@@ -41,7 +45,10 @@ function stageOf(receipt: LiveReceipt | undefined): InboundStage {
   if (!receipt) {
     return 'expected';
   }
-  return receipt.status === 'confirmed' ? 'confirmed' : 'unloading';
+  if (receipt.status === 'confirmed') {
+    return 'confirmed';
+  }
+  return receipt.unloadingComplete ? 'in_review' : 'unloading';
 }
 
 /** The stages the query asks for: one, several, or undefined for all. */
@@ -76,6 +83,27 @@ function isLate(expectedArrivalDate: string, stage: InboundStage, businessDate: 
   return stage === 'expected' && expectedArrivalDate < businessDate;
 }
 
+/** The newest goods receipt, the gate-in and the discrepancy count of each expected receipt, in three queries. */
+async function readReceivingFacts(
+  caller: PurchasingReadCaller,
+  tx: AppDatabase,
+  expectedReceiptIds: readonly string[],
+) {
+  const live = await findLiveReceiptsOf(tx, expectedReceiptIds);
+  const newestByExpected = new Map(
+    expectedReceiptIds.map((id) => [
+      id,
+      newestReceipt(live.filter((entry) => entry.expectedReceiptId === id)),
+    ]),
+  );
+  const arrivals = await caller.ports.findGateArrivals(tx, expectedReceiptIds);
+  const discrepancyCounts = await countDiscrepanciesByReceipt(
+    tx,
+    [...newestByExpected.values()].flatMap((goods) => goods?.id ?? []),
+  );
+  return { newestByExpected, arrivals, discrepancyCounts };
+}
+
 /** One row per submitted expected receipt, with the stage its newest goods receipt puts it in. */
 export async function readInboundBoard(
   caller: PurchasingReadCaller,
@@ -95,14 +123,18 @@ export async function readInboundBoard(
     const lineCounts = await countExpectedLines(tx, ids);
     const orderNumbers = await findPurchaseOrderNumbers(tx, ids);
     const packageCounts = await countDeclaredPackagesByType(tx, ids);
-    const live = await findLiveReceiptsOf(tx, ids);
+    const { newestByExpected, arrivals, discrepancyCounts } = await readReceivingFacts(
+      caller,
+      tx,
+      ids,
+    );
     const suppliers = await caller.ports.lookupSuppliers(
       tx,
       receipts.map((receipt) => receipt.supplierId),
     );
     return inboundBoardPageSchema.parse({
       rows: receipts.map((receipt) => {
-        const goods = newestReceipt(live.filter((entry) => entry.expectedReceiptId === receipt.id));
+        const goods = newestByExpected.get(receipt.id);
         const stage = stageOf(goods);
         const counts = packageCounts.get(receipt.id) ?? [];
         return {
@@ -119,6 +151,9 @@ export async function readInboundBoard(
           purchaseOrderNumbers: orderNumbers.get(receipt.id) ?? [],
           packageCounts: counts,
           receivingStartedAt: goods?.startedAt.toISOString() ?? null,
+          arrivedAt: arrivals.get(receipt.id)?.gateInAt.toISOString() ?? null,
+          confirmedAt: goods?.confirmedAt?.toISOString() ?? null,
+          discrepancyCount: goods ? (discrepancyCounts.get(goods.id) ?? 0) : 0,
           isLate: isLate(receipt.expectedArrivalDate, stage, businessDate),
           stage,
         };

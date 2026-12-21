@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { extraCssVariables } from './extra';
-import { chromeColourIds, chromeSet } from './palette';
+import { chromeColourIds, chromeSet, loomtiqTheme } from './palette';
+import { buildTheme } from './themes';
 
 describe('chrome colour sets', () => {
   it.each(
@@ -83,13 +84,28 @@ describe('chrome colour sets', () => {
     }
   });
 
+  it('KIT-12a TC4 draws the antd table header in the table header fill and text', () => {
+    for (const scheme of ['light', 'dark'] as const) {
+      const table = buildTheme(scheme, 'comfortable').components?.Table;
+      expect(table?.headerBg).toBe(loomtiqTheme[scheme].tableHeader.fill);
+      expect(table?.headerColor).toBe(loomtiqTheme[scheme].tableHeader.text);
+      const active = loomtiqTheme[scheme].tableHeader.active;
+      expect(table?.headerSortHoverBg).toBe(active);
+      expect(table?.headerSortActiveBg).toBe(active);
+      expect(table?.fixedHeaderSortActiveBg).toBe(active);
+      expect(table?.headerFilterHoverBg).toBe(active);
+    }
+  });
+
   it('SP-T02 TC1 gives the table header its own fill and text in each scheme and density', () => {
     const fills = { light: '#00789B', dark: '#0B5A70' };
     for (const scheme of ['light', 'dark'] as const) {
-      for (const density of ['compact', 'comfortable', 'spacious'] as const) {
+      for (const density of ['compact', 'comfortable', 'spacious', 'floor'] as const) {
         const variables: Record<string, unknown> = { ...extraCssVariables(scheme, density) };
         expect(variables['--lq-table-header']).toBe(fills[scheme]);
         expect(variables['--lq-table-header-text']).toBe('#FFFFFF');
+        expect(variables['--lq-table-header-active']).toBe(loomtiqTheme[scheme].tableHeader.active);
+        expect(variables['--lq-table-header-idle']).toBe(loomtiqTheme[scheme].tableHeader.idle);
       }
     }
   });

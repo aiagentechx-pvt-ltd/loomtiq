@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import {
+  chartSeriesColours,
   chromeSet,
   loomtiqTheme,
   fontFamily,
@@ -8,9 +9,15 @@ import {
   type Density,
   type ToneName,
 } from './palette';
-import { motion } from './motion';
+import {
+  fontWeightEmphasis,
+  fontWeightFigure,
+  fontWeightHeading,
+  fontWeightLabel,
+  motion,
+} from '@loomtiq/tokens';
 import { shellMetrics } from './shell-metrics';
-import { densityMetrics, siderCollapsedWidth } from './themes';
+import { densityMetrics, pageTitleSize, siderCollapsedWidth } from './themes';
 
 const toneNames: readonly ToneName[] = [
   'cyan',
@@ -34,8 +41,12 @@ export function extraTokens(scheme: ColorScheme, density: Density) {
     colorInverse: c.inverse,
     colorInverseText: c.onInverse,
     colorInverseTextSecondary: c.onInverseSecondary,
-    fontWeightLabel: '600',
+    fontWeightLabel,
+    fontWeightEmphasis,
+    fontWeightFigure,
+    fontWeightHeading,
     siderCollapsedWidth: `${siderCollapsedWidth}px`,
+    pageTitleSize: `${pageTitleSize}px`,
     headerHeight: `${shellMetrics.headerHeight}px`,
     gridRowHeight: `${m.gridRowHeight}px`,
     gridHeaderHeight: `${m.gridHeaderHeight}px`,
@@ -62,6 +73,7 @@ export function chromeVars(set: ChromeSet): Record<`--lq-chrome-${string}`, stri
 function appendSchemeExtras(
   vars: Record<string, string>,
   c: (typeof loomtiqTheme)[ColorScheme],
+  scheme: ColorScheme,
 ): void {
   for (const name of toneNames) {
     const tone = c.tones[name];
@@ -70,7 +82,7 @@ function appendSchemeExtras(
     vars[`--lq-tone-${name}-soft`] = tone.soft;
     vars[`--lq-tone-${name}-border`] = tone.border;
   }
-  c.chart.forEach((colour, i) => {
+  chartSeriesColours[scheme].forEach((colour, i) => {
     vars[`--lq-chart-series-${i + 1}`] = colour;
   });
   c.avatars.forEach((colour, i) => {
@@ -94,6 +106,8 @@ export function extraCssVariables(scheme: ColorScheme, density: Density): CSSPro
     '--lq-muted': c.muted,
     '--lq-table-header': c.tableHeader.fill,
     '--lq-table-header-text': c.tableHeader.text,
+    '--lq-table-header-active': c.tableHeader.active,
+    '--lq-table-header-idle': c.tableHeader.idle,
     '--lq-primary-soft': c.primarySoft,
     '--lq-warning': c.warning,
     '--lq-warning-soft': c.warningSoft,
@@ -119,7 +133,11 @@ export function extraCssVariables(scheme: ColorScheme, density: Density): CSSPro
     '--lq-color-inverse-text': t.colorInverseText,
     '--lq-color-inverse-text-secondary': t.colorInverseTextSecondary,
     '--lq-font-weight-label': t.fontWeightLabel,
+    '--lq-font-weight-emphasis': t.fontWeightEmphasis,
+    '--lq-font-weight-figure': t.fontWeightFigure,
+    '--lq-font-weight-heading': t.fontWeightHeading,
     '--lq-sider-collapsed-width': t.siderCollapsedWidth,
+    '--lq-page-title-size': t.pageTitleSize,
     '--lq-header-height': t.headerHeight,
     '--lq-grid-row-height': t.gridRowHeight,
     '--lq-grid-header-height': t.gridHeaderHeight,
@@ -129,6 +147,6 @@ export function extraCssVariables(scheme: ColorScheme, density: Density): CSSPro
     '--lq-motion-ease': motion.ease,
     '--lq-motion-ease-exit': motion.easeExit,
   };
-  appendSchemeExtras(vars, c);
+  appendSchemeExtras(vars, c, scheme);
   return vars as CSSProperties;
 }

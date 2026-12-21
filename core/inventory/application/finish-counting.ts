@@ -18,12 +18,14 @@ import {
 import { assertBranchInScope } from './create-stock';
 import { refuseWith } from './line-support';
 import { lockedStockCountOf, stockCountVersionConflict } from './stock-count-lock';
+import type { InventoryPorts } from './ports';
 
 const REVIEW_STATE = 'review' as const;
 
 export interface FinishCountingFactoryInput {
   /** The principal's active branch, never a body field. */
   readonly branchId: string;
+  readonly ports?: Pick<InventoryPorts, 'countAwaitingReview'>;
 }
 
 type Session = CommandSession<FinishCountingCommand>;
@@ -79,6 +81,17 @@ async function finishCount(session: Session, factory: FinishCountingFactoryInput
   });
   if (written === 'conflict') {
     throw stockCountVersionConflict(count);
+  }
+  const tell = factory.ports?.countAwaitingReview;
+  if (tell) {
+    session.afterCommit?.(() =>
+      tell({
+        tenantId: stamp.tenantId,
+        branchId: factory.branchId,
+        stockCountId: count.id,
+        number: count.number,
+      }),
+    );
   }
   return {
     result: {

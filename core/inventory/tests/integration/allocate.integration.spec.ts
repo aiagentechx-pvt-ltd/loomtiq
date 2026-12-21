@@ -6,13 +6,19 @@ import {
   allocateCommand,
   changeStatusCommand,
   raiseMaterialRequestCommand,
+  readAllocationProposal,
+  receiveStockCommand,
+  setTrackingDimensionsCommand,
   transferCommand,
+  unpackCommand,
   type AllocationPolicyPack,
   type AllocationPorts,
 } from '../../index';
+import { handlingUnitTypesPackSchema } from '../../domain';
 import { balance } from '../../infra/schema';
 import { findReservations, findReservationsOfLine } from '../../infra/reservation-repository';
 import { homeTenant, tenantBranchUser } from './branch-fixture';
+import { stockReaderOf } from './stock-read-fixture';
 import {
   branchId,
   callerOf,
@@ -225,5 +231,85 @@ describe('MRI-T07 allocate', () => {
     ).rejects.toMatchObject({ fields: [{ field: 'branch' }] });
     expect(await reservationsOfLine(lineId)).toEqual([]);
     expect(Number(await reservedAt(keyId))).toBe(0);
+  });
+
+  it('INV-M2-T23a TC2 reserves loose stock only and lists a roll as skipped in a handling unit', async () => {
+    const unitPorts = {
+      ...ports,
+      trackingDefinitions: () => ({
+        attributes: [],
+        handlingUnitTypes: handlingUnitTypesPackSchema.parse({
+          types: [{ key: 'type_roll', messageKey: 'pack.roll', maxContentKeys: 1 }],
+        }).types,
+      }),
+    };
+    const granted = new Set([
+      'inventory.tracking-policy.save',
+      'inventory.receipt.save',
+      'inventory.unpack.save',
+    ]);
+    const itemId = await seedItem({ unit: 'KGM' });
+    await runCommand(
+      setTrackingDimensionsCommand,
+      {
+        commandId: uuidv7(),
+        itemId,
+        lotTracked: false,
+        expiryRequired: false,
+        handlingUnitTracked: true,
+      },
+      granted,
+    );
+    const store = await seedLocation('storage');
+    const intoRoll = (code: string, value: string) =>
+      runCommand(
+        receiveStockCommand({ branchId: branchId(), ports: unitPorts }),
+        {
+          commandId: uuidv7(),
+          businessDate: '2026-12-10',
+          sourceDocument: null,
+          lines: [
+            {
+              itemId,
+              variantId: null,
+              quantity: { value, unit: 'KGM' },
+              toLocationId: store,
+              handlingUnit: { code, typeKey: 'type_roll', parent: null },
+            },
+          ],
+        },
+        granted,
+      );
+    const rollKey = (await intoRoll('R1', '10')).data.lines[0]?.toStockKeyId ?? '';
+    const secondRollKey = (await intoRoll('R2', '4')).data.lines[0]?.toStockKeyId ?? '';
+    const unpacked = await runCommand(
+      unpackCommand({ branchId: branchId(), ports: unitPorts }),
+      {
+        commandId: uuidv7(),
+        businessDate: '2026-12-10',
+        lines: [{ stockKeyId: secondRollKey, quantity: { value: '4', unit: 'KGM' } }],
+      },
+      granted,
+    );
+    const looseKey = unpacked.data.lines[0]?.toStockKeyId ?? '';
+    const [lineId = ''] = await raise(itemId, '6');
+
+    const proposal = await readAllocationProposal(
+      stockReaderOf(database, clerk()),
+      allocationPorts,
+      { requestLineIds: [lineId] },
+    );
+    expect(proposal.lines[0]?.skipped).toContainEqual(
+      expect.objectContaining({ stockKeyId: rollKey, reason: 'in_handling_unit' }),
+    );
+
+    const { data: allocation } = await allocateAs([lineId]);
+
+    const [allocated] = allocation.lines;
+    expect(allocated?.taken).toEqual([
+      expect.objectContaining({ stockKeyId: looseKey, quantity: { value: '4', unit: 'KGM' } }),
+    ]);
+    expect(allocated?.short).toEqual({ value: '2', unit: 'KGM' });
+    expect(Number(await reservedAt(rollKey))).toBe(0);
   });
 });

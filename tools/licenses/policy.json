@@ -17,6 +17,9 @@
     "Zlib"
   ],
   "exceptions": {
-    "buffers@0.1.1": "Declares no licence. Reaches production through exceljs, unzipper and binary. Replace or clear: issue #13."
+    "@visx/vendor@4.0.0": "Declares \"MIT and ISC\" (lowercase, not SPDX); both licences are on the allowed list. Approved by the owner (CTO office) on 21 Dec 2026. Issue #652.",
+    "argparse@2.0.1": "Used only by Expo's command-line tools, never shipped. Issue #574.",
+    "buffers@0.1.1": "Declares no licence. Reaches production through exceljs, unzipper and binary. Replace or clear: issue #13.",
+    "caniuse-lite@1.0.30001819": "Used only by Expo's command-line tools, never shipped. Issue #574."
   }
 }

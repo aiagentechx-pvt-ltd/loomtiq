@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { pageSize, pageToken, quantitySchema } from './inventory-read';
+import { queryText } from './query-text';
 
 export const requestableItemLimits = { searchLength: 100 } as const;
 
@@ -8,7 +9,7 @@ export const requestableItemPaths = { items: '/v1/inventory/items' } as const;
 /** Active items a material request may ask for, by code. */
 export const requestableItemQuerySchema = z.object({
   /** Part of the code or name, any case. */
-  search: z.string().trim().min(1).max(requestableItemLimits.searchLength).optional(),
+  search: queryText('search').trim().min(1).max(requestableItemLimits.searchLength).optional(),
   pageSize,
   pageToken: pageToken.optional(),
 });

@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Design studio: custom fields of a built-in screen</title>
+<script src="./../_runtime/react.js"></script>
+<script src="./../_runtime/react-dom.js"></script>
+<script src="./../_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+body{margin:0}
+a{color:#146f7e}a:hover{color:#2c808a}
+
+body{margin:0}
+a{color:#146f7e}a:hover{color:#2c808a}
+
+.m-in{box-sizing:border-box;width:100%;height:32px;padding:0 11px;font:inherit;font-size:13px;line-height:20px;color:#283739;background:#fff;border:1px solid #7c8e90;border-radius:8px}
+.m-in[readonly]{background:#f4f7f7;border-color:#e4e4e4;color:#283739}
+.m-in:disabled,.m-sel[aria-disabled="true"]{background:#eeeeee;border-color:#e4e4e4;color:#5f6f72;cursor:not-allowed}
+.m-in.bad,.m-sel.bad{border-color:#98343f}
+.m-in.chg,.m-sel.chg{border-color:#74551b;background:#fff7e8}
+.m-sel{box-sizing:border-box;width:100%;height:32px;padding:0 11px;display:flex;align-items:center;justify-content:space-between;gap:8px;font:inherit;font-size:13px;line-height:20px;color:#283739;background:#fff;border:1px solid #7c8e90;border-radius:8px;cursor:pointer;text-align:left}
+.m-sel .ph{color:#5f6f72}
+.m-sel span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-seg{display:inline-flex;border:1px solid #7c8e90;border-radius:8px;overflow:hidden;height:32px}
+.m-seg label{display:inline-flex;align-items:center;padding:0 12px;font-size:13px;line-height:20px;color:#283739;background:#fff;cursor:pointer;border-left:1px solid #7c8e90;white-space:nowrap}
+.m-seg label:first-child{border-left:0}
+.m-seg label.on{background:#146f7e;color:#fff}
+.m-seg input{position:absolute;opacity:0;width:1px;height:1px}
+.m-seg.off{opacity:.55}
+.m-sw{display:inline-flex;align-items:center;gap:8px;font-size:13px;line-height:20px;cursor:pointer}
+.m-sw .t{position:relative;width:28px;height:16px;border-radius:9999px;background:#a9b5b7;flex:none}
+.m-sw .t::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:9999px;background:#fff}
+.m-sw.on .t{background:#146f7e}
+.m-sw.on .t::after{left:14px}
+.m-lab{display:flex;align-items:baseline;gap:6px;margin-bottom:4px;font-size:13px;line-height:20px;color:#283739}
+.m-req{color:#98343f}
+.m-opt{color:#58696c}
+.m-err{margin:4px 0 0;font-size:12px;line-height:18px;color:#98343f}
+.m-help{margin:4px 0 0;font-size:12px;line-height:18px;color:#58696c}
+.m-from{display:inline-flex;align-items:center;gap:4px;margin-left:auto;font-size:12px;line-height:18px;color:#58696c;white-space:nowrap}
+.m-from.chg{color:#74551b}
+.m-tbl{width:100%;border-collapse:collapse}
+.m-tbl th{padding:8px 12px;text-align:left;font-size:13px;line-height:20px;font-weight:600;color:#283739;background:#f4f7f7;border-bottom:1px solid #e4e4e4;white-space:nowrap}
+.m-tbl td{padding:6px 12px;font-size:13px;line-height:20px;border-bottom:1px solid #e4e4e4;vertical-align:middle}
+.m-tbl td.num,.m-tbl th.num{text-align:right;font-variant-numeric:tabular-nums}
+.m-tbl tr.sel td{background:#e6ffff}
+.m-code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:12.5px;color:#283739}
+.m-ib{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;color:#58696c;background:none;border:0;border-radius:8px;cursor:pointer}
+.m-link{padding:0;font:inherit;font-size:13px;color:#146f7e;background:none;border:0;cursor:pointer}
+.m-banner{display:flex;gap:12px;padding:12px 16px;border-radius:8px;border:1px solid}
+.m-banner.info{background:#f0f6fc;border-color:#d6e6f5}
+.m-banner.warn{background:#fff3e9;border-color:#f7d9c0}
+.m-banner.err{background:#fff0f0;border-color:#f8d2d5}
+.m-banner.ok{background:#eafbf5;border-color:#c7eee2}
+
+
+/* modern refresh, item type page */
+.it-page{background:#f4f7f7}
+.it-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 14px;font:inherit;font-size:13px;line-height:20px;font-weight:600;border-radius:8px;cursor:pointer;white-space:nowrap;color:#283739;background:#ffffff;border:1px solid #7c8e90}
+.it-btn:hover{background:#f4f7f7}
+.it-btn.pri{color:#ffffff;background:#146f7e;border-color:#146f7e}
+.it-btn.pri:hover{background:#0f5f6c}
+.it-btn.ghost{border-color:transparent;background:transparent;color:#283739}
+.it-btn.ghost:hover{background:#e9eeee}
+.it-btn:focus-visible,.it-tab:focus-visible,.m-in:focus-visible,.m-sel:focus-visible,.m-link:focus-visible,.m-ib:focus-visible,.it-chip:focus-visible{outline:2px solid #146f7e;outline-offset:2px}
+.it-crumb{display:flex;align-items:center;gap:6px;margin:0;padding:0;list-style:none;font-size:12px;line-height:20px;color:#58696c}
+.it-crumb li{display:inline-flex;align-items:center;gap:6px}
+.it-crumb li+li::before{content:"";width:5px;height:5px;border-right:1.5px solid #8a999b;border-top:1.5px solid #8a999b;transform:rotate(45deg);margin-right:2px}
+.it-crumb li:last-child{color:#283739}
+.it-mono{display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;border-radius:8px;background:#e1f3f4;color:#146f7e}
+.it-codechip{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:8px;background:#eef2f2;border:1px solid #e4e4e4;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:12px;color:#283739}
+.it-badge{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;font-size:12px;line-height:20px;font-weight:600;border-radius:9999px;white-space:nowrap}
+.it-badge::before{content:"";width:6px;height:6px;border-radius:9999px;background:currentColor}
+.it-badge.ok{background:#eafbf5;color:#16634f}
+.it-badge.warn{background:#fff3e9;color:#854416}
+.it-tabs{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:#e9eeee;align-self:flex-start}
+.it-tab{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;font:inherit;font-size:13px;line-height:20px;font-weight:600;color:#465659;background:transparent;border:1px solid transparent;border-radius:8px;cursor:pointer;white-space:nowrap}
+.it-tab:hover{color:#283739}
+.it-tab[aria-selected="true"]{color:#146f7e;background:#ffffff;border-color:#d9e0e0}
+.it-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:18px;padding:0 6px;border-radius:9999px;font-size:11px;line-height:18px;background:#dde5e5;color:#283739;font-variant-numeric:tabular-nums}
+.it-tab[aria-selected="true"] .it-count{background:#e1f3f4;color:#0f5f6c}
+.it-card{box-sizing:border-box;background:#ffffff;border:1px solid #e4e4e4;border-radius:16px;overflow:hidden}
+.it-card-h{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid #eef1f1}
+.it-card-b{padding:16px 20px 20px}
+.it-step{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;border-radius:8px;background:#e1f3f4;color:#146f7e;font-size:12px;font-weight:600}
+.it-chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;font:inherit;font-size:13px;color:#283739;background:#ffffff;border:1px dashed #7c8e90;border-radius:9999px;cursor:pointer;white-space:nowrap}
+.it-chip b{font-weight:600}
+.it-yes{display:inline-flex;align-items:center;gap:4px;color:#16634f;font-weight:600}
+.it-no{display:inline-flex;align-items:center;gap:4px;color:#58696c}
+/* refreshed base controls */
+.m-in,.m-sel{border-radius:8px;transition:border-color .12s,box-shadow .12s}
+.m-in:hover:not([readonly]):not(:disabled),.m-sel:hover:not([aria-disabled="true"]){border-color:#465659}
+.m-in[readonly]{background:#f4f7f7;border-color:#e4e4e4}
+.m-seg{border:0;border-radius:10px;background:#e9eeee;padding:3px;gap:2px;height:32px;box-sizing:border-box}
+.m-seg label{border:1px solid transparent;border-left:1px solid transparent;border-radius:8px;background:transparent;color:#465659;padding:0 12px;font-weight:600;font-size:12.5px}
+.m-seg label:first-child{border-left:1px solid transparent}
+.m-seg label.on{background:#ffffff;color:#146f7e;border-color:#d9e0e0}
+.m-tbl th{height:40px;box-sizing:border-box;padding:0 12px;font-size:12px;font-weight:600;color:#465659;background:#f7f9f9;border-bottom:1px solid #e4e4e4}
+.m-tbl td{height:36px;box-sizing:border-box;padding:4px 12px;border-bottom:1px solid #eef1f1}
+.m-tbl tbody tr:hover td,.m-tbl tbody tr:hover th[scope="row"]{background:#f7fbfb}
+.m-tbl tbody tr:last-child td,.m-tbl tbody tr:last-child th{border-bottom:0}
+.m-code{font-size:12px}
+.m-link{font-weight:600}
+.m-link:hover{text-decoration:underline}
+.m-ib:hover{background:#e9eeee;color:#283739}
+.m-banner{border-radius:12px;padding:12px 16px}
+
+.it-btn.dgr{color:#ffffff;background:#98343f;border-color:#98343f}
+.it-btn.soft{color:#146f7e;background:#e1f3f4;border-color:#b7e8ee}
+.it-badge.info{background:#f0f6fc;color:#2c6090}
+.it-badge.neu{background:#eef2f2;color:#465659}
+.it-badge.err{background:#fff0f0;color:#98343f}
+.it-view{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:#e9eeee}
+.it-view button{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;font:inherit;font-size:12.5px;font-weight:600;color:#465659;background:transparent;border:1px solid transparent;border-radius:8px;cursor:pointer}
+.it-view button[aria-checked="true"]{color:#146f7e;background:#ffffff;border-color:#d9e0e0}
+.it-view button:focus-visible{outline:2px solid #146f7e;outline-offset:2px}
+.it-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;padding:16px}
+.it-gcard{display:flex;flex-direction:column;background:#ffffff;border:1px solid #e4e4e4;border-radius:16px;transition:border-color .12s}
+.it-gcard:hover{border-color:#a9b5b7}
+.it-gcard-top{display:flex;align-items:flex-start;gap:12px;padding:16px 16px 12px}
+.it-gmono{display:flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border-radius:8px;background:#e1f3f4;color:#146f7e;font-size:14px;font-weight:600}
+.it-gcard-t{font-size:14px;line-height:22px;font-weight:600;color:#283739;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it-gcard-dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:0;padding:0 16px 14px}
+.it-gcard-dl div{min-width:0}
+.it-gcard-dl dt{font-size:12px;line-height:18px;color:#58696c}
+.it-gcard-dl dd{margin:0;font-size:13px;line-height:20px;color:#283739;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it-gcard-f{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:auto;padding:8px 12px;border-top:1px solid #eef1f1}
+
+
+a.m-link{text-decoration:none;display:inline-flex;align-items:center}
+.fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px 20px}
+.fg>.s2{grid-column:span 2}
+.fg>.s3{grid-column:1/-1}
+.tbl-scroll{overflow-x:auto}
+.m-tbl tr.bad td{background:#fff0f0}
+.m-tbl tr.new td{background:#f0f6fc}
+.m-tbl tr.ret td{color:#58696c}
+.m-tbl td.wrap{white-space:normal}
+.m-tbl td .m-in,.m-tbl td .m-sel{height:32px}
+.ax-row{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.ax-main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.ax-side{flex:1 1 280px;min-width:0;max-width:340px;display:flex;flex-direction:column;gap:16px}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:8px 12px;margin:0}
+.kv dt{font-size:12px;line-height:20px;font-weight:600;color:#465659}
+.kv dd{margin:0;font-size:13px;line-height:20px;color:#283739}
+.ax-ta{height:auto;padding:6px 11px;resize:none}
+.ax-pop{position:absolute;right:0;top:36px;z-index:5;width:220px;padding:6px;background:#ffffff;border:1px solid #e4e4e4;border-radius:12px;box-shadow:0 12px 36px rgba(34,58,79,0.12)}
+.ax-pop button{display:flex;align-items:center;justify-content:space-between;width:100%;height:32px;padding:0 10px;font:inherit;font-size:13px;color:#283739;background:none;border:0;border-radius:8px;cursor:pointer;text-align:left}
+.ax-pop button:hover{background:#f4f7f7}
+.ax-scrim{position:absolute;inset:0;z-index:10;background:rgba(21,39,43,0.45)}
+.ax-drawer{position:absolute;top:0;right:0;bottom:0;z-index:11;display:flex;flex-direction:column;width:440px;max-width:100%;background:#ffffff;box-shadow:0 12px 36px rgba(34,58,79,0.12)}
+.ax-dlg{position:absolute;left:50%;top:180px;z-index:11;width:440px;max-width:calc(100% - 32px);transform:translateX(-50%);background:#ffffff;border:1px solid #e4e4e4;border-radius:16px;box-shadow:0 12px 36px rgba(34,58,79,0.12)}
+.ax-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:64px 24px;text-align:center}
+.ax-chips{display:flex;flex-wrap:wrap;gap:6px}
+.ax-meter{height:6px;border-radius:9999px;background:#e9eeee;overflow:hidden}
+.ax-meter span{display:block;height:100%;background:#146f7e}
+@media (max-width:760px){
+.it-btn,.m-in,.m-sel,.m-seg,.it-tab,.m-link,.it-chip{min-height:44px}
+.m-ib{min-width:44px;min-height:44px}
+.m-seg label{min-height:36px}
+.fg>.s2{grid-column:auto}
+.shl{display:none !important}
+.ax-drawer{width:100%}
+.kv{grid-template-columns:1fr}
+}
+
+</style>
+</helmet>
+<div style="position: relative; box-sizing: border-box; height: 100vh; min-height: 640px; overflow: hidden; display: flex; flex-direction: column; background: #f4f7f7; color: #283739; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 22px">
+<div style="flex: none; height: 48px; background: #15272b"><dc-import name="AppHeader" branch="Head office" person="Sanjay Rao" initials="SR" hint-size="100%,48px"></dc-import></div>
+<div style="flex: 1; min-height: 0; display: flex">
+<div style="flex: none; width: 64px; background: #15272b; overflow: hidden"><dc-import name="ModuleRail" active="admin" hint-size="64px,852px"></dc-import></div>
+<div class="shl" style="flex: none; width: 232px; overflow: hidden"><dc-import name="StudioNav" set="studio" active="Screen fields" hint-size="232px,852px"></dc-import></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative">
+<div style="flex: none; padding: 16px 24px 14px; background: #ffffff; border-bottom: 1px solid #e4e4e4">
+<nav aria-label="Breadcrumb"><ol class="it-crumb" style="flex-wrap:wrap"><li>Administration</li><li>Design studio</li><li>Screen fields</li></ol></nav>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; min-height: 40px; margin-top: 8px"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0"><span class="it-mono"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></svg></span><h1 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; color: #283739">Screen fields</h1></div><div style="display: flex; flex-wrap: wrap; gap: 8px"></div></div>
+</div>
+<main style="flex: 1; min-height: 0; overflow: auto; padding: 20px 24px 24px">
+<div style="display:flex;flex-direction:column;gap:16px;"><div role="tablist" aria-label="Screen" class="it-tabs"><button type="button" role="tab" aria-selected="true" class="it-tab">Godown</button><button type="button" role="tab" aria-selected="false" class="it-tab">Item</button></div><div class="ax-row"><div class="ax-main"><div class="m-banner info" role="status" style="flex-wrap:wrap;align-items:flex-start"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2c6090" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:2px"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><div style="flex:1;min-width:200px"><strong style="font-weight:600">Descriptive fields only.</strong> Money, quantities and links to other records are not offered here. To store those, define a master in Entities.</div></div><section aria-labelledby="c-fields" class="it-card"><div class="it-card-h" style="flex-wrap:wrap"><h2 id="c-fields" style="margin:0;font-size:16px;line-height:24px;font-weight:600;color:#283739">Custom fields</h2><div style="margin-left:auto;display:flex;align-items:center;gap:8px;position:relative"><button type="button" class="it-btn" aria-haspopup="menu" aria-expanded="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Add field</button><div class="ax-pop" role="menu" aria-label="Field type"><button type="button" role="menuitem">Text</button><button type="button" role="menuitem">Long text</button><button type="button" role="menuitem">Email</button><button type="button" role="menuitem">Link</button><button type="button" role="menuitem">Date</button><button type="button" role="menuitem">Yes or no</button><button type="button" role="menuitem">Choice</button></div></div></div><div class="tbl-scroll"><table class="m-tbl" aria-label="Custom fields of the godown screen"><thead><tr><th scope="col">Label</th><th scope="col">Key</th><th scope="col">Type</th><th scope="col">Required</th><th scope="col">Options</th><th scope="col"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Actions</span></th></tr></thead><tbody><tr class=""><td><span style="font-weight:600">Insurance policy number</span><span title="Published: cannot be removed or change type" style="display:inline-flex;vertical-align:middle;margin-left:6px;color:#58696c"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> </td><td class="wrap"><div><span class="m-code">insurancePolicyNo</span></div></td><td>Text</td><td>Yes</td><td class="wrap"><span style="color:#58696c">-</span></td><td><a class="m-link" href="#" aria-label="Edit Insurance policy number">Edit</a></td></tr><tr class=""><td><span style="font-weight:600">Fire safety certificate valid until</span><span title="Published: cannot be removed or change type" style="display:inline-flex;vertical-align:middle;margin-left:6px;color:#58696c"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> </td><td class="wrap"><div><span class="m-code">fireSafetyValidUntil</span></div></td><td>Date</td><td>No</td><td class="wrap"><span style="color:#58696c">-</span></td><td><a class="m-link" href="#" aria-label="Edit Fire safety certificate valid until">Edit</a></td></tr><tr class=""><td><span style="font-weight:600">Security contact email</span><span title="Published: cannot be removed or change type" style="display:inline-flex;vertical-align:middle;margin-left:6px;color:#58696c"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> </td><td class="wrap"><div><span class="m-code">securityEmail</span></div></td><td>Email</td><td>No</td><td class="wrap"><span style="color:#58696c">-</span></td><td><a class="m-link" href="#" aria-label="Edit Security contact email">Edit</a></td></tr><tr class=""><td><span style="font-weight:600">CCTV installed</span><span title="Published: cannot be removed or change type" style="display:inline-flex;vertical-align:middle;margin-left:6px;color:#58696c"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> </td><td class="wrap"><div><span class="m-code">hasCctv</span></div></td><td>Yes or no</td><td>No</td><td class="wrap"><span style="color:#58696c">-</span></td><td><a class="m-link" href="#" aria-label="Edit CCTV installed">Edit</a></td></tr><tr class=""><td><span style="font-weight:600">Security level</span><span title="Published: cannot be removed or change type" style="display:inline-flex;vertical-align:middle;margin-left:6px;color:#58696c"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> </td><td class="wrap"><div><span class="m-code">securityLevel</span></div></td><td>Choice</td><td>No</td><td class="wrap">Basic, Guarded, 24 hours</td><td><a class="m-link" href="#" aria-label="Edit Security level">Edit</a></td></tr><tr class=""><td><span style="font-weight:600">Handling notes</span><span title="Published: cannot be removed or change type" style="display:inline-flex;vertical-align:middle;margin-left:6px;color:#58696c"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> </td><td class="wrap"><div><span class="m-code">handlingNotes</span></div></td><td>Long text</td><td>No</td><td class="wrap"><span style="color:#58696c">-</span></td><td><a class="m-link" href="#" aria-label="Edit Handling notes">Edit</a></td></tr><tr class="bad"><td><span style="font-weight:600">Total capacity</span> <span class="it-badge info">New</span></td><td class="wrap"><div><span class="m-code">capacity</span><p class="m-err" id="k-capacity-e" style="white-space:normal">This key is a built-in field of the screen.</p></div></td><td>Text</td><td>No</td><td class="wrap"><span style="color:#58696c">-</span></td><td><a class="m-link" href="#" aria-label="Edit Total capacity">Edit</a><button type="button" class="m-ib" aria-label="Remove Total capacity"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></td></tr></tbody></table></div></section></div><div class="ax-side"><section aria-labelledby="c-ver" class="it-card"><div class="it-card-h" style="flex-wrap:wrap"><h2 id="c-ver" style="margin:0;font-size:16px;line-height:24px;font-weight:600;color:#283739">Version</h2><div style="margin-left:auto;display:flex;align-items:center;gap:8px;position:relative"></div></div><div class="it-card-b"><dl class="kv"><dt>Opened on</dt><dd>Version 2</dd><dt>Publishing makes</dt><dd>Version 3</dd><dt>Published by</dt><dd>Priya Nair, 25/11/2026 10:40</dd></dl></div></section><section aria-labelledby="c-lim" class="it-card"><div class="it-card-h" style="flex-wrap:wrap"><h2 id="c-lim" style="margin:0;font-size:16px;line-height:24px;font-weight:600;color:#283739">Limits</h2><div style="margin-left:auto;display:flex;align-items:center;gap:8px;position:relative"></div></div><div class="it-card-b"><p style="margin:0 0 8px;font-size:13px">7 of 50 fields</p><div class="ax-meter" aria-hidden="true"><span style="width:14%"></span></div><p class="m-help" style="margin-top:8px">A key starts with a lower-case letter, has letters and digits only, and is up to 40 characters.</p></div></section><section aria-labelledby="c-bi" class="it-card"><div class="it-card-h" style="flex-wrap:wrap"><h2 id="c-bi" style="margin:0;font-size:16px;line-height:24px;font-weight:600;color:#283739">Built-in fields</h2><div style="margin-left:auto;display:flex;align-items:center;gap:8px;position:relative"></div></div><div class="it-card-b"><p class="m-help" style="margin:0 0 8px">These keys are taken.</p><div class="ax-chips"><span class="it-codechip">branch</span><span class="it-codechip">godownType</span><span class="it-codechip">name</span><span class="it-codechip">weighbridge</span><span class="it-codechip">costCentre</span><span class="it-codechip">code</span><span class="it-codechip">propertyType</span><span class="it-codechip">size</span><span class="it-codechip">capacity</span><span class="it-codechip">propertyOwner</span><span class="it-codechip">address1</span><span class="it-codechip">country</span><span class="it-codechip">state</span><span class="it-codechip">district</span><span class="it-codechip">mobile</span></div></div></section></div></div></div>
+</main>
+<div style="flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:8px 24px;border-top:1px solid #e4e4e4;background:#ffffff"><div style="display:flex;align-items:center;gap:8px;color:#58696c;font-size:13px">1 field needs attention. Published fields cannot be removed or change type.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="it-btn ">Discard changes</button><button type="button" class="it-btn pri">Publish version 3</button></div></div>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1200}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

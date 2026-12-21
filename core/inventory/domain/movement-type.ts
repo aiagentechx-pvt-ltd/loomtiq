@@ -75,7 +75,10 @@ function savePermission(menu: string): string {
   return `inventory.${menu}.save`;
 }
 
-/** Core movement types: receipt through M1 issue, ship, scrap, opening, production and reversal. */
+/**
+ * Core movement types: receipt through M1 issue, ship, scrap, opening, production and reversal,
+ * then pack and unpack (only the handling unit changes, ADR-0028 D7).
+ */
 export const coreMovementTypes: readonly MovementType[] = [
   {
     key: 'receipt',
@@ -238,6 +241,30 @@ export const coreMovementTypes: readonly MovementType[] = [
     affectsValuation: true,
     reversible: false,
     permissionKey: savePermission('reversal'),
+  },
+  {
+    key: 'pack',
+    routes: [{ from: [...placedLocationTypes], to: [...placedLocationTypes] }],
+    statuses: [...stockStatuses],
+    status: 'kept',
+    location: 'kept',
+    reason: 'none',
+    sourceDocument: 'none',
+    affectsValuation: false,
+    reversible: true,
+    permissionKey: savePermission('pack'),
+  },
+  {
+    key: 'unpack',
+    routes: [{ from: [...placedLocationTypes], to: [...placedLocationTypes] }],
+    statuses: [...stockStatuses],
+    status: 'kept',
+    location: 'kept',
+    reason: 'none',
+    sourceDocument: 'none',
+    affectsValuation: false,
+    reversible: true,
+    permissionKey: savePermission('unpack'),
   },
 ];
 

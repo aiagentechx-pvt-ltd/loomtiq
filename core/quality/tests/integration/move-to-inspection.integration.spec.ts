@@ -1,8 +1,7 @@
 import { and, eq } from 'drizzle-orm';
-import { jsonb, pgSchema, text, uuid } from 'drizzle-orm/pg-core';
 import { inspectionMoveErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import { asUser, type SeededUser } from '@loomtiq/testing';
+import { asUser, auditEntryProbe, type SeededUser } from '@loomtiq/testing';
 import { deriveCommandId, executeCommand } from '@loomtiq/write';
 import { decideDispositionCommand } from '../../application/decide-disposition';
 import { moveToInspectionCommand } from '../../application/move-to-inspection';
@@ -21,15 +20,6 @@ import {
   requestBody,
   storageKeyId,
 } from './request-fixtures';
-
-const auditProbe = pgSchema('audit').table('audit_entry', {
-  entityId: uuid('entity_id').notNull(),
-  entity: text('entity').notNull(),
-  action: text('action').notNull(),
-  fieldName: text('field_name').notNull(),
-  beforeValue: jsonb('before_value'),
-  afterValue: jsonb('after_value'),
-});
 
 const BUSINESS_DATE = '2026-12-11';
 
@@ -114,12 +104,12 @@ describe('move a request lot to an inspection place', () => {
     const rows = await asUser(database, clerk(), (tx) =>
       tx
         .select()
-        .from(auditProbe)
+        .from(auditEntryProbe)
         .where(
           and(
-            eq(auditProbe.entityId, requestId),
-            eq(auditProbe.entity, 'inspection_request'),
-            eq(auditProbe.action, 'update'),
+            eq(auditEntryProbe.entityId, requestId),
+            eq(auditEntryProbe.entity, 'inspection_request'),
+            eq(auditEntryProbe.action, 'update'),
           ),
         ),
     );

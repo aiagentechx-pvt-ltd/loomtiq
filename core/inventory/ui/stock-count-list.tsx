@@ -4,7 +4,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  LoadMore,
+  PagedLoadMore,
   PlanTableCard,
   usePagedLoad,
   type PagedState,
@@ -18,7 +18,7 @@ import {
   StockCountListToolbar,
   type StockCountStateFilter,
 } from './stock-count-list-toolbar';
-import type { CountablePlaceOption } from './use-open-count';
+import type { PlaceFinder } from './use-place-search';
 
 const LIST_PAGE_SIZE = 50;
 
@@ -58,29 +58,16 @@ function ListResults({
   return <StockCountListTable rows={state.rows} onOpenCount={onOpenCount} />;
 }
 
-function MoreRows(props: { state: PagedState<StockCountRow>; onLoadMore: () => void }) {
-  const { state } = props;
-  if (state.kind !== 'ready' || state.nextPageToken === null) {
-    return null;
-  }
-  return (
-    <LoadMore
-      nextPageToken={state.nextPageToken}
-      isLoadingMore={state.isLoadingMore}
-      onLoadMore={props.onLoadMore}
-    />
-  );
-}
-
 export interface StockCountListProps {
   api: StockCountApi;
   canOpen: boolean;
   onOpenCount: (stockCountId: string) => void;
-  loadPlaces: () => Promise<readonly CountablePlaceOption[]>;
+  /** Finds the places a count may cover, one page at a time (the server's default page size). */
+  findPlaces: PlaceFinder;
 }
 
 /** Every stock count with its state and scope; the in-charge opens one or starts a new count. */
-export function StockCountList({ api, canOpen, onOpenCount, loadPlaces }: StockCountListProps) {
+export function StockCountList({ api, canOpen, onOpenCount, findPlaces }: StockCountListProps) {
   const t = useMessages();
   const [stateFilter, setStateFilter] = useState<StockCountStateFilter>(allStockCountStatesFilter);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -109,7 +96,7 @@ export function StockCountList({ api, canOpen, onOpenCount, loadPlaces }: StockC
             }}
           />
         }
-        footer={<MoreRows state={state} onLoadMore={loadMore} />}
+        footer={<PagedLoadMore state={state} onLoadMore={loadMore} />}
       >
         <ListResults
           state={state}
@@ -124,7 +111,7 @@ export function StockCountList({ api, canOpen, onOpenCount, loadPlaces }: StockC
       {dialogOpen ? (
         <OpenCountDialog
           api={api}
-          loadPlaces={loadPlaces}
+          findPlaces={findPlaces}
           onClose={() => {
             setDialogOpen(false);
           }}

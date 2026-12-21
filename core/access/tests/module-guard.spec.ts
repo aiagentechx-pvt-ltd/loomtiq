@@ -46,6 +46,7 @@ function guardWith(features: string[]): AccessGuard {
     activeBranchId: null,
     accessExpiresAt: null,
     features: new Set(features),
+    party: null,
   };
   const sessions = {
     authenticate: () => Promise.resolve(principal),

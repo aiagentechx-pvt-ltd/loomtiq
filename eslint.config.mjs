@@ -62,6 +62,7 @@ const publicEntryOnly = {
     '!@loomtiq/ui/shell',
     '!@loomtiq/ui/layout-screen',
     '!@loomtiq/write/envelope',
+    '!@loomtiq/mobile-kit/device',
     '!@loomtiq/entitlements/testing',
     '!@loomtiq/money/columns',
     '!@loomtiq/quantity/columns',
@@ -82,7 +83,7 @@ const publicEntryOnly = {
     '!@loomtiq/gate/ui',
   ],
   message:
-    'Import a module only through its public index.ts. @loomtiq/ui/form, @loomtiq/ui/grid, @loomtiq/ui/shell, @loomtiq/ui/layout-screen, @loomtiq/write/envelope, @loomtiq/money/columns, @loomtiq/quantity/columns, the @loomtiq/schema-* entries listed in this file, @loomtiq/org/ui, @loomtiq/inventory/ui, @loomtiq/purchasing/ui, @loomtiq/quality/ui, @loomtiq/gate/ui, and @loomtiq/access/ui are public entries, not deep imports.',
+    'Import a module only through its public index.ts. @loomtiq/ui/form, @loomtiq/ui/grid, @loomtiq/ui/shell, @loomtiq/ui/layout-screen, @loomtiq/write/envelope, @loomtiq/mobile-kit/device, @loomtiq/money/columns, @loomtiq/quantity/columns, the @loomtiq/schema-* entries listed in this file, @loomtiq/org/ui, @loomtiq/inventory/ui, @loomtiq/purchasing/ui, @loomtiq/quality/ui, @loomtiq/gate/ui, and @loomtiq/access/ui are public entries, not deep imports.',
 };
 
 // A project's runtime tag describes its main entry (technical plan D24). Two public subpath
@@ -207,6 +208,10 @@ const moduleBoundaries = (allow) => [
         sourceTag: 'runtime:server',
         onlyDependOnLibsWithTags: ['runtime:server', 'runtime:universal'],
       },
+      {
+        sourceTag: 'runtime:mobile',
+        onlyDependOnLibsWithTags: ['runtime:mobile', 'runtime:universal'],
+      },
     ],
   },
 ];
@@ -326,6 +331,8 @@ export default tseslint.config(
     files: [
       'core/contracts/**/*.ts',
       'platform/decimal/**/*.ts',
+      'platform/i18n/**/*.ts',
+      'platform/tokens/**/*.ts',
       'platform/money/**/*.ts',
       'platform/quantity/**/*.ts',
       'products/loomtiq/apps/web/**/*.ts',
@@ -351,6 +358,54 @@ export default tseslint.config(
     rules: {
       'loomtiq/no-antd-styling': 'off',
       'no-restricted-imports': ['error', { patterns: [publicEntryOnly, jobsWrapperOnly, serverOnlyEntries] }],
+    },
+  },
+  {
+    // The message catalogue is one list of every visible word, so its length is not a readability
+    // finding; it moved here from platform/ui with its suppression (F01a).
+    files: ['platform/i18n/src/en.ts'],
+    rules: {
+      'max-lines': 'off',
+    },
+  },
+  {
+    // @loomtiq/i18n is shared by the web kit and the field app, so it imports nothing outside itself.
+    files: ['platform/i18n/src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            publicEntryOnly,
+            jobsWrapperOnly,
+            serverOnlyEntries,
+            {
+              regex: String.raw`^(?!\.).+`,
+              message: '@loomtiq/i18n imports nothing outside itself.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // @loomtiq/tokens is shared by the web kit and the field app, so it imports nothing outside itself.
+    files: ['platform/tokens/src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            publicEntryOnly,
+            jobsWrapperOnly,
+            serverOnlyEntries,
+            {
+              regex: String.raw`^(?!\.).+`,
+              message: '@loomtiq/tokens imports nothing outside itself.',
+            },
+          ],
+        },
+      ],
     },
   },
   {

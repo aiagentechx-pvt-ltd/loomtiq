@@ -134,6 +134,55 @@
       "when": 1797261215412,
       "tag": "0018_stock_count_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797448097937,
+      "tag": "0019_tracking_dimensions",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797453678173,
+      "tag": "0020_lot_and_attribute_value",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797453705194,
+      "tag": "0021_lot_and_attribute_value_row_level_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797455553034,
+      "tag": "0022_handling_unit",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797455589679,
+      "tag": "0023_handling_unit_row_level_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797464621539,
+      "tag": "0024_dusty_swordsman",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797485620911,
+      "tag": "0025_m2_pack_unpack_types",
+      "breakpoints": true
     }
   ]
 }

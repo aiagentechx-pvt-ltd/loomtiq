@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign-in with the customer's logo</title>
+<script src="./../_runtime/react.js"></script>
+<script src="./../_runtime/react-dom.js"></script>
+<script src="./../_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="box-sizing:border-box;height:100vh;min-height:760px;display:grid;grid-template-columns:1fr 440px;grid-template-rows:auto 1fr auto;padding:28px 48px;background:#ffffff;color:#15272b;font-family:Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;font-size:14px;line-height:22px">
+<div style="grid-column:1 / -1;display:flex;align-items:center;gap:12px">
+<span aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9px;background:#35b3c7;color:#15272b;font-weight:700">A</span>
+<span><b style="display:block;font-size:20px;line-height:22px">Loomtiq</b><small style="font-size:11px;color:#5b6b6e">MES for plant operations</small></span>
+<span style="margin-left:auto;display:inline-flex;align-items:center;gap:10px;padding:6px 14px 6px 6px;border:1px solid #e3e8e9;border-radius:10px;font-size:13px"><img alt="Sakku Agro Farms" src="data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2240%22 height=%2240%22%3E%3Crect width=%2240%22 height=%2240%22 rx=%228%22 fill=%22%231d6b3a%22/%3E%3Ctext x=%2220%22 y=%2225%22 font-family=%22Arial%22 font-size=%2213%22 font-weight=%22700%22 fill=%22white%22 text-anchor=%22middle%22%3ESAF%3C/text%3E%3C/svg%3E" width="40" height="40" style="border-radius:8px"><span><b style="display:block">Sakku Agro Farms</b><small style="color:#5b6b6e;font-size:12px">Your workspace</small></span></span>
+</div>
+<div style="grid-column:1;grid-row:2;align-self:center;max-width:560px">
+<p style="margin:0;font-size:13px;line-height:20px;color:#5b6b6e">The customer's logo, uploaded on the Organisation screen, is shown in the workspace box at the top right, with the organisation name as its text alternative. IAM serves it per host from GET /api/public/sign-in-logo; it never replaces the Loomtiq mark on the left.</p>
+</div>
+<form aria-labelledby="si-h" style="grid-column:2;grid-row:2;align-self:center;justify-self:end;width:360px;display:flex;flex-direction:column;gap:14px">
+<h1 id="si-h" style="margin:0;font-size:28px;line-height:36px;font-weight:600">Sign in</h1>
+<p style="margin:0 0 6px;color:#5b6b6e;font-size:14px">Use your employee code and password.</p>
+<label for="si-code" style="font-size:13px;font-weight:600">Employee code</label>
+<input id="si-code" type="text" value="104417" style="height:40px;padding:0 12px;border:1px solid #7c8e90;border-radius:8px;font:inherit">
+<label for="si-pw" style="font-size:13px;font-weight:600">Password</label>
+<input id="si-pw" type="password" value="password" style="height:40px;padding:0 12px;border:1px solid #7c8e90;border-radius:8px;font:inherit">
+<button type="button" style="height:40px;border:0;border-radius:8px;background:#146f7e;color:#ffffff;font:inherit;font-weight:600">Sign in</button>
+</form>
+<div style="grid-column:1 / -1;display:flex;gap:16px;font-size:12px;color:#5b6b6e"><span>Sakku Agro Farms</span><span>Support: IT desk</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

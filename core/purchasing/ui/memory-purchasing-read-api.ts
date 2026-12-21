@@ -131,14 +131,57 @@ function matches(row: InboundBoardRow, query: InboundBoardQuery, businessDate: s
   return arrivesInRange(row, query);
 }
 
-/** Counts board rows the way the server does for the tile summary (PUR-T00c). */
-function summaryOf(rows: readonly InboundBoardRow[], businessDate: string): InboundSummary {
+const MILLISECONDS_PER_MINUTE = 60_000;
+
+/** A draft goods receipt: unloading, or finished unloading and waiting for review. */
+function isLiveDraft(row: InboundBoardRow): boolean {
+  return row.stage === 'unloading' || row.stage === 'in_review';
+}
+
+/** Whole minutes, rounded down, that the unloading rows have been unloading on average; null with no clock. */
+function averageUnloadingMinutes(
+  rows: readonly InboundBoardRow[],
+  now: Date | null,
+): number | null {
+  if (now === null) {
+    return null;
+  }
+  const startedAt = rows.flatMap((row) =>
+    row.stage === 'unloading' && row.receivingStartedAt !== null
+      ? [Date.parse(row.receivingStartedAt)]
+      : [],
+  );
+  if (startedAt.length === 0) {
+    return null;
+  }
+  // A start after the clock counts as zero minutes for its own row; it never pulls the others down.
+  const totalMilliseconds = startedAt.reduce(
+    (total, start) => total + Math.max(0, now.getTime() - start),
+    0,
+  );
+  return Math.floor(totalMilliseconds / startedAt.length / MILLISECONDS_PER_MINUTE);
+}
+
+/** Counts board rows the way the server does for the tile summary (PUR-T00c, INB-T6). */
+function summaryOf(
+  rows: readonly InboundBoardRow[],
+  businessDate: string,
+  now: Date | null,
+): InboundSummary {
   let expectedToday = 0;
   let overdue = 0;
   let unloading = 0;
+  let activeTotal = 0;
+  let nextSevenDaysTotal = 0;
   for (const row of rows) {
     if (row.stage === 'unloading') {
       unloading += 1;
+    }
+    if (row.stage !== 'confirmed') {
+      activeTotal += 1;
+      if (matchesWindow(row, 'next_7_days', businessDate)) {
+        nextSevenDaysTotal += 1;
+      }
     }
     if (row.stage !== 'expected' || row.expectedArrivalDate === null) {
       continue;
@@ -149,7 +192,18 @@ function summaryOf(rows: readonly InboundBoardRow[], businessDate: string): Inbo
       overdue += 1;
     }
   }
-  return { businessDate, expectedToday, overdue, unloading };
+  const liveDrafts = rows.filter(isLiveDraft);
+  return {
+    businessDate,
+    expectedToday,
+    overdue,
+    unloading,
+    openGoodsReceipts: liveDrafts.length,
+    openWithDiscrepancies: liveDrafts.filter((row) => row.discrepancyCount > 0).length,
+    unloadingAverageMinutes: averageUnloadingMinutes(rows, now),
+    activeTotal,
+    nextSevenDaysTotal,
+  };
 }
 
 function matchesPurchaseOrder(row: PurchaseOrderRow, query: PurchaseOrderListQuery): boolean {
@@ -185,6 +239,8 @@ export class MemoryPurchasingReadApi
     private readonly rows: readonly InboundBoardRow[] = purchasingSample,
     private readonly businessDate: string = purchasingSampleBusinessDate,
     private readonly orders: readonly PurchaseOrderRow[] = purchaseOrderSample,
+    /** The host clock. Without one the unloading average is null, as on a server with no clock. */
+    private readonly now: Date | null = null,
   ) {}
 
   async inboundBoard(query: InboundBoardQuery): Promise<InboundBoardPage> {
@@ -194,7 +250,7 @@ export class MemoryPurchasingReadApi
   }
 
   inboundSummary(): Promise<InboundSummary> {
-    return Promise.resolve(summaryOf(this.rows, this.businessDate));
+    return Promise.resolve(summaryOf(this.rows, this.businessDate, this.now));
   }
 
   packageLabels(expectedReceiptId: string): Promise<PackageLabels | null> {

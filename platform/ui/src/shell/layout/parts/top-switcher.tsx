@@ -1,4 +1,4 @@
-import { Button, Dropdown, theme } from 'antd';
+import { Button, Dropdown } from 'antd';
 import { useMessages } from '../../../provider/use-ui';
 import { IconChevronDown, moduleIcons } from '../../glyphs';
 import { Monogram } from '../monogram';
@@ -8,7 +8,6 @@ import type { NavPartProps } from './types';
 /** One header button naming the current module, with a menu of every module. */
 export function TopSwitcher({ nav, onPick }: NavPartProps) {
   const t = useMessages();
-  const { token } = theme.useToken();
   const current = nav.module;
   if (!current) {
     return null;
@@ -48,7 +47,6 @@ export function TopSwitcher({ nav, onPick }: NavPartProps) {
           aria-label={t('shell.nav.module', { name: label })}
           aria-haspopup="menu"
           icon={Icon ? <Icon /> : <Monogram text={label} />}
-          style={{ fontWeight: token.fontWeightStrong }}
         >
           {label}
           <IconChevronDown />

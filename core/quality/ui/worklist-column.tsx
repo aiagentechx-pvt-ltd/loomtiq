@@ -1,7 +1,7 @@
-import { useCallback, useId } from 'react';
+import { useCallback } from 'react';
 import type { WorklistPage, WorklistRow } from '@loomtiq/contracts';
-import { ErrorState, LoadingState, LoadMore, usePagedLoad } from '@loomtiq/ui/form';
-import { useMessages } from '@loomtiq/ui/shell';
+import { BoardColumn, ErrorState, LoadingState, LoadMore, usePagedLoad } from '@loomtiq/ui/form';
+import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import type { QualityReadApi } from './quality-read-api';
 import { WorklistCard } from './worklist-card';
 import type { WorklistFilterValues } from './worklist-filters';
@@ -17,6 +17,12 @@ export interface WorklistColumnProps {
   onOpenRequest: (row: WorklistRow) => void;
   canMove: boolean;
   onMove: (row: WorklistRow) => void;
+  canDecide?: boolean;
+}
+
+/** The ready column reads "Ready to inspect"; the other columns use the state's own word. */
+function columnTitleKey(state: BoardState): MessageKey {
+  return state === 'ready' ? 'quality.column.ready' : `quality.state.${state}`;
 }
 
 /** One state of the board, with its own read, its own failure and its own Load more. */
@@ -29,9 +35,9 @@ export function WorklistColumn({
   onOpenRequest,
   canMove,
   onMove,
+  canDecide = false,
 }: WorklistColumnProps) {
   const t = useMessages();
-  const headingId = useId();
   const fetchPage = useCallback(
     async (pageToken: string | undefined) => {
       const page = await api.worklist(columnQuery(requestState, filters, pageToken));
@@ -43,11 +49,7 @@ export function WorklistColumn({
   const { state, loadMore, retry } = usePagedLoad(fetchPage);
 
   return (
-    <section className="lq-kanban-column" aria-labelledby={headingId}>
-      <h3 id={headingId}>
-        {t(`quality.state.${requestState}`)}{' '}
-        {count === null ? null : <span className="lq-count">{count}</span>}
-      </h3>
+    <BoardColumn title={t(columnTitleKey(requestState))} count={count}>
       {state.kind === 'loading' ? <LoadingState /> : null}
       {state.kind === 'failed' ? (
         <ErrorState titleKey="quality.error.load" onRetry={retry} />
@@ -63,6 +65,7 @@ export function WorklistColumn({
               onOpenRequest={onOpenRequest}
               canMove={canMove}
               onMove={onMove}
+              canDecide={canDecide}
             />
           ))
         : null}
@@ -70,9 +73,10 @@ export function WorklistColumn({
         <LoadMore
           nextPageToken={state.nextPageToken}
           isLoadingMore={state.isLoadingMore}
+          hasFailed={state.hasLoadMoreFailed}
           onLoadMore={loadMore}
         />
       ) : null}
-    </section>
+    </BoardColumn>
   );
 }

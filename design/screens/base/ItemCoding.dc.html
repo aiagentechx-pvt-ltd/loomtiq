@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Item classes, groups and codes</title>
+<script src="./../_runtime/react.js"></script>
+<script src="./../_runtime/react-dom.js"></script>
+<script src="./../_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+body{margin:0}
+a{color:#146f7e}a:hover{color:#0f5f6c}
+
+/* modern refresh */
+:focus-visible{outline:2px solid #146f7e;outline-offset:2px}
+table tbody tr:hover > td{background:#f7fbfb}
+button{transition:background-color .12s,border-color .12s}
+.it-mono{display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;border-radius:8px;background:#e1f3f4;color:#146f7e}
+</style>
+</helmet>
+<div style="box-sizing: border-box; height: 100vh; min-height: 640px; overflow: hidden; display: flex; flex-direction: column; background: #f4f7f7; color: #58696c; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 22px">
+<div style="flex: none; height: 48px; background: #15272b"><dc-import name="AppHeader" branch="Head office" person="Sanjay Rao" initials="SR" hint-size="100%,48px"></dc-import></div>
+<div style="flex: 1; min-height: 0; display: flex">
+<div style="flex: none; width: 64px; background: #15272b; overflow: hidden"><dc-import name="ModuleRail" active="master-data" hint-size="64px,852px"></dc-import></div>
+
+<div style="flex: none; width: 232px; overflow: hidden"><dc-import name="ScreenNav" module="master-data" active="Items and units" hint-size="232px,852px"></dc-import></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="flex: none; display: flex; align-items: center; gap: 12px; padding: 20px 24px 4px">
+<span class="it-mono"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"></path><path d="M12 22V12"></path><path d="m3.3 7 8.7 5 8.7-5"></path></svg></span>
+<h1 style="flex: 1; margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; color: #283739">Item coding</h1>
+<button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; font: inherit; font-size: 13px; font-weight: 600; color: #ffffff; background: #146f7e; border: 0; border-radius: 8px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>New item</button>
+</div>
+<p style="flex: none; margin: 0; padding: 0 24px 12px; font-size: 13px">Item code = item class (5 characters) + a 6-digit serial within that class. Groups cut across classes for reporting.</p>
+<main style="flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; align-content: start; padding: 4px 24px 20px">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<section style="background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px; padding: 8px">
+<div style="display: flex; align-items: center; padding: 8px 8px 8px 12px"><h2 style="flex: 1; margin: 0; font-size: 14px; font-weight: 600; color: #283739">Item classes</h2><button type="button" aria-label="New item class" style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; color: #58696c; background: none; border: 0; border-radius: 8px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button></div>
+<sc-for list="{{classes}}" as="c" hint-placeholder-count="4">
+<a href="#" aria-current="{{c.cur}}" style="display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: 8px; text-decoration: none; background: {{c.bg}}"><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px; color: {{c.codeColor}}">{{c.code}}</span><span style="flex: 1; min-width: 0; color: #283739; font-weight: {{c.weight}}">{{c.name}}</span><span style="font-size: 12px; color: #58696c; font-variant-numeric: tabular-nums">{{c.count}}</span></a>
+</sc-for>
+</section>
+<section style="background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px; padding: 8px">
+<div style="display: flex; align-items: center; padding: 8px 8px 8px 12px"><h2 style="flex: 1; margin: 0; font-size: 14px; font-weight: 600; color: #283739">Item groups</h2><button type="button" aria-label="New item group" style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; color: #58696c; background: none; border: 0; border-radius: 8px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button></div>
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px"><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px">{{g.code}}</span><span style="flex: 1; color: #283739">{{g.name}}</span><span style="font-size: 12px; font-variant-numeric: tabular-nums">{{g.count}}</span></div>
+</sc-for>
+</section>
+</div>
+<section aria-label="Items in IT002" style="background: #ffffff; border: 1px solid #e4e4e4; border-radius: 16px; overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 16px 12px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600; color: #283739"><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 14px; color: #146f7e; margin-right: 8px">IT002</span>Packing material, new</h2>
+<span style="padding: 0 8px; font-size: 12px; font-weight: 600; line-height: 22px; border-radius: 9999px; background: #e4e4e4; color: #283739">131 items</span>
+<span style="flex: 1"></span>
+<span style="font-size: 13px">Next code</span><span style="padding: 2px 8px; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px; color: #283739; background: #f4f7f7; border: 1px solid #e4e4e4; border-radius: 4px">IT002<span style="color: #146f7e">000132</span></span>
+</div>
+<table style="width: 100%; border-collapse: collapse; font-size: 14px">
+<thead><tr>
+<th scope="col" style="height: 36px; padding: 0 12px 0 16px; font-size: 12px; font-weight: 600; text-align: left; background: #f4f7f7; border-top: 1px solid #e4e4e4; border-bottom: 1px solid #e4e4e4">Item code</th>
+<th scope="col" style="padding: 0 12px; font-size: 12px; font-weight: 600; text-align: left; background: #f4f7f7; border-top: 1px solid #e4e4e4; border-bottom: 1px solid #e4e4e4">Item</th>
+<th scope="col" style="padding: 0 12px; font-size: 12px; font-weight: 600; text-align: left; background: #f4f7f7; border-top: 1px solid #e4e4e4; border-bottom: 1px solid #e4e4e4">Group</th>
+<th scope="col" style="padding: 0 12px; font-size: 12px; font-weight: 600; text-align: left; background: #f4f7f7; border-top: 1px solid #e4e4e4; border-bottom: 1px solid #e4e4e4">Unit</th>
+<th scope="col" style="padding: 0 16px 0 12px; font-size: 12px; font-weight: 600; text-align: left; background: #f4f7f7; border-top: 1px solid #e4e4e4; border-bottom: 1px solid #e4e4e4">Status</th>
+</tr></thead>
+<tbody>
+<sc-for list="{{items}}" as="i" hint-placeholder-count="7">
+<tr style="opacity: {{i.op}}">
+<td style="height: 44px; padding: 0 12px 0 16px; border-bottom: 1px solid #e4e4e4; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 13px"><a href="#" style="text-decoration: none">{{i.code}}</a></td>
+<td style="padding: 0 12px; border-bottom: 1px solid #e4e4e4; color: #283739">{{i.name}}</td>
+<td style="padding: 0 12px; border-bottom: 1px solid #e4e4e4; white-space: nowrap"><span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 12px; margin-right: 6px">{{i.grp}}</span>{{i.grpName}}</td>
+<td style="padding: 0 12px; border-bottom: 1px solid #e4e4e4">{{i.unit}}</td>
+<td style="padding: 0 16px 0 12px; border-bottom: 1px solid #e4e4e4"><span style="display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; font-size: 12px; font-weight: 600; border-radius: 9999px; background: {{i.bg}}; color: {{i.fg}}"><span style="width: 6px; height: 6px; border-radius: 9999px; background: {{i.fg}}"></span>{{i.status}}</span></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</section>
+</main>
+</div>
+
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const classes = [['IT001', 'Agricultural products', 214], ['IT002', 'Packing material, new', 131, true], ['IT003', 'Packing material, old', 18], ['IT004', 'General stores', 467]].map(([code, name, count, on]) => ({
+code, name, count, cur: on ? 'page' : undefined, bg: on ? '#e6ffff' : 'transparent', weight: on ? 500 : 400, codeColor: on ? '#146f7e' : '#58696c'
+}));
+const groups = [['IG001', 'Vegetables', 96], ['IG002', 'Jute bags', 22], ['IG003', 'General stores', 712]].map(([code, name, count]) => ({ code, name, count }));
+const gname = { IG002: 'Jute bags', IG003: 'General stores' };
+const items = [
+['IT002000131', 'Product label, roll of 1,000', 'IG003', 'Roll', true],
+['IT002000124', 'Corrugated carton, 10 kg', 'IG003', 'Nos', true],
+['IT002000118', 'Shrink bag, 250 × 400 mm', 'IG003', 'Nos', true],
+['IT002000102', 'Jute bag, 50 kg', 'IG002', 'Nos', true],
+['IT002000097', 'Jute bag, 25 kg', 'IG002', 'Nos', true],
+['IT002000083', 'Egg tray, 30 eggs', 'IG003', 'Nos', true],
+['IT002000041', 'Shrink bag, 200 × 300 mm', 'IG003', 'Nos', false]
+].map(([code, name, grp, unit, active]) => ({
+code, name, grp, grpName: gname[grp], unit,
+status: active ? 'Active' : 'Inactive', bg: active ? '#eafbf5' : '#e4e4e4', fg: active ? '#16634f' : '#283739', op: active ? 1 : 0.6
+}));
+return { classes, groups, items };
+}
+}
+</script>
+</body>
+</html>

@@ -8,6 +8,7 @@ import { writeXlsx } from '@loomtiq/migration';
 import type { PackageType } from './ports';
 import { readOpenOrderLines } from './read-open-order-lines';
 import { named, parseQuery, readInScope, type PurchasingReadCaller } from './read-support';
+import { assertOwnSupplier } from './supplier-party';
 
 /** Excel's type for an .xlsx workbook. */
 export const packingListTemplateContentType =
@@ -144,6 +145,7 @@ export async function readPackingListTemplate(
   query: unknown,
 ): Promise<PackingListTemplateFile> {
   const parsed = parseQuery(packingListTemplateQuerySchema, query);
+  assertOwnSupplier(caller.partyId, parsed.supplierId);
   if (!caller.activeBranchId) {
     throw new AuthError(
       AuthErrorCode.outsideScope,

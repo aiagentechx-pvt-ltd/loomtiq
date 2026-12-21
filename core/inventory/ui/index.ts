@@ -1,16 +1,19 @@
 export { StockExplorer, type StockExplorerProps } from './stock-explorer';
 export { PutAwayScreen, type PutAwayScreenProps } from './put-away-screen';
+export type { PlaceFinder } from './use-place-search';
 export { StorekeeperHome, type StorekeeperHomeProps } from './storekeeper-home';
 export type { InventoryReadApi } from './inventory-read-api';
 export { MemoryInventoryReadApi } from './memory-inventory-read-api';
+export { inventorySample, movementSampleIds, type InventorySample } from './inventory-sample';
 export { httpInventoryReadApi, listLocations } from './http-inventory-read-api';
 export {
   httpInventoryCommandApi,
   InventoryCommandFailure,
   type InventoryCommandApi,
 } from './http-inventory-command-api';
+export { httpHandlingUnitApi, type HandlingUnitApi } from './http-handling-unit-api';
 export type { MaterialRequestApi } from './material-request-api';
-export { httpMaterialRequestApi } from './http-material-request-api';
+export { httpMaterialRequestApi, issueUnitsAgainstRequest } from './http-material-request-api';
 export { MemoryMaterialRequestApi } from './memory-material-request-api';
 export { materialRequestSample, type MaterialRequestSample } from './material-request-sample';
 export type { StockCountApi } from './stock-count-api';
@@ -23,6 +26,8 @@ export {
   RaiseMaterialRequestScreen,
   type RaiseMaterialRequestScreenProps,
 } from './raise-material-request-screen';
+export { MovementScreen, type MovementScreenProps } from './movement-screen';
+export { MovementList, type MovementListProps } from './movement-list';
 export { StockCountList, type StockCountListProps } from './stock-count-list';
 export { OpenCountDialog, type OpenCountDialogProps } from './open-count-dialog';
 export { StockCountScreen, type StockCountScreenProps } from './stock-count-screen';

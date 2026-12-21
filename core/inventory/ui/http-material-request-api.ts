@@ -16,6 +16,10 @@ import {
   requestableItemPageSchema,
   requestableItemPaths,
   requestReservationsSchema,
+  issueUnitsAgainstRequestResultSchema,
+  unitIssuePaths,
+  type IssueUnitsAgainstRequestCommand,
+  type IssueUnitsAgainstRequestResult,
 } from '@loomtiq/contracts';
 import { postCommand } from './http-inventory-command-api';
 import { queryString, readData, send } from './http-inventory-read-api';
@@ -84,6 +88,19 @@ async function readRequestOrNull(fetchImpl: typeof fetch, materialRequestId: str
     throw new Error('The material request could not be loaded.');
   }
   return materialRequestSchema.parse(await readData(response));
+}
+
+/** Issues whole handling units (rolls) against a material request's lines (INV-M2-T23b). */
+export function issueUnitsAgainstRequest(
+  command: IssueUnitsAgainstRequestCommand,
+  fetchImpl: typeof fetch = fetch,
+): Promise<IssueUnitsAgainstRequestResult> {
+  return postCommand({
+    fetchImpl,
+    path: unitIssuePaths.issueUnits,
+    command,
+    parse: (value) => issueUnitsAgainstRequestResultSchema.parse(value),
+  });
 }
 
 /** Browser client for the material request, allocation and issue routes. The shell proxies `/v1` to the api. */

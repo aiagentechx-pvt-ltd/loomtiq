@@ -1,7 +1,13 @@
 export type { ExpectedReceiptChoice, GateApi, GateWriteResult } from './gate-api';
 export { MemoryGateApi, type MemoryGateApiOptions } from './memory-gate-api';
 export { httpGateApi } from './http-gate-api';
-export { createGateSample, gateSampleIds, gateSamplePeople } from './gate-sample';
+export {
+  createGatePassSheet,
+  createGateSample,
+  gateSampleIds,
+  gateSamplePassCode,
+  gateSamplePeople,
+} from './gate-sample';
 export {
   GateScreen,
   WAITING_REFRESH_MS,
@@ -11,3 +17,6 @@ export {
 export { GateInForm, type GateInFormProps } from './gate-in-form';
 export { type FindGatePass, type GateInPreset } from './arrival-scan';
 export { OnSiteTable, type OnSiteTableProps } from './on-site-table';
+export { type PostingIssue } from './posting-banner';
+export { type GateWeightTolerance } from './weight-variance';
+export { type GatePhotoUpload } from './visit-photos';

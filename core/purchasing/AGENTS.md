@@ -13,3 +13,9 @@ Routes are in `api/purchasing.controller.ts`; the gate pass, package weight and 
 `commitPackingList` re-runs the preview, then calls `saveExpectedReceiptCommand` and `submitExpectedReceiptCommand` as separate `executeCommand` calls (two transactions) with ids from `deriveCommandId`. Replace and one-live-document rules are PUR-T10d2.
 
 `commitPurchaseOrderImport` re-runs the preview; any refused row refuses the file with `order_rows_refused`. Otherwise it runs `importPurchaseOrderCommand` once per order with `purchaseOrderSourceCommandId`, so a repeat is replayed and a race on one order refuses only that order while the others arrive.
+
+A new table needs a party-scope kind in `infra/party-scope.ts` (`own`, `follows` or `closed`) and its policies in the same migration, from `partyScopeSql`; `tests/policies.spec.ts` fails until it has both.
+
+Supplier portal routes (`api/supplier-portal.controller.ts`) never read a supplier from the query or the body: `portalSupplier(request)` takes it from the signed-in user and refuses a user with none with 403 `not_a_supplier_user`. `supplierPortalRouteKeys` and `supplierRoleKeys` are the lists the host passes to access.
+
+The inbound board's At gate and Awaiting put-away tiles read their counts through optional `TileSource` props (`vehiclesOnSite`, `awaitingPutAway`), each a `TileCountSource` or `NO_ACCESS` when the user may not read the figure, never by importing the gate or inventory module; the host wires them. The Posting issues tile is a slot until a connected system exists.
