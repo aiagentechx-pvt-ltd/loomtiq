@@ -12,6 +12,8 @@ const TITLE_SIZE = 15;
 const HINT_SIZE = 12;
 const REASON_FONT_SIZE = 13;
 const REASON_GAP = 6;
+/** A row with no action and no reason of its own still says why it is off. */
+const NO_ACTION_REASON: MessageKey = 'floor.off.notBuilt';
 
 export interface TapCardRowProps {
   onPress?: () => void;
@@ -22,13 +24,14 @@ export interface TapCardRowProps {
 /** The "Or tap your ID card" row on the sign-in screen: the NFC mark, a title and a hint; turned off, it shows why. */
 export function TapCardRow({ onPress, offReasonKey }: TapCardRowProps) {
   const { colours, density, t } = useMobileUi();
-  const turnedOff = offReasonKey !== undefined;
+  const reasonKey = offReasonKey ?? (onPress === undefined ? NO_ACTION_REASON : undefined);
+  const turnedOff = reasonKey !== undefined;
   return (
     <View style={{ gap: REASON_GAP }}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ disabled: turnedOff }}
-        accessibilityHint={turnedOff ? t(offReasonKey) : undefined}
+        accessibilityHint={turnedOff ? t(reasonKey) : undefined}
         disabled={turnedOff}
         onPress={onPress}
         style={{
@@ -68,7 +71,7 @@ export function TapCardRow({ onPress, offReasonKey }: TapCardRowProps) {
           accessibilityElementsHidden
           style={{ fontSize: REASON_FONT_SIZE, color: colours.secondary }}
         >
-          {t(offReasonKey)}
+          {t(reasonKey)}
         </KitText>
       )}
     </View>

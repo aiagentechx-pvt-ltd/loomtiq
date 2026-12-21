@@ -7,33 +7,50 @@ import { useMobileUi } from '../provider/mobile-ui-provider';
 import { Viewfinder } from '../viewfinder/viewfinder';
 
 const CARD_GAP = 10;
+const TITLE_FONT_SCALE = 1.33;
 const VIEW_HEIGHT = 150;
 const REASON_FONT_SIZE = 13;
 
 export interface ViewfinderCardProps {
-  /** The camera, which fills the view behind the frame and the line. */
+  /** The camera, which fills the view behind the frame and the line; not drawn while the card is off. */
   children?: ReactNode;
   /** Turns the card off and says why, under it and as its accessibility hint; the line holds still. */
   offReasonKey?: MessageKey;
 }
 
-/** The "Scan your ID badge" card: title, a viewfinder, and a hint; turned off, it shows why. */
+/** The "Scan your ID badge" card: title, a viewfinder, and a hint; turned off, it is drawn muted with its reason. */
 export function ViewfinderCard({ children, offReasonKey }: ViewfinderCardProps) {
-  const { colours, t } = useMobileUi();
+  const { colours, density, t } = useMobileUi();
   const turnedOff = offReasonKey !== undefined;
   return (
-    <View
-      testID="viewfinder-card"
-      accessible={turnedOff}
-      accessibilityState={{ disabled: turnedOff }}
-      accessibilityHint={turnedOff ? t(offReasonKey) : undefined}
-      style={{ gap: CARD_GAP }}
-    >
-      <MessageText messageKey="floor.signIn.scanTitle" variant="title" />
-      <Viewfinder height={VIEW_HEIGHT} still={turnedOff}>
-        {children}
-      </Viewfinder>
-      <MessageText messageKey="floor.signIn.scanHint" variant="support" />
+    <View style={{ gap: CARD_GAP }}>
+      <View
+        testID="viewfinder-card"
+        accessible={turnedOff}
+        accessibilityLabel={turnedOff ? t('floor.signIn.scanTitle') : undefined}
+        accessibilityState={{ disabled: turnedOff }}
+        accessibilityHint={turnedOff ? t(offReasonKey) : undefined}
+        style={{ gap: CARD_GAP }}
+      >
+        {turnedOff ? (
+          <KitText
+            accessibilityRole="header"
+            style={{
+              fontSize: Math.round(density.fontSize * TITLE_FONT_SCALE),
+              fontWeight: '900',
+              color: colours.disabled,
+            }}
+          >
+            {t('floor.signIn.scanTitle')}
+          </KitText>
+        ) : (
+          <MessageText messageKey="floor.signIn.scanTitle" variant="title" />
+        )}
+        <Viewfinder height={VIEW_HEIGHT} still={turnedOff}>
+          {turnedOff ? null : children}
+        </Viewfinder>
+        <MessageText messageKey="floor.signIn.scanHint" variant="support" />
+      </View>
       {turnedOff && (
         <KitText
           importantForAccessibility="no-hide-descendants"
