@@ -170,6 +170,7 @@ function PhaseScreen({
         route={route}
         {...routes}
         person={phase.person}
+        device={settings}
         connection={connection}
         onSignOut={onSignOut}
       />

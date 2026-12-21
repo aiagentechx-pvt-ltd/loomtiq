@@ -49,6 +49,15 @@ function serverIs(reachable: boolean) {
     );
 }
 
+/** The home greets the person; the name is the employee code until the working context answers. */
+const signedInText = () => translate('floor.home.greeting', { name: 'E0042' });
+
+/** Sign out is in the menu the header's first button opens. */
+async function pressSignOutInMenu() {
+  await fireEvent.press(screen.getByLabelText(translate('floor.frame.openMenu')));
+  await fireEvent.press(screen.getByText(translate('shell.user.signOut')));
+}
+
 beforeEach(() => serverIs(true));
 
 afterEach(() => jest.restoreAllMocks());
@@ -83,10 +92,8 @@ it('F05b TC2 when signed in the home shows the person and a Sign out action', as
     accessToken: jest.fn().mockResolvedValue(accessTokenFor('E0042')),
   });
   await renderSession(session);
-  expect(
-    await screen.findByText(translate('shell.signIn.employeeCode', { code: 'E0042' })),
-  ).toBeTruthy();
-  await fireEvent.press(screen.getByText(translate('shell.user.signOut')));
+  expect(await screen.findByText(signedInText())).toBeTruthy();
+  await pressSignOutInMenu();
   expect(session.signOut).toHaveBeenCalledTimes(1);
   expect(await screen.findByText(translate('floor.signIn.passwordAction'))).toBeTruthy();
 });
@@ -184,9 +191,7 @@ it('PUSH-T03 TC1 push starts once someone is signed in and not on the launcher',
     fakeSession({ accessToken: jest.fn().mockResolvedValue(accessTokenFor('E0042')) }),
     signedIn,
   );
-  expect(
-    await screen.findByText(translate('shell.signIn.employeeCode', { code: 'E0042' })),
-  ).toBeTruthy();
+  expect(await screen.findByText(signedInText())).toBeTruthy();
   expect(signedIn.start).toHaveBeenCalledTimes(1);
 });
 
@@ -204,7 +209,8 @@ it('PUSH-T03 TC2 sign-out removes the push token before the session is cleared',
     }),
   });
   await renderSession(session, push);
-  await fireEvent.press(await screen.findByText(translate('shell.user.signOut')));
+  await screen.findByText(signedInText());
+  await pressSignOutInMenu();
   expect(await screen.findByText(translate('floor.signIn.passwordAction'))).toBeTruthy();
   expect(order).toEqual(['push stopped', 'session cleared']);
 });
@@ -226,11 +232,9 @@ it('PUSH-T03 TC3 a tap naming an unknown screen leaves the signed-in person on h
       />
     </MobileUiProvider>,
   );
-  expect(
-    await screen.findByText(translate('shell.signIn.employeeCode', { code: 'E0042' })),
-  ).toBeTruthy();
+  expect(await screen.findByText(signedInText())).toBeTruthy();
   await act(async () => openScreen('gate-pass'));
-  expect(screen.getByText(translate('shell.signIn.employeeCode', { code: 'E0042' }))).toBeTruthy();
+  expect(screen.getByText(signedInText())).toBeTruthy();
 });
 
 it('APP-FA02 TC4 the launcher strip says Offline while the server cannot be reached', async () => {
@@ -258,8 +262,6 @@ const MILLISECONDS_PER_MINUTE = 60_000;
 
 const signedInSession = (overrides: Partial<SignInSession> = {}) =>
   fakeSession({ accessToken: jest.fn().mockResolvedValue(accessTokenFor('E0042')), ...overrides });
-
-const signedInText = () => translate('shell.signIn.employeeCode', { code: 'E0042' });
 
 async function advanceMinutes(minutes: number) {
   await act(async () => {
@@ -367,7 +369,7 @@ describe('idle sign-out', () => {
     expect(await screen.findByText(signedInText())).toBeTruthy();
 
     await advanceMinutes(IDLE_MINUTES);
-    await fireEvent.press(screen.getByText(translate('shell.user.signOut')));
+    await pressSignOutInMenu();
     await act(async () => finishPushStop());
 
     expect(push.stop).toHaveBeenCalledTimes(1);
@@ -461,7 +463,7 @@ describe('route stack in the session', () => {
     await act(async () => openTapped('gate.arrivals'));
     expect(backListeners.size).toBe(1);
 
-    await fireEvent.press(screen.getByText(translate('shell.user.signOut')));
+    await pressSignOutInMenu();
     expect(await screen.findByText(translate('floor.signIn.passwordAction'))).toBeTruthy();
     expect(backListeners.size).toBe(0);
 

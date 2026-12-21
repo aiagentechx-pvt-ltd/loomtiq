@@ -1,6 +1,6 @@
 # Field app
 
-Expo development build for Android. It opens on a sign-in launcher laid out as `design/screens/AUTH-Floor.dc.html`: status strip, brand header, language row, then a bottom button that starts the password route (it opens IAM's page for employee code and password). The badge card, tap-card row and recent heading are slots drawn turned off, each with its reason, until their features exist. Once signed in, the home shows who is signed in and a Sign out button. A saved session survives an app restart; a refused refresh returns to the launcher. Badge and PIN come later. After `EXPO_PUBLIC_IDLE_MINUTES` with no touch, or a return from the background past that time, push stops, the session clears and the launcher says "Signed out after {minutes} min idle"; it is a client timer, not a security control.
+Expo development build for Android. It opens on a sign-in launcher laid out as `design/screens/AUTH-Floor.dc.html`: status strip, brand header, language row, then a bottom button that starts the password route (it opens IAM's page for employee code and password). The badge card, tap-card row and recent heading are slots drawn turned off, each with its reason, until their features exist. Once signed in, the home shows who is signed in and a Sign out button. A saved session survives an app restart; a refused refresh returns to the launcher. Badge and PIN come later. After `EXPO_PUBLIC_IDLE_MINUTES` with no touch, or a return from the background past that time, push stops, the session clears and the launcher says "Signed out after {minutes} min idle"; it is a client timer, not a security control. Once signed in, the home is laid out as `design/screens/MOB-Home.dc.html` (see Home below).
 
 The language row switches between English, বাংলা, हिन्दी, தமிழ் and සිංහල. The choice is kept on the device in `expo-secure-store` (key `language.locale`) and read at start-up. Start-up loads Nunito and the four Noto Sans families with `expo-font` (`src/language/field-fonts.ts`) and draws nothing until they are loaded; a font that fails to load falls back to the system font. The four translations are machine-drafted and need native review (see `platform/i18n/README.md`).
 
@@ -23,7 +23,13 @@ The status strip on the launcher and on every screen says Online or Offline from
 | `EXPO_PUBLIC_IDLE_MINUTES`          | Environment. Whole minutes, above zero. Shown in the shared-device line; no touch this long signs out soon. |
 | `EXPO_PUBLIC_API_BASE_URL`          | Environment. The API origin the app registers its push token with, such as `http://10.0.2.2:3000`.          |
 
-The home shows the employee code, read from the access token's `login_id` claim: the token carries no display name.
+## Home
+
+`src/home/home.tsx` draws `MOB-Home`: the greeting with the person's name (`GET /auth/context`, `employee.name`; until it answers, or if it fails, the employee code from the access token's `login_id` claim), the gate under it, the queue card, the gate pass inbox button, Receive, Putaway, Stock lookup, RFID sweep, the "Scan anything" card and the scan dock. The menu button (first in the header) opens a card with Sign out; sign-out still stops push before it clears the session. Role and shift are not drawn: nothing provides them.
+
+Turned off, each with its reason: the queue card and the inbox button ("Comes with the gate pass inbox"), the notifications button (no inbox), RFID sweep ("No hardware chosen yet"), and any shortcut whose screen is not built ("Not built yet"; it turns on by itself when the route gets a screen in `src/navigation/routes.ts`).
+
+A scan calls `GET /v1/inventory/scan?scanned=...`, then vibrates, then acts (`src/scan/scan-route.ts`): one handling unit, lot, variant or place opens the lookup route with that reference; none shows "Nothing matches {code}"; several are listed to pick from. Offline, the scan is refused with "Needs the network" and no call is made.
 
 ```bash
 pnpm exec nx run mobile:lint
@@ -99,6 +105,9 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | Route           | One place the app can show (`AppRoute`).                                                                                                                |
 | Route map       | `src/navigation/routes.ts`: the routes and the built screens.                                                                                           |
 | Connection      | Online or Offline, shown in the status strip, from `/health` and API calls.                                                                             |
+| Scan outcome    | What a scan asks the home to do: open one thing, say nothing matched, or list several to pick from.                                                     |
+| Turned-off slot | A mockup element drawn muted and not pressable, with the reason it is off.                                                                              |
+| Pick list       | The matches of a scan that found several things; the person taps one.                                                                                   |
 
 ## Troubleshooting
 
