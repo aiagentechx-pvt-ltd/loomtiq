@@ -15,7 +15,7 @@ import {
   type Iam,
 } from './login.js';
 import { addOrganizationHost } from './host.js';
-import { account, login, organization, organizationHost, session } from './schema.js';
+import { account, login, organization, organizationHost, session, verification } from './schema.js';
 import { revokeUser } from './revoke-user.js';
 import { ensureNativeClient } from './ensure-client.js';
 import { startIam } from './server.js';
@@ -692,27 +692,31 @@ describe('iam oidc', () => {
   }
 
   /**
-   * Runs the next IAM transaction for real, but makes the `call`-th `method` call inside it
-   * throw, so the statements before it have run when the transaction fails.
+   * Runs IAM transactions for real, but makes the first `method` call on `table` inside one of
+   * them throw, so the statements before it have run when that transaction fails. Transactions
+   * that do not write to `table` that way, such as ending the sessions first, are left alone.
    */
-  function failInsideTransaction(method: 'update' | 'delete', call: number) {
+  function failInsideTransaction(
+    method: 'update' | 'delete',
+    table: typeof account | typeof verification,
+  ) {
     const realTransaction = running.db.transaction.bind(running.db);
-    let calls = 0;
-    const spy = vi.spyOn(running.db, 'transaction').mockImplementationOnce(((
+    let reached = false;
+    const spy = vi.spyOn(running.db, 'transaction').mockImplementation(((
       work: (tx: object) => Promise<unknown>,
     ) =>
       realTransaction(async (tx) => {
         const original = tx[method].bind(tx) as (...args: unknown[]) => unknown;
         vi.spyOn(tx, method).mockImplementation(((...args: unknown[]) => {
-          calls += 1;
-          if (calls === call) {
+          if (!reached && args[0] === table) {
+            reached = true;
             throw new Error('disk full');
           }
           return original(...args);
         }) as never);
         return work(tx);
       })) as never);
-    return { reached: () => calls >= call, restore: () => spy.mockRestore() };
+    return { reached: () => reached, restore: () => spy.mockRestore() };
   }
 
   /** A user with a temporary password used at sign-in: the change ticket is outstanding. */
@@ -792,7 +796,7 @@ describe('iam oidc', () => {
     const pending = await withOutstandingTicket('Z');
     const before = await credentialState(pending.created.userId);
     // Both updates run, then the ticket delete fails: the rollback must undo them.
-    const failure = failInsideTransaction('delete', 1);
+    const failure = failInsideTransaction('delete', verification);
     try {
       const failed = await changePassword(base, pending.ticket, 'a-fine-new-password');
       expect(failed.status).toBe(500);
@@ -847,7 +851,7 @@ describe('iam oidc', () => {
     });
     const before = await credentialState(created.userId);
     // The must-change flag and expiry are written, then the hash update fails: both roll back.
-    const failure = failInsideTransaction('update', 2);
+    const failure = failInsideTransaction('update', account);
     try {
       await expect(
         issueTemporaryPassword(iam(), { userId: created.userId, identityCheck: deskCheck() }),
