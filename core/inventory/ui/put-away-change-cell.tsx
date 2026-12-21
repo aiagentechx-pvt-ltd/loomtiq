@@ -60,6 +60,8 @@ export interface PutAwayChangeCellProps {
   /** Names the row for the button and the picker. */
   rowName: string;
   chosen: ChosenPlace | undefined;
+  /** The place cannot change now; an open picker is closed. */
+  isLocked: boolean;
   findPlaces: PlaceFinder;
   /** The picker is open. Only one row's picker is open at a time, so the table owns this. */
   isOpen: boolean;
@@ -75,6 +77,7 @@ export interface PutAwayChangeCellProps {
 export function PutAwayChangeCell({
   rowName,
   chosen,
+  isLocked,
   findPlaces,
   isOpen,
   onToggle,
@@ -88,11 +91,12 @@ export function PutAwayChangeCell({
         <Button
           size="small"
           aria-label={t('inventory.putAway.change', { name: rowName })}
+          disabled={isLocked}
           onClick={onToggle}
         >
           {t('inventory.putAway.changeLabel')}
         </Button>
-        {isOpen ? (
+        {isOpen && !isLocked ? (
           <PlacePicker
             rowName={rowName}
             chosen={chosen}

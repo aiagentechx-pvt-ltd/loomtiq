@@ -299,7 +299,7 @@ describe('disposition screen', () => {
     expect(decide).not.toHaveBeenCalled();
   });
 
-  it('INS-U8 TC7 reuses the command id on a retry and makes a new one when the choice changes', async () => {
+  it('INS-U8 TC7 #967 TC4 makes a new command id after each refusal', async () => {
     const api = new MemoryQualityApi();
     const decide = vi
       .spyOn(api, 'decide')
@@ -315,9 +315,8 @@ describe('disposition screen', () => {
     await user.type(screen.getByRole('textbox', { name: /Reason for rejecting/ }), 'Damaged');
     await user.click(screen.getByRole('button', { name: 'Confirm reject' }));
     await waitFor(() => expect(decide).toHaveBeenCalledTimes(3));
-    const [first, retry, other] = decide.mock.calls.map(([command]) => command.commandId);
-    expect(retry).toBe(first);
-    expect(other).not.toBe(first);
+    const ids = decide.mock.calls.map(([command]) => command.commandId);
+    expect(new Set(ids).size).toBe(3);
   });
 
   it('INS-U8 TC8 does not let a turned-off tile be chosen, and its reason is its description', async () => {

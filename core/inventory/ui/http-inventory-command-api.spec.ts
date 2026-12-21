@@ -20,10 +20,7 @@ import {
   type ShipCommand,
   type TransferCommand,
 } from '@loomtiq/contracts';
-import {
-  httpInventoryCommandApi,
-  InventoryCommandFailure,
-} from './http-inventory-command-api';
+import { httpInventoryCommandApi, InventoryCommandFailure } from './http-inventory-command-api';
 
 const sampleId = '0199b2a0-7c31-7abc-8def-000000000001';
 
@@ -233,5 +230,28 @@ describe('http inventory command api', () => {
       field: 'lines.0.quantity',
     });
     await expect(api.putAway(putAwayCommand)).rejects.toThrow();
+  });
+
+  it('#967 TC1 a gateway error and an ended sign-in are not refusals', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(new Response('<html></html>', { status: 504 }));
+    fetchImpl.mockResolvedValueOnce(reply({ code: 'AUTH-007', message: 'Session ended.' }, 401));
+    const api = httpInventoryCommandApi(fetchImpl);
+
+    await expect(api.transfer(transferCommand)).rejects.toMatchObject({ outcome: 'unknown' });
+    await expect(api.transfer(transferCommand)).rejects.toMatchObject({ outcome: 'notJudged' });
+  });
+
+  it('#967 TC3 a general refusal carries the sentence of its first field', async () => {
+    const field = { field: 'branch', message: 'The branch is outside your scope.' };
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        reply({ code: 'WRITE-001', message: 'The request is not valid.', fields: [field] }, 400),
+      );
+
+    await expect(
+      httpInventoryCommandApi(fetchImpl).transfer(transferCommand),
+    ).rejects.toMatchObject({ outcome: 'refused', field: 'branch', message: field.message });
   });
 });

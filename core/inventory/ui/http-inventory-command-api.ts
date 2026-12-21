@@ -23,12 +23,16 @@ import {
   type ShipCommand,
   type TransferCommand,
 } from '@loomtiq/contracts';
-import { writeFailureSchema } from '@loomtiq/write/envelope';
+import { readCommandRefusal, refusalSentence } from '@loomtiq/write/envelope';
 
 const envelopeSchema = z.object({ ['data']: z.unknown() });
 
-/** A non-2xx write reply: the stable code and the first field, when present. */
+/**
+ * The server judged the command and refused it: the stable code and the first field, when present.
+ * An answer that does not judge the command is a `CommandNotJudgedError`, never this.
+ */
 export class InventoryCommandFailure extends Error {
+  readonly outcome = 'refused';
   readonly code: string;
   readonly field: string | undefined;
   /** The first refusal field's detail, such as another count's number or a line limit. */
@@ -64,18 +68,12 @@ async function readData(response: Response): Promise<unknown> {
 }
 
 async function refuseNonOk(response: Response): Promise<never> {
-  const parsed = writeFailureSchema.safeParse(await response.json().catch(() => null));
-  if (!parsed.success) {
-    throw new InventoryCommandFailure({
-      code: 'WRITE-001',
-      message: 'The inventory command failed.',
-    });
-  }
+  const refusal = await readCommandRefusal(response);
   throw new InventoryCommandFailure({
-    code: parsed.data.code,
-    message: parsed.data.message,
-    field: parsed.data.fields?.[0]?.field,
-    fieldMessage: parsed.data.fields?.[0]?.message,
+    code: refusal.code,
+    message: refusalSentence(refusal),
+    field: refusal.fields?.[0]?.field,
+    fieldMessage: refusal.fields?.[0]?.message,
   });
 }
 

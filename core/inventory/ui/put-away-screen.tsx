@@ -62,6 +62,7 @@ function Results(props: {
   selected: ReadonlySet<string> | null;
   canPickUnits: boolean;
   places: ReadonlyMap<string, ChosenPlace>;
+  isLocked: boolean;
   findPlaces: PlaceFinder;
   onToggle: (rowKey: string) => void;
   onChoosePlace: (rowKey: string, place: ChosenPlace) => void;
@@ -86,6 +87,7 @@ function Results(props: {
       selected={props.selected}
       canPickUnits={props.canPickUnits}
       places={props.places}
+      isLocked={props.isLocked}
       findPlaces={props.findPlaces}
       onToggle={props.onToggle}
       onChoosePlace={props.onChoosePlace}
@@ -113,7 +115,7 @@ function BucketTabs(props: { bucket: PutAwayBucket; onSelect: (bucket: PutAwayBu
   );
 }
 
-/** Put away selected (n), turned off with its reason until every picked row has a place. */
+/** Put away selected (n), which sends a put-away whose result is not known again; turned off with its reason until every picked row has a place. */
 function PutAwayFooter(props: {
   putAway: ReturnType<typeof usePutAway>;
   rows: readonly PutAwayQueueRow[];
@@ -121,11 +123,12 @@ function PutAwayFooter(props: {
   const t = useMessages();
   const { putAway } = props;
   const picked = props.rows.filter((row) => putAway.selected.has(row.rowKey));
-  const label = t('inventory.putAway.confirm', { count: picked.length });
+  const { heldRowCount } = putAway;
+  const label = t('inventory.putAway.confirm', { count: heldRowCount ?? picked.length });
   const hasUnplaced = picked.some((row) => !putAway.places.has(row.rowKey));
   return (
     <div className="lq-sticky-actions">
-      {picked.length === 0 || hasUnplaced ? (
+      {heldRowCount === null && (picked.length === 0 || hasUnplaced) ? (
         <DisabledReason
           primary
           reason={t(
@@ -164,6 +167,8 @@ function QueueCard(props: {
         <BucketTabs
           bucket={bucket}
           onSelect={(next) => {
+            // Another tab would clear the rows of a put-away that is on its way or not known.
+            if (putAway.isLocked) return;
             queue.selectBucket(next);
             putAway.clear();
           }}
@@ -189,6 +194,7 @@ function QueueCard(props: {
           selected={props.canPick ? putAway.selected : null}
           canPickUnits={screen.unitCommands !== undefined}
           places={putAway.places}
+          isLocked={putAway.isLocked}
           findPlaces={screen.findPlaces}
           onToggle={putAway.toggle}
           onChoosePlace={props.onChoosePlace}

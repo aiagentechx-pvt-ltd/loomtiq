@@ -141,7 +141,9 @@ describe('Stock counts list', () => {
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Open count' }));
     expect(
-      await within(dialog).findByText('The count could not be opened. Try again.'),
+      await within(dialog).findByText(
+        'The result is not known. Press again: sending it again is safe.',
+      ),
     ).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: /Open count/ }));
 

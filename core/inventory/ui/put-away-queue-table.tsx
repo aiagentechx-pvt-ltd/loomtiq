@@ -13,6 +13,8 @@ export interface PutAwayQueueTableProps {
   canPickUnits: boolean;
   /** The place each picked row was given with Change, by row key. */
   places: ReadonlyMap<string, ChosenPlace>;
+  /** The picks and places cannot change while a put-away runs or its result is not known. */
+  isLocked: boolean;
   findPlaces: PlaceFinder;
   onToggle: (rowKey: string) => void;
   onChoosePlace: (rowKey: string, place: ChosenPlace) => void;
@@ -91,6 +93,7 @@ function BinCell({ chosen }: { chosen: ChosenPlace | undefined }) {
 interface ChangeColumnProps {
   row: PutAwayQueueRow;
   chosen: ChosenPlace | undefined;
+  isLocked: boolean;
   findPlaces: PlaceFinder;
   isOpen: boolean;
   onToggleOpen: () => void;
@@ -108,6 +111,7 @@ function ChangeCell(props: ChangeColumnProps & { canChange: boolean }) {
       <PutAwayChangeCell
         rowName={pickName(row)}
         chosen={props.chosen}
+        isLocked={props.isLocked}
         findPlaces={props.findPlaces}
         isOpen={props.isOpen}
         onToggle={props.onToggleOpen}
@@ -123,6 +127,7 @@ function PickCell(props: {
   row: PutAwayQueueRow;
   selected: ReadonlySet<string>;
   canPickUnits: boolean;
+  isLocked: boolean;
   onToggle: (rowKey: string) => void;
 }) {
   const t = useMessages();
@@ -135,6 +140,7 @@ function PickCell(props: {
       <Checkbox
         aria-label={t('inventory.putAway.select', { name: pickName(row) })}
         checked={props.selected.has(row.rowKey)}
+        disabled={props.isLocked}
         onChange={() => {
           props.onToggle(row.rowKey);
         }}
@@ -161,6 +167,7 @@ function QueueRow(props: QueueRowProps) {
           row={row}
           selected={selected}
           canPickUnits={canPickUnits}
+          isLocked={props.isLocked}
           onToggle={props.onToggle}
         />
       )}
@@ -176,6 +183,7 @@ function QueueRow(props: QueueRowProps) {
           row={row}
           canChange={canPick}
           chosen={chosen}
+          isLocked={props.isLocked}
           findPlaces={props.findPlaces}
           isOpen={props.openRowKey === row.rowKey}
           onToggleOpen={() => {

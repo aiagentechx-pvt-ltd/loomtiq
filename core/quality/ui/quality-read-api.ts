@@ -8,19 +8,17 @@ import type {
   WorklistQuery,
   WorklistRow,
 } from '@loomtiq/contracts';
+import type { WriteFailureBody } from '@loomtiq/write/envelope';
 
 /** The inspector worklist talks to this port. The HTTP client and the sample store both fit. */
 export interface QualityReadApi {
   worklist(query: WorklistQuery): Promise<WorklistPage>;
-  /** A refusal comes back as a failure with the server's message. A failed send throws. */
+  /** A refusal comes back as a failure with the server's message. A send that was not judged throws. */
   moveToInspection(command: MoveToInspectionInput): Promise<MoveOutcome>;
 }
 
 /** A refused decision, as the server words it. */
-export interface DecisionFailure {
-  code: string;
-  message: string;
-}
+export type DecisionFailure = Pick<WriteFailureBody, 'code' | 'message' | 'fields'>;
 
 export type DecisionOutcome =
   { ok: true; result: DispositionResult } | { ok: false; failure: DecisionFailure };
@@ -34,5 +32,6 @@ export interface QualityDecisionApi extends QualityReadApi {
   request(requestId: string): Promise<WorklistRow | null>;
   /** The packages of the lot that weighed outside tolerance at receiving. A failed read throws. */
   findings(requestId: string): Promise<ReceivingFindings>;
+  /** A refusal comes back as a failure. A send that was not judged throws. */
   decide(command: DecideDispositionInput): Promise<DecisionOutcome>;
 }

@@ -10,13 +10,8 @@ import {
   worklistRowSchema,
   type WorklistQuery,
 } from '@loomtiq/contracts';
-import { writeFailureSchema } from '@loomtiq/write/envelope';
-import type { DecisionFailure, QualityDecisionApi } from './quality-read-api';
-
-const FALLBACK_FAILURE: DecisionFailure = {
-  code: 'WRITE-001',
-  message: 'The request is not valid.',
-};
+import { readCommandRefusal } from '@loomtiq/write/envelope';
+import type { QualityDecisionApi } from './quality-read-api';
 
 const envelopeSchema = z.object({ ['data']: z.unknown() });
 
@@ -32,11 +27,6 @@ function queryString(query: WorklistQuery): string {
     }
   }
   return params.toString();
-}
-
-async function readFailure(response: Response): Promise<DecisionFailure> {
-  const parsed = writeFailureSchema.safeParse(await response.json().catch(() => null));
-  return parsed.success ? parsed.data : FALLBACK_FAILURE;
 }
 
 async function readData(response: Response): Promise<unknown> {
@@ -83,7 +73,7 @@ export function httpQualityApi(fetchImpl: typeof fetch = fetch): QualityDecision
         body: JSON.stringify(command),
       });
       if (!response.ok) {
-        return { ok: false, failure: await readFailure(response) };
+        return { ok: false, failure: await readCommandRefusal(response) };
       }
       return { ok: true, result: dispositionResultSchema.parse(await readData(response)) };
     },
@@ -93,7 +83,7 @@ export function httpQualityApi(fetchImpl: typeof fetch = fetch): QualityDecision
         body: JSON.stringify(command),
       });
       if (!response.ok) {
-        return { ok: false, failure: await readFailure(response) };
+        return { ok: false, failure: await readCommandRefusal(response) };
       }
       return { ok: true, result: moveToInspectionResultSchema.parse(await readData(response)) };
     },

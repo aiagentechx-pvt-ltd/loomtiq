@@ -39,7 +39,8 @@ export interface HandlingUnitApi {
 
 /**
  * Browser client for the handling-unit routes. The shell proxies `/v1` to the api; a refusal
- * comes back as `InventoryCommandFailure` with its code and first field.
+ * comes back as `InventoryCommandFailure` with its code and first field, and an answer that does
+ * not judge the command as `CommandNotJudgedError`.
  */
 export function httpHandlingUnitApi(fetchImpl: typeof fetch = fetch): HandlingUnitApi {
   const post = <Result>(path: string, command: unknown, parse: (value: unknown) => Result) =>

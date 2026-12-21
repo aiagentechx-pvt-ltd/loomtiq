@@ -3,11 +3,12 @@ import {
   allocationErrors,
   issueAgainstRequestCommandSchema,
   materialRequestErrors,
+  type IssueAgainstRequestCommand,
   type MaterialRequest,
   type ReservationRow,
 } from '@loomtiq/contracts';
 import { compareDecimal, parseDecimal } from '@loomtiq/decimal';
-import { branchPlainDate, useIntentCommandId, useLoaded } from '@loomtiq/ui/form';
+import { branchPlainDate, useHeldCommand, useIntentCommandId, useLoaded } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { InventoryCommandFailure } from './http-inventory-command-api';
 import type { MaterialRequestApi } from './material-request-api';
@@ -51,10 +52,7 @@ export function useIssueSource(api: MaterialRequestApi, materialRequestId: strin
 
 type Messages = ReturnType<typeof useMessages>;
 
-function failureWords(error: unknown, t: Messages): string {
-  if (!(error instanceof InventoryCommandFailure)) {
-    return t('inventory.issue.error.send');
-  }
+function refusalWords(error: InventoryCommandFailure, t: Messages): string {
   if (error.code === allocationErrors.issueExceedsReservation.code) {
     return t('inventory.issue.error.exceedsReservation');
   }
@@ -62,6 +60,22 @@ function failureWords(error: unknown, t: Messages): string {
     return t('inventory.issue.error.notOpen');
   }
   return error.message;
+}
+
+/** A refusal that names one line of the command, such as `lines.0.quantity` or `lines[0].quantity`. */
+export interface RefusedLine {
+  reservationId: string;
+  words: string;
+}
+
+function refusedLineOf(
+  error: InventoryCommandFailure,
+  command: IssueAgainstRequestCommand,
+  words: string,
+): RefusedLine | null {
+  const index = error.field?.match(/^lines(?:\.|\[)(\d+)\b/)?.[1];
+  const line = index === undefined ? undefined : command.lines[Number(index)];
+  return line === undefined ? null : { reservationId: line.reservationId, words };
 }
 
 /** The lines the user ticked and the quantity typed for each. */
@@ -89,46 +103,82 @@ function useLineChoices(held: readonly ReservationRow[]) {
   return { picked, pickedRows, quantityOf, problemOf, canConfirm, toggle, setQuantity };
 }
 
+/** What the last send left to say: at the refused line when the server named one, else above the table. */
+function useIssueNotice() {
+  const t = useMessages();
+  const [failure, setFailure] = useState<string | null>(null);
+  const [refusedLine, setRefusedLine] = useState<RefusedLine | null>(null);
+
+  function showFailure(words: string | null) {
+    setFailure(words);
+    setRefusedLine(null);
+  }
+
+  function showRefusal(error: InventoryCommandFailure, command: IssueAgainstRequestCommand) {
+    const words = refusalWords(error, t);
+    const line = refusedLineOf(error, command, words);
+    setRefusedLine(line);
+    setFailure(line === null ? words : null);
+  }
+
+  return { failure, refusedLine, showFailure, showRefusal };
+}
+
 /** The chosen lines, and the one issue command that sends them. */
 export function useIssueLines(api: MaterialRequestApi, source: IssueSource) {
   const t = useMessages();
   const { timeZone } = useBranchClock();
   const ids = useIntentCommandId();
+  const { held, send, notJudgedWords } = useHeldCommand<IssueAgainstRequestCommand>();
   const choices = useLineChoices(source.held);
-  const [failure, setFailure] = useState<string | null>(null);
+  const { failure, refusedLine, showFailure, showRefusal } = useIssueNotice();
   const [isBusy, setIsBusy] = useState(false);
   const [isIssued, setIsIssued] = useState(false);
 
-  async function confirm() {
+  function chosenCommand(): IssueAgainstRequestCommand | undefined {
     const lines = choices.pickedRows.map((row) => ({
       reservationId: row.reservationId,
       quantity: { value: choices.quantityOf(row), unit: row.reserved.unit },
     }));
-    const command = issueAgainstRequestCommandSchema.safeParse({
+    return issueAgainstRequestCommandSchema.safeParse({
       commandId: ids.commandIdFor(JSON.stringify(lines)),
       businessDate: branchPlainDate(new Date(), timeZone),
       materialRequestId: source.request.materialRequestId,
       lines,
-    });
-    if (!command.success) {
-      setFailure(t('inventory.issue.error.invalid'));
+    }).data;
+  }
+
+  async function confirm() {
+    const command = held ?? chosenCommand();
+    if (command === undefined) {
+      showFailure(t('inventory.issue.error.invalid'));
       return;
     }
-    setFailure(null);
+    showFailure(null);
     setIsBusy(true);
     try {
-      await api.issue(command.data);
+      await send(command, (sent) => api.issue(sent));
       ids.finish();
       setIsIssued(true);
     } catch (error) {
-      setFailure(failureWords(error, t));
       if (error instanceof InventoryCommandFailure) {
+        showRefusal(error, command);
         ids.finish();
+      } else {
+        showFailure(notJudgedWords(error));
       }
     } finally {
       setIsBusy(false);
     }
   }
 
-  return { ...choices, failure, isBusy, isIssued, confirm };
+  return {
+    ...choices,
+    failure,
+    refusedLine,
+    isBusy,
+    isLocked: isBusy || held !== null,
+    isIssued,
+    confirm,
+  };
 }

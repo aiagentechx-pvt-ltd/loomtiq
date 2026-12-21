@@ -1,14 +1,20 @@
 import { useState } from 'react';
-import { moveToInspectionSchema, type WorklistRow } from '@loomtiq/contracts';
+import {
+  moveToInspectionSchema,
+  type MoveToInspectionInput,
+  type WorklistRow,
+} from '@loomtiq/contracts';
 import {
   branchPlainDate,
   FormDialog,
   InlineAlert,
   Select,
+  useHeldCommand,
   useIntentCommandId,
   type SelectOption,
 } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
+import { refusalSentence } from '@loomtiq/write/envelope';
 import type { QualityReadApi } from './quality-read-api';
 
 export interface MoveToInspectionDialogProps {
@@ -29,37 +35,49 @@ function useMove({ api, row, onMoved }: MoveToInspectionDialogProps) {
   const [failure, setFailure] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const ids = useIntentCommandId();
+  const { held, send, notJudgedWords } = useHeldCommand<MoveToInspectionInput>();
 
-  async function confirm() {
-    const command = moveToInspectionSchema.safeParse({
+  function newCommand(): MoveToInspectionInput | undefined {
+    return moveToInspectionSchema.safeParse({
       commandId: ids.commandIdFor(`${row.requestId}:${String(row.version)}:${toLocationId}`),
       businessDate: branchPlainDate(new Date(), timeZone),
       requestId: row.requestId,
       expectedRequestVersion: row.version,
       toLocationId,
-    });
-    if (!command.success) {
+    }).data;
+  }
+
+  async function confirm() {
+    const command = held ?? newCommand();
+    if (command === undefined) {
       setFailure(t('quality.move.error.invalid'));
       return;
     }
     setFailure(null);
     setIsBusy(true);
     try {
-      const outcome = await api.moveToInspection(command.data);
+      const outcome = await send(command, (sent) => api.moveToInspection(sent));
       if (!outcome.ok) {
-        setFailure(outcome.failure.message);
+        setFailure(refusalSentence(outcome.failure));
         return;
       }
       ids.finish();
       onMoved();
-    } catch {
-      setFailure(t('quality.move.error.send'));
+    } catch (error) {
+      setFailure(notJudgedWords(error));
     } finally {
       setIsBusy(false);
     }
   }
 
-  return { toLocationId, setToLocationId, failure, isBusy, confirm };
+  return {
+    toLocationId,
+    setToLocationId,
+    failure,
+    isBusy,
+    isLocked: isBusy || held !== null,
+    confirm,
+  };
 }
 
 /** The other inspection places of the branch, to pick the one to move the lot to. */
@@ -85,6 +103,7 @@ export function MoveToInspectionDialog(props: MoveToInspectionDialogProps) {
       <Select
         aria-label={t('quality.move.destination')}
         value={move.toLocationId}
+        disabled={move.isLocked}
         options={[{ value: '', label: t('quality.move.choose') }, ...otherPlaces]}
         onChange={move.setToLocationId}
       />

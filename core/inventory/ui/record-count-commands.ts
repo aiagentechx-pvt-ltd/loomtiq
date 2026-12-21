@@ -4,10 +4,16 @@ import {
   inventoryCommandLimits,
   recordCountedQuantitiesCommandSchema,
   stockCountErrors,
+  type FinishCountingCommand,
   type RecordCountedQuantitiesCommand,
   type StockCountSheet,
 } from '@loomtiq/contracts';
-import { branchPlainDate, newCommandId, useIntentCommandId } from '@loomtiq/ui/form';
+import {
+  branchPlainDate,
+  newCommandId,
+  useHeldCommand,
+  useIntentCommandId,
+} from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { InventoryCommandFailure } from './http-inventory-command-api';
 import type { StockCountApi } from './stock-count-api';
@@ -23,10 +29,7 @@ function chunkBy<T>(items: readonly T[], size: number): T[][] {
   return chunks;
 }
 
-function failureWords(error: unknown, t: Messages): string {
-  if (!(error instanceof InventoryCommandFailure)) {
-    return t('inventory.stockCount.error.send');
-  }
+function refusalWords(error: InventoryCommandFailure, t: Messages): string {
   if (error.code === stockCountErrors.scopeChanged.code) {
     return t('inventory.stockCount.error.scopeChanged');
   }
@@ -87,41 +90,25 @@ function useSaveGroupIds() {
 
 type SaveGroupIds = ReturnType<typeof useSaveGroupIds>;
 
-async function sendGroupedRecords(
-  api: StockCountApi,
-  input: {
-    sheet: StockCountSheet;
-    changedLines: readonly SheetLine[];
-    drafts: Readonly<Record<string, string>>;
-    businessDate: string;
-    saveIds: SaveGroupIds;
-  },
-): Promise<number> {
-  const groups = chunkBy(input.changedLines, inventoryCommandLimits.linesMax);
-  let nextVersion = input.sheet.version;
-  for (let groupIndex = 0; groupIndex < groups.length; groupIndex += 1) {
-    const group = groups[groupIndex];
-    if (group === undefined) {
-      continue;
-    }
-    const lines = group.map((line) => ({
+/** One command per group of changed lines, or undefined when a quantity is not one the contract takes. */
+function recordCommands(input: {
+  sheet: StockCountSheet;
+  drafts: CountDrafts;
+  businessDate: string;
+  saveIds: SaveGroupIds;
+}): RecordCountedQuantitiesCommand[] | undefined {
+  const { changedLines, drafts } = input.drafts;
+  const groups = chunkBy(changedLines, inventoryCommandLimits.linesMax);
+  const commands = groups.map((group, groupIndex) => ({
+    commandId: input.saveIds.commandIdFor(groupIndex, groups, drafts),
+    businessDate: input.businessDate,
+    stockCountId: input.sheet.stockCountId,
+    lines: group.map((line) => ({
       countLineId: line.countLineId,
-      counted: { value: typedOf(line, input.drafts).trim(), unit: line.baseUnit },
-    }));
-    const command = {
-      commandId: input.saveIds.commandIdFor(groupIndex, groups, input.drafts),
-      businessDate: input.businessDate,
-      stockCountId: input.sheet.stockCountId,
-      lines,
-    } satisfies RecordCountedQuantitiesCommand;
-    const parsed = recordCountedQuantitiesCommandSchema.safeParse(command);
-    if (!parsed.success) {
-      throw new Error('invalid');
-    }
-    const result = await api.record(parsed.data);
-    nextVersion = result.version;
-  }
-  return nextVersion;
+      counted: { value: typedOf(line, drafts).trim(), unit: line.baseUnit },
+    })),
+  }));
+  return recordCountedQuantitiesCommandSchema.array().safeParse(commands).data;
 }
 
 export function useSheetVersion(sheet: StockCountSheet) {
@@ -142,135 +129,120 @@ export interface UseCountCommandsOptions {
   onSaved: () => void;
 }
 
-export function useCountCommands(options: UseCountCommandsOptions) {
+/** Saves the changed quantities, a group at a time. After a lost answer every group is sent again as it was. */
+function useSaveCounts({ api, sheet, drafts, versionState, onSaved }: UseCountCommandsOptions) {
   const t = useMessages();
   const { timeZone } = useBranchClock();
   const saveIds = useSaveGroupIds();
-  const finishIds = useIntentCommandId();
-  const [version, setVersion] = options.versionState;
+  const { held, send, notJudgedWords } = useHeldCommand<RecordCountedQuantitiesCommand[]>();
+  const [version, setVersion] = versionState;
   const [failure, setFailure] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [isFinishing, setIsFinishing] = useState(false);
-  const { api, sheet, drafts, onSaved } = options;
+
+  async function recordAll(commands: readonly RecordCountedQuantitiesCommand[]): Promise<number> {
+    let nextVersion = version;
+    for (const command of commands) {
+      nextVersion = (await api.record(command)).version;
+    }
+    return nextVersion;
+  }
 
   async function save() {
-    await runSave({
-      api,
-      sheet,
-      drafts,
-      saveIds,
-      version,
-      timeZone,
-      t,
-      setFailure,
-      setIsSaving,
-      setVersion,
-      onSaved,
-    });
+    const businessDate = branchPlainDate(new Date(), timeZone);
+    const commands = held ?? recordCommands({ sheet, drafts, businessDate, saveIds });
+    if (commands === undefined) {
+      setFailure(t('inventory.stockCount.error.invalid'));
+      return;
+    }
+    setFailure(null);
+    setIsSaving(true);
+    try {
+      setVersion(await send(commands, recordAll));
+      saveIds.finish();
+      drafts.clearSavedDrafts(
+        commands.flatMap((command) => command.lines.map((line) => line.countLineId)),
+      );
+      onSaved();
+    } catch (error) {
+      if (error instanceof InventoryCommandFailure) {
+        setFailure(refusalWords(error, t));
+        saveIds.finish();
+      } else {
+        setFailure(notJudgedWords(error));
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  return { failure, setFailure, isSaving, isSaveHeld: held !== null, save };
+}
+
+/** Finishes counting at the version last saved. */
+function useFinishCounts({ api, sheet, versionState, onSaved }: UseCountCommandsOptions) {
+  const t = useMessages();
+  const { timeZone } = useBranchClock();
+  const finishIds = useIntentCommandId();
+  const { held, send, notJudgedWords } = useHeldCommand<FinishCountingCommand>();
+  const [version, setVersion] = versionState;
+  const [failure, setFailure] = useState<string | null>(null);
+  const [isFinishing, setIsFinishing] = useState(false);
+
+  function newCommand(): FinishCountingCommand | undefined {
+    const intent = { stockCountId: sheet.stockCountId, expectedVersion: version };
+    return finishCountingCommandSchema.safeParse({
+      commandId: finishIds.commandIdFor(JSON.stringify(intent)),
+      businessDate: branchPlainDate(new Date(), timeZone),
+      ...intent,
+    }).data;
   }
 
   async function finish() {
-    await runFinish({
-      api,
-      sheet,
-      version,
-      timeZone,
-      finishIds,
-      t,
-      setFailure,
-      setIsFinishing,
-      setVersion,
-      onSaved,
-    });
+    const command = held ?? newCommand();
+    if (command === undefined) {
+      setFailure(t('inventory.stockCount.error.invalid'));
+      return;
+    }
+    setFailure(null);
+    setIsFinishing(true);
+    try {
+      const result = await send(command, (sent) => api.finish(sent));
+      finishIds.finish();
+      setVersion(result.version);
+      onSaved();
+    } catch (error) {
+      if (error instanceof InventoryCommandFailure) {
+        setFailure(refusalWords(error, t));
+        finishIds.finish();
+      } else {
+        setFailure(notJudgedWords(error));
+      }
+    } finally {
+      setIsFinishing(false);
+    }
   }
 
-  return { failure, isSaving, isFinishing, save, finish };
+  return { failure, setFailure, isFinishing, isFinishHeld: held !== null, finish };
 }
 
-async function runSave(input: {
-  api: StockCountApi;
-  sheet: StockCountSheet;
-  drafts: CountDrafts;
-  saveIds: SaveGroupIds;
-  version: number;
-  timeZone: string;
-  t: Messages;
-  setFailure: (words: string | null) => void;
-  setIsSaving: (busy: boolean) => void;
-  setVersion: (version: number) => void;
-  onSaved: () => void;
-}) {
-  input.setFailure(null);
-  input.setIsSaving(true);
-  const savedLineIds = input.drafts.changedLines.map((line) => line.countLineId);
-  try {
-    const nextVersion = await sendGroupedRecords(input.api, {
-      sheet: input.sheet,
-      changedLines: input.drafts.changedLines,
-      drafts: input.drafts.drafts,
-      businessDate: branchPlainDate(new Date(), input.timeZone),
-      saveIds: input.saveIds,
-    });
-    input.saveIds.finish();
-    input.setVersion(nextVersion);
-    input.drafts.clearSavedDrafts(savedLineIds);
-    input.onSaved();
-  } catch (error) {
-    input.setFailure(
-      error instanceof Error && error.message === 'invalid'
-        ? input.t('inventory.stockCount.error.invalid')
-        : failureWords(error, input.t),
-    );
-    if (error instanceof InventoryCommandFailure) {
-      input.saveIds.finish();
-    }
-  } finally {
-    input.setIsSaving(false);
-  }
-}
+/** The two commands of the count sheet. Each press clears what the other one last said. */
+export function useCountCommands(options: UseCountCommandsOptions) {
+  const saving = useSaveCounts(options);
+  const finishing = useFinishCounts(options);
 
-async function runFinish(input: {
-  api: StockCountApi;
-  sheet: StockCountSheet;
-  version: number;
-  timeZone: string;
-  finishIds: ReturnType<typeof useIntentCommandId>;
-  t: Messages;
-  setFailure: (words: string | null) => void;
-  setIsFinishing: (busy: boolean) => void;
-  setVersion: (version: number) => void;
-  onSaved: () => void;
-}) {
-  input.setFailure(null);
-  input.setIsFinishing(true);
-  try {
-    const payloadKey = JSON.stringify({
-      stockCountId: input.sheet.stockCountId,
-      expectedVersion: input.version,
-    });
-    const command = finishCountingCommandSchema.safeParse({
-      commandId: input.finishIds.commandIdFor(payloadKey),
-      businessDate: branchPlainDate(new Date(), input.timeZone),
-      stockCountId: input.sheet.stockCountId,
-      expectedVersion: input.version,
-    });
-    if (!command.success) {
-      throw new Error(input.t('inventory.stockCount.error.invalid'));
-    }
-    const result = await input.api.finish(command.data);
-    input.finishIds.finish();
-    input.setVersion(result.version);
-    input.onSaved();
-  } catch (error) {
-    input.setFailure(
-      error instanceof Error && error.message === input.t('inventory.stockCount.error.invalid')
-        ? error.message
-        : failureWords(error, input.t),
-    );
-    if (error instanceof InventoryCommandFailure) {
-      input.finishIds.finish();
-    }
-  } finally {
-    input.setIsFinishing(false);
-  }
+  return {
+    failure: saving.failure ?? finishing.failure,
+    isSaving: saving.isSaving,
+    isFinishing: finishing.isFinishing,
+    isSaveHeld: saving.isSaveHeld,
+    isFinishHeld: finishing.isFinishHeld,
+    save: () => {
+      finishing.setFailure(null);
+      return saving.save();
+    },
+    finish: () => {
+      saving.setFailure(null);
+      return finishing.finish();
+    },
+  };
 }

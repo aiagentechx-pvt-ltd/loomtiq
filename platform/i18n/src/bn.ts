@@ -204,6 +204,8 @@ export const bn: Catalogue = {
   'floor.receive.action.forbidden': 'আপনি নামানো থামাতে বা আবার শুরু করতে পারবেন না',
   'floor.receive.action.signedOut':
     'আপনার সাইন-ইন শেষ হয়েছে। আবার সাইন ইন করুন, তারপর আবার চেষ্টা করুন।',
+  'floor.receive.action.signedOutUnknown':
+    'আপনার সাইন-ইন শেষ হয়েছে, আর এটি সেভ হয়েছে কি না জানা নেই। আবার সাইন ইন করুন এবং আবার করার আগে দেখে নিন।',
   'floor.receive.action.unknown': 'ফল জানা নেই। আবার চাপুন: আবার পাঠানো নিরাপদ।',
   'floor.receive.lot': 'লট {code}',
   'floor.receive.moreThanDeclared': 'ঘোষিতের চেয়ে {count} বেশি',

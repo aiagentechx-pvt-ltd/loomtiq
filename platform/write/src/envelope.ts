@@ -171,6 +171,56 @@ export async function readWriteFailure(response: JsonBody): Promise<WriteFailure
   return parsed.success ? parsed.data : fallbackWriteFailure;
 }
 
+/**
+ * A coded answer with one of these is the write path judging the command: invalid (400), not found
+ * (404), version conflict, in use or id reused with other content (409), and a coded business
+ * refusal (422). `executeCommand` looks for a receipt before it refuses, so no earlier send of the
+ * same body was applied.
+ */
+const JUDGED_STATUSES: ReadonlySet<number> = new Set([400, 404, 409, 422]);
+/** Sign-in and permission are checked before the receipt is read. */
+const TURNED_AWAY_STATUSES: ReadonlySet<number> = new Set([401, 403]);
+
+/**
+ * An error answer that does not judge the command, so its id must be kept:
+ * - `notJudged`: turned away before it was judged; an earlier send may still have been applied;
+ * - `unknown`: this send may have been applied.
+ */
+export class CommandNotJudgedError extends Error {
+  readonly outcome: 'notJudged' | 'unknown';
+
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'CommandNotJudgedError';
+    this.outcome = TURNED_AWAY_STATUSES.has(status) ? 'notJudged' : 'unknown';
+  }
+}
+
+/** The refusal in a non-2xx answer to a command. Throws `CommandNotJudgedError` when it is not one. */
+export async function readCommandRefusal(
+  response: JsonBody & { status: number },
+): Promise<WriteFailureBody> {
+  const { status } = response;
+  const parsed = writeFailureSchema.safeParse(await response.json().catch(() => null));
+  if (parsed.success && JUDGED_STATUSES.has(status)) {
+    return parsed.data;
+  }
+  throw new CommandNotJudgedError(
+    status,
+    parsed.success ? parsed.data.message : `The server answered ${status} without a refusal.`,
+  );
+}
+
+/** Why the server refused: a `WRITE-001` is general in `message` and says the reason at its field. */
+export function refusalSentence(failure: WriteFailureBody): string {
+  return failure.code === WriteErrorCode.invalid
+    ? (failure.fields?.[0]?.message ?? failure.message)
+    : failure.message;
+}
+
 /** Reads the `data` field of a write-success envelope. */
 export async function readWriteSuccessData(response: JsonBody): Promise<unknown> {
   return writeSuccessSchema.parse(await response.json()).data;
