@@ -2,6 +2,38 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { balance, itemCopy, stockKey } from './schema';
 
+/** A stock key's status and what is reserved on it, summed over stripes. */
+export interface KeyStatusAndReserved {
+  readonly status: string;
+  readonly reserved: string;
+}
+
+/** One read of status and reserved quantity for the keys; a key that is not visible is absent. */
+export async function readStatusAndReservedByKey(
+  tx: AppDatabase,
+  stockKeyIds: readonly string[],
+): Promise<ReadonlyMap<string, KeyStatusAndReserved>> {
+  if (stockKeyIds.length === 0) {
+    return new Map();
+  }
+  const rows = await tx
+    .select({
+      stockKeyId: stockKey.id,
+      status: stockKey.status,
+      reserved: sql<string>`coalesce(sum(${balance.reservedBase}), 0)::text`.mapWith(String),
+    })
+    .from(stockKey)
+    .leftJoin(
+      balance,
+      and(eq(balance.tenantId, stockKey.tenantId), eq(balance.stockKeyId, stockKey.id)),
+    )
+    .where(inArray(stockKey.id, [...stockKeyIds]))
+    .groupBy(stockKey.id, stockKey.status);
+  return new Map(
+    rows.map(({ stockKeyId, ...facts }): [string, KeyStatusAndReserved] => [stockKeyId, facts]),
+  );
+}
+
 export interface BalanceRead {
   stockKeyId: string;
   baseUnitId: string;

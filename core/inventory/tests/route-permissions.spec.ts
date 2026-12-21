@@ -82,7 +82,6 @@ describe('inventory routes check their own action', () => {
   });
   it.each([
     [MaterialRequestController, 'raise', 'inventory.material-request.save'],
-    [InventoryController, 'items', 'inventory.material-request.save'],
     [MaterialRequestController, 'cancel', 'inventory.material-request.cancel'],
     [MaterialRequestController, 'issue', 'inventory.issue-production.save'],
     [MaterialRequestController, 'issueUnits', 'inventory.issue-production.save'],
@@ -101,6 +100,11 @@ describe('inventory routes check their own action', () => {
       throw new Error(`missing permission ${key}`);
     }
     expect(definition.group).toBe('transaction');
+  });
+
+  it('FGD-T20 TC4 the item picker is read behind the stock view permission, which a finishing user holds', () => {
+    expect(requiredKey(InventoryController.prototype, 'items')).toBe('inventory.stock.view');
+    expect(byKey.get('inventory.stock.view')?.group).toBe('report');
   });
 
   it('INS-T03 TC4 a request history is read behind the request view permission', () => {
@@ -171,6 +175,11 @@ describe('inventory routes check their own action', () => {
   ] as const)('INV-M2-T22 TC4 %s requires %s, a transaction permission', (method, key) => {
     expect(requiredKey(HandlingUnitController.prototype, method)).toBe(key);
     expect(byKey.get(key)?.group).toBe('transaction');
+  });
+
+  it('FGD-T19 TC6 shipping whole units requires the ship permission, a transaction permission', () => {
+    expect(requiredKey(HandlingUnitController.prototype, 'shipUnits')).toBe('inventory.ship.save');
+    expect(byKey.get('inventory.ship.save')?.group).toBe('transaction');
   });
 
   it("INV-M2-T22 TC4 binds inventory's WriteErrorFilter on the handling-unit controller", () => {

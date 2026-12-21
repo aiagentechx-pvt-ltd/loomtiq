@@ -21,6 +21,7 @@ import { nestHandlingUnitCommand } from '../application/nest-handling-unit';
 import { packCommand, unpackCommand } from '../application/pack-stock';
 import { recordAttributesCommand } from '../application/record-attributes';
 import { setTrackingDimensionsCommand } from '../application/set-tracking-dimensions';
+import { shipHandlingUnitsCommand } from '../application/ship-handling-units';
 import {
   attributeSave,
   handlingUnitSave,
@@ -28,6 +29,7 @@ import {
   packSave,
   putAwaySave,
   returnProductionSave,
+  shipSave,
   trackingPolicySave,
   transferSave,
   unpackSave,
@@ -153,6 +155,18 @@ export class HandlingUnitController {
         branchId: principal.branchId,
         ports: writePorts(this.deps),
       }),
+      body,
+    );
+  }
+
+  @Post(routeOf(handlingUnitPaths.shipUnits))
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(shipSave))
+  async shipUnits(@Req() request: InventoryRequest, @Body() body: unknown) {
+    const principal = signedInWithBranch(request);
+    return executeCommand(
+      await writeCaller(principal, this.deps),
+      shipHandlingUnitsCommand({ branchId: principal.branchId, ports: writePorts(this.deps) }),
       body,
     );
   }

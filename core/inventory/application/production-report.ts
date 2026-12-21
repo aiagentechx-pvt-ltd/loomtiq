@@ -7,7 +7,7 @@ import {
 } from '@loomtiq/contracts';
 import { type CommandDefinition } from '@loomtiq/write';
 import { productionSave } from '../domain/permissions';
-import { assertBranchInScope } from './create-stock';
+import { assertBranchInScope, madeUnitAuditRows } from './create-stock';
 import type { InventoryPorts } from './ports';
 import { postProduction } from './post-production';
 
@@ -51,6 +51,7 @@ export function productionReportCommand(
               { field: 'line_count', after: posted.lineIds.length },
             ],
           },
+          ...madeUnitAuditRows(posted.unitsMade),
         ],
       };
     },

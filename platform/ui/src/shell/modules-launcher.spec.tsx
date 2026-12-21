@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { en } from '../i18n/en';
 import type { NavGroup } from './nav-types';
 import { LayoutProvider } from './layout/layout-provider';
@@ -7,6 +7,16 @@ import { AppShell, type ModulesLauncherProps } from './shell';
 import { installViewport } from '../test/viewport';
 
 let viewport: ReturnType<typeof installViewport> | undefined;
+
+// The first render of the shell and its launcher is slow. Pay for it here, under the hook's timeout,
+// so no test's own timeout carries it.
+beforeAll(() => {
+  const warmUpViewport = installViewport(1400);
+  renderShell();
+  fireEvent.click(screen.getByRole('button', { name: 'All modules' }));
+  cleanup();
+  warmUpViewport.restore();
+});
 
 beforeEach(() => {
   // A desktop viewport, where the frame shows the rail in place.

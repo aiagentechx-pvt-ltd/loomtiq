@@ -18,6 +18,7 @@ const physicalTypes = [...physicalLocationTypes];
 
 export interface StockLineRow {
   stockKeyId: string;
+  branchId: string;
   itemId: string;
   itemCode: string;
   itemName: string;
@@ -162,6 +163,7 @@ export async function pageStockKeyIds(
 /** What identifies a line: every column `loadStockLines` reads that is not summed. */
 const stockLineGroupColumns = [
   stockKey.id,
+  stockKey.branchId,
   itemCopy.id,
   itemCopy.code,
   itemCopy.name,
@@ -184,6 +186,7 @@ const stockLineGroupColumns = [
 
 const stockLineFields = {
   stockKeyId: stockKey.id,
+  branchId: stockKey.branchId,
   itemId: itemCopy.id,
   itemCode: itemCopy.code,
   itemName: itemCopy.name,

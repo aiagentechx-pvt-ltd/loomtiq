@@ -305,6 +305,16 @@ describe('#111 purchasing package types', () => {
     ]);
   });
 
+  it('#855 TC1 a package type says which types it may hold, as the pack has it', () => {
+    const heldBy = new Map(
+      purchasing.packageTypes().map(({ typeKey, mayContain }) => [typeKey, mayContain]),
+    );
+    expect(heldBy.get('pallet')).toEqual(expect.arrayContaining(['roll', 'cone', 'carton']));
+    expect(heldBy.get('pallet')).not.toContain('pallet');
+    expect(heldBy.get('carton')).toEqual(['cone']);
+    expect(heldBy.get('roll')).toEqual([]);
+  });
+
   it('PACK-T04 TC2 roll packages offer no cone attribute; carton and cone offer the three package-level ones', () => {
     const coneCodes = ['cone_type', 'cones_per_package', 'weight_per_cone'];
     const coneCodeSet = new Set(coneCodes);

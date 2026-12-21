@@ -154,3 +154,13 @@ export function storedReceipt(id: string) {
       .orderBy(goodsReceiptLine.lineNumber),
   }));
 }
+
+/**
+ * Puts a draft on an expected receipt that already has one, as older data can hold. A save refuses
+ * a second open draft, so the link is written directly.
+ */
+export async function linkSecondDraft(goodsReceiptId: string, expectedReceiptId: string) {
+  await readAs(home().user, (tx) =>
+    tx.update(goodsReceipt).set({ expectedReceiptId }).where(eq(goodsReceipt.id, goodsReceiptId)),
+  );
+}

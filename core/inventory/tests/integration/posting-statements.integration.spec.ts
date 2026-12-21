@@ -15,6 +15,7 @@ import {
 } from '../../index';
 import { KEY_NOT_FOUND, LOCATION_INACTIVE } from '../../application/posting-lookups';
 import { location, movementLine } from '../../infra/schema';
+import { unitItem, unitPorts } from './handling-unit-fixtures';
 import {
   branchId,
   callerOf,
@@ -35,6 +36,7 @@ useFixtureDatabase(database);
 const FEW_LINES = 1;
 const MANY_RECEIPT_LINES = 50;
 const MANY_MOVE_LINES = 20;
+const MANY_PRODUCED_LINES = 40;
 const UNIT = 'NAR';
 
 /**
@@ -49,6 +51,8 @@ const writesPerLine = {
   statusChange: 2,
   scrap: 1,
   production: 1 + 1,
+  /** A produced line adds one balance statement; its unit adds none. */
+  producedIntoUnits: 1,
   reversal: 2,
 } as const;
 
@@ -258,6 +262,48 @@ describe('posting statements', () => {
       expect(many - one, `totals ${one} and ${many}`).toBe(extraLines * scenario.writes);
     });
   }
+});
+
+describe('production output into handling units statements', () => {
+  /** Each produced line names its own box, all nested in one pallet. */
+  async function producedStatements(lineCount: number): Promise<number> {
+    const outputId = await seedLocation('storage');
+    const palletCode = `P-${uuidv7().slice(-8)}`;
+    const produced = [];
+    for (let made = 0; made < lineCount; made += 1) {
+      produced.push({
+        itemId: await unitItem(),
+        variantId: null,
+        quantity: qty('1', UNIT),
+        toLocationId: outputId,
+        status: 'available',
+        handlingUnit: {
+          code: `B-${uuidv7().slice(-8)}`,
+          typeKey: 'type_box',
+          parent: { code: palletCode, typeKey: 'type_pallet' },
+          attributes: [],
+        },
+      });
+    }
+    return statementsOf(productionReportCommand({ branchId: branchId(), ports: unitPorts }), {
+      commandId: uuidv7(),
+      businessDate: '2026-12-04',
+      sourceDocument: { type: 'job', id: null, code: 'JOB-0001' },
+      consumed: [],
+      produced,
+    });
+  }
+
+  it('FGD-T18 TC6 a production report into handling units costs the same statements before balances for any line count', async () => {
+    await producedStatements(FEW_LINES); // makes the production output place once
+    const one = await producedStatements(FEW_LINES);
+    const many = await producedStatements(MANY_PRODUCED_LINES);
+
+    const extraLines = MANY_PRODUCED_LINES - FEW_LINES;
+    expect(many - one, `totals ${one} and ${many}`).toBe(
+      extraLines * writesPerLine.producedIntoUnits,
+    );
+  });
 });
 
 function adjustmentBody(keyIds: readonly string[], signs: (index: number) => '1' | '-1') {

@@ -1,5 +1,5 @@
 import { act, cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { UiKitProvider } from '../../../provider/ui-provider';
 import { chromeSet } from '../../../theme/palette';
 import { defaultLayout, mergeLayout, type LayoutConfig } from '../config';
@@ -45,6 +45,13 @@ function mockRoom(windowHeight: number) {
 }
 
 const originalObserver = globalThis.ResizeObserver;
+
+// The first render of the kit is slow. Pay for it here, under the hook's timeout, so no test's own
+// timeout carries it.
+beforeAll(() => {
+  renderPreview(classicLayout);
+  cleanup();
+});
 
 afterEach(() => {
   cleanup();

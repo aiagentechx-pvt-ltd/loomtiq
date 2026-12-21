@@ -32,7 +32,9 @@ const HANDLING_UNIT_TYPE_UNKNOWN = 'The handling unit type is not one of the pac
 const HANDLING_UNIT_IN_ANOTHER_PARENT =
   'The handling unit already exists outside this parent; only nesting changes its parent.';
 
-/** A receipt or opening line, as far as handling-unit resolution needs to see it. */
+const DEFAULT_LINES_FIELD = 'lines';
+
+/** A receipt, opening or produced line, as far as handling-unit resolution needs to see it. */
 interface InboundUnitLine {
   readonly itemId: string;
   readonly handlingUnit?: HandlingUnitInput;
@@ -41,7 +43,7 @@ interface InboundUnitLine {
 /** The stored unit a line puts stock into, or null when the line names none. */
 export type LineUnit = Pick<StoredHandlingUnit, 'id' | 'code' | 'typeKey'> | null;
 
-interface ResolvedInboundUnits {
+export interface ResolvedInboundUnits {
   readonly units: readonly LineUnit[];
   readonly unitsMade: readonly StoredHandlingUnit[];
 }
@@ -60,22 +62,36 @@ export function lineUnitOf(units: readonly LineUnit[], index: number): LineUnit 
  * then appends the stated attribute values. Unit ids come from the stored rows.
  */
 export async function resolveInboundUnits(
-  session: { readonly tx: AppDatabase; readonly stamp: WriteStamp; readonly branchId: string },
+  session: {
+    readonly tx: AppDatabase;
+    readonly stamp: WriteStamp;
+    readonly branchId: string;
+    /** The command array the lines come from, for refusal fields; `lines` unless stated. */
+    readonly linesField?: string;
+  },
   tracking: InboundTracking,
   lines: readonly InboundUnitLine[],
 ): Promise<ResolvedInboundUnits> {
   const { definitions, policies } = tracking;
-  refuseInboundUnitShape(lines, policies, definitions);
+  const linesField = session.linesField ?? DEFAULT_LINES_FIELD;
+  refuseInboundUnitShape(lines, { policies, definitions, linesField });
   const stored = await findOrCreateHandlingUnits(
     session.tx,
     session.stamp,
     unitsToStore(lines, session.branchId),
   );
   const units = lines.map((line, index) =>
-    storedUnitOf(stored, { line, index, branchId: session.branchId }),
+    storedUnitOf(stored, { line, index, branchId: session.branchId, linesField }),
   );
-  refuseMissingRequiredAttributes(lines, stored, definitions.handlingUnitTypes);
-  await appendAttributeValues(session.tx, session.stamp, attributeRows(lines, units, definitions));
+  refuseMissingRequiredAttributes(lines, stored, {
+    types: definitions.handlingUnitTypes,
+    linesField,
+  });
+  await appendAttributeValues(
+    session.tx,
+    session.stamp,
+    attributeRows(lines, units, { definitions, linesField }),
+  );
   return { units, unitsMade: [...stored.values()].filter((unit) => unit.made) };
 }
 
@@ -100,11 +116,15 @@ function unitsToStore(lines: readonly InboundUnitLine[], branchId: string): Hand
 
 function refuseInboundUnitShape(
   lines: readonly InboundUnitLine[],
-  policies: ReadonlyMap<string, TrackingDimensions>,
-  definitions: TrackingDefinitions,
+  checked: {
+    readonly policies: ReadonlyMap<string, TrackingDimensions>;
+    readonly definitions: TrackingDefinitions;
+    readonly linesField: string;
+  },
 ): void {
+  const { policies, definitions, linesField } = checked;
   for (const [index, line] of lines.entries()) {
-    const field = `lines.${index}`;
+    const field = `${linesField}.${index}`;
     refuseUnitPresence(field, line, policyOf(policies, line.itemId));
     if (line.handlingUnit !== undefined) {
       const unitField = `${field}.handlingUnit`;
@@ -185,19 +205,20 @@ export function refuseBadUnitAttributes(
  */
 function storedUnitOf(
   stored: ReadonlyMap<string, StoredHandlingUnit>,
-  placed: { line: InboundUnitLine; index: number; branchId: string },
+  placed: { line: InboundUnitLine; index: number; branchId: string; linesField: string },
 ): LineUnit {
-  const { line, index, branchId } = placed;
+  const { line, index, branchId, linesField } = placed;
+  const lineField = `${linesField}.${index}`;
   if (line.handlingUnit === undefined) {
     return null;
   }
   const { code, typeKey, parent } = line.handlingUnit;
   const unit = returnedUnit(stored, code);
   if (unit.branchId !== branchId) {
-    refuseWith(handlingUnitErrors.notHere, `lines.${index}.handlingUnit.code`, code);
+    refuseWith(handlingUnitErrors.notHere, `${lineField}.handlingUnit.code`, code);
   }
   if (unit.typeKey !== typeKey) {
-    refuseWith(handlingUnitErrors.typeMismatch, `lines.${index}.handlingUnit.typeKey`, typeKey);
+    refuseWith(handlingUnitErrors.typeMismatch, `${lineField}.handlingUnit.typeKey`, typeKey);
   }
   if (parent !== null) {
     refuseWrongParent(unit, { parent: returnedUnit(stored, parent.code), named: parent, placed });
@@ -225,11 +246,11 @@ function refuseWrongParent(
   nesting: {
     parent: StoredHandlingUnit;
     named: { readonly code: string; readonly typeKey: string };
-    placed: { index: number; branchId: string };
+    placed: { index: number; branchId: string; linesField: string };
   },
 ): void {
   const { parent, named, placed } = nesting;
-  const field = `lines.${placed.index}.handlingUnit.parent`;
+  const field = `${placed.linesField}.${placed.index}.handlingUnit.parent`;
   if (parent.branchId !== placed.branchId) {
     refuseWith(handlingUnitErrors.notHere, `${field}.code`, named.code);
   }
@@ -245,8 +266,9 @@ function refuseWrongParent(
 function refuseMissingRequiredAttributes(
   lines: readonly InboundUnitLine[],
   stored: ReadonlyMap<string, StoredHandlingUnit>,
-  types: readonly HandlingUnitType[],
+  rules: { readonly types: readonly HandlingUnitType[]; readonly linesField: string },
 ): void {
+  const { types, linesField } = rules;
   const sentByCode = new Map<string, Set<string>>();
   for (const { handlingUnit } of lines) {
     if (handlingUnit !== undefined) {
@@ -256,7 +278,7 @@ function refuseMissingRequiredAttributes(
     }
   }
   const checked = new Set<string>();
-  for (const { code, typeKey, field } of namedUnits(lines)) {
+  for (const { code, typeKey, field } of namedUnits(lines, linesField)) {
     const firstNamed = !checked.has(code);
     checked.add(code);
     if (!firstNamed || stored.get(code)?.made !== true) {
@@ -271,14 +293,14 @@ function refuseMissingRequiredAttributes(
 }
 
 /** Each line's unit, then its parent, with the field a missing attribute is refused at. */
-function namedUnits(lines: readonly InboundUnitLine[]) {
+function namedUnits(lines: readonly InboundUnitLine[], linesField: string) {
   return lines.flatMap(({ handlingUnit }, index) => {
     if (handlingUnit === undefined) {
       return [];
     }
     const { code, typeKey, parent } = handlingUnit;
-    const unit = { code, typeKey, field: `lines.${index}.handlingUnit.attributes` };
-    const parentField = `lines.${index}.handlingUnit.parent`;
+    const unit = { code, typeKey, field: `${linesField}.${index}.handlingUnit.attributes` };
+    const parentField = `${linesField}.${index}.handlingUnit.parent`;
     return parent === null ? [unit] : [unit, { ...parent, field: parentField }];
   });
 }
@@ -286,8 +308,9 @@ function namedUnits(lines: readonly InboundUnitLine[]) {
 function attributeRows(
   lines: readonly InboundUnitLine[],
   units: readonly LineUnit[],
-  definitions: TrackingDefinitions,
+  named: { readonly definitions: TrackingDefinitions; readonly linesField: string },
 ): AttributeValueToAppend[] {
+  const { definitions, linesField } = named;
   return lines.flatMap((line, index) => {
     const unit = lineUnitOf(units, index);
     if (unit === null || line.handlingUnit === undefined) {
@@ -298,7 +321,7 @@ function attributeRows(
         owner: { lotId: null, handlingUnitId: unit.id },
         definition: definitionOf(definitions.attributes, attribute.code),
         attribute,
-        field: `lines.${index}.handlingUnit.attributes.${attributeIndex}`,
+        field: `${linesField}.${index}.handlingUnit.attributes.${attributeIndex}`,
         reasonCode: null,
       }),
     );

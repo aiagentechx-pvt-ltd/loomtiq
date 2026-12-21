@@ -181,4 +181,20 @@ describe('http material request api', () => {
     expect(calls[1]?.[0]).toBe(`${requestableItemPaths.items}?search=item-a&pageSize=50`);
     expect(calls[1]?.[1]?.method ?? 'GET').toBe('GET');
   });
+
+  it('FGD-T20 TC6 keeps the variants and the handling-unit flag of each listed item', async () => {
+    const variant = { id: materialRequestSampleId('item', 9), code: 'V-1', label: 'Variant one' };
+    const rows = materialRequestSample.items.map((item, index) => ({
+      ...item,
+      variants: index === 0 ? [variant] : [],
+      handlingUnitTracked: index === 0,
+    }));
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply(dataEnvelope({ rows, nextPageToken: null })));
+
+    const page = await httpMaterialRequestApi(fetchImpl).requestableItems({ pageSize: 50 });
+
+    expect(page.rows[0]?.variants).toEqual([variant]);
+    expect(page.rows.map((row) => row.handlingUnitTracked)).toEqual([true, false]);
+  });
 });

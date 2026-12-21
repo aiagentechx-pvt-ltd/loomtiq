@@ -11,10 +11,11 @@ import {
   useMobileUi,
   type Step,
 } from '@loomtiq/mobile-ui';
+import { NoticeCard } from '../commands/notice-card';
 import type { ScreenProps } from '../navigation/routes';
 import { FieldScanDock } from '../scan/scan-handling';
 import { DoneCard, LooseLines, PutawayFrame } from './putaway-frame';
-import { wordsNotice, type Notice } from './putaway-notices';
+import { wordsNotice } from './putaway-notices';
 import type { BusinessDateLoad } from './putaway-queue';
 import {
   currentStep,
@@ -62,18 +63,6 @@ function PutInCard({ bin }: { bin: string | undefined }) {
         ]}
       />
       <MessageText messageKey="floor.putaway.off.noRule" variant="support" />
-    </FieldCard>
-  );
-}
-
-function NoticeCard({ notice }: { notice: Notice }) {
-  return (
-    <FieldCard tone="error">
-      {notice.kind === 'words' ? (
-        <MessageText messageKey={notice.key} values={notice.values} />
-      ) : (
-        <DataText text={notice.message} />
-      )}
     </FieldCard>
   );
 }

@@ -223,4 +223,22 @@ describe('inventory M1 movement commands', () => {
       expect(path.startsWith('/v1/inventory/movements/')).toBe(true);
     }
   });
+
+  it('FGD-T17 TC1 parses a produced line with a handling unit and without one', () => {
+    const body = m1Commands.productionReport.body;
+    const [producedLine] = body.produced;
+    const handlingUnit = {
+      code: 'HU-00001',
+      typeKey: 'pallet',
+      parent: { code: 'HU-00002', typeKey: 'container' },
+    };
+
+    const withUnit = productionReportCommandSchema.safeParse({
+      ...body,
+      produced: [{ ...producedLine, handlingUnit }],
+    });
+    expect(withUnit.success).toBe(true);
+    expect(productionReportCommandSchema.safeParse(body).success).toBe(true);
+    expect(withUnit.data?.produced[0]?.handlingUnit?.parent).toEqual(handlingUnit.parent);
+  });
 });

@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { locationTypeSchema } from '../domain/location-type';
 import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
 import type { StockKeyDimensions } from '../domain/stock-key';
+import type { StoredHandlingUnit } from '../infra/handling-unit-repository';
 import { ensureVirtualLocation } from '../infra/location-repository';
 import { decreaseBalanceUnreserved, increaseBalance } from '../infra/posting.sql-escape';
 import { internStockKeysInOrder, requireInternedKeyId } from '../infra/stock-key-repository';
@@ -19,6 +20,8 @@ import {
   type InboundLineDraft,
   type PreparedInboundLine,
 } from './create-stock';
+import { lockAndReadUnitContents } from './handling-unit-contents';
+import { lineUnitOf, type LineUnit } from './inbound-handling-units';
 import { baseQuantityOf } from './line-support';
 import {
   dimensionsWithLocation,
@@ -28,6 +31,11 @@ import {
 } from './move-stock';
 import type { InventoryPorts } from './ports';
 import { loadPostingLookups, type PostingLookups } from './posting-lookups';
+import {
+  namedUnitIds,
+  refuseProducedIntoUnitsElsewhereOrFull,
+  resolveProducedUnits,
+} from './production-units';
 
 const PRODUCTION_KEY = 'production';
 
@@ -134,9 +142,10 @@ function prepareProducedLine(
     outputLocationId: string;
     type: MovementType;
     lookups: PostingLookups;
+    unit: LineUnit;
   },
 ): ProducedDraft {
-  const { line, commandIndex, ledgerIndex, outputLocationId, type, lookups } = placed;
+  const { line, commandIndex, ledgerIndex, outputLocationId, type, lookups, unit } = placed;
   const field = `produced.${commandIndex}`;
   const item = lookups.activeItem(line.itemId, field);
   const target = lookups.branchTargetLocation({
@@ -164,7 +173,7 @@ function prepareProducedLine(
     quantity: line.quantity,
     variantId: line.variantId,
     lotId: null,
-    handlingUnitId: null,
+    handlingUnitId: unit?.id ?? null,
     branchId: context.branchId,
     status,
     statusReason: null,
@@ -177,7 +186,12 @@ function prepareProducedLine(
 async function prepareProductionLines(
   session: ProductionSession,
   context: ProductionContext,
-  places: { consumptionLocationId: string; outputLocationId: string; type: MovementType },
+  places: {
+    consumptionLocationId: string;
+    outputLocationId: string;
+    type: MovementType;
+    units: readonly LineUnit[];
+  },
 ): Promise<{ consumed: ConsumedDraft[]; produced: ProducedDraft[] }> {
   const { consumed: consumedLines, produced: producedLines } = session.input;
   const lookups = await loadPostingLookups(session.tx, context.ports, {
@@ -202,6 +216,7 @@ async function prepareProductionLines(
       outputLocationId: places.outputLocationId,
       type: places.type,
       lookups,
+      unit: lineUnitOf(places.units, commandIndex),
     }),
   );
   return { consumed, produced };
@@ -297,7 +312,7 @@ async function storeProductionLedger(
     consumed: readonly PreparedConsumed[];
     produced: readonly PreparedProduced[];
   },
-): Promise<PostedProduction> {
+): Promise<Omit<PostedProduction, 'unitsMade'>> {
   const ledgerMoves: PreparedMove[] = [
     ...written.consumed,
     ...written.produced.map((entry) => ({
@@ -354,6 +369,7 @@ export interface PostedProduction {
   readonly lineIds: string[];
   readonly consumed: ProductionResult['consumed'];
   readonly produced: ProductionResult['produced'];
+  readonly unitsMade: readonly StoredHandlingUnit[];
 }
 
 /** Posts consumption and output as one production movement in the command's transaction. */
@@ -378,16 +394,24 @@ export async function postProduction(
       field: `produced.${index}`,
     })),
   );
+  const { units, unitsMade } = await resolveProducedUnits(session, context);
   const drafts = await prepareProductionLines(session, context, {
     consumptionLocationId,
     outputLocationId,
     type,
+    units,
   });
+  const trees = await lockAndReadUnitContents(session.tx, namedUnitIds(units));
   const prepared = await finishProductionLines(session, drafts);
+  refuseProducedIntoUnitsElsewhereOrFull(trees, prepared, {
+    consumptionLocationId,
+    handlingUnitTypes: context.ports.trackingDefinitions().handlingUnitTypes,
+  });
   await applyProductionBalances(session, context.branchId, prepared);
-  return storeProductionLedger(session, {
+  const stored = await storeProductionLedger(session, {
     branchId: context.branchId,
     consumed: prepared.consumed,
     produced: prepared.produced,
   });
+  return { ...stored, unitsMade };
 }

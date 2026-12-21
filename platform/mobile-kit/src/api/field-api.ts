@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SignInError, SignInErrorCode } from '../sign-in/sign-in-error';
+import { withTimeLimit } from '../time-limit';
 
 export const FieldApiErrorKind = {
   unreachable: 'unreachable',
@@ -107,28 +108,15 @@ async function request<T>(
   schema: z.ZodType<T>,
 ): Promise<T> {
   const { path, timeoutMs } = options;
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  // The race ends the wait even when the transport ignores the abort signal.
-  const timedOut = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      reject(
-        new FieldApiError(
-          FieldApiErrorKind.unreachable,
-          `The server did not answer ${path} within ${timeoutMs} ms.`,
-        ),
-      );
-    }, timeoutMs);
-  });
-  try {
-    return await Promise.race([
-      answered(input, { ...options, signal: controller.signal }, schema),
-      timedOut,
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
+  return withTimeLimit(
+    timeoutMs,
+    (signal) => answered(input, { ...options, signal }, schema),
+    () =>
+      new FieldApiError(
+        FieldApiErrorKind.unreachable,
+        `The server did not answer ${path} within ${timeoutMs} ms.`,
+      ),
+  );
 }
 
 async function answered<T>(

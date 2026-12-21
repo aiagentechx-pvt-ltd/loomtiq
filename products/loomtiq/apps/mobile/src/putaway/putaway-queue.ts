@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   inventoryReadLimits,
   inventoryReadPaths,
@@ -6,7 +6,7 @@ import {
   workingContextSchema,
   type PutAwayQueueRow,
 } from '@loomtiq/contracts';
-import type { FieldApi, Reachability } from '@loomtiq/mobile-kit';
+import type { FieldApi } from '@loomtiq/mobile-kit';
 import { useFieldApi } from '../api/field-api-context';
 
 /** The auth routes are the only ones served without the `/v1` prefix. */
@@ -80,13 +80,4 @@ export function useBusinessDate(round: number): BusinessDateLoad {
     };
   }, [api, round]);
   return businessDate;
-}
-
-/** Calls `onReturn` when the connection comes back after it was lost. */
-export function useWhenConnectionReturns(connection: Reachability, onReturn: () => void): void {
-  const before = useRef(connection);
-  useEffect(() => {
-    if (before.current === 'offline' && connection === 'online') onReturn();
-    before.current = connection;
-  }, [connection, onReturn]);
 }

@@ -304,6 +304,21 @@ export function assertBranchInScope(
   }
 }
 
+/** One audit row for each handling unit a posting made. */
+export function madeUnitAuditRows(unitsMade: readonly MadeUnitAudit[]) {
+  return unitsMade.map((made) => ({
+    entity: 'handling_unit' as const,
+    entityId: made.id,
+    action: 'insert' as const,
+    branchId: null,
+    fields: [
+      { field: 'code', after: made.code },
+      { field: 'type_key', after: made.typeKey },
+      { field: 'parent_handling_unit_id', after: made.parentHandlingUnitId },
+    ],
+  }));
+}
+
 /** Receive-shaped command result plus the movement audit row. */
 export function inboundCommandOutcome(options: {
   commandId: string;
@@ -342,17 +357,7 @@ export function inboundCommandOutcome(options: {
           { field: 'item_id', after: made.itemId },
         ],
       })),
-      ...options.posted.unitsMade.map((made) => ({
-        entity: 'handling_unit' as const,
-        entityId: made.id,
-        action: 'insert' as const,
-        branchId: null,
-        fields: [
-          { field: 'code', after: made.code },
-          { field: 'type_key', after: made.typeKey },
-          { field: 'parent_handling_unit_id', after: made.parentHandlingUnitId },
-        ],
-      })),
+      ...madeUnitAuditRows(options.posted.unitsMade),
     ],
   };
 }

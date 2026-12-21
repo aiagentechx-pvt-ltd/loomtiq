@@ -113,8 +113,22 @@ function sampleStock(
 export const materialRequestSample: MaterialRequestSample = {
   businessDate: '2026-12-11',
   items: [
-    { itemId: itemA.id, code: itemA.code, name: itemA.name, baseUnit: 'MTR' },
-    { itemId: itemB.id, code: itemB.code, name: itemB.name, baseUnit: 'PCE' },
+    {
+      itemId: itemA.id,
+      code: itemA.code,
+      name: itemA.name,
+      baseUnit: 'MTR',
+      variants: [],
+      handlingUnitTracked: false,
+    },
+    {
+      itemId: itemB.id,
+      code: itemB.code,
+      name: itemB.name,
+      baseUnit: 'PCE',
+      variants: [],
+      handlingUnitTracked: false,
+    },
   ],
   requests: [
     sampleRequest(1, [

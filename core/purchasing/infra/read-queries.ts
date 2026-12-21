@@ -31,8 +31,8 @@ import {
 } from './schema';
 import {
   newestDraftHasDiscrepancy,
-  newestDraftOf,
   stageCondition,
+  stillUnloading,
   unloadingCompleted,
 } from './read-stage-queries';
 
@@ -174,13 +174,17 @@ export async function countBoardTiles(tx: AppDatabase, bounds: TileBounds): Prom
   );
 }
 
-/** When each goods receipt still unloading started: the newest draft of each such expected receipt, in one query. */
+/**
+ * When each goods receipt still unloading started: the newest draft of each such expected receipt,
+ * in one query. It tests the joined draft itself instead of adding the unloading stage, which looks
+ * the same draft up again: that nested search took over 15 seconds for 50 receipts on a bad plan.
+ */
 export async function findUnloadingStarts(tx: AppDatabase): Promise<Date[]> {
   const rows = await tx
     .select({ startedAt: goodsReceipt.startedAt })
     .from(expectedReceipt)
     .innerJoin(goodsReceipt, eq(goodsReceipt.expectedReceiptId, expectedReceipt.id))
-    .where(and(boardConditions(tx, { stages: ['unloading'] }), newestDraftOf(tx)));
+    .where(and(boardConditions(tx, {}), stillUnloading(tx)));
   return rows.map((row) => row.startedAt);
 }
 

@@ -26,8 +26,6 @@ import { invalid, PurchasingRefusal } from './errors';
 import { parseQuery, type PurchasingReadCaller } from './read-support';
 import { assertOwnSupplier } from './supplier-party';
 
-/** Total digits a quantity/weight may carry (NUMERIC precision); decimals stay as in the file. */
-const quantityPrecision = inventoryReadLimits.integerDigits;
 const requiredColumns = packingListRequiredFields.filter((f) => f !== 'supplierDocumentNumber');
 const decimalFields = new Set(['quantity', 'netWeight', 'grossWeight']);
 /** Floor below the default 0.5 so short headers such as Qty still pair with Quantity (~0.22). */
@@ -37,7 +35,6 @@ const targetFields: TargetField[] = packingListFields.map((name) => ({
   type: decimalFields.has(name) ? 'decimal' : 'text',
   label: packingListTemplateHeaders[name],
   required: (requiredColumns as readonly string[]).includes(name),
-  ...(decimalFields.has(name) ? { precision: quantityPrecision } : {}),
 }));
 const suggestMapping = createNameSimilaritySuggester(suggestionMinimumConfidence);
 
@@ -188,11 +185,9 @@ export async function parseTable(
   }
 }
 
-function digitCount(value: string): number {
-  return value
-    .replace('-', '')
-    .replace('.', '')
-    .replace(/^0+(?=\d)/, '').length;
+function integerDigitCount(value: string): number {
+  const [integerPart = ''] = value.replace('-', '').split('.');
+  return integerPart.replace(/^0+(?=\d)/, '').length;
 }
 
 function withoutField(values: Record<string, string>, field: string): Record<string, string> {
@@ -204,7 +199,7 @@ function withoutField(values: Record<string, string>, field: string): Record<str
 }
 
 /**
- * Refuse decimals that would not fit NUMERIC(precision, …); leave the file text unchanged.
+ * Refuse decimals with more digits before the point than the contracts and columns hold; leave the file text unchanged.
  * `fields` names the decimal targets; `labelOf` supplies the header word in the issue message.
  */
 export function refuseOversizedDecimals(
@@ -212,18 +207,19 @@ export function refuseOversizedDecimals(
   fields: ReadonlySet<string>,
   labelOf: (field: string) => string,
 ): MappedRow[] {
+  const { integerDigits } = inventoryReadLimits;
   return mapped.map((row) => {
     let values = row.values;
     const issues = [...row.issues];
     for (const field of fields) {
       const value = values[field];
-      if (value === undefined || digitCount(value) <= quantityPrecision) continue;
+      if (value === undefined || integerDigitCount(value) <= integerDigits) continue;
       values = withoutField(values, field);
       issues.push({
         rowNumber: row.rowNumber,
         field,
         code: 'invalid',
-        message: `Row ${row.rowNumber}: ${labelOf(field)} exceeds ${quantityPrecision} digits.`,
+        message: `Row ${row.rowNumber}: ${labelOf(field)} has more than ${integerDigits} digits before the decimal point.`,
       });
     }
     return { rowNumber: row.rowNumber, values, issues };

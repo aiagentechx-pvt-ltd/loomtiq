@@ -863,6 +863,13 @@ describe('PUR-T00f declared packages', () => {
   const allowedValues = [{ value: 'v1', label: 'One' }];
   const packageType = { typeKey: 'type_box', label: 'Box', attributes: [decimalAttribute] };
 
+  it('#855 TC1 reads a package type with and without the types it may hold', () => {
+    expect(packageTypeSchema.safeParse(packageType).success).toBe(true);
+    expect(
+      packageTypeSchema.parse({ ...packageType, mayContain: ['type_bag'] }).mayContain,
+    ).toEqual(['type_bag']);
+  });
+
   it('PUR-T00f TC4 reads package types with each attribute value type, unit and requirement', () => {
     const attributes = [decimalAttribute, { ...enumeratedAttribute, allowedValues }];
     expect(packageTypesSchema.safeParse({ rows: [{ ...packageType, attributes }] }).success).toBe(

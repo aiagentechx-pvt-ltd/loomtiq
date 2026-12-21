@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { UiKitProvider } from '../provider/ui-provider';
 import { AppShell, ScopeSwitcher, type ScopeSwitcherProps } from './shell';
 
@@ -41,6 +41,14 @@ function openBranchMenu() {
 }
 
 const items = () => screen.getAllByRole('menuitemradio');
+
+// The first render of the menu is slow. Pay for it here, under the hook's timeout, so no test's own
+// timeout carries it.
+beforeAll(() => {
+  renderSwitcher();
+  openBranchMenu();
+  cleanup();
+});
 
 describe('Change branch menu', () => {
   it('lists each branch by name and code, the current one checked, and focuses the search', async () => {

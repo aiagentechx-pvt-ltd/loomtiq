@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import type { ReactTestInstance } from 'react-test-renderer';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { translate } from '@loomtiq/i18n';
@@ -101,6 +101,42 @@ it('MUI-FA01 TC4 a trailing button with neither an action nor a reason is off an
   const button = screen.getByLabelText(translate('floor.frame.notifications'));
   expect(button.props.accessibilityState).toEqual({ disabled: true });
   expect(button.props.accessibilityHint).toBe(translate('floor.off.notBuilt'));
+});
+
+it('MUI-FA01 TC4 a trailing pause glyph is drawn as the mockup draws it and runs onPress', async () => {
+  const onPress = jest.fn();
+  await renderFrame({ trailing: { labelKey: 'floor.receive.pause', glyph: 'pause', onPress } });
+  const button = screen.getByLabelText(translate('floor.receive.pause'));
+  expect(screen.getByText('II')).toBeTruthy();
+  expect(button.props.accessibilityState).toMatchObject({ disabled: false });
+  expect(StyleSheet.flatten(button.props.style)).toMatchObject({ width: 44, height: 44 });
+  await fireEvent.press(button);
+  expect(onPress).toHaveBeenCalledTimes(1);
+});
+
+it('MUI-FA01 TC4 a trailing resume glyph is a play triangle', async () => {
+  await renderFrame({
+    trailing: { labelKey: 'floor.receive.resume', glyph: 'resume', onPress: jest.fn() },
+  });
+  expect(screen.getByText('\u25b6\ufe0e')).toBeTruthy();
+  expect(screen.queryByText('II')).toBeNull();
+});
+
+it('MUI-FA01 TC4 a trailing glyph with an off reason is not pressable and reads the reason', async () => {
+  const onPress = jest.fn();
+  await renderFrame({
+    trailing: {
+      labelKey: 'floor.receive.pause',
+      glyph: 'pause',
+      onPress,
+      offReasonKey: 'floor.receive.off.sending',
+    },
+  });
+  const button = screen.getByLabelText(translate('floor.receive.pause'));
+  expect(button.props.accessibilityState).toMatchObject({ disabled: true });
+  expect(button.props.accessibilityHint).toBe(translate('floor.receive.off.sending'));
+  await fireEvent.press(button);
+  expect(onPress).not.toHaveBeenCalled();
 });
 
 function isInsideScrollArea(element: ReactTestInstance | null): boolean {

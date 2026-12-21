@@ -103,6 +103,10 @@ export const receivedUnitErrors = {
     code: 'pallet_code_is_a_package',
     message: 'This code belongs to a package, not a pallet.',
   },
+  palletTypeMayNotHold: {
+    code: 'pallet_type_may_not_hold',
+    message: 'This pallet type may not hold this package type.',
+  },
   palletNotOnReceipt: {
     code: 'pallet_not_on_receipt',
     message: 'This pallet is not on the goods receipt.',
