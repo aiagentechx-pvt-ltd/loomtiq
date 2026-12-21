@@ -23,6 +23,7 @@ export function PickRow({ text, supportText, onPress }: PickRowProps) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={text}
+      accessibilityHint={supportText}
       onPress={onPress}
       style={{
         minHeight: density.controlHeightLG,

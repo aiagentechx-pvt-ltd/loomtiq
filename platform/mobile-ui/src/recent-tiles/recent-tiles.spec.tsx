@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { translate } from '@loomtiq/i18n';
 import { MobileUiProvider } from '../provider/mobile-ui-provider';
 import { RecentTiles } from './recent-tiles';
@@ -73,7 +73,12 @@ it('MUI-FA07 TC3 a turned-off section shows heading and reason, no tiles, and re
   const reason = screen.getByText(reasonText, { includeHiddenElements: true });
   expect(reason.props.importantForAccessibility).toBe('no-hide-descendants');
   expect(reason.props.accessibilityElementsHidden).toBe(true);
-  expect(screen.getByAccessibilityHint(reasonText)).toBeTruthy();
+  const off = screen.getByTestId('recent-tiles-off');
+  expect(off.props.accessible).toBe(true);
+  expect(off.props.accessibilityLabel).toBe(translate('floor.recent.title'));
+  expect(off.props.accessibilityState).toEqual({ disabled: true });
+  expect(off.props.accessibilityHint).toBe(reasonText);
+  expect(within(off).queryByText(reasonText, { includeHiddenElements: true })).toBeNull();
 });
 
 it('MUI-FA07 TC3 a heading with no people is still drawn', async () => {
@@ -86,7 +91,7 @@ it('MUI-FA07 TC3 a heading with no people is still drawn', async () => {
   expect(screen.queryAllByRole('button')).toHaveLength(0);
 });
 
-it('MUI-FA07 TC4 a heading over people draws it above the tiles', async () => {
+it('MUI-FA07 TC4 a heading over people keeps the tiles', async () => {
   await render(
     <MobileUiProvider>
       <RecentTiles people={[ravi]} onSelect={jest.fn()} headingKey="floor.recent.title" />

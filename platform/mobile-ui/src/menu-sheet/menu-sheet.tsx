@@ -1,14 +1,12 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, View } from 'react-native';
 import type { MessageKey } from '@loomtiq/i18n';
-import { KitText } from '../kit-text/kit-text';
+import { EyebrowHeading } from '../eyebrow-heading/eyebrow-heading';
 import { useMobileUi } from '../provider/mobile-ui-provider';
 
 const SHEET_RADIUS = 18;
 const SHEET_PADDING = 14;
 const SHEET_GAP = 10;
-const TITLE_SIZE = 11;
-const TITLE_SPACING = 0.77;
 
 export interface MenuSheetProps {
   visible: boolean;
@@ -23,7 +21,7 @@ export interface MenuSheetProps {
 
 /** A sheet that opens over the screen with its title and children; a backdrop press or Back closes it. */
 export function MenuSheet({ visible, onClose, titleKey, edge = 'top', children }: MenuSheetProps) {
-  const { colours, t } = useMobileUi();
+  const { colours } = useMobileUi();
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: edge === 'top' ? 'flex-start' : 'flex-end' }}>
@@ -41,7 +39,9 @@ export function MenuSheet({ visible, onClose, titleKey, edge = 'top', children }
           }}
         />
         <View
+          testID="menu-sheet"
           accessibilityViewIsModal
+          onAccessibilityEscape={onClose}
           style={{
             gap: SHEET_GAP,
             padding: SHEET_PADDING,
@@ -49,18 +49,7 @@ export function MenuSheet({ visible, onClose, titleKey, edge = 'top', children }
             backgroundColor: colours.surface,
           }}
         >
-          <KitText
-            accessibilityRole="header"
-            style={{
-              fontSize: TITLE_SIZE,
-              fontWeight: '900',
-              letterSpacing: TITLE_SPACING,
-              textTransform: 'uppercase',
-              color: colours.secondary,
-            }}
-          >
-            {t(titleKey)}
-          </KitText>
+          <EyebrowHeading messageKey={titleKey} />
           {children}
         </View>
       </View>

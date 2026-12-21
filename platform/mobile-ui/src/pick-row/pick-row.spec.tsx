@@ -11,6 +11,7 @@ it('MUI-FA07 TC1 pressing a pick row calls onPress once and its name is its text
   );
   const row = screen.getByRole('button', { name: 'GP-2026-0042' });
   expect(row.props.accessibilityLabel).toBe('GP-2026-0042');
+  expect(row.props.accessibilityHint).toBe('Lorry TN 09 AB 1234');
   expect(screen.getByText('Lorry TN 09 AB 1234')).toBeTruthy();
   await fireEvent.press(row);
   expect(onPress).toHaveBeenCalledTimes(1);

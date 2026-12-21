@@ -1,6 +1,7 @@
 import { Pressable, View } from 'react-native';
 import type { MessageKey } from '@loomtiq/i18n';
 import { chartSeriesColours } from '@loomtiq/tokens';
+import { EyebrowHeading } from '../eyebrow-heading/eyebrow-heading';
 import { KitText } from '../kit-text/kit-text';
 import { useMobileUi } from '../provider/mobile-ui-provider';
 
@@ -13,9 +14,8 @@ const TILE_PADDING_HORIZONTAL = 4;
 const BADGE_SIZE = 38;
 const BADGE_FONT_SIZE = 14;
 const NAME_FONT_SIZE = 14;
-const HEADING_FONT_SIZE = 11;
-const HEADING_SPACING = 0.77;
 const REASON_FONT_SIZE = 13;
+const REASON_GAP = 6;
 
 export interface RecentPerson {
   id: string;
@@ -106,24 +106,6 @@ function RecentTile({ person, onSelect }: RecentTileProps) {
   );
 }
 
-function RecentHeading({ headingKey }: { headingKey: MessageKey }) {
-  const { colours, t } = useMobileUi();
-  return (
-    <KitText
-      accessibilityRole="header"
-      style={{
-        fontSize: HEADING_FONT_SIZE,
-        fontWeight: '900',
-        letterSpacing: HEADING_SPACING,
-        textTransform: 'uppercase',
-        color: colours.secondary,
-      }}
-    >
-      {t(headingKey)}
-    </KitText>
-  );
-}
-
 function TurnedOffRecent({
   headingKey,
   reasonKey,
@@ -133,8 +115,16 @@ function TurnedOffRecent({
 }) {
   const { colours, t } = useMobileUi();
   return (
-    <View accessible accessibilityHint={t(reasonKey)} style={{ gap: TILE_GAP }}>
-      {headingKey === undefined ? null : <RecentHeading headingKey={headingKey} />}
+    <View style={{ gap: REASON_GAP }}>
+      <View
+        testID="recent-tiles-off"
+        accessible
+        accessibilityLabel={t(headingKey ?? reasonKey)}
+        accessibilityState={{ disabled: true }}
+        accessibilityHint={t(reasonKey)}
+      >
+        {headingKey === undefined ? null : <EyebrowHeading messageKey={headingKey} />}
+      </View>
       <KitText
         importantForAccessibility="no-hide-descendants"
         accessibilityElementsHidden
@@ -154,7 +144,7 @@ export function RecentTiles({ people, onSelect, headingKey, offReasonKey }: Rece
   if (people.length === 0 && headingKey === undefined) return null;
   return (
     <View style={{ gap: TILE_GAP }}>
-      {headingKey === undefined ? null : <RecentHeading headingKey={headingKey} />}
+      {headingKey === undefined ? null : <EyebrowHeading messageKey={headingKey} />}
       {inRowsOfThree(people).map((row) => (
         <View
           key={row.map((person) => person?.id ?? 'empty').join('|')}

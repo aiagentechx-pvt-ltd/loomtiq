@@ -37,3 +37,10 @@ it('MUI-FA07 TC2 a hidden sheet shows nothing', async () => {
   await renderSheet(false, jest.fn());
   expect(screen.queryByText('Menu')).toBeNull();
 });
+
+it('MUI-FA07 TC2 the screen-reader escape gesture calls onClose', async () => {
+  const onClose = jest.fn();
+  await renderSheet(true, onClose);
+  await fireEvent(screen.getByTestId('menu-sheet'), 'accessibilityEscape');
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
