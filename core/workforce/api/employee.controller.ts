@@ -85,14 +85,22 @@ export class EmployeeController {
   @Patch(':code')
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(employeeEdit))
-  async update(@Req() request: WorkforceRequest, @Param('code') code: string, @Body() body: unknown) {
+  async update(
+    @Req() request: WorkforceRequest,
+    @Param('code') code: string,
+    @Body() body: unknown,
+  ) {
     return shaped(await updateEmployee(writer(request, this.deps), code, body), request);
   }
 
   @Post(':code/status')
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(employeeStatusEdit))
-  async status(@Req() request: WorkforceRequest, @Param('code') code: string, @Body() body: unknown) {
+  async status(
+    @Req() request: WorkforceRequest,
+    @Param('code') code: string,
+    @Body() body: unknown,
+  ) {
     return shaped(await setEmployeeStatus(writer(request, this.deps), code, body), request);
   }
 
@@ -132,7 +140,11 @@ export class EmployeeController {
   @Post(':code/separation/fnf')
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(separationApprove))
-  async settleFnf(@Req() request: WorkforceRequest, @Param('code') code: string, @Body() body: unknown) {
+  async settleFnf(
+    @Req() request: WorkforceRequest,
+    @Param('code') code: string,
+    @Body() body: unknown,
+  ) {
     return shaped(await settleFnf(writer(request, this.deps), code, body), request);
   }
 

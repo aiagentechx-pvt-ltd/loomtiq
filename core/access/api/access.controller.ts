@@ -174,9 +174,7 @@ export class AccessController {
   @Get('preferences')
   @Authenticated()
   @PartyAllowed()
-  async preferences(
-    @Req() request: AccessHttpRequest,
-  ): Promise<{ ['data']: UserPreferences }> {
+  async preferences(@Req() request: AccessHttpRequest): Promise<{ ['data']: UserPreferences }> {
     return { ['data']: await this.sessions.preferences(signedIn(request)) };
   }
 
