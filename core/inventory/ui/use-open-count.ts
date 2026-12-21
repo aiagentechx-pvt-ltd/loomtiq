@@ -1,8 +1,18 @@
 import { useState } from 'react';
-import { openStockCountCommandSchema, stockCountLimits } from '@loomtiq/contracts';
-import { branchPlainDate, useIntentCommandId, type SelectOption } from '@loomtiq/ui/form';
+import {
+  openStockCountCommandSchema,
+  stockCountLimits,
+  type OpenStockCountCommand,
+} from '@loomtiq/contracts';
+import {
+  branchPlainDate,
+  useHeldCommand,
+  useIntentCommandId,
+  type SelectOption,
+} from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
-import { openCountFailureWords } from './open-count-failure';
+import { InventoryCommandFailure } from './http-inventory-command-api';
+import { openCountRefusalWords } from './open-count-failure';
 import type { StockCountApi } from './stock-count-api';
 import { usePlaceSearch, type PlaceFinder } from './use-place-search';
 
@@ -53,6 +63,13 @@ function usePickedPlaces(options: readonly SelectOption<string>[]) {
   return { picked, addPlace, removePlace };
 }
 
+/** What the count will cover: the places found and chosen, and whether it is blind. */
+function useCountScope(findPlaces: PlaceFinder) {
+  const places = usePlaceSearch(findPlaces, undefined);
+  const [blind, setBlind] = useState(false);
+  return { places, ...usePickedPlaces(places.options), blind, setBlind };
+}
+
 export interface UseOpenCountOptions {
   api: StockCountApi;
   /** Finds the places a count may cover, one page at a time. */
@@ -66,13 +83,16 @@ export function useOpenCount({ api, findPlaces, onOpened }: UseOpenCountOptions)
   const t = useMessages();
   const { timeZone } = useBranchClock();
   const ids = useIntentCommandId();
-  const places = usePlaceSearch(findPlaces, undefined);
-  const { picked, addPlace, removePlace } = usePickedPlaces(places.options);
-  const [blind, setBlind] = useState(false);
+  const { held, send, notJudgedWords } = useHeldCommand<OpenStockCountCommand>();
+  const { blind, picked, ...scope } = useCountScope(findPlaces);
   const [failure, setFailure] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
   async function confirm() {
+    if (held !== null) {
+      await open(held);
+      return;
+    }
     const locationIds = sortedLocationIds([...picked.keys()]);
     const command = openStockCountCommandSchema.safeParse({
       commandId: ids.commandIdFor(intentKey(locationIds, blind)),
@@ -81,33 +101,39 @@ export function useOpenCount({ api, findPlaces, onOpened }: UseOpenCountOptions)
       itemIds: [],
       blind,
     });
-    if (!command.success) {
+    if (command.success) {
+      await open(command.data);
+    } else {
       setFailure(openCountValidationWords(command.error.issues, t));
-      return;
     }
+  }
+
+  async function open(command: OpenStockCountCommand) {
     setFailure(null);
     setIsBusy(true);
     try {
-      await api.open(command.data);
+      await send(command, (sent) => api.open(sent));
       ids.finish();
       onOpened();
     } catch (error) {
-      setFailure(openCountFailureWords(error, t));
+      setFailure(
+        error instanceof InventoryCommandFailure
+          ? openCountRefusalWords(error, t)
+          : notJudgedWords(error),
+      );
     } finally {
       setIsBusy(false);
     }
   }
 
   return {
-    places,
+    ...scope,
     picked,
     blind,
     failure,
     isBusy,
+    isLocked: isBusy || held !== null,
     canConfirm: picked.size > 0,
-    addPlace,
-    removePlace,
-    setBlind,
     confirm,
   };
 }

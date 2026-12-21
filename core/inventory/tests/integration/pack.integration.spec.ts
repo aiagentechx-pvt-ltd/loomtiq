@@ -522,3 +522,95 @@ describe('pack and unpack', () => {
     expect(await balanceOf(unitKey)).toBe('90.000000');
   });
 });
+
+describe('#968 pack and unpack typed quantities', () => {
+  const OLD_FRACTION = '10.5';
+
+  beforeEach(async () => {
+    await database.reset();
+    unitCodeOf.clear();
+  });
+
+  /** A crate of old stock that holds a fraction, as a unit that allowed it left it. */
+  async function oldCrate() {
+    const known = new Set(unitCodeOf.keys());
+    const itemId = await seedItem({ unit: 'KGM' });
+    await run(setTrackingDimensionsCommand, {
+      commandId: uuidv7(),
+      itemId,
+      lotTracked: false,
+      expiryRequired: false,
+      handlingUnitTracked: true,
+    });
+    const placeId = await seedLocation('storage');
+    const { data: received } = await run(
+      receiveStockCommand({ branchId: branchId(), ports: packPorts }),
+      {
+        commandId: uuidv7(),
+        businessDate: DAY,
+        sourceDocument: null,
+        lines: [
+          {
+            itemId,
+            variantId: null,
+            quantity: { value: OLD_FRACTION, unit: 'KGM' },
+            toLocationId: placeId,
+            handlingUnit: { code: 'CR-OLD', typeKey: 'type_crate' },
+          },
+        ],
+      },
+    );
+    for (const unitId of unitCodeOf.keys()) {
+      if (!known.has(unitId)) {
+        unitCodeOf.set(unitId, 'NAR');
+      }
+    }
+    return { crateKey: firstKeyOf(received) };
+  }
+
+  const tooPrecise = (field: string) => ({
+    refusalCode: inventoryCommandErrors.quantityTooPrecise.code,
+    fields: [{ field }],
+  });
+
+  it('#968 TC1 refuses part of an old fractional crate on unpack and takes the whole rest', async () => {
+    const { crateKey } = await oldCrate();
+
+    await expect(unpack([{ stockKeyId: crateKey, quantity: '5.25' }])).rejects.toMatchObject(
+      tooPrecise('lines.0.quantity'),
+    );
+    const { data: unpacked } = await unpack([{ stockKeyId: crateKey, quantity: OLD_FRACTION }]);
+
+    expect(await balanceOf(firstKeyOf(unpacked))).toBe('10.500000');
+    expect(await balanceOf(crateKey)).toBe('0.000000');
+  });
+
+  it('#968 TC1 refuses 10.5 of new whole stock on unpack', async () => {
+    const itemId = await unitItem();
+    const placeId = await seedLocation('storage');
+    const crateKey = await receiveInto({ itemId, placeId }, { code: 'CR-NEW' });
+
+    await expect(unpack([{ stockKeyId: crateKey, quantity: OLD_FRACTION }])).rejects.toMatchObject(
+      tooPrecise('lines.0.quantity'),
+    );
+  });
+
+  it('#968 TC3 packs the whole rest of an old fractional key and refuses part of it', async () => {
+    const { crateKey } = await oldCrate();
+    const { data: unpacked } = await unpack([{ stockKeyId: crateKey, quantity: OLD_FRACTION }]);
+    const looseKey = firstKeyOf(unpacked);
+    const packInto = (code: string, quantity: string) =>
+      run(packCommand({ branchId: branchId(), ports: packPorts }), {
+        commandId: uuidv7(),
+        businessDate: DAY,
+        handlingUnit: { kind: 'new', code, typeKey: 'type_crate' },
+        lines: [{ stockKeyId: looseKey, quantity: nar(quantity) }],
+      });
+
+    await expect(packInto('CR-PART', '5.25')).rejects.toMatchObject(tooPrecise('lines.0.quantity'));
+    const { data: packed } = await packInto('CR-WHOLE', OLD_FRACTION);
+
+    expect(await balanceOf(looseKey)).toBe('0.000000');
+    expect(packed.handlingUnitId).toBe((await storedUnit('CR-WHOLE')).id);
+  });
+});

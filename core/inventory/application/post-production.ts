@@ -34,6 +34,7 @@ import { loadPostingLookups, type PostingLookups } from './posting-lookups';
 import {
   namedUnitIds,
   refuseProducedIntoUnitsElsewhereOrFull,
+  refuseTooPreciseProduction,
   resolveProducedUnits,
 } from './production-units';
 
@@ -199,6 +200,7 @@ async function prepareProductionLines(
     itemIds: producedLines.map((line) => line.itemId),
     locationIds: producedLines.map((line) => line.toLocationId),
   });
+  await refuseTooPreciseProduction(session.tx, { ports: context.ports, lookups }, session.input);
   const consumed = consumedLines.map((line, index) =>
     prepareConsumedLine(session, context, {
       line,

@@ -1,5 +1,7 @@
 # QA-T00d: Contract: lot result and disposition (with approval), and the lot result read
 
+> **Superseded for Phase 1 by FPI-05 (#942)**, 21 Dec 2026 ([ADR-0026 amendment](../../decisions/0026-quality-and-inspection.md#amendment-21-dec-2026-4-point-inspection-in-phase-1)). Do not build from this draft. It stays as input for the later lane.
+
 Drafted by the task-planner agent (30 Nov 2026). **Status: draft; ready when QA-T00 is merged, and QA-T00c (it defines `inspectionVerdicts`) or after changing the import as QA-T00c says. Decide the order with the planner; the screens (QA-T01b) need this task.** **Planner (30 Nov): the answers in [PUR-T00](../purchasing/PUR-T00-purchase-order-and-expected-receipt-contract.md#planners-answers-30-nov-2026-binding-for-every-pur-and-qa-task) settle every open question and bind this task. "Draft" here means only "wait for the tasks named".**
 
 Plain words: the **lot result** is the computed verdict and grade for a whole lot, plus its units. A **disposition** is the decision: release, hold, reject, rework or use as is (a **concession**: failed but accepted by someone entitled). It may need **approval** by someone with the approve permission who is not the person who captured the results or submitted it (D31). When inventory is switched on, an approved disposition posts to it through a port; otherwise the decision is **recorded** and nothing else changes.

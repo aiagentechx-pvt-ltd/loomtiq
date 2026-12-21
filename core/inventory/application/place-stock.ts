@@ -27,6 +27,8 @@ export interface PlaceStockFactoryInput {
   /** The principal's active branch, never a body field. */
   readonly branchId: string;
   readonly ports: InventoryPorts;
+  /** Set only by a host port that sends quantities already checked; never from a body. */
+  readonly quantitiesAlreadyChecked?: true;
 }
 
 type PlacementBody =

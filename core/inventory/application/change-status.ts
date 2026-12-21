@@ -15,6 +15,8 @@ export interface ChangeStatusFactoryInput {
   /** The principal's active branch, never a body field. */
   readonly branchId: string;
   readonly ports: InventoryPorts;
+  /** Set only by a host port that sends stored quantities; never from a body. */
+  readonly quantitiesAlreadyChecked?: true;
 }
 
 /** Moves stock between statuses in place. Stock leaves "awaiting_qc" only with a disposition id. */

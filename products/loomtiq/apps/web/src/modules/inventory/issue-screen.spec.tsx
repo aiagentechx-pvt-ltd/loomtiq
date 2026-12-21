@@ -119,7 +119,9 @@ describe('IssueScreen', () => {
     await userEvent.type(box, '6');
 
     await userEvent.click(confirmButton());
-    expect(await screen.findByText('The issue could not be sent. Try again.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('The result is not known. Press again: sending it again is safe.'),
+    ).toBeInTheDocument();
     await userEvent.click(confirmButton());
 
     expect(await screen.findByText('Issued')).toBeInTheDocument();

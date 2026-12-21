@@ -1,18 +1,13 @@
 import { useState } from 'react';
-import { postStockCountCommandSchema, type StockCountReview } from '@loomtiq/contracts';
-import { branchPlainDate, useIntentCommandId } from '@loomtiq/ui/form';
+import {
+  postStockCountCommandSchema,
+  type PostStockCountCommand,
+  type StockCountReview,
+} from '@loomtiq/contracts';
+import { branchPlainDate, useHeldCommand, useIntentCommandId } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { InventoryCommandFailure } from './http-inventory-command-api';
 import type { StockCountApi } from './stock-count-api';
-
-type Messages = ReturnType<typeof useMessages>;
-
-function postFailureWords(error: unknown, t: Messages): string {
-  if (!(error instanceof InventoryCommandFailure)) {
-    return t('inventory.stockCount.error.send');
-  }
-  return error.message;
-}
 
 export interface UseCountPostOptions {
   api: StockCountApi;
@@ -26,40 +21,40 @@ export function useCountPost({ api, review, canPost, onPosted }: UseCountPostOpt
   const t = useMessages();
   const { timeZone } = useBranchClock();
   const postIds = useIntentCommandId();
+  const { held, send, notJudgedWords } = useHeldCommand<PostStockCountCommand>();
   const [failure, setFailure] = useState<string | null>(null);
   const [isPosting, setIsPosting] = useState(false);
+
+  function newCommand(): PostStockCountCommand | undefined {
+    const intent = { stockCountId: review.stockCountId, expectedVersion: review.version };
+    return postStockCountCommandSchema.safeParse({
+      commandId: postIds.commandIdFor(JSON.stringify(intent)),
+      businessDate: branchPlainDate(new Date(), timeZone),
+      ...intent,
+    }).data;
+  }
 
   async function post() {
     if (!canPost) {
       return;
     }
+    const command = held ?? newCommand();
+    if (command === undefined) {
+      setFailure(t('inventory.stockCount.error.invalid'));
+      return;
+    }
     setFailure(null);
     setIsPosting(true);
-    const payloadKey = JSON.stringify({
-      stockCountId: review.stockCountId,
-      expectedVersion: review.version,
-    });
     try {
-      const parsed = postStockCountCommandSchema.safeParse({
-        commandId: postIds.commandIdFor(payloadKey),
-        businessDate: branchPlainDate(new Date(), timeZone),
-        stockCountId: review.stockCountId,
-        expectedVersion: review.version,
-      });
-      if (!parsed.success) {
-        throw new Error(t('inventory.stockCount.error.invalid'));
-      }
-      await api.post(parsed.data);
+      await send(command, (sent) => api.post(sent));
       postIds.finish();
       onPosted();
     } catch (error) {
-      setFailure(
-        error instanceof Error && error.message === t('inventory.stockCount.error.invalid')
-          ? error.message
-          : postFailureWords(error, t),
-      );
       if (error instanceof InventoryCommandFailure) {
+        setFailure(error.message);
         postIds.finish();
+      } else {
+        setFailure(notJudgedWords(error));
       }
     } finally {
       setIsPosting(false);

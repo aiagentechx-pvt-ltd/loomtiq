@@ -5,7 +5,10 @@ import { changeTicketIdentifierPrefix, ticketValuePrefix } from './change-ticket
 import type { IamDatabase } from './db.js';
 import { login, oauthAccessToken, oauthRefreshToken, session, verification } from './schema.js';
 
-/** Ends the user's sessions and tokens, and any password-change ticket still waiting for them. */
+/**
+ * Ends the user's sessions and tokens, and any password-change ticket still waiting for them. The
+ * sessions go before the tokens, so a token cannot be stored for one of them after the tokens went.
+ */
 export async function revokeUser(auth: IamAuth, userId: string): Promise<void> {
   const ctx = await auth.$context;
   await ctx.internalAdapter.deleteUserSessions(userId);
@@ -27,7 +30,7 @@ export async function revokeUser(auth: IamAuth, userId: string): Promise<void> {
 }
 
 /** How Better Auth stores a refresh token: the SHA-256 of the token, base64url without padding. */
-function storedRefreshToken(token: string): string {
+export function storedRefreshToken(token: string): string {
   return createHash('sha256').update(token).digest('base64url');
 }
 
@@ -46,7 +49,16 @@ export async function revokeOtherSessions(
     await revokeUser(iam.auth, userId);
     return;
   }
+  const isOther = kept.sessionId
+    ? and(eq(session.userId, userId), ne(session.id, kept.sessionId))
+    : eq(session.userId, userId);
   await iam.db.transaction(async (tx) => {
+    const others = await tx.select({ id: session.id }).from(session).where(isOther);
+    await endSessions(
+      tx,
+      others.map((row) => row.id),
+    );
+    // What is left has no session any more, or shares the kept one.
     await tx
       .delete(oauthAccessToken)
       .where(
@@ -58,13 +70,8 @@ export async function revokeOtherSessions(
     await tx
       .delete(oauthRefreshToken)
       .where(and(eq(oauthRefreshToken.userId, userId), ne(oauthRefreshToken.id, kept.id)));
-    await tx
-      .delete(session)
-      .where(
-        kept.sessionId
-          ? and(eq(session.userId, userId), ne(session.id, kept.sessionId))
-          : eq(session.userId, userId),
-      );
+    // A sign-in that finished with the old password after the list above was read.
+    await tx.delete(session).where(isOther);
     await tx
       .delete(verification)
       .where(
@@ -181,10 +188,10 @@ export async function endOtherSessions(
 }
 
 /** What a query needs to run on the database or inside one of its transactions. */
-export type IamExecutor = Pick<IamDatabase, 'select' | 'delete'>;
+export type IamExecutor = Pick<IamDatabase, 'select' | 'delete' | 'transaction'>;
 
 /** Deletes refresh tokens and the access tokens issued from them. The access tokens go first. */
-export async function deleteRefreshTokens(
+async function deleteRefreshTokens(
   executor: IamExecutor,
   refreshIds: readonly string[],
 ): Promise<void> {
@@ -195,6 +202,46 @@ export async function deleteRefreshTokens(
     .delete(oauthAccessToken)
     .where(inArray(oauthAccessToken.refreshId, [...refreshIds]));
   await executor.delete(oauthRefreshToken).where(inArray(oauthRefreshToken.id, [...refreshIds]));
+}
+
+/**
+ * Ends the sessions with the tokens issued from them, and returns how many it ended. Storing a token
+ * takes a key-share lock on its session row, which waits for the lock taken here; once the session is
+ * gone, the foreign key refuses the token. Keep the lock order, the sessions by id and then their
+ * tokens: two calls that meet in another order would block each other.
+ */
+export async function endSessions(
+  executor: IamExecutor,
+  sessionIds: readonly string[],
+): Promise<number> {
+  if (sessionIds.length === 0) {
+    return 0;
+  }
+  return executor.transaction(async (tx) => {
+    const locked = await tx
+      .select({ id: session.id })
+      .from(session)
+      .where(inArray(session.id, [...sessionIds]))
+      .orderBy(session.id)
+      .for('update');
+    const lockedIds = locked.map((row) => row.id);
+    if (lockedIds.length === 0) {
+      return 0;
+    }
+    // Read only after the lock: a token stored while this waited for it is found here.
+    const refreshTokens = await tx
+      .select({ id: oauthRefreshToken.id })
+      .from(oauthRefreshToken)
+      .where(inArray(oauthRefreshToken.sessionId, lockedIds));
+    await deleteRefreshTokens(
+      tx,
+      refreshTokens.map((row) => row.id),
+    );
+    await tx.delete(oauthAccessToken).where(inArray(oauthAccessToken.sessionId, lockedIds));
+    // The tokens go first: deleting a session only clears the link from its tokens.
+    await tx.delete(session).where(inArray(session.id, lockedIds));
+    return lockedIds.length;
+  });
 }
 
 export interface EndSignInsInput {

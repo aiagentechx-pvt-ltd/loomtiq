@@ -40,6 +40,28 @@ function IssueSuccess({ boardHref, stockHref }: Pick<IssueScreenProps, 'boardHre
   );
 }
 
+function IssueFacts({ request }: { request: IssueSource['request'] }) {
+  const t = useMessages();
+  return (
+    <FactList
+      entries={[
+        { key: 'number', label: t('inventory.issue.header.request'), value: request.number },
+        { key: 'for', label: t('inventory.issue.header.for'), value: request.forDocument?.code },
+        {
+          key: 'neededBy',
+          label: t('inventory.issue.header.neededBy'),
+          value: formatPlainDate(request.neededBy),
+        },
+        {
+          key: 'toLocation',
+          label: t('inventory.issue.header.toLocation'),
+          value: request.toLocation.code,
+        },
+      ]}
+    />
+  );
+}
+
 function IssueLines(props: IssueScreenProps & { source: IssueSource }) {
   const t = useMessages();
   const { api, source, canIssue } = props;
@@ -51,22 +73,7 @@ function IssueLines(props: IssueScreenProps & { source: IssueSource }) {
   }
   return (
     <>
-      <FactList
-        entries={[
-          { key: 'number', label: t('inventory.issue.header.request'), value: request.number },
-          { key: 'for', label: t('inventory.issue.header.for'), value: request.forDocument?.code },
-          {
-            key: 'neededBy',
-            label: t('inventory.issue.header.neededBy'),
-            value: formatPlainDate(request.neededBy),
-          },
-          {
-            key: 'toLocation',
-            label: t('inventory.issue.header.toLocation'),
-            value: request.toLocation.code,
-          },
-        ]}
-      />
+      <IssueFacts request={request} />
       <MaterialRequestHistory api={api} materialRequestId={request.materialRequestId} />
       {issue.failure === null ? null : <InlineAlert tone="error" title={issue.failure} />}
       <PlanTableCard
@@ -92,6 +99,8 @@ function IssueLines(props: IssueScreenProps & { source: IssueSource }) {
             picked={canIssue ? issue.picked : null}
             quantityOf={issue.quantityOf}
             problemOf={issue.problemOf}
+            refusedLine={issue.refusedLine}
+            isLocked={issue.isLocked}
             onToggle={issue.toggle}
             onQuantity={issue.setQuantity}
           />

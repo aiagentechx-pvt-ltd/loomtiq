@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PutAwayQueueRow } from '@loomtiq/contracts';
-import { branchPlainDate, useIntentCommandId } from '@loomtiq/ui/form';
+import { branchPlainDate, useHeldCommand, useIntentCommandId } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { InventoryCommandFailure } from './http-inventory-command-api';
 import type { ChosenPlace } from './put-away-change-cell';
@@ -97,47 +97,23 @@ function toggled(keys: ReadonlySet<string>, key: string): ReadonlySet<string> {
   return next;
 }
 
-function failureText(error: unknown, fallback: string): string {
-  return error instanceof InventoryCommandFailure ? error.message : fallback;
+/** One press of Put away selected: how many rows it moves and what it sends. */
+interface PutAwayAttempt {
+  rowCount: number;
+  sends: readonly (() => Promise<unknown>)[];
 }
 
-/** Runs the sends in order; a failure says how many went through before it. */
-async function runSends(
-  sends: readonly (() => Promise<unknown>)[],
-): Promise<{ ok: true } | { ok: false; sent: number; error: unknown }> {
-  let sent = 0;
-  try {
-    for (const send of sends) {
-      await send();
-      sent += 1;
-    }
-    return { ok: true };
-  } catch (error) {
-    return { ok: false, sent, error };
-  }
-}
-
-/**
- * Moves the picked pallets and loose lines, whole, each to the place chosen for its row. Pallets
- * and lines are two commands, each with its own id; a retry sends both again and the server
- * replays the one that already went through. `rows` are the loaded rows, or null until they are:
- * a pick or place whose row has left the queue is forgotten.
- */
-export function usePutAway(
-  apis: PutAwayApis,
-  reload: () => void,
-  rows: readonly PutAwayQueueRow[] | null,
-) {
-  const t = useMessages();
+/** Runs one attempt at a time and keeps it, with its command ids, while its result is not known. */
+function useAttempt(apis: PutAwayApis) {
   const { timeZone } = useBranchClock();
-  const { selected, places, placeIds, toggle, choosePlace, clearSelection, keepPlaces } =
-    useRowChoices(rows);
-  const outcome = useOutcome();
   const unitIds = useIntentCommandId();
   const lineIds = useIntentCommandId();
+  const { held, send, notJudgedWords } = useHeldCommand<PutAwayAttempt>();
 
-  async function confirm() {
-    const picked = (rows ?? []).filter((row) => selected.has(row.rowKey));
+  function newAttempt(
+    picked: readonly PutAwayQueueRow[],
+    placeIds: ReadonlyMap<string, string>,
+  ): PutAwayAttempt | null {
     const sends = putAwaySends({
       picked,
       placeIds,
@@ -146,22 +122,66 @@ export function usePutAway(
       lineIds,
       apis,
     });
-    if (sends === null) {
+    return sends === null ? null : { rowCount: picked.length, sends };
+  }
+
+  /** Runs the sends in order; `onSent` hears each one that went through before a failure. */
+  async function run(attempt: PutAwayAttempt, onSent: () => void) {
+    await send(attempt, async ({ sends }) => {
+      for (const sendCommand of sends) {
+        await sendCommand();
+        onSent();
+      }
+    });
+    unitIds.finish();
+    lineIds.finish();
+  }
+
+  function failureWords(error: unknown): string {
+    return error instanceof InventoryCommandFailure ? error.message : notJudgedWords(error);
+  }
+
+  return { held, newAttempt, run, failureWords };
+}
+
+/**
+ * Moves the picked pallets and loose lines, whole, each to the place chosen for its row. Pallets
+ * and lines are two commands, each with its own id; a retry sends both again and the server
+ * replays the one that already went through. While the result is not known, the same sends go again
+ * and the picks and places are locked. `rows` are the loaded rows, or null until they are:
+ * a pick or place whose row has left the queue is forgotten.
+ */
+export function usePutAway(
+  apis: PutAwayApis,
+  reload: () => void,
+  rows: readonly PutAwayQueueRow[] | null,
+) {
+  const t = useMessages();
+  const { selected, places, placeIds, toggle, choosePlace, clearSelection, keepPlaces } =
+    useRowChoices(rows);
+  const outcome = useOutcome();
+  const { held, newAttempt, run, failureWords } = useAttempt(apis);
+
+  async function confirm() {
+    const picked = (rows ?? []).filter((row) => selected.has(row.rowKey));
+    const attempt = held ?? newAttempt(picked, placeIds);
+    if (attempt === null) {
       outcome.fail(t('inventory.putAway.error.invalid'));
       return;
     }
-    const attemptSize = outcome.start(picked.length);
-    const result = await runSends(sends);
-    if (result.ok) {
-      unitIds.finish();
-      lineIds.finish();
+    const attemptSize = outcome.start(attempt.rowCount);
+    let sentCount = 0;
+    try {
+      await run(attempt, () => {
+        sentCount += 1;
+      });
       clearSelection();
       keepPlaces((rowKey) => !selected.has(rowKey));
       outcome.succeed(attemptSize);
-    } else {
-      outcome.fail(failureText(result.error, t('inventory.putAway.error.send')));
+    } catch (error) {
+      outcome.fail(failureWords(error));
     }
-    if (result.ok || result.sent > 0) {
+    if (sentCount > 0) {
       reload();
     }
   }
@@ -182,6 +202,10 @@ export function usePutAway(
     failure: outcome.failure,
     movedCount: outcome.movedCount,
     isBusy: outcome.isBusy,
+    /** The picks and places cannot change while a send runs or its result is not known. */
+    isLocked: outcome.isBusy || held !== null,
+    /** The rows of the attempt whose result is not known, or null. */
+    heldRowCount: held?.rowCount ?? null,
     confirm,
   };
 }

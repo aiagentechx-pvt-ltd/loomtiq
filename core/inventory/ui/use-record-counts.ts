@@ -24,20 +24,22 @@ export function useRecordCounts(options: UseRecordCountsOptions) {
   const versionState = useSheetVersion(sheet);
   const commands = useCountCommands({ ...options, drafts, versionState });
   const editable = canRecord && sheet.state === 'counting';
-  const quantityLocked = commands.isSaving || commands.isFinishing;
+  const isBusy = commands.isSaving || commands.isFinishing;
+  const isHeld = commands.isSaveHeld || commands.isFinishHeld;
   const canSave =
     editable &&
-    !quantityLocked &&
+    !isBusy &&
     drafts.changedLines.length > 0 &&
     drafts.changedLines.every(
       (line) => parseCountedQuantity(typedOf(line, drafts.drafts), line.baseUnit) === null,
     );
   const canFinish =
-    editable && !quantityLocked && drafts.changedLines.length === 0 && drafts.linesLeft === 0;
+    editable && !isBusy && drafts.changedLines.length === 0 && drafts.linesLeft === 0;
 
   return {
     editable,
-    quantityLocked,
+    /** Closed while a send runs, and while the result of the last one is not known. */
+    quantityLocked: isBusy || isHeld,
     quantityOf: drafts.quantityOf,
     problemOf: drafts.problemOf,
     setQuantity: drafts.setQuantity,

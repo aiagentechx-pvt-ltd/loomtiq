@@ -674,6 +674,32 @@ describe('inspector worklist', () => {
     expect(cardOf('QR-MOVING')).toHaveTextContent('At INS-01 Inspection area');
   });
 
+  it('#967 TC4 a move whose answer is lost locks the place, and the next press sends the same move', async () => {
+    const api = new MemoryQualityReadApi([await heldRow('ready', 'QR-LOST')]);
+    const move = vi.spyOn(api, 'moveToInspection');
+    move.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    renderMovable(api);
+    await boardLoaded();
+    fireEvent.click(within(cardOf('QR-LOST')).getByRole('button', { name: 'Move to inspection' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.mouseDown(within(dialog).getByLabelText('Inspection place'));
+    fireEvent.click(await screen.findByTitle('INS-01 Inspection area'));
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
+
+    expect(
+      await within(dialog).findByText(
+        'The result is not known. Press again: sending it again is safe.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Inspection place')).toBeDisabled();
+    fireEvent.click(within(dialog).getByRole('button', { name: /Move$/ }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(move.mock.calls[1]).toEqual(move.mock.calls[0]);
+  });
+
   it('INS-T06 TC4 INS-U3 TC7 shows the refusal message in the dialog and reuses the command id on the next confirm', async () => {
     const api = new MemoryQualityReadApi([await heldRow('ready', 'QR-REFUSED')]);
     const move = vi.spyOn(api, 'moveToInspection');

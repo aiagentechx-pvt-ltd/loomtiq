@@ -14,9 +14,11 @@ export interface OpenCountDialogProps {
 
 function ChosenPlaces({
   picked,
+  isLocked,
   onRemove,
 }: {
   picked: ReadonlyMap<string, string>;
+  isLocked: boolean;
   onRemove: (placeId: string) => void;
 }) {
   const t = useMessages();
@@ -27,6 +29,7 @@ function ChosenPlaces({
           key={placeId}
           aria-label={t('inventory.stockCount.open.place', { code })}
           checked
+          disabled={isLocked}
           onChange={() => {
             onRemove(placeId);
           }}
@@ -61,6 +64,7 @@ export function OpenCountDialog({ api, findPlaces, onClose, onOpened }: OpenCoun
             aria-label={t('inventory.stockCount.open.addPlace')}
             placeholder={t('inventory.stockCount.open.addPlace')}
             options={open.places.options}
+            disabled={open.isLocked}
             loading={open.places.loading}
             hasMore={open.places.hasMore}
             onSearch={open.places.search}
@@ -75,12 +79,13 @@ export function OpenCountDialog({ api, findPlaces, onClose, onOpened }: OpenCoun
               }}
             />
           ) : null}
-          <ChosenPlaces picked={open.picked} onRemove={open.removePlace} />
+          <ChosenPlaces picked={open.picked} isLocked={open.isLocked} onRemove={open.removePlace} />
         </Stack>
         <p className="lq-field-hint">{t('inventory.stockCount.open.freezeHint')}</p>
       </fieldset>
       <Checkbox
         checked={open.blind}
+        disabled={open.isLocked}
         onChange={(checked) => {
           open.setBlind(checked);
         }}

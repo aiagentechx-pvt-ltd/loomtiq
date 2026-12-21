@@ -203,6 +203,8 @@ export const si: Catalogue = {
   'floor.receive.off.notUnloading': 'මෙම බෙදාහැරීම දැන් බාමින් නැත',
   'floor.receive.action.forbidden': 'බෑම නැවැත්වීමට හෝ නැවත ආරම්භ කිරීමට ඔබට අවසර නැත',
   'floor.receive.action.signedOut': 'ඔබේ පිවිසුම අවසන්. නැවත පිවිස, පසුව උත්සාහ කරන්න.',
+  'floor.receive.action.signedOutUnknown':
+    'ඔබේ පිවිසුම අවසන්. මෙය සුරැකුණාදැයි නොදනී. නැවත පිවිස, යළි කිරීමට පෙර පරීක්ෂා කරන්න.',
   'floor.receive.action.unknown': 'ප්‍රතිඵලය නොදනී. නැවත එබන්න: නැවත යැවීම ආරක්ෂිතයි.',
   'floor.receive.lot': 'ලොට් {code}',
   'floor.receive.moreThanDeclared': 'ප්‍රකාශ කළ ප්‍රමාණයට වඩා {count} වැඩියි',

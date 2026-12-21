@@ -1,4 +1,5 @@
 export {
+  CommandNotJudgedError,
   WriteError,
   WriteErrorCode,
   changedBySchema,
@@ -6,8 +7,10 @@ export {
   fieldErrorSchema,
   fieldsFromIssues,
   fallbackWriteFailure,
+  readCommandRefusal,
   readWriteFailure,
   readWriteSuccessData,
+  refusalSentence,
   withPathId,
   writeErrorMessage,
   writeRefusal,

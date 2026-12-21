@@ -18,7 +18,7 @@ import {
   type NewMaterialRequest,
   type NewMaterialRequestLine,
 } from '../infra/material-request-repository';
-import { baseQuantityOf, refuse } from './line-support';
+import { baseQuantityOf, newQuantities, refuse, refuseTooManyDecimals } from './line-support';
 import type { InventoryPorts } from './ports';
 
 const MATERIAL_REQUEST_NUMBER_TYPE = 'material_request';
@@ -161,6 +161,11 @@ export function raiseMaterialRequestCommand(
         refuse('branch', 'The branch is outside your scope.', factory.branchId);
       }
       await checkProductionPlace(tx, factory, input.toLocationId);
+      await refuseTooManyDecimals(
+        tx,
+        { ports: factory.ports, unitCodes: new Map() },
+        newQuantities(input.lines),
+      );
       const lines: NewMaterialRequestLine[] = [];
       for (const [index, line] of input.lines.entries()) {
         lines.push(await lineRow(session, factory.ports, { line, index }));

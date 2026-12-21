@@ -208,6 +208,15 @@ describe('#111 purchasing package types', () => {
     expect(purchasing.lookupUnits).toBe(readUnitsByCodes);
   });
 
+  it('#968 TC1 inventory reads the decimals of the tenant unit codes from the unit table', () => {
+    const { inventory } = buildModulePorts({
+      db: {} as never,
+      resolver: { resolve: () => Promise.reject(new Error('not used')) },
+    });
+
+    expect(inventory.unitDecimals).toBeTypeOf('function');
+  });
+
   it('#285 TC1 the host wires the supplier and item lookups by code to master data', () => {
     expect(purchasing.lookupSuppliersByCode).toBe(readPartiesByCodes);
     expect(purchasing.lookupItemsByCode).toBe(readItemsByCodes);

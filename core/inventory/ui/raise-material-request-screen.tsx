@@ -43,6 +43,7 @@ function RaiseHeader({
         value={form.header.toLocationId}
         options={[...productionPlaces]}
         error={form.problems['toLocationId']}
+        disabled={form.isLocked}
         required
         onChange={(toLocationId) => {
           form.changeHeader({ toLocationId });
@@ -53,6 +54,7 @@ function RaiseHeader({
         name="neededBy"
         value={form.header.neededBy}
         error={form.problems['neededBy']}
+        disabled={form.isLocked}
         required
         onChange={(date) => {
           form.changeHeader({ neededBy: date ?? '' });
@@ -63,6 +65,7 @@ function RaiseHeader({
         name="note"
         value={form.header.note}
         error={form.problems['note']}
+        disabled={form.isLocked}
         optional
         multiline
         onChange={(note) => {

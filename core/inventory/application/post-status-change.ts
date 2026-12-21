@@ -15,7 +15,13 @@ import {
   lockAndReadUnitContents,
   refuseMovesIntoFullUnits,
 } from './handling-unit-contents';
-import { baseQuantityOf, refuse, refuseWith } from './line-support';
+import {
+  baseQuantityOf,
+  refuse,
+  quantitiesTakenFrom,
+  refuseTooManyDecimals,
+  refuseWith,
+} from './line-support';
 import { finishMoveLines, moveBalances, storeMoveLedger, type MoveLineDraft } from './move-stock';
 import type { InventoryPorts } from './ports';
 import { loadPostingLookups, type PostingLookups } from './posting-lookups';
@@ -28,6 +34,8 @@ const AWAITING_QC = 'awaiting_qc';
 export interface StatusChangeContext {
   readonly branchId: string;
   readonly ports: InventoryPorts;
+  /** Set only by a caller that sends stored quantities; never read from a command body. */
+  readonly quantitiesAlreadyChecked?: true;
 }
 
 function statusChangeType(): MovementType {
@@ -117,6 +125,13 @@ export async function postStatusChange(
     itemIds: [],
     locationIds: [],
   });
+  if (context.quantitiesAlreadyChecked !== true) {
+    await refuseTooManyDecimals(
+      session.tx,
+      { ports: context.ports, unitCodes: lookups.unitCodes },
+      quantitiesTakenFrom(lines),
+    );
+  }
   const drafts = lines.map((line, index) =>
     prepareChange(session, context, { line, index, lookups }),
   );

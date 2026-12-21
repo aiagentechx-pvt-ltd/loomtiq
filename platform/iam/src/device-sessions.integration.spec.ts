@@ -317,6 +317,18 @@ describe('sessions on a floor device (integration)', () => {
     expect(await liveRows(onDevice)).toEqual(ended);
   });
 
+  it('#969 TC1 TC2 ending a session that is on no device deletes its tokens and leaves the other session of the person', async () => {
+    const { userId } = await makeUser();
+    const endedSession = await signInOnDevice(userId, null);
+    const otherSession = await signInOnDevice(userId, null);
+    const ctx = await auth.$context;
+
+    await ctx.internalAdapter.deleteSession(endedSession.sessionToken);
+
+    expect(await liveRows(endedSession)).toEqual(ended);
+    expect(await liveRows(otherSession)).toEqual(kept);
+  });
+
   it('IAM-D05 TC6 ignores a device id in a client request body', async () => {
     const forgedDeviceId = await makeDevice();
     const person = await makeUser();

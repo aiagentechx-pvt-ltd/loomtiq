@@ -2159,7 +2159,6 @@ export const en = {
   'inventory.putAway.empty.toInspection': 'No stock is waiting for inspection.',
   'inventory.putAway.empty.qcHold': 'No stock is on QC hold.',
   'inventory.putAway.error.invalid': 'Choose at least one row and a place for each with Change.',
-  'inventory.putAway.error.send': 'The put-away could not be sent. Try again.',
   'inventory.putAway.subtitle':
     'Pallets and loose stock that arrived and wait for a storage place. Choose a place for each, then put them away.',
   'inventory.putAway.store.label': 'Store',
@@ -2247,7 +2246,6 @@ export const en = {
   'inventory.allocate.short': 'Short by {quantity}',
   'inventory.allocate.error.load': 'What would be held could not be loaded.',
   'inventory.allocate.error.invalid': 'Choose at least one request line.',
-  'inventory.allocate.error.send': 'The allocation could not be sent. Try again.',
   'inventory.allocate.error.insufficientStock':
     'The stock changed and no longer covers this. The new proposal is shown.',
   'inventory.allocate.error.noPolicy': 'No allocation rule applies to this request.',
@@ -2275,7 +2273,6 @@ export const en = {
   'inventory.issue.error.tooMuch':
     'This is more than is held. The most you can issue is {quantity}.',
   'inventory.issue.error.invalid': 'Choose at least one line with a valid quantity.',
-  'inventory.issue.error.send': 'The issue could not be sent. Try again.',
   'inventory.issue.error.exceedsReservation':
     'This is more than the reservation still holds. Open the request again and check the quantities.',
   'inventory.issue.error.notOpen':
@@ -2309,7 +2306,6 @@ export const en = {
   'inventory.raise.error.item': 'Choose an item.',
   'inventory.raise.error.quantity': 'Type a number above zero, with a point for decimals.',
   'inventory.raise.error.invalid': 'The request is not complete. Check each field.',
-  'inventory.raise.error.send': 'The request could not be sent. Try again.',
   'inventory.stockCount.list.title': 'Stock counts',
   'inventory.stockCount.list.table': 'Stock counts',
   'inventory.stockCount.list.open': 'Open count',
@@ -2340,7 +2336,6 @@ export const en = {
   'inventory.stockCount.open.error.loadPlaces': 'The places could not be loaded.',
   'inventory.stockCount.open.error.invalid': 'Choose at least one place.',
   'inventory.stockCount.open.error.tooManyPlaces': 'A count has at most {max} places.',
-  'inventory.stockCount.open.error.send': 'The count could not be opened. Try again.',
   'inventory.stockCount.open.error.scopeOverlap': '{message} {number}',
   'inventory.stockCount.open.error.scopeTooLarge': '{message} {detail} Count one zone at a time.',
   'inventory.stockCount.toList': 'Back to stock counts',
@@ -2367,7 +2362,6 @@ export const en = {
   'inventory.stockCount.state.posted': 'Posted',
   'inventory.stockCount.state.cancelled': 'Cancelled',
   'inventory.stockCount.sheet.error.load': 'The stock count could not be loaded.',
-  'inventory.stockCount.error.send': 'The count could not be sent. Try again.',
   'inventory.stockCount.error.invalid': 'Fix the counted quantities and try again.',
   'inventory.stockCount.error.notNumber': 'Type a number, with a point for decimals.',
   'inventory.stockCount.error.negative': 'A counted quantity cannot be below zero.',
@@ -3037,7 +3031,6 @@ export const en = {
   'quality.disposition.waitingForMaterial': 'Waiting for the material to reach a quality location',
   'quality.disposition.notFound': 'This inspection request was not found.',
   'quality.disposition.error.load': 'The inspection request could not be loaded.',
-  'quality.disposition.error.send': 'The decision could not be sent. Try again.',
   'quality.disposition.backToWorklist': 'Back to the worklist',
   'quality.disposition.openStock': 'Open stock',
   'quality.disposition.nextSteps': 'Next steps',
@@ -3075,7 +3068,6 @@ export const en = {
   'quality.move.choose': 'Choose a place',
   'quality.move.confirm': 'Move',
   'quality.move.error.invalid': 'Choose the inspection place to move to.',
-  'quality.move.error.send': 'The move could not be sent. Try again.',
 
   'barcode.error.title': 'This value cannot be drawn as a barcode.',
   'barcode.error.unsupported':
@@ -3415,6 +3407,8 @@ export const en = {
   'floor.receive.off.notUnloading': 'This delivery is not being unloaded now',
   'floor.receive.action.forbidden': 'You may not pause or resume unloading',
   'floor.receive.action.signedOut': 'Your sign-in has ended. Sign in again, then try again.',
+  'floor.receive.action.signedOutUnknown':
+    'Your sign-in has ended, and it is not known whether this was saved. Sign in again and check it before you repeat it.',
   'floor.receive.action.unknown': 'The result is not known. Press again: sending it again is safe.',
   'floor.receive.lot': 'lot {code}',
   'floor.receive.moreThanDeclared': '{count} more than declared',

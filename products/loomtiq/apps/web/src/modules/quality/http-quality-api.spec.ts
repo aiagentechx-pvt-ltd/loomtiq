@@ -116,6 +116,16 @@ describe('http quality api', () => {
     });
   });
 
+  it('#967 TC4 throws for an answer that does not judge the command', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(new Response('<html></html>', { status: 504 }));
+    fetchImpl.mockResolvedValueOnce(reply({ code: 'AUTH-007', message: 'Session ended.' }, 401));
+    const api = httpQualityApi(fetchImpl);
+
+    await expect(api.decide(decision)).rejects.toMatchObject({ outcome: 'unknown' });
+    await expect(api.decide(decision)).rejects.toMatchObject({ outcome: 'notJudged' });
+  });
+
   it('QA-T01b TC6 rejects a reply that fails the schema', async () => {
     const fetchImpl = vi.fn<typeof fetch>();
     fetchImpl.mockResolvedValueOnce(reply({ ['data']: { commandId } }));

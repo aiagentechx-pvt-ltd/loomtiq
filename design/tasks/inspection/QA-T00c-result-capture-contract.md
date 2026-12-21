@@ -1,5 +1,7 @@
 # QA-T00c: Contract: result capture, defects, finishing and override commands
 
+> **Superseded for Phase 1 by FPI-04 (#941)**, 21 Dec 2026 ([ADR-0026 amendment](../../decisions/0026-quality-and-inspection.md#amendment-21-dec-2026-4-point-inspection-in-phase-1)). Do not build from this draft. It stays as input for the later lane.
+
 Drafted by the task-planner agent (30 Nov 2026). **Status: draft; ready when QA-T00 is merged.** Not on the screen path. **Planner (30 Nov): the answers in [PUR-T00](../purchasing/PUR-T00-purchase-order-and-expected-receipt-contract.md#planners-answers-30-nov-2026-binding-for-every-pur-and-qa-task) settle every open question and bind this task. "Draft" here means only "wait for the tasks named".**
 
 Plain words: an **inspection run** has **sample units** (a drum, a box, a counted piece). The inspector records a **result** per characteristic and **defects** per unit (a defect code, how many, how far). A mistake is **voided** with a reason, never deleted. Finishing a unit freezes it.

@@ -69,7 +69,9 @@
       "@loomtiq/workforce": ["core/workforce/index.ts"],
       "@loomtiq/workforce/ui": ["core/workforce/ui/index.ts"],
       "@loomtiq/write": ["platform/write/src/index.ts"],
-      "@loomtiq/write/envelope": ["platform/write/src/envelope.ts"]
+      "@loomtiq/write/envelope": ["platform/write/src/envelope.ts"],
+      "@loomtiq/shipping": ["core/shipping/index.ts"],
+      "@loomtiq/shipping/ui": ["core/shipping/ui/index.ts"]
     },
     "target": "es2022",
     "lib": ["es2022"],

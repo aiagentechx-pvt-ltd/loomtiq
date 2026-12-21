@@ -43,7 +43,7 @@ Merged: HOST-4, INV-M2-T05, T05b, PACK-T01, PACK-T02. The apparel pack already h
 
 ### B. 4-point inspection
 
-QA-T00b (standard and sampling contract), QA-T00c (result capture), QA-T00d (lot result and disposition), then QA-T01b (result and disposition screen) and the 4-point capture screen (mockup `INS-FourPoint`, tablet `TAB-FourPoint`). The scoring method shipped is `fourPoint` only. It needs a roll's identity and its length and width, so it follows lane A's T11 and T12.
+The tasks are FPI-01 to FPI-27 (#937, decided in the [ADR-0026 amendment](decisions/0026-quality-and-inspection.md#amendment-21-dec-2026-4-point-inspection-in-phase-1)): the contracts FPI-03 (setup and start, replaces QA-T00b), FPI-04 (result capture, replaces QA-T00c) and FPI-05 (decision per unit, replaces QA-T00d), then the decision screens FPI-20 and FPI-21 and the 4-point capture screens FPI-22 to FPI-24 (mockup `INS-FourPoint`, tablet `TAB-FourPoint`). The scoring method shipped is `four_point` only. It needs a roll's identity and its length and width, so it follows lane A's T11 and T12.
 
 The capture screen is the web app on a tablet in Phase 1, so it does not wait for the field app.
 

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   decideDispositionSchema,
+  type DecideDispositionInput,
   type DispositionResult,
   type WorklistRow,
 } from '@loomtiq/contracts';
@@ -12,17 +13,19 @@ import {
   quantityText,
   SectionCard,
   TextField,
+  useHeldCommand,
   useIntentCommandId,
   type ChoiceTileItem,
 } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
+import { refusalSentence } from '@loomtiq/write/envelope';
 import {
   dispositionOptions,
   isDecidable,
   type DecidableChoice,
   type DispositionChoice,
 } from './disposition-options';
-import type { QualityDecisionApi } from './quality-read-api';
+import type { DecisionFailure, QualityDecisionApi } from './quality-read-api';
 
 export interface DecisionFormProps {
   api: QualityDecisionApi;
@@ -32,22 +35,50 @@ export interface DecisionFormProps {
   onDecided: (result: DispositionResult) => void;
 }
 
-/** Sends one decision. The command id is made once per choice and reused on a retry. */
+/** The remarks box: the contract names it `reason`. */
+const REASON_FIELD = 'reason';
+
+/** What the last decision left to say: at the remarks when the reason is wrong, else above the button. */
+function useDecisionNotice() {
+  const [remarksError, setRemarksError] = useState<string | undefined>(undefined);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  function clearErrors() {
+    setRemarksError(undefined);
+    setFailure(null);
+  }
+
+  function showRefusal(refusal: DecisionFailure) {
+    const words = refusalSentence(refusal);
+    if (refusal.fields?.[0]?.field === REASON_FIELD) {
+      setRemarksError(words);
+    } else {
+      setFailure(words);
+    }
+  }
+
+  return { remarksError, setRemarksError, failure, setFailure, clearErrors, showRefusal };
+}
+
+/** Sends one decision. The command is kept until the server judges it; a refusal frees its id. */
 function useDecision({
   api,
   row,
   onDecided,
 }: Pick<DecisionFormProps, 'api' | 'row' | 'onDecided'>) {
-  const t = useMessages();
   const [remarks, setRemarks] = useState('');
-  const [remarksError, setRemarksError] = useState<string | undefined>(undefined);
-  const [failure, setFailure] = useState<string | null>(null);
+  const notice = useDecisionNotice();
   const [decidedChoice, setDecidedChoice] = useState<DecidableChoice | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const intent = useIntentCommandId();
+  const { held, send, notJudgedWords } = useHeldCommand<DecideDispositionInput>();
 
   async function submit(choice: DecidableChoice) {
-    setFailure(null);
+    if (held !== null) {
+      await decide(held);
+      return;
+    }
+    notice.clearErrors();
     const command = decideDispositionSchema.safeParse({
       commandId: intent.commandIdFor(choice),
       requestId: row.requestId,
@@ -56,21 +87,26 @@ function useDecision({
       reason: remarks.trim() === '' ? null : remarks,
     });
     if (!command.success) {
-      setRemarksError(command.error.issues[0]?.message);
+      notice.setRemarksError(command.error.issues[0]?.message);
       return;
     }
-    setRemarksError(undefined);
+    await decide(command.data);
+  }
+
+  async function decide(command: DecideDispositionInput) {
+    notice.clearErrors();
     setIsBusy(true);
     try {
-      const outcome = await api.decide(command.data);
+      const outcome = await send(command, (sent) => api.decide(sent));
+      intent.finish();
       if (outcome.ok) {
-        setDecidedChoice(choice);
+        setDecidedChoice(command.action);
         onDecided(outcome.result);
       } else {
-        setFailure(outcome.failure.message);
+        notice.showRefusal(outcome.failure);
       }
-    } catch {
-      setFailure(t('quality.disposition.error.send'));
+    } catch (error) {
+      notice.setFailure(notJudgedWords(error));
     } finally {
       setIsBusy(false);
     }
@@ -79,14 +115,12 @@ function useDecision({
   return {
     remarks,
     setRemarks,
-    remarksError,
-    clearErrors: () => {
-      setRemarksError(undefined);
-      setFailure(null);
-    },
-    failure,
+    remarksError: notice.remarksError,
+    clearErrors: notice.clearErrors,
+    failure: notice.failure,
     decidedChoice,
     isBusy,
+    isLocked: isBusy || held !== null,
     submit,
   };
 }
@@ -108,7 +142,7 @@ export function DecisionForm({ choice, onChoiceChange, ...decisionProps }: Decis
     key: option.choice,
     title: t(option.titleKey),
     description: t(option.descriptionKey, { quantity }),
-    disabled: !isDecidable(option.choice),
+    disabled: decision.isLocked || !isDecidable(option.choice),
   }));
   const isRejecting = choice === 'reject';
   return (
@@ -128,6 +162,7 @@ export function DecisionForm({ choice, onChoiceChange, ...decisionProps }: Decis
         name="remarks"
         labelKey={isRejecting ? 'quality.disposition.reason' : 'quality.disposition.remarks'}
         value={decision.remarks}
+        disabled={decision.isLocked}
         onChange={decision.setRemarks}
         {...(decision.remarksError === undefined ? {} : { error: decision.remarksError })}
         multiline
