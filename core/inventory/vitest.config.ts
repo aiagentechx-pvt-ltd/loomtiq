@@ -21,6 +21,7 @@ export default defineConfig({
       'ui/count-review-logic.spec.ts',
       'ui/state-meters.spec.ts',
       'ui/use-raise-material-request.spec.ts',
+      'ui/use-movement.spec.ts',
     ],
     exclude: ['tests/integration/**', 'dist/**', 'node_modules/**'],
   },

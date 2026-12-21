@@ -13,6 +13,8 @@ type MovementLoad =
       lines: readonly MovementLine[];
       nextPageToken: string | null;
       isLoadingMore: boolean;
+      /** The last next page failed; the lines and the token are kept, so asking again retries it. */
+      hasLoadMoreFailed: boolean;
     };
 
 type ReadyMovement = Extract<MovementLoad, { kind: 'ready' }>;
@@ -27,18 +29,20 @@ function firstPage(movement: MovementView | null): MovementLoad {
     lines: movement.lines,
     nextPageToken: movement.nextPageToken,
     isLoadingMore: false,
+    hasLoadMoreFailed: false,
   };
 }
 
 function withNextPage(loaded: ReadyMovement, page: MovementView | null): MovementLoad {
   if (page === null) {
-    return { kind: 'failed' };
+    return { ...loaded, isLoadingMore: false, hasLoadMoreFailed: true };
   }
   return {
     ...loaded,
     lines: [...loaded.lines, ...page.lines],
     nextPageToken: page.nextPageToken,
     isLoadingMore: false,
+    hasLoadMoreFailed: false,
   };
 }
 
@@ -46,11 +50,12 @@ function withNextPage(loaded: ReadyMovement, page: MovementView | null): Movemen
 export function useMovement(api: InventoryReadApi, movementId: string) {
   const [state, setState] = useState<MovementLoad>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const latest = useRef({ api, movementId });
-  latest.current = { api, movementId };
+  /** Bumped by every first-page load, so a next page asked for before it is dropped. */
+  const firstPageLoads = useRef(0);
 
   useEffect(() => {
     let isStale = false;
+    firstPageLoads.current += 1;
     setState({ kind: 'loading' });
     api.movement(movementId, { pageSize: inventoryReadLimits.pageSizeDefault }).then(
       (movement) => {
@@ -73,19 +78,19 @@ export function useMovement(api: InventoryReadApi, movementId: string) {
     if (state.kind !== 'ready' || state.nextPageToken === null || state.isLoadingMore) {
       return;
     }
-    const isCurrent = () => latest.current.api === api && latest.current.movementId === movementId;
+    const loadsWhenAsked = firstPageLoads.current;
     const query = { pageSize: inventoryReadLimits.pageSizeDefault, pageToken: state.nextPageToken };
     const loaded = state;
-    setState({ ...state, isLoadingMore: true });
+    setState({ ...state, isLoadingMore: true, hasLoadMoreFailed: false });
     api.movement(movementId, query).then(
       (page) => {
-        if (isCurrent()) {
+        if (firstPageLoads.current === loadsWhenAsked) {
           setState(withNextPage(loaded, page));
         }
       },
       () => {
-        if (isCurrent()) {
-          setState({ kind: 'failed' });
+        if (firstPageLoads.current === loadsWhenAsked) {
+          setState({ ...loaded, hasLoadMoreFailed: true });
         }
       },
     );
