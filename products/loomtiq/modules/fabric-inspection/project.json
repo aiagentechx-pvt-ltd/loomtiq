@@ -18,7 +18,7 @@
       "command": "tsc -p tsconfig.build.json",
       "dependsOn": [
         {
-          "projects": ["core-contracts"],
+          "projects": ["core-contracts", "core-quality", "platform-decimal", "platform-quantity"],
           "target": "build"
         }
       ],

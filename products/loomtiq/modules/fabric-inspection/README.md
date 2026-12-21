@@ -11,3 +11,18 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Points:** the penalty a defect adds to a unit, by its severity class (`classPoints`).
 - **Band:** a range of unit points that ends at `upTo` and carries a grade and a verdict. Bands ascend strictly.
 - **Grade:** the code of the band a unit's figure falls in.
+- **Points per area:** a unit's total points × `per` × f² ÷ (length × width in metres), where f is the exact metre factor of `areaBasis.lengthUnit` from the unit table. Computed with exact decimals and rounded once, half-up, to `resultDecimals`. The rounded figure is the one shown and compared: at or below a band's `upTo` falls in that band.
+- **Lot figure:** the plain mean of the finished units' stored, rounded figures, rounded once. Above `lotAverageLimit` the lot fails; otherwise it is `within_tolerance` when any unit is not `pass`.
+
+## The four_point method
+
+`fourPointMethod` (key `four_point`, version 1) implements the `ScoringMethod` port of `@loomtiq/quality`. It is pure: no database, no clock, and the same figures whatever the order of the defects. Unit measures are `points_total` and `points_per_area`; the lot measure is `average_points_per_area`. Every value is a decimal string.
+
+## Troubleshooting
+
+| Refusal                                      | Cause                                                                     | Fix                                                                   |
+| -------------------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `missing_characteristics`                    | The unit has no measurement for the length or width characteristic.       | Record the length and width before scoring.                           |
+| `unit_size_refused`                          | A length or width is zero, negative, or not in a length unit such as MTR. | Correct the measurement with a positive value in a length unit.       |
+| `unknown_severity_class`                     | A defect's severity class is not in `classPoints`.                        | Add the class to the standard's `classPoints` or fix the defect line. |
+| `areaBasis.lengthUnit` refused at host start | The basis unit is not a length unit of the unit table.                    | Use an upper-case length code such as `YRD` or `MTR`.                 |
