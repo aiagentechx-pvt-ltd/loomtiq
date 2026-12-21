@@ -5,11 +5,11 @@ loomtiq is an industry-neutral manufacturing platform. Each industry is an editi
 - `platform/`: technical building blocks. No domain logic. Never imports `core/` or `products/`.
 - `core/`: industry-neutral business modules, such as inventory and production.
 - `packs/`: industry and country configuration. Data only, never code.
-- `products/loomtiq/`: the product: its apps (`apps/api`, `apps/web`, `apps/mobile`), its contracts, and its industry-specific modules in `modules/`, each tagged with its industry. One industry's modules never import another's. An edition (apparel, paints) is configuration: which packs and industry modules are switched on (proposed in ADR-0002).
+- `products/loomtiq/`: the product: its apps (`apps/api`, `apps/web`, `apps/mobile`), its contracts, and its industry-specific modules in `modules/`, each tagged with its industry. One industry's modules never import another's. An edition (apparel, paints) is configuration: which packs and industry modules are switched on (ADR-0002).
 - `tools/`: generators, lint rules and the AI hook scripts.
 - `design/`: plans, standards and decisions. Start at [design/README.md](design/README.md). An architecture change needs an ADR and approval from the CTO office.
 
-This layout, and rules 6 and 8 below, follow the tiers in ADR-0002, which is still proposed.
+This layout, and rules 6 and 8 below, follow the tiers in ADR-0002.
 
 Before editing a folder, read the `AGENTS.md` nearest to it. It holds that folder's rules.
 

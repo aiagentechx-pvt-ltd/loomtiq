@@ -1,0 +1,24 @@
+{
+  "name": "platform-print",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "platform/print/src",
+  "tags": [
+    "tier:platform",
+    "product:platform",
+    "module:print",
+    "type:application",
+    "runtime:server"
+  ],
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "dependsOn": [{ "projects": ["platform-decimal"], "target": "build" }],
+      "cache": true,
+      "options": {
+        "cwd": "platform/print"
+      },
+      "outputs": ["{projectRoot}/dist"]
+    }
+  }
+}

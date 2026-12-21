@@ -1,8 +1,8 @@
 # ADR-0002: Four tiers: platform, core, packs and the product
 
-| | |
-| --- | --- |
-| Status | Proposed, 24 Nov 2026 |
+|         |                                                                                                                        |
+| ------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Status  | **Accepted by the owner and the CTO office, 21 Dec 2026**                                                              |
 | Changes | [Technical plan](../technical-plan.md) D2 (adds a core tier) and the earlier choice of which modules are floor modules |
 
 ## Context
@@ -11,14 +11,14 @@ The platform holds no domain logic. If inventory, quality and purchasing were pr
 
 ## Decision
 
-| Tier | Folder | Holds | May import |
-| --- | --- | --- | --- |
-| Platform | `platform/` | Technical building blocks with no domain logic (db, tenancy, iam, write, audit, ui, quantity, jobs, connect, mobile-kit…) | platform |
-| Core | `core/` | Industry-neutral business modules: org, access, reference, master-data, inventory, purchasing, quality, production, subcontracting, shipping, workforce, finance-core, integration, reporting | platform, other core modules through their `index.ts`, with no cycles |
-| Packs | `packs/industry/<name>`, `packs/country/<code>` | Versioned configuration bundles, validated by zod schemas that core modules export. No code | (data only) |
-| Product | `products/loomtiq/` | The loomtiq product: apps (api, web, mobile), contracts, and industry-process modules in `modules/`, each tagged with its industry (apparel: orders, cutting, sewing, tracking, packing) | platform, core, the product's own modules. An industry's modules never import another industry's |
+| Tier     | Folder                                          | Holds                                                                                                                                                                                         | May import                                                                                       |
+| -------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Platform | `platform/`                                     | Technical building blocks with no domain logic (db, tenancy, iam, write, audit, ui, quantity, jobs, connect, mobile-kit…)                                                                     | platform                                                                                         |
+| Core     | `core/`                                         | Industry-neutral business modules: org, access, reference, master-data, inventory, purchasing, quality, production, subcontracting, shipping, workforce, finance-core, integration, reporting | platform, other core modules through their `index.ts`, with no cycles                            |
+| Packs    | `packs/industry/<name>`, `packs/country/<code>` | Versioned configuration bundles, validated by zod schemas that core modules export. No code                                                                                                   | (data only)                                                                                      |
+| Product  | `products/loomtiq/`                             | The loomtiq product: apps (api, web, mobile), contracts, and industry-process modules in `modules/`, each tagged with its industry (apparel: orders, cutting, sewing, tracking, packing)      | platform, core, the product's own modules. An industry's modules never import another industry's |
 
-**An edition is configuration, not a folder.** The owner decided on 24 Nov 2026 to keep `products/`, with loomtiq as the product. That editions then become configuration is proposed, following from that choice, and waits for the owner's confirmation. The apparel edition is loomtiq with the apparel pack and the apparel modules switched on. A paints edition later is the same product with the paints pack and paints modules.
+**An edition is configuration, not a folder.** The owner decided on 24 Nov 2026 to keep `products/`, with loomtiq as the product. That editions are configuration follows from that choice, and the owner and the CTO office accepted it on 21 Dec 2026. The apparel edition is loomtiq with the apparel pack and the apparel modules switched on. A paints edition later is the same product with the paints pack and paints modules.
 
 Enforcement:
 
@@ -36,7 +36,7 @@ Enforcement:
 
 ## Alternatives
 
-| Option | Why not |
-| --- | --- |
-| Domain logic in `platform/` | Breaks the "platform holds no domain logic" rule, which keeps platform reusable and small. |
-| Shared domain as npm packages in another repo | Version skew and slower changes, for no gain inside one monorepo. |
+| Option                                        | Why not                                                                                    |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Domain logic in `platform/`                   | Breaks the "platform holds no domain logic" rule, which keeps platform reusable and small. |
+| Shared domain as npm packages in another repo | Version skew and slower changes, for no gain inside one monorepo.                          |
