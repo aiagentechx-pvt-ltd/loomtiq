@@ -89,7 +89,15 @@ describe('received unit contract', () => {
   });
 
   it('PUR-FA01 TC4 parses a draft save with no units unchanged', () => {
-    expect(saveGoodsReceiptDraftSchema.safeParse(draft).success).toBe(true);
+    const parsed = saveGoodsReceiptDraftSchema.safeParse(draft);
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.lines[0]?.units).toEqual([]);
+  });
+
+  it('PUR-FA01 extra refuses the same measured attribute twice in one scan', () => {
+    const measured = { code: 'weight', value: '12.5', source: 'measured' };
+    const repeated = { ...body, attributes: [measured, measured] };
+    expect(issuePaths(recordReceivedUnitSchema.safeParse(repeated))).toEqual(['attributes']);
   });
 
   it('PUR-FA01 TC4 gives a unit with no pallet a null pallet', () => {

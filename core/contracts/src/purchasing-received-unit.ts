@@ -4,6 +4,7 @@ import {
   commandEnvelope,
   commandId,
   inventoryCommandLimits,
+  inventoryCommandMessages,
   reference,
 } from './inventory-commands';
 import { quantitySchema, stockAttributeSchema } from './inventory-read';
@@ -29,6 +30,9 @@ export const recordReceivedUnitSchema = z.object({
   attributes: z
     .array(measuredAttributeSchema)
     .max(purchasingLimits.packageAttributesMax)
+    .refine((values) => new Set(values.map((value) => value.code)).size === values.length, {
+      message: inventoryCommandMessages.attributeRepeated,
+    })
     .default([]),
   pallet: palletRefSchema,
 });
@@ -113,7 +117,7 @@ export const receivedUnitErrors = {
   },
   receivedUnitsDoNotAddUp: {
     code: 'received_units_do_not_add_up',
-    message: 'The received units do not add up to the counted quantity of the line.',
+    message: 'The received units do not add up to the accepted quantity of the line.',
   },
   receivedUnitWithoutLine: {
     code: 'received_unit_without_line',
@@ -125,7 +129,7 @@ export const receivedUnitErrors = {
   },
   palletAtTwoPlaces: {
     code: 'pallet_at_two_places',
-    message: 'This pallet is already at another place.',
+    message: 'The units on this pallet go to more than one place. Give their lines the same place.',
   },
   receivedUnitsOnHoldNotSupported: {
     code: 'received_units_on_hold_not_supported',
