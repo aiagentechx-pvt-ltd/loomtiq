@@ -14,6 +14,7 @@ import {
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { executeCommand, type CommandDefinition } from '@loomtiq/write';
 import { issueGatePassCommand } from '../application/gate-pass';
+import { closePalletCommand } from '../application/pallet-close';
 import { recordPackageWeightCommand } from '../application/package-weighing';
 import { readGatePassByCode, readGatePassSheet } from '../application/read-gate-pass';
 import { readPackageWeightReasons } from '../application/read-package-weight-reasons';
@@ -81,6 +82,18 @@ export class ReceivingDepthController {
   ) {
     assertSameReceipt(id, body, 'goodsReceiptId');
     return this.run(request, recordReceivedUnitCommand, body);
+  }
+
+  @Post('goods-receipts/:id/pallets/close')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(goodsReceiptSave))
+  async closePallet(
+    @Req() request: PurchasingRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    assertSameReceipt(id, body, 'goodsReceiptId');
+    return this.run(request, closePalletCommand, body);
   }
 
   @Get('goods-receipts/:id/packages')

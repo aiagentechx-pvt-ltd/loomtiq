@@ -122,6 +122,15 @@ function unitBody(goodsReceiptId: string, packageId: string) {
   };
 }
 
+function closeBody(goodsReceiptId: string) {
+  return {
+    commandId: uuidv7(),
+    businessDate: HOST_BUSINESS_DATE,
+    goodsReceiptId,
+    palletCode: 'PAL-1',
+  };
+}
+
 function confirmBody(goodsReceiptId: string) {
   return {
     commandId: uuidv7(),
@@ -282,6 +291,40 @@ describe('receiving depth routes through the controller', () => {
     const read = await depth.receivedUnits(request(), goodsReceiptId);
 
     expect(read.data).toEqual({ goodsReceiptId, units: [], pallets: [] });
+  });
+
+  it('PUR-FA04 TC1 closes a pallet through the route and answers with its unit count', async () => {
+    const { depth } = controllers();
+    const { goodsReceiptId, packageId } = await submittedWithDraft();
+    await depth.recordReceivedUnit(request(), goodsReceiptId, unitBody(goodsReceiptId, packageId));
+
+    const closed = await depth.closePallet(request(), goodsReceiptId, closeBody(goodsReceiptId));
+
+    expect(closed.data).toMatchObject({ goodsReceiptId, palletCode: 'PAL-1', unitCount: 1 });
+  });
+
+  it('PUR-FA04 TC3 answers 422 with the code for a pallet not on the receipt', async () => {
+    const { depth } = controllers();
+    const { goodsReceiptId } = await submittedWithDraft();
+
+    const answer = await answerOf(
+      depth.closePallet(request(), goodsReceiptId, closeBody(goodsReceiptId)),
+    );
+
+    expect(answer.status).toBe(422);
+    expect(answer.body.code).toBe(receivedUnitErrors.palletNotOnReceipt.code);
+  });
+
+  it('PUR-FA04 TC4 refuses a close whose body names another goods receipt than the address', async () => {
+    const { depth } = controllers();
+    const { goodsReceiptId } = await submittedWithDraft();
+
+    const answer = await answerOf(
+      depth.closePallet(request(), uuidv7(), closeBody(goodsReceiptId)),
+    );
+
+    expect(answer.status).toBe(400);
+    expect(answer.body.fields).toMatchObject([{ field: 'goodsReceiptId' }]);
   });
 
   it('RCV-T10 TC3 answers 422 with the code for a second pass for one expected receipt', async () => {
