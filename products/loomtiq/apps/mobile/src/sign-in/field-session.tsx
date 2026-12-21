@@ -3,7 +3,11 @@ import { AppState, StyleSheet, View } from 'react-native';
 import type { PushRegistration, Reachability, SignInSession } from '@loomtiq/mobile-kit';
 import { FloorFrame } from '@loomtiq/mobile-ui';
 import { FieldApiProvider } from '../api/field-api-context';
-import { connectionStatusKey, useConnection } from '../connection/use-connection';
+import {
+  connectionStatusKey,
+  useConnection,
+  type ConnectionReport,
+} from '../connection/use-connection';
 import { screenFor, type AppRoute } from '../navigation/routes';
 import { useRouteStack, type RouteStack } from '../navigation/use-route-stack';
 import { routeForScreen } from '../push/open-screen';
@@ -34,14 +38,23 @@ function showTappedScreen(screen: string | undefined, routes: TappedScreenRoutes
   }
 }
 
+/** `busy` means another sign-out is already running, so this call did nothing. */
+type SignOutResult = 'signedOut' | 'failed' | 'busy';
+
 const styles = StyleSheet.create({ touchCapture: { flex: 1 } });
 
 /**
  * Signs the person out once nothing has touched the screen for `idleMinutes`, also when the app
  * comes back from the background past the deadline. It runs only while `active`. Returns the touch
  * handler that restarts the deadline. A client timer for a shared device, not a security control.
+ * `onIdle` answers how the sign-out went; after a failed one the deadline restarts and the timer
+ * waits again.
  */
-function useIdleSignOut(active: boolean, idleMinutes: number, onIdle: () => void) {
+function useIdleSignOut(
+  active: boolean,
+  idleMinutes: number,
+  onIdle: () => Promise<SignOutResult>,
+) {
   const deadline = useRef(0);
   const latestOnIdle = useRef(onIdle);
   latestOnIdle.current = onIdle;
@@ -56,25 +69,35 @@ function useIdleSignOut(active: boolean, idleMinutes: number, onIdle: () => void
     }
     touch();
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopped = false;
     const arm = () => {
       timer = setTimeout(checkDeadline, millisecondsUntilDue(deadline.current, Date.now()));
     };
     // A touch only moves the deadline, so the timer checks it and waits again when it is not reached.
     function checkDeadline() {
       if (isIdleDue(deadline.current, Date.now())) {
-        latestOnIdle.current();
+        signOutIdlePerson();
         return;
       }
       arm();
     }
+    function signOutIdlePerson() {
+      clearTimeout(timer);
+      latestOnIdle.current().then((result) => {
+        if (result === 'failed' && !stopped) {
+          touch();
+          arm();
+        }
+      });
+    }
     const appState = AppState.addEventListener('change', (state) => {
       if (state === 'active' && isIdleDue(deadline.current, Date.now())) {
-        clearTimeout(timer);
-        latestOnIdle.current();
+        signOutIdlePerson();
       }
     });
     arm();
     return () => {
+      stopped = true;
       clearTimeout(timer);
       appState.remove();
     };
@@ -103,7 +126,7 @@ export function FieldSession(props: FieldSessionProps) {
   const { connection, report } = useConnection(props.settings.apiBaseUrl);
   return (
     <FieldApiProvider session={props.session} settings={props.settings} report={report}>
-      <SessionScreens {...props} connection={connection} />
+      <SessionScreens {...props} connection={connection} report={report} />
     </FieldApiProvider>
   );
 }
@@ -205,16 +228,75 @@ function useSessionPhase(
   return { phase, changePhase, push };
 }
 
+interface SessionExitOptions {
+  push: PushRegistration;
+  session: SignInSession;
+  report: ConnectionReport;
+  resetRoutes: () => void;
+  changePhase: (next: Phase) => void;
+  signedIn: boolean;
+  idleMinutes: number;
+}
+
+/**
+ * The way out of a session: the Sign out button and the idle timeout. One sign-out runs at a time,
+ * because an overdue timer, a return from the background and the button can meet. `sessionStarted`
+ * opens the way for the next one. `touch` restarts the idle deadline.
+ */
+function useSessionExit(options: SessionExitOptions) {
+  const { push, session, report, resetRoutes, changePhase, signedIn, idleMinutes } = options;
+  const ending = useRef(false);
+  const sessionStarted = () => {
+    ending.current = false;
+  };
+  /** After a failed step the person stays signed in and can try again. */
+  const endSession = async (signedOutPhase: Phase): Promise<SignOutResult> => {
+    if (ending.current) {
+      return 'busy';
+    }
+    ending.current = true;
+    try {
+      // The device token is removed while the access token still works: the session clears after it.
+      await push.stop();
+      await session.signOut();
+    } catch (error) {
+      ending.current = false;
+      report.callFailed(error);
+      return 'failed';
+    }
+    resetRoutes();
+    changePhase(signedOutPhase);
+    return 'signedOut';
+  };
+  const signOut = () => {
+    endSession(signedOutIdle);
+  };
+  const onIdleTimeout = () => endSession({ ...signedOutIdle, idleMinutes });
+  const touch = useIdleSignOut(signedIn, idleMinutes, onIdleTimeout);
+  return { signOut, touch, sessionStarted };
+}
+
 function SessionScreens({
   session,
   settings,
   openPush,
   connection,
-}: FieldSessionProps & { connection: Reachability }) {
+  report,
+}: FieldSessionProps & { connection: Reachability; report: ConnectionReport }) {
   const { route, push: openRoute, back: backRoute, reset: resetRoutes } = useRouteStack();
   const { phase, changePhase, push } = useSessionPhase(session, openPush, {
     push: openRoute,
     reset: resetRoutes,
+  });
+
+  const { signOut, touch, sessionStarted } = useSessionExit({
+    push,
+    session,
+    report,
+    resetRoutes,
+    changePhase,
+    signedIn: phase.name === 'signedIn',
+    idleMinutes: settings.deviceIdleMinutes,
   });
 
   const signIn = () => {
@@ -224,28 +306,13 @@ function SessionScreens({
       .then(() => currentPerson(session))
       .then(
         (person) => {
+          sessionStarted();
           resetRoutes();
           changePhase({ name: 'signedIn', person });
         },
         () => changePhase({ name: 'signedOut', waiting: false, failed: true }),
       );
   };
-
-  const endSession = (signedOutPhase: Phase) => {
-    // The device token is removed while the access token still works: the session clears after it.
-    push
-      .stop()
-      .then(() => session.signOut())
-      .then(() => {
-        resetRoutes();
-        changePhase(signedOutPhase);
-      });
-  };
-  const signOut = () => endSession(signedOutIdle);
-  const signOutIdle = () =>
-    endSession({ ...signedOutIdle, idleMinutes: settings.deviceIdleMinutes });
-
-  const touch = useIdleSignOut(phase.name === 'signedIn', settings.deviceIdleMinutes, signOutIdle);
 
   return (
     <View

@@ -241,6 +241,28 @@ async function advanceMinutes(minutes: number) {
   });
 }
 
+/** Collects the app-state listeners; the returned function sends them the 'active' event. */
+function captureAppStateChanges(): () => void {
+  let appStateChanges: Array<(state: AppStateStatus) => void> = [];
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_event, onChange) => {
+    appStateChanges.push(onChange);
+    return {
+      remove: () => {
+        appStateChanges = appStateChanges.filter((registered) => registered !== onChange);
+      },
+    };
+  });
+  return () => appStateChanges.forEach((onChange) => onChange('active'));
+}
+
+/** A push registration whose stop stays open until `finishPushStop` is called. */
+function pushStoppingLater() {
+  let finishPushStop: () => void = () => undefined;
+  const push = fakePush();
+  push.stop = jest.fn().mockReturnValue(new Promise<void>((resolve) => (finishPushStop = resolve)));
+  return { push, finishPushStop: () => finishPushStop() };
+}
+
 describe('idle sign-out', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
@@ -282,24 +304,69 @@ describe('idle sign-out', () => {
   });
 
   it('APP-FA03 TC3 coming back from the background past the deadline signs out', async () => {
-    let appStateChanges: Array<(state: AppStateStatus) => void> = [];
-    jest.spyOn(AppState, 'addEventListener').mockImplementation((_event, onChange) => {
-      appStateChanges.push(onChange);
-      return {
-        remove: () => {
-          appStateChanges = appStateChanges.filter((registered) => registered !== onChange);
-        },
-      };
-    });
+    const returnToApp = captureAppStateChanges();
     const session = signedInSession();
     await renderSession(session);
     expect(await screen.findByText(signedInText())).toBeTruthy();
 
     // The phone slept: the clock moved on and no timer ran.
     jest.setSystemTime(Date.now() + (IDLE_MINUTES + 1) * MILLISECONDS_PER_MINUTE);
-    await act(async () => appStateChanges.forEach((onChange) => onChange('active')));
+    await act(async () => returnToApp());
 
     expect(session.signOut).toHaveBeenCalledTimes(1);
+    expect(
+      await screen.findByText(translate('floor.idle.signedOut', { minutes: IDLE_MINUTES })),
+    ).toBeTruthy();
+  });
+
+  it('APP-FA03 TC5 an overdue timer and a return from the background sign out once', async () => {
+    const returnToApp = captureAppStateChanges();
+    const { push, finishPushStop } = pushStoppingLater();
+    const session = signedInSession();
+    await renderSession(session, push);
+    expect(await screen.findByText(signedInText())).toBeTruthy();
+
+    await advanceMinutes(IDLE_MINUTES);
+    await act(async () => returnToApp());
+    await act(async () => finishPushStop());
+
+    expect(push.stop).toHaveBeenCalledTimes(1);
+    expect(session.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('APP-FA03 TC5 pressing Sign out while the idle sign-out runs signs out once and says why', async () => {
+    const { push, finishPushStop } = pushStoppingLater();
+    const session = signedInSession();
+    await renderSession(session, push);
+    expect(await screen.findByText(signedInText())).toBeTruthy();
+
+    await advanceMinutes(IDLE_MINUTES);
+    await fireEvent.press(screen.getByText(translate('shell.user.signOut')));
+    await act(async () => finishPushStop());
+
+    expect(push.stop).toHaveBeenCalledTimes(1);
+    expect(session.signOut).toHaveBeenCalledTimes(1);
+    expect(
+      await screen.findByText(translate('floor.idle.signedOut', { minutes: IDLE_MINUTES })),
+    ).toBeTruthy();
+  });
+
+  it('APP-FA03 TC6 a sign-out that fails leaves the person signed in and the next deadline tries again', async () => {
+    const session = signedInSession({
+      signOut: jest
+        .fn()
+        .mockRejectedValueOnce(new Error('network down'))
+        .mockResolvedValue({ signedOut: true, revokeFailed: false }),
+    });
+    await renderSession(session);
+    expect(await screen.findByText(signedInText())).toBeTruthy();
+
+    await advanceMinutes(IDLE_MINUTES);
+    expect(session.signOut).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(signedInText())).toBeTruthy();
+
+    await advanceMinutes(IDLE_MINUTES);
+    expect(session.signOut).toHaveBeenCalledTimes(2);
     expect(
       await screen.findByText(translate('floor.idle.signedOut', { minutes: IDLE_MINUTES })),
     ).toBeTruthy();
