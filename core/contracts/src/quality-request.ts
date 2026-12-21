@@ -212,6 +212,10 @@ export const worklistRowSchema = z.object({
   place: inspectionPlaceSchema.nullable().optional(),
   /** Handling units the request covers. Absent when the request is not made of units. */
   unitCount: z.number().int().min(1).optional(),
+  /** Present once an inspection has started: units finished, and units that can be inspected. */
+  inspection: z
+    .object({ unitsFinished: z.number().int().min(0), unitsTotal: z.number().int().min(1) })
+    .optional(),
 });
 
 export const worklistPageSchema = z.object({

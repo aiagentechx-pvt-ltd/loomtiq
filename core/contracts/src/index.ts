@@ -1322,6 +1322,26 @@ export {
   type MoveToInspectionResult,
 } from './quality-inspection-move';
 
+export {
+  catalogueDefectSchema,
+  inspectionErrors,
+  inspectionPaths,
+  inspectionSetupSchema,
+  inspectionStandardSchema,
+  inspectionStates,
+  inspectionVerdicts,
+  inspectionZoneSchema,
+  severityClassSchema,
+  standardCharacteristicSchema,
+  standardMeasureSchema,
+  startInspectionResultSchema,
+  startInspectionSchema,
+  type InspectionSetup,
+  type InspectionStandard,
+  type StartInspectionInput,
+  type StartInspectionResult,
+} from './quality-inspection';
+
 export { inspectionPlaceSchema, type InspectionPlace } from './quality-request';
 
 export {
