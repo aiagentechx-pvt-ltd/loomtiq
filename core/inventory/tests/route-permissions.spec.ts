@@ -174,7 +174,7 @@ describe('inventory routes check their own action', () => {
   });
 
   it("INV-M2-T22 TC4 binds inventory's WriteErrorFilter on the handling-unit controller", () => {
-    // Without it the API's global filter answers, and clients lose the refusal codes.
+    // Without it nothing maps the refusal, and the client gets a 500.
     const filters: unknown[] =
       Reflect.getMetadata('__exceptionFilters__', HandlingUnitController) ?? [];
     expect(filters.some((filter) => filter instanceof WriteErrorFilter)).toBe(true);

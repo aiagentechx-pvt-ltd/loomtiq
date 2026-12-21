@@ -11,6 +11,7 @@ import {
   Post,
   Query,
   Req,
+  UseFilters,
 } from '@nestjs/common';
 import { AuthError, AuthErrorCode, permissionKey, RequirePermission } from '@loomtiq/auth';
 import {
@@ -44,6 +45,7 @@ import {
   usersView,
 } from '../domain/permissions';
 import type { AccessPrincipal } from '../application/principal';
+import { WriteErrorFilter } from './write-error.filter';
 
 export const ADMIN_DEPS = Symbol('ADMIN_DEPS');
 
@@ -51,6 +53,7 @@ export interface AdminRequest {
   accessPrincipal?: AccessPrincipal;
 }
 
+@UseFilters(new WriteErrorFilter())
 @Controller('access')
 export class AdminController {
   constructor(@Inject(ADMIN_DEPS) private readonly deps: AdminDeps) {}

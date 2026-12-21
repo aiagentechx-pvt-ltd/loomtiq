@@ -11,6 +11,7 @@ import {
   Post,
   Query,
   Req,
+  UseFilters,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import type { EmployeeData, EmployeeOptions } from '@loomtiq/contracts';
@@ -42,7 +43,9 @@ import type { WorkforceDeps } from './deps';
 import { assertSeparationFilter, redactEmployee, redactList } from './guards';
 import { signedIn, type WorkforceRequest } from './request';
 import { HR_DEPS } from './tokens';
+import { WriteErrorFilter } from './write-error.filter';
 
+@UseFilters(new WriteErrorFilter())
 @Controller('workforce/employees')
 export class EmployeeController {
   constructor(@Inject(HR_DEPS) private readonly deps: WorkforceDeps) {}
@@ -82,14 +85,22 @@ export class EmployeeController {
   @Patch(':code')
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(employeeEdit))
-  async update(@Req() request: WorkforceRequest, @Param('code') code: string, @Body() body: unknown) {
+  async update(
+    @Req() request: WorkforceRequest,
+    @Param('code') code: string,
+    @Body() body: unknown,
+  ) {
     return shaped(await updateEmployee(writer(request, this.deps), code, body), request);
   }
 
   @Post(':code/status')
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(employeeStatusEdit))
-  async status(@Req() request: WorkforceRequest, @Param('code') code: string, @Body() body: unknown) {
+  async status(
+    @Req() request: WorkforceRequest,
+    @Param('code') code: string,
+    @Body() body: unknown,
+  ) {
     return shaped(await setEmployeeStatus(writer(request, this.deps), code, body), request);
   }
 
@@ -129,7 +140,11 @@ export class EmployeeController {
   @Post(':code/separation/fnf')
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(separationApprove))
-  async settleFnf(@Req() request: WorkforceRequest, @Param('code') code: string, @Body() body: unknown) {
+  async settleFnf(
+    @Req() request: WorkforceRequest,
+    @Param('code') code: string,
+    @Body() body: unknown,
+  ) {
     return shaped(await settleFnf(writer(request, this.deps), code, body), request);
   }
 

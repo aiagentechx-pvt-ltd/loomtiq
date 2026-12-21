@@ -10,6 +10,7 @@ import {
   Query,
   Req,
   Res,
+  UseFilters,
 } from '@nestjs/common';
 import { Authenticated, permissionKey, RequirePermission } from '@loomtiq/auth';
 import type { TicketData, TicketListData } from '@loomtiq/contracts';
@@ -26,6 +27,7 @@ import { deskEdit, ticketsSave, ticketsView } from '../domain/permissions';
 import type { SupportDeps } from './deps';
 import { readerOf, writerOf, type SupportRequest } from './request';
 import { SUPPORT_DEPS } from './tokens';
+import { WriteErrorFilter } from './write-error.filter';
 
 interface DownloadResponse {
   status: (code: number) => DownloadResponse;
@@ -34,6 +36,7 @@ interface DownloadResponse {
 }
 
 /** Contract section 4.10. */
+@UseFilters(new WriteErrorFilter())
 @Controller('support/tickets')
 export class SupportController {
   constructor(@Inject(SUPPORT_DEPS) private readonly deps: SupportDeps) {}

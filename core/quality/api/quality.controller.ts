@@ -9,6 +9,7 @@ import {
   Post,
   Query,
   Req,
+  UseFilters,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { withScopedTransaction } from '@loomtiq/tenancy';
@@ -22,7 +23,9 @@ import { dispositionSave, inspectionMoveSave, requestView } from '../domain/perm
 import type { QualityDeps } from './deps';
 import { signedInWithBranch, type QualityRequest } from './request';
 import { QUALITY_DEPS } from './tokens';
+import { WriteErrorFilter } from './write-error.filter';
 
+@UseFilters(new WriteErrorFilter())
 @Controller('quality')
 export class QualityController {
   constructor(@Inject(QUALITY_DEPS) private readonly deps: QualityDeps) {}

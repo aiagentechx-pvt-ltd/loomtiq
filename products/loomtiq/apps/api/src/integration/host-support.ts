@@ -173,11 +173,22 @@ export function receiptLinesFor(
 }
 
 /** The api over the test database, listening on a free local port. */
-export async function startHostApi(
+export function startHostApi(
   database: TestDatabase,
   issuer: TestIssuer,
   resolver: ScopeResolver,
 ): Promise<{ app: INestApplication; baseUrl: string }> {
+  return startHostApiOn({ database, issuer, resolver });
+}
+
+/** The same api, over an apparel pack in another folder when `apparelPackRoot` is given. */
+export async function startHostApiOn(options: {
+  database: TestDatabase;
+  issuer: TestIssuer;
+  resolver: ScopeResolver;
+  apparelPackRoot?: string;
+}): Promise<{ app: INestApplication; baseUrl: string }> {
+  const { database, issuer, resolver, apparelPackRoot } = options;
   const verifier = createAccessTokenVerifier({
     issuer: issuer.issuer,
     accessAudience: issuer.audience,
@@ -201,7 +212,10 @@ export async function startHostApi(
     BETTER_AUTH_SECRET: 'local-only-iam-secret-change-me-now',
   };
   const app = await NestFactory.create(
-    AppModule.register(env, { access: { verifier, resolver, identity } }),
+    AppModule.register(env, {
+      access: { verifier, resolver, identity },
+      ...(apparelPackRoot ? { apparelPackRoot } : {}),
+    }),
     { logger: false },
   );
   applyApiVersionPrefix(app);

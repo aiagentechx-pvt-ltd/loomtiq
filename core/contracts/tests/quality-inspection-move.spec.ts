@@ -1,4 +1,5 @@
 import {
+  inspectionMoveErrors,
   inspectionMovePaths,
   inspectionMoveSourceType,
   movableRequestStates,
@@ -41,5 +42,11 @@ describe('move to inspection', () => {
     expect(inspectionMovePaths.move).toBe('/v1/quality/requests/{requestId}/move-to-inspection');
     expect(inspectionMoveSourceType).toBe('inspection_request');
     expect(movableRequestStates).toEqual(['requested', 'ready']);
+  });
+});
+
+describe('request of handling units', () => {
+  it('QUA-U1 TC6 names the error for a request made of units', () => {
+    expect(inspectionMoveErrors.unitsNotMovable.code).toBe('inspection_request_units_not_movable');
   });
 });

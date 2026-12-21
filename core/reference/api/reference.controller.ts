@@ -10,6 +10,7 @@ import {
   Post,
   Query,
   Req,
+  UseFilters,
 } from '@nestjs/common';
 import { Authenticated, permissionKey, RequirePermission } from '@loomtiq/auth';
 import {
@@ -55,11 +56,13 @@ import {
 import type { ReferenceDeps } from './deps';
 import { signedIn, type ReferenceRequest } from './request';
 import { REFERENCE_DEPS } from './tokens';
+import { WriteErrorFilter } from './write-error.filter';
 
 /**
  * Lookups need a signed-in user at any scope (forms in other modules read them) and return active
  * records only. Administration needs the key and a corporate assignment.
  */
+@UseFilters(new WriteErrorFilter())
 @Controller('master-data/reference')
 export class ReferenceController {
   constructor(@Inject(REFERENCE_DEPS) private readonly deps: ReferenceDeps) {}

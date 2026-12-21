@@ -5,7 +5,6 @@ import {
   type DynamicModule,
   type OnModuleDestroy,
 } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
 import type { PermissionCatalogue } from '@loomtiq/auth';
 import { createDatabase, createPool, type AppDatabase } from '@loomtiq/db';
 import {
@@ -24,7 +23,6 @@ import {
 import type { Pool } from 'pg';
 import { FilesController, type FilesHost } from './files.controller';
 import { FILES_HOST, FILES_OWNS_POOL, FILES_POOL } from './tokens';
-import { WriteErrorFilter } from './write-error.filter';
 
 export interface FilesModuleOptions {
   databaseUrl: string;
@@ -68,7 +66,6 @@ export class FilesModule {
         { provide: FILES_HOST, useValue: host },
         { provide: FILES_POOL, useValue: pool },
         { provide: FILES_OWNS_POOL, useValue: ownsPool },
-        { provide: APP_FILTER, useClass: WriteErrorFilter },
         FilesPoolShutdown,
       ],
     };

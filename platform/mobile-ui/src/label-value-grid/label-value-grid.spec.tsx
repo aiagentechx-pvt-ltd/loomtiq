@@ -35,3 +35,19 @@ it('MUI-FA02 TC3 a long value wraps inside its cell', async () => {
   const cell = screen.getByTestId('label-value-cell');
   expect(StyleSheet.flatten(cell.props.style)).toMatchObject({ flex: 1, minWidth: 0 });
 });
+
+it('APP-FA05 a label given as text, such as an attribute code, is drawn as written', async () => {
+  await render(
+    <MobileUiProvider>
+      <LabelValueGrid
+        items={[
+          { labelText: 'length', text: '90.8 m' },
+          { labelKey: 'floor.lookup.lot', text: 'L-2291' },
+        ]}
+      />
+    </MobileUiProvider>,
+  );
+  expect(screen.getByText('length')).toBeTruthy();
+  expect(screen.getByText('90.8 m')).toBeTruthy();
+  expect(screen.getByText('Lot')).toBeTruthy();
+});

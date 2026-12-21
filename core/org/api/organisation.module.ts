@@ -5,7 +5,6 @@ import {
   type DynamicModule,
   type OnModuleDestroy,
 } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
 import type { PermissionCatalogue } from '@loomtiq/auth';
 import { createDatabase, createPool, type AppDatabase } from '@loomtiq/db';
 import type { ScopeResolver } from '@loomtiq/tenancy';
@@ -18,7 +17,6 @@ import { CompanyController } from './company.controller';
 import { CostCentreController } from './cost-centre.controller';
 import { UnitController } from './unit.controller';
 import { ORG_DEPS, ORG_OWNS_POOL, ORG_POOL } from './tokens';
-import { WriteErrorFilter } from './write-error.filter';
 
 export interface OrgModuleOptions {
   databaseUrl: string;
@@ -55,7 +53,6 @@ export class OrgModule {
         { provide: ORG_DEPS, useValue: deps },
         { provide: ORG_POOL, useValue: pool },
         { provide: ORG_OWNS_POOL, useValue: ownsPool },
-        { provide: APP_FILTER, useClass: WriteErrorFilter },
         OrgPoolShutdown,
       ],
     };

@@ -8,6 +8,7 @@ import {
   Patch,
   Query,
   Req,
+  UseFilters,
 } from '@nestjs/common';
 import {
   AuthError,
@@ -22,12 +23,14 @@ import { getPolicy, listApplications, updatePolicy } from '../application/policy
 import type { AccessPrincipal } from '../application/principal';
 import { policyEdit, policyView } from '../domain/permissions';
 import { ADMIN_DEPS } from './admin.controller';
+import { WriteErrorFilter } from './write-error.filter';
 
 interface PolicyRequest {
   accessPrincipal?: AccessPrincipal;
 }
 
 /** The sign-in and session policy and the applications it can target. */
+@UseFilters(new WriteErrorFilter())
 @Controller('access')
 export class PolicyController {
   constructor(@Inject(ADMIN_DEPS) private readonly deps: AdminDeps) {}

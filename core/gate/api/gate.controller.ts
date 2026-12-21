@@ -10,6 +10,7 @@ import {
   Post,
   Query,
   Req,
+  UseFilters,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { recordGateInSchema } from '@loomtiq/contracts';
@@ -33,10 +34,12 @@ import { gateVisitEdit, gateVisitSave, gateVisitView } from '../domain/permissio
 import type { GateDeps } from './deps';
 import { activeBranch, signedIn, type GateRequest, type SignedIn } from './request';
 import { GATE_DEPS } from './tokens';
+import { WriteErrorFilter } from './write-error.filter';
 
 const gateLogger = new Logger('gate');
 
 /** Gate routes. Each holds a `gate.visit.<action>` key; a command runs at the active branch. */
+@UseFilters(new WriteErrorFilter())
 @Controller('gate')
 export class GateController {
   constructor(@Inject(GATE_DEPS) private readonly deps: GateDeps) {}

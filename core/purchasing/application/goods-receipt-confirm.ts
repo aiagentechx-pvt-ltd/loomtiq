@@ -131,6 +131,7 @@ function inspectionRequestOf(
     variantId: null,
     supplierId: context.receipt.supplierId,
     stockKeyId: entry.stockKeyId,
+    stockKeys: [],
     lot: {
       lotCode: line.lotCode ?? `${context.number}-${line.lineNumber}`,
       quantity: { value: accepted, unit: line.unit },

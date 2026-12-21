@@ -29,7 +29,15 @@ The status strip on the launcher and on every screen says Online or Offline from
 
 Turned off, each with its reason: the queue card and the inbox button ("Comes with the gate pass inbox"), the notifications button (no inbox), RFID sweep ("No hardware chosen yet"), and any shortcut whose screen is not built ("Not built yet"; it turns on by itself when the route gets a screen in `src/navigation/routes.ts`).
 
-A scan calls `GET /v1/inventory/scan?scanned=...`, then vibrates, then acts (`src/scan/scan-route.ts`): one handling unit, lot, variant or place opens the lookup route with that reference; none shows "Nothing matches {code}"; several are listed to pick from. Offline, the scan is refused with "Needs the network" and no call is made.
+A scan calls `GET /v1/inventory/scan?scanned=...`, then vibrates, then acts (`src/scan/scan-route.ts`): one match opens the lookup route with that reference, and only a handling unit has a screen so far (a lot, variant or place is refused as "Not built yet" until APP-FA06); none shows "Nothing matches {code}"; several are listed to pick from. Offline, the scan is refused with "Needs the network" and no call is made.
+
+## Stock lookup
+
+`src/lookup/lookup-screen.tsx` draws `MOB-Lookup` for a scanned handling unit (`src/lookup/unit-card.tsx` is the card). It reads `GET /v1/inventory/handling-units/{id}`: the code, a status tag (the most restrictive status among the unit's stock lines: blocked, damaged, quality hold, else available), the item and variant, the lot and its attributes, the unit's attributes (the attribute `code` is the label, the value and its unit the value), and the place `code`. When the unit's lines differ in item, variant or lot, each line is listed with its lot and quantity and no lot cell is drawn. A unit that holds only other units shows how many; "This unit holds nothing" is for a unit with neither stock nor units. Scanning in the dock replaces the card, and a scan of a place, lot or variant is refused ("Not built yet") until they are built. A unit nothing matches says "Nothing matches {code}", and the dock stays ready.
+
+History shows the last three ledger rows (`GET /v1/inventory/ledger?stockKeyId=...&pageSize=3`, newest first) when the unit holds exactly one stock key, each as movement type, the source document code (else the place it went to), and its business date written as `20 Nov 2026`. With none or several stock keys it is turned off with its reason, and a 403 says "You may not see stock history".
+
+Turned off, each with its reason: Move to bin, Put on hold, Print label, Report issue, and the inspection score ("Inspection score is not shown here yet"). The scan handling and the dock are shared with Home (`src/scan/scan-handling.tsx`).
 
 ```bash
 pnpm exec nx run mobile:lint
@@ -107,6 +115,7 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | Connection      | Online or Offline, shown in the status strip, from `/health` and API calls.                                                                             |
 | Scan outcome    | What a scan asks the home to do: open one thing, say nothing matched, or list several to pick from.                                                     |
 | Turned-off slot | A mockup element drawn muted and not pressable, with the reason it is off.                                                                              |
+| Lookup card     | What a scanned handling unit shows: code, status, item, lot, attributes, place, actions and history.                                                    |
 | Pick list       | The matches of a scan that found several things; the person taps one.                                                                                   |
 
 ## Troubleshooting
@@ -120,3 +129,5 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | The log says `Default FirebaseApp is not initialized`    | No `google-services.json` was set at build time. Follow Push notifications above, then build again.                                                                                                                                      |
 | The strip says Offline although the network works        | `/health` did not answer 200 within 5 seconds. Open `EXPO_PUBLIC_API_BASE_URL/health` from the device (the emulator reaches the host at `10.0.2.2`), and check the API is running.                                                       |
 | The app opens on "The setting ... is missing or invalid" | The named setting is not set when Metro bundles the app. Set it in the environment, then restart Metro with `--clear`.                                                                                                                   |
+| "Nothing matches {code}" on a scanned unit               | The unit read answered 404 for the id the scan found (the code shown is the unit's own), or the scan found nothing. Check the code exists in this branch.                                                                                |
+| The history is off or empty                              | A 403 says "You may not see stock history". "History is shown for a unit that holds one kind of stock" means none or several stock keys. "History could not be loaded" means the read failed or its reply broke the contract.            |

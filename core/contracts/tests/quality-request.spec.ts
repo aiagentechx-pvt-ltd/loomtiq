@@ -5,6 +5,8 @@ import {
   inspectionSources,
   markRequestReadySchema,
   qualityReadPaths,
+  qualityStockKeyErrors,
+  requestStockKeySchema,
   worklistPageSchema,
   worklistQuerySchema,
   worklistRowSchema,
@@ -200,5 +202,107 @@ describe('stock key on a request', () => {
       createInspectionRequestSchema.parse({ ...request, stockKeyId: 'key-1' }).stockKeyId,
     ).toBe('key-1');
     expect(qualityReadPaths.request).toBe('/v1/quality/requests/{requestId}');
+  });
+});
+
+describe('several stock keys on a request', () => {
+  const keyOne = {
+    stockKeyId: 'key-1',
+    handlingUnitCode: 'U-1',
+    quantity: { value: '60', unit: 'MTR' },
+  };
+  const keyTwo = {
+    stockKeyId: 'key-2',
+    handlingUnitCode: 'U-2',
+    quantity: { value: '60', unit: 'MTR' },
+  };
+  const withKeys = (stockKeys: unknown[], change: object = {}) => ({
+    ...request,
+    stockKeys,
+    ...change,
+  });
+
+  it('QUA-U1 TC1 parses an existing body unchanged, with no stock keys', () => {
+    const parsed = createInspectionRequestSchema.parse(request);
+    expect(parsed.stockKeys).toEqual([]);
+    expect(parsed.stockKeyId).toBeNull();
+  });
+
+  it('QUA-U1 TC2 parses a body with two keys and keeps their order', () => {
+    const parsed = createInspectionRequestSchema.parse(withKeys([keyTwo, keyOne]));
+    expect(parsed.stockKeys.map((key) => key.stockKeyId)).toEqual(['key-2', 'key-1']);
+  });
+
+  it('QUA-U1 TC3 refuses stock keys together with a stock key id at stockKeys', () => {
+    const result = createInspectionRequestSchema.safeParse(
+      withKeys([keyOne, keyTwo], { stockKeyId: 'key-9' }),
+    );
+    expect(issuePaths(result)).toEqual(['stockKeys']);
+  });
+
+  it.each([
+    ['a repeated stock key', [keyOne, keyOne], 'stockKeys.1.stockKeyId'],
+    [
+      'a unit other than the lot unit',
+      [{ ...keyOne, quantity: { value: '60', unit: 'KGM' } }],
+      'stockKeys.0.quantity.unit',
+    ],
+    [
+      'a quantity of zero',
+      [{ ...keyOne, quantity: { value: '0', unit: 'MTR' } }],
+      'stockKeys.0.quantity.value',
+    ],
+    [
+      '501 keys',
+      Array.from({ length: 501 }, (_, index) => ({ ...keyOne, stockKeyId: `k${index}` })),
+      'stockKeys',
+    ],
+  ])('QUA-U1 TC4 refuses %s at its path', (_name, stockKeys, path) => {
+    const result = createInspectionRequestSchema.safeParse(withKeys(stockKeys));
+    expect(issuePaths(result)).toContain(path);
+  });
+
+  it('QUA-U1 TC4 names every broken rule at once: the missing document, the two key forms and the repeated key', () => {
+    const result = createInspectionRequestSchema.safeParse(
+      withKeys([keyOne, keyOne], {
+        source: 'goods_receipt',
+        sourceDocument: null,
+        stockKeyId: 'key-9',
+      }),
+    );
+    expect(issuePaths(result)).toEqual(
+      expect.arrayContaining(['sourceDocument', 'stockKeys', 'stockKeys.1.stockKeyId']),
+    );
+  });
+
+  it('QUA-U1 TC5 accepts a worklist row with or without a unit count and refuses 0', () => {
+    const row = {
+      requestId: id,
+      number: 'IR-00001',
+      version: 1,
+      kind: 'incoming',
+      source: 'manual',
+      state: 'requested',
+      priority: 'normal',
+      item: { id, code: 'I1', name: 'Item one' },
+      variant: null,
+      supplier: null,
+      lot: { code: 'L-9', quantity: meters },
+      dueDate: null,
+      isOverdue: false,
+      concessionAsked: false,
+      standard: null,
+      inspector: null,
+    };
+    expect(worklistRowSchema.safeParse({ ...row, unitCount: 3 }).success).toBe(true);
+    expect(worklistRowSchema.safeParse(row).success).toBe(true);
+    expect(issuePaths(worklistRowSchema.safeParse({ ...row, unitCount: 0 }))).toContain(
+      'unitCount',
+    );
+  });
+
+  it('QUA-U1 TC6 exports the stock key schema and the do-not-add-up error', () => {
+    expect(requestStockKeySchema.safeParse(keyOne).success).toBe(true);
+    expect(qualityStockKeyErrors.doNotAddUp.code).toBe('stock_keys_do_not_add_up');
   });
 });

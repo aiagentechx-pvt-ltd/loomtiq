@@ -5,7 +5,6 @@ import {
   type DynamicModule,
   type OnModuleDestroy,
 } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
 import type { PermissionCatalogue } from '@loomtiq/auth';
 import { createDatabase, createPool, type AppDatabase } from '@loomtiq/db';
 import type { ObjectPresigner, ObjectStorage } from '@loomtiq/files';
@@ -14,7 +13,6 @@ import type { Pool } from 'pg';
 import type { SupportDeps } from './deps';
 import { SupportController } from './support.controller';
 import { SUPPORT_DEPS, SUPPORT_OWNS_POOL, SUPPORT_POOL } from './tokens';
-import { WriteErrorFilter } from './write-error.filter';
 
 export interface SupportModuleOptions {
   databaseUrl: string;
@@ -47,7 +45,6 @@ export class SupportModule {
         { provide: SUPPORT_DEPS, useValue: deps },
         { provide: SUPPORT_POOL, useValue: pool },
         { provide: SUPPORT_OWNS_POOL, useValue: ownsPool },
-        { provide: APP_FILTER, useClass: WriteErrorFilter },
         SupportPoolShutdown,
       ],
     };

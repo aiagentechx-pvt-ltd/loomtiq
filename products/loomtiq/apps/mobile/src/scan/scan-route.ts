@@ -18,7 +18,11 @@ function matchOf(reference: ScanReference): ScanMatch {
     case 'handling_unit':
       return {
         code: reference.code,
-        route: { name: 'lookup', handlingUnitId: reference.handlingUnitId },
+        route: {
+          name: 'lookup',
+          handlingUnitId: reference.handlingUnitId,
+          code: reference.code,
+        },
       };
     case 'lot':
       return { code: reference.code, route: { name: 'lookup', lotId: reference.lotId } };

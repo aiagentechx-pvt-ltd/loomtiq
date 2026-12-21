@@ -8,6 +8,7 @@ import {
   Patch,
   Post,
   Req,
+  UseFilters,
 } from '@nestjs/common';
 import {
   Authenticated,
@@ -30,6 +31,7 @@ import type { OrgWriteDeps } from '../application/writes';
 import { organisationEdit, organisationSave, organisationView } from '../domain/permissions';
 import type { OrgDeps } from './deps';
 import { ORG_DEPS } from './tokens';
+import { WriteErrorFilter } from './write-error.filter';
 
 interface OrganisationRequest {
   accessPrincipal?: {
@@ -39,6 +41,7 @@ interface OrganisationRequest {
   };
 }
 
+@UseFilters(new WriteErrorFilter())
 @Controller('master-data/organisation')
 export class OrganisationController {
   constructor(@Inject(ORG_DEPS) private readonly deps: OrgDeps) {}

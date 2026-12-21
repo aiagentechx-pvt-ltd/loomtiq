@@ -27,6 +27,7 @@ import {
   VisitDetailFields,
   visitDetailsPayload,
   type VisitDetailsDraft,
+  type WeightUnitsFailed,
 } from './visit-detail-fields';
 import { useVisitPhotos } from './use-visit-photos';
 import { VisitPhotos, type GatePhotoUpload, type VisitPhoto } from './visit-photos';
@@ -39,6 +40,8 @@ export interface GateInFormProps {
   findGatePass?: FindGatePass;
   /** The units a weight may be typed in; without them the weight fields are off. */
   weightUnits?: readonly LookupOption[];
+  /** Set when the units could not be read; the card says so and offers a retry. */
+  weightUnitsFailed?: WeightUnitsFailed;
   /** Without it the weight variance shows no verdict. */
   weightTolerance?: GateWeightTolerance;
   /** Without it the photo control is off with a reason. */
@@ -338,6 +341,7 @@ export function GateInForm({
   choices,
   findGatePass,
   weightUnits,
+  weightUnitsFailed,
   weightTolerance,
   uploadPhoto,
   onRecorded,
@@ -373,6 +377,7 @@ export function GateInForm({
       <VisitDetailFields
         details={fields.details}
         weightUnits={weightUnits}
+        weightUnitsFailed={weightUnitsFailed}
         defaultWeightUnit={defaultWeightUnit}
         weightTolerance={weightTolerance}
         errors={submitState.fieldErrors}

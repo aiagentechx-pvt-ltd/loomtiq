@@ -9,6 +9,7 @@ import {
   Post,
   Query,
   Req,
+  UseFilters,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import type { OrgCaller } from '../application/records';
@@ -25,7 +26,9 @@ import { orgUnitEdit, orgUnitSave, orgUnitView } from '../domain/permissions';
 import type { OrgDeps } from './deps';
 import { signedIn, type OrgRequest } from './request';
 import { ORG_DEPS } from './tokens';
+import { WriteErrorFilter } from './write-error.filter';
 
+@UseFilters(new WriteErrorFilter())
 @Controller('master-data/organisation/units')
 export class UnitController {
   constructor(@Inject(ORG_DEPS) private readonly deps: OrgDeps) {}

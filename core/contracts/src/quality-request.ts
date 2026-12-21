@@ -22,6 +22,9 @@ export const qualityMessages = {
   reasonTooLong: `A reason is at most ${qualityLimits.reasonLength} characters.`,
   version: 'The version is a whole number from 1.',
   sourceDocumentRequired: 'A request from a goods receipt names its document.',
+  stockKeyAndStockKeys: 'Name one stock key or a list of stock keys, not both.',
+  stockKeysRepeat: 'A stock key appears once in a request.',
+  stockKeyUnitDiffers: 'A stock key is in the unit of the lot.',
 } as const;
 
 /** incoming: new material. retest: material inspected again. ad_hoc: someone asked. */
@@ -63,6 +66,21 @@ export const inspectionLotSchema = z.object({
     .max(inventoryCommandLimits.linesMax),
 });
 
+/** One stock key of a request made of handling units, with the unit's code and its own quantity. */
+export const requestStockKeySchema = z.object({
+  stockKeyId: reference,
+  handlingUnitCode: reference,
+  /** In the lot's unit. The keys add up to the lot quantity; the command checks that with exact decimals. */
+  quantity: positiveQuantity,
+});
+
+export const qualityStockKeyErrors = {
+  doNotAddUp: {
+    code: 'stock_keys_do_not_add_up',
+    message: 'The stock keys do not add up to the lot quantity.',
+  },
+} as const;
+
 export const createInspectionRequestSchema = z
   .object({
     commandId,
@@ -74,6 +92,11 @@ export const createInspectionRequestSchema = z
     supplierId: id.nullable(),
     /** Inventory's stock key of the lot, as text, so quality works with inventory switched off. Null when there is none. */
     stockKeyId: reference.nullable().default(null),
+    /** Several stock keys, each with its own quantity. Empty when the request names one key or none. */
+    stockKeys: z
+      .array(requestStockKeySchema)
+      .max(inventoryCommandLimits.linesMax, inventoryCommandMessages.linesTooMany)
+      .default([]),
     lot: inspectionLotSchema,
     /** A business date. Null: the turnaround of the standard decides. */
     dueDate: z.iso.date().nullable(),
@@ -89,6 +112,33 @@ export const createInspectionRequestSchema = z
   .refine((command) => command.source !== 'goods_receipt' || command.sourceDocument !== null, {
     message: qualityMessages.sourceDocumentRequired,
     path: ['sourceDocument'],
+  })
+  .superRefine((command, context) => {
+    if (command.stockKeys.length > 0 && command.stockKeyId !== null) {
+      context.addIssue({
+        code: 'custom',
+        message: qualityMessages.stockKeyAndStockKeys,
+        path: ['stockKeys'],
+      });
+    }
+    const seenKeys = new Set<string>();
+    command.stockKeys.forEach((key, index) => {
+      if (seenKeys.has(key.stockKeyId)) {
+        context.addIssue({
+          code: 'custom',
+          message: qualityMessages.stockKeysRepeat,
+          path: ['stockKeys', index, 'stockKeyId'],
+        });
+      }
+      seenKeys.add(key.stockKeyId);
+      if (key.quantity.unit !== command.lot.quantity.unit) {
+        context.addIssue({
+          code: 'custom',
+          message: qualityMessages.stockKeyUnitDiffers,
+          path: ['stockKeys', index, 'quantity', 'unit'],
+        });
+      }
+    });
   });
 
 const reason = z
@@ -160,6 +210,8 @@ export const worklistRowSchema = z.object({
    * Absent: this host reads no places (inventory is switched off).
    */
   place: inspectionPlaceSchema.nullable().optional(),
+  /** Handling units the request covers. Absent when the request is not made of units. */
+  unitCount: z.number().int().min(1).optional(),
 });
 
 export const worklistPageSchema = z.object({

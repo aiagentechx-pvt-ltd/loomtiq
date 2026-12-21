@@ -31,7 +31,7 @@ const scanOf = (...references: ScanReference[]): ScanResult => ({
 it('APP-FA04 TC3 one handling unit opens the lookup with its id', () => {
   expect(routeForScan(scanOf(unit))).toEqual({
     kind: 'open',
-    route: { name: 'lookup', handlingUnitId: 'hu-1' },
+    route: { name: 'lookup', handlingUnitId: 'hu-1', code: 'HU-7' },
   });
 });
 

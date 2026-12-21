@@ -52,3 +52,6 @@ export { StepList, type Step, type StepListProps, type StepState } from './step-
 export { PickRow, type PickRowProps } from './pick-row/pick-row';
 export { EyebrowHeading, type EyebrowHeadingProps } from './eyebrow-heading/eyebrow-heading';
 export { MenuSheet, type MenuSheetProps } from './menu-sheet/menu-sheet';
+export { DataText, type DataTextProps, type DataTextSize } from './data-text/data-text';
+export { SplitRow, type SplitRowProps } from './split-row/split-row';
+export { HistoryRow, type HistoryRowProps } from './history-row/history-row';
