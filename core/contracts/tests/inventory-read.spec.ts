@@ -1,3 +1,4 @@
+import { QUANTITY_INTEGER_DIGITS } from '@loomtiq/quantity';
 import { inventoryCommandPaths } from '../src/inventory-commands';
 import {
   handlingUnitViewSchema,
@@ -267,5 +268,34 @@ describe('handling unit view and scan', () => {
     expect(inventoryReadPaths.scan).toBe('/v1/inventory/scan');
     const paths = Object.values(inventoryReadPaths);
     expect(new Set(paths).size).toBe(paths.length);
+  });
+});
+
+describe('#755 quantity digits match the column', () => {
+  const fourteenDigits = '12345678901234';
+  const fifteenDigits = '123456789012345';
+
+  it('#755 TC1 keeps the contract limit equal to the integer digits of the quantity column', () => {
+    expect(inventoryReadLimits.integerDigits).toBe(QUANTITY_INTEGER_DIGITS);
+  });
+
+  it('#755 TC2 accepts 14 integer digits with 6 decimals', () => {
+    expect(
+      quantitySchema.safeParse({ value: `${fourteenDigits}.123456`, unit: 'KGM' }).success,
+    ).toBe(true);
+    expect(
+      signedQuantitySchema.safeParse({ value: `-${fourteenDigits}`, unit: 'KGM' }).success,
+    ).toBe(true);
+  });
+
+  it('#755 TC3 refuses 15 integer digits with a message that states the limit', () => {
+    const result = quantitySchema.safeParse({ value: fifteenDigits, unit: 'KGM' });
+    expect(result.success).toBe(false);
+    const issue = result.error?.issues[0];
+    expect(issue?.path).toEqual(['value']);
+    expect(issue?.message).toContain('up to 14 digits before the decimal point');
+    expect(
+      signedQuantitySchema.safeParse({ value: `-${fifteenDigits}`, unit: 'KGM' }).success,
+    ).toBe(false);
   });
 });

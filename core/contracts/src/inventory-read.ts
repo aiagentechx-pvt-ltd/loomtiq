@@ -3,7 +3,8 @@ import { queryText } from './query-text';
 
 /** Rule 3: quantities are decimal strings with their unit, never JavaScript numbers. */
 export const inventoryReadLimits = {
-  integerDigits: 20,
+  /** What `NUMERIC(20,6)` holds before the point: `QUANTITY_INTEGER_DIGITS` in `@loomtiq/quantity`. */
+  integerDigits: 14,
   decimalDigits: 6,
   unitCodeLength: 10,
   pageSizeMax: 500,
@@ -50,7 +51,7 @@ export const stockAttributeSources = ['supplier', 'measured'] as const;
 /** No leading zeros: "0", "0.5" and "12" are valid, "007" is not. */
 const decimalDigits = `(0|[1-9][0-9]{0,${inventoryReadLimits.integerDigits - 1}})(\\.[0-9]{1,${inventoryReadLimits.decimalDigits}})?`;
 
-const decimalMessage = `Enter a number with up to ${inventoryReadLimits.integerDigits} digits and ${inventoryReadLimits.decimalDigits} decimals.`;
+const decimalMessage = `Enter a number with up to ${inventoryReadLimits.integerDigits} digits before the decimal point and ${inventoryReadLimits.decimalDigits} decimals.`;
 
 const unsignedDecimal = z.string().regex(new RegExp(`^${decimalDigits}$`), decimalMessage);
 

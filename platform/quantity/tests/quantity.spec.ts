@@ -1,5 +1,9 @@
+import { fixedDecimal } from '@loomtiq/decimal';
 import { describe, expect, it } from 'vitest';
 import {
+  QUANTITY_INTEGER_DIGITS,
+  QUANTITY_PRECISION,
+  QUANTITY_SCALE,
   BASE_UNITS,
   UNITS,
   addCatchWeight,
@@ -231,5 +235,15 @@ describe('#105 the apparel and paints units', () => {
 
   it('#105 TC8 has a base unit of factor 1 for fabric weight and energy', () => {
     expect(BASE_UNITS).toMatchObject({ mass_per_area: 'GM', energy: 'KWH' });
+  });
+});
+
+describe('#755 integer digits of the quantity column', () => {
+  it('#755 TC4 names the limit as precision minus scale and the column holds exactly that many', () => {
+    expect(QUANTITY_INTEGER_DIGITS).toBe(14);
+    const widest = `${'9'.repeat(QUANTITY_INTEGER_DIGITS)}.999999`;
+    expect(fixedDecimal(widest, QUANTITY_PRECISION, QUANTITY_SCALE, 'Quantity')).toBe(widest);
+    const tooWide = `1${'0'.repeat(QUANTITY_INTEGER_DIGITS)}`;
+    expect(() => fixedDecimal(tooWide, QUANTITY_PRECISION, QUANTITY_SCALE, 'Quantity')).toThrow();
   });
 });
