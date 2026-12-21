@@ -18,6 +18,7 @@ import {
   refreshGraceHook,
 } from './refresh-grace.js';
 import { iamTables, login, member, session } from './schema.js';
+import { endsItsTokens } from './session-end.js';
 
 // No email scope: the email Better Auth holds is a placeholder and must not leave IAM.
 const scopes = ['openid', 'offline_access'] as const;
@@ -120,11 +121,11 @@ function buildAuth(db: IamDatabase, env: IamEnv, reuse: RefreshReuse) {
     databaseHooks: {
       session: {
         delete: {
-          // Better Auth ends a session on sign-out, end-session, revoke and expiry. A floor session's
-          // tokens must go with it: the session's foreign key would only clear their link and leave them live.
-          before: async (ended) => {
-            if (ended.deviceId) {
-              await deleteSessionTokens(db, [ended.id]);
+          // The provider keeps `offline_access` refresh tokens when their session goes, and the
+          // foreign key only clears their link, so ending a session has to delete them here.
+          before: async (deleted, context) => {
+            if (endsItsTokens(deleted, context?.path, new Date())) {
+              await deleteSessionTokens(db, [deleted.id]);
             }
           },
         },

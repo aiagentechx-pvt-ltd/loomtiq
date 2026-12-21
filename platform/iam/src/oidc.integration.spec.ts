@@ -203,6 +203,88 @@ describe('iam oidc', () => {
     };
   }
 
+  type OidcContext = Awaited<ReturnType<typeof oidc>>;
+
+  const refreshWith = (context: OidcContext, refreshToken: string): Promise<Response> =>
+    oauth.refreshTokenGrantRequest(context.as, context.client, oauth.None(), refreshToken, {
+      additionalParameters: { resource: audience },
+      [oauth.allowInsecureRequests]: true,
+    });
+
+  async function expectRefreshRefused(context: OidcContext, refreshToken: string): Promise<void> {
+    const refused = await refreshWith(context, refreshToken);
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ error: 'invalid_grant' });
+  }
+
+  /** The web app's sign-out: the browser goes to the end-session endpoint with the ID token. */
+  async function endSession(signedIn: {
+    jar: Map<string, string>;
+    idToken: string;
+  }): Promise<void> {
+    const endUrl = new URL(`${base}/api/auth/oauth2/end-session`);
+    endUrl.searchParams.set('id_token_hint', signedIn.idToken);
+    endUrl.searchParams.set('client_id', 'loomtiq-web');
+    endUrl.searchParams.set('post_logout_redirect_uri', `${base}/signed-out`);
+    const answer = await request(base, signedIn.jar, endUrl);
+    const body: unknown = answer.headers.get('location') ? null : await answer.json();
+    const endedAt = answer.headers.get('location') ?? (isRedirectBody(body) ? body.url : '');
+    expect(endedAt.startsWith(`${base}/signed-out`)).toBe(true);
+  }
+
+  /** Moves the end of the session named by the ID token into the past. */
+  async function expireSession(idToken: string): Promise<string> {
+    const { sid } = decodeJwt(idToken);
+    if (typeof sid !== 'string') {
+      throw new Error('The ID token names no session.');
+    }
+    const expired = await running.db
+      .update(session)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(session.id, sid))
+      .returning({ id: session.id });
+    expect(expired).toHaveLength(1);
+    return sid;
+  }
+
+  const sessionRows = (id: string) =>
+    running.db.select({ id: session.id }).from(session).where(eq(session.id, id));
+
+  it('#969 TC1 TC2 TC3 signing out of the web app ends its own refresh token and no other', async () => {
+    const context = await oidc();
+    const signedOut = await passwordLogin(context);
+    const other = await passwordLogin(context);
+
+    await endSession(signedOut);
+
+    await expectRefreshRefused(context, signedOut.refreshToken);
+    // After the refused refresh, so that a refusal that ends the whole family would show here.
+    expect((await refreshWith(context, other.refreshToken)).status).toBe(200);
+  });
+
+  it('#969 TC3 signing out ends the refresh token when the session has already expired', async () => {
+    const context = await oidc();
+    const signedIn = await passwordLogin(context);
+    await expireSession(signedIn.idToken);
+
+    await endSession(signedIn);
+
+    await expectRefreshRefused(context, signedIn.refreshToken);
+  });
+
+  it('#969 a session that only expired leaves its refresh token working', async () => {
+    const context = await oidc();
+    const signedIn = await passwordLogin(context);
+    const sessionId = await expireSession(signedIn.idToken);
+
+    // Better Auth clears the expired session away when the browser comes back with its cookie.
+    const answer = await request(base, signedIn.jar, new URL(`${base}/api/auth/get-session`));
+    expect(answer.status).toBe(200);
+    expect(await sessionRows(sessionId)).toEqual([]);
+
+    expect((await refreshWith(context, signedIn.refreshToken)).status).toBe(200);
+  });
+
   async function nativeOidc() {
     const context = await oidc();
     return {
