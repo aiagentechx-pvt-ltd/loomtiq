@@ -1,5 +1,6 @@
 import {
   createDispatchSchema,
+  dispatchErrors,
   dispatchGateOutResultSchema,
   dispatchLookupSchema,
   dispatchMessages,
@@ -158,5 +159,12 @@ describe('FGD-T02 dispatch contract', () => {
 
   it('FGD-T02 TC4 accepts a lookup that finds no dispatch', () => {
     expect(dispatchLookupSchema.safeParse({ dispatch: null }).success).toBe(true);
+  });
+
+  it('FGD-T06 TC3 names the refusals for too many keys and too precise a quantity', () => {
+    expect(dispatchErrors.tooManyKeys.code).toBe('dispatch_too_many_keys');
+    expect(dispatchErrors.tooManyKeys.message).toContain('500');
+    expect(dispatchErrors.quantityTooPrecise.code).toBe('quantity_too_precise');
+    expect(dispatchErrors.quantityTooPrecise.message.length).toBeGreaterThan(0);
   });
 });

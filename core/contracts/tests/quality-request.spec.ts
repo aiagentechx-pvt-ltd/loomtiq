@@ -145,6 +145,38 @@ describe('worklist', () => {
   });
 });
 
+describe('inspection progress on a worklist row', () => {
+  const row = {
+    requestId: id,
+    number: 'IR-00001',
+    version: 1,
+    kind: 'incoming',
+    source: 'manual',
+    state: 'in_progress',
+    priority: 'normal',
+    item: { id, code: 'item_a', name: 'Item A' },
+    variant: null,
+    supplier: null,
+    lot: { code: 'L-9', quantity: meters },
+    dueDate: null,
+    isOverdue: false,
+    concessionAsked: false,
+    standard: null,
+    inspector: null,
+  };
+
+  it('FPI-03 TC3 parses rows with and without inspection and refuses units total 0', () => {
+    const withProgress = { ...row, inspection: { unitsFinished: 0, unitsTotal: 4 } };
+    const noUnits = { ...row, inspection: { unitsFinished: 0, unitsTotal: 0 } };
+    expect(worklistRowSchema.safeParse(row).success).toBe(true);
+    expect(worklistRowSchema.parse(withProgress).inspection).toEqual({
+      unitsFinished: 0,
+      unitsTotal: 4,
+    });
+    expect(worklistRowSchema.safeParse(noUnits).success).toBe(false);
+  });
+});
+
 describe('place on a worklist row', () => {
   const namedRef = { id, code: 'I1', name: 'Item one' };
   const row = {

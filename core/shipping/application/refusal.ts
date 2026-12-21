@@ -18,6 +18,8 @@ const STATUS_CODE: Record<DispatchError['code'], WriteErrorCode> = {
   unit_not_found: WriteErrorCode.notFound,
   unit_not_dispatchable: WriteErrorCode.invalid,
   unit_inside_named_unit: WriteErrorCode.invalid,
+  quantity_too_precise: WriteErrorCode.invalid,
+  dispatch_too_many_keys: WriteErrorCode.invalid,
   stock_on_other_dispatches: WriteErrorCode.conflict,
   dispatch_not_found: WriteErrorCode.notFound,
   dispatch_already_shipped: WriteErrorCode.conflict,

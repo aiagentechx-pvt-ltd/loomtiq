@@ -1,0 +1,229 @@
+import {
+  finishInspectionSchema,
+  finishUnitSchema,
+  inspectionRunSchema,
+  recordCharacteristicResultSchema,
+  recordDefectSchema,
+  voidResultLineSchema,
+} from '../src/quality-capture';
+
+const commandId = '0199b2a0-7c31-7abc-8def-000000000010';
+const otherId = '0199b2a0-7c31-7abc-8def-000000000011';
+const versionFourId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
+const envelope = { commandId, businessDate: '2026-12-22' };
+
+const defectBody = {
+  ...envelope,
+  inspectionUnitId: otherId,
+  defectCode: 'defect_a',
+  severityClass: 'class_a',
+  along: { value: '2.500000', unit: 'MTR' },
+  zone: 'zone_a',
+};
+
+const measurementBody = {
+  ...envelope,
+  inspectionUnitId: otherId,
+  characteristicCode: 'length',
+  value: { value: '100.000000', unit: 'MTR' },
+};
+
+const voidBody = {
+  ...envelope,
+  inspectionUnitId: otherId,
+  lineKind: 'defect',
+  lineId: otherId,
+  reason: 'Entered on the wrong unit',
+};
+
+const score = {
+  verdict: 'pass',
+  grade: null,
+  measures: [{ code: 'score', value: '12.5', unit: null, decimals: 1, limit: '20' }],
+};
+
+const finishedUnit = {
+  inspectionUnitId: otherId,
+  label: 'Unit 1',
+  quantity: { value: '100.000000', unit: 'MTR' },
+  state: 'finished',
+  measurements: [],
+  defects: [],
+  score,
+  scoreIsLive: false,
+  missingCharacteristics: [],
+};
+
+const run = {
+  inspectionId: otherId,
+  requestId: otherId,
+  requestVersion: 3,
+  requestState: 'ready',
+  state: 'open',
+  standard: { code: 'std_a', version: 1, label: 'Standard A', unitLabel: 'Unit', minimumUnits: 1 },
+  units: [finishedUnit],
+  lotResult: null,
+};
+
+function issuePaths(result: { error?: { issues: { path: PropertyKey[] }[] } }) {
+  return result.error?.issues.map((issue) => issue.path.join('.')) ?? [];
+}
+
+describe('record a defect', () => {
+  it('#941 TC1 accepts a defect with a zone and a position along the unit', () => {
+    expect(recordDefectSchema.safeParse(defectBody).success).toBe(true);
+  });
+
+  it('#941 TC1 accepts a defect with no zone and no position', () => {
+    const result = recordDefectSchema.safeParse({ ...defectBody, along: null, zone: null });
+    expect(result.success).toBe(true);
+  });
+
+  it.each(['defectCode', 'severityClass'])('#941 TC1 requires %s', (field) => {
+    const { [field]: _removed, ...rest } = defectBody as Record<string, unknown>;
+    expect(issuePaths(recordDefectSchema.safeParse(rest))).toContain(field);
+  });
+
+  it('#941 TC1 refuses a position given as a JavaScript number', () => {
+    const result = recordDefectSchema.safeParse({ ...defectBody, along: 2.5 });
+    expect(issuePaths(result)).toContain('along');
+  });
+
+  it('#941 TC1 refuses a position whose value is a JavaScript number', () => {
+    const result = recordDefectSchema.safeParse({
+      ...defectBody,
+      along: { value: 2.5, unit: 'MTR' },
+    });
+    expect(issuePaths(result)).toContain('along.value');
+  });
+});
+
+describe('record a measurement', () => {
+  it('#941 TC2 accepts a decimal string with a unit', () => {
+    expect(recordCharacteristicResultSchema.safeParse(measurementBody).success).toBe(true);
+  });
+
+  it('#941 TC2 accepts a negative value, which the method refuses', () => {
+    const result = recordCharacteristicResultSchema.safeParse({
+      ...measurementBody,
+      value: { value: '-1.000000', unit: 'MTR' },
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('#941 TC2 refuses a value given as a JavaScript number', () => {
+    const result = recordCharacteristicResultSchema.safeParse({
+      ...measurementBody,
+      value: { value: 100, unit: 'MTR' },
+    });
+    expect(issuePaths(result)).toContain('value.value');
+  });
+
+  it('#941 TC2 refuses a value with no unit', () => {
+    const result = recordCharacteristicResultSchema.safeParse({
+      ...measurementBody,
+      value: { value: '100.000000' },
+    });
+    expect(issuePaths(result)).toContain('value.unit');
+  });
+});
+
+describe('void a result line', () => {
+  it('#941 TC3 trims the reason', () => {
+    const result = voidResultLineSchema.parse({ ...voidBody, reason: '  Wrong unit  ' });
+    expect(result.reason).toBe('Wrong unit');
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['empty', ''],
+    ['only spaces', '   '],
+    ['over 200 characters', 'x'.repeat(201)],
+  ])('#941 TC3 refuses a reason that is %s', (_name, reason) => {
+    const result = voidResultLineSchema.safeParse({ ...voidBody, reason });
+    expect(issuePaths(result)).toContain('reason');
+  });
+
+  it('#941 TC3 accepts a reason of exactly 200 characters', () => {
+    const result = voidResultLineSchema.safeParse({ ...voidBody, reason: 'x'.repeat(200) });
+    expect(result.success).toBe(true);
+  });
+});
+
+describe('command ids', () => {
+  it.each([
+    ['record a measurement', recordCharacteristicResultSchema, measurementBody],
+    ['record a defect', recordDefectSchema, defectBody],
+    ['void a line', voidResultLineSchema, voidBody],
+    ['finish a unit', finishUnitSchema, { ...envelope, inspectionUnitId: otherId }],
+    [
+      'finish the lot',
+      finishInspectionSchema,
+      { ...envelope, requestId: otherId, expectedRequestVersion: 3 },
+    ],
+  ])('#941 TC4 %s accepts a UUIDv7 command id', (_name, schema, body) => {
+    expect(schema.safeParse(body).success).toBe(true);
+  });
+
+  it.each([
+    ['record a measurement', recordCharacteristicResultSchema, measurementBody],
+    ['record a defect', recordDefectSchema, defectBody],
+    ['void a line', voidResultLineSchema, voidBody],
+    ['finish a unit', finishUnitSchema, { ...envelope, inspectionUnitId: otherId }],
+    [
+      'finish the lot',
+      finishInspectionSchema,
+      { ...envelope, requestId: otherId, expectedRequestVersion: 3 },
+    ],
+  ])('#941 TC4 %s refuses a command id that is not UUIDv7', (_name, schema, body) => {
+    const result = schema.safeParse({ ...body, commandId: versionFourId });
+    expect(issuePaths(result)).toContain('commandId');
+  });
+});
+
+describe('inspection run read', () => {
+  it('#941 TC5 parses a finished unit', () => {
+    expect(inspectionRunSchema.safeParse(run).success).toBe(true);
+  });
+
+  it('#941 TC5 parses an open unit with no score and a missing characteristic', () => {
+    const openUnit = {
+      ...finishedUnit,
+      state: 'open',
+      score: null,
+      scoreIsLive: true,
+      missingCharacteristics: ['length'],
+    };
+    const result = inspectionRunSchema.safeParse({ ...run, units: [openUnit] });
+    expect(result.success).toBe(true);
+  });
+
+  it('#941 TC5 parses a run whose lot is not finished, with no lot result', () => {
+    const result = inspectionRunSchema.parse(run);
+    expect(result.lotResult).toBeNull();
+  });
+
+  it('#941 TC5 parses a finished lot with its result', () => {
+    const lotResult = { ...score, unitsInspected: 1 };
+    const result = inspectionRunSchema.safeParse({ ...run, state: 'finished', lotResult });
+    expect(result.success).toBe(true);
+  });
+
+  it('#941 TC5 parses a measure whose limit is null', () => {
+    const noLimit = { ...score, measures: [{ ...score.measures[0], limit: null }] };
+    const result = inspectionRunSchema.safeParse({
+      ...run,
+      units: [{ ...finishedUnit, score: noLimit }],
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('#941 TC5 refuses a measure value given as a JavaScript number', () => {
+    const badScore = { ...score, measures: [{ ...score.measures[0], value: 12.5 }] };
+    const result = inspectionRunSchema.safeParse({
+      ...run,
+      units: [{ ...finishedUnit, score: badScore }],
+    });
+    expect(issuePaths(result)).toContain('units.0.score.measures.0.value');
+  });
+});

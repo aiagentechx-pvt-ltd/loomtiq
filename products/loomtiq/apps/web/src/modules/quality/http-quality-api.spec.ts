@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { inspectionMoveErrors } from '@loomtiq/contracts';
+import { inspectionMoveErrors, type DecideDispositionInput } from '@loomtiq/contracts';
 import {
   httpQualityApi,
   MemoryQualityReadApi,
@@ -14,7 +14,8 @@ const decision = {
   expectedRequestVersion: 1,
   action: 'release',
   reason: null,
-} as const;
+  unitActions: [],
+} satisfies DecideDispositionInput;
 
 function reply(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status });

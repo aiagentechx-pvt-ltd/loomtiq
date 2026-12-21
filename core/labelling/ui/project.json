@@ -1,0 +1,8 @@
+{
+  "name": "core-labelling-ui",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "core/labelling/ui",
+  "tags": ["tier:core", "module:labelling", "type:ui", "runtime:web"],
+  "targets": {}
+}

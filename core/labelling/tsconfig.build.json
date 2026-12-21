@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "noEmit": false,
+    "declaration": true,
+    "paths": {
+      "@loomtiq/db": ["platform/db/dist/index.d.ts"]
+    }
+  },
+  "include": ["domain/**/*.ts", "application/**/*.ts", "infra/**/*.ts", "api/**/*.ts", "index.ts"],
+  "exclude": ["**/*.spec.ts", "tests/**/*.ts", "dist"]
+}

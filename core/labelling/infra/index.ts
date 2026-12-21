@@ -1,0 +1,1 @@
+export { labelling } from './schema';

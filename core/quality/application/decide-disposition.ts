@@ -29,6 +29,8 @@ import type { QualityPorts } from './ports';
 
 const DECIDABLE_STATES = ['ready', 'awaiting_decision'];
 const STATUS_CHANGE_PURPOSE = 'change-status';
+const UNIT_ACTIONS_NOT_YET =
+  'Deciding unit by unit is not available yet. Decide the whole lot, or leave the unit actions out.';
 
 export interface DecideDispositionFactoryInput {
   /** The principal's active branch, never a body field. */
@@ -47,6 +49,18 @@ const STOCK_TARGETS = {
 
 function conflict(): WriteError {
   return new WriteError(WriteErrorCode.conflict, writeErrorMessage(WriteErrorCode.conflict));
+}
+
+/**
+ * The contract takes unit actions before this command can act on them (#952). Ignoring them would
+ * release units the inspector rejected, so they are refused.
+ */
+function assertWholeLot(input: DecideDispositionInput): void {
+  if (input.unitActions.length > 0) {
+    throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
+      fields: [{ field: 'unitActions', message: UNIT_ACTIONS_NOT_YET }],
+    });
+  }
 }
 
 function loadDecidable(found: RequestToDecide | null, input: DecideDispositionInput) {
@@ -172,6 +186,7 @@ export function decideDispositionCommand(
       if (!scope.branchIds.includes(factory.branchId)) {
         throw new AuthError(AuthErrorCode.outsideScope, 'The branch is outside your scope.');
       }
+      assertWholeLot(input);
       const request = loadDecidable(await findRequestToDecide(tx, input.requestId), input);
       const dispositionId = uuidv7();
       const movementId = await postStock(session, factory, { request, dispositionId });
