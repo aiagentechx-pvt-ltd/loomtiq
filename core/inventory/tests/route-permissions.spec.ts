@@ -173,6 +173,11 @@ describe('inventory routes check their own action', () => {
     expect(byKey.get(key)?.group).toBe('transaction');
   });
 
+  it('FGD-T19 TC6 shipping whole units requires the ship permission, a transaction permission', () => {
+    expect(requiredKey(HandlingUnitController.prototype, 'shipUnits')).toBe('inventory.ship.save');
+    expect(byKey.get('inventory.ship.save')?.group).toBe('transaction');
+  });
+
   it("INV-M2-T22 TC4 binds inventory's WriteErrorFilter on the handling-unit controller", () => {
     // Without it nothing maps the refusal, and the client gets a 500.
     const filters: unknown[] =

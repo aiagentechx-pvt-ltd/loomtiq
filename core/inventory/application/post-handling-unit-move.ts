@@ -43,6 +43,11 @@ const EMPTY_UNIT = 'An empty unit has no place.';
 
 type UnitLine = MoveHandlingUnitsCommand['lines'][number];
 
+/** Any command line that names a whole unit; a move also names where it goes. */
+export interface UnitNamedByLine {
+  readonly handlingUnitId: string;
+}
+
 /** A unit this move took out of its parent, for the audit. */
 export interface UnitTakenOut {
   readonly handlingUnitId: string;
@@ -55,10 +60,10 @@ export interface PostedUnitMove {
 }
 
 /** A content key that moves, and the command line whose unit carries it. */
-interface MovingKey {
+export interface MovingKey<Line extends UnitNamedByLine = UnitLine> {
   readonly content: HandlingUnitContentKey;
   readonly lineIndex: number;
-  readonly toLocationId: string;
+  readonly line: Line;
 }
 
 interface MoveChecks {
@@ -95,9 +100,13 @@ function subtreeOf(units: ReadonlyMap<string, HandlingUnitNode>, unitId: string)
 }
 
 /** Each named unit's subtree, from the locked trees by parent links; no extra query. */
-function movingKeysOf(trees: UnitTrees, lines: readonly UnitLine[]): MovingKey[] {
+function movingKeysOf<Line extends UnitNamedByLine>(
+  trees: UnitTrees,
+  lines: readonly Line[],
+): MovingKey<Line>[] {
   const named = new Set(lines.map((line) => line.handlingUnitId));
-  return lines.flatMap(({ handlingUnitId, toLocationId }, lineIndex) => {
+  return lines.flatMap((line, lineIndex) => {
+    const { handlingUnitId } = line;
     const field = `lines.${lineIndex}.handlingUnitId`;
     if (ancestorsOf(trees.units, handlingUnitId).some((id) => named.has(id))) {
       refuse(field, MOVES_WITH_ANCESTOR, handlingUnitId);
@@ -107,11 +116,14 @@ function movingKeysOf(trees: UnitTrees, lines: readonly UnitLine[]): MovingKey[]
     if (contents.length === 0) {
       refuse(field, EMPTY_UNIT, handlingUnitId);
     }
-    return contents.map((content) => ({ content, lineIndex, toLocationId }));
+    return contents.map((content) => ({ content, lineIndex, line }));
   });
 }
 
-function movingAt(moving: readonly MovingKey[], index: number): MovingKey {
+export function movingAt<Line extends UnitNamedByLine>(
+  moving: readonly MovingKey<Line>[],
+  index: number,
+): MovingKey<Line> {
   const found = moving[index];
   if (found === undefined) {
     throw new Error(`Move line ${index} has no handling unit content.`);
@@ -132,7 +144,7 @@ function moveDraft(checks: MoveChecks, moving: MovingKey, index: number): MoveLi
     lookups,
     branchId,
     fromLocationId: key.locationId,
-    toLocationId: moving.toLocationId,
+    toLocationId: moving.line.toLocationId,
     field,
   });
   const problem = placementProblem(type, {
@@ -162,7 +174,10 @@ function moveDraft(checks: MoveChecks, moving: MovingKey, index: number): MoveLi
 }
 
 /** A named unit whose parent stays behind; a unit moving with an ancestor was refused. */
-function unitsLeavingParents(trees: UnitTrees, lines: readonly UnitLine[]): UnitTakenOut[] {
+export function unitsLeavingParents(
+  trees: UnitTrees,
+  lines: readonly UnitNamedByLine[],
+): UnitTakenOut[] {
   return lines.flatMap(({ handlingUnitId }) => {
     const parentHandlingUnitId = trees.units.get(handlingUnitId)?.parentHandlingUnitId ?? null;
     return parentHandlingUnitId === null ? [] : [{ handlingUnitId, parentHandlingUnitId }];
@@ -174,11 +189,11 @@ function unitsLeavingParents(trees: UnitTrees, lines: readonly UnitLine[]): Unit
  * each named unit's content keys. More than `linesMax` keys in all is refused; no room check runs,
  * because a move adds no key to a unit.
  */
-async function lockMovingKeys(
+export async function lockMovingKeys<Line extends UnitNamedByLine>(
   tx: AppDatabase,
-  lines: readonly UnitLine[],
+  lines: readonly Line[],
   branchId: string,
-): Promise<{ trees: UnitTrees; moving: MovingKey[] }> {
+): Promise<{ trees: UnitTrees; moving: MovingKey<Line>[] }> {
   await refuseUnitsUnknownOrElsewhere(
     tx,
     lines.map((line, index) => ({

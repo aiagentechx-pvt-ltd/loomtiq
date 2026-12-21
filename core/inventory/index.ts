@@ -76,6 +76,7 @@ export {
   returnHandlingUnitsFromProductionCommand,
   transferHandlingUnitsCommand,
 } from './application/move-handling-units';
+export { shipHandlingUnitsCommand } from './application/ship-handling-units';
 export {
   nestHandlingUnitCommand,
   type NestHandlingUnitFactoryInput,
