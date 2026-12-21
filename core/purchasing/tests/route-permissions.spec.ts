@@ -61,6 +61,7 @@ describe('receiving depth routes check their own action', () => {
     ['gatePassSheet', 'purchasing.expected-receipt.view'],
     ['recordPackageWeight', 'purchasing.goods-receipt.save'],
     ['receivedPackages', 'purchasing.goods-receipt.view'],
+    ['receivedUnits', 'purchasing.goods-receipt.view'],
     ['packageWeightReasons', 'purchasing.goods-receipt.view'],
   ])('RCV-T10 TC1 %s requires %s, a registered key', (method, key) => {
     expect(receivingDepthKey(method)).toBe(key);

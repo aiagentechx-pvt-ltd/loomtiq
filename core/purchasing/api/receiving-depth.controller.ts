@@ -20,6 +20,7 @@ import { readPackageWeightReasons } from '../application/read-package-weight-rea
 import type { PurchasingCommandOptions } from '../application/options';
 import { readReceivedPackages } from '../application/read-received-packages';
 import { recordReceivedUnitCommand } from '../application/received-unit-record';
+import { readReceivedUnits } from '../application/read-received-units';
 import {
   expectedReceiptView,
   gatePassSave,
@@ -86,6 +87,12 @@ export class ReceivingDepthController {
   @RequirePermission(permissionKey(goodsReceiptView))
   async receivedPackages(@Req() request: PurchasingRequest, @Param('id') id: string) {
     return { ['data']: await readReceivedPackages(reader(request, this.deps), id) };
+  }
+
+  @Get('goods-receipts/:id/received-units')
+  @RequirePermission(permissionKey(goodsReceiptView))
+  async receivedUnits(@Req() request: PurchasingRequest, @Param('id') id: string) {
+    return { ['data']: await readReceivedUnits(reader(request, this.deps), id) };
   }
 
   @Get('package-weight-reasons')

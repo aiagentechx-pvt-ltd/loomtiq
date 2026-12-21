@@ -70,6 +70,7 @@ export { recordPackageWeightCommand } from './application/package-weighing';
 export { recordReceivedUnitCommand } from './application/received-unit-record';
 export { readPackageWeightReasons } from './application/read-package-weight-reasons';
 export { readReceivedPackages } from './application/read-received-packages';
+export { readReceivedUnits } from './application/read-received-units';
 export { readPackageWeightFindings } from './application/read-package-weight-findings';
 export { issueGatePassCommand } from './application/gate-pass';
 export { readGatePassByCode, readGatePassSheet } from './application/read-gate-pass';
