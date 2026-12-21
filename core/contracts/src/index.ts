@@ -1219,6 +1219,35 @@ export {
 } from './purchasing-gate-pass';
 
 export {
+  createDispatchSchema,
+  dispatchErrors,
+  dispatchGateOutResultSchema,
+  dispatchLimits,
+  dispatchLineSchema,
+  dispatchListQuerySchema,
+  dispatchListRowSchema,
+  dispatchListSchema,
+  dispatchLookupQuerySchema,
+  dispatchLookupSchema,
+  dispatchMessages,
+  dispatchPassCode,
+  dispatchPaths,
+  dispatchResultSchema,
+  dispatchSheetSchema,
+  dispatchStatuses,
+  recordDispatchGateOutSchema,
+  type CreateDispatchInput,
+  type DispatchGateOutResult,
+  type DispatchLineInput,
+  type DispatchList,
+  type DispatchListQuery,
+  type DispatchLookup,
+  type DispatchResult,
+  type DispatchSheet,
+  type RecordDispatchGateOutInput,
+} from './shipping-dispatch';
+
+export {
   beyondToleranceResults,
   packageWeightErrors,
   packageWeightLimits,

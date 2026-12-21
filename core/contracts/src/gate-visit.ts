@@ -23,7 +23,8 @@ export const gateReadPaths = {
   visit: '/v1/gate/visits/{gateVisitId}',
 } as const;
 
-const shortText = (max: number) =>
+/** Trimmed text of 1 to `max` characters, without the NUL character a database text cannot hold. */
+export const shortText = (max: number) =>
   z
     .string()
     .trim()
