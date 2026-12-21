@@ -20,24 +20,16 @@ import {
   LabelValueGrid,
   MessageText,
   SplitRow,
-  StatusTag,
   type LabelValue,
-  type StatusTagTone,
 } from '@loomtiq/mobile-ui';
 import { useFieldApi } from '../api/field-api-context';
-import { sharedLine, unitStatus } from './unit-lines';
+import { StockStatusTag } from './stock-status-tag';
+import { itemText, sharedLine, unitStatus } from './unit-lines';
 
 /** The history shows the last three movements of the unit's stock. */
 const HISTORY_ROWS = 3;
 const NO_VALUE = '—';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-const STATUS_TONES: Record<StockLine['status'], StatusTagTone> = {
-  available: 'teal',
-  quality_hold: 'amber',
-  blocked: 'rose',
-  damaged: 'rose',
-};
 
 /** `20 Nov 2026` from a plain business date; the text is cut, never turned into an instant (rule 4). */
 function branchDateText(businessDate: string): string {
@@ -53,16 +45,11 @@ function attributeCells(attributes: readonly StockAttribute[]): LabelValue[] {
   }));
 }
 
-function itemText({ item, variant }: StockLine): string {
-  const itemName = `${item.code} ${item.name}`;
-  return variant === null ? itemName : `${itemName} · ${variant.label}`;
-}
-
 /** One line of a unit that holds different things: the item, its lot and how much of it. */
 function lineText(line: StockLine): string {
   const { value, unit } = line.onHand;
   const lot = line.lot === null ? [] : [line.lot.code];
-  return [itemText(line), ...lot, `${value} ${unit}`].join(' · ');
+  return [itemText(line.item, line.variant), ...lot, `${value} ${unit}`].join(' · ');
 }
 
 /** The mockup's grid: the lot and its attributes, the unit's attributes, the place, and the score that is off. */
@@ -185,7 +172,7 @@ function StockSummary({
   contents: readonly StockLine[];
   shared: StockLine | undefined;
 }) {
-  if (shared !== undefined) return <DataText text={itemText(shared)} />;
+  if (shared !== undefined) return <DataText text={itemText(shared.item, shared.variant)} />;
   return (
     <>
       {contents.map((line) => (
@@ -206,11 +193,7 @@ export function UnitCard({ view }: { view: HandlingUnitView }) {
       <FieldCard>
         <SplitRow
           left={<BigReadout text={view.code} />}
-          right={
-            contents.length === 0 ? null : (
-              <StatusTag tone={STATUS_TONES[status]} labelKey={`floor.lookup.status.${status}`} />
-            )
-          }
+          right={contents.length === 0 ? null : <StockStatusTag status={status} />}
         />
         <StockSummary contents={contents} shared={shared} />
         {children.length > 0 && (

@@ -13,7 +13,7 @@ import {
   scanRefused,
 } from '@loomtiq/mobile-ui';
 import { useFieldApi } from '../api/field-api-context';
-import { isRouteBuilt, type AppRoute } from '../navigation/routes';
+import type { AppRoute } from '../navigation/routes';
 import { routeForScan, type ScanMatch } from './scan-route';
 
 export type ScanNotice =
@@ -22,7 +22,7 @@ export type ScanNotice =
   | { kind: 'unavailable' }
   | { kind: 'forbidden' }
   | { kind: 'failed' }
-  | { kind: 'notBuilt' }
+  | { kind: 'stockFailed' }
   | { kind: 'cameraRefused' };
 
 /** Why a scan call failed, in the person's words: no network, no right to look up stock, or anything else. */
@@ -69,10 +69,6 @@ export function useScanHandling(connection: Reachability, openRoute: (route: App
         return;
       }
       if (outcome.kind === 'open') {
-        if (!isRouteBuilt(outcome.route)) {
-          refuse({ kind: 'notBuilt' });
-          return;
-        }
         scanAccepted();
         openRoute(outcome.route);
         return;
@@ -85,10 +81,6 @@ export function useScanHandling(connection: Reachability, openRoute: (route: App
   };
 
   const pickMatch = (route: AppRoute) => {
-    if (!isRouteBuilt(route)) {
-      refuse({ kind: 'notBuilt' });
-      return;
-    }
     setNotice(undefined);
     openRoute(route);
   };
@@ -108,8 +100,8 @@ function noticeWords(notice: ScanNotice): { key: MessageKey; values?: MessageVal
       return { key: 'floor.home.scanForbidden' };
     case 'failed':
       return { key: 'floor.home.scanFailed' };
-    case 'notBuilt':
-      return { key: 'floor.off.notBuilt' };
+    case 'stockFailed':
+      return { key: 'floor.lookup.stockFailed' };
     case 'cameraRefused':
       return { key: 'floor.dock.device.cameraRefused' };
   }

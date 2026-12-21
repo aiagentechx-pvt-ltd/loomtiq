@@ -36,9 +36,27 @@ it('APP-FA04 TC3 one handling unit opens the lookup with its id', () => {
 });
 
 it.each([
-  ['lot', lot, { name: 'lookup', lotId: 'lot-1' }],
-  ['variant', variant, { name: 'lookup', variantId: 'var-1' }],
-  ['place', place, { name: 'lookup', locationId: 'loc-1' }],
+  [
+    'lot',
+    lot,
+    {
+      name: 'lookup',
+      lotId: 'lot-1',
+      code: 'B1',
+      item: { id: 'item-1', code: 'FAB', name: 'Fabric' },
+    },
+  ],
+  [
+    'variant',
+    variant,
+    {
+      name: 'lookup',
+      variantId: 'var-1',
+      code: '09506000134352',
+      item: { id: 'item-1', code: 'FAB', name: 'Fabric' },
+    },
+  ],
+  ['place', place, { name: 'lookup', locationId: 'loc-1', code: 'WH1/A/01' }],
 ])('APP-FA04 TC3 one %s opens the lookup with its id', (_kind, reference, route) => {
   expect(routeForScan(scanOf(reference))).toEqual({ kind: 'open', route });
 });
@@ -51,9 +69,25 @@ it('APP-FA04 several references become a pick list with each one shown by its co
   expect(routeForScan(scanOf(variant, lot, place))).toEqual({
     kind: 'pick',
     matches: [
-      { code: '09506000134352', route: { name: 'lookup', variantId: 'var-1' } },
-      { code: 'B1', route: { name: 'lookup', lotId: 'lot-1' } },
-      { code: 'WH1/A/01', route: { name: 'lookup', locationId: 'loc-1' } },
+      {
+        code: '09506000134352',
+        route: {
+          name: 'lookup',
+          variantId: 'var-1',
+          code: '09506000134352',
+          item: { id: 'item-1', code: 'FAB', name: 'Fabric' },
+        },
+      },
+      {
+        code: 'B1',
+        route: {
+          name: 'lookup',
+          lotId: 'lot-1',
+          code: 'B1',
+          item: { id: 'item-1', code: 'FAB', name: 'Fabric' },
+        },
+      },
+      { code: 'WH1/A/01', route: { name: 'lookup', locationId: 'loc-1', code: 'WH1/A/01' } },
     ],
   });
 });

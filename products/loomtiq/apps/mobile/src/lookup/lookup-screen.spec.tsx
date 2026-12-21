@@ -1,11 +1,19 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import type { HandlingUnitView, LedgerPage, ScanResult } from '@loomtiq/contracts';
+import type {
+  HandlingUnitView,
+  LedgerPage,
+  ScanResult,
+  StockLine,
+  StockPage,
+} from '@loomtiq/contracts';
 import { translate } from '@loomtiq/i18n';
 import type { SignInSession } from '@loomtiq/mobile-kit';
 import { MobileUiProvider } from '@loomtiq/mobile-ui';
 import { FieldApiProvider } from '../api/field-api-context';
 import type { AppRoute, ScreenProps } from '../navigation/routes';
 import { LookupScreen } from './lookup-screen';
+import * as placeCard from './place-card';
+import * as unitCard from './unit-card';
 
 // The device index loads every Expo native module; the camera is not what these tests are about.
 jest.mock('@loomtiq/mobile-kit/device', () => ({ BarcodeCamera: () => null }));
@@ -33,7 +41,7 @@ const MOVEMENT_IDS = [
 ];
 const INSTANT = '2026-11-20T08:00:00.000Z';
 
-const stockLine = (stockKeyId: string): HandlingUnitView['contents'][number] => ({
+const stockLine = (stockKeyId: string, overrides: Partial<StockLine> = {}): StockLine => ({
   stockKeyId,
   item: { id: ITEM_ID, code: 'TW-2/1-140', name: 'Twill' },
   variant: { id: VARIANT_ID, code: 'NVY', label: 'Navy' },
@@ -52,6 +60,7 @@ const stockLine = (stockKeyId: string): HandlingUnitView['contents'][number] => 
   },
   handlingUnit: null,
   lastMovementAt: INSTANT,
+  ...overrides,
 });
 
 const roll: HandlingUnitView = {
@@ -121,12 +130,31 @@ const ledger: LedgerPage = {
   })),
 };
 
+/** What a bin holds: a navy twill roll in a lot, and a lot-less denim roll in a different quantity. */
+const binStock = [
+  stockLine(STOCK_KEY_ID, { onHand: { value: '90.800000', unit: 'M' } }),
+  stockLine(SECOND_KEY_ID, {
+    item: { id: ITEM_ID, code: 'DN-9', name: 'Denim' },
+    variant: null,
+    lot: null,
+    onHand: { value: '2.500000', unit: 'ROLL' },
+  }),
+];
+
 const scanFinding = (view: HandlingUnitView): ScanResult => ({
   scanned: view.code,
   gs1Elements: null,
   references: [
     { kind: 'handling_unit', handlingUnitId: view.id, code: view.code, typeKey: view.typeKey },
   ],
+});
+
+const stockPage = (
+  rows: readonly StockLine[] = binStock,
+  nextPageToken: string | null = null,
+): StockPage => ({
+  rows: [...rows],
+  nextPageToken,
 });
 
 function reply(status: number, body: unknown): Response {
@@ -141,22 +169,33 @@ interface Server {
   unitAnswer?: (unit: HandlingUnitView) => Promise<Response>;
   /** Replaces the answer to a ledger read, to fail it or hold it back. */
   ledgerAnswer?: () => Promise<Response>;
+  /** Replaces the answer to a stock read, by the query it carries. */
+  stockAnswer?: (query: URLSearchParams) => Promise<Response>;
+  /** Replaces the answer to a scan, to hold it back. */
+  scanAnswer?: () => Promise<Response>;
 }
 
-/** The API the screen reads: handling units by id, the ledger, and scans by code. */
+/** The API the screen reads: handling units by id, the ledger, stock, and scans by code. */
 function serverAnswers({
   units = [],
   ledgerStatus = 200,
   scans = {},
   unitAnswer,
   ledgerAnswer,
+  stockAnswer,
+  scanAnswer,
 }: Server = {}) {
   return jest.spyOn(globalThis, 'fetch').mockImplementation((url) => {
     const address = String(url);
     if (address.includes('/inventory/ledger')) {
       return ledgerAnswer?.() ?? Promise.resolve(reply(ledgerStatus, ledger));
     }
+    if (address.includes('/inventory/stock')) {
+      const query = new URLSearchParams(address.split('?')[1]);
+      return stockAnswer?.(query) ?? Promise.resolve(reply(200, stockPage()));
+    }
     if (address.includes('/inventory/scan')) {
+      if (scanAnswer !== undefined) return scanAnswer();
       const code = decodeURIComponent(address.split('scanned=')[1] ?? '');
       return Promise.resolve(
         reply(200, scans[code] ?? { scanned: code, gs1Elements: null, references: [] }),
@@ -183,6 +222,7 @@ const lookupOf = (unit: HandlingUnitView): AppRoute => ({
   code: unit.code,
 });
 
+/** A read that never reaches the server. */
 const networkDown = () => Promise.reject(new TypeError('Network request failed'));
 
 const callsTo = (fetchSpy: jest.SpyInstance, part: string) =>
@@ -316,7 +356,7 @@ it('APP-FA05 scanning another unit in the dock replaces the card', async () => {
   expect(screen.queryByText('R-0054')).toBeNull();
 });
 
-it('APP-FA05 a scan that finds a place is refused because that lookup is not built yet', async () => {
+it('APP-FA05 a scan that finds a place opens that place and replaces the unit card', async () => {
   const bin = {
     scanned: 'F-B07-03',
     gs1Elements: null,
@@ -326,8 +366,9 @@ it('APP-FA05 a scan that finds a place is refused because that lookup is not bui
   await renderLookup(lookupOf(roll));
   await screen.findByText('R-0054');
   await scanCode('F-B07-03');
-  expect(await screen.findByText(translate('floor.off.notBuilt'))).toBeTruthy();
-  expect(screen.getByText('R-0054')).toBeTruthy();
+  expect(await screen.findByText('Fabric store/F-B07-03')).toBeTruthy();
+  expect(screen.queryByText('R-0054')).toBeNull();
+  expect(screen.queryByText(translate('floor.off.notBuilt'))).toBeNull();
 });
 
 it('APP-FA05 Back leaves the lookup', async () => {
@@ -527,4 +568,290 @@ it('APP-FA05 a lookup opened without a unit shows the scan hint and reads nothin
   expect(screen.getAllByText(translate('floor.lookup.hint')).length).toBeGreaterThan(0);
   expect(screen.queryByText(translate('floor.lookup.loading'))).toBeNull();
   expect(callsTo(fetchSpy, '/handling-units/')).toHaveLength(0);
+});
+
+const BIN_PATH = 'Fabric store/F-B07-03';
+const OTHER_BIN_ID = '0190a3c4-0000-7000-8000-00000000000b';
+const OTHER_BIN_PATH = 'Fabric store/F-B08-01';
+const GTIN = '09506000134352';
+const ITEM = { id: ITEM_ID, code: 'TW-2/1-140', name: 'Twill' };
+const placeRoute: AppRoute = { name: 'lookup', locationId: BIN_ID, code: BIN_PATH };
+const variantRoute: AppRoute = { name: 'lookup', variantId: VARIANT_ID, code: GTIN, item: ITEM };
+const lotRoute: AppRoute = { name: 'lookup', lotId: LOT_ID, code: 'L-2291', item: ITEM };
+const placeFinding = { kind: 'location', locationId: BIN_ID, path: BIN_PATH } as const;
+const lotFinding = {
+  kind: 'lot',
+  lotId: LOT_ID,
+  item: ITEM,
+  code: 'L-2291',
+  originLotCode: null,
+} as const;
+const scanOf = (...references: ScanResult['references']): ScanResult => ({
+  scanned: 'X',
+  gs1Elements: null,
+  references,
+});
+const stockCalls = (fetchSpy: jest.SpyInstance) => callsTo(fetchSpy, '/inventory/stock');
+
+it('APP-FA06 TC1 a place shows its path and each stock line with its quantity and unit', async () => {
+  const fetchSpy = serverAnswers();
+  await renderLookup(placeRoute);
+  expect(await screen.findByText('TW-2/1-140 Twill · Navy · L-2291 · 90.800000 M')).toBeTruthy();
+  expect(screen.getByText(BIN_PATH)).toBeTruthy();
+  expect(screen.getByText('DN-9 Denim · 2.500000 ROLL')).toBeTruthy();
+  const [url] = stockCalls(fetchSpy)[0] ?? [];
+  expect(String(url)).toContain(`/v1/inventory/stock?locationId=${BIN_ID}&pageSize=50`);
+});
+
+it('APP-FA06 TC1 every stock line shows its status, an available one too, with the unit card words', async () => {
+  const lines = [stockLine(STOCK_KEY_ID), stockLine(SECOND_KEY_ID, { status: 'blocked' })];
+  serverAnswers({ stockAnswer: () => Promise.resolve(reply(200, stockPage(lines))) });
+  await renderLookup(placeRoute);
+  expect(await screen.findByText(translate('floor.lookup.status.available'))).toBeTruthy();
+  expect(screen.getByText(translate('floor.lookup.status.blocked'))).toBeTruthy();
+});
+
+it('APP-FA06 TC1 two units of the same lot in one bin differ by their unit code', async () => {
+  const unitOf = (code: string) => ({ id: ROLL_ID, code, typeKey: 'roll', attributes: [] });
+  const lines = [
+    stockLine(STOCK_KEY_ID, { handlingUnit: unitOf('R-0054') }),
+    stockLine(SECOND_KEY_ID, { handlingUnit: unitOf('R-0055') }),
+  ];
+  serverAnswers({ stockAnswer: () => Promise.resolve(reply(200, stockPage(lines))) });
+  await renderLookup(placeRoute);
+  expect(
+    await screen.findByText('TW-2/1-140 Twill · Navy · L-2291 · R-0054 · 1 ROLL'),
+  ).toBeTruthy();
+  expect(screen.getByText('TW-2/1-140 Twill · Navy · L-2291 · R-0055 · 1 ROLL')).toBeTruthy();
+});
+
+it('APP-FA06 TC1 a place with more stock than the first page says so above the lines', async () => {
+  const paged = stockPage(binStock, 'next');
+  serverAnswers({ stockAnswer: () => Promise.resolve(reply(200, paged)) });
+  await renderLookup(placeRoute);
+  const notice = translate('floor.lookup.stockMore', { count: 2 });
+  expect(await screen.findByText(notice)).toBeTruthy();
+  const tree = JSON.stringify(screen.toJSON());
+  expect(tree.indexOf(notice)).toBeLessThan(tree.indexOf('DN-9 Denim'));
+});
+
+it('APP-FA06 TC1 a place whose stock fits one page does not say more is hidden', async () => {
+  serverAnswers();
+  await renderLookup(placeRoute);
+  await screen.findByText('DN-9 Denim · 2.500000 ROLL');
+  expect(screen.queryByText(translate('floor.lookup.stockMore', { count: 2 }))).toBeNull();
+});
+
+it('APP-FA06 TC1 a place with no stock directly in it says so, not that its inner places are empty', async () => {
+  serverAnswers({ stockAnswer: () => Promise.resolve(reply(200, stockPage([]))) });
+  await renderLookup(placeRoute);
+  expect(await screen.findByText('No stock directly in this place')).toBeTruthy();
+  expect(screen.getByText(BIN_PATH)).toBeTruthy();
+});
+
+it('APP-FA06 TC1 a stock read the person may not make says they may not look up stock', async () => {
+  serverAnswers({ stockAnswer: () => Promise.resolve(reply(403, {})) });
+  await renderLookup(placeRoute);
+  expect(await screen.findByText(translate('floor.home.scanForbidden'))).toBeTruthy();
+});
+
+it('APP-FA06 TC1 a stock read that cannot reach the server says it needs the network', async () => {
+  serverAnswers({ stockAnswer: networkDown });
+  await renderLookup(placeRoute);
+  expect(await screen.findByText(translate('floor.off.needsNetwork'))).toBeTruthy();
+});
+
+it('APP-FA06 TC1 a stock reply that breaks the contract says the stock could not be loaded', async () => {
+  serverAnswers({ stockAnswer: () => Promise.resolve(reply(200, { rows: 1 })) });
+  await renderLookup(placeRoute);
+  expect(await screen.findByText('Stock could not be loaded')).toBeTruthy();
+  expect(screen.queryByText(translate('floor.home.scanFailed'))).toBeNull();
+});
+
+it('APP-FA06 TC2 a variant shows its item and label and its stock lines with lot, place, quantity and unit', async () => {
+  const fetchSpy = serverAnswers();
+  await renderLookup(variantRoute);
+  expect(await screen.findByText('L-2291 · F-B07-03 · 90.800000 M')).toBeTruthy();
+  expect(screen.getByText(GTIN)).toBeTruthy();
+  expect(screen.getByText('TW-2/1-140 Twill · Navy')).toBeTruthy();
+  const [url] = stockCalls(fetchSpy)[0] ?? [];
+  expect(String(url)).toContain(`/v1/inventory/stock?variantId=${VARIANT_ID}&pageSize=50`);
+});
+
+it('APP-FA06 TC2 a variant with no stock says no stock of this item', async () => {
+  serverAnswers({ stockAnswer: () => Promise.resolve(reply(200, stockPage([]))) });
+  await renderLookup(variantRoute);
+  expect(await screen.findByText('No stock of this item')).toBeTruthy();
+  expect(screen.queryByText('No stock directly in this place')).toBeNull();
+});
+
+it('APP-FA06 TC2 a variant whose stock read is refused still shows its code and item', async () => {
+  serverAnswers({ stockAnswer: () => Promise.resolve(reply(403, {})) });
+  await renderLookup(variantRoute);
+  expect(await screen.findByText(translate('floor.home.scanForbidden'))).toBeTruthy();
+  expect(screen.getByText(GTIN)).toBeTruthy();
+  expect(screen.getByText('TW-2/1-140 Twill')).toBeTruthy();
+});
+
+it('APP-FA06 TC3 a lot shows its code and item and turns the stock list off with its reason', async () => {
+  const fetchSpy = serverAnswers();
+  await renderLookup(lotRoute);
+  expect(await screen.findByText('L-2291')).toBeTruthy();
+  expect(screen.getByText('TW-2/1-140 Twill')).toBeTruthy();
+  expect(screen.getByText(translate('floor.lookup.off.lotStock'))).toBeTruthy();
+  expect(stockCalls(fetchSpy)).toHaveLength(0);
+});
+
+it('APP-FA06 TC4 several references are listed to pick from and a tap opens the one tapped', async () => {
+  serverAnswers({ scans: { X: scanOf(placeFinding, lotFinding) } });
+  await renderLookup({ name: 'lookup' });
+  await scanCode('X');
+  expect(
+    await screen.findByText(translate('floor.home.severalMatches', { code: 'X' })),
+  ).toBeTruthy();
+  await fireEvent.press(screen.getByText('L-2291'));
+  expect(screen.getByText(translate('floor.lookup.off.lotStock'))).toBeTruthy();
+  expect(screen.queryByText(translate('floor.home.severalMatches', { code: 'X' }))).toBeNull();
+});
+
+it('APP-FA06 TC4 a tap on a place in the pick list opens its stock', async () => {
+  serverAnswers({ scans: { X: scanOf(placeFinding, lotFinding) } });
+  await renderLookup({ name: 'lookup' });
+  await scanCode('X');
+  await fireEvent.press(await screen.findByText(BIN_PATH));
+  expect(await screen.findByText('DN-9 Denim · 2.500000 ROLL')).toBeTruthy();
+});
+
+const otherBinStock = stockPage([
+  stockLine(SECOND_KEY_ID, { onHand: { value: '7', unit: 'BOX' } }),
+]);
+const otherBinText = 'TW-2/1-140 Twill · Navy · L-2291 · 7 BOX';
+const firstBinText = 'TW-2/1-140 Twill · Navy · L-2291 · 90.800000 M';
+const otherBinFinding = {
+  kind: 'location',
+  locationId: OTHER_BIN_ID,
+  path: OTHER_BIN_PATH,
+} as const;
+
+it('APP-FA06 scanning a place in the dock replaces the card of the one before', async () => {
+  serverAnswers({
+    scans: { B2: scanOf(otherBinFinding) },
+    stockAnswer: (query) =>
+      Promise.resolve(
+        reply(200, query.get('locationId') === OTHER_BIN_ID ? otherBinStock : stockPage()),
+      ),
+  });
+  await renderLookup(placeRoute);
+  await screen.findByText(firstBinText);
+  await scanCode('B2');
+  expect(await screen.findByText(otherBinText)).toBeTruthy();
+  expect(screen.queryByText(firstBinText)).toBeNull();
+  expect(screen.queryByText(BIN_PATH)).toBeNull();
+});
+
+it('APP-FA06 a stock answer that arrives after a newer scan does not replace the newer stock', async () => {
+  const held = heldAnswer();
+  serverAnswers({
+    scans: { B2: scanOf(otherBinFinding) },
+    stockAnswer: (query) =>
+      query.get('locationId') === BIN_ID
+        ? held.response
+        : Promise.resolve(reply(200, otherBinStock)),
+  });
+  await renderLookup(placeRoute);
+  await scanCode('B2');
+  expect(await screen.findByText(otherBinText)).toBeTruthy();
+  await act(async () => {
+    held.release(reply(200, stockPage()));
+  });
+  expect(screen.getByText(otherBinText)).toBeTruthy();
+  expect(screen.queryByText(firstBinText)).toBeNull();
+});
+
+it('APP-FA06 a unit answer that arrives after a scan of a place does not draw the unit', async () => {
+  const held = heldAnswer();
+  serverAnswers({
+    units: [roll],
+    scans: { B2: scanOf(otherBinFinding) },
+    unitAnswer: () => held.response,
+    stockAnswer: () => Promise.resolve(reply(200, otherBinStock)),
+  });
+  await renderLookup(lookupOf(roll));
+  await scanCode('B2');
+  expect(await screen.findByText(otherBinText)).toBeTruthy();
+  await act(async () => {
+    held.release(reply(200, roll));
+  });
+  expect(screen.queryByText('R-0054')).toBeNull();
+  expect(screen.getByText(otherBinText)).toBeTruthy();
+});
+
+it('APP-FA06 a place scanned again reads its stock again', async () => {
+  const fetchSpy = serverAnswers({ scans: { B1: scanOf(placeFinding) } });
+  await renderLookup(placeRoute);
+  await screen.findByText(firstBinText);
+  await scanCode('B1');
+  await waitFor(() => expect(stockCalls(fetchSpy)).toHaveLength(2));
+  expect(await screen.findByText(firstBinText)).toBeTruthy();
+});
+
+it('APP-FA06 the card of the unit before is gone in the render that follows a scan of a place', async () => {
+  const unitCardRenders = jest.spyOn(unitCard, 'UnitCard');
+  const scan = heldAnswer();
+  serverAnswers({
+    units: [roll],
+    scanAnswer: () => scan.response,
+    stockAnswer: () => Promise.resolve(reply(200, otherBinStock)),
+  });
+  await renderLookup(lookupOf(roll));
+  await screen.findByText('R-0054');
+  await scanCode('B2');
+  unitCardRenders.mockClear();
+  await act(async () => {
+    scan.release(reply(200, scanOf(otherBinFinding)));
+  });
+  await screen.findByText(otherBinText);
+  expect(unitCardRenders).not.toHaveBeenCalled();
+});
+
+it('APP-FA06 the frame of the place before is gone in the render that follows a scan of a unit', async () => {
+  const held = heldAnswer();
+  const scan = heldAnswer();
+  const referenceRenders = jest.spyOn(placeCard, 'ReferenceView');
+  serverAnswers({
+    units: [roll],
+    scanAnswer: () => scan.response,
+    unitAnswer: () => held.response,
+  });
+  await renderLookup(placeRoute);
+  await screen.findByText(firstBinText);
+  await scanCode('R-0054');
+  referenceRenders.mockClear();
+  await act(async () => {
+    scan.release(reply(200, scanFinding(roll)));
+  });
+  expect(await screen.findByText(translate('floor.lookup.loading'))).toBeTruthy();
+  expect(referenceRenders).not.toHaveBeenCalled();
+  expect(screen.queryByText(BIN_PATH)).toBeNull();
+});
+
+it('APP-FA06 a unit scanned after a unit shows loading, not the first unit, until its own answer', async () => {
+  const held = heldAnswer();
+  const scan = heldAnswer();
+  serverAnswers({
+    units: [roll, box],
+    scanAnswer: () => scan.response,
+    unitAnswer: (unit) => (unit.id === BOX_ID ? held.response : Promise.resolve(reply(200, unit))),
+  });
+  await renderLookup(lookupOf(roll));
+  await screen.findByText('R-0054');
+  const unitCardRenders = jest.spyOn(unitCard, 'UnitCard');
+  await scanCode('B-0007');
+  unitCardRenders.mockClear();
+  await act(async () => {
+    scan.release(reply(200, scanFinding(box)));
+  });
+  expect(await screen.findByText(translate('floor.lookup.loading'))).toBeTruthy();
+  expect(unitCardRenders).not.toHaveBeenCalled();
+  expect(screen.queryByText('R-0054')).toBeNull();
 });
