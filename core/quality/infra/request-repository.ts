@@ -77,3 +77,53 @@ export async function moveRequestStock(
     .returning({ id: inspectionRequest.id });
   return changed.length === 1;
 }
+
+export interface RequestToStart {
+  readonly id: string;
+  readonly branchId: string;
+  readonly version: number;
+  readonly state: string;
+  readonly stockKeyId: string | null;
+  readonly lotCode: string;
+  readonly lotValue: string;
+  readonly lotUnit: string;
+}
+
+/** Locks the request row until the transaction ends, so two starts cannot both pass the checks. */
+export async function lockRequestToStart(
+  tx: AppDatabase,
+  requestId: string,
+): Promise<RequestToStart | null> {
+  const [found] = await tx
+    .select({
+      id: inspectionRequest.id,
+      branchId: inspectionRequest.branchId,
+      version: inspectionRequest.version,
+      state: inspectionRequest.state,
+      stockKeyId: inspectionRequest.stockKeyId,
+      lotCode: inspectionRequest.lotCode,
+      lotValue: inspectionRequest.lotValue,
+      lotUnit: inspectionRequest.lotUnit,
+    })
+    .from(inspectionRequest)
+    .where(eq(inspectionRequest.id, requestId))
+    .limit(1)
+    .for('update');
+  return found ?? null;
+}
+
+/** Moves a `ready` request to `in_progress`. The stamp carries the new version. False when the stored version moved on. */
+export async function startRequest(
+  tx: AppDatabase,
+  request: { id: string; version: number },
+  stamp: WriteStamp,
+): Promise<boolean> {
+  const changed = await tx
+    .update(inspectionRequest)
+    .set({ state: 'in_progress', ...stampUpdate(stamp) })
+    .where(
+      and(eq(inspectionRequest.id, request.id), eq(inspectionRequest.version, request.version)),
+    )
+    .returning({ id: inspectionRequest.id });
+  return changed.length === 1;
+}
