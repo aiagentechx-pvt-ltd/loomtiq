@@ -27,9 +27,11 @@ const packFolderWithoutTopics = new Set(['i18n']);
 const moduleEntries = {
   inventory: { entry: 'core/inventory/index.ts', topicsExport: 'inventoryPackTopics' },
   purchasing: { entry: 'core/purchasing/index.ts', topicsExport: 'purchasingPackTopics' },
+  quality: { entry: 'core/quality/index.ts', topicsExport: 'qualityPackTopics' },
 };
 
-const messageKeyField = 'messageKey';
+/** The fields a pack file uses to name a catalogue message. */
+const messageKeyFields = new Set(['messageKey', 'labelKey', 'hintKey', 'unitLabelKey']);
 
 function shownPath(repoRoot, path) {
   return relative(repoRoot, path).split(sep).join('/');
@@ -59,7 +61,7 @@ function collectMessageKeys(value, found) {
     return;
   }
   for (const [field, child] of Object.entries(value)) {
-    if (field === messageKeyField && typeof child === 'string') {
+    if (messageKeyFields.has(field) && typeof child === 'string') {
       found.add(child);
     } else {
       collectMessageKeys(child, found);
