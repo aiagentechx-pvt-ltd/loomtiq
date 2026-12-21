@@ -732,6 +732,7 @@ export {
   nestHandlingUnitResultSchema,
   packCommandSchema,
   packResultSchema,
+  shipHandlingUnitsCommandSchema,
   unpackCommandSchema,
   type MoveHandlingUnitsCommand,
   type MoveHandlingUnitsResult,
@@ -739,6 +740,7 @@ export {
   type NestHandlingUnitResult,
   type PackCommand,
   type PackResult,
+  type ShipHandlingUnitsCommand,
   type UnpackCommand,
 } from './inventory-handling-unit-commands';
 
@@ -1281,6 +1283,7 @@ export {
   type RequestableItem,
   type RequestableItemPage,
   type RequestableItemQuery,
+  type RequestableVariant,
 } from './inventory-requestable-items';
 
 export {

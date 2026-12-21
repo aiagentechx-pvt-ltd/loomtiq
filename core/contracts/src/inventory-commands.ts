@@ -244,6 +244,8 @@ const producedLineSchema = z.object({
   quantity: positiveQuantity,
   toLocationId: id,
   status: openingOrHoldStatus,
+  /** Found by code or made, with its parent, as on a receipt line (ADR-0028 D6). Required for a unit-tracked item, refused for any other; the server checks that. */
+  handlingUnit: handlingUnitInputSchema.optional(),
 });
 
 export const receiveCommandSchema = z.object({

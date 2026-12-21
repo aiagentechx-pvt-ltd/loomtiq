@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { pageSize, pageToken, quantitySchema } from './inventory-read';
+import { inventoryReadLimits, pageSize, pageToken, quantitySchema } from './inventory-read';
 import { queryText } from './query-text';
 
 export const requestableItemLimits = { searchLength: 100 } as const;
@@ -14,12 +14,18 @@ export const requestableItemQuerySchema = z.object({
   pageToken: pageToken.optional(),
 });
 
+const requestableVariantSchema = z.object({ id: z.uuid(), code: z.string(), label: z.string() });
+
 export const requestableItemSchema = z.object({
   itemId: z.uuid(),
   code: z.string(),
   name: z.string(),
   /** The unit a request line is entered in. */
   baseUnit: quantitySchema.shape.unit,
+  /** Absent means "not read"; the server always sends both this and `handlingUnitTracked`. */
+  variants: z.array(requestableVariantSchema).max(inventoryReadLimits.pageSizeMax).optional(),
+  /** Whether the item is kept in handling units. */
+  handlingUnitTracked: z.boolean().optional(),
 });
 
 export const requestableItemPageSchema = z.object({
@@ -28,5 +34,6 @@ export const requestableItemPageSchema = z.object({
 });
 
 export type RequestableItemQuery = z.infer<typeof requestableItemQuerySchema>;
+export type RequestableVariant = z.infer<typeof requestableVariantSchema>;
 export type RequestableItem = z.infer<typeof requestableItemSchema>;
 export type RequestableItemPage = z.infer<typeof requestableItemPageSchema>;
