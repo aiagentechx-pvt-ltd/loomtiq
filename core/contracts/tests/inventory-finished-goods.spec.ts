@@ -1,3 +1,4 @@
+import { inventoryCommandLimits } from '../src/inventory-commands';
 import { shipHandlingUnitsCommandSchema } from '../src/inventory-handling-unit-commands';
 import { requestableItemSchema } from '../src/inventory-requestable-items';
 
@@ -24,6 +25,17 @@ describe('finished goods contract additions', () => {
     [
       'the same unit twice',
       { ...shipBody, lines: [{ handlingUnitId: id }, { handlingUnitId: id }] },
+      'lines',
+    ],
+    ['no business date', { ...shipBody, businessDate: undefined }, 'businessDate'],
+    [
+      'more lines than a command takes',
+      {
+        ...shipBody,
+        lines: Array.from({ length: inventoryCommandLimits.linesMax + 1 }, () => ({
+          handlingUnitId: crypto.randomUUID(),
+        })),
+      },
       'lines',
     ],
   ])('FGD-T17 TC2 refuses a ship-units body with %s at its field', (_name, body, path) => {
