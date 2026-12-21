@@ -1,4 +1,10 @@
-import { compareDecimal, parseDecimal, subtractDecimal, toFixedString } from '@loomtiq/decimal';
+import {
+  compareDecimal,
+  parseDecimal,
+  plainString,
+  subtractDecimal,
+  toFixedString,
+} from '@loomtiq/decimal';
 import {
   purchasingCommandErrors,
   unpostedDiscrepancyKinds,
@@ -44,7 +50,7 @@ function acceptedFrom(
     accepted = subtractDecimal(accepted, discrepancy.quantity.value);
   }
   return {
-    value: compareDecimal(accepted, '0') < 0 ? '0' : accepted,
+    value: compareDecimal(accepted, '0') < 0 ? '0' : plainString(parseDecimal(accepted)),
     unit: counted.unit,
   };
 }
