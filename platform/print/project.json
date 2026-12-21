@@ -13,6 +13,7 @@
   "targets": {
     "build": {
       "command": "tsc -p tsconfig.build.json",
+      "dependsOn": [{ "projects": ["platform-decimal"], "target": "build" }],
       "cache": true,
       "options": {
         "cwd": "platform/print"
