@@ -3,3 +3,5 @@ export { httpShippingApi } from './http-shipping-api';
 export { MemoryShippingApi, type MemoryShippingApiOptions } from './memory-shipping-api';
 export { createShippingSample, shippingSampleIds, shippingSamplePassCode } from './shipping-sample';
 export { DispatchBoard, type DispatchBoardProps } from './dispatch-board';
+export { DispatchForm, type DispatchFormProps } from './dispatch-form';
+export type { UnitReference } from './use-create-dispatch';
