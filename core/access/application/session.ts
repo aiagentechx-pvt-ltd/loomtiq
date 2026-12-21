@@ -106,6 +106,7 @@ import {
   topUpBootstrapOwner,
 } from './grants';
 import type { OidcGateway } from './oidc-gateway';
+import { IAM_CLEANUP_LIMIT_MS, iamAnswerWithin } from './iam-time-limit';
 import type { IdentityDirectory } from './identity';
 import { changeOwnPassword, currentPasswordKey, readPasswordRules } from './password';
 import { setOwnDefaultBranch } from './profile';
@@ -123,7 +124,7 @@ import {
   startSession,
   WEB_CHANNEL,
   type EndOthersInput,
-  type SessionDeps,
+  type SessionEndDeps,
   type SessionSubject,
 } from './session-lifecycle';
 import { toMenu, type AccessPrincipal, type MenuResponse } from './principal';
@@ -227,7 +228,7 @@ export class AccessService {
   private readonly clock: () => Date;
   private readonly partyLimit: PartyRateLimit;
   private readonly policies: SessionPolicyReader;
-  private readonly lifecycle: SessionDeps;
+  private readonly lifecycle: SessionEndDeps;
 
   constructor(@Inject(ACCESS_DEPS) private readonly deps: AccessDeps) {
     this.catalogue = deps.catalogue;
@@ -239,6 +240,9 @@ export class AccessService {
       catalogue: deps.catalogue,
       resolver: deps.resolver,
       now: this.clock,
+      identity: deps.identity,
+      refreshTokenOf: (session) => this.openRefreshToken(session),
+      ...(deps.report ? { report: deps.report } : {}),
     };
   }
 
@@ -336,12 +340,7 @@ export class AccessService {
     );
     const sessionId = uuidv7();
     await startSession(
-      {
-        ...this.lifecycle,
-        identity: this.deps.identity,
-        refreshTokenOf: (session) => this.openRefreshToken(session),
-        ...(this.deps.report ? { report: this.deps.report } : {}),
-      },
+      this.lifecycle,
       { ...identity, loginId: principal.loginId },
       {
         sessionId,
@@ -386,7 +385,8 @@ export class AccessService {
         return fallback;
       }
       if (session.endedAt !== null) {
-        // The session ended already (replaced, idle or past its lifetime) and its tokens are gone.
+        // The session ended already (replaced, idle or past its lifetime). The request that ended it
+        // emptied the row and asked IAM to end the refresh token, so there is nothing left to end here.
         await this.accessTx(parsed, (tx) => deleteSession(tx, session.id));
         return fallback;
       }
@@ -397,12 +397,17 @@ export class AccessService {
           this.lifecycle,
           { tenantId: parsed.tenantId, userId: parsed.userId, loginId: user.employeeCode },
           session,
-        );
+        ).catch((error: unknown) => {
+          // The browser still goes to IAM's end-session page, which ends the session's tokens there.
+          this.deps.report?.(
+            `The sign-out of user ${parsed.userId} could not be stored, so the session and its refresh token may still be valid: ${messageOf(error)}`,
+          );
+        });
       } else {
         await this.accessTx(parsed, (tx) => deleteSession(tx, session.id));
       }
       return {
-        url: await this.deps.oidc.endSessionUrl(idToken),
+        url: await this.providerSignOutUrl(idToken, parsed.userId),
         cookies: [clear],
       };
     } catch (error) {
@@ -410,6 +415,21 @@ export class AccessService {
         throw error;
       }
       return fallback;
+    }
+  }
+
+  /**
+   * Where the browser ends IAM's own session. Without it the person is sent back with an error, so
+   * they know that session may still be open.
+   */
+  private async providerSignOutUrl(idToken: string, userId: string): Promise<string> {
+    try {
+      return await iamAnswerWithin(this.deps.oidc.endSessionUrl(idToken), IAM_CLEANUP_LIMIT_MS);
+    } catch (error) {
+      this.deps.report?.(
+        `The IAM session of user ${userId} could not be ended at sign-out: ${messageOf(error)}`,
+      );
+      return `${this.webOrigin}/?error=${AuthErrorCode.providerFailed}`;
     }
   }
 
@@ -698,7 +718,7 @@ export class AccessService {
   async endOtherSessions(principal: AccessPrincipal): Promise<{ ended: number }> {
     const input = await this.endOthersInput(principal);
     const ended = await endOtherSessions(
-      { ...this.lifecycle, identity: this.deps.identity },
+      this.lifecycle,
       { tenantId: principal.tenantId, userId: principal.userId, loginId: principal.loginId },
       input,
     );
@@ -1295,6 +1315,10 @@ export function createAccessDeps(
 
 function header(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
