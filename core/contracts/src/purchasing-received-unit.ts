@@ -136,10 +136,6 @@ export const receivedUnitErrors = {
     message:
       'Units are already scanned for this delivery, so its expected receipt cannot change. Discard the draft to start over.',
   },
-  receivedUnitsOnHoldNotSupported: {
-    code: 'received_units_on_hold_not_supported',
-    message: 'Received units cannot be held for inspection yet.',
-  },
 } as const;
 
 export type RecordReceivedUnitInput = z.infer<typeof recordReceivedUnitSchema>;
