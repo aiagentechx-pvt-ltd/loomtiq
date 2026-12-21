@@ -99,11 +99,11 @@ function storedClosures() {
 }
 
 /** The receipt's stored version, read from the one row of that id. */
-function versionOf(goodsReceiptId: string): Promise<readonly number[]> {
-  return readAs(home().user, async (tx) => {
-    const rows = await tx.select().from(goodsReceipt).where(eq(goodsReceipt.id, goodsReceiptId));
-    return rows.map((row) => row.version);
-  });
+async function versionOf(goodsReceiptId: string): Promise<number | undefined> {
+  const [row] = await readAs(home().user, (tx) =>
+    tx.select().from(goodsReceipt).where(eq(goodsReceipt.id, goodsReceiptId)),
+  );
+  return row?.version;
 }
 
 describe('purchasing pallet close', () => {

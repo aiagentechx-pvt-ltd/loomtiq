@@ -60,6 +60,8 @@ describe('receiving depth routes check their own action', () => {
     ['gatePassLookup', 'purchasing.expected-receipt.view'],
     ['gatePassSheet', 'purchasing.expected-receipt.view'],
     ['recordPackageWeight', 'purchasing.goods-receipt.save'],
+    ['recordReceivedUnit', 'purchasing.goods-receipt.save'],
+    ['closePallet', 'purchasing.goods-receipt.save'],
     ['receivedPackages', 'purchasing.goods-receipt.view'],
     ['receivedUnits', 'purchasing.goods-receipt.view'],
     ['packageWeightReasons', 'purchasing.goods-receipt.view'],
