@@ -1342,6 +1342,32 @@ export {
   type StartInspectionResult,
 } from './quality-inspection';
 
+export {
+  captureErrors,
+  capturePaths,
+  captureResultSchema,
+  defectLineSchema,
+  finishInspectionSchema,
+  finishUnitSchema,
+  inspectionRunSchema,
+  inspectionUnitViewSchema,
+  measurementLineSchema,
+  measureSchema,
+  recordCharacteristicResultSchema,
+  recordDefectSchema,
+  resultLineKinds,
+  scoreSchema,
+  voidResultLineSchema,
+  type FinishInspectionInput,
+  type FinishUnitInput,
+  type InspectionRun,
+  type InspectionUnitView,
+  type RecordCharacteristicResultInput,
+  type RecordDefectInput,
+  type Score,
+  type VoidResultLineInput,
+} from './quality-capture';
+
 export { inspectionPlaceSchema, type InspectionPlace } from './quality-request';
 
 export {
