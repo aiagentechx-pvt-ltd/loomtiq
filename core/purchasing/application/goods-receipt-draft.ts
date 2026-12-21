@@ -26,7 +26,7 @@ import { findOrderLines } from '../infra/purchase-order-repository';
 import { openQuantities } from './accepted-lines';
 import { commandBusinessDate } from './command-business-date';
 import { assertBranchInScope, invalid } from './errors';
-import { loadDraft, staleDraft } from './goods-receipt-load';
+import { loadDraft, loadOpenDraft, staleDraft } from './goods-receipt-load';
 import { assertExpectedReceiptKeptWithUnits } from './goods-receipt-draft-units';
 import { attachReceiptPhotos } from './goods-receipt-photos';
 import { orderLineRefusal } from './expected-receipt';
@@ -65,10 +65,23 @@ async function assertNotVoided(tx: AppDatabase, expectedReceiptId: string | null
   }
 }
 
-/** One open draft per expected receipt. The row lock from assertNotVoided makes two clerks wait in turn. */
+/**
+ * One open draft per expected receipt, for a new draft and for a re-save that moves a draft onto
+ * another expected receipt. The expected receipt row lock from assertNotVoided makes two clerks
+ * wait in turn. The goods receipt row is locked before it, and a void locks only the expected
+ * receipt, so the two cannot deadlock. A re-save that keeps its expected receipt, or is stale, is
+ * not checked here: a stale one gets the version conflict.
+ */
 async function assertNoOpenDraft(tx: AppDatabase, input: DraftInput): Promise<void> {
-  if (input.goodsReceiptId !== null || input.expectedReceiptId === null) {
+  if (input.expectedReceiptId === null) {
     return;
+  }
+  if (input.goodsReceiptId !== null) {
+    const current = await loadOpenDraft(tx, input.goodsReceiptId);
+    const isStale = current.version !== input.expectedVersion;
+    if (isStale || current.expectedReceiptId === input.expectedReceiptId) {
+      return;
+    }
   }
   if ((await findOpenDraftId(tx, input.expectedReceiptId)) !== null) {
     throw invalid('expectedReceiptId', purchasingCommandErrors.draftAlreadyOpen.message);
