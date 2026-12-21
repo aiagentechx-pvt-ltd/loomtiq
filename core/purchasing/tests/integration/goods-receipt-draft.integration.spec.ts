@@ -1,6 +1,10 @@
 import { eq } from 'drizzle-orm';
-import { inventoryCommandErrors, purchasingCommandErrors } from '@loomtiq/contracts';
-import { uuidv7 } from '@loomtiq/db';
+import {
+  inventoryCommandErrors,
+  purchasingCommandErrors,
+  receivedUnitErrors,
+} from '@loomtiq/contracts';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { executeCommand } from '@loomtiq/write';
 import {
   confirmGoodsReceiptCommand,
@@ -9,7 +13,14 @@ import {
 } from '../../index';
 import { findDiscrepancies } from '../../infra/goods-receipt-repository';
 import { readExpectedReceipt } from '../../application/read-expected-receipt';
-import { goodsReceipt, goodsReceiptDiscrepancy, goodsReceiptLine } from '../../infra/schema';
+import { insertPallet, insertReceivedUnit } from '../../infra/received-unit-repository';
+import { lockGoodsReceipt } from '../../infra/unloading-repository';
+import {
+  expectedReceiptLine,
+  goodsReceipt,
+  goodsReceiptDiscrepancy,
+  goodsReceiptLine,
+} from '../../infra/schema';
 import {
   auditedValues,
   callerWith,
@@ -22,6 +33,7 @@ import {
   readAs,
   readerFor,
 } from './command-fixture';
+import { insertDeclaredPackage, writerAt } from './purchasing-fixtures';
 import { draftBody, placeOrder, submitExpected, type Parties } from './receiving-fixture';
 
 const directory = new Directory();
@@ -87,6 +99,59 @@ async function expectedWithLines() {
   const newDraft = () => draftBody(parties, lineIds, { expectedReceiptId, commandId: uuidv7() });
   return { expectedReceiptId, newDraft };
 }
+
+/** One scanned unit on each of the given pallets of a saved draft, as the scan command leaves them. */
+async function scanInto(
+  tx: AppDatabase,
+  receipt: { goodsReceiptId: string; expectedReceiptId: string },
+  palletCodes: string[],
+): Promise<void> {
+  const at = home();
+  const writer = writerAt(at.tenant, 0);
+  const stamp = { tenantId: at.tenant.id, actorId: at.user.id, at: new Date(), version: 1 };
+  const by = { id: at.user.id, name: 'Sample Clerk' };
+  const [line] = await tx
+    .select({ id: expectedReceiptLine.id })
+    .from(expectedReceiptLine)
+    .where(eq(expectedReceiptLine.expectedReceiptId, receipt.expectedReceiptId));
+  if (!line) {
+    throw new Error('The expected receipt has no line to declare a package on.');
+  }
+  const goodsReceiptRef = { id: receipt.goodsReceiptId, branchId: at.branch.id };
+  for (const code of palletCodes) {
+    const goodsReceiptPalletId = await insertPallet(tx, {
+      goodsReceipt: goodsReceiptRef,
+      code,
+      typeKey: 'pallet',
+      by,
+      stamp,
+    });
+    await insertReceivedUnit(tx, {
+      goodsReceipt: goodsReceiptRef,
+      expectedReceiptUnitId: await insertDeclaredPackage(tx, writer, {
+        expectedReceiptId: receipt.expectedReceiptId,
+        expectedReceiptLineId: line.id,
+      }),
+      goodsReceiptPalletId,
+      code: `UNIT-${code}`,
+      typeKey: 'box',
+      quantity: { value: '1', unit: 'EA' },
+      attributes: [],
+      by,
+      stamp,
+    });
+  }
+}
+
+async function scanOnPallets(
+  receipt: { goodsReceiptId: string; expectedReceiptId: string },
+  palletCodes: string[],
+): Promise<void> {
+  await readAs(home().user, (tx) => scanInto(tx, receipt, palletCodes));
+}
+
+/** Long enough for a save that started to reach the row lock and wait there. */
+const LOCK_WAIT_MS = 300;
 
 /** A day that is not the host's business date: what a wrong browser clock would send. */
 const BROWSER_DATE = '2026-12-31';
@@ -341,5 +406,100 @@ describe('purchasing goods receipt draft', () => {
     expect(await openIdOf(expectedReceiptId)).toBeNull();
     const second = await saveDraft(newDraft());
     expect(await openIdOf(expectedReceiptId)).toBe(second.data.goodsReceiptId);
+  });
+
+  it('PUR-F3 TC1 refuses a change of expected receipt once units are scanned, naming the pallets', async () => {
+    const { expectedReceiptId, newDraft } = await expectedWithLines();
+    const saved = await saveDraft(newDraft());
+    const goodsReceiptId = saved.data.goodsReceiptId;
+    const palletCodes = ['PAL-1', 'PAL-2', 'PAL-3', 'PAL-4', 'PAL-5', 'PAL-6', 'PAL-7'];
+    await scanOnPallets({ goodsReceiptId, expectedReceiptId }, palletCodes);
+    const other = await expectedWithLines();
+    const refused = {
+      code: 'WRITE-001',
+      refusalCode: receivedUnitErrors.expectedReceiptHasReceivedUnits.code,
+      fields: [
+        {
+          field: 'expectedReceiptId',
+          message: expect.stringContaining('PAL-1, PAL-2, PAL-3, PAL-4, PAL-5 and 2 more'),
+        },
+      ],
+    };
+    for (const expectedReceiptChange of [null, other.expectedReceiptId]) {
+      await expect(
+        saveDraft({
+          ...newDraft(),
+          expectedReceiptId: expectedReceiptChange,
+          goodsReceiptId,
+          expectedVersion: 1,
+        }),
+      ).rejects.toMatchObject(refused);
+    }
+    const kept = await stored(goodsReceiptId);
+    expect(kept.receipt?.expectedReceiptId).toBe(expectedReceiptId);
+    expect(kept.receipt?.version).toBe(1);
+  });
+
+  it('PUR-F3 TC2 changes the expected receipt of a draft with no scanned units', async () => {
+    const { newDraft } = await expectedWithLines();
+    const saved = await saveDraft(newDraft());
+    const cleared = await saveDraft({
+      ...newDraft(),
+      expectedReceiptId: null,
+      goodsReceiptId: saved.data.goodsReceiptId,
+      expectedVersion: 1,
+    });
+    expect(cleared.data.version).toBe(2);
+    expect((await stored(saved.data.goodsReceiptId)).receipt?.expectedReceiptId).toBeNull();
+  });
+
+  it('PUR-F3 TC3 saves a draft with scanned units under the same expected receipt, and replays a repeated save', async () => {
+    const { expectedReceiptId, newDraft } = await expectedWithLines();
+    const saved = await saveDraft(newDraft());
+    const goodsReceiptId = saved.data.goodsReceiptId;
+    await scanOnPallets({ goodsReceiptId, expectedReceiptId }, ['PAL-1']);
+    const again = { ...newDraft(), goodsReceiptId, expectedVersion: 1 };
+    const second = await saveDraft(again);
+    expect(second.data.version).toBe(2);
+    expect((await saveDraft(again)).data).toEqual(second.data);
+    expect((await stored(goodsReceiptId)).receipt?.expectedReceiptId).toBe(expectedReceiptId);
+  });
+
+  it('PUR-F3 TC1 answers a stale save with the version conflict, not with the advice to discard', async () => {
+    const { expectedReceiptId, newDraft } = await expectedWithLines();
+    const saved = await saveDraft(newDraft());
+    const goodsReceiptId = saved.data.goodsReceiptId;
+    await saveDraft({ ...newDraft(), goodsReceiptId, expectedVersion: 1 });
+    await scanOnPallets({ goodsReceiptId, expectedReceiptId }, ['PAL-1']);
+    await expect(
+      saveDraft({ ...newDraft(), expectedReceiptId: null, goodsReceiptId, expectedVersion: 1 }),
+    ).rejects.toMatchObject({ code: 'WRITE-003' });
+  });
+
+  it('PUR-F3 TC1 sees a unit that was being recorded while the save waited on the row lock', async () => {
+    const { expectedReceiptId, newDraft } = await expectedWithLines();
+    const saved = await saveDraft(newDraft());
+    const goodsReceiptId = saved.data.goodsReceiptId;
+    const waiting: Promise<unknown>[] = [];
+    await readAs(home().user, async (tx) => {
+      await lockGoodsReceipt(tx, goodsReceiptId);
+      waiting.push(
+        saveDraft({
+          ...newDraft(),
+          expectedReceiptId: null,
+          goodsReceiptId,
+          expectedVersion: 1,
+        }).then(
+          () => 'saved',
+          (error: unknown) => error,
+        ),
+      );
+      await new Promise((resolve) => setTimeout(resolve, LOCK_WAIT_MS));
+      await scanInto(tx, { goodsReceiptId, expectedReceiptId }, ['PAL-1']);
+    });
+    expect(await waiting[0]).toMatchObject({
+      refusalCode: receivedUnitErrors.expectedReceiptHasReceivedUnits.code,
+    });
+    expect((await stored(goodsReceiptId)).receipt?.expectedReceiptId).toBe(expectedReceiptId);
   });
 });

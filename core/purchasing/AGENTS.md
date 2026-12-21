@@ -14,7 +14,7 @@ Routes are in `api/purchasing.controller.ts`; the gate pass, package weight and 
 
 `commitPurchaseOrderImport` re-runs the preview; any refused row refuses the file with `order_rows_refused`. Otherwise it runs `importPurchaseOrderCommand` once per order with `purchaseOrderSourceCommandId`, so a repeat is replayed and a race on one order refuses only that order while the others arrive.
 
-Received units and pallets are written only by the per-scan commands (`recordReceivedUnitCommand` and the pallet close), each in its own tables under the receipt row lock. They never change the receipt's version, so the clerk's draft save stays valid; the draft save keeps refusing units.
+Received units and pallets are written only by the per-scan commands (`recordReceivedUnitCommand` and the pallet close), each in its own tables under the receipt row lock. They never change the receipt's version, so the clerk's draft save stays valid; the draft save keeps refusing units. The draft save takes the same lock first and refuses a changed expected receipt once a pallet exists, because a pallet always holds a unit.
 
 A new table needs a party-scope kind in `infra/party-scope.ts` (`own`, `follows` or `closed`) and its policies from `partyScopeSql`; `tests/policies.spec.ts` fails until it has both. The policies go in a new `NNNN_<name>_party_scope.sql` custom migration, with the table's scope appended at the end of `partyScopes`: the spec reads every `*_party_scope.sql` in order and compares them with `partyScopes` in order, so never append to a merged migration.
 

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { purchasingCommandErrors } from '@loomtiq/contracts';
+import { purchasingCommandErrors, receivedUnitErrors } from '@loomtiq/contracts';
 import {
   MemoryPurchasingApi,
   ReceivingScreen,
@@ -115,6 +115,34 @@ describe('review and confirm page', () => {
 
     expect(await screen.findByText(/already being received/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: reviewHeading })).toBeNull();
+    expect(countedInput()).toHaveValue('55.000');
+  });
+
+  it('PUR-F3 TC1 shows the refusal of a changed expected receipt in place, with the pallets, and keeps what was typed', async () => {
+    const api = newApi();
+    const save = vi.spyOn(api, 'saveGoodsReceiptDraft');
+    renderReceiving(api);
+    await screen.findByRole('heading', { name: workHeading });
+
+    fireEvent.change(countedInput(), { target: { value: '55.000' } });
+    save.mockResolvedValueOnce({
+      ok: false,
+      failure: {
+        ...receivedUnitErrors.expectedReceiptHasReceivedUnits,
+        fields: [
+          {
+            field: 'expectedReceiptId',
+            message: `${receivedUnitErrors.expectedReceiptHasReceivedUnits.message} (pallets PAL-1, PAL-2)`,
+          },
+        ],
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+
+    expect(
+      await screen.findByText(/Discard the draft to start over.*PAL-1, PAL-2/),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: reviewHeading })).toBeNull();
     expect(countedInput()).toHaveValue('55.000');
   });
