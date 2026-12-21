@@ -1,6 +1,6 @@
 # Field app
 
-Expo development build for Android. It opens on a sign-in launcher laid out as `design/screens/AUTH-Floor.dc.html`: status strip, brand header, language row, then a bottom button that starts the password route (it opens IAM's page for employee code and password). The badge card, tap-card row and recent users are slots that draw nothing until their features exist. Once signed in, the home shows who is signed in and a Sign out button. A saved session survives an app restart; a refused refresh returns to the launcher. Badge and PIN come later. After `EXPO_PUBLIC_IDLE_MINUTES` with no touch, or a return from the background past that time, push stops, the session clears and the launcher says "Signed out after {minutes} min idle"; it is a client timer, not a security control.
+Expo development build for Android. It opens on a sign-in launcher laid out as `design/screens/AUTH-Floor.dc.html`: status strip, brand header, language row, then a bottom button that starts the password route (it opens IAM's page for employee code and password). The badge card, tap-card row and recent heading are slots drawn turned off, each with its reason, until their features exist. Once signed in, the home shows who is signed in and a Sign out button. A saved session survives an app restart; a refused refresh returns to the launcher. Badge and PIN come later. After `EXPO_PUBLIC_IDLE_MINUTES` with no touch, or a return from the background past that time, push stops, the session clears and the launcher says "Signed out after {minutes} min idle"; it is a client timer, not a security control.
 
 The language row switches between English, বাংলা, हिन्दी, தமிழ் and සිංහල. The choice is kept on the device in `expo-secure-store` (key `language.locale`) and read at start-up. Start-up loads Nunito and the four Noto Sans families with `expo-font` (`src/language/field-fonts.ts`) and draws nothing until they are loaded; a font that fails to load falls back to the system font. The four translations are machine-drafted and need native review (see `platform/i18n/README.md`).
 
@@ -95,7 +95,7 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | Field app       | This Expo development build, Android only.                                  |
 | Redirect scheme | `com.loomtiq.field`, the custom scheme the native sign-in redirect uses.    |
 | Launcher        | The signed-out screen: header, language row and the typed sign-in button.   |
-| Slot            | A launcher prop that draws nothing until its feature gives it content.      |
+| Slot            | A launcher prop drawn turned off with a reason until its feature fills it.  |
 | Route           | One place the app can show (`AppRoute`).                                    |
 | Route map       | `src/navigation/routes.ts`: the routes and the built screens.               |
 | Connection      | Online or Offline, shown in the status strip, from `/health` and API calls. |

@@ -141,10 +141,27 @@ it('F05b-2 TC3 the bottom action reads the password wording and the notice shows
   ).toBeTruthy();
 });
 
-it('F05b-2 TC3 a feature that is off draws no card, tap row or recent users', async () => {
+it('APP-FA11 TC1 an unenrolled device shows the badge card, tap row and recent heading, each off with its reason', async () => {
   await renderSession(fakeSession({}));
-  expect(await screen.findByText('Type employee ID and password')).toBeTruthy();
-  expect(screen.queryByText(translate('floor.signIn.eyebrow'))).toBeNull();
+  expect(await screen.findByText(translate('floor.signIn.scanTitle'))).toBeTruthy();
+  expect(screen.queryByTestId('viewfinder-card')).toBeTruthy();
+  expect(screen.getByText(translate('floor.signIn.off.badgeCard'))).toBeTruthy();
+  expect(screen.getByText(translate('floor.nfc.title'))).toBeTruthy();
+  expect(screen.getByText(translate('floor.signIn.off.tapRow'))).toBeTruthy();
+  expect(screen.getByText(translate('floor.recent.title'))).toBeTruthy();
+  expect(screen.getByText(translate('floor.signIn.off.recent'))).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: translate('floor.nfc.title') }).props.accessibilityState,
+  ).toMatchObject({
+    disabled: true,
+  });
+});
+
+it('APP-FA11 TC2 the password route still starts the sign-in beside the turned-off parts', async () => {
+  const session = fakeSession({});
+  await renderSession(session);
+  await fireEvent.press(await screen.findByText(translate('floor.signIn.passwordAction')));
+  expect(session.signIn).toHaveBeenCalledTimes(1);
 });
 
 it('PUSH-T03 TC1 push starts once someone is signed in and not on the launcher', async () => {
