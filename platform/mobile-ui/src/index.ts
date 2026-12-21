@@ -39,9 +39,4 @@ export {
 export { StatusTag, type StatusTagProps, type StatusTagTone } from './status-tag/status-tag';
 export { BigReadout, type BigReadoutProps, type BigReadoutSize } from './big-readout/big-readout';
 export { Viewfinder, type ViewfinderProps } from './viewfinder/viewfinder';
-export {
-  scanAccepted,
-  scanRefused,
-  SCAN_ACCEPTED_PATTERN,
-  SCAN_REFUSED_PATTERN,
-} from './scan-feedback/scan-feedback';
+export { scanAccepted, scanRefused } from './scan-feedback/scan-feedback';

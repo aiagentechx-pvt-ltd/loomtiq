@@ -21,8 +21,13 @@ it('MUI-FA04 TC2 the children fill the view under the frame, at the height given
   await renderViewfinder(true, TALL_VIEW, 'Camera preview');
   const view = screen.getByTestId('viewfinder-view');
   expect(StyleSheet.flatten(view.props.style).height).toBe(TALL_VIEW);
-  expect(within(view).getByText('Camera preview')).toBeTruthy();
-  expect(within(view).getByTestId('viewfinder-frame')).toBeTruthy();
+  const camera = within(view).getByTestId('viewfinder-camera');
+  expect(StyleSheet.flatten(camera.props.style)).toMatchObject(StyleSheet.absoluteFill);
+  expect(within(camera).getByText('Camera preview')).toBeTruthy();
+  const layers = view.children.flatMap((layer) =>
+    typeof layer === 'string' ? [] : [layer.props.testID],
+  );
+  expect(layers.indexOf('viewfinder-camera')).toBeLessThan(layers.indexOf('viewfinder-frame'));
 });
 
 it('MUI-FA04 TC3 the line is still when the system reduces motion', async () => {

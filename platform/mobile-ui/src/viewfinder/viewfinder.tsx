@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
 import { useMobileUi } from '../provider/mobile-ui-provider';
 
 const VIEW_RADIUS = 14;
@@ -20,7 +20,7 @@ export interface ViewfinderProps {
   children?: ReactNode;
 }
 
-/** True when the system asks for less motion; false until the system has answered. */
+/** True when the system asks for less motion; true (line still) until the system has answered. */
 function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(true);
   useEffect(() => {
@@ -106,11 +106,11 @@ export function Viewfinder({ height, children }: ViewfinderProps) {
         borderRadius: VIEW_RADIUS,
         overflow: 'hidden',
         backgroundColor: colours.inverse,
-        alignItems: 'center',
-        justifyContent: 'center',
       }}
     >
-      {children}
+      <View testID="viewfinder-camera" style={StyleSheet.absoluteFill}>
+        {children}
+      </View>
       <View
         testID="viewfinder-frame"
         pointerEvents="none"
