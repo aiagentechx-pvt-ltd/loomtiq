@@ -2,6 +2,8 @@ import { permissionKey } from '@loomtiq/auth';
 import {
   dispositionSave,
   inspectionMoveSave,
+  inspectionSave,
+  inspectionView,
   permissions,
   requestSave,
   requestView,
@@ -14,8 +16,17 @@ describe('quality permissions', () => {
       'quality.request.save',
       'quality.disposition.save',
       'quality.inspection-move.save',
+      'quality.inspection.view',
+      'quality.inspection.save',
     ]);
-    for (const definition of [requestView, requestSave, dispositionSave, inspectionMoveSave]) {
+    for (const definition of [
+      requestView,
+      requestSave,
+      dispositionSave,
+      inspectionMoveSave,
+      inspectionView,
+      inspectionSave,
+    ]) {
       expect(definition.group).toBe('transaction');
       expect(definition.moduleLabel).toBe('Quality');
     }
