@@ -5,6 +5,7 @@ import { Home } from '../home/home';
 import type { SignedInPerson } from '../home/signed-in-person';
 import { LookupScreen } from '../lookup/lookup-screen';
 import { PutawayScreen } from '../putaway/putaway-screen';
+import { DeliveryPicker } from '../receive/delivery-picker';
 import type { AppSettings } from '../settings';
 import type { RouteStack } from './use-route-stack';
 
@@ -20,7 +21,8 @@ export type AppRoute =
   | { name: 'lookup'; variantId: string; code: string; item: ScanItem }
   | { name: 'lookup'; locationId: string; code: string }
   | { name: 'putaway' }
-  | { name: 'receive' };
+  | { name: 'receive' }
+  | { name: 'receiving'; goodsReceiptId: string };
 
 type RouteName = AppRoute['name'];
 
@@ -38,6 +40,7 @@ const builtScreens: Partial<Record<RouteName, ComponentType<ScreenProps>>> = {
   home: Home,
   lookup: LookupScreen,
   putaway: PutawayScreen,
+  receive: DeliveryPicker,
 };
 
 export function isBuilt(routeName: string): boolean {

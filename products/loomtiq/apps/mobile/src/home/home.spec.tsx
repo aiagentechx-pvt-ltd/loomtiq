@@ -347,15 +347,30 @@ it('APP-FA04 TC6 Menu offers Sign out, which signs out', async () => {
 });
 
 it('APP-FA04 shortcuts to screens that are not built are turned off', async () => {
+  jest.spyOn(routes, 'isBuilt').mockReturnValue(false);
   serverAnswers();
   const { push } = await renderHome();
   await fireEvent.press(screen.getByText(translate('floor.home.receive')));
+  await fireEvent.press(screen.getByText(translate('floor.home.putaway')));
   expect(push).not.toHaveBeenCalled();
   expect(
     screen.getAllByText(translate('floor.off.notBuilt'), { includeHiddenElements: true }).length,
-  ).toBeGreaterThanOrEqual(1);
+  ).toBeGreaterThanOrEqual(2);
+});
+
+it('APP-FA07 the Putaway shortcut opens the put-away screen', async () => {
+  serverAnswers();
+  const { push } = await renderHome();
   await fireEvent.press(screen.getByText(translate('floor.home.putaway')));
   expect(push).toHaveBeenCalledWith({ name: 'putaway' });
+});
+
+it('APP-FA08 the Receive shortcut opens the delivery picker route', async () => {
+  serverAnswers();
+  const { push } = await renderHome();
+  await fireEvent.press(screen.getByText(translate('floor.home.receive')));
+  expect(push).toHaveBeenCalledWith({ name: 'receive' });
+  expect(routes.isBuilt('receive')).toBe(true);
 });
 
 it('APP-FA05 the Stock lookup shortcut opens the lookup with no unit named', async () => {

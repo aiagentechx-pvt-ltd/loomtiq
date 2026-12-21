@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState, BackHandler, type AppStateStatus } from 'react-native';
 import { translate } from '@loomtiq/i18n';
 import { SignInError, type PushRegistration, type SignInSession } from '@loomtiq/mobile-kit';
@@ -428,6 +428,7 @@ describe('idle sign-out', () => {
 });
 
 describe('route stack in the session', () => {
+  const RECEIPT_ID = '0190a3c4-0000-7000-8000-000000000101';
   const backListeners = new Set<() => boolean>();
   let openTapped: (screen: string | undefined) => void = () => undefined;
 
@@ -455,7 +456,9 @@ describe('route stack in the session', () => {
   }
 
   it('APP-FA01 TC3 signing out removes the Back listener and a new sign-in starts on home', async () => {
-    jest.spyOn(openScreen, 'routeForScreen').mockReturnValue({ name: 'receive' });
+    jest
+      .spyOn(openScreen, 'routeForScreen')
+      .mockReturnValue({ name: 'receiving', goodsReceiptId: RECEIPT_ID });
     const session = signedInSession();
     await renderWithTaps(session);
     expect(await screen.findByText(signedInText())).toBeTruthy();
@@ -473,7 +476,9 @@ describe('route stack in the session', () => {
   });
 
   it('APP-FA01 TC3 a tapped notification is ignored while nobody is signed in', async () => {
-    jest.spyOn(openScreen, 'routeForScreen').mockReturnValue({ name: 'receive' });
+    jest
+      .spyOn(openScreen, 'routeForScreen')
+      .mockReturnValue({ name: 'receiving', goodsReceiptId: RECEIPT_ID });
     await renderWithTaps(
       signedInSession({
         accessToken: jest.fn().mockRejectedValue(new SignInError('signed-out', 'signed out')),
@@ -486,8 +491,40 @@ describe('route stack in the session', () => {
     expect(backListeners.size).toBe(0);
   });
 
+  it('APP-FA08 TC3 a gate.arrivals tap opens the picker, and a second tap on the open picker reads the deliveries again', async () => {
+    const board = jest.spyOn(globalThis, 'fetch').mockImplementation((address) =>
+      Promise.resolve(
+        String(address).includes('/inbound-board')
+          ? ({
+              ok: true,
+              status: 200,
+              json: () => Promise.resolve({ ['data']: { rows: [], nextPageToken: null } }),
+            } as Response)
+          : ({ ok: true } as Response),
+      ),
+    );
+    const boardReads = () =>
+      board.mock.calls.filter(([address]) => String(address).includes('/inbound-board')).length;
+    await renderWithTaps(signedInSession());
+    expect(await screen.findByText(signedInText())).toBeTruthy();
+
+    await act(async () => openTapped('gate.arrivals'));
+    expect(await screen.findByText(translate('floor.receive.empty'))).toBeTruthy();
+    expect(boardReads()).toBe(1);
+
+    await act(async () => openTapped('gate.arrivals'));
+    await waitFor(() => expect(boardReads()).toBe(2));
+    expect(await screen.findByText(translate('floor.receive.empty'))).toBeTruthy();
+    await act(async () => {
+      expect([...backListeners].at(-1)?.()).toBe(true);
+    });
+    expect(await screen.findByText(signedInText())).toBeTruthy();
+  });
+
   it('APP-FA01 TC3 tapping the same notification twice does not stack the route twice', async () => {
-    jest.spyOn(openScreen, 'routeForScreen').mockReturnValue({ name: 'receive' });
+    jest
+      .spyOn(openScreen, 'routeForScreen')
+      .mockReturnValue({ name: 'receiving', goodsReceiptId: RECEIPT_ID });
     await renderWithTaps(signedInSession());
     expect(await screen.findByText(signedInText())).toBeTruthy();
 

@@ -65,9 +65,17 @@ pnpm exec nx run mobile:run-android
 
 The redirect scheme is `com.loomtiq.field`, the same custom scheme as `com.loomtiq.field:/oauth/callback`.
 
+## Receive
+
+`src/receive/delivery-picker.tsx` draws the first step of Receive: the deliveries being unloaded. It reads `GET /v1/purchasing/inbound-board?stage=unloading` at the largest page size the contract allows and follows `nextPageToken` until it is null, so every unloading delivery is listed. The person needs the permission `purchasing.expected-receipt.view`; without it the card says "You may not see deliveries".
+
+Each delivery is a card in the board's order: the supplier document reference (the goods receipt number when there is none), then the vehicle and the supplier. A tap pushes `{ name: 'receiving', goodsReceiptId }`. That route has no screen until APP-FA09 (#854), so until then the card is turned off and says "Not built yet". A delivery that has no goods receipt yet is turned off and says so. A gate arrival may not be unloading yet: a delivery appears here only once unloading has started.
+
+States: loading; the list with a Refresh button; "Nothing is being unloaded" with a Refresh button; and a failed card with Try again. The list is read again by Refresh, Try again, a gate.arrivals tap on the open picker, and, after a "Needs the network" failure, when the connection returns. An answer to an older read is dropped, so a slow reply never replaces a newer list.
+
 ## Push notifications
 
-After sign-in the app asks for notification permission (Android 13 and later), gets the native FCM token, and registers it with the API for this person and device. The token is replaced when it changes and removed at sign-out, before the session is cleared. The notification channel is `floor-alerts` (high importance, default sound and vibration). A tap opens the screen named in the message's `data.screen`; a screen the app does not have, or has not built yet, opens the home (`src/push/open-screen.ts`); `gate.arrivals` opens Receive once Receive is built. The install id is kept in `expo-secure-store` under `push.installId`. A refused permission is remembered under `push.permissionAsked`, so the prompt is not shown on every start.
+After sign-in the app asks for notification permission (Android 13 and later), gets the native FCM token, and registers it with the API for this person and device. The token is replaced when it changes and removed at sign-out, before the session is cleared. The notification channel is `floor-alerts` (high importance, default sound and vibration). A tap opens the screen named in the message's `data.screen`; a screen the app does not have, or has not built yet, opens the home (`src/push/open-screen.ts`); `gate.arrivals` opens Receive, the delivery picker. A tap on a picker that is already open reads its list again. The install id is kept in `expo-secure-store` under `push.installId`. A refused permission is remembered under `push.permissionAsked`, so the prompt is not shown on every start.
 
 Before go-live, add the Firebase file:
 
@@ -131,6 +139,7 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | Turned-off slot | A mockup element drawn muted and not pressable, with the reason it is off.                                                                              |
 | Lookup card     | What a scanned unit, place, variant or lot shows: its code and item, then its stock or its actions and history.                                         |
 | Put-away step   | One of scan the unit, scan the bin, confirm, kept in `src/putaway/putaway-steps.ts`.                                                                    |
+| Delivery picker | Receive's first screen: the deliveries being unloaded, one card each; a tap chooses the goods receipt to work on.                                       |
 | Pick list       | The matches of a scan that found several things; the person taps one.                                                                                   |
 
 ## Troubleshooting
@@ -154,3 +163,5 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | The stock list says "Showing the first {count} lines"    | The place or variant holds more than `pageSizeDefault` lines and the field app reads only the first page. The rest is not shown here yet.                                                                                                |
 | A scanned lot says "Stock by lot is not shown yet"       | The stock read has no lot filter (`stockQuerySchema`), so the list is turned off. Scan a bin or a variant to see stock.                                                                                                                  |
 | "Stock could not be loaded"                              | The stock read answered with an error or a reply that broke the contract. A refusal of rights and a network failure have their own words.                                                                                                |
+| "You may not see deliveries" on Receive                  | The board read answered 403. The person's role lacks `purchasing.expected-receipt.view`; grant it in Access.                                                                                                                             |
+| "Deliveries could not be loaded" on Receive              | The read failed with a server error, or its reply broke the `inboundBoardPageSchema` contract. Try again; if it repeats, compare the API and the contracts package versions.                                                             |

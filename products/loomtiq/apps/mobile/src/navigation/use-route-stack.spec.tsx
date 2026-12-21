@@ -62,8 +62,7 @@ it('APP-FA01 TC3 a reset clears the stack to home', async () => {
   expect(backPresses).toHaveLength(0);
 });
 
-it('APP-FA01 TC5 a screen is built once registered; Receive is not yet', () => {
-  expect(isBuilt('putaway')).toBe(true);
-  expect(isBuilt('receive')).toBe(false);
+it('APP-FA01 TC5 The receipt screen is not built before its screen is registered', () => {
+  expect(isBuilt('receiving')).toBe(false);
   expect(isBuilt('home')).toBe(true);
 });
