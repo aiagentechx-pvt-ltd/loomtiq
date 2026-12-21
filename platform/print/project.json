@@ -19,6 +19,13 @@
         "cwd": "platform/print"
       },
       "outputs": ["{projectRoot}/dist"]
+    },
+    "integration-test": {
+      "command": "vitest run --config vitest.integration.config.ts",
+      "cache": false,
+      "options": {
+        "cwd": "platform/print"
+      }
     }
   }
 }
