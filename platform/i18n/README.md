@@ -142,7 +142,7 @@ pnpm exec nx test platform-i18n
 | bn, hi, ta, si                           | `floor.receive.chooseDelivery`           |
 | bn, hi, ta, si                           | `floor.receive.empty`                    |
 | bn, hi, ta, si                           | `floor.receive.off.recording`            |
-| bn, hi, ta, si                           | `floor.receive.off.lengthRule`           |
+| bn, hi, ta, si                           | `floor.receive.off.varianceRule`         |
 | bn, hi, ta, si                           | `floor.receive.off.sampling`             |
 
 A new key the field app starts to use is added to all four files; the field-app language spec fails until it is.
