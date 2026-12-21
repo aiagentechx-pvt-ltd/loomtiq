@@ -356,6 +356,12 @@ describe('PICK-02 server search', () => {
     expect(optionLabels()).toEqual(['QUA-B1']);
   });
 
+  it('PICK-02 TC5 a lookup select without onSearch narrows on the label, not on the value', () => {
+    renderIn(<LookupSelect labelKey="list.search" name="place" options={options} />);
+    typeIn(screen.getByRole('combobox', { name: 'Search' }), 'QUA');
+    expect(optionLabels()).toEqual(['QUA-B1']);
+  });
+
   it('PICK-02 TC6 the keyboard reaches Load more, which keeps the value, the list and the text', async () => {
     const onLoadMore = vi.fn();
     const onChange = vi.fn();
