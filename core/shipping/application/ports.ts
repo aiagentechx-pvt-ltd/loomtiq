@@ -63,6 +63,14 @@ export interface ShippingPorts {
     tx: AppDatabase,
     unitIds: readonly string[],
   ) => Promise<ReadonlyMap<string, HandlingUnitFacts>>;
+  /**
+   * Decimals a quantity may carry, by the tenant's own unit code, for the codes asked; read once
+   * per create. A code the table lacks is absent. Without this port the standard unit table decides.
+   */
+  readonly unitDecimals?: (
+    tx: AppDatabase,
+    unitCodes: readonly string[],
+  ) => Promise<ReadonlyMap<string, number>>;
   /** Takes loose stock out to the customer, inside the caller's transaction. */
   readonly shipStock: (call: CrossModuleCall<ShipCommand>) => Promise<MovementResult>;
   /** Takes whole units out to the customer, inside the caller's transaction. */

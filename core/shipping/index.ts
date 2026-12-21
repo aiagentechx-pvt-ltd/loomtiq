@@ -1,4 +1,5 @@
 export { ShippingModule } from './api';
+export { createDispatchCommand, type CreateDispatchOptions } from './application/create-dispatch';
 export { ShippingRefusal } from './application/refusal';
 export type {
   CrossModuleCall,

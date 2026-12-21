@@ -193,6 +193,14 @@ export const dispatchErrors = {
     code: 'unit_inside_named_unit',
     message: 'This unit sits inside another unit on this dispatch. Name only the outer unit.',
   },
+  quantityTooPrecise: {
+    code: 'quantity_too_precise',
+    message: 'This quantity has more decimals than its unit allows. Enter a rounder quantity.',
+  },
+  tooManyKeys: {
+    code: 'dispatch_too_many_keys',
+    message: `A dispatch holds at most ${inventoryCommandLimits.linesMax} stock keys, counting the keys inside its units. Make two dispatches.`,
+  },
   stockOnOtherDispatches: {
     code: 'stock_on_other_dispatches',
     message: 'Dispatches not yet gated out already take this stock.',

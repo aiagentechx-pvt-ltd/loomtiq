@@ -20,17 +20,30 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | Shipped            | A dispatch whose stock was posted out at gate-out. It has the instant, the person and at least one movement id (loose stock, whole units, or both).                       |
 | Gate-out           | The moment the guard records the dispatch leaving. Needs `shipping.gate-out.save`.                                                                                        |
 
+`createDispatchCommand` (`application/create-dispatch.ts`) needs `shipping.dispatch.save`. It checks the stock through the ports, numbers the dispatch and its pass last, and stores the dispatch `ready` with one line per stock key. There is no hold on the stock: the soft check counts the other ready dispatches.
+
 Permission keys: `shipping.dispatch.view`, `shipping.dispatch.save`, `shipping.gate-out.save`.
 
 ## Ports
 
-`ShippingPorts` (in `application/ports.ts`) is what the host wires: `companyOfBranch`, `describeStockLines`, `describeHandlingUnits`, `shipStock` and `shipUnits`. The describe results are shipping's own structural types that match what inventory returns, so the host passes them straight through. `ShippingRefusal` is exported so the host can rethrow a nested refusal as `dispatch_stock_gone`.
+`ShippingPorts` (in `application/ports.ts`) is what the host wires: `companyOfBranch`, `describeStockLines`, `describeHandlingUnits`, `shipStock` and `shipUnits`, and optionally `unitDecimals` (the tenant's own unit table, read once per create, as inventory's port of the same name; the host wires it in T14, and without it the standard unit table decides). The describe results are shipping's own structural types that match what inventory returns, so the host passes them straight through. `ShippingRefusal` is exported so the host can rethrow a nested refusal as `dispatch_stock_gone`.
 
 ## Troubleshooting
 
-| Symptom                                                    | Likely cause                                                                                  |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Insert refused with `dispatch_shipped_chk`                 | A `shipped` dispatch lacks its instant, person or movement id, or a `ready` one has them      |
-| Insert refused with `dispatch_pass_code_chk`               | The pass code is not `dp-` and a lowercase UUID                                               |
-| Insert refused with a unique violation on a pass or number | The number, pass number or pass code is already used in the tenant                            |
-| Update or delete of a line refused with 42501              | `dispatch_line` is insert-only: the app role has no UPDATE or DELETE on it (`migration.json`) |
+| Symptom                                                    | Likely cause                                                                                                                           |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Insert refused with `dispatch_shipped_chk`                 | A `shipped` dispatch lacks its instant, person or movement id, or a `ready` one has them                                               |
+| Insert refused with `dispatch_pass_code_chk`               | The pass code is not `dp-` and a lowercase UUID                                                                                        |
+| Insert refused with a unique violation on a pass or number | The number, pass number or pass code is already used in the tenant                                                                     |
+| Update or delete of a line refused with 42501              | `dispatch_line` is insert-only: the app role has no UPDATE or DELETE on it (`migration.json`)                                          |
+| Create refused with `stock_line_not_found`                 | The stock key has no stock in this branch (unknown id, or another branch's)                                                            |
+| Create refused with `stock_in_handling_unit`               | A loose line names a key that sits in a unit: name the unit instead                                                                    |
+| Create refused with `stock_not_dispatchable`               | The key is not `available`, or its place is not storage or staging                                                                     |
+| Create refused with `quantity_not_in_base_unit`            | The loose quantity is not in the item's base unit                                                                                      |
+| Create refused with `unit_not_found`                       | The unit id is unknown, or belongs to another branch                                                                                   |
+| Create refused with `unit_not_dispatchable`                | The unit is empty, or its stock is in more than one place, not storage or staging, held or partly reserved                             |
+| Create refused with `unit_inside_named_unit`               | The unit sits inside another unit named on the same dispatch: name only the outer one                                                  |
+| Create refused with `stock_on_other_dispatches`            | Free stock (on-hand less reserved less ready dispatches) is below the quantity, or the unit is already on a ready dispatch             |
+| Create refused with `quantity_too_precise`                 | The loose quantity has more decimals than its unit allows (trailing zeros do not count; all of an old fractional balance may still go) |
+| Create refused with `dispatch_too_many_keys`               | The loose lines and the keys inside the named units together pass 500: make two dispatches                                             |
+| Create refused with `WRITE-001` naming a document type     | The company has no `dispatch` or `gate_pass` number series                                                                             |
