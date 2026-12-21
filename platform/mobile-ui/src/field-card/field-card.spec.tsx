@@ -6,12 +6,27 @@ import { FieldCard, type FieldCardTone } from './field-card';
 
 const colours = loomtiqTheme.light;
 
-const expectedByTone: Record<FieldCardTone, { backgroundColor: string; borderColor: string }> = {
-  plain: { backgroundColor: colours.surface, borderColor: colours.border },
-  ok: { backgroundColor: colours.tones.teal.soft, borderColor: colours.tones.teal.border },
-  warning: { backgroundColor: colours.tones.amber.soft, borderColor: colours.tones.amber.border },
-  error: { backgroundColor: colours.tones.rose.soft, borderColor: colours.tones.rose.border },
-  accent: { backgroundColor: colours.surface, borderColor: colours.primary },
+const expectedByTone: Record<
+  FieldCardTone,
+  { backgroundColor: string; borderColor: string; borderWidth: number }
+> = {
+  plain: { backgroundColor: colours.surface, borderColor: colours.border, borderWidth: 1 },
+  ok: {
+    backgroundColor: colours.tones.teal.soft,
+    borderColor: colours.tones.teal.border,
+    borderWidth: 1,
+  },
+  warning: {
+    backgroundColor: colours.tones.amber.soft,
+    borderColor: colours.tones.amber.border,
+    borderWidth: 1,
+  },
+  error: {
+    backgroundColor: colours.tones.rose.soft,
+    borderColor: colours.tones.rose.border,
+    borderWidth: 1,
+  },
+  accent: { backgroundColor: colours.surface, borderColor: colours.primary, borderWidth: 2 },
 };
 
 it.each(Object.keys(expectedByTone) as FieldCardTone[])(

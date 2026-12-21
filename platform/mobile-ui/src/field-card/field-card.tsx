@@ -18,6 +18,9 @@ const CARD_PADDING = 14;
 const CARD_GAP = 8;
 const LABEL_SIZE = 11;
 const LABEL_SPACING = 0.77;
+const BORDER_WIDTH = 1;
+/** The mockups draw the target card ("Put it in") with a heavier outline. */
+const ACCENT_BORDER_WIDTH = 2;
 
 function toneColours({ colours }: MobileUi, tone: FieldCardTone) {
   const { teal, amber, rose } = colours.tones;
@@ -40,7 +43,7 @@ export function FieldCard({ tone = 'plain', labelKey, children }: FieldCardProps
         gap: CARD_GAP,
         padding: CARD_PADDING,
         borderRadius: CARD_RADIUS,
-        borderWidth: 1,
+        borderWidth: tone === 'accent' ? ACCENT_BORDER_WIDTH : BORDER_WIDTH,
         ...toneColours(ui, tone),
       }}
     >

@@ -34,6 +34,7 @@ export {
   LabelValueGrid,
   type LabelValue,
   type LabelValueGridProps,
+  type GridColumns,
 } from './label-value-grid/label-value-grid';
-export { StatusTag, type StatusTagProps } from './status-tag/status-tag';
+export { StatusTag, type StatusTagProps, type StatusTagTone } from './status-tag/status-tag';
 export { BigReadout, type BigReadoutProps, type BigReadoutSize } from './big-readout/big-readout';
