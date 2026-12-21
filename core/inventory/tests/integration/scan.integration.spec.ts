@@ -137,7 +137,7 @@ describe('scan resolver', () => {
     ]);
   });
 
-  it('INV-FA04 TC1 a label GTIN with a leading zero finds a variant that stores the 13-digit EAN', async () => {
+  it('INV-FA04 extra a label GTIN with a leading zero finds a variant that stores the 13-digit EAN', async () => {
     const { variantId } = await seedVariant(EAN_13);
     const result = await scan(`(01)0${EAN_13}`);
     expect(result.references).toEqual([
@@ -170,7 +170,7 @@ describe('scan resolver', () => {
     ]);
   });
 
-  it('INV-FA04 TC2 a lot code in other letters gives the lot', async () => {
+  it('INV-FA04 extra a lot code in other letters gives the lot', async () => {
     const { itemId } = await seedVariant(GTIN);
     const lotId = await seedLot(itemId, 'Lot-Mixed');
     const result = await scan('LOT-mixed');
@@ -192,13 +192,26 @@ describe('scan resolver', () => {
     expect(result.references).toEqual([]);
   });
 
-  it('INV-FA04 extra a variant or item that is inactive is not returned', async () => {
+  it('INV-FA04 extra a variant of an inactive item is not returned', async () => {
     const item = sampleItem({ code: 'OFF-ITEM', active: false });
     await asUser(database, clerk(), (tx) =>
       applyItemChange({
         tx,
         tenantId: clerk().tenantId,
         change: { item, variant: sampleVariant(item.id, { gtin: GTIN }) },
+      }),
+    );
+    const result = await scan(`(01)${GTIN}`);
+    expect(result.references).toEqual([]);
+  });
+
+  it('INV-FA04 extra an inactive variant of an active item is not returned', async () => {
+    const item = sampleItem({ code: 'ON-ITEM' });
+    await asUser(database, clerk(), (tx) =>
+      applyItemChange({
+        tx,
+        tenantId: clerk().tenantId,
+        change: { item, variant: sampleVariant(item.id, { gtin: GTIN, active: false }) },
       }),
     );
     const result = await scan(`(01)${GTIN}`);
