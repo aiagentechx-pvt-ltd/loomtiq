@@ -1,11 +1,18 @@
 import { eq } from 'drizzle-orm';
-import { packageWeightErrors, purchasingCommandErrors } from '@loomtiq/contracts';
+import {
+  packageWeightErrors,
+  purchasingCommandErrors,
+  receivedUnitErrors,
+} from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { deriveCommandId, executeCommand } from '@loomtiq/write';
 import {
   confirmGoodsReceiptCommand,
   discardGoodsReceiptDraftCommand,
+  recordReceivedUnitCommand,
+  saveExpectedReceiptCommand,
   saveGoodsReceiptDraftCommand,
+  submitExpectedReceiptCommand,
 } from '../../index';
 import { readPurchaseOrder } from '../../application/read-purchase-order';
 import { purchaseOrderLine } from '../../infra/schema';
@@ -16,6 +23,7 @@ import {
   database,
   Directory,
   home,
+  HOST_BUSINESS_DATE,
   leftBehind,
   optionsFor,
   readAs,
@@ -403,5 +411,208 @@ describe('purchasing goods receipt confirm', () => {
     await addWeighing(id, second, { result: 'within' });
 
     expect((await confirm(id, inventory)).data.status).toBe('confirmed');
+  });
+});
+
+const PALLET = { code: 'PAL-1', typeKey: 'pallet' };
+const SUPPLIER_LENGTH = { code: 'actual_length', value: '10', unit: 'MTR', source: 'supplier' };
+const MEASURED_LENGTH = { code: 'actual_length', value: '9.5', unit: 'MTR', source: 'measured' };
+
+/** Three cartons of 5, 3 and 2 EA declared on the first line of an expected receipt, which a draft counts at 10 EA and 5 KG. */
+async function saveDraftWithCartons(lineOverrides: object[] = []) {
+  const lineIds = await placeOrder(directory, parties);
+  const at = home();
+  const caller = await callerWith(at.user);
+  const options = optionsFor(at, directory);
+  const cartons = [5, 3, 2].map((quantity) => ({
+    label: `CARTON-${quantity}`,
+    typeKey: 'carton',
+    quantity: { value: String(quantity), unit: 'EA' },
+    lotCode: null,
+    netWeight: null,
+    grossWeight: null,
+    attributes: [SUPPLIER_LENGTH],
+  }));
+  const expected = await executeCommand(caller, saveExpectedReceiptCommand(options), {
+    commandId: uuidv7(),
+    supplierId: parties.supplierId,
+    expectedArrivalDate: '2026-12-05',
+    expectedReceiptId: null,
+    expectedVersion: null,
+    replaces: null,
+    source: null,
+    supplierDocumentRef: null,
+    vehicleRef: null,
+    lines: lineIds.map((purchaseOrderLineId, index) => ({
+      purchaseOrderLineId,
+      quantity: ORDERED_QUANTITIES[index],
+      supplierLotCode: null,
+      units: index === 0 ? cartons : [],
+    })),
+  });
+  const { expectedReceiptId } = expected.data;
+  await executeCommand(caller, submitExpectedReceiptCommand(options), {
+    commandId: uuidv7(),
+    expectedReceiptId,
+    expectedVersion: 1,
+  });
+  const base = draftBody(parties, lineIds, { expectedReceiptId });
+  const saved = await executeCommand(caller, saveGoodsReceiptDraftCommand(options), {
+    ...base,
+    lines: base.lines.map((line, index) => ({ ...line, ...lineOverrides[index] })),
+  });
+  return { id: saved.data.goodsReceiptId, packageIds: await declaredPackageIds() };
+}
+
+async function scanCarton(goodsReceiptId: string, packageId: string | undefined) {
+  const at = home();
+  await executeCommand(
+    await callerWith(at.user),
+    recordReceivedUnitCommand(optionsFor(at, directory)),
+    {
+      commandId: uuidv7(),
+      businessDate: HOST_BUSINESS_DATE,
+      goodsReceiptId,
+      packageId: packageId ?? '',
+      attributes: [MEASURED_LENGTH],
+      pallet: PALLET,
+    },
+  );
+}
+
+describe('purchasing goods receipt confirm with received units', () => {
+  let inventory: FakeInventory;
+
+  beforeEach(async () => {
+    await database.reset();
+    await createSeries(home());
+    inventory = new FakeInventory();
+  });
+
+  it('PUR-FA06 TC1 posts each scanned unit as its own handling unit on its pallet with the supplier and measured values', async () => {
+    const { id, packageIds } = await saveDraftWithCartons();
+    for (const packageId of packageIds) {
+      await scanCarton(id, packageId);
+    }
+
+    await confirm(id, inventory);
+
+    const [call] = inventory.receiveCalls;
+    expect(call?.lines.map((line) => line.quantity)).toEqual([
+      { value: '5', unit: 'EA' },
+      { value: '3', unit: 'EA' },
+      { value: '2', unit: 'EA' },
+      { value: '5', unit: 'KG' },
+    ]);
+    expect(inventory.handlingUnitsSent).toHaveLength(3);
+    for (const unit of inventory.handlingUnitsSent) {
+      expect(unit).toMatchObject({
+        typeKey: 'carton',
+        parent: PALLET,
+        attributes: [SUPPLIER_LENGTH, MEASURED_LENGTH],
+      });
+    }
+    expect(inventory.handlingUnitsSent.map((unit) => unit.code)).toEqual(
+      [...inventory.handlingUnitsSent.map((unit) => unit.code)].sort(),
+    );
+    expect(call?.lines[3]?.handlingUnit).toBeUndefined();
+    expect((await storedReceipt(id)).receipt).toMatchObject({ status: 'confirmed' });
+  });
+
+  it('PUR-FA06 TC2 posts a line without units as before and still opens the single request of a held line without units', async () => {
+    const shortInspect = {
+      countedQuantity: { value: '4.9', unit: 'KG' },
+      discrepancies: [
+        { ...discrepancy('short', '0.1', 'inspect'), quantity: { value: '0.1', unit: 'KG' } },
+      ],
+    };
+    const { id, packageIds } = await saveDraftWithCartons([{}, shortInspect]);
+    for (const packageId of packageIds) {
+      await scanCarton(id, packageId);
+    }
+
+    await confirm(id, inventory, { user: approver() });
+
+    const [call] = inventory.receiveCalls;
+    expect(call?.lines).toHaveLength(4);
+    expect(call?.lines[3]).toMatchObject({
+      quantity: { value: '4.9', unit: 'KG' },
+      holdForInspection: true,
+    });
+    expect(call?.lines[3]?.handlingUnit).toBeUndefined();
+    const { lines } = await storedReceipt(id);
+    expect(inventory.requestCalls).toHaveLength(1);
+    expect(inventory.requestCalls[0]?.sourceDocument?.lineId).toBe(lines[1]?.id);
+  });
+
+  it('PUR-FA06 TC4 refuses units that total less than the accepted quantity, naming both figures, and posts and numbers nothing', async () => {
+    const { id, packageIds } = await saveDraftWithCartons();
+    await scanCarton(id, packageIds[0]);
+    await scanCarton(id, packageIds[1]);
+    const before = await leftBehind(home().user);
+
+    await expect(confirm(id, inventory)).rejects.toMatchObject({
+      refusalCode: receivedUnitErrors.receivedUnitsDoNotAddUp.code,
+      fields: [{ message: expect.stringMatching(/line 1, scanned 8, accepted 10/) }],
+    });
+
+    expect(inventory.receiveCalls).toHaveLength(0);
+    expect(await leftBehind(home().user)).toEqual(before);
+    expect((await storedReceipt(id)).receipt).toMatchObject({ status: 'draft', number: null });
+  });
+
+  it('PUR-FA06 TC4 refuses units that total more than the accepted quantity', async () => {
+    const damaged = {
+      countedQuantity: { value: '9', unit: 'EA' },
+      discrepancies: [discrepancy('damaged', '1', 'return')],
+    };
+    const { id, packageIds } = await saveDraftWithCartons([damaged]);
+    for (const packageId of packageIds) {
+      await scanCarton(id, packageId);
+    }
+
+    await expect(confirm(id, inventory, { user: approver() })).rejects.toMatchObject({
+      refusalCode: receivedUnitErrors.receivedUnitsDoNotAddUp.code,
+      fields: [{ message: expect.stringMatching(/scanned 10, accepted 9/) }],
+    });
+
+    expect(inventory.receiveCalls).toHaveLength(0);
+  });
+
+  it('PUR-FA06 TC7 refuses a unit that lands on hold awaiting inspection and leaves the receipt a draft with no number', async () => {
+    const { id, packageIds } = await saveDraftWithCartons();
+    for (const packageId of packageIds) {
+      await scanCarton(id, packageId);
+    }
+    inventory.landing = (index) =>
+      index === 1 ? awaitingQc : { status: 'available', statusReason: null };
+    const before = await leftBehind(home().user);
+
+    await expect(confirm(id, inventory)).rejects.toMatchObject({
+      refusalCode: receivedUnitErrors.receivedUnitsOnHoldNotSupported.code,
+      fields: [{ message: expect.stringContaining('line 1') }],
+    });
+
+    expect(inventory.requestCalls).toHaveLength(0);
+    expect(await leftBehind(home().user)).toEqual(before);
+    expect((await storedReceipt(id)).receipt).toMatchObject({ status: 'draft', number: null });
+  });
+
+  it('PUR-FA06 TC8 posts a unit recorded after the draft was saved and checks the total with it', async () => {
+    const { id, packageIds } = await saveDraftWithCartons();
+    await scanCarton(id, packageIds[0]);
+    await scanCarton(id, packageIds[1]);
+    await expect(confirm(id, inventory)).rejects.toMatchObject({
+      refusalCode: receivedUnitErrors.receivedUnitsDoNotAddUp.code,
+    });
+
+    await scanCarton(id, packageIds[2]);
+    await confirm(id, inventory);
+
+    expect(inventory.handlingUnitsSent).toHaveLength(3);
+    expect((await storedReceipt(id)).receipt).toMatchObject({
+      status: 'confirmed',
+      number: 'GRN-00001',
+    });
   });
 });
