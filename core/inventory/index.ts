@@ -191,6 +191,11 @@ export {
   recordAttributesCommand,
   type RecordAttributesFactoryInput,
 } from './application/record-attributes';
+export {
+  savePlaceRuleCommand,
+  type SavePlaceRuleFactoryInput,
+  type SavePlaceRuleResult,
+} from './application/save-place-rule';
 export { setInspectionRequiredCommand } from './application/set-inspection-required';
 export { setTrackingDimensionsCommand } from './application/set-tracking-dimensions';
 export { receiveStockCommand, type ReceiveStockFactoryInput } from './application/receive-stock';

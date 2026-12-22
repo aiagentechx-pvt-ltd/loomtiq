@@ -190,6 +190,20 @@
       "when": 1797816778162,
       "tag": "0026_scan_lookup_folded_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797907695607,
+      "tag": "0027_place_rule",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797907705125,
+      "tag": "0028_place_rule_row_level_security",
+      "breakpoints": true
     }
   ]
 }
