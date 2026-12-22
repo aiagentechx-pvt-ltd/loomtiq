@@ -15,12 +15,18 @@ export interface ModuleRegistration {
    * Omitted on hand-built fixtures; `discoverModules` always sets it.
    */
   appendOnlyTables?: readonly string[];
+  /**
+   * Tables the app role may select, insert into, and delete from, never update.
+   * Omitted on hand-built fixtures; `discoverModules` always sets it.
+   */
+  prunableTables?: readonly string[];
 }
 
 interface RegistrationFile {
   module?: unknown;
   schema?: unknown;
   appendOnlyTables?: unknown;
+  prunableTables?: unknown;
 }
 
 /** Find `infra/migration.json` files. Platform does not import product code. */
@@ -85,31 +91,40 @@ function readRegistration(infraDirectory: string): ModuleRegistration {
   if (!existsSync(join(migrationsFolder, 'meta', '_journal.json'))) {
     throw new MigrationError(`${parsed.module} is missing infra/migrations/meta/_journal.json.`);
   }
+  const appendOnlyTables = readTableNames(path, 'appendOnlyTables', parsed.appendOnlyTables);
+  const prunableTables = readTableNames(path, 'prunableTables', parsed.prunableTables);
+  const both = appendOnlyTables.find((table) => prunableTables.includes(table));
+  if (both !== undefined) {
+    throw new MigrationError(
+      `${path} lists table ${both} in both appendOnlyTables and prunableTables.`,
+    );
+  }
   return {
     moduleName: parsed.module,
     schema: parsed.schema,
     migrationsFolder,
-    appendOnlyTables: readAppendOnlyTables(path, parsed.appendOnlyTables),
+    appendOnlyTables,
+    prunableTables,
   };
 }
 
-function readAppendOnlyTables(path: string, value: unknown): string[] {
+function readTableNames(path: string, key: string, value: unknown): string[] {
   if (value === undefined) {
     return [];
   }
   if (!Array.isArray(value)) {
-    throw new MigrationError(`${path} appendOnlyTables must be an array of table names.`);
+    throw new MigrationError(`${path} ${key} must be an array of table names.`);
   }
   const names: string[] = [];
   for (const table of value) {
     if (typeof table !== 'string') {
-      throw new MigrationError(`${path} appendOnlyTables must be an array of table names.`);
+      throw new MigrationError(`${path} ${key} must be an array of table names.`);
     }
     try {
       assertPostgresIdentifier(table, 'table');
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      throw new MigrationError(`${path} appendOnlyTables: ${detail}`);
+      throw new MigrationError(`${path} ${key}: ${detail}`);
     }
     if (names.includes(table)) {
       throw new MigrationError(`${path} lists table ${table} more than once.`);

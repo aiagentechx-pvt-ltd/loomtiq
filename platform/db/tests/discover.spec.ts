@@ -62,4 +62,47 @@ describe('discoverModules', () => {
     );
     expect(() => discoverModules(root)).toThrow(/appendOnlyTables/);
   });
+
+  it('WRT-R01 TC3 refuses a table listed as both append-only and prunable', () => {
+    const root = mkdtempSync(join(tmpdir(), 'loomtiq-discover-both-'));
+    const infra = join(root, 'receipts', 'infra');
+    mkdirSync(join(infra, 'migrations', 'meta'), { recursive: true });
+    writeFileSync(
+      join(infra, 'migration.json'),
+      JSON.stringify({
+        module: 'receipts',
+        schema: 'receipts',
+        appendOnlyTables: ['receipt'],
+        prunableTables: ['receipt'],
+      }),
+    );
+    writeFileSync(
+      join(infra, 'migrations', 'meta', '_journal.json'),
+      JSON.stringify({ version: '7', dialect: 'postgresql', entries: [] }),
+    );
+    expect(() => discoverModules(root)).toThrow(
+      `${join(infra, 'migration.json')} lists table receipt in both appendOnlyTables and prunableTables.`,
+    );
+  });
+
+  it('WRT-R01 TC4 reads prunableTables and rejects a bad table name', () => {
+    const root = mkdtempSync(join(tmpdir(), 'loomtiq-discover-prunable-'));
+    const infra = join(root, 'receipts', 'infra');
+    mkdirSync(join(infra, 'migrations', 'meta'), { recursive: true });
+    writeFileSync(
+      join(infra, 'migrations', 'meta', '_journal.json'),
+      JSON.stringify({ version: '7', dialect: 'postgresql', entries: [] }),
+    );
+    writeFileSync(
+      join(infra, 'migration.json'),
+      JSON.stringify({ module: 'receipts', schema: 'receipts', prunableTables: ['receipt'] }),
+    );
+    expect(discoverModules(root)[0]?.prunableTables).toEqual(['receipt']);
+
+    writeFileSync(
+      join(infra, 'migration.json'),
+      JSON.stringify({ module: 'receipts', schema: 'receipts', prunableTables: ['Receipt'] }),
+    );
+    expect(() => discoverModules(root)).toThrow(/prunableTables/);
+  });
 });
