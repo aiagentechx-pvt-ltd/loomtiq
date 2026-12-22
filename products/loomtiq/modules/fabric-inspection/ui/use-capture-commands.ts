@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  finishInspectionSchema,
   finishUnitSchema,
   recordDefectSchema,
   voidResultLineSchema,
@@ -121,4 +122,25 @@ export function useCaptureCommands(api: QualityInspectionApi, refresh: () => Pro
   }
 
   return { addDefect, voidDefect, finishUnit, problem, isBusy };
+}
+
+/** Finishes the lot. The request's version is the one the screen last read; a stale one is refused. */
+export function useFinishLot(api: QualityInspectionApi, refresh: () => Promise<void>) {
+  const { timeZone } = useBranchClock();
+  const { perform, problem, isBusy } = useSend(refresh);
+  const ids = useIntentCommandId();
+
+  function finishLot(requestId: string, expectedRequestVersion: number): Promise<boolean> {
+    return perform(ids, async () => {
+      const command = finishInspectionSchema.safeParse({
+        commandId: ids.commandIdFor(`finishLot:${requestId}`),
+        businessDate: branchPlainDate(new Date(), timeZone),
+        requestId,
+        expectedRequestVersion,
+      }).data;
+      return command === undefined ? undefined : api.finishInspection(command);
+    });
+  }
+
+  return { finishLot, problem, isBusy };
 }

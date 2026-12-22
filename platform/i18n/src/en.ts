@@ -3696,6 +3696,11 @@ export const en = {
   'inspection.capture.defect.voidRow': 'Void {defect} at {along}',
   'inspection.capture.defect.undoLast': 'Undo last',
   'inspection.capture.finish': 'Finish {unitLabel} and scan next',
+  'inspection.capture.finishLot': 'Finish lot',
+  'inspection.finishLot.title': 'Finish the lot',
+  'inspection.finishLot.confirm': 'Finish lot',
+  'inspection.finishLot.finished': '{unitLabel} finished: {finished} of {total}.',
+  'inspection.finishLot.minimum': 'The standard needs at least {minimum} finished.',
 } as const;
 
 export type MessageKey = keyof typeof en;
