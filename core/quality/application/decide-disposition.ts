@@ -8,7 +8,7 @@ import {
   type DispositionResult,
 } from '@loomtiq/contracts';
 import { AuthError, AuthErrorCode, permissionKey } from '@loomtiq/auth';
-import { uuidv7 } from '@loomtiq/db';
+import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import {
   deriveCommandId,
   WriteError,
@@ -19,12 +19,14 @@ import {
   type CommandSession,
 } from '@loomtiq/write';
 import { dispositionSave } from '../domain/permissions';
+import { findRequestVerdicts } from '../infra/inspection-queries';
 import {
   findRequestToDecide,
   insertDisposition,
   markRequestDecided,
   type RequestToDecide,
 } from '../infra/disposition-repository';
+import { DecisionRefusal } from './decision-refusal';
 import type { QualityPorts } from './ports';
 
 const DECIDABLE_STATES = ['ready', 'awaiting_decision'];
@@ -76,6 +78,28 @@ function loadDecidable(found: RequestToDecide | null, input: DecideDispositionIn
     });
   }
   return found;
+}
+
+/**
+ * A failed lot is never released without a concession, and a failed unit is not released with its
+ * lot until a decision can split them (#952). Reject is never blocked, and a request with no
+ * inspection has no result to refuse on.
+ */
+async function assertReleasable(
+  tx: AppDatabase,
+  request: RequestToDecide,
+  input: DecideDispositionInput,
+): Promise<void> {
+  if (input.action !== 'release') {
+    return;
+  }
+  const verdicts = await findRequestVerdicts(tx, request.id);
+  if (verdicts.lotFailed) {
+    throw new DecisionRefusal(qualityDecisionErrors.lotResultFailed, 'action');
+  }
+  if (verdicts.unitFailed) {
+    throw new DecisionRefusal(qualityDecisionErrors.unitResultFailed, 'action');
+  }
 }
 
 interface HeldStock {
@@ -188,6 +212,7 @@ export function decideDispositionCommand(
       }
       assertWholeLot(input);
       const request = loadDecidable(await findRequestToDecide(tx, input.requestId), input);
+      await assertReleasable(tx, request, input);
       const dispositionId = uuidv7();
       const movementId = await postStock(session, factory, { request, dispositionId });
       const state = movementId === null ? 'recorded' : 'posted';

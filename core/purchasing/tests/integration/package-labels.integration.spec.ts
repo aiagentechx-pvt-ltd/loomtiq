@@ -6,6 +6,7 @@ import type { SeededUser } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import { PurchasingController } from '../../api/purchasing.controller';
 import type { PurchasingRequest } from '../../api/request';
+import { readDeclaredPackageSubjects } from '../../application/read-declared-package-subjects';
 import { readPackageLabels } from '../../application/read-package-labels';
 import { permissions, saveExpectedReceiptCommand } from '../../index';
 import {
@@ -16,6 +17,7 @@ import {
   Directory,
   home,
   optionsFor,
+  readAs,
   readerFor,
 } from './command-fixture';
 import { placeOrder, type Parties } from './receiving-fixture';
@@ -199,5 +201,75 @@ describe('package labels of an expected receipt', () => {
     const labels = await readPackageLabels(readerFor(home().user, directory), id);
     expect(packageLabelsSchema.safeParse(labels).success).toBe(true);
     expect(labels.labels).toEqual([]);
+  });
+});
+
+const ports = () => optionsFor(home(), directory).ports;
+
+describe('declared package subjects by id', () => {
+  beforeEach(async () => {
+    await database.reset();
+    await createSeries(home());
+  });
+
+  async function savedPackages() {
+    const [line] = await orderLinePair();
+    const id = await saveReceipt([
+      {
+        lineId: line,
+        quantity: { value: '9', unit: 'EA' },
+        units: [
+          packageOf({ label: 'S-1', value: '4', unit: 'EA', lotCode: 'LOT-A' }),
+          packageOf({ label: 'S-2', value: '5', unit: 'EA', lotCode: null }),
+        ],
+      },
+    ]);
+    return (await readPackageLabels(readerFor(home().user, directory), id)).labels;
+  }
+
+  it('#920 gives each package its code, branch, lot, quantity and item name from one read', async () => {
+    const labels = await savedPackages();
+    const subjects = await readAs(home().user, (tx) =>
+      readDeclaredPackageSubjects(
+        tx,
+        labels.map((label) => label.id),
+        ports(),
+      ),
+    );
+    expect(subjects).toHaveLength(2);
+    expect(subjects.find((subject) => subject.packageCode === 'PKG-000001')).toEqual({
+      id: labels[0]?.id,
+      branchId: home().branch.id,
+      packageCode: 'PKG-000001',
+      typeKey: 'box',
+      label: 'S-1',
+      lotCode: 'LOT-A',
+      quantity: { value: '4', unit: 'EA' },
+      itemName: 'ITEM-1',
+    });
+    expect(subjects.find((subject) => subject.packageCode === 'PKG-000002')).toMatchObject({
+      lotCode: null,
+      quantity: { value: '5', unit: 'EA' },
+    });
+  });
+
+  it('#920 leaves out an unknown id and a package of another branch', async () => {
+    const labels = await savedPackages();
+    const otherBranch = home().tenant.users.branch[1];
+    if (!otherBranch) {
+      throw new Error('the fixture needs a second branch user');
+    }
+    const ids = [...labels.map((label) => label.id), uuidv7()];
+    const asHome = await readAs(home().user, (tx) => readDeclaredPackageSubjects(tx, ids, ports()));
+    expect(asHome).toHaveLength(2);
+    const asOther = await readAs(otherBranch, (tx) =>
+      readDeclaredPackageSubjects(tx, ids, ports()),
+    );
+    expect(asOther).toEqual([]);
+  });
+
+  it('#920 answers an empty list for no ids', async () => {
+    const none = await readAs(home().user, (tx) => readDeclaredPackageSubjects(tx, [], ports()));
+    expect(none).toEqual([]);
   });
 });

@@ -66,6 +66,32 @@ describe('loadEnv', () => {
     expect(() => loadEnv(validSource({ BACKGROUND_WORKERS: 'no' }))).toThrow(/BACKGROUND_WORKERS/);
   });
 
+  it('WRT-R03 receipt pruning settings default to 90 days, every 6 hours, 20,000 rows, and refuse bad values', () => {
+    const defaults = loadEnv(validSource());
+    expect(defaults.RECEIPT_RETENTION_DAYS).toBe(90);
+    expect(defaults.RECEIPT_PRUNE_INTERVAL_MINUTES).toBe(360);
+    expect(defaults.RECEIPT_PRUNE_MAX_PER_TENANT).toBe(20_000);
+    const set = loadEnv(
+      validSource({
+        RECEIPT_RETENTION_DAYS: '30',
+        RECEIPT_PRUNE_INTERVAL_MINUTES: '0',
+        RECEIPT_PRUNE_MAX_PER_TENANT: '5000',
+      }),
+    );
+    expect(set.RECEIPT_RETENTION_DAYS).toBe(30);
+    expect(set.RECEIPT_PRUNE_INTERVAL_MINUTES).toBe(0);
+    expect(set.RECEIPT_PRUNE_MAX_PER_TENANT).toBe(5000);
+    expect(() => loadEnv(validSource({ RECEIPT_RETENTION_DAYS: '0' }))).toThrow(
+      /RECEIPT_RETENTION_DAYS/,
+    );
+    expect(() => loadEnv(validSource({ RECEIPT_PRUNE_INTERVAL_MINUTES: '-1' }))).toThrow(
+      /RECEIPT_PRUNE_INTERVAL_MINUTES/,
+    );
+    expect(() => loadEnv(validSource({ RECEIPT_PRUNE_MAX_PER_TENANT: '1.5' }))).toThrow(
+      /RECEIPT_PRUNE_MAX_PER_TENANT/,
+    );
+  });
+
   it('refuses to start in production without an explicit proxy hop count, and accepts 0 set on purpose', () => {
     const production = validSource({
       NODE_ENV: 'production',
@@ -258,5 +284,37 @@ describe('loadEnv', () => {
         loadEnv(validSource({ NODE_ENV: 'production', TRUSTED_PROXY_HOPS: '0' })).fileStorage?.kind,
       ).toBe('local');
     });
+  });
+});
+
+describe('PRINT_ALLOWED_NETWORKS', () => {
+  it('#920 TC1 stops start-up and names the bad entry by its place, without echoing it', () => {
+    const load = () =>
+      loadEnv(validSource({ PRINT_ALLOWED_NETWORKS: '192.168.10.0/24, not-a-range' }));
+    expect(load).toThrow(EnvironmentSettingsError);
+    expect(load).toThrow(/PRINT_ALLOWED_NETWORKS entry 2/);
+    expect(load).not.toThrow(/not-a-range/);
+  });
+
+  it('#920 refuses a network that opens every address, or more than a /8', () => {
+    for (const entry of ['0.0.0.0/0', '10.0.0.0/7', '128.0.0.0/1']) {
+      const load = () => loadEnv(validSource({ PRINT_ALLOWED_NETWORKS: entry }));
+      expect(load).toThrow(/entry 1 is wider than a \/8/);
+    }
+    expect(
+      loadEnv(validSource({ PRINT_ALLOWED_NETWORKS: '10.0.0.0/8' })).PRINT_ALLOWED_NETWORKS,
+    ).toBe('10.0.0.0/8');
+  });
+
+  it('#920 refuses an empty entry inside a list', () => {
+    expect(() => loadEnv(validSource({ PRINT_ALLOWED_NETWORKS: '192.168.10.0/24,' }))).toThrow(
+      /entry 2/,
+    );
+  });
+
+  it('#920 reads a valid list, and a blank setting means printing is off', () => {
+    const listed = loadEnv(validSource({ PRINT_ALLOWED_NETWORKS: '10.1.0.0/16,192.168.10.0/24' }));
+    expect(listed.PRINT_ALLOWED_NETWORKS).toBe('10.1.0.0/16,192.168.10.0/24');
+    expect(loadEnv(validSource({ PRINT_ALLOWED_NETWORKS: '' })).PRINT_ALLOWED_NETWORKS).toBe('');
   });
 });

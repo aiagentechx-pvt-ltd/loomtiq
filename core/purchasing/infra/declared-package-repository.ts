@@ -2,6 +2,7 @@ import { eq, inArray } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
 import { expectedReceiptUnit, expectedReceiptUnitAttribute } from './declared-package-schema';
+import { expectedReceiptLine, purchaseOrderLine } from './schema';
 
 type PackageRow = typeof expectedReceiptUnit.$inferSelect;
 type AttributeRow = typeof expectedReceiptUnitAttribute.$inferSelect;
@@ -98,4 +99,30 @@ export async function findDeclaredPackageLabels(
     .from(expectedReceiptUnit)
     .where(inArray(expectedReceiptUnit.id, [...packageIds]));
   return rows.map(({ label }) => label);
+}
+
+/** What a label shows of these packages, with each one's item, in one query. Packages outside the caller's scope are absent. */
+export function findDeclaredPackageSubjects(tx: AppDatabase, packageIds: readonly string[]) {
+  if (packageIds.length === 0) {
+    return Promise.resolve([]);
+  }
+  return tx
+    .select({
+      id: expectedReceiptUnit.id,
+      branchId: expectedReceiptUnit.branchId,
+      packageCode: expectedReceiptUnit.packageCode,
+      typeKey: expectedReceiptUnit.typeKey,
+      label: expectedReceiptUnit.label,
+      lotCode: expectedReceiptUnit.lotCode,
+      quantityValue: expectedReceiptUnit.quantityValue,
+      quantityUnit: expectedReceiptUnit.quantityUnit,
+      itemId: purchaseOrderLine.itemId,
+    })
+    .from(expectedReceiptUnit)
+    .innerJoin(
+      expectedReceiptLine,
+      eq(expectedReceiptLine.id, expectedReceiptUnit.expectedReceiptLineId),
+    )
+    .innerJoin(purchaseOrderLine, eq(purchaseOrderLine.id, expectedReceiptLine.purchaseOrderLineId))
+    .where(inArray(expectedReceiptUnit.id, [...packageIds]));
 }

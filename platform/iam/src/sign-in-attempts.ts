@@ -18,7 +18,8 @@ export type FailureCategory =
   | 'wrong-unlock-password'
   | 'throttled'
   | 'access-not-active'
-  | 'temporary-expired';
+  | 'temporary-expired'
+  | 'same-as-temporary-pin';
 
 /** Who is attempting and from where. `accountKey` is `attemptKey` of the code as typed. */
 export interface AttemptSource {

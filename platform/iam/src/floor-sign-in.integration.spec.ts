@@ -8,7 +8,7 @@ import type { IamDatabase } from './db.js';
 import { ensureNativeClient, ensureWebClient } from './ensure-client.js';
 import { loadEnv } from './env.js';
 import { enrolDevice, readDevice, revokeDevice } from './floor-device.js';
-import { readPinChangeTicket } from './floor-sign-in.js';
+import { readPinChangeTicket } from './floor-pin-ticket.js';
 import { openIntegrationDatabase } from './integration-database.js';
 import { disableLogin } from './login.js';
 import { observeHashChecks } from './password-hash.js';
@@ -629,12 +629,13 @@ describe('floor sign-in endpoint (integration)', () => {
       const device = await newDevice();
       const worker = await newWorker();
       const ticket = await pinChangeTicketFor(device, worker);
-      expect(await readPinChangeTicket(db, ticket)).toEqual({
+      expect(await readPinChangeTicket(db, organizationId, ticket)).toEqual({
         userId: worker.userId,
         deviceId: device.id,
+        pinIssuedAt: expect.any(Date),
       });
       await issuePin(db, { organizationId, userId: worker.userId, issuedBy: 'supervisor-1' });
-      expect(await readPinChangeTicket(db, ticket)).toBeNull();
+      expect(await readPinChangeTicket(db, organizationId, ticket)).toBeNull();
     },
     SCRYPT_TEST_TIMEOUT_MS,
   );
@@ -645,9 +646,9 @@ describe('floor sign-in endpoint (integration)', () => {
       const device = await newDevice();
       const worker = await newWorker();
       const ticket = await pinChangeTicketFor(device, worker);
-      expect(await readPinChangeTicket(db, ticket)).not.toBeNull();
+      expect(await readPinChangeTicket(db, organizationId, ticket)).not.toBeNull();
       await disableLogin({ auth, db }, worker.userId);
-      expect(await readPinChangeTicket(db, ticket)).toBeNull();
+      expect(await readPinChangeTicket(db, organizationId, ticket)).toBeNull();
     },
     SCRYPT_TEST_TIMEOUT_MS,
   );

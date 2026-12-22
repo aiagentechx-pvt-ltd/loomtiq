@@ -1,6 +1,7 @@
 import { PermissionCatalogue, permissionKey } from '@loomtiq/auth';
 import { catalogueModules, isModuleMapped } from '@loomtiq/access';
 import { permissions as inventoryPermissions } from '@loomtiq/inventory';
+import { permissions as labellingPermissions } from '@loomtiq/labelling';
 import { permissions as purchasingPermissions } from '@loomtiq/purchasing';
 import { permissions as qualityPermissions } from '@loomtiq/quality';
 import { permissions as shippingPermissions } from '@loomtiq/shipping';
@@ -34,5 +35,13 @@ describe('the plan map covers every module the api registers', () => {
       shippingPermissions.filter((permission) => !keys.has(permissionKey(permission))),
     ).toEqual([]);
     expect(isModuleMapped('shipping')).toBe(true);
+  });
+
+  it('#920 registers every labelling permission key, in the operations plan', () => {
+    const keys = new Set(registeredPermissions.map(permissionKey));
+    expect(
+      labellingPermissions.filter((permission) => !keys.has(permissionKey(permission))),
+    ).toEqual([]);
+    expect(isModuleMapped('labelling')).toBe(true);
   });
 });

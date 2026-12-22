@@ -45,6 +45,7 @@ import {
   type QualityPorts,
 } from '@loomtiq/quality';
 import { isActiveUnit, readUnitCodes, readUnitsByCodes } from '@loomtiq/reference';
+import type { LabellingPorts } from '@loomtiq/labelling';
 import type { ShippingPorts } from '@loomtiq/shipping';
 import {
   loadAllocationPolicy,
@@ -55,6 +56,7 @@ import {
   loadTrackingDefinitions,
   type ResolvedStockStates,
 } from './pack-source';
+import { labellingPorts, type LabellingHostInput } from './labelling-ports';
 import { shippingPorts } from './shipping-ports';
 import type { FloorPushEvent } from '../push/floor-push';
 
@@ -65,6 +67,8 @@ export interface ModulePortsInput {
   readonly apparelPackRoot?: string;
   /** Tells the people who act on a floor event (`createFloorPush`). Left out, nobody is told. */
   readonly floorPush?: (event: FloorPushEvent) => Promise<void>;
+  /** The printing settings: the allowed networks and, in a test, a fake sender. */
+  readonly labelling?: Omit<LabellingHostInput, 'apparelPackRoot'>;
 }
 
 export interface ModulePorts {
@@ -73,6 +77,7 @@ export interface ModulePorts {
   readonly gate: GatePorts;
   readonly quality: QualityPorts;
   readonly shipping: ShippingPorts;
+  readonly labelling: LabellingPorts;
   readonly itemListeners: ItemChangeListeners;
   readonly isActiveUnit: typeof isActiveUnit;
 }
@@ -101,6 +106,13 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     gate: gatePorts(input.floorPush),
     quality,
     shipping: shippingPorts(inventory),
+    labelling: labellingPorts(
+      {
+        ...input.labelling,
+        ...(input.apparelPackRoot ? { apparelPackRoot: input.apparelPackRoot } : {}),
+      },
+      purchasing,
+    ),
     itemListeners,
     isActiveUnit,
   };

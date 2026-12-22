@@ -52,12 +52,16 @@ export type ReprintReasons = () => readonly ReprintReasonEntry[];
 export type IssuedSeries = 'pallet';
 
 /**
- * Issues `count` new codes of a series in the caller's transaction, in series order, so a command
- * that fails afterwards gives them back. The host wires `allocateBlock` of `@loomtiq/numbering`;
- * it refuses with `series_not_found` when the company has no such series.
+ * Issues `count` new codes of a series for the branch's company, in the caller's transaction and in
+ * series order, so a command that fails afterwards gives them back. The host wires `allocateBlock`
+ * of `@loomtiq/numbering`; it refuses when the company has no such series (the host turns that into a coded write error).
  */
 export interface IssueCodes {
-  issue(tx: AppDatabase, series: IssuedSeries, count: number): Promise<readonly string[]>;
+  issue(
+    tx: AppDatabase,
+    request: { readonly branchId: string; readonly series: IssuedSeries },
+    count: number,
+  ): Promise<readonly string[]>;
 }
 
 /** The host wires each port. */

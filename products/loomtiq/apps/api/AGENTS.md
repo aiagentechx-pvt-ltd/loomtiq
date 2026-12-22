@@ -25,6 +25,10 @@ A new purpose adds its own internal key to the owning module's `permissions`, a 
 - A host or spec that injects `access.identity` gets no floor, so the device, badge, PIN and floor-state routes answer `WRITE-002` unless it also passes `access.floor`.
 - `identity/floor-directory.ts` answers IAM's `already-revoked` (another call revoked the device first) as the port's `stale` outcome, so the loser of two concurrent device revokes gets `WRITE-003` and writes no audit row. Only `revoked` is a win.
 
+## Receipt pruning
+
+`src/system/receipt-pruner.ts` deletes every tenant's expired command receipts (`pruneReceiptBatch`, one tenant transaction per batch of 1,000, at most `RECEIPT_PRUNE_MAX_PER_TENANT` rows per tenant per pass). `ReceiptPruneWorker` runs it every `RECEIPT_PRUNE_INTERVAL_MINUTES` while `BACKGROUND_WORKERS` is not `off`, on its own pool; it writes no audit rows and logs counts only. The three settings live in `env.ts`; never hard-code them.
+
 ## Seats, sites and the access-request mark
 
 - `AppModule` always composes the named-user seat release in front of any `onUserDeactivated` hook a caller passes, for the access module and for the exit consumer alike.

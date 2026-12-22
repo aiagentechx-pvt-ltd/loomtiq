@@ -1,6 +1,7 @@
 import type { DynamicModule } from '@nestjs/common';
 import { AppModule, EMPLOYMENT_EXIT_WORKER, SIGN_IN_EVENT_WORKER } from './app.module';
 import { loadEnv } from './env';
+import { RECEIPT_PRUNE_WORKER } from './system/receipt-prune-providers';
 
 const settings = {
   DATABASE_URL: 'postgresql://loomtiq:loomtiq@localhost:5432/loomtiq',
@@ -23,15 +24,17 @@ function providerKeys(module: DynamicModule): unknown[] {
 }
 
 describe('AppModule background workers', () => {
-  it('PERF-T13 TC3 starts the exit and sign-in workers unless BACKGROUND_WORKERS is off', () => {
+  it('PERF-T13 TC3 and WRT-R03 TC4 start the exit, sign-in and receipt prune workers unless BACKGROUND_WORKERS is off', () => {
     const on = providerKeys(AppModule.register(loadEnv(settings)));
     expect(on).toContain(EMPLOYMENT_EXIT_WORKER);
     expect(on).toContain(SIGN_IN_EVENT_WORKER);
+    expect(on).toContain(RECEIPT_PRUNE_WORKER);
 
     const off = providerKeys(
       AppModule.register(loadEnv({ ...settings, BACKGROUND_WORKERS: 'off' })),
     );
     expect(off).not.toContain(EMPLOYMENT_EXIT_WORKER);
     expect(off).not.toContain(SIGN_IN_EVENT_WORKER);
+    expect(off).not.toContain(RECEIPT_PRUNE_WORKER);
   });
 });

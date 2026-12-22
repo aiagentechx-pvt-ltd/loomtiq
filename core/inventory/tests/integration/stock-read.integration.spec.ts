@@ -367,6 +367,7 @@ describe('stock reads', () => {
       readLocationsByIds(tx, [receiving, supplierId]),
     );
     expect(byIds.map((row) => row.id).sort()).toEqual([receiving, supplierId].sort());
+    expect(byIds.map((row) => row.branchId)).toEqual([branchId(), branchId()]);
   });
 
   it('INV-T16 TC10 hides the other branch and the other tenant', async () => {

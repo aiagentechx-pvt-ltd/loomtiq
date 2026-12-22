@@ -14,6 +14,12 @@ import {
   type StockStateRule,
   type TrackingDefinitions,
 } from '@loomtiq/inventory';
+import {
+  labelReprintReasonsPackSchema,
+  labelTemplatesPackSchema,
+  type LabelTemplateEntry,
+  type ReprintReasonEntry,
+} from '@loomtiq/labelling';
 import { unitInfo } from '@loomtiq/quantity';
 import {
   packageWeightPackSchema,
@@ -94,6 +100,13 @@ const HANDLING_UNIT_TYPES_FILE = 'handling-unit-types.json';
 const ALLOCATION_POLICY_FILE = 'allocation-policy.json';
 const STOCK_COUNT_FILE = 'stock-count.json';
 const PACKAGE_WEIGHT_FILE = 'package-weight.json';
+
+const LABEL_TEMPLATES_FILE = 'label-templates.json';
+const REPRINT_REASONS_FILE = 'label-reprint-reasons.json';
+
+function labellingFile(fileName: string) {
+  return { folder: 'labelling', fileName };
+}
 
 function describeProblems(problems: readonly { path: readonly PropertyKey[]; message: string }[]) {
   return problems.map((problem) => `${problem.path.join('.')}: ${problem.message}`).join('; ');
@@ -194,6 +207,29 @@ export function loadPackageWeightRules(
       label: englishText(messages, reason.messageKey, 'package weight reason'),
     })),
   };
+}
+
+/**
+ * Reads the pack's label layouts. A pack without the file has none: a print then refuses with
+ * `label_template_missing`, and never guesses a layout.
+ */
+export function loadLabelTemplates(
+  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
+): readonly LabelTemplateEntry[] {
+  return (
+    readPackTopic(packRoot, labellingFile(LABEL_TEMPLATES_FILE), labelTemplatesPackSchema)
+      ?.templates ?? []
+  );
+}
+
+/** Reads the pack's reasons for a reprint. A pack without the file has none: every reprint is refused. */
+export function loadReprintReasons(
+  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
+): readonly ReprintReasonEntry[] {
+  return (
+    readPackTopic(packRoot, labellingFile(REPRINT_REASONS_FILE), labelReprintReasonsPackSchema)
+      ?.reasons ?? []
+  );
 }
 
 function packageAttributeOf(
