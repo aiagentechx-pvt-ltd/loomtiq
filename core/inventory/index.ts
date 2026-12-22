@@ -178,6 +178,10 @@ export {
   type HandlingUnitContent,
   type HandlingUnitFacts,
 } from './application/describe-handling-units';
+export {
+  readHandlingUnitCodes,
+  type HandlingUnitCode,
+} from './application/read-handling-unit-codes';
 export { describeStockLines, type StockLineOfKey } from './application/describe-stock-lines';
 export { InventoryRefusal, type InventoryRefusalCode } from './application/line-support';
 export { readHandlingUnit } from './application/read-handling-unit';

@@ -1,4 +1,4 @@
-import { describeHandlingUnits, readLocationsByIds } from '@loomtiq/inventory';
+import { readHandlingUnitCodes, readLocationsByIds } from '@loomtiq/inventory';
 import { allocateBlock, NumberingError } from '@loomtiq/numbering';
 import { companyIdOfBranch } from '@loomtiq/org';
 import { PrintRefusedError } from '@loomtiq/print';
@@ -8,7 +8,7 @@ import { labellingPorts } from './labelling-ports';
 
 vi.mock('@loomtiq/inventory', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@loomtiq/inventory')>()),
-  describeHandlingUnits: vi.fn(),
+  readHandlingUnitCodes: vi.fn(),
   readLocationsByIds: vi.fn(),
 }));
 vi.mock('@loomtiq/numbering', async (importOriginal) => ({
@@ -86,22 +86,9 @@ describe('#920 label subjects', () => {
   const tx = {} as never;
 
   function givenSubjects(branchOfUnit: string) {
-    vi.mocked(describeHandlingUnits).mockResolvedValue(
-      new Map([
-        [
-          UNIT_ID,
-          {
-            id: UNIT_ID,
-            code: 'CTN-0001',
-            typeKey: 'carton',
-            branchId: branchOfUnit,
-            parentId: null,
-            place: null,
-            contents: [],
-          },
-        ],
-      ]),
-    );
+    vi.mocked(readHandlingUnitCodes).mockResolvedValue([
+      { id: UNIT_ID, code: 'CTN-0001', typeKey: 'carton', branchId: branchOfUnit },
+    ]);
     vi.mocked(readLocationsByIds).mockResolvedValue([
       {
         id: PLACE_ID,
@@ -156,15 +143,18 @@ describe('#920 label subjects', () => {
     expect(found.map((subject) => subject.kind)).toEqual(['place', 'declared_package']);
   });
 
-  it('#920 reads each owning module once for all its subjects', async () => {
+  it('#994 TC1 reads each owning module once for all its subjects', async () => {
     givenSubjects(HOME_BRANCH);
-    vi.mocked(describeHandlingUnits).mockClear();
+    vi.mocked(readHandlingUnitCodes).mockClear();
     await labellingPorts({}, noItems).labelSubjects(tx, HOME_BRANCH, [
       { kind: 'handling_unit', id: UNIT_ID },
       { kind: 'handling_unit', id: OTHER_UNIT_ID },
     ]);
-    expect(describeHandlingUnits).toHaveBeenCalledTimes(1);
-    expect(describeHandlingUnits).toHaveBeenCalledWith(tx, [UNIT_ID, OTHER_UNIT_ID]);
+    expect(readHandlingUnitCodes).toHaveBeenCalledTimes(1);
+    expect(readHandlingUnitCodes).toHaveBeenCalledWith(tx, {
+      handlingUnitIds: [UNIT_ID, OTHER_UNIT_ID],
+      branchIds: [HOME_BRANCH],
+    });
   });
 });
 
