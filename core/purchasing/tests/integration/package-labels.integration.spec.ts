@@ -131,6 +131,7 @@ describe('package labels of an expected receipt', () => {
     expect(labels.supplier).toMatchObject({ id: parties.supplierId, code: 'SUP-1' });
     expect(labels.labels).toEqual([
       {
+        id: expect.any(String),
         packageCode: 'PKG-000001',
         label: 'R-1',
         number: 1,
@@ -140,6 +141,7 @@ describe('package labels of an expected receipt', () => {
         quantity: { value: '4', unit: 'EA' },
       },
       {
+        id: expect.any(String),
         packageCode: 'PKG-000002',
         label: 'R-2',
         number: 2,
@@ -149,6 +151,7 @@ describe('package labels of an expected receipt', () => {
         quantity: { value: '6', unit: 'EA' },
       },
       {
+        id: expect.any(String),
         packageCode: 'PKG-000003',
         label: 'R-3',
         number: 3,

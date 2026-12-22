@@ -19,8 +19,8 @@ describe('disposition options', () => {
     expect(dispositionOptions.map((option) => option.choice)).toEqual([...dispositionChoices]);
   });
 
-  it('INS-U8 TC1 lets only release and reject decide', () => {
-    expect(dispositionChoices.filter(isDecidable)).toEqual(['release', 'reject']);
+  it('INS-U8 TC1 lets release, partial release and reject decide', () => {
+    expect(dispositionChoices.filter(isDecidable)).toEqual(['release', 'partial', 'reject']);
   });
 
   it('#957 TC3 blocks release for a failed lot, then for a failed unit, and not otherwise', () => {

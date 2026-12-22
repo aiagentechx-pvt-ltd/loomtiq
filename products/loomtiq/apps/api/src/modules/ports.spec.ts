@@ -1,16 +1,23 @@
+import { dispatchErrors, inventoryCommandErrors, stockCountErrors } from '@loomtiq/contracts';
 import {
   changeStatusCommand,
   checkTrackingPack,
+  describeHandlingUnits,
+  InventoryRefusal,
   readItemsKeptInUnits,
   readStockKeyPlaces,
   receiveStockCommand,
+  shipCommand,
+  shipHandlingUnitsCommand,
   stockStatesPackSchema,
   transferCommand,
 } from '@loomtiq/inventory';
 import { en } from '@loomtiq/i18n';
 import { readItemsByCodes, readPartiesByCodes } from '@loomtiq/master-data';
+import { companyIdOfBranch } from '@loomtiq/org';
 import { createInspectionRequestCommand } from '@loomtiq/quality';
 import { readUnitsByCodes } from '@loomtiq/reference';
+import { ShippingRefusal } from '@loomtiq/shipping';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -645,5 +652,126 @@ describe('PUSH-T04d count awaiting review', () => {
   it('PUSH-T04d TC3 the catalogue has the count-review title and body', () => {
     expect(en['push.count_awaiting_review.title']).toBe('Count ready for review');
     expect(en['push.count_awaiting_review.body']).toContain('{number}');
+  });
+});
+
+describe('FGD-T14 shipping ports', () => {
+  const branchId = '01900000-0000-7000-8000-0000000000b1';
+  const companyId = '01900000-0000-7000-8000-0000000000c1';
+  const shipBody = { commandId: '01900000-0000-7000-8000-0000000000d5' };
+  const shipUnitsBody = { commandId: '01900000-0000-7000-8000-0000000000d6' };
+
+  function shippingPortsOf() {
+    return buildModulePorts({
+      db: {} as never,
+      resolver: { resolve: () => Promise.reject(new Error('not used')) },
+    });
+  }
+
+  /** A nested run that fails with the given error. */
+  const refusingWith = (error: Error) => () => Promise.reject(error);
+
+  it('FGD-T14 TC1 the ship ports run inventory ship and ship-units nested with the given body, and reads come from inventory and org', async () => {
+    const ports = shippingPortsOf();
+    const nested: { factory: unknown; command: unknown }[] = [];
+    const executeNested = async (factory: unknown, command: unknown) => {
+      nested.push({ factory, command });
+      return { ok: true };
+    };
+
+    await ports.shipping.shipStock({
+      executeNested: executeNested as never,
+      branchId,
+      companyId,
+      command: shipBody as never,
+    });
+    await ports.shipping.shipUnits({
+      executeNested: executeNested as never,
+      branchId,
+      companyId,
+      command: shipUnitsBody as never,
+    });
+
+    expect(nested.map((call) => call.command)).toEqual([shipBody, shipUnitsBody]);
+    expect(factoryShape(nested[0]?.factory)).toEqual(
+      factoryShape(shipCommand({ branchId, ports: ports.inventory })),
+    );
+    expect(factoryShape(nested[1]?.factory)).toEqual(
+      factoryShape(shipHandlingUnitsCommand({ branchId, ports: ports.inventory })),
+    );
+    expect(ports.shipping.describeHandlingUnits).toBe(describeHandlingUnits);
+    expect(ports.shipping.companyOfBranch).toBe(companyIdOfBranch);
+    expect(ports.shipping.unitDecimals).toBe(ports.inventory.unitDecimals);
+  });
+
+  it('FGD-T14 TC2 a nested insufficient stock reaches the guard as dispatch_stock_gone on the dispatch, with inventory detail', async () => {
+    const ports = shippingPortsOf();
+    const shortage = new InventoryRefusal(
+      inventoryCommandErrors.insufficientStock.code,
+      'lines.0.quantity',
+      inventoryCommandErrors.insufficientStock.message,
+      'stock key key_a has 0 unreserved',
+    );
+
+    const failure = await ports.shipping
+      .shipStock({
+        executeNested: refusingWith(shortage) as never,
+        branchId,
+        companyId,
+        command: shipBody as never,
+      })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ShippingRefusal);
+    const body = failure instanceof ShippingRefusal ? failure.toBody() : null;
+    expect(body).toMatchObject({ code: dispatchErrors.dispatchStockGone.code });
+    expect(body?.fields?.[0]?.field).toBe('dispatchId');
+    expect(body?.fields?.[0]?.message).toContain('stock key key_a has 0 unreserved');
+  });
+
+  it('FGD-T14 TC2 a nested count freeze on whole units reaches the guard as dispatch_place_counting', async () => {
+    const ports = shippingPortsOf();
+    const frozen = new InventoryRefusal(
+      stockCountErrors.stockFrozen.code,
+      'lines.0.stockKeyId',
+      stockCountErrors.stockFrozen.message,
+      'count CNT-00001 freezes place FG-01',
+    );
+
+    const failure = await ports.shipping
+      .shipUnits({
+        executeNested: refusingWith(frozen) as never,
+        branchId,
+        companyId,
+        command: shipUnitsBody as never,
+      })
+      .catch((error: unknown) => error);
+
+    const body = failure instanceof ShippingRefusal ? failure.toBody() : null;
+    expect(body).toMatchObject({ code: dispatchErrors.dispatchPlaceCounting.code });
+    expect(body?.fields?.[0]?.message).toContain('count CNT-00001 freezes place FG-01');
+  });
+
+  it('FGD-T14 TC2 every other nested failure passes through unchanged', async () => {
+    const ports = shippingPortsOf();
+    const otherRefusal = new InventoryRefusal(
+      inventoryCommandErrors.quantityTooPrecise.code,
+      'lines.0.quantity',
+      inventoryCommandErrors.quantityTooPrecise.message,
+      '1.5',
+    );
+    const plainFailure = new Error('connection lost');
+
+    for (const thrown of [otherRefusal, plainFailure]) {
+      const failure = await ports.shipping
+        .shipStock({
+          executeNested: refusingWith(thrown) as never,
+          branchId,
+          companyId,
+          command: shipBody as never,
+        })
+        .catch((error: unknown) => error);
+      expect(failure).toBe(thrown);
+    }
   });
 });

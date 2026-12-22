@@ -3,7 +3,11 @@ export { NO_ACCESS, type TileCountSource, type TileSource } from './inbound-tile
 export { InboundTable, type InboundTableProps } from './inbound-table';
 export { GatePassSheet, type GatePassSheetProps } from './gate-pass-sheet';
 export { sampleGatePassCode, sampleGatePassSheet } from './gate-pass-sample';
-export { PackageLabelSheet, type PackageLabelSheetProps } from './package-label-sheet';
+export {
+  PackageLabelSheet,
+  type PackageLabelPrintJob,
+  type PackageLabelSheetProps,
+} from './package-label-sheet';
 export { samplePackageLabels } from './package-labels-sample';
 export { PurchaseOrderList, type PurchaseOrderListProps } from './purchase-order-list';
 export { PackingListUpload, type PackingListUploadProps } from './packing-list-upload';

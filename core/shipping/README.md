@@ -44,7 +44,7 @@ Permission keys: `shipping.dispatch.view`, `shipping.dispatch.save`, `shipping.g
 
 ## Ports
 
-`ShippingPorts` (in `application/ports.ts`) is what the host wires: `companyOfBranch`, `describeStockLines`, `describeHandlingUnits`, `shipStock` and `shipUnits`, and optionally `unitDecimals` (the tenant's own unit table, read once per create, as inventory's port of the same name; the host wires it in T14, and without it the standard unit table decides). The describe results are shipping's own structural types that match what inventory returns, so the host passes them straight through. `ShippingRefusal` is exported so the host can rethrow a nested refusal as `dispatch_stock_gone`.
+`ShippingPorts` (in `application/ports.ts`) is what the host wires: `companyOfBranch`, `describeStockLines`, `describeHandlingUnits`, `shipStock` and `shipUnits`, and optionally `unitDecimals` (the tenant's own unit table, read once per create, as inventory's port of the same name; the host wires it in T14, and without it the standard unit table decides). The describe results are shipping's own structural types that match what inventory returns, so the host passes them straight through. `ShippingRefusal` is exported so the host can rethrow a nested inventory refusal as `dispatch_stock_gone` (too little stock) or `dispatch_place_counting` (a stock count freezes the place).
 
 ## Troubleshooting
 
@@ -71,3 +71,4 @@ Permission keys: `shipping.dispatch.view`, `shipping.dispatch.save`, `shipping.g
 | The same code for a unit that only moved                   | Moving a whole unit to another place gives it new stock keys, so it counts as changed: make a new dispatch                             |
 | The same code, naming units that changed while it waited   | Another posting touched the units at that moment: a second scan may pass                                                               |
 | Gate-out refused with `dispatch_stock_gone`                | The host's ship port found too little unreserved stock at a listed key, perhaps taken from a unit while gate-out waited                |
+| Gate-out refused with `dispatch_place_counting`            | A stock count freezes the place a listed key sits on: wait until the count is posted or cancelled                                      |

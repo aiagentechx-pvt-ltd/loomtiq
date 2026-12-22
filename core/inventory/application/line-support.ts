@@ -5,6 +5,7 @@ import {
   inventoryCommandErrors,
   itemRoundModes,
   materialRequestErrors,
+  placeRuleErrors,
   stockCountErrors,
   trackingErrors,
 } from '@loomtiq/contracts';
@@ -28,7 +29,8 @@ type InventoryCommandError =
   | (typeof allocationErrors)[keyof typeof allocationErrors]
   | (typeof stockCountErrors)[keyof typeof stockCountErrors]
   | (typeof trackingErrors)[keyof typeof trackingErrors]
-  | (typeof handlingUnitErrors)[keyof typeof handlingUnitErrors];
+  | (typeof handlingUnitErrors)[keyof typeof handlingUnitErrors]
+  | (typeof placeRuleErrors)[keyof typeof placeRuleErrors];
 
 /** Union of every `inventoryCommandErrors[*].code` and `materialRequestErrors[*].code` and `allocationErrors[*].code` and `stockCountErrors[*].code` and `trackingErrors[*].code` and `handlingUnitErrors[*].code`. */
 export type InventoryRefusalCode = InventoryCommandError['code'];

@@ -9,6 +9,7 @@ export default defineConfig({
     './attribute-value-schema.ts',
     './material-request-schema.ts',
     './stock-count-schema.ts',
+    './place-rule-schema.ts',
   ],
   out: './migrations',
   schemaFilter: ['inventory'],
