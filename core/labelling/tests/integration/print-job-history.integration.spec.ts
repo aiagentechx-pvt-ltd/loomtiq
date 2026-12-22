@@ -174,7 +174,11 @@ describe('print job history', () => {
     const reasons = controllerFor([], fakeSender()).reprintReasons();
 
     expect(reasons.data).toEqual([
-      { code: 'label_missing', messageKey: 'labelling.reprint.label_missing' },
+      {
+        code: 'label_missing',
+        messageKey: 'labelling.reprint.label_missing',
+        label: 'Label is missing',
+      },
     ]);
   });
 });

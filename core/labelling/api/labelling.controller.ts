@@ -67,9 +67,14 @@ export class LabellingController {
 
   /** The reasons the pack lists for a reprint. */
   @Get('reprint-reasons')
-  @RequirePermission(permissionKey(printerView))
+  @RequirePermission(permissionKey(reprintSave))
   reprintReasons() {
-    return { ['data']: readReprintReasons(this.deps.ports.reprintReasons) };
+    return {
+      ['data']: readReprintReasons(
+        this.deps.ports.reprintReasons,
+        this.deps.ports.reprintReasonLabels,
+      ),
+    };
   }
 
   /** Registers a printer (no `printerId`) or changes one at the version read. */

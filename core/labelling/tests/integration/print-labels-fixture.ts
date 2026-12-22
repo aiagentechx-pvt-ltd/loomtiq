@@ -116,6 +116,7 @@ export function controllerFor(
       reprintReasons: () => [
         { code: REPRINT_REASON, messageKey: 'labelling.reprint.label_missing' },
       ],
+      reprintReasonLabels: new Map([[REPRINT_REASON, 'Label is missing']]),
       sender,
     },
   });

@@ -259,6 +259,26 @@ export function loadReprintReasons(
   );
 }
 
+/**
+ * The English words of each reprint reason by code, from the pack's `i18n/en.json`. Read once at
+ * start; a reason with no words is a pack error, so it throws here and not at the first reprint.
+ */
+export function loadReprintReasonLabels(
+  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
+): ReadonlyMap<string, string> {
+  const reasons = loadReprintReasons(packRoot);
+  if (reasons.length === 0) {
+    return new Map();
+  }
+  const messages = readEnglishMessages(packRoot);
+  return new Map(
+    reasons.map((reason) => [
+      reason.code,
+      englishText(messages, reason.messageKey, 'reprint reason'),
+    ]),
+  );
+}
+
 function packageAttributeOf(
   definition: AttributeDefinition,
   requiredCodes: readonly string[],

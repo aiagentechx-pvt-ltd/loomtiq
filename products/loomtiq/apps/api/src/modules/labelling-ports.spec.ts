@@ -50,6 +50,7 @@ describe('#920 labelling ports', () => {
       expect.arrayContaining(['unit_face', 'unit_end', 'pallet', 'bin']),
     );
     expect(ports.reprintReasons().map((reason) => reason.code)).toContain('label_missing');
+    expect(ports.reprintReasonLabels?.get('label_missing')).toBe('Label is missing');
   });
 
   it('#920 uses the sender a test passes instead of opening a socket', () => {

@@ -173,8 +173,15 @@ export const printerSchema = z.object({
   version: z.number().int().min(1),
 });
 
-/** One reason from the pack's list: the code a reprint carries, and the key of the words a screen shows. */
-export const reprintReasonSchema = z.object({ code: z.string(), messageKey: z.string() });
+/**
+ * One reason from the pack's list: the code a reprint carries, the key of its words, and the English
+ * words the server resolved (the code itself when the host gave none).
+ */
+export const reprintReasonSchema = z.object({
+  code: z.string(),
+  messageKey: z.string(),
+  label: z.string(),
+});
 
 export const printJobsQuerySchema = z.object({
   pageSize,
