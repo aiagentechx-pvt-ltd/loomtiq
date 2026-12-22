@@ -28,6 +28,7 @@ import { readStockStateLabels } from '../application/read-labels';
 import { readLocations } from '../application/read-locations';
 import { readPlaceRack } from '../application/read-place-rack';
 import { readPlaceRules } from '../application/read-place-rules';
+import { readPlaceZones } from '../application/read-place-zones';
 import { readRequestableItems } from '../application/read-requestable-items';
 import { readScan } from '../application/read-scan';
 import { readStock, readStockLine } from '../application/read-stock';
@@ -165,6 +166,12 @@ export class InventoryController {
     return { ['data']: await readPlaceRules(reader(request, this.deps)) };
   }
 
+  @Get(routeOf(placeRulePaths.zones))
+  @RequirePermission(permissionKey(placeRuleView))
+  placeZones() {
+    return { ['data']: readPlaceZones(readPorts(this.deps)) };
+  }
+
   @Post(routeOf(placeRulePaths.rules))
   @HttpCode(HttpStatus.OK)
   @RequirePermission(permissionKey(placeRuleSave))
@@ -253,5 +260,6 @@ function readPorts(deps: InventoryDeps): InventoryReadPorts {
     unitCodes: deps.ports.unitCodes,
     stockStates: deps.ports.stockStates,
     ...(deps.ports.placeZones && { placeZones: deps.ports.placeZones }),
+    ...(deps.ports.placeZoneLabels && { placeZoneLabels: deps.ports.placeZoneLabels }),
   };
 }

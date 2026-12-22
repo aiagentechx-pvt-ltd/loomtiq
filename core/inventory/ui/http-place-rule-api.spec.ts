@@ -94,4 +94,22 @@ describe('place rule client', () => {
       httpPlaceRuleApi(fetchImpl).suggest({ handlingUnitIds: [unitId], without: [] }),
     ).rejects.toThrow('The put-away suggestions could not be loaded.');
   });
+
+  it('#936 TC1 reads the zones from the contract path with their words and statuses', async () => {
+    const zone = { key: 'general', label: 'General stock', statuses: ['available'] };
+    const fetchImpl = vi.fn().mockResolvedValue(reply(dataEnvelope({ zones: [zone] })));
+
+    const list = await httpPlaceRuleApi(fetchImpl).zones();
+
+    expect(list.zones).toEqual([zone]);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(placeRulePaths.zones);
+  });
+
+  it('#936 TC1 a refused zone read says so instead of returning no zones', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(reply({ code: 'AUTH-005' }, 403));
+
+    await expect(httpPlaceRuleApi(fetchImpl).zones()).rejects.toThrow(
+      'The place zones could not be loaded.',
+    );
+  });
 });

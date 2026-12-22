@@ -3,6 +3,7 @@ import type { Crumb, MessageKey } from '@loomtiq/ui/shell';
 import type { MenuResponse, ScopeAssignment } from '../session/menu';
 import { trailingRoutes } from './floor-routes';
 import { movementRoutes } from './inventory-routes';
+import { labellingRoutes } from './labelling-routes';
 import { inspectionRoutes } from './quality-routes';
 import { gateOutRoutes, shippingRoutes } from './shipping-routes';
 
@@ -423,5 +424,6 @@ export const webRoutes: readonly WebRoute[] = [
     },
     lazy: () => import('./access/plan-page'),
   },
+  ...labellingRoutes,
   ...trailingRoutes,
 ];

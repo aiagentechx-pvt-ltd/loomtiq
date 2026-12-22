@@ -1,7 +1,7 @@
-import { and, asc, desc, eq, inArray, isNull, ne, or } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, lt, ne, or } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, type WriteStamp } from '@loomtiq/write';
-import { printJob, printJobLabel, printJobOutcome } from './schema';
+import { printer, printJob, printJobLabel, printJobOutcome } from './schema';
 
 /** ADR-0033 D4: `failed` wrote nothing, so it is the one outcome that leaves a label unprinted. */
 const FAILED_OUTCOME = 'failed';
@@ -189,4 +189,78 @@ export async function findPrintJob(
     .where(eq(printJobLabel.jobId, target.jobId))
     .orderBy(asc(printJobLabel.id));
   return { ...job, labels: withSubjectId(rows) };
+}
+
+/** Where the previous page ended: the last label row it showed. */
+export interface PrintLogCursor {
+  readonly jobId: string;
+  readonly labelId: string;
+}
+
+export interface PrintLogRow {
+  readonly jobId: string;
+  readonly labelId: string;
+  readonly kind: string;
+  readonly printerName: string;
+  readonly subjectCode: string;
+  readonly printedBy: string;
+  readonly printedAt: Date;
+  readonly reasonCode: string | null;
+}
+
+/**
+ * One page of label rows of the branch in one statement (R23): newest job first, a job's labels in
+ * the order they were printed. Ids are UUIDv7, so id order is print order.
+ */
+export function pagePrintLog(
+  tx: AppDatabase,
+  query: { branchId: string; after: PrintLogCursor | null; limit: number },
+): Promise<PrintLogRow[]> {
+  const { branchId, after, limit } = query;
+  return tx
+    .select({
+      jobId: printJob.id,
+      labelId: printJobLabel.id,
+      kind: printJob.kind,
+      printerName: printer.name,
+      subjectCode: printJobLabel.subjectCode,
+      printedBy: printJob.createdBy,
+      printedAt: printJob.createdAt,
+      reasonCode: printJob.reasonCode,
+    })
+    .from(printJobLabel)
+    .innerJoin(printJob, eq(printJob.id, printJobLabel.jobId))
+    .innerJoin(printer, eq(printer.id, printJob.printerId))
+    .where(
+      and(
+        eq(printJob.branchId, branchId),
+        after === null
+          ? undefined
+          : or(
+              lt(printJob.id, after.jobId),
+              and(eq(printJob.id, after.jobId), gt(printJobLabel.id, after.labelId)),
+            ),
+      ),
+    )
+    .orderBy(desc(printJob.id), asc(printJobLabel.id))
+    .limit(limit);
+}
+
+/** The newest outcome of each of these jobs in one statement (R23). A job never sent is absent. */
+export async function findLatestOutcomes(
+  tx: AppDatabase,
+  jobIds: readonly string[],
+): Promise<Map<string, string>> {
+  const rows = await tx
+    .select({ jobId: printJobOutcome.jobId, outcome: printJobOutcome.outcome })
+    .from(printJobOutcome)
+    .where(inArray(printJobOutcome.jobId, [...jobIds]))
+    .orderBy(desc(printJobOutcome.attemptedAt), desc(printJobOutcome.id));
+  const newest = new Map<string, string>();
+  for (const { jobId, outcome } of rows) {
+    if (!newest.has(jobId)) {
+      newest.set(jobId, outcome);
+    }
+  }
+  return newest;
 }

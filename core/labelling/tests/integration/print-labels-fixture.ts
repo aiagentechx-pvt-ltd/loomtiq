@@ -112,9 +112,11 @@ export function controllerFor(
       labelSubjects: async (_tx, _branchId, refs) =>
         known.filter((subject) => refs.some((ref) => ref.id === subject.id)),
       labelTemplates: () => [unitLayout],
+      personNames: async (_tx, ids) => new Map(ids.map((id) => [id, 'Clerk A'])),
       reprintReasons: () => [
         { code: REPRINT_REASON, messageKey: 'labelling.reprint.label_missing' },
       ],
+      reprintReasonLabels: new Map([[REPRINT_REASON, 'Label is missing']]),
       sender,
     },
   });

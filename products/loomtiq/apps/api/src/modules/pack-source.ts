@@ -70,11 +70,15 @@ export interface ResolvedStockStates {
 
 type EnglishMessages = Readonly<Record<string, string>>;
 
-function readEnglishMessages(packRoot: string): EnglishMessages {
+export function readEnglishMessages(packRoot: string): EnglishMessages {
   return JSON.parse(readFileSync(join(packRoot, 'i18n', 'en.json'), 'utf8')) as EnglishMessages;
 }
 
-function englishText(messages: EnglishMessages, messageKey: string, subject: string): string {
+export function englishText(
+  messages: EnglishMessages,
+  messageKey: string,
+  subject: string,
+): string {
   const text = messages[messageKey];
   if (text === undefined) {
     throw new Error(`Missing English text for ${subject} key ${messageKey}.`);
@@ -252,6 +256,26 @@ export function loadReprintReasons(
   return (
     readPackTopic(packRoot, labellingFile(REPRINT_REASONS_FILE), labelReprintReasonsPackSchema)
       ?.reasons ?? []
+  );
+}
+
+/**
+ * The English words of each reprint reason by code, from the pack's `i18n/en.json`. Read once at
+ * start; a reason with no words is a pack error, so it throws here and not at the first reprint.
+ */
+export function loadReprintReasonLabels(
+  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
+): ReadonlyMap<string, string> {
+  const reasons = loadReprintReasons(packRoot);
+  if (reasons.length === 0) {
+    return new Map();
+  }
+  const messages = readEnglishMessages(packRoot);
+  return new Map(
+    reasons.map((reason) => [
+      reason.code,
+      englishText(messages, reason.messageKey, 'reprint reason'),
+    ]),
   );
 }
 

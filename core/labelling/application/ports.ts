@@ -48,6 +48,9 @@ export type LabelTemplates = () => readonly LabelTemplateEntry[];
 /** The pack's reasons for printing a label again, read by the host (topic `label-reprint-reasons`). */
 export type ReprintReasons = () => readonly ReprintReasonEntry[];
 
+/** The English words of each reprint reason, by code, resolved by the host at start. Optional: without it a reason's label is its code. */
+export type ReprintReasonLabels = ReadonlyMap<string, string>;
+
 /** The numbering series a labelling command issues codes from. */
 export type IssuedSeries = 'pallet';
 
@@ -64,12 +67,20 @@ export interface IssueCodes {
   ): Promise<readonly string[]>;
 }
 
+/** User id to display name for the ids asked, in one call. The host wires it: the print log keeps only the actor's id. */
+export type PersonNames = (
+  tx: AppDatabase,
+  userIds: readonly string[],
+) => Promise<ReadonlyMap<string, string>>;
+
 /** The host wires each port. */
 export interface LabellingPorts {
   readonly allowedNetworks: AllowedNetworks;
   readonly issueCodes: IssueCodes;
   readonly labelSubjects: LabelSubjects;
   readonly labelTemplates: LabelTemplates;
+  readonly personNames: PersonNames;
   readonly reprintReasons: ReprintReasons;
+  readonly reprintReasonLabels?: ReprintReasonLabels;
   readonly sender: PrinterSender;
 }

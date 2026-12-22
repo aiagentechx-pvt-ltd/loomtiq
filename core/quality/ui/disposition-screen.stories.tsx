@@ -1,9 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { userEvent, within } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { WorklistRow } from '@loomtiq/contracts';
+import { newCommandId } from '@loomtiq/ui/form';
 import { DispositionScreen, type DispositionScreenProps } from './disposition-screen';
+import { MemoryInspectionApi } from './memory-inspection-api';
 import { MemoryQualityApi } from './memory-quality-api';
+import type { InspectionOutcome } from './quality-inspection-api';
 import { readyRequestSample } from './quality-decision-sample';
 import { inspectionPlacesSample } from './quality-sample';
 
@@ -32,6 +35,80 @@ function FreshDispositionScreen(props: Omit<DispositionScreenProps, 'api'>) {
     () => new MemoryQualityApi([readyRequestSample, cleanRequestSample, fullHeaderSample]),
   );
   return <DispositionScreen api={api} {...props} />;
+}
+
+const sampleBusinessDate = '2026-12-01';
+
+/** The answer of a command the memory API must accept; a refusal stops the story with the server's message. */
+async function accepted<Result>(pending: Promise<InspectionOutcome<Result>>): Promise<Result> {
+  const outcome = await pending;
+  if (!outcome.ok) throw new Error(`The sample inspection was refused: ${outcome.failure.message}`);
+  return outcome.result;
+}
+
+/**
+ * Starts the request's inspection and finishes it: both units are measured, the first has no defect
+ * and passes, the second has two and fails, so the lot fails.
+ */
+async function finishSampleInspection(api: MemoryInspectionApi, row: WorklistRow): Promise<void> {
+  const envelope = () => ({ commandId: newCommandId(), businessDate: sampleBusinessDate });
+  await accepted(
+    api.startInspection({
+      ...envelope(),
+      requestId: row.requestId,
+      expectedRequestVersion: row.version,
+      standardCode: 'standard_a',
+    }),
+  );
+  const started = await api.run(row.requestId);
+  if (started === null) throw new Error(`The sample inspection of ${row.number} did not start.`);
+  for (const [index, unit] of started.units.entries()) {
+    const { inspectionUnitId } = unit;
+    await accepted(
+      api.recordResult({
+        ...envelope(),
+        inspectionUnitId,
+        characteristicCode: 'width',
+        value: { value: '1.500', unit: 'MTR' },
+      }),
+    );
+    const defectCount = index === 0 ? 0 : 2;
+    for (let defect = 0; defect < defectCount; defect += 1) {
+      await accepted(
+        api.recordDefect({
+          ...envelope(),
+          inspectionUnitId,
+          defectCode: 'defect_a',
+          severityClass: 'minor',
+          along: null,
+          zone: 'zone_a',
+        }),
+      );
+    }
+    await accepted(api.finishUnit({ ...envelope(), inspectionUnitId }));
+  }
+  await accepted(
+    api.finishInspection({
+      ...envelope(),
+      requestId: row.requestId,
+      expectedRequestVersion: started.requestVersion,
+    }),
+  );
+}
+
+/** The same screen over a request whose inspection is finished; it shows once the run is stored. */
+function FinishedRunDispositionScreen(
+  props: Omit<DispositionScreenProps, 'api' | 'inspectionApi'>,
+) {
+  const [inspectionApi] = useState(() => new MemoryInspectionApi());
+  const [finishing] = useState(() => finishSampleInspection(inspectionApi, cleanRequestSample));
+  const [isFinished, setIsFinished] = useState(false);
+  useEffect(() => {
+    void finishing.then(() => {
+      setIsFinished(true);
+    });
+  }, [finishing]);
+  return isFinished ? <FreshDispositionScreen inspectionApi={inspectionApi} {...props} /> : null;
 }
 
 const meta = {
@@ -64,5 +141,20 @@ export const RejectChosen: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('radio', { name: 'Reject the lot' }));
+  },
+};
+
+/** A finished run: two units with their measures, one failed, so the lot fails and Release is turned off. */
+export const FinishedRun: Story = {
+  render: (args) => <FinishedRunDispositionScreen {...args} />,
+};
+
+/** Partial release is chosen and a unit that passed is also ticked for rejection; the failed unit stays ticked and locked. */
+export const PartialReleaseChosen: Story = {
+  render: (args) => <FinishedRunDispositionScreen {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('radio', { name: /Partial release/ }));
+    await userEvent.click(await canvas.findByRole('checkbox', { name: 'Reject Unit 1' }));
   },
 };

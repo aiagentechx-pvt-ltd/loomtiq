@@ -5,6 +5,8 @@ import {
   MemoryInventoryReadApi,
   StockExplorer,
   type InventoryReadApi,
+  type StockLabelPrintAction,
+  type StockLabelPrintJob,
 } from '@loomtiq/inventory/ui';
 import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
 
@@ -21,6 +23,14 @@ function renderExplorer(
   return render(
     <UiKitProvider timeZone="UTC" colorScheme={colorScheme}>
       <StockExplorer api={api} initialStateKey={initialStateKey} />
+    </UiKitProvider>,
+  );
+}
+
+function renderExplorerWithPrint(api: InventoryReadApi, printAction: StockLabelPrintAction) {
+  return render(
+    <UiKitProvider timeZone="UTC" colorScheme="light">
+      <StockExplorer api={api} printAction={printAction} />
     </UiKitProvider>,
   );
 }
@@ -589,6 +599,39 @@ describe('stock explorer', () => {
         expect(action).toBeDisabled();
         expect(action).toHaveAccessibleDescription(reason);
       }
+    });
+
+    it('#923 TC1 without a print action the card shows no print button and keeps the turned-off Reprint', async () => {
+      renderExplorer(new MemoryInventoryReadApi());
+      fireEvent.click(firstItemButton(await stockTable()));
+
+      const card = await screen.findByRole('region', { name: 'HU-0' });
+      expect(within(card).queryByRole('button', { name: /^Print/ })).toBeNull();
+      expect(within(card).getByRole('button', { name: 'Reprint label' })).toBeDisabled();
+    });
+
+    it('#923 TC2 gives the print action the unit id with unit_face and the place id with bin', async () => {
+      const api = new MemoryInventoryReadApi();
+      const { rows } = await api.stock({ pageSize: 1 });
+      const [line] = rows;
+      if (!line?.handlingUnit) {
+        throw new Error('The first sample line has no handling unit.');
+      }
+      const printAction = vi.fn((job: StockLabelPrintJob) => (
+        <button type="button">{`Print ${job.kind}`}</button>
+      ));
+      renderExplorerWithPrint(api, printAction);
+      fireEvent.click(firstItemButton(await stockTable()));
+
+      const card = await screen.findByRole('region', { name: line.handlingUnit.code });
+      expect(within(card).getByRole('button', { name: 'Print unit_face' })).toBeInTheDocument();
+      expect(within(card).getByRole('button', { name: 'Print bin' })).toBeInTheDocument();
+      expect(within(card).queryByRole('button', { name: 'Reprint label' })).toBeNull();
+      expect(printAction).toHaveBeenCalledWith({
+        subjectIds: [line.handlingUnit.id],
+        kind: 'unit_face',
+      });
+      expect(printAction).toHaveBeenCalledWith({ subjectIds: [line.location.id], kind: 'bin' });
     });
 
     it('INV-S4 TC4 the footnote names what is available to promise, and a hint comes before a choice', async () => {

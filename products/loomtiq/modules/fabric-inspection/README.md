@@ -29,7 +29,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 
 ## Capture screen: finishing the lot
 
-`FourPointCaptureScreen` has a Finish lot button. It opens `FinishLotDialog`, which shows how many units are finished and the minimum the standard needs, then sends `finishInspection` with the run's `requestVersion`. On success `onFinished` fires and the dialog closes. A refusal stays in the dialog. The `touch` prop nests `UiKitProvider density="floor"` for a tablet.
+`FourPointCaptureScreen` has a Finish lot button. It opens `FinishLotDialog`, which shows how many units are finished and the minimum the standard needs, then sends `finishInspection` with the run's `requestVersion`. On success `onFinished` fires and the dialog closes. A refusal stays in the dialog. The `touch` prop nests `UiKitProvider density="floor"` and switches to the tablet layout (`design/screens/TAB-FourPoint.dc.html`): the page title is the header bar; the left column has the unit picker, the readings and `TabletDefectPad` (tiles for the points, the defect and the zone, then Undo last and Save defect); the right column has the live result, `DefectsSoFarCard`, the lot and the finish buttons. It uses the same commands as the desktop form. Taking a photo and the machine meter are not shown.
 
 | Refusal                        | Cause                                                 | Fix                                |
 | ------------------------------ | ----------------------------------------------------- | ---------------------------------- |

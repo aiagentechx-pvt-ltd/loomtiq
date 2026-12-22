@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
 import type { WorklistPage } from '@loomtiq/contracts';
+import { MemoryInspectionApi } from './memory-inspection-api';
 import { MemoryQualityReadApi } from './memory-quality-read-api';
 import { InspectorWorklist } from './inspector-worklist';
 import { inspectionPlacesSample, qualitySample } from './quality-sample';
@@ -34,6 +35,16 @@ export const Ready: Story = {};
 /** The user may decide: Ready cards add Decide, Awaiting decision cards lead with it. */
 export const CanDecide: Story = {
   args: { canDecide: true },
+};
+
+/** The user may inspect: Ready cards lead with Start, In progress cards with Continue. */
+export const CanInspect: Story = {
+  args: {
+    canInspect: true,
+    canDecide: true,
+    inspectionApi: new MemoryInspectionApi(),
+    onOpenInspection: () => undefined,
+  },
 };
 
 /** Cards of a request that has no supplier or deadline: those lines are left out, never a dash. */
