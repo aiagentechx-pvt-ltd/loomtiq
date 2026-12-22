@@ -24,6 +24,7 @@ import {
   moveBalances,
   storeMoveLedger,
 } from './move-stock';
+import { refuseZoneMismatches } from './place-rules';
 import type { InventoryPorts } from './ports';
 import {
   LOCATION_INACTIVE,
@@ -207,6 +208,13 @@ export async function postPlacement(
   const drafts = lines.map((line, index) =>
     preparePlacement({ session, context, type, placed: { line, index, lookups } }),
   );
+  await refuseZoneMismatches(session.tx, {
+    branchId: context.branchId,
+    ports: context.ports,
+    movementTypeKey,
+    lookups,
+    drafts: drafts.map((draft) => ({ field: `lines.${draft.index}.toLocationId`, draft })),
+  });
   const prepared = await finishMoveLines(session, drafts);
   await moveBalances(session, context.branchId, prepared);
   const source = session.input.sourceDocument ?? null;
