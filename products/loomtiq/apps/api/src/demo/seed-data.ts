@@ -43,6 +43,16 @@ export const demoLocations = [
   { code: 'PRD-01', name: 'Cutting floor', locationType: 'production' as const },
 ] as const;
 
+/**
+ * The zone and capacity of the demo places. The zone keys are the apparel pack's `place-zones`.
+ * Capacity counts handling units a place holds before a put-away suggestion looks elsewhere.
+ */
+export const demoPlaceRules = [
+  { locationCode: 'STO-A1', zoneKey: 'general', capacityUnits: 40 },
+  { locationCode: 'STO-B1', zoneKey: 'general', capacityUnits: 20 },
+  { locationCode: 'QUA-01', zoneKey: 'quarantine', capacityUnits: 10 },
+] as const;
+
 /** Unit codes looked up after `loadStandardUnits`. */
 export const demoItems = [
   {
@@ -244,6 +254,7 @@ export const demoRoles = [
       'inventory.unpack.save',
       'inventory.handling-unit.save',
       'inventory.attribute.save',
+      'inventory.place-rule.view',
     ],
   },
   {
@@ -268,6 +279,8 @@ export const demoRoles = [
       'inventory.stock-count.approve',
       'inventory.stock-count.cancel',
       'inventory.stock-count.view',
+      'inventory.place-rule.save',
+      'inventory.place-rule.view',
     ],
   },
   {
