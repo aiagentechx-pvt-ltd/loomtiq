@@ -1,0 +1,11 @@
+{
+  "reasons": [
+    { "code": "label_missing", "messageKey": "pack.apparel.label.reprintReason.label_missing" },
+    { "code": "label_damaged", "messageKey": "pack.apparel.label.reprintReason.label_damaged" },
+    {
+      "code": "label_unreadable",
+      "messageKey": "pack.apparel.label.reprintReason.label_unreadable"
+    },
+    { "code": "wrong_label", "messageKey": "pack.apparel.label.reprintReason.wrong_label" }
+  ]
+}

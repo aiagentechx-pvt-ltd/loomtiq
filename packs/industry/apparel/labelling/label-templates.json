@@ -1,0 +1,107 @@
+{
+  "templates": [
+    {
+      "kind": "unit_face",
+      "handlingUnitTypeKey": "roll",
+      "template": {
+        "widthMm": "100",
+        "heightMm": "150",
+        "elements": [
+          { "type": "text", "field": "code", "xMm": "5", "yMm": "6", "sizeMm": "8" },
+          { "type": "line", "xMm": "5", "yMm": "18", "widthMm": "90", "heightMm": "0.5" },
+          {
+            "type": "code128",
+            "field": "code",
+            "xMm": "5",
+            "yMm": "24",
+            "widthMm": "90",
+            "heightMm": "30"
+          },
+          { "type": "qr", "field": "code", "xMm": "5", "yMm": "64", "sizeMm": "60" }
+        ]
+      }
+    },
+    {
+      "kind": "unit_face",
+      "handlingUnitTypeKey": "carton",
+      "template": {
+        "widthMm": "100",
+        "heightMm": "150",
+        "elements": [
+          { "type": "text", "field": "code", "xMm": "5", "yMm": "6", "sizeMm": "8" },
+          { "type": "line", "xMm": "5", "yMm": "18", "widthMm": "90", "heightMm": "0.5" },
+          {
+            "type": "code128",
+            "field": "code",
+            "xMm": "5",
+            "yMm": "24",
+            "widthMm": "90",
+            "heightMm": "30"
+          },
+          { "type": "qr", "field": "code", "xMm": "5", "yMm": "64", "sizeMm": "60" }
+        ]
+      }
+    },
+    {
+      "kind": "unit_end",
+      "handlingUnitTypeKey": null,
+      "template": {
+        "widthMm": "100",
+        "heightMm": "50",
+        "elements": [
+          {
+            "type": "code128",
+            "field": "code",
+            "xMm": "3",
+            "yMm": "3",
+            "widthMm": "94",
+            "heightMm": "18"
+          },
+          { "type": "qr", "field": "code", "xMm": "3", "yMm": "26", "sizeMm": "20" },
+          { "type": "text", "field": "code", "xMm": "27", "yMm": "32", "sizeMm": "8" }
+        ]
+      }
+    },
+    {
+      "kind": "pallet",
+      "handlingUnitTypeKey": null,
+      "template": {
+        "widthMm": "100",
+        "heightMm": "150",
+        "elements": [
+          { "type": "text", "field": "code", "xMm": "5", "yMm": "6", "sizeMm": "10" },
+          { "type": "line", "xMm": "5", "yMm": "18", "widthMm": "90", "heightMm": "0.5" },
+          {
+            "type": "code128",
+            "field": "code",
+            "xMm": "5",
+            "yMm": "24",
+            "widthMm": "90",
+            "heightMm": "30"
+          },
+          { "type": "qr", "field": "code", "xMm": "5", "yMm": "64", "sizeMm": "60" }
+        ]
+      }
+    },
+    {
+      "kind": "bin",
+      "handlingUnitTypeKey": null,
+      "template": {
+        "widthMm": "100",
+        "heightMm": "50",
+        "elements": [
+          {
+            "type": "code128",
+            "field": "code",
+            "xMm": "3",
+            "yMm": "3",
+            "widthMm": "94",
+            "heightMm": "18"
+          },
+          { "type": "qr", "field": "code", "xMm": "3", "yMm": "26", "sizeMm": "20" },
+          { "type": "text", "field": "code", "xMm": "27", "yMm": "32", "sizeMm": "8" }
+        ]
+      }
+    }
+  ]
+}

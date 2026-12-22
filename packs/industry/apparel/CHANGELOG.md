@@ -2,6 +2,10 @@
 
 Semver, see [ADR-0024](../../../design/decisions/0024-pack-format-and-loading.md): renaming or removing a key, or changing what a rule matches, is a major version; adding is a minor one.
 
+## 0.9.0
+
+- Labelling: layouts for five label kinds (roll face, carton face and pallet at 100 x 150 mm, core end and bin at 100 x 50 mm; sizes are assumptions until the label stock is known) and four reasons to print a label again: label missing, label damaged, label unreadable, wrong label.
+
 ## 0.8.0
 
 - Inventory: place zones `general` (takes available) and `quarantine` (takes quality hold, blocked and damaged).
