@@ -110,11 +110,14 @@ describe('reprint labels', () => {
   });
 
   it('PRT-07 a unit whose print has an unknown outcome can be reprinted, as it counts as printed', async () => {
-    const { controller, first } = await printedUnit(fakeSender('unknown'));
+    const sender = fakeSender('unknown');
+    const { controller, first } = await printedUnit(sender);
 
     const reprinted = await controller.reprint(requestAtHome(), reprintBody(first));
 
-    expect(reprinted.data.outcome).toBe('sent');
+    // The same sender answers both sends, so the reprint's own outcome is unknown too.
+    expect(reprinted.data).toMatchObject({ outcome: 'unknown', labelCount: 1 });
+    expect(sender.jobs).toHaveLength(2);
   });
 
   it('PRT-07 TC4 refuses a user with only labelling.print.save, storing nothing', async () => {
