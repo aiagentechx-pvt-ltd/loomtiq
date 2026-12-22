@@ -100,9 +100,30 @@ describe('organisation setup', () => {
     expect(otherHead.companyIds).toEqual(other.companies.map((item) => item.id).sort());
   });
 
-  it('rejects a second organisation and an installation-wide code or name', async () => {
+  it('#993 TC1 lets two tenants hold the same organisation code and name', async () => {
     const tenant = home();
     const other = away();
+    const resolver = orgScopeResolver(database.app);
+
+    await createOrganisation(deps(tenant.users.corporate, resolver, MANAGE), {
+      code: 'NW',
+      name: 'Northwind',
+    });
+    const second = await createOrganisation(deps(other.users.corporate, resolver, MANAGE), {
+      code: 'NW',
+      name: 'Northwind',
+    });
+
+    expect(second.data).toMatchObject({ code: 'NW', name: 'Northwind' });
+    expect(await readOrganisation(caller(other.users.corporate, resolver))).toMatchObject({
+      id: second.data.id,
+      code: 'NW',
+      name: 'Northwind',
+    });
+  });
+
+  it('#993 TC2 still refuses a second organisation inside one tenant', async () => {
+    const tenant = home();
     const resolver = orgScopeResolver(database.app);
     await createOrganisation(deps(tenant.users.corporate, resolver, MANAGE), {
       code: 'NW',
@@ -115,60 +136,22 @@ describe('organisation setup', () => {
         name: 'Other house',
       }),
     ).rejects.toMatchObject({ code: 'WRITE-001', message: 'Already exists' });
-
     await expect(
-      createOrganisation(deps(other.users.corporate, resolver, MANAGE), {
-        code: 'NW',
-        name: 'Other house',
+      createOrganisation(deps(tenant.users.corporate, resolver, MANAGE), {
+        code: 'nw',
+        name: 'northwind',
       }),
-    ).rejects.toMatchObject({
-      code: 'WRITE-001',
-      message: 'Already exists',
-      fields: [{ field: 'code', message: 'Already exists' }],
-    });
-    await expect(
-      createOrganisation(deps(other.users.corporate, resolver, MANAGE), {
-        code: 'OTHER',
-        name: 'Northwind',
-      }),
-    ).rejects.toMatchObject({
-      code: 'WRITE-001',
-      message: 'Already exists',
-      fields: [{ field: 'name', message: 'Already exists' }],
-    });
-    expect(await readOrganisation(caller(other.users.corporate, resolver))).toBeNull();
+    ).rejects.toMatchObject({ code: 'WRITE-001', message: 'Already exists' });
   });
 
-  it('stores code and name as entered and rejects a case-only duplicate', async () => {
+  it('stores code and name as entered', async () => {
     const tenant = home();
-    const other = away();
     const resolver = orgScopeResolver(database.app);
     const created = await createOrganisation(deps(tenant.users.corporate, resolver, MANAGE), {
       code: 'DEMO',
       name: 'Demo Textiles',
     });
     expect(created.data).toMatchObject({ code: 'DEMO', name: 'Demo Textiles' });
-
-    await expect(
-      createOrganisation(deps(other.users.corporate, resolver, MANAGE), {
-        code: 'Demo',
-        name: 'Other house',
-      }),
-    ).rejects.toMatchObject({
-      code: 'WRITE-001',
-      message: 'Already exists',
-      fields: [{ field: 'code', message: 'Already exists' }],
-    });
-    await expect(
-      createOrganisation(deps(other.users.corporate, resolver, MANAGE), {
-        code: 'OTHER',
-        name: 'demo textiles',
-      }),
-    ).rejects.toMatchObject({
-      code: 'WRITE-001',
-      message: 'Already exists',
-      fields: [{ field: 'name', message: 'Already exists' }],
-    });
 
     const stored = await readOrganisation(caller(tenant.users.corporate, resolver));
     expect(stored).toMatchObject({ code: 'DEMO', name: 'Demo Textiles' });

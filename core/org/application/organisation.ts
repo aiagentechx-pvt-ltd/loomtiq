@@ -225,10 +225,10 @@ function mappedUnique(error: unknown): unknown {
     return error;
   }
   const constraint = constraintOf(error);
-  if (constraint === 'organisation_code_uidx') {
+  if (constraint === 'organisation_tenant_code_lower_uidx') {
     return alreadyExists('code');
   }
-  if (constraint === 'organisation_name_uidx') {
+  if (constraint === 'organisation_tenant_name_lower_uidx') {
     return alreadyExists('name');
   }
   return alreadyExists();

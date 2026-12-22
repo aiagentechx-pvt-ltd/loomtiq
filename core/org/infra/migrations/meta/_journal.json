@@ -57,6 +57,13 @@
       "when": 1795262334563,
       "tag": "0007_cost_centres",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797972286627,
+      "tag": "0008_organisation_per_tenant_unique",
+      "breakpoints": true
     }
   ]
 }

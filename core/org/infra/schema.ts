@@ -33,8 +33,14 @@ export const organisation = org.table(
   },
   (table) => [
     uniqueIndex('organisation_tenant_uidx').on(table.tenantId),
-    uniqueIndex('organisation_code_uidx').on(sql`lower(${table.code})`),
-    uniqueIndex('organisation_name_uidx').on(sql`lower(${table.name})`),
+    uniqueIndex('organisation_tenant_code_lower_uidx').on(
+      table.tenantId,
+      sql`lower(${table.code})`,
+    ),
+    uniqueIndex('organisation_tenant_name_lower_uidx').on(
+      table.tenantId,
+      sql`lower(${table.name})`,
+    ),
   ],
 );
 

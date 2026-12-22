@@ -16,13 +16,13 @@ A branch move updates `org.branch.company_id` only. Branch-owned rows keep `bran
 
 The list is `domain/classification.ts`. Present tables use `rowLevelSecuritySql` from `@loomtiq/tenancy`.
 
-| Table                 | Class                                                                                         | Columns the policy reads  |
-| --------------------- | --------------------------------------------------------------------------------------------- | ------------------------- |
-| `org.organisation`    | Client organisation (corporate). One row per tenant. Code and name unique in the installation | `tenant_id`               |
-| `org.company`         | Corporate shared (scope root). Belongs to that organisation by `tenant_id`                    | `tenant_id`               |
-| `org.branch`          | Corporate shared (scope root). `company_id` is membership, not an ownership column            | `tenant_id`               |
-| `org.company_setting` | Company-owned                                                                                 | `tenant_id`, `company_id` |
-| `org.branch_setting`  | Branch-owned                                                                                  | `tenant_id`, `branch_id`  |
+| Table                 | Class                                                                                | Columns the policy reads  |
+| --------------------- | ------------------------------------------------------------------------------------ | ------------------------- |
+| `org.organisation`    | Client organisation (corporate). One row per tenant. Code and name unique per tenant | `tenant_id`               |
+| `org.company`         | Corporate shared (scope root). Belongs to that organisation by `tenant_id`           | `tenant_id`               |
+| `org.branch`          | Corporate shared (scope root). `company_id` is membership, not an ownership column   | `tenant_id`               |
+| `org.company_setting` | Company-owned                                                                        | `tenant_id`, `company_id` |
+| `org.branch_setting`  | Branch-owned                                                                         | `tenant_id`, `branch_id`  |
 
 `org.company` and `org.branch` are readable for the whole tenant so the resolver can load them before branch and company lists exist. `readCompany` and `readBranch` still return not-found when the id is outside the session lists. Branch-owned reads are hidden by the policy itself.
 
@@ -43,9 +43,9 @@ Legal-company details are one zod value, `legalCompanySchema` in `@loomtiq/contr
 9. The resolver reads `org.company` and `org.branch` on every scoped transaction. There is no cache, so a move is visible on the next transaction. Id lists are sorted.
 10. Corporate shared masters do not yet store a visibility restriction. Customers, dealers, suppliers, items, units, materials, grades, reason codes, and activities are classified organisation-level (`tenant`) and are not created here.
 11. Organisation setup stores code and name only. There is no settings table.
-12. Code is at most 40 characters: letters, digits, and hyphens. Name is at most 200. Both are trimmed and stored as entered. Uniqueness uses `lower(code)` and `lower(name)`. The lengths are provisional.
+12. Code is at most 40 characters: letters, digits, and hyphens. Name is at most 200. Both are trimmed and stored as entered. Uniqueness is per tenant: `unique (tenant_id, lower(code))` and `unique (tenant_id, lower(name))`. The lengths are provisional.
 13. One organisation per tenant is `unique(tenant_id)`. Companies belong through that shared tenant. `org.company` has no `organisation_id`.
-14. Organisation code and name are unique across the installation, not per tenant.
+14. Organisation code and name are unique per tenant, ignoring case. Another tenant may use the same code or name.
 15. Organisation admin is `master-data.organisation.save` (create) and `master-data.organisation.edit` (change) on a corporate assignment. Corporate with only view cannot edit the name. Company and branch assignments do not open the screen even with the permission. The nav link is `corporateOnly`. The group stays when another link in it is allowed.
 16. The scope switcher reads the name from `GET /v1/master-data/organisation/label`. Its branch names and codes come from `GET /auth/branches`, and from `GET /v1/master-data/organisation/branch-labels` until that answers; the company label in the switcher stays generic.
 17. The History button is hidden until the audit read side exists. The write pipeline still records the audit rows.
