@@ -67,7 +67,7 @@ function versionConflict(current: PrinterRecord): WriteError {
   });
 }
 
-function assertBranchInScope(scope: ResolvedScope, branchId: string): void {
+export function assertBranchInScope(scope: ResolvedScope, branchId: string): void {
   if (!scope.branchIds.includes(branchId)) {
     throw new AuthError(AuthErrorCode.outsideScope, `Branch ${branchId} is not in your scope.`);
   }
