@@ -21,6 +21,7 @@ import {
   loadPackageWeightRules,
   loadStockCountRules,
   loadApparelPackageTypes,
+  loadPlaceZones,
   loadTrackingDefinitions,
 } from './pack-source';
 import { buildModulePorts } from './ports';
@@ -448,6 +449,33 @@ describe('CNT-T13 stock count rules', () => {
   it('CNT-T13 TC4 a zero line limit stops the load, naming the file', () => {
     const packRoot = apparelPackWithStockCountFile(JSON.stringify({ maxLines: 0 }));
     expect(() => loadStockCountRules(packRoot)).toThrow(/stock-count\.json.*maxLines/);
+  });
+});
+
+describe('#931 place zones', () => {
+  const noOneResolves = { resolve: () => Promise.reject(new Error('not used')) };
+
+  it('#931 TC5 the apparel ports give inventory the zones of the pack, to the write and read sides alike', () => {
+    const ports = buildModulePorts({ db: {} as never, resolver: noOneResolves });
+    const zoneKeys = loadPlaceZones()?.zones.map((zone) => zone.key);
+    expect(zoneKeys).toEqual(['general', 'quarantine']);
+    expect(ports.inventory.placeZones?.().zones.map((zone) => zone.key)).toEqual(zoneKeys);
+  });
+
+  it('#931 TC5 a pack without the file gives inventory no zones port', () => {
+    const packRoot = mkdtempSync(join(tmpdir(), 'place-zones-pack-'));
+    try {
+      cpSync(DEFAULT_APPAREL_PACK_ROOT, packRoot, { recursive: true });
+      rmSync(join(packRoot, 'inventory', 'place-zones.json'));
+      const ports = buildModulePorts({
+        db: {} as never,
+        resolver: noOneResolves,
+        apparelPackRoot: packRoot,
+      });
+      expect(ports.inventory.placeZones).toBeUndefined();
+    } finally {
+      rmSync(packRoot, { recursive: true, force: true });
+    }
   });
 });
 

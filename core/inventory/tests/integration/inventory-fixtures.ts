@@ -46,6 +46,7 @@ const GRANTED = new Set([
   'inventory.production.save',
   'inventory.reversal.save',
   'inventory.location.save',
+  'inventory.place-rule.save',
   'inventory.tracking-policy.save',
   'inventory.material-request.save',
   'inventory.material-request.cancel',

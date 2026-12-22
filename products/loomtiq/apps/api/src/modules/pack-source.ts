@@ -6,10 +6,12 @@ import {
   attributeDefinitionsPackSchema,
   checkTrackingPack,
   handlingUnitTypesPackSchema,
+  placeZonesPackSchema,
   stockCountPackSchema,
   stockStatesPackSchema,
   type AllocationPolicyPack,
   type AttributeDefinition,
+  type PlaceZonesPack,
   type StockCountPack,
   type StockStateRule,
   type TrackingDefinitions,
@@ -93,6 +95,7 @@ const ATTRIBUTE_DEFINITIONS_FILE = 'attribute-definitions.json';
 const HANDLING_UNIT_TYPES_FILE = 'handling-unit-types.json';
 const ALLOCATION_POLICY_FILE = 'allocation-policy.json';
 const STOCK_COUNT_FILE = 'stock-count.json';
+const PLACE_ZONES_FILE = 'place-zones.json';
 const PACKAGE_WEIGHT_FILE = 'package-weight.json';
 
 function describeProblems(problems: readonly { path: readonly PropertyKey[]; message: string }[]) {
@@ -169,6 +172,16 @@ export function loadStockCountRules(
   packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
 ): StockCountPack | undefined {
   return readPackTopic(packRoot, inventoryFile(STOCK_COUNT_FILE), stockCountPackSchema);
+}
+
+/**
+ * Reads the pack's place zones. A pack without the file has none: no zone is then known, so no
+ * rule can name one and put-away and transfer check nothing.
+ */
+export function loadPlaceZones(
+  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
+): PlaceZonesPack | undefined {
+  return readPackTopic(packRoot, inventoryFile(PLACE_ZONES_FILE), placeZonesPackSchema);
 }
 
 /**

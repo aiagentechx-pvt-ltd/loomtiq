@@ -12,6 +12,7 @@ export function writePorts(deps: { readonly ports: InventoryPorts }): InventoryP
     trackingDefinitions: deps.ports.trackingDefinitions,
     ...(deps.ports.allocationPolicy && { allocationPolicy: deps.ports.allocationPolicy }),
     ...(deps.ports.stockCountRules && { stockCountRules: deps.ports.stockCountRules }),
+    ...(deps.ports.placeZones && { placeZones: deps.ports.placeZones }),
   };
 }
 
