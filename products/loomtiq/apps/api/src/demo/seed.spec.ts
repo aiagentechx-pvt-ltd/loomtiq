@@ -383,6 +383,8 @@ describe('HOST-2 demo seed contracts and grants', () => {
       'inventory.allocation.save',
       'inventory.ledger.view',
       'inventory.material-request.view',
+      'inventory.place-rule.save',
+      'inventory.place-rule.view',
       'inventory.stock-count.approve',
       'inventory.stock-count.cancel',
       'inventory.stock-count.save',

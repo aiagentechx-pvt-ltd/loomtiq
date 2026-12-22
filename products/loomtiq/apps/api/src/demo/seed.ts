@@ -22,7 +22,7 @@ import { commandCaller, freshCatalogue, orgDeps, type SeedActor } from './seed-c
 import { demoBusinessDate, seedNumberSeries, seedOrdersAndReceipts } from './seed-documents';
 import { keepDemoItemsInUnits, seedFinishedGoods } from './seed-finished-goods';
 import { seedOpeningStockAndRequests } from './seed-issue';
-import { seedUnitsAndItems } from './seed-masters';
+import { seedPlaceRules, seedUnitsAndItems } from './seed-masters';
 import { seedRoles } from './seed-roles';
 
 /** Same site ledger the api host wires for OrgModule (HOST-2). */
@@ -87,6 +87,12 @@ export async function seedDemo(input: SeedDemoInput): Promise<SeedDemoResult> {
     branchId: branch.data.id,
   });
   await keepDemoItemsInUnits(caller, masters.itemIds);
+  await seedPlaceRules({
+    ports,
+    caller,
+    branchId: branch.data.id,
+    locationIds: masters.locationIds,
+  });
   await seedRoles({ actor, caller });
   const businessDate = demoBusinessDate((input.now ?? (() => new Date()))());
   const stockSeedInput = {
