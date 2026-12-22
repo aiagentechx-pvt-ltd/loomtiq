@@ -7,6 +7,8 @@ import { organization } from 'better-auth/plugins/organization';
 import { eq } from 'drizzle-orm';
 import { KEEP_SIGNED_IN_CLAIM, singleTenantId, tenantClaims } from './claims.js';
 import { employeeCodeLogin } from './employee-code-login.js';
+import { floorSignIn } from './floor-sign-in.js';
+import type { Iam } from './login.js';
 import { hashPassword, verifyPassword } from './password-hash.js';
 import { PASSWORD_POLICY } from './password-policy.js';
 import type { IamDatabase } from './db.js';
@@ -78,7 +80,12 @@ interface RefreshReuse {
   rateLimit?: { enabled: false };
 }
 
-function buildAuth(db: IamDatabase, env: IamEnv, reuse: RefreshReuse) {
+interface ProviderSettings extends RefreshReuse {
+  /** What the floor sign-in checks credentials with: the strict provider and its database. */
+  iam: () => Iam;
+}
+
+function buildAuth(db: IamDatabase, env: IamEnv, settings: ProviderSettings) {
   return betterAuth({
     appName: 'iam',
     baseURL: env.IAM_BASE_URL,
@@ -116,8 +123,8 @@ function buildAuth(db: IamDatabase, env: IamEnv, reuse: RefreshReuse) {
         deviceId: { type: 'string', required: false, input: false },
       },
     },
-    rateLimit: reuse.rateLimit,
-    hooks: { before: reuse.before },
+    rateLimit: settings.rateLimit,
+    hooks: { before: settings.before },
     databaseHooks: {
       session: {
         delete: {
@@ -143,6 +150,16 @@ function buildAuth(db: IamDatabase, env: IamEnv, reuse: RefreshReuse) {
         trustedProxyHops: env.IAM_TRUSTED_PROXY_HOPS,
         secureCookies: env.IAM_BASE_URL.startsWith('https:'),
       }),
+      // Without a native client there is nothing for a floor device to sign in to: the route is absent (404).
+      ...(env.nativeClient
+        ? [
+            floorSignIn(db, {
+              iam: settings.iam,
+              nativeClientId: env.nativeClient.clientId,
+              trustedProxyHops: env.IAM_TRUSTED_PROXY_HOPS,
+            }),
+          ]
+        : []),
       jwt(),
       organization({
         allowUserToCreateOrganization: false,
@@ -155,7 +172,7 @@ function buildAuth(db: IamDatabase, env: IamEnv, reuse: RefreshReuse) {
         codeExpiresIn: PASSWORD_POLICY.changeTicketTtlMs / 1000,
         accessTokenExpiresIn: 15 * 60,
         refreshTokenExpiresIn: 30 * 24 * 60 * 60,
-        refreshTokenReuseInterval: reuse.seconds,
+        refreshTokenReuseInterval: settings.seconds,
         generateClientId: () => env.IAM_WEB_CLIENT_ID,
         resources: [
           {
@@ -215,7 +232,9 @@ function buildAuth(db: IamDatabase, env: IamEnv, reuse: RefreshReuse) {
  */
 export function createAuth(db: IamDatabase, env: IamEnv) {
   let reusing: ReturnType<typeof buildAuth> | undefined;
-  return buildAuth(db, env, {
+  // Called per request, once `strict` exists.
+  const iam = (): Iam => ({ auth: strict, db });
+  const strict = buildAuth(db, env, {
     seconds: NO_REFRESH_REUSE_SECONDS,
     before: refreshGraceHook({
       db,
@@ -226,11 +245,14 @@ export function createAuth(db: IamDatabase, env: IamEnv) {
           seconds: NATIVE_REFRESH_REUSE_SECONDS,
           // The strict provider has counted the request already, in the same counters.
           rateLimit: { enabled: false },
+          iam,
         });
         return reusing.handler(request);
       },
     }),
+    iam,
   });
+  return strict;
 }
 
 export type IamAuth = ReturnType<typeof createAuth>;
