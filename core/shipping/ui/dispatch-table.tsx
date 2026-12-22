@@ -1,17 +1,18 @@
-import type { DispatchList } from '@loomtiq/contracts';
 import { formatPlainDate, StatusChip, type ChipTone } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import type { DispatchRow } from './dispatch-filter';
 import type { DispatchStatus } from './shipping-api';
 
-type DispatchRow = DispatchList['rows'][number];
-
-const statusLooks = {
+export const statusLooks = {
   ready: { tone: 'info', wordKey: 'shipping.status.ready' },
   shipped: { tone: 'success', wordKey: 'shipping.status.shipped' },
 } as const satisfies Record<DispatchStatus, { tone: ChipTone; wordKey: MessageKey }>;
 
 export interface DispatchTableProps {
   rows: readonly DispatchRow[];
+  /** The row the detail card shows. */
+  selectedId: string | null;
+  onSelect: (dispatchId: string) => void;
   onOpen: (dispatchId: string) => void;
 }
 
@@ -32,15 +33,29 @@ function DispatchHeaders() {
   );
 }
 
-function DispatchTableRow({ row, onOpen }: { row: DispatchRow; onOpen: (id: string) => void }) {
+interface DispatchTableRowProps extends Pick<DispatchTableProps, 'onSelect' | 'onOpen'> {
+  row: DispatchRow;
+  isSelected: boolean;
+}
+
+function DispatchTableRow({ row, isSelected, onSelect, onOpen }: DispatchTableRowProps) {
   const t = useMessages();
   const look = statusLooks[row.status];
   return (
-    <tr>
+    <tr
+      aria-selected={isSelected ? true : undefined}
+      onClick={() => {
+        onSelect(row.dispatchId);
+      }}
+    >
       <td>
         <button
           type="button"
           className="lq-code-link"
+          // Tabbing to a number selects its row, so the detail card follows the keyboard too.
+          onFocus={() => {
+            onSelect(row.dispatchId);
+          }}
           onClick={() => {
             onOpen(row.dispatchId);
           }}
@@ -62,8 +77,8 @@ function DispatchTableRow({ row, onOpen }: { row: DispatchRow; onOpen: (id: stri
   );
 }
 
-/** One row per dispatch; the number opens it. */
-export function DispatchTable({ rows, onOpen }: DispatchTableProps) {
+/** One row per dispatch; a click selects it and the number opens it. */
+export function DispatchTable({ rows, selectedId, onSelect, onOpen }: DispatchTableProps) {
   const t = useMessages();
   return (
     <table className="lq-plan-table" aria-label={t('shipping.title')}>
@@ -72,7 +87,13 @@ export function DispatchTable({ rows, onOpen }: DispatchTableProps) {
       </thead>
       <tbody>
         {rows.map((row) => (
-          <DispatchTableRow key={row.dispatchId} row={row} onOpen={onOpen} />
+          <DispatchTableRow
+            key={row.dispatchId}
+            row={row}
+            isSelected={row.dispatchId === selectedId}
+            onSelect={onSelect}
+            onOpen={onOpen}
+          />
         ))}
       </tbody>
     </table>

@@ -143,6 +143,8 @@ export function useGateOut(api: GateOutApi) {
     failure,
     isBusy,
     isLocked,
+    /** An unknown result: pressing again sends the same command. */
+    canRetry: held !== null,
     scan,
     setPendingText,
     confirm,

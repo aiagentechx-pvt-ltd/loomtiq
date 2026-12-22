@@ -86,12 +86,68 @@ describe('dispatch board', () => {
     const dispatches = vi
       .fn<ShippingApi['dispatches']>()
       .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValueOnce({ rows: [] });
+      .mockResolvedValue({ rows: [] });
     renderBoard({ dispatches });
 
     expect(await screen.findByText('The dispatches could not be loaded.')).toBeDefined();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByText('No dispatch is waiting at the gate.')).toBeDefined();
+  });
+});
+
+describe('dispatch board parity', () => {
+  it('FGD-PARITY TC1 the tiles count what waits at the gate, its units and what has left, whichever tab is open', async () => {
+    renderBoard(sampleApi());
+    await dispatchTable();
+
+    const tiles = screen.getByText('Waiting at the gate').closest('div')?.parentElement;
+    expect(tiles?.textContent).toContain('Waiting at the gate1');
+    expect(tiles?.textContent).toContain('Units waiting1');
+    expect(tiles?.textContent).toContain('Gone through the gate1');
+  });
+
+  it('FGD-PARITY TC2 the search box narrows the rows by number, customer, reference or vehicle and says so when nothing matches', async () => {
+    renderBoard(sampleApi());
+    await dispatchTable();
+    await userEvent.click(screen.getByRole('tab', { name: 'All' }));
+    const search = screen.getByRole('textbox');
+
+    await userEvent.type(search, 'co-1002 trk');
+    expect(screen.queryByRole('button', { name: 'DSP-00001' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'DSP-00002' })).toBeDefined();
+
+    await userEvent.type(search, ' nothing');
+    expect(await screen.findByText('No dispatch matches this search.')).toBeDefined();
+  });
+
+  it('FGD-PARITY TC3 the detail card shows the first row, follows a clicked row and opens that dispatch', async () => {
+    const { onOpen } = renderBoard(sampleApi());
+    await dispatchTable();
+    expect(await screen.findByRole('region', { name: 'DSP-00001 · First Customer' })).toBeDefined();
+    await userEvent.click(screen.getByRole('tab', { name: 'All' }));
+
+    await userEvent.click(within(await dispatchTable()).getByText('CO-1002'));
+    const card = await screen.findByRole('region', { name: 'DSP-00002 · First Customer' });
+    expect(within(card).getByText('Gone through the gate')).toBeDefined();
+    await userEvent.click(within(card).getByRole('button', { name: 'Open dispatch' }));
+
+    expect(onOpen).toHaveBeenCalledWith('0199b2a0-7c31-7abc-8def-400000000002');
+  });
+
+  it('FGD-PARITY TC8 a ready dispatch older than the newest page of every status still shows on the Ready tab, because that tab asks for its own status', async () => {
+    const { rows } = await sampleApi().dispatches();
+    const [shippedRow] = rows.filter((row) => row.status === 'shipped');
+    const [readyRow] = rows.filter((row) => row.status === 'ready');
+    if (!shippedRow || !readyRow) {
+      throw new Error('The sample has no ready and shipped dispatch.');
+    }
+    const dispatches = vi.fn<ShippingApi['dispatches']>((status) =>
+      Promise.resolve({ rows: status === 'ready' ? [readyRow] : [shippedRow] }),
+    );
+    renderBoard({ dispatches });
+
+    expect(await screen.findByRole('button', { name: 'DSP-00001' })).toBeDefined();
+    expect(dispatches).toHaveBeenCalledWith('ready');
   });
 });
