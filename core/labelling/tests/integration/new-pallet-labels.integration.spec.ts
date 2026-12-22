@@ -100,7 +100,7 @@ describe('new pallet labels', () => {
     expect(codes.every((code) => zpl.includes(code))).toBe(true);
     expect(zpl.split('^XA')).toHaveLength(codes.length + 1);
     expect(await jobAudits()).toEqual(
-      expect.arrayContaining([{ fieldName: 'label_count', afterValue: '5' }]),
+      expect.arrayContaining([{ fieldName: 'label_count', afterValue: 5 }]),
     );
   });
 

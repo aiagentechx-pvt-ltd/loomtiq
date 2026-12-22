@@ -108,8 +108,8 @@ export function reprintLabels(
   options: ReprintLabelsOptions,
   body: unknown,
 ): Promise<PrintAnswer> {
-  const buildCommand = (keep: (jobId: string, job: LabelJob) => void) =>
-    reprintLabelsCommand(options, keep);
   const flowOptions = { ...options, ports: withIssuedCodes(options.ports) };
+  const buildCommand = (keep: (jobId: string, job: LabelJob) => void) =>
+    reprintLabelsCommand(flowOptions, keep);
   return executePrint(caller, { options: flowOptions, permission: REPRINT, buildCommand }, body);
 }
