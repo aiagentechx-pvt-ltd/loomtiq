@@ -110,3 +110,11 @@ export function skipUnit(
 ): ReadonlySet<string> {
   return new Set(skippedThisRound(units, skipped)).add(unitId);
 }
+
+/** Whether the scanned bin is another place than the suggested one; with no suggestion there is nothing to differ from. */
+export function differsFromSuggestion(
+  bin: PutawayProgress['bin'],
+  suggestedPlaceId: string | undefined,
+): boolean {
+  return bin !== null && suggestedPlaceId !== undefined && bin.locationId !== suggestedPlaceId;
+}

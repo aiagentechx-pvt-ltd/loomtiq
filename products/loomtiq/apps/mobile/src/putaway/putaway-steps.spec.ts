@@ -3,6 +3,7 @@ import {
   NOTHING_SCANNED,
   applyScan,
   currentStep,
+  differsFromSuggestion,
   skipUnit,
   splitQueue,
   stepStates,
@@ -124,4 +125,16 @@ it('APP-FA07 TC1 when the units left were all skipped, the next skip moves on in
   const present = ids('b', 'c');
   expect(takenId(present, stale)).toBe('b');
   expect(takenId(present, skipUnit(stale, 'b', present))).toBe('c');
+});
+
+it('RCK-11 TC2 a bin equal to the suggested place does not differ, and with no suggestion nothing differs', () => {
+  const bin = { locationId: BIN_ID, path: 'Fabric store/F-B07-03' };
+  expect(differsFromSuggestion(bin, BIN_ID)).toBe(false);
+  expect(differsFromSuggestion(bin, undefined)).toBe(false);
+  expect(differsFromSuggestion(null, BIN_ID)).toBe(false);
+});
+
+it('RCK-11 TC3 a bin other than the suggested place differs', () => {
+  const bin = { locationId: BIN_ID, path: 'Fabric store/F-B07-03' };
+  expect(differsFromSuggestion(bin, OTHER_BIN_ID)).toBe(true);
 });
