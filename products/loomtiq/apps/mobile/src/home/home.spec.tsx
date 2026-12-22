@@ -5,7 +5,7 @@ import type { Reachability, SignInSession } from '@loomtiq/mobile-kit';
 import { MobileUiProvider, scanAccepted, scanRefused } from '@loomtiq/mobile-ui';
 import { FieldApiProvider } from '../api/field-api-context';
 import type { ScreenProps } from '../navigation/routes';
-import * as routes from '../navigation/routes';
+import * as builtRoutes from '../navigation/built-routes';
 import { Home } from './home';
 
 // The device index loads every Expo native module; the camera is not what these tests are about.
@@ -347,7 +347,7 @@ it('APP-FA04 TC6 Menu offers Sign out, which signs out', async () => {
 });
 
 it('APP-FA04 shortcuts to screens that are not built are turned off', async () => {
-  jest.spyOn(routes, 'isBuilt').mockReturnValue(false);
+  jest.spyOn(builtRoutes, 'isBuilt').mockReturnValue(false);
   serverAnswers();
   const { push } = await renderHome();
   await fireEvent.press(screen.getByText(translate('floor.home.receive')));
@@ -370,7 +370,7 @@ it('APP-FA08 the Receive shortcut opens the delivery picker route', async () => 
   const { push } = await renderHome();
   await fireEvent.press(screen.getByText(translate('floor.home.receive')));
   expect(push).toHaveBeenCalledWith({ name: 'receive' });
-  expect(routes.isBuilt('receive')).toBe(true);
+  expect(builtRoutes.isBuilt('receive')).toBe(true);
 });
 
 it('APP-FA05 the Stock lookup shortcut opens the lookup with no unit named', async () => {
@@ -378,5 +378,5 @@ it('APP-FA05 the Stock lookup shortcut opens the lookup with no unit named', asy
   const { push } = await renderHome();
   await fireEvent.press(screen.getByText(translate('floor.home.stockLookup')));
   expect(push).toHaveBeenCalledWith({ name: 'lookup' });
-  expect(routes.isBuilt('lookup')).toBe(true);
+  expect(builtRoutes.isBuilt('lookup')).toBe(true);
 });

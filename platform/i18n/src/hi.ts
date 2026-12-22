@@ -171,6 +171,7 @@ export const hi: Catalogue = {
   'floor.receive.scanned': 'स्कैन किए गए {type}',
   'floor.receive.currentPallet': 'मौजूदा पैलेट',
   'floor.receive.flagged': 'चिह्नित',
+  'floor.receive.varianceTitle': 'मात्रा का अंतर',
   'floor.receive.goesToReview': 'GRN समीक्षा में जाएगा',
   'floor.receive.inspectionPick': 'निरीक्षण के लिए चुना गया',
   'floor.receive.flagIssue': 'समस्या चिह्नित करें',

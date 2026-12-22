@@ -23,6 +23,7 @@ import {
   type LabelValue,
 } from '@loomtiq/mobile-ui';
 import { useFieldApi } from '../api/field-api-context';
+import { quantityText } from './quantity-text';
 import { StockStatusTag } from './stock-status-tag';
 import { itemText, sharedLine, unitStatus } from './unit-lines';
 
@@ -47,9 +48,8 @@ function attributeCells(attributes: readonly StockAttribute[]): LabelValue[] {
 
 /** One line of a unit that holds different things: the item, its lot and how much of it. */
 function lineText(line: StockLine): string {
-  const { value, unit } = line.onHand;
   const lot = line.lot === null ? [] : [line.lot.code];
-  return [itemText(line.item, line.variant), ...lot, `${value} ${unit}`].join(' · ');
+  return [itemText(line.item, line.variant), ...lot, quantityText(line.onHand)].join(' · ');
 }
 
 /** The mockup's grid: the lot and its attributes, the unit's attributes, the place, and the score that is off. */

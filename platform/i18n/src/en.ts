@@ -3431,6 +3431,7 @@ export const en = {
   'floor.receive.scanned': '{type} scanned',
   'floor.receive.currentPallet': 'Current pallet',
   'floor.receive.flagged': 'Flagged',
+  'floor.receive.varianceTitle': 'Quantity variance',
   'floor.receive.goesToReview': 'goes to GRN review',
   'floor.receive.inspectionPick': 'Inspection pick',
   'floor.receive.flagIssue': 'Flag issue',
