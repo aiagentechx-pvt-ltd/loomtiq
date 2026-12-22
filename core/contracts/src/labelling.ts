@@ -25,6 +25,7 @@ export const labellingPaths = {
   reprint: '/v1/labelling/reprint',
   newPalletLabels: '/v1/labelling/new-pallet-labels',
   jobs: '/v1/labelling/jobs',
+  reprintReasons: '/v1/labelling/reprint-reasons',
 } as const;
 
 export const labellingLimits = {
@@ -172,6 +173,16 @@ export const printerSchema = z.object({
   version: z.number().int().min(1),
 });
 
+/**
+ * One reason from the pack's list: the code a reprint carries, the key of its words, and the English
+ * words the server resolved (the code itself when the host gave none).
+ */
+export const reprintReasonSchema = z.object({
+  code: z.string(),
+  messageKey: z.string(),
+  label: z.string(),
+});
+
 export const printJobsQuerySchema = z.object({
   pageSize,
   pageToken: pageToken.optional(),
@@ -200,6 +211,7 @@ export type ReprintLabelsCommand = z.infer<typeof reprintLabelsCommandSchema>;
 export type NewPalletLabelsCommand = z.infer<typeof newPalletLabelsCommandSchema>;
 export type PrintResult = z.infer<typeof printResultSchema>;
 export type Printer = z.infer<typeof printerSchema>;
+export type ReprintReason = z.infer<typeof reprintReasonSchema>;
 export type PrintJobsQuery = z.infer<typeof printJobsQuerySchema>;
 export type PrintJobRow = z.infer<typeof printJobRowSchema>;
 export type PrintJobPage = z.infer<typeof printJobPageSchema>;

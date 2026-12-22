@@ -63,6 +63,7 @@ import {
   type ResolvedQualityPack,
   type ResolvedStockStates,
 } from './pack-source';
+import { loadPlaceZoneLabels } from './place-zone-labels';
 import { labellingPorts, type LabellingHostInput } from './labelling-ports';
 import { shippingPorts } from './shipping-ports';
 import type { FloorPushEvent } from '../push/floor-push';
@@ -96,12 +97,14 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
   const allocationPolicy = loadAllocationPolicy(input.apparelPackRoot);
   const stockCountRules = loadStockCountRules(input.apparelPackRoot);
   const placeZones = loadPlaceZones(input.apparelPackRoot);
+  const placeZoneLabels = placeZones && loadPlaceZoneLabels(placeZones, input.apparelPackRoot);
   const inventory = inventoryPorts({
     stockStates,
     trackingDefinitions,
     allocationPolicy,
     stockCountRules,
     placeZones,
+    placeZoneLabels,
     floorPush: input.floorPush,
   });
   const packageWeightRules = loadPackageWeightRules(input.apparelPackRoot);
@@ -148,6 +151,7 @@ interface InventoryPortSetup {
   readonly allocationPolicy: AllocationPolicyPack | undefined;
   readonly stockCountRules: StockCountPack | undefined;
   readonly placeZones: PlaceZonesPack | undefined;
+  readonly placeZoneLabels: Readonly<Record<string, string>> | undefined;
 }
 
 /** The people who approve stock counts at a branch hear when a count waits for review. */
@@ -160,6 +164,7 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
     allocationPolicy,
     stockCountRules,
     placeZones,
+    placeZoneLabels,
     floorPush,
   } = setup;
   return {
@@ -186,6 +191,7 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
     ...(allocationPolicy ? { allocationPolicy: () => allocationPolicy } : {}),
     ...(stockCountRules ? { stockCountRules: () => stockCountRules } : {}),
     ...(placeZones ? { placeZones: () => placeZones } : {}),
+    ...(placeZoneLabels ? { placeZoneLabels: () => placeZoneLabels } : {}),
   };
 }
 

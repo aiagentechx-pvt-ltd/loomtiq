@@ -49,6 +49,7 @@ function controllerAllowing(networks: readonly Ipv4Network[]): LabellingControll
       issueCodes: { issue: async () => [] },
       labelSubjects: async () => [],
       labelTemplates: () => [],
+      personNames: async (_tx, ids) => new Map(ids.map((id) => [id, 'Clerk A'])),
       reprintReasons: () => [],
       sender: { send: async () => 'failed' },
     },

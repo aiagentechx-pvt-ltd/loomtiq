@@ -1,8 +1,10 @@
 import {
   placeRuleListSchema,
   placeRulePaths,
+  placeZoneListSchema,
   putAwaySuggestionSchema,
   type PlaceRuleList,
+  type PlaceZoneList,
   type PutAwaySuggestion,
   type PutAwaySuggestionQuery,
   type SavePlaceRuleCommand,
@@ -23,6 +25,8 @@ export type SavedPlaceRule = z.infer<typeof savedRuleSchema>;
 export interface PlaceRuleApi {
   /** The rules of the caller's branches, by place path. */
   list(): Promise<PlaceRuleList>;
+  /** The zones the pack lists, with their words; empty when the edition has none. */
+  zones(): Promise<PlaceZoneList>;
   /** Saves one place's zone and capacity; a refusal is an `InventoryCommandFailure`. */
   save(command: SavePlaceRuleCommand): Promise<SavedPlaceRule>;
   /** A place for each handling unit asked, read-only. */
@@ -38,6 +42,13 @@ export function httpPlaceRuleApi(fetchImpl: typeof fetch = fetch): PlaceRuleApi 
         throw new Error('The place rules could not be loaded.');
       }
       return placeRuleListSchema.parse(await readData(response));
+    },
+    async zones() {
+      const response = await send(fetchImpl, placeRulePaths.zones);
+      if (!response.ok) {
+        throw new Error('The place zones could not be loaded.');
+      }
+      return placeZoneListSchema.parse(await readData(response));
     },
     save: (command) =>
       postCommand({

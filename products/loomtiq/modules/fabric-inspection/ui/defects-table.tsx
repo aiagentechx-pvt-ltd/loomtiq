@@ -12,7 +12,10 @@ export interface DefectsTableProps {
   onVoid: (lineId: string) => void;
 }
 
-function labelOf(entries: readonly { code: string; label: string }[], code: string | null): string {
+export function labelOf(
+  entries: readonly { code: string; label: string }[],
+  code: string | null,
+): string {
   if (code === null) return textOrDash(null);
   return entries.find((entry) => entry.code === code)?.label ?? code;
 }

@@ -15,6 +15,8 @@ import { AppModule } from '../app.module';
 import { applyApiVersionPrefix } from '../api-prefix';
 import { loadEnv } from '../env';
 import { seedDemo } from '../demo/seed';
+import { demoBranch } from '../demo/seed-data';
+import { plainDateIn } from '../business-date';
 import { registeredPermissions } from '../permissions';
 import { DEFAULT_APPAREL_PACK_ROOT } from '../modules/pack-source';
 import { identity } from './host-support';
@@ -350,14 +352,15 @@ describe('host wiring over the apparel pack', () => {
     expect(body.code).toBe('no_allocation_policy');
   });
 
-  it("MRI-T19 TC4 the allocation board summary is dated by today's UTC date", async () => {
+  // The host dates by the branch's local date (#383); the seeded branch is in demoBranch.timeZone.
+  it("MRI-T19 TC4 the allocation board summary is dated by the branch's local date", async () => {
     const baseUrl = await startApi();
     const { token, branchId } = await seededOwnerToken();
-    const before = new Date().toISOString().slice(0, 10);
+    const before = plainDateIn(demoBranch.timeZone, new Date());
     const response = await fetch(`${baseUrl}/v1/inventory/allocation-board/summary`, {
       headers: { authorization: `Bearer ${token}`, [BRANCH_HEADER]: branchId },
     });
-    const after = new Date().toISOString().slice(0, 10);
+    const after = plainDateIn(demoBranch.timeZone, new Date());
     const body = (await response.json()) as Record<string, { businessDate: string } | undefined>;
     expect(response.status).toBe(200);
     expect([before, after]).toContain(body['data']?.businessDate);

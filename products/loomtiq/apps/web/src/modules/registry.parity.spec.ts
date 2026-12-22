@@ -35,6 +35,7 @@ const permissionsSource = [
   readFileSync(resolve(here, '../../../../../../core/quality/domain/permissions.ts'), 'utf8'),
   readFileSync(resolve(here, '../../../../../../core/gate/domain/permissions.ts'), 'utf8'),
   readFileSync(resolve(here, '../../../../../../core/shipping/domain/permissions.ts'), 'utf8'),
+  readFileSync(resolve(here, '../../../../../../core/labelling/domain/permissions.ts'), 'utf8'),
 ].join('\n');
 
 function catalogueKeys(source: string): string[] {
@@ -66,6 +67,7 @@ describe('route catalogue', () => {
       'inventory.stock-count.view',
       'inventory.ledger.view',
       'inventory.ledger.view',
+      'inventory.place-rule.view',
       'inventory.production.save',
       'shipping.dispatch.view',
       'shipping.dispatch.view',
@@ -83,6 +85,8 @@ describe('route catalogue', () => {
       'master-data.org-unit.view',
       'master-data.cost-centre.view',
       'access.plan.view',
+      'labelling.printer.view',
+      'labelling.printer.view',
       'access.devices.view',
       'support.tickets.view',
       'purchasing.supplier-portal.view',
@@ -100,6 +104,7 @@ describe('route catalogue', () => {
         'inventory/put-away',
         'inventory/allocation',
         'inventory/counts',
+        'inventory/place-rules',
         'inventory/count/*',
         'inventory/issue/*',
         'inventory/material-requests/new',
@@ -114,6 +119,8 @@ describe('route catalogue', () => {
         'purchasing/receiving/*',
         'purchasing/labels/*',
         'purchasing/gate-pass/*',
+        'labelling/printers',
+        'labelling/jobs',
         'purchasing/supplier',
         'purchasing/supplier/packing-list',
         'purchasing/supplier/gate-pass/*',
@@ -320,6 +327,42 @@ describe('route catalogue', () => {
     expect(detail?.parent).toBe('inventory/movements');
     expect(detail?.nav).toBeUndefined();
     expect(detail?.ownsFrame).toBe(true);
+  });
+
+  it('#924 TC1 registers the printer setup and the print log under Administration, behind labelling.printer.view', () => {
+    const routes = webRoutes.filter((item) => item.path.startsWith('labelling/'));
+    expect(
+      routes.map((route) => [route.path, route.permission, route.nav, route.ownsFrame]),
+    ).toEqual([
+      [
+        'labelling/printers',
+        'labelling.printer.view',
+        { group: 'administration', link: 'printers' },
+        true,
+      ],
+      [
+        'labelling/jobs',
+        'labelling.printer.view',
+        { group: 'administration', link: 'print-log' },
+        true,
+      ],
+    ]);
+  });
+
+  it('#924 TC2 shows the printer setup and the print log in the menu of a person who may view printers', () => {
+    const menu: MenuResponse = {
+      user: { id: 'user-1', loginId: 'EMP-0001', tenantId: 'tenant-1' },
+      activeBranchId: null,
+      assignment: { level: 'corporate' },
+      branches: [],
+      menus: [{ module: 'labelling', menu: 'printer', actions: ['view'] }],
+      accessExpiresAt: null,
+    };
+    const groups = navigationFor(menu, webRoutes).map((group) => ({
+      group: en[group.labelKey],
+      links: group.links.map((link) => en[link.labelKey]),
+    }));
+    expect(groups).toEqual([{ group: 'Administration', links: ['Printers', 'Print log'] }]);
   });
 
   it('SUP-W03 TC3 lists the three supplier routes, the gate pass owning its frame', () => {

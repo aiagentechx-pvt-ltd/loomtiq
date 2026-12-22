@@ -69,6 +69,7 @@ function controllerWith(
       issueCodes,
       labelSubjects: async () => [],
       labelTemplates: () => [palletLayout],
+      personNames: async (_tx, ids) => new Map(ids.map((id) => [id, 'Clerk A'])),
       reprintReasons: () => [
         { code: REPRINT_REASON, messageKey: 'labelling.reprint.label_missing' },
       ],

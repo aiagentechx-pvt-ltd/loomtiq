@@ -4,6 +4,7 @@ import { ErrorState, LoadingState, SectionCard, useLoaded } from '@loomtiq/ui/fo
 import { useMessages } from '@loomtiq/ui/shell';
 import type { InventoryReadApi } from './inventory-read-api';
 import { StateChip, type StateLabels } from './state-chip';
+import type { StockLabelPrintAction } from './stock-label-print-job';
 import { StockLineDetail } from './stock-detail';
 
 /** The handling unit names the line, else its lot, else its item. */
@@ -15,9 +16,10 @@ interface ChosenLineProps {
   api: InventoryReadApi;
   stockKeyId: string;
   labels: StateLabels;
+  printAction: StockLabelPrintAction | undefined;
 }
 
-function ChosenLine({ api, stockKeyId, labels }: ChosenLineProps) {
+function ChosenLine({ api, stockKeyId, labels, printAction }: ChosenLineProps) {
   const t = useMessages();
   const [attempt, setAttempt] = useState(0);
   // A new attempt makes a new loader, so Retry reads the line again.
@@ -49,7 +51,7 @@ function ChosenLine({ api, stockKeyId, labels }: ChosenLineProps) {
       title={lineTitle(line.value)}
       headerEnd={<StateChip stateKey={line.value.stateKey} labels={labels} />}
     >
-      <StockLineDetail api={api} line={line.value} />
+      <StockLineDetail api={api} line={line.value} printAction={printAction} />
     </SectionCard>
   );
 }
@@ -59,10 +61,11 @@ export interface StockLinePanelProps {
   /** The line to explain; null shows a hint and reads nothing. */
   stockKeyId: string | null;
   labels: StateLabels;
+  printAction?: StockLabelPrintAction;
 }
 
 /** The card beside the stock table: one line's facts, attributes and history. */
-export function StockLinePanel({ api, stockKeyId, labels }: StockLinePanelProps) {
+export function StockLinePanel({ api, stockKeyId, labels, printAction }: StockLinePanelProps) {
   const t = useMessages();
   if (stockKeyId === null) {
     return (
@@ -71,5 +74,13 @@ export function StockLinePanel({ api, stockKeyId, labels }: StockLinePanelProps)
       </SectionCard>
     );
   }
-  return <ChosenLine key={stockKeyId} api={api} stockKeyId={stockKeyId} labels={labels} />;
+  return (
+    <ChosenLine
+      key={stockKeyId}
+      api={api}
+      stockKeyId={stockKeyId}
+      labels={labels}
+      printAction={printAction}
+    />
+  );
 }

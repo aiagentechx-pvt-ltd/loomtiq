@@ -1,6 +1,6 @@
 import type { WebRoute } from './registry';
 
-// registry.ts is at its max-lines limit; the stock movement routes are listed here.
+// registry.ts is at its max-lines limit; the stock movement routes and the place rule setup route are listed here.
 export const movementRoutes: readonly WebRoute[] = [
   {
     path: 'inventory/movements',
@@ -24,5 +24,15 @@ export const movementRoutes: readonly WebRoute[] = [
     },
     ownsFrame: true,
     lazy: () => import('./inventory/movement-page'),
+  },
+  {
+    path: 'inventory/place-rules',
+    permission: 'inventory.place-rule.view',
+    nav: { group: 'inventory', link: 'place-rules' },
+    title: {
+      moduleKey: 'nav.inventory',
+      screenKey: 'nav.inventory.placeRules',
+    },
+    lazy: () => import('./inventory/place-rules-page'),
   },
 ];
