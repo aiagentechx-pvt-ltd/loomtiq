@@ -70,6 +70,13 @@ function loadDecidable(found: RequestToDecide | null, input: DecideDispositionIn
   return found;
 }
 
+async function loadRequest(tx: AppDatabase, branchId: string, input: DecideDispositionInput) {
+  return loadDecidable(
+    await findRequestToDecide(tx, { requestId: input.requestId, branchId }),
+    input,
+  );
+}
+
 type UnitAction = DecideDispositionInput['action'];
 type DecisionAction = UnitAction | typeof PARTIAL_RELEASE;
 
@@ -256,7 +263,7 @@ export function decideDispositionCommand(
       if (!scope.branchIds.includes(factory.branchId)) {
         throw new AuthError(AuthErrorCode.outsideScope, 'The branch is outside your scope.');
       }
-      const request = loadDecidable(await findRequestToDecide(tx, input.requestId), input);
+      const request = await loadRequest(tx, factory.branchId, input);
       const planned = planStock(heldStock(request), input);
       await assertReleasable(tx, { request, planned }, input);
       const action = decisionAction(planned, input);

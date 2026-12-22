@@ -17,9 +17,14 @@ export interface ChangeStatusFactoryInput {
   readonly ports: InventoryPorts;
   /** Set only by a host port that sends stored quantities; never from a body. */
   readonly quantitiesAlreadyChecked?: true;
+  /**
+   * Set only by the host port that runs quality's decision nested: the decision is being written in
+   * the same transaction, so its release cannot be read back yet. Never from a body.
+   */
+  readonly releaseAlreadyDecided?: true;
 }
 
-/** Moves stock between statuses in place. Stock leaves "awaiting_qc" only with a disposition id. */
+/** Moves stock between statuses in place. Stock leaves "awaiting_qc" only with a disposition id that quality confirms releases it. */
 export function changeStatusCommand(
   factory: ChangeStatusFactoryInput,
 ): CommandDefinition<ChangeStatusCommand, MovementResult> {
