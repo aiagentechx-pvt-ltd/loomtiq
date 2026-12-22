@@ -17,6 +17,7 @@ export {
   moveToInspectionCommand,
   type MoveToInspectionFactoryInput,
 } from './application/move-to-inspection';
+export { readInspectionRun } from './application/read-inspection-run';
 export { readInspectionSetup } from './application/read-inspection-setup';
 export { recordDefectCommand, type RecordDefectFactoryInput } from './application/record-defect';
 export { recordResultCommand, type RecordResultFactoryInput } from './application/record-result';
