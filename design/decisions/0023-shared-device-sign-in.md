@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Accepted by the owner and the CTO office (F-D1), 25 Nov 2026. **Amendment A1 (in-app sign-in through the authorisation code flow) proposed 17 Dec 2026; awaits the CTO office**. **Amendment A2 (a lost refresh answer) accepted by the owner, 21 Dec 2026** |
+| Status | Accepted by the owner and the CTO office (F-D1), 25 Nov 2026. **Amendment A1 (in-app sign-in through the authorisation code flow) accepted by the owner and the CTO office, 22 Dec 2026**. **Amendment A2 (a lost refresh answer) accepted by the owner, 21 Dec 2026** |
 | Builds on | [ADR-0005](0005-native-expo-field-app.md) (the field app; "shared-device badge and PIN sign-in" is listed there but not designed), [ADR-0008](0008-idempotent-commands.md), [ADR-0010](0010-enterprise-identity.md) (floor users keep badge and PIN; external identities are linked), [ADR-0022](0022-branch-step-in-the-product.md) |
 | Design | AUTH-04 "floor device sign-in" in the approved screen design (scan a badge, or tap an ID card, or type an employee ID and PIN; recent people on this device; signed out after idle) |
 
@@ -44,7 +44,7 @@ Today `platform/iam` signs people in with an employee code and password (`employ
 
 ## Amendment A1, proposed 17 Dec 2026: how an in-app floor sign-in ends in OIDC tokens
 
-Status: **Proposed by the product owner, 17 Dec 2026, to the CTO office.** Planning for F06 to F09 goes ahead on this default; building the sign-in endpoint (task IAM-F05 in the floor sign-in plan) waits for acceptance.
+Status: **Accepted by the owner and the CTO office, 22 Dec 2026**, with A1.6 below. Proposed by the product owner on 17 Dec 2026.
 
 **Context.** Decision 2 makes the app an OIDC native public client: authorisation code with PKCE. Today an IAM sign-in endpoint ends in `setSessionCookie`, and the OAuth provider's hooks then finish the pending authorisation request. That works when a browser carries the request. The F05a password route uses the system browser for this. A badge scan (camera or DataWedge keystrokes), an NFC tap and a PIN pad are native screens: the IAM page cannot read the camera, the handheld's scanner or the NFC reader.
 
@@ -80,6 +80,9 @@ If either fails, fall back to the system browser on an IAM page that takes the b
 | A custom grant (`grant_type=floor`) at the token endpoint | A second token path outside the provider, to secure and keep in step |
 | IAM page in the system browser, camera and NFC in the page | The page cannot reach the handheld's scanner or NFC reader; a browser per sign-in is slow on a shared device |
 | Mint tokens in the API host | Moves identity out of IAM (decision 10) |
+
+
+**A1.6 What the badge holds (owner, 22 Dec 2026).** The badge carries the person's employee code, in most sites as a QR code that the handheld scans with its camera or scanner. The employee code is not a secret: the PIN is what proves the person, so the PIN limits and lock-out of IAM apply to every floor sign-in. NFC or RFID cards come later, depending on the client's card types; a card then gives the same employee code, or a card number that IAM maps to it. The floor endpoint's "badge token" in A1.2 is therefore the employee code read from the badge.
 
 ## Amendment A2, 21 Dec 2026: a lost refresh answer does not sign the person out
 

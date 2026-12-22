@@ -2,6 +2,9 @@ import { createHash } from 'node:crypto';
 
 const TICKET_PREFIX = 'password-change:';
 
+/** The key prefix of a floor PIN-change ticket; revokeUser clears these with the password ones. */
+export const floorPinTicketIdentifierPrefix = 'floor-pin-change:';
+
 /** The stored key is a hash, so a read of the table does not give out a usable ticket. */
 export function ticketIdentifier(ticket: string): string {
   return `${TICKET_PREFIX}${createHash('sha256').update(ticket).digest('hex')}`;
