@@ -25,6 +25,7 @@ import {
 import { financeCoreWhereUsedProviders, FinanceCoreModule } from '@loomtiq/finance-core';
 import { GateModule } from '@loomtiq/gate';
 import { InventoryModule } from '@loomtiq/inventory';
+import { LabellingModule, type PrinterSender } from '@loomtiq/labelling';
 import { WorkforceModule } from '@loomtiq/workforce';
 import { MasterDataModule } from '@loomtiq/master-data';
 import { PurchasingModule, supplierPortalRouteKeys, supplierRoleKeys } from '@loomtiq/purchasing';
@@ -139,6 +140,8 @@ export interface AppModuleOptions {
   signInEvents?: { intervalMs?: number; tenants?: () => Promise<readonly string[]> };
   /** The apparel pack folder. A test points it at a pack without an allocation policy. */
   apparelPackRoot?: string;
+  /** A test passes a fake sender so no socket opens; the host otherwise uses the guarded sender. */
+  printerSender?: PrinterSender;
 }
 
 @Module({})
@@ -166,6 +169,10 @@ export class AppModule implements NestModule {
       db: ops.db,
       resolver: scope.resolver,
       floorPush: createFloorPush(system, push, () => new Date()),
+      labelling: {
+        ...(env.PRINT_ALLOWED_NETWORKS ? { allowedNetworks: env.PRINT_ALLOWED_NETWORKS } : {}),
+        ...(options.printerSender ? { sender: options.printerSender } : {}),
+      },
       ...(options.apparelPackRoot ? { apparelPackRoot: options.apparelPackRoot } : {}),
     });
     const operations = {
@@ -298,6 +305,7 @@ export class AppModule implements NestModule {
           businessDateOf,
           personNames: findUserNames,
         }),
+        LabellingModule.register({ ...operations, ports: modulePorts.labelling }),
       ],
       controllers: [HealthController],
       providers: [

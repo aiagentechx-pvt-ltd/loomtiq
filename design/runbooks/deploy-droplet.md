@@ -103,28 +103,31 @@ Generate each secret on a workstation with the age key, per the infra deployment
 
 **API container** (schema: `products/loomtiq/apps/api/src/env.ts`)
 
-| Name                            | Value                                                                                      |
-| ------------------------------- | ------------------------------------------------------------------------------------------ |
-| `NODE_ENV`                      | `production`                                                                               |
-| `PORT`                          | `3000`                                                                                     |
-| `DATABASE_URL`                  | `postgresql://loomtiq_app:<LOOMTIQ_APP_DB_PASSWORD>@loomtiq-postgres:5432/<LOOMTIQ_PG_DB>` |
-| `IAM_DATABASE_URL`              | `postgresql://iam:<LOOMTIQ_IAM_DB_PASSWORD>@loomtiq-postgres:5432/iam`                     |
-| `BETTER_AUTH_SECRET`            | from `LOOMTIQ_BETTER_AUTH_SECRET`                                                          |
-| `IAM_BASE_URL`                  | `https://iam-loomtiq.aiopsxpert.com`                                                       |
-| `IAM_API_AUDIENCE`              | `https://api-loomtiq.aiopsxpert.com`                                                       |
-| `IAM_WEB_CLIENT_ID`             | a literal, the same on both services; not an interpolation                                 |
-| `IAM_DISPLAY_NAME`              | a literal, the same on both services                                                       |
-| `AUTH_REDIRECT_URI`             | `https://loomtiq.aiopsxpert.com/auth/callback`                                             |
-| `AUTH_POST_LOGOUT_REDIRECT_URI` | `https://loomtiq.aiopsxpert.com/`                                                          |
-| `AUTH_WEB_ORIGIN`               | `https://loomtiq.aiopsxpert.com`                                                           |
-| `AUTH_SESSION_KEY`              | from `LOOMTIQ_AUTH_SESSION_KEY`                                                            |
-| `TRUSTED_PROXY_HOPS`            | `2` (required in production; unverified, see [Gates](#gates-before-anyone-signs-in))       |
-| `ACCESS_BOOTSTRAP_OWNER`        | from `LOOMTIQ_ACCESS_BOOTSTRAP_OWNER`; `false` when empty                                  |
-| `FILE_STORAGE`                  | `local` (the default)                                                                      |
-| `FILE_STORAGE_PATH`             | `/var/lib/loomtiq/files`                                                                   |
-| `FILE_UPLOAD_SIGNING_KEY`       | from `LOOMTIQ_FILE_UPLOAD_SIGNING_KEY`                                                     |
+| Name                            | Value                                                                                        |
+| ------------------------------- | -------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                      | `production`                                                                                 |
+| `PORT`                          | `3000`                                                                                       |
+| `DATABASE_URL`                  | `postgresql://loomtiq_app:<LOOMTIQ_APP_DB_PASSWORD>@loomtiq-postgres:5432/<LOOMTIQ_PG_DB>`   |
+| `IAM_DATABASE_URL`              | `postgresql://iam:<LOOMTIQ_IAM_DB_PASSWORD>@loomtiq-postgres:5432/iam`                       |
+| `BETTER_AUTH_SECRET`            | from `LOOMTIQ_BETTER_AUTH_SECRET`                                                            |
+| `IAM_BASE_URL`                  | `https://iam-loomtiq.aiopsxpert.com`                                                         |
+| `IAM_API_AUDIENCE`              | `https://api-loomtiq.aiopsxpert.com`                                                         |
+| `IAM_WEB_CLIENT_ID`             | a literal, the same on both services; not an interpolation                                   |
+| `IAM_DISPLAY_NAME`              | a literal, the same on both services                                                         |
+| `AUTH_REDIRECT_URI`             | `https://loomtiq.aiopsxpert.com/auth/callback`                                               |
+| `AUTH_POST_LOGOUT_REDIRECT_URI` | `https://loomtiq.aiopsxpert.com/`                                                            |
+| `AUTH_WEB_ORIGIN`               | `https://loomtiq.aiopsxpert.com`                                                             |
+| `AUTH_SESSION_KEY`              | from `LOOMTIQ_AUTH_SESSION_KEY`                                                              |
+| `TRUSTED_PROXY_HOPS`            | `2` (required in production; unverified, see [Gates](#gates-before-anyone-signs-in))         |
+| `ACCESS_BOOTSTRAP_OWNER`        | from `LOOMTIQ_ACCESS_BOOTSTRAP_OWNER`; `false` when empty                                    |
+| `FILE_STORAGE`                  | `local` (the default)                                                                        |
+| `FILE_STORAGE_PATH`             | `/var/lib/loomtiq/files`                                                                     |
+| `FILE_UPLOAD_SIGNING_KEY`       | from `LOOMTIQ_FILE_UPLOAD_SIGNING_KEY`                                                       |
+| `PRINT_ALLOWED_NETWORKS`        | the printers' IPv4 ranges, such as `192.168.10.0/24`; empty (the default) turns printing off |
 
 loomtiq does not use Redis.
+
+**Label printing (ADR-0033 D3, D9).** `PRINT_ALLOWED_NETWORKS` lists the ranges the label printers sit in, comma-separated, and no range wider than a /8. The API container also needs a network route to each printer on TCP port 9100: on the premises, or by a site VPN to the droplet. Without the route a print answers `printer_unreachable`. A relay is not built and needs its own decision.
 
 **IAM container** (schema: `platform/iam/src/env.ts`)
 

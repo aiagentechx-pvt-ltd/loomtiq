@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { issuerFromBaseUrl } from '@loomtiq/auth';
 import { COMMAND_RECEIPT_RETENTION_DAYS } from '@loomtiq/write';
+import { InvalidNetworkError, parseNetworks } from '@loomtiq/print';
 import { z } from 'zod';
 import { checkFcm, FCM_KEYS, fcmShape, resolveFcm, type FcmSettings } from './push/fcm-settings';
 import {
@@ -96,6 +97,58 @@ const sessionKey = z
     return key;
   });
 
+/**
+ * An allow-list that opens most of the address space defeats the guard (ADR-0033 D3), so a range
+ * may hold at most a /8 of addresses. Printers sit in a site's own network, which is far smaller.
+ */
+const PRINT_NETWORK_ADDRESSES_MAX = 2 ** 24;
+
+type PrintEntryProblem = 'not_a_range' | 'too_wide';
+
+function problemWithPrintEntry(entry: string): PrintEntryProblem | null {
+  try {
+    const [network] = parseNetworks(entry);
+    if (!network) {
+      return 'not_a_range';
+    }
+    const addressCount = network.lastAddress - network.firstAddress + 1;
+    return addressCount > PRINT_NETWORK_ADDRESSES_MAX ? 'too_wide' : null;
+  } catch (error) {
+    if (error instanceof InvalidNetworkError) {
+      return 'not_a_range';
+    }
+    throw error;
+  }
+}
+
+const PRINT_ENTRY_MESSAGES: Record<PrintEntryProblem, string> = {
+  not_a_range: 'is not an IPv4 range such as 192.168.10.0/24',
+  too_wide: 'is wider than a /8, which would allow far more than a site network',
+};
+
+/**
+ * A comma-separated list of IPv4 ranges. A bad entry is named by its place in the list and never
+ * echoed. A blank value is valid: it means printing is off.
+ */
+const printNetworks = z
+  .string()
+  .default('')
+  .superRefine((value, context) => {
+    if (value.trim() === '') {
+      return;
+    }
+    value.split(',').forEach((entry, index) => {
+      const problem = problemWithPrintEntry(entry);
+      if (problem === null) {
+        return;
+      }
+      context.addIssue({
+        code: 'custom',
+        message: `PRINT_ALLOWED_NETWORKS entry ${index + 1} ${PRINT_ENTRY_MESSAGES[problem]}`,
+      });
+    });
+  });
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -141,6 +194,8 @@ const envSchema = z
      * development). Set for the first production sign-in, then remove it.
      */
     ACCESS_BOOTSTRAP_OWNER: z.enum(['true', 'false']).default('false'),
+    /** The IPv4 ranges a printer address must sit in. Empty (the default): printing is off. */
+    PRINT_ALLOWED_NETWORKS: printNetworks,
     ...fileStorageShape,
     ...fcmShape,
   })
@@ -159,6 +214,7 @@ export interface AppEnv extends Omit<
   | 'RECEIPT_PRUNE_INTERVAL_MINUTES'
   | 'RECEIPT_PRUNE_MAX_PER_TENANT'
   | 'ACCESS_BOOTSTRAP_OWNER'
+  | 'PRINT_ALLOWED_NETWORKS'
   | keyof RawFileStorage
   | (typeof FCM_KEYS)[number]
 > {
@@ -177,6 +233,8 @@ export interface AppEnv extends Omit<
    * stays off unless `NODE_ENV` is development.
    */
   ACCESS_BOOTSTRAP_OWNER?: 'true' | 'false';
+  /** See `PRINT_ALLOWED_NETWORKS`. A hand-built `AppEnv` may leave it out: printing is off. */
+  PRINT_ALLOWED_NETWORKS?: string;
   iamIssuer: string;
   sessionKey: Buffer;
   /**
@@ -249,6 +307,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     RECEIPT_PRUNE_INTERVAL_MINUTES: blankToUndefined(source.RECEIPT_PRUNE_INTERVAL_MINUTES),
     RECEIPT_PRUNE_MAX_PER_TENANT: blankToUndefined(source.RECEIPT_PRUNE_MAX_PER_TENANT),
     ACCESS_BOOTSTRAP_OWNER: blankToUndefined(source.ACCESS_BOOTSTRAP_OWNER),
+    PRINT_ALLOWED_NETWORKS: blankToUndefined(source.PRINT_ALLOWED_NETWORKS),
     ...Object.fromEntries(FILE_STORAGE_KEYS.map((name) => [name, blankToUndefined(source[name])])),
     ...Object.fromEntries(FCM_KEYS.map((name) => [name, blankToUndefined(source[name])])),
   });

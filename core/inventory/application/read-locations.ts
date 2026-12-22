@@ -55,11 +55,11 @@ export async function readLocations(
   });
 }
 
-/** Locations by id in one query (purchasing's location port). */
+/** Locations by id in one query (purchasing's and labelling's location ports), each with its branch. */
 export async function readLocationsByIds(
   tx: AppDatabase,
   ids: readonly string[],
-): Promise<LocationRow[]> {
+): Promise<(LocationRow & { branchId: string })[]> {
   const rows = await queryLocationsByIds(tx, ids);
-  return rows.map(toRow);
+  return rows.map((row) => ({ ...toRow(row), branchId: row.branchId }));
 }

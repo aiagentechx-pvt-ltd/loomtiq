@@ -72,6 +72,10 @@ export { closePalletCommand } from './application/pallet-close';
 export { readPackageWeightReasons } from './application/read-package-weight-reasons';
 export { readReceivedPackages } from './application/read-received-packages';
 export { readReceivedUnits } from './application/read-received-units';
+export {
+  readDeclaredPackageSubjects,
+  type DeclaredPackageSubject,
+} from './application/read-declared-package-subjects';
 export { readPackageWeightFindings } from './application/read-package-weight-findings';
 export { issueGatePassCommand } from './application/gate-pass';
 export { readGatePassByCode, readGatePassSheet } from './application/read-gate-pass';

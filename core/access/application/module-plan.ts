@@ -26,6 +26,7 @@ export const OPERATIONS_MODULES: readonly string[] = [
   'quality',
   'gate',
   'shipping',
+  'labelling',
 ];
 
 /**

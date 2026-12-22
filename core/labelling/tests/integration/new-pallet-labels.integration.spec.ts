@@ -5,7 +5,7 @@ import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { LabellingController } from '../../api/labelling.controller';
 import type { IssuedSeries } from '../../application/ports';
 import type { LabelTemplateEntry } from '../../pack/label-templates-topic';
-import { database } from './labelling-fixture';
+import { branchOf, database, home } from './labelling-fixture';
 import {
   catalogue,
   fakeSender,
@@ -35,12 +35,16 @@ beforeEach(async () => {
 
 /** Hands out PAL-000001 onwards and records each call, or has no series for the company. */
 function fakeIssueCodes(options: { hasSeries: boolean } = { hasSeries: true }) {
-  const calls: { series: IssuedSeries; count: number }[] = [];
+  const calls: { branchId: string; series: IssuedSeries; count: number }[] = [];
   let last = 0;
   return {
     calls,
-    issue: async (_tx: AppDatabase, series: IssuedSeries, count: number) => {
-      calls.push({ series, count });
+    issue: async (
+      _tx: AppDatabase,
+      request: { branchId: string; series: IssuedSeries },
+      count: number,
+    ) => {
+      calls.push({ ...request, count });
       if (!options.hasSeries) {
         throw new NumberingError('series_not_found', 'No number series exists for that key.');
       }
@@ -87,7 +91,7 @@ describe('new pallet labels', () => {
 
     const codes = ['PAL-000001', 'PAL-000002', 'PAL-000003', 'PAL-000004', 'PAL-000005'];
     expect(printed.data).toMatchObject({ outcome: 'sent', labelCount: 5, codes });
-    expect(issueCodes.calls).toEqual([{ series: 'pallet', count: 5 }]);
+    expect(issueCodes.calls).toEqual([{ branchId: branchOf(home()), series: 'pallet', count: 5 }]);
     const { jobs, labels, outcomes } = await storedLog();
     expect(jobs).toMatchObject([{ id: printed.data.jobId, kind: 'pallet', copies: 1 }]);
     expect(labels.map((label) => label.subjectCode).sort()).toEqual(codes);

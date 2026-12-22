@@ -286,3 +286,35 @@ describe('loadEnv', () => {
     });
   });
 });
+
+describe('PRINT_ALLOWED_NETWORKS', () => {
+  it('#920 TC1 stops start-up and names the bad entry by its place, without echoing it', () => {
+    const load = () =>
+      loadEnv(validSource({ PRINT_ALLOWED_NETWORKS: '192.168.10.0/24, not-a-range' }));
+    expect(load).toThrow(EnvironmentSettingsError);
+    expect(load).toThrow(/PRINT_ALLOWED_NETWORKS entry 2/);
+    expect(load).not.toThrow(/not-a-range/);
+  });
+
+  it('#920 refuses a network that opens every address, or more than a /8', () => {
+    for (const entry of ['0.0.0.0/0', '10.0.0.0/7', '128.0.0.0/1']) {
+      const load = () => loadEnv(validSource({ PRINT_ALLOWED_NETWORKS: entry }));
+      expect(load).toThrow(/entry 1 is wider than a \/8/);
+    }
+    expect(
+      loadEnv(validSource({ PRINT_ALLOWED_NETWORKS: '10.0.0.0/8' })).PRINT_ALLOWED_NETWORKS,
+    ).toBe('10.0.0.0/8');
+  });
+
+  it('#920 refuses an empty entry inside a list', () => {
+    expect(() => loadEnv(validSource({ PRINT_ALLOWED_NETWORKS: '192.168.10.0/24,' }))).toThrow(
+      /entry 2/,
+    );
+  });
+
+  it('#920 reads a valid list, and a blank setting means printing is off', () => {
+    const listed = loadEnv(validSource({ PRINT_ALLOWED_NETWORKS: '10.1.0.0/16,192.168.10.0/24' }));
+    expect(listed.PRINT_ALLOWED_NETWORKS).toBe('10.1.0.0/16,192.168.10.0/24');
+    expect(loadEnv(validSource({ PRINT_ALLOWED_NETWORKS: '' })).PRINT_ALLOWED_NETWORKS).toBe('');
+  });
+});
