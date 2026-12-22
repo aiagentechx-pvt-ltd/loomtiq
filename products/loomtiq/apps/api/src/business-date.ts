@@ -1,4 +1,6 @@
 import type { BusinessToday } from '@loomtiq/access';
+import type { AppDatabase } from '@loomtiq/db';
+import type { ScopeResolver, VerifiedAuthContext } from '@loomtiq/tenancy';
 import { branchTimeZone, readBranch, readBranchTimeZones } from '@loomtiq/org';
 
 /** The calendar date of an instant in a time zone, or in UTC when there is none. */
@@ -30,5 +32,27 @@ export function orgBusinessToday(now: () => Date = () => new Date()): BusinessTo
     return dates.length === 0
       ? plainDateIn(null, at)
       : dates.reduce((least, date) => (date < least ? date : least));
+  };
+}
+
+/**
+ * Today's date at one branch, for the modules whose `businessDateOf` takes only a branch id
+ * (inventory, purchasing, quality). The branch is read as the signed-in caller of the running
+ * request, through org's public reads, so the caller's own scope applies. With no zone stored on
+ * the branch the date is the UTC date, as `orgBusinessToday` gives. Outside a signed-in request
+ * there is no caller to read as, and it refuses rather than guess a date.
+ */
+export function businessDateAtBranch(
+  env: { db: AppDatabase; resolver: ScopeResolver },
+  signedInAuth: () => VerifiedAuthContext | null,
+  now: () => Date = () => new Date(),
+): (branchId: string) => Promise<string> {
+  return async (branchId) => {
+    const auth = signedInAuth();
+    if (!auth) {
+      throw new Error(`No signed-in caller to read the time zone of branch ${branchId} as.`);
+    }
+    const branch = await readBranch({ db: env.db, auth, resolver: env.resolver }, branchId);
+    return plainDateIn(branchTimeZone(branch), now());
   };
 }
