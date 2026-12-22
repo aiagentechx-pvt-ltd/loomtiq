@@ -6,24 +6,13 @@ import {
 } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { useTestDatabase } from '@loomtiq/testing';
-import { THREAD_CODE, announceThreadCartons } from './carton-announcement-support';
-import { receiptLinesFor } from './host-support';
+import { THREAD_CODE, receiveMarkedCartons } from './carton-announcement-support';
 import { locationIdOf, useInspectionHost, type InspectionShift } from './inspection-host-support';
 
 const database = useTestDatabase();
-const PALLET = { code: 'PAL-1', typeKey: 'pallet' };
 const CARTON_COUNT = 3;
 const CARTON_PIECES = '10';
 const LINE_PIECES = '30';
-/** A short line the clerk marks for inspection; goods that never arrived stay in the counted quantity. */
-const SHORT_MARKED_INSPECT = {
-  kind: 'short',
-  quantity: { value: '1', unit: 'H87' },
-  reasonCode: 'count_difference',
-  disposition: 'inspect',
-  note: null,
-  photoFileIds: [],
-};
 
 interface WorklistRow {
   requestId: string;
@@ -49,60 +38,20 @@ interface LedgerEntry {
 }
 
 describe('QUA-U8 inspection of a line of units through the host', () => {
-  const { attempt, step, startShift, saveDraftReceipt, confirmReceipt } =
-    useInspectionHost(database);
+  const host = useInspectionHost(database);
+  const { attempt, step, startShift } = host;
 
   type Shift = InspectionShift;
 
-  /**
-   * The thread has no stock yet, so it can be kept in handling units. The seeded announcement of
-   * it has no cartons, so it is voided and announced again with three, which are received on one
-   * pallet into the place and confirmed.
-   */
+  /** The cartons are received on one pallet into the place and confirmed. */
   async function receiveCartons(shift: Shift, placeCode: string): Promise<void> {
-    const detail = await announceThreadCartons(step, shift, {
+    await receiveMarkedCartons(host, shift, {
       cartonCount: CARTON_COUNT,
       cartonPieces: CARTON_PIECES,
       linePieces: LINE_PIECES,
       keptInUnits: true,
+      placeCode,
     });
-    const draft = await saveDraftReceipt(shift, {
-      bearer: shift.owner,
-      supplierId: detail.supplier.id,
-      expectedReceiptId: detail.expectedReceiptId,
-      lines: receiptLinesFor(detail.lines, THREAD_CODE, () => locationIdOf(shift, placeCode)).map(
-        (line) => ({ ...line, discrepancies: [SHORT_MARKED_INSPECT] }),
-      ),
-    });
-    const goodsReceiptId = draft.goodsReceiptId;
-    for (const unit of detail.lines.flatMap((line) => line.units)) {
-      await step(shift, {
-        method: 'POST',
-        path: `/v1/purchasing/goods-receipts/${goodsReceiptId}/received-units`,
-        bearer: shift.owner,
-        body: {
-          commandId: uuidv7(),
-          businessDate: shift.seeded.businessDate,
-          goodsReceiptId,
-          packageId: unit.unitId,
-          attributes: [],
-          pallet: PALLET,
-        },
-      });
-    }
-    await step(shift, {
-      method: 'POST',
-      path: `/v1/purchasing/goods-receipts/${goodsReceiptId}/pallets/close`,
-      bearer: shift.owner,
-      body: {
-        commandId: uuidv7(),
-        businessDate: shift.seeded.businessDate,
-        goodsReceiptId,
-        palletCode: PALLET.code,
-      },
-    });
-    // A shortage beyond tolerance needs a confirmer who did not enter it.
-    await confirmReceipt(shift, shift.approver, draft);
   }
 
   async function cartonRequest(shift: Shift, state?: string): Promise<WorklistRow> {

@@ -555,6 +555,23 @@ describe('RCV-T18 package weight rules', () => {
   });
 });
 
+describe('#963 quality ports', () => {
+  const noOneResolves = { resolve: () => Promise.reject(new Error('not used')) };
+
+  it('#963 TC1 the apparel ports give quality its default standard, its defect words and the four-point method', () => {
+    const { quality } = buildModulePorts({ db: {} as never, resolver: noOneResolves });
+
+    expect(quality.standards?.().map((entry) => entry.standard.code)).toEqual(['four_point_woven']);
+    expect(quality.defectCatalogue?.().severityClasses.map((entry) => entry.label)).toEqual([
+      '1 point',
+      '2 points',
+      '3 points',
+      '4 points',
+    ]);
+    expect(quality.scoringMethods?.get('four_point').key).toBe('four_point');
+  });
+});
+
 /** Module ports whose floor push is the given function. */
 function portsPushingTo(push: (event: FloorPushEvent) => Promise<void>) {
   return buildModulePorts({
