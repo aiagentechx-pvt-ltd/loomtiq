@@ -4,6 +4,7 @@ import { count } from './purchasing-refs';
 
 export const placeRulePaths = {
   rules: '/v1/inventory/place-rules',
+  zones: '/v1/inventory/place-zones',
   suggestions: '/v1/inventory/put-away-suggestions',
 } as const;
 
@@ -95,6 +96,18 @@ export const placeRuleViewSchema = z.object({
 /** The rules of the caller's branches, by place path. */
 export const placeRuleListSchema = z.object({ rows: z.array(placeRuleViewSchema) });
 
+/** A zone the pack lists: its key, its name in the caller's language and the statuses it takes. */
+export const placeZoneViewSchema = z.object({
+  key: code,
+  label: z.string().min(1),
+  statuses: z.array(z.string().min(1)),
+});
+
+/** The zones a place rule may name; empty when the edition lists none. */
+export const placeZoneListSchema = z.object({ zones: z.array(placeZoneViewSchema) });
+
+export type PlaceZoneList = z.infer<typeof placeZoneListSchema>;
+export type PlaceZoneView = z.infer<typeof placeZoneViewSchema>;
 export type PlaceRuleView = z.infer<typeof placeRuleViewSchema>;
 export type PlaceRuleList = z.infer<typeof placeRuleListSchema>;
 export type SavePlaceRuleCommand = z.infer<typeof savePlaceRuleCommandSchema>;

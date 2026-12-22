@@ -70,11 +70,15 @@ export interface ResolvedStockStates {
 
 type EnglishMessages = Readonly<Record<string, string>>;
 
-function readEnglishMessages(packRoot: string): EnglishMessages {
+export function readEnglishMessages(packRoot: string): EnglishMessages {
   return JSON.parse(readFileSync(join(packRoot, 'i18n', 'en.json'), 'utf8')) as EnglishMessages;
 }
 
-function englishText(messages: EnglishMessages, messageKey: string, subject: string): string {
+export function englishText(
+  messages: EnglishMessages,
+  messageKey: string,
+  subject: string,
+): string {
   const text = messages[messageKey];
   if (text === undefined) {
     throw new Error(`Missing English text for ${subject} key ${messageKey}.`);

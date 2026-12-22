@@ -191,6 +191,7 @@ describe('inventory routes check their own action', () => {
 
   it.each([
     ['placeRules', 'inventory.place-rule.view', 'transaction'],
+    ['placeZones', 'inventory.place-rule.view', 'transaction'],
     ['savePlaceRule', 'inventory.place-rule.save', 'transaction'],
     ['putAwaySuggestions', 'inventory.stock.view', 'report'],
   ] as const)('#931 TC1 %s requires %s, a %s permission', (method, key, group) => {
