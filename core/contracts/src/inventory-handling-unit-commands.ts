@@ -7,6 +7,7 @@ import {
   linesOf,
   movementResultSchema,
   placeResultSchema,
+  positiveQuantity,
   sourceDocumentSchema,
 } from './inventory-commands';
 
@@ -71,12 +72,21 @@ export const moveHandlingUnitsCommandSchema = z
     { message: handlingUnitMessages.repeated, path: ['lines'] },
   );
 
-/** Whole units leave the building; the source document is required, as for `ship`. */
+/** A stock key the caller expects in a unit's tree, with its whole on-hand in the item's base unit. */
+const expectedContentSchema = z.object({ stockKeyId: id, baseQuantity: positiveQuantity });
+
+/**
+ * Whole units leave the building; the source document is required, as for `ship`. A line may say
+ * what its unit is expected to hold: the shipment is refused when the unit holds anything else.
+ * Optional with no default, so a body without it keeps its receipt.
+ */
 export const shipHandlingUnitsCommandSchema = z
   .object({
     ...commandEnvelope,
     sourceDocument: sourceDocumentSchema,
-    lines: linesOf(z.object({ handlingUnitId: id })),
+    lines: linesOf(
+      z.object({ handlingUnitId: id, expectedContents: linesOf(expectedContentSchema).optional() }),
+    ),
   })
   .refine(
     (command) =>

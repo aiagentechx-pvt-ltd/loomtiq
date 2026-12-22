@@ -10,8 +10,13 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 
 - **Inspection request:** a request to inspect one lot of an item, from a supplier or made by hand. It moves through states: requested, ready, in progress, awaiting decision, decided or cancelled. A request with no standard yet shows as "No standard" and is never hidden.
 - **State `ready`:** the state a request is created in. It can be decided from `ready` or `awaiting_decision`; `needs_standard` returns when standards arrive.
-- **Standard:** the named, versioned set of checks an item is inspected against.
-- **Characteristic:** one thing a standard checks, such as a length or a count of defects.
+- **Standard:** the named, versioned set of checks an item is inspected against. It comes from the pack, with one standard marked as the default.
+- **Characteristic:** one thing a standard checks, such as a length or a count of defects. A standard lists each with its unit and whether it is required.
+- **Severity class:** a named weight of a defect, listed in the pack; a catalogue defect lists the classes an inspector may choose for it.
+- **Zone:** a named part of a unit where a defect is found, listed in the pack.
+- **Scoring method:** a registered, versioned pure function that turns a unit's measurements and defects into measures, a grade and a verdict, and the finished units' scores into the lot's. A standard names one by key and gives it parameters.
+- **Measure:** a named figure a scoring method returns, with the decimals to show it.
+- **Minimum units:** how many units must be finished before the lot result can be made (at least 1).
 - **Sampling plan:** how many units of a lot are inspected.
 - **Sample unit:** one drum, box, pallet or piece taken for inspection.
 - **Verdict:** the result of the checks for a lot: pass or fail.
@@ -56,6 +61,16 @@ A worklist card and the decision page's subtitle show the lot's place ("At INS-0
 
 Card actions come from `worklistCardActions` (state, `canMove`, `canDecide`, place, unit count), at most one primary; a request made of handling units never offers Move to inspection. A Requested card offers Move to inspection; a Ready card offers Start (turned off, with the line "Result capture is not built yet" beside it, as nothing records a result yet), Move to inspection and, with `canDecide`, Decide; an In progress card offers none; an Awaiting decision card offers a primary Decide. `InspectorWorklist` takes `canDecide` (default false: the user may open a request to decide it); Decide calls `onOpenRequest` with the row, the same as the request number.
 
+## Standards, defects and scoring
+
+The host reads the pack topics `standards` and `defects` (`qualityPackTopics`), checks them with `checkQualityPack(standards, defects)` (a problem names the file and the path inside it) and gives quality the resolved lists through the optional ports `standards`, `defectCatalogue` and `scoringMethods`. A repeated method key is refused naming the key; an unknown key is an `unknown_scoring_method` error naming it. `canonicalParams` writes parameters as text with keys sorted and refuses a JavaScript number that is not a whole number, naming its path.
+
+## Starting an inspection
+
+`startInspectionCommand({ branchId, ports })` starts an inspection on a `ready` request with the standard the inspector chose (ADR-0026 D2). It needs `quality.inspection.save` and checks the branch is in scope. A host that wires no `standards` or no `scoringMethods` port gets an `Error` naming it. The command locks the request row, then refuses a stale version (conflict), a state other than `ready` (`inspection_request_not_ready`), a request that already has an inspection (`inspection_already_started`), a standard code the ports do not list (`unknown_standard`), a standard whose method is not registered (`unknown_scoring_method`) and a request with no stock (`inspection_request_has_no_units`). Units come from the request's stock key rows, one unit each, labelled with the unit's code; a request with a single `stock_key_id` has one unit, labelled with the lot code. Units are numbered from 1 in label order. The inspection stores the standard's code, version and pack version, `minimumUnits`, the method's key and version, and `canonicalParams` of the standard's parameters. The request becomes `in_progress`, version plus one. Two audit rows: the `inspection` (standard code, unit count) and the request's state.
+
+`readInspectionSetup(ports)` returns the standards (without their parameters) and the severity classes, zones and defects, with the words the host resolved. Without a `standards` port it throws an `Error` naming the port; without `defectCatalogue` the catalogue lists are empty. The routes are `GET quality/inspection-setup` (`quality.inspection.view`) and `POST quality/requests/:requestId/inspection/start` (`quality.inspection.save`; the request id in the address and the body must match).
+
 ## Troubleshooting
 
 | Symptom                                                              | Likely cause                                                                                                                                                                        |
@@ -66,7 +81,11 @@ Card actions come from `worklistCardActions` (state, `canMove`, `canDecide`, pla
 | A move fails with `not_an_inspection_place`                          | The chosen place is not a `quality` location of the branch; choose an inspection place                                                                                              |
 | A decision fails with `insufficient_stock` after a plain transfer    | Someone moved the lot with a transfer, or a unit with a put-away, not through the request, so the request still names the old key. Move the lot back to the place the request names |
 | A second request for one goods receipt line is refused               | One line makes one request (unique index on the source line); read the first one                                                                                                    |
+| A pack check names `standards.json` or `defects.json` and a path     | The pack file breaks the topic schema at that path: fix the file, not the code                                                                                                      |
 | A tab count differs from the rows below it                           | Counts ignore the tab but follow search, kind and due-by. Clear those filters                                                                                                       |
 | A create fails with `stock_keys_do_not_add_up`                       | The quantities of the request's stock keys differ from the lot quantity; send each unit's own quantity                                                                              |
 | A create fails with an error naming `lookupStockPlaces`              | The host builds the command without that port; a request made from handling units needs it                                                                                          |
 | A card has no Move to inspection                                     | Its lot has no place, the person lacks the right to move, or the request is made of handling units, which cannot be moved from here yet                                             |
+| A start fails with `inspection_request_not_ready`                    | The request is not `ready`: it is requested, in progress, awaiting a decision, decided or cancelled. Move the lot to an inspection place first                                      |
+| A start fails with `unknown_standard` or `unknown_scoring_method`    | The standard code is not in the pack the host serves, or its method was not registered by the host: fix the pack or the host wiring, not the request                                |
+| A start fails with `inspection_request_has_no_units`                 | The request has neither stock key rows nor a `stock_key_id`, so there is nothing to inspect                                                                                         |

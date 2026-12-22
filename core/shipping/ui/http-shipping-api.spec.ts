@@ -1,0 +1,120 @@
+import { describe, expect, it, vi } from 'vitest';
+import { dispatchErrors, dispatchPaths, createDispatchSchema } from '@loomtiq/contracts';
+import { httpShippingApi } from './http-shipping-api';
+import { MemoryShippingApi } from './memory-shipping-api';
+import { shippingSampleIds, shippingSamplePassCode } from './shipping-sample';
+
+const businessDate = '2026-12-01';
+
+function reply(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status });
+}
+
+const newDispatch = (commandId: string) =>
+  createDispatchSchema.parse({
+    commandId,
+    businessDate,
+    customerName: 'First Customer',
+    customerReference: 'CO-1003',
+    vehicleRef: 'TRK-9',
+    driverName: 'Driver',
+    lines: [{ kind: 'unit', handlingUnitId: shippingSampleIds.handlingUnit }],
+  });
+
+describe('http shipping api', () => {
+  it('FGD-T10 TC3 reads the list with its status, one dispatch and a lookup from the contract paths', async () => {
+    const memory = new MemoryShippingApi({ withSampleDispatches: true });
+    const readyList = await memory.dispatches('ready');
+    const sheet = await memory.dispatch(shippingSampleIds.readyDispatch);
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: readyList }));
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: await memory.dispatches() }));
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: sheet }));
+    fetchImpl.mockResolvedValueOnce(reply({ code: 'dispatch_not_found', message: 'x' }, 404));
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: { dispatch: sheet } }));
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: { dispatch: null } }));
+    const api = httpShippingApi(fetchImpl);
+
+    expect((await api.dispatches('ready')).rows.map((row) => row.number)).toEqual(['DSP-00001']);
+    expect((await api.dispatches()).rows).toHaveLength(2);
+    expect((await api.dispatch(shippingSampleIds.readyDispatch))?.number).toBe('DSP-00001');
+    expect(await api.dispatch(shippingSampleIds.shippedDispatch)).toBeNull();
+    expect((await api.lookupDispatch(shippingSamplePassCode))?.passNumber).toBe('GP-00001');
+    expect(await api.lookupDispatch('DSP-99999')).toBeNull();
+
+    const paths = fetchImpl.mock.calls.map((call) => call[0]);
+    expect(paths).toEqual([
+      `${dispatchPaths.list}?status=ready`,
+      dispatchPaths.list,
+      dispatchPaths.sheet.replace('{dispatchId}', shippingSampleIds.readyDispatch),
+      dispatchPaths.sheet.replace('{dispatchId}', shippingSampleIds.shippedDispatch),
+      `${dispatchPaths.lookup}?code=${shippingSamplePassCode}`,
+      `${dispatchPaths.lookup}?code=DSP-99999`,
+    ]);
+  });
+
+  it('FGD-T10 TC3 posts create and gate-out to their paths and keeps the code of a 422', async () => {
+    const commandId = '0199b2a0-7c31-7abc-8def-000000000090';
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(
+      reply({
+        ['data']: {
+          commandId,
+          dispatchId: shippingSampleIds.readyDispatch,
+          number: 'DSP-00003',
+          passNumber: 'GP-00003',
+          passCode: shippingSamplePassCode,
+        },
+      }),
+    );
+    fetchImpl.mockResolvedValueOnce(reply(dispatchErrors.dispatchAlreadyShipped, 422));
+    fetchImpl.mockResolvedValueOnce(
+      reply({
+        ['data']: {
+          commandId: '0199b2a0-7c31-7abc-8def-000000000091',
+          dispatchId: shippingSampleIds.readyDispatch,
+          shipMovementIds: [shippingSampleIds.shipMovement],
+          shippedAt: '2026-12-01T09:00:00.000Z',
+        },
+      }),
+    );
+    const api = httpShippingApi(fetchImpl);
+
+    const created = await api.createDispatch(newDispatch(commandId));
+    const refused = await api.gateOut({
+      commandId: '0199b2a0-7c31-7abc-8def-000000000092',
+      businessDate,
+      dispatchId: shippingSampleIds.shippedDispatch,
+    });
+    const shipped = await api.gateOut({
+      commandId: '0199b2a0-7c31-7abc-8def-000000000091',
+      businessDate,
+      dispatchId: shippingSampleIds.readyDispatch,
+    });
+
+    expect(created.ok && created.result.number).toBe('DSP-00003');
+    expect(refused).toEqual({
+      ok: false,
+      failure: {
+        code: dispatchErrors.dispatchAlreadyShipped.code,
+        message: dispatchErrors.dispatchAlreadyShipped.message,
+      },
+    });
+    expect(shipped.ok).toBe(true);
+    expect(fetchImpl.mock.calls.map((call) => call[0])).toEqual([
+      dispatchPaths.create,
+      dispatchPaths.gateOut,
+      dispatchPaths.gateOut,
+    ]);
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST');
+  });
+
+  it('FGD-T10 TC3 a list that fails to load rejects', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({}, 500));
+
+    await expect(httpShippingApi(fetchImpl).dispatches()).rejects.toThrow(
+      'The dispatches could not be loaded.',
+    );
+  });
+});

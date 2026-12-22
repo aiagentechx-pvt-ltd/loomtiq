@@ -1,1 +1,1 @@
-export { ShippingModule } from './shipping.module';
+export { ShippingModule, type ShippingModuleOptions } from './shipping.module';

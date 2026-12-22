@@ -4,7 +4,6 @@ import {
   dispatchGateOutResultSchema,
   recordDispatchGateOutSchema,
   type DispatchGateOutResult,
-  type MoveHandlingUnitsResult,
   type RecordDispatchGateOutInput,
 } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
@@ -55,7 +54,11 @@ const namedUnitIdsOf = (lines: readonly StoredDispatchLine[]): string[] => [
   ...new Set(lines.flatMap((line) => line.namedUnitId ?? [])),
 ];
 
-/** The pass lists what each unit held at create: the same keys and quantities, no more and no less. */
+/**
+ * The pass lists what each unit held at create: the same keys and quantities, no more and no less.
+ * It holds no lock on the units; the posting compares again under its own. This one comes first
+ * because its refusal names the dispatch and the unit in the guard's words.
+ */
 export function assertUnitsUnchanged(
   dispatchNumber: string,
   lines: readonly StoredDispatchLine[],
@@ -77,25 +80,22 @@ export function assertUnitsUnchanged(
   }
 }
 
-/**
- * The check above holds no lock on the units, so the keys that really left are compared too. Keys
- * only: the posting does not say how much left, so a quantity changed since the check is not seen.
- */
-export function assertListedKeysLeft(
-  dispatchNumber: string,
-  lines: readonly StoredDispatchLine[],
-  shipped: MoveHandlingUnitsResult['lines'],
-): void {
-  const listed = lines.flatMap((line) => (line.namedUnitId === null ? [] : line.stockKeyId));
-  const left = new Set(shipped.map((line) => line.fromStockKeyId));
-  if (left.size !== listed.length || !listed.every((stockKeyId) => left.has(stockKeyId))) {
-    refuseUnitChanged(`${dispatchNumber}: ${listed.length} stock keys listed, ${left.size} left`);
-  }
+/** Each named unit with what the dispatch lists for it, which is all that may leave with it. */
+function unitLinesOf(lines: readonly StoredDispatchLine[]) {
+  return namedUnitIdsOf(lines).map((handlingUnitId) => ({
+    handlingUnitId,
+    expectedContents: lines
+      .filter((line) => line.namedUnitId === handlingUnitId)
+      .map(({ stockKeyId, quantityValue, quantityUnit }) => ({
+        stockKeyId,
+        baseQuantity: { value: quantityValue, unit: quantityUnit },
+      })),
+  }));
 }
 
 /**
- * A unit emptied, shipped or nested after the check gets a plain `WRITE-001` at the unit from the
- * owner of stock. The guard sees a changed unit; every other error stays as it is.
+ * A unit emptied, refilled, shipped or nested after the check gets a plain `WRITE-001` at the
+ * unit from the owner of stock. The guard sees a changed unit; every other error stays as it is.
  */
 export function rethrowUnitRefusal(dispatchNumber: string, error: unknown): never {
   const isPlainRefusal =
@@ -145,19 +145,18 @@ async function shipLines(
     sourceDocument: { type: 'dispatch', id, code: number },
   };
   const looseLines = lines.filter((line) => line.namedUnitId === null);
-  const unitIds = namedUnitIdsOf(lines);
+  const unitLines = unitLinesOf(lines);
   let shipMovementId: string | null = null;
   let shipUnitsMovementId: string | null = null;
-  if (unitIds.length > 0) {
+  if (unitLines.length > 0) {
     const command = {
       ...shared,
       commandId: deriveCommandId(input.commandId, 'ship_units'),
-      lines: unitIds.map((handlingUnitId) => ({ handlingUnitId })),
+      lines: unitLines,
     };
     const shipped = await ports
       .shipUnits({ ...call, command })
       .catch((error: unknown) => rethrowUnitRefusal(number, error));
-    assertListedKeysLeft(number, lines, shipped.lines);
     shipUnitsMovementId = shipped.movementId;
   }
   if (looseLines.length > 0) {

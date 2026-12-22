@@ -13,15 +13,29 @@ import {
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { withScopedTransaction } from '@loomtiq/tenancy';
-import { executeCommand, WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
+import {
+  executeCommand,
+  WriteError,
+  WriteErrorCode,
+  writeErrorMessage,
+  type WriteCaller,
+} from '@loomtiq/write';
 import { decideDispositionCommand } from '../application/decide-disposition';
 import { moveToInspectionCommand } from '../application/move-to-inspection';
+import { readInspectionSetup } from '../application/read-inspection-setup';
 import { readRequest } from '../application/read-request';
 import { readRequestFindings } from '../application/read-request-findings';
 import { readWorklist, type QualityReader } from '../application/read-worklist';
-import { dispositionSave, inspectionMoveSave, requestView } from '../domain/permissions';
+import { startInspectionCommand } from '../application/start-inspection';
+import {
+  dispositionSave,
+  inspectionMoveSave,
+  inspectionSave,
+  inspectionView,
+  requestView,
+} from '../domain/permissions';
 import type { QualityDeps } from './deps';
-import { signedInWithBranch, type QualityRequest } from './request';
+import { signedInWithBranch, type QualityRequest, type SignedIn } from './request';
 import { QUALITY_DEPS } from './tokens';
 import { WriteErrorFilter } from './write-error.filter';
 
@@ -94,20 +108,47 @@ export class QualityController {
   ) {
     const principal = signedInWithBranch(request);
     requireSameRequestId(body, requestId);
-    const { db, resolver, catalogue, ports } = this.deps;
     return executeCommand(
-      {
-        db,
-        catalogue,
-        resolver,
-        auth: principal.auth,
-        granted: principal.permissions,
-        scope: await resolver.resolve(principal.auth),
-        actor: { type: 'user', id: principal.auth.userId, label: principal.loginId },
-      },
-      moveToInspectionCommand({ branchId: principal.branchId, ports }),
+      await this.callerOf(principal),
+      moveToInspectionCommand({ branchId: principal.branchId, ports: this.deps.ports }),
       body,
     );
+  }
+
+  @Get('inspection-setup')
+  @RequirePermission(permissionKey(inspectionView))
+  inspectionSetup() {
+    return { ['data']: readInspectionSetup(this.deps.ports) };
+  }
+
+  @Post('requests/:requestId/inspection/start')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(inspectionSave))
+  async startInspection(
+    @Req() request: QualityRequest,
+    @Param('requestId') requestId: string,
+    @Body() body: unknown,
+  ) {
+    const principal = signedInWithBranch(request);
+    requireSameRequestId(body, requestId);
+    return executeCommand(
+      await this.callerOf(principal),
+      startInspectionCommand({ branchId: principal.branchId, ports: this.deps.ports }),
+      body,
+    );
+  }
+
+  private async callerOf(principal: SignedIn): Promise<WriteCaller> {
+    const { db, resolver, catalogue } = this.deps;
+    return {
+      db,
+      catalogue,
+      resolver,
+      auth: principal.auth,
+      granted: principal.permissions,
+      scope: await resolver.resolve(principal.auth),
+      actor: { type: 'user', id: principal.auth.userId, label: principal.loginId },
+    };
   }
 
   private reader(request: QualityRequest): QualityReader {
