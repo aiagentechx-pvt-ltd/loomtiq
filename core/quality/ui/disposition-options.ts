@@ -5,8 +5,13 @@ import type { MessageKey } from '@loomtiq/ui/shell';
 export const dispositionChoices = ['release', 'partial', 'hold', 'reject', 'concession'] as const;
 export type DispositionChoice = (typeof dispositionChoices)[number];
 
-/** The choices the decide command can carry; the others wait for results, sampling and approvals. */
-export type DecidableChoice = Extract<DispositionChoice, DecideDispositionInput['action']>;
+/** The choices the decide command can carry; the others wait for sampling and approvals. */
+export type DecidableChoice = Extract<DispositionChoice, 'release' | 'partial' | 'reject'>;
+
+/** The command's action for a choice: a partial release is a release that lists the units it rejects. */
+export function actionOf(choice: DecidableChoice): DecideDispositionInput['action'] {
+  return choice === 'partial' ? 'release' : choice;
+}
 
 export interface DispositionOption {
   choice: DispositionChoice;
@@ -24,7 +29,7 @@ export const dispositionOptions: readonly DispositionOption[] = [
   {
     choice: 'partial',
     titleKey: 'quality.disposition.option.partial',
-    descriptionKey: 'quality.disposition.option.partial.reason',
+    descriptionKey: 'quality.disposition.option.partial.effect',
   },
   {
     choice: 'hold',
@@ -45,7 +50,7 @@ export const dispositionOptions: readonly DispositionOption[] = [
 
 /** Whether the inspector can decide with this choice today. */
 export function isDecidable(choice: DispositionChoice): choice is DecidableChoice {
-  return choice === 'release' || choice === 'reject';
+  return choice === 'release' || choice === 'partial' || choice === 'reject';
 }
 
 /** Why a finished run forbids releasing the lot: the server's `lot_result_failed` or `unit_result_failed`. */

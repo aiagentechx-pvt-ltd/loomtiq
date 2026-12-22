@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import type { DispositionResult, WorklistRow } from '@loomtiq/contracts';
+import type { DispositionResult, InspectionUnitView, WorklistRow } from '@loomtiq/contracts';
 import {
   ColumnPair,
   EmptyState,
@@ -21,6 +21,7 @@ import {
   type DecisionSubtitleText,
 } from './decision-header-facts';
 import { useInspectionView, type InspectionReads } from './inspection-view';
+import { usePartialRelease, type PartialBlock } from './partial-release';
 import type { QualityDecisionApi } from './quality-read-api';
 import { ReceivingFindingsSection } from './receiving-findings';
 import { RequestChips } from './request-chips';
@@ -41,6 +42,11 @@ const releaseBlockWords = {
   unit_failed: 'quality.disposition.release.blocked.unit',
 } as const satisfies Record<ReleaseBlock, MessageKey>;
 
+const partialBlockWords = {
+  no_results: 'quality.disposition.option.partial.reason',
+  unit_without_key: 'quality.disposition.partial.blocked.unitKey',
+} as const satisfies Record<PartialBlock, MessageKey>;
+
 const dispositionCrumbs: Crumb[] = [
   { labelKey: 'nav.quality' },
   { labelKey: 'nav.quality.inspections' },
@@ -55,36 +61,31 @@ interface DecisionColumnsProps {
   onChoiceChange: (choice: DecidableChoice) => void;
   /** Why Release is turned off, or null. */
   releaseBlockedWords: string | null;
+  /** Why Partial release is turned off, or null. */
+  partialBlockedWords: string | null;
+  units: readonly InspectionUnitView[];
+  rejectedStockKeys: readonly string[];
+  onRejectToggle: (stockKeyId: string, isRejected: boolean) => void;
   isDecidedHere: boolean;
   onDecided: (result: DispositionResult) => void;
 }
 
 /** The Disposition card beside What this changes. The pair stays mounted so a decision made here keeps its message. */
-function DecisionColumns({
-  api,
-  row,
-  canDecide,
-  choice,
-  onChoiceChange,
-  releaseBlockedWords,
-  isDecidedHere,
-  onDecided,
-}: DecisionColumnsProps) {
+function DecisionColumns({ isDecidedHere, canDecide, ...formProps }: DecisionColumnsProps) {
+  const { row, choice, rejectedStockKeys: rejected, units } = formProps;
   return (
     <ColumnPair
-      first={
-        canDecide ? (
-          <DecisionForm
-            api={api}
+      first={canDecide ? <DecisionForm {...formProps} /> : null}
+      second={
+        isDecidedHere ? null : (
+          <DecisionEffect
             row={row}
             choice={choice}
-            onChoiceChange={onChoiceChange}
-            releaseBlockedWords={releaseBlockedWords}
-            onDecided={onDecided}
+            rejectedCount={rejected.length}
+            unitTotal={Math.max(row.unitCount ?? units.length, rejected.length)}
           />
-        ) : null
+        )
       }
-      second={isDecidedHere ? null : <DecisionEffect row={row} choice={choice} />}
     />
   );
 }
@@ -109,6 +110,13 @@ function HeaderChips({ row, decidedHere }: { row: WorklistRow; decidedHere: bool
   );
 }
 
+/** Why there is nothing to decide: the material has not arrived, or the request is already decided. */
+function undecidedWords(row: WorklistRow): MessageKey {
+  return row.state === 'requested'
+    ? 'quality.disposition.waitingForMaterial'
+    : 'quality.disposition.alreadyDecided';
+}
+
 function DispositionBody({
   api,
   row,
@@ -130,11 +138,8 @@ function DispositionBody({
   // A decision made on this page leaves the row as loaded, so the panel would describe a choice already made.
   const [decidedHere, setDecidedHere] = useState(false);
   const [choice, setChoice] = useState<DecidableChoice>('release');
+  const partial = usePartialRelease(view?.run ?? null);
   const isDecidable = isDecisionNeeded(row.state);
-  const statusKey =
-    row.state === 'requested'
-      ? 'quality.disposition.waitingForMaterial'
-      : 'quality.disposition.alreadyDecided';
   return (
     <PageFrame
       crumbs={[...dispositionCrumbs, { label: row.number }]}
@@ -147,7 +152,7 @@ function DispositionBody({
         <DecisionTiles view={view} unitCount={row.unitCount} />
         <TestResultsCard view={view} failed={inspection.kind === 'failed'} />
         <ReceivingFindingsSection api={api} requestId={row.requestId} />
-        {isDecidable ? null : <p role="status">{t(statusKey)}</p>}
+        {isDecidable ? null : <p role="status">{t(undecidedWords(row))}</p>}
         {isDecidable ? (
           <DecisionColumns
             api={api}
@@ -156,6 +161,12 @@ function DispositionBody({
             choice={choice}
             onChoiceChange={setChoice}
             releaseBlockedWords={releaseBlockedWords}
+            partialBlockedWords={
+              partial.block === null ? null : t(partialBlockWords[partial.block])
+            }
+            units={view?.run.units ?? []}
+            rejectedStockKeys={partial.rejectedStockKeys}
+            onRejectToggle={partial.toggleReject}
             isDecidedHere={decidedHere}
             onDecided={(result) => {
               setDecidedHere(true);

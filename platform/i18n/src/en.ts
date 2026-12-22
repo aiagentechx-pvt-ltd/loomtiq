@@ -3064,6 +3064,16 @@ export const en = {
   'quality.disposition.option.partial': 'Partial release',
   'quality.disposition.option.partial.reason':
     'Not available yet: results per sample unit are not recorded.',
+  'quality.disposition.option.partial.effect':
+    'Release the units that passed and reject the ones you tick.',
+  'quality.disposition.partial.blocked.unitKey':
+    'A failed unit has no stock record of its own, so it cannot be rejected alone.',
+  'quality.disposition.partial.title': 'Units to reject',
+  'quality.disposition.partial.column.reject': 'Reject',
+  'quality.disposition.partial.reject': 'Reject {unit}',
+  'quality.disposition.partial.locked': 'A failed unit is always rejected.',
+  'quality.disposition.confirmPartial': 'Confirm partial release',
+  'quality.disposition.partiallyReleased': 'Partly released',
   'quality.disposition.option.hold': 'Hold and inspect more',
   'quality.disposition.option.hold.reason':
     'Not available yet: the sampling plan cannot be raised here.',
@@ -3090,6 +3100,10 @@ export const en = {
   'quality.effect.stockNote': 'Stock moves only when the lot has a stock record.',
   'quality.effect.meter.release': 'Available: {quantity}',
   'quality.effect.meter.reject': 'Blocked as rejected: {quantity}',
+  'quality.effect.meter.available': 'Available {count}',
+  'quality.effect.meter.blocked': 'Blocked as rejected {count}',
+  'quality.effect.partial':
+    'If released in part, {released} units become available and {rejected} become blocked as rejected.',
   'quality.effect.approvals': 'Approvals',
   'quality.effect.approvals.none':
     'No approval step is set up. The decision applies when it is submitted.',
