@@ -10,6 +10,7 @@ import { clientAddress, PEER_HEADER, throttleAddress } from './client-address.js
 import type { IamDatabase } from './db.js';
 import { endSessionsOnDevice } from './device-sessions.js';
 import { checkFloorCredential, type FloorCheckResult, type FloorPerson } from './floor-check.js';
+import { floorDeviceRead } from './floor-device-read.js';
 import {
   findDeviceByCredential,
   findDeviceByCredentialIncludingRevoked,
@@ -383,6 +384,7 @@ export function floorSignIn(db: IamDatabase, options: FloorSignInOptions): Bette
         },
         (ctx) => signInAtFloor(ctx, db, options),
       ),
+      readFloorDevice: floorDeviceRead(db, { trustedProxyHops: options.trustedProxyHops }),
     },
   };
 }

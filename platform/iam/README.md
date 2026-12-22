@@ -133,6 +133,23 @@ A badge of a disabled login is not found (`findBadgeUser` hides it), so on the b
 | 400 `invalid_signature` | The signed query was changed, or it expired (its lifetime is the provider's `codeExpiresIn`): start the authorisation request again. |
 | 401 with the right PIN  | The device is revoked, the way in is switched off by policy, or the person is throttled (`iam.sign_in_attempt`, category).           |
 
+## Floor device read
+
+`floor-device-read.ts`: `POST /api/auth/floor/device`, the second endpoint of the `floor-sign-in` plugin, so it exists only when `IAM_NATIVE_CLIENT_ID` is set (404 otherwise). An enrolled device reads it before anyone signs in (ADR-0023 decisions 8 and 9).
+
+- **Body.** JSON `{ deviceCredential }`, in the body so the credential never sits in a URL or an access log. A body that is not a JSON object gets Better Auth's `400`; every other answer carries `Cache-Control: no-store`.
+- **Limit first.** The per-address limit (`createRequestLimiter`, 60 a minute per process, keyed by `throttleAddress`) runs before any database work; past it the answer is `429 RATE_LIMITED` with `Retry-After: 60`. With no address (the server always sets the peer) every such read shares one fixed key, so changing the credential cannot dodge the limit; the bucket only limits the rate and records nothing.
+- **Generic refusal.** A missing or bad `deviceCredential`, an unknown device and a revoked one all get the same `401 INVALID_DEVICE`. Probes are not written to `iam.sign_in_attempt`: the limit is the only throttle.
+- **Answer.** `{ locationLabel, branchId, pinLength, codePinAllowed, idleMinutes, absoluteHours, recent }`, from the device row and `resolvePolicy(db, organizationId, 'mobile')` (`idleMinutes` and `absoluteHours` are customer-level values the mobile level falls through to). `recent` is `listRecent` with `floor.recentCount`, or `[]` without a read when `floor.recentShown` is off. `toFloorDeviceAnswer` picks every field by name, recent entries included: never spread a row, and never add a role, a code, a credential, a hash or a token.
+- **No writes.** The read does not stamp `last_seen_at` and records no attempt.
+
+| Symptom                  | Cause                                                                                               |
+| ------------------------ | --------------------------------------------------------------------------------------------------- |
+| 404 on `/floor/device`   | `IAM_NATIVE_CLIENT_ID` is not set.                                                                  |
+| 401 `INVALID_DEVICE`     | The credential is unknown or the device is revoked (`iam.floor_device.revoked_at`): enrol it again. |
+| 429 `RATE_LIMITED`       | More than 60 reads a minute from one address; with a proxy, check `IAM_TRUSTED_PROXY_HOPS`.         |
+| `recent` is always empty | `floor.recentShown` is off at the mobile level, or nobody with an active login signed in there yet. |
+
 ## Floor sign-in spike
 
 **A1 confirmed** (ADR-0023 A1.4). `floor-flow-spike.integration.spec.ts` shows that the installed better-auth OAuth provider lets an app finish an authorisation request without a browser. The spike used the native client `loomtiq-field` and the existing employee-code endpoint in place of the floor endpoint.
