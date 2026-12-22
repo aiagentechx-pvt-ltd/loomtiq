@@ -1,6 +1,8 @@
 export { LabellingModule, type LabellingModuleOptions } from './api';
 export type {
   AllowedNetworks,
+  IssueCodes,
+  IssuedSeries,
   LabellingPorts,
   LabelSubject,
   LabelSubjectRef,
@@ -10,6 +12,10 @@ export type {
   ReprintReasons,
 } from './application/ports';
 export { printLabels, type PrintLabelsOptions } from './application/print-labels';
+export {
+  printNewPalletLabels,
+  type PrintNewPalletLabelsOptions,
+} from './application/print-new-pallet-labels';
 export { reprintLabels, type ReprintLabelsOptions } from './application/reprint-labels';
 export { readPrinters, type LabellingReadCaller } from './application/read-printers';
 export { savePrinterCommand, type SavePrinterOptions } from './application/save-printer';

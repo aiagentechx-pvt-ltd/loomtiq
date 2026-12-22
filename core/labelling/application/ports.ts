@@ -48,9 +48,22 @@ export type LabelTemplates = () => readonly LabelTemplateEntry[];
 /** The pack's reasons for printing a label again, read by the host (topic `label-reprint-reasons`). */
 export type ReprintReasons = () => readonly ReprintReasonEntry[];
 
+/** The numbering series a labelling command issues codes from. */
+export type IssuedSeries = 'pallet';
+
+/**
+ * Issues `count` new codes of a series in the caller's transaction, in series order, so a command
+ * that fails afterwards gives them back. The host wires `allocateBlock` of `@loomtiq/numbering`;
+ * it refuses with `series_not_found` when the company has no such series.
+ */
+export interface IssueCodes {
+  issue(tx: AppDatabase, series: IssuedSeries, count: number): Promise<readonly string[]>;
+}
+
 /** The host wires each port. */
 export interface LabellingPorts {
   readonly allowedNetworks: AllowedNetworks;
+  readonly issueCodes: IssueCodes;
   readonly labelSubjects: LabelSubjects;
   readonly labelTemplates: LabelTemplates;
   readonly reprintReasons: ReprintReasons;

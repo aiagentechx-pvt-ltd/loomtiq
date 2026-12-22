@@ -10,6 +10,7 @@ import type { LabelKind } from '../domain/label-kind-rules';
 import { reprintSave } from '../domain/permissions';
 import { findPrintedJobIds } from '../infra/print-job-repository';
 import { prepareLabelJob, type LabelJob } from './label-job';
+import { withIssuedCodes } from './issued-code-subjects';
 import type { LabellingPorts, LabelSubject } from './ports';
 import {
   executePrint,
@@ -96,17 +97,19 @@ function reprintLabelsCommand(
 }
 
 /**
- * PRT-07: prints labels again. Same flow as a first print (the printer row lock, the guarded
- * sender, the outcome rules), but every subject must have been printed before, the reason must be
- * in the pack's list, and the job is stored as a reprint of the first print. The outcome is
- * appended under the reprint permission, so a supervisor needs no print permission.
+ * PRT-07: prints labels again. An issued code is read from the print log, not from the subjects
+ * port. Same flow as a first print (the printer row lock, the guarded sender, the outcome rules),
+ * but every subject must have been printed before, the reason must be in the pack's list, and the
+ * job is stored as a reprint of the first print. The outcome is appended under the reprint
+ * permission, so a supervisor needs no print permission.
  */
 export function reprintLabels(
   caller: WriteCaller,
   options: ReprintLabelsOptions,
   body: unknown,
 ): Promise<PrintAnswer> {
+  const flowOptions = { ...options, ports: withIssuedCodes(options.ports) };
   const buildCommand = (keep: (jobId: string, job: LabelJob) => void) =>
-    reprintLabelsCommand(options, keep);
-  return executePrint(caller, { options, permission: REPRINT, buildCommand }, body);
+    reprintLabelsCommand(flowOptions, keep);
+  return executePrint(caller, { options: flowOptions, permission: REPRINT, buildCommand }, body);
 }

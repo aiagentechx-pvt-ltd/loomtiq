@@ -6,6 +6,9 @@ import { printJob, printJobLabel, printJobOutcome } from './schema';
 /** ADR-0033 D4: `failed` wrote nothing, so it is the one outcome that leaves a label unprinted. */
 const FAILED_OUTCOME = 'failed';
 
+/** ADR-0033 D7: a code stays issued whatever the send did, so it can always be reprinted. */
+const ISSUED_CODE_KIND = 'issued_code';
+
 export interface NewPrintJob {
   readonly id: string;
   readonly branchId: string;
@@ -78,7 +81,11 @@ function printedCondition(query: {
     eq(printJob.branchId, query.branchId),
     eq(printJob.kind, query.kind),
     inArray(printJobLabel.subjectId, [...query.subjectIds]),
-    or(isNull(printJobOutcome.id), ne(printJobOutcome.outcome, FAILED_OUTCOME)),
+    or(
+      isNull(printJobOutcome.id),
+      ne(printJobOutcome.outcome, FAILED_OUTCOME),
+      eq(printJobLabel.subjectKind, ISSUED_CODE_KIND),
+    ),
   );
 }
 
@@ -125,6 +132,26 @@ export function findPrintedJobIds(
     .orderBy(asc(printJob.id))
     .then((rows) =>
       rows.flatMap(({ subjectId, ...row }) => (subjectId === null ? [] : [{ ...row, subjectId }])),
+    );
+}
+
+/** The codes issued at this branch under these ids, in one statement (R23). */
+export function findIssuedCodes(
+  tx: AppDatabase,
+  query: { branchId: string; subjectIds: readonly string[] },
+): Promise<{ id: string; code: string }[]> {
+  return tx
+    .selectDistinct({ subjectId: printJobLabel.subjectId, code: printJobLabel.subjectCode })
+    .from(printJobLabel)
+    .where(
+      and(
+        eq(printJobLabel.branchId, query.branchId),
+        eq(printJobLabel.subjectKind, ISSUED_CODE_KIND),
+        inArray(printJobLabel.subjectId, [...query.subjectIds]),
+      ),
+    )
+    .then((rows) =>
+      rows.flatMap(({ subjectId, code }) => (subjectId === null ? [] : [{ id: subjectId, code }])),
     );
 }
 

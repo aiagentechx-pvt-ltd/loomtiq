@@ -12,11 +12,11 @@ import type { LabelTemplateEntry } from '../../pack/label-templates-topic';
 import { printJob, printJobLabel, printJobOutcome } from '../../infra/schema';
 import { branchOf, database, home, insertPrinter } from './labelling-fixture';
 
-const catalogue = new PermissionCatalogue();
+export const catalogue = new PermissionCatalogue();
 catalogue.register(permissions);
 
 const ALL_KEYS = permissions.map(permissionKey);
-const SITE_NETWORKS = '192.168.50.0/24';
+export const SITE_NETWORKS = '192.168.50.0/24';
 
 /** The one reason the fixture's pack lists. */
 const REPRINT_REASON = 'label_missing';
@@ -108,6 +108,7 @@ export function controllerFor(
     resolver: database.resolver,
     ports: {
       allowedNetworks: () => parseNetworks(SITE_NETWORKS),
+      issueCodes: { issue: async () => [] },
       labelSubjects: async (_tx, _branchId, refs) =>
         known.filter((subject) => refs.some((ref) => ref.id === subject.id)),
       labelTemplates: () => [unitLayout],
