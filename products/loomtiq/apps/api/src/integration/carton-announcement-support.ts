@@ -1,5 +1,27 @@
 import { uuidv7 } from '@loomtiq/db';
-import type { InspectionShift, Step } from './inspection-host-support';
+import { receiptLinesFor } from './host-support';
+import {
+  locationIdOf,
+  type InspectionShift,
+  type Step,
+  type useInspectionHost,
+} from './inspection-host-support';
+
+type InspectionHost = Pick<
+  ReturnType<typeof useInspectionHost>,
+  'step' | 'saveDraftReceipt' | 'confirmReceipt'
+>;
+
+const PALLET = { code: 'PAL-1', typeKey: 'pallet' };
+/** A short line the clerk marks for inspection, so the receipt raises a request. */
+const SHORT_MARKED_INSPECT = {
+  kind: 'short',
+  quantity: { value: '1', unit: 'H87' },
+  reasonCode: 'count_difference',
+  disposition: 'inspect',
+  note: null,
+  photoFileIds: [],
+};
 
 export const THREAD_CODE = 'THR-POLY-01';
 const THREAD_RECEIPT_INDEX = 1;
@@ -127,4 +149,55 @@ export async function announceThreadCartons(
     bearer: shift.owner,
   });
   return { expectedReceiptId, supplier: detail.supplier, lines: detail.lines };
+}
+
+/**
+ * The thread has no stock yet, so it can be kept in handling units. The seeded announcement of it
+ * has no cartons, so it is voided and announced again with them, which are received on one pallet
+ * into the place, marked for inspection, and confirmed.
+ */
+export async function receiveMarkedCartons(
+  host: InspectionHost,
+  shift: InspectionShift,
+  cartons: ThreadCartons & { placeCode: string },
+): Promise<void> {
+  const { step, saveDraftReceipt, confirmReceipt } = host;
+  const detail = await announceThreadCartons(step, shift, cartons);
+  const draft = await saveDraftReceipt(shift, {
+    bearer: shift.owner,
+    supplierId: detail.supplier.id,
+    expectedReceiptId: detail.expectedReceiptId,
+    lines: receiptLinesFor(detail.lines, THREAD_CODE, () =>
+      locationIdOf(shift, cartons.placeCode),
+    ).map((line) => ({ ...line, discrepancies: [SHORT_MARKED_INSPECT] })),
+  });
+  const { goodsReceiptId } = draft;
+  for (const unit of detail.lines.flatMap((line) => line.units)) {
+    await step(shift, {
+      method: 'POST',
+      path: `/v1/purchasing/goods-receipts/${goodsReceiptId}/received-units`,
+      bearer: shift.owner,
+      body: {
+        commandId: uuidv7(),
+        businessDate: shift.seeded.businessDate,
+        goodsReceiptId,
+        packageId: unit.unitId,
+        attributes: [],
+        pallet: PALLET,
+      },
+    });
+  }
+  await step(shift, {
+    method: 'POST',
+    path: `/v1/purchasing/goods-receipts/${goodsReceiptId}/pallets/close`,
+    bearer: shift.owner,
+    body: {
+      commandId: uuidv7(),
+      businessDate: shift.seeded.businessDate,
+      goodsReceiptId,
+      palletCode: PALLET.code,
+    },
+  });
+  // A shortage beyond tolerance needs a confirmer who did not enter it.
+  await confirmReceipt(shift, shift.approver, draft);
 }

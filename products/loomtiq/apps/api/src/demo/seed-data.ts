@@ -282,6 +282,8 @@ export const demoRoles = [
     permissionKeys: [
       ...clerkPermissionKeys,
       'quality.disposition.save',
+      'quality.inspection.view',
+      'quality.inspection.save',
       'inventory.status-change.save',
     ],
   },

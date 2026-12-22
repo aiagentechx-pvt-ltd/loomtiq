@@ -280,6 +280,17 @@ describe('HOST-2 demo seed contracts and grants', () => {
     ]);
   });
 
+  it('#963 TC4 a fresh seed gives the inspector both inspection keys, registered', () => {
+    const inspector = demoRoles.find((role) => role.code === 'quality-inspector');
+    expect(inspector?.permissionKeys).toEqual(
+      expect.arrayContaining(['quality.inspection.view', 'quality.inspection.save']),
+    );
+    const registered = new Set(registeredPermissions.map(permissionKey));
+    expect(
+      ['quality.inspection.view', 'quality.inspection.save'].filter((key) => !registered.has(key)),
+    ).toEqual([]);
+  });
+
   it('PUR-T08a TC10: the needed keys include the one that voids expected receipts', () => {
     expect(NEEDED_SEED_KEYS).toContain('purchasing.expected-receipt.cancel');
   });
