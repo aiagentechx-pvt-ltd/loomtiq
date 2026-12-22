@@ -11,13 +11,13 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import {
-  dispositionActions,
   dispositionStates,
   inspectionKinds,
   inspectionPriorities,
   inspectionRequestStates,
   inspectionSources,
   inspectionStates,
+  storedDispositionActions,
 } from '@loomtiq/contracts';
 import { moduleSchema, standardColumns, uuidV7PrimaryKey } from '@loomtiq/db';
 import { quantityColumn } from '@loomtiq/quantity/columns';
@@ -26,7 +26,7 @@ import { branchScopeColumns } from '@loomtiq/tenancy';
 export const quality = moduleSchema('quality');
 
 /** CHECK `column in ('a', 'b')` from a contract list (our values, never user input). */
-function checkInList(column: SQL, values: readonly string[]): SQL {
+export function checkInList(column: SQL, values: readonly string[]): SQL {
   const list = values.map((value) => `'${value.replaceAll("'", "''")}'`).join(', ');
   return sql`${column} in (${sql.raw(list)})`;
 }
@@ -104,6 +104,7 @@ export const disposition = quality.table(
   },
   (table) => [
     unique('disposition_tenant_id_uk').on(table.tenantId, table.id),
+    unique('disposition_tenant_branch_id_uk').on(table.tenantId, table.branchId, table.id),
     unique('disposition_tenant_request_uk').on(table.tenantId, table.requestId),
     foreignKey({
       name: 'disposition_request_fk',
@@ -114,7 +115,7 @@ export const disposition = quality.table(
         inspectionRequest.id,
       ],
     }).onDelete('restrict'),
-    check('disposition_action_chk', checkInList(sql`${table.action}`, dispositionActions)),
+    check('disposition_action_chk', checkInList(sql`${table.action}`, storedDispositionActions)),
     check('disposition_state_chk', checkInList(sql`${table.state}`, dispositionStates)),
   ],
 );
@@ -174,6 +175,7 @@ export const inspection = quality.table(
   },
   (table) => [
     unique('inspection_tenant_request_uk').on(table.tenantId, table.requestId),
+    unique('inspection_tenant_branch_id_uk').on(table.tenantId, table.branchId, table.id),
     unique('inspection_tenant_branch_id_request_uk').on(
       table.tenantId,
       table.branchId,

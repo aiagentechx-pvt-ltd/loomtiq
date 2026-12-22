@@ -27,6 +27,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Request stock key:** one row of a request made from handling units: a stock key, the unit's code and its quantity. The keys add up exactly to the lot. Rows are append-only and are never updated or deleted; a request made with `stockKeyId`, or with no stock, has none.
 - **Inspection place:** a `quality` location of the branch where a lot waits for its inspection. The lot moves there as a whole; a sample quantity is not supported.
 - **Move to inspection:** the store's action that moves a request's whole lot to an inspection place. The request follows its stock to the new stock key.
+- **Unit result, lot result:** the verdict and grade of one finished unit and of the whole inspection, each stored once and never changed. Their measures are rows of `result_measure`, each with its decimals and the limit it was judged against.
+- **Partial release:** the stored action of a decision that gives different actions to different stock keys; its `disposition_line` rows hold each key's action and quantity.
 - **Concession:** a decision to use material that failed its standard, which needs a second person's approval.
 
 ## Creating a request
