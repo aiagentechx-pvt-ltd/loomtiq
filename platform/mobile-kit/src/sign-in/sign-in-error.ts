@@ -5,6 +5,10 @@ export const SignInErrorCode = {
   invalidSettings: 'invalid-settings',
   revokeFailed: 'revoke-failed',
   browserClosed: 'browser-closed',
+  invalidLogin: 'invalid-login',
+  accessNotActive: 'access-not-active',
+  throttled: 'throttled',
+  serverBusy: 'server-busy',
 } as const;
 
 type SignInErrorCode = (typeof SignInErrorCode)[keyof typeof SignInErrorCode];

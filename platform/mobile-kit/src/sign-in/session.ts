@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { READ_TIMEOUT_MS } from '../api/field-api';
 import { authorizationUrl } from './authorization-request';
+import { startFloorAuthorization } from './floor-authorization';
+import { postFloorSignIn } from './floor-sign-in';
+import type { FloorPerson } from './floor-sign-in';
 import { discover, httpUrl, postForm } from './provider-calls';
 import type {
   AuthorizationBrowser,
@@ -53,9 +56,25 @@ export interface SignOutResult {
   revokeFailed: boolean;
 }
 
+export interface DeviceSignInInput {
+  /** The secret of the enrolled device (ADR-0023 A1.3). */
+  deviceCredential: string;
+  person: FloorPerson;
+  pin: string;
+}
+
+/** A temporary PIN gives a ticket for setting the PIN; the caller shows that step. No tokens exist yet. */
+export type DeviceSignInResult =
+  { kind: 'signed-in' } | { kind: 'must-change-pin'; changeTicket: string };
+
 export interface SignInSession {
   /** Exchanges the authorization code. Tokens are written only to the vault. */
   signIn(): Promise<void>;
+  /**
+   * Signs in at an enrolled floor device with no browser (ADR-0023 A1). Every call starts a new
+   * authorisation request. Tokens are written only to the vault.
+   */
+  signInOnDevice(input: DeviceSignInInput): Promise<DeviceSignInResult>;
   /** Access token for the next request. Refreshes when the token is inside the lead time. */
   accessToken(): Promise<string>;
   signOut(): Promise<SignOutResult>;
@@ -101,6 +120,7 @@ export function createSignInSession(input: CreateSignInSessionInput): SignInSess
   };
   return {
     signIn: () => gate.enqueue(() => signIn(deps)),
+    signInOnDevice: (floorInput) => gate.enqueue(() => signInOnDevice(deps, floorInput)),
     accessToken: () => accessTokenForRequest(deps),
     signOut: () => gate.enqueue(() => signOut(deps)),
   };
@@ -123,6 +143,45 @@ async function signIn(deps: SessionDeps): Promise<void> {
     purpose: 'exchange',
   });
   await deps.vault.write(storedFrom(tokens, deps.now()));
+}
+
+async function signInOnDevice(
+  deps: SessionDeps,
+  input: DeviceSignInInput,
+): Promise<DeviceSignInResult> {
+  const started = await startFloorAuthorization({
+    issuer: deps.settings.issuer,
+    settings: deps.settings,
+    secrets: deps.browser,
+    fetchImpl: deps.fetchImpl,
+  });
+  const answer = await postFloorSignIn({
+    url: `${deps.settings.issuer.replace(/\/+$/, '')}/sign-in/floor`,
+    redirectUri: deps.settings.redirectUri,
+    deviceCredential: input.deviceCredential,
+    person: input.person,
+    pin: input.pin,
+    signedQuery: started.signedQuery,
+    fetchImpl: deps.fetchImpl,
+  });
+  if (answer.kind === 'must-change-pin') {
+    return answer;
+  }
+  if (answer.state !== started.state) {
+    throw new SignInError(
+      SignInErrorCode.stateMismatch,
+      'The sign-in redirect state does not match.',
+    );
+  }
+  const endpoints = await discover(deps.settings.issuer, deps.fetchImpl);
+  const tokens = await requestTokens({
+    fetchImpl: deps.fetchImpl,
+    tokenEndpoint: endpoints.tokenEndpoint,
+    body: authorizationCodeBody(deps.settings, answer.code, started.secrets.codeVerifier),
+    purpose: 'exchange',
+  });
+  await deps.vault.write(storedFrom(tokens, deps.now()));
+  return { kind: 'signed-in' };
 }
 
 async function accessTokenForRequest(deps: SessionDeps): Promise<string> {
