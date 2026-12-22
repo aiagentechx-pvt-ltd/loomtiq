@@ -26,3 +26,12 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | `unit_size_refused`                          | A length or width is zero, negative, or not in a length unit such as MTR. | Correct the measurement with a positive value in a length unit.       |
 | `unknown_severity_class`                     | A defect's severity class is not in `classPoints`.                        | Add the class to the standard's `classPoints` or fix the defect line. |
 | `areaBasis.lengthUnit` refused at host start | The basis unit is not a length unit of the unit table.                    | Use an upper-case length code such as `YRD` or `MTR`.                 |
+
+## Capture screen: finishing the lot
+
+`FourPointCaptureScreen` has a Finish lot button. It opens `FinishLotDialog`, which shows how many units are finished and the minimum the standard needs, then sends `finishInspection` with the run's `requestVersion`. On success `onFinished` fires and the dialog closes. A refusal stays in the dialog. The `touch` prop nests `UiKitProvider density="floor"` for a tablet.
+
+| Refusal                        | Cause                                                 | Fix                                |
+| ------------------------------ | ----------------------------------------------------- | ---------------------------------- |
+| `too_few_units_inspected`      | Fewer units are finished than the standard's minimum. | Finish more units, then try again. |
+| `inspection_unit_not_finished` | A unit has readings or defects but is not finished.   | Finish that unit, then try again.  |

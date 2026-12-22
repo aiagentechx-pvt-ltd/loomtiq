@@ -1,0 +1,99 @@
+import type { InspectionUnitView } from '@loomtiq/contracts';
+import { Button, quantityText, SectionCard, textOrDash } from '@loomtiq/ui/form';
+import { useMessages } from '@loomtiq/ui/shell';
+import type { DefectCatalogue } from './use-inspection-run';
+
+type DefectLine = InspectionUnitView['defects'][number];
+
+export interface DefectsTableProps {
+  unit: InspectionUnitView;
+  catalogue: DefectCatalogue;
+  canVoid: boolean;
+  onVoid: (lineId: string) => void;
+}
+
+function labelOf(entries: readonly { code: string; label: string }[], code: string | null): string {
+  if (code === null) return textOrDash(null);
+  return entries.find((entry) => entry.code === code)?.label ?? code;
+}
+
+interface DefectRowProps {
+  line: DefectLine;
+  catalogue: DefectCatalogue;
+  canVoid: boolean;
+  onVoid: (lineId: string) => void;
+}
+
+function DefectRow({ line, catalogue, canVoid, onVoid }: DefectRowProps) {
+  const t = useMessages();
+  const defect = labelOf(catalogue.defects, line.defectCode);
+  return (
+    <tr>
+      <td>{quantityText(line.along)}</td>
+      <td>{labelOf(catalogue.zones, line.zone)}</td>
+      <td>{defect}</td>
+      <td>{labelOf(catalogue.severityClasses, line.severityClass)}</td>
+      <td>
+        <Button
+          size="small"
+          disabled={!canVoid}
+          aria-label={t('inspection.capture.defect.voidRow', {
+            defect,
+            along: quantityText(line.along),
+          })}
+          onClick={() => onVoid(line.lineId)}
+        >
+          {t('inspection.capture.defect.void')}
+        </Button>
+      </td>
+    </tr>
+  );
+}
+
+/** The unit's defects as the server holds them, each with Void, and Undo last for the newest. */
+export function DefectsTable({ unit, catalogue, canVoid, onVoid }: DefectsTableProps) {
+  const t = useMessages();
+  const lastLine = unit.defects.at(-1);
+  return (
+    <SectionCard
+      title={t('inspection.capture.defect.tableTitle')}
+      headerEnd={
+        <Button
+          disabled={!canVoid || lastLine === undefined}
+          onClick={() => lastLine !== undefined && onVoid(lastLine.lineId)}
+        >
+          {t('inspection.capture.defect.undoLast')}
+        </Button>
+      }
+    >
+      {lastLine === undefined ? (
+        <p role="status">{t('inspection.capture.defect.empty')}</p>
+      ) : (
+        <table className="lq-plan-table" aria-label={t('inspection.capture.defect.tableTitle')}>
+          <thead>
+            <tr>
+              <th scope="col">{t('inspection.capture.defect.column.along')}</th>
+              <th scope="col">{t('inspection.capture.defect.column.zone')}</th>
+              <th scope="col">{t('inspection.capture.defect.column.defect')}</th>
+              <th scope="col">{t('inspection.capture.defect.column.severity')}</th>
+              <th scope="col">
+                <span className="lq-sr-only">{t('inspection.capture.defect.column.actions')}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {unit.defects.map((line) => (
+              <DefectRow
+                key={line.lineId}
+                line={line}
+                catalogue={catalogue}
+                canVoid={canVoid}
+                onVoid={onVoid}
+              />
+            ))}
+          </tbody>
+        </table>
+      )}
+    </SectionCard>
+  );
+}

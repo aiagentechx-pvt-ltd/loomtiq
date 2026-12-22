@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import { findStockKeysOfRequest, type RequestStockKey } from './request-stock-key-repository';
+import { dispositionLine } from './result-schema';
 import { disposition, inspectionRequest } from './schema';
 
 export interface RequestToDecide {
@@ -9,6 +10,7 @@ export interface RequestToDecide {
   readonly version: number;
   readonly state: string;
   readonly stockKeyId: string | null;
+  readonly lotCode: string;
   readonly lotValue: string;
   readonly lotUnit: string;
   /** The request's stock key rows, empty when it is not made of handling units. */
@@ -30,6 +32,7 @@ export async function findRequestToDecide(
       version: inspectionRequest.version,
       state: inspectionRequest.state,
       stockKeyId: inspectionRequest.stockKeyId,
+      lotCode: inspectionRequest.lotCode,
       lotValue: inspectionRequest.lotValue,
       lotUnit: inspectionRequest.lotUnit,
     })
@@ -49,6 +52,32 @@ export async function insertDisposition(
   input: NewDisposition,
 ): Promise<void> {
   await tx.insert(disposition).values({ ...input, ...stampInsert(stamp) });
+}
+
+/** What a decision does with one stock key, with the key's own stored quantity. */
+export interface NewDispositionLine {
+  readonly stockKeyId: string;
+  readonly handlingUnitCode: string;
+  readonly action: string;
+  readonly quantityValue: string;
+  readonly quantityUnit: string;
+}
+
+/** One multi-row insert for every stock key of the decision, however many there are. */
+export async function insertDispositionLines(
+  tx: AppDatabase,
+  stamp: WriteStamp,
+  input: { dispositionId: string; branchId: string; lines: readonly NewDispositionLine[] },
+): Promise<void> {
+  if (input.lines.length === 0) {
+    return;
+  }
+  const { dispositionId, branchId } = input;
+  await tx
+    .insert(dispositionLine)
+    .values(
+      input.lines.map((line) => ({ ...line, dispositionId, branchId, ...stampInsert(stamp) })),
+    );
 }
 
 /** The stamp carries the new version. False when the stored version moved on. */

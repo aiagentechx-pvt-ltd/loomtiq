@@ -1,10 +1,5 @@
-import { eq } from 'drizzle-orm';
 import { qualityDecisionErrors } from '@loomtiq/contracts';
-import { uuidv7 } from '@loomtiq/db';
-import { asUser } from '@loomtiq/testing';
-import { executeCommand } from '@loomtiq/write';
-import { decideDispositionCommand } from '../../application/decide-disposition';
-import { disposition } from '../../infra/schema';
+import { decideWith, decisionBodyAt, storedDispositions } from './decide-fixtures';
 import { clerk, refusalBody } from './capture-fixtures';
 import {
   captureUnit,
@@ -18,7 +13,6 @@ import {
 } from './finish-fixtures';
 import {
   branchOf,
-  callerOf,
   createSeries,
   createUnitRequest,
   database,
@@ -53,35 +47,14 @@ describe('decide a request that has results', () => {
     return requestId;
   }
 
-  function decisionBody(requestId: string, overrides: Record<string, unknown> = {}) {
-    return {
-      commandId: uuidv7(),
-      requestId,
-      expectedRequestVersion: 3,
-      action: 'release',
-      ...overrides,
-    };
-  }
+  const decisionBody = decisionBodyAt(3);
 
-  async function decide(body: unknown) {
-    const branch = branchOf(home(), 0);
-    const command = decideDispositionCommand({
-      branchId: branch.id,
-      companyId: branch.companyId,
-      ports: { changeStockStatus: status.changeStockStatus },
-    });
-    return executeCommand(await callerOf(clerk()), command, body);
-  }
+  const decide = (body: unknown) => decideWith(status, body);
 
-  const storedDispositions = (requestId: string) =>
-    asUser(database, clerk(), (tx) =>
-      tx.select().from(disposition).where(eq(disposition.requestId, requestId)),
-    );
-
-  /** A refused release changes no stock, stores no disposition and leaves the request waiting. */
-  async function expectReleaseRefused(requestId: string, code: string) {
+  /** A refused release says why on the field `action`, moves no stock and leaves the request waiting. */
+  async function expectReleaseRefused(requestId: string, error: { code: string }): Promise<void> {
     const refusal = await refusalBody(decide(decisionBody(requestId)));
-    expect(refusal).toMatchObject({ code, fields: [{ field: 'action' }] });
+    expect(refusal).toMatchObject({ code: error.code, fields: [{ field: 'action' }] });
     expect(status.calls).toHaveLength(0);
     expect(await storedDispositions(requestId)).toEqual([]);
     expect(await storedRequestOf(requestId)).toMatchObject({
@@ -92,12 +65,12 @@ describe('decide a request that has results', () => {
 
   it('#951 TC1 refuses to release a lot whose result failed and changes no stock', async () => {
     const requestId = await finishedRun({ failFirstUnit: false, lotVerdict: 'fail' });
-    await expectReleaseRefused(requestId, qualityDecisionErrors.lotResultFailed.code);
+    await expectReleaseRefused(requestId, qualityDecisionErrors.lotResultFailed);
   });
 
   it('#951 TC2 refuses to release a whole lot that has a failed unit', async () => {
     const requestId = await finishedRun({ failFirstUnit: true, lotVerdict: 'pass' });
-    await expectReleaseRefused(requestId, qualityDecisionErrors.unitResultFailed.code);
+    await expectReleaseRefused(requestId, qualityDecisionErrors.unitResultFailed);
   });
 
   it('#951 TC3 rejects the lot that has a failed unit and a failed result', async () => {
