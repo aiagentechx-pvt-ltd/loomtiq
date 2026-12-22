@@ -13,6 +13,12 @@ export {
   type MoveToInspectionFactoryInput,
 } from './application/move-to-inspection';
 export { readInspectionSetup } from './application/read-inspection-setup';
+export { recordDefectCommand, type RecordDefectFactoryInput } from './application/record-defect';
+export { recordResultCommand, type RecordResultFactoryInput } from './application/record-result';
+export {
+  voidResultLineCommand,
+  type VoidResultLineFactoryInput,
+} from './application/void-result-line';
 export {
   startInspectionCommand,
   type StartInspectionFactoryInput,
