@@ -2,6 +2,10 @@
 
 Semver, see [ADR-0024](../../../design/decisions/0024-pack-format-and-loading.md): renaming or removing a key, or changing what a rule matches, is a major version; adding is a minor one.
 
+## 0.7.0
+
+- Inventory: place zones `general` (takes available) and `quarantine` (takes quality hold, blocked and damaged).
+
 ## 0.6.0
 
 - Tracking: yarn lot attributes (yarn count) and package attributes (cone type, cones per package, weight per cone) on cartons and cones; rolls keep fabric package attributes only.

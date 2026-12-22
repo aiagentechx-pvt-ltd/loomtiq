@@ -30,5 +30,7 @@
   "pack.apparel.weightReason.packing_material_differs": "Packing material differs",
   "pack.apparel.weightReason.length_differs": "Length differs from the label",
   "pack.apparel.weightReason.declared_in_error": "Supplier declared it wrongly",
-  "pack.apparel.weightReason.damaged_package": "Damaged package"
+  "pack.apparel.weightReason.damaged_package": "Damaged package",
+  "pack.apparel.zone.general": "General stock",
+  "pack.apparel.zone.quarantine": "Quarantine"
 }

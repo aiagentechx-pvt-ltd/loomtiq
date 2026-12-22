@@ -1,0 +1,10 @@
+{
+  "zones": [
+    { "key": "general", "messageKey": "pack.apparel.zone.general", "statuses": ["available"] },
+    {
+      "key": "quarantine",
+      "messageKey": "pack.apparel.zone.quarantine",
+      "statuses": ["quality_hold", "blocked", "damaged"]
+    }
+  ]
+}
