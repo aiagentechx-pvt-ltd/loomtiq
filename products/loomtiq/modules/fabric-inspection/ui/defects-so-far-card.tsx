@@ -9,11 +9,11 @@ export interface DefectsSoFarCardProps {
   catalogue: DefectCatalogue;
 }
 
-/** The unit's defects as short rows: where, which defect, and the points it takes. */
+/** The unit's defects as short rows, a panel inside the unit's result card: where, which defect, and the points it takes. */
 export function DefectsSoFarCard({ unit, catalogue }: DefectsSoFarCardProps) {
   const t = useMessages();
   return (
-    <SectionCard title={t('inspection.capture.tablet.defectsSoFar')}>
+    <SectionCard variant="inset" title={t('inspection.capture.tablet.defectsSoFar')}>
       {unit.defects.length === 0 ? (
         <p role="status">{t('inspection.capture.defect.empty')}</p>
       ) : (

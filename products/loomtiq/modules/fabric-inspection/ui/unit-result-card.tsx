@@ -1,11 +1,24 @@
+import type { CSSProperties, ReactNode } from 'react';
 import { parseDecimal } from '@loomtiq/decimal';
 import type { InspectionStandard, InspectionUnitView, Score } from '@loomtiq/contracts';
-import { FactList, SectionCard, StackedMeter, StatusChip } from '@loomtiq/ui/form';
+import { FactList, quantityText, SectionCard, StackedMeter, StatusChip } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { measureCodes, measureOf, measureText, type ScoreMeasure } from './score-measures';
 import { gradeText, verdictLook } from './verdict-look';
 
 const FULL_BAR = 100;
+const FIGURE_SIZE = 44;
+const LENGTH_CODE = 'actual_length';
+const WIDTH_CODE = 'cuttable_width';
+
+/** The caption size of the type scale: the line under the figure holds the unit, length and width on one row. */
+const figureLineStyle: CSSProperties = { margin: 0, fontSize: 12 };
+
+const bigFigureStyle: CSSProperties = {
+  fontSize: FIGURE_SIZE,
+  fontWeight: 'var(--lq-font-weight-figure)',
+  lineHeight: 1.15,
+};
 
 /** How far the figure is toward its limit, 0 to 100, for the width of a bar. Not a quantity: nothing reads it back. */
 function barPercent(measure: ScoreMeasure): number {
@@ -20,6 +33,10 @@ export interface UnitResultCardProps {
   unit: InspectionUnitView;
   unitLabel: string;
   standard: InspectionStandard | null;
+  /** `tablet` titles the card "This roll" and leads with one big figure. */
+  layout?: 'tablet';
+  /** Shown inside the card under the result, such as the unit's defects on a tablet. */
+  children?: ReactNode;
 }
 
 function missingNames(unit: InspectionUnitView, standard: InspectionStandard | null): string {
@@ -36,7 +53,14 @@ function measureWords(standard: InspectionStandard | null, code: string): string
   return standard?.measures.find((measure) => measure.code === code)?.label ?? code;
 }
 
+function readingOf(unit: InspectionUnitView, code: string): string {
+  const line = unit.measurements.find((entry) => entry.characteristicCode === code);
+  return line === undefined ? '' : quantityText(line.value);
+}
+
 interface ScoredFiguresProps {
+  unit: InspectionUnitView;
+  layout?: 'tablet';
   score: Score;
   total: ScoreMeasure;
   figure: ScoreMeasure;
@@ -44,27 +68,41 @@ interface ScoredFiguresProps {
 }
 
 /** The unit's two figures, the bar toward the limit and the verdict chip. */
-function ScoredFigures({ score, total, figure, standard }: ScoredFiguresProps) {
+function ScoredFigures({ unit, layout, score, total, figure, standard }: ScoredFiguresProps) {
   const t = useMessages();
   const look = verdictLook[score.verdict];
   const verdictWord = t(look.key);
   const figureText = measureText(figure);
   return (
     <>
-      <FactList
-        entries={[
-          {
-            key: 'total',
-            label: measureWords(standard, measureCodes.total),
-            value: measureText(total),
-          },
-          {
-            key: 'figure',
-            label: measureWords(standard, measureCodes.figure),
-            value: figureText,
-          },
-        ]}
-      />
+      {layout === 'tablet' ? (
+        <>
+          <div style={bigFigureStyle}>{figureText}</div>
+          <p style={figureLineStyle}>
+            {t('inspection.capture.tablet.figureLine', {
+              figure: measureWords(standard, measureCodes.figure).toLowerCase(),
+              total: measureText(total),
+              length: readingOf(unit, LENGTH_CODE),
+              width: readingOf(unit, WIDTH_CODE),
+            })}
+          </p>
+        </>
+      ) : (
+        <FactList
+          entries={[
+            {
+              key: 'total',
+              label: measureWords(standard, measureCodes.total),
+              value: measureText(total),
+            },
+            {
+              key: 'figure',
+              label: measureWords(standard, measureCodes.figure),
+              value: figureText,
+            },
+          ]}
+        />
+      )}
       {figure.limit === null ? null : (
         <StackedMeter
           segments={[{ tone: look.meterTone, label: figureText, percent: barPercent(figure) }]}
@@ -88,7 +126,13 @@ function ScoredFigures({ score, total, figure, standard }: ScoredFiguresProps) {
 }
 
 /** The server's live result for the unit, or what is still needed before there is one. */
-export function UnitResultCard({ unit, unitLabel, standard }: UnitResultCardProps) {
+export function UnitResultCard({
+  unit,
+  unitLabel,
+  standard,
+  layout,
+  children,
+}: UnitResultCardProps) {
   const t = useMessages();
   const { score } = unit;
   const total = measureOf(score, measureCodes.total);
@@ -99,9 +143,22 @@ export function UnitResultCard({ unit, unitLabel, standard }: UnitResultCardProp
     total !== undefined &&
     figure !== undefined;
   return (
-    <SectionCard title={t('inspection.capture.result.title', { unitLabel })}>
+    <SectionCard
+      title={
+        layout === 'tablet'
+          ? t('inspection.capture.tablet.thisRoll', { unitLabel: unitLabel.toLowerCase() })
+          : t('inspection.capture.result.title', { unitLabel })
+      }
+    >
       {isScored ? (
-        <ScoredFigures score={score} total={total} figure={figure} standard={standard} />
+        <ScoredFigures
+          unit={unit}
+          layout={layout}
+          score={score}
+          total={total}
+          figure={figure}
+          standard={standard}
+        />
       ) : (
         <p role="status">
           {unit.missingCharacteristics.length > 0
@@ -109,6 +166,7 @@ export function UnitResultCard({ unit, unitLabel, standard }: UnitResultCardProp
             : t('inspection.capture.result.waiting')}
         </p>
       )}
+      {children}
     </SectionCard>
   );
 }

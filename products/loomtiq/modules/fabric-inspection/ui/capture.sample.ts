@@ -58,6 +58,31 @@ export const sampleSetup: InspectionSetup = {
       severityClasses: ['points_1', 'points_2', 'points_3', 'points_4'],
     },
     { code: 'hole', label: 'Hole', severityClasses: ['points_4'] },
+    {
+      code: 'stain',
+      label: 'Stain',
+      severityClasses: ['points_1', 'points_2', 'points_3', 'points_4'],
+    },
+    {
+      code: 'missing_end',
+      label: 'Missing end',
+      severityClasses: ['points_1', 'points_2', 'points_3', 'points_4'],
+    },
+    {
+      code: 'shade_bar',
+      label: 'Shade bar',
+      severityClasses: ['points_1', 'points_2', 'points_3', 'points_4'],
+    },
+    {
+      code: 'knot',
+      label: 'Knot',
+      severityClasses: ['points_1', 'points_2', 'points_3', 'points_4'],
+    },
+    {
+      code: 'crease',
+      label: 'Crease',
+      severityClasses: ['points_1', 'points_2', 'points_3', 'points_4'],
+    },
   ],
 };
 

@@ -95,7 +95,7 @@ describe('capture screen C: finish the lot', () => {
   it('#962 TC3 uses floor density and large tiles on a touch screen only', async () => {
     const { container, unmount } = renderScreen(new SampleCaptureApi(), { touch: true });
     const severity = await screen.findByRole('radiogroup', { name: 'Severity' });
-    expect(severity).toHaveClass('lq-choice-tiles-large');
+    expect(within(severity).getAllByRole('radio')[0]).toHaveStyle({ minHeight: '84px' });
     expect(container.querySelector('[data-density="floor"]')).not.toBeNull();
     unmount();
     const plain = renderScreen(new SampleCaptureApi());
