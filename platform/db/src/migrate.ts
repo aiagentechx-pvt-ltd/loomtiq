@@ -6,7 +6,11 @@ import { parseDatabaseUrl } from './env';
 import { MigrationError } from './errors';
 import { loadModuleMigrations, orderMigrations, pendingMigrations } from './journal';
 import { APP_ROLE } from './roles';
-import { assertAppendOnlyTablesExist, revokeAppendOnlyPrivileges } from './append-only.sql-escape';
+import {
+  assertAppendOnlyTablesExist,
+  revokeAppendOnlyPrivileges,
+  revokeUpdatePrivileges,
+} from './append-only.sql-escape';
 import {
   applyMigration,
   ensureAppRole,
@@ -67,11 +71,7 @@ export async function migrate(options: MigrateOptions): Promise<MigrateResult> {
       await grantAppDml(client, registration.schema);
       // Inside lockMigrations, immediately after the grant, so a second migrator
       // cannot put UPDATE back between the two statements.
-      await revokeAppendOnlyPrivileges(
-        client,
-        registration.schema,
-        registration.appendOnlyTables ?? [],
-      );
+      await revokeListedPrivileges(client, registration);
     }
 
     const loaded = options.modules.flatMap((registration) =>
@@ -121,15 +121,12 @@ export async function migrate(options: MigrateOptions): Promise<MigrateResult> {
         );
       }
       await grantAppDml(client, migration.schema);
-      const appendOnly = options.modules.find(
-        (registration) => registration.schema === migration.schema,
-      )?.appendOnlyTables;
-      // Same lock as the grant above. Role setup's advisory lock has already
-      // been released; this database's migration lock is still held.
-      await revokeAppendOnlyPrivileges(client, migration.schema, appendOnly ?? []);
-      if (lastPendingTag.get(migration.schema) === migration.tag) {
-        const registration = options.modules.find((item) => item.schema === migration.schema);
-        if (registration) {
+      const registration = options.modules.find((item) => item.schema === migration.schema);
+      if (registration) {
+        // Same lock as the grant above. Role setup's advisory lock has already
+        // been released; this database's migration lock is still held.
+        await revokeListedPrivileges(client, registration);
+        if (lastPendingTag.get(migration.schema) === migration.tag) {
           await requireAppendOnlyTables(client, registration);
         }
       }
@@ -157,6 +154,18 @@ function migrationJsonPath(registration: ModuleRegistration): string {
   return join(dirname(registration.migrationsFolder), 'migration.json');
 }
 
+async function revokeListedPrivileges(
+  client: PoolClient,
+  registration: ModuleRegistration,
+): Promise<void> {
+  await revokeAppendOnlyPrivileges(
+    client,
+    registration.schema,
+    registration.appendOnlyTables ?? [],
+  );
+  await revokeUpdatePrivileges(client, registration.schema, registration.prunableTables ?? []);
+}
+
 async function requireAppendOnlyTables(
   client: PoolClient,
   registration: ModuleRegistration,
@@ -166,5 +175,12 @@ async function requireAppendOnlyTables(
     registration.schema,
     registration.appendOnlyTables ?? [],
     migrationJsonPath(registration),
+  );
+  await assertAppendOnlyTablesExist(
+    client,
+    registration.schema,
+    registration.prunableTables ?? [],
+    migrationJsonPath(registration),
+    'prunableTables',
   );
 }

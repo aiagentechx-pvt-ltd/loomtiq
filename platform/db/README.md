@@ -6,11 +6,11 @@ PostgreSQL 18. Local credentials in `.env.example` are development defaults, not
 
 ## Roles
 
-| Role                          | Login | Owns tables            | Privileges                                                                                                     |
-| ----------------------------- | ----- | ---------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `MIGRATION_DATABASE_URL` user | yes   | no (superuser locally) | Runs the runner. `SET LOCAL ROLE` to the schema owner while applying SQL                                       |
-| `<schema>_owner`              | no    | yes                    | One role per module schema, for example `master_data_owner`                                                    |
-| `loomtiq_app`                 | yes   | no                     | `SELECT`, `INSERT`, `UPDATE`, `DELETE` on module tables. No `CREATE`. No access to `<schema>.schema_migration` |
+| Role                          | Login | Owns tables            | Privileges                                                                                                                                                                  |
+| ----------------------------- | ----- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MIGRATION_DATABASE_URL` user | yes   | no (superuser locally) | Runs the runner. `SET LOCAL ROLE` to the schema owner while applying SQL                                                                                                    |
+| `<schema>_owner`              | no    | yes                    | One role per module schema, for example `master_data_owner`                                                                                                                 |
+| `loomtiq_app`                 | yes   | no                     | `SELECT`, `INSERT`, `UPDATE`, `DELETE` on module tables, less what `appendOnlyTables` and `prunableTables` take back. No `CREATE`. No access to `<schema>.schema_migration` |
 
 `loomtiq_app` session defaults:
 
@@ -21,6 +21,8 @@ PostgreSQL 18. Local credentials in `.env.example` are development defaults, not
 | `idle_in_transaction_session_timeout` | `30s` |
 
 The runner revokes `CREATE` on the database from `PUBLIC` so the app role cannot create schemas. The migration journal is `<schema>.schema_migration` (`tag`, `sha256` hash, `applied_at`). Tables named in a module's `migration.json` `appendOnlyTables` keep `SELECT` and `INSERT` only: after each grant the runner revokes `UPDATE`, `DELETE`, and `TRUNCATE` on them. A listed table that is still missing after that module's last grant fails the migrate. The error names `schema.table` and the `migration.json`. Grants before that last one skip a table the migrations have not created yet.
+
+Tables named in `prunableTables` keep `SELECT`, `INSERT`, and `DELETE`: after each grant the runner revokes `UPDATE` and `TRUNCATE` on them, so a module can prune old rows but never rewrite them. A table cannot be in both lists. A listed table that is still missing after the module's last grant fails the migrate, and the error names `prunableTables`. Use it only for bookkeeping rows, never for masters or posted documents (rule 7).
 
 ## Configure a module
 
