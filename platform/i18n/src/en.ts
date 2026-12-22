@@ -3584,6 +3584,28 @@ export const en = {
   'shipping.sheet.column.place': 'Place',
   'shipping.sheet.column.quantity': 'Quantity',
   'shipping.sheet.column.picked': 'Picked',
+  'shipping.gateOut.title': 'Dispatch gate-out',
+  'shipping.gateOut.subtitle':
+    'Scan the pass on the dispatch, check the vehicle against it, then record that it left.',
+  'shipping.gateOut.scan': 'Scan the gate pass, or type the pass or dispatch number',
+  'shipping.gateOut.hint':
+    'Press Enter after the code. The vehicle is checked by eye, not by the system.',
+  'shipping.gateOut.card': 'Dispatch {number}',
+  'shipping.gateOut.passNumber': 'Pass number',
+  'shipping.gateOut.lines': 'Lines',
+  'shipping.gateOut.confirm': 'Confirm gate-out',
+  'shipping.gateOut.alreadyThrough': 'Already through the gate at {at}',
+  'shipping.gateOut.noMatch': 'No dispatch has this pass or number',
+  'shipping.gateOut.lookupFailed': 'The code {code} could not be looked up.',
+  'shipping.gateOut.footnote': 'Gate-out takes the stock of this dispatch out of the branch.',
+  'shipping.gateOut.error.notEntered': 'Press Enter to scan {code}, or clear it, before gate-out.',
+  'shipping.gateOut.error.stockGone':
+    'Stock on this dispatch is no longer where it was taken from. Tell the dispatch clerk.',
+  'shipping.gateOut.error.unitChanged':
+    'A unit on this dispatch has changed since it was made. Tell the dispatch clerk.',
+  'shipping.gateOut.error.placeCounting':
+    'A stock count has frozen the place this stock is in. Try again after the count.',
+  'shipping.gateOut.error.alreadyShipped': 'This dispatch has already gone through the gate.',
 } as const;
 
 export type MessageKey = keyof typeof en;

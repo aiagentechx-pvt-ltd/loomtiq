@@ -1,0 +1,150 @@
+import { useRef, useState } from 'react';
+import {
+  dispatchErrors,
+  type DispatchSheet,
+  type RecordDispatchGateOutInput,
+} from '@loomtiq/contracts';
+import { branchPlainDate, useHeldCommand, useIntentCommandId } from '@loomtiq/ui/form';
+import { useBranchClock, useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import type { ShippingApi } from './shipping-api';
+
+export type GateOutApi = Pick<ShippingApi, 'lookupDispatch' | 'gateOut'>;
+
+/** What the card under the scan box shows. */
+type Scanned =
+  | { kind: 'none' }
+  | { kind: 'found'; sheet: DispatchSheet }
+  | { kind: 'missing' }
+  | { kind: 'lookupFailed'; code: string };
+
+const refusalWords: Readonly<Record<string, MessageKey>> = {
+  [dispatchErrors.dispatchStockGone.code]: 'shipping.gateOut.error.stockGone',
+  [dispatchErrors.dispatchUnitChanged.code]: 'shipping.gateOut.error.unitChanged',
+  [dispatchErrors.dispatchPlaceCounting.code]: 'shipping.gateOut.error.placeCounting',
+  [dispatchErrors.dispatchAlreadyShipped.code]: 'shipping.gateOut.error.alreadyShipped',
+};
+
+/** What a code finds: its dispatch, nothing, or a failed lookup. */
+async function lookUp(api: GateOutApi, code: string): Promise<Scanned> {
+  try {
+    const sheet = await api.lookupDispatch(code);
+    return sheet === null ? { kind: 'missing' } : { kind: 'found', sheet };
+  } catch {
+    return { kind: 'lookupFailed', code };
+  }
+}
+
+/**
+ * The card for the newest scan. A scan clears the card at once, and an answer that is not for the
+ * newest scan is dropped, so a slow lookup never shows its dispatch under a later scan.
+ */
+function useScanned(api: GateOutApi, isLocked: boolean, onScanStart: () => void) {
+  const [scanned, setScanned] = useState<Scanned>({ kind: 'none' });
+  const newestScan = useRef(0);
+
+  /** False when a gate-out is on its way or held: the card must not be swapped under it. */
+  async function scan(code: string): Promise<boolean> {
+    if (isLocked) {
+      return false;
+    }
+    newestScan.current += 1;
+    const thisScan = newestScan.current;
+    // At the start: a late answer of an older scan must not erase a newer message.
+    onScanStart();
+    setScanned({ kind: 'none' });
+    const found = await lookUp(api, code);
+    if (thisScan === newestScan.current) {
+      setScanned(found);
+    }
+    return true;
+  }
+
+  return { scanned, scan };
+}
+
+/** The instant a dispatch was gated out, kept with its id so it never shows on another card. */
+interface Recorded {
+  dispatchId: string;
+  at: string;
+}
+
+/** The instant recorded for the card on show; null for any other card. */
+function recordedAt(scanned: Scanned, recorded: Recorded | null): string | null {
+  return scanned.kind === 'found' && recorded?.dispatchId === scanned.sheet.dispatchId
+    ? recorded.at
+    : null;
+}
+
+type Messages = ReturnType<typeof useMessages>;
+
+/** The words for a refusal: ours for the ones the guard can act on, the server's for the rest. */
+function refusalText(failure: { code: string; message: string }, t: Messages): string {
+  const words = refusalWords[failure.code];
+  return words === undefined ? failure.message : t(words);
+}
+
+/**
+ * What the guard has scanned and the one gate-out command that sends it. While a result is not
+ * known (`held`), the scan box is locked and the next press sends the held command again, with its
+ * id and its business date.
+ */
+export function useGateOut(api: GateOutApi) {
+  const t = useMessages();
+  const { timeZone } = useBranchClock();
+  const ids = useIntentCommandId();
+  const { held, send, notJudgedWords } = useHeldCommand<RecordDispatchGateOutInput>();
+  const [recorded, setRecorded] = useState<Recorded | null>(null);
+  const [focusKey, setFocusKey] = useState(0);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [pendingText, setPendingText] = useState('');
+  const [isBusy, setIsBusy] = useState(false);
+  const isLocked = isBusy || held !== null;
+  const { scanned, scan } = useScanned(api, isLocked, () => setFailure(null));
+
+  const commandFor = (dispatchId: string) => ({
+    commandId: ids.commandIdFor(dispatchId),
+    businessDate: branchPlainDate(new Date(), timeZone),
+    dispatchId,
+  });
+
+  async function confirm() {
+    if (scanned.kind !== 'found') {
+      return;
+    }
+    // Text typed in the scan box without Enter is not a code: a half-read scan must not go on.
+    if (pendingText !== '') {
+      setFailure(t('shipping.gateOut.error.notEntered', { code: pendingText }));
+      return;
+    }
+    const command = held ?? commandFor(scanned.sheet.dispatchId);
+    setIsBusy(true);
+    try {
+      const outcome = await send(command, (sent) => api.gateOut(sent));
+      ids.finish();
+      if (outcome.ok) {
+        setFailure(null);
+        setRecorded({ dispatchId: command.dispatchId, at: outcome.result.shippedAt });
+        // A new key puts the focus back in the scan box for the next vehicle.
+        setFocusKey((key) => key + 1);
+        return;
+      }
+      setFailure(refusalText(outcome.failure, t));
+    } catch (error) {
+      setFailure(notJudgedWords(error));
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  return {
+    scanned,
+    shippedAt: recordedAt(scanned, recorded),
+    focusKey,
+    failure,
+    isBusy,
+    isLocked,
+    scan,
+    setPendingText,
+    confirm,
+  };
+}

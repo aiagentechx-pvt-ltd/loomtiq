@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { CommandNotJudgedError } from '@loomtiq/write/envelope';
 import { dispatchErrors, dispatchPaths, createDispatchSchema } from '@loomtiq/contracts';
 import { httpShippingApi } from './http-shipping-api';
 import { MemoryShippingApi } from './memory-shipping-api';
@@ -108,6 +109,29 @@ describe('http shipping api', () => {
     ]);
     expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST');
   });
+
+  it.each([
+    ['a gateway timeout', () => new Response('<html>504</html>', { status: 504 })],
+    ['a 500 with no code', () => reply({}, 500)],
+    ['a sign-in that ended', () => reply({ code: 'AUTH-007', message: 'Session ended.' }, 401)],
+  ])(
+    'FGD-T10 TC3 %s does not judge a command, so it throws and the id is kept',
+    async (_name, answer) => {
+      const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(answer()));
+      const api = httpShippingApi(fetchImpl);
+
+      await expect(
+        api.createDispatch(newDispatch('0199b2a0-7c31-7abc-8def-000000000093')),
+      ).rejects.toBeInstanceOf(CommandNotJudgedError);
+      await expect(
+        api.gateOut({
+          commandId: '0199b2a0-7c31-7abc-8def-000000000094',
+          businessDate,
+          dispatchId: shippingSampleIds.readyDispatch,
+        }),
+      ).rejects.toBeInstanceOf(CommandNotJudgedError);
+    },
+  );
 
   it('FGD-T10 TC3 a list that fails to load rejects', async () => {
     const fetchImpl = vi.fn<typeof fetch>();
