@@ -10,7 +10,6 @@ import {
   type SuggestionUnit,
 } from '../domain/suggest-place';
 import {
-  findHandlingUnits,
   readNestedUnits,
   readUnitsAndParents,
   type HandlingUnitNode,
@@ -20,6 +19,7 @@ import {
   findRulesOfBranches,
   findStatusesInUnits,
   findStockedKeysAtPlaces,
+  findUnitsInBranches,
   type BranchRuleRow,
   type CandidatePlaceRow,
   type StockedKeyRow,
@@ -137,8 +137,12 @@ export async function readPutAwaySuggestions(
   const zones: readonly PlaceZone[] | undefined = ports.placeZones?.().zones;
   const skipped = new Set(parsed.without);
   const askedIds = uniqueIds(parsed.handlingUnitIds);
+  const { branchIds: scopeBranchIds } = await reader.resolver.resolve(reader.auth);
   return readInScope(reader, async (tx) => {
-    const asked = await findHandlingUnits(tx, askedIds);
+    const asked = await findUnitsInBranches(tx, {
+      handlingUnitIds: askedIds,
+      branchIds: scopeBranchIds,
+    });
     if (asked.size === 0) {
       return [];
     }
