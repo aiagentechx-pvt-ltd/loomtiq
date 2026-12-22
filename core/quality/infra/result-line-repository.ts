@@ -31,6 +31,7 @@ export interface UnitToCapture {
   readonly id: string;
   readonly branchId: string;
   readonly state: string;
+  readonly version: number;
   readonly inspectionId: string;
 }
 
@@ -44,6 +45,7 @@ export async function lockUnitToCapture(
       id: inspectionUnit.id,
       branchId: inspectionUnit.branchId,
       state: inspectionUnit.state,
+      version: inspectionUnit.version,
       inspectionId: inspectionUnit.inspectionId,
     })
     .from(inspectionUnit)

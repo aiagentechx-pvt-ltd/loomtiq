@@ -13,6 +13,9 @@ export interface NewPrintJob {
   readonly kind: string;
   readonly printerId: string;
   readonly copies: number;
+  /** Set together on a reprint: the first print it repeats and the reason from the pack's list. */
+  readonly reprintOfJobId?: string;
+  readonly reasonCode?: string;
 }
 
 export interface PrintedLabel {
@@ -65,6 +68,20 @@ export async function insertPrintOutcome(
   await tx.insert(printJobOutcome).values({ ...newRow(stamp, outcome.branchId), ...outcome });
 }
 
+/** A label of this kind already printed at the branch for any of these subjects: not a `failed` one. */
+function printedCondition(query: {
+  branchId: string;
+  kind: string;
+  subjectIds: readonly string[];
+}) {
+  return and(
+    eq(printJob.branchId, query.branchId),
+    eq(printJob.kind, query.kind),
+    inArray(printJobLabel.subjectId, [...query.subjectIds]),
+    or(isNull(printJobOutcome.id), ne(printJobOutcome.outcome, FAILED_OUTCOME)),
+  );
+}
+
 /**
  * The labels of this kind already printed for any of these subjects, in one statement (R23). A
  * label counts unless its job's outcome is `failed`: a job with no outcome yet is being sent, or its
@@ -83,15 +100,32 @@ export function findPrintedLabels(
     .from(printJobLabel)
     .innerJoin(printJob, eq(printJob.id, printJobLabel.jobId))
     .leftJoin(printJobOutcome, eq(printJobOutcome.jobId, printJob.id))
-    .where(
-      and(
-        eq(printJob.branchId, query.branchId),
-        eq(printJob.kind, query.kind),
-        inArray(printJobLabel.subjectId, [...query.subjectIds]),
-        or(isNull(printJobOutcome.id), ne(printJobOutcome.outcome, FAILED_OUTCOME)),
-      ),
-    )
+    .where(printedCondition(query))
     .then(withSubjectId);
+}
+
+/**
+ * The jobs that printed any of these subjects (same rule as `findPrintedLabels`), oldest first, in
+ * one statement (R23). Job ids are UUIDv7, so id order is print order.
+ */
+export function findPrintedJobIds(
+  tx: AppDatabase,
+  query: { branchId: string; kind: string; subjectIds: readonly string[] },
+): Promise<{ jobId: string; subjectKind: string; subjectId: string }[]> {
+  return tx
+    .selectDistinct({
+      jobId: printJob.id,
+      subjectKind: printJobLabel.subjectKind,
+      subjectId: printJobLabel.subjectId,
+    })
+    .from(printJobLabel)
+    .innerJoin(printJob, eq(printJob.id, printJobLabel.jobId))
+    .leftJoin(printJobOutcome, eq(printJobOutcome.jobId, printJob.id))
+    .where(printedCondition(query))
+    .orderBy(asc(printJob.id))
+    .then((rows) =>
+      rows.flatMap(({ subjectId, ...row }) => (subjectId === null ? [] : [{ ...row, subjectId }])),
+    );
 }
 
 /** The newest outcome of the job, or null when it was never sent. */

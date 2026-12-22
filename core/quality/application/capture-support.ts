@@ -19,6 +19,8 @@ export type CaptureError = (typeof captureErrors)[keyof typeof captureErrors];
 /** The unit a capture goes to, and the standard its inspection is judged by. */
 export interface OpenUnit {
   readonly id: string;
+  readonly version: number;
+  readonly inspectionId: string;
   readonly standardCode: string;
 }
 
@@ -27,12 +29,14 @@ export interface OpenUnit {
  * and its body carries the contract code instead of the generic one.
  */
 export class CaptureRefusal extends WriteError {
+  /** `named` lists the codes or labels the refusal is about; they follow the contract's words in the field message. */
   constructor(
     private readonly error: CaptureError,
     field: string,
+    named: readonly string[] = [],
   ) {
     super(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-      fields: [{ field, message: error.message }],
+      fields: [{ field, message: [error.message, ...named].join(' ') }],
     });
     this.name = 'CaptureRefusal';
   }
@@ -76,7 +80,12 @@ export async function loadOpenUnit(
   if (parent.state !== OPEN_STATE) {
     throw new CaptureRefusal(captureErrors.inspectionNotOpen, 'inspectionUnitId');
   }
-  return { id: unit.id, standardCode: parent.standardCode };
+  return {
+    id: unit.id,
+    version: unit.version,
+    inspectionId: unit.inspectionId,
+    standardCode: parent.standardCode,
+  };
 }
 
 /** The one audit row of a capture: the new line, inserted, with what it holds. */

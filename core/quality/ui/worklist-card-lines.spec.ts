@@ -82,4 +82,20 @@ describe('worklist card lines', () => {
       'quality.card.units',
     );
   });
+
+  it('#956 TC3 shows how many units are inspected on an in-progress card', async () => {
+    const row: WorklistRow = {
+      ...(await sampleRowIn('in_progress')),
+      inspection: { unitsFinished: 3, unitsTotal: 40 },
+    };
+
+    const lines = worklistCardLines(row, 'Incoming');
+
+    expect(lines.at(-1)).toEqual({
+      key: 'quality.card.inspected',
+      values: { finished: 3, total: 40 },
+      muted: true,
+    });
+    expect(lines.map((line) => line.key)).not.toContain('quality.card.progressNotRecorded');
+  });
 });

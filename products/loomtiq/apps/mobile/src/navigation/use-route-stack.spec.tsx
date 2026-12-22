@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { BackHandler } from 'react-native';
 import { useRouteStack } from './use-route-stack';
-import { isBuilt } from './routes';
+import { isBuilt } from './built-routes';
 
 let backPresses: Array<() => boolean> = [];
 
@@ -62,7 +62,7 @@ it('APP-FA01 TC3 a reset clears the stack to home', async () => {
   expect(backPresses).toHaveLength(0);
 });
 
-it('APP-FA01 TC5 A route is built once its screen is registered, and a route with no screen is not', () => {
+it('#988 TC5 A route is built once its screen is registered, and a route with no screen is not', () => {
   expect(isBuilt('receiving')).toBe(true);
   expect(isBuilt('home')).toBe(true);
   expect(isBuilt('gate-pass')).toBe(false);

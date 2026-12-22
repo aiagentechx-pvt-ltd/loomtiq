@@ -127,3 +127,23 @@ export async function startRequest(
     .returning({ id: inspectionRequest.id });
   return changed.length === 1;
 }
+
+/** Moves an `in_progress` request to `awaiting_decision`. The stamp carries the new version. False when the stored version or state moved on. */
+export async function finishRequestInspection(
+  tx: AppDatabase,
+  request: { id: string; version: number },
+  stamp: WriteStamp,
+): Promise<boolean> {
+  const changed = await tx
+    .update(inspectionRequest)
+    .set({ state: 'awaiting_decision', ...stampUpdate(stamp) })
+    .where(
+      and(
+        eq(inspectionRequest.id, request.id),
+        eq(inspectionRequest.version, request.version),
+        eq(inspectionRequest.state, 'in_progress'),
+      ),
+    )
+    .returning({ id: inspectionRequest.id });
+  return changed.length === 1;
+}

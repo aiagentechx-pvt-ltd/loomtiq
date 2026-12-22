@@ -1,0 +1,38 @@
+import type {
+  captureResultSchema,
+  FinishInspectionInput,
+  FinishUnitInput,
+  InspectionRun,
+  InspectionSetup,
+  RecordCharacteristicResultInput,
+  RecordDefectInput,
+  StartInspectionInput,
+  StartInspectionResult,
+  VoidResultLineInput,
+} from '@loomtiq/contracts';
+import type { z } from 'zod';
+import type { DecisionFailure } from './quality-read-api';
+
+export type InspectionOutcome<Result> =
+  { ok: true; result: Result } | { ok: false; failure: DecisionFailure };
+
+export type CaptureResult = z.infer<typeof captureResultSchema>;
+export type StartOutcome = InspectionOutcome<StartInspectionResult>;
+export type CaptureOutcome = InspectionOutcome<CaptureResult>;
+
+/**
+ * The inspection screens talk to this port. A refusal comes back as a failure with the server's
+ * message. A read that fails, and a send that was not judged, throw.
+ */
+export interface QualityInspectionApi {
+  /** The standards, severity classes, zones and defects the inspector may choose from. */
+  setup(): Promise<InspectionSetup>;
+  startInspection(command: StartInspectionInput): Promise<StartOutcome>;
+  /** Null when the request has no inspection yet. */
+  run(requestId: string): Promise<InspectionRun | null>;
+  recordResult(command: RecordCharacteristicResultInput): Promise<CaptureOutcome>;
+  recordDefect(command: RecordDefectInput): Promise<CaptureOutcome>;
+  voidLine(command: VoidResultLineInput): Promise<CaptureOutcome>;
+  finishUnit(command: FinishUnitInput): Promise<CaptureOutcome>;
+  finishInspection(command: FinishInspectionInput): Promise<CaptureOutcome>;
+}

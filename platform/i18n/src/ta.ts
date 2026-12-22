@@ -179,6 +179,7 @@ export const ta: Catalogue = {
   'floor.receive.scanned': 'ஸ்கேன் செய்த {type}',
   'floor.receive.currentPallet': 'தற்போதைய பேலட்',
   'floor.receive.flagged': 'குறிக்கப்பட்டது',
+  'floor.receive.varianceTitle': 'அளவு வேறுபாடு',
   'floor.receive.goesToReview': 'GRN மதிப்பாய்வுக்குச் செல்லும்',
   'floor.receive.inspectionPick': 'ஆய்வுக்கு எடுத்தல்',
   'floor.receive.flagIssue': 'சிக்கலைக் குறி',

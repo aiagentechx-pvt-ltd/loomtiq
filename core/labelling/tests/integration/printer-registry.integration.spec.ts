@@ -48,6 +48,7 @@ function controllerAllowing(networks: readonly Ipv4Network[]): LabellingControll
       allowedNetworks: () => networks,
       labelSubjects: async () => [],
       labelTemplates: () => [],
+      reprintReasons: () => [],
       sender: { send: async () => 'failed' },
     },
   });
