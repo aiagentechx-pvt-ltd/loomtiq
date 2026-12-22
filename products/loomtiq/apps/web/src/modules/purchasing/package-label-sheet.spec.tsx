@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PackageLabels } from '@loomtiq/contracts';
 import {
   PackageLabelSheet,
+  type PackageLabelSheetProps,
   samplePackageLabels,
   type PackageLabelsApi,
 } from '@loomtiq/purchasing/ui';
@@ -27,11 +28,18 @@ function apiOf(result: PackageLabels | null | 'fail'): PackageLabelsApi {
 
 function renderSheet(
   api: PackageLabelsApi,
-  options: { colorScheme?: UiKitProviderProps['colorScheme'] } = {},
+  options: {
+    colorScheme?: UiKitProviderProps['colorScheme'];
+    printAction?: PackageLabelSheetProps['printAction'];
+  } = {},
 ) {
   return render(
     <UiKitProvider timeZone="UTC" colorScheme={options.colorScheme ?? 'light'}>
-      <PackageLabelSheet api={api} expectedReceiptId={receiptId} />
+      <PackageLabelSheet
+        api={api}
+        expectedReceiptId={receiptId}
+        printAction={options.printAction}
+      />
     </UiKitProvider>,
   );
 }
@@ -70,6 +78,28 @@ describe('package label sheet', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Print labels' }));
     expect(print).toHaveBeenCalledTimes(1);
     print.mockRestore();
+  });
+
+  it('#922 TC1 shows only the browser print when the host gives no print action', async () => {
+    renderSheet(apiOf(samplePackageLabels()));
+    await waitReady();
+
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Print labels' })).toBeInTheDocument();
+  });
+
+  it('#922 TC2 gives the print action the package ids and unit_face, and keeps the browser print', async () => {
+    const labels = samplePackageLabels();
+    const printAction = vi.fn(() => <button type="button">Print on Zebra</button>);
+    renderSheet(apiOf(labels), { printAction });
+    await waitReady();
+
+    expect(screen.getByRole('button', { name: 'Print on Zebra' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Print labels' })).toBeInTheDocument();
+    expect(printAction).toHaveBeenCalledWith({
+      packageIds: labels.labels.map((label) => label.id),
+      kind: 'unit_face',
+    });
   });
 
   it('#73 TC4 shows Retry on a failed read and an empty message when there are no labels', async () => {

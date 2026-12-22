@@ -22,6 +22,7 @@ export function samplePackageLabels(
     expectedReceiptNumber,
     supplier: sampleSupplier,
     labels: [1, 2, 3].map((number) => ({
+      id: `0199b2a0-7c31-7abc-8def-0b${String(number).padStart(10, '0')}`,
       packageCode: `PKG-${String(number).padStart(4, '0')}`,
       label: `P-${String(number).padStart(2, '0')}`,
       number,
