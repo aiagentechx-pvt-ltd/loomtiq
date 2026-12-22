@@ -1,0 +1,233 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { dispatchErrors } from '@loomtiq/contracts';
+import {
+  GateOutScreen,
+  MemoryShippingApi,
+  shippingSampleIds,
+  shippingSamplePassCode,
+  type ShippingApi,
+} from '@loomtiq/shipping/ui';
+import { UiKitProvider } from '@loomtiq/ui/shell';
+import { writeRefusal } from '@loomtiq/write/envelope';
+
+afterEach(cleanup);
+
+type GateOutApi = Pick<ShippingApi, 'lookupDispatch' | 'gateOut'>;
+
+function renderScreen(api: GateOutApi) {
+  render(
+    <UiKitProvider timeZone="UTC" colorScheme="light">
+      <GateOutScreen api={api} />
+    </UiKitProvider>,
+  );
+}
+
+const scanBox = () => screen.getByRole('textbox', { name: /Scan the gate pass/ });
+
+async function scan(code: string) {
+  await userEvent.type(scanBox(), `${code}{Enter}`);
+}
+
+function sampleApi(gateOut?: ShippingApi['gateOut']): GateOutApi {
+  const memory = new MemoryShippingApi({ withSampleDispatches: true });
+  return {
+    lookupDispatch: (code) => memory.lookupDispatch(code),
+    gateOut: gateOut ?? ((command) => memory.gateOut(command)),
+  };
+}
+
+const confirmButton = () => screen.queryByRole('button', { name: /Confirm gate-out/ });
+
+describe('gate-out screen', () => {
+  it('FGD-T13 TC1 a scanned pass code shows the dispatch, and confirming sends gate-out and turns the card shipped', async () => {
+    const memory = new MemoryShippingApi({ withSampleDispatches: true });
+    const gateOut = vi.fn<ShippingApi['gateOut']>((command) => memory.gateOut(command));
+    renderScreen({ lookupDispatch: (code) => memory.lookupDispatch(code), gateOut });
+
+    await scan(shippingSamplePassCode);
+
+    expect(await screen.findByRole('region', { name: 'Dispatch DSP-00001' })).toBeTruthy();
+    for (const word of ['GP-00001', 'First Customer', 'TRK-7781', 'Rahul K', 'Ready']) {
+      expect(screen.getByText(word)).toBeTruthy();
+    }
+    expect(screen.getByText('Units').nextElementSibling?.textContent).toBe('1');
+    expect(screen.getByText('Lines').nextElementSibling?.textContent).toBe('1');
+
+    await userEvent.click(await screen.findByRole('button', { name: /Confirm gate-out/ }));
+
+    expect(await screen.findByText(/^Shipped at /)).toBeTruthy();
+    expect(screen.getByText('Shipped')).toBeTruthy();
+    expect(confirmButton()).toBeNull();
+    expect(gateOut).toHaveBeenCalledTimes(1);
+    expect(gateOut.mock.calls[0]?.[0]).toMatchObject({
+      dispatchId: shippingSampleIds.readyDispatch,
+      businessDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      commandId: expect.any(String),
+    });
+  });
+
+  it('FGD-T13 TC2 a dispatch that has gone through the gate says so and offers no button', async () => {
+    renderScreen(sampleApi());
+
+    await scan('DSP-00002');
+
+    expect(await screen.findByText(/^Already through the gate at /)).toBeTruthy();
+    expect(confirmButton()).toBeNull();
+  });
+
+  it('FGD-T13 TC2 a code no dispatch has says so and offers no button', async () => {
+    renderScreen(sampleApi());
+
+    await scan('GP-99999');
+
+    expect(await screen.findByText('No dispatch has this pass or number')).toBeTruthy();
+    expect(confirmButton()).toBeNull();
+  });
+
+  it.each([
+    [
+      dispatchErrors.dispatchStockGone,
+      'Stock on this dispatch is no longer where it was taken from.',
+    ],
+    [dispatchErrors.dispatchUnitChanged, 'A unit on this dispatch has changed since it was made.'],
+    [dispatchErrors.dispatchPlaceCounting, 'A stock count has frozen the place this stock is in.'],
+  ])(
+    'FGD-T13 TC3 a refusal %# shows its message and the card stays ready',
+    async (error, words) => {
+      renderScreen(sampleApi(() => Promise.resolve(writeRefusal(error, 'dispatchId'))));
+      await scan('GP-00001');
+
+      await userEvent.click(await screen.findByRole('button', { name: /Confirm gate-out/ }));
+
+      expect(await screen.findByText(new RegExp(words))).toBeTruthy();
+      expect(screen.getByText('Ready')).toBeTruthy();
+      expect(confirmButton()).toBeTruthy();
+    },
+  );
+
+  it('FGD-T13 TC4 a lost answer is sent again with the same command id and business date', async () => {
+    const memory = new MemoryShippingApi({ withSampleDispatches: true });
+    const gateOut = vi
+      .fn<ShippingApi['gateOut']>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockImplementation((command) => memory.gateOut(command));
+    renderScreen({ lookupDispatch: (code) => memory.lookupDispatch(code), gateOut });
+    await scan('GP-00001');
+
+    await userEvent.click(await screen.findByRole('button', { name: /Confirm gate-out/ }));
+    await screen.findByText(/Press again/);
+    expect(scanBox().hasAttribute('disabled')).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: /Confirm gate-out/ }));
+
+    expect(await screen.findByText(/^Shipped at /)).toBeTruthy();
+    expect(gateOut).toHaveBeenCalledTimes(2);
+    expect(gateOut.mock.calls[1]?.[0]).toEqual(gateOut.mock.calls[0]?.[0]);
+  });
+
+  it('FGD-T13 TC4 the scan box keeps focus after a lookup', async () => {
+    renderScreen(sampleApi());
+
+    await scan('GP-00001');
+    await screen.findByRole('region', { name: 'Dispatch DSP-00001' });
+
+    expect(document.activeElement).toBe(scanBox());
+  });
+
+  it('FGD-T13 TC4 a code typed without Enter stops gate-out', async () => {
+    const gateOut = vi.fn<ShippingApi['gateOut']>();
+    renderScreen(sampleApi(gateOut));
+    await scan('GP-00001');
+    await screen.findByRole('region', { name: 'Dispatch DSP-00001' });
+
+    await userEvent.type(scanBox(), 'GP-0000');
+    await userEvent.click(screen.getByRole('button', { name: /Confirm gate-out/ }));
+
+    expect(
+      await screen.findByText('Press Enter to scan GP-0000, or clear it, before gate-out.'),
+    ).toBeTruthy();
+    expect(gateOut).not.toHaveBeenCalled();
+  });
+  it('FGD-T13 TC4 after a gate-out the focus returns to the scan box', async () => {
+    renderScreen(sampleApi());
+    await scan('GP-00001');
+
+    await userEvent.click(await screen.findByRole('button', { name: /Confirm gate-out/ }));
+    await screen.findByText(/^Shipped at /);
+
+    expect(document.activeElement).toBe(scanBox());
+  });
+});
+
+/** A lookup whose answer the test releases when it chooses. */
+function slowLookup(memory: MemoryShippingApi) {
+  const waiting = new Map<string, () => void>();
+  const lookupDispatch: ShippingApi['lookupDispatch'] = (code) =>
+    new Promise((resolve) => {
+      waiting.set(code, () => {
+        resolve(memory.lookupDispatch(code));
+      });
+    });
+  return { lookupDispatch, release: (code: string) => waiting.get(code)?.() };
+}
+
+describe('gate-out screen with slow lookups', () => {
+  it('FGD-T13 TC4 a scan clears the card at once, and a late answer for it shows under no later card as shipped', async () => {
+    const memory = new MemoryShippingApi({ withSampleDispatches: true });
+    const gateOut = vi.fn<ShippingApi['gateOut']>((command) => memory.gateOut(command));
+    renderScreen({
+      lookupDispatch: (code) =>
+        code === 'DSP-00002' ? new Promise(() => undefined) : memory.lookupDispatch(code),
+      gateOut,
+    });
+    await scan('GP-00001');
+    await screen.findByRole('region', { name: 'Dispatch DSP-00001' });
+
+    await scan('DSP-00002');
+
+    expect(screen.queryByRole('region', { name: /^Dispatch / })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Confirm gate-out/ })).toBeNull();
+  });
+
+  it('FGD-T13 TC4 the answer of an older scan is dropped when a newer scan has answered', async () => {
+    const memory = new MemoryShippingApi({ withSampleDispatches: true });
+    const lookups = slowLookup(memory);
+    renderScreen({ lookupDispatch: lookups.lookupDispatch, gateOut: (c) => memory.gateOut(c) });
+    await scan('GP-00001');
+    await scan('DSP-00002');
+
+    lookups.release('DSP-00002');
+    expect(await screen.findByRole('region', { name: 'Dispatch DSP-00002' })).toBeTruthy();
+    lookups.release('GP-00001');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(screen.getByRole('region', { name: 'Dispatch DSP-00002' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Dispatch DSP-00001' })).toBeNull();
+  });
+
+  it('FGD-T13 TC4 a gate-out on its way locks the scan box, and the shipped instant stays with its dispatch', async () => {
+    const memory = new MemoryShippingApi({ withSampleDispatches: true });
+    let finish: () => void = () => undefined;
+    const gateOut = vi.fn<ShippingApi['gateOut']>(
+      (command) =>
+        new Promise((resolve) => {
+          finish = () => {
+            resolve(memory.gateOut(command));
+          };
+        }),
+    );
+    renderScreen({ lookupDispatch: (code) => memory.lookupDispatch(code), gateOut });
+    await scan('GP-00001');
+
+    await userEvent.click(await screen.findByRole('button', { name: /Confirm gate-out/ }));
+    expect(scanBox().hasAttribute('disabled')).toBe(true);
+    finish();
+    await screen.findByText(/^Shipped at /);
+    await scan('DSP-00002');
+
+    expect(await screen.findByText(/^Already through the gate at /)).toBeTruthy();
+    expect(screen.queryByText(/^Shipped at /)).toBeNull();
+    expect(gateOut).toHaveBeenCalledTimes(1);
+  });
+});
