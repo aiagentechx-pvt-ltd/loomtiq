@@ -29,6 +29,7 @@ function matchesFilters(row: WorklistRow, query: WorklistQuery): boolean {
   return (
     isSearched(row, query.search ?? '') &&
     (query.kind === undefined || row.kind === query.kind) &&
+    (query.standardCode === undefined || row.inspectionStandard?.code === query.standardCode) &&
     (query.dueTo === undefined || (row.dueDate !== null && row.dueDate <= query.dueTo))
   );
 }

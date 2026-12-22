@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LocationRow } from '@loomtiq/contracts';
 import { listLocations } from '@loomtiq/inventory/ui';
+import { MemoryInspectionApi } from '@loomtiq/quality/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
 import type { MenuResponse } from '../../session/menu';
 import WorklistPage from './worklist-page';
@@ -34,6 +35,7 @@ vi.mock('../../session/session', () => ({
 
 const viewRight = { module: 'quality', menu: 'request', actions: ['view'] };
 const moveRight = { module: 'quality', menu: 'inspection-move', actions: ['save'] };
+const inspectViewRight = { module: 'quality', menu: 'inspection', actions: ['view'] };
 const inspectRight = { module: 'quality', menu: 'inspection', actions: ['save'] };
 const decideRight = { module: 'quality', menu: 'disposition', actions: ['save'] };
 const inspectionPlace: LocationRow = {
@@ -100,7 +102,7 @@ describe('worklist page', () => {
   });
 
   it('#964 TC1 offers Start and Continue with the inspection right and opens the capture page', async () => {
-    session.grants = [viewRight, inspectRight];
+    session.grants = [viewRight, inspectRight, inspectViewRight];
     renderPage();
     expect((await screen.findAllByRole('button', { name: 'Start' })).length).toBeGreaterThan(0);
     const [continueButton] = await screen.findAllByRole('button', { name: 'Continue' });
@@ -109,6 +111,22 @@ describe('worklist page', () => {
     }
     await userEvent.setup().click(continueButton);
     expect(await screen.findByText('capture-opened')).toBeInTheDocument();
+  });
+
+  it('#1001 TC10 reads the standards for the chips only with the inspection view right', async () => {
+    const setup = vi.spyOn(MemoryInspectionApi.prototype, 'setup');
+
+    session.grants = [viewRight];
+    renderPage();
+    await screen.findAllByRole('button', { name: /^IR-\d+/ });
+    expect(setup).not.toHaveBeenCalled();
+    expect(screen.queryByRole('tablist', { name: 'Test type' })).toBeNull();
+    cleanup();
+
+    session.grants = [viewRight, inspectViewRight];
+    renderPage();
+    expect(await screen.findByRole('tablist', { name: 'Test type' })).toBeInTheDocument();
+    expect(setup).toHaveBeenCalled();
   });
 
   it('#964 TC1 offers no Start or Continue without the inspection right', async () => {

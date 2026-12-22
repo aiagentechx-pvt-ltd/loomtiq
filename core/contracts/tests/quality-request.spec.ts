@@ -333,6 +333,40 @@ describe('several stock keys on a request', () => {
     );
   });
 
+  it('#1001 TC1 takes an optional standard code on the worklist query and on a started request', () => {
+    expect(worklistQuerySchema.parse({}).standardCode).toBeUndefined();
+    expect(worklistQuerySchema.parse({ standardCode: 'standard_a' }).standardCode).toBe(
+      'standard_a',
+    );
+    expect(worklistQuerySchema.safeParse({ standardCode: '' }).success).toBe(false);
+    const row = {
+      requestId: id,
+      number: 'IR-00001',
+      version: 1,
+      kind: 'incoming',
+      source: 'manual',
+      state: 'in_progress',
+      priority: 'normal',
+      item: { id, code: 'I1', name: 'Item one' },
+      variant: null,
+      supplier: null,
+      lot: { code: 'L-9', quantity: meters },
+      dueDate: null,
+      isOverdue: false,
+      concessionAsked: false,
+      standard: null,
+      inspector: null,
+    };
+    const inspectionStandard = { code: 'standard_a', label: 'Standard A' };
+    expect(worklistRowSchema.safeParse({ ...row, inspectionStandard }).success).toBe(true);
+    expect(worklistRowSchema.safeParse(row).success).toBe(true);
+    expect(
+      issuePaths(
+        worklistRowSchema.safeParse({ ...row, inspectionStandard: { code: 'x', label: '' } }),
+      ),
+    ).toContain('inspectionStandard.label');
+  });
+
   it('QUA-U1 TC6 exports the stock key schema and the do-not-add-up error', () => {
     expect(requestStockKeySchema.safeParse(keyOne).success).toBe(true);
     expect(qualityStockKeyErrors.doNotAddUp.code).toBe('stock_keys_do_not_add_up');

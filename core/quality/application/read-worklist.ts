@@ -12,7 +12,7 @@ import {
   type VerifiedAuthContext,
 } from '@loomtiq/tenancy';
 import { fieldsFromIssues, WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
-import { countUnitsOfRequests } from '../infra/inspection-queries';
+import { countUnitsOfRequests, findStandardCodesOfRequests } from '../infra/inspection-queries';
 import {
   countRequestsByState,
   selectRequests,
@@ -48,7 +48,10 @@ export function inTenantScope<Result>(
   return withScopedTransaction(reader.db, reader.auth, reader.resolver, run);
 }
 
-/** One row of the worklist. The slice has no due date, standard, inspector or concession. */
+/**
+ * One row of the worklist. The slice has no due date, tenant standard, inspector or concession,
+ * so those columns are fixed; the pack standard a started request uses is `inspectionStandard`.
+ */
 function worklistRowOf(
   record: RequestRecord,
   names: {
@@ -60,12 +63,15 @@ function worklistRowOf(
     unitKeys: ReadonlyMap<string, readonly RequestStockKey[]>;
     /** Units finished and in all, for each request that has an inspection. */
     progress: ReadonlyMap<string, { unitsFinished: number; unitsTotal: number }>;
+    /** The standard's code and label for each request that has an inspection. */
+    standards: ReadonlyMap<string, { code: string; label: string }>;
   },
 ): WorklistRow {
   const item = names.items.get(record.itemId);
   const supplier = record.supplierId === null ? undefined : names.suppliers.get(record.supplierId);
   const keys = names.unitKeys.get(record.id);
   const progress = names.progress.get(record.id);
+  const inspectionStandard = names.standards.get(record.id);
   return worklistRowSchema.parse({
     requestId: record.id,
     number: record.number,
@@ -101,6 +107,7 @@ function worklistRowOf(
         }),
     ...(keys === undefined ? {} : { unitCount: keys.length }),
     ...(progress === undefined ? {} : { inspection: progress }),
+    ...(inspectionStandard === undefined ? {} : { inspectionStandard }),
   });
 }
 
@@ -114,6 +121,23 @@ function placeOf(stockKeyIds: readonly (string | null)[], places: ReadonlyMap<st
     return null;
   }
   return { locationId: first.locationId, code: first.code, name: first.name };
+}
+
+/** The code and label of the standard each started request uses. The code stands in for a label the pack no longer lists. */
+async function standardLabelsOfRequests(
+  tx: AppDatabase,
+  reader: QualityReader,
+  records: readonly RequestRecord[],
+): Promise<ReadonlyMap<string, { code: string; label: string }>> {
+  const codes = await findStandardCodesOfRequests(
+    tx,
+    records.map((record) => record.id),
+  );
+  const listed = reader.ports.standards?.() ?? [];
+  const labels = new Map(listed.map((entry) => [entry.standard.code, entry.standard.label]));
+  return new Map(
+    [...codes].map(([requestId, code]) => [requestId, { code, label: labels.get(code) ?? code }]),
+  );
 }
 
 export async function worklistRows(
@@ -137,6 +161,7 @@ export async function worklistRows(
     tx,
     records.map((record) => record.id),
   );
+  const standards = await standardLabelsOfRequests(tx, reader, records);
   const stockKeyIds = records.flatMap((record) =>
     (unitKeys.get(record.id) ?? [])
       .map((key) => key.stockKeyId)
@@ -144,7 +169,7 @@ export async function worklistRows(
   );
   const places = await reader.ports.lookupStockPlaces?.(tx, stockKeyIds);
   return records.map((record) =>
-    worklistRowOf(record, { items, suppliers, places, unitKeys, progress }),
+    worklistRowOf(record, { items, suppliers, places, unitKeys, progress, standards }),
   );
 }
 
@@ -164,6 +189,7 @@ export async function readWorklist(
     ...(query.kind === undefined ? {} : { kind: query.kind }),
     ...(query.search === undefined ? {} : { search: query.search }),
     ...(query.dueTo === undefined ? {} : { dueTo: query.dueTo }),
+    ...(query.standardCode === undefined ? {} : { standardCode: query.standardCode }),
     byInspector: query.inspectorId !== undefined,
   };
   return inTenantScope(reader, async (tx) => {
