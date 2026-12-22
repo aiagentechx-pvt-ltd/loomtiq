@@ -13,7 +13,7 @@ import { companyIdOfBranch } from '@loomtiq/org';
 import { createGuardedSender, parseNetworks } from '@loomtiq/print';
 import { readDeclaredPackageSubjects, type PurchasingPorts } from '@loomtiq/purchasing';
 import { WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
-import { loadLabelTemplates, loadReprintReasons } from './pack-source';
+import { loadLabelTemplates, loadReprintReasonLabels, loadReprintReasons } from './pack-source';
 
 export interface LabellingHostInput {
   /** The deployment's `PRINT_ALLOWED_NETWORKS`. Empty or left out: printing is off. */
@@ -109,6 +109,7 @@ export function labellingPorts(
   const networks = parseNetworks(input.allowedNetworks ?? '');
   const templates = loadLabelTemplates(input.apparelPackRoot);
   const reasons = loadReprintReasons(input.apparelPackRoot);
+  const reasonLabels = loadReprintReasonLabels(input.apparelPackRoot);
   return {
     allowedNetworks: () => networks,
     issueCodes,
@@ -116,6 +117,7 @@ export function labellingPorts(
     labelTemplates: () => templates,
     personNames: findUserNames,
     reprintReasons: () => reasons,
+    reprintReasonLabels: reasonLabels,
     sender: input.sender ?? createGuardedSender({ allowedNetworks: networks }),
   };
 }

@@ -3844,6 +3844,12 @@ export const en = {
     'The printer did not confirm the print. Check it before printing again.',
   'labelling.print.error.unknown':
     'The print may not have been sent. Press the button again to try the same print.',
+  'labelling.print.action': 'Print on Zebra',
+  'labelling.print.actionNamed': 'Print on Zebra: {kind}',
+  'labelling.reprint.action': 'Reprint on Zebra',
+  'labelling.reprint.actionNamed': 'Reprint on Zebra: {kind}',
+  'labelling.reprint.error.reasons':
+    'The reasons for a reprint could not be loaded. Press the button to try again.',
 } as const;
 
 export type MessageKey = keyof typeof en;

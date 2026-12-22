@@ -35,13 +35,15 @@ Decision: [ADR-0033](../../design/decisions/0033-label-printing.md). This part h
 | -------------------------------------- | ------------------------ |
 | `GET /v1/labelling/printers`           | `labelling.printer.view` |
 | `GET /v1/labelling/jobs`               | `labelling.printer.view` |
-| `GET /v1/labelling/reprint-reasons`    | `labelling.printer.view` |
+| `GET /v1/labelling/reprint-reasons`    | `labelling.reprint.save` |
 | `POST /v1/labelling/printers`          | `labelling.printer.save` |
 | `POST /v1/labelling/print`             | `labelling.print.save`   |
 | `POST /v1/labelling/reprint`           | `labelling.reprint.save` |
 | `POST /v1/labelling/new-pallet-labels` | `labelling.print.save`   |
 
-All work at the caller's active branch. `LabellingModule.register({ databaseUrl, catalogue, resolver, ports: { allowedNetworks, issueCodes, labelSubjects, labelTemplates, personNames, reprintReasons, sender } })` wires them; the controller binds its own `WriteErrorFilter`.
+All work at the caller's active branch. `LabellingModule.register({ databaseUrl, catalogue, resolver, ports: { allowedNetworks, issueCodes, labelSubjects, labelTemplates, personNames, reprintReasons, reprintReasonLabels (optional), sender } })` wires them; the controller binds its own `WriteErrorFilter`.
+
+The print dialog just closes when the printer took the labels: the web host shows no success notice after a print.
 
 ## Troubleshooting
 
