@@ -120,8 +120,17 @@ export const ReadOnly: Story = { args: { canCapture: false } };
 /** The server refuses a defect: its message shows above the form, and the form keeps what was entered. */
 export const DefectRefused: Story = { args: { refuseDefects: true } };
 
-/** On a tablet: the layout of the tablet mockup, in floor density. A header bar, tiles for the points, the defect and the zone, Undo last and Save defect on the left; the live result, the defects so far, the lot and the finish buttons on the right. */
-export const Tablet: Story = { args: { touch: true } };
+/** On a tablet: the layout of the tablet mockup, in floor density, on one screen. A dark header bar with the roll and reading chips; tiles for the points, the defect and the zone, Undo last and Save defect on the left; the live result with the defects so far, the lot and the finish buttons on the right. The first roll is measured and has two defects, and a points tile and a zone are chosen. */
+export const Tablet: Story = {
+  args: { touch: true, seed: recordFirstRoll },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const points = await canvas.findByRole('radiogroup', { name: 'Severity' });
+    await userEvent.click(within(points).getByRole('radio', { name: '3' }));
+    const zones = canvas.getByRole('radiogroup', { name: 'Across the width' });
+    await userEvent.click(within(zones).getByRole('radio', { name: 'Middle' }));
+  },
+};
 
 /** The first roll has both readings and two defects: the live result is filled and the defects table lists them. */
 export const ReadingsAndDefects: Story = { args: { seed: recordFirstRoll } };

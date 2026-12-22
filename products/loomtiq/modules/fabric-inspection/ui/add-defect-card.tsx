@@ -14,7 +14,7 @@ import type { DefectEntry } from './use-capture-commands';
 import type { DefectCatalogue } from './use-inspection-run';
 
 /** The severity classes the defect takes, as large tiles. */
-export function SeverityTiles({ draft, isOpen }: { draft: DefectDraft; isOpen: boolean }) {
+function SeverityTiles({ draft, isOpen }: { draft: DefectDraft; isOpen: boolean }) {
   const t = useMessages();
   return (
     <ChoiceTiles
