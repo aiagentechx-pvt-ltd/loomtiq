@@ -1,0 +1,57 @@
+{
+  "standards": [
+    {
+      "code": "four_point_woven",
+      "version": 1,
+      "labelKey": "pack.apparel.standard.four_point_woven",
+      "unitLabelKey": "pack.apparel.standard.unit.roll",
+      "isDefault": true,
+      "minimumUnits": 1,
+      "characteristics": [
+        {
+          "code": "actual_length",
+          "labelKey": "pack.apparel.characteristic.actual_length",
+          "unit": "MTR",
+          "required": true
+        },
+        {
+          "code": "cuttable_width",
+          "labelKey": "pack.apparel.characteristic.cuttable_width",
+          "unit": "INH",
+          "required": true
+        }
+      ],
+      "measures": [
+        {
+          "code": "points_total",
+          "labelKey": "pack.apparel.measure.points_total",
+          "decimals": 0
+        },
+        {
+          "code": "points_per_area",
+          "labelKey": "pack.apparel.measure.points_per_area",
+          "decimals": 1
+        },
+        {
+          "code": "average_points_per_area",
+          "labelKey": "pack.apparel.measure.average_points_per_area",
+          "decimals": 1
+        }
+      ],
+      "scoringMethodKey": "four_point",
+      "parameters": {
+        "classPoints": { "points_1": 1, "points_2": 2, "points_3": 3, "points_4": 4 },
+        "unitBands": [
+          { "grade": "a", "upTo": "15", "verdict": "pass" },
+          { "grade": "b", "upTo": "20", "verdict": "within_tolerance" },
+          { "grade": "c", "upTo": "999999", "verdict": "fail" }
+        ],
+        "lotAverageLimit": "16",
+        "areaBasis": { "per": "100", "lengthUnit": "YRD" },
+        "lengthCharacteristic": "actual_length",
+        "widthCharacteristic": "cuttable_width",
+        "resultDecimals": 1
+      }
+    }
+  ]
+}
