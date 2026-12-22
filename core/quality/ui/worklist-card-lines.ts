@@ -9,6 +9,19 @@ export interface WorklistCardLine {
   muted: boolean;
 }
 
+const WHOLE_PERCENT = 100;
+
+/** Whole percent of units finished, for the bar; 0 when the server sends no progress. */
+export function inspectionPercent(inspection: WorklistRow['inspection']): number {
+  if (inspection === undefined) {
+    return 0;
+  }
+  return Math.min(
+    WHOLE_PERCENT,
+    Math.floor((inspection.unitsFinished * WHOLE_PERCENT) / inspection.unitsTotal),
+  );
+}
+
 /** Units finished of units total; the server may not send it, and then the card says so. */
 function progressLine(inspection: WorklistRow['inspection']): WorklistCardLine {
   if (inspection === undefined) {
