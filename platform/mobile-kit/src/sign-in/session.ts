@@ -4,7 +4,8 @@ import { authorizationUrl } from './authorization-request';
 import { startFloorAuthorization } from './floor-authorization';
 import { postFloorSignIn } from './floor-sign-in';
 import type { FloorPerson } from './floor-sign-in';
-import { discover, httpUrl, postForm } from './provider-calls';
+import { issuerUrl } from './issuer-url';
+import { discover, postForm } from './provider-calls';
 import type {
   AuthorizationBrowser,
   AuthorizationRedirect,
@@ -29,7 +30,7 @@ export const ACCESS_TOKEN_REFRESH_LEAD_MS = 120_000;
 export const REFRESH_TIMEOUT_MS = 30_000;
 
 const settingsSchema = z.object({
-  issuer: httpUrl,
+  issuer: issuerUrl,
   clientId: z.string().min(1),
   redirectUri: z.string().min(1),
   audience: z.string().min(1),
