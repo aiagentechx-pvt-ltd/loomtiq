@@ -183,7 +183,7 @@ describe('inspection request stock keys', () => {
     const byRequest = await asUser(database, clerk(), (tx) =>
       findStockKeysOfRequests(tx, [created.requestId, uuidv7()]),
     );
-    expect(await insertedFields(created.requestId)).toMatchObject({ stock_key_count: 3 });
+    expect(await insertedFields(created.requestId)).toMatchObject({ stock_key_count: '3' });
     expect([...byRequest.keys()]).toEqual([created.requestId]);
     expect(byRequest.get(created.requestId)?.map((key) => key.stockKeyId)).toEqual(sortedIds);
   });
