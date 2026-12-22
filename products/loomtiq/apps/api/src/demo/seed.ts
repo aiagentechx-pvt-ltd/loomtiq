@@ -18,13 +18,9 @@ import { assertNeededGrants } from './grants';
 import { demoBranch, demoCompany, demoOrganisation, RESET_MESSAGE } from './seed-data';
 import { buildModulePorts, type ModulePorts } from '../modules/ports';
 import { PRODUCT_KEY, SITE_RESOURCE } from '../plan-resources';
-import {
-  commandCaller,
-  freshCatalogue,
-  orgDeps,
-  type SeedActor,
-} from './seed-context';
+import { commandCaller, freshCatalogue, orgDeps, type SeedActor } from './seed-context';
 import { demoBusinessDate, seedNumberSeries, seedOrdersAndReceipts } from './seed-documents';
+import { keepDemoItemsInUnits, seedFinishedGoods } from './seed-finished-goods';
 import { seedOpeningStockAndRequests } from './seed-issue';
 import { seedUnitsAndItems } from './seed-masters';
 import { seedRoles } from './seed-roles';
@@ -90,16 +86,19 @@ export async function seedDemo(input: SeedDemoInput): Promise<SeedDemoResult> {
     caller,
     branchId: branch.data.id,
   });
+  await keepDemoItemsInUnits(caller, masters.itemIds);
   await seedRoles({ actor, caller });
   const businessDate = demoBusinessDate((input.now ?? (() => new Date()))());
-  const issueDemo = await seedOpeningStockAndRequests({
+  const stockSeedInput = {
     ports,
     caller,
     branchId: branch.data.id,
     itemIds: masters.itemIds,
     locationIds: masters.locationIds,
     today: businessDate,
-  });
+  };
+  const issueDemo = await seedOpeningStockAndRequests(stockSeedInput);
+  await seedFinishedGoods({ ...stockSeedInput, actor });
   const documents = await seedOrdersAndReceipts({
     actor,
     ports,

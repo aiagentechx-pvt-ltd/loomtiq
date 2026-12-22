@@ -14,7 +14,7 @@ interface IssueSeedInput {
   readonly today: string;
 }
 
-function idOf(ids: Readonly<Record<string, string>>, code: string, what: string): string {
+export function idOf(ids: Readonly<Record<string, string>>, code: string, what: string): string {
   const id = ids[code];
   if (!id) {
     throw new Error(`Demo ${what} ${code} was not created.`);
@@ -22,7 +22,7 @@ function idOf(ids: Readonly<Record<string, string>>, code: string, what: string)
   return id;
 }
 
-function quantityOf(code: string, value: string): { value: string; unit: string } {
+export function quantityOf(code: string, value: string): { value: string; unit: string } {
   const sample = demoItems.find((row) => row.code === code);
   if (!sample) {
     throw new Error(`Demo item ${code} is missing.`);

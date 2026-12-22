@@ -3,6 +3,7 @@ import { catalogueModules, isModuleMapped } from '@loomtiq/access';
 import { permissions as inventoryPermissions } from '@loomtiq/inventory';
 import { permissions as purchasingPermissions } from '@loomtiq/purchasing';
 import { permissions as qualityPermissions } from '@loomtiq/quality';
+import { permissions as shippingPermissions } from '@loomtiq/shipping';
 import { registeredPermissions } from './permissions';
 
 describe('the plan map covers every module the api registers', () => {
@@ -25,5 +26,13 @@ describe('the plan map covers every module the api registers', () => {
     ]) {
       expect(keys.has(permissionKey(permission))).toBe(true);
     }
+  });
+
+  it('FGD-T14 TC4 registers every shipping permission key, in the operations plan', () => {
+    const keys = new Set(registeredPermissions.map(permissionKey));
+    expect(
+      shippingPermissions.filter((permission) => !keys.has(permissionKey(permission))),
+    ).toEqual([]);
+    expect(isModuleMapped('shipping')).toBe(true);
   });
 });

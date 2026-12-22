@@ -10,6 +10,7 @@ export const NEEDED_SEED_KEYS = [
   'inventory.location.save',
   'inventory.tracking-policy.save',
   'inventory.opening-balance.save',
+  'inventory.unpack.save',
   'inventory.material-request.save',
   'purchasing.purchase-order.save',
   'purchasing.purchase-order.approve',

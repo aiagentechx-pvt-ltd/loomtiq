@@ -15,6 +15,7 @@ import type { ModulePorts } from '../modules/ports';
 import { plainDateIn } from '../business-date';
 import {
   NUMBER_SERIES,
+  demoAnnouncedPackages,
   demoBranch,
   demoCurrency,
   demoItems,
@@ -23,8 +24,9 @@ import {
   demoWaitingTerms,
 } from './seed-data';
 import type { SeedActor } from './seed-context';
+import { quantityOf } from './seed-issue';
 
-type DemoOrder = typeof demoPurchaseOrders[number] | typeof demoOpenPurchaseOrder;
+type DemoOrder = (typeof demoPurchaseOrders)[number] | typeof demoOpenPurchaseOrder;
 
 /** Today's business date at the demo branch, from an instant (rule 4). */
 export function demoBusinessDate(now: Date): string {
@@ -32,7 +34,10 @@ export function demoBusinessDate(now: Date): string {
 }
 
 /** The dates of one demo order, counted from the business date the seed was run on. */
-export function demoDatesOf(order: DemoOrder, today: string): { orderDate: string; arrivalDate: string } {
+export function demoDatesOf(
+  order: DemoOrder,
+  today: string,
+): { orderDate: string; arrivalDate: string } {
   return {
     orderDate: addDaysToBusinessDate(today, -order.orderDaysBeforeToday),
     arrivalDate: addDaysToBusinessDate(today, order.arrivalDaysFromToday),
@@ -193,7 +198,7 @@ async function submitReceiptsForOrders(input: {
         purchaseOrderLineId,
         quantity: { value: line.value, unit: sample.unitCode },
         supplierLotCode: null,
-        units: [],
+        units: line.itemCode === demoAnnouncedPackages.itemCode ? announcedPackages() : [],
       };
     });
     const saved = await executeCommand(input.caller, saveExpectedReceiptCommand(input.purchasing), {
@@ -203,7 +208,7 @@ async function submitReceiptsForOrders(input: {
       supplierId: supplierOf(input.supplierIds, order),
       expectedArrivalDate: demoDatesOf(order, input.today).arrivalDate,
       supplierDocumentRef: `DN-${index + 1}`,
-      vehicleRef: null,
+      vehicleRef: order.vehicleRef,
       replaces: null,
       source: null,
       lines,
@@ -216,6 +221,17 @@ async function submitReceiptsForOrders(input: {
     expectedReceiptIds.push(saved.data.expectedReceiptId);
   }
   return expectedReceiptIds;
+}
+
+/** The packages the supplier declares, one per label, each holding the same quantity. */
+function announcedPackages() {
+  const { itemCode, typeKey, labels, value } = demoAnnouncedPackages;
+  return labels.map((label) => ({
+    label,
+    typeKey,
+    quantity: quantityOf(itemCode, value),
+    attributes: [],
+  }));
 }
 
 function orderLineBody(input: {

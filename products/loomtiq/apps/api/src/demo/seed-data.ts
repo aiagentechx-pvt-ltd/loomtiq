@@ -41,6 +41,8 @@ export const demoLocations = [
   { code: 'STO-A1', name: 'Store A1', locationType: 'storage' as const },
   { code: 'STO-B1', name: 'Store B1', locationType: 'storage' as const },
   { code: 'PRD-01', name: 'Cutting floor', locationType: 'production' as const },
+  { code: 'FG-01', name: 'Finished goods store', locationType: 'storage' as const },
+  { code: 'FG-02', name: 'Finished goods overflow', locationType: 'storage' as const },
 ] as const;
 
 /** Unit codes looked up after `loadStandardUnits`. */
@@ -81,7 +83,43 @@ export const demoItems = [
     baseDecimals: 0,
     inspectionRequired: false,
   },
+  {
+    code: 'BAG-POLY-01',
+    name: 'Poly bag 30 x 40 cm',
+    unitCode: 'H87',
+    baseDecimals: 0,
+    inspectionRequired: false,
+  },
+  {
+    code: 'TEE-CREW-01',
+    name: 'Crew-neck T-shirt',
+    unitCode: 'H87',
+    baseDecimals: 0,
+    inspectionRequired: false,
+  },
 ] as const;
+
+/** Kept in handling units from the start: tracking is set before any of them has stock. */
+export const demoItemsKeptInUnits = ['BAG-POLY-01', 'TEE-CREW-01'] as const;
+
+/**
+ * Finished T-shirts in cartons at the finished-goods store, and part of one carton unpacked as
+ * loose pieces, so one dispatch can take whole cartons and loose stock.
+ */
+export const demoFinishedGoods = {
+  itemCode: 'TEE-CREW-01',
+  variants: [
+    { code: 'M', label: 'Medium' },
+    { code: 'L', label: 'Large' },
+  ],
+  locationCode: 'FG-01',
+  cartons: [
+    { code: 'CTN-0001', variantCode: 'M', value: '24' },
+    { code: 'CTN-0002', variantCode: 'M', value: '24' },
+    { code: 'CTN-0003', variantCode: 'L', value: '24' },
+  ],
+  loose: { cartonCode: 'CTN-0003', value: '12' },
+} as const;
 
 export const demoSuppliers = [
   { code: 'SUP-BG-01', name: 'Chittagong Trim Supply', role: 'supplier' as const },
@@ -93,7 +131,7 @@ export const demoCurrency = 'BDT';
 
 /**
  * Short free time, so a presenter sees a charge about six minutes after gate-in. The supplier
- * is the one on both expected receipts.
+ * is the one on the first two expected receipts.
  */
 export const demoWaitingTerms = {
   supplierCode: 'SUP-BG-01',
@@ -102,14 +140,16 @@ export const demoWaitingTerms = {
 } as const;
 
 /**
- * Two purchase orders, each covered by an expected receipt. Line units match each item's base
- * unit. Days are counted from today at the branch, so the demo never looks late.
+ * Three purchase orders, each covered by an expected receipt that names its vehicle. Line units
+ * match each item's base unit. Days are counted from today at the branch, so the demo never looks
+ * late. New orders go at the end: specs reach the receipts by position.
  */
 export const demoPurchaseOrders = [
   {
     supplierCode: 'SUP-BG-01',
     orderDaysBeforeToday: 4,
     arrivalDaysFromToday: 0,
+    vehicleRef: 'DHAKA-METRO-TA-1101',
     note: 'Trim for Savar cutting',
     lines: [
       { itemCode: 'FAB-WOV-01', value: '100', unitPrice: '450.00' },
@@ -121,13 +161,30 @@ export const demoPurchaseOrders = [
     supplierCode: 'SUP-BG-01',
     orderDaysBeforeToday: 3,
     arrivalDaysFromToday: 1,
+    vehicleRef: 'DHAKA-METRO-TA-1102',
     note: 'Thread and labels',
     lines: [
       { itemCode: 'THR-POLY-01', value: '50', unitPrice: '80.00' },
       { itemCode: 'LBL-CARE-01', value: '1000', unitPrice: '0.40' },
     ],
   },
+  {
+    supplierCode: 'SUP-BG-03',
+    orderDaysBeforeToday: 2,
+    arrivalDaysFromToday: 0,
+    vehicleRef: 'DHAKA-METRO-TA-1103',
+    note: 'Poly bags for packing',
+    lines: [{ itemCode: 'BAG-POLY-01', value: '1000', unitPrice: '1.20' }],
+  },
 ] as const;
+
+/** The packages the supplier declares on the poly bag delivery: the bags are kept in cartons. */
+export const demoAnnouncedPackages = {
+  itemCode: 'BAG-POLY-01',
+  typeKey: 'carton',
+  labels: ['BAG-CTN-1', 'BAG-CTN-2'],
+  value: '500',
+} as const;
 
 /** Confirmed and still open: no expected receipt names these lines. */
 export const demoOpenPurchaseOrder = {
@@ -151,6 +208,7 @@ export const NUMBER_SERIES = [
   { documentType: 'material_request', template: 'MR-{seq:5}' },
   { documentType: 'stock_count', template: 'CNT-{seq:5}' },
   { documentType: 'gate_pass', template: 'GP-{seq:5}' },
+  { documentType: 'dispatch', template: 'DSP-{seq:5}' },
 ] as const;
 
 /** Stock already in the store, so the first request can be allocated before any inbound. */
@@ -274,12 +332,31 @@ export const demoRoles = [
     code: 'gate-guard',
     name: 'Gate guard',
     // The expected-receipt view feeds the arrival lookup and the waiting figures on the gate page.
+    // Gate-out ships the dispatch's stock as a nested command, under the guard's own rights.
     permissionKeys: [
       'gate.visit.view',
       'gate.visit.save',
       'gate.visit.edit',
       'purchasing.expected-receipt.view',
+      'shipping.gate-out.save',
+      'shipping.dispatch.view',
+      'inventory.ship.save',
     ],
+  },
+  {
+    code: 'finishing-supervisor',
+    name: 'Finishing supervisor',
+    permissionKeys: [
+      'inventory.production.save',
+      'inventory.stock.view',
+      'inventory.ledger.view',
+      'inventory.pack.save',
+    ],
+  },
+  {
+    code: 'dispatch-clerk',
+    name: 'Dispatch clerk',
+    permissionKeys: ['shipping.dispatch.view', 'shipping.dispatch.save', 'inventory.stock.view'],
   },
   {
     code: 'buyer',
