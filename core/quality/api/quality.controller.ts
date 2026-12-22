@@ -21,6 +21,8 @@ import {
   type WriteCaller,
 } from '@loomtiq/write';
 import { decideDispositionCommand } from '../application/decide-disposition';
+import { finishInspectionCommand } from '../application/finish-inspection';
+import { finishUnitCommand } from '../application/finish-unit';
 import { moveToInspectionCommand } from '../application/move-to-inspection';
 import { readInspectionSetup } from '../application/read-inspection-setup';
 import { recordDefectCommand } from '../application/record-defect';
@@ -188,6 +190,40 @@ export class QualityController {
     return executeCommand(
       await this.callerOf(principal),
       voidResultLineCommand({ branchId: principal.branchId }),
+      body,
+    );
+  }
+
+  @Post('inspection-units/:inspectionUnitId/finish')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(inspectionSave))
+  async finishUnit(
+    @Req() request: QualityRequest,
+    @Param('inspectionUnitId') inspectionUnitId: string,
+    @Body() body: unknown,
+  ) {
+    const principal = signedInWithBranch(request);
+    requireSameUnitId(body, inspectionUnitId);
+    return executeCommand(
+      await this.callerOf(principal),
+      finishUnitCommand({ branchId: principal.branchId, ports: this.deps.ports }),
+      body,
+    );
+  }
+
+  @Post('requests/:requestId/inspection/finish')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(inspectionSave))
+  async finishInspection(
+    @Req() request: QualityRequest,
+    @Param('requestId') requestId: string,
+    @Body() body: unknown,
+  ) {
+    const principal = signedInWithBranch(request);
+    requireSameRequestId(body, requestId);
+    return executeCommand(
+      await this.callerOf(principal),
+      finishInspectionCommand({ branchId: principal.branchId, ports: this.deps.ports }),
       body,
     );
   }
