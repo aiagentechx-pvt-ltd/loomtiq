@@ -1,7 +1,8 @@
-import { and, count, eq, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, sql } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import { placeRule } from './place-rule-schema';
+import { location } from './schema';
 
 export interface PlaceRuleRecord {
   id: string;
@@ -79,4 +80,30 @@ export async function updatePlaceRule(
     .where(and(eq(placeRule.id, change.id), eq(placeRule.version, change.expectedVersion)))
     .returning({ id: placeRule.id });
   return rows.length === 1;
+}
+
+/**
+ * The rules of the branch's places at the given paths, by path, in one statement. Callers pass a
+ * place's own path and every ancestor path, so the nearest rule can be picked without a second read.
+ */
+export async function findPlaceRulesAtPaths(
+  tx: AppDatabase,
+  branchId: string,
+  paths: readonly string[],
+): Promise<ReadonlyMap<string, PlaceRuleSettings>> {
+  if (paths.length === 0) {
+    return new Map();
+  }
+  const rows = await tx
+    .select({
+      path: location.path,
+      zoneKey: placeRule.zoneKey,
+      capacityUnits: placeRule.capacityUnits,
+    })
+    .from(placeRule)
+    .innerJoin(location, eq(location.id, placeRule.locationId))
+    .where(and(eq(placeRule.branchId, branchId), inArray(location.path, [...paths])));
+  return new Map(
+    rows.map((row) => [row.path, { zoneKey: row.zoneKey, capacityUnits: row.capacityUnits }]),
+  );
 }

@@ -4,6 +4,7 @@ import {
   handlingUnitErrors,
   inventoryCommandErrors,
   materialRequestErrors,
+  placeRuleErrors,
   stockCountErrors,
   trackingErrors,
 } from '@loomtiq/contracts';
@@ -19,6 +20,7 @@ const UNPROCESSABLE_REFUSALS = [
   allocationErrors.reservationNotOpen,
   allocationErrors.issueExceedsReservation,
   allocationErrors.noAllocationPolicy,
+  placeRuleErrors.zoneMismatch,
   stockCountErrors.stockFrozen,
   stockCountErrors.stateNotAllowed,
   stockCountErrors.scopeOverlap,
