@@ -43,5 +43,5 @@ export const ReadOnly: Story = { args: { canCapture: false } };
 /** The server refuses a defect: its message shows above the form, and the form keeps what was entered. */
 export const DefectRefused: Story = { args: { refuseDefects: true } };
 
-/** On a tablet: floor density, so every control and the points tiles are large. */
+/** On a tablet: the layout of the tablet mockup, in floor density. A header bar, tiles for the points, the defect and the zone, Undo last and Save defect on the left; the live result, the defects so far, the lot and the finish buttons on the right. */
 export const Tablet: Story = { args: { touch: true } };
