@@ -1,0 +1,68 @@
+import {
+  placeRuleListSchema,
+  type PlaceRuleList,
+  type PlaceRuleView,
+  type PutAwaySuggestion,
+  type SavePlaceRuleCommand,
+} from '@loomtiq/contracts';
+import { InventoryCommandFailure } from './http-inventory-command-api';
+import type { PlaceRuleApi, SavedPlaceRule } from './http-place-rule-api';
+import { placeRuleSampleRows } from './place-rule-sample';
+
+/** The write API's code for a save made on an old version. */
+const STALE_VERSION_CODE = 'WRITE-003';
+const STALE_VERSION_MESSAGE = 'Your save was not applied.';
+const NOT_FOUND_CODE = 'WRITE-002';
+
+/**
+ * In-memory place rules that refuse a save on an old version as the server does. Suggestions are
+ * not part of the setup screen, so there are none.
+ */
+export class MemoryPlaceRuleApi implements PlaceRuleApi {
+  private rules: PlaceRuleList['rows'];
+
+  constructor(rows: readonly PlaceRuleView[] = placeRuleSampleRows) {
+    this.rules = structuredClone([...rows]);
+  }
+
+  list(): Promise<PlaceRuleList> {
+    return Promise.resolve(placeRuleListSchema.parse({ rows: structuredClone(this.rules) }));
+  }
+
+  save(command: SavePlaceRuleCommand): Promise<SavedPlaceRule> {
+    const stored = this.rules.find((rule) => rule.locationId === command.locationId);
+    if (stored === undefined) {
+      return Promise.reject(
+        new InventoryCommandFailure({ code: NOT_FOUND_CODE, message: 'The record was not found.' }),
+      );
+    }
+    if (stored.version !== command.expectedVersion) {
+      return Promise.reject(
+        new InventoryCommandFailure({
+          code: STALE_VERSION_CODE,
+          message: STALE_VERSION_MESSAGE,
+        }),
+      );
+    }
+    const version = stored.version + 1;
+    this.rules = this.rules.map((rule) =>
+      rule === stored
+        ? {
+            ...rule,
+            zoneKey: command.zoneKey,
+            capacityUnits: command.capacityUnits,
+            version,
+          }
+        : rule,
+    );
+    return Promise.resolve({
+      commandId: command.commandId,
+      locationId: command.locationId,
+      version,
+    });
+  }
+
+  suggest(): Promise<PutAwaySuggestion[]> {
+    return Promise.resolve([]);
+  }
+}
