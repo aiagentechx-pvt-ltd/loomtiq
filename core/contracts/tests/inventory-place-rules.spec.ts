@@ -3,6 +3,7 @@ import { placeRackSchema } from '../src/inventory-place-rack';
 import {
   placeRuleErrors,
   placeRuleLimits,
+  placeRuleListSchema,
   putAwaySuggestionQuerySchema,
   putAwaySuggestionSchema,
   savePlaceRuleCommandSchema,
@@ -123,5 +124,25 @@ describe('place rules contract', () => {
         noPlace: 'too_far',
       }).success,
     ).toBe(false);
+  });
+
+  it('#931 TC2 a rule row names its place, zone, capacity and version, and a cleared setting is null', () => {
+    const row = {
+      locationId: id,
+      code: 'A-01',
+      name: 'Bin A-01',
+      path: 'Main/A-01',
+      zoneKey: 'general',
+      capacityUnits: 4,
+      version: 2,
+    };
+    const parsed = placeRuleListSchema.parse({
+      rows: [row, { ...row, locationId: secondId, zoneKey: null, capacityUnits: null }],
+    });
+    expect(parsed.rows.map((rule) => [rule.zoneKey, rule.capacityUnits])).toEqual([
+      ['general', 4],
+      [null, null],
+    ]);
+    expect(placeRuleListSchema.safeParse({ rows: [{ ...row, version: 0 }] }).success).toBe(false);
   });
 });

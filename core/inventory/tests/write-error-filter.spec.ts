@@ -109,6 +109,18 @@ describe('httpWriteFailure', () => {
     expect(mapped.body.message).toBe(entry.message);
   });
 
+  it.each([placeRuleErrors.zoneUnknown, placeRuleErrors.notAPlace])(
+    '#931 TC5 maps InventoryRefusal $code to 422 by its code',
+    (entry) => {
+      const mapped = httpWriteFailure(
+        new InventoryRefusal(entry.code, 'locationId', entry.message, 'x'),
+      );
+      expect(mapped.status).toBe(422);
+      expect(mapped.body.code).toBe(entry.code);
+      expect(mapped.body.message).toBe(entry.message);
+    },
+  );
+
   it('INV-T30 TC3 leaves a plain WriteError as WRITE-001 even when a field starts like a contract message', () => {
     const plain = new WriteError(
       WriteErrorCode.invalid,

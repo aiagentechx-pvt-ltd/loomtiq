@@ -13,6 +13,7 @@ export default defineConfig({
       'ui/memory-inventory-read-api.spec.ts',
       'ui/http-inventory-command-api.spec.ts',
       'ui/http-handling-unit-api.spec.ts',
+      'ui/http-place-rule-api.spec.ts',
       'ui/http-material-request-api.spec.ts',
       'ui/memory-material-request-api.spec.ts',
       'ui/http-stock-count-api.spec.ts',

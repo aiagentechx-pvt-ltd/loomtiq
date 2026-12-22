@@ -1,10 +1,14 @@
 import { uuidv7 } from '@loomtiq/db';
 import { createItem, createParty, type MasterDataWriteDeps } from '@loomtiq/master-data';
-import { createLocationCommand, setInspectionRequiredCommand } from '@loomtiq/inventory';
+import {
+  createLocationCommand,
+  savePlaceRuleCommand,
+  setInspectionRequiredCommand,
+} from '@loomtiq/inventory';
 import { listUnits, loadStandardUnits } from '@loomtiq/reference';
 import { executeCommand, type WriteCaller } from '@loomtiq/write';
 import type { ModulePorts } from '../modules/ports';
-import { demoItems, demoLocations, demoSuppliers } from './seed-data';
+import { demoItems, demoLocations, demoPlaceRules, demoSuppliers } from './seed-data';
 import { masterDeps, referenceDeps, type SeedActor } from './seed-context';
 
 export async function seedUnitsAndItems(input: {
@@ -74,4 +78,30 @@ async function seedSuppliers(master: MasterDataWriteDeps): Promise<Record<string
     supplierIds[supplier.code] = party.data.id;
   }
   return supplierIds;
+}
+
+/** Gives the demo places their zone and capacity, through the same command the Place rules screen uses. */
+export async function seedPlaceRules(input: {
+  readonly ports: ModulePorts;
+  readonly caller: WriteCaller;
+  readonly branchId: string;
+  readonly locationIds: Readonly<Record<string, string>>;
+}): Promise<void> {
+  for (const rule of demoPlaceRules) {
+    const locationId = input.locationIds[rule.locationCode];
+    if (!locationId) {
+      throw new Error(`Demo place ${rule.locationCode} was not created.`);
+    }
+    await executeCommand(
+      input.caller,
+      savePlaceRuleCommand({ branchId: input.branchId, ports: input.ports.inventory }),
+      {
+        commandId: uuidv7(),
+        locationId,
+        expectedVersion: null,
+        zoneKey: rule.zoneKey,
+        capacityUnits: rule.capacityUnits,
+      },
+    );
+  }
 }

@@ -2,7 +2,7 @@ import { placeRackSchema } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { eq } from 'drizzle-orm';
 import { asUser, useTestDatabase } from '@loomtiq/testing';
-import { generalIssueCommand } from '../../index';
+import { generalIssueCommand, savePlaceRuleCommand } from '../../index';
 import { readPlaceRack } from '../../application/read-place-rack';
 import { insertLocation } from '../../infra/location-repository';
 import { location } from '../../infra/schema';
@@ -31,7 +31,12 @@ function readerOf(user = clerk()) {
   return stockReaderOf(database, user);
 }
 
-async function seedPlace(input: { code: string; parentId: string | null; branchIndex?: 0 | 1 }) {
+async function seedPlace(input: {
+  code: string;
+  parentId: string | null;
+  branchIndex?: 0 | 1;
+  path?: string;
+}) {
   const id = uuidv7();
   const user = clerk();
   await asUser(database, user, (tx) =>
@@ -42,7 +47,7 @@ async function seedPlace(input: { code: string; parentId: string | null; branchI
       locationType: 'storage',
       code: input.code,
       name: `Name ${input.code}`,
-      path: input.code,
+      path: input.path ?? input.code,
       tenantId: user.tenantId,
       actorId: user.id,
       at: new Date(),
@@ -85,9 +90,50 @@ async function deactivate(locationId: string) {
   );
 }
 
+const rulePorts = {
+  ...ports,
+  placeZones: () => ({
+    zones: [
+      { key: 'general', messageKey: 'pack.sample.zone.general', statuses: ['available' as const] },
+    ],
+  }),
+};
+
+async function ruleOn(
+  locationId: string,
+  rule: { zoneKey: string | null; capacityUnits: number | null },
+) {
+  await runCommand(savePlaceRuleCommand({ branchId: branchId(), ports: rulePorts }), {
+    commandId: uuidv7(),
+    locationId,
+    expectedVersion: null,
+    ...rule,
+  });
+}
+
 async function stockAt(locationId: string) {
   const itemId = await seedItem({ unit: 'NAR' });
   return receiveAt({ itemId, locationId, value: '4', unit: 'NAR' });
+}
+
+/** The statements one rack read sends with few places, then after the rack grew to many. */
+async function statementsBeforeAndAfterGrowth(rackId: string, readFrom: string) {
+  const counting = countingReaderOf(database, clerk());
+  try {
+    const statementsOf = async () => {
+      const before = counting.statements();
+      await readPlaceRack(counting.reader, readFrom);
+      return counting.statements() - before;
+    };
+    await statementsOf();
+    const few = await statementsOf();
+    for (let index = FEW_PLACES; index < MANY_PLACES; index += 1) {
+      await seedPlace({ code: `RACK-A-${String(index).padStart(3, '0')}`, parentId: rackId });
+    }
+    return { few, many: await statementsOf() };
+  } finally {
+    await counting.end();
+  }
 }
 
 describe('place rack read', () => {
@@ -216,22 +262,48 @@ describe('place rack read', () => {
     const [first] = placeIds;
     await stockAt(first ?? '');
     await insertStockCount(database, { locationIds: [first ?? ''] });
-    const counting = countingReaderOf(database, clerk());
-    try {
-      const statementsOf = async () => {
-        const before = counting.statements();
-        await readPlaceRack(counting.reader, first ?? '');
-        return counting.statements() - before;
-      };
-      await statementsOf();
-      const few = await statementsOf();
-      for (let index = FEW_PLACES; index < MANY_PLACES; index += 1) {
-        await seedPlace({ code: `RACK-A-${String(index).padStart(3, '0')}`, parentId: rackId });
-      }
-      const many = await statementsOf();
-      expect(many).toBe(few);
-    } finally {
-      await counting.end();
-    }
+    const { few, many } = await statementsBeforeAndAfterGrowth(rackId, first ?? '');
+    expect(many).toBe(few);
+  });
+
+  it('#931 TC4 a bin with a rule shows its zone, capacity and use, and a bin with none shows nulls', async () => {
+    const { placeIds } = await seedRack(2);
+    const [ruled, bare] = placeIds;
+    await ruleOn(ruled ?? '', { zoneKey: 'general', capacityUnits: 4 });
+    await stockAt(ruled ?? '');
+    const rack = await readRack(bare ?? '');
+    expect(placeOf(rack, ruled ?? '')).toMatchObject({
+      zoneKey: 'general',
+      capacityUnits: 4,
+      used: 1,
+      occupancy: 'in_use',
+    });
+    expect(placeOf(rack, bare ?? '')).toMatchObject({
+      zoneKey: null,
+      capacityUnits: null,
+      used: 0,
+      occupancy: 'empty',
+    });
+  });
+
+  it('#931 TC4 a place with no rule of its own takes the rule of its rack, found by path', async () => {
+    const rackId = await seedPlace({ code: 'RACK-R', parentId: null });
+    const placeId = await seedPlace({
+      code: 'RACK-R-1',
+      parentId: rackId,
+      path: 'RACK-R/RACK-R-1',
+    });
+    await ruleOn(rackId, { zoneKey: 'general', capacityUnits: 3 });
+    const rack = await readRack(placeId);
+    expect(placeOf(rack, placeId)).toMatchObject({ zoneKey: 'general', capacityUnits: 3, used: 0 });
+  });
+
+  it('#931 TC4 the statement count stays flat for 5 and 50 places when rules and stock are read', async () => {
+    const { rackId, placeIds } = await seedRack(FEW_PLACES);
+    const [first] = placeIds;
+    await ruleOn(first ?? '', { zoneKey: 'general', capacityUnits: 2 });
+    await stockAt(first ?? '');
+    const { few, many } = await statementsBeforeAndAfterGrowth(rackId, first ?? '');
+    expect(many).toBe(few);
   });
 });

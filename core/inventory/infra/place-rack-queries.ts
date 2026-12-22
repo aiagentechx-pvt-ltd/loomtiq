@@ -1,11 +1,12 @@
-import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, or } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
-import { balance, location, stockKey } from './schema';
+import { location } from './schema';
 import { stockCountLocation } from './stock-count-schema';
 
 export interface PlaceRackLocationRow {
   readonly id: string;
   readonly parentId: string | null;
+  readonly branchId: string | null;
   readonly code: string;
   readonly name: string;
   readonly path: string;
@@ -14,6 +15,7 @@ export interface PlaceRackLocationRow {
 const locationColumns = {
   id: location.id,
   parentId: location.parentId,
+  branchId: location.branchId,
   code: location.code,
   name: location.name,
   path: location.path,
@@ -62,30 +64,6 @@ export async function findLocationNames(
     .from(location)
     .where(inArray(location.id, [...ids]));
   return new Map(rows.map((row) => [row.id, row.name]));
-}
-
-/**
- * The places, among those asked, where any stock key's on-hand (its balance stripes summed) is
- * not zero. A negative on-hand still occupies the place.
- */
-export async function findPlacesInUse(
-  tx: AppDatabase,
-  placeIds: readonly string[],
-): Promise<ReadonlySet<string>> {
-  if (placeIds.length === 0) {
-    return new Set();
-  }
-  const rows = await tx
-    .select({ locationId: stockKey.locationId })
-    .from(balance)
-    .innerJoin(
-      stockKey,
-      and(eq(stockKey.tenantId, balance.tenantId), eq(stockKey.id, balance.stockKeyId)),
-    )
-    .where(inArray(stockKey.locationId, [...placeIds]))
-    .groupBy(stockKey.locationId, stockKey.id)
-    .having(sql`sum(${balance.qtyBase}) <> 0`);
-  return new Set(rows.map((row) => row.locationId));
 }
 
 /**

@@ -45,6 +45,16 @@ export const demoLocations = [
   { code: 'FG-02', name: 'Finished goods overflow', locationType: 'storage' as const },
 ] as const;
 
+/**
+ * The zone and capacity of the demo places. The zone keys are the apparel pack's `place-zones`.
+ * Capacity counts handling units a place holds before a put-away suggestion looks elsewhere.
+ */
+export const demoPlaceRules = [
+  { locationCode: 'STO-A1', zoneKey: 'general', capacityUnits: 40 },
+  { locationCode: 'STO-B1', zoneKey: 'general', capacityUnits: 20 },
+  { locationCode: 'QUA-01', zoneKey: 'quarantine', capacityUnits: 10 },
+] as const;
+
 /** Unit codes looked up after `loadStandardUnits`. */
 export const demoItems = [
   {
@@ -282,6 +292,8 @@ export const demoRoles = [
     permissionKeys: [
       ...clerkPermissionKeys,
       'quality.disposition.save',
+      'quality.inspection.view',
+      'quality.inspection.save',
       'inventory.status-change.save',
     ],
   },
@@ -305,6 +317,7 @@ export const demoRoles = [
       'inventory.attribute.save',
       'labelling.printer.view',
       'labelling.print.save',
+      'inventory.place-rule.view',
     ],
   },
   {
@@ -332,6 +345,8 @@ export const demoRoles = [
       // The store supervisor reprints with a reason; a reprint needs no print key.
       'labelling.printer.view',
       'labelling.reprint.save',
+      'inventory.place-rule.save',
+      'inventory.place-rule.view',
     ],
   },
   {

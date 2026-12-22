@@ -7,6 +7,7 @@ import {
   firstUnit,
   held,
   looseRow,
+  outlineOfCard,
   networkFailure,
   page,
   readsOf,
@@ -40,25 +41,13 @@ const INSIDE_NONE_ID = '0190a3c4-0000-7000-8000-000000000a12';
 const titleOf = (position: number, total: number) =>
   translate('floor.putaway.title', { position, total });
 
-/** The outline width of the card with this label: the heavy accent outline is 2, a muted card is 1. */
-function outlineOfCard(labelKey: Parameters<typeof translate>[0]): unknown {
-  let node = screen.getByText(translate(labelKey)).parent;
-  while (node !== null) {
-    const style: unknown = node.props?.style;
-    const flat = Array.isArray(style) ? Object.assign({}, ...style.flat()) : style;
-    if (typeof flat === 'object' && flat !== null && 'borderWidth' in flat) return flat.borderWidth;
-    node = node.parent;
-  }
-  return undefined;
-}
-
 it('APP-FA07 TC1 two released units show "Putaway · 1 of 2" and the first unit in Take', async () => {
   serverAnswers({ queues: [page([firstUnit, secondUnit])] });
   await renderPutaway();
   expect(await screen.findByText(titleOf(1, 2))).toBeTruthy();
   expect(screen.getByText(translate('floor.putaway.take'))).toBeTruthy();
   expect(screen.getByText('PAL-0188')).toBeTruthy();
-  expect(screen.getByText(translate('floor.putaway.off.noRule'))).toBeTruthy();
+  expect(screen.getByText(translate('floor.putaway.suggest.noPlace.nothing_free'))).toBeTruthy();
   expect(screen.getByText(translate('floor.putaway.binFull'))).toBeTruthy();
 });
 

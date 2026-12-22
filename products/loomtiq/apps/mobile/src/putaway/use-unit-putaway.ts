@@ -22,9 +22,11 @@ import type { BusinessDateLoad } from './putaway-queue';
 import {
   NOTHING_SCANNED,
   applyScan,
+  differsFromSuggestion,
   type HandlingUnitRow,
   type PutawayProgress,
 } from './putaway-steps';
+import { useSuggestion } from './use-suggestion';
 
 /**
  * A put-away sent whose outcome is not known, by unit. It is kept by the screen, so it outlives the
@@ -59,12 +61,14 @@ interface ScanGuards {
   sending: { current: boolean };
   /** Counts scans, sends and leaving the screen: only the newest scan's answer counts. */
   turn: { current: number };
+  /** The place the server suggests, once read: a scan of another bin warns. */
+  suggestedPlaceId: string | undefined;
 }
 
 /** The scans of one put-away: the unit, then the bin. Only the newest scan's answer counts. */
 function useScanSteps(
   { unit, connection, unanswered }: UnitPutawayInput,
-  { sending, turn }: ScanGuards,
+  { sending, turn, suggestedPlaceId }: ScanGuards,
   setNotice: (notice: Notice | undefined) => void,
 ) {
   const api = useFieldApi();
@@ -104,6 +108,8 @@ function useScanSteps(
       if (verdict.kind === 'accepted') {
         scanAccepted();
         setProgress(verdict.progress);
+        // The server decides whether the other bin may take the stock: this only tells the worker.
+        if (differsFromSuggestion(verdict.progress.bin, suggestedPlaceId)) scanRefused();
       } else if (references.length === 0) {
         refuse(wordsNotice('floor.home.noMatch', { code }));
       } else {
@@ -143,9 +149,11 @@ export function useUnitPutaway(input: UnitPutawayInput) {
   const [notice, setNotice] = useState<Notice | undefined>(() =>
     unanswered.has(unitId) ? wordsNotice('floor.putaway.sendFailed') : undefined,
   );
+  const suggestion = useSuggestion(unitId, input.connection);
+  const suggestedPlaceId = suggestion.load.kind === 'place' ? suggestion.load.place.id : undefined;
   const { progress, lastCode, handleScan } = useScanSteps(
     input,
-    { sending: sendingNow, turn },
+    { sending: sendingNow, turn, suggestedPlaceId },
     setNotice,
   );
   useEffect(
@@ -182,5 +190,5 @@ export function useUnitPutaway(input: UnitPutawayInput) {
     }
   };
 
-  return { progress, notice, setNotice, lastCode, handleScan, confirm, sending };
+  return { progress, notice, setNotice, lastCode, handleScan, confirm, sending, suggestion };
 }

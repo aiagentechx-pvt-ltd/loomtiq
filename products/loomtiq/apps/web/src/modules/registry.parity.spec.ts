@@ -34,6 +34,7 @@ const permissionsSource = [
   readFileSync(resolve(here, '../../../../../../core/purchasing/domain/permissions.ts'), 'utf8'),
   readFileSync(resolve(here, '../../../../../../core/quality/domain/permissions.ts'), 'utf8'),
   readFileSync(resolve(here, '../../../../../../core/gate/domain/permissions.ts'), 'utf8'),
+  readFileSync(resolve(here, '../../../../../../core/shipping/domain/permissions.ts'), 'utf8'),
 ].join('\n');
 
 function catalogueKeys(source: string): string[] {
@@ -47,6 +48,7 @@ describe('route catalogue', () => {
     const keys = new Set(catalogueKeys(permissionsSource));
     expect(webRoutes.map((route) => route.permission)).toEqual([
       'gate.visit.view',
+      'shipping.gate-out.save',
       'purchasing.purchase-order.view',
       'purchasing.purchase-order.view',
       'purchasing.expected-receipt.view',
@@ -56,6 +58,7 @@ describe('route catalogue', () => {
       'inventory.put-away.save',
       'quality.request.view',
       'quality.disposition.save',
+      'quality.inspection.save',
       'inventory.stock.view',
       'inventory.stock.view',
       'inventory.material-request.view',
@@ -63,6 +66,9 @@ describe('route catalogue', () => {
       'inventory.stock-count.view',
       'inventory.ledger.view',
       'inventory.ledger.view',
+      'inventory.production.save',
+      'shipping.dispatch.view',
+      'shipping.dispatch.view',
       'inventory.issue-production.save',
       'inventory.material-request.save',
       'master-data.organisation.view',
@@ -97,6 +103,10 @@ describe('route catalogue', () => {
         'inventory/count/*',
         'inventory/issue/*',
         'inventory/material-requests/new',
+        'inventory/finished-goods',
+        'shipping/dispatches',
+        'shipping/dispatches/*',
+        'shipping/gate-out',
         'purchasing/gate',
         'purchasing/purchase-orders',
         'purchasing/purchase-orders/*',
@@ -109,6 +119,7 @@ describe('route catalogue', () => {
         'purchasing/supplier/gate-pass/*',
         'quality/worklist',
         'quality/requests/*',
+        'quality/inspections/*',
       ].includes(item.path),
     )) {
       await expect(route.lazy()).resolves.toMatchObject({
@@ -227,13 +238,15 @@ describe('route catalogue', () => {
         item.path === 'purchasing/receiving/*' ||
         item.path === 'purchasing/labels/*' ||
         item.path === 'purchasing/gate-pass/*' ||
-        item.path === 'quality/requests/*',
+        item.path === 'quality/requests/*' ||
+        item.path === 'quality/inspections/*',
     );
     expect(steps.map((item) => [item.nav, item.parent])).toEqual([
       [undefined, 'purchasing/purchase-orders'],
       [undefined, 'purchasing/inbound'],
       [undefined, 'purchasing/inbound'],
       [undefined, 'purchasing/inbound'],
+      [undefined, 'quality/worklist'],
       [undefined, 'quality/worklist'],
     ]);
   });
@@ -271,6 +284,15 @@ describe('route catalogue', () => {
     expect(route?.permission).toBe('purchasing.expected-receipt.view');
     expect(route?.href).toBe('purchasing/gate-pass');
     expect(route?.parent).toBe('purchasing/inbound');
+    expect(route?.ownsFrame).toBe(true);
+    expect(route?.nav).toBeUndefined();
+  });
+
+  it('FGD-T15 TC1 registers the dispatch print route as a route that owns its frame, under the board', () => {
+    const route = webRoutes.find((item) => item.path === 'shipping/dispatches/*');
+    expect(route?.permission).toBe('shipping.dispatch.view');
+    expect(route?.href).toBe('shipping/dispatches');
+    expect(route?.parent).toBe('shipping/dispatches');
     expect(route?.ownsFrame).toBe(true);
     expect(route?.nav).toBeUndefined();
   });

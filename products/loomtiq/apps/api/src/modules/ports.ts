@@ -16,6 +16,7 @@ import {
   type AllocationPolicyPack,
   type CountAwaitingReview,
   type InventoryHttpPorts,
+  type PlaceZonesPack,
   type StockCountPack,
   transferCommand,
   type TrackingDefinitions,
@@ -38,11 +39,14 @@ import {
   type PackageWeightRules,
   type PurchasingPorts,
 } from '@loomtiq/purchasing';
+import { fourPointMethod } from '@loomtiq/fabric-inspection';
 import {
   createInspectionRequestCommand,
+  createScoringRegistry,
   inspectionMoveSave,
   type InspectionRequested,
   type QualityPorts,
+  type ScoringRegistry,
 } from '@loomtiq/quality';
 import { isActiveUnit, readUnitCodes, readUnitsByCodes } from '@loomtiq/reference';
 import type { LabellingPorts } from '@loomtiq/labelling';
@@ -52,8 +56,11 @@ import {
   loadApparelPackageTypes,
   loadApparelStockStates,
   loadPackageWeightRules,
+  loadPlaceZones,
+  loadQualityPack,
   loadStockCountRules,
   loadTrackingDefinitions,
+  type ResolvedQualityPack,
   type ResolvedStockStates,
 } from './pack-source';
 import { labellingPorts, type LabellingHostInput } from './labelling-ports';
@@ -88,15 +95,25 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
   const trackingDefinitions = loadTrackingDefinitions(input.apparelPackRoot);
   const allocationPolicy = loadAllocationPolicy(input.apparelPackRoot);
   const stockCountRules = loadStockCountRules(input.apparelPackRoot);
+  const placeZones = loadPlaceZones(input.apparelPackRoot);
   const inventory = inventoryPorts({
     stockStates,
     trackingDefinitions,
     allocationPolicy,
     stockCountRules,
+    placeZones,
     floorPush: input.floorPush,
   });
   const packageWeightRules = loadPackageWeightRules(input.apparelPackRoot);
-  const quality = qualityPorts(inventory, { packageWeightRules, floorPush: input.floorPush });
+  // Apparel is the only edition, so its method is registered whatever the pack lists.
+  const scoringMethods = createScoringRegistry();
+  scoringMethods.register(fourPointMethod);
+  const quality = qualityPorts(inventory, {
+    packageWeightRules,
+    floorPush: input.floorPush,
+    scoringMethods,
+    qualityPack: loadQualityPack(scoringMethods, input.apparelPackRoot),
+  });
   const purchasing = purchasingPorts(input, { inventory, quality, packageWeightRules });
   const itemListeners = new ItemChangeListeners();
   itemListeners.register(applyItemChange);
@@ -130,13 +147,21 @@ interface InventoryPortSetup {
   readonly trackingDefinitions: TrackingDefinitions;
   readonly allocationPolicy: AllocationPolicyPack | undefined;
   readonly stockCountRules: StockCountPack | undefined;
+  readonly placeZones: PlaceZonesPack | undefined;
 }
 
 /** The people who approve stock counts at a branch hear when a count waits for review. */
 const COUNT_REVIEW_PERMISSION = permissionKey(stockCountApprove);
 
 function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
-  const { stockStates, trackingDefinitions, allocationPolicy, stockCountRules, floorPush } = setup;
+  const {
+    stockStates,
+    trackingDefinitions,
+    allocationPolicy,
+    stockCountRules,
+    placeZones,
+    floorPush,
+  } = setup;
   return {
     ...(floorPush && {
       countAwaitingReview: (count: CountAwaitingReview) =>
@@ -160,6 +185,7 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
     trackingDefinitions: () => trackingDefinitions,
     ...(allocationPolicy ? { allocationPolicy: () => allocationPolicy } : {}),
     ...(stockCountRules ? { stockCountRules: () => stockCountRules } : {}),
+    ...(placeZones ? { placeZones: () => placeZones } : {}),
   };
 }
 
@@ -288,30 +314,39 @@ async function pushQuietly(push: Promise<void>, about: string): Promise<void> {
   }
 }
 
+function tellInspectors(floorPush: NonNullable<ModulePortsInput['floorPush']>) {
+  return (request: InspectionRequested) =>
+    pushQuietly(
+      floorPush({
+        tenantId: request.tenantId,
+        branchId: request.branchId,
+        permissionKey: INSPECTION_REQUESTED_PERMISSION,
+        eventKey: 'inspection_requested',
+        eventId: request.requestId,
+        variables: { number: request.number },
+        screen: 'quality.worklist',
+      }),
+      `inspection request ${request.requestId}`,
+    );
+}
+
 function qualityPorts(
   inventory: InventoryHttpPorts,
   setup: {
     readonly packageWeightRules: PackageWeightRules | undefined;
     readonly floorPush: ModulePortsInput['floorPush'];
+    readonly scoringMethods: ScoringRegistry;
+    readonly qualityPack: ResolvedQualityPack | undefined;
   },
 ): QualityPorts {
-  const { packageWeightRules, floorPush } = setup;
+  const { packageWeightRules, floorPush, scoringMethods, qualityPack } = setup;
   return {
-    ...(floorPush && {
-      inspectionRequested: (request: InspectionRequested) =>
-        pushQuietly(
-          floorPush({
-            tenantId: request.tenantId,
-            branchId: request.branchId,
-            permissionKey: INSPECTION_REQUESTED_PERMISSION,
-            eventKey: 'inspection_requested',
-            eventId: request.requestId,
-            variables: { number: request.number },
-            screen: 'quality.worklist',
-          }),
-          `inspection request ${request.requestId}`,
-        ),
+    scoringMethods,
+    ...(qualityPack && {
+      standards: () => qualityPack.standards,
+      defectCatalogue: () => qualityPack.defectCatalogue,
     }),
+    ...(floorPush && { inspectionRequested: tellInspectors(floorPush) }),
     lookupItems: namedItems,
     lookupSuppliers: namedParties,
     lookupStockLocationType: readStockKeyLocationType,

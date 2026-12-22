@@ -4,7 +4,7 @@ import { inventoryReadLimits } from '@loomtiq/contracts';
 import type { SelectOption } from '@loomtiq/ui/form';
 import { AccessDenied } from '@loomtiq/ui/shell';
 import { listLocations } from '@loomtiq/inventory/ui';
-import { httpQualityApi, InspectorWorklist } from '@loomtiq/quality/ui';
+import { httpInspectionApi, httpQualityApi, InspectorWorklist } from '@loomtiq/quality/ui';
 import { useSession } from '../../session/session';
 import { allows, allowsScreen } from '../registry';
 
@@ -43,9 +43,11 @@ export default function WorklistPage() {
   const session = useSession();
   const navigate = useNavigate();
   const [api] = useState(() => httpQualityApi());
+  const [inspectionApi] = useState(() => httpInspectionApi());
   const menu = session.menu;
   const canMove = allows(menu, 'quality.inspection-move.save');
   const canDecide = allows(menu, 'quality.disposition.save');
+  const canInspect = allows(menu, 'quality.inspection.save');
   const inspectionPlaces = useInspectionPlaces(canMove);
   if (!menu || !allowsScreen(menu, 'quality.request.view')) {
     return <AccessDenied code="AUTH-005" />;
@@ -55,9 +57,14 @@ export default function WorklistPage() {
       api={api}
       canMove={canMove}
       canDecide={canDecide}
+      canInspect={canInspect}
+      inspectionApi={inspectionApi}
       inspectionPlaces={inspectionPlaces}
       onOpenRequest={(row) => {
         void navigate(`/quality/requests/${encodeURIComponent(row.requestId)}`);
+      }}
+      onOpenInspection={(row) => {
+        void navigate(`/quality/inspections/${encodeURIComponent(row.requestId)}`);
       }}
     />
   );
