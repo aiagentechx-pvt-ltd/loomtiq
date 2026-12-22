@@ -122,6 +122,25 @@ describe('sign-in page', () => {
     expect(html).toContain('container-type: inline-size');
   });
 
+  it('#987 TC1 stacks the panels from a viewport rule and shrinks the brand panel to a band at phone width', () => {
+    // A container query cannot style its own container, so the shell's direction needs a media query.
+    expect(html).toMatch(/@media \(max-width: 899px\) \{\s*\.shell \{ flex-direction: column; \}/);
+    expect(html).not.toMatch(/@container signin \(max-width: 899px\) \{\s*\.shell/);
+    expect(html).toMatch(
+      /@container signin \(max-width: 599px\) \{[^@]*\.brand-copy, \.thread, \.brand-chips \{ display: none; \}/,
+    );
+    expect(html).toContain('.form-panel { flex: 1 1 auto; width: 100%; }');
+    expect(html).toContain('padding: 28px 20px 20px');
+  });
+
+  it('#987 TC2 keeps the desktop split and padding rules', () => {
+    expect(html).toContain('.form-panel main {\n      flex: 1;');
+    expect(html).toContain('padding: 48px 56px 32px');
+    expect(html).toContain('flex: 1 1 58%');
+    expect(html).toContain('flex: 1 1 42%');
+    expect(html).toContain('.shell {\n      container-type: inline-size;');
+  });
+
   it('shows the product name only when brand configuration is absent', () => {
     expect(html).toContain('class="brand-product">loomtiq</');
     expect(html).not.toContain('class="brand-headline"');

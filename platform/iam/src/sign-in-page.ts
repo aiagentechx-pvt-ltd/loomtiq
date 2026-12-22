@@ -311,8 +311,11 @@ const formCss = `
       .form-panel { flex: 1 1 47%; }
       .form-panel main, .notices, footer { padding-left: 40px; padding-right: 40px; }
     }
-    @container signin (max-width: 899px) {
+    /* A container query cannot style its own container, so the stacking is a viewport query. */
+    @media (max-width: 899px) {
       .shell { flex-direction: column; }
+    }
+    @container signin (max-width: 899px) {
       .form-panel { flex: 1 1 auto; width: 100%; }
       .form-panel main { padding: 28px 20px 20px; justify-content: flex-start; }
       .notices, footer { padding-left: 20px; padding-right: 20px; }
