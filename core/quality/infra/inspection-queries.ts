@@ -175,8 +175,8 @@ const FAIL_VERDICT = 'fail';
 export interface RequestVerdicts {
   /** True when the request's lot result has the verdict `fail`. False with no inspection or no lot result. */
   readonly lotFailed: boolean;
-  /** True when any unit result of the request has the verdict `fail`. False with no inspection. */
-  readonly unitFailed: boolean;
+  /** The stock keys of the units whose result has the verdict `fail`. Empty with no inspection. */
+  readonly failedStockKeyIds: readonly string[];
 }
 
 /** Two statements, however many units the request has. */
@@ -191,14 +191,13 @@ export async function findRequestVerdicts(
     .where(eq(inspection.requestId, requestId));
   // Through the inspection, so both joins use an index: inspection_unit has none on request_id.
   const failedUnitRows = await tx
-    .select({ unitId: unitResult.unitId })
+    .select({ stockKeyId: inspectionUnit.stockKeyId })
     .from(inspection)
     .innerJoin(inspectionUnit, eq(inspectionUnit.inspectionId, inspection.id))
     .innerJoin(unitResult, eq(unitResult.unitId, inspectionUnit.id))
-    .where(and(eq(inspection.requestId, requestId), eq(unitResult.verdict, FAIL_VERDICT)))
-    .limit(1);
+    .where(and(eq(inspection.requestId, requestId), eq(unitResult.verdict, FAIL_VERDICT)));
   return {
     lotFailed: lotRows.some((row) => row.verdict === FAIL_VERDICT),
-    unitFailed: failedUnitRows.length > 0,
+    failedStockKeyIds: failedUnitRows.map((row) => row.stockKeyId),
   };
 }

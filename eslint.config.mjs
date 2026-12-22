@@ -307,6 +307,8 @@ export default tseslint.config(
       'products/loomtiq/apps/web/**/*.tsx',
       'core/*/ui/**/*.ts',
       'core/*/ui/**/*.tsx',
+      'products/loomtiq/modules/*/ui/**/*.ts',
+      'products/loomtiq/modules/*/ui/**/*.tsx',
       'platform/ui/src/**/*.ts',
       'platform/ui/src/**/*.tsx',
     ],
@@ -340,6 +342,8 @@ export default tseslint.config(
       'products/loomtiq/apps/web/**/*.tsx',
       'core/*/ui/**/*.ts',
       'core/*/ui/**/*.tsx',
+      'products/loomtiq/modules/*/ui/**/*.ts',
+      'products/loomtiq/modules/*/ui/**/*.tsx',
     ],
     rules: {
       'no-restricted-imports': [

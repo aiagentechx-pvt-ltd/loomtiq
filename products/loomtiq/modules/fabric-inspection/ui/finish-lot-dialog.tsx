@@ -1,0 +1,69 @@
+import { useState } from 'react';
+import type { InspectionRun } from '@loomtiq/contracts';
+import type { QualityInspectionApi } from '@loomtiq/quality/ui';
+import { Button, FormDialog, InlineAlert } from '@loomtiq/ui/form';
+import { useMessages } from '@loomtiq/ui/shell';
+import { useFinishLot } from './use-capture-commands';
+
+interface FinishLotDialogProps {
+  api: QualityInspectionApi;
+  run: InspectionRun;
+  refresh: () => Promise<void>;
+  onClose: () => void;
+  /** Runs once the server has finished the lot, before the dialog closes. */
+  onFinished: () => void;
+}
+
+/** How many units are finished and how many the standard needs. A refusal shows here and the dialog stays open. */
+function FinishLotDialog({ api, run, refresh, onClose, onFinished }: FinishLotDialogProps) {
+  const t = useMessages();
+  const { finishLot, problem, isBusy } = useFinishLot(api, refresh);
+  const { unitLabel, minimumUnits } = run.standard;
+  const finishedCount = run.units.filter((unit) => unit.state === 'finished').length;
+
+  async function confirm() {
+    if (!(await finishLot(run.requestId, run.requestVersion))) return;
+    onFinished();
+    onClose();
+  }
+
+  return (
+    <FormDialog
+      open
+      title={t('inspection.finishLot.title')}
+      confirmLabel={t('inspection.finishLot.confirm')}
+      busy={isBusy}
+      onConfirm={() => void confirm()}
+      onCancel={onClose}
+    >
+      {problem === null ? null : <InlineAlert tone="error" title={problem} />}
+      <p>
+        {t('inspection.finishLot.finished', {
+          unitLabel,
+          finished: finishedCount,
+          total: run.units.length,
+        })}
+      </p>
+      <p>{t('inspection.finishLot.minimum', { minimum: minimumUnits })}</p>
+    </FormDialog>
+  );
+}
+
+export type FinishLotButtonProps = Omit<FinishLotDialogProps, 'onClose'> & { disabled: boolean };
+
+/** The Finish lot button, and the dialog it opens. A lot that is finished cannot be finished again. */
+export function FinishLotButton({ disabled, ...dialog }: FinishLotButtonProps) {
+  const t = useMessages();
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <Button
+        disabled={disabled || dialog.run.state === 'finished'}
+        onClick={() => setIsOpen(true)}
+      >
+        {t('inspection.capture.finishLot')}
+      </Button>
+      {isOpen ? <FinishLotDialog {...dialog} onClose={() => setIsOpen(false)} /> : null}
+    </>
+  );
+}

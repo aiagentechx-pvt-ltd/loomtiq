@@ -98,9 +98,9 @@ export const resultMeasure = quality.table(
 );
 
 /**
- * Append-only: what a decision does with one stock key, with the key's own quantity. A decision
- * with one action for the whole lot has no lines; a mixed decision (`partial_release`) has one
- * per key.
+ * Append-only: what a decision does with one stock key, with the key's own quantity. Every
+ * decision on a request that has a stock key stores one line per key, whole-lot or mixed
+ * (`partial_release`).
  */
 export const dispositionLine = quality.table(
   'disposition_line',
