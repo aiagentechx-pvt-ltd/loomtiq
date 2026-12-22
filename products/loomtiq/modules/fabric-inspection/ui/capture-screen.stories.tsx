@@ -1,20 +1,97 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { userEvent, within } from 'storybook/test';
 import { captureErrors } from '@loomtiq/contracts';
+import type { CaptureOutcome } from '@loomtiq/quality/ui';
+import { newCommandId } from '@loomtiq/ui/form';
 import { FourPointCaptureScreen } from './capture-screen';
 import { sampleRequestId, SampleCaptureApi } from './capture.sample';
 
-/** Each render gets its own server stand-in, so a reading made in one story never leaks into another. */
-function FreshCaptureScreen(props: {
+const sampleBusinessDate = '2026-12-01';
+const firstUnitId = '0199b2a0-7c31-7abc-8def-0a0000000000';
+
+/** The answer of a command the sample must accept; a refusal stops the story with the server's message. */
+async function accepted(pending: Promise<CaptureOutcome>): Promise<void> {
+  const outcome = await pending;
+  if (!outcome.ok) throw new Error(`The sample capture was refused: ${outcome.failure.message}`);
+}
+
+/** The first roll has its length, its width and two defects, so its live result and its defects table are filled. */
+async function recordFirstRoll(api: SampleCaptureApi): Promise<void> {
+  const envelope = () => ({
+    commandId: newCommandId(),
+    businessDate: sampleBusinessDate,
+    inspectionUnitId: firstUnitId,
+  });
+  await accepted(
+    api.recordResult({
+      ...envelope(),
+      characteristicCode: 'actual_length',
+      value: { value: '120.000', unit: 'MTR' },
+    }),
+  );
+  await accepted(
+    api.recordResult({
+      ...envelope(),
+      characteristicCode: 'cuttable_width',
+      value: { value: '56.500', unit: 'INH' },
+    }),
+  );
+  await accepted(
+    api.recordDefect({
+      ...envelope(),
+      defectCode: 'slub',
+      severityClass: 'points_2',
+      along: { value: '12.000', unit: 'MTR' },
+      zone: 'left',
+    }),
+  );
+  await accepted(
+    api.recordDefect({
+      ...envelope(),
+      defectCode: 'hole',
+      severityClass: 'points_4',
+      along: { value: '64.500', unit: 'MTR' },
+      zone: 'middle',
+    }),
+  );
+}
+
+/** The first roll as above, and finished, so the dialog has a roll to count. */
+async function finishFirstRoll(api: SampleCaptureApi): Promise<void> {
+  await recordFirstRoll(api);
+  await accepted(
+    api.finishUnit({
+      commandId: newCommandId(),
+      businessDate: sampleBusinessDate,
+      inspectionUnitId: firstUnitId,
+    }),
+  );
+}
+
+interface FreshCaptureScreenProps {
   canCapture: boolean;
   refuseDefects?: boolean;
   touch?: boolean;
-}) {
+  /** Fills the server stand-in before the screen reads it. */
+  seed?: (api: SampleCaptureApi) => Promise<void>;
+}
+
+/** Each render gets its own server stand-in, so a reading made in one story never leaks into another. */
+function FreshCaptureScreen({ seed, ...props }: FreshCaptureScreenProps) {
   const [api] = useState(() => {
     const sample = new SampleCaptureApi();
     if (props.refuseDefects) sample.defectRefusal = captureErrors.unitFinished;
     return sample;
   });
+  const [seeding] = useState(() => (seed === undefined ? Promise.resolve() : seed(api)));
+  const [isSeeded, setIsSeeded] = useState(false);
+  useEffect(() => {
+    void seeding.then(() => {
+      setIsSeeded(true);
+    });
+  }, [seeding]);
+  if (!isSeeded) return null;
   return (
     <FourPointCaptureScreen
       api={api}
@@ -45,3 +122,14 @@ export const DefectRefused: Story = { args: { refuseDefects: true } };
 
 /** On a tablet: floor density, so every control and the points tiles are large. */
 export const Tablet: Story = { args: { touch: true } };
+
+/** The first roll has both readings and two defects: the live result is filled and the defects table lists them. */
+export const ReadingsAndDefects: Story = { args: { seed: recordFirstRoll } };
+
+/** Finish lot is pressed with one roll finished: the dialog counts the finished rolls against the minimum. */
+export const FinishLotDialog: Story = {
+  args: { seed: finishFirstRoll },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Finish lot' }));
+  },
+};
