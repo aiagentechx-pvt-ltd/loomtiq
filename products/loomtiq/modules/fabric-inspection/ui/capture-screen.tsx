@@ -10,9 +10,10 @@ import {
   MainAside,
   Stack,
 } from '@loomtiq/ui/form';
-import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
+import { PageFrame, UiKitProvider, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { AddDefectCard } from './add-defect-card';
 import { DefectsTable } from './defects-table';
+import { FinishLotButton, type FinishLotButtonProps } from './finish-lot-dialog';
 import { LotSoFarCard } from './lot-so-far-card';
 import { MeasurementsCard } from './measurements-card';
 import { UnitPicker } from './unit-picker';
@@ -30,8 +31,10 @@ export interface FourPointCaptureScreenProps {
   requestId: string;
   /** The user may record readings and defects. */
   canCapture: boolean;
-  /** Called when the inspector finishes the inspection. The finish action is built in FPI-23. */
+  /** Called once the server has finished the lot. */
   onFinished: () => void;
+  /** A tablet or other touch screen: floor density, so every control is large. */
+  touch?: boolean;
 }
 
 const captureCrumbs: Crumb[] = [
@@ -65,10 +68,11 @@ interface UnitAsideProps {
   standard: InspectionStandard | null;
   canFinish: boolean;
   onFinish: () => void;
+  lot: Pick<FinishLotButtonProps, 'api' | 'refresh' | 'onFinished'>;
 }
 
-/** The unit's live result, the lot so far and the button that finishes the unit. */
-function UnitAside({ run, unit, standard, canFinish, onFinish }: UnitAsideProps) {
+/** The unit's live result, the lot so far and the buttons that finish the unit and the lot. */
+function UnitAside({ run, unit, standard, canFinish, onFinish, lot }: UnitAsideProps) {
   const t = useMessages();
   const { unitLabel } = run.standard;
   return (
@@ -78,6 +82,7 @@ function UnitAside({ run, unit, standard, canFinish, onFinish }: UnitAsideProps)
       <Button primary disabled={!canFinish || unit.state === 'finished'} onClick={onFinish}>
         {t('inspection.capture.finish', { unitLabel: unitLabel.toLowerCase() })}
       </Button>
+      <FinishLotButton run={run} disabled={!canFinish} {...lot} />
     </Stack>
   );
 }
@@ -170,6 +175,7 @@ interface UnitWorkProps {
   canCapture: boolean;
   refresh: () => Promise<void>;
   onSelect: (inspectionUnitId: string) => void;
+  onFinished: () => void;
 }
 
 /** The picked unit: its readings and defects on the left, its live result, the lot and Finish on the right. */
@@ -183,6 +189,7 @@ function UnitWork({
   canCapture,
   refresh,
   onSelect,
+  onFinished,
 }: UnitWorkProps) {
   const reading = useRecordReading(api, refresh);
   const commands = useCaptureCommands(api, refresh);
@@ -226,6 +233,7 @@ function UnitWork({
           standard={standard}
           canFinish={canEdit}
           onFinish={() => void finishAndScanNext()}
+          lot={{ api, refresh, onFinished }}
         />
       }
     />
@@ -239,6 +247,7 @@ interface CaptureBodyProps {
   catalogue: DefectCatalogue;
   canCapture: boolean;
   refresh: () => Promise<void>;
+  onFinished: () => void;
 }
 
 function CaptureBody({ run, ...work }: CaptureBodyProps) {
@@ -264,11 +273,22 @@ function CaptureBody({ run, ...work }: CaptureBodyProps) {
 }
 
 /** Capture screen: pick a unit, record its readings and defects, and read the server's live result for it and for the lot so far. */
-export function FourPointCaptureScreen({
+export function FourPointCaptureScreen({ touch = false, ...props }: FourPointCaptureScreenProps) {
+  return touch ? (
+    <UiKitProvider density="floor">
+      <CaptureContent {...props} />
+    </UiKitProvider>
+  ) : (
+    <CaptureContent {...props} />
+  );
+}
+
+function CaptureContent({
   api,
   requestId,
   canCapture,
-}: FourPointCaptureScreenProps) {
+  onFinished,
+}: Omit<FourPointCaptureScreenProps, 'touch'>) {
   const { state, refresh, retry } = useInspectionRun(api, requestId);
   if (state.kind === 'ready') {
     return (
@@ -279,6 +299,7 @@ export function FourPointCaptureScreen({
         catalogue={state.catalogue}
         canCapture={canCapture}
         refresh={refresh}
+        onFinished={onFinished}
       />
     );
   }

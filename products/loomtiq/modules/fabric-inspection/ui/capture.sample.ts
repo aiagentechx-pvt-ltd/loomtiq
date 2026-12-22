@@ -2,6 +2,7 @@ import {
   captureErrors,
   type InspectionRun,
   type InspectionSetup,
+  type FinishInspectionInput,
   type FinishUnitInput,
   type InspectionUnitView,
   type RecordCharacteristicResultInput,
@@ -137,6 +138,7 @@ export class SampleCaptureApi implements QualityInspectionApi {
   readonly voids: VoidResultLineInput[] = [];
   readonly defects: RecordDefectInput[] = [];
   readonly finishes: FinishUnitInput[] = [];
+  readonly lotFinishes: FinishInspectionInput[] = [];
   /** The next defect command is refused with this. */
   defectRefusal: { code: string; message: string } | null = null;
   /** Defect commands that are recorded and then fail without an answer, as a lost connection does. */
@@ -236,7 +238,24 @@ export class SampleCaptureApi implements QualityInspectionApi {
     return Promise.resolve({ ok: true, result: { commandId: command.commandId, lineId: null } });
   }
 
-  finishInspection = notUsed;
+  /** Refuses as the server does: a unit with lines still open, then too few finished units. */
+  finishInspection(command: FinishInspectionInput): Promise<CaptureOutcome> {
+    this.lotFinishes.push(command);
+    const { units, standard } = this.current;
+    const hasUnfinishedWork = units.some(
+      (unit) =>
+        unit.state !== 'finished' && (unit.measurements.length > 0 || unit.defects.length > 0),
+    );
+    if (hasUnfinishedWork) {
+      return Promise.resolve({ ok: false, failure: captureErrors.unitNotFinished });
+    }
+    if (units.filter((unit) => unit.state === 'finished').length < standard.minimumUnits) {
+      return Promise.resolve({ ok: false, failure: captureErrors.tooFewUnits });
+    }
+    this.current = { ...this.current, state: 'finished', requestVersion: requestVersion + 1 };
+    return Promise.resolve({ ok: true, result: { commandId: command.commandId, lineId: null } });
+  }
+
   startInspection = notUsed;
 
   private unitOf(inspectionUnitId: string) {
