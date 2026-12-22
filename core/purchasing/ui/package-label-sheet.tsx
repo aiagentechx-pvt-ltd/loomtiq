@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import type { PackageLabel, PackageLabels } from '@loomtiq/contracts';
+import { useCallback, useState, type ReactNode } from 'react';
+import type { PackageLabel, PackageLabels, PrintLabelsCommand } from '@loomtiq/contracts';
 import {
   Barcode,
   Button,
@@ -14,9 +14,17 @@ import {
 import { PageFrame, useMessages } from '@loomtiq/ui/shell';
 import type { PackageLabelsApi } from './purchasing-read-api';
 
+/** What a print action is asked to print: the declared packages of the sheet and the label kind. */
+export interface PackageLabelPrintJob {
+  packageIds: string[];
+  kind: PrintLabelsCommand['kind'];
+}
+
 export interface PackageLabelSheetProps {
   api: PackageLabelsApi;
   expectedReceiptId: string;
+  /** The host's extra print action, such as printing on a Zebra. Without it only the browser print shows. */
+  printAction?: (job: PackageLabelPrintJob) => ReactNode;
 }
 
 const sheetCrumbs = [
@@ -56,7 +64,13 @@ function LabelBlock({ label }: { label: PackageLabel }) {
   );
 }
 
-function LabelsBody({ labels, onPrint }: { labels: PackageLabels; onPrint: () => void }) {
+interface LabelsBodyProps {
+  labels: PackageLabels;
+  onPrint: () => void;
+  printAction?: PackageLabelSheetProps['printAction'];
+}
+
+function LabelsBody({ labels, onPrint, printAction }: LabelsBodyProps) {
   const t = useMessages();
   if (labels.labels.length === 0) {
     return (
@@ -70,9 +84,12 @@ function LabelsBody({ labels, onPrint }: { labels: PackageLabels; onPrint: () =>
       crumbs={sheetCrumbs}
       titleKey="purchasing.labels.title"
       actions={
-        <Button primary onClick={onPrint}>
-          {t('purchasing.labels.print')}
-        </Button>
+        <>
+          {printAction?.({ packageIds: labels.labels.map((label) => label.id), kind: 'unit_face' })}
+          <Button primary onClick={onPrint}>
+            {t('purchasing.labels.print')}
+          </Button>
+        </>
       }
     >
       <div className="lq-label-sheet">
@@ -87,6 +104,7 @@ function LabelsBody({ labels, onPrint }: { labels: PackageLabels; onPrint: () =>
 function PackageLabelSheetLoad({
   api,
   expectedReceiptId,
+  printAction,
   onRetry,
 }: PackageLabelSheetProps & { onRetry: () => void }) {
   const load = useCallback(() => api.packageLabels(expectedReceiptId), [api, expectedReceiptId]);
@@ -116,6 +134,7 @@ function PackageLabelSheetLoad({
   return (
     <LabelsBody
       labels={loaded.value}
+      printAction={printAction}
       onPrint={() => {
         window.print();
       }}

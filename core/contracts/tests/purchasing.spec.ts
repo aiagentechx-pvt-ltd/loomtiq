@@ -953,6 +953,7 @@ describe('purchasing error codes', () => {
 
 describe('#70 package labels of an expected receipt', () => {
   const packageLabel = {
+    id: '0199b2a0-7c31-7abc-8def-0b0000000001',
     packageCode: 'PKG-0001',
     label: 'P-01',
     number: 1,
@@ -988,6 +989,7 @@ describe('#70 package labels of an expected receipt', () => {
       ...packageLabels,
       labels: Array.from({ length: limit }, (_value, index) => ({
         ...packageLabel,
+        id: `0199b2a0-7c31-7abc-8def-${String(index).padStart(12, '0')}`,
         packageCode: `PKG-${index}`,
         label: `P-${index}`,
         number: index + 1,
@@ -997,7 +999,15 @@ describe('#70 package labels of an expected receipt', () => {
     expect(packageLabelsSchema.safeParse(atLimit).success).toBe(true);
     const beyond = packageLabelsSchema.safeParse({
       ...atLimit,
-      labels: [...atLimit.labels, { ...packageLabel, packageCode: 'PKG-extra', label: 'P-extra' }],
+      labels: [
+        ...atLimit.labels,
+        {
+          ...packageLabel,
+          id: '0199b2a0-7c31-7abc-8def-0b0000009999',
+          packageCode: 'PKG-extra',
+          label: 'P-extra',
+        },
+      ],
     });
     expect(issuePaths(beyond)).toContain('labels');
   });

@@ -413,6 +413,8 @@ export const expectedReceiptDetailSchema = z.object({
 
 /** One label per declared package. `packageCode` is loomtiq's code; `label` is the supplier's number. */
 export const packageLabelSchema = z.object({
+  /** The declared package's id: what a print job names. */
+  id,
   packageCode: reference,
   label: reference,
   number: z.number().int().min(1),

@@ -38,6 +38,7 @@ export async function readPackageLabels(
       }
       for (const stored of grouped.get(line.id) ?? []) {
         labels.push({
+          id: stored.id,
           packageCode: stored.packageCode,
           label: stored.label,
           lotCode: stored.lotCode,

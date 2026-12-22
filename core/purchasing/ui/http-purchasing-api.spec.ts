@@ -152,6 +152,7 @@ describe('http purchasing api', () => {
       },
       labels: [
         {
+          id: '0199b2a0-7c31-7abc-8def-0b0000000001',
           packageCode: 'PKG-0001',
           label: 'P-01',
           number: 1,
