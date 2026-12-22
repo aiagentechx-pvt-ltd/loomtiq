@@ -9,6 +9,18 @@ export interface WorklistCardLine {
   muted: boolean;
 }
 
+/** Units finished of units total; the server may not send it, and then the card says so. */
+function progressLine(inspection: WorklistRow['inspection']): WorklistCardLine {
+  if (inspection === undefined) {
+    return { key: 'quality.card.progressNotRecorded', values: {}, muted: true };
+  }
+  return {
+    key: 'quality.card.inspected',
+    values: { finished: inspection.unitsFinished, total: inspection.unitsTotal },
+    muted: true,
+  };
+}
+
 /** The card's text lines in reading order, given the kind's word; a missing fact is left out. */
 export function worklistCardLines(row: WorklistRow, kindText: string): WorklistCardLine[] {
   const lines: WorklistCardLine[] = [
@@ -48,7 +60,7 @@ export function worklistCardLines(row: WorklistRow, kindText: string): WorklistC
         muted: true,
       });
     }
-    lines.push({ key: 'quality.card.progressNotRecorded', values: {}, muted: true });
+    lines.push(progressLine(row.inspection));
   }
   return lines;
 }

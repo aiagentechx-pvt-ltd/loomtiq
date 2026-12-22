@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { dispositionChoices, dispositionOptions, isDecidable } from './disposition-options';
+import type { InspectionRun } from '@loomtiq/contracts';
+import {
+  dispositionChoices,
+  dispositionOptions,
+  isDecidable,
+  releaseBlock,
+} from './disposition-options';
 
 describe('disposition options', () => {
   it('INS-U8 TC1 lists the five choices in the order of the mockup', () => {
@@ -15,5 +21,45 @@ describe('disposition options', () => {
 
   it('INS-U8 TC1 lets only release and reject decide', () => {
     expect(dispositionChoices.filter(isDecidable)).toEqual(['release', 'reject']);
+  });
+
+  it('#957 TC3 blocks release for a failed lot, then for a failed unit, and not otherwise', () => {
+    const passed = { verdict: 'pass', grade: null, measures: [] } as const;
+    const failed = { verdict: 'fail', grade: null, measures: [] } as const;
+    const unit = (score: typeof passed | typeof failed): InspectionRun['units'][number] => ({
+      inspectionUnitId: '0199b2a0-7c31-7abc-8def-0a0000000001',
+      label: 'UNIT-1',
+      quantity: null,
+      state: 'finished',
+      measurements: [],
+      defects: [],
+      score,
+      scoreIsLive: false,
+      missingCharacteristics: [],
+    });
+    const run = (
+      units: InspectionRun['units'],
+      lotResult: InspectionRun['lotResult'],
+    ): InspectionRun => ({
+      inspectionId: '0199b2a0-7c31-7abc-8def-0b0000000001',
+      requestId: '0199b2a0-7c31-7abc-8def-010000000001',
+      requestVersion: 1,
+      requestState: 'awaiting_decision',
+      state: 'finished',
+      standard: {
+        code: 'standard_a',
+        version: 1,
+        label: 'Standard A',
+        unitLabel: 'Unit',
+        minimumUnits: 1,
+      },
+      units,
+      lotResult,
+    });
+    expect(releaseBlock(null)).toBeNull();
+    expect(releaseBlock(run([unit(passed)], { ...passed, unitsInspected: 1 }))).toBeNull();
+    expect(releaseBlock(run([unit(passed)], { ...failed, unitsInspected: 1 }))).toBe('lot_failed');
+    expect(releaseBlock(run([unit(failed)], { ...passed, unitsInspected: 1 }))).toBe('unit_failed');
+    expect(releaseBlock(run([unit(failed)], null))).toBe('unit_failed');
   });
 });

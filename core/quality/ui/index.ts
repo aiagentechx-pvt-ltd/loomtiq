@@ -1,8 +1,18 @@
 export { InspectorWorklist, type InspectorWorklistProps } from './inspector-worklist';
 export type { QualityReadApi } from './quality-read-api';
 export { MemoryQualityReadApi } from './memory-quality-read-api';
+export type { InspectionReads } from './inspection-view';
 export { DispositionScreen, type DispositionScreenProps } from './disposition-screen';
 export { httpQualityApi } from './http-quality-api';
+export { httpInspectionApi } from './http-inspection-api';
+export { MemoryInspectionApi } from './memory-inspection-api';
+export { inspectionSetupSample } from './inspection-sample';
+export type {
+  CaptureOutcome,
+  InspectionOutcome,
+  QualityInspectionApi,
+  StartOutcome,
+} from './quality-inspection-api';
 export { MemoryQualityApi } from './memory-quality-api';
 export { inspectionPlacesSample } from './quality-sample';
 export {

@@ -598,15 +598,13 @@ describe('inspector worklist', () => {
     expect(screen.queryByRole('button', { name: 'Decide' })).toBeNull();
   });
 
-  it('INS-U4 TC4 shows Start turned off on a ready card, with its reason linked', async () => {
+  it('#956 TC1 shows no Start on a ready card for someone without the right to inspect', async () => {
     renderDeciding(new MemoryQualityReadApi([await heldRow('ready', 'QR-READY')]));
     await boardLoaded();
 
     const card = within(cardOf('QR-READY'));
-    const start = card.getByRole('button', { name: 'Start' });
-    expect(start).toBeDisabled();
-    const reason = card.getByText('Result capture is not built yet');
-    expect(start).toHaveAttribute('aria-describedby', reason.id);
+    expect(card.queryByRole('button', { name: 'Start' })).toBeNull();
+    expect(card.queryByText('Result capture is not built yet')).toBeNull();
     expect(card.getByRole('button', { name: 'Decide' })).toBeEnabled();
   });
 
