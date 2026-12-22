@@ -23,7 +23,9 @@ import { findRequestVerdicts } from '../infra/inspection-queries';
 import {
   findRequestToDecide,
   insertDisposition,
+  insertDispositionLines,
   markRequestDecided,
+  type NewDispositionLine,
   type RequestToDecide,
 } from '../infra/disposition-repository';
 import { DecisionRefusal } from './decision-refusal';
@@ -31,8 +33,8 @@ import type { QualityPorts } from './ports';
 
 const DECIDABLE_STATES = ['ready', 'awaiting_decision'];
 const STATUS_CHANGE_PURPOSE = 'change-status';
-const UNIT_ACTIONS_NOT_YET =
-  'Deciding unit by unit is not available yet. Decide the whole lot, or leave the unit actions out.';
+const PARTIAL_RELEASE = 'partial_release';
+const PARTIAL_REASON_CODE = 'quality_partial';
 
 export interface DecideDispositionFactoryInput {
   /** The principal's active branch, never a body field. */
@@ -53,18 +55,6 @@ function conflict(): WriteError {
   return new WriteError(WriteErrorCode.conflict, writeErrorMessage(WriteErrorCode.conflict));
 }
 
-/**
- * The contract takes unit actions before this command can act on them (#952). Ignoring them would
- * release units the inspector rejected, so they are refused.
- */
-function assertWholeLot(input: DecideDispositionInput): void {
-  if (input.unitActions.length > 0) {
-    throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-      fields: [{ field: 'unitActions', message: UNIT_ACTIONS_NOT_YET }],
-    });
-  }
-}
-
 function loadDecidable(found: RequestToDecide | null, input: DecideDispositionInput) {
   if (!found) {
     throw new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound));
@@ -80,31 +70,18 @@ function loadDecidable(found: RequestToDecide | null, input: DecideDispositionIn
   return found;
 }
 
-/**
- * A failed lot is never released without a concession, and a failed unit is not released with its
- * lot until a decision can split them (#952). Reject is never blocked, and a request with no
- * inspection has no result to refuse on.
- */
-async function assertReleasable(
-  tx: AppDatabase,
-  request: RequestToDecide,
-  input: DecideDispositionInput,
-): Promise<void> {
-  if (input.action !== 'release') {
-    return;
-  }
-  const verdicts = await findRequestVerdicts(tx, request.id);
-  if (verdicts.lotFailed) {
-    throw new DecisionRefusal(qualityDecisionErrors.lotResultFailed, 'action');
-  }
-  if (verdicts.unitFailed) {
-    throw new DecisionRefusal(qualityDecisionErrors.unitResultFailed, 'action');
-  }
-}
+type UnitAction = DecideDispositionInput['action'];
+type DecisionAction = UnitAction | typeof PARTIAL_RELEASE;
 
 interface HeldStock {
   readonly stockKeyId: string;
+  /** The column case has no handling unit, so the line carries the request's lot code. */
+  readonly handlingUnitCode: string;
   readonly quantity: { value: string; unit: string };
+}
+
+interface PlannedStock extends HeldStock {
+  readonly action: UnitAction;
 }
 
 /** Key rows win over the column; a request with neither holds nothing to move. */
@@ -112,6 +89,7 @@ function heldStock(request: RequestToDecide): readonly HeldStock[] {
   if (request.stockKeys.length > 0) {
     return request.stockKeys.map((key) => ({
       stockKeyId: key.stockKeyId,
+      handlingUnitCode: key.handlingUnitCode,
       quantity: { value: key.quantityValue, unit: key.quantityUnit },
     }));
   }
@@ -121,26 +99,93 @@ function heldStock(request: RequestToDecide): readonly HeldStock[] {
   return [
     {
       stockKeyId: request.stockKeyId,
+      handlingUnitCode: request.lotCode,
       quantity: { value: request.lotValue, unit: request.lotUnit },
     },
   ];
 }
 
+/** Each key's action is its own entry or the default; an entry for a key the request lacks is refused. */
+function planStock(held: readonly HeldStock[], input: DecideDispositionInput): PlannedStock[] {
+  // The same id in another letter case is the same stock key, as in the contract.
+  const ownActions = new Map(
+    input.unitActions.map((entry) => [entry.stockKeyId.toLowerCase(), entry.action]),
+  );
+  const heldKeys = new Set(held.map((line) => line.stockKeyId.toLowerCase()));
+  if ([...ownActions.keys()].some((stockKeyId) => !heldKeys.has(stockKeyId))) {
+    throw new DecisionRefusal(qualityDecisionErrors.unitNotInRequest, 'unitActions');
+  }
+  return held.map((line) => ({
+    ...line,
+    action: ownActions.get(line.stockKeyId.toLowerCase()) ?? input.action,
+  }));
+}
+
+/** The one action when every key agrees, `partial_release` when they differ. */
+function decisionAction(planned: readonly PlannedStock[], input: DecideDispositionInput) {
+  const actions = new Set(planned.map((line) => line.action));
+  if (actions.size > 1) {
+    return PARTIAL_RELEASE;
+  }
+  return actions.values().next().value ?? input.action;
+}
+
+/**
+ * A failed lot releases no unit, not even a passed one: a partial release of a failed lot is a
+ * concession, which needs approval and is not built (ADR-0026 decisions 6 and 8). A failed unit is
+ * refused only when it is itself released; rejecting it is what a split is for. Reject is never
+ * blocked, and a request with no inspection has no result to refuse on.
+ */
+async function assertReleasable(
+  tx: AppDatabase,
+  decision: { request: RequestToDecide; planned: readonly PlannedStock[] },
+  input: DecideDispositionInput,
+): Promise<void> {
+  const { request, planned } = decision;
+  const released = planned.filter((line) => line.action === 'release');
+  const releasesNothing = planned.length > 0 ? released.length === 0 : input.action !== 'release';
+  if (releasesNothing) {
+    return;
+  }
+  const verdicts = await findRequestVerdicts(tx, request.id);
+  if (verdicts.lotFailed) {
+    throw new DecisionRefusal(qualityDecisionErrors.lotResultFailed, 'action');
+  }
+  const failedKeys = new Set(verdicts.failedStockKeyIds);
+  if (released.some((line) => failedKeys.has(line.stockKeyId))) {
+    throw new DecisionRefusal(qualityDecisionErrors.unitResultFailed, 'action');
+  }
+}
+
+function dispositionLineOf(line: PlannedStock): NewDispositionLine {
+  return {
+    stockKeyId: line.stockKeyId,
+    handlingUnitCode: line.handlingUnitCode,
+    action: line.action,
+    quantityValue: line.quantity.value,
+    quantityUnit: line.quantity.unit,
+  };
+}
+
 function statusChangeBody(
   input: DecideDispositionInput,
-  held: readonly HeldStock[],
-  context: { dispositionId: string; businessDate: string },
+  planned: readonly PlannedStock[],
+  context: { dispositionId: string; businessDate: string; action: DecisionAction },
 ): ChangeStatusCommand {
-  const target = STOCK_TARGETS[input.action];
+  const reasonCode =
+    context.action === PARTIAL_RELEASE
+      ? PARTIAL_REASON_CODE
+      : STOCK_TARGETS[context.action].reasonCode;
   return {
     commandId: deriveCommandId(input.commandId, STATUS_CHANGE_PURPOSE),
     businessDate: context.businessDate,
-    reasonCode: target.reasonCode,
+    reasonCode,
     dispositionId: context.dispositionId,
-    lines: held.map((line) => ({
-      ...line,
-      toStatus: target.toStatus,
-      toStatusReason: target.toStatusReason,
+    lines: planned.map((line) => ({
+      stockKeyId: line.stockKeyId,
+      quantity: line.quantity,
+      toStatus: STOCK_TARGETS[line.action].toStatus,
+      toStatusReason: STOCK_TARGETS[line.action].toStatusReason,
     })),
   };
 }
@@ -149,18 +194,17 @@ function statusChangeBody(
 async function postStock(
   session: CommandSession<DecideDispositionInput>,
   factory: DecideDispositionFactoryInput,
-  decision: { request: RequestToDecide; dispositionId: string },
+  decision: { planned: readonly PlannedStock[]; action: DecisionAction; dispositionId: string },
 ): Promise<string | null> {
-  const { request, dispositionId } = decision;
-  const held = heldStock(request);
-  if (held.length === 0) {
+  const { planned, action, dispositionId } = decision;
+  if (planned.length === 0) {
     return null;
   }
   const businessDate = factory.businessDate ?? session.stamp.at.toISOString().slice(0, 10);
   const result = await factory.ports.changeStockStatus({
     executeNested: session.executeNested,
     branchId: factory.branchId,
-    command: statusChangeBody(session.input, held, { dispositionId, businessDate }),
+    command: statusChangeBody(session.input, planned, { dispositionId, businessDate, action }),
   });
   return movementResultSchema.parse(result).movementId;
 }
@@ -171,6 +215,7 @@ function auditedDecision(input: {
   request: RequestToDecide;
   action: string;
   state: string;
+  lineCount: number;
 }): readonly AuditedRow[] {
   const { branchId, dispositionId, request } = input;
   return [
@@ -183,6 +228,7 @@ function auditedDecision(input: {
         { field: 'request_id', after: request.id },
         { field: 'action', after: input.action },
         { field: 'state', after: input.state },
+        { field: 'line_count', after: String(input.lineCount) },
       ],
     },
     {
@@ -210,21 +256,27 @@ export function decideDispositionCommand(
       if (!scope.branchIds.includes(factory.branchId)) {
         throw new AuthError(AuthErrorCode.outsideScope, 'The branch is outside your scope.');
       }
-      assertWholeLot(input);
       const request = loadDecidable(await findRequestToDecide(tx, input.requestId), input);
-      await assertReleasable(tx, request, input);
+      const planned = planStock(heldStock(request), input);
+      await assertReleasable(tx, { request, planned }, input);
+      const action = decisionAction(planned, input);
       const dispositionId = uuidv7();
-      const movementId = await postStock(session, factory, { request, dispositionId });
+      const movementId = await postStock(session, factory, { planned, action, dispositionId });
       const state = movementId === null ? 'recorded' : 'posted';
       await insertDisposition(tx, stamp, {
         id: dispositionId,
         branchId: factory.branchId,
         requestId: request.id,
-        action: input.action,
+        action,
         state,
         reason: input.reason,
         movementId,
         decidedByName: actor.label,
+      });
+      await insertDispositionLines(tx, stamp, {
+        dispositionId,
+        branchId: factory.branchId,
+        lines: planned.map(dispositionLineOf),
       });
       if (!(await markRequestDecided(tx, request, { ...stamp, version: request.version + 1 }))) {
         throw conflict();
@@ -241,8 +293,9 @@ export function decideDispositionCommand(
           branchId: factory.branchId,
           dispositionId,
           request,
-          action: input.action,
+          action,
           state,
+          lineCount: planned.length,
         }),
       };
     },
