@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { code } from './inventory-commands';
 import { locationRowSchema } from './inventory-read';
+import { count } from './purchasing-refs';
 
 export const placeOccupancies = ['empty', 'in_use'] as const;
 
@@ -7,6 +9,10 @@ const placeRackPlaceSchema = locationRowSchema.pick({ id: true, code: true, name
   occupancy: z.enum(placeOccupancies),
   /** True while any open count freezes this place, whatever items that count lists (the conservative reading). */
   lockedForCount: z.boolean(),
+  /** The zone and capacity the place's rule gives it, found by path (ADR-0034 D2). Optional, so a read from before rules existed still parses and the web and the app change later, not together. */
+  zoneKey: code.nullable().optional(),
+  capacityUnits: z.number().int().nullable().optional(),
+  used: count.optional(),
 });
 
 /**
