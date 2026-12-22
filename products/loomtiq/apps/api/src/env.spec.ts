@@ -66,6 +66,32 @@ describe('loadEnv', () => {
     expect(() => loadEnv(validSource({ BACKGROUND_WORKERS: 'no' }))).toThrow(/BACKGROUND_WORKERS/);
   });
 
+  it('WRT-R03 receipt pruning settings default to 90 days, every 6 hours, 20,000 rows, and refuse bad values', () => {
+    const defaults = loadEnv(validSource());
+    expect(defaults.RECEIPT_RETENTION_DAYS).toBe(90);
+    expect(defaults.RECEIPT_PRUNE_INTERVAL_MINUTES).toBe(360);
+    expect(defaults.RECEIPT_PRUNE_MAX_PER_TENANT).toBe(20_000);
+    const set = loadEnv(
+      validSource({
+        RECEIPT_RETENTION_DAYS: '30',
+        RECEIPT_PRUNE_INTERVAL_MINUTES: '0',
+        RECEIPT_PRUNE_MAX_PER_TENANT: '5000',
+      }),
+    );
+    expect(set.RECEIPT_RETENTION_DAYS).toBe(30);
+    expect(set.RECEIPT_PRUNE_INTERVAL_MINUTES).toBe(0);
+    expect(set.RECEIPT_PRUNE_MAX_PER_TENANT).toBe(5000);
+    expect(() => loadEnv(validSource({ RECEIPT_RETENTION_DAYS: '0' }))).toThrow(
+      /RECEIPT_RETENTION_DAYS/,
+    );
+    expect(() => loadEnv(validSource({ RECEIPT_PRUNE_INTERVAL_MINUTES: '-1' }))).toThrow(
+      /RECEIPT_PRUNE_INTERVAL_MINUTES/,
+    );
+    expect(() => loadEnv(validSource({ RECEIPT_PRUNE_MAX_PER_TENANT: '1.5' }))).toThrow(
+      /RECEIPT_PRUNE_MAX_PER_TENANT/,
+    );
+  });
+
   it('refuses to start in production without an explicit proxy hop count, and accepts 0 set on purpose', () => {
     const production = validSource({
       NODE_ENV: 'production',

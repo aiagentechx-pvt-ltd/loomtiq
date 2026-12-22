@@ -69,6 +69,7 @@ import {
 } from './pool-shutdown';
 import { cachedTenantList, TENANT_LIST_REFRESH_MS } from './system/cached-tenants';
 import { productTenants } from './system/product-tenants';
+import { receiptPruneProviders } from './system/receipt-prune-providers';
 import {
   SIGN_IN_EVENT_ACTOR_ID,
   SIGN_IN_EVENT_POLL_MS,
@@ -311,6 +312,7 @@ export class AppModule implements NestModule {
               onUserDeactivated,
             )
           : []),
+        ...(workersOn && tenants ? receiptPruneProviders(env, tenants, WORKER_POOL_MAX) : []),
         ...(workersOn &&
         (options.signInEvents || !options.access?.identity) &&
         (options.signInEvents?.tenants ?? tenants)
