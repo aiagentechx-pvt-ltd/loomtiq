@@ -1,6 +1,8 @@
 import { and, eq, inArray, notExists, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { AppDatabase } from '@loomtiq/db';
+import { handlingUnit } from './handling-unit-schema';
+import type { HandlingUnitNode } from './handling-unit-repository';
 import { placeRule } from './place-rule-schema';
 import { balance, location, stockKey } from './schema';
 import { stockCountLocation } from './stock-count-schema';
@@ -150,4 +152,33 @@ export function findStatusesInUnits(
           : [{ handlingUnitId: row.handlingUnitId, status: row.status }],
       ),
     );
+}
+
+/**
+ * The asked units that sit in the caller's branches, in one statement. Row-level security does not
+ * scope handling units by branch, so the branch filter is here, as in the scan resolver.
+ */
+export async function findUnitsInBranches(
+  tx: AppDatabase,
+  input: { readonly handlingUnitIds: readonly string[]; readonly branchIds: readonly string[] },
+): Promise<Map<string, HandlingUnitNode>> {
+  if (input.handlingUnitIds.length === 0 || input.branchIds.length === 0) {
+    return new Map();
+  }
+  const rows = await tx
+    .select({
+      id: handlingUnit.id,
+      branchId: handlingUnit.branchId,
+      code: handlingUnit.code,
+      typeKey: handlingUnit.typeKey,
+      parentHandlingUnitId: handlingUnit.parentHandlingUnitId,
+    })
+    .from(handlingUnit)
+    .where(
+      and(
+        inArray(handlingUnit.id, [...input.handlingUnitIds]),
+        inArray(handlingUnit.branchId, [...input.branchIds]),
+      ),
+    );
+  return new Map(rows.map((row) => [row.id, row]));
 }
