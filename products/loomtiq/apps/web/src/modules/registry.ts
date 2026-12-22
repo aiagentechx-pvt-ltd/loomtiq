@@ -4,6 +4,7 @@ import type { MenuResponse, ScopeAssignment } from '../session/menu';
 import { trailingRoutes } from './floor-routes';
 import { movementRoutes } from './inventory-routes';
 import { inspectionRoutes } from './quality-routes';
+import { gateOutRoutes, shippingRoutes } from './shipping-routes';
 
 export interface WebRoute {
   path: string;
@@ -108,6 +109,7 @@ export const webRoutes: readonly WebRoute[] = [
     ownsFrame: true,
     lazy: () => import('./gate/gate-page'),
   },
+  ...gateOutRoutes,
   {
     path: 'purchasing/purchase-orders',
     permission: 'purchasing.purchase-order.view',
@@ -268,6 +270,7 @@ export const webRoutes: readonly WebRoute[] = [
     lazy: () => import('./inventory/stock-count-page'),
   },
   ...movementRoutes,
+  ...shippingRoutes,
   {
     path: 'inventory/issue/*',
     href: 'inventory/issue',
