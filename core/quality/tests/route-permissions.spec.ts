@@ -44,6 +44,10 @@ describe('quality routes check their own action', () => {
     expect(permissions.map(permissionKey)).toContain(key);
   });
 
+  it('#950 TC8 inspectionRun requires quality.inspection.view', () => {
+    expect(permissionOf('inspectionRun')).toBe('quality.inspection.view');
+  });
+
   it('QA-T03 TC9 every handler has a permission', () => {
     const handlers = Object.getOwnPropertyNames(QualityController.prototype).filter(
       (name) => name !== 'constructor' && name !== 'reader' && name !== 'callerOf',
@@ -53,6 +57,7 @@ describe('quality routes check their own action', () => {
       'findings',
       'finishInspection',
       'finishUnit',
+      'inspectionRun',
       'inspectionSetup',
       'moveToInspection',
       'recordDefect',
