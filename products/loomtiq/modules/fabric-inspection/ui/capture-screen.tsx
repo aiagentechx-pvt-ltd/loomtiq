@@ -80,7 +80,7 @@ function UnitAside({
       <UnitResultCard unit={unit} unitLabel={unitLabel} standard={standard} layout={layout}>
         {inResult}
       </UnitResultCard>
-      <LotSoFarCard run={run} />
+      <LotSoFarCard run={run} layout={layout} />
       <Button primary disabled={!canFinish || unit.state === 'finished'} onClick={onFinish}>
         {t('inspection.capture.finish', { unitLabel: unitLabel.toLowerCase() })}
       </Button>

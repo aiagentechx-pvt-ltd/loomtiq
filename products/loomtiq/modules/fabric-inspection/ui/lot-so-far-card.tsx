@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { InspectionRun } from '@loomtiq/contracts';
 import { SectionCard, StatusChip } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
@@ -5,6 +6,14 @@ import { measureCodes, measureOf, measureText, type ScoreMeasure } from './score
 import { gradeText, verdictLook } from './verdict-look';
 
 const lotFigureCode = 'average_points_per_area';
+
+/** The label at one end of a row and its chip at the other, as the mockup sets them. */
+const rowStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 12,
+};
 
 interface ScoredUnit {
   inspectionUnitId: string;
@@ -33,16 +42,45 @@ function scoredUnits(run: InspectionRun): ScoredUnit[] {
   });
 }
 
+/** The lot figure with its limit and the lot's verdict, once the server has made it; until then, when it will show. */
+function LotAverage({ run }: { run: InspectionRun }) {
+  const t = useMessages();
+  const lotFigure = measureOf(run.lotResult, lotFigureCode);
+  if (run.lotResult === null || lotFigure === undefined) {
+    return <p>{t('inspection.capture.lot.pending')}</p>;
+  }
+  if (lotFigure.limit === null) {
+    return <p>{t('inspection.capture.lot.result', { figure: measureText(lotFigure) })}</p>;
+  }
+  const look = verdictLook[run.lotResult.verdict];
+  return (
+    <div style={rowStyle}>
+      <span>
+        {t('inspection.capture.lot.average', {
+          figure: measureText(lotFigure),
+          limit: lotFigure.limit,
+        })}
+      </span>
+      <StatusChip tone={look.tone} shape={look.shape}>
+        {t(look.key)}
+      </StatusChip>
+    </div>
+  );
+}
+
 /** The units scored so far, how many are still to go, and the lot figure once the server has made it. */
-export function LotSoFarCard({ run }: { run: InspectionRun }) {
+export function LotSoFarCard({ run, layout }: { run: InspectionRun; layout?: 'tablet' }) {
   const t = useMessages();
   const scored = scoredUnits(run);
   const toGo = run.units.length - scored.length;
-  const lotFigure = measureOf(run.lotResult, lotFigureCode);
   return (
     <SectionCard title={t('inspection.capture.lot.title')}>
       {scored.map(({ inspectionUnitId, label, figure, look, grade }) => (
-        <div key={inspectionUnitId} className="lq-page-actions">
+        <div
+          key={inspectionUnitId}
+          className={layout === 'tablet' ? 'lq-page-actions' : undefined}
+          style={layout === 'tablet' ? undefined : rowStyle}
+        >
           <span>{label}</span>
           <StatusChip tone={look.tone} shape={look.shape}>
             {grade === null
@@ -55,11 +93,7 @@ export function LotSoFarCard({ run }: { run: InspectionRun }) {
         </div>
       ))}
       {toGo > 0 ? <p>{t('inspection.capture.lot.toGo', { count: toGo })}</p> : null}
-      <p>
-        {lotFigure === undefined
-          ? t('inspection.capture.lot.pending')
-          : t('inspection.capture.lot.result', { figure: measureText(lotFigure) })}
-      </p>
+      <LotAverage run={run} />
     </SectionCard>
   );
 }

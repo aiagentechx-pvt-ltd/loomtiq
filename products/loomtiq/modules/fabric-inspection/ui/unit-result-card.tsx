@@ -58,6 +58,43 @@ function readingOf(unit: InspectionUnitView, code: string): string {
   return line === undefined ? '' : quantityText(line.value);
 }
 
+interface DeskFiguresProps {
+  unit: InspectionUnitView;
+  total: ScoreMeasure;
+  figure: ScoreMeasure;
+  standard: InspectionStandard | null;
+}
+
+/** The unit's total points and area, then the figure large with the line that says where it comes from. */
+function DeskFigures({ unit, total, figure, standard }: DeskFiguresProps) {
+  const t = useMessages();
+  const length = readingOf(unit, LENGTH_CODE);
+  const width = readingOf(unit, WIDTH_CODE);
+  return (
+    <>
+      <FactList
+        entries={[
+          {
+            key: 'total',
+            label: measureWords(standard, measureCodes.total),
+            value: measureText(total),
+          },
+          {
+            key: 'area',
+            label: t('inspection.capture.result.area'),
+            value: t('inspection.capture.result.areaValue', { length, width }),
+          },
+        ]}
+      />
+      <p style={figureLineStyle}>{measureWords(standard, measureCodes.figure)}</p>
+      <div style={bigFigureStyle}>{measureText(figure)}</div>
+      <p style={figureLineStyle}>
+        {t('inspection.capture.result.formula', { total: measureText(total), length, width })}
+      </p>
+    </>
+  );
+}
+
 interface ScoredFiguresProps {
   unit: InspectionUnitView;
   layout?: 'tablet';
@@ -88,20 +125,7 @@ function ScoredFigures({ unit, layout, score, total, figure, standard }: ScoredF
           </p>
         </>
       ) : (
-        <FactList
-          entries={[
-            {
-              key: 'total',
-              label: measureWords(standard, measureCodes.total),
-              value: measureText(total),
-            },
-            {
-              key: 'figure',
-              label: measureWords(standard, measureCodes.figure),
-              value: figureText,
-            },
-          ]}
-        />
+        <DeskFigures unit={unit} total={total} figure={figure} standard={standard} />
       )}
       {figure.limit === null ? null : (
         <StackedMeter
