@@ -102,6 +102,7 @@ export class MemoryInspectionApi implements QualityInspectionApi {
           standard,
           units: Array.from({ length: SAMPLE_UNIT_COUNT }, (_, index) => ({
             inspectionUnitId: newCommandId(),
+            stockKeyId: newCommandId(),
             label: `${standard.unitLabel} ${String(index + 1)}`,
             quantity: null,
             state: 'open',
