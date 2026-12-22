@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { code, commandEnvelope, commandId } from './inventory-commands';
+import { code, commandEnvelope, commandId, reference } from './inventory-commands';
 import { quantitySchema, signedQuantitySchema } from './inventory-read';
 import { inspectionStates, inspectionVerdicts } from './quality-inspection';
 import { inspectionRequestStates, qualityLimits, qualityMessages } from './quality-request';
@@ -144,6 +144,8 @@ export const defectLineSchema = z
 /** Lines not voided. Stored score once finished; computed from the lines now while open. */
 export const inspectionUnitViewSchema = z.object({
   inspectionUnitId: id,
+  /** The unit's stock key, which a decision names per unit; null for a request made from a lot. */
+  stockKeyId: reference.nullable(),
   label: z.string(),
   quantity: quantitySchema.nullable(),
   state: z.enum(inspectionStates),
