@@ -3037,6 +3037,22 @@ export const en = {
   'quality.disposition.results.empty': 'No results are recorded for this lot yet.',
   'quality.disposition.results.reason':
     "Recording results against the standard's characteristics is not built yet.",
+  'quality.disposition.figure.unitsInspected': 'Units inspected',
+  'quality.disposition.figure.unitsInspected.value': '{inspected} of {total}',
+  'quality.disposition.figure.unitsInspected.minimum': 'The standard asks for at least {count}',
+  'quality.disposition.figure.lotFigure': 'Lot result',
+  'quality.disposition.figure.lotFigure.limit': 'Limit {limit}',
+  'quality.disposition.figure.lotFigure.pending': 'Shown when the inspection is finished',
+  'quality.disposition.results.open': 'Open',
+  'quality.disposition.results.column.unit': 'Unit',
+  'quality.disposition.results.column.quantity': 'Quantity',
+  'quality.disposition.results.column.measures': 'Measures',
+  'quality.disposition.results.column.result': 'Result',
+  'quality.disposition.results.failed': 'The inspection results could not be loaded.',
+  'quality.disposition.release.blocked.lot':
+    'The lot failed its inspection, so it cannot be released.',
+  'quality.disposition.release.blocked.unit':
+    'A unit that failed its inspection cannot be released.',
   'quality.disposition.release': 'Release',
   'quality.disposition.card': 'Disposition',
   'quality.disposition.remarks': 'Remarks',

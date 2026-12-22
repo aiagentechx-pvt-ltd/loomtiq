@@ -9,10 +9,10 @@ import {
   StatusChip,
   useLoaded,
 } from '@loomtiq/ui/form';
-import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
+import { PageFrame, useMessages, type Crumb, type MessageKey } from '@loomtiq/ui/shell';
 import { DecisionEffect } from './decision-effect';
 import { DecisionForm } from './decision-form';
-import type { DecidableChoice } from './disposition-options';
+import { releaseBlock, type DecidableChoice, type ReleaseBlock } from './disposition-options';
 import { DecisionTiles } from './decision-tiles';
 import {
   decisionStateKey,
@@ -20,6 +20,7 @@ import {
   isDecisionNeeded,
   type DecisionSubtitleText,
 } from './decision-header-facts';
+import { useInspectionView, type InspectionReads } from './inspection-view';
 import type { QualityDecisionApi } from './quality-read-api';
 import { ReceivingFindingsSection } from './receiving-findings';
 import { RequestChips } from './request-chips';
@@ -31,7 +32,14 @@ export interface DispositionScreenProps {
   /** The user's `quality.disposition.save` right. */
   canDecide: boolean;
   onDecided: (result: DispositionResult) => void;
+  /** The inspection reads; without them the screen shows no results, as before inspections existed. */
+  inspectionApi?: InspectionReads;
 }
+
+const releaseBlockWords = {
+  lot_failed: 'quality.disposition.release.blocked.lot',
+  unit_failed: 'quality.disposition.release.blocked.unit',
+} as const satisfies Record<ReleaseBlock, MessageKey>;
 
 const dispositionCrumbs: Crumb[] = [
   { labelKey: 'nav.quality' },
@@ -45,6 +53,8 @@ interface DecisionColumnsProps {
   canDecide: boolean;
   choice: DecidableChoice;
   onChoiceChange: (choice: DecidableChoice) => void;
+  /** Why Release is turned off, or null. */
+  releaseBlockedWords: string | null;
   isDecidedHere: boolean;
   onDecided: (result: DispositionResult) => void;
 }
@@ -56,6 +66,7 @@ function DecisionColumns({
   canDecide,
   choice,
   onChoiceChange,
+  releaseBlockedWords,
   isDecidedHere,
   onDecided,
 }: DecisionColumnsProps) {
@@ -68,6 +79,7 @@ function DecisionColumns({
             row={row}
             choice={choice}
             onChoiceChange={onChoiceChange}
+            releaseBlockedWords={releaseBlockedWords}
             onDecided={onDecided}
           />
         ) : null
@@ -85,18 +97,36 @@ function subtitleText(t: ReturnType<typeof useMessages>): DecisionSubtitleText {
   };
 }
 
+function HeaderChips({ row, decidedHere }: { row: WorklistRow; decidedHere: boolean }) {
+  const t = useMessages();
+  return (
+    <div className="lq-page-actions">
+      <StatusChip tone={isDecisionNeeded(row.state) && !decidedHere ? 'warning' : 'info'}>
+        {t(decidedHere ? 'quality.state.decided' : decisionStateKey(row.state))}
+      </StatusChip>
+      <RequestChips row={row} />
+    </div>
+  );
+}
+
 function DispositionBody({
   api,
   row,
   canDecide,
   onDecided,
+  inspectionApi,
 }: {
   api: QualityDecisionApi;
   row: WorklistRow;
   canDecide: boolean;
   onDecided: (result: DispositionResult) => void;
+  inspectionApi: InspectionReads | undefined;
 }) {
   const t = useMessages();
+  const inspection = useInspectionView(inspectionApi, row.requestId);
+  const view = inspection.kind === 'ready' ? inspection.view : null;
+  const block = releaseBlock(view?.run ?? null);
+  const releaseBlockedWords = block === null ? null : t(releaseBlockWords[block]);
   // A decision made on this page leaves the row as loaded, so the panel would describe a choice already made.
   const [decidedHere, setDecidedHere] = useState(false);
   const [choice, setChoice] = useState<DecidableChoice>('release');
@@ -111,18 +141,11 @@ function DispositionBody({
       titleKey="quality.disposition.heading"
       titleVars={{ lot: row.lot.code }}
       subtitle={decisionSubtitle(row, subtitleText(t))}
-      actions={
-        <div className="lq-page-actions">
-          <StatusChip tone={isDecidable && !decidedHere ? 'warning' : 'info'}>
-            {t(decidedHere ? 'quality.state.decided' : decisionStateKey(row.state))}
-          </StatusChip>
-          <RequestChips row={row} />
-        </div>
-      }
+      actions={<HeaderChips row={row} decidedHere={decidedHere} />}
     >
       <Stack>
-        <DecisionTiles />
-        <TestResultsCard />
+        <DecisionTiles view={view} unitCount={row.unitCount} />
+        <TestResultsCard view={view} failed={inspection.kind === 'failed'} />
         <ReceivingFindingsSection api={api} requestId={row.requestId} />
         {isDecidable ? null : <p role="status">{t(statusKey)}</p>}
         {isDecidable ? (
@@ -132,6 +155,7 @@ function DispositionBody({
             canDecide={canDecide}
             choice={choice}
             onChoiceChange={setChoice}
+            releaseBlockedWords={releaseBlockedWords}
             isDecidedHere={decidedHere}
             onDecided={(result) => {
               setDecidedHere(true);
@@ -150,6 +174,7 @@ export function DispositionScreen({
   requestId,
   canDecide,
   onDecided,
+  inspectionApi,
 }: DispositionScreenProps) {
   const load = useCallback(() => api.request(requestId), [api, requestId]);
   const loaded = useLoaded(load);
@@ -175,5 +200,13 @@ export function DispositionScreen({
       </PageFrame>
     );
   }
-  return <DispositionBody api={api} row={row} canDecide={canDecide} onDecided={onDecided} />;
+  return (
+    <DispositionBody
+      api={api}
+      row={row}
+      canDecide={canDecide}
+      onDecided={onDecided}
+      inspectionApi={inspectionApi}
+    />
+  );
 }
