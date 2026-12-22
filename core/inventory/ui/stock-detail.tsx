@@ -3,6 +3,7 @@ import { FactList, quantityText, textOrDash } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { AttributeSection } from './attribute-section';
 import type { InventoryReadApi } from './inventory-read-api';
+import type { StockLabelPrintAction } from './stock-label-print-job';
 import { StockLineActions } from './stock-line-actions';
 import { StockLineHistory } from './stock-line-history';
 
@@ -67,10 +68,11 @@ function LineFields({ line }: { line: StockLine }) {
 export interface StockLineDetailProps {
   api: InventoryReadApi;
   line: StockLine;
+  printAction?: StockLabelPrintAction;
 }
 
 /** One stock line: its fields, its lot and handling unit attributes, and its history. */
-export function StockLineDetail({ api, line }: StockLineDetailProps) {
+export function StockLineDetail({ api, line, printAction }: StockLineDetailProps) {
   const t = useMessages();
   const { lot, handlingUnit } = line;
   return (
@@ -88,7 +90,7 @@ export function StockLineDetail({ api, line }: StockLineDetailProps) {
           attributes={handlingUnit.attributes}
         />
       )}
-      <StockLineActions />
+      <StockLineActions line={line} printAction={printAction} />
       <StockLineHistory api={api} stockKeyId={line.stockKeyId} />
     </div>
   );
