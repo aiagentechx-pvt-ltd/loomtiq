@@ -71,6 +71,39 @@ describe('moduleGenerator', () => {
   });
 });
 
+describe('moduleGenerator with an industry', () => {
+  const projectPath = 'products/loomtiq/modules/inspection/project.json';
+
+  function readTags(tree: Tree): string[] {
+    const project = JSON.parse(tree.read(projectPath, 'utf-8') ?? '{}') as { tags?: string[] };
+    return project.tags ?? [];
+  }
+
+  it('FPI-02 TC1 tags a product module with its industry', async () => {
+    const tree = createTreeWithEmptyWorkspace();
+    await moduleGenerator(tree, {
+      tier: 'product',
+      product: 'loomtiq',
+      industry: 'apparel',
+      name: 'inspection',
+    });
+    expect(readTags(tree)).toContain('industry:apparel');
+  });
+
+  it('FPI-02 TC2 writes no industry tag when none is given', async () => {
+    const tree = createTreeWithEmptyWorkspace();
+    await moduleGenerator(tree, { tier: 'product', product: 'loomtiq', name: 'inspection' });
+    expect(readTags(tree).filter((tag) => tag.startsWith('industry:'))).toEqual([]);
+  });
+
+  it('FPI-02 TC3 refuses an industry on a core module, naming both options', async () => {
+    const tree = createTreeWithEmptyWorkspace();
+    await expect(
+      moduleGenerator(tree, { tier: 'core', industry: 'apparel', name: 'inspection' }),
+    ).rejects.toThrow(/industry.*apparel.*tier/);
+  });
+});
+
 describe('moduleGenerator with tier core', () => {
   const orgUiTags = ['tier:core', 'module:org', 'type:ui', 'runtime:web'];
 

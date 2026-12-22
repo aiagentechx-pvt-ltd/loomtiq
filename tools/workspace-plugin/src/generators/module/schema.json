@@ -24,6 +24,11 @@
       "description": "Product directory name, for example loomtiq. Needed only for the product tier.",
       "pattern": "^[a-z][a-z0-9]*$"
     },
+    "industry": {
+      "type": "string",
+      "description": "Industry the module belongs to, for example apparel. Adds the tag industry:<name>. Product tier only.",
+      "pattern": "^[a-z][a-z0-9]*$"
+    },
     "name": {
       "type": "string",
       "description": "Module name, for example master-data or inventory.",
