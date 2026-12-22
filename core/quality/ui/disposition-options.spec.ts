@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { InspectionRun } from '@loomtiq/contracts';
+import type { InspectionRun, Score } from '@loomtiq/contracts';
 import {
   dispositionChoices,
   dispositionOptions,
@@ -24,10 +24,11 @@ describe('disposition options', () => {
   });
 
   it('#957 TC3 blocks release for a failed lot, then for a failed unit, and not otherwise', () => {
-    const passed = { verdict: 'pass', grade: null, measures: [] } as const;
-    const failed = { verdict: 'fail', grade: null, measures: [] } as const;
-    const unit = (score: typeof passed | typeof failed): InspectionRun['units'][number] => ({
+    const passed: Score = { verdict: 'pass', grade: null, measures: [] };
+    const failed: Score = { verdict: 'fail', grade: null, measures: [] };
+    const unit = (score: Score): InspectionRun['units'][number] => ({
       inspectionUnitId: '0199b2a0-7c31-7abc-8def-0a0000000001',
+      stockKeyId: '0199b2a0-7c31-7abc-8def-0c0000000001',
       label: 'UNIT-1',
       quantity: null,
       state: 'finished',
