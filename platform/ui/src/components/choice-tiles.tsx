@@ -1,12 +1,14 @@
 import { useId, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { Glyph, type GlyphName } from './glyph';
 
-export type ChoiceTileSize = 'compact' | 'large';
+export type ChoiceTileSize = 'compact' | 'large' | 'rows';
 
 export interface ChoiceTileItem<K extends string> {
   key: K;
   title: string;
   description?: string;
+  /** A second line under the title and description, in the secondary colour: why the tile cannot be chosen. */
+  note?: string;
   icon?: GlyphName;
   disabled?: boolean;
 }
@@ -19,7 +21,8 @@ interface ChoiceTilesBase<K extends string> {
 
 export interface ChoiceTilesSingleProps<K extends string> extends ChoiceTilesBase<K> {
   multiple?: false;
-  value: K;
+  /** Null while nothing is chosen. */
+  value: K | null;
   onChange: (key: K) => void;
 }
 
@@ -31,6 +34,13 @@ export interface ChoiceTilesMultipleProps<K extends string> extends ChoiceTilesB
 
 export type ChoiceTilesProps<K extends string> =
   ChoiceTilesSingleProps<K> | ChoiceTilesMultipleProps<K>;
+
+/** `rows` lays the tiles out as one full-width row each, with a radio dot above the words. */
+const sizeClasses = {
+  compact: '',
+  large: ' lq-choice-tiles-large',
+  rows: ' lq-choice-tiles-rows',
+} as const satisfies Record<ChoiceTileSize, string>;
 
 function moveTarget(key: string): number | undefined {
   const step: Record<string, number> = {
@@ -58,7 +68,7 @@ function nextEnabledIndex<K extends string>(
 
 function initialRosterFocusSingle<K extends string>(
   items: readonly ChoiceTileItem<K>[],
-  value: K,
+  value: K | null,
 ): K | undefined {
   const current = items.find((item) => item.key === value && !item.disabled);
   return current?.key ?? items.find((item) => !item.disabled)?.key;
@@ -141,6 +151,33 @@ function activateChoiceTile<K extends string>(
   onPick(item.key);
 }
 
+/** The title, then the sentence and the note when the tile has them. */
+function ChoiceTileWords<K extends string>({
+  item,
+  ids,
+}: {
+  item: ChoiceTileItem<K>;
+  ids: { titleId: string; descriptionId: string; noteId: string };
+}): ReactElement {
+  return (
+    <>
+      <span id={ids.titleId} className="lq-choice-tile-title">
+        {item.title}
+      </span>
+      {item.description ? (
+        <span id={ids.descriptionId} className="lq-choice-tile-description">
+          {item.description}
+        </span>
+      ) : null}
+      {item.note ? (
+        <span id={ids.noteId} className="lq-choice-tile-note">
+          {item.note}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 function ChoiceTileButton<K extends string>({
   item,
   multiple,
@@ -160,6 +197,10 @@ function ChoiceTileButton<K extends string>({
 }): ReactElement {
   const titleId = useId();
   const descriptionId = useId();
+  const noteId = useId();
+  const describedBy = [item.description ? descriptionId : null, item.note ? noteId : null]
+    .filter((id) => id !== null)
+    .join(' ');
   const activate = () => activateChoiceTile(item, onRosterFocus, onPick);
 
   return (
@@ -172,7 +213,7 @@ function ChoiceTileButton<K extends string>({
         aria-checked={multiple ? undefined : selected}
         aria-pressed={multiple ? selected : undefined}
         aria-labelledby={titleId}
-        aria-describedby={item.description ? descriptionId : undefined}
+        aria-describedby={describedBy === '' ? undefined : describedBy}
         disabled={item.disabled}
         tabIndex={tabIndex}
         className="lq-choice-tile-body"
@@ -190,14 +231,7 @@ function ChoiceTileButton<K extends string>({
             <Glyph name={item.icon} />
           </span>
         ) : null}
-        <span id={titleId} className="lq-choice-tile-title">
-          {item.title}
-        </span>
-        {item.description ? (
-          <span id={descriptionId} className="lq-choice-tile-description">
-            {item.description}
-          </span>
-        ) : null}
+        <ChoiceTileWords item={item} ids={{ titleId, descriptionId, noteId }} />
       </button>
     </span>
   );
@@ -209,7 +243,7 @@ type ChoiceTilesViewProps<K extends string> =
       ariaLabel: string;
       items: readonly ChoiceTileItem<K>[];
       size: ChoiceTileSize;
-      value: K;
+      value: K | null;
       onChange: (key: K) => void;
     }
   | {
@@ -246,7 +280,7 @@ function ChoiceTilesView<K extends string>(props: ChoiceTilesViewProps<K>): Reac
     <div
       role={multiple ? 'group' : 'radiogroup'}
       aria-label={ariaLabel}
-      className={`lq-choice-tiles${size === 'large' ? ' lq-choice-tiles-large' : ''}`}
+      className={`lq-choice-tiles${sizeClasses[size]}`}
       onKeyDown={(event) =>
         handleChoiceTilesKeyDown(event, {
           items,

@@ -258,7 +258,7 @@ describe('disposition screen', () => {
     ]);
     expect(radios.map((radio) => radio.textContent)).toEqual([
       'Release the lot12.5 KG becomes available.',
-      'Partial releaseNot available yet: results per sample unit are not recorded.',
+      'Partial releaseRelease the units that passed and reject the ones you tick.Not available yet: results per sample unit are not recorded.',
       'Hold and inspect moreNot available yet: the sampling plan cannot be raised here.',
       'Reject the lot12.5 KG becomes blocked as rejected. Give a reason.',
       "ConcessionNot available yet: a concession needs a second person's approval, which is not set up.",
@@ -328,20 +328,17 @@ describe('disposition screen', () => {
     const partial = await screen.findByRole('radio', { name: 'Partial release' });
     expect(partial).toBeDisabled();
     expect(partial).toHaveAccessibleDescription(
-      'Not available yet: results per sample unit are not recorded.',
+      /Not available yet: results per sample unit are not recorded\.$/,
     );
     await userEvent.setup().click(partial);
     expect(screen.getByRole('radio', { name: 'Release the lot' })).toBeChecked();
     expect(partial).not.toBeChecked();
   });
 
-  it('INS-U8 TC9 shows Save draft turned off with its reason', async () => {
+  it('INS-U8 TC9 offers no Save draft, because the decision has one step and no draft', async () => {
     renderScreen({});
-    const saveDraft = await screen.findByRole('button', { name: 'Save draft' });
-    expect(saveDraft).toBeDisabled();
-    expect(saveDraft).toHaveAccessibleDescription(
-      'Saving a draft is not built yet. A decision applies when you submit it.',
-    );
+    await screen.findByRole('button', { name: 'Release' });
+    expect(screen.queryByRole('button', { name: 'Save draft' })).toBeNull();
   });
 
   it('QA-T01b TC5 INS-U8 TC6 shows the message of a request that is not ready', async () => {

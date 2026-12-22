@@ -3096,6 +3096,8 @@ export const en = {
   'quality.disposition.figure.lotFigure.limit': 'Limit {limit}',
   'quality.disposition.figure.lotFigure.pending': 'Shown when the inspection is finished',
   'quality.disposition.results.open': 'Open',
+  'quality.disposition.results.moreInspected': '+ {count} more inspected',
+  'quality.disposition.results.notInspected': '{count} not inspected',
   'quality.disposition.results.column.unit': 'Unit',
   'quality.disposition.results.column.quantity': 'Quantity',
   'quality.disposition.results.column.measures': 'Measures',
@@ -3108,9 +3110,20 @@ export const en = {
   'quality.disposition.release': 'Release',
   'quality.disposition.card': 'Disposition',
   'quality.disposition.remarks': 'Remarks',
-  'quality.disposition.saveDraft': 'Save draft',
-  'quality.disposition.saveDraft.reason':
-    'Saving a draft is not built yet. A decision applies when you submit it.',
+  'quality.disposition.option.release.outcome':
+    'Release all {total} units: {quantity} becomes available.',
+  'quality.disposition.option.release.outcome.one':
+    'Release the 1 unit: {quantity} becomes available.',
+  'quality.disposition.option.partial.outcome.one':
+    'Release 1 unit to Available; block {rejected} as rejected.',
+  'quality.disposition.option.reject.outcome.one':
+    'Block the 1 unit as rejected: {quantity}. Give a reason.',
+  'quality.disposition.choose': 'Submit decision',
+  'quality.disposition.choose.reason': 'Choose what to do with the lot first.',
+  'quality.disposition.option.partial.outcome':
+    'Release {released} units to Available; block {rejected} as rejected.',
+  'quality.disposition.option.reject.outcome':
+    'Block all {total} units as rejected: {quantity}. Give a reason.',
   'quality.disposition.option.release': 'Release the lot',
   'quality.disposition.option.release.effect': '{quantity} becomes available.',
   'quality.disposition.option.partial': 'Partial release',
