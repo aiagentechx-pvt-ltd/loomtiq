@@ -195,14 +195,21 @@ describe('capture a measurement or a defect on an open unit', () => {
         await storedDefects(unitId),
         await storedVoids(),
       ];
+      // Each attempt starts only when it is awaited, so no refusal is left unhandled meanwhile.
       for (const attempt of [
-        record(
-          resultBody(unitId, { characteristicCode: 'pieces', value: { value: '2', unit: 'H87' } }),
-        ),
-        recordDefect(defectBody(unitId)),
-        voidLine(voidBody(unitId, line.lineId ?? '')),
+        () =>
+          record(
+            resultBody(unitId, {
+              characteristicCode: 'pieces',
+              value: { value: '2', unit: 'H87' },
+            }),
+          ),
+        () => recordDefect(defectBody(unitId)),
+        () => voidLine(voidBody(unitId, line.lineId ?? '')),
       ]) {
-        expect(await refusalBody(attempt)).toMatchObject(refusedWith(refused, 'inspectionUnitId'));
+        expect(await refusalBody(attempt())).toMatchObject(
+          refusedWith(refused, 'inspectionUnitId'),
+        );
       }
       expect([
         await storedResults(unitId),
