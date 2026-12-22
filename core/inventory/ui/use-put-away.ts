@@ -4,28 +4,50 @@ import { branchPlainDate, useHeldCommand, useIntentCommandId } from '@loomtiq/ui
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { InventoryCommandFailure } from './http-inventory-command-api';
 import type { ChosenPlace } from './put-away-change-cell';
-import { putAwaySends, type PutAwayApis } from './put-away-commands';
+import { putAwaySends, type PutAwayApis, type PutAwaySend } from './put-away-commands';
+
+/** A refusal that names one line of one command, with the row that line came from. */
+interface RowRefusal {
+  rowKey: string;
+  message: string;
+}
+
+const lineFieldPattern = /^lines\.(\d+)\./;
+
+/** The row a refused command line belongs to, when the refusal names a line of the command. */
+function rowRefusalOf(error: unknown, refused: PutAwaySend | undefined): RowRefusal | null {
+  if (!(error instanceof InventoryCommandFailure) || refused === undefined) {
+    return null;
+  }
+  const lineIndex = lineFieldPattern.exec(error.field ?? '')?.[1];
+  const rowKey = lineIndex === undefined ? undefined : refused.rowKeys[Number(lineIndex)];
+  return rowKey === undefined ? null : { rowKey, message: error.message };
+}
 
 /** Whether a put-away is running, and what the last one left to say: a refusal, or rows moved. */
 function useOutcome() {
   const [failure, setFailure] = useState<string | null>(null);
+  const [rowRefusal, setRowRefusal] = useState<RowRefusal | null>(null);
   const [movedCount, setMovedCount] = useState<number | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const firstAttemptSize = useRef<number | null>(null);
   return {
     failure,
+    rowRefusal,
     movedCount,
     isBusy,
     /** Starts an attempt at `count` rows; a retry still reports the rows of the first attempt. */
     start: (count: number) => {
       setFailure(null);
+      setRowRefusal(null);
       setMovedCount(null);
       setIsBusy(true);
       return (firstAttemptSize.current ??= count);
     },
-    fail: (message: string) => {
+    fail: (message: string, refusal: RowRefusal | null) => {
       setMovedCount(null);
       setFailure(message);
+      setRowRefusal(refusal);
       setIsBusy(false);
     },
     succeed: (size: number) => {
@@ -36,6 +58,7 @@ function useOutcome() {
     /** The picked rows changed, so the next attempt is a new put-away. */
     reset: () => {
       setMovedCount(null);
+      setRowRefusal(null);
       firstAttemptSize.current = null;
     },
   };
@@ -100,7 +123,7 @@ function toggled(keys: ReadonlySet<string>, key: string): ReadonlySet<string> {
 /** One press of Put away selected: how many rows it moves and what it sends. */
 interface PutAwayAttempt {
   rowCount: number;
-  sends: readonly (() => Promise<unknown>)[];
+  sends: readonly PutAwaySend[];
 }
 
 /** Runs one attempt at a time and keeps it, with its command ids, while its result is not known. */
@@ -128,7 +151,7 @@ function useAttempt(apis: PutAwayApis) {
   /** Runs the sends in order; `onSent` hears each one that went through before a failure. */
   async function run(attempt: PutAwayAttempt, onSent: () => void) {
     await send(attempt, async ({ sends }) => {
-      for (const sendCommand of sends) {
+      for (const { send: sendCommand } of sends) {
         await sendCommand();
         onSent();
       }
@@ -149,7 +172,8 @@ function useAttempt(apis: PutAwayApis) {
  * and lines are two commands, each with its own id; a retry sends both again and the server
  * replays the one that already went through. While the result is not known, the same sends go again
  * and the picks and places are locked. `rows` are the loaded rows, or null until they are:
- * a pick or place whose row has left the queue is forgotten.
+ * a pick or place whose row has left the queue is forgotten. `confirm` sends each row to the place
+ * chosen with Change; given the places suggested for the rows, it sends a row with no choice there.
  */
 export function usePutAway(
   apis: PutAwayApis,
@@ -162,11 +186,11 @@ export function usePutAway(
   const outcome = useOutcome();
   const { held, newAttempt, run, failureWords } = useAttempt(apis);
 
-  async function confirm() {
+  async function confirm(suggestedPlaceIds: ReadonlyMap<string, string> = new Map()) {
     const picked = (rows ?? []).filter((row) => selected.has(row.rowKey));
-    const attempt = held ?? newAttempt(picked, placeIds);
+    const attempt = held ?? newAttempt(picked, new Map([...suggestedPlaceIds, ...placeIds]));
     if (attempt === null) {
-      outcome.fail(t('inventory.putAway.error.invalid'));
+      outcome.fail(t('inventory.putAway.error.invalid'), null);
       return;
     }
     const attemptSize = outcome.start(attempt.rowCount);
@@ -179,7 +203,7 @@ export function usePutAway(
       keepPlaces((rowKey) => !selected.has(rowKey));
       outcome.succeed(attemptSize);
     } catch (error) {
-      outcome.fail(failureWords(error));
+      outcome.fail(failureWords(error), rowRefusalOf(error, attempt.sends[sentCount]));
     }
     if (sentCount > 0) {
       reload();
@@ -200,6 +224,8 @@ export function usePutAway(
     places,
     choosePlace,
     failure: outcome.failure,
+    /** The refusal of one line, with its row, or null. The row keeps its place. */
+    rowRefusal: outcome.rowRefusal,
     movedCount: outcome.movedCount,
     isBusy: outcome.isBusy,
     /** The picks and places cannot change while a send runs or its result is not known. */

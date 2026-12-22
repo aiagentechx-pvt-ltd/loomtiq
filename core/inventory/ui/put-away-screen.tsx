@@ -22,14 +22,16 @@ import {
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import type { HandlingUnitApi } from './http-handling-unit-api';
 import type { InventoryCommandApi } from './http-inventory-command-api';
+import type { PlaceRuleApi } from './http-place-rule-api';
 import type { InventoryReadApi } from './inventory-read-api';
 import type { ChosenPlace } from './put-away-change-cell';
 import { PutAwayHeaderActions } from './put-away-header-actions';
-import { PutAwayQueueTable } from './put-away-queue-table';
+import { PutAwayQueueTable, type PutAwayQueueTableProps } from './put-away-queue-table';
 import { PutAwaySideColumn } from './put-away-side-column';
 import type { PlaceFinder } from './use-place-search';
 import { usePutAway } from './use-put-away';
 import { usePutAwayQueue } from './use-put-away-queue';
+import { usePutAwaySuggestions, type PutAwaySuggestions } from './use-put-away-suggestions';
 
 export interface PutAwayScreenProps {
   api: InventoryReadApi;
@@ -38,6 +40,8 @@ export interface PutAwayScreenProps {
   unitCommands?: Pick<HandlingUnitApi, 'putAwayUnits'>;
   /** Finds the storage places stock may be put away to, one page at a time. */
   findPlaces: PlaceFinder;
+  /** Suggests a place for each pallet. Without it the table shows no suggestion and no Accept. */
+  placeRules?: Pick<PlaceRuleApi, 'suggest'>;
   /** The user holds `inventory.put-away.save`. */
   canSave: boolean;
 }
@@ -56,18 +60,13 @@ const emptyTitleKeys = {
   qc_hold: 'inventory.putAway.empty.qcHold',
 } as const satisfies Record<PutAwayBucket, string>;
 
-function Results(props: {
+type ResultsProps = Omit<PutAwayQueueTableProps, 'rows'> & {
   state: PagedState<PutAwayQueueRow>;
   bucket: PutAwayBucket;
-  selected: ReadonlySet<string> | null;
-  canPickUnits: boolean;
-  places: ReadonlyMap<string, ChosenPlace>;
-  isLocked: boolean;
-  findPlaces: PlaceFinder;
-  onToggle: (rowKey: string) => void;
-  onChoosePlace: (rowKey: string, place: ChosenPlace) => void;
   onRetry: () => void;
-}) {
+};
+
+function Results(props: ResultsProps) {
   const { state } = props;
   if (state.kind === 'loading') {
     return <LoadingState />;
@@ -89,6 +88,8 @@ function Results(props: {
       places={props.places}
       isLocked={props.isLocked}
       findPlaces={props.findPlaces}
+      suggestions={props.suggestions}
+      refusal={props.refusal}
       onToggle={props.onToggle}
       onChoosePlace={props.onChoosePlace}
     />
@@ -115,10 +116,64 @@ function BucketTabs(props: { bucket: PutAwayBucket; onSelect: (bucket: PutAwayBu
   );
 }
 
+/** The place id suggested for each pallet row that has one, by row key. */
+function suggestedPlaceIdsOf(
+  rows: readonly PutAwayQueueRow[],
+  suggestions: PutAwaySuggestions | null,
+): ReadonlyMap<string, string> {
+  return new Map(
+    rows.flatMap((row) => {
+      const placeId =
+        row.kind === 'handling_unit'
+          ? suggestions?.byUnitId.get(row.handlingUnit.id)?.place?.id
+          : undefined;
+      return placeId === undefined ? [] : [[row.rowKey, placeId] as const];
+    }),
+  );
+}
+
+/**
+ * Accept suggestions (n): puts the picked pallets away to their suggested places, except a row
+ * given a place with Change, which keeps it. Turned off with its reason while a picked row has
+ * neither.
+ */
+function AcceptSuggestionsButton(props: {
+  putAway: ReturnType<typeof usePutAway>;
+  picked: readonly PutAwayQueueRow[];
+  suggestedPlaceIds: ReadonlyMap<string, string>;
+}) {
+  const t = useMessages();
+  const { putAway, picked, suggestedPlaceIds } = props;
+  const { heldRowCount } = putAway;
+  const label = t('inventory.putAway.accept', { count: heldRowCount ?? picked.length });
+  const hasUnplaced = picked.some(
+    (row) => !putAway.places.has(row.rowKey) && !suggestedPlaceIds.has(row.rowKey),
+  );
+  if (heldRowCount === null && (picked.length === 0 || hasUnplaced)) {
+    return (
+      <DisabledReason
+        reason={t(
+          picked.length === 0
+            ? 'inventory.putAway.reason.nothingPicked'
+            : 'inventory.putAway.accept.reason.noSuggestion',
+        )}
+      >
+        {label}
+      </DisabledReason>
+    );
+  }
+  return (
+    <Button busy={putAway.isBusy} onClick={() => void putAway.confirm(suggestedPlaceIds)}>
+      {label}
+    </Button>
+  );
+}
+
 /** Put away selected (n), which sends a put-away whose result is not known again; turned off with its reason until every picked row has a place. */
 function PutAwayFooter(props: {
   putAway: ReturnType<typeof usePutAway>;
   rows: readonly PutAwayQueueRow[];
+  suggestions: PutAwaySuggestions | null;
 }) {
   const t = useMessages();
   const { putAway } = props;
@@ -128,6 +183,13 @@ function PutAwayFooter(props: {
   const hasUnplaced = picked.some((row) => !putAway.places.has(row.rowKey));
   return (
     <div className="lq-sticky-actions">
+      {props.suggestions === null ? null : (
+        <AcceptSuggestionsButton
+          putAway={putAway}
+          picked={picked}
+          suggestedPlaceIds={suggestedPlaceIdsOf(props.rows, props.suggestions)}
+        />
+      )}
       {heldRowCount === null && (picked.length === 0 || hasUnplaced) ? (
         <DisabledReason
           primary
@@ -148,12 +210,23 @@ function PutAwayFooter(props: {
   );
 }
 
+/** What the footnote says: that no rules are set up, or how a suggestion is chosen. */
+function QueueFootnote({ hasSuggestions }: { hasSuggestions: boolean }) {
+  const t = useMessages();
+  return (
+    <p className="lq-section-note">
+      {t(hasSuggestions ? 'inventory.putAway.footnote.suggested' : 'inventory.putAway.footnote')}
+    </p>
+  );
+}
+
 /** The queue card: "Pallets ready (n)", the tabs, the table and the footnote under it. */
 function QueueCard(props: {
   screen: PutAwayScreenProps;
   queue: ReturnType<typeof usePutAwayQueue>;
   putAway: ReturnType<typeof usePutAway>;
   canPick: boolean;
+  suggestions: PutAwaySuggestions | null;
   onChoosePlace: (rowKey: string, place: ChosenPlace) => void;
 }) {
   const t = useMessages();
@@ -196,12 +269,14 @@ function QueueCard(props: {
           places={putAway.places}
           isLocked={putAway.isLocked}
           findPlaces={screen.findPlaces}
+          suggestions={props.suggestions}
+          refusal={putAway.rowRefusal}
           onToggle={putAway.toggle}
           onChoosePlace={props.onChoosePlace}
           onRetry={queue.reload}
         />
       </PlanTableCard>
-      <p className="lq-section-note">{t('inventory.putAway.footnote')}</p>
+      <QueueFootnote hasSuggestions={props.suggestions !== null} />
     </SectionCard>
   );
 }
@@ -227,6 +302,10 @@ export function PutAwayScreen(props: PutAwayScreenProps) {
   const [rackRowKey, setRackRowKey] = useState<string | null>(null);
   const rackPlaceId = rackRowKey === null ? null : (putAway.places.get(rackRowKey)?.id ?? null);
   const putAwayCount = usePutAwayCount(putAway.movedCount);
+  const suggestions = usePutAwaySuggestions(
+    props.placeRules,
+    state.kind === 'ready' ? state.rows : null,
+  );
 
   return (
     <PageFrame
@@ -249,6 +328,7 @@ export function PutAwayScreen(props: PutAwayScreenProps) {
             queue={queue}
             putAway={putAway}
             canPick={canPick}
+            suggestions={suggestions}
             onChoosePlace={(rowKey, place) => {
               setRackRowKey(rowKey);
               putAway.choosePlace(rowKey, place);
@@ -260,7 +340,11 @@ export function PutAwayScreen(props: PutAwayScreenProps) {
         }
       />
       {canPick ? (
-        <PutAwayFooter putAway={putAway} rows={state.kind === 'ready' ? state.rows : []} />
+        <PutAwayFooter
+          putAway={putAway}
+          rows={state.kind === 'ready' ? state.rows : []}
+          suggestions={suggestions}
+        />
       ) : null}
     </PageFrame>
   );
