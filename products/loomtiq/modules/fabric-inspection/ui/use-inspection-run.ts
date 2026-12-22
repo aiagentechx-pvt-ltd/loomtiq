@@ -3,6 +3,7 @@ import {
   recordCharacteristicResultSchema,
   voidResultLineSchema,
   type InspectionRun,
+  type InspectionSetup,
   type InspectionStandard,
   type RecordCharacteristicResultInput,
 } from '@loomtiq/contracts';
@@ -11,12 +12,20 @@ import { branchPlainDate, useIntentCommandId } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import { refusalSentence } from '@loomtiq/write/envelope';
 
+/** What the inspector chooses a defect from: the severity classes, zones and defects the setup lists. */
+export type DefectCatalogue = Pick<InspectionSetup, 'severityClasses' | 'zones' | 'defects'>;
+
 export type InspectionRunState =
   | { kind: 'loading' }
   | { kind: 'failed' }
   | { kind: 'none' }
   /** `standard` is null when the setup no longer lists the standard the run was started with. */
-  | { kind: 'ready'; run: InspectionRun; standard: InspectionStandard | null };
+  | {
+      kind: 'ready';
+      run: InspectionRun;
+      standard: InspectionStandard | null;
+      catalogue: DefectCatalogue;
+    };
 
 /** The request's run as the server last answered it. A refresh keeps the run on screen until the new one arrives. */
 export function useInspectionRun(api: QualityInspectionApi, requestId: string) {
@@ -37,6 +46,11 @@ export function useInspectionRun(api: QualityInspectionApi, requestId: string) {
                     candidate.code === run.standard.code &&
                     candidate.version === run.standard.version,
                 ) ?? null,
+              catalogue: {
+                severityClasses: setup.severityClasses,
+                zones: setup.zones,
+                defects: setup.defects,
+              },
             },
       );
     } catch {

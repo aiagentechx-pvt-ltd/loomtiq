@@ -3675,6 +3675,27 @@ export const en = {
   'inspection.capture.lot.toGo': '{count} to go',
   'inspection.capture.lot.pending': 'The lot figure shows when the inspection is finished.',
   'inspection.capture.lot.result': 'Lot figure {figure}',
+  'inspection.capture.error.sendCommand': 'Not saved. Check the connection and try again.',
+  'inspection.capture.error.invalidCommand':
+    'This could not be sent. Check the values and try again.',
+  'inspection.capture.defect.voidReason': 'Entered by mistake',
+  'inspection.capture.defect.addTitle': 'Add defect',
+  'inspection.capture.defect.along': 'At position',
+  'inspection.capture.defect.zone': 'Across the width',
+  'inspection.capture.defect.defect': 'Defect',
+  'inspection.capture.defect.severity': 'Severity',
+  'inspection.capture.defect.add': 'Add · Enter',
+  'inspection.capture.defect.tableTitle': 'Defects',
+  'inspection.capture.defect.empty': 'No defects recorded yet.',
+  'inspection.capture.defect.column.along': 'Position',
+  'inspection.capture.defect.column.zone': 'Zone',
+  'inspection.capture.defect.column.defect': 'Defect',
+  'inspection.capture.defect.column.severity': 'Severity',
+  'inspection.capture.defect.column.actions': 'Actions',
+  'inspection.capture.defect.void': 'Void',
+  'inspection.capture.defect.voidRow': 'Void {defect} at {along}',
+  'inspection.capture.defect.undoLast': 'Undo last',
+  'inspection.capture.finish': 'Finish {unitLabel} and scan next',
 } as const;
 
 export type MessageKey = keyof typeof en;

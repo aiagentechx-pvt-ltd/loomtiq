@@ -1,11 +1,16 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { captureErrors } from '@loomtiq/contracts';
 import { FourPointCaptureScreen } from './capture-screen';
 import { sampleRequestId, SampleCaptureApi } from './capture.sample';
 
 /** Each render gets its own server stand-in, so a reading made in one story never leaks into another. */
-function FreshCaptureScreen(props: { canCapture: boolean }) {
-  const [api] = useState(() => new SampleCaptureApi());
+function FreshCaptureScreen(props: { canCapture: boolean; refuseDefects?: boolean }) {
+  const [api] = useState(() => {
+    const sample = new SampleCaptureApi();
+    if (props.refuseDefects) sample.defectRefusal = captureErrors.unitFinished;
+    return sample;
+  });
   return (
     <FourPointCaptureScreen
       api={api}
@@ -29,3 +34,6 @@ export const Started: Story = {};
 
 /** The user may look but not record: every field only reads. */
 export const ReadOnly: Story = { args: { canCapture: false } };
+
+/** The server refuses a defect: its message shows above the form, and the form keeps what was entered. */
+export const DefectRefused: Story = { args: { refuseDefects: true } };
