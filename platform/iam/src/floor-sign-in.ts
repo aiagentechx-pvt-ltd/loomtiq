@@ -1,56 +1,43 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import type { BetterAuthPlugin } from 'better-auth';
 import { APIError, createAuthEndpoint } from 'better-auth/api';
-import { setSessionCookie } from 'better-auth/cookies';
-import { generateRandomString } from 'better-auth/crypto';
 import { and, eq, isNull } from 'drizzle-orm';
 import * as z from 'zod';
-import { floorPinTicketIdentifierPrefix } from './change-ticket.js';
-import { clientAddress, PEER_HEADER, throttleAddress } from './client-address.js';
 import type { IamDatabase } from './db.js';
-import { endSessionsOnDevice } from './device-sessions.js';
-import { checkFloorCredential, type FloorCheckResult, type FloorPerson } from './floor-check.js';
+import {
+  checkFloorCredential,
+  type FloorCheckResult,
+  type FloorPerson,
+  type VerifiedTemporaryPin,
+} from './floor-check.js';
 import { floorDeviceRead } from './floor-device-read.js';
 import {
   findDeviceByCredential,
   findDeviceByCredentialIncludingRevoked,
   type FloorDevice,
 } from './floor-device.js';
-import { noteRecent } from './floor-recent.js';
-import type { Iam } from './login.js';
+import {
+  PIN_CHANGE_TICKET_BYTES,
+  pinTicketIdentifier,
+  pinTicketValue,
+} from './floor-pin-ticket.js';
+import {
+  ACCESS_NOT_ACTIVE,
+  BUSY,
+  credentialText,
+  finishSignIn,
+  OAUTH_QUERY_MAX_LENGTH,
+  PIN_MAX_LENGTH,
+  refuse,
+  requestOrigin,
+  startedByClient,
+  type FloorContext,
+  type FloorSignInOptions,
+} from './floor-session.js';
+import { setPinAtFloor } from './floor-set-pin.js';
 import { PASSWORD_POLICY } from './password-policy.js';
-import { floorDevice, login, pinCredential, session, user, verification } from './schema.js';
-import { attemptKey, recordSuccess } from './sign-in-attempts.js';
-
-/** One answer for every failure before the PIN is verified: an unknown device, badge, code or person, a bad body, a throttled attempt. */
-const INVALID_FLOOR_SIGN_IN = {
-  code: 'INVALID_LOGIN',
-  message: 'The badge, employee code or PIN is not valid.',
-} as const;
-
-/** Said only after the PIN is verified, as the password sign-in does. */
-const ACCESS_NOT_ACTIVE = {
-  code: 'ACCESS_NOT_ACTIVE',
-  message: 'This access is not active.',
-} as const;
-
-const BUSY = {
-  code: 'SERVER_BUSY',
-  message: 'The service is busy. Try again in a moment.',
-} as const;
-
-/** The ticket of a temporary PIN. Its own prefix, so the password change can never redeem it. */
-const PIN_CHANGE_TICKET_BYTES = 32;
-/** Better Auth's own session token: 32 letters and digits. */
-const SESSION_TOKEN_LENGTH = 32;
-const MILLISECONDS_PER_SECOND = 1000;
-
-const CREDENTIAL_MAX_LENGTH = 200;
-const PIN_MAX_LENGTH = 64;
-/** A signed authorisation query is a few hundred characters; this is far above any real one. */
-const OAUTH_QUERY_MAX_LENGTH = 4096;
-
-const credentialText = z.string().min(1).max(CREDENTIAL_MAX_LENGTH);
+import { createRequestLimiter } from './public-sign-in.js';
+import { pinCredential, verification } from './schema.js';
 
 /**
  * The A1.2 body. `badgeToken` is the `lq1.` QR text of `issueBadge`, `employeeCode` the code (typed,
@@ -69,14 +56,6 @@ const floorSignInBody = z.object({
 
 type FloorSignInBody = z.infer<typeof floorSignInBody>;
 
-export interface FloorSignInOptions {
-  /** The strict provider and its database. Called per request, so it may be given before the provider exists. */
-  iam: () => Iam;
-  /** The native client: the only one whose authorisation requests this endpoint finishes. */
-  nativeClientId: string;
-  trustedProxyHops: number;
-}
-
 /** The person the body names, or null unless it names exactly one way. */
 function personOf(body: FloorSignInBody): FloorPerson | null {
   const named: FloorPerson[] = [];
@@ -92,150 +71,6 @@ function personOf(body: FloorSignInBody): FloorPerson | null {
   const [only] = named;
   return named.length === 1 && only ? only : null;
 }
-
-/** The provider has checked the query's signature already; this says it was started by the native client. */
-function startedByClient(oauthQuery: string, clientId: string): boolean {
-  return new URLSearchParams(oauthQuery).get('client_id') === clientId;
-}
-
-/** The stored key is a hash, so a read of the table does not give out a usable ticket. */
-function pinTicketIdentifier(ticket: string): string {
-  return `${floorPinTicketIdentifierPrefix}${createHash('sha256').update(ticket).digest('hex')}`;
-}
-
-/**
- * A ticket belongs to one person, one device and one issue of the PIN (its `issued_at`), so a
- * reissued or changed PIN voids every older ticket. It starts with the user id, so `revokeUser`
- * finds it by that prefix.
- */
-function pinTicketValue(userId: string, deviceId: string, pinIssuedAt: Date): string {
-  return `${userId}:${deviceId}:${pinIssuedAt.getTime()}`;
-}
-
-/** What a ticket value holds, or null for one this file did not write. */
-function parsePinTicketValue(value: string) {
-  const [userId, deviceId, issuedAtMillis, ...rest] = value.split(':');
-  const millis = Number(issuedAtMillis);
-  if (!userId || !deviceId || rest.length > 0 || !Number.isInteger(millis)) {
-    return null;
-  }
-  return { userId, deviceId, pinIssuedAt: millis };
-}
-
-/**
- * The person and device of a PIN change ticket that is still good: stored, not expired, and of the
- * PIN the person holds now. Null otherwise. IAM-F03 redeems the ticket; it still checks the login
- * and the device itself.
- */
-export async function readPinChangeTicket(
-  db: IamDatabase,
-  ticket: string,
-): Promise<{ userId: string; deviceId: string } | null> {
-  const [stored] = await db
-    .select({ value: verification.value, expiresAt: verification.expiresAt })
-    .from(verification)
-    .where(eq(verification.identifier, pinTicketIdentifier(ticket)));
-  const bound = stored ? parsePinTicketValue(stored.value) : null;
-  if (!stored || !bound || stored.expiresAt.getTime() <= Date.now()) {
-    return null;
-  }
-  const [pin] = await db
-    .select({ issuedAt: pinCredential.issuedAt })
-    .from(pinCredential)
-    .where(eq(pinCredential.userId, bound.userId));
-  if (pin?.issuedAt.getTime() !== bound.pinIssuedAt) {
-    return null;
-  }
-  return { userId: bound.userId, deviceId: bound.deviceId };
-}
-
-function refuse(): never {
-  throw APIError.from('UNAUTHORIZED', INVALID_FLOOR_SIGN_IN);
-}
-
-/** Who signs in, with what was needed to say so. */
-interface SigningIn {
-  device: FloorDevice;
-  userId: string;
-  client: { ip: string; userAgent: string | null };
-}
-
-/**
- * In one transaction: stamps the device as seen, ends every session on it (the previous person's,
- * with their tokens) and creates the new one, so a device never holds two people and a failure
- * leaves the previous person signed in. The person's active login is share-locked first, so a
- * disable in between refuses this one (null), or waits and then ends the new session. The device
- * row is locked next, so two sign-ins on one device run one after the other and a revoke in
- * between refuses this one (null).
- */
-async function startDeviceSession(
-  db: IamDatabase,
-  signingIn: SigningIn,
-  expiresInSeconds: number,
-): Promise<typeof session.$inferSelect | null> {
-  const { device, userId, client } = signingIn;
-  return db.transaction(async (tx) => {
-    const now = new Date();
-    const [active] = await tx
-      .select({ userId: login.userId })
-      .from(login)
-      .where(
-        and(
-          eq(login.organizationId, device.organizationId),
-          eq(login.userId, userId),
-          isNull(login.disabledAt),
-        ),
-      )
-      .for('share');
-    if (!active) {
-      return null;
-    }
-    const [held] = await tx
-      .update(floorDevice)
-      .set({ lastSeenAt: now })
-      .where(
-        and(
-          eq(floorDevice.organizationId, device.organizationId),
-          eq(floorDevice.id, device.id),
-          isNull(floorDevice.revokedAt),
-        ),
-      )
-      .returning({ id: floorDevice.id });
-    if (!held) {
-      return null;
-    }
-    await endSessionsOnDevice(tx, { organizationId: device.organizationId, deviceId: device.id });
-    // Better Auth's own `createSession` writes outside this transaction, so the row is made here,
-    // with the same fields it would set.
-    const [created] = await tx
-      .insert(session)
-      .values({
-        token: generateRandomString(SESSION_TOKEN_LENGTH, 'a-z', 'A-Z', '0-9'),
-        userId,
-        deviceId: device.id,
-        keepSignedIn: false,
-        ipAddress: client.ip,
-        userAgent: client.userAgent ?? '',
-        expiresAt: new Date(now.getTime() + expiresInSeconds * MILLISECONDS_PER_SECOND),
-        createdAt: now,
-        updatedAt: now,
-      })
-      .returning();
-    return created ?? null;
-  });
-}
-
-/** The person's user row and login key in the device's organisation. */
-async function readSignedInPerson(db: IamDatabase, organizationId: string, userId: string) {
-  const [found] = await db
-    .select({ user, loginKey: login.loginKey })
-    .from(login)
-    .innerJoin(user, eq(user.id, login.userId))
-    .where(and(eq(login.organizationId, organizationId), eq(login.userId, userId)));
-  return found ?? null;
-}
-
-type FloorContext = Parameters<typeof setSessionCookie>[0];
 
 /**
  * With no address to tell (the server always sets the peer), the device's customer shares one
@@ -256,21 +91,16 @@ async function readRequest(ctx: FloorContext, db: IamDatabase, options: FloorSig
   if (!person || !startedByClient(parsed.data.oauth_query, options.nativeClientId)) {
     return refuse();
   }
-  const headers = ctx.request?.headers ?? ctx.headers;
-  const address = clientAddress({
-    forwardedFor: headers?.get('x-forwarded-for'),
-    peer: headers?.get(PEER_HEADER),
-    hops: options.trustedProxyHops,
-  });
+  const { address, userAgent } = requestOrigin(ctx, options);
   const client = {
     ip: address ?? (await noAddressBucket(db, parsed.data.deviceCredential)),
-    userAgent: headers?.get('user-agent') ?? null,
+    userAgent,
   };
   return { body: parsed.data, person, client };
 }
 
 /** The person the check accepted, or the answer for a refusal. */
-function acceptedPerson(checked: FloorCheckResult): { userId: string; mustChangePin: boolean } {
+function acceptedPerson(checked: FloorCheckResult) {
   if (checked.status === 'busy') {
     throw APIError.from('SERVICE_UNAVAILABLE', BUSY);
   }
@@ -280,63 +110,59 @@ function acceptedPerson(checked: FloorCheckResult): { userId: string; mustChange
   if (checked.status === 'wrong') {
     return refuse();
   }
-  return { userId: checked.userId, mustChangePin: checked.mustChangePin };
+  return checked;
 }
 
-/** A short-lived ticket for setting the PIN (IAM-F03), bound to the person, the device and this PIN. */
+/**
+ * The expiry of a temporary PIN that has been used for its ticket. A fixed past instant, not "now",
+ * so no clock can treat the PIN as live again and its sign-in is refused as expired.
+ */
+const USED_UP = new Date(0);
+
+/**
+ * A short-lived ticket for setting the PIN (`setPinAtFloor`), bound to the person, the device and
+ * this PIN. In one transaction the verified temporary row, and only that row (its `issued_at` and
+ * `expires_at` are matched), is marked used up and the ticket is written. A second sign-in or a
+ * reissue in between matches no row, so it cannot make a second ticket or burn a newer PIN, and a
+ * failed write leaves the temporary PIN usable. The ticket row is written here and not through Better Auth's
+ * adapter, which cannot join a transaction (the session of `startDeviceSession` is the precedent).
+ */
 async function issuePinChangeTicket(
-  ctx: FloorContext,
   db: IamDatabase,
-  signingIn: { device: FloorDevice; userId: string },
+  signingIn: { device: FloorDevice; userId: string; temporaryPin: VerifiedTemporaryPin },
 ): Promise<string> {
-  const { device, userId } = signingIn;
-  const [pin] = await db
-    .select({ issuedAt: pinCredential.issuedAt })
-    .from(pinCredential)
-    .where(
-      and(
-        eq(pinCredential.organizationId, device.organizationId),
-        eq(pinCredential.userId, userId),
-      ),
-    );
-  if (!pin) {
-    return refuse();
-  }
+  const { device, userId, temporaryPin } = signingIn;
+  const now = new Date();
   const ticket = randomBytes(PIN_CHANGE_TICKET_BYTES).toString('base64url');
-  await ctx.context.internalAdapter.createVerificationValue({
-    identifier: pinTicketIdentifier(ticket),
-    value: pinTicketValue(userId, device.id, pin.issuedAt),
-    expiresAt: new Date(Date.now() + PASSWORD_POLICY.changeTicketTtlMs),
+  const issued = await db.transaction(async (tx) => {
+    const [used] = await tx
+      .update(pinCredential)
+      .set({ expiresAt: USED_UP })
+      .where(
+        and(
+          eq(pinCredential.organizationId, device.organizationId),
+          eq(pinCredential.userId, userId),
+          eq(pinCredential.mustChange, true),
+          eq(pinCredential.issuedAt, temporaryPin.issuedAt),
+          temporaryPin.expiresAt === null
+            ? isNull(pinCredential.expiresAt)
+            : eq(pinCredential.expiresAt, temporaryPin.expiresAt),
+        ),
+      )
+      .returning({ userId: pinCredential.userId });
+    if (!used) {
+      return false;
+    }
+    await tx.insert(verification).values({
+      identifier: pinTicketIdentifier(ticket),
+      value: pinTicketValue(userId, device.id, temporaryPin.issuedAt),
+      expiresAt: new Date(now.getTime() + PASSWORD_POLICY.changeTicketTtlMs),
+      createdAt: now,
+      updatedAt: now,
+    });
+    return true;
   });
-  return ticket;
-}
-
-/** Starts the device session, notes the person on the device, records the login, and sets the cookie. */
-async function finishSignIn(ctx: FloorContext, db: IamDatabase, signingIn: SigningIn) {
-  const { device, userId, client } = signingIn;
-  const signedIn = await readSignedInPerson(db, device.organizationId, userId);
-  if (!signedIn) {
-    return refuse();
-  }
-  const created = await startDeviceSession(db, signingIn, ctx.context.sessionConfig.expiresIn);
-  if (!created) {
-    return refuse();
-  }
-  // The check settled its attempt as delivered; this is the floor login the audit log receives.
-  // Recorded first: the session exists now, so the login is audited even if noting it fails.
-  await recordSuccess(
-    db,
-    {
-      organizationId: device.organizationId,
-      accountKey: attemptKey(ctx.context.secret, device.organizationId, signedIn.loginKey),
-      ip: throttleAddress(client.ip),
-      userAgent: client.userAgent,
-      deviceId: device.id,
-    },
-    userId,
-  );
-  await noteRecent(db, { organizationId: device.organizationId, deviceId: device.id, userId });
-  await setSessionCookie(ctx, { session: created, user: signedIn.user });
+  return issued ? ticket : refuse();
 }
 
 async function signInAtFloor(ctx: FloorContext, db: IamDatabase, options: FloorSignInOptions) {
@@ -356,8 +182,16 @@ async function signInAtFloor(ctx: FloorContext, db: IamDatabase, options: FloorS
     return refuse();
   }
   if (accepted.mustChangePin) {
-    // No session and no ending of the previous person's: the PIN is set first (IAM-F03).
-    const changeTicket = await issuePinChangeTicket(ctx, db, { device, userId: accepted.userId });
+    const { temporaryPin } = accepted;
+    if (!temporaryPin) {
+      return refuse();
+    }
+    // No session and no ending of the previous person's: the PIN is set first (`setPinAtFloor`).
+    const changeTicket = await issuePinChangeTicket(db, {
+      device,
+      userId: accepted.userId,
+      temporaryPin,
+    });
     return ctx.json({ mustChangePin: true, changeTicket });
   }
   await finishSignIn(ctx, db, { device, userId: accepted.userId, client });
@@ -372,6 +206,8 @@ async function signInAtFloor(ctx: FloorContext, db: IamDatabase, options: FloorS
  * token endpoint (A1.3). The PIN, the badge, the code and the credential are never logged.
  */
 export function floorSignIn(db: IamDatabase, options: FloorSignInOptions): BetterAuthPlugin {
+  // One limiter for the plugin's life: a limiter made per request would count nothing.
+  const allowSetPin = createRequestLimiter();
   return {
     id: 'floor-sign-in',
     endpoints: {
@@ -383,6 +219,15 @@ export function floorSignIn(db: IamDatabase, options: FloorSignInOptions): Bette
           body: z.record(z.string(), z.unknown()),
         },
         (ctx) => signInAtFloor(ctx, db, options),
+      ),
+      setFloorPin: createAuthEndpoint(
+        '/sign-in/floor/set-pin',
+        {
+          method: 'POST',
+          // Parsed in the handler, so a bad body is the same 401 as a used-up ticket.
+          body: z.record(z.string(), z.unknown()),
+        },
+        (ctx) => setPinAtFloor(ctx, db, { options, allow: allowSetPin }),
       ),
       readFloorDevice: floorDeviceRead(db, { trustedProxyHops: options.trustedProxyHops }),
     },
