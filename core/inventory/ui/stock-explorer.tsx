@@ -21,6 +21,7 @@ import {
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import type { InventoryReadApi } from './inventory-read-api';
 import type { StateLabels } from './state-chip';
+import type { StockLabelPrintAction } from './stock-label-print-job';
 import { StockHeaderActions } from './stock-header-actions';
 import {
   hasStockFilter,
@@ -43,6 +44,8 @@ export interface StockExplorerProps {
   initialStateKey?: string;
   /** Shows an Allocate button under the table that opens the allocation board. */
   onOpenAllocation?: () => void;
+  /** The host's print and reprint buttons for the chosen line's handling unit and place. Without it none show. */
+  printAction?: StockLabelPrintAction;
 }
 
 function stockQuery(filters: StockFilterValues, pageToken: string | undefined): StockQuery {
@@ -172,6 +175,7 @@ interface StockExplorerBodyProps {
   states: readonly StockStateLabel[];
   initialStateKey: string | undefined;
   onOpenAllocation: (() => void) | undefined;
+  printAction: StockLabelPrintAction | undefined;
 }
 
 function seedFilters(
@@ -198,6 +202,27 @@ function useSettledSearch(search: string): string {
   return settled;
 }
 
+/** The filters as sent: the search text once typing has paused, the other values as they are. */
+function useSentFilters(filters: StockFilterValues): StockFilterValues {
+  const settledSearch = useSettledSearch(filters.search);
+  const { locationId, status, stateKey } = filters;
+  // Keyed on the values, so typing in the search field alone does not change what is sent.
+  return useMemo(
+    () => ({ search: settledSearch, locationId, status, stateKey }),
+    [settledSearch, locationId, status, stateKey],
+  );
+}
+
+/** The pages of stock for the filters, read again whenever the values sent change. */
+function useStockPages(api: InventoryReadApi, filters: StockFilterValues) {
+  const sentFilters = useSentFilters(filters);
+  const fetchPage = useCallback(
+    (pageToken: string | undefined) => api.stock(stockQuery(sentFilters, pageToken)),
+    [api, sentFilters],
+  );
+  return usePagedLoad(fetchPage);
+}
+
 function useStateLabels(states: readonly StockStateLabel[]): StateLabels {
   return useMemo(() => new Map(states.map((label) => [label.key, label])), [states]);
 }
@@ -207,6 +232,7 @@ function StockExplorerBody({
   states,
   initialStateKey,
   onOpenAllocation,
+  printAction,
 }: StockExplorerBodyProps) {
   const t = useMessages();
   const [filters, setFilters] = useState<StockFilterValues>(() =>
@@ -214,19 +240,7 @@ function StockExplorerBody({
   );
   const [openStockKeyId, setOpenStockKeyId] = useState<string | null>(null);
 
-  const settledSearch = useSettledSearch(filters.search);
-  const { locationId, status, stateKey } = filters;
-  // Keyed on the values, so typing in the search field alone does not change what is sent.
-  const sentFilters: StockFilterValues = useMemo(
-    () => ({ search: settledSearch, locationId, status, stateKey }),
-    [settledSearch, locationId, status, stateKey],
-  );
-
-  const fetchPage = useCallback(
-    (pageToken: string | undefined) => api.stock(stockQuery(sentFilters, pageToken)),
-    [api, sentFilters],
-  );
-  const { state, loadMore, retry } = usePagedLoad(fetchPage);
+  const { state, loadMore, retry } = useStockPages(api, filters);
   const locations = useKnownLocations(state);
   const labels = useStateLabels(states);
 
@@ -260,13 +274,25 @@ function StockExplorerBody({
             />
           </>
         }
-        aside={<StockLinePanel api={api} stockKeyId={openStockKeyId} labels={labels} />}
+        aside={
+          <StockLinePanel
+            api={api}
+            stockKeyId={openStockKeyId}
+            labels={labels}
+            printAction={printAction}
+          />
+        }
       />
     </>
   );
 }
 
-function StockExplorerContent({ api, initialStateKey, onOpenAllocation }: StockExplorerProps) {
+function StockExplorerContent({
+  api,
+  initialStateKey,
+  onOpenAllocation,
+  printAction,
+}: StockExplorerProps) {
   const loadStateLabels = useCallback(() => api.stockStateLabels(), [api]);
   const stateLabels = useLoaded(loadStateLabels);
 
@@ -282,6 +308,7 @@ function StockExplorerContent({ api, initialStateKey, onOpenAllocation }: StockE
       states={stateLabels.value.states}
       initialStateKey={initialStateKey}
       onOpenAllocation={onOpenAllocation}
+      printAction={printAction}
     />
   );
 }
