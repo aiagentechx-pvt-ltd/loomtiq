@@ -4,6 +4,7 @@ import {
   httpHandlingUnitApi,
   httpInventoryCommandApi,
   httpInventoryReadApi,
+  httpPlaceRuleApi,
   PutAwayScreen,
 } from '@loomtiq/inventory/ui';
 import { placeFinder } from './place-finder';
@@ -16,11 +17,13 @@ function PutAwayWithPlaces({ canSave }: { canSave: boolean }) {
   const [api] = useState(() => httpInventoryReadApi());
   const [commands] = useState(() => httpInventoryCommandApi());
   const [unitCommands] = useState(() => httpHandlingUnitApi());
+  const [placeRules] = useState(() => httpPlaceRuleApi());
   return (
     <PutAwayScreen
       api={api}
       commands={commands}
       unitCommands={unitCommands}
+      placeRules={placeRules}
       findPlaces={findStoragePlaces}
       canSave={canSave}
     />

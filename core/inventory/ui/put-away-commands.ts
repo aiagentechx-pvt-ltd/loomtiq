@@ -26,6 +26,12 @@ interface PutAwayPlan {
   apis: PutAwayApis;
 }
 
+/** One command to send, and the row keys of its lines in line order. */
+export interface PutAwaySend {
+  rowKeys: readonly string[];
+  send: () => Promise<unknown>;
+}
+
 /**
  * The sends for the picked rows: the pallets move with the whole-unit command and the loose lines
  * with the line command, each with its own id. Each row goes to its own place, and a command's id
@@ -33,9 +39,11 @@ interface PutAwayPlan {
  * branch's midnight, is a new command. Null when a row has no place or
  * cannot be sent as picked.
  */
-export function putAwaySends(plan: PutAwayPlan): (() => Promise<unknown>)[] | null {
+export function putAwaySends(plan: PutAwayPlan): PutAwaySend[] | null {
   const { picked, businessDate } = plan;
   const unitLines: { handlingUnitId: string; toLocationId: string }[] = [];
+  const unitRowKeys: string[] = [];
+  const stockRowKeys: string[] = [];
   const stockLines: {
     stockKeyId: string;
     quantity: PutAwayQueueRow['contents'][number]['quantity'] | undefined;
@@ -48,15 +56,17 @@ export function putAwaySends(plan: PutAwayPlan): (() => Promise<unknown>)[] | nu
     }
     if (row.kind === 'handling_unit') {
       unitLines.push({ handlingUnitId: row.handlingUnit.id, toLocationId });
+      unitRowKeys.push(row.rowKey);
     } else {
       stockLines.push({
         stockKeyId: row.stockKeyId,
         quantity: row.contents[0]?.quantity,
         toLocationId,
       });
+      stockRowKeys.push(row.rowKey);
     }
   }
-  const sends: (() => Promise<unknown>)[] = [];
+  const sends: PutAwaySend[] = [];
   if (unitLines.length > 0) {
     const { unitCommands } = plan.apis;
     const command = moveHandlingUnitsCommandSchema.safeParse({
@@ -67,7 +77,7 @@ export function putAwaySends(plan: PutAwayPlan): (() => Promise<unknown>)[] | nu
     if (!command.success || unitCommands === undefined) {
       return null;
     }
-    sends.push(() => unitCommands.putAwayUnits(command.data));
+    sends.push({ rowKeys: unitRowKeys, send: () => unitCommands.putAwayUnits(command.data) });
   }
   if (stockLines.length > 0) {
     const command = putAwayCommandSchema.safeParse({
@@ -78,7 +88,7 @@ export function putAwaySends(plan: PutAwayPlan): (() => Promise<unknown>)[] | nu
     if (!command.success) {
       return null;
     }
-    sends.push(() => plan.apis.commands.putAway(command.data));
+    sends.push({ rowKeys: stockRowKeys, send: () => plan.apis.commands.putAway(command.data) });
   }
   return sends.length === 0 ? null : sends;
 }

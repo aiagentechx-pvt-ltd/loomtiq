@@ -1,6 +1,11 @@
 import { fireEvent, render, screen, within, type RenderResult } from '@testing-library/react';
 import { vi } from 'vitest';
-import type { MoveHandlingUnitsResult, PlaceResult, PutAwayQueueRow } from '@loomtiq/contracts';
+import type {
+  MoveHandlingUnitsResult,
+  PlaceResult,
+  PutAwayQueueRow,
+  PutAwaySuggestion,
+} from '@loomtiq/contracts';
 import {
   inventorySample,
   InventoryCommandFailure,
@@ -8,12 +13,14 @@ import {
   PutAwayScreen,
   type HandlingUnitApi,
   type InventoryCommandApi,
+  type PlaceRuleApi,
   type PlaceFinder,
 } from '@loomtiq/inventory/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
 
+const firstStorageId = '0199b2a0-7c31-7abc-8def-770000000001';
 export const storageLocations = [
-  { value: '0199b2a0-7c31-7abc-8def-770000000001', label: 'S-01' },
+  { value: firstStorageId, label: 'S-01' },
   { value: '0199b2a0-7c31-7abc-8def-770000000002', label: 'S-02' },
 ];
 export const placeResult: PlaceResult = {
@@ -120,6 +127,7 @@ interface ScreenSetup {
   putAwayUnits?: HandlingUnitApi['putAwayUnits'];
   canSave: boolean;
   findPlaces: PlaceFinder;
+  placeRules?: Pick<PlaceRuleApi, 'suggest'>;
 }
 
 export function renderScreenWith({
@@ -128,6 +136,7 @@ export function renderScreenWith({
   putAwayUnits,
   canSave,
   findPlaces,
+  placeRules,
 }: ScreenSetup): RenderResult {
   return render(
     <UiKitProvider timeZone="UTC">
@@ -136,11 +145,27 @@ export function renderScreenWith({
         commands={{ putAway }}
         {...(putAwayUnits === undefined ? {} : { unitCommands: { putAwayUnits } })}
         findPlaces={findPlaces}
+        {...(placeRules === undefined ? {} : { placeRules })}
         canSave={canSave}
       />
     </UiKitProvider>,
   );
 }
+
+/** A suggestion for the sample pallet: the first sample place, with the reasons the server gives. */
+export const palletSuggestion: PutAwaySuggestion = {
+  handlingUnitId: unitRow.handlingUnit.id,
+  place: {
+    id: firstStorageId,
+    code: 'S-01',
+    path: 'Store / S-01',
+    zoneKey: 'zone_a',
+    used: 1,
+    capacityUnits: 4,
+    reasonKeys: ['zone_matches_status', 'has_room'],
+  },
+  noPlace: null,
+};
 
 export function renderScreen(
   api: MemoryInventoryReadApi,

@@ -11,6 +11,7 @@ const session: SignInSession = {
   accessToken: () => Promise.resolve('token'),
   signOut: () => Promise.resolve({ signedOut: true, revokeFailed: false }),
   signIn: () => Promise.resolve(),
+  signInOnDevice: () => Promise.resolve({ kind: 'signed-in' }),
 };
 
 export const COMMAND_ID_V7 =

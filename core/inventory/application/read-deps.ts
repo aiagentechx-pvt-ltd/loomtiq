@@ -7,6 +7,7 @@ import {
   type VerifiedAuthContext,
 } from '@loomtiq/tenancy';
 import { fieldsFromIssues, WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
+import type { PlaceZonesPack } from '../domain/place-zone';
 import type { StockStateRule } from '../domain/stock-state';
 
 /** Who is reading: reads see the branches of the caller's scope. */
@@ -31,6 +32,11 @@ export interface InventoryReadPorts {
     readonly labels: readonly StockStateLabel[];
     readonly rules: readonly StockStateRule[];
   };
+  /**
+   * The place zones of the edition's pack. Absent: no zone is known, so a put-away suggestion
+   * ignores zones, as the put-away and transfer posting does.
+   */
+  readonly placeZones?: () => PlaceZonesPack;
 }
 
 export function readInScope<Result>(

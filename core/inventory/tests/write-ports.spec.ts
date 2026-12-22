@@ -15,4 +15,16 @@ describe('the ports a command gets from its route', () => {
 
     expect(writePorts({ ports }).unitDecimals).toBe(ports.unitDecimals);
   });
+
+  it('#931 TC5 passes on the pack zones, so a put-away is checked against them on every route', () => {
+    const placeZones = () => ({ zones: [] });
+    const ports: Pick<InventoryDeps['ports'], WritePortName> = {
+      unitCodes: () => Promise.resolve(new Map()),
+      companyOfBranch: () => Promise.resolve('company-1'),
+      trackingDefinitions: () => ({ attributes: [], handlingUnitTypes: [] }),
+      placeZones,
+    };
+
+    expect(writePorts({ ports }).placeZones).toBe(placeZones);
+  });
 });

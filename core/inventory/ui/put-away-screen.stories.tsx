@@ -59,6 +59,31 @@ const openFirstRowPicker: Story['play'] = async ({ canvasElement }) => {
  */
 export const Ready: Story = { play: openFirstRowPicker };
 
+/** A suggestion client is given: each pallet shows its suggested bin and the reasons, and Accept suggestions shows. */
+export const WithSuggestions: Story = {
+  args: {
+    placeRules: {
+      suggest: async ({ handlingUnitIds }) =>
+        handlingUnitIds.map((handlingUnitId, index) => ({
+          handlingUnitId,
+          place:
+            index === 1
+              ? null
+              : {
+                  id: storagePlaces[0]?.value ?? handlingUnitId,
+                  code: storagePlaces[0]?.label ?? '',
+                  path: 'Store / STO-A1',
+                  zoneKey: 'zone_a',
+                  used: 1,
+                  capacityUnits: 4,
+                  reasonKeys: ['zone_matches_status', 'has_room'],
+                },
+          noPlace: index === 1 ? 'every_place_full' : null,
+        })),
+    },
+  },
+};
+
 /** Under 900px wide the Rack card wraps below the queue. */
 export const Narrow: Story = {
   decorators: [

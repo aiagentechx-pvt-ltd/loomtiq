@@ -31,6 +31,8 @@ describe('inventory permissions', () => {
         'inventory.receipt.save',
         'inventory.status-change.save',
         'inventory.location.save',
+        'inventory.place-rule.save',
+        'inventory.place-rule.view',
         'inventory.tracking-policy.save',
         'inventory.stock.view',
         'inventory.ledger.view',

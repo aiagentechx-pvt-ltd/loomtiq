@@ -62,6 +62,8 @@ async function requestAnswerUrl(
     // redirect anyway lands on the sign-in page's HTML, which is refused as a bad answer.
     response = await fetchImpl(requestUrl, {
       redirect: 'manual',
+      // A session cookie from an earlier sign-in would trip the identity provider's origin check.
+      credentials: 'omit',
       headers: { accept: 'application/json' },
       signal,
     });

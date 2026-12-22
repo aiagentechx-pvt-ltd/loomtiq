@@ -1,5 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import type { PutAwayQueuePage, PutAwayQueueRow, ScanResult } from '@loomtiq/contracts';
+import type {
+  PutAwayQueuePage,
+  PutAwayQueueRow,
+  PutAwaySuggestion,
+  ScanResult,
+} from '@loomtiq/contracts';
 import { translate } from '@loomtiq/i18n';
 import type { Reachability } from '@loomtiq/mobile-kit';
 import { resetCommandIds } from '../testing/device-mock';
@@ -148,6 +153,8 @@ export interface Server {
   businessDates?: Answer<string | null>[];
   /** What each POST answers, in order; the last one repeats. */
   posts?: (() => Promise<Response>)[];
+  /** What each suggestion read answers, by order of reads; the last one repeats. With none, no place is free. */
+  suggestions?: Answer<PutAwaySuggestion[]>[];
   /** What a scan of this code answers instead of the known unit and bin labels. */
   scans?: Record<string, () => Promise<Response>>;
 }
@@ -164,17 +171,46 @@ function contextOf(businessDate: string | null) {
   };
 }
 
+/** The suggestion read of a server with no free place: one answer for each unit asked. */
+function nothingFreeFor(url: string): PutAwaySuggestion[] {
+  const asked = new URL(url).searchParams.get('handlingUnitIds') ?? '';
+  return asked
+    .split(',')
+    .map((handlingUnitId) => ({ handlingUnitId, place: null, noPlace: 'nothing_free' }));
+}
+
+/** A suggestion for a unit: this bin, in this zone. */
+export function suggestionFor(
+  handlingUnitId: string,
+  place: { id: string; path: string },
+): PutAwaySuggestion {
+  return {
+    handlingUnitId,
+    place: {
+      ...place,
+      code: place.path.split('/').pop() ?? place.path,
+      zoneKey: 'fast',
+      used: 2,
+      capacityUnits: 10,
+      reasonKeys: ['zone_matches_status', 'has_room'],
+    },
+    noPlace: null,
+  };
+}
+
 /** The API the screen uses: the working context, the queue pages, scans by code, and the put-away POST. Each test starts it, and the command ids count from one again. */
 export function serverAnswers({
   queues,
   businessDates = [BUSINESS_DATE],
   posts = [],
   scans = {},
+  suggestions,
 }: Server): Call[] {
   resetCommandIds();
   const calls: Call[] = [];
   let queueReads = 0;
   let contextReads = 0;
+  let suggestionReads = 0;
   globalThis.fetch = (input, init) => {
     const url = String(input);
     const method = init?.method ?? 'GET';
@@ -195,6 +231,11 @@ export function serverAnswers({
       const index = token === undefined ? queueReads - 1 : Number(decodeURIComponent(token));
       return answerOf(lastOr(queues, index) ?? page([]));
     }
+    if (url.includes('/put-away-suggestions')) {
+      suggestionReads += 1;
+      const wanted = lastOr(suggestions ?? [], suggestionReads - 1);
+      return answerOf(wanted ?? nothingFreeFor(url));
+    }
     const code = decodeURIComponent(url.split('scanned=')[1] ?? '');
     const byHand = scans[code];
     if (byHand !== undefined) return byHand();
@@ -212,6 +253,18 @@ export async function renderPutaway(connection: Reachability = 'online') {
     setConnection: (next: Reachability) => view.rerender(tree(next)),
     unmount: () => view.unmount(),
   };
+}
+
+/** The outline width of the card with this label: the heavy accent outline is 2, a muted card is 1. */
+export function outlineOfCard(labelKey: Parameters<typeof translate>[0]): unknown {
+  let node = screen.getByText(translate(labelKey)).parent;
+  while (node !== null) {
+    const style: unknown = node.props?.style;
+    const flat = Array.isArray(style) ? Object.assign({}, ...style.flat()) : style;
+    if (typeof flat === 'object' && flat !== null && 'borderWidth' in flat) return flat.borderWidth;
+    node = node.parent;
+  }
+  return undefined;
 }
 
 /** What the steps list says once a bin was scanned: the last part of its path. */

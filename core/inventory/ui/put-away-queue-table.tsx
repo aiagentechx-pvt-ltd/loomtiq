@@ -1,9 +1,22 @@
 import { useState } from 'react';
-import type { PutAwayBucket, PutAwayQueueRow } from '@loomtiq/contracts';
-import { Checkbox, quantityText, StatusChip, textOrDash, type ChipTone } from '@loomtiq/ui/form';
+import type {
+  putAwaySuggestionReasonKeys,
+  PutAwayBucket,
+  PutAwayQueueRow,
+  PutAwaySuggestion,
+} from '@loomtiq/contracts';
+import {
+  Checkbox,
+  InlineAlert,
+  quantityText,
+  StatusChip,
+  textOrDash,
+  type ChipTone,
+} from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { PutAwayChangeCell, type ChosenPlace } from './put-away-change-cell';
 import type { PlaceFinder } from './use-place-search';
+import type { PutAwaySuggestions } from './use-put-away-suggestions';
 
 export interface PutAwayQueueTableProps {
   rows: readonly PutAwayQueueRow[];
@@ -16,9 +29,25 @@ export interface PutAwayQueueTableProps {
   /** The picks and places cannot change while a put-away runs or its result is not known. */
   isLocked: boolean;
   findPlaces: PlaceFinder;
+  /** The places suggested for the pallets. Null when the host gave no suggestions to read. */
+  suggestions: PutAwaySuggestions | null;
+  /** The refusal of one row's line from the last put-away: its row key and the server's words. */
+  refusal: { rowKey: string; message: string } | null;
   onToggle: (rowKey: string) => void;
   onChoosePlace: (rowKey: string, place: ChosenPlace) => void;
 }
+
+const reasonWordKeys = {
+  zone_matches_status: 'inventory.putAway.why.zoneMatchesStatus',
+  has_room: 'inventory.putAway.why.hasRoom',
+  no_limit: 'inventory.putAway.why.noLimit',
+} as const satisfies Record<(typeof putAwaySuggestionReasonKeys)[number], string>;
+
+const noPlaceWordKeys = {
+  no_zone_takes_status: 'inventory.putAway.noPlace.noZoneTakesStatus',
+  every_place_full: 'inventory.putAway.noPlace.everyPlaceFull',
+  nothing_free: 'inventory.putAway.noPlace.nothingFree',
+} as const satisfies Record<NonNullable<PutAwaySuggestion['noPlace']>, string>;
 
 const statusOf = {
   released: { tone: 'neutral', labelKey: 'inventory.putAway.status.waiting' },
@@ -85,9 +114,63 @@ function isPickable(row: PutAwayQueueRow, canPickUnits: boolean): boolean {
   return row.kind === 'stock_line' || canPickUnits;
 }
 
-/** The bin cell: the place chosen with Change in bold, or a dash. */
-function BinCell({ chosen }: { chosen: ChosenPlace | undefined }) {
-  return <td>{chosen ? <b>{chosen.code}</b> : textOrDash(null)}</td>;
+/** What was suggested for a pallet: undefined while unknown, null when nothing came back. */
+function suggestionOf(
+  row: PutAwayQueueRow,
+  suggestions: PutAwaySuggestions | null,
+): PutAwaySuggestion | null | undefined {
+  return row.kind === 'handling_unit' ? suggestions?.byUnitId.get(row.handlingUnit.id) : undefined;
+}
+
+/** The bin cell: the place chosen with Change, else the suggested one, in bold, or a dash. */
+function BinCell(props: {
+  chosen: ChosenPlace | undefined;
+  suggestion: PutAwaySuggestion | null | undefined;
+}) {
+  const code = props.chosen?.code ?? props.suggestion?.place?.code;
+  return <td>{code === undefined ? textOrDash(null) : <b>{code}</b>}</td>;
+}
+
+interface WhyInput {
+  row: PutAwayQueueRow;
+  suggestions: PutAwaySuggestions | null;
+  suggestion: PutAwaySuggestion | null | undefined;
+  chosen: ChosenPlace | undefined;
+  t: Translate;
+}
+
+/** The reason in words: why this place, why none, or why nothing is read at all. */
+function whyWords(props: WhyInput): string {
+  const { suggestions, suggestion, chosen, t } = props;
+  if (suggestions === null) {
+    return t('inventory.putAway.whyNone');
+  }
+  if (props.row.kind === 'stock_line') {
+    return t('inventory.putAway.why.palletsOnly');
+  }
+  if (suggestion === undefined) {
+    return t(suggestions.failed ? 'inventory.putAway.why.failed' : 'inventory.putAway.why.loading');
+  }
+  const place = suggestion?.place;
+  if (place) {
+    return chosen && chosen.id !== place.id
+      ? t('inventory.putAway.why.changed', { code: place.code })
+      : place.reasonKeys.map((key) => t(reasonWordKeys[key])).join(' · ');
+  }
+  return suggestion?.noPlace
+    ? t(noPlaceWordKeys[suggestion.noPlace])
+    : t('inventory.putAway.why.noSuggestion');
+}
+
+function WhyCell(props: Omit<WhyInput, 't'> & { refusal: string | undefined }) {
+  const t = useMessages();
+  const { refusal, ...words } = props;
+  return (
+    <td>
+      {whyWords({ ...words, t })}
+      {refusal === undefined ? null : <InlineAlert tone="error" title={refusal} />}
+    </td>
+  );
 }
 
 interface ChangeColumnProps {
@@ -160,6 +243,7 @@ function QueueRow(props: QueueRowProps) {
   const { row, selected, canPickUnits } = props;
   const canPick = selected !== null && isPickable(row, canPickUnits);
   const chosen = props.places.get(row.rowKey);
+  const suggestion = suggestionOf(row, props.suggestions);
   return (
     <tr aria-selected={canPick ? selected.has(row.rowKey) : undefined}>
       {selected === null ? null : (
@@ -173,8 +257,14 @@ function QueueRow(props: QueueRowProps) {
       )}
       <PalletCell row={row} />
       <ContentsCell row={row} />
-      <BinCell chosen={chosen} />
-      <td>{t('inventory.putAway.whyNone')}</td>
+      <BinCell chosen={chosen} suggestion={suggestion} />
+      <WhyCell
+        row={row}
+        suggestions={props.suggestions}
+        suggestion={suggestion}
+        chosen={chosen}
+        refusal={props.refusal?.rowKey === row.rowKey ? props.refusal.message : undefined}
+      />
       <td>
         <StatusChip tone={statusOf[row.bucket].tone}>{t(statusOf[row.bucket].labelKey)}</StatusChip>
       </td>

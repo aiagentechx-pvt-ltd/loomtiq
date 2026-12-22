@@ -28,6 +28,7 @@ import {
   loadPackageWeightRules,
   loadStockCountRules,
   loadApparelPackageTypes,
+  loadPlaceZones,
   loadTrackingDefinitions,
 } from './pack-source';
 import { buildModulePorts } from './ports';
@@ -458,6 +459,33 @@ describe('CNT-T13 stock count rules', () => {
   });
 });
 
+describe('#931 place zones', () => {
+  const noOneResolves = { resolve: () => Promise.reject(new Error('not used')) };
+
+  it('#931 TC5 the apparel ports give inventory the zones of the pack, to the write and read sides alike', () => {
+    const ports = buildModulePorts({ db: {} as never, resolver: noOneResolves });
+    const zoneKeys = loadPlaceZones()?.zones.map((zone) => zone.key);
+    expect(zoneKeys).toEqual(['general', 'quarantine']);
+    expect(ports.inventory.placeZones?.().zones.map((zone) => zone.key)).toEqual(zoneKeys);
+  });
+
+  it('#931 TC5 a pack without the file gives inventory no zones port', () => {
+    const packRoot = mkdtempSync(join(tmpdir(), 'place-zones-pack-'));
+    try {
+      cpSync(DEFAULT_APPAREL_PACK_ROOT, packRoot, { recursive: true });
+      rmSync(join(packRoot, 'inventory', 'place-zones.json'));
+      const ports = buildModulePorts({
+        db: {} as never,
+        resolver: noOneResolves,
+        apparelPackRoot: packRoot,
+      });
+      expect(ports.inventory.placeZones).toBeUndefined();
+    } finally {
+      rmSync(packRoot, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('RCV-T18 package weight rules', () => {
   const packRoots: string[] = [];
 
@@ -524,6 +552,23 @@ describe('RCV-T18 package weight rules', () => {
       ports.quality.receivingFindings?.({} as never, { module, type, id, lineId: id });
     expect(await answer('purchasing', 'expected_receipt')).toEqual([]);
     expect(await answer('inventory', 'goods_receipt')).toEqual([]);
+  });
+});
+
+describe('#963 quality ports', () => {
+  const noOneResolves = { resolve: () => Promise.reject(new Error('not used')) };
+
+  it('#963 TC1 the apparel ports give quality its default standard, its defect words and the four-point method', () => {
+    const { quality } = buildModulePorts({ db: {} as never, resolver: noOneResolves });
+
+    expect(quality.standards?.().map((entry) => entry.standard.code)).toEqual(['four_point_woven']);
+    expect(quality.defectCatalogue?.().severityClasses.map((entry) => entry.label)).toEqual([
+      '1 point',
+      '2 points',
+      '3 points',
+      '4 points',
+    ]);
+    expect(quality.scoringMethods?.get('four_point').key).toBe('four_point');
   });
 });
 

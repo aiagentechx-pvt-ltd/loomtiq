@@ -310,6 +310,26 @@ export const ledgerView = {
   moduleLabel: 'Inventory',
 } as const satisfies PermissionDefinition;
 
+export const placeRuleSave = {
+  module: 'inventory',
+  menu: 'place-rule',
+  action: 'save',
+  label: 'Set the zone and capacity of a place',
+  group: 'transaction',
+  menuLabel: 'Place rules',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
+export const placeRuleView = {
+  module: 'inventory',
+  menu: 'place-rule',
+  action: 'view',
+  label: 'View the zone and capacity of places',
+  group: 'transaction',
+  menuLabel: 'Place rules',
+  moduleLabel: 'Inventory',
+} as const satisfies PermissionDefinition;
+
 /** Registered from this module's index.ts. */
 export const permissions = [
   receiptSave,
@@ -343,4 +363,6 @@ export const permissions = [
   stockCountView,
   stockView,
   ledgerView,
+  placeRuleSave,
+  placeRuleView,
 ];

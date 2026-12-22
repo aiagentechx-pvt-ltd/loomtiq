@@ -15,7 +15,7 @@ import {
   type CommandSession,
 } from '@loomtiq/write';
 import { physicalLocationTypes } from '../domain/location-type';
-import { locationSave } from '../domain/permissions';
+import { placeRuleSave } from '../domain/permissions';
 import { findLocation } from '../infra/location-repository';
 import {
   countPlaceRules,
@@ -200,7 +200,7 @@ export function savePlaceRuleCommand(
   return {
     module: 'inventory',
     name: 'save_place_rule',
-    permission: { kind: 'catalogue', key: permissionKey(locationSave) },
+    permission: { kind: 'catalogue', key: permissionKey(placeRuleSave) },
     schema: savePlaceRuleCommandSchema,
     commandId: (input) => input.commandId,
     resultSchema: savePlaceRuleResultSchema,

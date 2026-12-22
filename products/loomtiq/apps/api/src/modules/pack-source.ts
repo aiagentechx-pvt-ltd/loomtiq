@@ -1,15 +1,17 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type { StockStateLabel } from '@loomtiq/contracts';
+import type { InspectionSetup, InspectionStandard, StockStateLabel } from '@loomtiq/contracts';
 import {
   allocationPolicyPackSchema,
   attributeDefinitionsPackSchema,
   checkTrackingPack,
   handlingUnitTypesPackSchema,
+  placeZonesPackSchema,
   stockCountPackSchema,
   stockStatesPackSchema,
   type AllocationPolicyPack,
   type AttributeDefinition,
+  type PlaceZonesPack,
   type StockCountPack,
   type StockStateRule,
   type TrackingDefinitions,
@@ -22,11 +24,19 @@ import {
 } from '@loomtiq/labelling';
 import { unitInfo } from '@loomtiq/quantity';
 import {
+  qualityPackTopics,
+  type DefectsPack,
+  type StandardsPack,
+  UnknownScoringMethodError,
+  type ScoringParameters,
+  type ScoringRegistry,
+} from '@loomtiq/quality';
+import {
   packageWeightPackSchema,
   type PackageType,
   type PackageWeightRules,
 } from '@loomtiq/purchasing';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 const APPAREL_PACK_PATH = join('packs', 'industry', 'apparel');
 
@@ -99,9 +109,12 @@ const ATTRIBUTE_DEFINITIONS_FILE = 'attribute-definitions.json';
 const HANDLING_UNIT_TYPES_FILE = 'handling-unit-types.json';
 const ALLOCATION_POLICY_FILE = 'allocation-policy.json';
 const STOCK_COUNT_FILE = 'stock-count.json';
+const PLACE_ZONES_FILE = 'place-zones.json';
 const PACKAGE_WEIGHT_FILE = 'package-weight.json';
 
 const LABEL_TEMPLATES_FILE = 'label-templates.json';
+const QUALITY_STANDARDS_FILE = 'standards.json';
+const QUALITY_DEFECTS_FILE = 'defects.json';
 const REPRINT_REASONS_FILE = 'label-reprint-reasons.json';
 
 function labellingFile(fileName: string) {
@@ -182,6 +195,16 @@ export function loadStockCountRules(
   packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
 ): StockCountPack | undefined {
   return readPackTopic(packRoot, inventoryFile(STOCK_COUNT_FILE), stockCountPackSchema);
+}
+
+/**
+ * Reads the pack's place zones. A pack without the file has none: no zone is then known, so no
+ * rule can name one and put-away and transfer check nothing.
+ */
+export function loadPlaceZones(
+  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
+): PlaceZonesPack | undefined {
+  return readPackTopic(packRoot, inventoryFile(PLACE_ZONES_FILE), placeZonesPackSchema);
 }
 
 /**
@@ -282,4 +305,134 @@ export function loadApparelPackageTypes(
       mayContain: [...type.mayContain],
     };
   });
+}
+
+interface QualityPackStandard {
+  readonly standard: InspectionStandard;
+  readonly parameters: ScoringParameters;
+}
+
+export interface ResolvedQualityPack {
+  readonly standards: readonly QualityPackStandard[];
+  readonly defectCatalogue: Pick<InspectionSetup, 'severityClasses' | 'zones' | 'defects'>;
+}
+
+const packVersionSchema = z.object({ version: z.string().min(1) });
+
+/** What is wrong with one standard's parameters, as the schema of its registered method sees them. */
+function parameterProblems(
+  scoringMethods: ScoringRegistry,
+  standard: { scoringMethodKey: string; parameters: ScoringParameters },
+  index: number,
+): string {
+  const where = ['standards', index];
+  try {
+    const parsed = scoringMethods
+      .get(standard.scoringMethodKey)
+      .parametersSchema.safeParse(standard.parameters);
+    return parsed.success
+      ? ''
+      : describeProblems(
+          parsed.error.issues.map((issue) => ({
+            ...issue,
+            path: [...where, 'parameters', ...issue.path],
+          })),
+        );
+  } catch (error) {
+    if (error instanceof UnknownScoringMethodError) {
+      return describeProblems([{ path: [...where, 'scoringMethodKey'], message: error.message }]);
+    }
+    throw error;
+  }
+}
+
+type Words = (messageKey: string) => string;
+
+function resolveStandard(
+  entry: StandardsPack['standards'][number],
+  packVersion: string,
+  words: Words,
+): QualityPackStandard {
+  const { parameters, labelKey, unitLabelKey, characteristics, measures, ...kept } = entry;
+  return {
+    parameters,
+    standard: {
+      ...kept,
+      packVersion,
+      label: words(labelKey),
+      unitLabel: words(unitLabelKey),
+      characteristics: characteristics.map(({ labelKey: key, ...characteristic }) => ({
+        ...characteristic,
+        label: words(key),
+      })),
+      measures: measures.map(({ labelKey: key, ...measure }) => ({
+        ...measure,
+        label: words(key),
+      })),
+    },
+  };
+}
+
+function resolveDefectCatalogue(
+  pack: DefectsPack,
+  words: Words,
+): ResolvedQualityPack['defectCatalogue'] {
+  return {
+    severityClasses: pack.severityClasses.map((severityClass) => ({
+      code: severityClass.code,
+      label: words(severityClass.labelKey),
+      hint: severityClass.hintKey === undefined ? null : words(severityClass.hintKey),
+    })),
+    zones: pack.zones.map((zone) => ({ code: zone.code, label: words(zone.labelKey) })),
+    defects: pack.defects.map((defect) => ({
+      code: defect.code,
+      label: words(defect.labelKey),
+      severityClasses: defect.severityClasses,
+    })),
+  };
+}
+
+/**
+ * Reads the pack's inspection standards and defect catalogue, resolves their words to English and
+ * checks each standard's parameters with the schema of the method it names. Quality never opens
+ * pack files; the host does. A pack without both files has nothing to inspect with.
+ */
+export function loadQualityPack(
+  scoringMethods: ScoringRegistry,
+  packRoot: string = DEFAULT_APPAREL_PACK_ROOT,
+): ResolvedQualityPack | undefined {
+  const folder = 'quality';
+  const standardsPack = readPackTopic(
+    packRoot,
+    { folder, fileName: QUALITY_STANDARDS_FILE },
+    qualityPackTopics.standards,
+  );
+  const defectsPack = readPackTopic(
+    packRoot,
+    { folder, fileName: QUALITY_DEFECTS_FILE },
+    qualityPackTopics.defects,
+  );
+  if (!standardsPack || !defectsPack) {
+    return undefined;
+  }
+  const packVersion = readPackTopic(
+    packRoot,
+    { folder: '', fileName: 'pack.json' },
+    packVersionSchema,
+  )?.version;
+  if (packVersion === undefined) {
+    throw new Error(`Pack ${packRoot} has no pack.json, so its standards have no version.`);
+  }
+  const messages = readEnglishMessages(packRoot);
+  const words: Words = (messageKey) => englishText(messages, messageKey, 'quality');
+  const standards = standardsPack.standards.map((entry, index) => {
+    const problems = parameterProblems(scoringMethods, entry, index);
+    if (problems !== '') {
+      throw new Error(
+        `Pack file ${join(packRoot, folder, QUALITY_STANDARDS_FILE)} is invalid: ${problems}`,
+      );
+    }
+    return resolveStandard(entry, packVersion, words);
+  });
+  return { standards, defectCatalogue: resolveDefectCatalogue(defectsPack, words) };
 }

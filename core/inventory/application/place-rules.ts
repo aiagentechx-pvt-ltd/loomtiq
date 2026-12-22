@@ -22,7 +22,7 @@ interface ZoneTarget {
 }
 
 /** The path itself, then each ancestor's path up to the root. */
-function pathsToRoot(path: string): string[] {
+export function pathsToRoot(path: string): string[] {
   const paths = [path];
   let cut = path.lastIndexOf(PATH_SEPARATOR);
   // A separator at the start has no ancestor before it; stopping there also ends the loop.

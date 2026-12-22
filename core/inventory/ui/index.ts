@@ -36,3 +36,4 @@ export { countReviewPageSize } from './count-review-section';
 export { stockCountCancelReasons, type StockCountCancelReason } from './stock-count-cancel-reasons';
 export { useRecordCounts } from './use-record-counts';
 export { FinishedGoodsScreen, type FinishedGoodsScreenProps } from './finished-goods-screen';
+export { httpPlaceRuleApi, type PlaceRuleApi, type SavedPlaceRule } from './http-place-rule-api';

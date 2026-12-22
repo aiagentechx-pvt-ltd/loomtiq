@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router';
 import type { DispositionResult } from '@loomtiq/contracts';
 import { AccessDenied } from '@loomtiq/ui/shell';
-import { DispositionScreen, httpQualityApi } from '@loomtiq/quality/ui';
+import { DispositionScreen, httpInspectionApi, httpQualityApi } from '@loomtiq/quality/ui';
 import { useSession } from '../../session/session';
 import { allows, allowsScreen } from '../registry';
 import { AfterDecisionLinks } from './after-decision-links';
@@ -12,6 +12,7 @@ export default function DispositionPage() {
   const session = useSession();
   const params = useParams();
   const [api] = useState(() => httpQualityApi());
+  const [inspectionApi] = useState(() => httpInspectionApi());
   const [decision, setDecision] = useState<{ requestId: string; result: DispositionResult } | null>(
     null,
   );
@@ -27,6 +28,7 @@ export default function DispositionPage() {
     <>
       <DispositionScreen
         api={api}
+        inspectionApi={inspectionApi}
         requestId={requestId}
         canDecide={allows(menu, 'quality.disposition.save')}
         onDecided={(result) => {
