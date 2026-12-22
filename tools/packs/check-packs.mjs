@@ -28,6 +28,7 @@ const moduleEntries = {
   inventory: { entry: 'core/inventory/index.ts', topicsExport: 'inventoryPackTopics' },
   purchasing: { entry: 'core/purchasing/index.ts', topicsExport: 'purchasingPackTopics' },
   quality: { entry: 'core/quality/index.ts', topicsExport: 'qualityPackTopics' },
+  labelling: { entry: 'core/labelling/index.ts', topicsExport: 'labellingPackTopics' },
 };
 
 /** The fields a pack file uses to name a catalogue message. */

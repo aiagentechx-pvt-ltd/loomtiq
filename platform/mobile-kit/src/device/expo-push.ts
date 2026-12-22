@@ -41,12 +41,15 @@ export function createExpoPushPlatform(): PushPlatform {
   };
 }
 
-/** Android 13 asks for the permission only once a channel exists, so the channel comes first. */
+/**
+ * Android 13 asks for the permission only once a channel exists, so the channel comes first. The
+ * channel names no sound: the device default plays, and a named sound is looked up as a file the
+ * build does not ship, which logs an error at every start.
+ */
 async function prepare(): Promise<void> {
   await Notifications.setNotificationChannelAsync(FLOOR_ALERTS_CHANNEL, {
     name: FLOOR_ALERTS_NAME,
     importance: Notifications.AndroidImportance.HIGH,
-    sound: 'default',
     enableVibrate: true,
     vibrationPattern: VIBRATION_PATTERN_MS,
   });

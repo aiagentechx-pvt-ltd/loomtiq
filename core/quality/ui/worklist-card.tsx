@@ -1,5 +1,5 @@
 import type { WorklistRow } from '@loomtiq/contracts';
-import { BoardCard, Button, DisabledReason, formatPlainDate, StatusChip } from '@loomtiq/ui/form';
+import { BoardCard, Button, formatPlainDate, StatusChip } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { RequestChips } from './request-chips';
 import { worklistCardActions, type WorklistCardAction } from './worklist-card-actions';
@@ -13,22 +13,41 @@ export interface WorklistCardProps {
   onMove: (row: WorklistRow) => void;
   /** The user may open the request to decide it. */
   canDecide?: boolean;
+  /** The user holds `quality.inspection.save`. */
+  canInspect?: boolean;
+  onStart: (row: WorklistRow) => void;
+  onOpenInspection: (row: WorklistRow) => void;
 }
 
 interface CardActionButtonProps {
   action: WorklistCardAction;
+  onStart: () => void;
+  onContinue: () => void;
   onMove: () => void;
   onDecide: () => void;
 }
 
-/** One action of a card: Start says why it is off, Move and Decide act. */
-function CardActionButton({ action, onMove, onDecide }: CardActionButtonProps) {
+/** One action of a card. */
+function CardActionButton({
+  action,
+  onStart,
+  onContinue,
+  onMove,
+  onDecide,
+}: CardActionButtonProps) {
   const t = useMessages();
   if (action.kind === 'start') {
     return (
-      <DisabledReason primary reason={t('quality.card.startReason')}>
+      <Button primary={action.primary} onClick={onStart}>
         {t('quality.card.start')}
-      </DisabledReason>
+      </Button>
+    );
+  }
+  if (action.kind === 'continue') {
+    return (
+      <Button primary={action.primary} onClick={onContinue}>
+        {t('quality.start.continue')}
+      </Button>
     );
   }
   if (action.kind === 'decide') {
@@ -52,9 +71,12 @@ export function WorklistCard({
   canMove,
   onMove,
   canDecide = false,
+  canInspect = false,
+  onStart,
+  onOpenInspection,
 }: WorklistCardProps) {
   const t = useMessages();
-  const actions = worklistCardActions(row, { canMove, canDecide });
+  const actions = worklistCardActions(row, { canMove, canDecide, canInspect });
   const lines = worklistCardLines(row, t(`quality.kind.${row.kind}`)).map((line) => ({
     text: t(line.key, line.values),
     muted: line.muted,
@@ -83,6 +105,12 @@ export function WorklistCard({
               <CardActionButton
                 key={action.kind}
                 action={action}
+                onStart={() => {
+                  onStart(row);
+                }}
+                onContinue={() => {
+                  onOpenInspection(row);
+                }}
                 onMove={() => {
                   onMove(row);
                 }}

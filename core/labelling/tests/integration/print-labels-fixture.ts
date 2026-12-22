@@ -18,6 +18,9 @@ catalogue.register(permissions);
 const ALL_KEYS = permissions.map(permissionKey);
 const SITE_NETWORKS = '192.168.50.0/24';
 
+/** The one reason the fixture's pack lists. */
+const REPRINT_REASON = 'label_missing';
+
 const unitLayout: LabelTemplateEntry = {
   kind: 'unit_face',
   handlingUnitTypeKey: null,
@@ -108,6 +111,9 @@ export function controllerFor(
       labelSubjects: async (_tx, _branchId, refs) =>
         known.filter((subject) => refs.some((ref) => ref.id === subject.id)),
       labelTemplates: () => [unitLayout],
+      reprintReasons: () => [
+        { code: REPRINT_REASON, messageKey: 'labelling.reprint.label_missing' },
+      ],
       sender,
     },
   });
@@ -115,20 +121,24 @@ export function controllerFor(
 
 type SeededUser = SeededTenant['users']['corporate'] | SeededTenant['users']['branch'][number];
 
-/** A signed-in user with every labelling key, working at `activeBranchId`. */
-export function requestAs(user: SeededUser, activeBranchId: string): LabellingRequest {
+/** A signed-in user with the given keys (every labelling key by default), working at `activeBranchId`. */
+export function requestAs(
+  user: SeededUser,
+  activeBranchId: string,
+  keys: readonly string[] = ALL_KEYS,
+): LabellingRequest {
   return {
     accessPrincipal: {
       loginId: user.email,
-      permissions: new Set(ALL_KEYS),
+      permissions: new Set(keys),
       auth: { tenantId: user.tenantId, userId: user.id, assignment: user.assignment },
       activeBranchId,
     },
   };
 }
 
-export function requestAtHome(): LabellingRequest {
-  return requestAs(home().users.corporate, branchOf(home()));
+export function requestAtHome(keys: readonly string[] = ALL_KEYS): LabellingRequest {
+  return requestAs(home().users.corporate, branchOf(home()), keys);
 }
 
 export function printBody(printerId: string, subjects: readonly LabelSubject[]) {
@@ -139,6 +149,10 @@ export function printBody(printerId: string, subjects: readonly LabelSubject[]) 
     copies: 1,
     subjects: subjects.map(({ kind, id }) => ({ kind, id })),
   };
+}
+
+export function reprintBody(first: ReturnType<typeof printBody>, reasonCode = REPRINT_REASON) {
+  return { ...first, commandId: uuidv7(), reasonCode };
 }
 
 export function storedPrinter(): Promise<string> {

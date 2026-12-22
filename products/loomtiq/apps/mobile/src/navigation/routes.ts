@@ -8,6 +8,7 @@ import { PutawayScreen } from '../putaway/putaway-screen';
 import { DeliveryPicker } from '../receive/delivery-picker';
 import { ReceiveScreen } from '../receive/receive-screen';
 import type { AppSettings } from '../settings';
+import type { BuiltRouteName } from './built-routes';
 import type { RouteStack } from './use-route-stack';
 
 /** The item a scanned lot or variant belongs to, kept with the route so the lookup can name it. */
@@ -25,8 +26,6 @@ export type AppRoute =
   | { name: 'receive' }
   | { name: 'receiving'; goodsReceiptId: string };
 
-type RouteName = AppRoute['name'];
-
 export interface ScreenProps extends Pick<RouteStack, 'push' | 'back'> {
   route: AppRoute;
   person: SignedInPerson;
@@ -37,17 +36,13 @@ export interface ScreenProps extends Pick<RouteStack, 'push' | 'back'> {
 }
 
 /** The built screens. Each later screen task adds one line; a route that is not listed is not built. */
-const builtScreens: Partial<Record<RouteName, ComponentType<ScreenProps>>> = {
+const builtScreens: Record<BuiltRouteName, ComponentType<ScreenProps>> = {
   home: Home,
   lookup: LookupScreen,
   putaway: PutawayScreen,
   receive: DeliveryPicker,
   receiving: ReceiveScreen,
 };
-
-export function isBuilt(routeName: string): boolean {
-  return Object.hasOwn(builtScreens, routeName);
-}
 
 /** The screen that draws a route. A route nobody built draws home, so the person is never stuck. */
 export function screenFor(route: AppRoute): ComponentType<ScreenProps> {

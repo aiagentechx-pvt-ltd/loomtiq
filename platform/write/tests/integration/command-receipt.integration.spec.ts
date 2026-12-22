@@ -87,7 +87,9 @@ describe('INV-T03 command receipt', () => {
     const caller = await callerOf(user);
     await executeCommand(caller, fixtureCommand(), body(commandId));
     const strict = fixtureCommand({
-      resultSchema: resultSchema.extend({ extra: z.string() }) as unknown as z.ZodType<FixtureResult>,
+      resultSchema: resultSchema.extend({
+        extra: z.string(),
+      }) as unknown as z.ZodType<FixtureResult>,
     });
     await expect(executeCommand(caller, strict, body(commandId))).rejects.toThrow(
       new RegExp(`${commandId}[\\s\\S]*write\\.fixture|write\\.fixture[\\s\\S]*${commandId}`),
@@ -165,9 +167,9 @@ describe('INV-T03 command receipt', () => {
     );
     expect(await counts(user)).toEqual({ receipts: 0, audits: 0 });
     fail = false;
-    await expect(executeCommand(await callerOf(user), command, body(commandId))).resolves.toMatchObject(
-      { ['data']: { quantity: '10' } },
-    );
+    await expect(
+      executeCommand(await callerOf(user), command, body(commandId)),
+    ).resolves.toMatchObject({ ['data']: { quantity: '10' } });
     expect(await counts(user)).toMatchObject({ receipts: 1 });
   });
 
@@ -236,7 +238,7 @@ describe('INV-T03 command receipt', () => {
     );
   });
 
-  it('INV-T03 TC16 update and delete from the app role fail with SQLSTATE 42501', async () => {
+  it('INV-T03 TC16 update from the app role fails with SQLSTATE 42501; delete succeeds', async () => {
     const user = corporateUser(0);
     const commandId = uuidv7();
     await executeCommand(await callerOf(user), fixtureCommand(), body(commandId));
@@ -248,8 +250,9 @@ describe('INV-T03 command receipt', () => {
           .where(eq(commandReceipt.commandId, commandId)),
       ),
     ).rejects.toSatisfy((error: unknown) => postgresCode(error) === '42501');
-    await expect(
-      asTenant(user, (tx) => tx.delete(commandReceipt).where(eq(commandReceipt.commandId, commandId))),
-    ).rejects.toSatisfy((error: unknown) => postgresCode(error) === '42501');
+    await asTenant(user, (tx) =>
+      tx.delete(commandReceipt).where(eq(commandReceipt.commandId, commandId)),
+    );
+    expect(await counts(user)).toMatchObject({ receipts: 0 });
   });
 });

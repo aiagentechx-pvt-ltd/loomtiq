@@ -1,6 +1,7 @@
 import { labelKinds } from '@loomtiq/contracts';
 import { labelTemplateSchema } from '@loomtiq/print';
 import { z } from 'zod';
+import { labelReprintReasonsPackSchema } from './label-reprint-reasons-topic';
 
 /**
  * One layout: for a label kind, and for one handling-unit type or, with no type, every subject of
@@ -37,4 +38,5 @@ export type LabelTemplateEntry = z.infer<typeof labelTemplateEntrySchema>;
 /** Every pack topic this module reads, by the topic's file name in a pack. */
 export const labellingPackTopics = {
   'label-templates': labelTemplatesPackSchema,
+  'label-reprint-reasons': labelReprintReasonsPackSchema,
 };

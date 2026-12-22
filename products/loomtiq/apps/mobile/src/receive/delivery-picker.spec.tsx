@@ -9,6 +9,7 @@ import { translate } from '@loomtiq/i18n';
 import type { Reachability, SignInSession } from '@loomtiq/mobile-kit';
 import { MobileUiProvider } from '@loomtiq/mobile-ui';
 import { FieldApiProvider } from '../api/field-api-context';
+import * as builtRoutes from '../navigation/built-routes';
 import * as routes from '../navigation/routes';
 import type { ScreenProps } from '../navigation/routes';
 import { DeliveryPicker } from './delivery-picker';
@@ -112,7 +113,7 @@ async function renderPicker(connection: Reachability = 'online') {
 afterEach(() => jest.restoreAllMocks());
 
 it('APP-FA08 TC1 two unloading deliveries show a card each and a tap opens Receive with the goods receipt', async () => {
-  jest.spyOn(routes, 'isBuilt').mockReturnValue(true);
+  jest.spyOn(builtRoutes, 'isBuilt').mockReturnValue(true);
   jest.spyOn(globalThis, 'fetch').mockResolvedValue(boardOf([firstDelivery, secondDelivery]));
   const { props } = await renderPicker();
   expect(await screen.findByText('INV-7781')).toBeTruthy();
@@ -171,7 +172,7 @@ it('APP-FA08 TC1 a delivery with no supplier document is named by its goods rece
 });
 
 it('APP-FA08 TC1 until the receipt screen is built a delivery card says not built yet and opens nothing', async () => {
-  jest.spyOn(routes, 'isBuilt').mockReturnValue(false);
+  jest.spyOn(builtRoutes, 'isBuilt').mockReturnValue(false);
   jest.spyOn(globalThis, 'fetch').mockResolvedValue(boardOf([firstDelivery]));
   const { props } = await renderPicker();
   expect(await screen.findByText('INV-7781')).toBeTruthy();
@@ -181,7 +182,7 @@ it('APP-FA08 TC1 until the receipt screen is built a delivery card says not buil
 });
 
 it('APP-FA08 TC1 a delivery with no goods receipt yet says so and opens nothing', async () => {
-  jest.spyOn(routes, 'isBuilt').mockReturnValue(true);
+  jest.spyOn(builtRoutes, 'isBuilt').mockReturnValue(true);
   jest
     .spyOn(globalThis, 'fetch')
     .mockResolvedValue(boardOf([unloading({ goodsReceiptId: null, goodsReceiptNumber: null })]));

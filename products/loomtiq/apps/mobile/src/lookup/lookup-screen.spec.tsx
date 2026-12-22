@@ -132,7 +132,7 @@ const ledger: LedgerPage = {
 
 /** What a bin holds: a navy twill roll in a lot, and a lot-less denim roll in a different quantity. */
 const binStock = [
-  stockLine(STOCK_KEY_ID, { onHand: { value: '90.800000', unit: 'M' } }),
+  stockLine(STOCK_KEY_ID, { onHand: { value: '90.800000', unit: 'MTR' } }),
   stockLine(SECOND_KEY_ID, {
     item: { id: ITEM_ID, code: 'DN-9', name: 'Denim' },
     variant: null,
@@ -424,7 +424,7 @@ it('APP-FA05 TC1 a unit with lines of different items lists each item, lot and q
   serverAnswers({ units: [mixed] });
   await renderLookup(lookupOf(mixed));
   expect(await screen.findByText('TW-2/1-140 Twill · Navy · L-2291 · 1 ROLL')).toBeTruthy();
-  expect(screen.getByText('DN-9 Denim · L-3000 · 2.500000 ROLL')).toBeTruthy();
+  expect(screen.getByText('DN-9 Denim · L-3000 · 2.5 ROLL')).toBeTruthy();
 });
 
 it('APP-FA05 TC1 a unit whose lines agree on item and lot shows them once', async () => {
@@ -593,12 +593,12 @@ const scanOf = (...references: ScanResult['references']): ScanResult => ({
 });
 const stockCalls = (fetchSpy: jest.SpyInstance) => callsTo(fetchSpy, '/inventory/stock');
 
-it('APP-FA06 TC1 a place shows its path and each stock line with its quantity and unit', async () => {
+it('#988 TC1 a place shows its path and each stock line with its quantity in the unit symbol', async () => {
   const fetchSpy = serverAnswers();
   await renderLookup(placeRoute);
-  expect(await screen.findByText('TW-2/1-140 Twill · Navy · L-2291 · 90.800000 M')).toBeTruthy();
+  expect(await screen.findByText('TW-2/1-140 Twill · Navy · L-2291 · 90.8 m')).toBeTruthy();
   expect(screen.getByText(BIN_PATH)).toBeTruthy();
-  expect(screen.getByText('DN-9 Denim · 2.500000 ROLL')).toBeTruthy();
+  expect(screen.getByText('DN-9 Denim · 2.5 ROLL')).toBeTruthy();
   const [url] = stockCalls(fetchSpy)[0] ?? [];
   expect(String(url)).toContain(`/v1/inventory/stock?locationId=${BIN_ID}&pageSize=50`);
 });
@@ -638,7 +638,7 @@ it('APP-FA06 TC1 a place with more stock than the first page says so above the l
 it('APP-FA06 TC1 a place whose stock fits one page does not say more is hidden', async () => {
   serverAnswers();
   await renderLookup(placeRoute);
-  await screen.findByText('DN-9 Denim · 2.500000 ROLL');
+  await screen.findByText('DN-9 Denim · 2.5 ROLL');
   expect(screen.queryByText(translate('floor.lookup.stockMore', { count: 2 }))).toBeNull();
 });
 
@@ -671,7 +671,7 @@ it('APP-FA06 TC1 a stock reply that breaks the contract says the stock could not
 it('APP-FA06 TC2 a variant shows its item and label and its stock lines with lot, place, quantity and unit', async () => {
   const fetchSpy = serverAnswers();
   await renderLookup(variantRoute);
-  expect(await screen.findByText('L-2291 · F-B07-03 · 90.800000 M')).toBeTruthy();
+  expect(await screen.findByText('L-2291 · F-B07-03 · 90.8 m')).toBeTruthy();
   expect(screen.getByText(GTIN)).toBeTruthy();
   expect(screen.getByText('TW-2/1-140 Twill · Navy')).toBeTruthy();
   const [url] = stockCalls(fetchSpy)[0] ?? [];
@@ -719,14 +719,14 @@ it('APP-FA06 TC4 a tap on a place in the pick list opens its stock', async () =>
   await renderLookup({ name: 'lookup' });
   await scanCode('X');
   await fireEvent.press(await screen.findByText(BIN_PATH));
-  expect(await screen.findByText('DN-9 Denim · 2.500000 ROLL')).toBeTruthy();
+  expect(await screen.findByText('DN-9 Denim · 2.5 ROLL')).toBeTruthy();
 });
 
 const otherBinStock = stockPage([
   stockLine(SECOND_KEY_ID, { onHand: { value: '7', unit: 'BOX' } }),
 ]);
 const otherBinText = 'TW-2/1-140 Twill · Navy · L-2291 · 7 BOX';
-const firstBinText = 'TW-2/1-140 Twill · Navy · L-2291 · 90.800000 M';
+const firstBinText = 'TW-2/1-140 Twill · Navy · L-2291 · 90.8 m';
 const otherBinFinding = {
   kind: 'location',
   locationId: OTHER_BIN_ID,

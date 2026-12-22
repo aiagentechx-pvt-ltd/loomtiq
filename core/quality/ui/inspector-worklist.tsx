@@ -3,7 +3,9 @@ import type { WorklistRow } from '@loomtiq/contracts';
 import { Board, EmptyState, InlineAlert, type SelectOption } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { MoveToInspectionDialog } from './move-to-inspection-dialog';
+import type { QualityInspectionApi } from './quality-inspection-api';
 import type { QualityReadApi } from './quality-read-api';
+import { StartInspectionDialog } from './start-inspection-dialog';
 import { WorklistColumn } from './worklist-column';
 import { noWorklistFilters, WorklistFilters, type WorklistFilterValues } from './worklist-filters';
 import { WorklistHeaderActions, type WorklistScope } from './worklist-header-actions';
@@ -19,6 +21,12 @@ export interface InspectorWorklistProps {
   canMove?: boolean;
   /** The user may open a request to decide it; without it no card offers Decide. */
   canDecide?: boolean;
+  /** The user holds `quality.inspection.save`. Start and Continue also need `inspectionApi` and `onOpenInspection`. */
+  canInspect?: boolean;
+  /** Opens the capture screen of an inspection that is under way. */
+  onOpenInspection?: (row: WorklistRow) => void;
+  /** Reads the standards and starts inspections. */
+  inspectionApi?: Pick<QualityInspectionApi, 'setup' | 'startInspection'>;
   /** The quality places of the branch. The host loads them, as the read contract has no location list. */
   inspectionPlaces?: readonly SelectOption<string>[];
 }
@@ -28,43 +36,65 @@ const worklistCrumbs: Crumb[] = [
   { labelKey: 'nav.quality.inspections' },
 ];
 
-/** The row being moved, and the reload that follows a move: the card changes place and may change column. */
-function useMove(setCounts: (counts: CountsByState) => void) {
-  const [movingRow, setMovingRow] = useState<WorklistRow | null>(null);
+/** Stands in while inspection is off: no card offers Continue then. */
+function ignoreOpen(): void {}
+
+type CardDialog = { kind: 'move' | 'start'; row: WorklistRow };
+
+/** The dialog open on a card, and the reload that follows: the card changes and may change column. */
+function useCardDialog(setCounts: (counts: CountsByState) => void) {
+  const [dialog, setDialog] = useState<CardDialog | null>(null);
   const [loadCount, setLoadCount] = useState(0);
   return {
-    movingRow,
-    startMove: setMovingRow,
-    cancelMove: () => {
-      setMovingRow(null);
+    dialog,
+    startMove: (row: WorklistRow) => {
+      setDialog({ kind: 'move', row });
+    },
+    startInspection: (row: WorklistRow) => {
+      setDialog({ kind: 'start', row });
+    },
+    cancel: () => {
+      setDialog(null);
     },
     loadCount,
-    finishMove: () => {
-      setMovingRow(null);
+    finish: () => {
+      setDialog(null);
       setCounts([]);
       setLoadCount((count) => count + 1);
     },
   };
 }
 
-interface MoveSlotProps {
-  move: ReturnType<typeof useMove>;
+interface DialogSlotProps {
+  cardDialog: ReturnType<typeof useCardDialog>;
   api: QualityReadApi;
+  inspectionApi?: Pick<QualityInspectionApi, 'setup' | 'startInspection'>;
   inspectionPlaces: readonly SelectOption<string>[];
 }
 
-/** The move dialog, open while a row is being moved. */
-function MoveSlot({ move, api, inspectionPlaces }: MoveSlotProps) {
-  if (move.movingRow === null) {
+/** The move or start dialog, open while a card has one. */
+function DialogSlot({ cardDialog, api, inspectionApi, inspectionPlaces }: DialogSlotProps) {
+  const { dialog } = cardDialog;
+  if (dialog === null) {
     return null;
+  }
+  if (dialog.kind === 'start') {
+    return inspectionApi ? (
+      <StartInspectionDialog
+        api={inspectionApi}
+        row={dialog.row}
+        onClose={cardDialog.cancel}
+        onStarted={cardDialog.finish}
+      />
+    ) : null;
   }
   return (
     <MoveToInspectionDialog
       api={api}
-      row={move.movingRow}
+      row={dialog.row}
       inspectionPlaces={inspectionPlaces}
-      onClose={move.cancelMove}
-      onMoved={move.finishMove}
+      onClose={cardDialog.cancel}
+      onMoved={cardDialog.finish}
     />
   );
 }
@@ -72,11 +102,35 @@ function MoveSlot({ move, api, inspectionPlaces }: MoveSlotProps) {
 interface TeamBoardProps extends Pick<InspectorWorklistProps, 'api' | 'onOpenRequest'> {
   canMove: boolean;
   canDecide: boolean;
+  canInspect: boolean;
+  onOpenInspection: (row: WorklistRow) => void;
   filters: WorklistFilterValues;
   onFilters: (filters: WorklistFilterValues) => void;
   counts: CountsByState;
   onCounts: (counts: CountsByState) => void;
-  move: ReturnType<typeof useMove>;
+  cardDialog: ReturnType<typeof useCardDialog>;
+}
+
+interface EmptyBoardProps {
+  filters: WorklistFilterValues;
+  onFilters: (filters: WorklistFilterValues) => void;
+}
+
+/** Nothing matches the filters, or nothing is waiting at all. */
+function EmptyBoard({ filters, onFilters }: EmptyBoardProps) {
+  if (!hasFilter(filters)) {
+    return <EmptyState kind="nothing-yet" titleKey="quality.empty" />;
+  }
+  return (
+    <EmptyState
+      kind="no-match"
+      titleKey="quality.empty"
+      actionKey="list.clearFilters"
+      onAction={() => {
+        onFilters(noWorklistFilters);
+      }}
+    />
+  );
 }
 
 /** The filters, the no-standard alert and the four columns, or the empty state that replaces them. */
@@ -85,11 +139,13 @@ function TeamBoard({
   onOpenRequest,
   canMove,
   canDecide,
+  canInspect,
+  onOpenInspection,
   filters,
   onFilters,
   counts,
   onCounts,
-  move,
+  cardDialog,
 }: TeamBoardProps) {
   const t = useMessages();
   const noStandardCount = countOf(counts, 'needs_standard') ?? 0;
@@ -101,26 +157,14 @@ function TeamBoard({
       {noStandardCount > 0 ? (
         <InlineAlert tone="info" title={t('quality.noStandardAlert', { count: noStandardCount })} />
       ) : null}
-      {isBoardEmpty && hasFilter(filters) ? (
-        <EmptyState
-          kind="no-match"
-          titleKey="quality.empty"
-          actionKey="list.clearFilters"
-          onAction={() => {
-            onFilters(noWorklistFilters);
-          }}
-        />
-      ) : null}
-      {isBoardEmpty && !hasFilter(filters) ? (
-        <EmptyState kind="nothing-yet" titleKey="quality.empty" />
-      ) : null}
+      {isBoardEmpty ? <EmptyBoard filters={filters} onFilters={onFilters} /> : null}
       {isBoardEmpty ? null : (
         <>
           <h2 className="lq-sr-only">{t('quality.board.heading')}</h2>
           <Board>
             {boardStates.map((state) => (
               <WorklistColumn
-                key={`${state}-${String(move.loadCount)}`}
+                key={`${state}-${String(cardDialog.loadCount)}`}
                 api={api}
                 state={state}
                 filters={filters}
@@ -128,8 +172,11 @@ function TeamBoard({
                 onCounts={onCounts}
                 onOpenRequest={onOpenRequest}
                 canMove={canMove}
-                onMove={move.startMove}
+                onMove={cardDialog.startMove}
                 canDecide={canDecide}
+                canInspect={canInspect}
+                onStart={cardDialog.startInspection}
+                onOpenInspection={onOpenInspection}
               />
             ))}
           </Board>
@@ -145,13 +192,16 @@ export function InspectorWorklist({
   onOpenRequest,
   canMove = false,
   canDecide = false,
+  canInspect = false,
+  onOpenInspection,
+  inspectionApi,
   inspectionPlaces = [],
 }: InspectorWorklistProps) {
   const t = useMessages();
   const [scope, setScope] = useState<WorklistScope>('team');
   const [filters, setFilters] = useState<WorklistFilterValues>(noWorklistFilters);
   const [counts, setCounts] = useState<CountsByState>([]);
-  const move = useMove(setCounts);
+  const cardDialog = useCardDialog(setCounts);
 
   function changeFilters(next: WorklistFilterValues) {
     setCounts([]);
@@ -182,14 +232,21 @@ export function InspectorWorklist({
           onOpenRequest={onOpenRequest}
           canMove={canMove}
           canDecide={canDecide}
+          canInspect={canInspect && inspectionApi !== undefined && onOpenInspection !== undefined}
+          onOpenInspection={onOpenInspection ?? ignoreOpen}
           filters={filters}
           onFilters={changeFilters}
           counts={counts}
           onCounts={setCounts}
-          move={move}
+          cardDialog={cardDialog}
         />
       )}
-      <MoveSlot move={move} api={api} inspectionPlaces={inspectionPlaces} />
+      <DialogSlot
+        cardDialog={cardDialog}
+        api={api}
+        inspectionApi={inspectionApi}
+        inspectionPlaces={inspectionPlaces}
+      />
     </PageFrame>
   );
 }

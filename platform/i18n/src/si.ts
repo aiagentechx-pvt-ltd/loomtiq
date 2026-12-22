@@ -170,6 +170,7 @@ export const si: Catalogue = {
   'floor.receive.scanned': 'ස්කෑන් කළ {type}',
   'floor.receive.currentPallet': 'වත්මන් පැලට් එක',
   'floor.receive.flagged': 'සලකුණු කළ',
+  'floor.receive.varianceTitle': 'ප්‍රමාණ වෙනස',
   'floor.receive.goesToReview': 'GRN සමාලෝචනයට යයි',
   'floor.receive.inspectionPick': 'පරීක්ෂාව සඳහා තෝරාගැනීම',
   'floor.receive.flagIssue': 'ගැටලුව සලකුණු කරන්න',

@@ -1,6 +1,7 @@
 import type { AppDatabase } from '@loomtiq/db';
 import type { FieldValues, Ipv4Network, PrinterJob, SendOutcome } from '@loomtiq/print';
 import type { LabelSubjectKind } from '../domain/label-kind-rules';
+import type { ReprintReasonEntry } from '../pack/label-reprint-reasons-topic';
 import type { LabelTemplateEntry } from '../pack/label-templates-topic';
 
 /**
@@ -44,10 +45,14 @@ export type LabelSubjects = (
 /** The pack's label layouts, read by the host (topic `label-templates`). */
 export type LabelTemplates = () => readonly LabelTemplateEntry[];
 
+/** The pack's reasons for printing a label again, read by the host (topic `label-reprint-reasons`). */
+export type ReprintReasons = () => readonly ReprintReasonEntry[];
+
 /** The host wires each port. */
 export interface LabellingPorts {
   readonly allowedNetworks: AllowedNetworks;
   readonly labelSubjects: LabelSubjects;
   readonly labelTemplates: LabelTemplates;
+  readonly reprintReasons: ReprintReasons;
   readonly sender: PrinterSender;
 }

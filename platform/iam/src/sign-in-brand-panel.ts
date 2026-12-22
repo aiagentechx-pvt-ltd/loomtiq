@@ -231,6 +231,11 @@ export const brandPanelCss = `
       .brand-headline { font-size: 28px; line-height: 36px; }
       .thread-caption { display: none; }
     }
+    /* Phone width: the brand panel is a short band with the product name only. */
+    @container signin (max-width: 599px) {
+      .brand-panel { padding: 16px 20px; }
+      .brand-copy, .thread, .brand-chips { display: none; }
+    }
     @media (prefers-reduced-motion: no-preference) {
       .thread-dot { animation: thread-run 7s linear infinite; }
       @keyframes thread-run {

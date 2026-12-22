@@ -7,13 +7,25 @@ export type {
   LabelSubjects,
   LabelTemplates,
   PrinterSender,
+  ReprintReasons,
 } from './application/ports';
 export { printLabels, type PrintLabelsOptions } from './application/print-labels';
+export { reprintLabels, type ReprintLabelsOptions } from './application/reprint-labels';
 export { readPrinters, type LabellingReadCaller } from './application/read-printers';
 export { savePrinterCommand, type SavePrinterOptions } from './application/save-printer';
 export { moduleName, postgresSchema } from './domain';
-export { permissions, printerSave, printerView, printSave } from './domain/permissions';
+export {
+  permissions,
+  printerSave,
+  printerView,
+  printSave,
+  reprintSave,
+} from './domain/permissions';
 export { labelling } from './infra';
+export {
+  labelReprintReasonsPackSchema,
+  type ReprintReasonEntry,
+} from './pack/label-reprint-reasons-topic';
 export {
   labellingPackTopics,
   labelTemplatesPackSchema,

@@ -12,10 +12,11 @@ import {
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { executeCommand, type WriteCaller } from '@loomtiq/write';
 import { printLabels } from '../application/print-labels';
+import { reprintLabels } from '../application/reprint-labels';
 import { readPrinters } from '../application/read-printers';
 import { savePrinterCommand } from '../application/save-printer';
 import { moduleName, postgresSchema } from '../domain/name';
-import { printerSave, printerView, printSave } from '../domain/permissions';
+import { printerSave, printerView, printSave, reprintSave } from '../domain/permissions';
 import type { LabellingDeps } from './deps';
 import { activeBranch, signedIn, type LabellingRequest, type SignedIn } from './request';
 import { LABELLING_DEPS } from './tokens';
@@ -66,6 +67,16 @@ export class LabellingController {
     const principal = signedIn(request);
     const options = { branchId: activeBranch(principal), ports: this.deps.ports };
     return printLabels(await this.writeCaller(principal), options, body);
+  }
+
+  /** Prints labels again with a reason from the pack, linked to the first print of each. */
+  @Post('reprint')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(reprintSave))
+  async reprint(@Req() request: LabellingRequest, @Body() body: unknown) {
+    const principal = signedIn(request);
+    const options = { branchId: activeBranch(principal), ports: this.deps.ports };
+    return reprintLabels(await this.writeCaller(principal), options, body);
   }
 
   private async writeCaller(principal: SignedIn): Promise<WriteCaller> {

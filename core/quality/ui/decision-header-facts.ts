@@ -1,5 +1,6 @@
-import type { WorklistRow } from '@loomtiq/contracts';
-import { formatPlainDate, quantityText } from '@loomtiq/ui/form';
+import { formatDecimal } from '@loomtiq/decimal';
+import type { InspectionRun, InspectionUnitView, Score, WorklistRow } from '@loomtiq/contracts';
+import { formatPlainDate, quantityText, unitSymbol } from '@loomtiq/ui/form';
 import type { MessageKey } from '@loomtiq/ui/shell';
 
 const SUBTITLE_SEPARATOR = ' · ';
@@ -38,4 +39,25 @@ export function decisionSubtitle(row: WorklistRow, text: DecisionSubtitleText): 
 /** "Decision needed" while the request waits for the inspector; otherwise the state's own word. */
 export function decisionStateKey(state: WorklistRow['state']): MessageKey {
   return isDecisionNeeded(state) ? 'quality.disposition.decisionNeeded' : `quality.state.${state}`;
+}
+
+/** Language of the digit grouping until the branch language is available to screens. */
+const DISPLAY_LOCALE = 'en';
+
+/** The units whose own result is a fail. */
+export function failedUnits(run: InspectionRun): InspectionUnitView[] {
+  return run.units.filter((unit) => unit.score?.verdict === 'fail');
+}
+
+/** How many units have a finished result: the lot result's count once it exists. */
+export function unitsInspected(run: InspectionRun): number {
+  return (
+    run.lotResult?.unitsInspected ?? run.units.filter((unit) => unit.state === 'finished').length
+  );
+}
+
+/** A measure as the standard shows it: its decimals, then its unit when it has one. */
+export function measureText(measure: Score['measures'][number]): string {
+  const figure = formatDecimal(measure.value, DISPLAY_LOCALE, measure.decimals);
+  return measure.unit === null ? figure : `${figure} ${unitSymbol(measure.unit)}`;
 }

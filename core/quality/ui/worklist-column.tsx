@@ -18,6 +18,9 @@ export interface WorklistColumnProps {
   canMove: boolean;
   onMove: (row: WorklistRow) => void;
   canDecide?: boolean;
+  canInspect?: boolean;
+  onStart: (row: WorklistRow) => void;
+  onOpenInspection: (row: WorklistRow) => void;
 }
 
 /** The ready column reads "Ready to inspect"; the other columns use the state's own word. */
@@ -36,6 +39,9 @@ export function WorklistColumn({
   canMove,
   onMove,
   canDecide = false,
+  canInspect = false,
+  onStart,
+  onOpenInspection,
 }: WorklistColumnProps) {
   const t = useMessages();
   const fetchPage = useCallback(
@@ -66,6 +72,9 @@ export function WorklistColumn({
               canMove={canMove}
               onMove={onMove}
               canDecide={canDecide}
+              canInspect={canInspect}
+              onStart={onStart}
+              onOpenInspection={onOpenInspection}
             />
           ))
         : null}

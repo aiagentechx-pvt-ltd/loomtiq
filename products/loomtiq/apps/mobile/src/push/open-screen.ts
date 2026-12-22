@@ -1,4 +1,5 @@
-import { isBuilt, type AppRoute } from '../navigation/routes';
+import { isBuilt } from '../navigation/built-routes';
+import type { AppRoute } from '../navigation/routes';
 
 /** The route each server screen name asks for. A route that is not built yet opens home instead. */
 const routeByScreen = new Map<string, AppRoute>([

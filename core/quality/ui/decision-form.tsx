@@ -32,6 +32,8 @@ export interface DecisionFormProps {
   row: WorklistRow;
   choice: DecidableChoice;
   onChoiceChange: (choice: DecidableChoice) => void;
+  /** Why Release is turned off, or null when it may be sent. The server still has the last word. */
+  releaseBlockedWords: string | null;
   onDecided: (result: DispositionResult) => void;
 }
 
@@ -125,8 +127,58 @@ function useDecision({
   };
 }
 
+interface SubmitButtonProps {
+  isRejecting: boolean;
+  /** Why the button is turned off, or null. */
+  blockedWords: string | null;
+  isBusy: boolean;
+  onSubmit: () => void;
+}
+
+/** The one primary button: Release or Confirm reject, turned off with its reason when the result forbids it. */
+function SubmitButton({ isRejecting, blockedWords, isBusy, onSubmit }: SubmitButtonProps) {
+  const t = useMessages();
+  if (blockedWords !== null) {
+    return (
+      <DisabledReason primary reason={blockedWords}>
+        {t('quality.disposition.release')}
+      </DisabledReason>
+    );
+  }
+  return (
+    <Button primary onClick={onSubmit} disabled={isBusy}>
+      {t(isRejecting ? 'quality.disposition.confirmReject' : 'quality.disposition.release')}
+    </Button>
+  );
+}
+
+interface ChoiceItemsInput {
+  t: ReturnType<typeof useMessages>;
+  quantity: string;
+  releaseBlockedWords: string | null;
+  isLocked: boolean;
+}
+
+/** The five tiles. A blocked Release says why in place of what it would do. */
+function choiceItems({ t, quantity, releaseBlockedWords, isLocked }: ChoiceItemsInput) {
+  return dispositionOptions.map((option): ChoiceTileItem<DispositionChoice> => ({
+    key: option.choice,
+    title: t(option.titleKey),
+    description:
+      option.choice === 'release' && releaseBlockedWords !== null
+        ? releaseBlockedWords
+        : t(option.descriptionKey, { quantity }),
+    disabled: isLocked || !isDecidable(option.choice),
+  }));
+}
+
 /** The Disposition card: the choice, the remarks, and one button that carries the choice out. */
-export function DecisionForm({ choice, onChoiceChange, ...decisionProps }: DecisionFormProps) {
+export function DecisionForm({
+  choice,
+  onChoiceChange,
+  releaseBlockedWords,
+  ...decisionProps
+}: DecisionFormProps) {
   const t = useMessages();
   const decision = useDecision(decisionProps);
   const quantity = quantityText(decisionProps.row.lot.quantity);
@@ -138,18 +190,13 @@ export function DecisionForm({ choice, onChoiceChange, ...decisionProps }: Decis
       </p>
     );
   }
-  const items: ChoiceTileItem<DispositionChoice>[] = dispositionOptions.map((option) => ({
-    key: option.choice,
-    title: t(option.titleKey),
-    description: t(option.descriptionKey, { quantity }),
-    disabled: decision.isLocked || !isDecidable(option.choice),
-  }));
   const isRejecting = choice === 'reject';
+  const isReleaseBlocked = choice === 'release' && releaseBlockedWords !== null;
   return (
     <SectionCard title={t('quality.disposition.card')}>
       <ChoiceTiles
         aria-label={t('quality.disposition.card')}
-        items={items}
+        items={choiceItems({ t, quantity, releaseBlockedWords, isLocked: decision.isLocked })}
         value={choice}
         onChange={(next) => {
           // A choice changed while a decision is on its way would label a result it did not send.
@@ -174,9 +221,12 @@ export function DecisionForm({ choice, onChoiceChange, ...decisionProps }: Decis
         <DisabledReason reason={t('quality.disposition.saveDraft.reason')}>
           {t('quality.disposition.saveDraft')}
         </DisabledReason>
-        <Button primary onClick={() => void decision.submit(choice)} disabled={decision.isBusy}>
-          {t(isRejecting ? 'quality.disposition.confirmReject' : 'quality.disposition.release')}
-        </Button>
+        <SubmitButton
+          isRejecting={isRejecting}
+          blockedWords={isReleaseBlocked ? releaseBlockedWords : null}
+          isBusy={decision.isBusy}
+          onSubmit={() => void decision.submit(choice)}
+        />
       </div>
     </SectionCard>
   );
