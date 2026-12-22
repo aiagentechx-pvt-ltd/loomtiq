@@ -146,3 +146,34 @@ export function pageLedgerLines(
     .orderBy(desc(movement.postedAt), desc(movementLine.id))
     .limit(filter.limit);
 }
+
+/**
+ * The stock keys, of those asked, that already left a movement posted with this disposition id:
+ * one statement for all keys. A disposition is applied once, by quality's own decision.
+ */
+export async function findKeysMovedByDisposition(
+  tx: AppDatabase,
+  wanted: { dispositionId: string; stockKeyIds: readonly string[] },
+): Promise<Set<string>> {
+  if (wanted.stockKeyIds.length === 0) {
+    return new Set();
+  }
+  const rows = await tx
+    .selectDistinct({ stockKeyId: movementLine.fromStockKeyId })
+    .from(movementLine)
+    .innerJoin(
+      movement,
+      and(
+        eq(movement.tenantId, movementLine.tenantId),
+        eq(movement.branchId, movementLine.branchId),
+        eq(movement.id, movementLine.movementId),
+      ),
+    )
+    .where(
+      and(
+        eq(movement.dispositionId, wanted.dispositionId),
+        inArray(movementLine.fromStockKeyId, [...wanted.stockKeyIds]),
+      ),
+    );
+  return new Set(rows.map((row) => row.stockKeyId));
+}

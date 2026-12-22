@@ -27,4 +27,16 @@ describe('the ports a command gets from its route', () => {
 
     expect(writePorts({ ports }).placeZones).toBe(placeZones);
   });
+
+  it('#990 passes on the release check, so a hand release out of quality hold is judged on every route', () => {
+    const confirmRelease = () => Promise.resolve([]);
+    const ports: Pick<InventoryDeps['ports'], WritePortName> = {
+      unitCodes: () => Promise.resolve(new Map()),
+      companyOfBranch: () => Promise.resolve('company-1'),
+      trackingDefinitions: () => ({ attributes: [], handlingUnitTypes: [] }),
+      confirmRelease,
+    };
+
+    expect(writePorts({ ports }).confirmRelease).toBe(confirmRelease);
+  });
 });

@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { locationTypeSchema } from '../domain/location-type';
 import { checkMovementLine, coreMovementTypes, type MovementType } from '../domain/movement-type';
 import { ownerKindSchema } from '../domain/stock-key';
+import { findKeysMovedByDisposition } from '../infra/ledger-queries';
 import { type StockKeyRecord } from '../infra/stock-key-repository';
 import {
   handlingUnitOfKey,
@@ -36,6 +37,8 @@ export interface StatusChangeContext {
   readonly ports: InventoryPorts;
   /** Set only by a caller that sends stored quantities; never read from a command body. */
   readonly quantitiesAlreadyChecked?: true;
+  /** Set only by the host port that runs quality's own decision nested; never from a command body. */
+  readonly releaseAlreadyDecided?: true;
 }
 
 function statusChangeType(): MovementType {
@@ -62,6 +65,59 @@ function dimensionsWith(key: StockKeyRecord, line: StatusLine) {
     ownerKind: ownerKindSchema.parse(key.ownerKind),
     ownerPartyId: key.ownerPartyId,
   };
+}
+
+/**
+ * Held stock leaves `awaiting_qc` only on a disposition that quality confirms releases that key.
+ * One port call and one ledger read for all held keys; the first key left out, or already moved
+ * by that disposition, is refused. Skipped without the port and
+ * for quality's own nested decision.
+ */
+async function refuseUnconfirmedReleases(
+  session: CommandSession<ChangeStatusCommand>,
+  context: StatusChangeContext,
+  lookups: PostingLookups,
+): Promise<void> {
+  const { dispositionId, lines } = session.input;
+  const { confirmRelease } = context.ports;
+  if (!confirmRelease || context.releaseAlreadyDecided === true || dispositionId === null) {
+    return;
+  }
+  const held = lines.flatMap((line, index) => {
+    const { key } = lookups.stockKeyWithPlace({
+      branchId: context.branchId,
+      stockKeyId: line.stockKeyId,
+      field: `lines.${index}`,
+    });
+    return key.statusReason === AWAITING_QC
+      ? [{ field: `lines.${index}.stockKeyId`, stockKeyId: key.id }]
+      : [];
+  });
+  if (held.length === 0) {
+    return;
+  }
+  const released = new Set(
+    await confirmRelease(session.tx, {
+      branchId: context.branchId,
+      dispositionId,
+      stockKeyIds: held.map((line) => line.stockKeyId),
+    }),
+  );
+  const alreadyApplied = await findKeysMovedByDisposition(session.tx, {
+    dispositionId,
+    stockKeyIds: held.map((line) => line.stockKeyId),
+  });
+  // Quality applies every disposition itself, so a hand release never reuses one.
+  const notReleased = held.find(
+    (line) => !released.has(line.stockKeyId) || alreadyApplied.has(line.stockKeyId),
+  );
+  if (notReleased) {
+    refuseWith(
+      inventoryCommandErrors.dispositionRequired,
+      notReleased.field,
+      notReleased.stockKeyId,
+    );
+  }
 }
 
 function prepareChange(
@@ -132,6 +188,7 @@ export async function postStatusChange(
       quantitiesTakenFrom(lines),
     );
   }
+  await refuseUnconfirmedReleases(session, context, lookups);
   const drafts = lines.map((line, index) =>
     prepareChange(session, context, { line, index, lookups }),
   );
