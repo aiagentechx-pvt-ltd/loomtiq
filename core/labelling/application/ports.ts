@@ -64,12 +64,19 @@ export interface IssueCodes {
   ): Promise<readonly string[]>;
 }
 
+/** User id to display name for the ids asked, in one call. The host wires it: the print log keeps only the actor's id. */
+export type PersonNames = (
+  tx: AppDatabase,
+  userIds: readonly string[],
+) => Promise<ReadonlyMap<string, string>>;
+
 /** The host wires each port. */
 export interface LabellingPorts {
   readonly allowedNetworks: AllowedNetworks;
   readonly issueCodes: IssueCodes;
   readonly labelSubjects: LabelSubjects;
   readonly labelTemplates: LabelTemplates;
+  readonly personNames: PersonNames;
   readonly reprintReasons: ReprintReasons;
   readonly sender: PrinterSender;
 }

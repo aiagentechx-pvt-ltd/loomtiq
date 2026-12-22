@@ -27,18 +27,21 @@ Decision: [ADR-0033](../../design/decisions/0033-label-printing.md). This part h
 | Issued code       | A new pallet code the numbering series gave, stored as a label row of kind `issued_code` with an id of its own, before any receipt uses it. It stays issued whatever the send did, so it can always be reprinted. The log holds it, not the subjects port.                                                                                                                                                                                                                  |
 | New pallet labels | `printNewPalletLabels` (`POST /v1/labelling/new-pallet-labels`, key `labelling.print.save`): issues `count` codes through the `issueCodes` port (`issue(tx, { branchId, series }, count)`: the host reads the branch's company and takes the codes from its series) inside the transaction that stores the job, then sends as a first print does. The same `commandId` answers the same codes. A failed send answers `printer_unreachable` and keeps the codes and the job. |
 | Reprint command   | `reprintLabels` (`POST /v1/labelling/reprint`, key `labelling.reprint.save`): same flow as a first print (printer row lock, guarded sender, outcome rules, the outcome written under the reprint key), but the reason must be in the pack's list, every subject must have been printed before, and the new job names the oldest job that printed any of the subjects (`reprint_of_job_id`) and the reason.                                                                  |
+| Print log read    | `readPrintJobs` (`GET /v1/labelling/jobs`): one row per printed label of the active branch, newest job first, a job's labels in print order, paged by a token naming the last row. Three reads whatever the page size: the page, the outcomes of its jobs, and the `personNames` port for who printed. A job with no outcome row shows as `unknown`, the contract's closest word to "not sent". `reprintReason` is the pack's reason code.                                  |
 
 ## Routes
 
 | Route                                  | Key                      |
 | -------------------------------------- | ------------------------ |
 | `GET /v1/labelling/printers`           | `labelling.printer.view` |
+| `GET /v1/labelling/jobs`               | `labelling.printer.view` |
+| `GET /v1/labelling/reprint-reasons`    | `labelling.printer.view` |
 | `POST /v1/labelling/printers`          | `labelling.printer.save` |
 | `POST /v1/labelling/print`             | `labelling.print.save`   |
 | `POST /v1/labelling/reprint`           | `labelling.reprint.save` |
 | `POST /v1/labelling/new-pallet-labels` | `labelling.print.save`   |
 
-All work at the caller's active branch. `LabellingModule.register({ databaseUrl, catalogue, resolver, ports: { allowedNetworks, issueCodes, labelSubjects, labelTemplates, reprintReasons, sender } })` wires them; the controller binds its own `WriteErrorFilter`.
+All work at the caller's active branch. `LabellingModule.register({ databaseUrl, catalogue, resolver, ports: { allowedNetworks, issueCodes, labelSubjects, labelTemplates, personNames, reprintReasons, sender } })` wires them; the controller binds its own `WriteErrorFilter`.
 
 ## Troubleshooting
 
