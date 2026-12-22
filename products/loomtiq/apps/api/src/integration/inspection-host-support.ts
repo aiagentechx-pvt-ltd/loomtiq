@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { permissionKey } from '@loomtiq/auth';
+import type { PrinterSender } from '@loomtiq/labelling';
 import { BRANCH_HEADER } from '@loomtiq/contracts';
 import { createTestIssuer, type TestDatabase, type TestIssuer } from '@loomtiq/testing';
 import { uuidv7 } from '@loomtiq/db';
@@ -7,7 +8,7 @@ import { orgScopeResolver } from '@loomtiq/org';
 import { seedDemo } from '../demo/seed';
 import { demoRoles } from '../demo/seed-data';
 import { registeredPermissions } from '../permissions';
-import { hostUsers, startHostApi } from './host-support';
+import { hostUsers, startHostApiOn } from './host-support';
 
 interface HostRequest {
   method: 'GET' | 'POST';
@@ -165,14 +166,22 @@ function receiptSteps(step: Step) {
  * the steps that read and write through its routes. A step must succeed; a refusal names the
  * request and the server's answer.
  */
-export function useInspectionHost(database: TestDatabase) {
+export function useInspectionHost(
+  database: TestDatabase,
+  host: { printNetworks?: string; printerSender?: PrinterSender } = {},
+) {
   let app: INestApplication;
   let baseUrl: string;
   let issuer: TestIssuer;
 
   beforeAll(async () => {
     issuer = await createTestIssuer();
-    ({ app, baseUrl } = await startHostApi(database, issuer, orgScopeResolver(database.app)));
+    ({ app, baseUrl } = await startHostApiOn({
+      database,
+      issuer,
+      resolver: orgScopeResolver(database.app),
+      ...host,
+    }));
   });
 
   beforeEach(async () => {

@@ -388,6 +388,8 @@ describe('HOST-2 demo seed contracts and grants', () => {
       'inventory.stock-count.save',
       'inventory.stock-count.view',
       'inventory.stock.view',
+      'labelling.printer.view',
+      'labelling.reprint.save',
     ]);
     expect(keysOf('storekeeper')).toEqual(
       expect.arrayContaining([
@@ -571,5 +573,20 @@ describe('HOST-2 demo seed contracts and grants', () => {
       }),
     ).rejects.toThrow(RESET_MESSAGE);
     expect(RESET_MESSAGE).toContain('pnpm demo:reset');
+  });
+});
+
+describe('#920 printing in the demo seed', () => {
+  const keysOf = (roleCode: string) =>
+    demoRoles.find((candidate) => candidate.code === roleCode)?.permissionKeys ?? [];
+
+  it('#920 has the pallet series, a storekeeper who prints and a store in-charge who reprints', () => {
+    expect(NUMBER_SERIES).toContainEqual({ documentType: 'pallet', template: 'PAL-{seq:6}' });
+    expect(keysOf('storekeeper')).toEqual(
+      expect.arrayContaining(['labelling.printer.view', 'labelling.print.save']),
+    );
+    expect(keysOf('storekeeper')).not.toContain('labelling.reprint.save');
+    expect(keysOf('store-in-charge')).toContain('labelling.reprint.save');
+    expect(keysOf('store-in-charge')).not.toContain('labelling.print.save');
   });
 });

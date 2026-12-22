@@ -34,6 +34,7 @@ import {
   refusePlacementProblem,
   type PlacementContext,
 } from './post-placement';
+import { refuseZoneMismatches } from './place-rules';
 import { loadPostingLookups, type PostingLookups } from './posting-lookups';
 
 const UNIT_NOT_FOUND = 'The handling unit was not found.';
@@ -173,6 +174,11 @@ function moveDraft(checks: MoveChecks, moving: MovingKey, index: number): MoveLi
   };
 }
 
+/** The field of the command line whose unit carries the draft's key. */
+function toPlaceFieldOf(moving: readonly MovingKey[], draft: MoveLineDraft): string {
+  return `lines.${movingAt(moving, draft.index).lineIndex}.toLocationId`;
+}
+
 /** A named unit whose parent stays behind; a unit moving with an ancestor was refused. */
 export function unitsLeavingParents(
   trees: UnitTrees,
@@ -241,6 +247,13 @@ export async function postHandlingUnitMove(
     sourceDocumentType: source?.type ?? null,
   };
   const drafts = moving.map((key, index) => moveDraft(checks, key, index));
+  await refuseZoneMismatches(tx, {
+    branchId: context.branchId,
+    ports: context.ports,
+    movementTypeKey,
+    lookups,
+    drafts: drafts.map((draft) => ({ field: toPlaceFieldOf(moving, draft), draft })),
+  });
   const prepared: PreparedMove[] = (await finishMoveLines(session, drafts)).map((move) => ({
     ...move,
     quantityField: `lines.${movingAt(moving, move.index).lineIndex}.handlingUnitId`,

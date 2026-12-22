@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { issuerFromBaseUrl } from '@loomtiq/auth';
+import { COMMAND_RECEIPT_RETENTION_DAYS } from '@loomtiq/write';
+import { InvalidNetworkError, parseNetworks } from '@loomtiq/print';
 import { z } from 'zod';
 import { checkFcm, FCM_KEYS, fcmShape, resolveFcm, type FcmSettings } from './push/fcm-settings';
 import {
@@ -11,6 +13,10 @@ import {
   type FileStorageSettings,
   type RawFileStorage,
 } from './files/storage-settings';
+
+/** Six hours. */
+export const RECEIPT_PRUNE_INTERVAL_MINUTES_DEFAULT = 360;
+export const RECEIPT_PRUNE_MAX_PER_TENANT_DEFAULT = 20_000;
 
 const postgresUrl = z
   .string()
@@ -91,6 +97,58 @@ const sessionKey = z
     return key;
   });
 
+/**
+ * An allow-list that opens most of the address space defeats the guard (ADR-0033 D3), so a range
+ * may hold at most a /8 of addresses. Printers sit in a site's own network, which is far smaller.
+ */
+const PRINT_NETWORK_ADDRESSES_MAX = 2 ** 24;
+
+type PrintEntryProblem = 'not_a_range' | 'too_wide';
+
+function problemWithPrintEntry(entry: string): PrintEntryProblem | null {
+  try {
+    const [network] = parseNetworks(entry);
+    if (!network) {
+      return 'not_a_range';
+    }
+    const addressCount = network.lastAddress - network.firstAddress + 1;
+    return addressCount > PRINT_NETWORK_ADDRESSES_MAX ? 'too_wide' : null;
+  } catch (error) {
+    if (error instanceof InvalidNetworkError) {
+      return 'not_a_range';
+    }
+    throw error;
+  }
+}
+
+const PRINT_ENTRY_MESSAGES: Record<PrintEntryProblem, string> = {
+  not_a_range: 'is not an IPv4 range such as 192.168.10.0/24',
+  too_wide: 'is wider than a /8, which would allow far more than a site network',
+};
+
+/**
+ * A comma-separated list of IPv4 ranges. A bad entry is named by its place in the list and never
+ * echoed. A blank value is valid: it means printing is off.
+ */
+const printNetworks = z
+  .string()
+  .default('')
+  .superRefine((value, context) => {
+    if (value.trim() === '') {
+      return;
+    }
+    value.split(',').forEach((entry, index) => {
+      const problem = problemWithPrintEntry(entry);
+      if (problem === null) {
+        return;
+      }
+      context.addIssue({
+        code: 'custom',
+        message: `PRINT_ALLOWED_NETWORKS entry ${index + 1} ${PRINT_ENTRY_MESSAGES[problem]}`,
+      });
+    });
+  });
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -113,11 +171,31 @@ const envSchema = z
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
     /** `off` on an extra replica: no employment-exit or sign-in event worker starts there. */
     BACKGROUND_WORKERS: z.enum(['on', 'off']).default('on'),
+    /** Command receipts older than this many days are pruned. */
+    RECEIPT_RETENTION_DAYS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(COMMAND_RECEIPT_RETENTION_DAYS),
+    /** Minutes between prune passes. 0 starts no prune timer. */
+    RECEIPT_PRUNE_INTERVAL_MINUTES: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .default(RECEIPT_PRUNE_INTERVAL_MINUTES_DEFAULT),
+    /** Most receipts one prune pass deletes for one tenant; the next pass continues. */
+    RECEIPT_PRUNE_MAX_PER_TENANT: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(RECEIPT_PRUNE_MAX_PER_TENANT_DEFAULT),
     /**
      * When `true`, the first user who signs in becomes the owner (same one-user-no-role rule as
      * development). Set for the first production sign-in, then remove it.
      */
     ACCESS_BOOTSTRAP_OWNER: z.enum(['true', 'false']).default('false'),
+    /** The IPv4 ranges a printer address must sit in. Empty (the default): printing is off. */
+    PRINT_ALLOWED_NETWORKS: printNetworks,
     ...fileStorageShape,
     ...fcmShape,
   })
@@ -132,7 +210,11 @@ export interface AppEnv extends Omit<
   | 'TRUSTED_PROXY_HOPS'
   | 'DATABASE_POOL_MAX'
   | 'BACKGROUND_WORKERS'
+  | 'RECEIPT_RETENTION_DAYS'
+  | 'RECEIPT_PRUNE_INTERVAL_MINUTES'
+  | 'RECEIPT_PRUNE_MAX_PER_TENANT'
   | 'ACCESS_BOOTSTRAP_OWNER'
+  | 'PRINT_ALLOWED_NETWORKS'
   | keyof RawFileStorage
   | (typeof FCM_KEYS)[number]
 > {
@@ -142,11 +224,17 @@ export interface AppEnv extends Omit<
   DATABASE_POOL_MAX?: number;
   /** See `BACKGROUND_WORKERS`. A hand-built `AppEnv` may leave it out: the workers run. */
   BACKGROUND_WORKERS?: 'on' | 'off';
+  /** See `RECEIPT_RETENTION_DAYS`, `RECEIPT_PRUNE_INTERVAL_MINUTES` and `RECEIPT_PRUNE_MAX_PER_TENANT`. A hand-built `AppEnv` may leave them out: the defaults apply. */
+  RECEIPT_RETENTION_DAYS?: number;
+  RECEIPT_PRUNE_INTERVAL_MINUTES?: number;
+  RECEIPT_PRUNE_MAX_PER_TENANT?: number;
   /**
    * See `ACCESS_BOOTSTRAP_OWNER`. A test that builds an `AppEnv` by hand may leave it out: bootstrap
    * stays off unless `NODE_ENV` is development.
    */
   ACCESS_BOOTSTRAP_OWNER?: 'true' | 'false';
+  /** See `PRINT_ALLOWED_NETWORKS`. A hand-built `AppEnv` may leave it out: printing is off. */
+  PRINT_ALLOWED_NETWORKS?: string;
   iamIssuer: string;
   sessionKey: Buffer;
   /**
@@ -215,7 +303,11 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     TRUSTED_PROXY_HOPS: blankToUndefined(source.TRUSTED_PROXY_HOPS),
     DATABASE_POOL_MAX: blankToUndefined(source.DATABASE_POOL_MAX),
     BACKGROUND_WORKERS: blankToUndefined(source.BACKGROUND_WORKERS),
+    RECEIPT_RETENTION_DAYS: blankToUndefined(source.RECEIPT_RETENTION_DAYS),
+    RECEIPT_PRUNE_INTERVAL_MINUTES: blankToUndefined(source.RECEIPT_PRUNE_INTERVAL_MINUTES),
+    RECEIPT_PRUNE_MAX_PER_TENANT: blankToUndefined(source.RECEIPT_PRUNE_MAX_PER_TENANT),
     ACCESS_BOOTSTRAP_OWNER: blankToUndefined(source.ACCESS_BOOTSTRAP_OWNER),
+    PRINT_ALLOWED_NETWORKS: blankToUndefined(source.PRINT_ALLOWED_NETWORKS),
     ...Object.fromEntries(FILE_STORAGE_KEYS.map((name) => [name, blankToUndefined(source[name])])),
     ...Object.fromEntries(FCM_KEYS.map((name) => [name, blankToUndefined(source[name])])),
   });

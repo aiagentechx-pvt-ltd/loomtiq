@@ -6,6 +6,7 @@ import { createAccessTokenVerifier, permissionKey } from '@loomtiq/auth';
 import { uuidv7 } from '@loomtiq/db';
 import type { TestDatabase, TestIssuer } from '@loomtiq/testing';
 import type { IdentityDirectory } from '@loomtiq/access';
+import type { PrinterSender } from '@loomtiq/labelling';
 import type { ScopeResolver } from '@loomtiq/tenancy';
 import { AppModule } from '../app.module';
 import { applyApiVersionPrefix } from '../api-prefix';
@@ -187,8 +188,12 @@ export async function startHostApiOn(options: {
   issuer: TestIssuer;
   resolver: ScopeResolver;
   apparelPackRoot?: string;
+  /** The deployment's `PRINT_ALLOWED_NETWORKS`; left out, printing is off. */
+  printNetworks?: string;
+  /** A fake sender, so a print opens no socket. */
+  printerSender?: PrinterSender;
 }): Promise<{ app: INestApplication; baseUrl: string }> {
-  const { database, issuer, resolver, apparelPackRoot } = options;
+  const { database, issuer, resolver, apparelPackRoot, printNetworks, printerSender } = options;
   const verifier = createAccessTokenVerifier({
     issuer: issuer.issuer,
     accessAudience: issuer.audience,
@@ -210,11 +215,13 @@ export async function startHostApiOn(options: {
     sessionKey: Buffer.from('local-only-session-key-32-bytes!'),
     IAM_DATABASE_URL: 'postgresql://iam:iam@localhost:5432/iam',
     BETTER_AUTH_SECRET: 'local-only-iam-secret-change-me-now',
+    ...(printNetworks === undefined ? {} : { PRINT_ALLOWED_NETWORKS: printNetworks }),
   };
   const app = await NestFactory.create(
     AppModule.register(env, {
       access: { verifier, resolver, identity },
       ...(apparelPackRoot ? { apparelPackRoot } : {}),
+      ...(printerSender ? { printerSender } : {}),
     }),
     { logger: false },
   );

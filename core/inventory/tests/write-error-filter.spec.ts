@@ -3,6 +3,7 @@ import {
   handlingUnitErrors,
   inventoryCommandErrors,
   materialRequestErrors,
+  placeRuleErrors,
   stockCountErrors,
   trackingErrors,
 } from '@loomtiq/contracts';
@@ -87,6 +88,20 @@ describe('httpWriteFailure', () => {
       'lines.0.stockKeyId',
       entry.message,
       'count CNT-00001 freezes place STO-A1',
+    );
+    const mapped = httpWriteFailure(refusal);
+    expect(mapped.status).toBe(422);
+    expect(mapped.body.code).toBe(entry.code);
+    expect(mapped.body.message).toBe(entry.message);
+  });
+
+  it('#929 TC1 maps InventoryRefusal place_zone_mismatch to 422 by its code', () => {
+    const entry = placeRuleErrors.zoneMismatch;
+    const refusal = new InventoryRefusal(
+      entry.code,
+      'lines.0.toLocationId',
+      entry.message,
+      'quality_hold at Store/A1',
     );
     const mapped = httpWriteFailure(refusal);
     expect(mapped.status).toBe(422);

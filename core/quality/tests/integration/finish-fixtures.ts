@@ -23,7 +23,7 @@ const FIGURE_SUFFIX = '.5';
  * A fake method: a unit's figure is its count of current defects, a lot's figure is the count of
  * units it covers, and its grade lists the unit figures it was given.
  */
-function fakeMethod(version: number): ScoringMethod {
+function fakeMethod(version: number, lotVerdict: 'pass' | 'fail'): ScoringMethod {
   return {
     key: REGISTERED_METHOD_KEY,
     version,
@@ -36,16 +36,16 @@ function fakeMethod(version: number): ScoringMethod {
     scoreLot: ({ unitScores }) => ({
       measures: [{ code: 'score', value: `${unitScores.length}${FIGURE_SUFFIX}` }],
       grade: unitScores.map((score) => score.measures[0]?.value).join('|'),
-      verdict: 'pass',
+      verdict: lotVerdict,
     }),
   };
 }
 
 export function finishPorts(
-  options: { minimumUnits?: number; methodVersion?: number } = {},
+  options: { minimumUnits?: number; methodVersion?: number; lotVerdict?: 'pass' | 'fail' } = {},
 ): Required<Pick<QualityPorts, 'standards' | 'defectCatalogue' | 'scoringMethods'>> {
   const scoringMethods = createScoringRegistry();
-  scoringMethods.register(fakeMethod(options.methodVersion ?? 3));
+  scoringMethods.register(fakeMethod(options.methodVersion ?? 3, options.lotVerdict ?? 'pass'));
   const standard = {
     ...standardA,
     minimumUnits: options.minimumUnits ?? 2,
