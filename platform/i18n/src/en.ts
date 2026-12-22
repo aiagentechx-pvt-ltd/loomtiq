@@ -407,6 +407,7 @@ export const en = {
   'nav.purchasing.requisition': 'Purchase requisition',
   'nav.purchasing.orders': 'Purchase orders',
   'nav.purchasing.gate': 'Gate entry',
+  'nav.purchasing.gateOut': 'Dispatch gate-out',
   'nav.purchasing.inbound': 'Inbound control tower',
   'nav.purchasing.receipt': 'Receiving',
   'nav.purchasing.putAway': 'Putaway',
@@ -437,6 +438,8 @@ export const en = {
   'nav.inventory.movement': 'Movement',
   'nav.inventory.issue': 'Issue stock',
   'nav.inventory.raiseRequest': 'Raise material request',
+  'nav.inventory.finishedGoods': 'Finished goods',
+  'nav.inventory.dispatches': 'Dispatches',
 
   'nav.logistics': 'Logistics',
   'nav.logistics.shipments': 'Shipments',
