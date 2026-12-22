@@ -78,34 +78,26 @@ describe('decide a request that has results', () => {
       tx.select().from(disposition).where(eq(disposition.requestId, requestId)),
     );
 
-  it('#951 TC1 refuses to release a lot whose result failed and changes no stock', async () => {
-    const requestId = await finishedRun({ failFirstUnit: false, lotVerdict: 'fail' });
+  /** A refused release changes no stock, stores no disposition and leaves the request waiting. */
+  async function expectReleaseRefused(requestId: string, code: string) {
     const refusal = await refusalBody(decide(decisionBody(requestId)));
-    expect(refusal).toMatchObject({
-      code: qualityDecisionErrors.lotResultFailed.code,
-      fields: [{ field: 'action' }],
-    });
+    expect(refusal).toMatchObject({ code, fields: [{ field: 'action' }] });
     expect(status.calls).toHaveLength(0);
     expect(await storedDispositions(requestId)).toEqual([]);
     expect(await storedRequestOf(requestId)).toMatchObject({
       state: 'awaiting_decision',
       version: 3,
     });
+  }
+
+  it('#951 TC1 refuses to release a lot whose result failed and changes no stock', async () => {
+    const requestId = await finishedRun({ failFirstUnit: false, lotVerdict: 'fail' });
+    await expectReleaseRefused(requestId, qualityDecisionErrors.lotResultFailed.code);
   });
 
   it('#951 TC2 refuses to release a whole lot that has a failed unit', async () => {
     const requestId = await finishedRun({ failFirstUnit: true, lotVerdict: 'pass' });
-    const refusal = await refusalBody(decide(decisionBody(requestId)));
-    expect(refusal).toMatchObject({
-      code: qualityDecisionErrors.unitResultFailed.code,
-      fields: [{ field: 'action' }],
-    });
-    expect(status.calls).toHaveLength(0);
-    expect(await storedDispositions(requestId)).toEqual([]);
-    expect(await storedRequestOf(requestId)).toMatchObject({
-      state: 'awaiting_decision',
-      version: 3,
-    });
+    await expectReleaseRefused(requestId, qualityDecisionErrors.unitResultFailed.code);
   });
 
   it('#951 TC3 rejects the lot that has a failed unit and a failed result', async () => {
