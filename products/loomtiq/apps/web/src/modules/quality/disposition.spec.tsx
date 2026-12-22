@@ -33,7 +33,11 @@ vi.mock('../../session/session', () => ({
 
 vi.mock('@loomtiq/quality/ui', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@loomtiq/quality/ui')>();
-  return { ...actual, httpQualityApi: () => pageState.api };
+  return {
+    ...actual,
+    httpQualityApi: () => pageState.api,
+    httpInspectionApi: () => new actual.MemoryInspectionApi(),
+  };
 });
 
 afterEach(cleanup);

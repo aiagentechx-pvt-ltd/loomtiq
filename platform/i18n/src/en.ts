@@ -422,6 +422,7 @@ export const en = {
   'nav.quality': 'Inspection',
   'nav.quality.inspections': 'Worklist',
   'nav.quality.disposition': 'Result & disposition',
+  'nav.quality.capture': 'Capture results',
   'nav.processing': 'Processing',
   'nav.processing.lots': 'Processing lots',
   'nav.inventory': 'Inventory',

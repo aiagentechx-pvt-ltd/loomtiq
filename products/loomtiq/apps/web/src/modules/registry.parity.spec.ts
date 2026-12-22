@@ -56,6 +56,7 @@ describe('route catalogue', () => {
       'inventory.put-away.save',
       'quality.request.view',
       'quality.disposition.save',
+      'quality.inspection.save',
       'inventory.stock.view',
       'inventory.stock.view',
       'inventory.material-request.view',
@@ -109,6 +110,7 @@ describe('route catalogue', () => {
         'purchasing/supplier/gate-pass/*',
         'quality/worklist',
         'quality/requests/*',
+        'quality/inspections/*',
       ].includes(item.path),
     )) {
       await expect(route.lazy()).resolves.toMatchObject({
@@ -227,13 +229,15 @@ describe('route catalogue', () => {
         item.path === 'purchasing/receiving/*' ||
         item.path === 'purchasing/labels/*' ||
         item.path === 'purchasing/gate-pass/*' ||
-        item.path === 'quality/requests/*',
+        item.path === 'quality/requests/*' ||
+        item.path === 'quality/inspections/*',
     );
     expect(steps.map((item) => [item.nav, item.parent])).toEqual([
       [undefined, 'purchasing/purchase-orders'],
       [undefined, 'purchasing/inbound'],
       [undefined, 'purchasing/inbound'],
       [undefined, 'purchasing/inbound'],
+      [undefined, 'quality/worklist'],
       [undefined, 'quality/worklist'],
     ]);
   });
