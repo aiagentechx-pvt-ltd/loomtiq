@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { asc, eq, inArray, lt } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
 import { commandReceipt } from './schema';
 
@@ -28,4 +28,25 @@ export async function insertReceipt(
   },
 ): Promise<void> {
   await tx.insert(commandReceipt).values(row);
+}
+
+/**
+ * Deletes up to `limit` receipts created before `cutoff`, oldest first, and returns how many went.
+ * Row-level security limits it to the session's tenant; a session with no tenant deletes nothing.
+ */
+export async function deleteExpiredReceipts(
+  tx: AppDatabase,
+  { cutoff, limit }: { readonly cutoff: Date; readonly limit: number },
+): Promise<number> {
+  const expired = tx
+    .select({ commandId: commandReceipt.commandId })
+    .from(commandReceipt)
+    .where(lt(commandReceipt.createdAt, cutoff))
+    .orderBy(asc(commandReceipt.createdAt))
+    .limit(limit);
+  const deleted = await tx
+    .delete(commandReceipt)
+    .where(inArray(commandReceipt.commandId, expired))
+    .returning({ commandId: commandReceipt.commandId });
+  return deleted.length;
 }

@@ -1,5 +1,5 @@
 {
   "module": "write",
   "schema": "write",
-  "appendOnlyTables": ["command_receipt"]
+  "prunableTables": ["command_receipt"]
 }

@@ -52,6 +52,13 @@ export { executeCommand, type CommandDefinition, type CommandSession } from './c
 export { deriveCommandId } from './derive-command-id';
 export { payloadHash } from './payload-hash';
 export {
+  COMMAND_RECEIPT_RETENTION_DAYS,
+  RECEIPT_PRUNE_BATCH_SIZE,
+  pruneReceiptBatch,
+  receiptCutoff,
+  type PruneReceiptOptions,
+} from './prune-receipts';
+export {
   WHERE_USED_DEFAULT_SAMPLE,
   WHERE_USED_MAX_SAMPLE,
   WhereUsedRegistry,
