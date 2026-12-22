@@ -72,7 +72,7 @@ async function fetchDiscoveryDocument(
   return response.json();
 }
 
-function providerUnreachable(): SignInError {
+export function providerUnreachable(): SignInError {
   return new SignInError(
     SignInErrorCode.providerFailed,
     'The identity provider could not be reached.',

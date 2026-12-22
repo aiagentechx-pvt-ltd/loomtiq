@@ -23,10 +23,13 @@ import {
 import { decideDispositionCommand } from '../application/decide-disposition';
 import { moveToInspectionCommand } from '../application/move-to-inspection';
 import { readInspectionSetup } from '../application/read-inspection-setup';
+import { recordDefectCommand } from '../application/record-defect';
+import { recordResultCommand } from '../application/record-result';
 import { readRequest } from '../application/read-request';
 import { readRequestFindings } from '../application/read-request-findings';
 import { readWorklist, type QualityReader } from '../application/read-worklist';
 import { startInspectionCommand } from '../application/start-inspection';
+import { voidResultLineCommand } from '../application/void-result-line';
 import {
   dispositionSave,
   inspectionMoveSave,
@@ -138,6 +141,57 @@ export class QualityController {
     );
   }
 
+  @Post('inspection-units/:inspectionUnitId/results')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(inspectionSave))
+  async recordResult(
+    @Req() request: QualityRequest,
+    @Param('inspectionUnitId') inspectionUnitId: string,
+    @Body() body: unknown,
+  ) {
+    const principal = signedInWithBranch(request);
+    requireSameUnitId(body, inspectionUnitId);
+    return executeCommand(
+      await this.callerOf(principal),
+      recordResultCommand({ branchId: principal.branchId, ports: this.deps.ports }),
+      body,
+    );
+  }
+
+  @Post('inspection-units/:inspectionUnitId/defects')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(inspectionSave))
+  async recordDefect(
+    @Req() request: QualityRequest,
+    @Param('inspectionUnitId') inspectionUnitId: string,
+    @Body() body: unknown,
+  ) {
+    const principal = signedInWithBranch(request);
+    requireSameUnitId(body, inspectionUnitId);
+    return executeCommand(
+      await this.callerOf(principal),
+      recordDefectCommand({ branchId: principal.branchId, ports: this.deps.ports }),
+      body,
+    );
+  }
+
+  @Post('inspection-units/:inspectionUnitId/voids')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(inspectionSave))
+  async voidResultLine(
+    @Req() request: QualityRequest,
+    @Param('inspectionUnitId') inspectionUnitId: string,
+    @Body() body: unknown,
+  ) {
+    const principal = signedInWithBranch(request);
+    requireSameUnitId(body, inspectionUnitId);
+    return executeCommand(
+      await this.callerOf(principal),
+      voidResultLineCommand({ branchId: principal.branchId }),
+      body,
+    );
+  }
+
   private async callerOf(principal: SignedIn): Promise<WriteCaller> {
     const { db, resolver, catalogue } = this.deps;
     return {
@@ -163,15 +217,28 @@ export class QualityController {
   }
 }
 
-function bodyRequestId(body: unknown): unknown {
-  return typeof body === 'object' && body !== null ? Reflect.get(body, 'requestId') : undefined;
+function bodyField(body: unknown, field: string): unknown {
+  return typeof body === 'object' && body !== null ? Reflect.get(body, field) : undefined;
 }
 
 function requireSameRequestId(body: unknown, requestId: string): void {
-  if (bodyRequestId(body) !== requestId) {
+  if (bodyField(body, 'requestId') !== requestId) {
     throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
       fields: [
         { field: 'requestId', message: 'The request id in the address and the body differ.' },
+      ],
+    });
+  }
+}
+
+function requireSameUnitId(body: unknown, inspectionUnitId: string): void {
+  if (bodyField(body, 'inspectionUnitId') !== inspectionUnitId) {
+    throw new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
+      fields: [
+        {
+          field: 'inspectionUnitId',
+          message: 'The inspection unit id in the address and the body differ.',
+        },
       ],
     });
   }

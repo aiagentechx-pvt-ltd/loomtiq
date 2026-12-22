@@ -15,9 +15,28 @@ export function runWithRequestScope<Result>(work: () => Result): Result {
   return storage.run(new Map(), work);
 }
 
-/** Express middleware: every route of the host runs inside its own request scope. */
-export function requestScopeMiddleware(_request: unknown, _response: unknown, next: () => void) {
-  runWithRequestScope(next);
+/** The part of the request the access guard fills in once the caller is verified. */
+interface RequestWithSignedIn {
+  accessPrincipal?: { auth: VerifiedAuthContext | null };
+}
+
+const requests = new AsyncLocalStorage<RequestWithSignedIn>();
+
+/**
+ * Express middleware: every route of the host runs inside its own request scope, and the request
+ * stays reachable so `signedInAuth` can name the caller once the access guard has run.
+ */
+export function requestScopeMiddleware(
+  request: RequestWithSignedIn,
+  _response: unknown,
+  next: () => void,
+) {
+  runWithRequestScope(() => requests.run(request, next));
+}
+
+/** The verified auth of the request being served, or null outside a request or before sign-in. */
+export function signedInAuth(): VerifiedAuthContext | null {
+  return requests.getStore()?.accessPrincipal?.auth ?? null;
 }
 
 function assignmentKey(assignment: ScopeAssignment): string {

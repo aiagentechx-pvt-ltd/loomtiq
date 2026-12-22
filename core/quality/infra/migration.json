@@ -5,6 +5,10 @@
     "inspection_request_stock_key",
     "characteristic_result",
     "defect_record",
-    "result_void"
+    "result_void",
+    "unit_result",
+    "lot_result",
+    "result_measure",
+    "disposition_line"
   ]
 }

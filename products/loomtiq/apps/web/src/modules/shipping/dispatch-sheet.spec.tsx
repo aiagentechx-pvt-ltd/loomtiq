@@ -1,0 +1,113 @@
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { DispatchSheet } from '@loomtiq/contracts';
+import {
+  createShippingSample,
+  DispatchSheetView,
+  MemoryShippingApi,
+  shippingSampleIds,
+  shippingSamplePassCode,
+} from '@loomtiq/shipping/ui';
+import { UiKitProvider } from '@loomtiq/ui/shell';
+
+afterEach(cleanup);
+
+function renderSheet(dispatchId: string) {
+  render(
+    <UiKitProvider timeZone="UTC" colorScheme="light">
+      <DispatchSheetView
+        api={new MemoryShippingApi({ withSampleDispatches: true })}
+        dispatchId={dispatchId}
+      />
+    </UiKitProvider>,
+  );
+}
+
+async function choose(name: string) {
+  await userEvent.click(await screen.findByRole('tab', { name }));
+}
+
+function extraLine(over: Partial<DispatchSheet['lines'][number]>): DispatchSheet['lines'][number] {
+  const [first] = createShippingSample().ready.lines;
+  if (!first) {
+    throw new Error('The sample dispatch has no line.');
+  }
+  return { ...first, ...over };
+}
+
+describe('dispatch documents', () => {
+  it('FGD-T12 TC1 the gate pass holds the pass code in its QR, not the number, on one article', async () => {
+    renderSheet(shippingSampleIds.readyDispatch);
+    await choose('Gate pass');
+
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.getByRole('img', { name: shippingSamplePassCode })).toBeTruthy();
+    expect(screen.queryByRole('img', { name: 'GP-00001' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Gate pass GP-00001' })).toBeTruthy();
+  });
+
+  it('FGD-T12 TC2 the dispatch note shows every line under its named unit with the unit total', async () => {
+    renderSheet(shippingSampleIds.readyDispatch);
+
+    const unit = await screen.findByRole('region', { name: 'Unit C1' });
+    const cells = within(unit)
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent);
+    expect(cells).toEqual(['item_a Item A', '—', 'DOCK-1', '12 pcs', '12 pcs']);
+    expect(within(unit).getByText('Unit total')).toBeTruthy();
+    expect(screen.getByText('First Customer')).toBeTruthy();
+    expect(screen.getByText('TRK-7781')).toBeTruthy();
+  });
+
+  it('FGD-T12 TC3 the picking list orders rows by place then unit and gives each an empty box', async () => {
+    const { ready } = createShippingSample();
+    const sheet: DispatchSheet = {
+      ...ready,
+      lines: [
+        extraLine({ lineNumber: 1, place: { id: ready.lines[0]?.place.id ?? '', code: 'B-2' } }),
+        extraLine({ lineNumber: 2, namedUnit: { id: shippingSampleIds.handlingUnit, code: 'C9' } }),
+        extraLine({ lineNumber: 3, namedUnit: { id: shippingSampleIds.handlingUnit, code: 'C1' } }),
+      ],
+    };
+    const api = { dispatch: () => Promise.resolve(sheet) };
+    render(
+      <UiKitProvider timeZone="UTC" colorScheme="light">
+        <DispatchSheetView api={api} dispatchId={sheet.dispatchId} />
+      </UiKitProvider>,
+    );
+    await choose('Picking list');
+
+    const table = await screen.findByRole('table', { name: 'Lines to pick' });
+    const rows = within(table).getAllByRole('row').slice(1);
+    const placeAndUnit = rows.map((row) =>
+      within(row)
+        .getAllByRole('cell')
+        .slice(0, 2)
+        .map((cell) => cell.textContent),
+    );
+    expect(placeAndUnit).toEqual([
+      ['B-2', 'C1'],
+      ['DOCK-1', 'C1'],
+      ['DOCK-1', 'C9'],
+    ]);
+    expect(within(table).getAllByLabelText('Picked: item_a')).toHaveLength(3);
+    expect(within(rows[0] as HTMLElement).getAllByRole('cell')).toHaveLength(6);
+  });
+
+  it('FGD-T12 TC5 a shipped dispatch shows when it shipped on all three documents', async () => {
+    renderSheet(shippingSampleIds.shippedDispatch);
+
+    for (const name of ['Dispatch note', 'Gate pass', 'Picking list']) {
+      await choose(name);
+      expect(screen.getByText('Shipped at 1 Dec 2026, 09:00')).toBeTruthy();
+    }
+  });
+
+  it('FGD-T12 TC5 a ready dispatch does not say it shipped', async () => {
+    renderSheet(shippingSampleIds.readyDispatch);
+    await screen.findByRole('article');
+
+    expect(screen.queryByText(/Shipped at/)).toBeNull();
+  });
+});

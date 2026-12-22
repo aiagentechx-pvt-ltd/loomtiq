@@ -1,3 +1,4 @@
+import { quantitySchema } from '@loomtiq/contracts';
 import { z } from 'zod';
 import { canonicalParams } from '../scoring/canonical-params';
 import type { JsonValue } from '../scoring/method';
@@ -17,7 +18,8 @@ const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
 const characteristicSchema = z.object({
   code: packCodeSchema,
   labelKey: packMessageKeySchema,
-  unit: packCodeSchema,
+  /** A unit code of the unit table, as the contract's characteristic has it (`MTR`, `INH`). */
+  unit: quantitySchema.shape.unit,
   required: z.boolean(),
 });
 

@@ -14,6 +14,9 @@ import {
 /** The lowest cost a stored hash may name. */
 const small = { N: 16384, r: 8, p: 1, keyLength: 32 } as const;
 
+/** Ten scrypt checks at the full cost take about five seconds on a shared CI runner. */
+const FULL_COST_TEST_TIMEOUT_MS = 30_000;
+
 describe('password hashing', () => {
   it('uses the OWASP scrypt cost: N=2^17, r=8, p=1', () => {
     expect(SCRYPT_COST).toMatchObject({ N: 2 ** 17, r: 8, p: 1 });
@@ -82,14 +85,18 @@ describe('password hashing', () => {
 });
 
 describe('checkCredential', () => {
-  it('accepts the right password in either format, and refuses a wrong one', async () => {
-    const current = await hashPassword('right');
-    const legacy = await betterAuthHash('right');
-    for (const stored of [current, legacy]) {
-      expect(await checkCredential({ stored, password: 'right', skip: false })).toBe(true);
-      expect(await checkCredential({ stored, password: 'wrong', skip: false })).toBe(false);
-    }
-  });
+  it(
+    'accepts the right password in either format, and refuses a wrong one',
+    async () => {
+      const current = await hashPassword('right');
+      const legacy = await betterAuthHash('right');
+      for (const stored of [current, legacy]) {
+        expect(await checkCredential({ stored, password: 'right', skip: false })).toBe(true);
+        expect(await checkCredential({ stored, password: 'wrong', skip: false })).toBe(false);
+      }
+    },
+    FULL_COST_TEST_TIMEOUT_MS,
+  );
 
   it('refuses a missing account, and does nothing at all for a skipped attempt', async () => {
     expect(await checkCredential({ stored: null, password: 'right', skip: false })).toBe(false);

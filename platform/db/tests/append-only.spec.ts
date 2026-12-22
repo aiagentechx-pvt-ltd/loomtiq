@@ -46,4 +46,18 @@ describe('assertAppendOnlyTablesExist', () => {
       ),
     ).resolves.toBeUndefined();
   });
+
+  it('WRT-R01 TC5 names prunableTables when a listed table is missing', async () => {
+    await expect(
+      assertAppendOnlyTablesExist(
+        clientWith(new Set()),
+        'mig_log',
+        ['evnet'],
+        migrationJson,
+        'prunableTables',
+      ),
+    ).rejects.toThrow(
+      `Prunable table mig_log.evnet listed in ${migrationJson} under prunableTables does not exist.`,
+    );
+  });
 });

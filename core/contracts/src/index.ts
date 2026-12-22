@@ -875,6 +875,20 @@ export {
 } from './inventory-place-rack';
 
 export {
+  placeRuleErrors,
+  placeRuleLimits,
+  placeRulePaths,
+  putAwayNoPlaceReasons,
+  putAwaySuggestionQuerySchema,
+  putAwaySuggestionReasonKeys,
+  putAwaySuggestionSchema,
+  savePlaceRuleCommandSchema,
+  type PutAwaySuggestion,
+  type PutAwaySuggestionQuery,
+  type SavePlaceRuleCommand,
+} from './inventory-place-rules';
+
+export {
   putAwayBuckets,
   putAwayQueueLimits,
   putAwayQueuePageSchema,

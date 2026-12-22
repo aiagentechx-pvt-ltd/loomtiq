@@ -34,16 +34,32 @@ const recordColumns = {
   active: printer.active,
 };
 
+function printerOfBranch(tx: AppDatabase, target: { branchId: string; printerId: string }) {
+  return tx
+    .select(recordColumns)
+    .from(printer)
+    .where(and(eq(printer.branchId, target.branchId), eq(printer.id, target.printerId)))
+    .limit(1);
+}
+
 /** The printer of this branch, or null when the id is unknown, of another branch or another tenant. */
 export async function findPrinter(
   tx: AppDatabase,
   target: { branchId: string; printerId: string },
 ): Promise<PrinterRecord | null> {
-  const rows = await tx
-    .select(recordColumns)
-    .from(printer)
-    .where(and(eq(printer.branchId, target.branchId), eq(printer.id, target.printerId)))
-    .limit(1);
+  const rows = await printerOfBranch(tx, target);
+  return rows[0] ?? null;
+}
+
+/**
+ * As `findPrinter`, holding the row until commit: first prints on one printer take turns, so the
+ * second sees the first's job in its printed check.
+ */
+export async function lockPrinter(
+  tx: AppDatabase,
+  target: { branchId: string; printerId: string },
+): Promise<PrinterRecord | null> {
+  const rows = await printerOfBranch(tx, target).for('update');
   return rows[0] ?? null;
 }
 

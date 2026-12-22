@@ -1,13 +1,18 @@
 import { createHash } from 'node:crypto';
 import { and, eq, gt, inArray, isNull, like, ne, or } from 'drizzle-orm';
 import type { IamAuth } from './auth.js';
-import { changeTicketIdentifierPrefix, ticketValuePrefix } from './change-ticket.js';
+import {
+  changeTicketIdentifierPrefix,
+  floorPinTicketIdentifierPrefix,
+  ticketValuePrefix,
+} from './change-ticket.js';
 import type { IamDatabase } from './db.js';
 import { login, oauthAccessToken, oauthRefreshToken, session, verification } from './schema.js';
 
 /**
- * Ends the user's sessions and tokens, and any password-change ticket still waiting for them. The
- * sessions go before the tokens, so a token cannot be stored for one of them after the tokens went.
+ * Ends the user's sessions and tokens, and any password-change or floor PIN change ticket still
+ * waiting for them. The sessions go before the tokens, so a token cannot be stored for one of them
+ * after the tokens went.
  */
 export async function revokeUser(auth: IamAuth, userId: string): Promise<void> {
   const ctx = await auth.$context;
@@ -24,6 +29,13 @@ export async function revokeUser(auth: IamAuth, userId: string): Promise<void> {
     model: 'verification',
     where: [
       { field: 'identifier', operator: 'starts_with', value: changeTicketIdentifierPrefix },
+      { field: 'value', operator: 'starts_with', value: ticketValuePrefix(userId) },
+    ],
+  });
+  await ctx.adapter.deleteMany({
+    model: 'verification',
+    where: [
+      { field: 'identifier', operator: 'starts_with', value: floorPinTicketIdentifierPrefix },
       { field: 'value', operator: 'starts_with', value: ticketValuePrefix(userId) },
     ],
   });

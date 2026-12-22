@@ -39,4 +39,13 @@ describe('quality row level security', () => {
       rowLevelSecuritySql({ schema: 'quality', table, ownership: 'branch' }),
     );
   });
+
+  it.each(['unit_result', 'lot_result', 'result_measure', 'disposition_line'])(
+    '#948 TC1 embeds the branch policy for %s',
+    (table) => {
+      expect(migrationSql).toContain(
+        rowLevelSecuritySql({ schema: 'quality', table, ownership: 'branch' }),
+      );
+    },
+  );
 });
