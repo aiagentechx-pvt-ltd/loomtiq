@@ -169,6 +169,21 @@ export async function countUnitsOfRequests(
   return progress;
 }
 
+/** The standard code of each request that has an inspection; one statement. */
+export async function findStandardCodesOfRequests(
+  tx: AppDatabase,
+  requestIds: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  if (requestIds.length === 0) {
+    return new Map();
+  }
+  const rows = await tx
+    .select({ requestId: inspection.requestId, standardCode: inspection.standardCode })
+    .from(inspection)
+    .where(inArray(inspection.requestId, requestIds));
+  return new Map(rows.map((row) => [row.requestId, row.standardCode]));
+}
+
 const FAIL_VERDICT = 'fail';
 
 /** What the stored results of a request say about releasing it. */

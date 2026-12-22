@@ -172,6 +172,11 @@ export const worklistQuerySchema = z.object({
   kind: z.enum(inspectionKinds).optional(),
   search: z.string().optional(),
   dueTo: z.iso.date().optional(),
+  /**
+   * Only requests whose inspection uses this standard. A request with no inspection yet has no
+   * standard, so a filter by one leaves it out.
+   */
+  standardCode: code.optional(),
   /** The person who started the inspection. */
   inspectorId: id.optional(),
   pageSize,
@@ -201,7 +206,11 @@ export const worklistRowSchema = z.object({
   /** Decided by the server from the branch business date. */
   isOverdue: z.boolean(),
   concessionAsked: z.boolean(),
-  /** Null while the state is needs_standard. */
+  /**
+   * Null while the state is needs_standard, and in Phase 1 always: this is the tenant-standard
+   * reference (id, name, version) that ADR-0026 D7 leaves out. A started request's pack standard
+   * (code and label) is `inspectionStandard`.
+   */
   standard: z.object({ id, name: z.string(), version: z.number().int().min(1) }).nullable(),
   /** The person who started the inspection; null until then. */
   inspector: person.nullable(),
@@ -210,6 +219,8 @@ export const worklistRowSchema = z.object({
    * Absent: this host reads no places (inventory is switched off).
    */
   place: inspectionPlaceSchema.nullable().optional(),
+  /** The standard the inspection uses, with its label. Absent until an inspection has started. */
+  inspectionStandard: z.object({ code, label: z.string().min(1) }).optional(),
   /** Handling units the request covers. Absent when the request is not made of units. */
   unitCount: z.number().int().min(1).optional(),
   /** Present once an inspection has started: units finished, and units that can be inspected. */

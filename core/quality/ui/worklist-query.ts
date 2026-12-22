@@ -19,10 +19,11 @@ export function columnQuery(
     pageSize: COLUMN_PAGE_SIZE,
     ...(search === '' ? {} : { search }),
     ...(filters.kind === '' ? {} : { kind: filters.kind }),
+    ...(filters.standardCode === '' ? {} : { standardCode: filters.standardCode }),
     ...(pageToken === undefined ? {} : { pageToken }),
   };
 }
 
 export function hasFilter(filters: WorklistFilterValues): boolean {
-  return filters.search.trim() !== '' || filters.kind !== '';
+  return filters.search.trim() !== '' || filters.kind !== '' || filters.standardCode !== '';
 }

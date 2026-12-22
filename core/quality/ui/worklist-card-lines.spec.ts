@@ -28,21 +28,33 @@ describe('worklist card lines', () => {
     const lines = worklistCardLines(row, 'Incoming');
 
     expect(lines.map((line) => line.key)).toEqual([
-      'quality.card.kindLot',
+      'quality.card.typeOrKindLot',
       'quality.card.item',
       'quality.card.supplier',
       'quality.place.at',
     ]);
-    expect(lines[0]?.values).toMatchObject({ kind: 'Incoming', lot: row.lot.code });
+    expect(lines[0]?.values).toMatchObject({ lead: 'Incoming', lot: row.lot.code });
     expect(lines[0]?.muted).toBe(false);
     expect(lines.slice(1).every((line) => line.muted)).toBe(true);
+  });
+
+  it('#1001 TC8 leads with the standard label once an inspection has started', async () => {
+    const started: WorklistRow = {
+      ...(await sampleRowIn('in_progress')),
+      inspectionStandard: { code: 'standard_a', label: 'Standard A' },
+    };
+
+    expect(worklistCardLines(started, 'Incoming')[0]?.values).toMatchObject({ lead: 'Standard A' });
+    expect(worklistCardLines(await sampleRowIn('ready'), 'Incoming')[0]?.values).toMatchObject({
+      lead: 'Incoming',
+    });
   });
 
   it('INS-U3 TC5 leaves out a missing supplier and a missing place', async () => {
     const row: WorklistRow = { ...(await sampleRowIn('ready')), supplier: null, place: null };
 
     expect(worklistCardLines(row, 'Incoming').map((line) => line.key)).toEqual([
-      'quality.card.kindLot',
+      'quality.card.typeOrKindLot',
       'quality.card.item',
     ]);
   });
