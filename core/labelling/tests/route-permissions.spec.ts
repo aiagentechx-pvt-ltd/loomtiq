@@ -8,7 +8,8 @@ describe('labelling routes check their own action', () => {
     ['printers', LabellingController.prototype.printers, 'labelling.printer.view'],
     ['savePrinter', LabellingController.prototype.savePrinter, 'labelling.printer.save'],
     ['print', LabellingController.prototype.print, 'labelling.print.save'],
-  ])('PRT-05 TC5 and PRT-06 %s requires %s, a registered key', (_method, handler, key) => {
+    ['reprint', LabellingController.prototype.reprint, 'labelling.reprint.save'],
+  ])('PRT-05 TC5, PRT-06 and PRT-07 %s requires %s, a registered key', (_method, handler, key) => {
     expect(Reflect.getMetadata(REQUIRED_PERMISSION, handler)).toBe(key);
     expect(permissions.map(permissionKey)).toContain(key);
   });
