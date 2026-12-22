@@ -1,0 +1,29 @@
+import { type qualityDecisionErrors } from '@loomtiq/contracts';
+import {
+  WriteError,
+  WriteErrorCode,
+  writeErrorMessage,
+  type WriteFailureBody,
+} from '@loomtiq/write';
+
+export type DecisionError = (typeof qualityDecisionErrors)[keyof typeof qualityDecisionErrors];
+
+/**
+ * A coded refusal of a decision. It is a `WriteError`, so every host filter gives it its status,
+ * and its body carries the contract code instead of the generic one.
+ */
+export class DecisionRefusal extends WriteError {
+  constructor(
+    private readonly error: DecisionError,
+    field: string,
+  ) {
+    super(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
+      fields: [{ field, message: error.message }],
+    });
+    this.name = 'DecisionRefusal';
+  }
+
+  override toBody(): WriteFailureBody {
+    return { ...super.toBody(), code: this.error.code, message: this.error.message };
+  }
+}
