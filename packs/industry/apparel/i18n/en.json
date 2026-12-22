@@ -30,5 +30,9 @@
   "pack.apparel.weightReason.packing_material_differs": "Packing material differs",
   "pack.apparel.weightReason.length_differs": "Length differs from the label",
   "pack.apparel.weightReason.declared_in_error": "Supplier declared it wrongly",
-  "pack.apparel.weightReason.damaged_package": "Damaged package"
+  "pack.apparel.weightReason.damaged_package": "Damaged package",
+  "pack.apparel.label.reprintReason.label_missing": "Label is missing",
+  "pack.apparel.label.reprintReason.label_damaged": "Label is damaged",
+  "pack.apparel.label.reprintReason.label_unreadable": "Label cannot be read",
+  "pack.apparel.label.reprintReason.wrong_label": "Wrong label was printed"
 }

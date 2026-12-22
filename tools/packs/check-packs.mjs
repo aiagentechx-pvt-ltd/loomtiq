@@ -27,6 +27,7 @@ const packFolderWithoutTopics = new Set(['i18n']);
 const moduleEntries = {
   inventory: { entry: 'core/inventory/index.ts', topicsExport: 'inventoryPackTopics' },
   purchasing: { entry: 'core/purchasing/index.ts', topicsExport: 'purchasingPackTopics' },
+  labelling: { entry: 'core/labelling/index.ts', topicsExport: 'labellingPackTopics' },
 };
 
 const messageKeyField = 'messageKey';
