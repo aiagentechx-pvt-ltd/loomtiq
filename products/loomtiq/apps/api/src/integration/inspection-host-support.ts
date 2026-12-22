@@ -185,6 +185,8 @@ export function useInspectionHost(database: TestDatabase) {
 
   const { attempt, step } = hostClient(() => baseUrl);
   return {
+    /** The token issuer of this host, for a spec that makes users of its own roles. */
+    issuer: () => issuer,
     attempt,
     step,
     startShift: shiftStarter(database, () => issuer),

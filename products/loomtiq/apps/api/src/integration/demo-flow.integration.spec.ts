@@ -79,6 +79,14 @@ function demoRoleKeys(code: string): readonly string[] {
   return role.permissionKeys;
 }
 
+/** How a ledger line counts for a stock key: unpack and pack move stock between a unit's key and a loose key. */
+function signOfMovement(movementType: string, unitSide: number): number {
+  if (movementType === 'unpack') {
+    return unitSide;
+  }
+  return movementType === 'pack' ? -unitSide : 1;
+}
+
 describe('HOST-2 demo seed and end-to-end flow', () => {
   let app: INestApplication;
   let baseUrl: string;
@@ -179,7 +187,7 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
         order by i.code`,
       [owner.tenantId],
     );
-    expect(items).toHaveLength(5);
+    expect(items).toHaveLength(7);
     expect(items.filter((row) => row.inspection === true).map((row) => row.code).sort()).toEqual([
       'FAB-WOV-01',
       'THR-POLY-01',
@@ -192,6 +200,8 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     // `opening` is inventory's virtual source, made by the seed's opening balance (MRI-T20).
     // Sorted here, not by the database: collations order lower case differently.
     expect(locations.map((row) => row.code).sort()).toEqual([
+      'FG-01',
+      'FG-02',
       'INS-01',
       'PRD-01',
       'QUA-01',
@@ -234,14 +244,14 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       'select status from purchasing.purchase_order where tenant_id = $1',
       [owner.tenantId],
     );
-    expect(orders).toHaveLength(3); // DEMO-T01 TC2
+    expect(orders).toHaveLength(4); // DEMO-T01 TC2
     expect(orders.every((row) => row.status === 'confirmed')).toBe(true);
 
     const receipts = await adminRows<{ status: string }>(
       'select status from purchasing.expected_receipt where tenant_id = $1',
       [owner.tenantId],
     );
-    expect(receipts).toHaveLength(2);
+    expect(receipts).toHaveLength(3);
     expect(receipts.every((row) => row.status === 'submitted')).toBe(true);
 
     const orderLinesWithoutReceipt = await adminRows<{ lines: string }>(
@@ -255,13 +265,13 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
           )`,
       [owner.tenantId],
     );
-    expect(orderLinesWithoutReceipt[0]?.lines).toBe('3'); // DEMO-T01 TC2: the third order's lines
+    expect(orderLinesWithoutReceipt[0]?.lines).toBe('3'); // DEMO-T01 TC2: the open order's lines
 
     const copies = await adminRows<{ id: string }>(
       'select id from inventory.item_copy where tenant_id = $1',
       [owner.tenantId],
     );
-    expect(copies).toHaveLength(5);
+    expect(copies).toHaveLength(7);
 
     await expect(
       seedDemo({
@@ -277,13 +287,13 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
       'select count(*)::text as n from master_data.item where tenant_id = $1',
       [owner.tenantId],
     );
-    expect(itemsAgain[0]?.n).toBe('5');
+    expect(itemsAgain[0]?.n).toBe('7');
     const locationsAgain = await adminRows<{ n: string }>(
       'select count(*)::text as n from inventory.location where tenant_id = $1 and code = $2',
       [owner.tenantId, 'QUA-01'],
     );
     expect(locationsAgain[0]?.n).toBe('1'); // PUR-T11 TC2
-    expect(seeded.expectedReceiptIds).toHaveLength(2);
+    expect(seeded.expectedReceiptIds).toHaveLength(3);
   });
 
   it('DEMO-T02 TC1, TC2, TC5: the seed makes the demo roles, active, with their keys and no users', async () => {
@@ -362,7 +372,7 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
     expect(board.status).toBe(200);
     const boardRows = (board.body.payload as { rows: { expectedReceiptId: string; stage: string }[] })
       .rows;
-    expect(boardRows).toHaveLength(2);
+    expect(boardRows).toHaveLength(3);
     expect(boardRows.every((row) => row.stage === 'expected')).toBe(true);
 
     const firstReceiptId = seeded.expectedReceiptIds[0];
@@ -526,13 +536,20 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
           stockKeyId: string;
           item: { id: string };
           onHand: { value: string };
+          handlingUnit: { id: string } | null;
         }[];
       }
     ).rows;
     for (const row of allStock) {
       const page = await call({ method: 'GET', path: `/v1/inventory/ledger?stockKeyId=${row.stockKeyId}`, bearer: clerkToken,  branch });
-      const lines = (page.body.payload as { rows: { quantity: { value: string } }[] }).rows;
-      const balance = lines.reduce((sum, line) => sum + Number(line.quantity.value), 0);
+      const lines = (page.body.payload as { rows: { movementType: string; quantity: { value: string } }[] }).rows;
+      // A ledger row has no sign and no key ids (#991). A pack or unpack stays at one place, so the key's
+      // side decides: a key in a unit gives stock up on unpack and takes it on pack; a loose key the reverse.
+      const unitSide = row.handlingUnit === null ? 1 : -1;
+      const balance = lines.reduce(
+        (sum, line) => sum + signOfMovement(line.movementType, unitSide) * Number(line.quantity.value),
+        0,
+      );
       expect(balance.toFixed(6)).toBe(Number(row.onHand.value).toFixed(6));
     }
 
