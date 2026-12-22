@@ -9,6 +9,11 @@ export {
   type DecideDispositionFactoryInput,
 } from './application/decide-disposition';
 export {
+  finishInspectionCommand,
+  type FinishInspectionFactoryInput,
+} from './application/finish-inspection';
+export { finishUnitCommand, type FinishUnitFactoryInput } from './application/finish-unit';
+export {
   moveToInspectionCommand,
   type MoveToInspectionFactoryInput,
 } from './application/move-to-inspection';
