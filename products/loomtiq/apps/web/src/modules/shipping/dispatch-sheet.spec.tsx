@@ -111,3 +111,20 @@ describe('dispatch documents', () => {
     expect(screen.queryByText(/Shipped at/)).toBeNull();
   });
 });
+
+describe('gate pass parity', () => {
+  it('FGD-PARITY TC4 the gate pass has the dispatch band, who it goes to, an items table of its lines and the signature footer', async () => {
+    renderSheet(shippingSampleIds.readyDispatch);
+    await choose('Gate pass');
+
+    expect(screen.getByText('GATE PASS — MATERIAL DISPATCH')).toBeTruthy();
+    expect(screen.getByText('To: First Customer · Port')).toBeTruthy();
+    const items = screen.getByRole('table', { name: 'Items on this pass' });
+    const cells = within(within(items).getAllByRole('row')[1] as HTMLElement)
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent);
+    expect(cells).toEqual(['1', 'item_a Item A', 'C1', '12 pcs']);
+    expect(screen.getByText('Prepared by: Clerk One')).toBeTruthy();
+    expect(screen.getByText('Approved by: ________')).toBeTruthy();
+  });
+});

@@ -19,4 +19,25 @@ describe('PrintDocument', () => {
     expect(document).toHaveClass('lq-print-document');
     expect(document).toContainElement(screen.getByText('ER-00001'));
   });
+
+  it('FGD-PARITY TC9 a full-width document adds the class that lifts the A4 cap, and the default does not', () => {
+    render(
+      <UiKitProvider colorScheme="light">
+        <PrintDocument ariaLabel="Full pass" width="full">
+          <p>GP-00001</p>
+        </PrintDocument>
+        <PrintDocument ariaLabel="A4 pass">
+          <p>GP-00002</p>
+        </PrintDocument>
+      </UiKitProvider>,
+    );
+
+    expect(screen.getByRole('article', { name: 'Full pass' })).toHaveClass(
+      'lq-print-document',
+      'lq-print-document-full',
+    );
+    expect(screen.getByRole('article', { name: 'A4 pass' })).not.toHaveClass(
+      'lq-print-document-full',
+    );
+  });
 });

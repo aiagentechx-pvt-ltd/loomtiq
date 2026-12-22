@@ -4440,6 +4440,11 @@
   page: a4-document;
 }
 
+/* A document that fills the page column on screen, such as a pass read at a desk. Print is unchanged. */
+.lq-print-document-full {
+  max-width: none;
+}
+
 .lq-status-rows {
   display: flex;
   flex-direction: column;
