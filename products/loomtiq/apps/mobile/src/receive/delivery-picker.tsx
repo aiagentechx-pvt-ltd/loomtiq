@@ -18,7 +18,8 @@ import {
 } from '@loomtiq/mobile-ui';
 import { useFieldApi } from '../api/field-api-context';
 import { useMinuteClock } from '../clock/use-minute-clock';
-import { isBuilt, type ScreenProps } from '../navigation/routes';
+import { isBuilt } from '../navigation/built-routes';
+import type { ScreenProps } from '../navigation/routes';
 
 const NO_VALUE = '—';
 const UNLOADING_PATH = `${purchasingReadPaths.inboundBoard}?stage=unloading&pageSize=${inventoryReadLimits.pageSizeMax}`;

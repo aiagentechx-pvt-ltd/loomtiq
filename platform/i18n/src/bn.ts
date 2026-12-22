@@ -170,6 +170,7 @@ export const bn: Catalogue = {
   'floor.receive.scanned': 'স্ক্যান করা {type}',
   'floor.receive.currentPallet': 'বর্তমান প্যালেট',
   'floor.receive.flagged': 'চিহ্নিত',
+  'floor.receive.varianceTitle': 'পরিমাণের পার্থক্য',
   'floor.receive.goesToReview': 'GRN পর্যালোচনায় যাবে',
   'floor.receive.inspectionPick': 'পরিদর্শনের জন্য বাছাই',
   'floor.receive.flagIssue': 'সমস্যা চিহ্নিত করুন',

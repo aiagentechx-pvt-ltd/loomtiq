@@ -9,6 +9,7 @@ import type { MessageKey } from '@loomtiq/i18n';
 import { DataText, EyebrowHeading, FieldCard, MessageText, SplitRow } from '@loomtiq/mobile-ui';
 import type { AppRoute } from '../navigation/routes';
 import { noticeForFailure, ScanNoticeCard, type ScanNotice } from '../scan/scan-handling';
+import { quantityText } from './quantity-text';
 import { StockStatusTag } from './stock-status-tag';
 import { useRead, type ReadResult } from './use-read';
 
@@ -67,11 +68,7 @@ export function StockLinesCard({
       {rows.map((line) => (
         <SplitRow
           key={line.stockKeyId}
-          left={
-            <DataText
-              text={[...describe(line), `${line.onHand.value} ${line.onHand.unit}`].join(' · ')}
-            />
-          }
+          left={<DataText text={[...describe(line), quantityText(line.onHand)].join(' · ')} />}
           right={<StockStatusTag status={line.status} />}
         />
       ))}

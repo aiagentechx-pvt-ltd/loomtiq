@@ -14,7 +14,8 @@ import {
 } from '@loomtiq/mobile-ui';
 import { useFieldApi } from '../api/field-api-context';
 import { useMinuteClock } from '../clock/use-minute-clock';
-import { isBuilt, type AppRoute, type ScreenProps } from '../navigation/routes';
+import { isBuilt } from '../navigation/built-routes';
+import type { AppRoute, ScreenProps } from '../navigation/routes';
 import { FieldScanDock, ScanNoticeCard, useScanHandling } from '../scan/scan-handling';
 
 /** The auth routes are the only ones served without the `/v1` prefix. */

@@ -1,4 +1,4 @@
-import * as routes from '../navigation/routes';
+import * as builtRoutes from '../navigation/built-routes';
 import { routeForScreen } from './open-screen';
 
 afterEach(() => jest.restoreAllMocks());
@@ -21,7 +21,7 @@ it('APP-FA01 TC4 taps naming screens that are not built yet open home', () => {
 });
 
 it('APP-FA01 TC4 a tap naming a screen whose route is not built opens home', () => {
-  jest.spyOn(routes, 'isBuilt').mockReturnValue(false);
+  jest.spyOn(builtRoutes, 'isBuilt').mockReturnValue(false);
   expect(routeForScreen('gate.arrivals')).toEqual({ name: 'home' });
 });
 
