@@ -2999,7 +2999,6 @@ export const en = {
   'quality.card.inspector': 'Inspector {name}',
   'quality.card.progressNotRecorded': 'Progress is not recorded yet',
   'quality.card.start': 'Start',
-  'quality.card.startReason': 'Result capture is not built yet',
   'quality.card.decide': 'Decide',
   'quality.column.empty': 'Nothing here.',
   'quality.empty': 'No inspection requests match.',
@@ -3103,6 +3102,13 @@ export const en = {
   'quality.move.choose': 'Choose a place',
   'quality.move.confirm': 'Move',
   'quality.move.error.invalid': 'Choose the inspection place to move to.',
+  'quality.start.title': 'Start inspection {number}',
+  'quality.start.standard': 'Standard',
+  'quality.start.confirm': 'Start',
+  'quality.start.continue': 'Continue',
+  'quality.start.error.invalid': 'Choose the standard to inspect against.',
+  'quality.start.error.load': 'The standards could not be loaded.',
+  'quality.card.inspected': 'Inspected {finished} of {total}',
 
   'barcode.error.title': 'This value cannot be drawn as a barcode.',
   'barcode.error.unsupported':
