@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
-import type { WorklistPage } from '@loomtiq/contracts';
+import type { WorklistPage, WorklistRow } from '@loomtiq/contracts';
 import { MemoryInspectionApi } from './memory-inspection-api';
 import { MemoryQualityReadApi } from './memory-quality-read-api';
 import { InspectorWorklist } from './inspector-worklist';
@@ -11,6 +11,19 @@ class FailedWorklistApi extends MemoryQualityReadApi {
   override worklist(): Promise<WorklistPage> {
     return Promise.reject(new Error('The read failed.'));
   }
+}
+
+const SAMPLE_UNITS_TOTAL = 12;
+
+/** In progress requests report how many units are inspected, as the server does once a run has started. */
+function withInspectionProgress(row: WorklistRow, position: number): WorklistRow {
+  if (row.state !== 'in_progress') {
+    return row;
+  }
+  return {
+    ...row,
+    inspection: { unitsFinished: position % SAMPLE_UNITS_TOTAL, unitsTotal: SAMPLE_UNITS_TOTAL },
+  };
 }
 
 const meta = {
@@ -37,9 +50,10 @@ export const CanDecide: Story = {
   args: { canDecide: true },
 };
 
-/** The user may inspect: Ready cards lead with Start, In progress cards with Continue. */
+/** The user may inspect: Ready cards lead with Start, In progress cards show progress and Continue. */
 export const CanInspect: Story = {
   args: {
+    api: new MemoryQualityReadApi(qualitySample.map(withInspectionProgress)),
     canInspect: true,
     canDecide: true,
     inspectionApi: new MemoryInspectionApi(),

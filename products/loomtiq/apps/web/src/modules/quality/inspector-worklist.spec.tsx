@@ -396,7 +396,7 @@ describe('inspector worklist', () => {
     await waitFor(() => {
       expect(screen.getAllByRole('article')).toHaveLength(boardRows.length);
     });
-    expect(screen.getByLabelText(/^Due by/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Due by/)).toBeNull();
   });
 
   it('INS-U2 TC2 offers All, Incoming, Retest and Ad hoc as kind tabs, with All active', async () => {
@@ -598,14 +598,14 @@ describe('inspector worklist', () => {
     expect(screen.queryByRole('button', { name: 'Decide' })).toBeNull();
   });
 
-  it('#956 TC1 shows no Start on a ready card for someone without the right to inspect', async () => {
+  it('#956 TC1 shows a ready card no Start without the right to inspect, and never Decide', async () => {
     renderDeciding(new MemoryQualityReadApi([await heldRow('ready', 'QR-READY')]));
     await boardLoaded();
 
     const card = within(cardOf('QR-READY'));
     expect(card.queryByRole('button', { name: 'Start' })).toBeNull();
     expect(card.queryByText('Result capture is not built yet')).toBeNull();
-    expect(card.getByRole('button', { name: 'Decide' })).toBeEnabled();
+    expect(card.queryByRole('button', { name: 'Decide' })).toBeNull();
   });
 
   it('INS-U4 TC5 offers a requested card only Move and an in-progress card nothing', async () => {

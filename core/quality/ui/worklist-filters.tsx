@@ -1,14 +1,13 @@
 import { inspectionKinds, type WorklistRow } from '@loomtiq/contracts';
-import { ChipTabs, PlainDateField, TextField } from '@loomtiq/ui/form';
+import { ChipTabs, TextField } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 
 type InspectionKind = WorklistRow['kind'];
 
 export interface WorklistFilterValues {
   search: string;
-  /** An empty string means every kind, and no limit for the date. */
+  /** An empty string means every kind. */
   kind: InspectionKind | '';
-  dueTo: string;
 }
 
 const allKindsTab = 'all';
@@ -19,13 +18,14 @@ function kindFilterOf(tab: KindTab): InspectionKind | '' {
   return tab === allKindsTab ? '' : tab;
 }
 
-export const noWorklistFilters: WorklistFilterValues = { search: '', kind: '', dueTo: '' };
+export const noWorklistFilters: WorklistFilterValues = { search: '', kind: '' };
 
 export interface WorklistFiltersProps {
   values: WorklistFilterValues;
   onChange: (values: WorklistFilterValues) => void;
 }
 
+/** The kind chips with the search box beside them, as the mockup has it. */
 export function WorklistFilters({ values, onChange }: WorklistFiltersProps) {
   const t = useMessages();
   const tabs: { key: KindTab; label: string }[] = [
@@ -33,7 +33,7 @@ export function WorklistFilters({ values, onChange }: WorklistFiltersProps) {
     ...inspectionKinds.map((kind) => ({ key: kind, label: t(`quality.kind.${kind}`) })),
   ];
   return (
-    <>
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 12 }}>
       <ChipTabs
         aria-label={t('quality.filter.kindTabs')}
         active={values.kind === '' ? allKindsTab : values.kind}
@@ -42,25 +42,17 @@ export function WorklistFilters({ values, onChange }: WorklistFiltersProps) {
           onChange({ ...values, kind: kindFilterOf(tab) });
         }}
       />
-      <div className="lq-form-grid">
+      <div style={{ width: 260 }}>
         <TextField
           labelKey="quality.filter.search"
           name="search"
+          filter
           value={values.search}
           onChange={(search) => {
             onChange({ ...values, search });
           }}
         />
-        <PlainDateField
-          labelKey="quality.filter.dueBy"
-          name="dueBy"
-          value={values.dueTo}
-          optional
-          onChange={(date) => {
-            onChange({ ...values, dueTo: date ?? '' });
-          }}
-        />
       </div>
-    </>
+    </div>
   );
 }

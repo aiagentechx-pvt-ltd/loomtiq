@@ -17,11 +17,4 @@ describe('worklist query', () => {
     expect(hasFilter({ ...noWorklistFilters, kind: 'retest' })).toBe(true);
     expect(hasFilter(noWorklistFilters)).toBe(false);
   });
-
-  it('INS-U2 TC5 sends the Due by date, and no date when it is cleared', () => {
-    expect(
-      columnQuery('ready', { ...noWorklistFilters, dueTo: '2026-12-03' }, undefined),
-    ).toMatchObject({ dueTo: '2026-12-03' });
-    expect(columnQuery('ready', noWorklistFilters, undefined)).not.toHaveProperty('dueTo');
-  });
 });

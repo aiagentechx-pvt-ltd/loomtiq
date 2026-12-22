@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WorklistRow } from '@loomtiq/contracts';
 import { MemoryQualityReadApi } from './memory-quality-read-api';
-import { worklistCardLines } from './worklist-card-lines';
+import { inspectionPercent, worklistCardLines } from './worklist-card-lines';
 
 const SAMPLE_PAGE_SIZE = 100;
 
@@ -97,5 +97,11 @@ describe('worklist card lines', () => {
       muted: true,
     });
     expect(lines.map((line) => line.key)).not.toContain('quality.card.progressNotRecorded');
+  });
+
+  it('#956 TC3 fills the bar by the share of units finished, and not at all without progress', () => {
+    expect(inspectionPercent({ unitsFinished: 3, unitsTotal: 40 })).toBe(7);
+    expect(inspectionPercent({ unitsFinished: 40, unitsTotal: 40 })).toBe(100);
+    expect(inspectionPercent(undefined)).toBe(0);
   });
 });
