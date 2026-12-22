@@ -47,7 +47,11 @@ function printNewPalletLabelsCommand(
     handle: async ({ tx, input, scope, stamp }) => {
       const { branchId } = options;
       assertBranchInScope(scope, branchId);
-      const codes = await options.ports.issueCodes.issue(tx, PALLET_SERIES, input.count);
+      const codes = await options.ports.issueCodes.issue(
+        tx,
+        { branchId, series: PALLET_SERIES },
+        input.count,
+      );
       if (codes.length !== input.count) {
         throw new Error(`The pallet series gave ${codes.length} codes for ${input.count} labels.`);
       }

@@ -34,12 +34,19 @@ The portal's address rate limit counts `request.ip` under `TRUSTED_PROXY_HOPS`. 
 
 ## Environment
 
-| Variable             | Default | Meaning                                                                                                                               |
-| -------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_POOL_MAX`  | `10`    | Most connections the main pool opens in one replica, a whole number from 1 to 100. A bad value stops start-up and names the variable. |
-| `BACKGROUND_WORKERS` | `on`    | `off` on an extra replica: the employment-exit and sign-in event workers do not start there. Run them on one replica only.            |
+| Variable                 | Default | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_POOL_MAX`      | `10`    | Most connections the main pool opens in one replica, a whole number from 1 to 100. A bad value stops start-up and names the variable.                                                                                                                                                                                                                                                                                    |
+| `BACKGROUND_WORKERS`     | `on`    | `off` on an extra replica: the employment-exit and sign-in event workers do not start there. Run them on one replica only.                                                                                                                                                                                                                                                                                               |
+| `PRINT_ALLOWED_NETWORKS` | empty   | Comma-separated IPv4 ranges the label printers sit in, such as `192.168.10.0/24,10.20.0.0/16` (ADR-0033 D3). Empty: printing is off, and a printer save or a print answers `printing_not_configured`. A bad entry stops start-up and is named by its place in the list (never echoed), as is a range wider than a /8. Loopback, link-local (`169.254/16`), `0/8` and addresses from 224 up are refused even when listed. |
 
 The workers read the tenant lists (IAM's organisations, and those with a user) at most once every 5 minutes (`TENANT_LIST_REFRESH_MS`). A tenant that signs its first user in is picked up within that time.
+
+## Label printing
+
+`src/modules/labelling-ports.ts` gives `@loomtiq/labelling` its ports: label subjects from inventory (`describeHandlingUnits`, `readLocationsByIds`) and purchasing (`readDeclaredPackageSubjects`), the guarded sender of `@loomtiq/print`, new pallet codes from the company's `pallet` number series (`allocateBlock`), and the pack's label layouts and reprint reasons (`packs/industry/apparel/labelling`). `AppModuleOptions.printerSender` lets a test pass a fake sender.
+
+**Deployment precondition (ADR-0033 D1, D9, Q1):** the API must have a network route to each printer's TCP port 9100, on the premises or by a site VPN, and `PRINT_ALLOWED_NETWORKS` must list the printers' ranges. Without a route a print answers `printer_unreachable`; a relay is a separate decision and is not built. The company needs a number series with document type `pallet` (the demo seed makes `PAL-{seq:6}`); without it new pallet labels refuse with `series_not_found`.
 
 ## Troubleshooting
 

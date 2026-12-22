@@ -209,6 +209,7 @@ export const NUMBER_SERIES = [
   { documentType: 'stock_count', template: 'CNT-{seq:5}' },
   { documentType: 'gate_pass', template: 'GP-{seq:5}' },
   { documentType: 'dispatch', template: 'DSP-{seq:5}' },
+  { documentType: 'pallet', template: 'PAL-{seq:6}' },
 ] as const;
 
 /** Stock already in the store, so the first request can be allocated before any inbound. */
@@ -302,6 +303,8 @@ export const demoRoles = [
       'inventory.unpack.save',
       'inventory.handling-unit.save',
       'inventory.attribute.save',
+      'labelling.printer.view',
+      'labelling.print.save',
     ],
   },
   {
@@ -326,6 +329,9 @@ export const demoRoles = [
       'inventory.stock-count.approve',
       'inventory.stock-count.cancel',
       'inventory.stock-count.view',
+      // The store supervisor reprints with a reason; a reprint needs no print key.
+      'labelling.printer.view',
+      'labelling.reprint.save',
     ],
   },
   {

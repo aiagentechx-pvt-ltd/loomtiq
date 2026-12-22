@@ -65,17 +65,18 @@ export async function pageLocations(
     .limit(filter.limit);
 }
 
-/** Locations by id in one query (for purchasing's port). */
+/** Locations by id in one query (for purchasing's and labelling's ports), with the branch each belongs to. */
 export async function queryLocationsByIds(
   tx: AppDatabase,
   ids: readonly string[],
-): Promise<LocationListRow[]> {
+): Promise<(LocationListRow & { branchId: string })[]> {
   if (ids.length === 0) {
     return [];
   }
   return tx
     .select({
       id: location.id,
+      branchId: location.branchId,
       code: location.code,
       name: location.name,
       type: location.locationType,

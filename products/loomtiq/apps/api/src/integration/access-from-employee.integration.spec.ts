@@ -1208,6 +1208,7 @@ describe('giving access from the employee record', () => {
           'finance-core',
           'gate',
           'inventory',
+          'labelling',
           'workforce',
           'master-data',
           'purchasing',
@@ -1228,7 +1229,9 @@ describe('giving access from the employee record', () => {
       const menu = await call('GET', '/auth/menu', bearer);
       expect(menu.status).toBe(200);
       const modules = new Set((menu.body.menus as { module: string }[]).map((item) => item.module));
-      expect(modules).toEqual(new Set(['access', 'gate', 'inventory', 'purchasing', 'quality', 'shipping']));
+      expect(modules).toEqual(
+        new Set(['access', 'gate', 'inventory', 'labelling', 'purchasing', 'quality', 'shipping']),
+      );
 
       const refused = await call('GET', '/v1/workforce/employees', bearer);
       expect(refused.status).toBe(403);
