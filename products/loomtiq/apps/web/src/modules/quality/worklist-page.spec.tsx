@@ -1,9 +1,9 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LocationRow } from '@loomtiq/contracts';
 import { listLocations } from '@loomtiq/inventory/ui';
-import { MemoryQualityReadApi } from '@loomtiq/quality/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
 import type { MenuResponse } from '../../session/menu';
 import WorklistPage from './worklist-page';
@@ -19,10 +19,14 @@ vi.mock('@loomtiq/inventory/ui', async (importOriginal) => ({
   listLocations: vi.fn(),
 }));
 
-vi.mock('@loomtiq/quality/ui', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@loomtiq/quality/ui')>()),
-  httpQualityApi: () => new MemoryQualityReadApi(),
-}));
+vi.mock('@loomtiq/quality/ui', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@loomtiq/quality/ui')>();
+  return {
+    ...actual,
+    httpQualityApi: () => new actual.MemoryQualityReadApi(),
+    httpInspectionApi: () => new actual.MemoryInspectionApi(),
+  };
+});
 
 vi.mock('../../session/session', () => ({
   useSession: () => ({ menu: { menus: session.grants } satisfies Pick<MenuResponse, 'menus'> }),
@@ -30,6 +34,7 @@ vi.mock('../../session/session', () => ({
 
 const viewRight = { module: 'quality', menu: 'request', actions: ['view'] };
 const moveRight = { module: 'quality', menu: 'inspection-move', actions: ['save'] };
+const inspectRight = { module: 'quality', menu: 'inspection', actions: ['save'] };
 const decideRight = { module: 'quality', menu: 'disposition', actions: ['save'] };
 const inspectionPlace: LocationRow = {
   id: '0199b2a0-7c31-7abc-8def-770000000002',
@@ -49,8 +54,11 @@ function renderPage() {
   vi.mocked(listLocations).mockResolvedValue({ rows: [inspectionPlace], nextPageToken: null });
   render(
     <UiKitProvider timeZone="UTC">
-      <MemoryRouter>
-        <WorklistPage />
+      <MemoryRouter initialEntries={['/quality/worklist']}>
+        <Routes>
+          <Route path="/quality/worklist" element={<WorklistPage />} />
+          <Route path="/quality/inspections/*" element={<p>capture-opened</p>} />
+        </Routes>
       </MemoryRouter>
     </UiKitProvider>,
   );
@@ -89,5 +97,25 @@ describe('worklist page', () => {
     // Wait for the cards, so the missing Decide comes from the right and not from an empty board.
     await screen.findAllByRole('button', { name: /^IR-\d+/ });
     expect(screen.queryByRole('button', { name: 'Decide' })).toBeNull();
+  });
+
+  it('#964 TC1 offers Start and Continue with the inspection right and opens the capture page', async () => {
+    session.grants = [viewRight, inspectRight];
+    renderPage();
+    expect((await screen.findAllByRole('button', { name: 'Start' })).length).toBeGreaterThan(0);
+    const [continueButton] = await screen.findAllByRole('button', { name: 'Continue' });
+    if (!continueButton) {
+      throw new Error('The sample worklist has no in-progress card.');
+    }
+    await userEvent.setup().click(continueButton);
+    expect(await screen.findByText('capture-opened')).toBeInTheDocument();
+  });
+
+  it('#964 TC1 offers no Start or Continue without the inspection right', async () => {
+    session.grants = [viewRight];
+    renderPage();
+    await screen.findAllByRole('button', { name: /^IR-\d+/ });
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
   });
 });

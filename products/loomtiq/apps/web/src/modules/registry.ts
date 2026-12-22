@@ -3,6 +3,7 @@ import type { Crumb, MessageKey } from '@loomtiq/ui/shell';
 import type { MenuResponse, ScopeAssignment } from '../session/menu';
 import { trailingRoutes } from './floor-routes';
 import { movementRoutes } from './inventory-routes';
+import { inspectionRoutes } from './quality-routes';
 
 export interface WebRoute {
   path: string;
@@ -210,6 +211,7 @@ export const webRoutes: readonly WebRoute[] = [
     ownsFrame: true,
     lazy: () => import('./quality/disposition-page'),
   },
+  ...inspectionRoutes,
   {
     path: 'inventory/home',
     permission: 'inventory.stock.view',

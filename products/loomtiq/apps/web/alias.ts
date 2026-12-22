@@ -51,6 +51,10 @@ export const webAliases = [
     replacement: source('../../../../core/quality/ui/index.ts'),
   },
   {
+    find: /^@loomtiq\/fabric-inspection\/ui$/,
+    replacement: source('../../modules/fabric-inspection/ui/index.ts'),
+  },
+  {
     find: /^@loomtiq\/contracts$/,
     replacement: source('../../../../core/contracts/src/index.ts'),
   },
