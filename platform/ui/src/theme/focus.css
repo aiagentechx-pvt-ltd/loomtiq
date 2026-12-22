@@ -1186,6 +1186,10 @@
   background: var(--lq-primary-soft);
 }
 
+.lq-plan-table tbody tr.lq-row-failed {
+  background: var(--lq-primary-soft);
+}
+
 @media (min-width: 900px) {
   .lq-form-grid-3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2988,15 +2992,69 @@
   border-color: var(--lq-primary);
 }
 
+/* One full-width row per choice, a radio dot above its words (the decision screen). */
+.lq-choice-tiles-rows {
+  flex-direction: column;
+}
+
+.lq-choice-tiles-rows > .lq-choice-tile {
+  flex: 0 0 auto;
+}
+
+/* The title and its sentence share a line; the note is the second line. */
+.lq-choice-tiles-rows .lq-choice-tile-body {
+  display: block;
+}
+
+.lq-choice-tiles-rows .lq-choice-tile-title,
+.lq-choice-tiles-rows .lq-choice-tile-description {
+  display: inline;
+}
+
+.lq-choice-tiles-rows .lq-choice-tile-description {
+  font-size: 13px;
+  color: var(--lq-text);
+}
+
+.lq-choice-tiles-rows .lq-choice-tile-title + .lq-choice-tile-description::before {
+  content: ' — ';
+}
+
+.lq-choice-tiles-rows .lq-choice-tile-note {
+  display: block;
+  margin-top: 4px;
+}
+
+.lq-choice-tiles-rows .lq-choice-tile-body[role='radio']::before {
+  display: block;
+  margin-bottom: 4px;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  content: '';
+  border: 1px solid var(--lq-text-secondary);
+  border-radius: 50%;
+}
+
+.lq-choice-tiles-rows .lq-choice-tile-body[role='radio'][aria-checked='true']::before {
+  background: radial-gradient(var(--lq-primary) 0 40%, transparent 45%);
+  border-color: var(--lq-primary);
+}
+
 .lq-choice-tile-icon {
   color: var(--lq-primary);
 }
 
 .lq-choice-tile-title {
-  font-weight: 600;
+  font-weight: var(--lq-font-weight-label);
 }
 
 .lq-choice-tile-description {
+  color: var(--lq-text-secondary);
+  font-size: 12px;
+}
+
+.lq-choice-tile-note {
   color: var(--lq-text-secondary);
   font-size: 12px;
 }

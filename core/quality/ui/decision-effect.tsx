@@ -16,7 +16,8 @@ const WHOLE_LOT_PERCENT = 100;
 
 export interface DecisionEffectProps {
   row: WorklistRow;
-  choice: DecidableChoice;
+  /** Null until the inspector chooses: the card then shows what each choice does and no meter. */
+  choice: DecidableChoice | null;
   /** How many units the decision rejects; only a partial release reads it. */
   rejectedCount: number;
   /** How many units the lot has. */
@@ -69,10 +70,12 @@ export function DecisionEffect(props: DecisionEffectProps) {
   const isPartial = choice === 'partial';
   return (
     <SectionCard title={t('quality.effect.heading')}>
-      <StackedMeter
-        segments={isPartial ? partialSegments(t, props) : [wholeLotSegment(t, props)]}
-        legend
-      />
+      {choice === null ? null : (
+        <StackedMeter
+          segments={isPartial ? partialSegments(t, props) : [wholeLotSegment(t, props)]}
+          legend
+        />
+      )}
       {isPartial ? (
         <p>
           {t('quality.effect.partial', {

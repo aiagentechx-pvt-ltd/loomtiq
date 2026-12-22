@@ -4,6 +4,7 @@ import {
   dispositionChoices,
   dispositionOptions,
   isDecidable,
+  optionOutcome,
   releaseBlock,
 } from './disposition-options';
 
@@ -62,5 +63,44 @@ describe('disposition options', () => {
     expect(releaseBlock(run([unit(passed)], { ...failed, unitsInspected: 1 }))).toBe('lot_failed');
     expect(releaseBlock(run([unit(failed)], { ...passed, unitsInspected: 1 }))).toBe('unit_failed');
     expect(releaseBlock(run([unit(failed)], null))).toBe('unit_failed');
+  });
+
+  it('#957 TC1 words release, partial release and reject from the lot units, and keeps the reason of the rest', () => {
+    const facts = { quantity: '12.5 KG', unitTotal: 40, rejectedCount: 2 };
+    const [release, partial, hold, reject] = dispositionOptions;
+    if (
+      release === undefined ||
+      partial === undefined ||
+      hold === undefined ||
+      reject === undefined
+    ) {
+      throw new Error('The options are missing');
+    }
+    expect(optionOutcome(release, facts).key).toBe('quality.disposition.option.release.outcome');
+    expect(optionOutcome(partial, facts).values).toMatchObject({ released: 38, rejected: 2 });
+    expect(optionOutcome(reject, facts).key).toBe('quality.disposition.option.reject.outcome');
+    expect(optionOutcome(hold, facts).key).toBe('quality.disposition.option.hold.reason');
+  });
+
+  it('#957 TC4 keeps the general sentence while the lot units are not known', () => {
+    const [release] = dispositionOptions;
+    if (release === undefined) throw new Error('The options are missing');
+    expect(
+      optionOutcome(release, { quantity: '12.5 KG', unitTotal: 0, rejectedCount: 0 }).key,
+    ).toBe('quality.disposition.option.release.effect');
+  });
+
+  it('#957 TC1 uses the singular sentences when one unit is left', () => {
+    const [release, partial, , reject] = dispositionOptions;
+    if (release === undefined || partial === undefined || reject === undefined) {
+      throw new Error('The options are missing');
+    }
+    const one = { quantity: '1 KG', unitTotal: 1, rejectedCount: 0 };
+    expect(optionOutcome(release, one).key).toBe('quality.disposition.option.release.outcome.one');
+    expect(optionOutcome(reject, one).key).toBe('quality.disposition.option.reject.outcome.one');
+    const twoOfThree = { quantity: '3 KG', unitTotal: 3, rejectedCount: 2 };
+    expect(optionOutcome(partial, twoOfThree).key).toBe(
+      'quality.disposition.option.partial.outcome.one',
+    );
   });
 });

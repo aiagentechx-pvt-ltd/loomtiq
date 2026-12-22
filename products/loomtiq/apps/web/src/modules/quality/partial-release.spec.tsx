@@ -109,6 +109,20 @@ describe('partial release on the decision screen', () => {
     );
   });
 
+  it('#957 TC1 words Partial release with the units released and the units rejected, and follows a tick', async () => {
+    const user = userEvent.setup();
+    renderScreen(newApi());
+    const table = await choosePartial(user);
+    const partial = screen.getByRole('radio', { name: 'Partial release' });
+    expect(partial).toHaveAccessibleDescription(
+      'Release 38 units to Available; block 2 as rejected.',
+    );
+    await user.click(within(table).getByRole('checkbox', { name: 'Reject UNIT-1' }));
+    expect(partial).toHaveAccessibleDescription(
+      'Release 37 units to Available; block 3 as rejected.',
+    );
+  });
+
   it('#958 TC1 keeps Partial release off with its reason when a failed unit has no stock key', async () => {
     const withoutKey = runOf([
       unitView(1, passScore),

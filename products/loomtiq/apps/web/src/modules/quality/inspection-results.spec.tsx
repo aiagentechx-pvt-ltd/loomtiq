@@ -151,6 +151,42 @@ describe('decision screen with an inspection', () => {
     );
   });
 
+  it('#957 TC2 highlights the failed unit row and says how many units are not inspected yet', async () => {
+    renderScreen({ inspectionApi: inspectionReads(failedUnitRun) });
+    const table = await screen.findByRole('table', { name: 'Test results by sample unit' });
+    expect(within(table).getByRole('row', { name: /UNIT-2/ })).toHaveClass('lq-row-failed');
+    expect(within(table).getByRole('row', { name: /UNIT-1/ })).not.toHaveClass('lq-row-failed');
+    expect(screen.getByText('1 not inspected')).toBeInTheDocument();
+  });
+
+  it("#957 TC1 words each choice as a full-width row with what it does to this lot's units", async () => {
+    renderScreen({ inspectionApi: inspectionReads(passingRun) });
+    await screen.findByText('Units inspected');
+    const rows = screen.getByRole('radiogroup', { name: 'Disposition' });
+    expect(rows).toHaveClass('lq-choice-tiles-rows');
+    expect(screen.getByRole('radio', { name: 'Release the lot' })).toHaveAccessibleDescription(
+      'Release all 3 units: 12.5 KG becomes available.',
+    );
+    expect(screen.getByRole('radio', { name: 'Partial release' })).toHaveAccessibleDescription(
+      'Release 3 units to Available; block 0 as rejected.',
+    );
+    expect(screen.getByRole('radio', { name: 'Reject the lot' })).toHaveAccessibleDescription(
+      'Block all 3 units as rejected: 12.5 KG. Give a reason.',
+    );
+  });
+
+  it('#957 TC1 words a lot of one unit in the singular', async () => {
+    const api = new MemoryQualityApi([{ ...readyRequestSample, unitCount: 1 }]);
+    renderScreen({
+      api,
+      inspectionApi: inspectionReads(runWith([unitView('1', passScore)], null)),
+    });
+    await screen.findByText('Units inspected');
+    expect(screen.getByRole('radio', { name: 'Release the lot' })).toHaveAccessibleDescription(
+      'Release the 1 unit: 12.5 KG becomes available.',
+    );
+  });
+
   it.each([
     [
       'a failed lot result',
@@ -161,9 +197,23 @@ describe('decision screen with an inspection', () => {
   ])('#957 TC3 turns Release off with its reason for %s', async (_name, run, reason) => {
     renderScreen({ inspectionApi: inspectionReads(run) });
     await screen.findByText('Units inspected');
+    const row = screen.getByRole('radio', { name: 'Release the lot' });
+    expect(row).toHaveAccessibleDescription(new RegExp(reason));
+    await userEvent.setup().click(row);
     const release = screen.getByRole('button', { name: 'Release' });
     expect(release).toBeDisabled();
     expect(release).toHaveAccessibleDescription(reason);
+  });
+
+  it('#957 TC3 starts with nothing chosen for a failed lot and keeps the button off until a choice is made', async () => {
+    renderScreen({ inspectionApi: inspectionReads(failedLotRun) });
+    await screen.findByText('Units inspected');
+    expect(screen.getByRole('radio', { name: 'Release the lot' })).not.toBeChecked();
+    const submit = screen.getByRole('button', { name: 'Submit decision' });
+    expect(submit).toBeDisabled();
+    expect(submit).toHaveAccessibleDescription('Choose what to do with the lot first.');
+    await userEvent.setup().click(screen.getByRole('radio', { name: 'Reject the lot' }));
+    expect(screen.getByRole('button', { name: 'Confirm reject' })).toBeEnabled();
   });
 
   it('#957 TC3 keeps Release on for a passing run and shows the server message when it refuses', async () => {

@@ -24,6 +24,8 @@ import {
   actionOf,
   dispositionOptions,
   isDecidable,
+  optionOutcome,
+  type OutcomeFacts,
   type DecidableChoice,
   type DispositionChoice,
 } from './disposition-options';
@@ -34,7 +36,8 @@ import { UnitActionsTable } from './unit-actions-table';
 export interface DecisionFormProps {
   api: QualityDecisionApi;
   row: WorklistRow;
-  choice: DecidableChoice;
+  /** What the inspector chose; null until they choose, when the one the result allows is not picked for them. */
+  choice: DecidableChoice | null;
   onChoiceChange: (choice: DecidableChoice) => void;
   /** Why Release is turned off, or null when it may be sent. The server still has the last word. */
   releaseBlockedWords: string | null;
@@ -169,7 +172,7 @@ const decidedWords = {
 } as const satisfies Record<DecidableChoice, MessageKey>;
 
 interface SubmitButtonProps {
-  choice: DecidableChoice;
+  choice: DecidableChoice | null;
   /** Why the button is turned off, or null. */
   blockedWords: string | null;
   isBusy: boolean;
@@ -179,6 +182,13 @@ interface SubmitButtonProps {
 /** The one primary button: Release or Confirm reject, turned off with its reason when the result forbids it. */
 function SubmitButton({ choice, blockedWords, isBusy, onSubmit }: SubmitButtonProps) {
   const t = useMessages();
+  if (choice === null) {
+    return (
+      <DisabledReason primary reason={t('quality.disposition.choose.reason')}>
+        {t('quality.disposition.choose')}
+      </DisabledReason>
+    );
+  }
   if (blockedWords !== null) {
     return (
       <DisabledReason primary reason={blockedWords}>
@@ -193,15 +203,14 @@ function SubmitButton({ choice, blockedWords, isBusy, onSubmit }: SubmitButtonPr
   );
 }
 
-interface ChoiceItemsInput {
+interface ChoiceItemsInput extends OutcomeFacts {
   t: ReturnType<typeof useMessages>;
-  quantity: string;
   releaseBlockedWords: string | null;
   partialBlockedWords: string | null;
   isLocked: boolean;
 }
 
-/** The five tiles. A blocked Release says why in place of what it would do. */
+/** The five rows. A blocked Release says why in place of what it would do. */
 function blockedWordsOf(choice: DispositionChoice, input: ChoiceItemsInput): string | null {
   if (choice === 'release') return input.releaseBlockedWords;
   return choice === 'partial' ? input.partialBlockedWords : null;
@@ -212,17 +221,35 @@ function choiceItems(input: ChoiceItemsInput) {
     const words = blockedWordsOf(option.choice, input);
     // A blocked Release can still be looked at; a blocked Partial release cannot be chosen.
     const isBlocked = option.choice === 'partial' && words !== null;
+    const outcome = optionOutcome(option, input);
+    // A choice that cannot be made yet has no sentence of what it does, only its reason.
+    const sentence = isDecidable(option.choice) ? input.t(outcome.key, outcome.values) : null;
+    const reason = sentence === null ? input.t(option.descriptionKey) : words;
     return {
       key: option.choice,
       title: input.t(option.titleKey),
-      description: words ?? input.t(option.descriptionKey, { quantity: input.quantity }),
+      ...(sentence === null ? {} : { description: sentence }),
+      ...(reason === null ? {} : { note: reason }),
       disabled: input.isLocked || !isDecidable(option.choice) || isBlocked,
     };
   });
 }
 
+/** What the lot's units are, for the sentences under the choices. */
+function outcomeFacts(
+  row: WorklistRow,
+  units: readonly InspectionUnitView[],
+  rejectedCount: number,
+): OutcomeFacts {
+  return {
+    quantity: quantityText(row.lot.quantity),
+    unitTotal: Math.max(row.unitCount ?? units.length, rejectedCount),
+    rejectedCount,
+  };
+}
+
 /** Rejecting anything, the whole lot or some units, needs a reason. */
-function isReasonNeeded(choice: DecidableChoice, rejectedCount: number): boolean {
+function isReasonNeeded(choice: DecidableChoice | null, rejectedCount: number): boolean {
   return choice === 'reject' || (choice === 'partial' && rejectedCount > 0);
 }
 
@@ -263,7 +290,7 @@ export function DecisionForm({
 }: DecisionFormProps) {
   const t = useMessages();
   const decision = useDecision(decisionProps);
-  const quantity = quantityText(decisionProps.row.lot.quantity);
+  const facts = outcomeFacts(decisionProps.row, units, decisionProps.rejectedStockKeys.length);
 
   if (decision.decidedChoice !== null) {
     return <p role="status">{t(decidedWords[decision.decidedChoice])}</p>;
@@ -277,11 +304,12 @@ export function DecisionForm({
         aria-label={t('quality.disposition.card')}
         items={choiceItems({
           t,
-          quantity,
+          ...facts,
           releaseBlockedWords,
           partialBlockedWords,
           isLocked: decision.isLocked,
         })}
+        size="rows"
         value={choice}
         onChange={(next) => {
           // A choice changed while a decision is on its way would label a result it did not send.
@@ -301,14 +329,13 @@ export function DecisionForm({
       <RemarksField decision={decision} isRejecting={isRejecting} needsReason={needsReason} />
       {decision.failure ? <InlineAlert tone="error" title={decision.failure} /> : null}
       <div className="lq-sticky-actions">
-        <DisabledReason reason={t('quality.disposition.saveDraft.reason')}>
-          {t('quality.disposition.saveDraft')}
-        </DisabledReason>
         <SubmitButton
           choice={choice}
           blockedWords={isReleaseBlocked ? releaseBlockedWords : null}
           isBusy={decision.isBusy}
-          onSubmit={() => void decision.submit(choice)}
+          onSubmit={() => {
+            if (choice !== null) void decision.submit(choice);
+          }}
         />
       </div>
     </SectionCard>
