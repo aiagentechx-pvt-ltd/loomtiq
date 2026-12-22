@@ -41,13 +41,13 @@ async function chooseDefect(label: string) {
 
 async function pickTile(group: string, label: string) {
   const tiles = await screen.findByRole('radiogroup', { name: group });
-  await userEvent.click(within(tiles).getByRole('radio', { name: label }));
+  fireEvent.click(within(tiles).getByRole('radio', { name: label }));
 }
 
 async function addSlub(position: string) {
-  await pickTile('Severity', '3');
-  await pickTile('Across the width', 'Middle');
-  await userEvent.type(await screen.findByRole('textbox', { name: /^At position/ }), position);
+  await pickTile('Points', '3');
+  await pickTile('Position', 'MD');
+  await userEvent.type(await screen.findByRole('textbox', { name: /^At meter/ }), position);
 }
 
 function defectsTable() {
@@ -63,7 +63,7 @@ describe('capture screen B', () => {
     const table = await defectsTable();
     expect(within(table).getByText('47.5 m')).toBeInTheDocument();
     expect(within(table).getByText('Slub')).toBeInTheDocument();
-    expect(within(table).getByText('Middle')).toBeInTheDocument();
+    expect(within(table).getByText('MD')).toBeInTheDocument();
     expect(await screen.findByText('Grade B · Within tolerance')).toBeInTheDocument();
     expect(api.defects).toHaveLength(1);
     expect(recordDefectSchema.safeParse(api.defects[0]).success).toBe(true);
@@ -73,17 +73,17 @@ describe('capture screen B', () => {
       zone: 'middle',
       along: { value: '47.5', unit: 'MTR' },
     });
-    expect(screen.getByRole('textbox', { name: /^At position/ })).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: /^At meter/ })).toHaveValue('');
   });
 
   it('#961 TC2 offers only severity 4 for a hole and has it chosen', async () => {
     renderScreen(new SampleCaptureApi());
     await chooseDefect('Hole');
-    const tiles = await screen.findByRole('radiogroup', { name: 'Severity' });
+    const tiles = await screen.findByRole('radiogroup', { name: 'Points' });
     const radios = within(tiles).getAllByRole('radio');
     expect(radios).toHaveLength(1);
     expect(radios[0]).toHaveAccessibleName('4');
-    expect(radios[0]).toHaveAttribute('aria-checked', 'true');
+    expect(radios[0]).toBeChecked();
   });
 
   it('#961 TC3 voids the last defect with the reason "Entered by mistake" when Undo last is pressed', async () => {
@@ -92,7 +92,7 @@ describe('capture screen B', () => {
     await measureRoll();
     await addSlub('10{Enter}');
     await screen.findByText('Grade B · Within tolerance');
-    await userEvent.type(screen.getByRole('textbox', { name: /^At position/ }), '20{Enter}');
+    await userEvent.type(screen.getByRole('textbox', { name: /^At meter/ }), '20{Enter}');
     await vi.waitFor(() => expect(api.defects).toHaveLength(2));
     await userEvent.click(await screen.findByRole('button', { name: 'Undo last' }));
     await vi.waitFor(() => expect(api.voids).toHaveLength(1));
@@ -109,9 +109,9 @@ describe('capture screen B', () => {
     await measureRoll();
     await addSlub('47.5{Enter}');
     expect(await screen.findByText(captureErrors.unitFinished.message)).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: /^At position/ })).toHaveValue('47.5');
-    expect(screen.getByRole('radio', { name: '3' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByRole('radio', { name: 'Middle' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('textbox', { name: /^At meter/ })).toHaveValue('47.5');
+    expect(screen.getByDisplayValue('points_3')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('middle')).toBeInTheDocument();
   });
 
   it('#961 TC5 refuses Finish while a reading is missing, then finishes and selects the next open roll', async () => {

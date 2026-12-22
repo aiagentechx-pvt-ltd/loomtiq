@@ -99,7 +99,7 @@ describe('capture screen C: finish the lot', () => {
     expect(container.querySelector('[data-density="floor"]')).not.toBeNull();
     unmount();
     const plain = renderScreen(new SampleCaptureApi());
-    await screen.findByRole('radiogroup', { name: 'Severity' });
+    await screen.findByRole('radiogroup', { name: 'Points' });
     expect(plain.container.querySelector('[data-density="floor"]')).toBeNull();
   });
 

@@ -73,35 +73,46 @@ function MeasurementField({ characteristic, unit, isReadOnly, onRecord }: Measur
   );
 }
 
-export interface MeasurementsCardProps {
+interface MeasurementFieldsProps {
   unit: InspectionUnitView;
-  /** "Roll R-0058 · 3 of 6": the heading, already worded. */
-  heading: string;
   characteristics: readonly Characteristic[];
   canRecord: boolean;
   onRecord: (reading: Reading) => Promise<boolean>;
 }
 
-/** One field for each of the standard's characteristics. A finished unit, or a user without the right, only reads. */
-export function MeasurementsCard({
+/** One field for each of the standard's characteristics; the caller lays them out. A finished unit, or a user without the right, only reads. */
+export function MeasurementFields({
   unit,
-  heading,
   characteristics,
   canRecord,
   onRecord,
-}: MeasurementsCardProps) {
+}: MeasurementFieldsProps) {
+  return (
+    <>
+      {characteristics.map((characteristic) => (
+        <MeasurementField
+          key={characteristic.code}
+          characteristic={characteristic}
+          unit={unit}
+          isReadOnly={!canRecord || unit.state === 'finished'}
+          onRecord={onRecord}
+        />
+      ))}
+    </>
+  );
+}
+
+export interface MeasurementsCardProps extends MeasurementFieldsProps {
+  /** "Roll R-0058 · 3 of 6": the heading, already worded. */
+  heading: string;
+}
+
+/** The characteristics' fields stacked in a card. */
+export function MeasurementsCard({ heading, ...fields }: MeasurementsCardProps) {
   return (
     <SectionCard title={heading}>
       <Stack gap="small">
-        {characteristics.map((characteristic) => (
-          <MeasurementField
-            key={characteristic.code}
-            characteristic={characteristic}
-            unit={unit}
-            isReadOnly={!canRecord || unit.state === 'finished'}
-            onRecord={onRecord}
-          />
-        ))}
+        <MeasurementFields {...fields} />
       </Stack>
     </SectionCard>
   );

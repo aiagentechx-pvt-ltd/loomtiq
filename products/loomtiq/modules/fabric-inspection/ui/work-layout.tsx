@@ -1,65 +1,15 @@
 import type { ReactNode } from 'react';
 import type { InspectionRun, InspectionStandard, InspectionUnitView } from '@loomtiq/contracts';
 import { MainAside, Stack } from '@loomtiq/ui/form';
-import { useMessages } from '@loomtiq/ui/shell';
-import { MeasurementsCard } from './measurements-card';
+import { RollCard, type RollCardProps } from './roll-card';
 import { TabletLayout, UnitChips } from './tablet-layout';
-import { UnitPicker } from './unit-picker';
-import type { Reading } from './use-inspection-run';
-
-interface ReadingsPanelProps {
-  run: InspectionRun;
-  unit: InspectionUnitView;
-  index: number;
-  standard: InspectionStandard | null;
-  canRecord: boolean;
-  onRecord: (reading: Reading) => Promise<boolean>;
-  onSelect: (inspectionUnitId: string) => void;
-}
-
-/** Pick a unit, and record its readings. */
-function ReadingsPanel({
-  run,
-  unit,
-  index,
-  standard,
-  canRecord,
-  onRecord,
-  onSelect,
-}: ReadingsPanelProps) {
-  const t = useMessages();
-  const { unitLabel } = run.standard;
-  return (
-    <>
-      <UnitPicker
-        units={run.units}
-        selectedId={unit.inspectionUnitId}
-        unitLabel={unitLabel}
-        onSelect={onSelect}
-      />
-      <MeasurementsCard
-        key={unit.inspectionUnitId}
-        unit={unit}
-        heading={t('inspection.capture.unit.heading', {
-          unitLabel,
-          label: unit.label,
-          position: index + 1,
-          total: run.units.length,
-        })}
-        characteristics={standard?.characteristics ?? []}
-        canRecord={canRecord}
-        onRecord={onRecord}
-      />
-    </>
-  );
-}
 
 interface WorkLayoutProps {
   run: InspectionRun;
   unit: InspectionUnitView;
   index: number;
   standard: InspectionStandard | null;
-  readings: Pick<ReadingsPanelProps, 'canRecord' | 'onRecord' | 'onSelect'>;
+  readings: Pick<RollCardProps, 'canRecord' | 'onRecord' | 'onSelect'>;
   touch: boolean;
   alert: ReactNode;
   defects: ReactNode;
@@ -107,7 +57,7 @@ export function WorkLayout({
       main={
         <Stack>
           {alert}
-          <ReadingsPanel run={run} unit={unit} index={index} standard={standard} {...readings} />
+          <RollCard run={run} unit={unit} index={index} standard={standard} {...readings} />
           {defects}
         </Stack>
       }
