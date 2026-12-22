@@ -15,6 +15,7 @@ const config: StorybookConfig = {
     '../../../core/gate/ui/*.stories.tsx',
     '../../../core/purchasing/ui/*.stories.tsx',
     '../../../core/quality/ui/*.stories.tsx',
+    '../../../core/shipping/ui/*.stories.tsx',
     '../../../products/loomtiq/modules/fabric-inspection/ui/*.stories.tsx',
   ],
   addons: ['@storybook/addon-a11y'],
