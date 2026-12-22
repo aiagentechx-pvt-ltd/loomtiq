@@ -1,0 +1,104 @@
+import type { HandlingUnitView } from '@loomtiq/contracts';
+import { Button, quantityText } from '@loomtiq/ui/form';
+import { useMessages } from '@loomtiq/ui/shell';
+import { sumQuantities, unitKey } from './use-create-dispatch';
+
+export interface DispatchUnitsTableProps {
+  units: readonly HandlingUnitView[];
+  /** The server's words for a refused unit, by `unitKey`. */
+  refused: Readonly<Record<string, string>>;
+  isLocked: boolean;
+  onRemove: (unitId: string) => void;
+}
+
+function UnitRow({
+  unit,
+  refusedWords,
+  isLocked,
+  onRemove,
+}: {
+  unit: HandlingUnitView;
+  refusedWords: string | undefined;
+  isLocked: boolean;
+  onRemove: DispatchUnitsTableProps['onRemove'];
+}) {
+  const t = useMessages();
+  const items = [...new Set(unit.contents.map((line) => line.item.code))];
+  const pieces = sumQuantities(unit.contents.map((line) => line.onHand));
+  return (
+    <tr>
+      <td>
+        {unit.code}
+        {refusedWords === undefined ? null : (
+          <p className="lq-field-error" role="alert">
+            {refusedWords}
+          </p>
+        )}
+      </td>
+      <td>{items.join(', ')}</td>
+      <td className="lq-qty">{pieces.map(quantityText).join(', ')}</td>
+      <td>{unit.location?.code ?? '—'}</td>
+      <td>
+        <Button
+          disabled={isLocked}
+          aria-label={t('shipping.form.unit.removeLabel', { code: unit.code })}
+          onClick={() => {
+            onRemove(unit.id);
+          }}
+        >
+          {t('shipping.form.unit.remove')}
+        </Button>
+      </td>
+    </tr>
+  );
+}
+
+/** The units on the dispatch: each goes whole, with everything it holds. */
+export function DispatchUnitsTable({
+  units,
+  refused,
+  isLocked,
+  onRemove,
+}: DispatchUnitsTableProps) {
+  const t = useMessages();
+  const totalPieces = sumQuantities(
+    units.flatMap((unit) => unit.contents.map((line) => line.onHand)),
+  );
+  return (
+    <table className="lq-plan-table" aria-label={t('shipping.form.unit.table')}>
+      <thead>
+        <tr>
+          <th scope="col">{t('shipping.form.column.unit')}</th>
+          <th scope="col">{t('shipping.form.column.items')}</th>
+          <th scope="col" className="lq-qty">
+            {t('shipping.form.column.pieces')}
+          </th>
+          <th scope="col">{t('shipping.form.column.place')}</th>
+          <th scope="col">
+            <span className="lq-sr-only">{t('shipping.form.unit.remove')}</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {units.map((unit) => (
+          <UnitRow
+            key={unit.id}
+            unit={unit}
+            refusedWords={refused[unitKey(unit.id)]}
+            isLocked={isLocked}
+            onRemove={onRemove}
+          />
+        ))}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th scope="row">{t('shipping.form.unit.total', { count: units.length })}</th>
+          <td />
+          <td className="lq-qty">{totalPieces.map(quantityText).join(', ')}</td>
+          <td />
+          <td />
+        </tr>
+      </tfoot>
+    </table>
+  );
+}

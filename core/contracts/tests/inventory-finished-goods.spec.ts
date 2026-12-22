@@ -46,6 +46,52 @@ describe('finished goods contract additions', () => {
     expect(shipHandlingUnitsCommandSchema.safeParse(shipBody).success).toBe(true);
   });
 
+  const expectedContent = { stockKeyId: id, baseQuantity: { value: '2.500000', unit: 'KGM' } };
+  const shipExpecting = (expectedContents: unknown) => ({
+    ...shipBody,
+    lines: [{ handlingUnitId: id, expectedContents }, { handlingUnitId: secondId }],
+  });
+
+  it('#981 TC1 keeps what a line expects its unit to hold', () => {
+    const body = shipExpecting([expectedContent]);
+
+    expect(shipHandlingUnitsCommandSchema.parse(body)).toEqual(body);
+  });
+
+  it('#981 TC1 takes a stock key id written in capitals, as inventory compares ids without case', () => {
+    const body = shipExpecting([{ ...expectedContent, stockKeyId: id.toUpperCase() }]);
+
+    expect(shipHandlingUnitsCommandSchema.safeParse(body).success).toBe(true);
+  });
+
+  it('#981 TC4 adds nothing to a body that expects no contents', () => {
+    const [line] = shipHandlingUnitsCommandSchema.parse(shipBody).lines;
+
+    expect(line).not.toHaveProperty('expectedContents');
+  });
+
+  it.each([
+    ['an empty list', [], 'lines.0.expectedContents'],
+    ['null', null, 'lines.0.expectedContents'],
+    [
+      'a zero quantity',
+      [{ ...expectedContent, baseQuantity: { value: '0', unit: 'KGM' } }],
+      'lines.0.expectedContents.0.baseQuantity.value',
+    ],
+    [
+      'a quantity as a number',
+      [{ ...expectedContent, baseQuantity: { value: 2.5, unit: 'KGM' } }],
+      'lines.0.expectedContents.0.baseQuantity.value',
+    ],
+    [
+      'more keys than a movement takes',
+      Array.from({ length: inventoryCommandLimits.linesMax + 1 }, () => expectedContent),
+      'lines.0.expectedContents',
+    ],
+  ])('#981 TC2 refuses expected contents with %s at the field', (_name, contents, path) => {
+    expect(failedPaths(shipExpecting(contents))).toEqual([path]);
+  });
+
   const item = { itemId: id, code: 'item_a', name: 'Item A', baseUnit: 'H87' };
   const variant = { id: secondId, code: 'V1', label: 'Variant one' };
 

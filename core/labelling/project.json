@@ -23,6 +23,7 @@
             "platform-auth",
             "platform-audit",
             "platform-write",
+            "platform-print",
             "core-contracts"
           ],
           "target": "build"

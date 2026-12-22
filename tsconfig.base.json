@@ -73,7 +73,8 @@
       "@loomtiq/shipping": ["core/shipping/index.ts"],
       "@loomtiq/shipping/ui": ["core/shipping/ui/index.ts"],
       "@loomtiq/labelling": ["core/labelling/index.ts"],
-      "@loomtiq/labelling/ui": ["core/labelling/ui/index.ts"]
+      "@loomtiq/labelling/ui": ["core/labelling/ui/index.ts"],
+      "@loomtiq/fabric-inspection": ["products/loomtiq/modules/fabric-inspection/index.ts"]
     },
     "target": "es2022",
     "lib": ["es2022"],

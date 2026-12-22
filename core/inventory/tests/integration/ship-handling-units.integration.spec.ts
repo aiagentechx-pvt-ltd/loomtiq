@@ -6,10 +6,9 @@ import {
   stockCountErrors,
 } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
-import { asUser, auditEntryProbe, useTestDatabase } from '@loomtiq/testing';
+import { asUser, useTestDatabase } from '@loomtiq/testing';
 import { executeCommand } from '@loomtiq/write';
 import { scrapCommand, setInspectionRequiredCommand, shipHandlingUnitsCommand } from '../../index';
-import { handlingUnit } from '../../infra/handling-unit-schema';
 import { balance, location, movement, movementLine, stockKey } from '../../infra/schema';
 import { homeTenant, tenantBranchUser } from './branch-fixture';
 import {
@@ -21,19 +20,23 @@ import {
   refusalMatcher,
   unitItem,
   unitReads,
-  type Parent,
 } from './handling-unit-fixtures';
 import {
   balanceOf,
   branchId,
   callerOf,
   clerk,
-  countRows,
   runCommand,
   seedLocation,
   unitCodeOf,
   useFixtureDatabase,
 } from './inventory-fixtures';
+import {
+  dispatchDocument,
+  receiveInto,
+  shipUnits as ship,
+  stockSnapshot,
+} from './ship-units-fixture';
 import { insertStockCount } from './stock-count-fixture';
 
 const LARGE_SHIP_TIMEOUT_MS = 180_000;
@@ -42,49 +45,6 @@ const linesMax = inventoryCommandLimits.linesMax;
 const database = useTestDatabase();
 useFixtureDatabase(database);
 const { storedUnit, parentUpdatesOf } = unitReads(database);
-
-interface UnitLine {
-  handlingUnitId: string;
-}
-
-/** Receives 10 of an item into a unit, maybe on a pallet, and returns the stock key. */
-async function receiveInto(
-  stock: { itemId: string; placeId: string },
-  unit: { code: string; parent?: Parent; typeKey?: string },
-  branch: 0 | 1 = 0,
-): Promise<string> {
-  const { data: received } = await receiveAt(branch, [
-    {
-      itemId: stock.itemId,
-      variantId: null,
-      quantity: nar('10'),
-      toLocationId: stock.placeId,
-      handlingUnit: {
-        code: unit.code,
-        typeKey: unit.typeKey ?? 'type_box',
-        parent: unit.parent ?? null,
-      },
-    },
-  ]);
-  const [line] = received.lines;
-  if (line === undefined) {
-    throw new Error(`The receipt into ${unit.code} returned no line.`);
-  }
-  return line.toStockKeyId;
-}
-
-function dispatchDocument() {
-  return { type: 'dispatch', id: uuidv7(), code: 'DSP-00001' };
-}
-
-function ship(lines: UnitLine[], options: { commandId?: string; branch?: 0 | 1 } = {}) {
-  return runCommand(shipHandlingUnitsCommand(factoryAt(options.branch)), {
-    commandId: options.commandId ?? uuidv7(),
-    businessDate: DAY,
-    sourceDocument: dispatchDocument(),
-    lines,
-  });
-}
 
 const theRow = <Row>(rows: readonly Row[], named: string): Row => {
   const [row] = rows;
@@ -138,23 +98,7 @@ async function onHandInUnit(unitId: string): Promise<string[]> {
   });
 }
 
-async function snapshot() {
-  const parents = await asUser(database, clerk(), (tx) =>
-    tx
-      .select({ code: handlingUnit.code, parent: handlingUnit.parentHandlingUnitId })
-      .from(handlingUnit),
-  );
-  const balances = await asUser(database, clerk(), (tx) => tx.select().from(balance));
-  const audits = await asUser(database, clerk(), (tx) => tx.select().from(auditEntryProbe));
-  return {
-    parents: parents.map((row) => `${row.code}:${row.parent}`).sort(),
-    balances: balances.map((row) => `${row.stockKeyId}:${row.qtyBase}:${row.reservedBase}`).sort(),
-    audits: audits.length,
-    movements: await countRows(movement),
-    lines: await countRows(movementLine),
-    keys: await countRows(stockKey),
-  };
-}
+const snapshot = () => stockSnapshot(database);
 
 describe('ship whole handling units', () => {
   beforeEach(async () => {

@@ -12,6 +12,11 @@ export {
   moveToInspectionCommand,
   type MoveToInspectionFactoryInput,
 } from './application/move-to-inspection';
+export { readInspectionSetup } from './application/read-inspection-setup';
+export {
+  startInspectionCommand,
+  type StartInspectionFactoryInput,
+} from './application/start-inspection';
 export type {
   InspectionRequested,
   NamedRecord,
@@ -22,9 +27,44 @@ export type {
 export {
   dispositionSave,
   inspectionMoveSave,
+  inspectionSave,
+  inspectionView,
   permissions,
   requestSave,
   requestView,
 } from './domain/permissions';
 export { moduleName, postgresSchema } from './domain';
-export { disposition, inspectionRequest, quality } from './infra';
+export {
+  characteristicResult,
+  defectRecord,
+  disposition,
+  inspection,
+  inspectionRequest,
+  inspectionUnit,
+  quality,
+  resultVoid,
+} from './infra';
+export {
+  canonicalParams,
+  checkQualityPack,
+  createScoringRegistry,
+  defectsPackSchema,
+  DuplicateScoringMethodError,
+  MissingCharacteristicsError,
+  qualityPackTopics,
+  standardsPackSchema,
+  UnknownScoringMethodError,
+  type DefectsPack,
+  type JsonValue,
+  type QualityPackProblem,
+  type ScoreLotInput,
+  type ScoreResult,
+  type ScoreUnitInput,
+  type ScoredMeasure,
+  type ScoringMethod,
+  type ScoringParameters,
+  type ScoringRegistry,
+  type StandardsPack,
+  type UnitDefect,
+  type UnitMeasurement,
+} from './domain';

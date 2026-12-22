@@ -1,0 +1,32 @@
+{
+  "name": "loomtiq-fabric-inspection",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "products/loomtiq/modules/fabric-inspection",
+  "tags": [
+    "product:loomtiq",
+    "industry:apparel",
+    "module:fabric-inspection",
+    "type:domain",
+    "type:application",
+    "type:infra",
+    "type:api",
+    "runtime:server"
+  ],
+  "targets": {
+    "build": {
+      "command": "tsc -p tsconfig.build.json",
+      "dependsOn": [
+        {
+          "projects": ["core-contracts"],
+          "target": "build"
+        }
+      ],
+      "cache": true,
+      "options": {
+        "cwd": "products/loomtiq/modules/fabric-inspection"
+      },
+      "outputs": ["{projectRoot}/dist"]
+    }
+  }
+}
