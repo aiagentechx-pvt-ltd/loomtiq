@@ -57,5 +57,7 @@
   "pack.apparel.characteristic.cuttable_width": "Cuttable width",
   "pack.apparel.measure.points_total": "Total points",
   "pack.apparel.measure.points_per_area": "Points per 100 sq yd",
-  "pack.apparel.measure.average_points_per_area": "Average points per 100 sq yd"
+  "pack.apparel.measure.average_points_per_area": "Average points per 100 sq yd",
+  "pack.apparel.placeZone.general": "General stock",
+  "pack.apparel.placeZone.quarantine": "Quarantine"
 }
