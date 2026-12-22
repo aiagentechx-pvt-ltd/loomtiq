@@ -8,7 +8,7 @@ const validParams = {
     { grade: 'c', upTo: '999999', verdict: 'fail' },
   ],
   lotAverageLimit: '28',
-  areaBasis: { per: '100', lengthUnit: 'yd' },
+  areaBasis: { per: '100', lengthUnit: 'YRD' },
   lengthCharacteristic: 'length',
   widthCharacteristic: 'width',
   resultDecimals: 1,
@@ -43,7 +43,12 @@ describe('#953 four-point parameters', () => {
     ],
     ['zero points for a class', { classPoints: { minor: 0 } }, ['classPoints', 'minor']],
     ['no bands', { unitBands: [] }, ['unitBands']],
-    ['an area basis of zero', { areaBasis: { per: '0', lengthUnit: 'yd' } }, ['areaBasis', 'per']],
+    ['an area basis of zero', { areaBasis: { per: '0', lengthUnit: 'YRD' } }, ['areaBasis', 'per']],
+    [
+      'an area basis in a mass unit',
+      { areaBasis: { per: '100', lengthUnit: 'KGM' } },
+      ['areaBasis', 'lengthUnit'],
+    ],
     ['four result decimals', { resultDecimals: 4 }, ['resultDecimals']],
   ] as const;
 

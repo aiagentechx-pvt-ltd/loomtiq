@@ -6,15 +6,19 @@ import {
   dispatchResultSchema,
   dispatchSheetSchema,
 } from '@loomtiq/contracts';
-import { readWriteFailure, readWriteSuccessData, withPathId } from '@loomtiq/write/envelope';
+import { readCommandRefusal, readWriteSuccessData, withPathId } from '@loomtiq/write/envelope';
 import type { ShippingApi } from './shipping-api';
 
 type Send = (path: string, init?: RequestInit) => Promise<Response>;
 
+/**
+ * Only a coded refusal is a judged answer. Any other non-2xx answer (a gateway timeout, a 500 with
+ * no code, a sign-in that ended) throws `CommandNotJudgedError`, so the screen keeps the command id.
+ */
 async function post(send: Send, path: string, command: unknown) {
   const response = await send(path, { method: 'POST', body: JSON.stringify(command) });
   if (!response.ok) {
-    return { ok: false, failure: await readWriteFailure(response) } as const;
+    return { ok: false, failure: await readCommandRefusal(response) } as const;
   }
   return { ok: true, payload: await readWriteSuccessData(response) } as const;
 }

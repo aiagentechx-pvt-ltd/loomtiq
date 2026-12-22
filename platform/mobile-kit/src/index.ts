@@ -8,10 +8,16 @@ export type {
   SignInSettings,
   SignOutResult,
 } from './sign-in/session';
+export { startFloorAuthorization } from './sign-in/floor-authorization';
+export type {
+  FloorAuthorization,
+  StartFloorAuthorizationInput,
+} from './sign-in/floor-authorization';
 export type {
   AuthorizationBrowser,
   AuthorizationRedirect,
   AuthorizationSecrets,
+  AuthorizationSecretsSource,
   DeviceCredential,
   DeviceCredentialStore,
   StoredSession,

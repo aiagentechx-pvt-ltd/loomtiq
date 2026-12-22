@@ -42,6 +42,19 @@ export async function tryAppStatement(
   }
 }
 
+/** Runs one statement as the app role. Returns the SQLSTATE of a refusal, or null. */
+export async function tryAppSql(connectionString: string, sql: string): Promise<string | null> {
+  const pool = ignoreAdminShutdown(new Pool({ connectionString, max: 1 }));
+  try {
+    await pool.query(sql);
+    return null;
+  } catch (error) {
+    return errorCode(error);
+  } finally {
+    await pool.end();
+  }
+}
+
 function errorCode(error: unknown): string {
   if (typeof error === 'object' && error && 'code' in error && typeof error.code === 'string') {
     return error.code;

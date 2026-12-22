@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { migrate } from '../../src/migrate';
 import type { ModuleRegistration } from '../../src/discover';
 import { recreateDatabase } from '../probes.sql-escape';
-import { tablePrivileges, tryAppStatement } from '../append-only.sql-escape';
+import { tablePrivileges, tryAppSql, tryAppStatement } from '../append-only.sql-escape';
 
 const MAINTENANCE_URL =
   process.env.MIGRATION_DATABASE_URL ?? 'postgresql://loomtiq:loomtiq@127.0.0.1:5432/loomtiq';
@@ -222,6 +222,77 @@ describe('append-only table names', () => {
     );
     await expect(migrate({ migrationUrl, appUrl, modules: [typo], check: false })).rejects.toThrow(
       expected,
+    );
+  });
+});
+
+describe('prunable tables', () => {
+  const database = 'loomtiq_prunable_test';
+  const migrationUrl = databaseUrl(MAINTENANCE_URL, database, 'loomtiq', 'loomtiq');
+  const appUrl = databaseUrl(MAINTENANCE_URL, database, 'loomtiq_app', 'loomtiq_app');
+  const createReceipt = {
+    tag: '0000_receipt',
+    when: 1,
+    sql: 'create table "mig_prune"."receipt" ("id" uuid primary key not null);\n',
+  };
+
+  beforeAll(async () => {
+    await recreateDatabase(MAINTENANCE_URL, database);
+  });
+
+  function prunableModule(root: string, prunableTables: readonly string[]): ModuleRegistration {
+    const registration = writeAppendOnlyModule({
+      root,
+      moduleName: 'mig-prune',
+      schema: 'mig_prune',
+      appendOnlyTables: [],
+      migrations: [createReceipt],
+    });
+    writeFileSync(
+      join(root, 'mig-prune', 'infra', 'migration.json'),
+      JSON.stringify({ module: 'mig-prune', schema: 'mig_prune', prunableTables }),
+    );
+    return { ...registration, prunableTables };
+  }
+
+  it('WRT-R01 TC1 the app role may delete but not update a prunable table', async () => {
+    const modules = [prunableModule(mkdtempSync(join(tmpdir(), 'loomtiq-prune-')), ['receipt'])];
+    await migrate({ migrationUrl, appUrl, modules, check: false });
+    expect(await tablePrivileges(migrationUrl, 'mig_prune', 'receipt')).toEqual([
+      'DELETE',
+      'INSERT',
+      'SELECT',
+    ]);
+    const id = '00000000-0000-7000-8000-000000000001';
+    expect(
+      await tryAppSql(appUrl, `insert into mig_prune.receipt (id) values ('${id}')`),
+    ).toBeNull();
+    expect(await tryAppSql(appUrl, 'select id from mig_prune.receipt')).toBeNull();
+    expect(await tryAppSql(appUrl, 'update mig_prune.receipt set id = id')).toBe('42501');
+    expect(await tryAppSql(appUrl, 'truncate mig_prune.receipt')).toBe('42501');
+    expect(await tryAppSql(appUrl, 'delete from mig_prune.receipt')).toBeNull();
+  });
+
+  it('WRT-R01 TC2 a second run with nothing pending leaves the privileges as they were', async () => {
+    const modules = [
+      prunableModule(mkdtempSync(join(tmpdir(), 'loomtiq-prune-again-')), ['receipt']),
+    ];
+    const again = await migrate({ migrationUrl, appUrl, modules, check: false });
+    expect(again.applied).toEqual([]);
+    expect(await tablePrivileges(migrationUrl, 'mig_prune', 'receipt')).toEqual([
+      'DELETE',
+      'INSERT',
+      'SELECT',
+    ]);
+    expect(await tryAppSql(appUrl, 'update mig_prune.receipt set id = id')).toBe('42501');
+  });
+
+  it('WRT-R01 TC5 fails naming the file and prunableTables when a listed table was never created', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'loomtiq-prune-typo-'));
+    const modules = [prunableModule(root, ['recipt'])];
+    const migrationJson = join(root, 'mig-prune', 'infra', 'migration.json');
+    await expect(migrate({ migrationUrl, appUrl, modules, check: false })).rejects.toThrow(
+      `Prunable table mig_prune.recipt listed in ${migrationJson} under prunableTables does not exist.`,
     );
   });
 });

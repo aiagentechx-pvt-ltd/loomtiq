@@ -27,6 +27,8 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 - **Request stock key:** one row of a request made from handling units: a stock key, the unit's code and its quantity. The keys add up exactly to the lot. Rows are append-only and are never updated or deleted; a request made with `stockKeyId`, or with no stock, has none.
 - **Inspection place:** a `quality` location of the branch where a lot waits for its inspection. The lot moves there as a whole; a sample quantity is not supported.
 - **Move to inspection:** the store's action that moves a request's whole lot to an inspection place. The request follows its stock to the new stock key.
+- **Unit result, lot result:** the verdict and grade of one finished unit and of the whole inspection, each stored once and never changed. Their measures are rows of `result_measure`, each with its decimals and the limit it was judged against.
+- **Partial release:** the stored action of a decision that gives different actions to different stock keys; its `disposition_line` rows hold each key's action and quantity.
 - **Concession:** a decision to use material that failed its standard, which needs a second person's approval.
 
 ## Creating a request
@@ -71,6 +73,14 @@ The host reads the pack topics `standards` and `defects` (`qualityPackTopics`), 
 
 `readInspectionSetup(ports)` returns the standards (without their parameters) and the severity classes, zones and defects, with the words the host resolved. Without a `standards` port it throws an `Error` naming the port; without `defectCatalogue` the catalogue lists are empty. The routes are `GET quality/inspection-setup` (`quality.inspection.view`) and `POST quality/requests/:requestId/inspection/start` (`quality.inspection.save`; the request id in the address and the body must match).
 
+## Capturing results
+
+`recordResultCommand({ branchId, ports })`, `recordDefectCommand({ branchId, ports })` and `voidResultLineCommand({ branchId })` write the lines of one open unit (ADR-0026 D3, D5). All three need `quality.inspection.save`, check the branch is in scope and lock the unit row (`FOR UPDATE`) before they read anything. A unit of another branch is not found. A finished unit is refused with `inspection_unit_finished` and a finished inspection with `inspection_not_open`; a finished unit changes nothing, a void included. Lines are append-only: a measurement, a defect and a void are each one inserted row, and a correction is a void row with a reason, never an update. A void names a line of the unit that is not yet voided (`line_already_voided` otherwise; a line of another unit is not found). Each command audits one inserted row: `characteristic_result`, `defect_record` or `result_void`.
+
+A measurement needs the `standards` port. Its characteristic must be in the inspection's standard (`characteristic_not_in_standard`), its unit must have the dimension of the characteristic's unit, and its decimals must fit the unit (both `characteristic_unit_invalid`, at `value.unit` and `value.value`). The unit is stored as sent, never converted. A second current measurement of one characteristic is `characteristic_already_recorded`: void the first. A defect needs the `defectCatalogue` port. Its code must be in the catalogue (`defect_not_in_catalogue`), its class one the defect lists (`severity_class_not_allowed`), its zone in the catalogue (`zone_not_in_catalogue`) and `along` a length (`along_unit_invalid`). A host that wires neither port gets an `Error` naming it. The refusals are `CaptureRefusal` errors: the body carries the contract code and the field.
+
+The routes are `POST quality/inspection-units/:inspectionUnitId/results`, `/defects` and `/voids` (`quality.inspection.save`; the unit id in the address and the body must match). The result carries the new line's id, and `null` for a void.
+
 ## Troubleshooting
 
 | Symptom                                                              | Likely cause                                                                                                                                                                        |
@@ -89,3 +99,5 @@ The host reads the pack topics `standards` and `defects` (`qualityPackTopics`), 
 | A start fails with `inspection_request_not_ready`                    | The request is not `ready`: it is requested, in progress, awaiting a decision, decided or cancelled. Move the lot to an inspection place first                                      |
 | A start fails with `unknown_standard` or `unknown_scoring_method`    | The standard code is not in the pack the host serves, or its method was not registered by the host: fix the pack or the host wiring, not the request                                |
 | A start fails with `inspection_request_has_no_units`                 | The request has neither stock key rows nor a `stock_key_id`, so there is nothing to inspect                                                                                         |
+| A record fails with `characteristic_already_recorded`                | The unit already has a current measurement of it; void that line with a reason, then record again                                                                                   |
+| A capture fails with `inspection_unit_finished`                      | The unit is finished and changes nothing; a finished unit cannot be corrected from here                                                                                             |

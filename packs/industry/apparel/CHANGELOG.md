@@ -2,6 +2,10 @@
 
 Semver, see [ADR-0024](../../../design/decisions/0024-pack-format-and-loading.md): renaming or removing a key, or changing what a rule matches, is a major version; adding is a minor one.
 
+## 0.7.0
+
+- Quality: the 4-point inspection defaults. Severity classes of 1 to 4 points, five zones across the width, seven defects (a hole is always 4 points), and the default standard `four_point_woven` for rolls. Band edges (A up to 15, B up to 20) and the lot limit 16 are placeholders from the approved screen design, for the QA head to confirm.
+
 ## 0.6.0
 
 - Tracking: yarn lot attributes (yarn count) and package attributes (cone type, cones per package, weight per cone) on cartons and cones; rolls keep fabric package attributes only.

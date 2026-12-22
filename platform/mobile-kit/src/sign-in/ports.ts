@@ -27,12 +27,16 @@ export interface AuthorizationRedirect {
   state: string;
 }
 
+/** Makes the random values for one authorization request. */
+export interface AuthorizationSecretsSource {
+  createSecrets(): Promise<AuthorizationSecrets>;
+}
+
 /**
  * Opens the identity provider. The session builds the authorization URL;
  * the adapter does not add parameters.
  */
-export interface AuthorizationBrowser {
-  createSecrets(): Promise<AuthorizationSecrets>;
+export interface AuthorizationBrowser extends AuthorizationSecretsSource {
   open(authorizationUrl: string, redirectUri: string): Promise<AuthorizationRedirect>;
 }
 

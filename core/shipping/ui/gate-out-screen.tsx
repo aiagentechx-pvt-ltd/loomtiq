@@ -1,0 +1,113 @@
+import type { DispatchSheet } from '@loomtiq/contracts';
+import {
+  Button,
+  FactList,
+  InlineAlert,
+  ScanField,
+  SectionCard,
+  StatusChip,
+  textOrDash,
+} from '@loomtiq/ui/form';
+import { PageFrame, useBranchClock, useMessages, type Crumb } from '@loomtiq/ui/shell';
+import { useGateOut, type GateOutApi } from './use-gate-out';
+
+const gateOutCrumbs: Crumb[] = [
+  { labelKey: 'nav.purchasing' },
+  { labelKey: 'shipping.gateOut.title' },
+];
+
+export interface GateOutScreenProps {
+  api: GateOutApi;
+}
+
+interface DispatchCardProps {
+  sheet: DispatchSheet;
+  /** The instant the guard just recorded; null until then. */
+  shippedAt: string | null;
+  isBusy: boolean;
+  onConfirm: () => void;
+}
+
+/** The scanned dispatch, with what the guard checks the vehicle against. */
+function DispatchCard({ sheet, shippedAt, isBusy, onConfirm }: DispatchCardProps) {
+  const t = useMessages();
+  const clock = useBranchClock();
+  const goneAt = shippedAt ?? sheet.shipped?.at ?? null;
+  return (
+    <SectionCard
+      title={t('shipping.gateOut.card', { number: sheet.number })}
+      headerEnd={
+        <StatusChip tone={goneAt === null ? 'info' : 'success'} dot>
+          {t(goneAt === null ? 'shipping.status.ready' : 'shipping.status.shipped')}
+        </StatusChip>
+      }
+    >
+      <FactList
+        entries={[
+          { key: 'pass', label: t('shipping.gateOut.passNumber'), value: sheet.passNumber },
+          { key: 'customer', label: t('shipping.column.customer'), value: sheet.customerName },
+          { key: 'vehicle', label: t('shipping.form.vehicle'), value: sheet.vehicleRef },
+          { key: 'driver', label: t('shipping.form.driver'), value: sheet.driverName },
+          { key: 'seal', label: t('shipping.form.seal'), value: textOrDash(sheet.sealRef) },
+          { key: 'units', label: t('shipping.column.units'), value: String(sheet.unitCount) },
+          { key: 'lines', label: t('shipping.gateOut.lines'), value: String(sheet.lines.length) },
+        ]}
+      />
+      {goneAt === null ? (
+        <Button primary busy={isBusy} onClick={onConfirm}>
+          {t('shipping.gateOut.confirm')}
+        </Button>
+      ) : (
+        <InlineAlert
+          tone={shippedAt === null ? 'warning' : 'success'}
+          title={t(
+            shippedAt === null ? 'shipping.gateOut.alreadyThrough' : 'shipping.sheet.shippedAt',
+            { at: clock.formatDateTime(goneAt) },
+          )}
+        />
+      )}
+    </SectionCard>
+  );
+}
+
+/** The guard scans the outbound pass (or types its number), checks the vehicle and records gate-out. */
+export function GateOutScreen({ api }: GateOutScreenProps) {
+  const t = useMessages();
+  const gate = useGateOut(api);
+  const { scanned } = gate;
+  return (
+    <PageFrame
+      crumbs={gateOutCrumbs}
+      titleKey="shipping.gateOut.title"
+      subtitle={t('shipping.gateOut.subtitle')}
+    >
+      <ScanField
+        key={gate.focusKey}
+        labelKey="shipping.gateOut.scan"
+        hintKey="shipping.gateOut.hint"
+        disabled={gate.isLocked}
+        onScan={(code) => void gate.scan(code)}
+        onPendingText={gate.setPendingText}
+      />
+      {scanned.kind === 'missing' ? (
+        <InlineAlert tone="error" title={t('shipping.gateOut.noMatch')} />
+      ) : null}
+      {scanned.kind === 'lookupFailed' ? (
+        <InlineAlert
+          tone="error"
+          title={t('shipping.gateOut.lookupFailed', { code: scanned.code })}
+        />
+      ) : null}
+      {scanned.kind === 'found' ? (
+        <DispatchCard
+          sheet={scanned.sheet}
+          shippedAt={gate.shippedAt}
+          isBusy={gate.isBusy}
+          onConfirm={() => void gate.confirm()}
+        />
+      ) : null}
+      {gate.failure === null ? null : <InlineAlert tone="error" title={gate.failure} />}
+      <p className="lq-field-hint">{t('shipping.gateOut.footnote')}</p>
+    </PageFrame>
+  );
+}
