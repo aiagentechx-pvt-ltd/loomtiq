@@ -10,6 +10,8 @@ One command pipeline for every table write.
 
 Where-used providers are read-only and run in that same transaction, after the version check and before the write. They take no extra locks. A block rolls the transaction back. A warning commits with the write. The version predicate stays in each repository `UPDATE`. The using side must reject a link to an inactive record in its own write.
 
+Receipts are kept for 90 days (`COMMAND_RECEIPT_RETENTION_DAYS`, ADR-0008 section 4). `pruneReceiptBatch(tx, now, { retentionDays, batchSize })` deletes one batch of the session tenant's receipts older than the window, oldest first, and returns how many went; the defaults are 90 days and 1,000 rows, and a value that is not a positive whole number is refused. The caller opens the tenant transaction, repeats until a batch returns fewer rows than the batch size, and logs the count. Pruning writes no audit rows. The application role may delete receipts but never update or truncate them (`prunableTables` in `infra/migration.json`). After pruning, a retry of the same command id runs the command again instead of replaying.
+
 The envelope schemas are also exported from `@loomtiq/write/envelope` so a web app can import them without the command runner. Command input schemas stay in the product contracts package.
 
 ## Glossary
@@ -18,6 +20,7 @@ The envelope schemas are also exported from `@loomtiq/write/envelope` so a web a
 | --- | --- |
 | Receipt | One row in `write.command_receipt` keyed by `(tenant_id, command_id)` |
 | Payload hash | SHA-256 of the validated command as canonical JSON |
+| Retention window | How long a receipt is kept: 90 days from `created_at`. A receipt exactly at the cut-off stays |
 | Replay | Same `commandId` and hash: return the stored result |
 | Idempotency conflict | Same `commandId`, different hash or command type |
 | Nested command | A command run through `executeNested` inside another command's transaction |
@@ -31,6 +34,7 @@ The envelope schemas are also exported from `@loomtiq/write/envelope` so a web a
 | `idempotency_conflict` on what looks like a retry | The validated body changed (including defaults), or the command type (`module.name`) differs |
 | Replay returns a thrown Error naming the command id | The stored `result` no longer matches `resultSchema` |
 | Handler ran twice for one id | The first call never inserted a receipt (it threw); that is expected |
+| A retry long after the first call ran the command again | The receipt was older than the retention window and `pruneReceiptBatch` deleted it; the command itself must reject a repeat (a unique key on its document) |
 | `AUTH-005` on a known id | Permission is checked before replay, so a result is never leaked |
 | A nested command fails with `idempotency_conflict` | The inner `commandId` was already used with other content |
 | A unique violation is not recognised as your constraint | Check the constraint name in `schema.ts`; `isUniqueViolationOn` matches that name on the driver error, not the English message |
