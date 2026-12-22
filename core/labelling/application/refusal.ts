@@ -29,6 +29,8 @@ type LabellingRefusalCode =
   | typeof labellingErrors.printingNotConfigured
   | typeof labellingErrors.printerUnreachable
   | typeof labellingErrors.alreadyPrinted
+  | typeof labellingErrors.nothingToReprint
+  | typeof labellingErrors.reprintReasonUnknown
   | typeof labellingErrors.subjectNotFound
   | typeof labellingErrors.kindNotForSubject
   | typeof labellingErrors.labelTemplateMissing
@@ -44,6 +46,8 @@ const STATUS_CODE: Record<LabellingRefusalCode['code'], WriteErrorCode> = {
   printing_not_configured: WriteErrorCode.invalid,
   printer_unreachable: WriteErrorCode.conflict,
   already_printed: WriteErrorCode.conflict,
+  nothing_to_reprint: WriteErrorCode.conflict,
+  reprint_reason_unknown: WriteErrorCode.invalid,
   subject_not_found: WriteErrorCode.notFound,
   kind_not_for_subject: WriteErrorCode.invalid,
   label_template_missing: WriteErrorCode.invalid,
