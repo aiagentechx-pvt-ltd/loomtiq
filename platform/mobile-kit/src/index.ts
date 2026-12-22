@@ -4,10 +4,13 @@ export const platformLibraryName = 'mobile-kit' as const;
 export { ACCESS_TOKEN_REFRESH_LEAD_MS, SignInError, createSignInSession } from './sign-in/session';
 export type {
   CreateSignInSessionInput,
+  DeviceSignInInput,
+  DeviceSignInResult,
   SignInSession,
   SignInSettings,
   SignOutResult,
 } from './sign-in/session';
+export type { FloorPerson } from './sign-in/floor-sign-in';
 export { startFloorAuthorization } from './sign-in/floor-authorization';
 export type {
   FloorAuthorization,
