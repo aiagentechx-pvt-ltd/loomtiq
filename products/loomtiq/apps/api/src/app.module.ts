@@ -39,7 +39,7 @@ import {
 } from '@loomtiq/org';
 import { PRODUCT_KEY, SITE_RESOURCE } from './plan-resources';
 import { registeredPermissions } from './permissions';
-import { orgBusinessToday, plainDateIn } from './business-date';
+import { businessDateAtBranch, orgBusinessToday } from './business-date';
 import { orgBranchContext, orgBranchName, orgBranchNameList } from './branch-context';
 import { bootstrapOwnerEnabled, type AppEnv } from './env';
 import { FilesModule } from './files/files.module';
@@ -55,7 +55,7 @@ import { createPushProvider, deadPushTokenRemover } from './push/push-provider';
 import { accessRequestMarker } from './system/access-request-marker';
 import { EmploymentExitConsumer } from './system/employment-exit-consumer';
 import { EmploymentExitWorker, EXIT_POLL_MS } from './system/employment-exit-worker';
-import { requestScopedResolver, requestScopeMiddleware } from './scope/request-scope';
+import { requestScopedResolver, requestScopeMiddleware, signedInAuth } from './scope/request-scope';
 import {
   HEALTH_POOL,
   HealthPoolShutdown,
@@ -155,6 +155,8 @@ export class AppModule implements NestModule {
     const scope = scopeFor(env, options.access?.resolver);
     const ops = opsDatabase(env, scope);
     const system = { db: ops.db, catalogue, resolver: scope.resolver };
+    // These modules pass only a branch id, so the branch is read as the signed-in caller of the request.
+    const businessDateOf = businessDateAtBranch(system, signedInAuth);
     // FCM when configured, the fake sender otherwise; a token FCM refuses is removed.
     const push = createPushProvider(env.fcm, deadPushTokenRemover(system));
     const modulePorts = buildModulePorts({
@@ -275,8 +277,7 @@ export class AppModule implements NestModule {
           catalogue,
           resolver: scope.resolver,
           ports: modulePorts.inventory,
-          // The UTC calendar date, as for purchasing and quality: the host has no branch time zone here.
-          businessDateOf: async () => plainDateIn(null, new Date()),
+          businessDateOf,
           pool: ops.pool,
           db: ops.db,
         }),
@@ -286,8 +287,7 @@ export class AppModule implements NestModule {
           resolver: scope.resolver,
           ports: modulePorts.purchasing,
           storage: fileStorage.storage,
-          // The UTC calendar date, as for quality below: the host has no branch time zone here.
-          businessDateOf: async () => plainDateIn(null, new Date()),
+          businessDateOf,
           now: () => new Date(),
           pool: ops.pool,
           db: ops.db,
@@ -297,9 +297,7 @@ export class AppModule implements NestModule {
           catalogue,
           resolver: scope.resolver,
           ports: modulePorts.quality,
-          // Quality only passes branchId; without request auth the host uses the UTC calendar
-          // date, the same fallback orgBusinessToday uses when no branch zone is known.
-          businessDateOf: async () => plainDateIn(null, new Date()),
+          businessDateOf,
           pool: ops.pool,
           db: ops.db,
         }),
