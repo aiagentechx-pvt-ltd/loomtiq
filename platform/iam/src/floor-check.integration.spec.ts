@@ -188,6 +188,7 @@ describe('floor credential check (integration)', () => {
         status: 'ok',
         userId: person.userId,
         mustChangePin: true,
+        temporaryPin: { issuedAt: expect.any(Date), expiresAt: expect.any(Date) },
       });
     },
     SCRYPT_TEST_TIMEOUT_MS,

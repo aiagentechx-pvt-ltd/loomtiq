@@ -7,10 +7,14 @@ import { login, pinCredential } from './schema.js';
 
 const MILLISECONDS_PER_HOUR = 60 * 60 * 1000;
 const DECIMAL_BASE = 10;
+/** Each digit of a plain run is one more (1234) or one less (4321) than the one before. */
+const RUN_STEPS = [1, -1];
+const NOT_PENDING_MESSAGE = 'The temporary PIN is no longer waiting for a new one.';
 
 export class PinError extends Error {
   constructor(
-    readonly code: 'person-missing' | 'wrong-length',
+    readonly code:
+      'person-missing' | 'wrong-length' | 'same-as-temporary' | 'too-simple' | 'not-pending',
     message: string,
   ) {
     super(message);
@@ -59,6 +63,72 @@ export async function assertPinLength(
   const length = await pinLengthOf(db, input.organizationId);
   if (!new RegExp(`^\\d{${length}}$`).test(input.pin)) {
     throw new PinError('wrong-length', `The PIN must be ${length} digits.`);
+  }
+}
+
+/** All one digit (0000), or a plain run up or down (1234, 4321). A default rule: the policy has none (Q4b). */
+export function isWeakPin(pin: string): boolean {
+  const digits = Array.from(pin, Number);
+  const steps = digits.slice(1).map((digit, position) => digit - (digits[position] ?? digit));
+  return (
+    steps.every((step) => step === 0) ||
+    RUN_STEPS.some((runStep) => steps.every((step) => step === runStep))
+  );
+}
+
+export interface SetPinInput {
+  organizationId: string;
+  userId: string;
+  pin: string;
+  /** The `issued_at` of the temporary PIN the ticket was made for: only that issue may be replaced. */
+  pinIssuedAt: Date;
+}
+
+/**
+ * The person's first PIN of their own, in place of the temporary one (IAM-F03). It refuses a PIN
+ * of the wrong length, the same as the temporary one, or a weak one, before it stores anything. The
+ * row is replaced only while it is still that temporary issue, in one statement, so a ticket works
+ * once; a new `issued_at` voids every other ticket of the person. The ticket, the identity check and
+ * the session are the caller's.
+ */
+export async function setPin(db: IamDatabase, input: SetPinInput): Promise<void> {
+  const { organizationId, userId, pin, pinIssuedAt } = input;
+  const [temporary] = await db
+    .select({ hash: pinCredential.hash, issuedAt: pinCredential.issuedAt })
+    .from(pinCredential)
+    .where(
+      and(
+        eq(pinCredential.organizationId, organizationId),
+        eq(pinCredential.userId, userId),
+        eq(pinCredential.mustChange, true),
+      ),
+    );
+  if (temporary?.issuedAt.getTime() !== pinIssuedAt.getTime()) {
+    throw new PinError('not-pending', NOT_PENDING_MESSAGE);
+  }
+  await assertPinLength(db, { organizationId, pin });
+  if (isWeakPin(pin)) {
+    throw new PinError('too-simple', 'The PIN must not be one repeated digit or a plain run.');
+  }
+  if (await verifyPinHash({ stored: temporary.hash, pin, skip: false })) {
+    throw new PinError('same-as-temporary', 'The PIN must differ from the temporary one.');
+  }
+  const hash = await hashPassword(pin);
+  const issuedAt = new Date();
+  const replaced = await db
+    .update(pinCredential)
+    .set({ hash, mustChange: false, expiresAt: null, issuedAt, issuedBy: userId })
+    .where(
+      and(
+        eq(pinCredential.organizationId, organizationId),
+        eq(pinCredential.userId, userId),
+        eq(pinCredential.mustChange, true),
+        eq(pinCredential.issuedAt, pinIssuedAt),
+      ),
+    )
+    .returning({ userId: pinCredential.userId });
+  if (replaced.length === 0) {
+    throw new PinError('not-pending', NOT_PENDING_MESSAGE);
   }
 }
 

@@ -1,7 +1,11 @@
 import { and, eq } from 'drizzle-orm';
 import { hashBadgePayload, findBadgeUser } from './badge.js';
 import { throttleAddress } from './client-address.js';
-import { findDeviceByCredentialIncludingRevoked, hashFloorCredential } from './floor-device.js';
+import {
+  findDeviceByCredentialIncludingRevoked,
+  hashFloorCredential,
+  type FloorDevice,
+} from './floor-device.js';
 import { isRecentOnDevice } from './floor-recent.js';
 import { findLoginUserId, loginKeyOf, type Iam } from './login.js';
 import { HashPoolBusyError } from './password-hash.js';
@@ -19,7 +23,7 @@ import {
 } from './sign-in-attempts.js';
 
 /** A customer that does not exist: its policy is the defaults, so a failure with no customer is still throttled. */
-const NO_ORGANISATION = '00000000-0000-0000-0000-000000000000';
+export const NO_ORGANISATION = '00000000-0000-0000-0000-000000000000';
 /** A person that does not exist, so an unknown person still costs the same read as a known one. */
 const NO_PERSON = '00000000-0000-0000-0000-000000000000';
 
@@ -38,6 +42,12 @@ export interface FloorCheckInput {
   client: { ip: string; userAgent: string | null };
 }
 
+/** The `issued_at` and `expires_at` of the temporary PIN row a check verified. */
+export interface VerifiedTemporaryPin {
+  issuedAt: Date;
+  expiresAt: Date | null;
+}
+
 /**
  * `ok`: the person is who the badge, code or tile says. `wrong`: not accepted, and the answer says
  * no more: an unknown device, badge, code or person, a wrong or expired PIN, a code that may not be
@@ -45,7 +55,13 @@ export interface FloorCheckInput {
  * right but the login is disabled. `busy`: too many checks were running and nothing was checked.
  */
 export type FloorCheckResult =
-  | { status: 'ok'; userId: string; mustChangePin: boolean }
+  | {
+      status: 'ok';
+      userId: string;
+      mustChangePin: boolean;
+      /** The temporary PIN row that was verified, so only that row is used up. Absent for a PIN the person chose. */
+      temporaryPin?: VerifiedTemporaryPin;
+    }
   | { status: 'wrong' }
   | { status: 'access-not-active' }
   | { status: 'busy' };
@@ -57,6 +73,7 @@ interface FloorPersonRow {
   pinHash: string | null;
   pinMustChange: boolean | null;
   pinExpiresAt: Date | null;
+  pinIssuedAt: Date | null;
 }
 
 type Throttle = Awaited<ReturnType<typeof resolvePolicy>>['values']['throttle'];
@@ -76,6 +93,7 @@ async function readFloorPerson(
       pinHash: pinCredential.hash,
       pinMustChange: pinCredential.mustChange,
       pinExpiresAt: pinCredential.expiresAt,
+      pinIssuedAt: pinCredential.issuedAt,
     })
     .from(login)
     .leftJoin(
@@ -167,7 +185,7 @@ interface Refusal {
  * Records a refusal that needs no PIN check as a failure, or as throttled when the throttle says
  * wait, so it counts as any other guess does.
  */
-async function recordRefusal(iam: Iam, refusal: Refusal): Promise<FloorCheckResult> {
+export async function recordRefusal(iam: Iam, refusal: Refusal): Promise<FloorCheckResult> {
   const { source, throttle, category } = refusal;
   const attempt = await beginAttempt(iam.db, source, throttle);
   let settled = false;
@@ -187,6 +205,29 @@ async function recordRefusal(iam: Iam, refusal: Refusal): Promise<FloorCheckResu
       await discardAttempt(iam.db, attempt.id).catch(() => undefined);
     }
   }
+}
+
+/**
+ * The source of an attempt that is about the device and no person: counted under the device, or
+ * under the customer-less hash of the credential when no device has it.
+ */
+export function deviceSourceOf(input: {
+  secret: string;
+  device: FloorDevice | null;
+  deviceCredential: string;
+  client: { ip: string; userAgent: string | null };
+}): AttemptSource {
+  const { secret, device, deviceCredential, client } = input;
+  if (!device) {
+    const credentialKey = `device:${hashFloorCredential(deviceCredential)}`;
+    return { organizationId: null, accountKey: attemptKey(secret, null, credentialKey), ...client };
+  }
+  return {
+    organizationId: device.organizationId,
+    accountKey: attemptKey(secret, device.organizationId, `device:${device.id}`),
+    deviceId: device.id,
+    ...client,
+  };
 }
 
 /** What every step of one check needs: who asks, from where, and the customer's throttle. */
@@ -210,6 +251,19 @@ function personSource(
     accountKey: attemptKey(scope.secret, scope.organizationId, loginKey),
     deviceId: scope.deviceId,
     ...scope.client,
+  };
+}
+
+/** The `ok` answer: a temporary PIN also carries the row that was verified, so only that row is used up. */
+function acceptedResult(person: FloorPersonRow): FloorCheckResult {
+  const mustChangePin = person.pinMustChange === true;
+  return {
+    status: 'ok',
+    userId: person.userId,
+    mustChangePin,
+    ...(mustChangePin && person.pinIssuedAt !== null
+      ? { temporaryPin: { issuedAt: person.pinIssuedAt, expiresAt: person.pinExpiresAt } }
+      : {}),
   };
 }
 
@@ -256,7 +310,7 @@ async function checkPerson(
     // row clears the earlier wrong guesses and is already delivered, so the drain writes no event.
     settled = true;
     await settleUnlock(iam.db, attempt.id, person.userId);
-    return { status: 'ok', userId: person.userId, mustChangePin: person.pinMustChange === true };
+    return acceptedResult(person);
   } catch (error) {
     if (error instanceof HashPoolBusyError) {
       settled = true;
@@ -292,27 +346,14 @@ export async function checkFloorCredential(
   // The throttle is the customer's, as for passwords; the floor values are the mobile level's.
   const { throttle } = (await resolvePolicy(iam.db, organizationId, null)).values;
   const { floor } = (await resolvePolicy(iam.db, organizationId, 'mobile')).values;
-  if (!device) {
-    const credentialKey = `device:${hashFloorCredential(input.deviceCredential)}`;
-    return recordRefusal(iam, {
-      source: {
-        organizationId: null,
-        accountKey: attemptKey(secret, null, credentialKey),
-        ...client,
-      },
-      throttle,
-      category: 'unknown-device',
-    });
-  }
-  const deviceKey = attemptKey(secret, device.organizationId, `device:${device.id}`);
-  const deviceSource = {
-    organizationId: device.organizationId,
-    accountKey: deviceKey,
-    deviceId: device.id,
-    ...client,
-  };
-  if (device.revokedAt !== null) {
-    // Refused as an unknown device, but kept in the customer's log with the device it came from.
+  const deviceSource = deviceSourceOf({
+    secret,
+    device,
+    deviceCredential: input.deviceCredential,
+    client,
+  });
+  if (!device || device.revokedAt !== null) {
+    // A revoked device is refused as an unknown one, but kept in the customer's log with the device it came from.
     return recordRefusal(iam, { source: deviceSource, throttle, category: 'unknown-device' });
   }
   const notAllowed = wayInRefusal(input.person, floor);
