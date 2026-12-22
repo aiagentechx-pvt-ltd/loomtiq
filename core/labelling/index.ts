@@ -8,6 +8,7 @@ export type {
   LabelSubjectRef,
   LabelSubjects,
   LabelTemplates,
+  PersonNames,
   PrinterSender,
   ReprintReasons,
 } from './application/ports';

@@ -1,3 +1,4 @@
+import { findUserNames } from '@loomtiq/access';
 import { describeHandlingUnits, readLocationsByIds } from '@loomtiq/inventory';
 import type {
   IssueCodes,
@@ -113,6 +114,7 @@ export function labellingPorts(
     issueCodes,
     labelSubjects: labelSubjects(purchasing),
     labelTemplates: () => templates,
+    personNames: findUserNames,
     reprintReasons: () => reasons,
     sender: input.sender ?? createGuardedSender({ allowedNetworks: networks }),
   };

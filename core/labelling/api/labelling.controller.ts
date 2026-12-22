@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Inject,
   Post,
+  Query,
   Req,
   UseFilters,
 } from '@nestjs/common';
@@ -15,6 +16,8 @@ import { printLabels } from '../application/print-labels';
 import { printNewPalletLabels } from '../application/print-new-pallet-labels';
 import { reprintLabels } from '../application/reprint-labels';
 import { readPrinters } from '../application/read-printers';
+import { readPrintJobs } from '../application/read-print-jobs';
+import { readReprintReasons } from '../application/read-reprint-reasons';
 import { savePrinterCommand } from '../application/save-printer';
 import { moduleName, postgresSchema } from '../domain/name';
 import { printerSave, printerView, printSave, reprintSave } from '../domain/permissions';
@@ -45,6 +48,28 @@ export class LabellingController {
       branchId: activeBranch(principal),
     };
     return { ['data']: await readPrinters(reader) };
+  }
+
+  /** Printed labels of the active branch, newest job first, a page at a time. */
+  @Get('jobs')
+  @RequirePermission(permissionKey(printerView))
+  async jobs(@Req() request: LabellingRequest, @Query() query: unknown) {
+    const principal = signedIn(request);
+    const reader = {
+      db: this.deps.db,
+      auth: principal.auth,
+      resolver: this.deps.resolver,
+      branchId: activeBranch(principal),
+      personNames: this.deps.ports.personNames,
+    };
+    return { ['data']: await readPrintJobs(reader, query) };
+  }
+
+  /** The reasons the pack lists for a reprint. */
+  @Get('reprint-reasons')
+  @RequirePermission(permissionKey(printerView))
+  reprintReasons() {
+    return { ['data']: readReprintReasons(this.deps.ports.reprintReasons) };
   }
 
   /** Registers a printer (no `printerId`) or changes one at the version read. */

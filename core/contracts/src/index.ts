@@ -1482,6 +1482,7 @@ export {
   printerResolutions,
   printerSchema,
   reprintLabelsCommandSchema,
+  reprintReasonSchema,
   savePrinterCommandSchema,
   type NewPalletLabelsCommand,
   type PrintJobPage,
@@ -1491,5 +1492,6 @@ export {
   type PrintResult,
   type Printer,
   type ReprintLabelsCommand,
+  type ReprintReason,
   type SavePrinterCommand,
 } from './labelling';
