@@ -45,6 +45,7 @@ import {
   type QualityPorts,
 } from '@loomtiq/quality';
 import { isActiveUnit, readUnitCodes, readUnitsByCodes } from '@loomtiq/reference';
+import type { ShippingPorts } from '@loomtiq/shipping';
 import {
   loadAllocationPolicy,
   loadApparelPackageTypes,
@@ -54,6 +55,7 @@ import {
   loadTrackingDefinitions,
   type ResolvedStockStates,
 } from './pack-source';
+import { shippingPorts } from './shipping-ports';
 import type { FloorPushEvent } from '../push/floor-push';
 
 export interface ModulePortsInput {
@@ -70,6 +72,7 @@ export interface ModulePorts {
   readonly purchasing: PurchasingPorts;
   readonly gate: GatePorts;
   readonly quality: QualityPorts;
+  readonly shipping: ShippingPorts;
   readonly itemListeners: ItemChangeListeners;
   readonly isActiveUnit: typeof isActiveUnit;
 }
@@ -97,6 +100,7 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
     purchasing,
     gate: gatePorts(input.floorPush),
     quality,
+    shipping: shippingPorts(inventory),
     itemListeners,
     isActiveUnit,
   };

@@ -1,4 +1,5 @@
 import type { AppDatabase } from '@loomtiq/db';
+import type { PlaceZonesPack } from '../domain/place-zone';
 import type { AllocationPolicyPack } from '../domain/allocation-policy';
 import type { StockCountPack } from '../domain/stock-count-pack';
 import type { TrackingDefinitions } from '../domain/tracking-pack';
@@ -37,6 +38,8 @@ export interface InventoryPorts {
   readonly trackingDefinitions: () => TrackingDefinitions;
   /** The allocation policies of the edition's pack. Absent: allocation is refused, never guessed. */
   readonly allocationPolicy?: () => AllocationPolicyPack;
+  /** The place zones of the edition's pack. Absent: no zone key is known, so a rule can name none. */
+  readonly placeZones?: () => PlaceZonesPack;
   /** The stock-count limit of the edition's pack. Absent: the code ceiling applies. */
   readonly stockCountRules?: () => StockCountPack;
 }

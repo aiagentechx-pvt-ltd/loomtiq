@@ -1,5 +1,6 @@
 import {
   createItemSchema,
+  createItemVariantSchema,
   createMasterPartySchema,
   openingBalanceCommandSchema,
   raiseMaterialRequestCommandSchema,
@@ -9,6 +10,7 @@ import {
 } from '@loomtiq/contracts';
 import { Pool } from 'pg';
 import { createDatabase, uuidv7 } from '@loomtiq/db';
+import { addDecimal, compareDecimal } from '@loomtiq/decimal';
 import { permissionKey } from '@loomtiq/auth';
 import { supplierRoleKeys } from '@loomtiq/purchasing';
 import { registeredPermissions } from '../permissions';
@@ -16,7 +18,10 @@ import { assertNeededGrants, NEEDED_SEED_KEYS } from './grants';
 import {
   NUMBER_SERIES,
   RESET_MESSAGE,
+  demoAnnouncedPackages,
+  demoFinishedGoods,
   demoItems,
+  demoItemsKeptInUnits,
   demoLocations,
   demoMaterialRequests,
   demoOpenPurchaseOrder,
@@ -191,14 +196,17 @@ describe('HOST-2 demo seed contracts and grants', () => {
     expect(holders).toEqual([]);
   });
 
-  it('DEMO-T05 TC1: the gate guard holds exactly the gate keys and the expected-receipt view, all registered', () => {
+  it('DEMO-T05 TC1: the gate guard holds exactly the gate keys, the expected-receipt view and the gate-out keys, all registered', () => {
     const guard = demoRoles.find((role) => role.code === 'gate-guard');
     expect(guard?.name).toBe('Gate guard');
     expect([...(guard?.permissionKeys ?? [])].sort()).toEqual([
       'gate.visit.edit',
       'gate.visit.save',
       'gate.visit.view',
+      'inventory.ship.save',
       'purchasing.expected-receipt.view',
+      'shipping.dispatch.view',
+      'shipping.gate-out.save',
     ]);
     const registered = new Set(registeredPermissions.map(permissionKey));
     expect(guard?.permissionKeys.filter((key) => !registered.has(key))).toEqual([]);
@@ -438,6 +446,113 @@ describe('HOST-2 demo seed contracts and grants', () => {
       ]),
     );
     expect(keysOf('store-in-charge')).not.toContain('inventory.stock-count.edit');
+  });
+
+  it('FGD-T14 TC3 a fresh seed has the finished-goods store, the finished item in two sizes kept in cartons, and the dispatch series', () => {
+    expect(demoLocations).toContainEqual({
+      code: 'FG-01',
+      name: 'Finished goods store',
+      locationType: 'storage',
+    });
+    expect(NUMBER_SERIES).toContainEqual({ documentType: 'dispatch', template: 'DSP-{seq:5}' });
+    expect(NUMBER_SERIES).toContainEqual({ documentType: 'gate_pass', template: 'GP-{seq:5}' });
+    const finished = demoItems.find((item) => item.code === demoFinishedGoods.itemCode);
+    expect(finished).toMatchObject({ unitCode: 'H87', baseDecimals: 0 });
+    expect(demoItemsKeptInUnits).toContain(demoFinishedGoods.itemCode);
+    for (const variant of demoFinishedGoods.variants) {
+      expect(createItemVariantSchema.safeParse({ itemId: uuidv7(), ...variant }).success).toBe(
+        true,
+      );
+    }
+    const variantCodes = demoFinishedGoods.variants.map((variant) => variant.code);
+    expect(variantCodes).toEqual(['M', 'L']);
+    expect(demoLocations.map((place) => place.code)).toContain(demoFinishedGoods.locationCode);
+    expect(
+      openingBalanceCommandSchema.safeParse({
+        commandId: uuidv7(),
+        businessDate: '2026-12-22',
+        lines: demoFinishedGoods.cartons.map((carton) => ({
+          itemId: uuidv7(),
+          variantId: uuidv7(),
+          quantity: { value: carton.value, unit: finished?.unitCode },
+          toLocationId: uuidv7(),
+          status: 'available',
+          handlingUnit: { code: carton.code, typeKey: 'carton', parent: null, attributes: [] },
+        })),
+      }).success,
+    ).toBe(true);
+    expect(
+      demoFinishedGoods.cartons.every((carton) => variantCodes.includes(carton.variantCode)),
+    ).toBe(true);
+    const { cartonCode, value } = demoFinishedGoods.loose;
+    const opened = demoFinishedGoods.cartons.find((carton) => carton.code === cartonCode);
+    expect(compareDecimal(value, opened?.value ?? '0')).toBe(-1);
+  });
+
+  it('FGD-T14 TC3 the dispatch clerk makes dispatches, the finishing supervisor reports and packs, and neither gates out', () => {
+    const keysOf = (code: string): readonly string[] =>
+      demoRoles.find((role) => role.code === code)?.permissionKeys ?? [];
+    expect([...keysOf('dispatch-clerk')].sort()).toEqual([
+      'inventory.stock.view',
+      'shipping.dispatch.save',
+      'shipping.dispatch.view',
+    ]);
+    expect([...keysOf('finishing-supervisor')].sort()).toEqual([
+      'inventory.ledger.view',
+      'inventory.pack.save',
+      'inventory.production.save',
+      'inventory.stock.view',
+    ]);
+    expect(keysOf('gate-guard')).toEqual(
+      expect.arrayContaining(['shipping.gate-out.save', 'inventory.ship.save']),
+    );
+    for (const code of ['dispatch-clerk', 'finishing-supervisor']) {
+      expect(keysOf(code)).not.toContain('shipping.gate-out.save');
+      expect(keysOf(code)).not.toContain('inventory.ship.save');
+    }
+    expect(keysOf('gate-guard')).not.toContain('shipping.dispatch.save');
+    expect(NEEDED_SEED_KEYS).toContain('inventory.unpack.save');
+  });
+
+  it('FGD-T14 TC3 the seeded expected receipts name their vehicles, and the poly bag delivery declares cartons that hold its quantity', () => {
+    expect(demoPurchaseOrders.map((order) => order.vehicleRef)).toEqual([
+      'DHAKA-METRO-TA-1101',
+      'DHAKA-METRO-TA-1102',
+      'DHAKA-METRO-TA-1103',
+    ]);
+    expect(demoItemsKeptInUnits).toContain(demoAnnouncedPackages.itemCode);
+    const announcedLine = demoPurchaseOrders
+      .flatMap((order) => [...order.lines])
+      .find((line) => line.itemCode === demoAnnouncedPackages.itemCode);
+    const declared = demoAnnouncedPackages.labels.map(() => demoAnnouncedPackages.value);
+    const declaredTotal = declared.reduce((sum, value) => addDecimal(sum, value), '0');
+    expect(compareDecimal(declaredTotal, announcedLine?.value ?? '0')).toBe(0);
+    expect(
+      saveExpectedReceiptSchema.safeParse({
+        commandId: uuidv7(),
+        expectedReceiptId: null,
+        expectedVersion: null,
+        supplierId: uuidv7(),
+        expectedArrivalDate: '2026-12-22',
+        supplierDocumentRef: 'DN-3',
+        vehicleRef: 'DHAKA-METRO-TA-1103',
+        replaces: null,
+        source: null,
+        lines: [
+          {
+            purchaseOrderLineId: uuidv7(),
+            quantity: { value: announcedLine?.value, unit: 'H87' },
+            supplierLotCode: null,
+            units: demoAnnouncedPackages.labels.map((label) => ({
+              label,
+              typeKey: demoAnnouncedPackages.typeKey,
+              quantity: { value: demoAnnouncedPackages.value, unit: 'H87' },
+              attributes: [],
+            })),
+          },
+        ],
+      }).success,
+    ).toBe(true);
   });
 
   it('MRI-T20 TC1: the needed keys include the ones that post opening stock and raise requests', () => {

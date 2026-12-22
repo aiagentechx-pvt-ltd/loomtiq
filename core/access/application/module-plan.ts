@@ -20,7 +20,13 @@ export const CORE_MODULES = [
   'finance-core',
 ] as const;
 /** Operational modules, named as they are added. An unnamed module still lands here by default. */
-export const OPERATIONS_MODULES: readonly string[] = ['inventory', 'purchasing', 'quality', 'gate'];
+export const OPERATIONS_MODULES: readonly string[] = [
+  'inventory',
+  'purchasing',
+  'quality',
+  'gate',
+  'shipping',
+];
 
 /**
  * A module that is not named above is an operational one, so a new module is behind the paid

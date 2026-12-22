@@ -16,6 +16,7 @@ import type { ScopeResolver } from '@loomtiq/tenancy';
 import { WhereUsedRegistry } from '@loomtiq/write';
 import {
   AccessModule,
+  findUserNames,
   releaseNamedUserSeat,
   type AccessModuleOptions,
   type IdentityDirectory,
@@ -28,6 +29,7 @@ import { WorkforceModule } from '@loomtiq/workforce';
 import { MasterDataModule } from '@loomtiq/master-data';
 import { PurchasingModule, supplierPortalRouteKeys, supplierRoleKeys } from '@loomtiq/purchasing';
 import { QualityModule } from '@loomtiq/quality';
+import { ShippingModule } from '@loomtiq/shipping';
 import { SupportModule } from '@loomtiq/support';
 import { ReferenceModule } from '@loomtiq/reference';
 import {
@@ -165,6 +167,13 @@ export class AppModule implements NestModule {
       floorPush: createFloorPush(system, push, () => new Date()),
       ...(options.apparelPackRoot ? { apparelPackRoot: options.apparelPackRoot } : {}),
     });
+    const operations = {
+      databaseUrl: env.DATABASE_URL,
+      catalogue,
+      resolver: scope.resolver,
+      pool: ops.pool,
+      db: ops.db,
+    };
     const iam = options.access?.identity
       ? { directory: options.access.identity, floor: undefined, pool: null, tenantIds: undefined }
       : openIamDirectory(env);
@@ -272,42 +281,21 @@ export class AppModule implements NestModule {
           whereUsed,
           ...(scope.pool && scope.db ? { pool: scope.pool, db: scope.db } : {}),
         }),
-        InventoryModule.register({
-          databaseUrl: env.DATABASE_URL,
-          catalogue,
-          resolver: scope.resolver,
-          ports: modulePorts.inventory,
-          businessDateOf,
-          pool: ops.pool,
-          db: ops.db,
-        }),
+        InventoryModule.register({ ...operations, ports: modulePorts.inventory, businessDateOf }),
         PurchasingModule.register({
-          databaseUrl: env.DATABASE_URL,
-          catalogue,
-          resolver: scope.resolver,
+          ...operations,
           ports: modulePorts.purchasing,
           storage: fileStorage.storage,
           businessDateOf,
           now: () => new Date(),
-          pool: ops.pool,
-          db: ops.db,
         }),
-        QualityModule.register({
-          databaseUrl: env.DATABASE_URL,
-          catalogue,
-          resolver: scope.resolver,
-          ports: modulePorts.quality,
+        QualityModule.register({ ...operations, ports: modulePorts.quality, businessDateOf }),
+        GateModule.register({ ...operations, ports: modulePorts.gate }),
+        ShippingModule.register({
+          ...operations,
+          ports: modulePorts.shipping,
           businessDateOf,
-          pool: ops.pool,
-          db: ops.db,
-        }),
-        GateModule.register({
-          databaseUrl: env.DATABASE_URL,
-          catalogue,
-          resolver: scope.resolver,
-          ports: modulePorts.gate,
-          pool: ops.pool,
-          db: ops.db,
+          personNames: findUserNames,
         }),
       ],
       controllers: [HealthController],
