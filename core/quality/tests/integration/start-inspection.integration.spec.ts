@@ -160,7 +160,7 @@ describe('start an inspection on a ready request', () => {
     expect(await storedRequest(requestId)).toMatchObject({ state: 'in_progress', version: 2 });
     expect(await auditedFields('inspection', started.inspectionId)).toMatchObject({
       standard_code: { after: standardA.code },
-      unit_count: { after: 3 },
+      unit_count: { after: '3' },
     });
     expect(await auditedFields('inspection_request', requestId)).toMatchObject({
       state: { before: 'ready', after: 'in_progress' },

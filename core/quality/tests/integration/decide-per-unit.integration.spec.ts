@@ -148,8 +148,7 @@ describe('decide per unit', () => {
           ),
         ),
     );
-    // An audited number may read back as a number.
-    expect(audited.map((row) => String(row.afterValue))).toEqual([String(MANY_KEYS)]);
+    expect(audited.map((row) => row.afterValue)).toEqual([String(MANY_KEYS)]);
   });
 
   it('#952 TC1 matches a unit action to its stock key in any letter case', async () => {

@@ -1,7 +1,8 @@
 import { desc, sql, type SQLWrapper } from 'drizzle-orm';
-import { check, index, jsonb, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { check, index, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { moduleSchema, uuidV7PrimaryKey } from '@loomtiq/db';
 import { auditActionCheck } from './checks.sql-escape';
+import { auditJsonb } from './audit-jsonb';
 
 /** Postgres schema `audit`. Field history for every product. */
 export const audit = moduleSchema('audit');
@@ -33,8 +34,8 @@ export const auditEntry = audit.table(
     entityId: uuid('entity_id').notNull(),
     action: text('action').notNull(),
     fieldName: text('field_name').notNull(),
-    beforeValue: jsonb('before_value').$type<unknown>(),
-    afterValue: jsonb('after_value').$type<unknown>(),
+    beforeValue: auditJsonb('before_value'),
+    afterValue: auditJsonb('after_value'),
   },
   (table) => [
     index('audit_entry_record_history').on(

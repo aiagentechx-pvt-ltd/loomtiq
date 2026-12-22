@@ -85,7 +85,7 @@ describe('finish a unit and finish the inspection', () => {
     expect(await stateOfUnit(first.id)).toBe('finished');
     const audited = await auditedFields('unit_result', finished.lineId ?? '');
     expect(audited).toMatchObject({ unit_id: first.id, verdict: 'fail' });
-    expect(String(audited['measure_score'])).toBe('1.5');
+    expect(audited['measure_score']).toBe('1.5');
     expect(await auditedRowCount('inspection_unit')).toBeGreaterThanOrEqual(1);
     const later = await refusalBody(
       record(
@@ -144,8 +144,8 @@ describe('finish a unit and finish the inspection', () => {
     expect(await stateOfInspection(requestId)).toBe('finished');
     expect(await stateOfUnit(third.id)).toBe('open');
     const audited = await auditedFields('lot_result', lotId);
-    expect(String(audited['units_inspected'])).toBe('2');
-    expect(String(audited['measure_score'])).toBe('2.5');
+    expect(audited['units_inspected']).toBe('2');
+    expect(audited['measure_score']).toBe('2.5');
     expect(await auditedRowCount('inspection_request')).toBeGreaterThanOrEqual(1);
   });
 
