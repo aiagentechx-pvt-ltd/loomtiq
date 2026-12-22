@@ -54,7 +54,9 @@ export class MemoryQualityApi extends MemoryQualityReadApi implements QualityDec
     if (row.state !== 'ready' && row.state !== 'awaiting_decision') {
       return { ok: false, failure: qualityDecisionErrors.requestNotReady };
     }
-    if (command.action === 'reject' && command.reason === null) {
+    const rejects =
+      command.action === 'reject' || command.unitActions.some(({ action }) => action === 'reject');
+    if (rejects && command.reason === null) {
       return {
         ok: false,
         failure: { code: 'WRITE-001', message: dispositionMessages.rejectNeedsReason },

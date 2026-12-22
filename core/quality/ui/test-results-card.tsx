@@ -37,7 +37,7 @@ const columnWords = [
   'quality.disposition.results.column.result',
 ] as const satisfies readonly MessageKey[];
 
-function UnitVerdict({ unit }: { unit: InspectionUnitView }) {
+export function UnitVerdict({ unit }: { unit: InspectionUnitView }) {
   const t = useMessages();
   if (unit.score === null) {
     return (

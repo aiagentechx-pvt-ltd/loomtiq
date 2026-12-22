@@ -37,6 +37,7 @@ function unitView(
 ): InspectionUnitView {
   return {
     inspectionUnitId: `0199b2a0-7c31-7abc-8def-0a000000000${number}`,
+    stockKeyId: `0199b2a0-7c31-7abc-8def-0c000000000${number}`,
     label: `UNIT-${number}`,
     quantity: { value: '10', unit: 'KG' },
     state,
