@@ -81,7 +81,7 @@ describe('place rule and suggestion routes', () => {
       ruleBody(placeId),
     );
 
-    expect(saved).toMatchObject({ locationId: placeId, version: 1 });
+    expect(saved.data).toMatchObject({ locationId: placeId, version: 1 });
     const [stored] = await rulesStored();
     expect(stored).toMatchObject({ locationId: placeId, zoneKey: 'general', capacityUnits: 4 });
     expect((await auditsOfRule(stored?.id ?? '')).map((row) => row.fieldName)).toEqual(
