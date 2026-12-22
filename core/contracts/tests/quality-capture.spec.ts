@@ -44,6 +44,7 @@ const score = {
 
 const finishedUnit = {
   inspectionUnitId: otherId,
+  stockKeyId: 'key-unit-1',
   label: 'Unit 1',
   quantity: { value: '100.000000', unit: 'MTR' },
   state: 'finished',

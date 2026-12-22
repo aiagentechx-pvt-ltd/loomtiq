@@ -6,6 +6,8 @@ import {
   type ScoreResult,
   type ScoringMethod,
   type ScoringParameters,
+  type UnitDefect,
+  type UnitMeasurement,
 } from '../domain/scoring/method';
 import { UnknownScoringMethodError } from '../domain/scoring/registry';
 import {
@@ -48,7 +50,10 @@ function standardOf({ standards }: ScoringPorts, standardCode: string): Inspecti
  * The registered method of the inspection's key, which must still be at the stored version, with
  * the parameters the inspection stored (ADR-0026 D4), not the pack's current ones.
  */
-export function scoringOf(ports: ScoringPorts, run: InspectionToScore): InspectionScoring {
+export function scoringOf(
+  ports: ScoringPorts,
+  run: Pick<InspectionToScore, 'standardCode' | 'methodKey' | 'methodVersion' | 'paramsSnapshot'>,
+): InspectionScoring {
   const { scoringMethods } = ports;
   if (!scoringMethods) {
     throw new Error('Finishing needs the scoringMethods port, and the host did not wire it.');
@@ -74,28 +79,51 @@ function missingMeasurements(codes: readonly string[]): CaptureRefusal {
   return new CaptureRefusal(captureErrors.measurementsMissing, 'inspectionUnitId', codes);
 }
 
+/** A unit's current lines, as the method reads them. */
+export interface UnitLines {
+  readonly measurements: readonly UnitMeasurement[];
+  readonly defects: readonly UnitDefect[];
+}
+
+/**
+ * Scores a unit from lines already read. The score is null while a required characteristic has no
+ * current line, or the method needs one the standard does not mark required; `missing` names them.
+ */
+export function scoreLines(
+  scoring: InspectionScoring,
+  lines: UnitLines,
+): { score: ScoreResult | null; missing: readonly string[] } {
+  const recorded = new Set(lines.measurements.map((line) => line.characteristicCode));
+  const missing = scoring.standard.characteristics
+    .filter((characteristic) => characteristic.required && !recorded.has(characteristic.code))
+    .map((characteristic) => characteristic.code);
+  if (missing.length > 0) {
+    return { score: null, missing };
+  }
+  try {
+    return {
+      score: scoring.method.scoreUnit({ parameters: scoring.parameters, ...lines }),
+      missing: [],
+    };
+  } catch (error) {
+    if (error instanceof MissingCharacteristicsError) {
+      return { score: null, missing: error.characteristicCodes };
+    }
+    throw error;
+  }
+}
+
 /** Scores a unit from its current lines. A required characteristic with no current line is refused by name. */
 export async function scoreUnit(
   tx: AppDatabase,
   scoring: InspectionScoring,
   unitId: string,
 ): Promise<ScoreResult> {
-  const { measurements, defects } = await findCurrentLines(tx, unitId);
-  const recorded = new Set(measurements.map((line) => line.characteristicCode));
-  const missing = scoring.standard.characteristics
-    .filter((characteristic) => characteristic.required && !recorded.has(characteristic.code))
-    .map((characteristic) => characteristic.code);
-  if (missing.length > 0) {
+  const { score, missing } = scoreLines(scoring, await findCurrentLines(tx, unitId));
+  if (!score) {
     throw missingMeasurements(missing);
   }
-  try {
-    return scoring.method.scoreUnit({ parameters: scoring.parameters, measurements, defects });
-  } catch (error) {
-    if (error instanceof MissingCharacteristicsError) {
-      throw missingMeasurements(error.characteristicCodes);
-    }
-    throw error;
-  }
+  return score;
 }
 
 /** Scores the lot from the finished units' stored figures, never from their lines. */

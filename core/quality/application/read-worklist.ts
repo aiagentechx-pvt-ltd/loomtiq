@@ -12,6 +12,7 @@ import {
   type VerifiedAuthContext,
 } from '@loomtiq/tenancy';
 import { fieldsFromIssues, WriteError, WriteErrorCode, writeErrorMessage } from '@loomtiq/write';
+import { countUnitsOfRequests } from '../infra/inspection-queries';
 import {
   countRequestsByState,
   selectRequests,
@@ -31,7 +32,12 @@ export interface QualityReader {
   readonly branchId: string;
   readonly ports: Pick<
     QualityPorts,
-    'lookupItems' | 'lookupSuppliers' | 'receivingFindings' | 'lookupStockPlaces'
+    | 'lookupItems'
+    | 'lookupSuppliers'
+    | 'receivingFindings'
+    | 'lookupStockPlaces'
+    | 'standards'
+    | 'scoringMethods'
   >;
 }
 
@@ -52,11 +58,14 @@ function worklistRowOf(
     places: ReadonlyMap<string, StockPlace> | undefined;
     /** The keys of each request made of handling units; a request with none has no entry. */
     unitKeys: ReadonlyMap<string, readonly RequestStockKey[]>;
+    /** Units finished and in all, for each request that has an inspection. */
+    progress: ReadonlyMap<string, { unitsFinished: number; unitsTotal: number }>;
   },
 ): WorklistRow {
   const item = names.items.get(record.itemId);
   const supplier = record.supplierId === null ? undefined : names.suppliers.get(record.supplierId);
   const keys = names.unitKeys.get(record.id);
+  const progress = names.progress.get(record.id);
   return worklistRowSchema.parse({
     requestId: record.id,
     number: record.number,
@@ -91,6 +100,7 @@ function worklistRowOf(
           place: placeOf(keys?.map((key) => key.stockKeyId) ?? [record.stockKeyId], names.places),
         }),
     ...(keys === undefined ? {} : { unitCount: keys.length }),
+    ...(progress === undefined ? {} : { inspection: progress }),
   });
 }
 
@@ -123,13 +133,19 @@ export async function worklistRows(
     tx,
     records.map((record) => record.id),
   );
+  const progress = await countUnitsOfRequests(
+    tx,
+    records.map((record) => record.id),
+  );
   const stockKeyIds = records.flatMap((record) =>
     (unitKeys.get(record.id) ?? [])
       .map((key) => key.stockKeyId)
       .concat(record.stockKeyId === null ? [] : [record.stockKeyId]),
   );
   const places = await reader.ports.lookupStockPlaces?.(tx, stockKeyIds);
-  return records.map((record) => worklistRowOf(record, { items, suppliers, places, unitKeys }));
+  return records.map((record) =>
+    worklistRowOf(record, { items, suppliers, places, unitKeys, progress }),
+  );
 }
 
 export async function readWorklist(

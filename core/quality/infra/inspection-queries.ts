@@ -1,7 +1,173 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { AppDatabase } from '@loomtiq/db';
-import { lotResult, unitResult } from './result-schema';
-import { inspection, inspectionUnit } from './schema';
+import { lotResult, resultMeasure, unitResult } from './result-schema';
+import {
+  characteristicResult,
+  defectRecord,
+  inspection,
+  inspectionRequest,
+  inspectionUnit,
+  resultVoid,
+} from './schema';
+
+const FINISHED_STATE = 'finished';
+
+/** The inspection of a request of this branch, with the request's version and state. Null when there is none. */
+export async function findRunOfRequest(tx: AppDatabase, branchId: string, requestId: string) {
+  const [found] = await tx
+    .select({
+      inspectionId: inspection.id,
+      requestId: inspection.requestId,
+      requestVersion: inspectionRequest.version,
+      requestState: inspectionRequest.state,
+      state: inspection.state,
+      standardCode: inspection.standardCode,
+      standardVersion: inspection.standardVersion,
+      methodKey: inspection.methodKey,
+      methodVersion: inspection.methodVersion,
+      minimumUnits: inspection.minimumUnits,
+      paramsSnapshot: inspection.paramsSnapshot,
+    })
+    .from(inspection)
+    .innerJoin(inspectionRequest, eq(inspectionRequest.id, inspection.requestId))
+    .where(and(eq(inspection.branchId, branchId), eq(inspection.requestId, requestId)))
+    .limit(1);
+  return found ?? null;
+}
+
+export function findUnitsOfInspection(tx: AppDatabase, inspectionId: string) {
+  return tx
+    .select({
+      id: inspectionUnit.id,
+      stockKeyId: inspectionUnit.stockKeyId,
+      label: inspectionUnit.label,
+      state: inspectionUnit.state,
+      quantityValue: inspectionUnit.quantityValue,
+      quantityUnit: inspectionUnit.quantityUnit,
+    })
+    .from(inspectionUnit)
+    .where(eq(inspectionUnit.inspectionId, inspectionId))
+    .orderBy(asc(inspectionUnit.position));
+}
+
+/** The measurements and defects of the units that no void row names: two statements however many units. */
+export async function findCurrentLinesOfUnits(tx: AppDatabase, unitIds: readonly string[]) {
+  const measurements = await tx
+    .select({
+      lineId: characteristicResult.id,
+      unitId: characteristicResult.unitId,
+      characteristicCode: characteristicResult.characteristicCode,
+      value: characteristicResult.value,
+      unit: characteristicResult.unit,
+      recordedByName: characteristicResult.recordedByName,
+      recordedAt: characteristicResult.createdAt,
+    })
+    .from(characteristicResult)
+    .leftJoin(resultVoid, eq(resultVoid.characteristicResultId, characteristicResult.id))
+    .where(and(inArray(characteristicResult.unitId, unitIds), isNull(resultVoid.id)))
+    .orderBy(asc(characteristicResult.id));
+  const defects = await tx
+    .select({
+      lineId: defectRecord.id,
+      unitId: defectRecord.unitId,
+      defectCode: defectRecord.defectCode,
+      severityClassCode: defectRecord.severityClass,
+      zoneCode: defectRecord.zone,
+      alongValue: defectRecord.alongValue,
+      alongUnit: defectRecord.alongUnit,
+      recordedByName: defectRecord.recordedByName,
+      recordedAt: defectRecord.createdAt,
+    })
+    .from(defectRecord)
+    .leftJoin(resultVoid, eq(resultVoid.defectRecordId, defectRecord.id))
+    .where(and(inArray(defectRecord.unitId, unitIds), isNull(resultVoid.id)))
+    .orderBy(asc(defectRecord.id));
+  return { measurements, defects };
+}
+
+/** The stored results of the units and of the inspection, with all their measures in one statement. */
+export async function findResults(
+  tx: AppDatabase,
+  inspectionId: string,
+  unitIds: readonly string[],
+) {
+  const unitResults = await tx
+    .select({
+      id: unitResult.id,
+      unitId: unitResult.unitId,
+      verdict: unitResult.verdict,
+      grade: unitResult.grade,
+    })
+    .from(unitResult)
+    .where(inArray(unitResult.unitId, unitIds));
+  const [lot] = await tx
+    .select({
+      id: lotResult.id,
+      verdict: lotResult.verdict,
+      grade: lotResult.grade,
+      unitsInspected: lotResult.unitsInspected,
+    })
+    .from(lotResult)
+    .where(eq(lotResult.inspectionId, inspectionId))
+    .limit(1);
+  const owners: SQL[] = [];
+  if (unitResults.length > 0) {
+    owners.push(
+      inArray(
+        resultMeasure.unitResultId,
+        unitResults.map((result) => result.id),
+      ),
+    );
+  }
+  if (lot) {
+    owners.push(eq(resultMeasure.lotResultId, lot.id));
+  }
+  const measures =
+    owners.length === 0
+      ? []
+      : await tx
+          .select({
+            unitResultId: resultMeasure.unitResultId,
+            lotResultId: resultMeasure.lotResultId,
+            code: resultMeasure.code,
+            value: resultMeasure.value,
+            unit: resultMeasure.unit,
+            decimals: resultMeasure.decimals,
+            limitValue: resultMeasure.limitValue,
+          })
+          .from(resultMeasure)
+          .where(or(...owners))
+          .orderBy(asc(resultMeasure.code));
+  return { unitResults, lot: lot ?? null, measures };
+}
+
+/** Units finished and units in all, for each request that has an inspection; one grouped statement. */
+export async function countUnitsOfRequests(
+  tx: AppDatabase,
+  requestIds: readonly string[],
+): Promise<ReadonlyMap<string, { unitsFinished: number; unitsTotal: number }>> {
+  if (requestIds.length === 0) {
+    return new Map();
+  }
+  const rows = await tx
+    .select({
+      requestId: inspectionUnit.requestId,
+      state: inspectionUnit.state,
+      total: sql<number>`count(*)::int`,
+    })
+    .from(inspectionUnit)
+    .where(inArray(inspectionUnit.requestId, requestIds))
+    .groupBy(inspectionUnit.requestId, inspectionUnit.state);
+  const progress = new Map<string, { unitsFinished: number; unitsTotal: number }>();
+  for (const row of rows) {
+    const known = progress.get(row.requestId) ?? { unitsFinished: 0, unitsTotal: 0 };
+    progress.set(row.requestId, {
+      unitsFinished: known.unitsFinished + (row.state === FINISHED_STATE ? row.total : 0),
+      unitsTotal: known.unitsTotal + row.total,
+    });
+  }
+  return progress;
+}
 
 const FAIL_VERDICT = 'fail';
 

@@ -24,6 +24,7 @@ import { decideDispositionCommand } from '../application/decide-disposition';
 import { finishInspectionCommand } from '../application/finish-inspection';
 import { finishUnitCommand } from '../application/finish-unit';
 import { moveToInspectionCommand } from '../application/move-to-inspection';
+import { readInspectionRun } from '../application/read-inspection-run';
 import { readInspectionSetup } from '../application/read-inspection-setup';
 import { recordDefectCommand } from '../application/record-defect';
 import { recordResultCommand } from '../application/record-result';
@@ -124,6 +125,12 @@ export class QualityController {
   @RequirePermission(permissionKey(inspectionView))
   inspectionSetup() {
     return { ['data']: readInspectionSetup(this.deps.ports) };
+  }
+
+  @Get('requests/:requestId/inspection')
+  @RequirePermission(permissionKey(inspectionView))
+  async inspectionRun(@Req() request: QualityRequest, @Param('requestId') requestId: string) {
+    return { ['data']: await readInspectionRun(this.reader(request), requestId) };
   }
 
   @Post('requests/:requestId/inspection/start')
