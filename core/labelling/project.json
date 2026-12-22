@@ -19,6 +19,7 @@
         {
           "projects": [
             "platform-db",
+            "platform-decimal",
             "platform-tenancy",
             "platform-auth",
             "platform-audit",

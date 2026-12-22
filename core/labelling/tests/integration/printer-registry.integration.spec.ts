@@ -44,7 +44,12 @@ function controllerAllowing(networks: readonly Ipv4Network[]): LabellingControll
     db: database.app,
     catalogue,
     resolver: database.resolver,
-    ports: { allowedNetworks: () => networks },
+    ports: {
+      allowedNetworks: () => networks,
+      labelSubjects: async () => [],
+      labelTemplates: () => [],
+      sender: { send: async () => 'failed' },
+    },
   });
 }
 

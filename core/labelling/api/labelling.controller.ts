@@ -11,12 +11,13 @@ import {
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
 import { executeCommand, type WriteCaller } from '@loomtiq/write';
+import { printLabels } from '../application/print-labels';
 import { readPrinters } from '../application/read-printers';
 import { savePrinterCommand } from '../application/save-printer';
 import { moduleName, postgresSchema } from '../domain/name';
-import { printerSave, printerView } from '../domain/permissions';
+import { printerSave, printerView, printSave } from '../domain/permissions';
 import type { LabellingDeps } from './deps';
-import { activeBranch, signedIn, type LabellingRequest } from './request';
+import { activeBranch, signedIn, type LabellingRequest, type SignedIn } from './request';
 import { LABELLING_DEPS } from './tokens';
 import { WriteErrorFilter } from './write-error.filter';
 
@@ -50,9 +51,27 @@ export class LabellingController {
   @RequirePermission(permissionKey(printerSave))
   async savePrinter(@Req() request: LabellingRequest, @Body() body: unknown) {
     const principal = signedIn(request);
+    const command = savePrinterCommand({
+      branchId: activeBranch(principal),
+      allowedNetworks: this.deps.ports.allowedNetworks,
+    });
+    return executeCommand(await this.writeCaller(principal), command, body);
+  }
+
+  /** Prints first-time labels on a printer of the active branch and logs the job. */
+  @Post('print')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(printSave))
+  async print(@Req() request: LabellingRequest, @Body() body: unknown) {
+    const principal = signedIn(request);
+    const options = { branchId: activeBranch(principal), ports: this.deps.ports };
+    return printLabels(await this.writeCaller(principal), options, body);
+  }
+
+  private async writeCaller(principal: SignedIn): Promise<WriteCaller> {
     const { auth, loginId } = principal;
-    const { db, catalogue, resolver, ports } = this.deps;
-    const caller: WriteCaller = {
+    const { db, catalogue, resolver } = this.deps;
+    return {
       db,
       catalogue,
       resolver,
@@ -61,10 +80,5 @@ export class LabellingController {
       scope: await resolver.resolve(auth),
       actor: { type: 'user', id: auth.userId, label: loginId },
     };
-    const command = savePrinterCommand({
-      branchId: activeBranch(principal),
-      allowedNetworks: ports.allowedNetworks,
-    });
-    return executeCommand(caller, command, body);
   }
 }

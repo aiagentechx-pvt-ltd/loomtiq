@@ -20,5 +20,15 @@ export const printerSave = {
   moduleLabel: 'Labelling',
 } as const satisfies PermissionDefinition;
 
+export const printSave = {
+  module: 'labelling',
+  menu: 'print',
+  action: 'save',
+  label: 'Print labels',
+  group: 'transaction',
+  menuLabel: 'Print labels',
+  moduleLabel: 'Labelling',
+} as const satisfies PermissionDefinition;
+
 /** Registered from this module's index.ts. */
-export const permissions = [printerView, printerSave];
+export const permissions = [printerView, printerSave, printSave];
