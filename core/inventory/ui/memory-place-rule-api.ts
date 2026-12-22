@@ -1,13 +1,15 @@
 import {
   placeRuleListSchema,
+  placeZoneListSchema,
   type PlaceRuleList,
   type PlaceRuleView,
+  type PlaceZoneList,
   type PutAwaySuggestion,
   type SavePlaceRuleCommand,
 } from '@loomtiq/contracts';
 import { InventoryCommandFailure } from './http-inventory-command-api';
 import type { PlaceRuleApi, SavedPlaceRule } from './http-place-rule-api';
-import { placeRuleSampleRows } from './place-rule-sample';
+import { placeRuleSampleRows, placeRuleSampleZones } from './place-rule-sample';
 
 /** The write API's code for a save made on an old version. */
 const STALE_VERSION_CODE = 'WRITE-003';
@@ -27,6 +29,18 @@ export class MemoryPlaceRuleApi implements PlaceRuleApi {
 
   list(): Promise<PlaceRuleList> {
     return Promise.resolve(placeRuleListSchema.parse({ rows: structuredClone(this.rules) }));
+  }
+
+  zones(): Promise<PlaceZoneList> {
+    return Promise.resolve(
+      placeZoneListSchema.parse({
+        zones: placeRuleSampleZones.map((zone) => ({
+          key: zone.value,
+          label: zone.label,
+          statuses: ['available'],
+        })),
+      }),
+    );
   }
 
   save(command: SavePlaceRuleCommand): Promise<SavedPlaceRule> {

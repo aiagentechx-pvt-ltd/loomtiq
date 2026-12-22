@@ -40,6 +40,8 @@ export interface InventoryPorts {
   readonly allocationPolicy?: () => AllocationPolicyPack;
   /** The place zones of the edition's pack. Absent: no zone key is known, so a rule can name none. */
   readonly placeZones?: () => PlaceZonesPack;
+  /** Each zone's name in English by zone key, resolved by the host from the pack's words. */
+  readonly placeZoneLabels?: () => Readonly<Record<string, string>>;
   /** The stock-count limit of the edition's pack. Absent: the code ceiling applies. */
   readonly stockCountRules?: () => StockCountPack;
 }

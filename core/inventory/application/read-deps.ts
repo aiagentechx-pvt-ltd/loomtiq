@@ -37,6 +37,8 @@ export interface InventoryReadPorts {
    * ignores zones, as the put-away and transfer posting does.
    */
   readonly placeZones?: () => PlaceZonesPack;
+  /** Each zone's name in English by zone key, resolved by the host once at start like the stock-state labels. */
+  readonly placeZoneLabels?: () => Readonly<Record<string, string>>;
 }
 
 export function readInScope<Result>(
