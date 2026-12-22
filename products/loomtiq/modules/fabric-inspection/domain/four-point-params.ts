@@ -3,6 +3,7 @@ import {
   inventoryCommandLimits,
   inventoryReadLimits,
 } from '@loomtiq/contracts';
+import { isKnownUnit, unitInfo } from '@loomtiq/quantity';
 import { z } from 'zod';
 
 const decimalMessage = `Write a decimal as a string such as "40" or "1.5", with up to ${inventoryReadLimits.decimalDigits} decimals.`;
@@ -31,6 +32,13 @@ const positiveDecimalSchema = decimalSchema.refine((decimal) => toMillionths(dec
   message: 'Enter a decimal above zero.',
 });
 
+/** A length unit of the unit table, such as YRD, so the area factor is the table's exact factor. */
+const lengthUnitSchema = z
+  .string()
+  .refine((code) => isKnownUnit(code) && unitInfo(code).dimension === 'length', {
+    message: 'Enter a length unit code from the unit table, such as YRD or MTR.',
+  });
+
 const unitBandSchema = z.object({
   grade: codeSchema,
   upTo: positiveDecimalSchema,
@@ -43,7 +51,7 @@ export const fourPointParamsSchema = z
     classPoints: z.record(codeSchema, z.number().int().positive()),
     unitBands: z.array(unitBandSchema).min(1, 'Unit bands must list at least one band.'),
     lotAverageLimit: decimalSchema,
-    areaBasis: z.object({ per: positiveDecimalSchema, lengthUnit: codeSchema }),
+    areaBasis: z.object({ per: positiveDecimalSchema, lengthUnit: lengthUnitSchema }),
     lengthCharacteristic: codeSchema,
     widthCharacteristic: codeSchema,
     resultDecimals: z.number().int().min(0).max(3),
