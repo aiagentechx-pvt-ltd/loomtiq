@@ -81,6 +81,22 @@ export const putAwaySuggestionSchema = z.object({
   noPlace: z.enum(putAwayNoPlaceReasons).nullable(),
 });
 
+/** One place rule as a person reads it: the place, its zone and capacity, and the version to send back as `expectedVersion`. */
+export const placeRuleViewSchema = z.object({
+  locationId: z.uuid(),
+  code: z.string(),
+  name: z.string(),
+  path: z.string(),
+  zoneKey: code.nullable(),
+  capacityUnits: z.number().int().nullable(),
+  version: z.number().int().min(1),
+});
+
+/** The rules of the caller's branches, by place path. */
+export const placeRuleListSchema = z.object({ rows: z.array(placeRuleViewSchema) });
+
+export type PlaceRuleView = z.infer<typeof placeRuleViewSchema>;
+export type PlaceRuleList = z.infer<typeof placeRuleListSchema>;
 export type SavePlaceRuleCommand = z.infer<typeof savePlaceRuleCommandSchema>;
 export type PutAwaySuggestionQuery = z.infer<typeof putAwaySuggestionQuerySchema>;
 export type PutAwaySuggestion = z.infer<typeof putAwaySuggestionSchema>;

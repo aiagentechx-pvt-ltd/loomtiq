@@ -188,4 +188,13 @@ describe('inventory routes check their own action', () => {
       Reflect.getMetadata('__exceptionFilters__', HandlingUnitController) ?? [];
     expect(filters.some((filter) => filter instanceof WriteErrorFilter)).toBe(true);
   });
+
+  it.each([
+    ['placeRules', 'inventory.place-rule.view', 'transaction'],
+    ['savePlaceRule', 'inventory.place-rule.save', 'transaction'],
+    ['putAwaySuggestions', 'inventory.stock.view', 'report'],
+  ] as const)('#931 TC1 %s requires %s, a %s permission', (method, key, group) => {
+    expect(requiredKey(InventoryController.prototype, method)).toBe(key);
+    expect(byKey.get(key)?.group).toBe(group);
+  });
 });

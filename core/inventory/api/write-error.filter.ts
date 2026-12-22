@@ -20,7 +20,7 @@ const UNPROCESSABLE_REFUSALS = [
   allocationErrors.reservationNotOpen,
   allocationErrors.issueExceedsReservation,
   allocationErrors.noAllocationPolicy,
-  placeRuleErrors.zoneMismatch,
+  ...Object.values(placeRuleErrors),
   stockCountErrors.stockFrozen,
   stockCountErrors.stateNotAllowed,
   stockCountErrors.scopeOverlap,

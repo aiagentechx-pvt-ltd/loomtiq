@@ -14,7 +14,7 @@ import {
   UseFilters,
 } from '@nestjs/common';
 import { permissionKey, RequirePermission } from '@loomtiq/auth';
-import { inventoryReadPaths } from '@loomtiq/contracts';
+import { inventoryReadPaths, placeRulePaths } from '@loomtiq/contracts';
 import { executeCommand } from '@loomtiq/write';
 import { createLocationCommand } from '../application/create-location';
 import type { InventoryReadPorts, InventoryReader } from '../application/read-deps';
@@ -23,19 +23,29 @@ import { readLedger } from '../application/read-ledger';
 import { readMovement } from '../application/read-movement';
 import { readMovements } from '../application/read-movements';
 import { readPutAwayQueue } from '../application/read-put-away-queue';
+import { readPutAwaySuggestions } from '../application/read-put-away-suggestions';
 import { readStockStateLabels } from '../application/read-labels';
 import { readLocations } from '../application/read-locations';
 import { readPlaceRack } from '../application/read-place-rack';
+import { readPlaceRules } from '../application/read-place-rules';
 import { readRequestableItems } from '../application/read-requestable-items';
 import { readScan } from '../application/read-scan';
 import { readStock, readStockLine } from '../application/read-stock';
 import { readStockSummary } from '../application/read-summary';
+import { savePlaceRuleCommand } from '../application/save-place-rule';
 import { setInspectionRequiredCommand } from '../application/set-inspection-required';
-import { ledgerView, locationSave, stockView, trackingPolicySave } from '../domain/permissions';
+import {
+  ledgerView,
+  locationSave,
+  placeRuleSave,
+  placeRuleView,
+  stockView,
+  trackingPolicySave,
+} from '../domain/permissions';
 import type { InventoryDeps } from './deps';
 import { routeOf, signedInWithBranch, type InventoryRequest } from './request';
 import { INVENTORY_DEPS } from './tokens';
-import { writeCaller } from './write-session';
+import { writeCaller, writePorts } from './write-session';
 import { WriteErrorFilter } from './write-error.filter';
 
 const NO_BUSINESS_DATE =
@@ -113,7 +123,9 @@ export class InventoryController {
   @Get('ledger')
   @RequirePermission(permissionKey(ledgerView))
   async ledger(@Req() request: InventoryRequest, @Query() query: unknown) {
-    return { ['data']: await readLedger(reader(request, this.deps), readPorts(this.deps), query) };
+    return {
+      ['data']: await readLedger(reader(request, this.deps), readPorts(this.deps), query),
+    };
   }
 
   @Get('movements')
@@ -144,6 +156,36 @@ export class InventoryController {
   async putAwayQueue(@Req() request: InventoryRequest, @Query() query: unknown) {
     return {
       ['data']: await readPutAwayQueue(reader(request, this.deps), readPorts(this.deps), query),
+    };
+  }
+
+  @Get(routeOf(placeRulePaths.rules))
+  @RequirePermission(permissionKey(placeRuleView))
+  async placeRules(@Req() request: InventoryRequest) {
+    return { ['data']: await readPlaceRules(reader(request, this.deps)) };
+  }
+
+  @Post(routeOf(placeRulePaths.rules))
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(placeRuleSave))
+  async savePlaceRule(@Req() request: InventoryRequest, @Body() body: unknown) {
+    const principal = signedInWithBranch(request);
+    return executeCommand(
+      await writeCaller(principal, this.deps),
+      savePlaceRuleCommand({ branchId: principal.branchId, ports: writePorts(this.deps) }),
+      body,
+    );
+  }
+
+  @Get(routeOf(placeRulePaths.suggestions))
+  @RequirePermission(permissionKey(stockView))
+  async putAwaySuggestions(@Req() request: InventoryRequest, @Query() query: unknown) {
+    return {
+      ['data']: await readPutAwaySuggestions(
+        reader(request, this.deps),
+        readPorts(this.deps),
+        query,
+      ),
     };
   }
 
@@ -207,5 +249,9 @@ function reader(request: InventoryRequest, deps: InventoryDeps): InventoryReader
 }
 
 function readPorts(deps: InventoryDeps): InventoryReadPorts {
-  return { unitCodes: deps.ports.unitCodes, stockStates: deps.ports.stockStates };
+  return {
+    unitCodes: deps.ports.unitCodes,
+    stockStates: deps.ports.stockStates,
+    ...(deps.ports.placeZones && { placeZones: deps.ports.placeZones }),
+  };
 }

@@ -1,4 +1,4 @@
-import { and, count, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import { placeRule } from './place-rule-schema';
@@ -106,4 +106,33 @@ export async function findPlaceRulesAtPaths(
   return new Map(
     rows.map((row) => [row.path, { zoneKey: row.zoneKey, capacityUnits: row.capacityUnits }]),
   );
+}
+
+/** A rule with the place it belongs to. */
+export interface PlaceRuleWithPlace extends PlaceRuleSettings {
+  locationId: string;
+  code: string;
+  name: string;
+  path: string;
+  version: number;
+}
+
+/**
+ * Every rule the caller can see, with its place, by path, in one statement (a branch holds at most
+ * 2,000). Row-level security keeps it to the caller's branches.
+ */
+export function findPlaceRulesWithPlaces(tx: AppDatabase): Promise<PlaceRuleWithPlace[]> {
+  return tx
+    .select({
+      locationId: placeRule.locationId,
+      code: location.code,
+      name: location.name,
+      path: location.path,
+      zoneKey: placeRule.zoneKey,
+      capacityUnits: placeRule.capacityUnits,
+      version: placeRule.version,
+    })
+    .from(placeRule)
+    .innerJoin(location, eq(location.id, placeRule.locationId))
+    .orderBy(asc(location.path), asc(placeRule.id));
 }

@@ -16,6 +16,7 @@ import {
   type AllocationPolicyPack,
   type CountAwaitingReview,
   type InventoryHttpPorts,
+  type PlaceZonesPack,
   type StockCountPack,
   transferCommand,
   type TrackingDefinitions,
@@ -52,6 +53,7 @@ import {
   loadApparelPackageTypes,
   loadApparelStockStates,
   loadPackageWeightRules,
+  loadPlaceZones,
   loadStockCountRules,
   loadTrackingDefinitions,
   type ResolvedStockStates,
@@ -88,11 +90,13 @@ export function buildModulePorts(input: ModulePortsInput): ModulePorts {
   const trackingDefinitions = loadTrackingDefinitions(input.apparelPackRoot);
   const allocationPolicy = loadAllocationPolicy(input.apparelPackRoot);
   const stockCountRules = loadStockCountRules(input.apparelPackRoot);
+  const placeZones = loadPlaceZones(input.apparelPackRoot);
   const inventory = inventoryPorts({
     stockStates,
     trackingDefinitions,
     allocationPolicy,
     stockCountRules,
+    placeZones,
     floorPush: input.floorPush,
   });
   const packageWeightRules = loadPackageWeightRules(input.apparelPackRoot);
@@ -130,13 +134,21 @@ interface InventoryPortSetup {
   readonly trackingDefinitions: TrackingDefinitions;
   readonly allocationPolicy: AllocationPolicyPack | undefined;
   readonly stockCountRules: StockCountPack | undefined;
+  readonly placeZones: PlaceZonesPack | undefined;
 }
 
 /** The people who approve stock counts at a branch hear when a count waits for review. */
 const COUNT_REVIEW_PERMISSION = permissionKey(stockCountApprove);
 
 function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
-  const { stockStates, trackingDefinitions, allocationPolicy, stockCountRules, floorPush } = setup;
+  const {
+    stockStates,
+    trackingDefinitions,
+    allocationPolicy,
+    stockCountRules,
+    placeZones,
+    floorPush,
+  } = setup;
   return {
     ...(floorPush && {
       countAwaitingReview: (count: CountAwaitingReview) =>
@@ -160,6 +172,7 @@ function inventoryPorts(setup: InventoryPortSetup): InventoryHttpPorts {
     trackingDefinitions: () => trackingDefinitions,
     ...(allocationPolicy ? { allocationPolicy: () => allocationPolicy } : {}),
     ...(stockCountRules ? { stockCountRules: () => stockCountRules } : {}),
+    ...(placeZones ? { placeZones: () => placeZones } : {}),
   };
 }
 
