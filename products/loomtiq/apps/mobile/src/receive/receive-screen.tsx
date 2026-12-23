@@ -240,7 +240,7 @@ function DeliveryView({
           lastCode={scans.lastCode}
           placeholderKey="floor.receive.hint"
           onCameraRefused={scans.onCameraRefused}
-          refocusKey={control.asking ? 'asking' : 'scanning'}
+          focusLent={control.asking && control.typedReason.text !== undefined}
         />
       }
     >

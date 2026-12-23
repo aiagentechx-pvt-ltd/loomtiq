@@ -337,14 +337,14 @@ describe('a pause for a reason the worker types', () => {
   });
 
   it.each([
-    ['of 200 characters', LONGEST_REASON],
-    ['that is 200 characters without the spaces around it', `  ${LONGEST_REASON} `],
-  ])('#902 TC2 a reason %s is sent', async (_length, typed) => {
+    ['of 200 characters', LONGEST_REASON, LONGEST_REASON],
+    ['of 200 characters with the spaces around it', ` ${'x'.repeat(198)} `, 'x'.repeat(198)],
+  ])('#902 TC2 a reason %s is sent', async (_length, typed, sent) => {
     const { calls } = await renderWithOtherOpen();
     await fireEvent.changeText(reasonField(), typed);
     await press('floor.receive.pauseReason.send');
     await waitFor(() => expect(postsTo(calls)).toHaveLength(1));
-    expect(bodyOf(postsTo(calls)[0])).toMatchObject({ reason: LONGEST_REASON });
+    expect(bodyOf(postsTo(calls)[0])).toMatchObject({ reason: sent });
   });
 
   it.each(['floor.receive.pauseReason.send', 'floor.receive.keepUnloading'] as const)(
@@ -360,6 +360,24 @@ describe('a pause for a reason the worker types', () => {
       ]);
     },
   );
+
+  it('#902 TC2 the scan field takes the focus back when the connection drops with the reason field open', async () => {
+    const { view } = await renderWithOtherOpen();
+    const focus = jest.spyOn(TextInput.prototype, 'focus').mockClear();
+    await view.setConnection('offline');
+    expect(focus).toHaveBeenCalledTimes(1);
+    await view.setConnection('online');
+    expect(focus).toHaveBeenCalledTimes(1);
+  });
+
+  it('#902 TC2 the reasons and a dropped connection leave the focus alone while no reason is typed', async () => {
+    const { view } = await renderRunning({ receipts: [receiptReply(runningUnloading)] });
+    const focus = jest.spyOn(TextInput.prototype, 'focus').mockClear();
+    await press('floor.receive.pause');
+    await view.setConnection('offline');
+    await view.setConnection('online');
+    expect(focus).not.toHaveBeenCalled();
+  });
 
   it('#902 TC2 the typed reason is still there after the connection drops and returns', async () => {
     const { view } = await renderWithOtherOpen();

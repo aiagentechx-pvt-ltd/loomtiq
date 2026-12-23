@@ -23,8 +23,8 @@ export interface ScanDockProps {
   rfidOffReasonKey?: MessageKey;
   /** The scans waiting to send. Without it the offline queue is shown as turned off. */
   offlineCount?: number;
-  /** A new value gives the field the focus again, as when another field on the screen has closed. */
-  refocusKey?: string;
+  /** True while another field on the screen is open; the scan field takes the focus back after it. */
+  focusLent?: boolean;
 }
 
 const DEFAULT_RFID_OFF_REASON: MessageKey = 'floor.dock.off.rfid';
@@ -49,14 +49,14 @@ export function ScanDock({
   camera,
   rfidOffReasonKey = DEFAULT_RFID_OFF_REASON,
   offlineCount,
-  refocusKey,
+  focusLent = false,
 }: ScanDockProps) {
   const ui = useMobileUi();
   const { t } = ui;
   const styles = scanDockStyles(ui);
   const { inputRef, text, setText, mode, sendTyped, takeCameraCode, selectMode } = useScanDockInput(
     onScan,
-    refocusKey,
+    focusLent,
   );
 
   const offReasons = {
