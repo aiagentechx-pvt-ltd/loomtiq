@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ChangeEvent } from 'react';
+import { useEffect, useId, useRef, type ChangeEvent, type ReactNode } from 'react';
 import type { PackingListMapping, PackingListPreview } from '@loomtiq/contracts';
 import {
   Button,
@@ -32,6 +32,9 @@ import {
 
 export interface PackingListUploadProps extends PackingListUploadOptions {
   open: boolean;
+  suppliersLoading?: boolean;
+  /** Why no supplier can be picked, such as a failed read. */
+  suppliersProblem?: ReactNode;
   /** Offers to replace the live receipt a document is on; leave it out when the user may not void. */
   replaceApi?: ReplaceReceiptApi;
   /** Told 'check' while a preview shows and 'upload' once it is cleared. */
@@ -61,6 +64,7 @@ function MappingStep(props: { mapping: PackingListMapping; busy: boolean; onConf
 function HeaderFields(props: {
   draft: PackingListDraft;
   suppliers: readonly SelectOption<string>[];
+  suppliersLoading: boolean | undefined;
   fixedSupplierId: string | undefined;
   onDraft: (draft: PackingListDraft) => void;
   onDownload: () => void;
@@ -73,6 +77,7 @@ function HeaderFields(props: {
         <LookupSelect
           labelKey="purchasing.packingListUpload.supplier"
           name="packingListSupplier"
+          loading={props.suppliersLoading}
           disabled={props.disabled}
           required
           filter
@@ -269,9 +274,11 @@ export function PackingListUpload(props: PackingListUploadProps) {
         if (!upload.importBusy) props.onClose();
       }}
     >
+      {props.suppliersProblem}
       <HeaderFields
         draft={upload.draft}
         suppliers={props.suppliers}
+        suppliersLoading={props.suppliersLoading}
         fixedSupplierId={props.fixedSupplierId}
         onDraft={upload.changeDraft}
         disabled={upload.importBusy}

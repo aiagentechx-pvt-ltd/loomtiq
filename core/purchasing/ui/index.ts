@@ -41,6 +41,7 @@ export type {
   PurchasingEntryApi,
   PurchasingOrderImportApi,
   PurchasingPackingListApi,
+  InboundPackingListApi,
   PurchasingReadApi,
   PurchasingReceivingApi,
   PurchasingWriteResult,

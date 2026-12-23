@@ -1,12 +1,13 @@
 import { useRef, useState, type ReactNode } from 'react';
 import type { PackingListCommitResult } from '@loomtiq/contracts';
-import { InlineAlert, type SelectOption } from '@loomtiq/ui/form';
+import { InlineAlert } from '@loomtiq/ui/form';
 import { PageFrame, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { InboundHeaderActions } from './inbound-header-actions';
 import { packageCountTotal } from './package-counts';
 import type { ReplaceReceiptApi } from './packing-list-replace';
-import { PackingListUpload } from './packing-list-upload';
-import type { PurchasingPackingListApi, PurchasingReadApi } from './purchasing-read-api';
+import { PackingListUpload, type PackingListUploadProps } from './packing-list-upload';
+import type { InboundPackingListApi, PurchasingReadApi } from './purchasing-read-api';
+import { useOpenOrderSuppliers } from './use-open-order-suppliers';
 
 const PACKING_LIST_BOARD_LOOKUP_SIZE = 100;
 
@@ -23,10 +24,9 @@ async function packageCountFromBoard(
 }
 
 interface PackingListImportProps {
-  api: PurchasingPackingListApi;
+  api: InboundPackingListApi;
   replaceApi?: ReplaceReceiptApi;
   boardApi: PurchasingReadApi;
-  suppliers: readonly SelectOption<string>[];
   open: boolean;
   onClose: () => void;
   onImported: () => void;
@@ -50,6 +50,42 @@ function importedTitle(
   });
 }
 
+interface UploadFromBoardProps extends Pick<
+  PackingListUploadProps,
+  'open' | 'replaceApi' | 'onClose' | 'onImported' | 'onReceiptsChanged'
+> {
+  api: InboundPackingListApi;
+}
+
+/** The upload for a clerk, who picks one of the suppliers with open order lines. */
+function UploadFromBoard({ api, ...upload }: UploadFromBoardProps) {
+  const t = useMessages();
+  const { state, retry } = useOpenOrderSuppliers(api);
+  const suppliers = state.kind === 'ready' ? state.rows : [];
+  return (
+    <PackingListUpload
+      {...upload}
+      api={api}
+      suppliers={suppliers.map(({ id, code, name }) => ({ value: id, label: `${code} ${name}` }))}
+      suppliersLoading={state.kind === 'loading'}
+      suppliersProblem={
+        <>
+          {state.kind === 'failed' ? (
+            <InlineAlert
+              tone="error"
+              title={t('purchasing.packingListUpload.suppliersFailed')}
+              action={{ label: t('list.error.retry'), onClick: retry }}
+            />
+          ) : null}
+          {state.kind === 'ready' && suppliers.length === 0 ? (
+            <InlineAlert tone="info" title={t('purchasing.newExpectedReceipt.noSuppliers')} />
+          ) : null}
+        </>
+      }
+    />
+  );
+}
+
 /** The upload dialog, and under the header the alert that says what the last import made. */
 function PackingListImport(props: PackingListImportProps) {
   const t = useMessages();
@@ -65,10 +101,9 @@ function PackingListImport(props: PackingListImportProps) {
         />
       ) : null}
       {props.open ? (
-        <PackingListUpload
+        <UploadFromBoard
           api={props.api}
           replaceApi={props.replaceApi}
-          suppliers={props.suppliers}
           open={props.open}
           onClose={props.onClose}
           onReceiptsChanged={props.onImported}
@@ -98,9 +133,8 @@ const inboundCrumbs: Crumb[] = [
 
 interface InboundFrameProps {
   api: PurchasingReadApi;
-  packingListApi?: PurchasingPackingListApi;
+  packingListApi?: InboundPackingListApi;
   replaceApi?: ReplaceReceiptApi;
-  suppliers: readonly SelectOption<string>[];
   onImported: () => void;
   onNewExpectedReceipt?: () => void;
   children: ReactNode;
@@ -111,7 +145,6 @@ export function InboundFrame({
   api,
   packingListApi,
   replaceApi,
-  suppliers,
   onImported,
   onNewExpectedReceipt,
   children,
@@ -135,7 +168,6 @@ export function InboundFrame({
           api={packingListApi}
           replaceApi={replaceApi}
           boardApi={api}
-          suppliers={suppliers}
           open={uploadOpen}
           onClose={() => setUploadOpen(false)}
           onImported={onImported}
