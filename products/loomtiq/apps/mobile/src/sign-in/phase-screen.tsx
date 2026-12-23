@@ -1,0 +1,145 @@
+import type { DeviceCredentialStore, FloorDevice, Reachability } from '@loomtiq/mobile-kit';
+import { FloorFrame } from '@loomtiq/mobile-ui';
+import { connectionStatusKey } from '../connection/use-connection';
+import { EnrolDevice } from '../enrolment/enrol-device';
+import type { useFloorDevice } from '../enrolment/use-floor-device';
+import { screenFor, type AppRoute } from '../navigation/routes';
+import type { RouteStack } from '../navigation/use-route-stack';
+import type { AppSettings } from '../settings';
+import { BadgeScanCard } from './badge-scan-card';
+import { EnrolmentNotice } from './enrolment-notice';
+import type { FloorSignIn } from './floor-sign-in';
+import { Launcher } from './launcher';
+import { PinStep } from './pin-step';
+import { signedOutIdle, type Phase, type SignedOutPhase } from './session-phase';
+import { SetPinStep } from './set-pin-step';
+
+export interface PhaseScreenProps {
+  phase: Phase;
+  route: AppRoute;
+  routes: Pick<RouteStack, 'push' | 'back'>;
+  settings: AppSettings;
+  connection: Reachability;
+  deviceStore: DeviceCredentialStore;
+  floorDevice: ReturnType<typeof useFloorDevice>;
+  floorSignIn: FloorSignIn;
+  changePhase: (next: Phase) => void;
+  onSignIn: () => void;
+  onSignOut: () => void;
+}
+
+/** What the service last said of this device; undefined while it is not enrolled or not read. */
+function enrolledDevice({ state }: PhaseScreenProps['floorDevice']): FloorDevice | undefined {
+  return state.name === 'enrolled' ? state.device : undefined;
+}
+
+/** The empty frame shown while the saved session is checked. */
+function CheckingFrame({ connection }: Pick<PhaseScreenProps, 'connection'>) {
+  return (
+    <FloorFrame titleKey="shell.header.brand" statusKey={connectionStatusKey(connection)}>
+      {null}
+    </FloorFrame>
+  );
+}
+
+function LauncherScreen({ phase, ...screen }: PhaseScreenProps & { phase: SignedOutPhase }) {
+  const { settings, connection, floorDevice, changePhase, onSignIn } = screen;
+  const device = enrolledDevice(floorDevice);
+  return (
+    <Launcher
+      device={settings}
+      connection={connection}
+      enrolmentNotice={
+        <EnrolmentNotice
+          enrolment={floorDevice.state}
+          waiting={phase.waiting}
+          onEnrol={() => changePhase({ name: 'enrolling' })}
+          onReadAgain={floorDevice.readAgain}
+        />
+      }
+      signInCard={
+        // Off while the password page is open: that sign-in would end on the PIN step.
+        device !== undefined && !phase.waiting ? (
+          <BadgeScanCard
+            codePinAllowed={device.codePinAllowed}
+            onPerson={(person) => changePhase({ name: 'pin', person })}
+          />
+        ) : undefined
+      }
+      onSignIn={onSignIn}
+      waiting={phase.waiting}
+      failed={phase.failed}
+      idleSignedOutMinutes={phase.idleMinutes}
+    />
+  );
+}
+
+/** The PIN of a named person, or the choice of a new one after a temporary PIN. */
+function PinScreen({
+  phase,
+  ...screen
+}: PhaseScreenProps & { phase: Extract<Phase, { name: 'pin' | 'settingPin' }> }) {
+  const { settings, connection, floorDevice, floorSignIn, changePhase } = screen;
+  const device = enrolledDevice(floorDevice);
+  if (device === undefined) {
+    // The device was found revoked: the launcher follows at once.
+    return <CheckingFrame connection={connection} />;
+  }
+  const step = {
+    unitCode: settings.deviceUnitCode,
+    connection,
+    pinLength: device.pinLength,
+  };
+  const showLauncher = () => changePhase(signedOutIdle);
+  return phase.name === 'pin' ? (
+    <PinStep
+      {...step}
+      sendPin={(pin) => floorSignIn.sendPin(phase.person, pin)}
+      onBack={showLauncher}
+    />
+  ) : (
+    <SetPinStep
+      {...step}
+      sendNewPin={(newPin) => floorSignIn.sendNewPin(phase.changeTicket, newPin)}
+      onLeave={showLauncher}
+    />
+  );
+}
+
+/** The screen for the phase: the checking frame, the route's screen, a sign-in step, or the launcher. */
+export function PhaseScreen(props: PhaseScreenProps) {
+  const { phase, settings, connection } = props;
+  switch (phase.name) {
+    case 'checking':
+      return <CheckingFrame connection={connection} />;
+    case 'signedIn': {
+      const Screen = screenFor(props.route);
+      return (
+        <Screen
+          route={props.route}
+          {...props.routes}
+          person={phase.person}
+          device={settings}
+          connection={connection}
+          onSignOut={props.onSignOut}
+        />
+      );
+    }
+    case 'enrolling':
+      return (
+        <EnrolDevice
+          store={props.deviceStore}
+          issuer={settings.iamIssuer}
+          unitCode={settings.deviceUnitCode}
+          connection={connection}
+          onEnrolled={props.floorDevice.keepEnrolment}
+          onClose={() => props.changePhase(signedOutIdle)}
+        />
+      );
+    case 'pin':
+    case 'settingPin':
+      return <PinScreen {...props} phase={phase} />;
+    case 'signedOut':
+      return <LauncherScreen {...props} phase={phase} />;
+  }
+}

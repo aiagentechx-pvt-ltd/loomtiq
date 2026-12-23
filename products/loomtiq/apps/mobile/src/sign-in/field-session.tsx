@@ -6,39 +6,22 @@ import type {
   Reachability,
   SignInSession,
 } from '@loomtiq/mobile-kit';
-import { FloorFrame } from '@loomtiq/mobile-ui';
 import { FieldApiProvider } from '../api/field-api-context';
-import {
-  connectionStatusKey,
-  useConnection,
-  type ConnectionReport,
-} from '../connection/use-connection';
+import { useConnection, type ConnectionReport } from '../connection/use-connection';
 import { useWhenConnectionReturns } from '../connection/use-when-connection-returns';
-import { EnrolDevice } from '../enrolment/enrol-device';
-import { useFloorDevice, type UseFloorDeviceInput } from '../enrolment/use-floor-device';
-import { screenFor, type AppRoute } from '../navigation/routes';
+import {
+  useFloorDevice,
+  type FloorDeviceState,
+  type UseFloorDeviceInput,
+} from '../enrolment/use-floor-device';
 import { useRouteStack, type RouteStack } from '../navigation/use-route-stack';
 import { routeForScreen } from '../push/open-screen';
-import { signedInPersonFrom, type SignedInPerson } from '../home/signed-in-person';
+import type { SignedInPerson } from '../home/signed-in-person';
 import type { AppSettings } from '../settings';
-import { EnrolmentNotice } from './enrolment-notice';
+import { createFloorSignIn } from './floor-sign-in';
 import { idleDeadline, isIdleDue, millisecondsUntilDue } from './idle-timer';
-import { Launcher } from './launcher';
-
-type SignedOutPhase = {
-  name: 'signedOut';
-  waiting: boolean;
-  failed: boolean;
-  idleMinutes?: number;
-};
-
-type Phase =
-  | { name: 'checking' }
-  | SignedOutPhase
-  | { name: 'enrolling' }
-  | { name: 'signedIn'; person: SignedInPerson };
-
-const signedOutIdle: SignedOutPhase = { name: 'signedOut', waiting: false, failed: false };
+import { PhaseScreen } from './phase-screen';
+import { currentPerson, signedOutIdle, type Phase } from './session-phase';
 
 type TappedScreenRoutes = Pick<RouteStack, 'push' | 'reset'>;
 
@@ -119,15 +102,6 @@ function useIdleSignOut(
   return touch;
 }
 
-/** Who holds the device now: the launcher when nobody is signed in, the home when someone is. */
-async function currentPerson(session: SignInSession): Promise<SignedInPerson> {
-  const person = signedInPersonFrom(await session.accessToken());
-  if (person === null) {
-    throw new Error('The access token does not say who is signed in.');
-  }
-  return person;
-}
-
 interface FieldSessionProps {
   session: SignInSession;
   settings: AppSettings;
@@ -142,91 +116,6 @@ export function FieldSession(props: FieldSessionProps) {
     <FieldApiProvider session={props.session} settings={props.settings} report={report}>
       <SessionScreens {...props} connection={connection} report={report} />
     </FieldApiProvider>
-  );
-}
-
-/** The empty frame shown while the saved session is checked. */
-function CheckingFrame({ connection }: { connection: Reachability }) {
-  return (
-    <FloorFrame titleKey="shell.header.brand" statusKey={connectionStatusKey(connection)}>
-      {null}
-    </FloorFrame>
-  );
-}
-
-interface PhaseScreenProps {
-  phase: Phase;
-  route: AppRoute;
-  routes: Pick<RouteStack, 'push' | 'back'>;
-  settings: AppSettings;
-  connection: Reachability;
-  deviceStore: DeviceCredentialStore;
-  floorDevice: ReturnType<typeof useFloorDevice>;
-  onSignIn: () => void;
-  onEnrol: () => void;
-  onEnrolClosed: () => void;
-  onSignOut: () => void;
-}
-
-/** The screen for the phase: the checking frame, the route's screen, the enrolment, or the launcher. */
-function PhaseScreen({
-  phase,
-  route,
-  routes,
-  settings,
-  connection,
-  deviceStore,
-  floorDevice,
-  onSignIn,
-  onEnrol,
-  onEnrolClosed,
-  onSignOut,
-}: PhaseScreenProps) {
-  if (phase.name === 'checking') {
-    return <CheckingFrame connection={connection} />;
-  }
-  if (phase.name === 'signedIn') {
-    const Screen = screenFor(route);
-    return (
-      <Screen
-        route={route}
-        {...routes}
-        person={phase.person}
-        device={settings}
-        connection={connection}
-        onSignOut={onSignOut}
-      />
-    );
-  }
-  if (phase.name === 'enrolling') {
-    return (
-      <EnrolDevice
-        store={deviceStore}
-        issuer={settings.iamIssuer}
-        unitCode={settings.deviceUnitCode}
-        connection={connection}
-        onEnrolled={floorDevice.keepEnrolment}
-        onClose={onEnrolClosed}
-      />
-    );
-  }
-  return (
-    <Launcher
-      device={settings}
-      connection={connection}
-      enrolmentNotice={
-        <EnrolmentNotice
-          enrolment={floorDevice.state}
-          waiting={phase.waiting}
-          onEnrol={onEnrol}
-          onReadAgain={floorDevice.readAgain}
-        />
-      }
-      onSignIn={onSignIn}
-      waiting={phase.waiting}
-      failed={phase.failed}
-      idleSignedOutMinutes={phase.idleMinutes}
-    />
   );
 }
 
@@ -284,13 +173,19 @@ interface SessionExitOptions {
 /**
  * The way out of a session: the Sign out button and the idle timeout. One sign-out runs at a time,
  * because an overdue timer, a return from the background and the button can meet. `sessionStarted`
- * opens the way for the next one. `touch` restarts the idle deadline.
+ * opens the way for the next one. `touch` restarts the idle deadline. `clearSession` ends whatever
+ * session is stored, with no change of screen.
  */
 function useSessionExit(options: SessionExitOptions) {
   const { push, session, report, resetRoutes, changePhase, signedIn, idleMinutes } = options;
   const ending = useRef(false);
   const sessionStarted = () => {
     ending.current = false;
+  };
+  const clearSession = async () => {
+    // The device token is removed while the access token still works: the session clears after it.
+    await push.stop();
+    await session.signOut();
   };
   /** After a failed step the person stays signed in and can try again. */
   const endSession = async (signedOutPhase: Phase): Promise<SignOutResult> => {
@@ -299,9 +194,7 @@ function useSessionExit(options: SessionExitOptions) {
     }
     ending.current = true;
     try {
-      // The device token is removed while the access token still works: the session clears after it.
-      await push.stop();
-      await session.signOut();
+      await clearSession();
     } catch (error) {
       ending.current = false;
       report.callFailed(error);
@@ -316,7 +209,7 @@ function useSessionExit(options: SessionExitOptions) {
   };
   const onIdleTimeout = () => endSession({ ...signedOutIdle, idleMinutes });
   const touch = useIdleSignOut(signedIn, idleMinutes, onIdleTimeout);
-  return { signOut, touch, sessionStarted };
+  return { signOut, touch, sessionStarted, clearSession };
 }
 
 /** This device's enrolment, read each time the launcher shows, and when the network is back after a read that failed. */
@@ -340,30 +233,32 @@ function useLauncherDevice(
   return floorDevice;
 }
 
-interface PasswordSignInOptions {
+interface SignInWaysOptions {
   session: SignInSession;
-  changePhase: (next: Phase) => void;
+  deviceStore: DeviceCredentialStore;
+  clearSession: () => Promise<void>;
+  readDeviceAgain: () => Promise<FloorDeviceState>;
   sessionStarted: () => void;
   resetRoutes: () => void;
+  changePhase: (next: Phase) => void;
 }
 
-/** The password route: the identity provider's page in the browser, then the home. */
-function usePasswordSignIn(options: PasswordSignInOptions) {
-  const { session, changePhase, sessionStarted, resetRoutes } = options;
-  return () => {
+/** The two ways in, both ending at home: the password page in the browser, and a PIN at an enrolled device. */
+function signInWays(options: SignInWaysOptions) {
+  const { session, sessionStarted, resetRoutes, changePhase } = options;
+  const showHome = (person: SignedInPerson) => {
+    sessionStarted();
+    resetRoutes();
+    changePhase({ name: 'signedIn', person });
+  };
+  const signInWithPassword = () => {
     changePhase({ name: 'signedOut', waiting: true, failed: false });
     session
       .signIn()
       .then(() => currentPerson(session))
-      .then(
-        (person) => {
-          sessionStarted();
-          resetRoutes();
-          changePhase({ name: 'signedIn', person });
-        },
-        () => changePhase({ name: 'signedOut', waiting: false, failed: true }),
-      );
+      .then(showHome, () => changePhase({ name: 'signedOut', waiting: false, failed: true }));
   };
+  return { signInWithPassword, floorSignIn: createFloorSignIn({ ...options, showHome }) };
 }
 
 function SessionScreens({
@@ -385,7 +280,7 @@ function SessionScreens({
     issuer: settings.iamIssuer,
   });
 
-  const { signOut, touch, sessionStarted } = useSessionExit({
+  const { signOut, touch, sessionStarted, clearSession } = useSessionExit({
     push,
     session,
     report,
@@ -395,7 +290,15 @@ function SessionScreens({
     idleMinutes: settings.deviceIdleMinutes,
   });
 
-  const signIn = usePasswordSignIn({ session, changePhase, sessionStarted, resetRoutes });
+  const { signInWithPassword, floorSignIn } = signInWays({
+    session,
+    deviceStore,
+    clearSession,
+    readDeviceAgain: floorDevice.readAgain,
+    sessionStarted,
+    resetRoutes,
+    changePhase,
+  });
 
   return (
     <View
@@ -414,9 +317,9 @@ function SessionScreens({
         connection={connection}
         deviceStore={deviceStore}
         floorDevice={floorDevice}
-        onSignIn={signIn}
-        onEnrol={() => changePhase({ name: 'enrolling' })}
-        onEnrolClosed={() => changePhase(signedOutIdle)}
+        floorSignIn={floorSignIn}
+        changePhase={changePhase}
+        onSignIn={signInWithPassword}
         onSignOut={signOut}
       />
     </View>

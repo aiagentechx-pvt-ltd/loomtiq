@@ -5,6 +5,7 @@ import {
   SignInErrorCode,
   readFloorDevice,
   type DeviceCredentialStore,
+  type FloorDevice,
   type Reachability,
 } from '@loomtiq/mobile-kit';
 import { FieldButton, FieldCard, FloorFrame, MessageText, useMobileUi } from '@loomtiq/mobile-ui';
@@ -19,7 +20,7 @@ export interface EnrolDeviceProps {
   unitCode: string;
   connection: Reachability;
   /** The service accepted the device code and this device has stored it. */
-  onEnrolled: () => void;
+  onEnrolled: (device: FloorDevice) => void;
   /** Back to the sign-in screen, enrolled or not. */
   onClose: () => void;
 }
@@ -68,7 +69,7 @@ function useEnrolment({ store, issuer, onEnrolled }: EnrolDeviceProps) {
     } catch {
       return { name: 'asking', problemKey: 'floor.device.codeNotSaved' };
     }
-    onEnrolled();
+    onEnrolled(device);
     return { name: 'enrolled', locationLabel: device.locationLabel };
   };
 

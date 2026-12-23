@@ -19,8 +19,9 @@ export const si: Catalogue = {
   'floor.nfc.unavailable': 'මෙම උපාංගයේ NFC නැහැ',
   'floor.pin.delete': 'අවසාන ඉලක්කම මකන්න',
   'floor.pin.title': 'ඔබේ PIN එක ඇතුළත් කරන්න',
-  'floor.pin.wrong': 'වැරදි PIN. නැවත උත්සාහ කරන්න.',
-  'floor.pin.tryLater': 'වැරදි වාර ගණන වැඩියි. පසුව නැවත උත්සාහ කරන්න.',
+  'floor.pin.wrong':
+    'පිවිසීම පිළිගත්තේ නැහැ. නැවත උත්සාහ කරන්න. දිගටම අසාර්ථක නම් විනාඩි කිහිපයක් රැඳී සිටින්න හෝ අධීක්ෂකගෙන් අසන්න.',
+  'floor.pin.tryLater': 'එකවර පිවිසීම් වැඩියි. යතුරු නැවත ක්‍රියා කරන තෙක් රැඳී සිට උත්සාහ කරන්න.',
   'floor.pin.notActive': 'ඔබේ ප්‍රවේශය සක්‍රිය නැහැ. ඔබේ අධීක්ෂකගෙන් අසන්න.',
   'floor.recent.title': 'මෙම උපාංගයේ මෑත · ස්පර්ශ කර, ඉන්පසු PIN',
   'floor.signIn.pinAction': 'සේවක හැඳුනුම්පත සහ PIN ටයිප් කරන්න',
@@ -94,9 +95,24 @@ export const si: Catalogue = {
   'floor.home.scanFailed': 'ස්කෑන් එක පරීක්ෂා කළ නොහැකි විය. නැවත උත්සාහ කරන්න.',
   'floor.home.queueWaiting': '{count} රැඳී සිටී > {minutes} මි.',
   'floor.home.scanAnything.off': 'ගේට් පාස්, වාහන සහ පැකිං ලැයිස්තු තවම සාදා නැත',
-  'floor.signIn.off.badgeCard': 'බැජ් මගින් පිවිසීම තවම සක්‍රිය කර නැත',
+  'floor.signIn.off.badgeCard': 'මෙම උපාංගයේ දැන් බැජ් මගින් පිවිසිය නොහැක',
   'floor.signIn.off.tapRow': 'කාඩ්පත ස්පර්ශයෙන් පිවිසීම තවම සක්‍රිය කර නැත',
   'floor.signIn.off.recent': 'බැජ් හෝ PIN මගින් පිවිසීම සක්‍රිය කරන තෙක් මෑත අය පෙන්වන්නේ නැත',
+  'floor.pin.notFinished': 'පිවිසීම අවසන් වුණේ නැහැ. ජාලය පරීක්ෂා කර නැවත උත්සාහ කරන්න.',
+  'floor.enrol.wrongLength': 'PIN එකේ දිග වෙනස් වී ඇත. නව PIN එකක් තෝරන්න.',
+  'floor.enrol.tooSimple':
+    'මෙම PIN එක පහසුවෙන් අනුමාන කළ හැකියි. එකම ඉලක්කම නැවත නැවත හෝ 1234 වැනි පෙළක් යොදන්න එපා.',
+  'floor.enrol.sameAsTemporary': 'තාවකාලික PIN එකට වඩා වෙනස් PIN එකක් තෝරන්න.',
+  'floor.enrol.refused':
+    'PIN එක සුරැකුණේ නැහැ. විනාඩියකින් නැවත උත්සාහ කරන්න, නැතහොත් අධීක්ෂකගෙන් නව තාවකාලික PIN එකක් ඉල්ලන්න.',
+  'floor.enrol.notSaved': 'PIN එක සුරැකුණේ නැහැ. ජාලය පරීක්ෂා කර නැවත උත්සාහ කරන්න.',
+  'floor.enrol.maybeSet':
+    'ඔබේ නව PIN එක දැනටමත් සුරැකී තිබිය හැකියි. එයින් පිවිසෙන්න. එය පිළිගන්නේ නැත්නම් අධීක්ෂකගෙන් නව තාවකාලික PIN එකක් ඉල්ලන්න.',
+  'floor.enrol.leaveTitle': 'PIN එකක් නැතිව ඉවත් වෙනවාද?',
+  'floor.enrol.leaveHint':
+    'ඔබේ තාවකාලික PIN එක භාවිත කර අවසන්. දැන් ඉවත් වුණොත් අධීක්ෂකගෙන් නව එකක් අවශ්‍යයි.',
+  'floor.enrol.leave': 'ඉවත් වන්න',
+  'floor.enrol.stay': 'රැඳී PIN එක සකසන්න',
   'floor.badge.notAllowed': 'මෙම බැජය මෙම උපාංගයේ භාවිත කළ නොහැක. ඔබේ අධීක්ෂකගෙන් අසන්න.',
   'floor.badge.cameraRefused':
     'කැමරාවට අවසර නැත. ස්කෑනරය භාවිත කරන්න, නැතහොත් උපාංග සැකසීම්වල කැමරාවට අවසර දෙන්න.',
