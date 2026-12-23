@@ -27,6 +27,7 @@ import { moveToInspectionCommand } from '../application/move-to-inspection';
 import { readInspectionRun } from '../application/read-inspection-run';
 import { readInspectionSetup } from '../application/read-inspection-setup';
 import { recordDefectCommand } from '../application/record-defect';
+import { recordReceiptResultCommand } from '../application/record-receipt-result';
 import { recordResultCommand } from '../application/record-result';
 import { readRequest } from '../application/read-request';
 import { readRequestFindings } from '../application/read-request-findings';
@@ -100,6 +101,18 @@ export class QualityController {
         actor: { type: 'user', id: principal.auth.userId, label: principal.loginId },
       },
       command,
+      body,
+    );
+  }
+
+  @Post('receipt-results')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(permissionKey(dispositionSave))
+  async recordReceiptResult(@Req() request: QualityRequest, @Body() body: unknown) {
+    const principal = signedInWithBranch(request);
+    return executeCommand(
+      await this.callerOf(principal),
+      recordReceiptResultCommand({ branchId: principal.branchId }),
       body,
     );
   }

@@ -4,6 +4,9 @@ import {
   dispositionMessages,
   dispositionResultSchema,
   dispositionStates,
+  qualityDecisionErrors,
+  receiptResultVerdicts,
+  recordReceiptResultSchema,
   storedDispositionActions,
 } from '../src/quality-result';
 
@@ -80,5 +83,36 @@ describe('decide disposition', () => {
         movementId: null,
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('record a receipt result', () => {
+  const receipt = { module: 'purchasing', type: 'goods_receipt', id: 'GR-1' };
+  const body = {
+    commandId: id,
+    receipt,
+    verdict: 'fail',
+    reasonCode: 'quality_fail',
+  };
+
+  it('QUA-RCV1 TC1 accepts a fail with a reason and a pass with none', () => {
+    expect(recordReceiptResultSchema.safeParse(body).success).toBe(true);
+    expect(
+      recordReceiptResultSchema.safeParse({ ...body, verdict: 'pass', reasonCode: null }).success,
+    ).toBe(true);
+    expect(receiptResultVerdicts).toEqual(['pass', 'fail']);
+  });
+
+  it('QUA-RCV1 TC1 refuses a fail with no reason code', () => {
+    const refused = recordReceiptResultSchema.safeParse({ ...body, reasonCode: null });
+    expect(refused.success).toBe(false);
+    expect(refused.error?.issues[0]?.path).toEqual(['reasonCode']);
+  });
+
+  it('QUA-RCV1 TC2 names the receipt refusals the command and the decision use', () => {
+    expect(qualityDecisionErrors.receiptNotFound.code).toBe('receipt_not_found');
+    expect(qualityDecisionErrors.receiptResultExists.code).toBe('receipt_result_exists');
+    expect(qualityDecisionErrors.receiptAlreadyReleased.code).toBe('receipt_already_released');
+    expect(qualityDecisionErrors.receiptResultFailed.code).toBe('receipt_result_failed');
   });
 });

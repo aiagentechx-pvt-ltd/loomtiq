@@ -1237,9 +1237,18 @@ export {
   postingStates,
   qualityCommandPaths,
   qualityDecisionErrors,
+  receiptMessages,
+  receiptRefSchema,
+  receiptResultRecordedSchema,
+  receiptResultVerdicts,
+  recordReceiptResultSchema,
+  requestReceiptResultSchema,
   storedDispositionActions,
   type DecideDispositionInput,
   type DispositionResult,
+  type ReceiptResultRecorded,
+  type RecordReceiptResultInput,
+  type RequestReceiptResult,
 } from './quality-result';
 
 export {

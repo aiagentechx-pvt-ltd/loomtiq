@@ -1,6 +1,7 @@
 import {
   inspectionRequestStates,
   worklistQuerySchema,
+  requestReceiptResultSchema,
   worklistRowSchema,
   type WorklistPage,
   type WorklistRow,
@@ -22,6 +23,12 @@ import {
   findStockKeysOfRequests,
   type RequestStockKey,
 } from '../infra/request-stock-key-repository';
+import {
+  findReceiptResultsOfSources,
+  receiptResultKey,
+  type ReceiptRef,
+  type StoredReceiptResult,
+} from '../infra/receipt-result-repository';
 import type { QualityPorts, StockPlace } from './ports';
 
 /** Who reads, in which branch, and how master records are looked up. */
@@ -65,6 +72,7 @@ function worklistRowOf(
     progress: ReadonlyMap<string, { unitsFinished: number; unitsTotal: number }>;
     /** The standard's code and label for each request that has an inspection. */
     standards: ReadonlyMap<string, { code: string; label: string }>;
+    receiptResults: ReadonlyMap<string, StoredReceiptResult>;
   },
 ): WorklistRow {
   const item = names.items.get(record.itemId);
@@ -108,6 +116,34 @@ function worklistRowOf(
     ...(keys === undefined ? {} : { unitCount: keys.length }),
     ...(progress === undefined ? {} : { inspection: progress }),
     ...(inspectionStandard === undefined ? {} : { inspectionStandard }),
+    receiptResult: receiptResultOf(record, names.receiptResults),
+  });
+}
+
+function receiptOf(record: RequestRecord): ReceiptRef | null {
+  if (record.sourceModule === null || record.sourceType === null || record.sourceId === null) {
+    return null;
+  }
+  return { module: record.sourceModule, type: record.sourceType, id: record.sourceId };
+}
+
+function receiptResultOf(
+  record: RequestRecord,
+  stored: ReadonlyMap<string, StoredReceiptResult>,
+): WorklistRow['receiptResult'] {
+  const receipt = receiptOf(record);
+  if (receipt === null) {
+    return null;
+  }
+  const found = stored.get(receiptResultKey(receipt));
+  if (!found) {
+    return null;
+  }
+  return requestReceiptResultSchema.parse({
+    verdict: found.verdict,
+    reasonCode: found.reasonCode,
+    recordedAt: found.recordedAt.toISOString(),
+    recordedBy: found.recordedBy,
   });
 }
 
@@ -162,6 +198,14 @@ export async function worklistRows(
     records.map((record) => record.id),
   );
   const standards = await standardLabelsOfRequests(tx, reader, records);
+  const receiptResults = await findReceiptResultsOfSources(
+    tx,
+    reader.branchId,
+    records.flatMap((record) => {
+      const receipt = receiptOf(record);
+      return receipt === null ? [] : [receipt];
+    }),
+  );
   const stockKeyIds = records.flatMap((record) =>
     (unitKeys.get(record.id) ?? [])
       .map((key) => key.stockKeyId)
@@ -169,7 +213,15 @@ export async function worklistRows(
   );
   const places = await reader.ports.lookupStockPlaces?.(tx, stockKeyIds);
   return records.map((record) =>
-    worklistRowOf(record, { items, suppliers, places, unitKeys, progress, standards }),
+    worklistRowOf(record, {
+      items,
+      suppliers,
+      places,
+      unitKeys,
+      progress,
+      standards,
+      receiptResults,
+    }),
   );
 }
 

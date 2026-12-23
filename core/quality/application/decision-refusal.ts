@@ -16,9 +16,10 @@ export class DecisionRefusal extends WriteError {
   constructor(
     private readonly error: DecisionError,
     field: string,
+    named: readonly string[] = [],
   ) {
     super(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-      fields: [{ field, message: error.message }],
+      fields: [{ field, message: [error.message, ...named].join(' ') }],
     });
     this.name = 'DecisionRefusal';
   }

@@ -13,6 +13,7 @@ describe('quality routes check their own action', () => {
     ['request', 'quality.request.view'],
     ['findings', 'quality.request.view'],
     ['decide', 'quality.disposition.save'],
+    ['recordReceiptResult', 'quality.disposition.save'],
     ['moveToInspection', 'quality.inspection-move.save'],
   ])('QA-T03 TC9 %s requires %s', (method, key) => {
     expect(permissionOf(method)).toBe(key);
@@ -61,6 +62,7 @@ describe('quality routes check their own action', () => {
       'inspectionSetup',
       'moveToInspection',
       'recordDefect',
+      'recordReceiptResult',
       'recordResult',
       'request',
       'startInspection',

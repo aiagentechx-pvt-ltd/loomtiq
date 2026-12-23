@@ -227,6 +227,19 @@ export const worklistRowSchema = z.object({
   inspection: z
     .object({ unitsFinished: z.number().int().min(0), unitsTotal: z.number().int().min(1) })
     .optional(),
+  /**
+   * The receipt-level result of this request's source, or null when none is recorded.
+   * Absent on a worklist row that did not load it. A manual or import request has none.
+   */
+  receiptResult: z
+    .object({
+      verdict: z.enum(['pass', 'fail']),
+      reasonCode: z.string().nullable(),
+      recordedAt: z.iso.datetime(),
+      recordedBy: z.string(),
+    })
+    .nullable()
+    .optional(),
 });
 
 export const worklistPageSchema = z.object({

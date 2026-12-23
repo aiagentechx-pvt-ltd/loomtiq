@@ -10,12 +10,16 @@ const PARTIAL_RELEASE_ACTION = 'partial_release';
 
 export interface RequestToDecide {
   readonly id: string;
+  readonly branchId: string;
   readonly version: number;
   readonly state: string;
   readonly stockKeyId: string | null;
   readonly lotCode: string;
   readonly lotValue: string;
   readonly lotUnit: string;
+  readonly sourceModule: string | null;
+  readonly sourceType: string | null;
+  readonly sourceId: string | null;
   /** The request's stock key rows, empty when it is not made of handling units. */
   readonly stockKeys: readonly RequestStockKey[];
 }
@@ -33,12 +37,16 @@ export async function findRequestToDecide(
   const rows = await tx
     .select({
       id: inspectionRequest.id,
+      branchId: inspectionRequest.branchId,
       version: inspectionRequest.version,
       state: inspectionRequest.state,
       stockKeyId: inspectionRequest.stockKeyId,
       lotCode: inspectionRequest.lotCode,
       lotValue: inspectionRequest.lotValue,
       lotUnit: inspectionRequest.lotUnit,
+      sourceModule: inspectionRequest.sourceModule,
+      sourceType: inspectionRequest.sourceType,
+      sourceId: inspectionRequest.sourceId,
     })
     .from(inspectionRequest)
     .where(
@@ -47,7 +55,8 @@ export async function findRequestToDecide(
         eq(inspectionRequest.branchId, request.branchId),
       ),
     )
-    .limit(1);
+    .limit(1)
+    .for('update');
   const found = rows[0];
   if (!found) {
     return null;
