@@ -102,8 +102,9 @@ const rulePorts = {
 async function ruleOn(
   locationId: string,
   rule: { zoneKey: string | null; capacityUnits: number | null },
+  ruledBranchId = branchId(),
 ) {
-  await runCommand(savePlaceRuleCommand({ branchId: branchId(), ports: rulePorts }), {
+  await runCommand(savePlaceRuleCommand({ branchId: ruledBranchId, ports: rulePorts }), {
     commandId: uuidv7(),
     locationId,
     expectedVersion: null,
@@ -296,6 +297,32 @@ describe('place rack read', () => {
     await ruleOn(rackId, { zoneKey: 'general', capacityUnits: 3 });
     const rack = await readRack(placeId);
     expect(placeOf(rack, placeId)).toMatchObject({ zoneKey: 'general', capacityUnits: 3, used: 0 });
+  });
+
+  it('#933 TC12 a place never takes the rule of the same path in another branch', async () => {
+    const seedRackIn = async (branchIndex: 0 | 1) => {
+      const rackId = await seedPlace({ code: 'RACK-S', parentId: null, branchIndex });
+      const placeId = await seedPlace({
+        code: 'RACK-S-1',
+        parentId: rackId,
+        path: 'RACK-S/RACK-S-1',
+        branchIndex,
+      });
+      return { rackId, placeId };
+    };
+    const here = await seedRackIn(0);
+    const elsewhere = await seedRackIn(1);
+    await ruleOn(
+      elsewhere.rackId,
+      { zoneKey: 'general', capacityUnits: 3 },
+      tenantBranchId(homeTenant(database), 1),
+    );
+
+    const rackHere = await readRack(here.placeId);
+    const rackElsewhere = await readRack(elsewhere.placeId);
+
+    expect(placeOf(rackHere, here.placeId)).toMatchObject({ zoneKey: null, capacityUnits: null });
+    expect(placeOf(rackElsewhere, elsewhere.placeId)).toMatchObject({ zoneKey: 'general' });
   });
 
   it('#931 TC4 the statement count stays flat for 5 and 50 places when rules and stock are read', async () => {

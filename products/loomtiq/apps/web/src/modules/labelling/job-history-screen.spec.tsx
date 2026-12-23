@@ -12,6 +12,7 @@ const row: PrintJobRow = {
   printedBy: { id: SUBJECT_ID, name: 'Asha' },
   printedAt: '2026-12-01T08:00:00.000Z',
   reprintReason: 'damaged',
+  reprintReasonLabel: 'Label is damaged',
   outcome: 'failed',
 };
 
@@ -21,8 +22,14 @@ describe('PRT-11 job history screen', () => {
     expect(await screen.findByText('PAL-000123')).toBeTruthy();
     expect(screen.getByText('Goods-in 1')).toBeTruthy();
     expect(screen.getByText('Asha')).toBeTruthy();
-    expect(screen.getByText('damaged')).toBeTruthy();
+    expect(screen.getByText('Label is damaged')).toBeTruthy();
     expect(screen.getByText('Not printed')).toBeTruthy();
+  });
+
+  it('#921 TC6 shows the reprint reason in words, never its code', async () => {
+    renderInKit(<JobHistoryScreen api={new MemoryLabellingApi({ jobs: [row] })} />);
+    expect(await screen.findByText('Label is damaged')).toBeTruthy();
+    expect(screen.queryByText('damaged')).toBeNull();
   });
 
   it('PRT-11 shows the error state with Try again when the read fails', async () => {

@@ -20,6 +20,7 @@ import {
   formIsReadOnly,
   Input,
   LookupSelect,
+  ReviewDialog,
   SaveConflictView,
   Select,
   Stack,
@@ -129,7 +130,7 @@ export function checkBody(draft: IdentityCheckDraft) {
   };
 }
 
-/** A password that has just been issued. It lives in this state only until the drawer closes. */
+/** A password that has just been issued. It lives in this state only until its dialog closes. */
 export interface IssuedView {
   name: string;
   issue: TemporaryPasswordIssue;
@@ -187,37 +188,40 @@ export function IdentityCheckFields({
   );
 }
 
-/** Shown once, with a copy button. Nothing here is written to storage or logged. */
-export function TemporaryPasswordPanel({ view }: { view: IssuedView }) {
-  const clock = useBranchClock();
-  const [copied, setCopied] = useState<'idle' | 'done' | 'failed'>('idle');
+type CopyState = 'idle' | 'done' | 'failed';
+
+function useCopyPassword(password: string) {
+  const [copied, setCopied] = useState<CopyState>('idle');
   async function copy() {
     try {
-      await navigator.clipboard.writeText(view.issue.temporaryPassword);
+      await navigator.clipboard.writeText(password);
       setCopied('done');
     } catch {
       setCopied('failed');
     }
   }
+  return { copied, copy };
+}
+
+/** Who the password is for, the password, whether it was copied, the warning and the expiry. */
+function IssuedPassword({
+  view,
+  copied,
+  copyButton,
+}: {
+  view: IssuedView;
+  copied: CopyState;
+  copyButton?: ReactNode;
+}) {
+  const clock = useBranchClock();
   return (
-    <section
-      aria-label={translate('access.temporaryPassword.heading')}
-      className="lq-secret-panel"
-    >
-      <h3>{translate('access.temporaryPassword.heading')}</h3>
+    <>
       <p className="lq-section-note">
         {translate('access.temporaryPassword.intro', { name: view.name })}
       </p>
       <div className="lq-secret">
         <code>{view.issue.temporaryPassword}</code>
-        <Button
-          primary
-          onClick={() => {
-            void copy();
-          }}
-        >
-          {translate('access.temporaryPassword.copy')}
-        </Button>
+        {copyButton}
       </div>
       <p role="status" className="lq-section-note">
         {copied === 'done' ? translate('access.temporaryPassword.copied') : null}
@@ -231,7 +235,59 @@ export function TemporaryPasswordPanel({ view }: { view: IssuedView }) {
           when: clock.formatDateTime(view.issue.expiresAt),
         })}
       </p>
+    </>
+  );
+}
+
+/** Shown once, with a copy button. Nothing here is written to storage or logged. */
+export function TemporaryPasswordPanel({ view }: { view: IssuedView }) {
+  const { copied, copy } = useCopyPassword(view.issue.temporaryPassword);
+  return (
+    <section aria-label={translate('access.temporaryPassword.heading')} className="lq-secret-panel">
+      <h3>{translate('access.temporaryPassword.heading')}</h3>
+      <IssuedPassword
+        view={view}
+        copied={copied}
+        copyButton={
+          <Button
+            primary
+            onClick={() => {
+              void copy();
+            }}
+          >
+            {translate('access.temporaryPassword.copy')}
+          </Button>
+        }
+      />
     </section>
+  );
+}
+
+/** The same content in a dialog. A click outside or Esc keeps it open: the password cannot be read again. */
+export function TemporaryPasswordDialog({
+  view,
+  onClose,
+}: {
+  view: IssuedView;
+  onClose: () => void;
+}) {
+  const { copied, copy } = useCopyPassword(view.issue.temporaryPassword);
+  return (
+    <ReviewDialog
+      open
+      title={translate('access.temporaryPassword.heading')}
+      cancelLabel={translate('access.devices.done')}
+      confirmLabel={translate('access.temporaryPassword.copy')}
+      keepOpenOnOutside
+      onCancel={onClose}
+      onConfirm={() => {
+        void copy();
+      }}
+    >
+      <div className="lq-secret-panel">
+        <IssuedPassword view={view} copied={copied} />
+      </div>
+    </ReviewDialog>
   );
 }
 
@@ -381,7 +437,8 @@ export function UserScreen({
   const [failure, setFailure] = useState<WriteFailure | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [check, setCheck] = useState<IdentityCheckDraft>(EMPTY_CHECK);
-  const [issued, setIssued] = useState<IssuedView | null>(null);
+  /** `recordId` is the open record (`edit`) the password was asked for on. */
+  const [issued, setIssued] = useState<(IssuedView & { recordId: string }) | null>(null);
   const [formDirty, setFormDirty] = useState(false);
   const [assignmentsDirty, setAssignmentsDirty] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -601,7 +658,11 @@ export function UserScreen({
     if (currentEdit === 'new') {
       const created = await api.createUser(parsed.data);
       if (created.ok) {
-        setIssued({ name: values.displayName, issue: created.data.issued });
+        setIssued({
+          recordId: currentEdit,
+          name: values.displayName,
+          issue: created.data.issued,
+        });
       }
       return applySave(
         created.ok ? { ok: true, data: created.data.user } : created,
@@ -639,7 +700,7 @@ export function UserScreen({
       return;
     }
     setFailure(null);
-    setIssued({ name: current.displayName, issue: result.data });
+    setIssued({ recordId: current.id, name: current.displayName, issue: result.data });
   }
 
   function applySave(
@@ -723,16 +784,21 @@ export function UserScreen({
   }
 
   function requestClose() {
-    if (issued) {
-      setIssued(null);
-      onEdit(null);
-      return;
-    }
     if (formDirty || assignmentsDirty || conflict) {
       setClosing(true);
       return;
     }
     onEdit(null);
+  }
+
+  function closeIssued() {
+    if (issued?.recordId === edit) {
+      // Closing the record clears `issued`. Clearing it here first would show the drawer again.
+      onEdit(null);
+      return;
+    }
+    // The answer came after the user left that record: whatever is open now stays open.
+    setIssued(null);
   }
 
   function stay() {
@@ -1037,7 +1103,7 @@ export function UserScreen({
       />
       {missing ? <p role="alert">{translate('form.notFound')}</p> : null}
       <EntityDrawer
-        open={open}
+        open={open && issued === null}
         mode={mode}
         width={640}
         title={
@@ -1048,13 +1114,11 @@ export function UserScreen({
           ) : undefined
         }
         formId="user-form"
-        readOnly={readOnly || issued !== null}
+        readOnly={readOnly}
         primaryKey={conflict ? 'conflict.save' : mode === 'create' ? 'form.create' : 'form.save'}
         onClose={requestClose}
       >
-        {issued ? (
-          <TemporaryPasswordPanel view={issued} />
-        ) : conflict ? (
+        {conflict ? (
           <SaveConflictView
             changedBy={conflict.changedBy}
             changedAt={conflict.changedAt}
@@ -1071,6 +1135,7 @@ export function UserScreen({
           drawerBody
         )}
       </EntityDrawer>
+      {issued ? <TemporaryPasswordDialog view={issued} onClose={closeIssued} /> : null}
       <UnsavedChangesGuard
         open={closing || leaving}
         record={recordLabel}

@@ -2,13 +2,13 @@ import { useState } from 'react';
 import {
   placeRuleLimits,
   savePlaceRuleCommandSchema,
-  type PlaceRuleView,
   type SavePlaceRuleCommand,
 } from '@loomtiq/contracts';
 import { useHeldCommand, useIntentCommandId } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { InventoryCommandFailure } from './http-inventory-command-api';
 import type { PlaceRuleApi } from './http-place-rule-api';
+import type { PlaceRuleDraft } from './place-rule-draft';
 
 /** The write API's code for a save made on an old version. */
 const STALE_VERSION_CODE = 'WRITE-003';
@@ -36,11 +36,11 @@ function refusalOf(error: InventoryCommandFailure, t: Messages): SaveFailure {
 
 export interface UseSavePlaceRuleOptions {
   api: PlaceRuleApi;
-  rule: PlaceRuleView;
+  rule: PlaceRuleDraft;
   onSaved: () => void;
 }
 
-/** What the person typed, as one save command on the version the list returned. */
+/** What the person typed, as one save command on the version the list returned (null for a first rule). */
 export function useSavePlaceRule({ api, rule, onSaved }: UseSavePlaceRuleOptions) {
   const t = useMessages();
   const ids = useIntentCommandId();
