@@ -190,8 +190,45 @@ export const openOrderLineSample: readonly SampleOpenOrderLine[] = [
   ]),
 ];
 
+const plainAttribute = { unit: null, unitDecimals: null, required: false, allowedValues: null };
+
+const bestBefore = {
+  ...plainAttribute,
+  code: 'best_before',
+  label: 'Best before',
+  valueType: 'date',
+} as const;
+
 /** The package types an edition's pack might name. */
 export const packageTypeSample: PackageTypes['rows'] = [
   { typeKey: 'box', label: 'Box', attributes: [] },
-  { typeKey: 'carton', label: 'Carton', attributes: [] },
+  { typeKey: 'carton', label: 'Carton', attributes: [bestBefore] },
+  {
+    typeKey: 'drum',
+    label: 'Drum',
+    attributes: [
+      {
+        ...plainAttribute,
+        code: 'fill_height',
+        label: 'Fill height',
+        valueType: 'decimal',
+        unit: 'CMT',
+        unitDecimals: 1,
+        required: true,
+      },
+      { ...bestBefore, required: true },
+      { ...plainAttribute, code: 'sealed', label: 'Sealed', valueType: 'boolean' },
+      {
+        ...plainAttribute,
+        code: 'grade',
+        label: 'Grade',
+        valueType: 'enumerated',
+        allowedValues: [
+          { value: 'a', label: 'Grade A' },
+          { value: 'b', label: 'Grade B' },
+        ],
+      },
+      { ...plainAttribute, code: 'remark', label: 'Remark', valueType: 'text' },
+    ],
+  },
 ];

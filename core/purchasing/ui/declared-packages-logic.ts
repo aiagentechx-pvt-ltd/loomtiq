@@ -1,24 +1,44 @@
 import type { OpenOrderLine, SaveExpectedReceiptInput } from '@loomtiq/contracts';
 import { addDecimal } from '@loomtiq/decimal';
 import type { useMessages } from '@loomtiq/ui/shell';
+import {
+  attributeFieldKey,
+  attributeProblem,
+  suppliedAttributesOf,
+  type PackageType,
+  type TypeDependentFields,
+} from './package-attributes-logic';
 import { lineUnitOf, positiveDecimalOf, quantityProblem, type EntryUnit } from './quantity-entry';
 
 type Messages = ReturnType<typeof useMessages>;
 
 /** One package as the clerk types it. The fields have the names the save command gives them. */
-export interface PackageDraft {
+export interface PackageDraft extends TypeDependentFields {
   /** Tells the rows apart on the screen; it is not sent. */
   key: string;
   /** The supplier's package number. */
   label: string;
-  typeKey: string;
   lotCode: string;
   quantity: string;
   netWeight: string;
   grossWeight: string;
 }
 
-export type PackageField = Exclude<keyof PackageDraft, 'key'>;
+export type PackageField = Exclude<keyof PackageDraft, 'key' | 'attributes' | 'droppedAttributes'>;
+
+/** What the packages of a receipt are checked against. */
+export interface PackageRules {
+  /** Null while packages take no weights. */
+  weightUnit: EntryUnit | null;
+  packageTypes: readonly PackageType[];
+}
+
+export function packageTypeOf(
+  { typeKey }: Pick<PackageDraft, 'typeKey'>,
+  { packageTypes }: Pick<PackageRules, 'packageTypes'>,
+): PackageType | undefined {
+  return packageTypes.find((type) => type.typeKey === typeKey);
+}
 
 /** An order line the receipt declares, with its typed quantity and its packages. */
 export interface ChosenLine {
@@ -36,6 +56,8 @@ export function blankPackage(): PackageDraft {
     quantity: '',
     netWeight: '',
     grossWeight: '',
+    attributes: {},
+    droppedAttributes: [],
   };
 }
 
@@ -96,12 +118,13 @@ function repeatedNumbers(labels: readonly string[]): ReadonlySet<number> {
   );
 }
 
-/** The broken rules of all packages, by `packageFieldKey`. A repeated number is named at each repeat after the first. */
+/** The broken rules of all packages, by `packageFieldKey` and `attributeFieldKey`. A repeated number is named at each repeat after the first. */
 export function packageProblemsOf(
   chosenLines: readonly ChosenLine[],
-  weightUnit: EntryUnit | null,
+  rules: PackageRules,
   t: Messages,
 ): Readonly<Record<string, string>> {
+  const { weightUnit } = rules;
   const all = chosenLines.flatMap(({ line, packages }) =>
     packages.map((draft, index) => ({ line, draft, index })),
   );
@@ -113,10 +136,17 @@ export function packageProblemsOf(
       netWeight: filledProblem(draft.netWeight, weightUnit, t),
       grossWeight: grossProblem(draft, weightUnit, t),
     };
-    return checkedFields.map((field) => ({
-      key: packageFieldKey(line.purchaseOrderLineId, index, field),
-      problem: problems[field],
-    }));
+    const attributes = packageTypeOf(draft, rules)?.attributes ?? [];
+    return [
+      ...checkedFields.map((field) => ({
+        key: packageFieldKey(line.purchaseOrderLineId, index, field),
+        problem: problems[field],
+      })),
+      ...attributes.map((attribute) => ({
+        key: attributeFieldKey(line.purchaseOrderLineId, index, attribute.code),
+        problem: attributeProblem(attribute, draft, t),
+      })),
+    ];
   });
   return Object.fromEntries(
     found.flatMap(({ key, problem }) => (problem === null ? [] : [[key, problem]])),
@@ -135,15 +165,15 @@ function weightOf(typed: string, weightUnit: EntryUnit | null): DeclaredUnit['ne
 export function declaredUnitsOf(
   packages: readonly PackageDraft[],
   unit: string,
-  weightUnit: EntryUnit | null,
+  rules: PackageRules,
 ): DeclaredUnit[] {
   return packages.map((draft) => ({
     label: draft.label.trim(),
     typeKey: draft.typeKey,
     lotCode: draft.lotCode.trim() === '' ? null : draft.lotCode.trim(),
     quantity: { value: draft.quantity.trim(), unit },
-    netWeight: weightOf(draft.netWeight, weightUnit),
-    grossWeight: weightOf(draft.grossWeight, weightUnit),
-    attributes: [],
+    netWeight: weightOf(draft.netWeight, rules.weightUnit),
+    grossWeight: weightOf(draft.grossWeight, rules.weightUnit),
+    attributes: suppliedAttributesOf(draft, packageTypeOf(draft, rules)),
   }));
 }
