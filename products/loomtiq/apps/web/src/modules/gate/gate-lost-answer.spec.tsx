@@ -2,26 +2,20 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGateSample, GateScreen, httpGateApi, MemoryGateApi } from '@loomtiq/gate/ui';
 import {
+  afterMidnight,
   bodyOf,
   busyGateway,
+  cleanUpAndRestoreClock,
   expiredSignIn,
   refusalAt,
+  startJustBeforeMidnight,
   unknownWords,
   type FetchStub,
 } from '../lost-answer-fixtures';
 import { SignedIn } from '../signed-in';
 
-const beforeMidnight = new Date('2026-12-14T23:59:00.000Z');
-const afterMidnight = new Date('2026-12-15T00:01:00.000Z');
-
-beforeEach(() => {
-  localStorage.clear();
-  vi.useFakeTimers({ toFake: ['Date'], now: beforeMidnight });
-});
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-});
+beforeEach(startJustBeforeMidnight);
+afterEach(cleanUpAndRestoreClock);
 
 const sample = createGateSample();
 

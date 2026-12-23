@@ -14,25 +14,19 @@ import {
   sampleGatePassSheet,
 } from '@loomtiq/purchasing/ui';
 import {
+  afterMidnight,
   bodyOf,
   busyGateway,
+  cleanUpAndRestoreClock,
   refusalAt,
+  startJustBeforeMidnight,
   unknownWords,
   type FetchStub,
 } from '../lost-answer-fixtures';
 import { SignedIn } from '../signed-in';
 
-const beforeMidnight = new Date('2026-12-14T23:59:00.000Z');
-const afterMidnight = new Date('2026-12-15T00:01:00.000Z');
-
-beforeEach(() => {
-  localStorage.clear();
-  vi.useFakeTimers({ toFake: ['Date'], now: beforeMidnight });
-});
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-});
+beforeEach(startJustBeforeMidnight);
+afterEach(cleanUpAndRestoreClock);
 
 const lostAnswers = () => vi.fn<typeof fetch>(() => Promise.resolve(busyGateway()));
 const sendAgainButton = () => screen.findByRole('button', { name: 'Send it again' });
