@@ -69,6 +69,11 @@ describe('My profile', () => {
     expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
   });
 
+  it('#1122 TC1 has no heading without text while it loads', () => {
+    renderPage({ state: { kind: 'loading' } });
+    expect(screen.queryAllByRole('heading').filter((heading) => !heading.textContent)).toEqual([]);
+  });
+
   it('says Did not load, and Try again asks again', () => {
     const { onRetry } = renderPage({ state: { kind: 'failed' } });
     expect(screen.getByText('Did not load')).toBeTruthy();
