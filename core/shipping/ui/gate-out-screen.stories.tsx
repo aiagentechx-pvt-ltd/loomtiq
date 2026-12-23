@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
-import { GateOutScreen, type GateOutScreenProps } from './gate-out-screen';
+import { GateOutScreen } from './gate-out-screen';
 import { MemoryShippingApi } from './memory-shipping-api';
+import type { GateOutApi } from './use-gate-out';
 
 const scanLabel = 'Scan the gate pass, or type the pass or dispatch number';
 
@@ -11,10 +12,10 @@ async function scan(canvasElement: HTMLElement, code: string): Promise<void> {
   await userEvent.type(box, `${code}{Enter}`);
 }
 
-const sample = new MemoryShippingApi({ withSampleDispatches: true });
+const sampleApi = new MemoryShippingApi({ withSampleDispatches: true });
 
-const lostAnswerApi: GateOutScreenProps['api'] = {
-  lookupDispatch: (code) => sample.lookupDispatch(code),
+const lostAnswerApi: GateOutApi = {
+  lookupDispatch: (code) => sampleApi.lookupDispatch(code),
   gateOut: () => Promise.reject(new Error('offline')),
 };
 

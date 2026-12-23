@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { dispatchErrors } from '@loomtiq/contracts';
 import {
   GateOutScreen,
@@ -332,10 +332,25 @@ describe('gate-out screen parity', () => {
 });
 
 describe('gate-out screen layout', () => {
+  let scrollIntoView: MockInstance<Element['scrollIntoView']>;
+  beforeEach(() => {
+    scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+  /** The alert precedes the scan box and the page has scrolled to it. */
+  function expectShownOnTop(alert: HTMLElement) {
+    expect(alert.compareDocumentPosition(scanBox())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const isScrolledTo = scrollIntoView.mock.contexts.some(
+      (shown) => shown instanceof Element && shown.contains(alert),
+    );
+    expect(isScrolledTo).toBe(true);
+  }
+
   const offline = () => Promise.reject(new Error('offline'));
 
   it('#464 TC1 a failed gate-out is told above the scan box and brought into view, and focus stays where it was', async () => {
-    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
     renderScreen(sampleApi(offline));
     await scan('GP-00001');
     const confirm = await screen.findByRole('button', { name: /Confirm gate-out/ });
@@ -343,12 +358,8 @@ describe('gate-out screen layout', () => {
     await userEvent.click(confirm);
     const alert = await screen.findByRole('alert');
 
-    expect(alert.compareDocumentPosition(scanBox())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(scrollIntoView.mock.instances.some((shown) => (shown as Element).contains(alert))).toBe(
-      true,
-    );
+    expectShownOnTop(alert);
     expect(document.activeElement).toBe(confirm);
-    scrollIntoView.mockRestore();
   });
 
   it('#464 TC2 the same failure a second time is announced again, and focus stays on Try again', async () => {
@@ -357,11 +368,13 @@ describe('gate-out screen layout', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Confirm gate-out/ }));
     const firstWords = await screen.findByText(/Press again/);
     const retry = screen.getByRole('button', { name: 'Try again' });
+    scrollIntoView.mockClear();
 
     await userEvent.click(retry);
 
     // A screen reader speaks an alert again only when its words are added anew.
     await vi.waitFor(() => expect(screen.getByText(/Press again/)).not.toBe(firstWords));
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(retry);
   });
 
@@ -370,8 +383,15 @@ describe('gate-out screen layout', () => {
 
     await scan('GP-00001');
 
-    const alert = await screen.findByRole('alert');
-    expect(alert.compareDocumentPosition(scanBox())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expectShownOnTop(await screen.findByRole('alert'));
+  });
+
+  it('#464 TC3 a code no dispatch has is told above the scan box', async () => {
+    renderScreen(sampleApi());
+
+    await scan('GP-99999');
+
+    expectShownOnTop(await screen.findByRole('alert'));
   });
 
   it('#464 TC4 the verified banner names the customer, the vehicle and the units', async () => {
@@ -390,5 +410,46 @@ describe('gate-out screen layout', () => {
     await screen.findByRole('region', { name: 'Dispatch DSP-00001' });
     expect(screen.getByText('Destination').nextElementSibling?.textContent).toBe('Port');
     expect(screen.getByText('Delivery note').nextElementSibling?.textContent).toBe('DN-1140');
+  });
+
+  it('#464 TC6 Try again pressed twice while the first press is on its way sends one command', async () => {
+    const gateOut = vi
+      .fn<ShippingApi['gateOut']>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockImplementation(() => new Promise(() => undefined));
+    renderScreen(sampleApi(gateOut));
+    await scan('GP-00001');
+    await userEvent.click(await screen.findByRole('button', { name: /Confirm gate-out/ }));
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+
+    await userEvent.click(retry);
+    await userEvent.click(retry);
+
+    expect(gateOut).toHaveBeenCalledTimes(2);
+  });
+
+  it('#464 TC7 when Try again goes away after a refusal, the scan box takes the focus', async () => {
+    const gateOut = vi
+      .fn<ShippingApi['gateOut']>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(writeRefusal(dispatchErrors.dispatchAlreadyShipped, 'dispatchId'));
+    renderScreen(sampleApi(gateOut));
+    await scan('GP-00001');
+    await userEvent.click(await screen.findByRole('button', { name: /Confirm gate-out/ }));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    await screen.findByText('This dispatch has already gone through the gate.');
+    expect(document.activeElement).toBe(scanBox());
+  });
+
+  it('#464 TC7 looking a code up again puts the focus in the scan box', async () => {
+    renderScreen({ lookupDispatch: offline, gateOut: vi.fn<ShippingApi['gateOut']>() });
+    await scan('GP-00001');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    await screen.findByRole('alert');
+    expect(document.activeElement).toBe(scanBox());
   });
 });

@@ -11,7 +11,7 @@ import {
 } from '@loomtiq/ui/form';
 import { PageFrame, useBranchClock, useMessages, type Crumb } from '@loomtiq/ui/shell';
 import { statusLooks } from './dispatch-table';
-import { useGateOut, type GateFailure, type GateOutApi } from './use-gate-out';
+import { useGateOut, type GateOutApi } from './use-gate-out';
 
 const gateOutCrumbs: Crumb[] = [
   { labelKey: 'nav.purchasing' },
@@ -133,16 +133,22 @@ function DispatchCard(props: DispatchCardProps) {
   );
 }
 
-/** Shows a problem at the top of the page and scrolls to it. The focus stays where the guard works. */
-function ProblemAlert({ failure, onRetry }: { failure: GateFailure; onRetry?: () => void }) {
+interface ProblemAlertProps {
+  words: string;
+  /** Grows when the same problem happens again, so that it is told again. */
+  sequence?: number;
+  onRetry?: () => void;
+}
+
+/** Confirm sits below the card, so this alert may be out of view: it scrolls to itself, and leaves the focus where the guard works. */
+function ProblemAlert({ words, sequence = 0, onRetry }: ProblemAlertProps) {
   const t = useMessages();
-  const place = useRef<HTMLDivElement>(null);
-  const { words, sequence } = failure;
+  const alertBox = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    place.current?.scrollIntoView({ block: 'nearest' });
+    alertBox.current?.scrollIntoView({ block: 'nearest' });
   }, [sequence]);
   return (
-    <div ref={place}>
+    <div ref={alertBox}>
       <InlineAlert
         tone="error"
         // A screen reader speaks the alert again only when its words are added anew.
@@ -164,24 +170,20 @@ function GateProblem({ gate }: { gate: ReturnType<typeof useGateOut> }) {
   if (failure !== null) {
     return (
       <ProblemAlert
-        failure={failure}
+        words={failure.words}
+        sequence={failure.sequence}
         onRetry={gate.canRetry ? () => void gate.confirm() : undefined}
       />
     );
   }
   if (scanned.kind === 'missing') {
-    return <InlineAlert tone="error" title={t('shipping.gateOut.noMatch')} />;
+    return <ProblemAlert words={t('shipping.gateOut.noMatch')} />;
   }
   if (scanned.kind === 'lookupFailed') {
     return (
-      <InlineAlert
-        tone="error"
-        title={t('shipping.gateOut.lookupFailed', { code: scanned.code })}
-        action={{
-          label: t('shipping.gateOut.retry'),
-          button: true,
-          onClick: () => void gate.scan(scanned.code),
-        }}
+      <ProblemAlert
+        words={t('shipping.gateOut.lookupFailed', { code: scanned.code })}
+        onRetry={() => void gate.retryLookup(scanned.code)}
       />
     );
   }
