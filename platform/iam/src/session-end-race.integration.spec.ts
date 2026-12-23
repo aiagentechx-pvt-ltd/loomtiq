@@ -265,7 +265,7 @@ describe('a token stored while its session ends (integration)', () => {
     const other = await signIn(userId);
 
     await endDuringStore(userId, other.sessionId, () =>
-      revokeOtherSessions({ auth, db }, userId, kept.refreshToken),
+      revokeOtherSessions({ db }, userId, kept.refreshToken),
     );
 
     expect(await leftOf(userId)).toEqual({
@@ -278,7 +278,7 @@ describe('a token stored while its session ends (integration)', () => {
     const userId = await makeUser();
     const { sessionId } = await signIn(userId);
 
-    await endDuringStore(userId, sessionId, () => revokeUser(auth, userId));
+    await endDuringStore(userId, sessionId, () => revokeUser({ db }, userId));
 
     expect(await leftOf(userId)).toEqual(nothing);
   });
@@ -338,5 +338,96 @@ describe('a token stored while its session ends (integration)', () => {
     expect(await others).toEqual([1, undefined, 200]);
     expect(await leftOf(userId)).toEqual(nothing);
     expect((await leftOf(otherUserId)).sessions).toEqual([goesOn.sessionId]);
+  });
+
+  /** A sign-in whose session has expired and that Better Auth has come across since. */
+  async function signInMetAfterExpiry(userId: string): Promise<SignIn> {
+    const signedIn = await signIn(userId);
+    await db
+      .update(session)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(session.id, signedIn.sessionId));
+    await meetSession(signedIn.sessionToken);
+    return signedIn;
+  }
+
+  /** Better Auth clears an expired session away when it comes across it. */
+  async function meetSession(sessionToken: string): Promise<void> {
+    const ctx = await auth.$context;
+    await ctx.internalAdapter.deleteSession(sessionToken);
+  }
+
+  it('#976 TC1 revoking a user during a refresh of an expired sign-in leaves no token', async () => {
+    const userId = await makeUser();
+    const { sessionId } = await signInMetAfterExpiry(userId);
+
+    await endDuringStore(userId, sessionId, () => revokeUser({ db }, userId));
+
+    expect(await leftOf(userId)).toEqual(nothing);
+  });
+
+  it('#976 TC1 ending the other sessions during a refresh of an expired one leaves only the kept one', async () => {
+    const userId = await makeUser();
+    const kept = await signIn(userId);
+    const other = await signInMetAfterExpiry(userId);
+
+    await endDuringStore(userId, other.sessionId, () =>
+      revokeOtherSessions({ db }, userId, kept.refreshToken),
+    );
+
+    expect(await leftOf(userId)).toEqual({
+      sessions: [kept.sessionId],
+      tokens: [storedRefreshToken(kept.refreshToken)],
+    });
+  });
+
+  it('#976 TC2 an expired session stays while its refresh token lives, and the token still refreshes', async () => {
+    const userId = await makeUser();
+    const { sessionId, refreshToken } = await signInMetAfterExpiry(userId);
+
+    expect((await leftOf(userId)).sessions).toEqual([sessionId]);
+    expect((await refresh(refreshToken)).status).toBe(200);
+  });
+
+  it('#976 TC2 an expired session stays while a refresh has used up its only token', async () => {
+    const userId = await makeUser();
+    const { sessionId, sessionToken, refreshToken } = await signInMetAfterExpiry(userId);
+    await db
+      .update(oauthRefreshToken)
+      .set({ revoked: new Date() })
+      .where(eq(oauthRefreshToken.token, storedRefreshToken(refreshToken)));
+
+    await meetSession(sessionToken);
+
+    expect((await leftOf(userId)).sessions).toEqual([sessionId]);
+  });
+
+  it('#976 TC3 an expired session goes once its refresh tokens have expired too', async () => {
+    const userId = await makeUser();
+    const { sessionToken, refreshToken } = await signInMetAfterExpiry(userId);
+    await db
+      .update(oauthRefreshToken)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(oauthRefreshToken.token, storedRefreshToken(refreshToken)));
+
+    await meetSession(sessionToken);
+
+    expect((await leftOf(userId)).sessions).toEqual([]);
+  });
+
+  it('#976 TC4 revoking a user ends expired and live sign-ins, and leaves other people alone', async () => {
+    const userId = await makeUser();
+    await signInMetAfterExpiry(userId);
+    await signIn(userId);
+    const otherUserId = await makeUser();
+    const other = await signIn(otherUserId);
+
+    await revokeUser({ db }, userId);
+
+    expect(await leftOf(userId)).toEqual(nothing);
+    expect(await leftOf(otherUserId)).toEqual({
+      sessions: [other.sessionId],
+      tokens: [storedRefreshToken(other.refreshToken)],
+    });
   });
 });

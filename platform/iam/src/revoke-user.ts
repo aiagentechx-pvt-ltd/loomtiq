@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import { and, eq, gt, inArray, isNull, like, ne, or } from 'drizzle-orm';
-import type { IamAuth } from './auth.js';
 import {
   changeTicketIdentifierPrefix,
   floorPinTicketIdentifierPrefix,
@@ -14,31 +13,39 @@ import { login, oauthAccessToken, oauthRefreshToken, session, verification } fro
  * waiting for them. The sessions go before the tokens, so a token cannot be stored for one of them
  * after the tokens went.
  */
-export async function revokeUser(auth: IamAuth, userId: string): Promise<void> {
-  const ctx = await auth.$context;
-  await ctx.internalAdapter.deleteUserSessions(userId);
-  await ctx.adapter.deleteMany({
-    model: 'oauthRefreshToken',
-    where: [{ field: 'userId', value: userId }],
+export async function revokeUser(iam: { db: IamDatabase }, userId: string): Promise<void> {
+  await iam.db.transaction(async (tx) => {
+    const sessions = await tx
+      .select({ id: session.id })
+      .from(session)
+      .where(eq(session.userId, userId));
+    await endSessions(
+      tx,
+      sessions.map((row) => row.id),
+    );
+    // A sign-in that finished after the list above was read.
+    await tx.delete(session).where(eq(session.userId, userId));
+    // What is left has no session any more.
+    await tx.delete(oauthAccessToken).where(eq(oauthAccessToken.userId, userId));
+    await tx.delete(oauthRefreshToken).where(eq(oauthRefreshToken.userId, userId));
+    await deleteTickets(tx, userId, changeTicketIdentifierPrefix);
+    await deleteTickets(tx, userId, floorPinTicketIdentifierPrefix);
   });
-  await ctx.adapter.deleteMany({
-    model: 'oauthAccessToken',
-    where: [{ field: 'userId', value: userId }],
-  });
-  await ctx.adapter.deleteMany({
-    model: 'verification',
-    where: [
-      { field: 'identifier', operator: 'starts_with', value: changeTicketIdentifierPrefix },
-      { field: 'value', operator: 'starts_with', value: ticketValuePrefix(userId) },
-    ],
-  });
-  await ctx.adapter.deleteMany({
-    model: 'verification',
-    where: [
-      { field: 'identifier', operator: 'starts_with', value: floorPinTicketIdentifierPrefix },
-      { field: 'value', operator: 'starts_with', value: ticketValuePrefix(userId) },
-    ],
-  });
+}
+
+async function deleteTickets(
+  executor: IamExecutor,
+  userId: string,
+  identifierPrefix: string,
+): Promise<void> {
+  await executor
+    .delete(verification)
+    .where(
+      and(
+        like(verification.identifier, `${identifierPrefix}%`),
+        like(verification.value, `${ticketValuePrefix(userId)}%`),
+      ),
+    );
 }
 
 /** How Better Auth stores a refresh token: the SHA-256 of the token, base64url without padding. */
@@ -52,13 +59,13 @@ export function storedRefreshToken(token: string): string {
  * A token IAM does not recognise (an old rotation, or none) keeps nothing, which is the safe side.
  */
 export async function revokeOtherSessions(
-  iam: { auth: IamAuth; db: IamDatabase },
+  iam: { db: IamDatabase },
   userId: string,
   keepRefreshToken: string | null,
 ): Promise<void> {
   const kept = await keptRefreshToken(iam.db, userId, keepRefreshToken);
   if (!kept) {
-    await revokeUser(iam.auth, userId);
+    await revokeUser(iam, userId);
     return;
   }
   const isOther = kept.sessionId
@@ -70,6 +77,8 @@ export async function revokeOtherSessions(
       tx,
       others.map((row) => row.id),
     );
+    // A sign-in that finished with the old password after the list above was read.
+    await tx.delete(session).where(isOther);
     // What is left has no session any more, or shares the kept one.
     await tx
       .delete(oauthAccessToken)
@@ -82,16 +91,7 @@ export async function revokeOtherSessions(
     await tx
       .delete(oauthRefreshToken)
       .where(and(eq(oauthRefreshToken.userId, userId), ne(oauthRefreshToken.id, kept.id)));
-    // A sign-in that finished with the old password after the list above was read.
-    await tx.delete(session).where(isOther);
-    await tx
-      .delete(verification)
-      .where(
-        and(
-          like(verification.identifier, `${changeTicketIdentifierPrefix}%`),
-          like(verification.value, `${ticketValuePrefix(userId)}%`),
-        ),
-      );
+    await deleteTickets(tx, userId, changeTicketIdentifierPrefix);
   });
 }
 
@@ -188,7 +188,7 @@ export async function countOtherSessions(
  * A user of another organisation is left alone.
  */
 export async function endOtherSessions(
-  iam: { auth: IamAuth; db: IamDatabase },
+  iam: { db: IamDatabase },
   input: OtherSessionsInput,
 ): Promise<{ endedRefreshTokenIds: string[] }> {
   if (!(await isMember(iam.db, input))) {
@@ -254,6 +254,28 @@ export async function endSessions(
     await tx.delete(session).where(inArray(session.id, lockedIds));
     return lockedIds.length;
   });
+}
+
+/**
+ * Whether a refresh token of the session has not expired. A revoked one counts: a refresh revokes
+ * the old token before it stores the new one.
+ */
+export async function hasUnexpiredRefreshToken(
+  db: IamDatabase,
+  sessionId: string,
+  now: Date,
+): Promise<boolean> {
+  const [unexpired] = await db
+    .select({ id: oauthRefreshToken.id })
+    .from(oauthRefreshToken)
+    .where(
+      and(
+        eq(oauthRefreshToken.sessionId, sessionId),
+        or(isNull(oauthRefreshToken.expiresAt), gt(oauthRefreshToken.expiresAt, now)),
+      ),
+    )
+    .limit(1);
+  return unexpired !== undefined;
 }
 
 export interface EndSignInsInput {

@@ -135,8 +135,8 @@ export async function setPin(db: IamDatabase, input: SetPinInput): Promise<void>
 /**
  * Issues a temporary PIN and returns it once. It replaces the person's PIN, so the old one stops
  * working at once, and sets `must_change`. The person's login row is locked first, so two issues at
- * once run one after the other and the later one wins. Their sessions are not ended here: that needs
- * the auth instance, which the in-process caller holds (`revokeUser`).
+ * once run one after the other and the later one wins. Their sessions are not ended here: the
+ * caller does that (`revokeUser`).
  */
 export async function issuePin(db: IamDatabase, input: IssuePinInput): Promise<IssuedPin> {
   const { values } = await resolvePolicy(db, input.organizationId, 'mobile');

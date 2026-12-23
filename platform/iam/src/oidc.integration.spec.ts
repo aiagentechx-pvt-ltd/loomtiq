@@ -145,7 +145,7 @@ describe('iam oidc', () => {
       throw new Error('rotated refresh token is missing');
     }
 
-    await revokeUser(running.auth, first.subject);
+    await revokeUser(running, first.subject);
     const revoked = await oauth.refreshTokenGrantRequest(
       as,
       client,
@@ -272,15 +272,15 @@ describe('iam oidc', () => {
     await expectRefreshRefused(context, signedIn.refreshToken);
   });
 
-  it('#969 a session that only expired leaves its refresh token working', async () => {
+  it('#969 #976 TC2 a session that only expired stays with its refresh token, which goes on working', async () => {
     const context = await oidc();
     const signedIn = await passwordLogin(context);
     const sessionId = await expireSession(signedIn.idToken);
 
-    // Better Auth clears the expired session away when the browser comes back with its cookie.
+    // Better Auth would clear the expired session away when the browser comes back with its cookie.
     const answer = await request(base, signedIn.jar, new URL(`${base}/api/auth/get-session`));
     expect(answer.status).toBe(200);
-    expect(await sessionRows(sessionId)).toEqual([]);
+    expect(await sessionRows(sessionId)).toHaveLength(1);
 
     expect((await refreshWith(context, signedIn.refreshToken)).status).toBe(200);
   });
@@ -785,7 +785,7 @@ describe('iam oidc', () => {
     });
 
     const afterRevoke = await withOutstandingTicket('Y');
-    await revokeUser(running.auth, afterRevoke.created.userId);
+    await revokeUser(running, afterRevoke.created.userId);
     const revoked = await changePassword(base, afterRevoke.ticket, 'a-fine-new-password');
     expect(revoked.status).toBe(401);
     expect(hasSession(revoked)).toBe(false);

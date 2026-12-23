@@ -217,7 +217,7 @@ export async function issueTemporaryPassword(
   const hash = await ctx.password.hash(issued.temporaryPassword);
   // Sessions, tokens and pending change tickets go first. If a later step fails, the old
   // password is still the old password, never a working "temporary" one, and nobody stays signed in.
-  await revokeUser(iam.auth, input.userId);
+  await revokeUser(iam, input.userId);
   // The flag, the expiry and the hash are written together or not at all.
   await iam.db.transaction(async (tx) => {
     await tx
@@ -258,7 +258,7 @@ export async function issueTemporaryPassword(
     }
   });
   // A sign-in with the old password between the first revoke and the commit left a session behind.
-  await revokeUser(iam.auth, input.userId);
+  await revokeUser(iam, input.userId);
   return issued;
 }
 
@@ -304,7 +304,7 @@ export async function findLogin(db: IamDatabase, userId: string) {
  */
 export async function disableLogin(iam: Iam, userId: string): Promise<void> {
   await setDisabled(iam, userId, new Date());
-  await revokeUser(iam.auth, userId);
+  await revokeUser(iam, userId);
 }
 
 /** Lets a disabled login sign in again with its current password. Safe to repeat. */
