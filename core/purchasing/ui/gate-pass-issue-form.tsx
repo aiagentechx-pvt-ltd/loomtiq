@@ -116,7 +116,10 @@ function useIssueGatePass(args: {
   return { fieldErrors, refusal, busy, isLocked, held, offer, issue, drop };
 }
 
-/** The issue form of a submitted receipt; for any other receipt, why there is none. */
+/**
+ * The issue form of a submitted receipt; for any other receipt, why there is none. The form is its
+ * own component, so that no kept command is held, and no reload warned about, while no form shows.
+ */
 export function GatePassIssueForm(props: GatePassIssueFormProps) {
   const t = useMessages();
   return props.expectedReceipt.status === 'submitted' ? (
