@@ -20,9 +20,10 @@ export interface ExpectedReceiptRecord {
   updatedBy: string;
 }
 
-/** Status and document fields needed to decide whether `replaces` names a valid voided receipt. */
+/** Branch, status and document fields needed to decide whether `replaces` names a valid voided receipt. */
 export interface ExpectedReceiptReplaceTarget {
   id: string;
+  branchId: string;
   status: string;
   supplierId: string;
   supplierDocumentRef: string | null;
@@ -211,6 +212,7 @@ export async function findExpectedReceiptReplaceTarget(
   const rows = await tx
     .select({
       id: expectedReceipt.id,
+      branchId: expectedReceipt.branchId,
       status: expectedReceipt.status,
       supplierId: expectedReceipt.supplierId,
       supplierDocumentRef: expectedReceipt.supplierDocumentRef,
