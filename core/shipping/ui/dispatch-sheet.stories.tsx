@@ -5,17 +5,19 @@ import { MemoryShippingApi } from './memory-shipping-api';
 import { createShippingSample, shippingSampleIds } from './shipping-sample';
 
 const { ready } = createShippingSample();
-const sizes = [
+const variantsAndNone = [
   { id: '0199b2a0-7c31-7abc-8def-470000000001', code: 'S', label: 'Small' },
   { id: '0199b2a0-7c31-7abc-8def-470000000002', code: 'M', label: 'Medium' },
   { id: '0199b2a0-7c31-7abc-8def-470000000003', code: 'L', label: 'Large' },
   null,
 ];
-const mixedVariants = {
+const mixedVariantSheet = {
   ...ready,
-  lines: ready.lines.flatMap((line) =>
-    sizes.map((variant, index) => ({ ...line, lineNumber: index + 1, variant })),
-  ),
+  lines: ready.lines
+    .slice(0, 1)
+    .flatMap((line) =>
+      variantsAndNone.map((variant, index) => ({ ...line, lineNumber: index + 1, variant })),
+    ),
 };
 
 const meta = {
@@ -41,7 +43,7 @@ export const GatePass: Story = {
 
 /** One item in three variants and without one: the guard tells the lines apart. */
 export const GatePassVariants: Story = {
-  args: { api: { dispatch: () => Promise.resolve(mixedVariants) } },
+  args: { api: { dispatch: () => Promise.resolve(mixedVariantSheet) } },
   play: GatePass.play,
 };
 
