@@ -1,6 +1,6 @@
 import type { BetterAuthPlugin } from 'better-auth';
 import { createAuthMiddleware } from 'better-auth/api';
-import { and, eq, isNotNull, max } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import { z } from 'zod';
 import type { IamDatabase } from './db.js';
 import { resolvePolicy } from './policy.js';
@@ -10,6 +10,12 @@ import { floorDevice, oauthRefreshToken, session } from './schema.js';
 
 /** How long every client's access token lives (`auth.ts`), not only the field app's. */
 export const ACCESS_TOKEN_LIFETIME_SECONDS = 15 * 60;
+
+/**
+ * How long after `idleMinutes` the service still accepts the session (owner's decision on #641). It
+ * covers the time until the app's last report of activity arrives (`floor-activity.ts`).
+ */
+export const IDLE_GRACE_SECONDS = 60;
 
 const MILLISECONDS_PER_SECOND = 1000;
 const MILLISECONDS_PER_MINUTE = 60_000;
@@ -27,14 +33,29 @@ const SIGN_OUT_PATHS: ReadonlySet<string> = new Set([
  */
 const refreshRequestSchema = z.object({ refresh_token: z.string() });
 
+const floorSessionColumns = {
+  id: session.id,
+  createdAt: session.createdAt,
+  expiresAt: session.expiresAt,
+  lastActiveAt: session.lastActiveAt,
+  organizationId: floorDevice.organizationId,
+};
+
+export interface FloorSession {
+  id: string;
+  createdAt: Date;
+  expiresAt: Date;
+  lastActiveAt: Date | null;
+  organizationId: string;
+}
+
 /** The floor session a refresh token belongs to, or undefined for any other session's token. */
-async function floorSessionOf(db: IamDatabase, refreshToken: string) {
+export async function floorSessionOf(
+  db: IamDatabase,
+  refreshToken: string,
+): Promise<FloorSession | undefined> {
   const [found] = await db
-    .select({
-      id: session.id,
-      expiresAt: session.expiresAt,
-      organizationId: floorDevice.organizationId,
-    })
+    .select(floorSessionColumns)
     .from(oauthRefreshToken)
     .innerJoin(session, eq(session.id, oauthRefreshToken.sessionId))
     .innerJoin(floorDevice, eq(floorDevice.id, session.deviceId))
@@ -43,38 +64,28 @@ async function floorSessionOf(db: IamDatabase, refreshToken: string) {
 }
 
 /**
- * Whether nobody has refreshed the session for longer than an access token lives plus
- * `idleMinutes`. `idleMinutes` alone would sign out people who are working, because their app only
- * refreshes when the access token is nearly over; the app's own timer normally signs out sooner.
- * The newest token of the session counts, not the presented one: that may be a retry of an old one.
+ * Whether the session is older than its absolute limit, or its person did nothing for longer than
+ * `idleMinutes` plus the grace. A refresh is not activity: the app can refresh with nobody there.
  */
-async function isIdle(
+export async function isPastLimits(
   db: IamDatabase,
-  floorSession: { id: string; organizationId: string },
+  floorSession: FloorSession,
   now: Date,
 ): Promise<boolean> {
-  const { values } = await resolvePolicy(db, floorSession.organizationId, 'mobile');
-  const [newest] = await db
-    .select({ refreshedAt: max(oauthRefreshToken.createdAt) })
-    .from(oauthRefreshToken)
-    .where(eq(oauthRefreshToken.sessionId, floorSession.id));
-  // The tokens went since the session was read, so nothing can refresh it any more: it ends here too.
-  if (!newest?.refreshedAt) {
+  if (floorSession.expiresAt <= now) {
     return true;
   }
+  const { values } = await resolvePolicy(db, floorSession.organizationId, 'mobile');
   const allowedMs =
-    ACCESS_TOKEN_LIFETIME_SECONDS * MILLISECONDS_PER_SECOND +
-    values.idleMinutes * MILLISECONDS_PER_MINUTE;
-  return now.getTime() - newest.refreshedAt.getTime() > allowedMs;
+    values.idleMinutes * MILLISECONDS_PER_MINUTE + IDLE_GRACE_SECONDS * MILLISECONDS_PER_SECOND;
+  // A session from before activity was kept has only its start.
+  const activeAt = floorSession.lastActiveAt ?? floorSession.createdAt;
+  return now.getTime() - activeAt.getTime() > allowedMs;
 }
 
 async function endIfPastLimits(db: IamDatabase, refreshToken: string): Promise<void> {
   const floorSession = await floorSessionOf(db, refreshToken);
-  if (!floorSession) {
-    return;
-  }
-  const now = new Date();
-  if (floorSession.expiresAt <= now || (await isIdle(db, floorSession, now))) {
+  if (floorSession && (await isPastLimits(db, floorSession, new Date()))) {
     await endSessions(db, [floorSession.id]);
   }
 }

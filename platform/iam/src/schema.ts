@@ -51,6 +51,8 @@ export const session = iamSchema.table(
     keepSignedIn: boolean('keep_signed_in').default(false).notNull(),
     // The floor device the sign-in was made on; null for a browser sign-in.
     deviceId: uuid('device_id'),
+    // When the person last did something on that device, as the app reported it; null for a browser sign-in.
+    lastActiveAt: timestamp('last_active_at'),
   },
   (table) => [
     index('session_userId_idx').on(table.userId),

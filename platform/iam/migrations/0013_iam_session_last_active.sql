@@ -1,0 +1,1 @@
+ALTER TABLE "iam"."session" ADD COLUMN "last_active_at" timestamp;

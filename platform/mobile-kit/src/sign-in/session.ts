@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { READ_TIMEOUT_MS } from '../api/field-api';
 import { authorizationUrl } from './authorization-request';
+import { postFloorActivity } from './floor-activity';
 import { startFloorAuthorization } from './floor-authorization';
 import type { FloorAuthorization } from './floor-authorization';
 import { pinResultUnknown, postFloorSetPin } from './floor-set-pin';
@@ -15,6 +16,7 @@ import type {
   StoredSession,
   TokenVault,
 } from './ports';
+import { authorizationCodeBody, refreshTokenBody, revokeBody } from './token-request-bodies';
 import { clearIfRefreshHeld, createSessionLock, writeIfRefreshHeld } from './session-lock';
 import type { SessionLock } from './session-lock';
 import { SignInError, SignInErrorCode } from './sign-in-error';
@@ -94,6 +96,11 @@ export interface SignInSession {
   setPinOnDevice(input: SetPinInput): Promise<void>;
   /** Access token for the next request. Refreshes when the token is inside the lead time. */
   accessToken(): Promise<string>;
+  /**
+   * Tells the sign-in service when the person at an enrolled device last did something, so that its
+   * idle time starts again. A failure ends no session: report again later.
+   */
+  reportActivity(activeAt: Date): Promise<void>;
   signOut(): Promise<SignOutResult>;
 }
 
@@ -140,6 +147,7 @@ export function createSignInSession(input: CreateSignInSessionInput): SignInSess
     signInOnDevice: (floorInput) => gate.enqueue(() => signInOnDevice(deps, floorInput)),
     setPinOnDevice: (pinInput) => gate.enqueue(() => setPinOnDevice(deps, pinInput)),
     accessToken: () => accessTokenForRequest(deps),
+    reportActivity: (activeAt) => reportActivity(deps, activeAt),
     signOut: () => gate.enqueue(() => signOut(deps)),
   };
 }
@@ -204,7 +212,11 @@ async function setPinOnDevice(deps: SessionDeps, input: SetPinInput): Promise<vo
 }
 
 function floorSignInUrl(settings: SignInSettings): string {
-  return `${settings.issuer.replace(/\/+$/, '')}/sign-in/floor`;
+  return `${issuerBase(settings)}/sign-in/floor`;
+}
+
+function issuerBase(settings: SignInSettings): string {
+  return settings.issuer.replace(/\/+$/, '');
 }
 
 function startDeviceAuthorization(deps: SessionDeps): Promise<FloorAuthorization> {
@@ -246,11 +258,28 @@ async function accessTokenForRequest(deps: SessionDeps): Promise<string> {
   return decision.refresh;
 }
 
-async function startAccess(deps: SessionDeps): Promise<AccessDecision> {
+/** The request itself stays outside the queue, so a slow report holds nothing up. */
+async function reportActivity(deps: SessionDeps, activeAt: Date): Promise<void> {
+  const { refreshToken } = await deps.gate.enqueue(() => storedSession(deps));
+  await postFloorActivity({
+    url: `${issuerBase(deps.settings)}/floor/activity`,
+    refreshToken,
+    activeAt,
+    now: deps.now(),
+    fetchImpl: deps.fetchImpl,
+  });
+}
+
+async function storedSession(deps: SessionDeps): Promise<StoredSession> {
   const stored = await deps.vault.read();
   if (!stored) {
     throw new SignInError(SignInErrorCode.signedOut, 'signed out');
   }
+  return stored;
+}
+
+async function startAccess(deps: SessionDeps): Promise<AccessDecision> {
+  const stored = await storedSession(deps);
   if (!accessTokenNeedsRefresh(stored.accessExpiresAt, deps.now())) {
     return { kind: 'ready', accessToken: stored.accessToken };
   }
@@ -340,38 +369,6 @@ async function revokeRefreshToken(deps: SessionDeps, refreshToken: string): Prom
   if (!response.ok) {
     throw new SignInError(SignInErrorCode.revokeFailed, 'The refresh token could not be revoked.');
   }
-}
-
-function authorizationCodeBody(
-  settings: SignInSettings,
-  code: string,
-  codeVerifier: string,
-): URLSearchParams {
-  const body = new URLSearchParams();
-  body.set('grant_type', 'authorization_code');
-  body.set('client_id', settings.clientId);
-  body.set('redirect_uri', settings.redirectUri);
-  body.set('code', code);
-  body.set('code_verifier', codeVerifier);
-  body.set('resource', settings.audience);
-  return body;
-}
-
-function refreshTokenBody(settings: SignInSettings, refreshToken: string): URLSearchParams {
-  const body = new URLSearchParams();
-  body.set('grant_type', 'refresh_token');
-  body.set('client_id', settings.clientId);
-  body.set('refresh_token', refreshToken);
-  body.set('resource', settings.audience);
-  return body;
-}
-
-function revokeBody(clientId: string, refreshToken: string): URLSearchParams {
-  const body = new URLSearchParams();
-  body.set('token', refreshToken);
-  body.set('token_type_hint', 'refresh_token');
-  body.set('client_id', clientId);
-  return body;
 }
 
 function storedFrom(tokens: TokenResponse, now: Date): StoredSession {

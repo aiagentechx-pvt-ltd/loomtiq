@@ -92,6 +92,13 @@
       "when": 1797576238769,
       "tag": "0012_iam_sign_in_attempt_device",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798026194490,
+      "tag": "0013_iam_session_last_active",
+      "breakpoints": true
     }
   ]
 }

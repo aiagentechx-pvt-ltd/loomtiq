@@ -124,6 +124,7 @@ async function startDeviceSession(
         expiresAt: new Date(now.getTime() + absoluteHours * MILLISECONDS_PER_HOUR),
         createdAt: now,
         updatedAt: now,
+        lastActiveAt: now,
       })
       .returning();
     return created ?? null;

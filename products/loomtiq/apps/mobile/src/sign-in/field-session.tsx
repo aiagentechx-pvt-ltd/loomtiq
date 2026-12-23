@@ -156,6 +156,7 @@ export function FieldSession(props: FieldSessionProps) {
     resetRoutes,
     changePhase,
     signedIn: phase.name === 'signedIn',
+    enrolled: floorDevice.state.name === 'enrolled',
     limits,
   });
 

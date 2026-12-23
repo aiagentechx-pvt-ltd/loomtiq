@@ -7,7 +7,7 @@ import type { IamDatabase } from './db.js';
 import { ensureNativeClient, ensureWebClient } from './ensure-client.js';
 import { loadEnv } from './env.js';
 import { enrolDevice } from './floor-device.js';
-import { ACCESS_TOKEN_LIFETIME_SECONDS } from './floor-session-limits.js';
+import { IDLE_GRACE_SECONDS } from './floor-session-limits.js';
 import { addOrganizationHost } from './host.js';
 import { openIntegrationDatabase } from './integration-database.js';
 import { provisionLogin } from './login.js';
@@ -26,8 +26,8 @@ const IDLE_MINUTES = 5;
 const ABSOLUTE_HOURS = 2;
 const MINUTE_SECONDS = 60;
 const HOUR_SECONDS = 60 * MINUTE_SECONDS;
-/** The oldest a last refresh may be. */
-const IDLE_LIMIT_SECONDS = ACCESS_TOKEN_LIFETIME_SECONDS + IDLE_MINUTES * MINUTE_SECONDS;
+/** How long ago the last activity may be. */
+const IDLE_LIMIT_SECONDS = IDLE_MINUTES * MINUTE_SECONDS + IDLE_GRACE_SECONDS;
 
 const env = loadEnv({
   NODE_ENV: 'test',
@@ -208,6 +208,21 @@ describe('the limits of a floor session (integration)', () => {
     return tokenAnswer.parse(await answer.json()).refresh_token;
   }
 
+  const reportActivity = (refreshToken: string, idleSeconds = 0) =>
+    post('/floor/activity', { refreshToken, idleSeconds });
+
+  async function reportSuccessfully(refreshToken: string, idleSeconds = 0): Promise<void> {
+    const answer = await reportActivity(refreshToken, idleSeconds);
+    expect(answer.status).toBe(200);
+    expect(answer.headers.get('cache-control')).toBe('no-store');
+  }
+
+  async function expectReportRefused(answer: Response): Promise<void> {
+    expect(answer.status).toBe(401);
+    expect(answer.headers.get('cache-control')).toBe('no-store');
+    expect(await answer.json()).toMatchObject({ code: 'NO_FLOOR_SESSION' });
+  }
+
   async function sessionOfPerson() {
     const [found] = await db.select().from(session).where(eq(session.userId, userId));
     if (!found) {
@@ -223,6 +238,7 @@ describe('the limits of a floor session (integration)', () => {
       .update(session)
       .set({
         createdAt: sql`${session.createdAt} - ${ago}`,
+        lastActiveAt: sql`${session.lastActiveAt} - ${ago}`,
         expiresAt: sql`${session.expiresAt} - ${ago}`,
       })
       .where(eq(session.userId, userId));
@@ -246,15 +262,15 @@ describe('the limits of a floor session (integration)', () => {
   }
 
   it('#641 TC1 a floor session past absoluteHours is signed out at the next refresh, however active it was', async () => {
-    let { refreshToken } = await signInAtFloor();
+    const { refreshToken } = await signInAtFloor();
     const made = await sessionOfPerson();
     expect(made.expiresAt.getTime() - made.createdAt.getTime()).toBe(
       ABSOLUTE_HOURS * HOUR_SECONDS * 1000,
     );
-    const step = ACCESS_TOKEN_LIFETIME_SECONDS;
+    const step = IDLE_MINUTES * MINUTE_SECONDS;
     for (let passed = step; passed < ABSOLUTE_HOURS * HOUR_SECONDS; passed += step) {
       await letPass(step);
-      refreshToken = await refreshSuccessfully(fieldClient, refreshToken);
+      await reportSuccessfully(refreshToken);
     }
 
     await letPass(step);
@@ -262,33 +278,147 @@ describe('the limits of a floor session (integration)', () => {
     await expectSignedOut(await refresh(fieldClient, refreshToken));
   });
 
-  it('#641 TC2 a floor session with no refresh for the access token lifetime plus idleMinutes is signed out', async () => {
+  it('#641 TC2 a floor session is signed out idleMinutes and the grace after the last activity', async () => {
     const { refreshToken } = await signInAtFloor();
+    await letPass(IDLE_MINUTES * MINUTE_SECONDS);
+    await reportSuccessfully(refreshToken);
 
     await letPass(IDLE_LIMIT_SECONDS + 1);
 
     await expectSignedOut(await refresh(fieldClient, refreshToken));
   });
 
-  it('#641 TC3 a refresh inside the limits works and the idle time starts again', async () => {
-    const { refreshToken } = await signInAtFloor();
-    // Later than idleMinutes: a working person's app does not refresh before its access token runs out.
-    await letPass(IDLE_LIMIT_SECONDS - MINUTE_SECONDS);
-    const second = await refreshSuccessfully(fieldClient, refreshToken);
-
-    await letPass(IDLE_LIMIT_SECONDS - MINUTE_SECONDS);
-
-    await refreshSuccessfully(fieldClient, second);
-  });
-
-  it('#641 TC3 a refresh sent again after a lost answer counts from the refresh, not from the old token', async () => {
+  it('#641 TC3 activity starts the idle time again', async () => {
     const { refreshToken } = await signInAtFloor();
     await letPass(IDLE_LIMIT_SECONDS - 10);
+    await reportSuccessfully(refreshToken);
+
+    await letPass(IDLE_LIMIT_SECONDS - 10);
+
+    await refreshSuccessfully(fieldClient, refreshToken);
+  });
+
+  it('#641 TC3 a refresh with no activity does not start the idle time again', async () => {
+    const { refreshToken } = await signInAtFloor();
+    await letPass(IDLE_LIMIT_SECONDS - 10);
+    const second = await refreshSuccessfully(fieldClient, refreshToken);
+
+    await letPass(20);
+
+    await expectSignedOut(await refresh(fieldClient, second));
+  });
+
+  it('#641 TC3 a refresh sent again after a lost answer gets the same answer', async () => {
+    const { refreshToken } = await signInAtFloor();
+    await letPass(IDLE_LIMIT_SECONDS - MINUTE_SECONDS);
     const second = await refreshSuccessfully(fieldClient, refreshToken);
 
     await letPass(30);
 
     expect(await refreshSuccessfully(fieldClient, refreshToken)).toBe(second);
+  });
+
+  it('#641 TC8 a late report counts from the activity, not from when it arrives', async () => {
+    const { refreshToken } = await signInAtFloor();
+    await letPass(2 * MINUTE_SECONDS);
+
+    await reportSuccessfully(refreshToken, MINUTE_SECONDS);
+
+    await letPass(IDLE_LIMIT_SECONDS - MINUTE_SECONDS + 1);
+    await expectSignedOut(await refresh(fieldClient, refreshToken));
+  });
+
+  it('#641 TC8 a report of older activity does not shorten the idle time', async () => {
+    const { refreshToken } = await signInAtFloor();
+    await letPass(2 * MINUTE_SECONDS);
+    await reportSuccessfully(refreshToken);
+    const { lastActiveAt } = await sessionOfPerson();
+
+    await reportSuccessfully(refreshToken, MINUTE_SECONDS);
+
+    expect((await sessionOfPerson()).lastActiveAt).toEqual(lastActiveAt);
+  });
+
+  it('#641 TC8 a report does not move the absolute limit', async () => {
+    const { refreshToken } = await signInAtFloor();
+    const { expiresAt } = await sessionOfPerson();
+
+    await reportSuccessfully(refreshToken);
+
+    expect((await sessionOfPerson()).expiresAt).toEqual(expiresAt);
+  });
+
+  it.each([
+    ['idle', IDLE_LIMIT_SECONDS],
+    ['absolute', ABSOLUTE_HOURS * HOUR_SECONDS],
+  ])(
+    '#641 TC9 a report does not bring back a session past its %s limit',
+    async (_name, limitSeconds) => {
+      const { refreshToken } = await signInAtFloor();
+      await letPass(limitSeconds + 1);
+
+      await expectReportRefused(await reportActivity(refreshToken));
+
+      await expectSignedOut(await refresh(fieldClient, refreshToken));
+    },
+  );
+
+  it('#641 TC9 a report after the sign-out is refused and makes no session', async () => {
+    const { cookie, refreshToken } = await signInAtFloor();
+    await post('/sign-out', {}, cookie);
+
+    await expectReportRefused(await reportActivity(refreshToken));
+
+    expect(await db.select().from(session).where(eq(session.userId, userId))).toEqual([]);
+  });
+
+  it('#641 TC9 a report with a refresh token that was used is refused', async () => {
+    const { refreshToken } = await signInAtFloor();
+    const second = await refreshSuccessfully(fieldClient, refreshToken);
+
+    await expectReportRefused(await reportActivity(refreshToken));
+
+    await reportSuccessfully(second);
+  });
+
+  it.each([
+    ['web', webClient],
+    ['field app browser', fieldClient],
+  ])('#641 TC9 a password session cannot report activity (%s)', async (_name, client) => {
+    const { refreshToken } = await signInWithPassword(client);
+
+    await expectReportRefused(await reportActivity(refreshToken));
+
+    expect((await sessionOfPerson()).lastActiveAt).toBeNull();
+  });
+
+  it.each([
+    ['no token', { idleSeconds: 0 }],
+    ['an unknown token', { refreshToken: 'unknown', idleSeconds: 0 }],
+  ])('#641 TC9 a report with %s is refused', async (_name, body) => {
+    await expectReportRefused(await post('/floor/activity', body));
+  });
+
+  it.each([
+    ['in the future', -1],
+    ['that is not a whole number', 0.5],
+  ])('#641 TC9 activity %s is refused', async (_name, idleSeconds) => {
+    const { refreshToken } = await signInAtFloor();
+
+    await expectReportRefused(await reportActivity(refreshToken, idleSeconds));
+  });
+
+  it('#641 TC10 a session from before activity was kept counts from its start until the first report', async () => {
+    const { refreshToken } = await signInAtFloor();
+    await db.update(session).set({ lastActiveAt: null }).where(eq(session.userId, userId));
+    await letPass(IDLE_LIMIT_SECONDS - 10);
+    await reportSuccessfully(refreshToken);
+
+    await letPass(20);
+
+    const second = await refreshSuccessfully(fieldClient, refreshToken);
+    await db.update(session).set({ lastActiveAt: null }).where(eq(session.userId, userId));
+    await expectSignedOut(await refresh(fieldClient, second));
   });
 
   it.each([
