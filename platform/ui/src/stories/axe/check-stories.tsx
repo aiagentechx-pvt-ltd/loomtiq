@@ -9,7 +9,7 @@ import baseline from './stories-axe-baseline.json';
 
 const COLOR_SCHEMES = ['light', 'dark'] as const;
 type ColorScheme = (typeof COLOR_SCHEMES)[number];
-const DESKTOP_WIDTH = 1440;
+const DEFAULT_WIDTH = 1440;
 /** The widths Storybook gives the viewports that stories choose in `globals`. */
 const WIDTH_BY_VIEWPORT = new Map([
   ['mobile2', 414],
@@ -36,7 +36,7 @@ async function findingsOnPage(colorScheme: ColorScheme): Promise<AxeFinding[]> {
 }
 
 setProjectAnnotations(preview);
-const viewport = installViewport(DESKTOP_WIDTH);
+const viewport = installViewport(DEFAULT_WIDTH);
 
 type StoriesFile = Parameters<typeof composeStories>[0];
 
@@ -49,6 +49,18 @@ function composedStory(stories: StoriesFile, storyName: string, colorScheme: Col
     throw new Error(`Storybook did not compose the story ${storyName}.`);
   }
   return story;
+}
+
+function widthOf(story: ComposedStory): number {
+  const viewportName = story.globals.viewport?.value;
+  if (viewportName === undefined) {
+    return DEFAULT_WIDTH;
+  }
+  const width = WIDTH_BY_VIEWPORT.get(viewportName);
+  if (width === undefined) {
+    throw new Error(`The viewport ${viewportName} has no width: add it to WIDTH_BY_VIEWPORT.`);
+  }
+  return width;
 }
 
 /** Renders a story and lets its imports, timers and promises run, so axe sees what it loads or opens. */
@@ -65,7 +77,7 @@ async function findingsOf(stories: StoriesFile, storyName: string): Promise<AxeF
   const findings: AxeFinding[] = [];
   for (const colorScheme of COLOR_SCHEMES) {
     const story = composedStory(stories, storyName, colorScheme);
-    viewport.resize(WIDTH_BY_VIEWPORT.get(story.globals.viewport?.value) ?? DESKTOP_WIDTH);
+    viewport.resize(widthOf(story));
     await renderSettled(story);
     findings.push(...(await findingsOnPage(colorScheme)));
     cleanup();
