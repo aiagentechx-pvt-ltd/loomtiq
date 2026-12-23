@@ -1,45 +1,43 @@
-import type { DispatchSheet, Quantity } from '@loomtiq/contracts';
+import type { DispatchSheet } from '@loomtiq/contracts';
 import { quantityText, textOrDash } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { sumQuantities } from './use-create-dispatch';
 
 type SheetLine = DispatchSheet['lines'][number];
 
-interface ItemTotal {
+interface ItemGroup {
   key: string;
   name: string;
-  /** Null when all of the item is loose stock. */
-  unitCount: string | null;
-  quantities: Quantity[];
+  lines: SheetLine[];
 }
 
-function totalOf(key: string, lines: readonly [SheetLine, ...SheetLine[]]): ItemTotal {
-  const [{ item, variant }] = lines;
-  const unitIds = new Set(lines.flatMap((line) => (line.namedUnit ? [line.namedUnit.id] : [])));
-  return {
-    key,
-    name: [item.code, item.name, variant?.label].filter(Boolean).join(' '),
-    unitCount: unitIds.size === 0 ? null : String(unitIds.size),
-    quantities: sumQuantities(lines.map((line) => line.quantity)),
-  };
-}
-
-/** One total per item and variant, in the order first met. */
-function totalsByItem(lines: readonly SheetLine[]): ItemTotal[] {
-  const linesByItem = new Map<string, [SheetLine, ...SheetLine[]]>();
+/** The lines of one item and variant together, in the order first met. */
+function groupByItem(lines: readonly SheetLine[]): ItemGroup[] {
+  const groups = new Map<string, ItemGroup>();
   for (const line of lines) {
-    const key = `${line.item.id}/${line.variant?.id ?? ''}`;
-    const sameItem = linesByItem.get(key);
-    if (sameItem === undefined) {
-      linesByItem.set(key, [line]);
-    } else {
-      sameItem.push(line);
-    }
+    const { item, variant } = line;
+    const key = `${item.id}/${variant?.id ?? ''}`;
+    const name = `${item.code} ${item.name}${variant === null ? '' : ` ${variant.label}`}`;
+    const group = groups.get(key) ?? { key, name, lines: [] };
+    group.lines.push(line);
+    groups.set(key, group);
   }
-  return [...linesByItem].map(([key, itemLines]) => totalOf(key, itemLines));
+  return [...groups.values()];
 }
 
-/** What a dispatch carries, one row per item: the units that hold it and how much there is. */
+/** How many units the clerk named for these lines; null when all of it is loose stock. */
+function namedUnitCount(lines: readonly SheetLine[]): string | null {
+  const codes = new Set(lines.flatMap((line) => line.namedUnit?.code ?? []));
+  return codes.size === 0 ? null : String(codes.size);
+}
+
+function quantityWords(lines: readonly SheetLine[]): string {
+  return sumQuantities(lines.map((line) => line.quantity))
+    .map(quantityText)
+    .join(', ');
+}
+
+/** What a dispatch carries, one row per item and variant: how many named units, and how much. */
 export function DispatchItems({ lines }: { lines: readonly SheetLine[] }) {
   const t = useMessages();
   return (
@@ -56,11 +54,11 @@ export function DispatchItems({ lines }: { lines: readonly SheetLine[] }) {
         </tr>
       </thead>
       <tbody>
-        {totalsByItem(lines).map((total) => (
-          <tr key={total.key}>
-            <td>{total.name}</td>
-            <td className="lq-qty">{textOrDash(total.unitCount)}</td>
-            <td className="lq-qty">{total.quantities.map(quantityText).join(', ')}</td>
+        {groupByItem(lines).map((group) => (
+          <tr key={group.key}>
+            <td>{group.name}</td>
+            <td className="lq-qty">{textOrDash(namedUnitCount(group.lines))}</td>
+            <td className="lq-qty">{quantityWords(group.lines)}</td>
           </tr>
         ))}
       </tbody>

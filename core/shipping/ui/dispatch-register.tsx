@@ -66,11 +66,14 @@ export function DispatchRegister({
             }}
             items={dispatchTabs.map((entry) => ({ key: entry.key, label: t(entry.labelKey) }))}
           />
-          <FilterBar
-            value={search}
-            placeholderKey="shipping.search.placeholder"
-            onSearch={onSearch}
-          />
+          {/* FilterBar grows to fill a row; the wrapper keeps it at the end. */}
+          <div>
+            <FilterBar
+              value={search}
+              placeholderKey="shipping.search.placeholder"
+              onSearch={onSearch}
+            />
+          </div>
         </div>
       }
     >

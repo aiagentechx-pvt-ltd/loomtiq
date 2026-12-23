@@ -1,9 +1,8 @@
 import { Button, FactList, formatPlainDate, SectionCard, StatusChip } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
 import type { DispatchRow } from './dispatch-filter';
-import { DispatchSheetFacts } from './dispatch-sheet-facts';
+import { DispatchSheetFacts, type DispatchSheetApi } from './dispatch-sheet-facts';
 import { statusLooks } from './dispatch-table';
-import type { DispatchSheetApi } from './use-settled-sheet';
 
 export interface DispatchDetailCardProps {
   api: DispatchSheetApi;
@@ -58,12 +57,7 @@ export function DispatchDetailCard({ api, row, onOpen, onCancel }: DispatchDetai
       }
     >
       <RowFacts row={row} />
-      <DispatchSheetFacts
-        // A new version, such as after a cancel, reads the sheet again.
-        key={`${row.dispatchId}/${row.version}`}
-        api={api}
-        dispatchId={row.dispatchId}
-      />
+      <DispatchSheetFacts key={row.dispatchId} api={api} dispatchId={row.dispatchId} />
       <Button
         onClick={() => {
           onOpen(row.dispatchId);

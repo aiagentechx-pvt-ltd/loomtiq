@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { DispatchCancelDialog } from './dispatch-cancel-dialog';
 import { DispatchDetailCard } from './dispatch-detail-card';
 import type { DispatchRow } from './dispatch-filter';
+import type { DispatchSheetApi } from './dispatch-sheet-facts';
 import type { CancelDispatchApi } from './use-cancel-dispatch';
-import type { DispatchSheetApi } from './use-settled-sheet';
 
 export interface SelectedDispatchProps {
   api: DispatchSheetApi;
