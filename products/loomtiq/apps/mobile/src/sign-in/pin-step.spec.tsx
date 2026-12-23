@@ -275,16 +275,19 @@ it('#647 TC5 tokens that name nobody are cleared and nobody is signed in', async
   expect(session.signOut).toHaveBeenCalledTimes(2);
 });
 
-it('#647 TC6 the password route still signs in, and the badge card is off while its page is open', async () => {
+it('#647 TC6 the password route still signs in on a device that is not enrolled, and the device is not read meanwhile', async () => {
   const session = sessionOf();
   let finishPassword: () => void = () => undefined;
   session.signIn.mockReturnValue(
     new Promise((resolve) => (finishPassword = () => resolve(undefined))),
   );
-  await openLauncher(session);
-  await screen.findByTestId('scan-catcher', { includeHiddenElements: true });
+  const read = jest.fn(async () => null);
+  await openLauncher(session, {
+    deviceStore: { read, write: async () => undefined, clear: async () => undefined },
+  });
   await fireEvent.press(await shows('floor.signIn.passwordAction'));
-  expect(screen.queryByTestId('scan-catcher', { includeHiddenElements: true })).toBeNull();
+  expect(await shows('shell.signIn.signingIn')).toBeTruthy();
+  expect(read).toHaveBeenCalledTimes(1);
 
   session.accessToken.mockResolvedValue(accessTokenFor('E0042'));
   await act(async () => finishPassword());

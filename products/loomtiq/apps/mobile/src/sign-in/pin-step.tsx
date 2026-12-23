@@ -10,14 +10,14 @@ export interface PinStepProps {
   /** The device's policy: how many digits make a PIN. */
   pinLength: number;
   padWait: PadWait;
-  /** The name on the tile the person pressed; left out after a badge, which names nobody on screen. */
+  /** The name on the pressed tile, or the typed employee ID; left out after a badge, which names nobody on screen. */
   shownName?: string;
   /** Signs in with the PIN; gives back the problem when it did not work. */
   sendPin: (pin: string) => Promise<PinProblem | undefined>;
   onBack: () => void;
 }
 
-/** The PIN of the person a badge or a tile named. A scanned code is not shown: it can be a part of a secret. */
+/** The PIN of the person a badge, a tile or a typed employee ID named. A scanned code is not shown: it can be a part of a secret. */
 export function PinStep(props: PinStepProps) {
   const { unitCode, connection, pinLength, shownName, sendPin, onBack } = props;
   const { t } = useMobileUi();

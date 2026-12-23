@@ -8,6 +8,7 @@ import { screenFor, type AppRoute } from '../navigation/routes';
 import type { RouteStack } from '../navigation/use-route-stack';
 import type { AppSettings } from '../settings';
 import { BadgeScanCard } from './badge-scan-card';
+import { CodePinForm } from './code-pin-form';
 import { EnrolmentNotice } from './enrolment-notice';
 import type { FloorSignIn } from './floor-sign-in';
 import { Launcher } from './launcher';
@@ -16,6 +17,7 @@ import { PinStep } from './pin-step';
 import { RecentPeople } from './recent-people';
 import { signedOutIdle, type Phase, type SignedOutPhase } from './session-phase';
 import { SetPinStep } from './set-pin-step';
+import { TypedSignInAction } from './typed-sign-in-action';
 
 export interface PhaseScreenProps {
   phase: Phase;
@@ -61,27 +63,31 @@ function LauncherScreen({ phase, ...screen }: PhaseScreenProps & { phase: Signed
         />
       }
       signInCard={
-        // Off while the password page is open: the password sign-in would finish on the PIN step.
-        device !== undefined && !phase.waiting ? (
+        device && (
           <BadgeScanCard
             codePinAllowed={device.codePinAllowed}
             onPerson={(person) => changePhase({ name: 'pin', person })}
           />
-        ) : undefined
+        )
       }
       recentUsers={
         device && (
           <RecentPeople
             people={device.recent}
-            passwordPageOpen={phase.waiting}
             onPerson={({ userId, displayName }) =>
               changePhase({ name: 'pin', person: { userId }, shownName: displayName })
             }
           />
         )
       }
-      onSignIn={onSignIn}
-      waiting={phase.waiting}
+      footerAction={
+        <TypedSignInAction
+          enrolment={floorDevice.state}
+          waiting={phase.waiting}
+          onPassword={onSignIn}
+          onTypeCode={() => changePhase({ name: 'typingCode' })}
+        />
+      }
       failed={phase.failed}
       idleSignedOutMinutes={phase.idleMinutes}
     />
@@ -159,6 +165,15 @@ export function PhaseScreen(props: PhaseScreenProps) {
           connection={connection}
           onEnrolled={props.floorDevice.keepEnrolment}
           onClose={() => props.changePhase(signedOutIdle)}
+        />
+      );
+    case 'typingCode':
+      return (
+        <CodePinForm
+          unitCode={settings.deviceUnitCode}
+          connection={connection}
+          onPerson={(person, shownName) => props.changePhase({ name: 'pin', person, shownName })}
+          onBack={() => props.changePhase(signedOutIdle)}
         />
       );
     case 'pin':

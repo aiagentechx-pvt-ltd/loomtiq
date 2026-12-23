@@ -60,28 +60,10 @@ it('#649 TC2 the PIN step after a badge names nobody, also after a tile was trie
   expect(screen.queryByText(/Meena S/)).toBeNull();
 });
 
-it('#649 TC2 the tiles are off while the password page is open', async () => {
-  const session = sessionHolding();
-  jest.spyOn(session, 'signIn').mockReturnValue(new Promise(() => undefined));
-  await openLauncher(session);
-  await screen.findByRole('button', { name: 'Meena S' });
-  await fireEvent.press(await shows('floor.signIn.passwordAction'));
-  expect(screen.queryByRole('button', { name: 'Meena S' })).toBeNull();
-  expect(
-    screen.getByText(translate('floor.signIn.off.recent'), { includeHiddenElements: true }),
-  ).toBeTruthy();
-});
-
-it('#649 TC3 with nobody to show there are no tiles and no heading, also while the password page is open', async () => {
+it('#649 TC3 with nobody to show there are no tiles and no heading', async () => {
   deviceIs(() => enrolled({ recent: [] }));
-  const session = sessionHolding();
-  jest.spyOn(session, 'signIn').mockReturnValue(new Promise(() => undefined));
-  await openLauncher(session);
+  await openLauncher(sessionHolding());
   await screen.findByTestId('scan-catcher', { includeHiddenElements: true });
-  expect(recentHeading()).toBeNull();
-
-  await fireEvent.press(await shows('floor.signIn.passwordAction'));
-  expect(await shows('shell.signIn.signingIn')).toBeTruthy();
   expect(recentHeading()).toBeNull();
 });
 

@@ -190,6 +190,9 @@ pnpm exec nx test platform-i18n
 | bn, hi, ta, si                           | `floor.enrol.leave`                                  |
 | bn, hi, ta, si                           | `floor.enrol.stay`                                   |
 | bn, hi, ta, si                           | `floor.pin.signingInAs`                              |
+| bn, hi, ta, si                           | `floor.codePin.label`                                |
+| bn, hi, ta, si                           | `floor.codePin.continue`                             |
+| bn, hi, ta, si                           | `floor.codePin.invalid`                              |
 
 A new key the field app starts to use is added to all four files; the field-app language spec fails until it is.
 
