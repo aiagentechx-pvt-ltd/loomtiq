@@ -37,7 +37,6 @@ const OPERATIONAL_MODULES = [
 const SUPPORTING_MODULES = [
   'master-data',
   'reference',
-  'finance-core',
   'org',
   'access',
   'integration',

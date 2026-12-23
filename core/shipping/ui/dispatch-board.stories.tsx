@@ -25,6 +25,11 @@ export const AllDispatches: Story = {
   },
 };
 
+/** A user who may only view dispatches, such as the gate guard, has no New dispatch button. */
+export const ViewOnly: Story = {
+  args: { onNew: undefined },
+};
+
 /** No dispatch has been made yet. */
 export const Empty: Story = {
   args: { api: new MemoryShippingApi() },

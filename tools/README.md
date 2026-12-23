@@ -13,7 +13,7 @@ A core module is placed at `core/<name>`, with its screens in its own `ui/` proj
 
 Operational names: inventory, quality, purchasing, sales, production, logistics, finance, workforce, assembly, packing, plating, coating, processing. They are placed at `products/<product>/modules/<name>`.
 
-Supporting names: master-data, reference, finance-core, org, access, integration, reporting. They are placed at `products/<product>/modules/supporting/<name>`. Schema `master-data` is `master_data`.
+Supporting names: master-data, reference, org, access, integration, reporting. They are placed at `products/<product>/modules/supporting/<name>`. Schema `master-data` is `master_data`.
 
 A name outside these lists is placed at `products/<product>/modules/<name>` and the generator prints a warning.
 

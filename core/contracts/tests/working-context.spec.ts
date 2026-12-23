@@ -4,7 +4,6 @@ const context = {
   company: null,
   division: null,
   branch: null,
-  financialYear: null,
   employee: { code: '104382', name: 'Priya Nair' },
   lastSignInAt: null,
 };
@@ -33,5 +32,15 @@ describe('working context business date', () => {
 
   it('accepts a null business date for a user whose scope reaches no branch', () => {
     expect(workingContextSchema.safeParse({ ...context, businessDate: null }).success).toBe(true);
+  });
+});
+
+describe('working context time zone', () => {
+  it.each(['Asia/Dhaka', null])('#1042 accepts %s as the time zone of the branch', (timeZone) => {
+    expect(workingContextSchema.parse({ ...context, timeZone }).timeZone).toBe(timeZone);
+  });
+
+  it('#1042 still accepts a context without a time zone', () => {
+    expect(workingContextSchema.safeParse(context).success).toBe(true);
   });
 });

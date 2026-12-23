@@ -7,7 +7,6 @@ const peerModules = [
   'purchasing',
   'quality',
   'org',
-  'finance-core',
   'gate',
   'shipping',
 ];

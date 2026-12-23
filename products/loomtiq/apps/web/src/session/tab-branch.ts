@@ -1,5 +1,4 @@
 import type * as contracts from '@loomtiq/contracts';
-import { clearTabYear } from './tab-year';
 
 /**
  * The request header that carries the tab's branch. The value is the contract's
@@ -35,14 +34,12 @@ export function writeTabBranch(branchId: string, storage: Storage | null = tabSt
   }
 }
 
-/** The tab's year goes with its branch: it belongs to the branch's company. */
 export function clearTabBranch(storage: Storage | null = tabStorage()): void {
   try {
     storage?.removeItem(KEY);
   } catch {
     // Nothing was stored.
   }
-  clearTabYear(storage);
 }
 
 function sameOrigin(input: RequestInfo | URL): boolean {

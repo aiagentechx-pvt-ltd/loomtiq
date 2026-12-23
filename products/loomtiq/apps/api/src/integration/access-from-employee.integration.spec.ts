@@ -1205,7 +1205,6 @@ describe('giving access from the employee record', () => {
         new Set([
           'access',
           'audit',
-          'finance-core',
           'gate',
           'inventory',
           'labelling',

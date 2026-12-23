@@ -2,9 +2,9 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { LocationRow, StockLine } from '@loomtiq/contracts';
 import { listLocations } from '@loomtiq/inventory/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
+import { looseLine, place } from '../../test/loose-stock';
 import { sessionGrants } from '../../test/session-grants';
 import DispatchPage from './dispatch-page';
 
@@ -31,35 +31,12 @@ vi.mock('../../session/session', () =>
 const viewRight = { module: 'shipping', menu: 'dispatch', actions: ['view'] };
 const saveRight = { module: 'shipping', menu: 'dispatch', actions: ['view', 'save'] };
 
-const place: LocationRow = {
-  id: '0199b2a0-7c31-7abc-8def-770000000001',
-  code: 'FG-01',
-  name: 'Finished goods',
-  type: 'storage',
-  path: 'FG-01',
-};
 const created = {
   commandId: '0199b2a0-7c31-7abc-8def-770000000002',
   dispatchId: '0199b2a0-7c31-7abc-8def-770000000003',
   number: 'DSP-00001',
   passNumber: 'GP-00001',
   passCode: 'dp-0199b2a0-7c31-4abc-8def-000000000001',
-};
-const looseLine: StockLine = {
-  stockKeyId: '0199b2a0-7c31-7abc-8def-770000000004',
-  item: { id: '0199b2a0-7c31-7abc-8def-770000000005', code: 'item_1', name: 'Item 1' },
-  variant: null,
-  location: { id: place.id, code: place.code, type: 'storage', path: place.path },
-  status: 'available',
-  statusReason: null,
-  stateKey: 'available',
-  segment: null,
-  onHand: { value: '100.000000', unit: 'H87' },
-  reserved: null,
-  availableToPromise: { value: '100.000000', unit: 'H87' },
-  lot: null,
-  handlingUnit: null,
-  lastMovementAt: '2026-12-01T06:00:00.000Z',
 };
 
 afterEach(() => {

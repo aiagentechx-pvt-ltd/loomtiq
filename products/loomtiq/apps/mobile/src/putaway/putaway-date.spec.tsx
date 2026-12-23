@@ -45,7 +45,6 @@ it('APP-FA07 TC6 while the branch date is being read Confirm is off with its rea
       company: null,
       division: null,
       branch: null,
-      financialYear: null,
       employee: { code: 'E0042', name: 'Ravi' },
       lastSignInAt: null,
       businessDate: BUSINESS_DATE,

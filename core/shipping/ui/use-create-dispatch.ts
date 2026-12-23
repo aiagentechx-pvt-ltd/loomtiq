@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import type { z } from 'zod';
 import {
   createDispatchSchema,
   type CreateDispatchInput,
@@ -9,7 +10,7 @@ import {
 } from '@loomtiq/contracts';
 import { addDecimal, compareDecimal, parseDecimal } from '@loomtiq/decimal';
 import { branchPlainDate, useHeldCommand, useIntentCommandId, useLoaded } from '@loomtiq/ui/form';
-import { useMessages } from '@loomtiq/ui/shell';
+import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import type { ShippingApi } from './shipping-api';
 
 export type QuantityProblem = 'not_a_number' | 'too_much';
@@ -170,6 +171,31 @@ function isHeaderField(name: unknown): name is HeaderField {
   return headerFields.some((field) => field === name);
 }
 
+/** Destination and seal are not here: left blank, they are sent as null. */
+const emptyFieldKeys: Readonly<Partial<Record<HeaderField, MessageKey>>> = {
+  vehicleRef: 'shipping.form.error.vehicle',
+  driverName: 'shipping.form.error.driver',
+  customerName: 'shipping.form.error.customer',
+  customerReference: 'shipping.form.error.reference',
+};
+
+/** The issue in the clerk's words. The validator's own text is for developers and is never shown. */
+function fieldWords(
+  field: HeaderField,
+  issue: z.core.$ZodIssue,
+  t: ReturnType<typeof useMessages>,
+): string {
+  const emptyKey = emptyFieldKeys[field];
+  if (issue.code === 'too_small' && emptyKey !== undefined) {
+    return t(emptyKey);
+  }
+  if (issue.code === 'too_big') {
+    return t('shipping.form.error.tooLong', { max: Number(issue.maximum) });
+  }
+  // The only other rule on these fields is the contract's NUL check. A new rule needs its own words here.
+  return t('shipping.form.error.character');
+}
+
 function nullIfBlank(text: string): string | null {
   return text.trim() === '' ? null : text.trim();
 }
@@ -270,9 +296,10 @@ function checkDraft({ header, lines, commandId, businessDate, t }: Draft) {
     return { command: parsed.data, notice: noNotice };
   }
   const fields = Object.fromEntries(
-    parsed.error.issues.flatMap(({ path, message }) =>
-      isHeaderField(path[0]) ? [[path[0], message]] : [],
-    ),
+    parsed.error.issues.flatMap((issue) => {
+      const field = issue.path[0];
+      return isHeaderField(field) ? [[field, fieldWords(field, issue, t)]] : [];
+    }),
   );
   const isLinesProblem = parsed.error.issues.some(({ path }) => path[0] === 'lines');
   const failure = isLinesProblem ? t('shipping.form.error.noLines') : null;

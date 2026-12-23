@@ -1,6 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { UiKitProvider } from '../provider/ui-provider';
+import type { NavGroup } from '../shell/nav-types';
+import { PageFrame } from '../shell/page-frame';
+import { AppShell } from '../shell/shell';
+import { installViewport } from '../test/viewport';
 import { PrintDocument } from './print-document';
 
 afterEach(cleanup);
@@ -39,5 +46,93 @@ describe('PrintDocument', () => {
     expect(screen.getByRole('article', { name: 'A4 pass' })).not.toHaveClass(
       'lq-print-document-full',
     );
+  });
+});
+
+const focusCss = readFileSync(join(__dirname, '../theme/focus.css'), 'utf8');
+
+const navigation: NavGroup[] = [
+  {
+    key: 'inventory',
+    labelKey: 'nav.inventory',
+    links: [{ key: 'dispatches', labelKey: 'shipping.title' }],
+  },
+];
+
+/** The kit's `@media print` rules as plain rules, because jsdom always draws for a screen. */
+function printRules(): string {
+  return [...focusCss.matchAll(/^@media print \{\n([\s\S]*?)^\}/gm)]
+    .map(([, rules]) => rules)
+    .join('\n');
+}
+
+/** A page of the app as the printer sees it, with a button beside the printed part. */
+function renderPrinted(printed: ReactNode) {
+  return render(
+    <UiKitProvider colorScheme="light">
+      <style>{printRules()}</style>
+      <AppShell
+        products={[{ id: 'loomtiq', labelKey: 'shell.product.loomtiq', current: true }]}
+        scope={{ branch: 'Riverside plant' }}
+        userName="Clerk One"
+        userRole=""
+        navigation={navigation}
+        selectedKey="dispatches"
+        screenKey="shipping.title"
+        moduleKey="nav.inventory"
+        statusBar={{ version: '4.12' }}
+      >
+        <PageFrame crumbs={[{ labelKey: 'nav.inventory' }]} titleKey="shipping.sheet.title">
+          <button type="button">Gate pass</button>
+          {printed}
+        </PageFrame>
+      </AppShell>
+    </UiKitProvider>,
+  );
+}
+
+describe('printing a page of the app', () => {
+  let viewport: ReturnType<typeof installViewport>;
+
+  beforeEach(() => {
+    viewport = installViewport(1400);
+  });
+
+  afterEach(() => {
+    viewport.restore();
+  });
+
+  it.each([
+    [
+      'a document',
+      <PrintDocument key="document" ariaLabel="Gate pass GP-00001">
+        <p>TRK-7781</p>
+      </PrintDocument>,
+    ],
+    [
+      'a label sheet',
+      <div key="labels" className="lq-label-sheet">
+        <p>TRK-7781</p>
+      </div>,
+    ],
+  ])(
+    '#1028 TC1 prints %s without the open-screen tabs, the status bar or anything beside it on the page',
+    (_, printed) => {
+      const { container } = renderPrinted(printed);
+
+      expect(screen.getByText('TRK-7781')).toBeVisible();
+      expect(screen.getByText('Gate pass', { selector: 'button' })).not.toBeVisible();
+      expect(screen.getByText('Version 4.12')).not.toBeVisible();
+      const tabsBar = container.querySelector('.lq-frame-tabs');
+      expect(tabsBar).toBeInTheDocument();
+      expect(tabsBar).not.toBeVisible();
+    },
+  );
+
+  it('#1028 TC1 leaves a page that holds no document or label sheet as it is', () => {
+    renderPrinted(<p>TRK-7781</p>);
+
+    expect(screen.getByText('TRK-7781')).toBeVisible();
+    expect(screen.getByText('Gate pass', { selector: 'button' })).toBeVisible();
   });
 });

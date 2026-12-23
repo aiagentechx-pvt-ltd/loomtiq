@@ -15,7 +15,6 @@
       "@loomtiq/entitlements": ["platform/entitlements/src/index.ts"],
       "@loomtiq/entitlements/testing": ["platform/entitlements/src/application/testing.ts"],
       "@loomtiq/files": ["platform/files/src/index.ts"],
-      "@loomtiq/finance-core": ["core/finance-core/index.ts"],
       "@loomtiq/gate": ["core/gate/index.ts"],
       "@loomtiq/gate/ui": ["core/gate/ui/index.ts"],
       "@loomtiq/i18n": ["platform/i18n/src/index.ts"],

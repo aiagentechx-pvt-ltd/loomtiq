@@ -6,6 +6,7 @@ import { App } from '../App';
 import { queryClient } from '../session/query-client';
 import { buildRoutes } from './routes';
 import type { WebRoute } from './registry';
+import { utcWorkingContext } from '../test/working-context';
 
 // The lock screen's file cannot load. Vitest words this failure itself, so it is not a missing-file
 // error here; the SHELL-002 wording is covered in route-error.spec.tsx.
@@ -67,6 +68,7 @@ function answerAs(state: 'active' | 'locked') {
         return state === 'locked' ? json({ code: 'AUTH-011', message: 'locked' }, 403) : json(menu);
       }
       if (path.endsWith('/auth/session')) return envelope({ ...session, state });
+      if (path.endsWith('/auth/context')) return envelope(utcWorkingContext);
       if (path.endsWith('/auth/session/activity')) return new Response(null, { status: 204 });
       if (path.endsWith('/auth/preferences')) {
         return envelope({
