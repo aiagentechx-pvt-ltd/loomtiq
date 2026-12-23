@@ -116,8 +116,18 @@ function useIssueGatePass(args: {
   return { fieldErrors, refusal, busy, isLocked, held, offer, issue, drop };
 }
 
+/** The issue form of a submitted receipt; for any other receipt, why there is none. */
+export function GatePassIssueForm(props: GatePassIssueFormProps) {
+  const t = useMessages();
+  return props.expectedReceipt.status === 'submitted' ? (
+    <SubmittedReceiptForm {...props} />
+  ) : (
+    <InlineAlert tone="info" title={t('purchasing.gatePass.issue.notSubmitted')} />
+  );
+}
+
 /** Vehicle (from the expected receipt when it names one), driver and seal, and the Issue button. */
-export function GatePassIssueForm({ api, expectedReceipt, onChanged }: GatePassIssueFormProps) {
+function SubmittedReceiptForm({ api, expectedReceipt, onChanged }: GatePassIssueFormProps) {
   const t = useMessages();
   const [vehicleRef, setVehicleRef] = useState(expectedReceipt.vehicleRef ?? '');
   const [driverName, setDriverName] = useState('');
@@ -125,9 +135,6 @@ export function GatePassIssueForm({ api, expectedReceipt, onChanged }: GatePassI
   const state = useIssueGatePass({ api, expectedReceiptId: expectedReceipt.id, onChanged });
   const issueTyped = () => void state.issue({ vehicleRef, driverName, sealRef });
 
-  if (expectedReceipt.status !== 'submitted') {
-    return <InlineAlert tone="info" title={t('purchasing.gatePass.issue.notSubmitted')} />;
-  }
   return (
     <section className="lq-section-card" aria-label={t('purchasing.gatePass.issue.title')}>
       <h2 className="lq-section-card-title">{t('purchasing.gatePass.issue.title')}</h2>
