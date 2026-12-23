@@ -86,9 +86,9 @@ export function useUnloadingAction(
       onJudged('applied');
     } catch (error) {
       const failure = sendFailureWith(error, UNLOADING_WORDS);
-      if (failure.outcome === 'refused') {
+      if (failure.outcome === 'refused' || failure.outcome === 'alreadySaved') {
         unanswered.delete(goodsReceiptId);
-        onJudged('refused');
+        onJudged(failure.outcome === 'refused' ? 'refused' : 'applied');
       }
       if (failure.outcome === 'unknown') unanswered.set(goodsReceiptId, attempt);
       if (here.current) setNotice(failure.notice);

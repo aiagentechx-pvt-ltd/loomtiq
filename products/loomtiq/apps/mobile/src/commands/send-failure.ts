@@ -11,12 +11,13 @@ export function wordsNotice(key: MessageKey, values?: MessageValues): Notice {
 
 /**
  * What a failed send says about the command itself:
+ * - `alreadySaved`: an earlier send with this command id was saved, so nothing is left to send;
  * - `refused`: the server judged this command and did not apply it, nor any earlier send of it;
  * - `notJudged`: it was turned away before it was judged (no right, sign-in ended), so an earlier
  *   send of the same command may still have been applied;
  * - `unknown`: this send may have been applied.
  */
-type SendOutcome = 'refused' | 'notJudged' | 'unknown';
+type SendOutcome = 'alreadySaved' | 'refused' | 'notJudged' | 'unknown';
 
 /** What a failed send tells the worker, and what it says about the command. */
 export interface SendFailure {
@@ -32,6 +33,8 @@ export interface SendWords {
 }
 
 const HTTP_BAD_REQUEST = 400;
+/** The server's code for a command id that it has already saved. */
+const ALREADY_SAVED_CODE = 'idempotency_conflict';
 
 /** The server's refusal sentence: a 400 carries it in its first field, the general text is in `message`. */
 function refusalSentence(error: FieldApiError): string {
@@ -44,6 +47,9 @@ function refusalSentence(error: FieldApiError): string {
  */
 export function sendFailureWith(error: unknown, words: SendWords): SendFailure {
   if (error instanceof FieldApiError) {
+    if (error.code === ALREADY_SAVED_CODE) {
+      return { notice: wordsNotice('floor.send.alreadySaved'), outcome: 'alreadySaved' };
+    }
     if (error.kind === FieldApiErrorKind.refused) {
       return { notice: { kind: 'refusal', message: refusalSentence(error) }, outcome: 'refused' };
     }
