@@ -2745,6 +2745,7 @@ export const en = {
   'purchasing.packingListUpload.vehicle': 'Vehicle',
   'purchasing.packingListUpload.downloadTemplate': 'Download template',
   'purchasing.packingListUpload.file': 'Packing list file',
+  'purchasing.packingListUpload.chooseFile': 'Choose file',
   'purchasing.packingListUpload.decimalSeparator': 'Decimal separator',
   'purchasing.packingListUpload.dateFormat': 'Date format',
   'purchasing.packingListUpload.documentNumber': 'Supplier document number',

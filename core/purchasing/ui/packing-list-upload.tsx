@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ChangeEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import type { PackingListMapping, PackingListPreview } from '@loomtiq/contracts';
 import {
   Button,
@@ -14,7 +14,8 @@ import {
   useIntentCommandId,
   type SelectOption,
 } from '@loomtiq/ui/form';
-import { useMessages } from '@loomtiq/ui/shell';
+import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import { ImportFileField } from './import-file-field';
 import {
   canImport,
   mappingFieldLabels,
@@ -118,37 +119,50 @@ function HeaderFields(props: {
   );
 }
 
+/** A choice that is always made, under its visible name. */
+function NamedSelect<T extends string>(props: {
+  labelKey: MessageKey;
+  value: T;
+  options: readonly SelectOption<T>[];
+  disabled: boolean;
+  onChange: (value: T) => void;
+}) {
+  const t = useMessages();
+  const id = useId();
+  return (
+    <div className="lq-field">
+      <label className="lq-field-label" htmlFor={id}>
+        {t(props.labelKey)}
+      </label>
+      <Select
+        id={id}
+        aria-label={t(props.labelKey)}
+        value={props.value}
+        disabled={props.disabled}
+        options={props.options}
+        onChange={props.onChange}
+      />
+    </div>
+  );
+}
+
 function FileFields(props: {
   draft: PackingListDraft;
   file: File | null;
-  fileInputId: string;
   onDraft: (draft: PackingListDraft) => void;
   onFile: (file: File | null) => void;
   disabled: boolean;
 }) {
-  const t = useMessages();
-  function chooseFile(event: ChangeEvent<HTMLInputElement>) {
-    const next = event.target.files?.[0] ?? null;
-    event.target.value = '';
-    props.onFile(next);
-  }
   return (
     <>
-      <div className="lq-field">
-        <label className="lq-field-label" htmlFor={props.fileInputId}>
-          {t('purchasing.packingListUpload.file')}
-        </label>
-        <input
-          id={props.fileInputId}
-          type="file"
-          disabled={props.disabled}
-          accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
-          onChange={chooseFile}
-        />
-        {props.file ? <p>{props.file.name}</p> : null}
-      </div>
-      <Select
-        aria-label={t('purchasing.packingListUpload.decimalSeparator')}
+      <ImportFileField
+        labelKey="purchasing.packingListUpload.file"
+        file={props.file}
+        disabled={props.disabled}
+        onFile={props.onFile}
+      />
+      <NamedSelect
+        labelKey="purchasing.packingListUpload.decimalSeparator"
         value={props.draft.decimalSeparator}
         disabled={props.disabled}
         options={packingListDecimalOptions}
@@ -156,8 +170,8 @@ function FileFields(props: {
           props.onDraft({ ...props.draft, decimalSeparator });
         }}
       />
-      <Select
-        aria-label={t('purchasing.packingListUpload.dateFormat')}
+      <NamedSelect
+        labelKey="purchasing.packingListUpload.dateFormat"
         value={props.draft.dateFormat}
         disabled={props.disabled}
         options={packingListDateFormatOptions}
@@ -251,7 +265,6 @@ function ReplaceStep({
 /** Upload dialog: template, preview, optional mapping confirm, then import. */
 export function PackingListUpload(props: PackingListUploadProps) {
   const t = useMessages();
-  const fileInputId = useId();
   const upload = usePackingListUpload(props);
   const { onStage } = props;
   const showsPreview = upload.preview !== null;
@@ -289,7 +302,6 @@ export function PackingListUpload(props: PackingListUploadProps) {
       <FileFields
         draft={upload.draft}
         file={upload.file}
-        fileInputId={fileInputId}
         onDraft={upload.changeDraft}
         disabled={upload.importBusy}
         onFile={upload.chooseFile}
