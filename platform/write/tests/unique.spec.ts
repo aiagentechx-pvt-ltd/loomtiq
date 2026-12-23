@@ -1,4 +1,4 @@
-import { isUniqueViolation, isUniqueViolationOn } from '../src/unique';
+import { isUniqueViolation, isUniqueViolationOn, refuseUniqueViolation } from '../src/unique';
 
 const namedUnique = { code: '23505', constraint: 'x_uidx' };
 
@@ -44,5 +44,29 @@ describe('WRT-T05 unique violation on a named constraint', () => {
       cause: { code: '23503' },
     });
     expect(isUniqueViolation(wrappedForeignKey)).toBe(false);
+  });
+});
+
+describe('refusing a unique violation on a named constraint', () => {
+  const refuse = (): never => {
+    throw new Error('the number is taken');
+  };
+
+  it('#370 TC3 refuses a violation of that constraint', async () => {
+    const write = Promise.reject(new Error('insert failed', { cause: namedUnique }));
+    await expect(refuseUniqueViolation(write, { constraint: 'x_uidx', refuse })).rejects.toThrow(
+      'the number is taken',
+    );
+  });
+
+  it('#370 TC3 passes on what the write returns, and any other error', async () => {
+    const stored = refuseUniqueViolation(Promise.resolve('ok'), { constraint: 'x_uidx', refuse });
+    await expect(stored).resolves.toBe('ok');
+
+    const otherIndex = new Error('insert failed', { cause: namedUnique });
+    const write = Promise.reject(otherIndex);
+    await expect(refuseUniqueViolation(write, { constraint: 'y_uidx', refuse })).rejects.toBe(
+      otherIndex,
+    );
   });
 });

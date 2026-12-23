@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { permissionKey } from '@loomtiq/auth';
 import {
+  documentNumberErrors,
   gatePassErrors,
   gatePassResultSchema,
   issueGatePassSchema,
@@ -19,7 +20,6 @@ import {
   insertGatePass,
   type NewGatePass,
 } from '../infra/gate-pass-repository';
-import { refuseTakenNumber } from './document-number';
 import { assertBranchInScope, notFound, refuseWith } from './errors';
 import type { PurchasingCommandOptions } from './options';
 import { assertOwnReceipt, submitterOf } from './supplier-party';
@@ -29,14 +29,13 @@ const GATE_PASS_NUMBER = 'gate_pass';
 const PASS_CODE_PREFIX = 'gp-';
 const EXPECTED_RECEIPT_FIELD = 'expectedReceiptId';
 
-/** The unique index decides a race between two issues, so no read-then-write check is made. */
+/**
+ * Two issues for one expected receipt can race, so its unique index decides, not a read before the
+ * write. Two number series can print one number, so a number another pass holds is refused by name.
+ */
 async function insertPassOrRefuse(tx: AppDatabase, pass: NewGatePass): Promise<string> {
   try {
-    return await refuseTakenNumber(insertGatePass(tx, pass), {
-      documentType: GATE_PASS_NUMBER,
-      number: pass.number,
-      uniqueIndex: GATE_PASS_NUMBER_INDEX,
-    });
+    return await insertGatePass(tx, pass);
   } catch (error) {
     if (isUniqueViolationOn(error, GATE_PASS_EXPECTED_RECEIPT_INDEX)) {
       refuseWith(
@@ -44,6 +43,9 @@ async function insertPassOrRefuse(tx: AppDatabase, pass: NewGatePass): Promise<s
         EXPECTED_RECEIPT_FIELD,
         pass.expectedReceiptId,
       );
+    }
+    if (isUniqueViolationOn(error, GATE_PASS_NUMBER_INDEX)) {
+      refuseWith(documentNumberErrors.numberTaken, 'number', `${GATE_PASS_NUMBER} ${pass.number}`);
     }
     throw error;
   }

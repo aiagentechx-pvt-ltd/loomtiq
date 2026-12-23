@@ -5,6 +5,8 @@ import { gatePass } from './gate-pass-schema';
 
 /** Unique index: one gate pass per expected receipt. */
 export const GATE_PASS_EXPECTED_RECEIPT_INDEX = 'gate_pass_expected_receipt_uidx';
+
+/** One gate pass per number in a tenant. */
 export const GATE_PASS_NUMBER_INDEX = 'gate_pass_tenant_number_uidx';
 
 export interface NewGatePass {

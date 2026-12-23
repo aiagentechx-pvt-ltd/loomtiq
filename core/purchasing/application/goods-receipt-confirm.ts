@@ -1,6 +1,7 @@
 import { permissionKey } from '@loomtiq/auth';
 import {
   confirmGoodsReceiptSchema,
+  documentNumberErrors,
   goodsReceiptResultSchema,
   packageWeightErrors,
   purchasingCommandErrors,
@@ -14,6 +15,7 @@ import { allocate } from '@loomtiq/numbering';
 import type { AppDatabase } from '@loomtiq/db';
 import {
   deriveCommandId,
+  refuseUniqueViolation,
   type AuditedRow,
   type CommandDefinition,
   type CommandSession,
@@ -40,7 +42,6 @@ import { findUnloadingEvents, lockGoodsReceipt } from '../infra/unloading-reposi
 import { findOrderLines, type OrderLineRecord } from '../infra/purchase-order-repository';
 import { acceptedLines, type AcceptedLine } from './accepted-lines';
 import { heldLinesOf, type HeldLine } from './held-lines';
-import { refuseTakenNumber } from './document-number';
 import { assertBranchInScope, invalid, refuseWith } from './errors';
 import { loadDraft, staleDraft } from './goods-receipt-load';
 import type { PurchasingCommandOptions } from './options';
@@ -311,9 +312,13 @@ async function storeConfirmation(
 ): Promise<void> {
   const { receipt, number, movementId, stamp } = confirmation;
   const change = { status: 'confirmed', number, movementId } as const;
-  const written = await refuseTakenNumber(
+  const written = await refuseUniqueViolation(
     moveGoodsReceipt(tx, { current: receipt, change, stamp }),
-    { documentType: GOODS_RECEIPT_NUMBER, number, uniqueIndex: GOODS_RECEIPT_NUMBER_INDEX },
+    {
+      constraint: GOODS_RECEIPT_NUMBER_INDEX,
+      refuse: () =>
+        refuseWith(documentNumberErrors.numberTaken, 'number', `${GOODS_RECEIPT_NUMBER} ${number}`),
+    },
   );
   if (written === 'conflict') {
     throw staleDraft(receipt);

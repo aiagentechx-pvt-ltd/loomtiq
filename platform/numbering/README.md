@@ -55,7 +55,13 @@ Other text is literal: letters, digits, space and `/ - _ . # :`. A template need
 
 Document numbers are unique per tenant, while a series belongs to one company, branch and fiscal year. So `saveSeries` also refuses a template that can print the numbers of another series of the same document type (`template_clash`). Two series are kept apart by their fixed text, by `{company}` or `{branch}` in both templates, or by `{fy}` within one company. Padding does not keep them apart, and neither do digits next to `{seq}`: `MR{seq}` and `MR1{seq}` both print `MR11`.
 
-The check sees only the companies in the caller's scope, two saves at the same moment do not see each other, and codes that run into the sequence (`{branch}{seq}`) are taken to differ. A document module therefore still turns a violation of its unique number index into a refusal: `documentNumberErrors.numberTaken` in `@loomtiq/contracts`.
+The check does not catch everything:
+
+- It sees only the companies in the caller's scope, and two saves at the same moment do not see each other.
+- It does not know branch and company codes, so it misses one typed as text (`MR/KNIT/{seq}` and `MR/{branch}/{seq}`) and one that runs into the sequence (`{branch}{seq}`).
+- It misses two templates with the sequence in a different place (`{seq}/{fy:yy}` and `{fy:yy}/{seq}`).
+
+A document module must therefore turn a violation of its unique number index into the refusal `documentNumberErrors.numberTaken` of `@loomtiq/contracts`. Inspection requests and package codes do not yet (#1118).
 
 Saving a series again changes its template, prefix and limit and leaves the counter alone. Failures are `NumberingError` with a stable `code`.
 

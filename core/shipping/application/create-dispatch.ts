@@ -25,6 +25,7 @@ import {
   findOpenDispatchTargets,
   insertDispatch,
   insertDispatchLines,
+  type NewDispatch,
 } from '../infra/dispatch-repository';
 import {
   assertKeyCount,
@@ -78,10 +79,7 @@ async function allocateNumber(
 }
 
 /** Two number series can print one number, so a number another dispatch holds is refused by name. */
-async function insertDispatchOrRefuse(
-  tx: AppDatabase,
-  row: Parameters<typeof insertDispatch>[1],
-): Promise<string> {
+async function insertDispatchOrRefuse(tx: AppDatabase, row: NewDispatch): Promise<string> {
   try {
     return await insertDispatch(tx, row);
   } catch (error) {

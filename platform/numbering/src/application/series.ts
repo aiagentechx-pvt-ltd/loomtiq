@@ -73,7 +73,7 @@ async function refuseClash(
   if (clashing) {
     throw new NumberingError(
       'template_clash',
-      `The ${documentType} template "${saved.template}" with prefix "${saved.prefix}" can print the same numbers as the series of company ${clashing.companyId} with template "${clashing.template}" and prefix "${clashing.prefix}". Give this series another prefix.`,
+      `The ${documentType} template "${saved.template}" with prefix "${saved.prefix}" can print the same numbers as the series of company ${clashing.companyId} with template "${clashing.template}" and prefix "${clashing.prefix}". Change the prefix or the fixed text of this template.`,
     );
   }
 }

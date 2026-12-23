@@ -30,7 +30,7 @@ export { writeOutcome, type WriteOutcome } from './outcome';
 export { replyWithWriteError, type WriteErrorReply } from './reply';
 export { CLIENT_SCOPE_KEYS, stripClientScope } from './scope';
 export { stampInsert, stampUpdate, type WriteStamp } from './stamp';
-export { isUniqueViolation, isUniqueViolationOn } from './unique';
+export { isUniqueViolation, isUniqueViolationOn, refuseUniqueViolation } from './unique';
 
 export {
   discoverSchemas,

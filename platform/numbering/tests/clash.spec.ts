@@ -47,7 +47,11 @@ describe('series that can print the same number', () => {
     const wovens = { companyId: WOVENS };
     const template = '{prefix}/{company}/{seq}';
     expect(clash(series(template), series(template, wovens))).toBe(false);
-    expect(clash(series(template), series('{prefix}/{seq}', wovens))).toBe(false);
+  });
+
+  it('#370 TC1 are kept apart when only one prints the company between separators', () => {
+    const wovens = { companyId: WOVENS };
+    expect(clash(series('{prefix}/{company}/{seq}'), series('{prefix}/{seq}', wovens))).toBe(false);
   });
 
   it('#370 TC1 are kept apart when both print the branch and number different branches', () => {
@@ -69,6 +73,16 @@ describe('series that can print the same number', () => {
     expect(
       clash(thisYear, series(template, { companyId: WOVENS, fiscalYearLabel: '2026-27' })),
     ).toBe(true);
+  });
+
+  it('#370 TC1 clash when one types a year that the other prints', () => {
+    const yearly = series('GRN{fy:yy}-{seq:5}', { fiscalYearLabel: 'FY27' });
+    expect(clash(yearly, series('GRN27-{seq:5}'))).toBe(true);
+    expect(clash(yearly, series('GRNXX-{seq:5}'))).toBe(false);
+    const yearLast = series('{seq}/{fy:yy}', { fiscalYearLabel: 'FY27' });
+    expect(clash(yearLast, series('{seq}/27'))).toBe(true);
+    const typedCentury = series('GRN20{fy:yy}-{seq}', { companyId: WOVENS });
+    expect(clash(series('GRN{fy:yyyy}-{seq}'), typedCentury)).toBe(true);
   });
 
   it('#370 TC2 clash when a yearly number can run on from a plain one', () => {

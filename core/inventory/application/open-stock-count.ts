@@ -1,4 +1,5 @@
 import {
+  documentNumberErrors,
   itemMasterMessages,
   openStockCountCommandSchema,
   openStockCountResultSchema,
@@ -10,7 +11,12 @@ import {
 import { permissionKey } from '@loomtiq/auth';
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import { allocate, NumberingError } from '@loomtiq/numbering';
-import type { AuditedRow, CommandDefinition, CommandSession } from '@loomtiq/write';
+import {
+  refuseUniqueViolation,
+  type AuditedRow,
+  type CommandDefinition,
+  type CommandSession,
+} from '@loomtiq/write';
 import { stockCountSave } from '../domain/permissions';
 import {
   isCountablePlaceType,
@@ -34,7 +40,6 @@ import {
   type StockToCount,
 } from '../infra/stock-count-repository';
 import { assertBranchInScope } from './create-stock';
-import { refuseTakenNumber } from './document-number';
 import { refuse, refuseWith } from './line-support';
 import type { InventoryPorts } from './ports';
 
@@ -188,9 +193,17 @@ async function openCount(session: Session, factory: OpenStockCountFactoryInput) 
   };
   const places = placesToInsert(scopePlaces, new Set(input.locationIds));
   const lines = linesToInsert(stock);
-  await refuseTakenNumber(
+  await refuseUniqueViolation(
     insertStockCount(tx, { stamp, count, places, itemIds: input.itemIds, lines }),
-    { documentType: STOCK_COUNT_NUMBER_TYPE, number, uniqueIndex: STOCK_COUNT_NUMBER_INDEX },
+    {
+      constraint: STOCK_COUNT_NUMBER_INDEX,
+      refuse: () =>
+        refuseWith(
+          documentNumberErrors.numberTaken,
+          'number',
+          `${STOCK_COUNT_NUMBER_TYPE} ${number}`,
+        ),
+    },
   );
   return {
     result: {

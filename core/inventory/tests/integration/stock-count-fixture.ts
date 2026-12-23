@@ -134,7 +134,7 @@ export async function insertStockCount(
 // Count numbers are unique per tenant, so each company's series needs its own prefix.
 const countPrefixByBranch = ['CNT', 'CNB'] as const;
 
-/** The `stock_count` series of the company that owns the tenant's branch at `branchIndex`, as `CNT-00001`. */
+/** The `stock_count` series of the company that owns the tenant's branch at `branchIndex`, as `CNT-00001` or `CNB-00001`. */
 export async function seedStockCountSeries(
   database: TestDatabase,
   branchIndex: 0 | 1 = 0,

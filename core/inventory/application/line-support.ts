@@ -34,7 +34,7 @@ type InventoryCommandError =
   | (typeof placeRuleErrors)[keyof typeof placeRuleErrors]
   | (typeof documentNumberErrors)[keyof typeof documentNumberErrors];
 
-/** Union of every `inventoryCommandErrors[*].code` and `materialRequestErrors[*].code` and `allocationErrors[*].code` and `stockCountErrors[*].code` and `trackingErrors[*].code` and `handlingUnitErrors[*].code`. */
+/** The code of every refusal an inventory command can give. */
 export type InventoryRefusalCode = InventoryCommandError['code'];
 
 /**
