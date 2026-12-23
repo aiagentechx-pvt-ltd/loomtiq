@@ -115,6 +115,15 @@ describe('#901 sign-in service time limit', () => {
     expect(provider.vault.current()).toBeNull();
     expect(provider.tokenBodies).toHaveLength(2);
   });
+
+  it('#647 TC3 a refresh told to wait fails like any other one, and the next request tries again', async () => {
+    const provider = openProvider([
+      () => Promise.resolve(new Response('{}', { status: 429 })),
+      () => Promise.resolve(tokens('access-new', 'refresh-new')),
+    ]);
+    await expect(provider.session.accessToken()).rejects.toMatchObject({ code: 'provider-failed' });
+    await expect(provider.session.accessToken()).resolves.toBe('access-new');
+  });
 });
 
 const silent: TokenAnswer = () => new Promise<Response>(() => undefined);

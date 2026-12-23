@@ -67,7 +67,7 @@ describe('floor device read', () => {
     await expect(readWith(fetchImpl)).resolves.toEqual(deviceAnswer);
   });
 
-  it('#651 TC6 an identity provider that does not say when to warn gives a minute', async () => {
+  it('#651 TC6 the warning time is 60 seconds when the identity provider does not send it', async () => {
     const { warnSeconds: _left, ...olderAnswer } = deviceAnswer;
     const fetchImpl = () => Promise.resolve(answer(200, olderAnswer));
 

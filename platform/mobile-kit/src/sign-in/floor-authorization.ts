@@ -6,6 +6,7 @@ import type { AuthorizationRequestSettings } from './authorization-request';
 import { discover, providerUnreachable } from './provider-calls';
 import type { AuthorizationSecrets, AuthorizationSecretsSource } from './ports';
 import { SignInError, SignInErrorCode } from './sign-in-error';
+import { throttledErrorOf } from './throttled';
 
 const REDIRECT_STATUS_MIN = 300;
 const REDIRECT_STATUS_MAX = 399;
@@ -69,6 +70,10 @@ async function requestAnswerUrl(
     });
   } catch {
     throw providerUnreachable();
+  }
+  const throttled = throttledErrorOf(response);
+  if (throttled) {
+    throw throttled;
   }
   const location = response.headers.get('location');
   if (isRedirect(response.status) && location) {

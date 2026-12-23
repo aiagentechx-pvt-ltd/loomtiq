@@ -3423,14 +3423,15 @@ export const en = {
   'floor.enrol.hint': 'Choose a PIN you will remember. Do not share it.',
   'floor.enrol.confirm': 'Enter the PIN again',
   'floor.enrol.mismatch': 'The two PINs do not match.',
-  'floor.enrol.done': 'PIN saved',
   'floor.nfc.title': 'Or tap your ID card',
   'floor.nfc.hint': 'Hold it to the back of the phone',
   'floor.nfc.unavailable': 'This device has no NFC',
   'floor.pin.delete': 'Delete last digit',
   'floor.pin.title': 'Enter your PIN',
-  'floor.pin.wrong': 'Wrong PIN. Try again.',
-  'floor.pin.tryLater': 'Too many wrong tries. Try again later.',
+  'floor.pin.wrong':
+    'Sign-in was not accepted. Try again. If it keeps failing, wait a few minutes or ask your supervisor.',
+  'floor.pin.tryLater':
+    'Too many sign-ins at once. Wait until the keys work again, then try again.',
   'floor.pin.notActive': 'Your access is not active. Ask your supervisor.',
   'floor.recent.title': 'Recent on this device · tap, then PIN',
   'floor.signIn.pinAction': 'Type employee ID and PIN',
@@ -3486,10 +3487,25 @@ export const en = {
   'floor.home.scanFailed': 'The scan could not be checked. Try again.',
   'floor.home.queueWaiting': '{count} waiting > {minutes} min',
   'floor.home.scanAnything.off': 'Gate passes, vehicles and packing lists are not built yet',
-  'floor.signIn.off.badgeCard': 'Badge sign-in is not switched on yet',
+  'floor.signIn.off.badgeCard': 'Badge sign-in is not available on this device now',
   'floor.signIn.off.tapRow': 'Tap-card sign-in is not switched on yet',
   'floor.signIn.off.recent':
     'Recent people are not shown until sign-in by badge or PIN is switched on',
+  'floor.pin.notFinished': 'The sign-in did not finish. Check the network, then try again.',
+  'floor.enrol.wrongLength': 'The length of the PIN has changed. Choose a new PIN.',
+  'floor.enrol.tooSimple':
+    'This PIN is too easy to guess. Do not repeat one digit or use a run such as 1234.',
+  'floor.enrol.sameAsTemporary': 'Choose a PIN that is not the temporary one.',
+  'floor.enrol.refused':
+    'The PIN was not saved. Try again in a minute, or ask your supervisor for a new temporary PIN.',
+  'floor.enrol.notSaved': 'The PIN was not saved. Check the network, then try again.',
+  'floor.enrol.maybeSet':
+    'Your new PIN may already be saved. Sign in with it. If it is not accepted, ask your supervisor for a new temporary PIN.',
+  'floor.enrol.leaveTitle': 'Leave without a PIN?',
+  'floor.enrol.leaveHint':
+    'Your temporary PIN is used up. If you leave now, you need a new one from your supervisor.',
+  'floor.enrol.leave': 'Leave',
+  'floor.enrol.stay': 'Stay and set my PIN',
   'floor.badge.notAllowed': 'This badge cannot be used on this device. Ask your supervisor.',
   'floor.badge.cameraRefused':
     'The camera is not allowed. Use the scanner, or allow the camera in the device settings.',

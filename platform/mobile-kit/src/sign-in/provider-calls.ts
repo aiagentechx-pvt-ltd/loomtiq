@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { READ_TIMEOUT_MS } from '../api/field-api';
 import { withTimeLimit } from '../time-limit';
 import { SignInError, SignInErrorCode } from './sign-in-error';
+import { throttledErrorOf } from './throttled';
 
 const httpUrl = z.string().refine((value) => {
   try {
@@ -79,12 +80,19 @@ export function providerUnreachable(): SignInError {
   );
 }
 
+interface FormAnswer {
+  ok: boolean;
+  json: unknown;
+  /** Set when the answer was a 429. */
+  throttled: SignInError | undefined;
+}
+
 export async function postForm(input: {
   fetchImpl: typeof fetch;
   url: string;
   body: URLSearchParams;
   timeoutMs: number;
-}): Promise<{ ok: boolean; json: unknown }> {
+}): Promise<FormAnswer> {
   // The limit covers reading the body too: a server can answer the headers and then stall.
   return withTimeLimit(input.timeoutMs, (signal) => sendForm(input, signal), providerUnreachable);
 }
@@ -92,7 +100,7 @@ export async function postForm(input: {
 async function sendForm(
   input: { fetchImpl: typeof fetch; url: string; body: URLSearchParams },
   signal: AbortSignal,
-): Promise<{ ok: boolean; json: unknown }> {
+): Promise<FormAnswer> {
   let response: Response;
   try {
     response = await input.fetchImpl(input.url, {
@@ -110,5 +118,5 @@ async function sendForm(
     throw providerUnreachable();
   }
   const json: unknown = await response.json().catch(() => null);
-  return { ok: response.ok, json };
+  return { ok: response.ok, json, throttled: throttledErrorOf(response) };
 }
