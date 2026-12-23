@@ -21,6 +21,20 @@ export function rowHaystack(
   return text.toLowerCase()
 }
 
+/** Reads each row's text once and keeps it for as long as the returned function is kept. */
+export function cachedRowText(
+  textOf: (row: Record<string, unknown>) => string,
+): (row: Record<string, unknown>) => string {
+  const textByRow = new WeakMap<Record<string, unknown>, string>()
+  return (row) => {
+    const known = textByRow.get(row)
+    if (known !== undefined) return known
+    const text = textOf(row)
+    textByRow.set(row, text)
+    return text
+  }
+}
+
 export function matchesText(haystack: string, query: string): boolean {
   const needle = query.trim().toLowerCase()
   if (!needle) return true

@@ -15,7 +15,7 @@ import { hostRowCount } from './host-count.js'
 import { commandFor, isTypingTarget } from './keyboard.js'
 import { useLookupText } from './lookup.js'
 import { PaintTd, PaintTh, PaintUl } from './paint.js'
-import { compareRows, matchesText, rowHaystack, toGridQuery } from './query.js'
+import { cachedRowText, compareRows, matchesText, rowHaystack, toGridQuery } from './query.js'
 import { planSavedView, viewQueryFrom } from './views.js'
 import { readRowId, rowKeyErrors } from './row-key.js'
 import { RowActions } from './row-actions.js'
@@ -76,8 +76,6 @@ function GridView(props: SchemaGridProps & { label: string; validated: Extract<V
   }, [validated.columns, wantActions])
   const mode = props.mode ?? 'client'
   const presentRef = useRef<PresentOptions>({})
-  const columnsRef = useRef(models)
-  columnsRef.current = models
   const sizingRef = useRef<(id: string, size: number, min: number, max: number) => void>(() => {})
   const rootRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -108,15 +106,13 @@ function GridView(props: SchemaGridProps & { label: string; validated: Extract<V
   const [chosenView, setChosenView] = useState(props.activeViewId ?? '')
   const releasePin = () => setPinned(null)
   const lookupText = useLookupText(models, props.dataSources)
-  const present = useMemo<PresentOptions>(
-    () => ({
-      locale: props.locale,
-      toneFor: props.toneFor,
-      resolveVirtual: props.resolveVirtual,
-      lookupText,
-    }),
-    [props.locale, props.toneFor, props.resolveVirtual, lookupText],
-  )
+  // New on every render on purpose: MemoRow reads selection and column state from the table, not from its props.
+  const present: PresentOptions = {
+    locale: props.locale,
+    toneFor: props.toneFor,
+    resolveVirtual: props.resolveVirtual,
+    lookupText,
+  }
   presentRef.current = present
   const [columnVisibility, setColumnVisibility] = useState<Record<string, boolean>>(() => hiddenVisibility(models))
   const hiddenKey = models
@@ -126,7 +122,6 @@ function GridView(props: SchemaGridProps & { label: string; validated: Extract<V
   useEffect(() => {
     setColumnVisibility(hiddenVisibility(models))
   }, [hiddenKey, models])
-  const visibleRef = useRef<Set<string>>(new Set())
   const scrollingRef = useRef(false)
   const rowActionsRef = useRef(props.rowActions)
   rowActionsRef.current = props.rowActions
@@ -152,9 +147,6 @@ function GridView(props: SchemaGridProps & { label: string; validated: Extract<V
     }
     props.onRowAction?.({ id: action.id, rowId })
   }
-  visibleRef.current = new Set(
-    models.filter((model) => model.kind !== 'select' && model.kind !== 'actions' && columnVisibility[model.id] !== false).map((model) => model.id),
-  )
 
   const searchMode = props.features?.search === undefined ? 'loaded' : props.features.search
   const searchModeRef = useRef(searchMode)
@@ -162,22 +154,24 @@ function GridView(props: SchemaGridProps & { label: string; validated: Extract<V
   const renderersRef = useRef(props.cellRenderers)
   renderersRef.current = props.cellRenderers
   const textOfRef = useRef<(model: ColumnModel, row: GridRow) => string | undefined>(() => undefined)
-  textOfRef.current = (model, row) => {
-    const textOf = renderersRef.current?.[model.display]?.textOf
-    if (!textOf) return undefined
-    const text = textOf(rawValue(row, model, presentRef.current.resolveVirtual), row)
-    return typeof text === 'string' ? text : undefined
-  }
+  textOfRef.current = rendererText(props.cellRenderers, props.resolveVirtual)
+  const haystackOf = useMemo(() => {
+    const visible = new Set(models.filter((model) => columnVisibility[model.id] !== false).map((model) => model.id))
+    const options = { locale: props.locale, toneFor: props.toneFor, resolveVirtual: props.resolveVirtual, lookupText }
+    const textOf = rendererText(props.cellRenderers, props.resolveVirtual)
+    return cachedRowText((row) => rowHaystack(row, models, options, visible, textOf))
+  }, [models, columnVisibility, props.locale, props.toneFor, props.resolveVirtual, props.cellRenderers, lookupText])
+  const haystackOfRef = useRef(haystackOf)
+  haystackOfRef.current = haystackOf
   const globalFilterFn = useRef((row: { original: GridRow }, _columnId: string, value: unknown) => {
     if (searchModeRef.current === 'host') return true
     if (value == null || value === '') return true
-    return matchesText(
-      rowHaystack(row.original, columnsRef.current, presentRef.current, visibleRef.current, (column, record) => textOfRef.current(column, record)),
-      String(value),
-    )
+    return matchesText(haystackOfRef.current(row.original), String(value))
   }).current
 
   const columns = useMemo(() => {
+    // The search reads the whole row, so it runs on one column instead of once per column.
+    const searchColumnId = models.find((model) => model.kind !== 'select' && model.kind !== 'actions')?.id
     const built = models.map((model) => {
         if (model.kind === 'select') {
           return columnHelper.display({
@@ -231,7 +225,7 @@ function GridView(props: SchemaGridProps & { label: string; validated: Extract<V
           maxSize: max,
           enableSorting: model.sortable,
           enableColumnFilter: model.filterable,
-          enableGlobalFilter: true,
+          enableGlobalFilter: model.id === searchColumnId,
           sortFn: (rowA, rowB) => {
             const left = textOfRef.current(model, rowA.original)
             const right = textOfRef.current(model, rowB.original)
@@ -1140,6 +1134,16 @@ const MemoRow = memo(function MemoRow({
     </>
   )
 })
+
+/** The text a host renderer supplies for a cell, or undefined when it supplies none. */
+function rendererText(renderers: SchemaGridProps['cellRenderers'], resolveVirtual: PresentOptions['resolveVirtual']) {
+  return (model: ColumnModel, row: GridRow): string | undefined => {
+    const textOf = renderers?.[model.display]?.textOf
+    if (!textOf) return undefined
+    const text = textOf(rawValue(row, model, resolveVirtual), row)
+    return typeof text === 'string' ? text : undefined
+  }
+}
 
 function DataCell({ model, row, options }: { model: ColumnModel; row: GridRow; options: PresentOptions }) {
   return <CellContent view={presentCell(row, model, options)} />

@@ -479,6 +479,23 @@ describe('guards and fallbacks', () => {
     expect(screen.getByText(/No rows match filters/)).toBeTruthy()
   })
 
+  it('#159 TC1 a search follows the columns the user shows and hides', async () => {
+    const user = userEvent.setup()
+    render(<SchemaGrid {...queueProps} hasMore={false} />)
+    const search = screen.getByRole('searchbox', { name: 'Search loaded rows' })
+    await user.type(search, 'americas')
+    expect(screen.getByText('PO-10003')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Columns' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Region' }))
+    await user.clear(search)
+    await user.type(search, 'americas')
+    expect(screen.getByText(/No rows match filters/)).toBeTruthy()
+    await user.click(screen.getByRole('checkbox', { name: 'Region' }))
+    await user.clear(search)
+    await user.type(search, 'americas')
+    expect(screen.getByText('PO-10003')).toBeTruthy()
+  })
+
   it('shows a failure marker without an error string and drops successful rows', async () => {
     const user = userEvent.setup()
     function Harness() {

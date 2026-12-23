@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SchemaDataSource, LookupKey } from '@loomtiq/schema-core'
 import { SchemaGrid } from '../src/index.js'
@@ -118,6 +119,38 @@ describe('grid labels', () => {
     )
     expect(await screen.findByText('Northwind Renamed')).toBeTruthy()
     expect(rows[0]?.supplier).toBe('NWG-001')
+  })
+
+  it('#159 TC1 a search finds a lookup label that loaded after the first keystroke', async () => {
+    const user = userEvent.setup()
+    let sendLabels = () => {}
+    const labelsSent = new Promise<void>((resolve) => {
+      sendLabels = resolve
+    })
+    const source: SchemaDataSource = {
+      id: 'suppliers',
+      label: 'Suppliers',
+      async listColumns() {
+        return []
+      },
+      async search() {
+        return { rows: [] }
+      },
+      async getByKey(keys) {
+        await labelsSent
+        return keys.map((key) => ({ key, values: { name: 'Northwind Glass' } }))
+      },
+    }
+    const rows = [{ id: '1', supplier: 'NWG-001' }]
+    render(<SchemaGrid dataSchema={gridSchema(true)} layout={layout('name')} rows={rows} dataSources={[source]} label="Suppliers" />)
+    const search = screen.getByRole('searchbox', { name: 'Search loaded rows' })
+    await user.type(search, 'northwind')
+    expect(screen.getByText(/No rows match filters/)).toBeTruthy()
+    await user.clear(search)
+    sendLabels()
+    expect(await screen.findByText('Northwind Glass')).toBeTruthy()
+    await user.type(search, 'northwind')
+    expect(screen.getByText('Northwind Glass')).toBeTruthy()
   })
 
   it('does not guess a label when labelColumn or the lookup source is absent', () => {

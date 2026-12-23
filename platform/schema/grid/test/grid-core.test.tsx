@@ -274,6 +274,7 @@ describe('lookup batch', () => {
 // The budgets are for a reference machine. A slower development machine sets LMTQ_PERF_BUDGET_SCALE
 // above 1. The default keeps the budgets as written. CI skips this block in its parallel test run
 // (LMTQ_SKIP_PERF_TESTS=1) and runs it alone in its own step, where nothing competes for the CPU.
+const SEARCH_KEYSTROKE_BUDGET_MS = 500
 const budgetScale = Math.max(1, Number(process.env.LMTQ_PERF_BUDGET_SCALE ?? '1') || 1)
 
 describe.skipIf(process.env.LMTQ_SKIP_PERF_TESTS === '1')('performance', () => {
@@ -307,6 +308,22 @@ describe.skipIf(process.env.LMTQ_SKIP_PERF_TESTS === '1')('performance', () => {
     const scrolledRows = document.querySelectorAll('tbody .lmtq-grid-row')
     expect(scrolledRows.length).toBeGreaterThan(0)
     expect(scrolledRows.length).toBeLessThan(80)
+  })
+
+  it('#159 TC2 a search keystroke on 50,000 rows stays under its time ceiling', () => {
+    mockGridScrollport()
+    render(<SchemaGrid {...queueProps} rows={perfRows(50_000)} hasMore={false} label="Large" />)
+    const search = screen.getByRole('searchbox', { name: 'Search loaded rows' })
+    // The first keystroke builds each row's search text; the ones after it reuse that text.
+    fireEvent.change(search, { target: { value: 'P' } })
+
+    const keystrokeStart = performance.now()
+    fireEvent.change(search, { target: { value: 'PO-4999' } })
+    const keystroke = performance.now() - keystrokeStart
+
+    expect(screen.getByText('PO-49990')).toBeTruthy()
+    expect(document.querySelectorAll('tbody .lmtq-grid-row')).toHaveLength(10)
+    expect(keystroke).toBeLessThan(SEARCH_KEYSTROKE_BUDGET_MS * budgetScale)
   })
 })
 
