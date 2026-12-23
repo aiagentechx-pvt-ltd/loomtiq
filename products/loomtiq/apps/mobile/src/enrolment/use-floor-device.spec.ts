@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
-import type { DeviceCredentialStore } from '@loomtiq/mobile-kit';
+import type { DeviceCredentialStore, FloorDevice } from '@loomtiq/mobile-kit';
 import { useFloorDevice } from './use-floor-device';
 
 const store: DeviceCredentialStore = {
@@ -8,18 +8,16 @@ const store: DeviceCredentialStore = {
   clear: async () => undefined,
 };
 
-const accepted = () =>
-  new Response(
-    JSON.stringify({
-      locationLabel: null,
-      branchId: 'branch-1',
-      pinLength: 4,
-      codePinAllowed: true,
-      idleMinutes: 5,
-      absoluteHours: 12,
-      recent: [],
-    }),
-  );
+const device: FloorDevice = {
+  locationLabel: null,
+  branchId: 'branch-1',
+  pinLength: 4,
+  codePinAllowed: true,
+  idleMinutes: 5,
+  absoluteHours: 12,
+  recent: [],
+};
+const accepted = () => new Response(JSON.stringify(device));
 const refused = () => new Response(JSON.stringify({ code: 'INVALID_DEVICE' }), { status: 401 });
 
 const renderFloorDevice = () =>
@@ -35,7 +33,7 @@ it('#645 TC4 an enrolled device stays enrolled when a later read gets no answer'
   const { result } = await renderFloorDevice();
   await act(() => result.current.readAgain());
   await act(() => result.current.readAgain());
-  expect(result.current.state).toEqual({ name: 'enrolled' });
+  expect(result.current.state).toEqual({ name: 'enrolled', device });
 });
 
 it('#645 TC2 a slow read of the old device code does not undo a new enrolment', async () => {
@@ -44,14 +42,14 @@ it('#645 TC2 a slow read of the old device code does not undo a new enrolment', 
     .spyOn(globalThis, 'fetch')
     .mockReturnValue(new Promise((resolve) => (answerOldRead = resolve)));
   const { result } = await renderFloorDevice();
-  let oldRead: Promise<void> = Promise.resolve();
+  let oldRead: Promise<unknown> = Promise.resolve();
   await act(async () => {
     oldRead = result.current.readAgain();
   });
-  await act(async () => result.current.keepEnrolment());
+  await act(async () => result.current.keepEnrolment(device));
   await act(async () => {
     answerOldRead(refused());
     await oldRead;
   });
-  expect(result.current.state).toEqual({ name: 'enrolled' });
+  expect(result.current.state).toEqual({ name: 'enrolled', device });
 });

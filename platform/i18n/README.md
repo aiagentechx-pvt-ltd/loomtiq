@@ -17,7 +17,6 @@ pnpm exec nx test platform-i18n
 | bn, hi, ta, si                           | `floor.enrol.hint`                       |
 | bn, hi, ta, si                           | `floor.enrol.confirm`                    |
 | bn, hi, ta, si                           | `floor.enrol.mismatch`                   |
-| bn, hi, ta, si                           | `floor.enrol.done`                       |
 | bn, hi, ta, si                           | `floor.nfc.title`                        |
 | bn, hi, ta, si                           | `floor.nfc.hint`                         |
 | bn, hi, ta, si                           | `floor.nfc.unavailable`                  |
@@ -179,6 +178,17 @@ pnpm exec nx test platform-i18n
 | bn, hi, ta, si                           | `floor.device.tryAgain`                  |
 | bn, hi, ta, si                           | `floor.badge.notAllowed`                 |
 | bn, hi, ta, si                           | `floor.badge.cameraRefused`              |
+| bn, hi, ta, si                           | `floor.pin.notFinished`                  |
+| bn, hi, ta, si                           | `floor.enrol.wrongLength`                |
+| bn, hi, ta, si                           | `floor.enrol.tooSimple`                  |
+| bn, hi, ta, si                           | `floor.enrol.sameAsTemporary`            |
+| bn, hi, ta, si                           | `floor.enrol.refused`                    |
+| bn, hi, ta, si                           | `floor.enrol.notSaved`                   |
+| bn, hi, ta, si                           | `floor.enrol.maybeSet`                   |
+| bn, hi, ta, si                           | `floor.enrol.leaveTitle`                 |
+| bn, hi, ta, si                           | `floor.enrol.leaveHint`                  |
+| bn, hi, ta, si                           | `floor.enrol.leave`                      |
+| bn, hi, ta, si                           | `floor.enrol.stay`                       |
 
 A new key the field app starts to use is added to all four files; the field-app language spec fails until it is.
 

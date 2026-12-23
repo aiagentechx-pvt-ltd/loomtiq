@@ -4,13 +4,14 @@ import {
   SignInErrorCode,
   readFloorDevice,
   type DeviceCredentialStore,
+  type FloorDevice,
 } from '@loomtiq/mobile-kit';
 
 /** What this handheld is to the sign-in service, as far as the app knows now. */
 export type FloorDeviceState =
   | { name: 'reading' }
   | { name: 'notEnrolled'; reason: 'neverEnrolled' | 'refused' | 'storeFailed' }
-  | { name: 'enrolled' }
+  | { name: 'enrolled'; device: FloorDevice }
   /** A device code is stored, but the service has not answered for it since the app started. */
   | { name: 'notRead' };
 
@@ -35,8 +36,8 @@ async function readEnrolment({ store, issuer }: UseFloorDeviceInput): Promise<Fl
     return { name: 'notEnrolled', reason: 'neverEnrolled' };
   }
   try {
-    await readFloorDevice({ issuer, deviceCredential: saved.secret });
-    return { name: 'enrolled' };
+    const device = await readFloorDevice({ issuer, deviceCredential: saved.secret });
+    return { name: 'enrolled', device };
   } catch (error) {
     // The refused device code stays in the store: a new one overwrites it, and nothing else uses it.
     return isDeviceRefused(error)
@@ -46,8 +47,9 @@ async function readEnrolment({ store, issuer }: UseFloorDeviceInput): Promise<Fl
 }
 
 /**
- * This device's enrolment. `readAgain` asks the service once more; when that gets no answer, the
- * last good one stays. `keepEnrolment` is for a device code the enrolment screen has just stored.
+ * This device's enrolment. `readAgain` asks the service once more and returns what that read
+ * found; when it gets no answer, `state` keeps the last good one. `dropRead` ignores a read that has
+ * not ended. `keepEnrolment` is for a device code the enrolment screen has just stored.
  */
 export function useFloorDevice({ store, issuer }: UseFloorDeviceInput) {
   const [state, setState] = useState<FloorDeviceState>({ name: 'reading' });
@@ -58,16 +60,20 @@ export function useFloorDevice({ store, issuer }: UseFloorDeviceInput) {
     latestRead.current += 1;
     const thisRead = latestRead.current;
     const found = await readEnrolment({ store, issuer });
-    if (thisRead !== latestRead.current) {
-      return;
+    if (thisRead === latestRead.current) {
+      setState((known) => (found.name === 'notRead' && known.name === 'enrolled' ? known : found));
     }
-    setState((known) => (found.name === 'notRead' && known.name === 'enrolled' ? known : found));
+    return found;
   }, [store, issuer]);
 
-  const keepEnrolment = useCallback(() => {
+  const dropRead = useCallback(() => {
     latestRead.current += 1;
-    setState({ name: 'enrolled' });
   }, []);
 
-  return { state, readAgain, keepEnrolment };
+  const keepEnrolment = useCallback((device: FloorDevice) => {
+    latestRead.current += 1;
+    setState({ name: 'enrolled', device });
+  }, []);
+
+  return { state, readAgain, dropRead, keepEnrolment };
 }

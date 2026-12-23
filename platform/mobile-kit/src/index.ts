@@ -6,6 +6,7 @@ export type {
   CreateSignInSessionInput,
   DeviceSignInInput,
   DeviceSignInResult,
+  SetPinInput,
   SignInSession,
   SignInSettings,
   SignOutResult,
