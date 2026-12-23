@@ -99,10 +99,27 @@ describe('importing one purchase order', () => {
   });
 
   it('#27 TC3 makes one order when two imports of one source race', async () => {
-    const outcomes = await Promise.allSettled([
-      importOrder(importBody({ commandId: uuidv7() })),
-      importOrder(importBody({ commandId: uuidv7() })),
-    ]);
+    const options = optionsFor(home(), directory);
+    const lookupSuppliers = options.ports.lookupSuppliers;
+    let waiting = 0;
+    let release: () => void = () => undefined;
+    const bothPastTheEarlyRead = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    options.ports.lookupSuppliers = async (tx, ids) => {
+      waiting += 1;
+      if (waiting === 2) release();
+      await bothPastTheEarlyRead;
+      return lookupSuppliers(tx, ids);
+    };
+    const caller = await callerWith(home().user);
+    const importOnce = () =>
+      executeCommand(
+        caller,
+        importPurchaseOrderCommand(options),
+        importBody({ commandId: uuidv7() }),
+      );
+    const outcomes = await Promise.allSettled([importOnce(), importOnce()]);
     const refused = outcomes.filter((outcome) => outcome.status === 'rejected');
     expect(refused).toHaveLength(1);
     expect(refused[0]?.reason).toMatchObject({
