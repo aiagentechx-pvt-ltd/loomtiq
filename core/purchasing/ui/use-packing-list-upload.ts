@@ -1,10 +1,5 @@
 import { useRef, useState } from 'react';
-import {
-  packingListErrors,
-  purchasingCommandErrors,
-  type PackingListCommitResult,
-  type PackingListPreview,
-} from '@loomtiq/contracts';
+import type { PackingListCommitResult, PackingListPreview } from '@loomtiq/contracts';
 import { downloadFile, type SelectOption } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import {
@@ -151,13 +146,6 @@ function usePreview(api: PurchasingPackingListApi, state: UploadState) {
   };
 }
 
-/** Refusals that say the document's receipt changed since the preview, so it is read again. */
-const staleDocumentCodes: ReadonlySet<string> = new Set([
-  packingListErrors.documentInUse.code,
-  purchasingCommandErrors.idempotencyConflict.code,
-  purchasingCommandErrors.expectedReceiptVoided.code,
-]);
-
 function useImport(
   props: PackingListUploadOptions,
   state: UploadState,
@@ -178,7 +166,8 @@ function useImport(
     } else if (answer.kind === 'unknown') {
       state.setFailure(t('purchasing.packingListUpload.importUnknown'));
     } else {
-      if (staleDocumentCodes.has(answer.refusal.code)) await previewFile(draft, file);
+      // Something changed since the preview, such as the document's receipt: show how the file stands now.
+      await previewFile(draft, file);
       state.setFailure(purchasingErrorText(answer.refusal, t));
     }
     return answer.kind;
