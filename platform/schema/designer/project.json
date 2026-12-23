@@ -23,11 +23,9 @@
       "command": "node ../scripts/bundle-budget.mjs",
       "cache": true,
       "inputs": [
-        "{projectRoot}/src/**/*",
-        "{projectRoot}/../form/src/**/*",
-        "{projectRoot}/../grid/src/**/*",
-        "{projectRoot}/../core/src/**/*",
-        "{projectRoot}/../scripts/bundle-budget.mjs"
+        "production",
+        "^production",
+        "{workspaceRoot}/platform/schema/scripts/bundle-budget.mjs"
       ],
       "options": {
         "cwd": "platform/schema/designer"
