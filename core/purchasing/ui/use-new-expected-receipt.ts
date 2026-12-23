@@ -21,7 +21,7 @@ const ORDER_LINE_PAGE_SIZE = 50;
 const noOrderLines: OpenOrderLinePage = { rows: [], nextPageToken: null };
 
 /** A mass unit a package weight may be typed in. */
-export interface WeightUnit extends EntryUnit {
+interface WeightUnit extends EntryUnit {
   name: string;
 }
 
