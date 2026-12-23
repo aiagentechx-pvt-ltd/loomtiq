@@ -172,13 +172,13 @@ async function assertWeightReasonsGiven(
   refuseWith(packageWeightErrors.reasonMissing, 'packages', labels.join(', '));
 }
 
-/** Loads the draft the client read and refuses it unless every line may be confirmed. */
+/** Loads the draft the client read, at the active branch, and refuses it unless every line may be confirmed. */
 async function confirmableDraft(
   tx: AppDatabase,
   input: ConfirmGoodsReceiptInput,
-  who: { granted: ReadonlySet<string>; actorId: string },
+  who: { granted: ReadonlySet<string>; actorId: string; branchId: string },
 ) {
-  const receipt = await loadDraft(tx, input.goodsReceiptId, input.expectedVersion);
+  const receipt = await loadDraft(tx, { ...input, branchId: who.branchId });
   await assertUnloadingClosed(tx, receipt.id);
   await assertWeightReasonsGiven(tx, receipt);
   const storedLines = await findGoodsReceiptLines(tx, receipt.id);
@@ -312,6 +312,7 @@ export function confirmGoodsReceiptCommand(
       const { receipt, lines, orderLines, units } = await confirmableDraft(tx, input, {
         granted: options.granted,
         actorId: actor.id,
+        branchId: options.branchId,
       });
       const toPost = receiveLinesOf({
         lines,
