@@ -61,6 +61,7 @@ export class LabellingController {
       resolver: this.deps.resolver,
       branchId: activeBranch(principal),
       personNames: this.deps.ports.personNames,
+      reprintReasonLabels: this.deps.ports.reprintReasonLabels,
     };
     return { ['data']: await readPrintJobs(reader, query) };
   }

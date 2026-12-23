@@ -80,10 +80,15 @@ describe('print job history', () => {
       kind: 'unit_face',
       printedBy: { id: home().users.corporate.id, name: 'Clerk A' },
       reprintReason: 'label_missing',
+      reprintReasonLabel: 'Label is missing',
       outcome: 'sent',
     });
     expect(page.rows[1]).toMatchObject({ reprintReason: null, outcome: 'unknown' });
-    expect(page.rows[3]).toMatchObject({ reprintReason: null, outcome: 'sent' });
+    expect(page.rows[3]).toMatchObject({
+      reprintReason: null,
+      reprintReasonLabel: null,
+      outcome: 'sent',
+    });
   });
 
   it('PRT-06b TC2 leaves out the jobs of another branch and of another tenant', async () => {

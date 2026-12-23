@@ -35,7 +35,7 @@ function JobRow({ row }: { row: PrintJobRow }) {
       <td>{t(`labelling.kind.${row.kind}`)}</td>
       <td>{row.printerName}</td>
       <td>{row.printedBy.name}</td>
-      <td>{textOrDash(row.reprintReason)}</td>
+      <td>{textOrDash(row.reprintReasonLabel)}</td>
       <td>
         <StatusChip tone={OUTCOME_TONES[row.outcome]} dot>
           {t(`labelling.outcome.${row.outcome}`)}
