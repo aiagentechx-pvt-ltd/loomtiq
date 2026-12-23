@@ -33,6 +33,7 @@ import {
   startBackgroundPostings,
   table,
   timed,
+  waitForStatistics,
 } from './stock-count-benchmark-support';
 import {
   COUNT_EDIT,
@@ -277,6 +278,8 @@ describe.skipIf(process.env.STOCK_COUNT_BENCHMARK !== '1')(
       for (let lane = 0; lane < WORKERS; lane += 1) {
         workerPlaceIds.push(await seedLocation('storage'));
       }
+      await fillPlace(await seedLocation('storage'), itemIds.slice(0, RECEIVE_LINES_MAX));
+      await waitForStatistics(database, 'stock_key');
     }, SEED_TIMEOUT_MS);
 
     it(
