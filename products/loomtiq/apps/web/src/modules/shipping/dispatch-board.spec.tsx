@@ -1,9 +1,18 @@
-import { act, cleanup, render, renderHook, screen, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  within,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { dispatchErrors } from '@loomtiq/contracts';
+import { dispatchErrors, type DispatchSheet } from '@loomtiq/contracts';
 import {
+  createShippingSample,
   DispatchBoard,
   MemoryShippingApi,
   useCancelDispatch,
@@ -22,7 +31,7 @@ interface BoardOptions {
 }
 
 function renderBoard(
-  api: Pick<ShippingApi, 'dispatches'>,
+  api: Pick<ShippingApi, 'dispatches' | 'dispatch'>,
   { onNew = vi.fn(), onOpen = vi.fn(), cancelApi }: BoardOptions = {},
 ) {
   render(
@@ -105,7 +114,7 @@ describe('dispatch board', () => {
       .fn<ShippingApi['dispatches']>()
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValue({ rows: [] });
-    renderBoard({ dispatches });
+    renderBoard({ dispatches, dispatch: (id) => sampleApi().dispatch(id) });
 
     expect(await screen.findByText('The dispatches could not be loaded.')).toBeDefined();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -163,10 +172,137 @@ describe('dispatch board parity', () => {
     const dispatches = vi.fn<ShippingApi['dispatches']>((status) =>
       Promise.resolve({ rows: status === 'ready' ? [readyRow] : [shippedRow] }),
     );
-    renderBoard({ dispatches });
+    renderBoard({ dispatches, dispatch: (id) => sampleApi().dispatch(id) });
 
     expect(await screen.findByRole('button', { name: 'DSP-00001' })).toBeDefined();
     expect(dispatches).toHaveBeenCalledWith('ready');
+  });
+});
+
+describe('dispatch board detail card', () => {
+  /** The sample board, with every read of a sheet recorded and answered by `answer`. */
+  function boardWithSheets(answer?: ShippingApi['dispatch']) {
+    const memory = sampleApi();
+    const dispatch = vi.fn<ShippingApi['dispatch']>(answer ?? ((id) => memory.dispatch(id)));
+    renderBoard({ dispatches: (status) => memory.dispatches(status), dispatch });
+    return { dispatch };
+  }
+
+  const readyCard = () => screen.findByRole('region', { name: 'DSP-00001 · First Customer' });
+
+  it('#461 TC1 the card names the driver, the seal and the delivery note of the selected dispatch', async () => {
+    boardWithSheets();
+    const card = await readyCard();
+
+    expect((await within(card).findByText('Driver')).nextElementSibling?.textContent).toBe(
+      'Rahul K',
+    );
+    expect(within(card).getByText('Seal').nextElementSibling?.textContent).toBe('—');
+    expect(within(card).getByText('Delivery note').nextElementSibling?.textContent).toBe('DN-1140');
+  });
+
+  it('#461 TC2 the card adds up each item: how many named units carry it and how much there is', async () => {
+    const { ready } = createShippingSample();
+    const [line] = ready.lines;
+    if (!line) {
+      throw new Error('The sample dispatch has no line.');
+    }
+    const otherUnit = { id: '0199b2a0-7c31-7abc-8def-450000000002', code: 'C2' };
+    const itemB = { id: '0199b2a0-7c31-7abc-8def-420000000002', code: 'item_b', name: 'Item B' };
+    const large = { id: '0199b2a0-7c31-7abc-8def-480000000001', code: 'L', label: 'L' };
+    boardWithSheets(() =>
+      Promise.resolve({
+        ...ready,
+        lines: [
+          line,
+          { ...line, lineNumber: 2 },
+          { ...line, lineNumber: 3, namedUnit: otherUnit },
+          { ...line, lineNumber: 4, variant: large },
+          { ...line, lineNumber: 5, item: itemB, namedUnit: null },
+        ],
+      }),
+    );
+
+    const items = await within(await readyCard()).findByRole('table', {
+      name: 'Items on this dispatch',
+    });
+    const rows = within(items)
+      .getAllByRole('row')
+      .map((row) => [...row.children].map((cell) => cell.textContent));
+    expect(rows).toEqual([
+      ['Item', 'Units', 'Quantity'],
+      ['item_a Item A', '2', '36 pcs'],
+      ['item_a Item A L', '1', '12 pcs'],
+      ['item_b Item B', '—', '12 pcs'],
+    ]);
+  });
+
+  it('#461 TC3 a sheet that fails to load leaves the facts of the row and offers Try again', async () => {
+    const { ready } = createShippingSample();
+    const { dispatch } = boardWithSheets();
+    dispatch.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(ready);
+    const card = await readyCard();
+
+    await userEvent.click(await within(card).findByRole('button', { name: 'Try again' }));
+
+    expect(within(card).getByText('TRK-7781')).toBeDefined();
+    expect(await within(card).findByText('Rahul K')).toBeDefined();
+    expect(within(card).queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('#461 TC4 passing over a row on the way to another reads only the sheet it stops at, once it rests', async () => {
+    const { dispatch } = boardWithSheets();
+    await userEvent.click(await screen.findByRole('tab', { name: 'All' }));
+    const table = within(await dispatchTable());
+    await table.findByText('CO-1002');
+    const card = await screen.findByRole('region', { name: / · First Customer$/ });
+    await within(card).findByText('Driver');
+    dispatch.mockClear();
+    vi.useFakeTimers();
+    try {
+      for (const reference of ['CO-1001', 'CO-1002', 'CO-1001']) {
+        fireEvent.click(table.getByText(reference));
+      }
+      await act(() => vi.advanceTimersByTimeAsync(299));
+      expect(dispatch).not.toHaveBeenCalled();
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(dispatch.mock.calls).toEqual([[shippingSampleIds.readyDispatch]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('#461 TC5 a late answer for the row left behind does not show under the row selected now', async () => {
+    const { ready, shipped } = createShippingSample();
+    let answerReady: (sheet: DispatchSheet) => void = () => undefined;
+    const { dispatch } = boardWithSheets((id) =>
+      id === shippingSampleIds.readyDispatch
+        ? new Promise((resolve) => {
+            answerReady = resolve;
+          })
+        : Promise.resolve({ ...shipped, driverName: 'Second Driver' }),
+    );
+    await readyCard();
+    await vi.waitFor(() => expect(dispatch).toHaveBeenCalledWith(ready.dispatchId));
+    await userEvent.click(screen.getByRole('tab', { name: 'All' }));
+    await userEvent.click(await within(await dispatchTable()).findByText('CO-1002'));
+    const card = await screen.findByRole('region', { name: 'DSP-00002 · First Customer' });
+    await within(card).findByText('Second Driver');
+
+    await act(async () => answerReady({ ...ready, driverName: 'First Driver' }));
+
+    expect(within(card).getByText('Second Driver')).toBeDefined();
+    expect(screen.queryByText('First Driver')).toBeNull();
+  });
+
+  it('#461 TC6 a dispatch that is no longer there says so and offers no Try again', async () => {
+    boardWithSheets(() => Promise.resolve(null));
+    const card = await readyCard();
+
+    expect((await within(card).findByRole('alert')).textContent).toContain(
+      'This dispatch was not found.',
+    );
+    expect(within(card).queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 });
 
