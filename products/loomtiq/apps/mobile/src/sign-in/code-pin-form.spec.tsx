@@ -149,6 +149,8 @@ it('#650 TC3 an enrolment found while the password page is open turns no other w
   let answerStore: (saved: { secret: string }) => void = () => undefined;
   const read = jest
     .fn<Promise<{ secret: string } | null>, []>()
+    // Once as the app starts, once as the launcher shows.
+    .mockResolvedValueOnce(null)
     .mockResolvedValueOnce(null)
     .mockReturnValue(new Promise((resolve) => (answerStore = resolve)));
   await openLauncher(session, { deviceStore: { ...neverEnrolledStore, read } });

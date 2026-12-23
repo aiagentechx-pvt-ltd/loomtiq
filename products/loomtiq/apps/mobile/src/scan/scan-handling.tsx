@@ -149,8 +149,9 @@ export function FieldScanDock({
 }) {
   const noteActivity = useSessionActivity();
   const takeCode = (code: string) => {
-    noteActivity();
-    onScan(code);
+    if (noteActivity()) {
+      onScan(code);
+    }
   };
   return (
     <ScanDock

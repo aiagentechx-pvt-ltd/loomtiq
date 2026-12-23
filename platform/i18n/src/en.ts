@@ -3499,6 +3499,7 @@ export const en = {
     'Your sign-in time is almost over. Finish what you are doing, then sign in again.',
   'floor.idle.stay': 'Stay signed in',
   'floor.idle.signedOutAbsolute': 'Your sign-in time is over. Sign in again.',
+  'floor.idle.signedOutRefused': 'You were signed out. Sign in again.',
   'floor.pin.notFinished': 'The sign-in did not finish. Check the network, then try again.',
   'floor.enrol.wrongLength': 'The length of the PIN has changed. Choose a new PIN.',
   'floor.enrol.tooSimple':

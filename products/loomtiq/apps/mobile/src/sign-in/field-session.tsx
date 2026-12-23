@@ -5,8 +5,7 @@ import type {
   Reachability,
   SignInSession,
 } from '@loomtiq/mobile-kit';
-import { FieldApiProvider } from '../api/field-api-context';
-import { useConnection, type ConnectionReport } from '../connection/use-connection';
+import { useConnection } from '../connection/use-connection';
 import { useWhenConnectionReturns } from '../connection/use-when-connection-returns';
 import {
   useFloorDevice,
@@ -20,7 +19,7 @@ import type { AppSettings } from '../settings';
 import { createFloorSignIn } from './floor-sign-in';
 import { PhaseScreen } from './phase-screen';
 import { SessionFrame } from './session-frame';
-import { currentPerson, signedOutIdle, type Phase } from './session-phase';
+import { currentPerson, phaseAtStart, type Phase } from './session-phase';
 import { useSessionExit } from './use-session-exit';
 import { sessionLimitsOf } from './use-session-limit';
 
@@ -43,19 +42,13 @@ interface FieldSessionProps {
   openPush: (openScreen: (screen: string | undefined) => void) => PushRegistration;
 }
 
-export function FieldSession(props: FieldSessionProps) {
-  const { connection, report } = useConnection(props.settings.apiBaseUrl);
-  return (
-    <FieldApiProvider session={props.session} settings={props.settings} report={report}>
-      <SessionScreens {...props} connection={connection} report={report} />
-    </FieldApiProvider>
-  );
-}
-
 /** The phase, the push registration for it, and the way to change the phase. */
 function useSessionPhase(
-  session: SignInSession,
-  openPush: FieldSessionProps['openPush'],
+  {
+    session,
+    deviceStore,
+    openPush,
+  }: Pick<FieldSessionProps, 'session' | 'deviceStore' | 'openPush'>,
   { push: openRoute, reset: resetRoutes }: TappedScreenRoutes,
 ) {
   const [phase, setPhase] = useState<Phase>({ name: 'checking' });
@@ -82,13 +75,9 @@ function useSessionPhase(
     }
   }, [phase.name, push]);
 
-  // A saved session survives a restart; a refused refresh or an empty vault lands on the launcher.
   useEffect(() => {
-    currentPerson(session).then(
-      (person) => changePhase({ name: 'signedIn', person }),
-      () => changePhase(signedOutIdle),
-    );
-  }, [session, changePhase]);
+    void phaseAtStart({ session, deviceStore, push }).then(changePhase);
+  }, [session, deviceStore, push, changePhase]);
 
   return { phase, changePhase, push };
 }
@@ -145,16 +134,11 @@ function signInWays(options: SignInWaysOptions) {
   return { signInWithPassword, floorSignIn: createFloorSignIn({ ...options, showHome }) };
 }
 
-function SessionScreens({
-  session,
-  settings,
-  deviceStore,
-  openPush,
-  connection,
-  report,
-}: FieldSessionProps & { connection: Reachability; report: ConnectionReport }) {
+export function FieldSession(props: FieldSessionProps) {
+  const { session, settings, deviceStore } = props;
+  const { connection, report } = useConnection(settings.apiBaseUrl);
   const { route, push: openRoute, back: backRoute, reset: resetRoutes } = useRouteStack();
-  const { phase, changePhase, push } = useSessionPhase(session, openPush, {
+  const { phase, changePhase, push } = useSessionPhase(props, {
     push: openRoute,
     reset: resetRoutes,
   });
@@ -165,7 +149,7 @@ function SessionScreens({
   });
 
   const limits = sessionLimitsOf(floorDevice.state, settings);
-  const { signOut, touch, warning, sessionStarted, clearSession } = useSessionExit({
+  const { sessionStarted, clearSession, touch, warning, ...exits } = useSessionExit({
     push,
     session,
     report,
@@ -191,15 +175,18 @@ function SessionScreens({
         phase={phase}
         route={route}
         routes={{ push: openRoute, back: backRoute }}
+        session={session}
         settings={settings}
         idleMinutes={limits.idleMinutes}
         connection={connection}
+        report={report}
         deviceStore={deviceStore}
         floorDevice={floorDevice}
         floorSignIn={floorSignIn}
         changePhase={changePhase}
         onSignIn={signInWithPassword}
-        onSignOut={signOut}
+        onSignOut={exits.signOut}
+        onSessionRefused={exits.onSessionRefused}
       />
     </SessionFrame>
   );

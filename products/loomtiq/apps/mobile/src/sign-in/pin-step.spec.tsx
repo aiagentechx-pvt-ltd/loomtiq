@@ -230,11 +230,12 @@ function recordOrder(session: ReturnType<typeof sessionOf>, push: ReturnType<typ
 }
 
 it('#647 TC5 the next person after a sign-out gets their own home, and the first one has no push left', async () => {
-  const session = sessionOf('E0007');
+  const session = sessionOf();
   const push = watchedPush();
-  const order = recordOrder(session, push);
   await openLauncher(session, { push });
-  await homeOf('E0007');
+  await signInWithPin();
+  await homeOf('E0042');
+  const order = recordOrder(session, push);
   await fireEvent.press(screen.getByLabelText(translate('floor.frame.openMenu')));
   await fireEvent.press(screen.getByText(translate('shell.user.signOut')));
   await signInWithPin();
@@ -244,11 +245,11 @@ it('#647 TC5 the next person after a sign-out gets their own home, and the first
   expect(push.start).toHaveBeenCalledTimes(2);
 });
 
-it('#647 TC5 a session left by a start without network ends, with its push, before the next person signs in', async () => {
+it('#647 TC5 a session that could not be ended at the start ends, with its push, before the next person signs in', async () => {
   const session = sessionOf('E0007');
   const push = watchedPush();
   const order = recordOrder(session, push);
-  session.accessToken.mockRejectedValueOnce(refusal(SignInErrorCode.providerFailed));
+  push.stop.mockRejectedValueOnce(new Error('secure storage is locked'));
   await openLauncher(session, { push });
   await signInWithPin();
   expect(await homeOf('E0042')).toBeTruthy();
@@ -269,6 +270,7 @@ it('#647 TC5 tokens that name nobody are cleared and nobody is signed in', async
   await openLauncher(session);
   await scanBadge();
   await shows('floor.pin.title');
+  session.signOut.mockClear();
   session.accessToken.mockResolvedValue('not a token');
   await enterPin(PIN);
   expect(await shows('floor.pin.notFinished')).toBeTruthy();

@@ -3,12 +3,15 @@ import { FloorFrame, MessageText, useMobileUi } from '@loomtiq/mobile-ui';
 import { useBackPress } from '../navigation/use-back-press';
 import { PinEntry, usePinTries, type PadWait } from './pin-entry';
 import type { PinProblem } from './pin-problem';
+import { useUnattendedStep } from './use-unattended-step';
 
 export interface PinStepProps {
   unitCode: string;
   connection: Reachability;
   /** The device's policy: how many digits make a PIN. */
   pinLength: number;
+  /** After this time with no progress the step is left. */
+  idleMinutes: number;
   padWait: PadWait;
   /** The name on the pressed tile, or the typed employee ID; left out after a badge, which names nobody on screen. */
   shownName?: string;
@@ -29,6 +32,12 @@ export function PinStep(props: PinStepProps) {
     }
   };
   useBackPress(goBack);
+  useUnattendedStep({
+    idleMinutes: props.idleMinutes,
+    progress: tries.entry,
+    paused: tries.sending,
+    onLeave: onBack,
+  });
   return (
     <FloorFrame
       titleKey="floor.pin.title"

@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import type { PushRegistration, SignInSession } from '@loomtiq/mobile-kit';
 import type { ConnectionReport } from '../connection/use-connection';
 import type { SessionLimits } from './idle-timer';
-import { signedOutIdle, type Phase } from './session-phase';
+import { endStoredSession, signedOutIdle, type Phase } from './session-phase';
 import { useSessionLimit, type SignOutResult } from './use-session-limit';
 
 interface SessionExitOptions {
@@ -27,11 +27,7 @@ export function useSessionExit(options: SessionExitOptions) {
   const sessionStarted = () => {
     ending.current = false;
   };
-  const clearSession = async () => {
-    // The device token is removed while the access token still works: the session clears after it.
-    await push.stop();
-    await session.signOut();
-  };
+  const clearSession = () => endStoredSession(push, session);
   /** After a failed step the person stays signed in and can try again. */
   const endSession = async (signedOutPhase: Phase): Promise<SignOutResult> => {
     if (ending.current) {
@@ -58,5 +54,11 @@ export function useSessionExit(options: SessionExitOptions) {
     signOut: (reason) =>
       endSession({ ...signedOutIdle, ended: { reason, idleMinutes: limits.idleMinutes } }),
   });
-  return { signOut, touch, warning, sessionStarted, clearSession };
+  const onSessionRefused = () => {
+    void endSession({
+      ...signedOutIdle,
+      ended: { reason: 'refused', idleMinutes: limits.idleMinutes },
+    });
+  };
+  return { signOut, onSessionRefused, touch, warning, sessionStarted, clearSession };
 }

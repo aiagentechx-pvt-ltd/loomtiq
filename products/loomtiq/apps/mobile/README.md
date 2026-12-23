@@ -1,6 +1,6 @@
 # Field app
 
-Expo development build for Android. It opens on a sign-in launcher laid out as `design/screens/AUTH-Floor.dc.html`: status strip, brand header, language row, then a bottom button for typing an employee ID: with a PIN on an enrolled device where the policy allows it, or with a password on a device that is not enrolled (it opens IAM's page). On an enrolled device the badge card reads a badge (see Badge scan below) and tiles show the people who signed in there lately (see PIN below); elsewhere both are turned off with their reason. The tap-card row is a slot drawn turned off until its feature exists. A saved session survives an app restart; a refused refresh returns to the launcher. The app signs people out by itself (see Signed out by itself below). Once signed in, the home is laid out as `design/screens/MOB-Home.dc.html` (see Home below).
+Expo development build for Android. It opens on a sign-in launcher laid out as `design/screens/AUTH-Floor.dc.html`: status strip, brand header, language row, then a bottom button for typing an employee ID: with a PIN on an enrolled device where the policy allows it, or with a password on a device that is not enrolled (it opens IAM's page). On an enrolled device the badge card reads a badge (see Badge scan below) and tiles show the people who signed in there lately (see PIN below); elsewhere both are turned off with their reason. The tap-card row is a slot drawn turned off until its feature exists. A saved session survives an app restart only on a device that is not enrolled. The app signs people out by itself (see Signed out by itself below). Once signed in, the home is laid out as `design/screens/MOB-Home.dc.html` (see Home below).
 
 The language row switches between English, বাংলা, हिन्दी, தமிழ் and සිංහල. The choice is kept on the device in `expo-secure-store` (key `language.locale`) and read at start-up. Start-up loads Nunito and the four Noto Sans families with `expo-font` (`src/language/field-fonts.ts`) and draws nothing until they are loaded; a font that fails to load falls back to the system font. The four translations are machine-drafted and need native review (see `platform/i18n/README.md`).
 
@@ -65,12 +65,17 @@ After a temporary PIN the person sets their own (`src/sign-in/set-pin-step.tsx`)
 
 ## Signed out by itself
 
-`src/sign-in/use-session-limit.ts` ends a session, push first, and the launcher says why:
+The app ends a session, push first, and the launcher says why:
 
-- **Idle:** no touch and no scan for the idle minutes.
+- **Idle:** no touch and no scan for the idle minutes, also in the background.
 - **Longest time:** the policy's hours since the sign-in are over, whatever the person does.
+- **Refused:** the sign-in service no longer accepts the session when a screen makes a call.
 
-On an enrolled device both times, and how early to warn, come from the sign-in policy. A device that is not enrolled takes `EXPO_PUBLIC_IDLE_MINUTES`, has no longest time and warns a minute before. The warning stands under the screen, so work goes on; a touch, a scan or "Stay signed in" gives the full idle time again. It never shows before half of the idle time is over. The time in the background counts. Typing on the phone's own keyboard is no touch the app can see. A sign-out that fails is tried again each minute.
+On an enrolled device both times, and how early to warn, come from the sign-in policy. A device that is not enrolled takes `EXPO_PUBLIC_IDLE_MINUTES`, has no longest time and warns a minute before. `src/sign-in/use-session-limit.ts` keeps the time; a sign-out that fails is tried again each minute and at each touch, and until then no touch or scan reaches the last person's screen.
+
+The warning stands under the screen, so work goes on. A touch, a scan or "Stay signed in" gives the full idle time again. The idle warning never shows before half of the idle time is over. Typing on the phone's own keyboard is no touch the app can see.
+
+An enrolled device never opens on a saved session: when the app starts, it ends the session and shows the launcher, because others use the device too. The PIN steps and the typed employee ID go back to the launcher when nobody gets on with them for the idle minutes.
 
 These are timers in the app, not a security control: the sign-in service has its own limits (`platform/iam/README.md`, Floor session limits).
 
@@ -208,6 +213,8 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | Issued badge        | A badge the sign-in service made. Its QR code starts with `lq1.` and is a secret.                                                                                              |
 | Employee-code badge | A badge whose QR code is just the employee code. A device takes it only where its policy allows employee codes.                                                                |
 | Temporary PIN       | A PIN a supervisor hands out. It works once, and only to set one's own PIN.                                                                                                    |
+| Idle time           | How long a person stays signed in without a touch or a scan.                                                                                                                   |
+| Longest time        | The most hours one sign-in may last: `absoluteHours` in the policy, reason `absolute` in the code.                                                                             |
 | Slot                | A launcher prop drawn turned off with a reason until its feature fills it.                                                                                                     |
 | Route               | One place the app can show (`AppRoute`).                                                                                                                                       |
 | Route map           | `src/navigation/routes.ts`: the routes and the built screens.                                                                                                                  |

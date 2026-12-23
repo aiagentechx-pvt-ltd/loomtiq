@@ -36,7 +36,7 @@ export interface FloorDeviceAnswer {
   codePinAllowed: boolean;
   idleMinutes: number;
   absoluteHours: number;
-  /** How long before the person is signed out the app warns. */
+  /** The app warns this many seconds before it signs the person out. */
   warnSeconds: number;
   recent: RecentPerson[];
 }

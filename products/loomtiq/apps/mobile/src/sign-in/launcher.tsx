@@ -14,7 +14,6 @@ import {
   useMobileUi,
 } from '@loomtiq/mobile-ui';
 import type { AppSettings } from '../settings';
-import type { SignOutReason } from './idle-timer';
 import type { SessionEnded } from './session-phase';
 
 export interface LauncherProps {
@@ -37,9 +36,10 @@ export interface LauncherProps {
   recentUsers?: ReactNode;
 }
 
-const ENDED_TEXT: Record<SignOutReason, MessageKey> = {
+const ENDED_TEXT: Record<SessionEnded['reason'], MessageKey> = {
   idle: 'floor.idle.signedOut',
   absolute: 'floor.idle.signedOutAbsolute',
+  refused: 'floor.idle.signedOutRefused',
 };
 
 /** The recent section is turned off, so no tile exists to press; the kit still requires the handler. */

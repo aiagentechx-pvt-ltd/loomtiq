@@ -106,6 +106,7 @@ export const hi: Catalogue = {
     'आपके साइन-इन का समय लगभग ख़त्म है। काम पूरा करें, फिर दोबारा साइन इन करें।',
   'floor.idle.stay': 'साइन इन रहें',
   'floor.idle.signedOutAbsolute': 'आपके साइन-इन का समय ख़त्म हो गया। दोबारा साइन इन करें।',
+  'floor.idle.signedOutRefused': 'आपको साइन आउट कर दिया गया है। दोबारा साइन इन करें।',
   'floor.pin.notFinished': 'साइन-इन पूरा नहीं हुआ। नेटवर्क देखें, फिर कोशिश करें।',
   'floor.enrol.wrongLength': 'पिन की लंबाई बदल गई है। नया पिन चुनें।',
   'floor.enrol.tooSimple':

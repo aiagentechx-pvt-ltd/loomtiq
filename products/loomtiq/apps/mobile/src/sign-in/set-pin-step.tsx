@@ -12,12 +12,15 @@ import { useAnnouncement } from '../language/use-announcement';
 import { useBackPress } from '../navigation/use-back-press';
 import { PinEntry, usePinTries, type PadWait } from './pin-entry';
 import type { NewPinOutcome } from './floor-sign-in';
+import { useUnattendedStep } from './use-unattended-step';
 
 export interface SetPinStepProps {
   unitCode: string;
   connection: Reachability;
   /** The device's policy: how many digits make a PIN. */
   pinLength: number;
+  /** After this time with no progress the step is left. */
+  idleMinutes: number;
   padWait: PadWait;
   /** Sets the PIN and signs in; gives back what to say when the person is not signed in. */
   sendNewPin: (newPin: string) => Promise<NewPinOutcome | undefined>;
@@ -103,6 +106,12 @@ export function SetPinStep(props: SetPinStepProps) {
     }
   };
   useBackPress(goBack);
+  useUnattendedStep({
+    idleMinutes: props.idleMinutes,
+    progress: tries.entry,
+    paused: tries.sending,
+    onLeave: props.onLeave,
+  });
   return (
     <FloorFrame
       titleKey="floor.enrol.title"

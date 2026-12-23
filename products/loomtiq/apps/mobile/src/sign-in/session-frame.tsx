@@ -7,8 +7,8 @@ import { SignOutWarning } from './sign-out-warning';
 const styles = StyleSheet.create({ touchCapture: { flex: 1 } });
 
 export interface SessionFrameProps {
-  /** Restarts the idle time. */
-  touch: () => void;
+  /** Restarts the idle time; false when the session is over. */
+  touch: () => boolean;
   /** Set while a sign-out is near. */
   warning: SignOutReason | undefined;
   children: ReactNode;
@@ -20,10 +20,8 @@ export function SessionFrame({ touch, warning, children }: SessionFrameProps) {
     <View
       style={styles.touchCapture}
       testID="idle-touch-capture"
-      onStartShouldSetResponderCapture={() => {
-        touch();
-        return false;
-      }}
+      // A touch after the end is taken here, so it presses nothing on the last person's screen.
+      onStartShouldSetResponderCapture={() => !touch()}
     >
       <SessionActivityProvider value={touch}>{children}</SessionActivityProvider>
       {warning !== undefined && <SignOutWarning reason={warning} onStay={touch} />}

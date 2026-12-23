@@ -1,13 +1,16 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, AppState } from 'react-native';
 import { translate } from '@loomtiq/i18n';
 import {
   deviceIs,
   enrolled,
+  enterPin,
   homeOf,
   neverEnrolledStore,
   openLauncher,
   quietPush,
+  refusal,
+  scanBadge,
   sessionHolding,
   shows,
   signInWithPin,
@@ -99,6 +102,131 @@ it('#651 TC4 a touch after the limit does not save a session that slept past it'
   expect(signOut).toHaveBeenCalledTimes(1);
 });
 
+it('#651 TC4 coming back from the background past the limit signs out', async () => {
+  const appState = jest.spyOn(AppState, 'addEventListener');
+  const { signOut } = await signInAtDevice();
+  jest.setSystemTime(Date.now() + (IDLE_MINUTES + 1) * SECONDS_PER_MINUTE * 1000);
+  await act(async () => appState.mock.calls.forEach(([, onChange]) => onChange('active')));
+  expect(signOut).toHaveBeenCalledTimes(1);
+});
+
+it('#651 TC4 a scan after the limit is not sent for the person who left', async () => {
+  const push = quietPush();
+  await signInAtDevice(push);
+  const address = jest.spyOn(globalThis, 'fetch');
+  // The sign-out hangs, so the last person's screen is still there.
+  jest.spyOn(push, 'stop').mockReturnValue(new Promise(() => undefined));
+  await passMinutes(IDLE_MINUTES);
+  address.mockClear();
+  await fireEvent.changeText(screen.getByLabelText(translate('floor.dock.label')), 'P-1');
+  await fireEvent.press(screen.getByLabelText(translate('floor.dock.submit')));
+  expect(address.mock.calls.filter(([url]) => String(url).includes('/scan'))).toEqual([]);
+});
+
+it('#651 TC1 when the Sign out button is pressed just before the limit and fails, the app tries again', async () => {
+  const push = quietPush();
+  const { signOut } = await signInAtDevice(push);
+  let failStop: () => void = () => undefined;
+  jest
+    .spyOn(push, 'stop')
+    .mockReturnValueOnce(
+      new Promise((_resolve, reject) => (failStop = () => reject(new Error('no answer')))),
+    );
+  await fireEvent.press(screen.getByLabelText(translate('floor.frame.openMenu')));
+  await fireEvent.press(screen.getByText(translate('shell.user.signOut')));
+  await passMinutes(IDLE_MINUTES);
+  await act(async () => failStop());
+  expect(signOut).not.toHaveBeenCalled();
+  await passMinutes(1);
+  expect(signOut).toHaveBeenCalledTimes(1);
+});
+
+it('#651 TC3 an enrolled device that starts again opens on the launcher and ends the saved session', async () => {
+  const push = quietPush();
+  const stop = jest.spyOn(push, 'stop');
+  const session = sessionHolding('E0007');
+  await openLauncher(session, { push });
+  expect(await shows('floor.signIn.scanTitle')).toBeTruthy();
+  expect(stop).toHaveBeenCalledTimes(1);
+  await expect(session.accessToken()).rejects.toMatchObject({ code: 'signed-out' });
+});
+
+it('#651 TC3 a device that is not enrolled keeps its saved session after a new start', async () => {
+  await openLauncher(sessionHolding('E0007'), { deviceStore: neverEnrolledStore });
+  expect(await homeOf('E0007')).toBeTruthy();
+});
+
+it('#651 TC3 when the sign-in service refuses the session, the launcher says so', async () => {
+  const session = sessionHolding();
+  await openLauncher(session);
+  await signInWithPin();
+  await homeOf('E0042');
+  jest.spyOn(session, 'accessToken').mockRejectedValue(refusal('signed-out'));
+  await fireEvent.changeText(screen.getByLabelText(translate('floor.dock.label')), 'P-1');
+  await fireEvent.press(screen.getByLabelText(translate('floor.dock.submit')));
+  expect(await shows('floor.idle.signedOutRefused')).toBeTruthy();
+});
+
+it('#651 TC3 a late refusal of the last person does not sign the next one out', async () => {
+  const session = sessionHolding();
+  await openLauncher(session);
+  await signInWithPin();
+  await homeOf('E0042');
+  let refuseLate: () => void = () => undefined;
+  const accessToken = jest.spyOn(session, 'accessToken');
+  accessToken.mockReturnValueOnce(
+    new Promise((_resolve, reject) => (refuseLate = () => reject(refusal('signed-out')))),
+  );
+  await fireEvent.changeText(screen.getByLabelText(translate('floor.dock.label')), 'P-1');
+  await fireEvent.press(screen.getByLabelText(translate('floor.dock.submit')));
+  await fireEvent.press(screen.getByLabelText(translate('floor.frame.openMenu')));
+  await fireEvent.press(screen.getByText(translate('shell.user.signOut')));
+  await signInWithPin();
+  await homeOf('E0042');
+  await act(async () => refuseLate());
+  expect(await homeOf('E0042')).toBeTruthy();
+});
+
+it('#651 TC1 a PIN step nobody finishes goes back to the launcher after the idle minutes', async () => {
+  await openLauncher(sessionHolding());
+  await scanBadge();
+  await shows('floor.pin.title');
+  await passMinutes(IDLE_MINUTES);
+  expect(await shows('floor.signIn.scanTitle')).toBeTruthy();
+});
+
+it('#651 TC1 the choice of a new PIN is left after the idle minutes, each entry gives the full time', async () => {
+  const session = sessionHolding();
+  jest
+    .spyOn(session, 'signInOnDevice')
+    .mockResolvedValue({ kind: 'must-change-pin', changeTicket: 'ticket' });
+  await openLauncher(session);
+  await signInWithPin();
+  await shows('floor.enrol.title');
+  await passMinutes(IDLE_MINUTES - 1);
+  await enterPin('7305');
+  await passMinutes(IDLE_MINUTES - 1);
+  expect(await shows('floor.enrol.title')).toBeTruthy();
+  await passMinutes(1);
+  expect(await shows('floor.signIn.scanTitle')).toBeTruthy();
+});
+
+it('#651 TC1 the PIN step is not left while a sign-in runs', async () => {
+  const session = sessionHolding();
+  jest.spyOn(session, 'signInOnDevice').mockReturnValue(new Promise(() => undefined));
+  await openLauncher(session);
+  await signInWithPin();
+  await passMinutes(IDLE_MINUTES * 2);
+  expect(await shows('shell.signIn.signingIn')).toBeTruthy();
+});
+
+it('#651 TC1 a typed employee ID left alone goes back to the launcher', async () => {
+  await openLauncher(sessionHolding());
+  await fireEvent.press(await shows('floor.signIn.pinAction'));
+  await passMinutes(IDLE_MINUTES);
+  expect(await shows('floor.signIn.scanTitle')).toBeTruthy();
+});
+
 it('#651 TC5 the footer shows the policy minutes on an enrolled device', async () => {
   await openLauncher(sessionHolding());
   await screen.findByTestId('scan-catcher', { includeHiddenElements: true });
@@ -132,6 +260,7 @@ it.each([
   await passMinutes(IDLE_MINUTES - 1);
   expect(warningShown()).toBe(true);
   await stay();
+  await passSeconds(1);
   expect(warningShown()).toBe(false);
   await passMinutes(IDLE_MINUTES - 1);
   expect(signOut).not.toHaveBeenCalled();

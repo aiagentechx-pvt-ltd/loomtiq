@@ -1,9 +1,15 @@
-import type { FloorPerson, SignInSession } from '@loomtiq/mobile-kit';
+import type {
+  DeviceCredentialStore,
+  FloorPerson,
+  PushRegistration,
+  SignInSession,
+} from '@loomtiq/mobile-kit';
 import { signedInPersonFrom, type SignedInPerson } from '../home/signed-in-person';
 import type { SignOutReason } from './idle-timer';
 
 export interface SessionEnded {
-  reason: SignOutReason;
+  /** `refused`: the sign-in service no longer accepts the session. */
+  reason: SignOutReason | 'refused';
   /** The idle time that was in force. */
   idleMinutes: number;
 }
@@ -30,11 +36,43 @@ export type Phase =
 
 export const signedOutIdle: SignedOutPhase = { name: 'signedOut', waiting: false, failed: false };
 
-/** Who holds the device now: the launcher when nobody is signed in, the home when someone is. */
+/** The person the stored session belongs to; fails when there is none. */
 export async function currentPerson(session: SignInSession): Promise<SignedInPerson> {
   const person = signedInPersonFrom(await session.accessToken());
   if (person === null) {
     throw new Error('The access token does not say who is signed in.');
   }
   return person;
+}
+
+/** The device token is removed while the access token still works, so the session ends after it. */
+export async function endStoredSession(
+  push: PushRegistration,
+  session: SignInSession,
+): Promise<void> {
+  await push.stop();
+  await session.signOut();
+}
+
+export interface PhaseAtStartInput {
+  session: SignInSession;
+  deviceStore: DeviceCredentialStore;
+  push: PushRegistration;
+}
+
+/**
+ * Where a started app opens. A saved session goes on, but not on an enrolled device: others use it
+ * too, and nobody knows how long it lay there. A refused refresh or an empty vault gives the launcher.
+ */
+export async function phaseAtStart(input: PhaseAtStartInput): Promise<Phase> {
+  const { session, deviceStore, push } = input;
+  try {
+    if ((await deviceStore.read()) !== null) {
+      await endStoredSession(push, session);
+      return signedOutIdle;
+    }
+    return { name: 'signedIn', person: await currentPerson(session) };
+  } catch {
+    return signedOutIdle;
+  }
 }

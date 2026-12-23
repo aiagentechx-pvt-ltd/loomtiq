@@ -47,6 +47,18 @@ it('#651 TC6 the warning comes the policy seconds before each end', () => {
   });
 });
 
+it('#651 TC6 the warning for the longest time comes on time also when it is longer than the idle time', () => {
+  const longWarning = { idleMinutes: 1, warnSeconds: 300 };
+  const fiveMinutesBefore = 12 * HOUR - 5 * MINUTE;
+  expect(checkAfter(fiveMinutesBefore - 1, fiveMinutesBefore - 1, longWarning).kind).toBe(
+    'running',
+  );
+  expect(checkAfter(fiveMinutesBefore, fiveMinutesBefore, longWarning)).toMatchObject({
+    kind: 'warning',
+    reason: 'absolute',
+  });
+});
+
 it('#651 TC6 a warning time longer than the idle time does not warn a person who has just touched the screen', () => {
   const longWarning = { idleMinutes: 1, warnSeconds: 300 };
   expect(checkAfter(30 * SECOND - 1, 0, longWarning).kind).toBe('running');

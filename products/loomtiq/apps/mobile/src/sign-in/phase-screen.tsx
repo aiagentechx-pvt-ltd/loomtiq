@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react';
-import type { DeviceCredentialStore, FloorDevice, Reachability } from '@loomtiq/mobile-kit';
+import type {
+  DeviceCredentialStore,
+  FloorDevice,
+  Reachability,
+  SignInSession,
+} from '@loomtiq/mobile-kit';
 import { FloorFrame } from '@loomtiq/mobile-ui';
-import { connectionStatusKey } from '../connection/use-connection';
+import { FieldApiProvider } from '../api/field-api-context';
+import { connectionStatusKey, type ConnectionReport } from '../connection/use-connection';
 import { EnrolDevice } from '../enrolment/enrol-device';
 import type { useFloorDevice } from '../enrolment/use-floor-device';
 import { screenFor, type AppRoute } from '../navigation/routes';
@@ -23,16 +29,19 @@ export interface PhaseScreenProps {
   phase: Phase;
   route: AppRoute;
   routes: Pick<RouteStack, 'push' | 'back'>;
+  session: SignInSession;
   settings: AppSettings;
   /** The idle time in force on this device. */
   idleMinutes: number;
   connection: Reachability;
+  report: ConnectionReport;
   deviceStore: DeviceCredentialStore;
   floorDevice: ReturnType<typeof useFloorDevice>;
   floorSignIn: FloorSignIn;
   changePhase: (next: Phase) => void;
   onSignIn: () => void;
   onSignOut: () => void;
+  onSessionRefused: () => void;
 }
 
 /** What the service last said of this device; undefined while it is not enrolled or not read. */
@@ -123,6 +132,7 @@ function PinScreen({
     unitCode: settings.deviceUnitCode,
     connection,
     pinLength: device.pinLength,
+    idleMinutes: device.idleMinutes,
     padWait: screen.padWait,
   };
   return phase.name === 'pin' ? (
@@ -151,14 +161,21 @@ export function PhaseScreen(props: PhaseScreenProps) {
     case 'signedIn': {
       const Screen = screenFor(props.route);
       return (
-        <Screen
-          route={props.route}
-          {...props.routes}
-          person={phase.person}
-          device={settings}
-          connection={connection}
-          onSignOut={props.onSignOut}
-        />
+        <FieldApiProvider
+          session={props.session}
+          settings={settings}
+          report={props.report}
+          onSessionRefused={props.onSessionRefused}
+        >
+          <Screen
+            route={props.route}
+            {...props.routes}
+            person={phase.person}
+            device={settings}
+            connection={connection}
+            onSignOut={props.onSignOut}
+          />
+        </FieldApiProvider>
       );
     }
     case 'enrolling':
@@ -176,6 +193,7 @@ export function PhaseScreen(props: PhaseScreenProps) {
       return (
         <CodePinForm
           unitCode={settings.deviceUnitCode}
+          idleMinutes={props.idleMinutes}
           connection={connection}
           onPerson={(person, shownName) => props.changePhase({ name: 'pin', person, shownName })}
           onBack={() => props.changePhase(signedOutIdle)}

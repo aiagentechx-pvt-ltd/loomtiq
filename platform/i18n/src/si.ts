@@ -106,6 +106,7 @@ export const si: Catalogue = {
     'ඔබේ පිවිසුම් කාලය අවසන් වීමට ආසන්නයි. කරන දේ අවසන් කර නැවත පිවිසෙන්න.',
   'floor.idle.stay': 'පිවිසී සිටින්න',
   'floor.idle.signedOutAbsolute': 'ඔබේ පිවිසුම් කාලය අවසන්. නැවත පිවිසෙන්න.',
+  'floor.idle.signedOutRefused': 'ඔබ පිටවනු ලැබීය. නැවත පිවිසෙන්න.',
   'floor.pin.notFinished': 'පිවිසීම අවසන් වුණේ නැහැ. ජාලය පරීක්ෂා කර නැවත උත්සාහ කරන්න.',
   'floor.enrol.wrongLength': 'PIN එකේ දිග වෙනස් වී ඇත. නව PIN එකක් තෝරන්න.',
   'floor.enrol.tooSimple':
