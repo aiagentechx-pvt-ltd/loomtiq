@@ -325,11 +325,29 @@ describe('receiving page after the receipt is confirmed', () => {
     });
   });
 
-  it('#88 TC3 offers only the way back without the inspection and put-away rights', async () => {
+  it.each([
+    [
+      'no worklist without the inspection right',
+      [putAwayGrant],
+      ['Open put-away', 'Back to inbound'],
+    ],
+    [
+      'no put-away without the put-away right',
+      [worklistGrant],
+      ['Open the inspection worklist', 'Back to inbound'],
+    ],
+    ['only the way back with neither right', [], ['Back to inbound']],
+  ])('#88 TC3 offers %s', async (_offer, grants, names) => {
+    session.grants = [...receivingGrants, ...grants];
     const nextSteps = await confirmReceipt();
 
     const buttons = within(nextSteps).getAllByRole('button');
-    expect(buttons.map((button) => button.textContent)).toEqual(['Back to inbound']);
+    expect(buttons.map((button) => button.textContent)).toEqual(names);
+  });
+
+  it('#88 TC3 does not mention held items without the inspection right', async () => {
+    const nextSteps = await confirmReceipt();
+
     expect(within(nextSteps).queryByText(/held for inspection/)).toBeNull();
   });
 });

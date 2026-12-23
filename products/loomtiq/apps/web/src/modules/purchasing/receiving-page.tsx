@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { inventoryReadLimits } from '@loomtiq/contracts';
-import { InlineAlert } from '@loomtiq/ui/form';
+import { InlineAlert, Stack } from '@loomtiq/ui/form';
 import { AccessDenied, translate } from '@loomtiq/ui/shell';
 import { listLocations } from '@loomtiq/inventory/ui';
 import {
@@ -80,7 +80,7 @@ export default function ReceivingPage() {
   const [searchParams] = useSearchParams();
   const [api] = useState(() => httpPurchasingApi());
   const [historyApi] = useState(() => httpDocumentHistoryApi());
-  const [confirmedReceiptId, setConfirmedReceiptId] = useState<string | null>(null);
+  const [confirmedExpectedReceiptId, setConfirmedExpectedReceiptId] = useState<string | null>(null);
   const { locations, defaultLocationId, ready } = useReceivingLocations();
   const menu = session.menu;
   const expectedReceiptId = (params['*'] ?? '').split('/').find((part) => part !== '');
@@ -103,7 +103,7 @@ export default function ReceivingPage() {
   }
 
   return (
-    <>
+    <Stack>
       <ReceivingScreen
         api={api}
         expectedReceiptId={expectedReceiptId}
@@ -123,15 +123,15 @@ export default function ReceivingPage() {
             : undefined
         }
         onConfirmed={() => {
-          setConfirmedReceiptId(expectedReceiptId);
+          setConfirmedExpectedReceiptId(expectedReceiptId);
         }}
       />
-      {confirmedReceiptId === expectedReceiptId ? (
+      {confirmedExpectedReceiptId === expectedReceiptId ? (
         <ConfirmedNextSteps
           canViewWorklist={allows(menu, 'quality.request.view')}
           canPutAway={allows(menu, 'inventory.put-away.save')}
         />
       ) : null}
-    </>
+    </Stack>
   );
 }
