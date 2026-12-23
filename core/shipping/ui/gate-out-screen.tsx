@@ -9,6 +9,7 @@ import {
   textOrDash,
 } from '@loomtiq/ui/form';
 import { PageFrame, useBranchClock, useMessages, type Crumb } from '@loomtiq/ui/shell';
+import { statusLooks } from './dispatch-table';
 import { useGateOut, type GateOutApi } from './use-gate-out';
 
 const gateOutCrumbs: Crumb[] = [
@@ -45,21 +46,59 @@ function VerifiedBanner({ sheet }: { sheet: DispatchSheet }) {
   );
 }
 
-/** The scanned dispatch, with what the guard checks the vehicle against. */
-function DispatchCard({ sheet, shippedAt, isBusy, onConfirm }: DispatchCardProps) {
+/** What the guard may do with the scanned pass: confirm it, or read why it cannot go through. */
+function GateAction({ sheet, shippedAt, isBusy, onConfirm }: DispatchCardProps) {
   const t = useMessages();
   const clock = useBranchClock();
   const goneAt = shippedAt ?? sheet.shipped?.at ?? null;
+  if (sheet.status === 'cancelled') {
+    return <InlineAlert tone="error" title={t('shipping.gateOut.cancelled')} />;
+  }
+  if (goneAt === null) {
+    return (
+      <Button primary busy={isBusy} onClick={onConfirm}>
+        {t('shipping.gateOut.confirm')}
+      </Button>
+    );
+  }
+  return (
+    <InlineAlert
+      tone={shippedAt === null ? 'warning' : 'success'}
+      title={t(
+        shippedAt === null ? 'shipping.gateOut.alreadyThrough' : 'shipping.sheet.shippedAt',
+        {
+          at: clock.formatDateTime(goneAt),
+        },
+      )}
+    />
+  );
+}
+
+/** A dispatch recorded just now still reads `ready` in the sheet, so the instant decides. */
+function lookOf(sheet: DispatchSheet, goneAt: string | null) {
+  if (sheet.status === 'cancelled') {
+    return statusLooks.cancelled;
+  }
+  return goneAt === null ? statusLooks.ready : statusLooks.shipped;
+}
+
+/** The scanned dispatch, with what the guard checks the vehicle against. */
+function DispatchCard(props: DispatchCardProps) {
+  const { sheet, shippedAt } = props;
+  const t = useMessages();
+  const goneAt = shippedAt ?? sheet.shipped?.at ?? null;
+  const isCancelled = sheet.status === 'cancelled';
+  const look = lookOf(sheet, goneAt);
   return (
     <SectionCard
       title={t('shipping.gateOut.card', { number: sheet.number })}
       headerEnd={
-        <StatusChip tone={goneAt === null ? 'info' : 'success'} dot>
-          {t(goneAt === null ? 'shipping.status.ready' : 'shipping.status.shipped')}
+        <StatusChip tone={look.tone} dot>
+          {t(look.wordKey)}
         </StatusChip>
       }
     >
-      {goneAt === null ? <VerifiedBanner sheet={sheet} /> : null}
+      {goneAt === null && !isCancelled ? <VerifiedBanner sheet={sheet} /> : null}
       <FactList
         entries={[
           { key: 'pass', label: t('shipping.gateOut.passNumber'), value: sheet.passNumber },
@@ -71,19 +110,7 @@ function DispatchCard({ sheet, shippedAt, isBusy, onConfirm }: DispatchCardProps
           { key: 'lines', label: t('shipping.gateOut.lines'), value: String(sheet.lines.length) },
         ]}
       />
-      {goneAt === null ? (
-        <Button primary busy={isBusy} onClick={onConfirm}>
-          {t('shipping.gateOut.confirm')}
-        </Button>
-      ) : (
-        <InlineAlert
-          tone={shippedAt === null ? 'warning' : 'success'}
-          title={t(
-            shippedAt === null ? 'shipping.gateOut.alreadyThrough' : 'shipping.sheet.shippedAt',
-            { at: clock.formatDateTime(goneAt) },
-          )}
-        />
-      )}
+      <GateAction {...props} />
     </SectionCard>
   );
 }

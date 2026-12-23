@@ -15,6 +15,7 @@ describe('shipping routes check their own action', () => {
     ['lookup', 'shipping.gate-out.save'],
     ['sheet', 'shipping.dispatch.view'],
     ['gateOut', 'shipping.gate-out.save'],
+    ['cancel', 'shipping.dispatch.save'],
   ])('FGD-T09 TC1 %s requires %s, a registered key', (method, key) => {
     expect(requiredKey(method)).toBe(key);
     expect(permissions.map(permissionKey)).toContain(key);

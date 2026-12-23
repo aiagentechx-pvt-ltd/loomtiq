@@ -18,11 +18,14 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | Pass number        | The number of the outbound gate pass. Unique per tenant.                                                                                                                  |
 | Ready              | A dispatch that is numbered and has its pass, and has not gone through the gate.                                                                                          |
 | Shipped            | A dispatch whose stock was posted out at gate-out. It has the instant, the person and at least one movement id (loose stock, whole units, or both).                       |
+| Cancelled          | A dispatch withdrawn while `ready`, with a reason. Its lines and numbers stay, and its pass is refused at the gate.                                                       |
 | Gate-out           | The moment the guard records the dispatch leaving. Needs `shipping.gate-out.save`.                                                                                        |
 
 `createDispatchCommand` (`application/create-dispatch.ts`) needs `shipping.dispatch.save`. It checks the stock through the ports, numbers the dispatch and its pass last, and stores the dispatch `ready` with one line per stock key. There is no hold on the stock: the soft check counts the other ready dispatches.
 
 `recordDispatchGateOutCommand` (`application/dispatch-gate-out.ts`) needs `shipping.gate-out.save`. It locks the dispatch, checks that each named unit still holds the keys and quantities on the dispatch, takes the units (each with its dispatch lines as the expected contents, which the owner of stock compares again under its own lock) and then the loose lines out through the ports and marks the dispatch `shipped`, all in one transaction. The two nested command ids come from the gate-out's own id, so a retry sends the same ones.
+
+`cancelDispatchCommand` (`application/cancel-dispatch.ts`) needs `shipping.dispatch.save`. It takes the dispatch id, the `expectedVersion` the clerk read (the sheet and list rows carry `version`) and a reason. It locks the dispatch row, the one gate-out locks, so of a cancel and a gate-out sent together one wins and the other is refused. It refuses a `shipped` dispatch (`dispatch_already_shipped`) and a `cancelled` one (`dispatch_cancelled`) before it compares the version. Creating a dispatch holds no stock, so cancelling releases nothing in inventory: the dispatch stops counting once its status changes. One audit row holds the status change and the reason.
 
 Reads (`application/read-dispatches.ts`) take a `ShippingReader` (the controller checks `shipping.dispatch.view`): `readDispatches` (newest 100, optionally of one status, with line and unit counts from one grouped query), `readDispatch` (the sheet, null when not in scope) and `lookupDispatch` (exact pass code, then pass number, then dispatch number). The reader carries `personNames`, because a dispatch keeps only its creator's id: the host wires it. A named unit's type is not stored, so the sheet shows its id and code only.
 
@@ -37,6 +40,7 @@ Reads (`application/read-dispatches.ts`) take a `ShippingReader` (the controller
 | GET    | `/v1/shipping/dispatches/lookup`   | `shipping.gate-out.save` | The dispatch for `?code=`, or null       |
 | GET    | `/v1/shipping/dispatches/:id`      | `shipping.dispatch.view` | The sheet, or 404                        |
 | POST   | `/v1/shipping/dispatches/gate-out` | `shipping.gate-out.save` | The movement ids and the instant shipped |
+| POST   | `/v1/shipping/dispatches/cancel`   | `shipping.dispatch.save` | The dispatch id and its new version      |
 
 `lookup` is declared before `:dispatchId` in the controller, or Nest would take "lookup" as an id.
 
@@ -50,7 +54,7 @@ Permission keys: `shipping.dispatch.view`, `shipping.dispatch.save`, `shipping.g
 
 | Symptom                                                    | Likely cause                                                                                                                           |
 | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Insert refused with `dispatch_shipped_chk`                 | A `shipped` dispatch lacks its instant, person or movement id, or a `ready` one has them                                               |
+| Insert refused with `dispatch_shipped_chk`                 | A `shipped` dispatch lacks its instant, person or movement id, or a `ready` or `cancelled` one has them                                |
 | Insert refused with `dispatch_pass_code_chk`               | The pass code is not `dp-` and a lowercase UUID                                                                                        |
 | Insert refused with a unique violation on a pass or number | The number, pass number or pass code is already used in the tenant                                                                     |
 | Update or delete of a line refused with 42501              | `dispatch_line` is insert-only: the app role has no UPDATE or DELETE on it (`migration.json`)                                          |
@@ -67,6 +71,8 @@ Permission keys: `shipping.dispatch.view`, `shipping.dispatch.save`, `shipping.g
 | Create refused with `WRITE-001` naming a document type     | The company has no `dispatch` or `gate_pass` number series                                                                             |
 | Gate-out refused with `dispatch_not_found`                 | The id is unknown, or the dispatch belongs to another branch                                                                           |
 | Gate-out refused with `dispatch_already_shipped`           | The dispatch has gone through the gate, perhaps a moment ago from another device                                                       |
+| Gate-out or cancel refused with `dispatch_cancelled`       | The dispatch was cancelled: its pass is no longer valid                                                                                |
+| Cancel refused with `WRITE-003`                            | The dispatch is not at the version the clerk read: read it again                                                                       |
 | Gate-out refused with `dispatch_unit_changed`              | A named unit was shipped, emptied, packed or unpacked since the dispatch was made: make a new dispatch                                 |
 | The same code for a unit that only moved                   | Moving a whole unit to another place gives it new stock keys, so it counts as changed: make a new dispatch                             |
 | The same code, naming units that changed while it waited   | Another posting touched the units at that moment: a second scan may pass                                                               |

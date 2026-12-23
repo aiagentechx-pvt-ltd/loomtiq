@@ -293,4 +293,40 @@ describe('gate-out screen parity', () => {
     await screen.findByRole('alert');
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
+
+  it('#980 TC4 the pass of a cancelled dispatch is refused with its own words, and offers no gate-out', async () => {
+    const memory = new MemoryShippingApi({ withSampleDispatches: true });
+    await memory.cancelDispatch({
+      commandId: '0199b2a0-7c31-7abc-8def-000000000097',
+      businessDate: '2026-12-01',
+      dispatchId: shippingSampleIds.readyDispatch,
+      expectedVersion: 1,
+      reason: 'Wrong customer',
+    });
+    renderScreen({
+      lookupDispatch: (code) => memory.lookupDispatch(code),
+      gateOut: (command) => memory.gateOut(command),
+    });
+
+    await scan(shippingSamplePassCode);
+
+    expect(await screen.findByText(/This dispatch was cancelled/)).toBeTruthy();
+    expect(screen.getByText('Cancelled')).toBeTruthy();
+    expect(confirmButton()).toBeNull();
+    expect(screen.queryByText('Ready for gate-out')).toBeNull();
+  });
+
+  it('#980 TC4 a dispatch cancelled while its card is on show is refused at confirm, in the same words', async () => {
+    renderScreen(
+      sampleApi(() =>
+        Promise.resolve(writeRefusal(dispatchErrors.dispatchCancelled, 'dispatchId')),
+      ),
+    );
+    await scan('GP-00001');
+
+    await userEvent.click(await screen.findByRole('button', { name: /Confirm gate-out/ }));
+
+    expect(await screen.findByText(/This dispatch was cancelled/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
 });

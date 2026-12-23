@@ -8,8 +8,19 @@ import {
 } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { executeCommand, type CommandDefinition } from '@loomtiq/write';
-import { createDispatchCommand, type ShippingPorts, type UnitContentFacts } from '../../index';
-import { callerWith, HOST_BUSINESS_DATE, type FakeStock } from './create-dispatch-fixture';
+import {
+  createDispatchCommand,
+  recordDispatchGateOutCommand,
+  ShippingRefusal,
+  type ShippingPorts,
+  type UnitContentFacts,
+} from '../../index';
+import {
+  ALL_KEYS,
+  callerWith,
+  HOST_BUSINESS_DATE,
+  type FakeStock,
+} from './create-dispatch-fixture';
 import { branchOf, home } from './dispatch-fixture';
 
 export const businessDateOf = () => Promise.resolve(HOST_BUSINESS_DATE);
@@ -152,4 +163,33 @@ export async function readyDispatch(
     lines,
   });
   return created.data;
+}
+
+/** Sends a gate-out as the corporate user, with every key unless the test names the keys or the branch. */
+export async function gateOutWith(
+  shipping: FakeShipping,
+  body: object,
+  {
+    granted = ALL_KEYS,
+    branchId = branchOf(home()),
+  }: { granted?: string[]; branchId?: string } = {},
+) {
+  const command = recordDispatchGateOutCommand({
+    branchId,
+    ports: shipping.ports(),
+    businessDateOf,
+  });
+  return executeCommand(await callerWith(home().users.corporate, granted), command, body);
+}
+
+/** The code of the shipping refusal an attempt ends in; any other outcome fails the test. */
+export async function refusalCodeOf(attempt: Promise<unknown>): Promise<string> {
+  const refusal = await attempt.then(
+    () => null,
+    (error: unknown) => error,
+  );
+  if (!(refusal instanceof ShippingRefusal)) {
+    throw new Error(`expected a shipping refusal, got ${String(refusal)}`);
+  }
+  return refusal.toBody().code;
 }

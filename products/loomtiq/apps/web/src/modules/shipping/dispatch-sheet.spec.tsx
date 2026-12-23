@@ -127,4 +127,35 @@ describe('gate pass parity', () => {
     expect(screen.getByText('Prepared by: Clerk One')).toBeTruthy();
     expect(screen.getByText('Approved by: ________')).toBeTruthy();
   });
+
+  it('#980 TC4 every document of a cancelled dispatch carries the Cancelled band, and the gate pass has no QR', async () => {
+    const memory = new MemoryShippingApi({ withSampleDispatches: true });
+    await memory.cancelDispatch({
+      commandId: '0199b2a0-7c31-7abc-8def-000000000097',
+      businessDate: '2026-12-01',
+      dispatchId: shippingSampleIds.readyDispatch,
+      expectedVersion: 1,
+      reason: 'Wrong customer',
+    });
+    render(
+      <UiKitProvider timeZone="UTC" colorScheme="light">
+        <DispatchSheetView api={memory} dispatchId={shippingSampleIds.readyDispatch} />
+      </UiKitProvider>,
+    );
+
+    for (const name of ['Dispatch note', 'Gate pass', 'Picking list']) {
+      await choose(name);
+      expect(screen.getByText('CANCELLED — NOT VALID')).toBeTruthy();
+    }
+    await choose('Gate pass');
+    expect(screen.queryByRole('img', { name: shippingSamplePassCode })).toBeNull();
+    expect(screen.getByText('Cancelled', { selector: 'strong' })).toBeTruthy();
+  });
+
+  it('#980 TC4 a ready dispatch shows no Cancelled band', async () => {
+    renderSheet(shippingSampleIds.readyDispatch);
+    await screen.findByRole('region', { name: 'Unit C1' });
+
+    expect(screen.queryByText('CANCELLED — NOT VALID')).toBeNull();
+  });
 });

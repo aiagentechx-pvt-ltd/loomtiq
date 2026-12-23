@@ -6,6 +6,7 @@ import type { DispatchRow } from './dispatch-filter';
 export function DispatchSummaryTiles({ rows }: { rows: readonly DispatchRow[] }) {
   const t = useMessages();
   const waiting = rows.filter((row) => row.status === 'ready');
+  const shipped = rows.filter((row) => row.status === 'shipped');
   const unitsWaiting = waiting.reduce((total, row) => total + row.unitCount, 0);
   return (
     <KpiTiles>
@@ -15,7 +16,7 @@ export function DispatchSummaryTiles({ rows }: { rows: readonly DispatchRow[] })
         detail={t('shipping.tile.note', { count: rows.length })}
       />
       <KpiTile label={t('shipping.tile.units')} value={String(unitsWaiting)} />
-      <KpiTile label={t('shipping.tile.shipped')} value={String(rows.length - waiting.length)} />
+      <KpiTile label={t('shipping.tile.shipped')} value={String(shipped.length)} />
     </KpiTiles>
   );
 }

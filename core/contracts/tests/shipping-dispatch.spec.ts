@@ -1,4 +1,5 @@
 import {
+  cancelDispatchSchema,
   createDispatchSchema,
   dispatchErrors,
   dispatchGateOutResultSchema,
@@ -41,6 +42,7 @@ const readySheet = {
   dispatchId: otherId,
   number: 'DSP-00001',
   status: 'ready',
+  version: 1,
   businessDate: '2026-12-21',
   customerName: 'Customer A',
   customerReference: 'CO-1',
@@ -135,6 +137,9 @@ describe('FGD-T02 dispatch contract', () => {
       shipped: { at: '2026-12-21T06:00:00.000Z', by: person, movementIds: [unitId, otherId] },
     };
     expect(dispatchSheetSchema.safeParse(shipped).success).toBe(true);
+    expect(dispatchSheetSchema.safeParse({ ...readySheet, status: 'cancelled' }).success).toBe(
+      true,
+    );
   });
 
   it('FGD-T02 TC3 refuses a status of released and a gate-out with three movements', () => {
@@ -166,5 +171,26 @@ describe('FGD-T02 dispatch contract', () => {
     expect(dispatchErrors.tooManyKeys.message).toContain('500');
     expect(dispatchErrors.quantityTooPrecise.code).toBe('quantity_too_precise');
     expect(dispatchErrors.quantityTooPrecise.message.length).toBeGreaterThan(0);
+  });
+
+  it('#980 TC1 reads a cancel with its version and a trimmed reason, and refuses a blank reason or no version', () => {
+    const cancel = {
+      commandId,
+      businessDate: '2026-12-21',
+      dispatchId: otherId,
+      expectedVersion: 1,
+      reason: '  Wrong customer ',
+    };
+
+    expect(cancelDispatchSchema.parse(cancel).reason).toBe('Wrong customer');
+    expect(cancelDispatchSchema.safeParse({ ...cancel, reason: '   ' }).success).toBe(false);
+    expect(cancelDispatchSchema.safeParse({ ...cancel, expectedVersion: 0 }).success).toBe(false);
+    expect(cancelDispatchSchema.safeParse({ ...cancel, expectedVersion: undefined }).success).toBe(
+      false,
+    );
+  });
+
+  it('#980 TC4 names the refusal for a cancelled dispatch', () => {
+    expect(dispatchErrors.dispatchCancelled.code).toBe('dispatch_cancelled');
   });
 });
