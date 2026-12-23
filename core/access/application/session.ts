@@ -108,7 +108,12 @@ import {
   topUpBootstrapOwner,
 } from './grants';
 import type { OidcGateway } from './oidc-gateway';
-import { endTokensOf, heldRefreshToken, type SessionEndDeps } from './iam-sign-in-end';
+import {
+  endTokensAtIam,
+  endTokensOf,
+  heldRefreshToken,
+  type SessionEndDeps,
+} from './iam-sign-in-end';
 import { IAM_CLEANUP_LIMIT_MS, IAM_REFRESH_LIMIT_MS, iamAnswerWithin } from './iam-time-limit';
 import type { IdentityDirectory } from './identity';
 import { changeOwnPassword, currentPasswordKey, readPasswordRules } from './password';
@@ -969,19 +974,26 @@ export class AccessService {
   }
 
   /**
-   * Refreshes the tokens of a locked session. When that fails for any reason, a timeout included, the
-   * session ends: IAM may have used up the old token already.
+   * Refreshes the tokens of a locked session. When IAM's refresh or the check of its new token fails,
+   * a timeout included, the session ends: IAM may have used up the old token already.
    */
   private async refreshLocked(tx: AppDatabase, locked: SessionRecord) {
     const key = this.deps.runtime.sessionKey;
     const refreshToken = openedString(openSeal(locked.refreshTokenSeal, key));
     const previousIdToken = openedString(openSeal(locked.idTokenSeal, key));
+    const answer = this.deps.oidc.refresh(refreshToken);
     let tokens: TokenSet | null = null;
     let accessExpiresAt: Date;
     try {
-      tokens = await iamAnswerWithin(this.deps.oidc.refresh(refreshToken), IAM_REFRESH_LIMIT_MS);
-      accessExpiresAt = await this.ownAccessExpiry(tokens.accessToken, locked);
+      tokens = await iamAnswerWithin(answer, IAM_REFRESH_LIMIT_MS);
+      accessExpiresAt = await iamAnswerWithin(
+        this.ownAccessExpiry(tokens.accessToken, locked),
+        IAM_REFRESH_LIMIT_MS,
+      );
     } catch (error) {
+      if (tokens === null) {
+        this.endLateAnswer(answer, locked);
+      }
       return this.endUnrefreshed(tx, locked, {
         error,
         newRefreshToken: tokens?.refreshToken ?? null,
@@ -993,6 +1005,20 @@ export class AccessService {
       accessExpiresAt,
     });
     return { status: 'rotated' as const, expiresAt: accessExpiresAt };
+  }
+
+  /** Ends the token of a refresh that answers after its session was given up. Nobody waits for it. */
+  private endLateAnswer(answer: Promise<TokenSet>, session: SessionRecord): void {
+    void answer.then(
+      ({ refreshToken }) =>
+        endTokensAtIam(this.lifecycle, session, {
+          refreshTokens: [refreshToken],
+          reason: 'refresh-failed',
+        }),
+      () => {
+        // The refresh failed, which the person's request has already been told: there is no token.
+      },
+    );
   }
 
   /** When the access token ends, once it is known to be this person's. */

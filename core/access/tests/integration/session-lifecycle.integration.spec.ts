@@ -95,6 +95,8 @@ describe('sessions: states, one per channel, unlock and audit', () => {
   let endSignInsFails = false;
   /** Runs when IAM is asked to end sign-ins. */
   let onEndSignIns: (() => void) | null = null;
+  /** The tokens IAM was asked to keep while it ended the person's other sign-ins. */
+  let keptRefreshTokens: (string | null)[] = [];
   let endSessionUrlFails = false;
   let signInCount = 0;
   /** The refresh tokens IAM would still accept. */
@@ -236,6 +238,10 @@ describe('sessions: states, one per channel, unlock and audit', () => {
         input.refreshTokens.forEach((token) => livingTokens.delete(token));
         return Promise.resolve();
       },
+      endOtherSessions: (input: { keepRefreshToken: string | null }) => {
+        keptRefreshTokens.push(input.keepRefreshToken);
+        return Promise.resolve({ endedRefreshTokenIds: [] });
+      },
     } as unknown as IdentityDirectory;
     const build = (): AccessService =>
       new AccessService({
@@ -300,6 +306,7 @@ describe('sessions: states, one per channel, unlock and audit', () => {
     endedSignIns = [];
     endSignInsFails = false;
     onEndSignIns = null;
+    keptRefreshTokens = [];
     endSessionUrlFails = false;
     refreshAnswer = null;
     refreshedAccessToken = null;
@@ -1091,14 +1098,20 @@ describe('sessions: states, one per channel, unlock and audit', () => {
       },
     );
 
-    it('#973 TC2 a refresh that never answers ends the session and names its token to IAM', async () => {
+    it('#973 TC2 a refresh that answers too late ends the session, its token and the late one', async () => {
       const { user, cookie } = await signedInWithEndedAccess();
 
-      const { request } = await refreshInFlight(cookie);
+      const { request, answer } = await refreshInFlight(cookie);
       await expect(request).rejects.toMatchObject({ code: 'AUTH-007' });
 
       expect(endedSignIns.map((ended) => ended.refreshTokens)).toEqual([[tokenOf(user, 0)]]);
       expect(await rows(tenantA, user.id)).toEqual([]);
+      expect([...livingTokens]).toEqual([tokenOf(user, 1)]);
+
+      answer();
+      await vi.waitFor(() => {
+        expect([...livingTokens]).toEqual([]);
+      });
     });
 
     it('#973 TC2 the pass ends the new token of a failed refresh that IAM could not end', async () => {
@@ -1189,6 +1202,45 @@ describe('sessions: states, one per channel, unlock and audit', () => {
       endSignInsFails = false;
       await runEndPass();
       expect([...livingTokens]).toEqual([]);
+    });
+
+    it('#973 TC3 a session whose end cannot be stored does not hold up the next one', async () => {
+      const first = makeUser(tenantA, 'E-1');
+      await signIn(first);
+      const second = makeUser(tenantA, 'E-2');
+      await signIn(second);
+      clock.at = at(12 * HOUR);
+
+      await withScopedTransaction(
+        database.app,
+        { tenantId: tenantA, userId: first.id, assignment: { level: 'corporate' } },
+        resolver,
+        async (tx) => {
+          // The pass cannot lock this row, and gives up on it after the database's 3 seconds.
+          await tx
+            .select({ id: browserSession.id })
+            .from(browserSession)
+            .where(eq(browserSession.userId, first.id))
+            .for('update');
+          await runEndPass();
+        },
+      );
+
+      expect(reports).toEqual([expect.stringContaining('could not be stored')]);
+      const open = (await rows(tenantA, first.id)).filter((session) => session.endedAt === null);
+      expect(open.map((session) => session.userId)).toEqual([first.id]);
+      expect([...livingTokens]).toEqual([tokenOf(first, 0)]);
+    });
+
+    it('#973 TC4 a session that has ended does not ask IAM to keep its token', async () => {
+      const user = makeUser(tenantA, 'E-1');
+      const principal = await authenticate(await signIn(user));
+      endSignInsFails = true;
+      await signIn(user);
+
+      await sessions.endOtherSessions(principal);
+
+      expect(keptRefreshTokens).toEqual([null]);
     });
 
     it('#973 TC4 the pass reaches every session, and stops after the one it is on', async () => {

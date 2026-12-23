@@ -19,7 +19,7 @@ export interface SessionEndDeps extends SessionDeps {
  * cleanup. True when IAM has ended them all, or there was none. Otherwise the ended session keeps
  * its token, and the session pass (`SessionEndPass`) tries again.
  */
-async function endTokensAtIam(
+export async function endTokensAtIam(
   deps: { readonly identity: IdentityDirectory; readonly report?: (message: string) => void },
   who: { tenantId: string; userId: string },
   ended: { refreshTokens: readonly string[]; reason: string },

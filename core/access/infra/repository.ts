@@ -348,7 +348,10 @@ export async function lockUserRow(tx: AppDatabase, userId: string): Promise<void
   await tx.select({ id: appUser.id }).from(appUser).where(eq(appUser.id, userId)).for('update');
 }
 
-/** The sessions of the user and channel that have not ended. */
+/**
+ * Ends the open sessions of the user and channel. Lock them first (`lockOpenSessionsOfChannel`), to
+ * read the refresh tokens they hold.
+ */
 export async function endLiveSessionsOfChannel(
   tx: AppDatabase,
   input: { userId: string; channel: string; reason: StoredSessionEnd; at: Date },
@@ -382,7 +385,10 @@ function endedValues(reason: StoredSessionEnd, at: Date) {
 /** The reasons whose row is only kept for its token: these people know why their session ended. */
 const REASONS_NOT_KEPT = ['signed-out', 'refresh-failed'] as const satisfies StoredSessionEnd[];
 
-/** IAM has ended the refresh tokens of these ended sessions, so the rows no longer hold them. */
+/**
+ * The rows of these ended sessions no longer hold their refresh tokens: IAM has ended them, or their
+ * seals cannot be read.
+ */
 export async function forgetEndedTokens(
   tx: AppDatabase,
   sessionIds: readonly string[],
