@@ -434,9 +434,9 @@ export function buildChromeTheme(
       colorSplit: set.border,
       colorBgTextHover: set.hover,
       colorBgTextActive: set.hover,
-      // A filled control in the chrome, such as the header search button.
+      // The fill of the header search button and of a filled antd control in the chrome.
       colorFillTertiary: set.field,
-      // Its hover and pressed fills. Left to the algorithm when the set gives none.
+      // A filled antd control's hover and pressed fills. Left to the algorithm when the set gives none.
       ...(set.fieldHover ? { colorFillSecondary: set.fieldHover } : {}),
       ...(set.fieldActive ? { colorFill: set.fieldActive } : {}),
       // The search field and the create button are outlined in this colour.
@@ -459,7 +459,7 @@ export function buildChromeTheme(
         ...base.components?.Button,
         // The header is one fixed band: its buttons and fields are 36 high and its small controls 28, in any density.
         controlHeight: shellMetrics.headerControl,
-        controlHeightSM: shellMetrics.headerChip,
+        controlHeightSM: shellMetrics.headerControlSmall,
         paddingInline: 8,
         paddingInlineSM: 8,
         contentFontSize: 14,

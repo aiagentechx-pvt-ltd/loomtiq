@@ -1,6 +1,9 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { eq } from 'drizzle-orm';
+import { pgSchema, text } from 'drizzle-orm/pg-core';
+import { createDatabase, createPool } from '../../src';
 import { discoverModules, type ModuleRegistration } from '../../src/discover';
 import { findWorkspaceRoot } from '../../src/env';
 import { migrate } from '../../src/migrate';
@@ -42,9 +45,21 @@ function retiredModule(sql: string): ModuleRegistration {
   return { moduleName: 'retired', schema: RETIRED_SCHEMA, migrationsFolder };
 }
 
-/** Every module schema holds the runner's journal, so without it the schema is gone. */
-function retiredSchemaExists(): Promise<boolean> {
-  return tableExists(migrationUrl, RETIRED_SCHEMA, 'schema_migration');
+const schemata = pgSchema('information_schema').table('schemata', {
+  schemaName: text('schema_name').notNull(),
+});
+
+async function retiredSchemaExists(): Promise<boolean> {
+  const pool = createPool(migrationUrl, 1);
+  try {
+    const found = await createDatabase(pool)
+      .select()
+      .from(schemata)
+      .where(eq(schemata.schemaName, RETIRED_SCHEMA));
+    return found.length > 0;
+  } finally {
+    await pool.end();
+  }
 }
 
 describe('#1056 the retired finance schema', () => {
@@ -59,7 +74,6 @@ describe('#1056 the retired finance schema', () => {
     await migrate({ ...urls, modules: currentModules, check: false });
 
     expect(await retiredSchemaExists()).toBe(false);
-    expect(await tableExists(migrationUrl, RETIRED_SCHEMA, 'ledger')).toBe(false);
     await expect(migrate({ ...urls, modules: currentModules, check: true })).resolves.toEqual({
       applied: [],
     });
