@@ -1,7 +1,5 @@
 import { withAuditedTransaction } from '@loomtiq/audit';
-import type { AppDatabase } from '@loomtiq/db';
 import { applyOrgSeed, useTestDatabase, type SeededUser } from '@loomtiq/testing';
-import type { ScopeResolver, VerifiedAuthContext } from '@loomtiq/tenancy';
 import { findBranchNames, orgScopeResolver } from '../../index';
 
 const database = useTestDatabase();
@@ -20,48 +18,32 @@ describe('findBranchNames', () => {
     }
     const ids = [...home.branches, ...away.branches].map((branch) => branch.id);
 
-    const names = await withScoped(home.users.corporate, orgScopeResolver(database.app), (tx) =>
-      findBranchNames(tx, ids),
+    expect(await namesSeenBy(home.users.corporate, ids)).toEqual(
+      new Map(home.branches.map((branch) => [branch.id, branch.name])),
     );
-
-    expect(names).toEqual(new Map(home.branches.map((branch) => [branch.id, branch.name])));
   });
 
   it("#463 TC5 leaves out a branch outside the caller's own scope", async () => {
     const home = database.fixture.tenants[0];
     const branchUser = home?.users.branch[0];
-    const ownBranch = home?.branches.find(
-      (branch) => branch.id === branchUser?.assignment.branchId,
-    );
-    if (!home || !branchUser || !ownBranch) {
+    if (!home || branchUser?.assignment.level !== 'branch') {
       throw new Error('the fixture needs a user of one branch');
     }
+    const { branchId } = branchUser.assignment;
+    const ownBranch = home.branches.find((branch) => branch.id === branchId);
+    const ids = home.branches.map((branch) => branch.id);
 
-    const names = await withScoped(branchUser, orgScopeResolver(database.app), (tx) =>
-      findBranchNames(
-        tx,
-        home.branches.map((branch) => branch.id),
-      ),
-    );
-
-    expect(names).toEqual(new Map([[ownBranch.id, ownBranch.name]]));
+    expect(await namesSeenBy(branchUser, ids)).toEqual(new Map([[branchId, ownBranch?.name]]));
   });
 });
 
-function authOf(user: SeededUser): VerifiedAuthContext {
-  return { tenantId: user.tenantId, userId: user.id, assignment: user.assignment };
-}
-
-function withScoped<T>(
-  user: SeededUser,
-  resolver: ScopeResolver,
-  run: (tx: AppDatabase) => Promise<T>,
-): Promise<T> {
+/** The names a signed-in user gets for these ids. */
+function namesSeenBy(user: SeededUser, branchIds: readonly string[]) {
   return withAuditedTransaction(
     database.app,
-    authOf(user),
-    resolver,
+    { tenantId: user.tenantId, userId: user.id, assignment: user.assignment },
+    orgScopeResolver(database.app),
     { type: 'user', id: user.id, label: user.email },
-    run,
+    (tx) => findBranchNames(tx, branchIds),
   );
 }
