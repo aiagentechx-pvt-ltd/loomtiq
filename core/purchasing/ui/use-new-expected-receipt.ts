@@ -2,25 +2,34 @@ import { useCallback, useState } from 'react';
 import type { OpenOrderLine, OpenOrderLinePage } from '@loomtiq/contracts';
 import { useIntentCommandId, usePagedLoad } from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
+import { packageProblemsOf, type ChosenLine } from './declared-packages-logic';
 import {
-  blankReceiptHeader,
   commandProblems,
   noProblems,
-  prefilledQuantity,
   quantityProblemsOf,
   refusalProblems,
   saveBodyOf,
-  type ChosenLine,
-  type ChosenQuantities,
   type EntryProblems,
-  type ReceiptHeader,
 } from './new-expected-receipt-logic';
 import type { PurchasingEntryApi } from './purchasing-read-api';
+import type { EntryUnit } from './quantity-entry';
+import { useReceiptDraft, type LineEntry } from './use-receipt-draft';
 import { useSubmitExpectedReceipt, type SubmitOutcome } from './use-submit-expected-receipt';
 
 const ORDER_LINE_PAGE_SIZE = 50;
 
 const noOrderLines: OpenOrderLinePage = { rows: [], nextPageToken: null };
+
+/** A mass unit a package weight may be typed in. */
+export interface WeightUnit extends EntryUnit {
+  name: string;
+}
+
+/** The weight units as the host reads them. Without them packages take no weights. */
+export interface WeightUnitsRead {
+  load: { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; units: readonly WeightUnit[] };
+  retry: () => void;
+}
 
 /** The suppliers with open order lines, and the open lines of the chosen one. */
 function useOpenOrders(api: PurchasingEntryApi, supplierId: string) {
@@ -40,63 +49,54 @@ function useOpenOrders(api: PurchasingEntryApi, supplierId: string) {
   return { suppliers, lines };
 }
 
-/** What the clerk has typed. A changed supplier starts with no line chosen. */
-function useReceiptDraft(onEdit: () => void) {
-  const [header, setHeader] = useState<ReceiptHeader>(blankReceiptHeader);
-  const [quantities, setQuantities] = useState<ChosenQuantities>({});
+function usePackageTypes(api: PurchasingEntryApi) {
+  const loadTypes = useCallback(
+    async () => ({ rows: (await api.packageTypes()).rows, nextPageToken: null }),
+    [api],
+  );
+  return usePagedLoad(loadTypes);
+}
 
-  function changeQuantity(line: OpenOrderLine, typed: string) {
-    onEdit();
-    setQuantities((before) => ({ ...before, [line.purchaseOrderLineId]: typed }));
+/** The unit the clerk picked, or the first one. */
+function weightUnitOf({ load }: WeightUnitsRead, pickedCode: string): WeightUnit | null {
+  if (load.kind !== 'ready') {
+    return null;
   }
-
-  return {
-    header,
-    quantities,
-    changeHeader: (edit: Partial<ReceiptHeader>) => {
-      onEdit();
-      setHeader((before) => ({ ...before, ...edit }));
-      if (edit.supplierId !== undefined) {
-        setQuantities({});
-      }
-    },
-    changeQuantity,
-    choose: (line: OpenOrderLine) => {
-      changeQuantity(line, prefilledQuantity(line));
-    },
-    leaveOut: (line: OpenOrderLine) => {
-      onEdit();
-      setQuantities((before) =>
-        Object.fromEntries(
-          Object.entries(before).filter(([lineId]) => lineId !== line.purchaseOrderLineId),
-        ),
-      );
-    },
-  };
+  return load.units.find((unit) => unit.code === pickedCode) ?? load.units[0] ?? null;
 }
 
 function chosenLinesOf(
   orderLines: readonly OpenOrderLine[],
-  quantities: ChosenQuantities,
+  entries: Readonly<Record<string, LineEntry>>,
 ): ChosenLine[] {
   return orderLines.flatMap((line) => {
-    const typed = quantities[line.purchaseOrderLineId];
-    return typed === undefined ? [] : [{ line, typed }];
+    const entry = entries[line.purchaseOrderLineId];
+    return entry === undefined ? [] : [{ line, ...entry }];
   });
 }
 
+export interface NewExpectedReceiptPorts {
+  api: PurchasingEntryApi;
+  weightUnits: WeightUnitsRead;
+  /** The receipt is saved and submitted; the host goes back to the inbound board. */
+  onSaved: () => void;
+}
+
 /** What the clerk has entered, the open orders to choose from, and the one press that saves and submits. */
-export function useNewExpectedReceipt(api: PurchasingEntryApi, onSaved: () => void) {
+export function useNewExpectedReceipt({ api, weightUnits, onSaved }: NewExpectedReceiptPorts) {
   const t = useMessages();
   const saveIds = useIntentCommandId();
   const [problems, setProblems] = useState<EntryProblems>(noProblems);
   const clearProblems = () => setProblems(noProblems);
   const draft = useReceiptDraft(clearProblems);
   const { suppliers, lines } = useOpenOrders(api, draft.header.supplierId);
+  const packageTypes = usePackageTypes(api);
   const sending = useSubmitExpectedReceipt(api);
   const orderLines = lines.state.kind === 'ready' ? lines.state.rows : [];
-  const chosenLines = chosenLinesOf(orderLines, draft.quantities);
+  const chosenLines = chosenLinesOf(orderLines, draft.entries);
+  const weightUnit = weightUnitOf(weightUnits, draft.weightUnitCode);
   const quantityProblems = quantityProblemsOf(chosenLines, t);
+  const packageProblems = packageProblemsOf(chosenLines, weightUnit, t);
 
   function showOutcome(outcome: SubmitOutcome) {
     if (outcome.kind === 'submitted') {
@@ -115,7 +115,7 @@ export function useNewExpectedReceipt(api: PurchasingEntryApi, onSaved: () => vo
       showOutcome(await sending.sendAgain(sending.held));
       return;
     }
-    const body = saveBodyOf(draft.header, chosenLines);
+    const body = saveBodyOf(draft.header, chosenLines, weightUnit);
     const command = { commandId: saveIds.commandIdFor(JSON.stringify(body)), ...body };
     const found = commandProblems(command, t);
     if (found === null) {
@@ -129,10 +129,16 @@ export function useNewExpectedReceipt(api: PurchasingEntryApi, onSaved: () => vo
     ...draft,
     suppliers,
     lines,
+    packageTypes,
+    weightUnits,
+    weightUnit,
+    chosenLines,
     lineProblems: { ...problems.lines, ...quantityProblems },
+    packageProblems: { ...problems.packages, ...packageProblems },
     fieldProblems: problems.fields,
     generalProblem: problems.general,
-    hasQuantityProblem: Object.keys(quantityProblems).length > 0,
+    /** A quantity or a package breaks a rule the screen can check itself. */
+    hasBrokenRule: Object.keys({ ...quantityProblems, ...packageProblems }).length > 0,
     sending,
     dropOffer: () => {
       sending.dropOffer();

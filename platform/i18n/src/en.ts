@@ -2508,6 +2508,36 @@ export const en = {
   'purchasing.newExpectedReceipt.arrival': 'Arrival date',
   'purchasing.newExpectedReceipt.document': 'Supplier document',
   'purchasing.newExpectedReceipt.vehicle': 'Vehicle',
+  'purchasing.newExpectedReceipt.weightUnit': 'Weight unit',
+  'purchasing.newExpectedReceipt.noWeightUnits':
+    'Weights cannot be entered yet: no weight units are set up.',
+  'purchasing.newExpectedReceipt.weightUnitsFailed': 'Weight units could not be read. Try again.',
+  'purchasing.newExpectedReceipt.packages': '2 · Packages by PO line and item',
+  'purchasing.newExpectedReceipt.packagesOfLine': 'Packages of {order} line {line}',
+  'purchasing.newExpectedReceipt.declaredOfOpen': '{declared} of {open}',
+  'purchasing.newExpectedReceipt.chooseLines': 'Choose order lines to add their packages.',
+  'purchasing.newExpectedReceipt.noPackageTypes':
+    'Package types are not set up, so packages cannot be added.',
+  'purchasing.newExpectedReceipt.addPackage': 'Add package',
+  'purchasing.newExpectedReceipt.addPackageTo': 'Add package to {order} line {line}',
+  'purchasing.newExpectedReceipt.removePackage': 'Remove',
+  'purchasing.newExpectedReceipt.column.packageNumber': 'Package no.',
+  'purchasing.newExpectedReceipt.column.type': 'Type',
+  'purchasing.newExpectedReceipt.column.lot': 'Lot',
+  'purchasing.newExpectedReceipt.column.netWeight': 'Net weight',
+  'purchasing.newExpectedReceipt.column.grossWeight': 'Gross weight',
+  'purchasing.newExpectedReceipt.column.actions': 'Actions',
+  'purchasing.newExpectedReceipt.package.label':
+    'Package number of package {number}, {order} line {line}',
+  'purchasing.newExpectedReceipt.package.typeKey': 'Type of package {number}, {order} line {line}',
+  'purchasing.newExpectedReceipt.package.lotCode': 'Lot of package {number}, {order} line {line}',
+  'purchasing.newExpectedReceipt.package.quantity':
+    'Quantity of package {number}, {order} line {line}',
+  'purchasing.newExpectedReceipt.package.netWeight':
+    'Net weight of package {number}, {order} line {line}',
+  'purchasing.newExpectedReceipt.package.grossWeight':
+    'Gross weight of package {number}, {order} line {line}',
+  'purchasing.newExpectedReceipt.package.remove': 'Remove package {number}, {order} line {line}',
   'purchasing.newExpectedReceipt.submit': 'Save and submit',
   'purchasing.newExpectedReceipt.submitAgain': 'Submit again',
   'purchasing.newExpectedReceipt.notSubmitted':
@@ -2521,6 +2551,13 @@ export const en = {
   'purchasing.newExpectedReceipt.error.tooLong': 'Enter at most {max} characters.',
   'purchasing.newExpectedReceipt.error.lines': 'Choose 1 to {max} order lines.',
   'purchasing.newExpectedReceipt.error.quantity': 'Enter a number above zero, without separators.',
+  'purchasing.newExpectedReceipt.error.packageNumber':
+    'Enter a package number of at most {max} characters.',
+  'purchasing.newExpectedReceipt.error.packageType': 'Choose a package type.',
+  'purchasing.newExpectedReceipt.error.packageRepeated':
+    'This package number is already on this receipt.',
+  'purchasing.newExpectedReceipt.error.packageQuantities': 'Enter the quantity of each package.',
+  'purchasing.newExpectedReceipt.error.packagesMax': 'A line takes at most {max} packages.',
   'purchasing.newExpectedReceipt.error.decimals': '{unit} allows at most {decimals} decimals.',
   'purchasing.dock.heading': 'Dock schedule: today',
   'purchasing.dock.unloading': 'Unloading',

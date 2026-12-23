@@ -693,6 +693,12 @@ describe('http expected receipt entry client', () => {
       path: `/v1/purchasing/open-order-lines?supplierId=${receivingSampleIds.supplier}&pageSize=20`,
       answer: { rows: [openLine], nextPageToken: null },
     },
+    {
+      name: 'packageTypes',
+      call: (api: PurchasingApi) => api.packageTypes(),
+      path: '/v1/purchasing/package-types',
+      answer: { rows: [{ typeKey: 'box', label: 'Box', attributes: [] }] },
+    },
   ])('#28 TC1 $name reads the contract path', async ({ call, path, answer }) => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(reply({ ['data']: answer }));
 
@@ -744,12 +750,13 @@ describe('http expected receipt entry client', () => {
     });
   });
 
-  it('#38 TC6 an answer that does not judge a save or a submit is not a refusal', async () => {
+  it('#38 TC6 an answer that does not judge a command is not a refusal', async () => {
     const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(new Response('', { status: 504 })));
     const api = httpPurchasingApi(fetchImpl);
 
     await expect(api.saveExpectedReceipt(saveExpectedCommand)).rejects.toThrow('504');
     await expect(api.submitExpectedReceipt(submitCommand)).rejects.toThrow('504');
+    await expect(api.voidExpectedReceipt(voidCommand)).rejects.toThrow('504');
   });
 
   it('#38 TC6 an id already used with other content is not a refusal', async () => {
@@ -771,5 +778,6 @@ describe('http expected receipt entry client', () => {
     await expect(api.openOrderLines(openLinesQuery)).rejects.toThrow(
       'The open order lines could not be loaded.',
     );
+    await expect(api.packageTypes()).rejects.toThrow('The package types could not be loaded.');
   });
 });
