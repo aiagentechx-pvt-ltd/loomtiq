@@ -5,7 +5,7 @@ import {
   type PackingListPreview,
   type VoidExpectedReceiptInput,
 } from '@loomtiq/contracts';
-import { ConfirmDialog, formatPlainDate, InlineAlert, TextField } from '@loomtiq/ui/form';
+import { ConfirmDialog, formatPlainDate, InlineAlert, Stack, TextField } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { CommandNotJudgedError, WriteErrorCode } from '@loomtiq/write/envelope';
 import { refusalText } from './purchasing-error-messages';
@@ -140,15 +140,17 @@ function ReplaceDialog(props: ReplaceDialogProps) {
       }}
       afterClose={props.afterClose}
     >
-      <GateWarnings receipt={receipt} receiptName={receiptName} />
-      <TextField
-        name="replaceReason"
-        labelKey="purchasing.packingListReplace.reason"
-        value={reason}
-        onChange={setReason}
-        required
-      />
-      {failure === null ? null : <InlineAlert tone="error" title={failure} />}
+      <Stack gap="small">
+        <GateWarnings receipt={receipt} receiptName={receiptName} />
+        <TextField
+          name="replaceReason"
+          labelKey="purchasing.packingListReplace.reason"
+          value={reason}
+          onChange={setReason}
+          required
+        />
+        {failure === null ? null : <InlineAlert tone="error" title={failure} />}
+      </Stack>
     </ConfirmDialog>
   );
 }
