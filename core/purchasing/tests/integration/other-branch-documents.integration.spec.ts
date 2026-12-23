@@ -1,4 +1,4 @@
-import { purchasingCommandErrors } from '@loomtiq/contracts';
+import { packingListErrors, purchasingCommandErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { executeCommand, type CommandDefinition } from '@loomtiq/write';
 import {
@@ -69,8 +69,20 @@ const expectedReceiptRefusal = {
   fields: [{ field: 'expectedReceiptId', message: 'The expected receipt was not found.' }],
 };
 
-const submitHomeReceipt = (lineIds: string[]) =>
-  submitExpected(directory, parties, { lineIds, arrival: HOST_BUSINESS_DATE });
+const submitHomeReceipt = (lineIds: string[], supplierDocumentRef?: string) =>
+  submitExpected(directory, parties, { lineIds, arrival: HOST_BUSINESS_DATE, supplierDocumentRef });
+
+/** A submitted home receipt that was then taken out of use. */
+async function voidHomeReceipt(lineIds: string[], supplierDocumentRef?: string): Promise<string> {
+  const id = await submitHomeReceipt(lineIds, supplierDocumentRef);
+  await run(voidExpectedReceiptCommand(optionsFor(home(), directory)), {
+    commandId: uuidv7(),
+    expectedReceiptId: id,
+    expectedVersion: 2,
+    reason: 'The supplier cancelled the shipment.',
+  });
+  return id;
+}
 
 /** The other branch's own confirmed order lines, and its draft save. */
 async function otherBranchReceiving() {
@@ -87,16 +99,7 @@ const UNUSABLE_RECEIPTS: readonly (readonly [string, () => Promise<string>])[] =
   ['of another branch', async () => submitHomeReceipt(await placeOrder(directory, parties))],
   [
     'of another branch that was voided',
-    async () => {
-      const id = await submitHomeReceipt(await placeOrder(directory, parties));
-      await run(voidExpectedReceiptCommand(optionsFor(home(), directory)), {
-        commandId: uuidv7(),
-        expectedReceiptId: id,
-        expectedVersion: 2,
-        reason: 'The supplier cancelled the shipment.',
-      });
-      return id;
-    },
+    async () => voidHomeReceipt(await placeOrder(directory, parties)),
   ],
   ['that does not exist', () => Promise.resolve(uuidv7())],
 ];
@@ -171,4 +174,31 @@ describe('purchasing receipts that name a document of another branch', () => {
       expect(await stored()).toEqual(before);
     },
   );
+
+  it('#1169 TC1 refuses an expected receipt that replaces a voided one of another branch', async () => {
+    const supplierDocumentRef = 'DN-1';
+    const homeLineIds = await placeOrder(directory, parties);
+    const replaces = await voidHomeReceipt(homeLineIds, supplierDocumentRef);
+    const { lineIds } = await otherBranchReceiving();
+    const before = await stored();
+    const replacementOf = (orderLineIds: string[]) => ({
+      ...expectedReceiptBody(parties, {
+        lineIds: orderLineIds,
+        arrival: HOST_BUSINESS_DATE,
+        supplierDocumentRef,
+      }),
+      replaces,
+    });
+
+    await expect(
+      run(saveExpectedReceiptCommand(optionsFor(otherBranch(), directory)), replacementOf(lineIds)),
+    ).rejects.toMatchObject({
+      code: 'WRITE-001',
+      fields: [{ field: 'replaces', message: packingListErrors.replacesInvalid.message }],
+    });
+    expect(await stored()).toEqual(before);
+
+    const ownBranchSave = saveExpectedReceiptCommand(optionsFor(home(), directory));
+    await expect(run(ownBranchSave, replacementOf(homeLineIds))).resolves.toBeDefined();
+  });
 });
