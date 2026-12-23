@@ -45,7 +45,7 @@ async function floorSessionOf(db: IamDatabase, refreshToken: string) {
 /**
  * Whether nobody has refreshed the session for longer than an access token lives plus
  * `idleMinutes`. `idleMinutes` alone would sign out people who are working, because their app only
- * refreshes when the access token is nearly over; the app's own timer is what signs out sooner.
+ * refreshes when the access token is nearly over; the app's own timer normally signs out sooner.
  * The newest token of the session counts, not the presented one: that may be a retry of an old one.
  */
 async function isIdle(
@@ -58,7 +58,7 @@ async function isIdle(
     .select({ refreshedAt: max(oauthRefreshToken.createdAt) })
     .from(oauthRefreshToken)
     .where(eq(oauthRefreshToken.sessionId, floorSession.id));
-  // The tokens went since the session was read: it is being ended elsewhere, so it ends here too.
+  // The tokens went since the session was read, so nothing can refresh it any more: it ends here too.
   if (!newest?.refreshedAt) {
     return true;
   }
