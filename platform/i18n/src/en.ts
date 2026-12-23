@@ -544,6 +544,16 @@ export const en = {
   'form.stay': 'Stay here',
   'form.discard': 'Discard',
   'form.unsaved.title': 'Unsaved changes',
+  'form.held.title': 'What was sent on {time} has no known result',
+  'form.held.detail':
+    'Send it again to finish it. If it was saved the first time, it is not saved twice.',
+  'form.held.sendAgain': 'Send it again',
+  'form.held.drop': 'Do not send it',
+  'form.held.tooOld.title':
+    'What was sent on {time} had no known result and is too old to send again',
+  'form.held.checkFirst': 'Check whether it was saved before you enter it again.',
+  'form.held.signedOut':
+    'Your sign-in has ended, and it is not known whether this was saved. Sign in again and open this screen: you can then send it again safely.',
   'form.inherited.fromSection': 'From the section',
   'form.whereUsed.title': 'Where used',
   'form.whereUsed.inUse': 'In use',

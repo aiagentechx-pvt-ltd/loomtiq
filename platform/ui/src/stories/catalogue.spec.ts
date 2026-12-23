@@ -78,6 +78,8 @@ const controls = [
   'ScriptFonts',
   'SectionCard',
   'InlineAlert',
+  'HeldCommandNotice',
+  'ChipTabs',
   'MultiLookupSelect',
   'PageFrame',
 ] as const;
