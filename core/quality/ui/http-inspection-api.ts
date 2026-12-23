@@ -82,6 +82,6 @@ export function httpInspectionApi(fetchImpl: typeof fetch = fetch): QualityInspe
     voidLine: (command) => postToUnit(capturePaths.voidLine, command),
     finishUnit: (command) => postToUnit(capturePaths.finishUnit, command),
     finishInspection: (command) =>
-      postToRequest(capturePaths.finishInspection, command, captureResultSchema),
+      postToRequest(capturePaths.finishInspection, command, startInspectionResultSchema),
   };
 }
