@@ -38,6 +38,7 @@ import {
   rememberedCookieAttributes,
   rememberedFrom,
 } from './remembered-employee.js';
+import { endSessionIfDisabled } from './revoke-user.js';
 import {
   attemptKey,
   beginAttempt,
@@ -229,6 +230,10 @@ export function employeeCodeLogin(
               await finish({ outcome, category, userId });
               throw APIError.from('UNAUTHORIZED', INVALID_LOGIN);
             };
+            const refuseInactive = async (userId: string): Promise<never> => {
+              await finish({ outcome: 'failure', category: 'access-not-active', userId });
+              throw APIError.from('FORBIDDEN', ACCESS_NOT_ACTIVE);
+            };
             let verified: boolean;
             try {
               verified = await checkCredential({
@@ -253,12 +258,7 @@ export function employeeCodeLogin(
               return refuse('wrong-password', found.login.userId);
             }
             if (found.login.disabledAt !== null) {
-              await finish({
-                outcome: 'failure',
-                category: 'access-not-active',
-                userId: found.login.userId,
-              });
-              throw APIError.from('FORBIDDEN', ACCESS_NOT_ACTIVE);
+              return refuseInactive(found.login.userId);
             }
 
             if (found.login.mustChange) {
@@ -301,6 +301,9 @@ export function employeeCodeLogin(
             if (!session) {
               await discard();
               throw APIError.from('UNAUTHORIZED', INVALID_LOGIN);
+            }
+            if (await endSessionIfDisabled(db, session)) {
+              return refuseInactive(found.user.id);
             }
             await finish({ outcome: 'success', userId: found.user.id });
             if (needsRehash(found.password)) {
@@ -482,7 +485,7 @@ export function employeeCodeLogin(
             { keepSignedIn: ctx.body.keepSignedIn === true && values.keepSignedInAllowed },
             true,
           );
-          if (!session) {
+          if (!session || (await endSessionIfDisabled(db, session))) {
             throw APIError.from('UNAUTHORIZED', CHANGE_EXPIRED);
           }
           const source: AttemptSource = {
