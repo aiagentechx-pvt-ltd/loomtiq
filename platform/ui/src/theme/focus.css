@@ -1791,12 +1791,6 @@
   font-weight: normal;
 }
 
-/* Some tables have `lq-qty` cells under plain headers, so a table aligns its figures only once a header has the class. The check is per table: then every figure column's header needs it. */
-.lq-plan-table:has(thead th.lq-qty) :is(th, td).lq-qty,
-.lq-plan-table:has(thead th.lq-qty) td.lq-qty input {
-  text-align: end;
-}
-
 .lq-line-items {
   width: 100%;
   border-collapse: collapse;

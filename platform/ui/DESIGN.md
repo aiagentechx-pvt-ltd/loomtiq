@@ -113,7 +113,7 @@ antd `Table` headers use the same cell padding as rows, so in comfortable both a
   - captions: `fontSizeSM` 12
   - page title (`PageFrame`): `--lq-page-title-size` 24 at weight 800 (see Space and shape)
   - titles: `fontSizeHeading1` 20, `fontSizeHeading2` 16, `fontSizeHeading3` 14
-- Figures use tabular numerals and align right. In a `.lq-plan-table`, put `lq-qty` on the header and the cells of every figure column. A table with the class on no header keeps its figures at the start.
+- Figures use tabular numerals and align right.
 - A record's code (employee, branch, unit, cost centre) is `Code`, or the grid's `code` column type: the body font in tabular figures, in the colour of where it sits. Never monospace, a chip or the primary colour. A short class code (CO, RO, BR) stays `.lq-code-tag`.
 
 ## Space and shape
