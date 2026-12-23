@@ -30,14 +30,14 @@ describe('chrome colour sets', () => {
     chromeColourIds
       .filter((id) => id !== 'ink')
       .flatMap((id) => (['light', 'dark'] as const).map((s) => [id, s] as const)),
-  )('%s in %s gives the chip hover and pressed fills', (id, scheme) => {
+  )('%s in %s gives the hover and pressed fills of a filled control', (id, scheme) => {
     const set = chromeSet(id, scheme);
     for (const key of ['fieldHover', 'fieldActive'] as const) {
       expect(set[key], key).toMatch(/^(#[0-9A-F]{6}|rgba\(\d+,\d+,\d+,0?\.\d+\))$/);
     }
   });
 
-  it('leaves the chip hover and pressed fills of Ink to the dark theme', () => {
+  it('leaves the hover and pressed fills of a filled control in Ink to the dark theme', () => {
     for (const scheme of ['light', 'dark'] as const) {
       expect(chromeSet('ink', scheme).fieldHover).toBeUndefined();
       expect(chromeSet('ink', scheme).fieldActive).toBeUndefined();
