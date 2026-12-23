@@ -88,7 +88,7 @@ tr.sel td{background:#eef7fb}
 .tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:800;white-space:nowrap}
 .t-gray{background:#eef1f4;color:#44515c}.t-blue{background:#e3f1f8;color:#1b6688}.t-amber{background:#fdf1dc;color:#8a5300}.t-green{background:#e5f4ea;color:#1d6b3a}.t-red{background:#fbe7e7;color:#a3262a}.t-purple{background:#efe8fa;color:#5d3a9b}.t-indigo{background:#e7ebfb;color:#3949a1}.t-teal{background:#e0f3f1;color:#0f6b63}
 .btn{font:inherit;font-weight:800;font-size:13px;border-radius:6px;padding:8px 14px;border:1px solid #c9d3db;background:#fff;color:#1f2a33;min-height:38px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
-.btn.p{background:#2580a5;border-color:#2580a5;color:#fff}.btn.g{background:#2f8f55;border-color:#2f8f55;color:#fff}.btn.d{color:#a3262a;border-color:#e8b4b6}
+.btn.p{background:#2580a5;border-color:#2580a5;color:#fff}.btn.g{background:#E6FFFF;border-color:#E6FFFF;color:#146F7E}.btn.d{color:#a3262a;border-color:#e8b4b6}
 input,select,textarea{font:inherit;font-size:13px;padding:8px 10px;border:1px solid #c9d3db;border-radius:6px;background:#fff;color:#1f2a33;min-height:38px;min-width:0}
 .fl{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:800;color:#44515c}
 .scan{border:2px solid #2580a5;font-size:16px;padding:12px 14px;min-height:48px;width:100%}
@@ -262,7 +262,7 @@ h1{font-size:21px}
 <div class="two">
 <div class="col">
 <section class="card" aria-labelledby="roll">
-<div class="row sp"><h2 id="roll">Roll R-0058 · 3 of 6</h2><input class="scan" style="width:260px" type="text" placeholder="Scan next roll" aria-label="Scan roll"></div>
+<div class="row sp"><h2 id="roll">Roll R-0058 · 3 of 6</h2><label class="fl">Scan next roll<input class="scan" style="width:260px" type="text"></label></div>
 <div class="g4" style="gap:12px">
 <label class="fl">Supplier length<input type="text" value="92.0 m" readonly></label>
 <label class="fl">Actual length<input type="text" value="91.0 m"></label>
@@ -287,11 +287,11 @@ h1{font-size:21px}
 <section class="card" aria-labelledby="mapr">
 <div class="row sp"><h2 id="mapr">Defects along the roll</h2><span class="sm muted">0 – 91 m</span></div>
 <div style="position:relative;height:64px;background:#eef2f5;border-radius:6px" role="img" aria-label="Defect positions: 4 at 8 m, 2 at 22 m, 3 at 47.5 m, 4 at 63 m, 1 at 80 m">
-<span style="position:absolute;left:9%;top:8px;background:#c23b3e;color:#fff;font-size:11px;font-weight:800;padding:2px 6px;border-radius:4px">4</span>
-<span style="position:absolute;left:24%;top:34px;background:#b7791f;color:#fff;font-size:11px;font-weight:800;padding:2px 6px;border-radius:4px">2</span>
-<span style="position:absolute;left:52%;top:20px;background:#c23b3e;color:#fff;font-size:11px;font-weight:800;padding:2px 6px;border-radius:4px">3</span>
-<span style="position:absolute;left:69%;top:8px;background:#c23b3e;color:#fff;font-size:11px;font-weight:800;padding:2px 6px;border-radius:4px">4</span>
-<span style="position:absolute;left:88%;top:36px;background:#8a97a3;color:#fff;font-size:11px;font-weight:800;padding:2px 6px;border-radius:4px">1</span>
+<span style="position:absolute;left:9%;top:8px;background:#fbe7e7;color:#a3262a;border:1px solid currentColor;font-size:11px;font-weight:800;padding:2px 6px;border-radius:4px">4 pts</span>
+<span style="position:absolute;left:24%;top:34px;background:#fdf1dc;color:#8a5300;border:1px solid currentColor;font-size:11px;font-weight:800;padding:2px 6px;border-radius:4px">2 pts</span>
+<span style="position:absolute;left:52%;top:20px;background:#fbe7e7;color:#a3262a;border:1px solid currentColor;font-size:11px;font-weight:800;padding:2px 6px;border-radius:4px">3 pts</span>
+<span style="position:absolute;left:69%;top:8px;background:#fbe7e7;color:#a3262a;border:1px solid currentColor;font-size:11px;font-weight:800;padding:2px 6px;border-radius:4px">4 pts</span>
+<span style="position:absolute;left:88%;top:36px;background:#eef1f4;color:#44515c;border:1px solid currentColor;font-size:11px;font-weight:800;padding:2px 6px;border-radius:4px">1 pt</span>
 </div>
 <div class="tw"><table>
 <thead><tr><th class="num">Meter</th><th>Position</th><th>Defect</th><th class="num">Points</th><th>Photo</th><th></th></tr></thead>

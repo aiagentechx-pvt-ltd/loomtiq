@@ -9,7 +9,6 @@
       "!{projectRoot}/**/?(*.)+(spec|test).[jt]s?(x)?(.snap)",
       "!{projectRoot}/tsconfig.spec.json",
       "!{projectRoot}/vitest.config.ts",
-      "!{projectRoot}/vite.config.ts",
       "!{projectRoot}/jest.config.[jt]s"
     ],
     "sharedGlobals": ["{workspaceRoot}/tsconfig.base.json"]
@@ -91,7 +90,8 @@
       "cache": true
     },
     "typecheck": {
-      "cache": true
+      "cache": true,
+      "inputs": ["default", "^production", { "externalDependencies": ["typescript"] }]
     }
   }
 }
