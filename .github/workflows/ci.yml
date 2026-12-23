@@ -1,13 +1,14 @@
 # Pull-request CI.
 #
-# One job, 45-minute timeout: a change to the root package or the lockfile marks
-# every project affected, and that full run takes longer than 30 minutes.
+# The main job has a 75-minute timeout: a change to the root package or the lockfile marks
+# every project affected, and that full run took 43 min 32 s on 2026-12-23 (PR 1114).
 # It checks that the Nx workspace files exist, installs
 # with pnpm (store and local Nx cache are cached between runs), starts a
 # PostgreSQL 18 service, and runs lint, typecheck, test, and build with
 # nx affected (base is the PR base SHA, head is the PR head). It then runs
 # db:migrate, db:migrate:check, and db:rls:check, and runs integration-test with
 # nx affected so a pull request that does not touch the database skips it.
+# A second job audits the production dependencies, so an advisory never hides the results above.
 #
 # Only pull requests into main start a run: task pull requests merge into develop on the local
 # checks, and the develop to main pull request runs everything that changed since main.
@@ -41,7 +42,7 @@ jobs:
     name: Lint, typecheck, test, build and database
     if: github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       CI: 'true'
       NX_NO_CLOUD: 'true'
@@ -110,9 +111,17 @@ jobs:
       - name: antd launcher
         run: pnpm antd:test
 
+      # The local gate: the order of its steps and which integration tests it picks.
+      - name: Local gate
+        run: pnpm gate:test
+
       # The pre-commit hook script (#767).
       - name: Pre-commit hook
         run: pnpm hooks:test
+
+      # The scripts that link an install into a worktree, and refuse to delete through a link.
+      - name: Worktree scripts
+        run: pnpm worktree:test
 
       # Keyed per lockfile, PR branch and commit, falling back to the newest
       # cache from this branch, then from any branch. workspace-data holds
@@ -155,6 +164,15 @@ jobs:
           pnpm exec nx affected -t lint typecheck build --base="${NX_BASE}" --head="${NX_HEAD}"
           pnpm exec nx affected -t test --parallel=2 --base="${NX_BASE}" --head="${NX_HEAD}"
 
+      # The build above skips the web app when the change does not affect it, so build it by name
+      # here. No cache: the budget measures files this run built.
+      - name: Sign-in bundle budget
+        run: |
+          set -euo pipefail
+          pnpm bundle:test
+          pnpm exec nx run loomtiq-web:build --skip-nx-cache
+          pnpm bundle:check
+
       # Shared runners are slower than the reference machine the grid budgets are set for, so CI
       # allows three times the budget and still blocks a large slowdown. It runs alone, so other
       # tests do not skew the timing. The strict budget is held on the reference machine in the
@@ -191,3 +209,25 @@ jobs:
           NX_BASE: ${{ github.event.pull_request.base.sha }}
           NX_HEAD: ${{ github.event.pull_request.head.sha }}
         run: pnpm exec nx affected -t integration-test --base="${NX_BASE}" --head="${NX_HEAD}"
+
+  # Fails on a high or critical advisory in a production dependency. The exceptions, each with its
+  # reason, are in pnpm-workspace.yaml. It reads only the lockfile, so it installs nothing.
+  dependency-audit:
+    name: Dependency audit
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level=high

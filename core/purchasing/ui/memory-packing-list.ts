@@ -4,16 +4,18 @@ import {
   packingListErrors,
   packingListImportSchema,
   purchaseOrderImportSchema,
+  type ExpectedReceiptDetail,
   type InboundBoardRow,
   type OrderImportCommitResult,
   type OrderImportOrder,
   type PackingListCommitResult,
+  type PackingListPreview,
   type PurchaseOrderImportPreview,
   type PurchaseOrderRow,
 } from '@loomtiq/contracts';
 import { writeRefusal } from '@loomtiq/write/envelope';
 import { packageCountTotal } from './package-counts';
-import { packingListSamplePreview } from './packing-list-sample';
+import { packingListReplacementCommandId, packingListSamplePreview } from './packing-list-sample';
 import type {
   OrderImportCommitOutcome,
   OrderImportFileRequest,
@@ -38,7 +40,19 @@ export function memoryPackingListTemplate(): PackingListTemplateOutcome {
   return { ok: true, bytes: bytes.buffer };
 }
 
+/** The sample preview. Once its live receipt is voided, the file is a new import with a new command id. */
+function previewNow(
+  expectedReceipts: ReadonlyMap<string, ExpectedReceiptDetail>,
+  { request, file }: PackingListPreviewRequest,
+): PackingListPreview | null {
+  const preview = packingListSamplePreview(file.name, request.mapping);
+  const live = preview?.liveReceipt;
+  if (!preview || !live || expectedReceipts.get(live.id)?.status !== 'voided') return preview;
+  return { ...preview, liveReceipt: null, commandId: packingListReplacementCommandId };
+}
+
 export function memoryPreviewPackingList(
+  expectedReceipts: ReadonlyMap<string, ExpectedReceiptDetail>,
   request: PackingListPreviewRequest,
 ): PackingListPreviewOutcome {
   const parsed = packingListImportSchema.safeParse(request.request);
@@ -48,13 +62,19 @@ export function memoryPreviewPackingList(
       message: parsed.error.issues[0]?.message ?? 'Invalid.',
     });
   }
-  const preview = packingListSamplePreview(request.file.name, parsed.data.mapping);
+  const preview = previewNow(expectedReceipts, { request: parsed.data, file: request.file });
   return preview ? { ok: true, preview } : writeRefusal(packingListErrors.fileUnreadable);
 }
 
 /** Commits once per command id: the same id and payload return the stored result. */
 export function memoryCommitPackingList(
-  commits: PackingListCommits,
+  {
+    packingListCommits: commits,
+    expectedReceipts,
+  }: {
+    packingListCommits: PackingListCommits;
+    expectedReceipts: ReadonlyMap<string, ExpectedReceiptDetail>;
+  },
   request: PackingListCommitRequest,
 ): PackingListCommitOutcome {
   const parsed = commitPackingListSchema.safeParse(request.request);
@@ -75,7 +95,7 @@ export function memoryCommitPackingList(
           message: 'This command id was already used with different content.',
         });
   }
-  const preview = packingListSamplePreview(request.file.name, parsed.data.mapping);
+  const preview = previewNow(expectedReceipts, { request: parsed.data, file: request.file });
   if (!preview) return writeRefusal(packingListErrors.fileUnreadable);
   if (preview.refusedCount > 0) return writeRefusal(packingListErrors.rowsRefused);
   if (preview.liveReceipt && !parsed.data.replaces) {

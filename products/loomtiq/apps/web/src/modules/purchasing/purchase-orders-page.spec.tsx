@@ -131,6 +131,7 @@ describe('purchase order pages', () => {
         { module: 'purchasing', menu: 'expected-receipt', actions: ['view'] },
       ]),
     ).toEqual([
+      'Overview / Executive MIS',
       'Warehouse · GRN / Gate entry',
       'Warehouse · GRN / Purchase orders',
       'Warehouse · GRN / Inbound control tower',

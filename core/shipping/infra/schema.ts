@@ -62,6 +62,7 @@ export const dispatch = shipping.table(
     vehicleRef: text('vehicle_ref').notNull(),
     driverName: text('driver_name').notNull(),
     sealRef: text('seal_ref'),
+    deliveryNoteRef: text('delivery_note_ref'),
     passNumber: text('pass_number').notNull(),
     /** What the QR holds. */
     passCode: text('pass_code').notNull(),
@@ -105,6 +106,10 @@ export const dispatch = shipping.table(
     check(
       'dispatch_seal_ref_chk',
       sql`${table.sealRef} is null or ${lengthBetween(sql`${table.sealRef}`, inventoryCommandLimits.referenceLength)}`,
+    ),
+    check(
+      'dispatch_delivery_note_ref_chk',
+      sql`${table.deliveryNoteRef} is null or ${lengthBetween(sql`${table.deliveryNoteRef}`, inventoryCommandLimits.referenceLength)}`,
     ),
     check(
       'dispatch_shipped_chk',

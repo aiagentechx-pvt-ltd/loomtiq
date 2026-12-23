@@ -131,6 +131,11 @@ export function DispatchNote({ sheet }: { sheet: DispatchSheet }) {
           { key: 'vehicle', label: t('shipping.form.vehicle'), value: sheet.vehicleRef },
           { key: 'driver', label: t('shipping.form.driver'), value: sheet.driverName },
           { key: 'seal', label: t('shipping.form.seal'), value: textOrDash(sheet.sealRef) },
+          {
+            key: 'deliveryNote',
+            label: t('shipping.form.deliveryNote'),
+            value: textOrDash(sheet.deliveryNoteRef),
+          },
         ]}
       />
       {groupByUnit(sheet.lines).map((group) => (

@@ -56,6 +56,22 @@ export function canImport(preview: PackingListPreview | null): boolean {
   return preview !== null && preview.refusedCount === 0 && preview.commandId !== null;
 }
 
+/**
+ * True when a file may be imported in place of a receipt that was just voided. Another document
+ * number means the person changed the file, so it no longer corrects that receipt.
+ */
+export function canImportInPlace(
+  preview: PackingListPreview | null,
+  voidedDocumentNumber: string | null,
+): preview is PackingListPreview {
+  return (
+    preview !== null &&
+    canImport(preview) &&
+    preview.liveReceipt === null &&
+    preview.supplierDocumentNumber === voidedDocumentNumber
+  );
+}
+
 export function needsMappingConfirm(preview: PackingListPreview | null): boolean {
   return preview !== null && preview.suggestedMapping !== null;
 }

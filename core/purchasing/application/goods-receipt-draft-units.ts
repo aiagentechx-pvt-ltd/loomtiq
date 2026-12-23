@@ -23,12 +23,13 @@ function palletNames(codes: readonly string[]): string {
 export async function assertExpectedReceiptKeptWithUnits(
   tx: AppDatabase,
   input: SaveGoodsReceiptDraftInput,
+  branchId: string,
 ): Promise<void> {
   if (input.goodsReceiptId === null) {
     return;
   }
   await lockGoodsReceipt(tx, input.goodsReceiptId);
-  const current = await loadOpenDraft(tx, input.goodsReceiptId);
+  const current = await loadOpenDraft(tx, input.goodsReceiptId, branchId);
   // A stale save is refused as a conflict further on: its clerk must not be told to discard a newer draft.
   const isStale = current.version !== input.expectedVersion;
   if (isStale || current.expectedReceiptId === input.expectedReceiptId) {

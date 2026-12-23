@@ -25,28 +25,25 @@ export interface UnitsUnderCompany {
 }
 
 /**
- * The condition "this unit sits under the company on the date", as nested subqueries on
- * `org.unit_link`, one per level from the company down to `level`. It adds no statement and no
- * per-id parameter to the query it is part of.
+ * The condition "this unit sits under the company on the date": the parent of its parent, up to the
+ * company level, is the company. A child has one parent on any date (`unit_link_one_parent`), so
+ * each step is a scalar subquery on `org.unit_link`. It adds no statement and no per-id parameter to
+ * the query it is part of.
+ *
+ * It walks up and not down on purpose. As `in` subqueries down from the company, PostgreSQL joins
+ * the levels, and with old statistics it reads every link again for every candidate at each level:
+ * 120 zones then took over 15 seconds. A scalar subquery is never turned into a join.
  */
 export function unitIsUnderCompany(tx: AppDatabase, { companyId, level, asOf }: UnitsUnderCompany) {
-  const depth = unitLevels.indexOf(level);
-  if (depth <= 0) {
-    return eq(unit.id, companyId);
-  }
-  const first = alias(unitLink, 'link_1');
-  let childIds: SQLWrapper = tx
-    .select({ id: first.childId })
-    .from(first)
-    .where(and(eq(first.parentId, companyId), appliesOn(first, asOf)));
-  for (let step = 2; step <= depth; step += 1) {
+  let ancestorId: SQLWrapper = unit.id;
+  for (let step = unitLevels.indexOf(level); step > 0; step -= 1) {
     const link = alias(unitLink, `link_${step}`);
-    childIds = tx
-      .select({ id: link.childId })
+    ancestorId = tx
+      .select({ id: link.parentId })
       .from(link)
-      .where(and(inArray(link.parentId, childIds), appliesOn(link, asOf)));
+      .where(and(eq(link.childId, ancestorId), appliesOn(link, asOf)));
   }
-  return inArray(unit.id, childIds);
+  return eq(ancestorId, companyId);
 }
 
 /**

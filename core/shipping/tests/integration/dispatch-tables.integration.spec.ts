@@ -130,6 +130,16 @@ describe('shipping dispatch tables', () => {
       run: (tx) => insertDispatch(tx, home(), { status: 'cancelled', shipMovementId: uuidv7() }),
     },
     {
+      name: '#462 TC2 an empty delivery note',
+      sqlState: '23514',
+      run: (tx) => insertDispatch(tx, home(), { deliveryNoteRef: '' }),
+    },
+    {
+      name: '#462 TC2 a delivery note over 100 characters',
+      sqlState: '23514',
+      run: (tx) => insertDispatch(tx, home(), { deliveryNoteRef: 'D'.repeat(101) }),
+    },
+    {
       name: 'a pass code without dp-',
       sqlState: '23514',
       run: (tx) => insertDispatch(tx, home(), { passCode: `gp-${uuidv7()}` }),

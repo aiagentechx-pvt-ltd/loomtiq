@@ -1,16 +1,7 @@
 import type { PackingListPreview, PackingListRow } from '@loomtiq/contracts';
 import { quantityText, StatusChip, textOrDash } from '@loomtiq/ui/form';
-import { en, useMessages, type MessageKey } from '@loomtiq/ui/shell';
-
-/** Catalogue text when present; otherwise the preview's own message (which names the value). */
-function importIssueReason(code: string, message: string, t: (key: MessageKey) => string): string {
-  const key = `purchasing.error.${code}`;
-  if (!Object.hasOwn(en, key)) {
-    return message;
-  }
-  const catalogue = t(key as MessageKey);
-  return message.startsWith(catalogue) ? message : catalogue;
-}
+import { useMessages } from '@loomtiq/ui/shell';
+import { purchasingErrorText } from './purchasing-error-messages';
 
 /** Shared issue list for packing-list and order-import preview rows. */
 export function ImportIssueList({
@@ -26,7 +17,7 @@ export function ImportIssueList({
     <ul>
       {issues.map((issue) => (
         <li key={`${issue.code}-${issue.field ?? ''}-${issue.value ?? ''}`}>
-          {importIssueReason(issue.code, issue.message, t)}
+          {purchasingErrorText(issue, t)}
         </li>
       ))}
     </ul>

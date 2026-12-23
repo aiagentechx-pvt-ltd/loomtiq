@@ -4,6 +4,7 @@ import {
   type OpenOrderLine,
   type PurchaseOrderRow,
 } from '@loomtiq/contracts';
+import type { PackageTypes } from './purchasing-read-api';
 
 /** 75 rows give 56 open (Active) rows so the Active tab needs Load more. */
 const SAMPLE_ROW_COUNT = 75;
@@ -187,4 +188,47 @@ export const openOrderLineSample: readonly SampleOpenOrderLine[] = [
       declaredElsewhere: '0',
     },
   ]),
+];
+
+const plainAttribute = { unit: null, unitDecimals: null, required: false, allowedValues: null };
+
+const bestBefore = {
+  ...plainAttribute,
+  code: 'best_before',
+  label: 'Best before',
+  valueType: 'date',
+} as const;
+
+/** The package types an edition's pack might name. */
+export const packageTypeSample: PackageTypes['rows'] = [
+  { typeKey: 'box', label: 'Box', attributes: [] },
+  { typeKey: 'carton', label: 'Carton', attributes: [bestBefore] },
+  {
+    typeKey: 'drum',
+    label: 'Drum',
+    attributes: [
+      {
+        ...plainAttribute,
+        code: 'fill_height',
+        label: 'Fill height',
+        valueType: 'decimal',
+        unit: 'CMT',
+        unitDecimals: 1,
+        required: true,
+      },
+      { ...bestBefore, required: true },
+      { ...plainAttribute, code: 'sealed', label: 'Sealed', valueType: 'boolean' },
+      {
+        ...plainAttribute,
+        code: 'grade',
+        label: 'Grade',
+        valueType: 'enumerated',
+        allowedValues: [
+          { value: 'a', label: 'Grade A' },
+          { value: 'b', label: 'Grade B' },
+        ],
+      },
+      { ...plainAttribute, code: 'remark', label: 'Remark', valueType: 'text' },
+    ],
+  },
 ];

@@ -60,6 +60,15 @@ describe('dispatch documents', () => {
     expect(screen.getByText('TRK-7781')).toBeTruthy();
   });
 
+  it('#462 TC5 the dispatch note and the gate pass show the delivery note', async () => {
+    renderSheet(shippingSampleIds.readyDispatch);
+
+    for (const name of ['Dispatch note', 'Gate pass']) {
+      await choose(name);
+      expect(screen.getByText('Delivery note').nextElementSibling?.textContent).toBe('DN-1140');
+    }
+  });
+
   it('FGD-T12 TC3 the picking list orders rows by place then unit and gives each an empty box', async () => {
     const { ready } = createShippingSample();
     const sheet: DispatchSheet = {

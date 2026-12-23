@@ -18,6 +18,9 @@ export const packingListSampleFiles = {
 /** The command id a sample preview hands back; the commit sends it again. */
 export const packingListSampleCommandId = '0199b2a0-7c31-7abc-8def-120000000001';
 
+/** The command id once the receipt that carried the document is voided. */
+export const packingListReplacementCommandId = '0199b2a0-7c31-7abc-8def-120000000003';
+
 const emptyMapping: PackingListMapping = { fields: {}, attributes: {} };
 
 /** Suggested headers when the memory API answers a missing-column preview. */

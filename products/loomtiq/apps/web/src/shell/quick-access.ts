@@ -11,6 +11,11 @@ export function screenKeyOf(route: WebRoute): string {
   return route.permission.split('.').slice(0, 2).join('.');
 }
 
+/** Whether a route is the screen its key names. A landing page borrows the key of a screen it gathers, so it is not. */
+function ownsScreenKey(route: WebRoute): boolean {
+  return route.anyOf === undefined;
+}
+
 /** The screens the user may open, in registry order, as Quick access offers them. */
 export function quickAccessAvailable(
   menu: MenuResponse,
@@ -18,7 +23,7 @@ export function quickAccessAvailable(
 ): QuickAccessItem[] {
   const items: QuickAccessItem[] = [];
   const seen = new Set<string>();
-  for (const route of routes) {
+  for (const route of routes.filter(ownsScreenKey)) {
     if (!routeAllowed(menu, route) || !assignmentAllows(route, menu.assignment?.level)) {
       continue;
     }
@@ -50,5 +55,5 @@ export function quickAccessPlaced(
 
 /** The route a screen key opens. */
 export function routeForScreen(key: string, routes: readonly WebRoute[]): WebRoute | undefined {
-  return routes.find((route) => screenKeyOf(route) === key);
+  return routes.find((route) => ownsScreenKey(route) && screenKeyOf(route) === key);
 }

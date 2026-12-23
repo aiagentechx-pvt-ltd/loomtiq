@@ -26,14 +26,22 @@ export interface Parties {
 }
 
 /** Saves an order of 10 EA and 5 KG, confirms it unless told not to, and returns its line ids in order. */
-export async function placeOrder(
+export function placeOrder(
   directory: Directory,
   parties: Parties,
   confirm = true,
 ): Promise<string[]> {
-  const at = home();
-  const caller = await callerWith(at.user);
-  const options: PurchasingCommandOptions = optionsFor(at, directory);
+  return placeOrderWith(optionsFor(home(), directory), parties, confirm);
+}
+
+/** The same order, at the branch of the given options. */
+export async function placeOrderWith(
+  options: PurchasingCommandOptions,
+  parties: Parties,
+  confirm = true,
+): Promise<string[]> {
+  const { user } = home();
+  const caller = await callerWith(user);
   const lines = [orderLineOf(parties.itemId, '10', 'EA'), orderLineOf(parties.itemId, '5', 'KG')];
   const saved = await executeCommand(
     caller,
@@ -48,7 +56,7 @@ export async function placeOrder(
       expectedVersion: 1,
     });
   }
-  const stored = await readAs(at.user, (tx) =>
+  const stored = await readAs(user, (tx) =>
     tx.select().from(purchaseOrderLine).where(eq(purchaseOrderLine.purchaseOrderId, orderId)),
   );
   return stored.sort((a, b) => a.lineNumber - b.lineNumber).map((line) => line.id);
@@ -98,26 +106,17 @@ export function draftBody(parties: Parties, lineIds: string[], overrides = {}) {
   };
 }
 
-/**
- * Saves and submits an expected receipt for every order line, arriving on the given date. It
- * declares a small quantity unless the plan gives quantities, so many receipts can share a line;
- * pass `ORDERED_QUANTITIES` when the test goes on to confirm a goods receipt counted by `draftBody`.
- */
-export async function submitExpected(
-  directory: Directory,
-  parties: Parties,
-  plan: {
-    lineIds: string[];
-    arrival: string;
-    supplierDocumentRef?: string;
-    quantities?: { value: string; unit: string }[];
-  },
-): Promise<string> {
-  const at = home();
-  const caller = await callerWith(at.user);
-  const options = optionsFor(at, directory);
+/** What an expected receipt declares: a small quantity of each line unless quantities are given. */
+export interface ExpectedPlan {
+  lineIds: string[];
+  arrival: string;
+  supplierDocumentRef?: string;
+  quantities?: { value: string; unit: string }[];
+}
+
+export function expectedReceiptBody(parties: Parties, plan: ExpectedPlan) {
   const quantities = plan.quantities ?? SMALL_DECLARATION;
-  const saved = await executeCommand(caller, saveExpectedReceiptCommand(options), {
+  return {
     commandId: uuidv7(),
     expectedReceiptId: null,
     expectedVersion: null,
@@ -133,7 +132,27 @@ export async function submitExpected(
       supplierLotCode: null,
       units: [],
     })),
-  });
+  };
+}
+
+/**
+ * Saves and submits an expected receipt for every order line, arriving on the given date. It
+ * declares a small quantity unless the plan gives quantities, so many receipts can share a line;
+ * pass `ORDERED_QUANTITIES` when the test goes on to confirm a goods receipt counted by `draftBody`.
+ */
+export async function submitExpected(
+  directory: Directory,
+  parties: Parties,
+  plan: ExpectedPlan,
+): Promise<string> {
+  const at = home();
+  const caller = await callerWith(at.user);
+  const options = optionsFor(at, directory);
+  const saved = await executeCommand(
+    caller,
+    saveExpectedReceiptCommand(options),
+    expectedReceiptBody(parties, plan),
+  );
   const id = saved.data.expectedReceiptId;
   await executeCommand(caller, submitExpectedReceiptCommand(options), {
     commandId: uuidv7(),
