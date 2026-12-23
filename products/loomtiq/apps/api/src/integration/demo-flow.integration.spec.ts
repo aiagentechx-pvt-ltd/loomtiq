@@ -79,14 +79,6 @@ function demoRoleKeys(code: string): readonly string[] {
   return role.permissionKeys;
 }
 
-/** How a ledger line counts for a stock key: unpack and pack move stock between a unit's key and a loose key. */
-function signOfMovement(movementType: string, unitSide: number): number {
-  if (movementType === 'unpack') {
-    return unitSide;
-  }
-  return movementType === 'pack' ? -unitSide : 1;
-}
-
 describe('HOST-2 demo seed and end-to-end flow', () => {
   let app: INestApplication;
   let baseUrl: string;
@@ -536,21 +528,20 @@ describe('HOST-2 demo seed and end-to-end flow', () => {
           stockKeyId: string;
           item: { id: string };
           onHand: { value: string };
-          handlingUnit: { id: string } | null;
         }[];
       }
     ).rows;
     for (const row of allStock) {
       const page = await call({ method: 'GET', path: `/v1/inventory/ledger?stockKeyId=${row.stockKeyId}`, bearer: clerkToken,  branch });
-      const lines = (page.body.payload as { rows: { movementType: string; quantity: { value: string } }[] }).rows;
-      // A ledger row has no sign and no key ids (#991). A pack or unpack stays at one place, so the key's
-      // side decides: a key in a unit gives stock up on unpack and takes it on pack; a loose key the reverse.
-      const unitSide = row.handlingUnit === null ? 1 : -1;
+      const lines = (page.body.payload as { rows: { direction: 'in' | 'out'; quantity: { value: string } }[] }).rows;
       const balance = lines.reduce(
-        (sum, line) => sum + signOfMovement(line.movementType, unitSide) * Number(line.quantity.value),
-        0,
+        (sum, line) =>
+          line.direction === 'in'
+            ? addDecimal(sum, line.quantity.value)
+            : subtractDecimal(sum, line.quantity.value),
+        '0',
       );
-      expect(balance.toFixed(6)).toBe(Number(row.onHand.value).toFixed(6));
+      expect(balance).toBe(row.onHand.value);
     }
 
     // TC7: replaying confirm and release with the same command ids is idempotent.

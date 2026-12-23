@@ -315,4 +315,38 @@ describe('ledger reads', () => {
     const idRow = byIdPage.rows.find((row) => row.movementId === byId.movementId);
     expect(idRow?.sourceDocument).toEqual({ type: 'cut_order', id: cutId, code: 'CO-18' });
   });
+
+  it('#991 TC1 TC2 reads a receipt as in and an issue as out for the stock key', async () => {
+    const itemId = await seedItem({ unit: 'NAR' });
+    const received = await receiveStockAt(itemId, await seedLocation('storage'), qty('5', 'NAR'));
+    const stockKeyId = received.data.lines[0]?.toStockKeyId ?? '';
+    await runCommand(issueToProductionCommand({ branchId: branchId(), ports }), {
+      commandId: uuidv7(),
+      businessDate: '2026-12-02',
+      sourceDocument: null,
+      lines: [
+        {
+          stockKeyId,
+          quantity: qty('2', 'NAR'),
+          toLocationId: await seedLocation('production'),
+        },
+      ],
+    });
+
+    const page = await readLedger(readerOf(), readPorts, { stockKeyId, pageSize: 50 });
+
+    expect(page.rows).toMatchObject([
+      { direction: 'out', quantity: { value: '2', unit: 'NAR' } },
+      { movementType: 'receipt', direction: 'in', quantity: { value: '5', unit: 'NAR' } },
+    ]);
+  });
+
+  it('#991 TC4 leaves direction out of a read that is not filtered by a stock key', async () => {
+    const { itemId } = await holdAndRelease();
+    const page = await readLedger(readerOf(), readPorts, { itemId, pageSize: 50 });
+    expect(page.rows).toHaveLength(2);
+    for (const row of page.rows) {
+      expect(row).not.toHaveProperty('direction');
+    }
+  });
 });

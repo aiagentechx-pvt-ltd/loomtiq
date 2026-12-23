@@ -37,7 +37,16 @@ function sourceDocumentOf(row: LedgerLineRow) {
   };
 }
 
-function toLedgerRow(row: LedgerLineRow, baseUnit: string): LedgerRow {
+/** A line's two keys always differ (`movement_line_keys_differ_chk`), so a key that is not the target is the source. */
+function directionFor(stockKeyId: string, row: LedgerLineRow): LedgerRow['direction'] {
+  return row.toStockKeyId === stockKeyId ? 'in' : 'out';
+}
+
+function toLedgerRow(
+  row: LedgerLineRow,
+  baseUnit: string,
+  stockKeyId: string | undefined,
+): LedgerRow {
   return {
     movementId: row.movementId,
     lineId: row.lineId,
@@ -56,6 +65,7 @@ function toLedgerRow(row: LedgerLineRow, baseUnit: string): LedgerRow {
     },
     quantity: quantityOf(row.quantityValue, row.quantityUnit),
     baseQuantity: quantityOf(row.baseQuantity, baseUnit),
+    ...(stockKeyId !== undefined && { direction: directionFor(stockKeyId, row) }),
     reasonCode: row.reasonCode,
     sourceDocument: sourceDocumentOf(row),
     postedBy: { id: row.postedById, name: row.postedByName },
@@ -91,7 +101,7 @@ export async function readLedger(
       if (unit === undefined) {
         throw new Error(`Base unit ${row.baseUnitId} has no unit code.`);
       }
-      return toLedgerRow(row, unit);
+      return toLedgerRow(row, unit, parsed.stockKeyId);
     });
     const last = page[page.length - 1];
     return ledgerPageSchema.parse({

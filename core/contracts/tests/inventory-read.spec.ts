@@ -125,6 +125,15 @@ describe('inventory read contract', () => {
       }).success,
     ).toBe(false);
   });
+
+  it('#991 TC4 lets a ledger row leave its direction out, and refuses null or another word', () => {
+    const row = { ...ledgerRowBase, sourceDocument: null };
+    expect(ledgerRowSchema.parse(row)).not.toHaveProperty('direction');
+    expect(ledgerRowSchema.parse({ ...row, direction: 'in' }).direction).toBe('in');
+    expect(ledgerRowSchema.parse({ ...row, direction: 'out' }).direction).toBe('out');
+    expect(ledgerRowSchema.safeParse({ ...row, direction: null }).success).toBe(false);
+    expect(ledgerRowSchema.safeParse({ ...row, direction: 'gain' }).success).toBe(false);
+  });
 });
 
 describe('location list', () => {
