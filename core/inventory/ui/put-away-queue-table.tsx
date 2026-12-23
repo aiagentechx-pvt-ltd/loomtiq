@@ -35,6 +35,8 @@ export interface PutAwayQueueTableProps {
   refusal: { rowKey: string; message: string } | null;
   onToggle: (rowKey: string) => void;
   onChoosePlace: (rowKey: string, place: ChosenPlace) => void;
+  /** Called when a picker opens, not when it closes: the Rack card follows the row opened last. */
+  onPickerOpened: (rowKey: string) => void;
 }
 
 const reasonWordKeys = {
@@ -277,7 +279,12 @@ function QueueRow(props: QueueRowProps) {
           findPlaces={props.findPlaces}
           isOpen={props.openRowKey === row.rowKey}
           onToggleOpen={() => {
-            props.onOpenRow(props.openRowKey === row.rowKey ? null : row.rowKey);
+            if (props.openRowKey === row.rowKey) {
+              props.onOpenRow(null);
+              return;
+            }
+            props.onOpenRow(row.rowKey);
+            props.onPickerOpened(row.rowKey);
           }}
           onChoosePlace={(rowKey, place) => {
             props.onChoosePlace(rowKey, place);
