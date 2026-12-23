@@ -292,6 +292,26 @@ export async function hasUnexpiredRefreshToken(
   return unexpired !== undefined;
 }
 
+/**
+ * For a sign-in that has just stored its session: ends it and returns true when the login is gone, or
+ * was disabled after the sign-in read it. A disable that comes after this read finds the session itself, because
+ * `disableLogin` ends the sessions only once the login is marked.
+ */
+export async function endSessionIfDisabled(
+  db: IamDatabase,
+  signedIn: { id: string; userId: string },
+): Promise<boolean> {
+  const [active] = await db
+    .select({ userId: login.userId })
+    .from(login)
+    .where(and(eq(login.userId, signedIn.userId), isNull(login.disabledAt)));
+  if (active) {
+    return false;
+  }
+  await endSessions(db, [signedIn.id]);
+  return true;
+}
+
 export interface EndSignInsInput {
   /** The organisation of the caller. A user of another organisation has nothing here. */
   organizationId: string;

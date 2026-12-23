@@ -2,7 +2,7 @@
 
 Identity only. Do not import `products/`. Do not import `@loomtiq/ui`. The sign-in page stays server-rendered. Theme colour tokens and the AUTH-01 brand panel live in `sign-in-brand-panel.ts` (copied `--lq-*` values; no product ui import); `sign-in-page.ts` owns the form shell.
 
-Do not add a provisioning API, an HTTP revoke route, or `IAM_ADMIN_SECRET`. One organisation per user is the unique index on `member.user_id`. `createLogin`, `updateLogin`, `revokeUser`, `disableLogin`, `enableLogin`, and `findLoginUserId` are in-process calls. A disabled login (`login.disabled_at`) is refused only after its password is verified, with 403 `ACCESS_NOT_ACTIVE`; a wrong password stays the generic 401. The integration test covers them.
+Do not add a provisioning API, an HTTP revoke route, or `IAM_ADMIN_SECRET`. One organisation per user is the unique index on `member.user_id`. `createLogin`, `updateLogin`, `revokeUser`, `disableLogin`, `enableLogin`, and `findLoginUserId` are in-process calls. A disabled login (`login.disabled_at`) is refused only after its password is verified, with 403 `ACCESS_NOT_ACTIVE`; a wrong password stays the generic 401. A way to sign in that stores its session with `createSession` must call `endSessionIfDisabled` right after it, before it sets a cookie: the login may have been disabled while the password was checked. The integration test covers them.
 
 The IAM pool takes its size and timeouts from `DEFAULT_POOL_*` and `DEFAULT_*_TIMEOUT_MS` in `db.ts`, overridden by `IAM_DB_*` in `env.ts`; a request waits at most the connection timeout (`IAM_DB_CONNECTION_TIMEOUT_MS`, default `DEFAULT_CONNECTION_TIMEOUT_MS`) for a connection. Migrations share the pool, so it has no statement timeout.
 
