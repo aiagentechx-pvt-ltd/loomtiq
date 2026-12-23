@@ -92,6 +92,7 @@ async function checkSupplierAndLines(
   );
   const orderLines = await findOrderLines(
     tx,
+    options.branchId,
     input.lines.map((line) => line.purchaseOrderLineId),
   );
   input.lines.forEach((line, index) => {
@@ -361,7 +362,7 @@ export function submitExpectedReceiptCommand(
     handle: async ({ tx, input, scope, stamp }) => {
       assertBranchInScope(scope, options.branchId);
       const receipt = await findExpectedReceipt(tx, input.expectedReceiptId);
-      if (!receipt) {
+      if (!receipt || receipt.branchId !== options.branchId) {
         throw notFound('Expected receipt', input.expectedReceiptId);
       }
       if (receipt.status === 'voided') {

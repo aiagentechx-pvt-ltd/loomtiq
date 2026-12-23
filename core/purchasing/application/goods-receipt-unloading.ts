@@ -31,7 +31,7 @@ export function recordUnloadingCommand(
     handle: async ({ tx, input, scope, stamp, actor }) => {
       assertBranchInScope(scope, options.branchId);
       await lockGoodsReceipt(tx, input.goodsReceiptId);
-      const receipt = await loadOpenDraft(tx, input.goodsReceiptId);
+      const receipt = await loadOpenDraft(tx, input.goodsReceiptId, options.branchId);
       const before = deriveUnloading(await findUnloadingEvents(tx, receipt.id));
       if (!moveUnloading(before.state, input.action)) {
         throw invalid('action', purchasingCommandErrors.unloadingNotAllowed.message);
