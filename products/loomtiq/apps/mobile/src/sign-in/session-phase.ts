@@ -1,11 +1,19 @@
 import type { FloorPerson, SignInSession } from '@loomtiq/mobile-kit';
 import { signedInPersonFrom, type SignedInPerson } from '../home/signed-in-person';
+import type { SignOutReason } from './idle-timer';
+
+export interface SessionEnded {
+  reason: SignOutReason;
+  /** The idle time that was in force. */
+  idleMinutes: number;
+}
 
 export type SignedOutPhase = {
   name: 'signedOut';
   waiting: boolean;
   failed: boolean;
-  idleMinutes?: number;
+  /** Why the app signed the last person out by itself. */
+  ended?: SessionEnded;
 };
 
 export type Phase =

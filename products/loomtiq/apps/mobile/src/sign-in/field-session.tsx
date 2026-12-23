@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
 import type {
   DeviceCredentialStore,
   PushRegistration,
@@ -19,9 +18,11 @@ import { routeForScreen } from '../push/open-screen';
 import type { SignedInPerson } from '../home/signed-in-person';
 import type { AppSettings } from '../settings';
 import { createFloorSignIn } from './floor-sign-in';
-import { idleDeadline, isIdleDue, millisecondsUntilDue } from './idle-timer';
 import { PhaseScreen } from './phase-screen';
+import { SessionFrame } from './session-frame';
 import { currentPerson, signedOutIdle, type Phase } from './session-phase';
+import { useSessionExit } from './use-session-exit';
+import { sessionLimitsOf } from './use-session-limit';
 
 type TappedScreenRoutes = Pick<RouteStack, 'push' | 'reset'>;
 
@@ -32,74 +33,6 @@ function showTappedScreen(screen: string | undefined, routes: TappedScreenRoutes
   if (tapped.name !== 'home') {
     routes.push(tapped);
   }
-}
-
-/** `busy` means another sign-out is already running, so this call did nothing. */
-type SignOutResult = 'signedOut' | 'failed' | 'busy';
-
-const styles = StyleSheet.create({ touchCapture: { flex: 1 } });
-
-/**
- * Signs the person out once nothing has touched the screen for `idleMinutes`, also when the app
- * comes back from the background past the deadline. It runs only while `active`. Returns the touch
- * handler that restarts the deadline. A client timer for a shared device, not a security control.
- * `onIdle` answers how the sign-out went; after a failed one the deadline restarts and the timer
- * waits again.
- */
-function useIdleSignOut(
-  active: boolean,
-  idleMinutes: number,
-  onIdle: () => Promise<SignOutResult>,
-) {
-  const deadline = useRef(0);
-  const latestOnIdle = useRef(onIdle);
-  latestOnIdle.current = onIdle;
-
-  const touch = useCallback(() => {
-    deadline.current = idleDeadline(Date.now(), idleMinutes);
-  }, [idleMinutes]);
-
-  useEffect(() => {
-    if (!active) {
-      return undefined;
-    }
-    touch();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let stopped = false;
-    const arm = () => {
-      timer = setTimeout(checkDeadline, millisecondsUntilDue(deadline.current, Date.now()));
-    };
-    // A touch only moves the deadline, so the timer checks it and waits again when it is not reached.
-    function checkDeadline() {
-      if (isIdleDue(deadline.current, Date.now())) {
-        signOutIdlePerson();
-        return;
-      }
-      arm();
-    }
-    function signOutIdlePerson() {
-      clearTimeout(timer);
-      latestOnIdle.current().then((result) => {
-        if (result === 'failed' && !stopped) {
-          touch();
-          arm();
-        }
-      });
-    }
-    const appState = AppState.addEventListener('change', (state) => {
-      if (state === 'active' && isIdleDue(deadline.current, Date.now())) {
-        signOutIdlePerson();
-      }
-    });
-    arm();
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-      appState.remove();
-    };
-  }, [active, touch]);
-
-  return touch;
 }
 
 interface FieldSessionProps {
@@ -158,58 +91,6 @@ function useSessionPhase(
   }, [session, changePhase]);
 
   return { phase, changePhase, push };
-}
-
-interface SessionExitOptions {
-  push: PushRegistration;
-  session: SignInSession;
-  report: ConnectionReport;
-  resetRoutes: () => void;
-  changePhase: (next: Phase) => void;
-  signedIn: boolean;
-  idleMinutes: number;
-}
-
-/**
- * The way out of a session: the Sign out button and the idle timeout. One sign-out runs at a time,
- * because an overdue timer, a return from the background and the button can meet. `sessionStarted`
- * opens the way for the next one. `touch` restarts the idle deadline. `clearSession` ends whatever
- * session is stored, with no change of screen.
- */
-function useSessionExit(options: SessionExitOptions) {
-  const { push, session, report, resetRoutes, changePhase, signedIn, idleMinutes } = options;
-  const ending = useRef(false);
-  const sessionStarted = () => {
-    ending.current = false;
-  };
-  const clearSession = async () => {
-    // The device token is removed while the access token still works: the session clears after it.
-    await push.stop();
-    await session.signOut();
-  };
-  /** After a failed step the person stays signed in and can try again. */
-  const endSession = async (signedOutPhase: Phase): Promise<SignOutResult> => {
-    if (ending.current) {
-      return 'busy';
-    }
-    ending.current = true;
-    try {
-      await clearSession();
-    } catch (error) {
-      ending.current = false;
-      report.callFailed(error);
-      return 'failed';
-    }
-    resetRoutes();
-    changePhase(signedOutPhase);
-    return 'signedOut';
-  };
-  const signOut = () => {
-    endSession(signedOutIdle);
-  };
-  const onIdleTimeout = () => endSession({ ...signedOutIdle, idleMinutes });
-  const touch = useIdleSignOut(signedIn, idleMinutes, onIdleTimeout);
-  return { signOut, touch, sessionStarted, clearSession };
 }
 
 /** This device's enrolment, read each time the launcher shows, and when the network is back after a read that failed. */
@@ -283,14 +164,15 @@ function SessionScreens({
     issuer: settings.iamIssuer,
   });
 
-  const { signOut, touch, sessionStarted, clearSession } = useSessionExit({
+  const limits = sessionLimitsOf(floorDevice.state, settings);
+  const { signOut, touch, warning, sessionStarted, clearSession } = useSessionExit({
     push,
     session,
     report,
     resetRoutes,
     changePhase,
     signedIn: phase.name === 'signedIn',
-    idleMinutes: settings.deviceIdleMinutes,
+    limits,
   });
 
   const { signInWithPassword, floorSignIn } = signInWays({
@@ -304,19 +186,13 @@ function SessionScreens({
   });
 
   return (
-    <View
-      style={styles.touchCapture}
-      testID="idle-touch-capture"
-      onStartShouldSetResponderCapture={() => {
-        touch();
-        return false;
-      }}
-    >
+    <SessionFrame touch={touch} warning={warning}>
       <PhaseScreen
         phase={phase}
         route={route}
         routes={{ push: openRoute, back: backRoute }}
         settings={settings}
+        idleMinutes={limits.idleMinutes}
         connection={connection}
         deviceStore={deviceStore}
         floorDevice={floorDevice}
@@ -325,6 +201,6 @@ function SessionScreens({
         onSignIn={signInWithPassword}
         onSignOut={signOut}
       />
-    </View>
+    </SessionFrame>
   );
 }

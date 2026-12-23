@@ -3494,6 +3494,11 @@ export const en = {
   'floor.codePin.label': 'Employee ID',
   'floor.codePin.continue': 'Continue',
   'floor.codePin.invalid': 'This is not an employee ID. Type it as it is on your badge.',
+  'floor.idle.warning': 'You will be signed out soon. Touch the screen to stay signed in.',
+  'floor.idle.warningAbsolute':
+    'Your sign-in time is almost over. Finish what you are doing, then sign in again.',
+  'floor.idle.stay': 'Stay signed in',
+  'floor.idle.signedOutAbsolute': 'Your sign-in time is over. Sign in again.',
   'floor.pin.notFinished': 'The sign-in did not finish. Check the network, then try again.',
   'floor.enrol.wrongLength': 'The length of the PIN has changed. Choose a new PIN.',
   'floor.enrol.tooSimple':

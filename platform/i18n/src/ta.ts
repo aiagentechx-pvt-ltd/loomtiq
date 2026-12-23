@@ -106,6 +106,12 @@ export const ta: Catalogue = {
   'floor.codePin.label': 'பணியாளர் ஐடி',
   'floor.codePin.continue': 'தொடரவும்',
   'floor.codePin.invalid': 'இது பணியாளர் ஐடி அல்ல. பேட்ஜில் உள்ளபடி உள்ளிடவும்.',
+  'floor.idle.warning':
+    'விரைவில் நீங்கள் வெளியேற்றப்படுவீர்கள். உள்நுழைந்திருக்க திரையைத் தொடவும்.',
+  'floor.idle.warningAbsolute':
+    'உங்கள் உள்நுழைவு நேரம் முடியப் போகிறது. செய்வதை முடித்து மீண்டும் உள்நுழையவும்.',
+  'floor.idle.stay': 'உள்நுழைந்திருக்கவும்',
+  'floor.idle.signedOutAbsolute': 'உங்கள் உள்நுழைவு நேரம் முடிந்தது. மீண்டும் உள்நுழையவும்.',
   'floor.pin.notFinished': 'உள்நுழைவு முடியவில்லை. நெட்வொர்க்கைச் சரிபார்த்து மீண்டும் முயலவும்.',
   'floor.enrol.wrongLength': 'பின்னின் நீளம் மாறியுள்ளது. புதிய பின்னைத் தேர்ந்தெடுக்கவும்.',
   'floor.enrol.tooSimple':

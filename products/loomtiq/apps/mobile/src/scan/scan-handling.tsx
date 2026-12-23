@@ -14,6 +14,7 @@ import {
 } from '@loomtiq/mobile-ui';
 import { useFieldApi } from '../api/field-api-context';
 import type { AppRoute } from '../navigation/routes';
+import { useSessionActivity } from '../sign-in/session-activity';
 import { routeForScan, type ScanMatch } from './scan-route';
 
 export type ScanNotice =
@@ -146,9 +147,14 @@ export function FieldScanDock({
   /** True while the screen's own text field is open. */
   focusLent?: boolean;
 }) {
+  const noteActivity = useSessionActivity();
+  const takeCode = (code: string) => {
+    noteActivity();
+    onScan(code);
+  };
   return (
     <ScanDock
-      onScan={onScan}
+      onScan={takeCode}
       lastCode={lastCode}
       placeholderKey={placeholderKey}
       focusLent={focusLent}

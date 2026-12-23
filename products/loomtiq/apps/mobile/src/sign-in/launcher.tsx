@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { availableLocales } from '@loomtiq/i18n';
+import { availableLocales, type MessageKey } from '@loomtiq/i18n';
 import type { Reachability } from '@loomtiq/mobile-kit';
 import {
   BrandHeader,
@@ -14,13 +14,17 @@ import {
   useMobileUi,
 } from '@loomtiq/mobile-ui';
 import type { AppSettings } from '../settings';
+import type { SignOutReason } from './idle-timer';
+import type { SessionEnded } from './session-phase';
 
 export interface LauncherProps {
-  device: Pick<AppSettings, 'deviceUnitCode' | 'deviceGateName' | 'deviceIdleMinutes'>;
+  device: Pick<AppSettings, 'deviceUnitCode' | 'deviceGateName'>;
+  /** Shown in the shared-device line. */
+  idleMinutes: number;
   connection: Reachability;
   failed: boolean;
-  /** Set when the last person was signed out for being idle this many minutes. */
-  idleSignedOutMinutes?: number;
+  /** Set when the app signed the last person out by itself. */
+  ended?: SessionEnded;
   /** What to say or do about this device's enrolment; draws nothing when it is in order. */
   enrolmentNotice: ReactNode;
   /** The button for typing an employee ID; draws nothing where the device takes none. */
@@ -33,15 +37,21 @@ export interface LauncherProps {
   recentUsers?: ReactNode;
 }
 
+const ENDED_TEXT: Record<SignOutReason, MessageKey> = {
+  idle: 'floor.idle.signedOut',
+  absolute: 'floor.idle.signedOutAbsolute',
+};
+
 /** The recent section is turned off, so no tile exists to press; the kit still requires the handler. */
 const ignoreSelection = () => undefined;
 
 /** The signed-out screen, laid out as AUTH-Floor. A slot left out is drawn turned off with its reason. */
 export function Launcher({
   device,
+  idleMinutes,
   connection,
   failed,
-  idleSignedOutMinutes,
+  ended,
   enrolmentNotice,
   footerAction,
   signInCard,
@@ -57,17 +67,17 @@ export function Launcher({
       footer={
         <>
           {footerAction}
-          <NoticeLine
-            messageKey="floor.signIn.idleNotice"
-            values={{ minutes: device.deviceIdleMinutes }}
-          />
+          <NoticeLine messageKey="floor.signIn.idleNotice" values={{ minutes: idleMinutes }} />
         </>
       }
     >
       <LanguageRow locales={availableLocales} selectedCode={locale} onSelect={setLocale} />
       {failed && <MessageText messageKey="shell.signIn.failed" />}
-      {idleSignedOutMinutes !== undefined && (
-        <MessageText messageKey="floor.idle.signedOut" values={{ minutes: idleSignedOutMinutes }} />
+      {ended !== undefined && (
+        <MessageText
+          messageKey={ENDED_TEXT[ended.reason]}
+          values={{ minutes: ended.idleMinutes }}
+        />
       )}
       {enrolmentNotice}
       <LauncherCard>

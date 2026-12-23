@@ -24,6 +24,8 @@ export interface PhaseScreenProps {
   route: AppRoute;
   routes: Pick<RouteStack, 'push' | 'back'>;
   settings: AppSettings;
+  /** The idle time in force on this device. */
+  idleMinutes: number;
   connection: Reachability;
   deviceStore: DeviceCredentialStore;
   floorDevice: ReturnType<typeof useFloorDevice>;
@@ -55,6 +57,7 @@ function LauncherScreen({ phase, ...screen }: PhaseScreenProps & { phase: Signed
   return (
     <Launcher
       device={settings}
+      idleMinutes={screen.idleMinutes}
       connection={connection}
       enrolmentNotice={
         <EnrolmentNotice
@@ -91,7 +94,7 @@ function LauncherScreen({ phase, ...screen }: PhaseScreenProps & { phase: Signed
         />
       }
       failed={phase.failed}
-      idleSignedOutMinutes={phase.idleMinutes}
+      ended={phase.ended}
     />
   );
 }
