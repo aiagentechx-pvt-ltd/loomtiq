@@ -28,6 +28,15 @@ The design rules are in `DESIGN.md`.
 | ----------------------------------------------------------- | -------------------------------------- |
 | Your branch added keys to the old `en.ts` under `src/i18n/` | Move them to `platform/i18n/src/en.ts` |
 
+## Calling the api from a module
+
+A module's `http-*-api.ts` uses `createScreenHttp(fetchImpl)` from `@loomtiq/ui/form`. `core/labelling/ui/http-labelling-api.ts` is the example.
+
+- `read(path, { schema, failureMessage })` returns the parsed `data`, or throws `failureMessage` when the server refuses.
+- `command(path, command, schema)` returns `{ ok: true, result }`, or `{ ok: false, failure }` when the server refused it.
+- Every call sends its own `X-Request-Id`, which the api writes in its log.
+- A call without a complete answer within 30 seconds throws a `RequestFailure` with the code `request_timeout`; one that reaches no server has the code `network_error`. The server may still have done the work, so this is never returned as a refusal: `useHeldCommand` keeps the command id, and sending again is safe.
+
 ## Stale page code after a deploy
 
 After a deploy the hashed files of the old version are gone. A tab opened before it asks for a file that no longer exists, and the on-demand load fails.
