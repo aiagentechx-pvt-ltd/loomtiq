@@ -154,6 +154,7 @@ export function PlaceRulesScreen({
   placeReads,
 }: PlaceRulesScreenProps) {
   const rules = usePlaceRules(api);
+  // Read here, not in its table: its Load more goes in the card's footer, and a save reads it again.
   const placesWithoutZone = usePlacesWithoutZone(api);
   const [editing, setEditing] = useState<PlaceRuleDraft | null>(null);
 
