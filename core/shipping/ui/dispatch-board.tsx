@@ -13,7 +13,7 @@ import { useDispatchReads } from './use-dispatch-reads';
 const dispatchCrumbs: Crumb[] = [{ labelKey: 'nav.inventory' }, { labelKey: 'shipping.title' }];
 
 export interface DispatchBoardProps {
-  api: Pick<ShippingApi, 'dispatches'>;
+  api: Pick<ShippingApi, 'dispatches' | 'dispatch'>;
   /** Given only for a user who may cancel a ready dispatch. */
   cancelApi?: CancelDispatchApi;
   /** Given only for a user who may create a dispatch. */
@@ -75,6 +75,7 @@ export function DispatchBoard({ api, cancelApi, onNew, onOpen }: DispatchBoardPr
         aside={
           selected === null ? null : (
             <SelectedDispatch
+              api={api}
               row={selected}
               onOpen={onOpen}
               cancelApi={cancelApi}

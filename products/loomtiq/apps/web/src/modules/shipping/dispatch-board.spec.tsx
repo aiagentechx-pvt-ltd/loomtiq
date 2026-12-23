@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dispatchErrors } from '@loomtiq/contracts';
 import {
+  createShippingSample,
   DispatchBoard,
   MemoryShippingApi,
   useCancelDispatch,
@@ -22,7 +23,7 @@ interface BoardOptions {
 }
 
 function renderBoard(
-  api: Pick<ShippingApi, 'dispatches'>,
+  api: Pick<ShippingApi, 'dispatches' | 'dispatch'>,
   { onNew = vi.fn(), onOpen = vi.fn(), cancelApi }: BoardOptions = {},
 ) {
   render(
@@ -105,7 +106,7 @@ describe('dispatch board', () => {
       .fn<ShippingApi['dispatches']>()
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValue({ rows: [] });
-    renderBoard({ dispatches });
+    renderBoard({ dispatches, dispatch: (id) => sampleApi().dispatch(id) });
 
     expect(await screen.findByText('The dispatches could not be loaded.')).toBeDefined();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -163,10 +164,98 @@ describe('dispatch board parity', () => {
     const dispatches = vi.fn<ShippingApi['dispatches']>((status) =>
       Promise.resolve({ rows: status === 'ready' ? [readyRow] : [shippedRow] }),
     );
-    renderBoard({ dispatches });
+    renderBoard({ dispatches, dispatch: (id) => sampleApi().dispatch(id) });
 
     expect(await screen.findByRole('button', { name: 'DSP-00001' })).toBeDefined();
     expect(dispatches).toHaveBeenCalledWith('ready');
+  });
+});
+
+describe('dispatch board detail card', () => {
+  /** The sample board, with every read of a sheet recorded and answered by `answer`. */
+  function boardWithSheets(answer?: ShippingApi['dispatch']) {
+    const memory = sampleApi();
+    const dispatch = vi.fn<ShippingApi['dispatch']>(answer ?? ((id) => memory.dispatch(id)));
+    renderBoard({ dispatches: (status) => memory.dispatches(status), dispatch });
+    return { dispatch, memory };
+  }
+
+  const readyCard = () => screen.findByRole('region', { name: 'DSP-00001 · First Customer' });
+
+  it('#461 TC1 the card names the driver, the seal and the delivery note of the selected dispatch', async () => {
+    boardWithSheets();
+    const card = await readyCard();
+
+    expect((await within(card).findByText('Driver')).nextElementSibling?.textContent).toBe(
+      'Rahul K',
+    );
+    expect(within(card).getByText('Seal').nextElementSibling?.textContent).toBe('—');
+    expect(within(card).getByText('Delivery note').nextElementSibling?.textContent).toBe('DN-1140');
+  });
+
+  it('#461 TC2 the card adds up each item: how many units hold it and how much there is', async () => {
+    const { ready } = createShippingSample();
+    const [line] = ready.lines;
+    if (!line) {
+      throw new Error('The sample dispatch has no line.');
+    }
+    const otherUnit = { id: shippingSampleIds.place, code: 'C2' };
+    const itemB = { id: shippingSampleIds.stockKey, code: 'item_b', name: 'Item B' };
+    boardWithSheets(() =>
+      Promise.resolve({
+        ...ready,
+        lines: [
+          line,
+          { ...line, lineNumber: 2 },
+          { ...line, lineNumber: 3, namedUnit: otherUnit },
+          { ...line, lineNumber: 4, item: itemB, namedUnit: null },
+        ],
+      }),
+    );
+
+    const items = await within(await readyCard()).findByRole('table', {
+      name: 'Items on this dispatch',
+    });
+    const rows = within(items)
+      .getAllByRole('row')
+      .map((row) => [...row.children].map((cell) => cell.textContent));
+    expect(rows).toEqual([
+      ['Item', 'Units', 'Quantity'],
+      ['item_a Item A', '2', '36 pcs'],
+      ['item_b Item B', '—', '12 pcs'],
+    ]);
+  });
+
+  it('#461 TC3 a sheet that fails to load leaves the facts of the row and offers Try again', async () => {
+    const { ready } = createShippingSample();
+    const { dispatch } = boardWithSheets();
+    dispatch.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(ready);
+    const card = await readyCard();
+
+    await userEvent.click(await within(card).findByRole('button', { name: 'Try again' }));
+
+    expect(within(card).getByText('TRK-7781')).toBeDefined();
+    expect(await within(card).findByText('Rahul K')).toBeDefined();
+    expect(within(card).queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('#461 TC4 passing over a row on the way to another reads only the sheet it stops at', async () => {
+    const { dispatch } = boardWithSheets();
+    await dispatchTable();
+    await userEvent.click(screen.getByRole('tab', { name: 'All' }));
+    const table = within(await dispatchTable());
+    await table.findByText('CO-1002');
+    await within(await screen.findByRole('region', { name: / · First Customer$/ })).findByText(
+      'Driver',
+    );
+    dispatch.mockClear();
+
+    await userEvent.click(table.getByText('CO-1001'));
+    await userEvent.click(table.getByText('CO-1002'));
+    await userEvent.click(table.getByText('CO-1001'));
+
+    expect(await within(await readyCard()).findByText('Rahul K')).toBeDefined();
+    expect(dispatch.mock.calls).toEqual([[shippingSampleIds.readyDispatch]]);
   });
 });
 

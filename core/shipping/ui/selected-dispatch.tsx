@@ -3,8 +3,10 @@ import { DispatchCancelDialog } from './dispatch-cancel-dialog';
 import { DispatchDetailCard } from './dispatch-detail-card';
 import type { DispatchRow } from './dispatch-filter';
 import type { CancelDispatchApi } from './use-cancel-dispatch';
+import type { DispatchSheetApi } from './use-settled-sheet';
 
 export interface SelectedDispatchProps {
+  api: DispatchSheetApi;
   row: DispatchRow;
   onOpen: (dispatchId: string) => void;
   /** Given only for a user who may cancel a ready dispatch. */
@@ -13,11 +15,18 @@ export interface SelectedDispatchProps {
 }
 
 /** The detail card of the selected row, and the dialog its Cancel action opens. */
-export function SelectedDispatch({ row, onOpen, cancelApi, onCancelled }: SelectedDispatchProps) {
+export function SelectedDispatch({
+  api,
+  row,
+  onOpen,
+  cancelApi,
+  onCancelled,
+}: SelectedDispatchProps) {
   const [cancelling, setCancelling] = useState<DispatchRow | null>(null);
   return (
     <>
       <DispatchDetailCard
+        api={api}
         row={row}
         onOpen={onOpen}
         onCancel={cancelApi === undefined ? undefined : setCancelling}

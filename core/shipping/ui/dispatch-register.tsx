@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import {
   EmptyState,
   ErrorState,
@@ -28,6 +29,15 @@ export interface DispatchRegisterProps extends Omit<DispatchTableProps, 'rows'> 
   onRetry: () => void;
 }
 
+/** The search sits at the end of the tab row, and under the tabs where there is no room. */
+const toolbarStyle: CSSProperties = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 16,
+};
+
 /** The tabs and search above the table of dispatches, and its loading, failed and empty words. */
 export function DispatchRegister({
   state,
@@ -45,7 +55,7 @@ export function DispatchRegister({
     <PlanTableCard
       label={t('shipping.title')}
       toolbar={
-        <>
+        <div style={toolbarStyle}>
           <Tabs
             aria-label={t('shipping.tab.label')}
             active={tabKey}
@@ -61,7 +71,7 @@ export function DispatchRegister({
             placeholderKey="shipping.search.placeholder"
             onSearch={onSearch}
           />
-        </>
+        </div>
       }
     >
       {state.kind === 'loading' ? <LoadingState /> : null}
