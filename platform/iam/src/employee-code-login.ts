@@ -100,7 +100,7 @@ function loginQuery(db: IamDatabase) {
 /**
  * Uses up the temporary password that was checked, and returns false when it cannot be used: it was
  * used, has expired, or was replaced by a new one since `hash` was read. The hash is read in its own
- * statement after the lock: a reset holds the same lock, and one statement would still see the old hash.
+ * statement after the lock: a reset's update of the login holds the same lock, and one statement would still see the old hash.
  */
 async function consumeTemporaryPassword(
   db: IamDatabase,
@@ -329,16 +329,20 @@ export function employeeCodeLogin(
               await discard();
               throw APIError.from('UNAUTHORIZED', INVALID_LOGIN);
             }
-            const stale = await endStaleSession(db, session, { password, hash: found.password });
-            if (stale === 'disabled') {
-              return refuseInactive(found.user.id);
-            }
-            if (stale === 'password-changed') {
-              return refuse('wrong-password', found.user.id);
-            }
-            if (stale === 'busy') {
-              await discard();
-              throw APIError.from('SERVICE_UNAVAILABLE', BUSY);
+            const staleReason = await endStaleSession(db, session, {
+              password,
+              hash: found.password,
+            });
+            switch (staleReason) {
+              case 'disabled':
+                return refuseInactive(found.user.id);
+              case 'password-changed':
+                return refuse('wrong-password', found.user.id);
+              case 'busy':
+                await discard();
+                throw APIError.from('SERVICE_UNAVAILABLE', BUSY);
+              case null:
+                break;
             }
             await finish({ outcome: 'success', userId: found.user.id });
             if (needsRehash(found.password)) {
@@ -520,6 +524,7 @@ export function employeeCodeLogin(
             { keepSignedIn: ctx.body.keepSignedIn === true && values.keepSignedInAllowed },
             true,
           );
+          // No sign-in stores this new hash again, so even `busy` means that the password was changed.
           if (!session || (await endStaleSession(db, session, { password: newPassword, hash }))) {
             throw APIError.from('UNAUTHORIZED', CHANGE_EXPIRED);
           }

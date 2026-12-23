@@ -45,6 +45,7 @@ export async function revokeUser(iam: { db: IamDatabase }, userId: string): Prom
 /**
  * Makes two revokes of one person run one after the other. Each deletes late sessions in no set
  * order, so side by side they could block each other. Floor sign-in locks the login first too.
+ * Using up a temporary password takes this lock as well, so it waits for a reset still being stored.
  */
 export async function lockLogin(executor: IamExecutor, userId: string): Promise<void> {
   await executor
@@ -322,11 +323,11 @@ export async function endStaleSession(
   signedIn: { id: string; userId: string },
   accepted: AcceptedPassword,
 ): Promise<StaleSignIn | null> {
-  const stale = await findStaleReason(db, signedIn.userId, accepted);
-  if (stale) {
+  const staleReason = await findStaleReason(db, signedIn.userId, accepted);
+  if (staleReason) {
     await endSessions(db, [signedIn.id]);
   }
-  return stale;
+  return staleReason;
 }
 
 async function findStaleReason(

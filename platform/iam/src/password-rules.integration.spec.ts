@@ -3,6 +3,7 @@ import { createServer, request as httpRequest } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
 import { hashPassword as betterAuthHash } from 'better-auth/crypto';
 import { and, eq, like } from 'drizzle-orm';
+import { ticketValuePrefix } from './change-ticket.js';
 import { addOrganizationHost } from './host.js';
 import { loadEnv } from './env.js';
 import { currentDatabase, ensureDatabase } from './ensure-database.sql-escape.js';
@@ -47,6 +48,11 @@ const runOctet = 20 + Math.floor(Math.random() * 200);
 function addr(ip: string): string {
   return ip.startsWith('10.') ? `${runOctet}.${ip.slice(3)}` : ip;
 }
+
+/** Checking a password takes well under this, also on a busy machine. */
+const CHECK_WAIT_MS = 4_000;
+/** Long enough for the sign-in to reach the lock that the open transaction holds. */
+const LOCK_WAIT_MS = 500;
 
 interface Called {
   status: number;
@@ -627,7 +633,7 @@ describe('password rules, throttling and sign-in events (integration)', () => {
         running.db
           .select()
           .from(verification)
-          .where(like(verification.value, `${userId}:%`));
+          .where(like(verification.value, `${ticketValuePrefix(userId)}%`));
 
       it('#1094 TC1 refuses the old temporary password when a new one is issued after the check', async () => {
         const customer = await makeCustomer();
@@ -656,21 +662,24 @@ describe('password rules, throttling and sign-in events (integration)', () => {
         const reissued = 'the-new-temporary-password';
         const hash = await hashPassword(reissued);
 
-        const { answer } = await running.db.transaction(async (tx) => {
+        let answer: Promise<Called> | undefined;
+        await running.db.transaction(async (tx) => {
           await tx
             .update(login)
             .set({ temporaryConsumedAt: null, updatedAt: new Date() })
             .where(eq(login.userId, person.userId));
           await tx.update(account).set({ password: hash }).where(eq(account.userId, person.userId));
-          const pending = signIn(customer, person.code, person.temporaryPassword, '10.8.4.2');
-          // Long enough for the sign-in to check the old password and wait for this transaction.
-          await delay(2_000);
-          return { answer: pending };
+          // The transaction that uses up the temporary password is the first one after the check.
+          const nextTransaction = vi.spyOn(running.db, 'transaction');
+          answer = signIn(customer, person.code, person.temporaryPassword, '10.8.4.2');
+          await vi.waitFor(() => expect(nextTransaction).toHaveBeenCalled(), CHECK_WAIT_MS);
+          await delay(LOCK_WAIT_MS);
         });
         const refused = await answer;
 
-        expect(refused.status).toBe(401);
+        expect(refused?.status).toBe(401);
         expect(await ticketsOf(person.userId)).toEqual([]);
+        expect(await eventsOf(customer)).toEqual([['failure', 'temporary-expired']]);
         const accepted = await signIn(customer, person.code, reissued, '10.8.4.2');
         expect(accepted.body).toMatchObject({ mustChangePassword: true });
       });
@@ -691,6 +700,25 @@ describe('password rules, throttling and sign-in events (integration)', () => {
           expect(await eventsOf(customer)).toEqual([['failure', 'wrong-password']]);
         },
       );
+
+      it('#1094 TC2 keeps no session of a sign-in that finishes while the reset is being stored', async () => {
+        const customer = await makeCustomer();
+        const user = await makeUser(customer, `RESET-LATE-${stamp}`, 'the-right-password');
+        const transaction = running.db.transaction.bind(running.db);
+        const during: Called[] = [];
+        // The reset first ends the sessions, then stores the new password in its second transaction.
+        vi.spyOn(running.db, 'transaction')
+          .mockImplementationOnce(transaction)
+          .mockImplementationOnce(async (run, config) => {
+            during.push(await signIn(customer, user.code, 'the-right-password', '10.8.4.9'));
+            return transaction(run, config);
+          });
+
+        await reset(user.userId);
+
+        expect(during.map((signedIn) => signedIn.status)).toEqual([200]);
+        expect(await sessionsOf(user.userId)).toEqual([]);
+      });
 
       it('#1094 TC2 refuses the first password change and keeps no session when the password is reset meanwhile', async () => {
         const customer = await makeCustomer();
