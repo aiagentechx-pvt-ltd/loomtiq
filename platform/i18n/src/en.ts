@@ -2740,6 +2740,7 @@ export const en = {
   'purchasing.packingListUpload.open': 'Upload packing list (Excel)',
   'purchasing.packingListUpload.title': 'Upload packing list',
   'purchasing.packingListUpload.supplier': 'Supplier',
+  'purchasing.packingListUpload.suppliersFailed': 'The suppliers could not be loaded.',
   'purchasing.packingListUpload.arrival': 'Expected arrival',
   'purchasing.packingListUpload.vehicle': 'Vehicle',
   'purchasing.packingListUpload.downloadTemplate': 'Download template',

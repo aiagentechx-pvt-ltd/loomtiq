@@ -91,9 +91,9 @@ async function commitPreview(args: {
   }
 }
 
-function useUploadState(suppliers: readonly SelectOption<string>[], fixedSupplierId?: string) {
+function useUploadState(fixedSupplierId = '') {
   const [draft, setDraft] = useState<PackingListDraft>(() =>
-    emptyPackingListDraft(fixedSupplierId ?? suppliers[0]?.value ?? ''),
+    emptyPackingListDraft(fixedSupplierId),
   );
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<PackingListPreview | null>(null);
@@ -236,7 +236,7 @@ function useImport(
 
 /** The draft, file and preview of the upload dialog, and what its buttons do. */
 export function usePackingListUpload(props: PackingListUploadOptions) {
-  const state = useUploadState(props.suppliers, props.fixedSupplierId);
+  const state = useUploadState(props.fixedSupplierId);
   const previewFile = usePreview(props.api, state);
   const imports = useImport(props, state, previewFile);
   const { draft, file, preview, failure, notice, previewing, importBusy, mappingBusy } = state;

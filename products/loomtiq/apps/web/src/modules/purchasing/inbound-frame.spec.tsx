@@ -9,6 +9,7 @@ import {
   receivingSamplePeople,
 } from '@loomtiq/purchasing/ui';
 import { UiKitProvider } from '@loomtiq/ui/shell';
+import { pickUploadSupplier } from './packing-list-fixtures';
 
 afterEach(() => {
   cleanup();
@@ -34,6 +35,7 @@ function renderBoard(withUpload: boolean) {
 async function importSamplePackingList() {
   await screen.findByRole('table', { name: 'Inbound' });
   await userEvent.click(screen.getByRole('button', { name: 'Upload packing list (Excel)' }));
+  await pickUploadSupplier();
   await userEvent.click(await screen.findByLabelText(/Expected arrival/));
   fireEvent.click(await screen.findByTitle('2026-12-10'));
   await userEvent.upload(
