@@ -3,9 +3,10 @@ import { RequestMethod, type INestApplication } from '@nestjs/common';
 /** The version every module route is served under (engineering standards §9). */
 const API_VERSION_PREFIX = 'v1';
 
-/** Sign-in routes and the health check keep their paths: the identity provider and the platform probe them. */
+/** Sign-in routes and the health checks keep their paths: the identity provider and the platform probe them. */
 const UNVERSIONED_ROUTES = [
   { path: 'health', method: RequestMethod.ALL },
+  { path: 'health/live', method: RequestMethod.ALL },
   { path: 'auth', method: RequestMethod.ALL },
   { path: 'auth/{*rest}', method: RequestMethod.ALL },
 ];
