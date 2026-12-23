@@ -552,6 +552,7 @@ export function ListPage<T extends { id: string }>({
       ) : null}
       <div className="lq-list-card">
         <StatusTabs
+          aria-label={t(titleKey)}
           active={query.status}
           activeCount={counts?.active ?? null}
           inactiveCount={counts?.inactive ?? null}

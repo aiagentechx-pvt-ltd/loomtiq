@@ -1,5 +1,6 @@
 import { Badge, Button, Dropdown, Tabs, theme } from 'antd';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useTablistName } from '../components/use-tablist-name';
 import { formatBranchRecent } from '../datetime/format';
 import { useBranchClock, useMessages } from '../provider/use-ui';
 import { IconBellLine, IconCheck, IconHelpdesk, IconRotateCcw } from './glyphs';
@@ -210,6 +211,7 @@ function PanelTabs({
   const t = useMessages();
   const { token } = theme.useToken();
   const [tab, setTab] = useState<'all' | 'unread'>('all');
+  const tabsRef = useTablistName(t('shell.notifications'));
   const tabBody = (shown: readonly NotificationRow[] | undefined) =>
     panelTabBody({
       failed,
@@ -222,6 +224,7 @@ function PanelTabs({
     });
   return (
     <Tabs
+      ref={tabsRef}
       size="small"
       activeKey={tab}
       onChange={(key) => setTab(key === 'unread' ? 'unread' : 'all')}

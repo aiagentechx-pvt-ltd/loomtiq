@@ -7,7 +7,7 @@ import {
   Tag as AntTag,
   theme,
 } from 'antd';
-import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useUiKit } from '../provider/use-ui';
 import { IconCheckSmall, IconGrid } from '../shell/glyphs';
 import { IconPencil, IconRows } from '../shell/glyphs-kit';
@@ -16,6 +16,7 @@ import { tonalButtonFills } from '../theme/palette-fills';
 import { busyButton } from './busy';
 import { pillChip, StatusShapeMark, type StatusShape } from './chips';
 import { antButtonType, buttonLookStyle } from './button-look';
+import { useTablistName } from './use-tablist-name';
 
 // Bare controls for places a labelled field does not fit. The props stay narrow so screens never
 // depend on Ant Design's API.
@@ -176,23 +177,16 @@ export interface TabsProps {
   onChange: (key: string) => void;
 }
 
-/**
- * Tab strip only. The caller renders the panel for the active key. antd puts a label on its role-less
- * root, so the label is set on the `tablist` element itself, where assistive technology reads it.
- */
+/** Tab strip only. The caller renders the panel for the active key. */
 export function Tabs({ 'aria-label': ariaLabel, items, active, onChange }: TabsProps) {
-  const stripRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    stripRef.current?.querySelector('[role="tablist"]')?.setAttribute('aria-label', ariaLabel);
-  }, [ariaLabel]);
+  const tabsRef = useTablistName(ariaLabel);
   return (
-    <div ref={stripRef}>
-      <AntTabs
-        activeKey={active}
-        items={items.map((item) => ({ key: item.key, label: item.label }))}
-        onChange={onChange}
-      />
-    </div>
+    <AntTabs
+      ref={tabsRef}
+      activeKey={active}
+      items={items.map((item) => ({ key: item.key, label: item.label }))}
+      onChange={onChange}
+    />
   );
 }
 

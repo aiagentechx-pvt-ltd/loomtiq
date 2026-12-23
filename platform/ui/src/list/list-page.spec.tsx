@@ -152,6 +152,14 @@ function renderPage(props: Partial<ListPageProps<{ id: string; code: string }>> 
 }
 
 describe('list page options', () => {
+  it('#776 TC5 names the status tablist after the list', async () => {
+    renderPage();
+    await screen.findByTestId('total');
+    expect(screen.getByRole('tablist', { name: 'Notes' })).toContainElement(
+      screen.getByRole('tab', { name: /^Active/ }),
+    );
+  });
+
   it('refetches when the request key changes and keeps the query otherwise', async () => {
     const load = vi.fn(() =>
       Promise.resolve({ rows: [note], total: 1, activeCount: 1, inactiveCount: 0 }),
