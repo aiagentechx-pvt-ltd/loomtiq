@@ -1,3 +1,5 @@
+import { eq } from 'drizzle-orm';
+import { pgSchema, text } from 'drizzle-orm/pg-core';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, useTestDatabase } from '@loomtiq/testing';
 import { stampInsert } from '@loomtiq/write';
@@ -20,6 +22,12 @@ import {
 } from './inventory-fixtures';
 import { countingReaderOf, stockReaderOf } from './stock-read-fixture';
 import { writeStamp } from './stock-seed';
+
+/** PostgreSQL's own list of indexes, each with the statement that creates it. */
+const indexCatalogue = pgSchema('pg_catalog').table('pg_indexes', {
+  name: text('indexname').notNull(),
+  definition: text('indexdef').notNull(),
+});
 
 const database = useTestDatabase();
 useFixtureDatabase(database);
@@ -269,5 +277,17 @@ describe('movement list', () => {
     } finally {
       await counting.end();
     }
+  });
+
+  it('#700 TC1 an index holds the movements of a tenant in the order the list pages them', async () => {
+    const [listIndex] = await database.app
+      .select({ definition: indexCatalogue.definition })
+      .from(indexCatalogue)
+      .where(eq(indexCatalogue.name, 'movement_tenant_posted_at_idx'));
+
+    expect(listIndex?.definition).toBe(
+      'CREATE INDEX movement_tenant_posted_at_idx ON inventory.movement USING btree ' +
+        '(tenant_id, posted_at, id, branch_id)',
+    );
   });
 });
