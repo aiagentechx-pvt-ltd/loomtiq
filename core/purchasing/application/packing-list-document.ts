@@ -17,23 +17,31 @@ export interface PackingListDocument {
   readonly commandId: string | null;
 }
 
-/** The document a row belongs to: its own cell, or else the file's header block. */
-export function documentOfRow(row: MappedRow, headerDocument: string | null): string | null {
+/** The document number of a row: its own cell, or else the file's header block. */
+export function documentNumberOfRow(row: MappedRow, headerDocument: string | null): string | null {
   return row.values['supplierDocumentNumber']?.trim() || headerDocument;
 }
 
-/** The distinct documents the rows name. */
-export function documentsOf(rows: readonly MappedRow[], headerDocument: string | null): string[] {
-  const named = rows.map((row) => documentOfRow(row, headerDocument));
-  return [...new Set(named.filter((document): document is string => !!document))];
+/** The distinct document numbers the rows name. */
+export function documentNumbersOf(
+  rows: readonly MappedRow[],
+  headerDocument: string | null,
+): string[] {
+  const named = rows.map((row) => documentNumberOfRow(row, headerDocument));
+  return [...new Set(named.filter((documentNumber): documentNumber is string => !!documentNumber))];
 }
 
-function commandIdOf(supplierId: string, document: string, replaces: string | null): string {
+/** One id per document at a branch, so the same file again is a repeat only where it was imported. */
+function commandIdOf(source: {
+  branchId: string;
+  supplierId: string;
+  documentNumber: string;
+  replaces: string | null;
+}): string {
+  const importKey = `branch:${source.branchId}:supplier_document:${source.documentNumber}`;
   return deriveCommandId(
-    supplierId,
-    replaces === null
-      ? `supplier_document:${document}`
-      : `supplier_document:${document}:replaces:${replaces}`,
+    source.supplierId,
+    source.replaces === null ? importKey : `${importKey}:replaces:${source.replaces}`,
   );
 }
 
@@ -59,28 +67,28 @@ export async function readPackingListDocument(
     readonly supplierId: string;
     readonly branchId: string;
     readonly replaces: string | null;
-    readonly documents: readonly string[];
+    readonly documentNumbers: readonly string[];
   },
 ): Promise<PackingListDocument> {
-  const [document] = request.documents;
-  if (document === undefined || request.documents.length > 1) {
+  const [documentNumber] = request.documentNumbers;
+  if (documentNumber === undefined || request.documentNumbers.length > 1) {
     return { number: null, liveReceipt: null, replaces: request.replaces, commandId: null };
   }
   return readInScope(caller, async (tx) => {
     const { supplierId, branchId } = request;
-    const live = await findLiveReceiptBySupplierDocument(tx, supplierId, document);
+    const live = await findLiveReceiptBySupplierDocument(tx, supplierId, documentNumber);
     const replaces =
       request.replaces ??
       (await findNewestVoidedReceiptId(tx, {
         supplierId,
         branchId,
-        supplierDocumentRef: document,
+        supplierDocumentRef: documentNumber,
       }));
     return {
-      number: document,
+      number: documentNumber,
       liveReceipt: liveReceiptOf(live),
       replaces,
-      commandId: commandIdOf(supplierId, document, replaces),
+      commandId: commandIdOf({ branchId, supplierId, documentNumber, replaces }),
     };
   });
 }

@@ -118,7 +118,11 @@ async function importedNumberOf(
     findExpectedReceiptOutcome(tx, expectedReceiptId),
   );
   if (outcome?.status === 'voided') {
-    refuseWith(purchasingCommandErrors.expectedReceiptVoided, 'commandId');
+    refuseWith(
+      purchasingCommandErrors.expectedReceiptVoided,
+      'commandId',
+      outcome.number ?? expectedReceiptId,
+    );
   }
   if (!outcome?.number) {
     throw new Error(`Expected receipt ${expectedReceiptId} was submitted without a number.`);

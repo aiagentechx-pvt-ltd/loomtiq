@@ -10,8 +10,8 @@ import type { MappedRow, RawTable } from '@loomtiq/migration';
 import { sumReceivedByOrderLine } from '../infra/goods-receipt-repository';
 import { pageOpenLines, sumDeclaredByOrderLine } from '../infra/open-line-queries';
 import {
-  documentOfRow,
-  documentsOf,
+  documentNumberOfRow,
+  documentNumbersOf,
   readPackingListDocument,
   type PackingListDocument,
 } from './packing-list-document';
@@ -40,14 +40,17 @@ function lineNumberOf(raw: string | undefined): number | null {
 
 async function loadOpenLines(
   caller: PurchasingReadCaller,
-  from: {
+  search: {
     readonly supplierId: string;
     readonly branchId: string;
-    /** The receipt the file was imported as before: it must not count against itself. */
-    readonly ownReceiptId: string | null;
+    /**
+     * The live receipt of the file's document, imported or not. Left out of the declared total, so
+     * the save answers with the stored result or "document in use", not "beyond tolerance".
+     */
+    readonly liveReceiptId: string | null;
   },
 ): Promise<MatchableOpenLine[]> {
-  const { supplierId, branchId, ownReceiptId } = from;
+  const { supplierId, branchId, liveReceiptId } = search;
   return readInScope(caller, async (tx) => {
     const lines: MatchableOpenLine[] = [];
     for (let afterId: string | undefined; ;) {
@@ -61,7 +64,7 @@ async function loadOpenLines(
       if (page.length === 0) break;
       const lineIds = page.map((line) => line.id);
       const received = await sumReceivedByOrderLine(tx, lineIds);
-      const declared = await sumDeclaredByOrderLine(tx, lineIds, ownReceiptId);
+      const declared = await sumDeclaredByOrderLine(tx, lineIds, liveReceiptId);
       const items = await caller.ports.lookupItems(
         tx,
         page.map((line) => line.itemId),
@@ -168,7 +171,7 @@ function buildRow(args: {
 }): PackingListRow {
   const { mappedRow, table, mapping, headerDocument, openLines, units, itemsByCode } = args;
   const issues = mappingIssues(mappedRow, table, mapping);
-  if (!documentOfRow(mappedRow, headerDocument)) {
+  if (!documentNumberOfRow(mappedRow, headerDocument)) {
     issues.push({
       code: packingListErrors.documentMissing.code,
       field: 'supplierDocumentNumber',
@@ -225,7 +228,7 @@ function matchMappedRows(args: {
   table: RawTable;
   mapping: PackingListMapping;
   headerDocument: string | null;
-  documents: readonly string[];
+  documentNumbers: readonly string[];
   openLines: readonly MatchableOpenLine[];
   units: Awaited<ReturnType<PurchasingReadCaller['ports']['lookupUnits']>>;
   itemsByCode: Awaited<ReturnType<PurchasingReadCaller['ports']['lookupItemsByCode']>>;
@@ -241,7 +244,7 @@ function matchMappedRows(args: {
       itemsByCode: args.itemsByCode,
     }),
   );
-  return args.documents.length > 1 ? withDocumentConflict(built) : built;
+  return args.documentNumbers.length > 1 ? withDocumentConflict(built) : built;
 }
 
 /** The items and units the rows name by code. */
@@ -274,17 +277,17 @@ export async function previewPackingListForCommit(
   const parsed = await parseAndMap(caller, input);
   if (parsed.status === 'mapping_incomplete') return incompleteMappingResult(parsed);
   const { request, table, mapping, mapped, branchId } = parsed;
-  const from = { supplierId: request.supplierId, branchId };
+  const supplierAtBranch = { supplierId: request.supplierId, branchId };
   const headerDocument = documentFromPreamble(table.preamble);
-  const documents = documentsOf(mapped, headerDocument);
+  const documentNumbers = documentNumbersOf(mapped, headerDocument);
   const document = await readPackingListDocument(caller, {
-    ...from,
+    ...supplierAtBranch,
     replaces: request.replaces,
-    documents,
+    documentNumbers,
   });
   const openLines = await loadOpenLines(caller, {
-    ...from,
-    ownReceiptId: document.liveReceipt?.id ?? null,
+    ...supplierAtBranch,
+    liveReceiptId: document.liveReceipt?.id ?? null,
   });
   const { itemsByCode, units } = await lookupNamedByRows(caller, mapped);
   const matched = matchMappedRows({
@@ -292,7 +295,7 @@ export async function previewPackingListForCommit(
     table,
     mapping,
     headerDocument,
-    documents,
+    documentNumbers,
     openLines,
     units,
     itemsByCode,

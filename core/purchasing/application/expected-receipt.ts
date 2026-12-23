@@ -211,6 +211,7 @@ export function saveExpectedReceiptCommand(
         throw invalid('expectedReceiptId', inventoryCommandErrors.notSupportedYet.message);
       }
       await checkSupplierAndLines(options, tx, input);
+      // The document first: one in use is refused as in use, not as beyond tolerance.
       await assertSupplierDocumentRules(tx, input, options.branchId);
       await assertDeclaredWithinTolerance(tx, input.lines);
       const id = uuidv7();

@@ -207,7 +207,7 @@ export async function findLiveReceiptBySupplierDocument(
 /** The newest voided receipt of the branch that carries this document. Ids are time-ordered. */
 export async function findNewestVoidedReceiptId(
   tx: AppDatabase,
-  of: {
+  input: {
     readonly branchId: string;
     readonly supplierId: string;
     readonly supplierDocumentRef: string;
@@ -218,9 +218,9 @@ export async function findNewestVoidedReceiptId(
     .from(expectedReceipt)
     .where(
       and(
-        eq(expectedReceipt.branchId, of.branchId),
-        eq(expectedReceipt.supplierId, of.supplierId),
-        eq(expectedReceipt.supplierDocumentRef, of.supplierDocumentRef),
+        eq(expectedReceipt.branchId, input.branchId),
+        eq(expectedReceipt.supplierId, input.supplierId),
+        eq(expectedReceipt.supplierDocumentRef, input.supplierDocumentRef),
         eq(expectedReceipt.status, 'voided'),
       ),
     )
