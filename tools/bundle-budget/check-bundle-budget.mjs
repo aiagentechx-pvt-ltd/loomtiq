@@ -37,7 +37,9 @@ export function entryFiles(html) {
 export function measureBundle(distFolder) {
   const page = join(distFolder, 'index.html');
   if (!existsSync(page)) {
-    throw new Error(`No web build at ${page}. Run: pnpm exec nx run loomtiq-web:build`);
+    throw new Error(
+      `No web build at ${page}. Run: pnpm exec nx run loomtiq-web:build --skip-nx-cache`,
+    );
   }
   const files = entryFiles(readFileSync(page, 'utf8')).map((path) => ({
     path,
