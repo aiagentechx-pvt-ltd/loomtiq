@@ -1,15 +1,17 @@
 import type { TextStyle, ViewStyle } from 'react-native';
 import type { MobileUi } from '../provider/mobile-ui-provider';
 
+/** The look every typed field of the kit shares. */
+export const FIELD_RADIUS = 14;
+export const FIELD_BORDER = 2;
+export const FIELD_FONT_SIZE = 16;
+
 const DOCK_GAP = 8;
 const MODE_GAP = 6;
 const MODE_CONTENT_GAP = 2;
 const MODE_RADIUS = 12;
 const MODE_BORDER = 1.5;
 const MODE_FONT_SIZE = 12;
-const FIELD_RADIUS = 14;
-const FIELD_BORDER = 2;
-const FIELD_FONT_SIZE = 16;
 const FIELD_PADDING_LEFT = 14;
 const FIELD_PADDING_RIGHT = 6;
 const SUBMIT_SIZE = 44;

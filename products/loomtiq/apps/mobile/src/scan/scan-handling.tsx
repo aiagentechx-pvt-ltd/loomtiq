@@ -137,17 +137,21 @@ export function FieldScanDock({
   lastCode,
   placeholderKey,
   onCameraRefused,
+  focusLent,
 }: {
   onScan: (code: string) => void;
   lastCode: string | undefined;
   placeholderKey: MessageKey;
   onCameraRefused: () => void;
+  /** True while the screen's own text field is open. */
+  focusLent?: boolean;
 }) {
   return (
     <ScanDock
       onScan={onScan}
       lastCode={lastCode}
       placeholderKey={placeholderKey}
+      focusLent={focusLent}
       camera={(onCode) => (
         <BarcodeCamera
           onCode={onCode}

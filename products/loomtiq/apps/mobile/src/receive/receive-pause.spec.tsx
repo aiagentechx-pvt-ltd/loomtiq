@@ -1,4 +1,6 @@
-import { screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo, TextInput } from 'react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { purchasingLimits } from '@loomtiq/contracts';
 import { translate } from '@loomtiq/i18n';
 import {
   COMMAND_ID_V7,
@@ -260,9 +262,8 @@ it('APP-FA09 TC2 a refused send whose receipt then cannot be read does not say t
 });
 
 describe('the reason of a pause is stored in one language', () => {
-  async function pauseInHindi(
-    reasonKey: 'floor.receive.pauseReason.break' | 'floor.receive.pauseReason.other',
-  ) {
+  it('APP-FA09 TC2 sends the English words of the reason chosen on a screen in another language', async () => {
+    expect(translate('floor.receive.pauseReason.break', undefined, 'hi')).not.toBe('Break');
     const calls = serverAnswers({
       receipts: [receiptReply(runningUnloading), receiptReply(pausedUnloading)],
       posts: [pausedOk],
@@ -270,24 +271,147 @@ describe('the reason of a pause is stored in one language', () => {
     await renderReceive('online', 'hi');
     await screen.findByText('74 / 120');
     await press('floor.receive.pause', 'hi');
-    await press(reasonKey, 'hi');
+    await press('floor.receive.pauseReason.break', 'hi');
     await waitFor(() => expect(postsTo(calls)).toHaveLength(1));
-    return bodyOf(postsTo(calls)[0]);
+    expect(bodyOf(postsTo(calls)[0])).toMatchObject({ action: 'pause', reason: 'Break' });
+  });
+});
+
+const LONGEST_REASON = 'x'.repeat(purchasingLimits.reasonLength);
+
+describe('a pause for a reason the worker types', () => {
+  const reasonField = () => screen.getByLabelText(translate('floor.receive.pauseReason.typed'));
+
+  async function renderWithOtherOpen() {
+    const rendered = await renderRunning({
+      receipts: [receiptReply(runningUnloading), receiptReply(pausedUnloading)],
+      posts: [pausedOk],
+    });
+    await press('floor.receive.pause');
+    await press('floor.receive.pauseReason.other');
+    return rendered;
   }
 
-  it('APP-FA09 TC2 sends the English words of the reason chosen on a screen in another language', async () => {
-    expect(translate('floor.receive.pauseReason.break', undefined, 'hi')).not.toBe('Break');
-    expect(await pauseInHindi('floor.receive.pauseReason.break')).toMatchObject({
+  it('#902 TC2 Other opens the reason field and sends nothing yet', async () => {
+    const { calls } = await renderWithOtherOpen();
+    expect(reasonField().props.maxLength).toBe(purchasingLimits.reasonLength);
+    expect(postsTo(calls)).toHaveLength(0);
+  });
+
+  it('#902 TC2 the typed reason is sent as written, without the spaces around it', async () => {
+    const { calls } = await renderWithOtherOpen();
+    await fireEvent.changeText(reasonField(), '  बारिश, Dock 4 is wet ');
+    await press('floor.receive.pauseReason.send');
+    expect(
+      await screen.findByRole('button', { name: translate('floor.receive.resume') }),
+    ).toBeTruthy();
+    expect(postsTo(calls)).toHaveLength(1);
+    expect(bodyOf(postsTo(calls)[0])).toMatchObject({
       action: 'pause',
-      reason: 'Break',
+      reason: 'बारिश, Dock 4 is wet',
     });
   });
 
-  it('APP-FA09 TC2 sends Other as "Other reason (chosen in the field app)"', async () => {
-    expect(await pauseInHindi('floor.receive.pauseReason.other')).toMatchObject({
-      reason: 'Other reason (chosen in the field app)',
-    });
+  it.each(['', '   '])(
+    '#902 TC2 the empty reason "%s" is not sent and the field says why',
+    async (blank) => {
+      const { calls } = await renderWithOtherOpen();
+      await fireEvent.changeText(reasonField(), blank);
+      await press('floor.receive.pauseReason.send');
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        translate('floor.receive.pauseReason.empty'),
+      );
+      expect(postsTo(calls)).toHaveLength(0);
+      await fireEvent.changeText(reasonField(), 'Rain');
+      expect(screen.queryByRole('alert')).toBeNull();
+    },
+  );
+
+  it('#902 TC2 a second blank send is read out too', async () => {
+    await renderWithOtherOpen();
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear();
+    await press('floor.receive.pauseReason.send');
+    await press('floor.receive.pauseReason.send');
+    const emptyError = translate('floor.receive.pauseReason.empty');
+    expect(announce.mock.calls).toEqual([[emptyError], [emptyError]]);
   });
+
+  it.each([
+    ['of 200 characters', LONGEST_REASON, LONGEST_REASON],
+    ['of 200 characters with the spaces around it', ` ${'x'.repeat(198)} `, 'x'.repeat(198)],
+  ])('#902 TC2 a reason %s is sent', async (_length, typed, sent) => {
+    const { calls } = await renderWithOtherOpen();
+    await fireEvent.changeText(reasonField(), typed);
+    await press('floor.receive.pauseReason.send');
+    await waitFor(() => expect(postsTo(calls)).toHaveLength(1));
+    expect(bodyOf(postsTo(calls)[0])).toMatchObject({ reason: sent });
+  });
+
+  it.each(['floor.receive.pauseReason.send', 'floor.receive.keepUnloading'] as const)(
+    '#902 TC2 the scan field has the focus again after %s closes the reasons',
+    async (closingButton) => {
+      await renderWithOtherOpen();
+      await fireEvent.changeText(reasonField(), 'Rain');
+      const focus = jest.spyOn(TextInput.prototype, 'focus').mockClear();
+      await press(closingButton);
+      expect(screen.queryByLabelText(translate('floor.receive.pauseReason.typed'))).toBeNull();
+      expect(focus.mock.contexts.map((field) => field.props.accessibilityLabel)).toEqual([
+        translate('floor.dock.label'),
+      ]);
+    },
+  );
+
+  it('#902 TC2 the scan field takes the focus back when the connection drops with the reason field open', async () => {
+    const { view } = await renderWithOtherOpen();
+    const focus = jest.spyOn(TextInput.prototype, 'focus').mockClear();
+    await view.setConnection('offline');
+    expect(focus).toHaveBeenCalledTimes(1);
+    await view.setConnection('online');
+    expect(focus).toHaveBeenCalledTimes(1);
+  });
+
+  it('#902 TC2 the reasons and a dropped connection leave the focus alone while no reason is typed', async () => {
+    const { view } = await renderRunning({ receipts: [receiptReply(runningUnloading)] });
+    const focus = jest.spyOn(TextInput.prototype, 'focus').mockClear();
+    await press('floor.receive.pause');
+    await view.setConnection('offline');
+    await view.setConnection('online');
+    expect(focus).not.toHaveBeenCalled();
+  });
+
+  it('#902 TC2 the typed reason is still there after the connection drops and returns', async () => {
+    const { view } = await renderWithOtherOpen();
+    await fireEvent.changeText(reasonField(), 'Rain');
+    await view.setConnection('offline');
+    expect(screen.queryByLabelText(translate('floor.receive.pauseReason.typed'))).toBeNull();
+    await view.setConnection('online');
+    expect(reasonField().props.value).toBe('Rain');
+  });
+
+  it('#902 TC2 a pause asked for again starts without the reason typed before', async () => {
+    await renderWithOtherOpen();
+    await fireEvent.changeText(reasonField(), 'Rain');
+    await press('floor.receive.keepUnloading');
+    await press('floor.receive.pause');
+    expect(screen.queryByLabelText(translate('floor.receive.pauseReason.typed'))).toBeNull();
+    await press('floor.receive.pauseReason.other');
+    expect(reasonField().props.value).toBe('');
+  });
+
+  it.each([
+    ['floor.receive.pauseReason.break', 'Break'],
+    ['floor.receive.pauseReason.waiting', 'Waiting for the dock'],
+    ['floor.receive.pauseReason.equipment', 'Equipment problem'],
+  ] as const)(
+    '#902 TC3 the fixed reason %s is sent with one press, also with the field open',
+    async (reasonKey, reason) => {
+      const { calls } = await renderWithOtherOpen();
+      await fireEvent.changeText(reasonField(), 'Rain');
+      await press(reasonKey);
+      await waitFor(() => expect(postsTo(calls)).toHaveLength(1));
+      expect(bodyOf(postsTo(calls)[0])).toMatchObject({ action: 'pause', reason });
+    },
+  );
 });
 
 it('APP-FA09 TC2 a send with no answer is kept while the screen is open, also when it shows another delivery in between', async () => {
