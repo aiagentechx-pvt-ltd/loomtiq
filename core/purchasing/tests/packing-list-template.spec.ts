@@ -1,6 +1,6 @@
 import { AuthErrorCode } from '@loomtiq/auth';
 import { packingListTemplateHeaders } from '@loomtiq/contracts';
-import { createXlsxParser } from '@loomtiq/migration';
+import { createXlsxParser, writeXlsx } from '@loomtiq/migration';
 import {
   buildPackingListTemplateFile,
   packingListTemplateContentType,
@@ -18,7 +18,11 @@ const line = {
   unitDecimals: 6,
 };
 
-describe('the packing list template workbook', () => {
+describe('the packing list template workbook', async () => {
+  // The workbook library loads on first use, and a cold load is slow on a busy machine. Load it with the
+  // file, so no test's timeout carries it.
+  await writeXlsx([{ name: 'Warm-up', headers: ['Item code'], rows: [] }]);
+
   it('PUR-T10a TC1–TC3 write starter rows, attribute columns and formula-safe item codes', async () => {
     const two = [
       line,
