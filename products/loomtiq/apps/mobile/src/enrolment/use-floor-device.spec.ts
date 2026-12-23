@@ -15,6 +15,7 @@ const device: FloorDevice = {
   codePinAllowed: true,
   idleMinutes: 5,
   absoluteHours: 12,
+  warnSeconds: 60,
   recent: [],
 };
 const accepted = () => new Response(JSON.stringify(device));

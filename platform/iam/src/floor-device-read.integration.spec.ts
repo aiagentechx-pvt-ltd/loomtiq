@@ -135,7 +135,7 @@ describe('floor device read (integration)', () => {
     );
 
   it('IAM-F04 TC1 an enrolled device reads its place, the mobile-level policy and only its own recent people', async () => {
-    await savePolicy(null, { idleMinutes: 20, absoluteHours: 10 });
+    await savePolicy(null, { idleMinutes: 20, absoluteHours: 10, warnSeconds: 90 });
     await savePolicy('mobile', { 'pin.length': 6, 'floor.codePinAllowed': false });
     const device = await newDevice(organizationId);
     const ownWorker = await newWorker(organizationId, 'Asha Rao');
@@ -169,6 +169,7 @@ describe('floor device read (integration)', () => {
       codePinAllowed: false,
       idleMinutes: 20,
       absoluteHours: 10,
+      warnSeconds: 90,
       recent: [{ userId: ownWorker, displayName: 'Asha Rao', initials: 'AR' }],
     });
   });
