@@ -29,3 +29,14 @@ export const AllDispatches: Story = {
 export const Empty: Story = {
   args: { api: new MemoryShippingApi() },
 };
+
+const cancellingApi = new MemoryShippingApi({ withSampleDispatches: true });
+
+/** A user who may cancel opens the cancel dialog for the ready dispatch. */
+export const CancelReady: Story = {
+  args: { api: cancellingApi, cancelApi: cancellingApi },
+  play: async ({ canvasElement }) => {
+    const board = within(canvasElement);
+    await userEvent.click(await board.findByRole('button', { name: 'Cancel dispatch' }));
+  },
+};
