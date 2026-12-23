@@ -14,6 +14,7 @@ Migrations live in `infra/migrations` and are applied by the platform migration 
 | Dispatch line      | One row per stock key shipped, as it was when the dispatch was made: item, place, variant, quantity and unit, and the handling unit that holds it. Insert-only.           |
 | Handling unit      | A package, pallet or similar that holds stock. A dispatch line names the unit that holds its key (`unit_*`) and the unit the clerk named (`named_unit_*`, an outer unit). |
 | Customer reference | The customer's order number, as text: there is no sales order yet.                                                                                                        |
+| Delivery note      | The number of the paper that travels with the goods, as text and optional. Our own dispatch note carries the dispatch number instead.                                     |
 | Outbound gate pass | The pass the vehicle shows at the gate. Its number comes from the shared gate pass series; its code is `dp-` and a UUID, and the QR holds it.                             |
 | Pass number        | The number of the outbound gate pass. Unique per tenant.                                                                                                                  |
 | Ready              | A dispatch that is numbered and has its pass, and has not gone through the gate.                                                                                          |

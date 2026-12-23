@@ -306,6 +306,39 @@ describe('dispatch form', () => {
     expect(await screen.findByText(/Pieces: 300/)).toBeDefined();
   });
 
+  it('#462 TC3 the delivery note the clerk types goes on the dispatch, and none when it is left empty', async () => {
+    const { send } = renderForm();
+    await fillHeader();
+    await scanUnit('C1');
+    await screen.findByRole('table', { name: 'Units on this dispatch' });
+
+    await create();
+    await vi.waitFor(() => {
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+    await userEvent.type(screen.getByRole('textbox', { name: /^Delivery note/ }), 'DN-1140');
+    await create();
+
+    await vi.waitFor(() => {
+      expect(send).toHaveBeenCalledTimes(2);
+    });
+    expect(sentCommand(send, 0).deliveryNoteRef).toBeNull();
+    expect(sentCommand(send, 1).deliveryNoteRef).toBe('DN-1140');
+  });
+
+  it('#462 TC4 a delivery note that is too long says how many characters are allowed', async () => {
+    const { send } = renderForm();
+    await fillHeader();
+    changeText(/^Delivery note/, 'D'.repeat(101));
+
+    await create();
+
+    expect(screen.getByRole('textbox', { name: /^Delivery note/ })).toHaveAccessibleDescription(
+      'Use at most 100 characters.',
+    );
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('#1029 TC1 each required field left empty shows its own words', async () => {
     const { send } = renderForm();
 

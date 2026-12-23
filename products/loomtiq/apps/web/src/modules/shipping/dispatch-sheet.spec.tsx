@@ -112,6 +112,17 @@ describe('dispatch documents', () => {
   });
 });
 
+describe('delivery note', () => {
+  it('#462 TC5 the dispatch note and the gate pass show the delivery note', async () => {
+    renderSheet(shippingSampleIds.readyDispatch);
+
+    for (const name of ['Dispatch note', 'Gate pass']) {
+      await choose(name);
+      expect(screen.getByText('Delivery note').nextElementSibling?.textContent).toBe('DN-1140');
+    }
+  });
+});
+
 describe('gate pass parity', () => {
   it('FGD-PARITY TC4 the gate pass has the dispatch band, who it goes to, an items table of its lines and the signature footer', async () => {
     renderSheet(shippingSampleIds.readyDispatch);

@@ -3743,6 +3743,7 @@ export const en = {
   'shipping.form.vehicle': 'Vehicle',
   'shipping.form.driver': 'Driver',
   'shipping.form.seal': 'Seal',
+  'shipping.form.deliveryNote': 'Delivery note',
   'shipping.form.stock': 'Stock to ship',
   'shipping.form.place': 'Finished goods place',
   'shipping.form.unit.scan': 'Scan or type a unit code',

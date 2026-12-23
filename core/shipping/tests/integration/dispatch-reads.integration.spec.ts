@@ -139,6 +139,14 @@ describe('dispatch reads', () => {
     expect(shipped?.shipped?.movementIds).toHaveLength(1);
   });
 
+  it('#462 TC2 the sheet carries the delivery note', async () => {
+    const dispatchId = await storeDispatch(1, { deliveryNoteRef: 'DN-1140' });
+
+    const sheet = await readDispatch(await readerFor(), dispatchId);
+
+    expect(sheet?.deliveryNoteRef).toBe('DN-1140');
+  });
+
   it('FGD-T08 TC3 finds a dispatch from its pass code, pass number or number, and not a stranger or another branch', async () => {
     const passCode = 'dp-0f8fad5b-d9cb-469f-a165-70867728950e';
     const found = await storeDispatch(1, {

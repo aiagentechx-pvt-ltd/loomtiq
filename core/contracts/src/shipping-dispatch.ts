@@ -75,6 +75,8 @@ export const createDispatchSchema = z.object({
   vehicleRef,
   driverName,
   sealRef: reference.nullable().default(null),
+  /** The number of the paper that travels with the goods, when it is not ours. */
+  deliveryNoteRef: shortText(inventoryCommandLimits.referenceLength).nullable().default(null),
   lines: linesOf(dispatchLineInputSchema).refine(noRepeatedTarget, {
     message: dispatchMessages.lineRepeated,
   }),
@@ -145,6 +147,7 @@ export const dispatchSheetSchema = z.object({
   vehicleRef: z.string(),
   driverName: z.string(),
   sealRef: z.string().nullable(),
+  deliveryNoteRef: z.string().nullable(),
   passNumber: z.string(),
   passCode: dispatchPassCode,
   createdBy: person,

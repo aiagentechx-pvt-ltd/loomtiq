@@ -1,0 +1,2 @@
+ALTER TABLE "shipping"."dispatch" ADD COLUMN "delivery_note_ref" text;--> statement-breakpoint
+ALTER TABLE "shipping"."dispatch" ADD CONSTRAINT "dispatch_delivery_note_ref_chk" CHECK ("shipping"."dispatch"."delivery_note_ref" is null or char_length("shipping"."dispatch"."delivery_note_ref") between 1 and 100);
