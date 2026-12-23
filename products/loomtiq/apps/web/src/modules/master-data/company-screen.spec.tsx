@@ -6,7 +6,7 @@ import {
 } from '@loomtiq/contracts';
 import { en, UiKitProvider } from '@loomtiq/ui/shell';
 import { MemoryCompanyApi, CompanyForm, CompanyList, type CompanyApi } from '@loomtiq/org/ui';
-import { settleGrid, stubGridViewport } from '../../test/grid-layout';
+import { settleFile, settleGrid, stubGridViewport } from '../../test/grid-layout';
 
 beforeAll(() => {
   stubGridViewport();
@@ -14,6 +14,10 @@ beforeAll(() => {
 
 afterEach(async () => {
   await settleGrid();
+});
+
+afterAll(async () => {
+  await settleFile();
 });
 
 const legal = {
@@ -219,9 +223,10 @@ describe('Company screen', () => {
     expect(await screen.findByRole('columnheader', { name: 'Code' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Active branches' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Active warehouses' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Active 1' })).toBeInTheDocument();
+    // The headers draw before the first page arrives, so wait for its counts and row.
+    expect(await screen.findByRole('tab', { name: 'Active 1' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Inactive 1' })).toBeInTheDocument();
-    expect(screen.getByText('Demo')).toBeInTheDocument();
+    expect(await screen.findByText('Demo')).toBeInTheDocument();
     expect(screen.queryByText('Zed')).not.toBeInTheDocument();
     expect(document.querySelector('.ag-header-cell-filter-button, .ag-floating-filter')).toBeNull();
     expect(list).toHaveBeenCalledTimes(1);

@@ -30,7 +30,8 @@ function setup() {
   return {
     config: () => ref.api?.config,
     api: () => ref.api as ReturnType<typeof useLayout>,
-    user: userEvent.setup(),
+    // No pause between key presses and clicks: each pause is a timer a loaded machine can stretch.
+    user: userEvent.setup({ delay: null }),
   };
 }
 
@@ -63,17 +64,19 @@ afterEach(() => {
 const toastOf = async (text: string) =>
   (await screen.findByText(text)).closest('[role="status"]') as HTMLElement;
 const undoButton = () => screen.queryByRole('button', { name: en['shell.layout.undo'] });
+const saveButton = () => screen.getByRole('button', { name: en['shell.layout.save'] });
+const resetButton = () => screen.getByRole('button', { name: en['shell.layout.reset'] });
 
-const pick = (user: ReturnType<typeof userEvent.setup>, group: string, option: string) =>
+// Naming the group by role reads the style of every candidate on this large page, which is slow. The
+// first test finds the group by role; this finds its radio by label.
+const pickDensity = (user: ReturnType<typeof userEvent.setup>, option: string) =>
   user.click(
-    within(screen.getByRole('radiogroup', { name: new RegExp(`${group}$`) }))
-      .getByRole('radio', { name: option })
+    screen
+      .getByLabelText(option, { selector: 'input[type="radio"]' })
       .closest('label') as HTMLElement,
   );
 const comfortable = (user: ReturnType<typeof userEvent.setup>) =>
-  pick(user, en['shell.layout.group.density'], en['shell.layout.density.comfortable']);
-const saveButton = () => screen.getByRole('button', { name: en['shell.layout.save'] });
-const resetButton = () => screen.getByRole('button', { name: en['shell.layout.reset'] });
+  pickDensity(user, en['shell.layout.density.comfortable']);
 const status = () => screen.getAllByRole('status')[0] as HTMLElement;
 
 describe('LayoutScreen', () => {
@@ -82,6 +85,9 @@ describe('LayoutScreen', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(en['shell.layout.title']);
     expect(saveButton()).toBeDisabled();
     expect(resetButton()).toBeEnabled();
+    expect(
+      screen.getByRole('radiogroup', { name: new RegExp(`${en['shell.layout.group.density']}$`) }),
+    ).toBeInTheDocument();
     expect(status()).toBeEmptyDOMElement();
   });
 
@@ -159,7 +165,7 @@ describe('LayoutScreen', () => {
     await comfortable(user);
     await user.click(saveButton());
     await toastOf(en['shell.layout.saved']);
-    await pick(user, en['shell.layout.group.density'], en['shell.layout.density.spacious']);
+    await pickDensity(user, en['shell.layout.density.spacious']);
     await waitFor(() => expect(undoButton()).toBeNull());
   });
 
@@ -284,7 +290,7 @@ describe('LayoutScreen inside the shell', () => {
   it('has the "Not saved" status mounted and empty before a change, then announces it', async () => {
     const viewport = installViewport(1400);
     try {
-      const user = userEvent.setup();
+      const user = userEvent.setup({ delay: null });
       render(
         <LayoutProvider storage={memoryStorage()}>
           <InShell />

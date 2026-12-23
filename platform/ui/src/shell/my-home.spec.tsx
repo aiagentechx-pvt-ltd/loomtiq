@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MessageKey } from '../i18n/en';
 import { UiKitProvider } from '../provider/ui-provider';
 import { installViewport } from '../test/viewport';
@@ -106,10 +106,29 @@ const lastSaved = (onSave: ReturnType<typeof renderDashboard>['onSave']) =>
   onSave.mock.calls.at(-1)?.[0];
 const button = (name: string) => screen.getByRole('button', { name });
 
+// Reduced motion opens the panel and its menus in place, so focus moves at once and no test waits on
+// a slide-in that a loaded machine stretches.
+const originalMatchMedia = window.matchMedia;
+beforeEach(() => {
+  window.matchMedia = (query: string) => ({
+    ...originalMatchMedia(query),
+    matches: query.includes('prefers-reduced-motion'),
+  });
+});
+
 afterEach(() => {
   cleanup();
+  window.matchMedia = originalMatchMedia;
   vi.useRealTimers();
   vi.restoreAllMocks();
+});
+
+// The first render of the page and its panel is slow. Pay for it here, under the hook's
+// timeout, so no test's own timeout carries it.
+beforeAll(() => {
+  renderDashboard({ home: { widgets: [], suggestions: 'shown', dismissed: [] } });
+  fireEvent.click(button('Add widget'));
+  cleanup();
 });
 
 describe('MyHome', () => {
@@ -814,14 +833,6 @@ describe('MyHome', () => {
         throw new Error('no header Add widget');
       }
       fireEvent.click(opener);
-      // The panel hands focus to the search when its slide-in ends; Tab before that would be
-      // pulled back to the search.
-      const slideIn = screen
-        .getByRole('dialog', { name: 'Add widget' })
-        .closest<HTMLElement>('.ant-drawer-content-wrapper');
-      await waitFor(() => expect(slideIn?.className).not.toContain('motion-right-appear'), {
-        timeout: 3000,
-      });
       const search = panel().getByLabelText('Search widgets');
       const close = panel().getByRole('button', { name: 'Close' });
       const addA = panel().getByRole('button', { name: 'Add A' });

@@ -1,9 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import {
-  ownEmploymentSource,
-  type EmployeeData,
-  type EmployeeOptions,
-} from '@loomtiq/contracts';
+import { ownEmploymentSource, type EmployeeData, type EmployeeOptions } from '@loomtiq/contracts';
 import { UiKitProvider } from '@loomtiq/ui/shell';
 import {
   EmployeeDrawer,
@@ -12,7 +8,7 @@ import {
   type EmployeeDrawerCan,
   type EmployeeListCan,
 } from '@loomtiq/workforce/ui';
-import { settleGrid, stubGridViewport } from '../../test/grid-layout';
+import { settleFile, settleGrid, stubGridViewport } from '../../test/grid-layout';
 
 beforeAll(() => {
   stubGridViewport();
@@ -20,6 +16,10 @@ beforeAll(() => {
 
 afterEach(async () => {
   await settleGrid();
+});
+
+afterAll(async () => {
+  await settleFile();
 });
 
 const company = '0199b2a0-7c31-7abc-8def-000000000010';
@@ -124,9 +124,10 @@ describe('employee list', () => {
     expect(screen.getByText('Plant manager')).toBeInTheDocument();
     expect(screen.getByText('1001 · Riverside plant')).toBeInTheDocument();
     expect(screen.getByText('1002 · Lakeside plant')).toBeInTheDocument();
-    expect(screen.getAllByText('Active').length).toBeGreaterThan(0);
-    expect(screen.getByText('FNF pending')).toBeInTheDocument();
-    expect(screen.getByText('Access requested')).toBeInTheDocument();
+    // The grid draws its chip cells after its text cells, so wait for them.
+    expect((await screen.findAllByText('Active')).length).toBeGreaterThan(0);
+    expect(await screen.findByText('FNF pending')).toBeInTheDocument();
+    expect(await screen.findByText('Access requested')).toBeInTheDocument();
   });
 
   it('searches by name', async () => {
