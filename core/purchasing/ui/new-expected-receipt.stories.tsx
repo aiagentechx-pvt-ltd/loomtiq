@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
+import { fireEvent, userEvent, waitFor, within } from 'storybook/test';
 import { purchasingCommandErrors } from '@loomtiq/contracts';
 import { MemoryPurchasingApi } from './memory-purchasing-api';
 import { NewExpectedReceipt } from './new-expected-receipt';
@@ -58,6 +58,21 @@ export const QuantityRefused: Story = {
   },
 };
 
+/** Each row's list stays in the page once opened, so the option is looked for in the row's own list. */
+async function pickType(
+  canvas: ReturnType<typeof within>,
+  { number, label }: { number: number; label: string },
+) {
+  const box = canvas.getByRole('combobox', { name: `Type of package ${number}, PO-0013 line 1` });
+  fireEvent.mouseDown(box);
+  const option = await waitFor(() => {
+    const list = document.getElementById(box.getAttribute('aria-controls') ?? '');
+    if (!list?.parentElement) throw new Error('The list of package types is not open.');
+    return within(list.parentElement).getByTitle(label);
+  });
+  await userEvent.click(option);
+}
+
 async function enterPackages(canvasElement: HTMLElement) {
   const canvas = await chooseLines(canvasElement);
   const line = 'PO-0013 line 1';
@@ -74,13 +89,7 @@ async function enterPackages(canvasElement: HTMLElement) {
       const box = canvas.getByRole('textbox', { name: `${column} of package ${number}, ${line}` });
       fireEvent.change(box, { target: { value } });
     }
-    const type = canvas.getByRole('combobox', { name: `Type of package ${number}, ${line}` });
-    // Each row's list stays in the page once opened, so the one to press is the one that is added.
-    const body = within(document.body);
-    const shownBefore = body.queryAllByTitle('Box').length;
-    fireEvent.mouseDown(type);
-    await waitFor(() => expect(body.getAllByTitle('Box').length).toBeGreaterThan(shownBefore));
-    await userEvent.click(body.getAllByTitle('Box').at(-1) ?? type);
+    await pickType(canvas, { number, label: 'Box' });
   }
   return canvas;
 }
@@ -101,6 +110,29 @@ export const PackagesRefused: Story = {
       const box = canvas.getByRole('textbox', { name: `${column} of package 2, PO-0013 line 1` });
       fireEvent.change(box, { target: { value } });
     }
+  },
+};
+
+async function enterDrum(canvasElement: HTMLElement) {
+  const canvas = await enterPackages(canvasElement);
+  await pickType(canvas, { number: 1, label: 'Drum' });
+  const fillHeight = canvas.getByRole('textbox', { name: /^Fill height/ });
+  fireEvent.change(fillHeight, { target: { value: '41.55' } });
+  return canvas;
+}
+
+/** A type that asks for attributes: one value does not fit its unit and one required date is missing. */
+export const PackageAttributes: Story = {
+  play: async ({ canvasElement }) => {
+    await enterDrum(canvasElement);
+  },
+};
+
+/** Another type after that: the value it does not take is gone, and the notice names it. */
+export const PackageTypeChanged: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = await enterDrum(canvasElement);
+    await pickType(canvas, { number: 1, label: 'Carton' });
   },
 };
 

@@ -14,9 +14,10 @@ import {
   packageFieldKey,
   type ChosenLine,
   type PackageField,
+  type PackageRules,
 } from './declared-packages-logic';
 import { purchasingErrorKey, purchasingErrorText } from './purchasing-error-messages';
-import { lineUnitOf, quantityProblem, type EntryUnit } from './quantity-entry';
+import { lineUnitOf, quantityProblem } from './quantity-entry';
 
 type Messages = ReturnType<typeof useMessages>;
 
@@ -39,7 +40,7 @@ export const blankReceiptHeader: ReceiptHeader = {
 export interface EntryProblems {
   fields: Readonly<Partial<Record<keyof ReceiptHeader, string>>>;
   lines: Readonly<Record<string, string>>;
-  /** By `packageFieldKey`. */
+  /** By `packageFieldKey` and `attributeFieldKey`. */
   packages: Readonly<Record<string, string>>;
   general: string | null;
 }
@@ -88,7 +89,7 @@ function nullIfBlank(text: string): string | null {
 export function saveBodyOf(
   header: ReceiptHeader,
   chosenLines: readonly ChosenLine[],
-  weightUnit: EntryUnit | null,
+  packageRules: PackageRules,
 ): Omit<SaveExpectedReceiptInput, 'commandId'> {
   return {
     expectedReceiptId: null,
@@ -103,7 +104,7 @@ export function saveBodyOf(
       purchaseOrderLineId: line.purchaseOrderLineId,
       quantity: { value: lineQuantityOf(entry), unit: line.openQuantity.unit },
       supplierLotCode: null,
-      units: declaredUnitsOf(entry.packages, line.openQuantity.unit, weightUnit),
+      units: declaredUnitsOf(entry.packages, line.openQuantity.unit, packageRules),
     })),
   };
 }
@@ -143,7 +144,7 @@ function linePathOf(field: string) {
   }
   return {
     lineIndex: Number(linePlace),
-    /** A package's attributes belong to its type, so what is wrong with them shows there. */
+    /** A refusal names the attributes as a whole, not one of them, so it shows at the package's type. */
     packagePlace:
       unitPlace === undefined
         ? null
