@@ -28,6 +28,7 @@ export interface NewDispatchLine {
   itemName: string;
   placeId: string;
   placeCode: string;
+  lotCode: string | null;
   variant: { id: string; code: string; label: string } | null;
   quantity: { value: string; unit: string };
   holdingUnit: { id: string; code: string; typeKey: string } | null;
@@ -74,6 +75,7 @@ export async function insertDispatchLines(
       itemName: line.itemName,
       placeId: line.placeId,
       placeCode: line.placeCode,
+      lotCode: line.lotCode,
       variantId: line.variant?.id ?? null,
       variantCode: line.variant?.code ?? null,
       variantLabel: line.variant?.label ?? null,

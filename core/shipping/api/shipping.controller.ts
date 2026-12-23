@@ -110,7 +110,7 @@ export class ShippingController {
 
   private reader(request: ShippingRequest): ShippingReader {
     const principal = signedInWithBranch(request);
-    const { db, resolver, personNames } = this.deps;
-    return { db, auth: principal.auth, resolver, personNames };
+    const { db, resolver, personNames, branchNames } = this.deps;
+    return { db, auth: principal.auth, resolver, personNames, branchNames };
   }
 }
