@@ -12,6 +12,7 @@ const refusal = {
 };
 
 const resetBody: ResetPasswordInput = {
+  commandId: '01980000-0000-7000-8000-000000000001',
   identityCheck: {
     checkedBy: 'Desk Dev',
     method: 'id-card-seen',
@@ -19,7 +20,7 @@ const resetBody: ResetPasswordInput = {
   },
 };
 const createBody: CreateUserInput = {
-  ...resetBody,
+  identityCheck: resetBody.identityCheck,
   employeeCode: 'EMP-0042',
   email: null,
   displayName: 'New User',
@@ -56,6 +57,21 @@ describe('user administration client', () => {
       ['data']: issued,
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('#1064 TC2 returns no password when the server had answered the command before', async () => {
+    stubFetch(200, { ['data']: savedUser, issued: null });
+    expect(await createHttpAdminApi().resetPassword(USER_ID, resetBody)).toEqual({
+      ok: true,
+      ['data']: null,
+    });
+  });
+
+  it('#1064 refuses a reset answer that does not say whether a password was issued', async () => {
+    stubFetch(200, { ['data']: savedUser });
+    expect(await createHttpAdminApi().resetPassword(USER_ID, resetBody)).toMatchObject({
+      ok: false,
+    });
   });
 
   it('#1027 TC3 returns the code and fields of a refused create', async () => {

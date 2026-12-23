@@ -1,9 +1,12 @@
 import {
   placeRuleListSchema,
   placeRulePaths,
+  placesWithoutZoneSchema,
   placeZoneListSchema,
   putAwaySuggestionSchema,
   type PlaceRuleList,
+  type PlacesWithoutZone,
+  type PlacesWithoutZoneQuery,
   type PlaceZoneList,
   type PutAwaySuggestion,
   type PutAwaySuggestionQuery,
@@ -27,6 +30,8 @@ export interface PlaceRuleApi {
   list(): Promise<PlaceRuleList>;
   /** The zones the pack lists, with their words; empty when the edition has none. */
   zones(): Promise<PlaceZoneList>;
+  /** One page of the places no zone applies to, by place path. */
+  withoutZone(query: PlacesWithoutZoneQuery): Promise<PlacesWithoutZone>;
   /** Saves one place's zone and capacity; a refusal is an `InventoryCommandFailure`. */
   save(command: SavePlaceRuleCommand): Promise<SavedPlaceRule>;
   /** A place for each handling unit asked, read-only. */
@@ -49,6 +54,13 @@ export function httpPlaceRuleApi(fetchImpl: typeof fetch = fetch): PlaceRuleApi 
         throw new Error('The place zones could not be loaded.');
       }
       return placeZoneListSchema.parse(await readData(response));
+    },
+    async withoutZone(query) {
+      const response = await send(fetchImpl, `${placeRulePaths.withoutZone}?${queryString(query)}`);
+      if (!response.ok) {
+        throw new Error('The places with no zone could not be loaded.');
+      }
+      return placesWithoutZoneSchema.parse(await readData(response));
     },
     save: (command) =>
       postCommand({

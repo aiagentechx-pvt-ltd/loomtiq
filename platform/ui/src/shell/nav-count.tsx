@@ -1,4 +1,4 @@
-import { Badge, Flex, theme } from 'antd';
+import { Badge, Flex } from 'antd';
 import type { ReactNode } from 'react';
 import type { MessageKey } from '../i18n/en';
 import type { NavGroup, NavLink } from './nav-types';
@@ -39,12 +39,11 @@ function NavScreenLabel({
   count?: number;
   emphasizeName?: boolean;
 }) {
-  const { token } = theme.useToken();
   return (
     <Flex align="center" justify="space-between" gap={8} style={{ width: '100%' }}>
       <span
         className="lq-frame-screen-label"
-        style={emphasizeName ? { fontWeight: token.fontWeightStrong } : undefined}
+        style={emphasizeName ? { fontWeight: 'var(--lq-font-weight-label)' } : undefined}
       >
         {name}
       </span>

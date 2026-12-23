@@ -43,6 +43,7 @@ export { PlaceRulesScreen, type PlaceRulesScreenProps } from './place-rules-scre
 export { MemoryPlaceRuleApi } from './memory-place-rule-api';
 export {
   placeRuleSamplePlacesWithoutRule,
+  placeRuleSamplePlaceWithoutZone,
   placeRuleSampleReads,
   placeRuleSampleRows,
   placeRuleSampleUse,

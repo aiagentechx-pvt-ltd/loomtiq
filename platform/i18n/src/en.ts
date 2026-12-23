@@ -1091,6 +1091,9 @@ export const en = {
     '{name} already has access. The temporary password was shown once; reset the password on the Users screen to issue a new one.',
   'access.resetPassword.heading': 'Reset password',
   'access.resetPassword.action': 'Issue temporary password',
+  'access.resetPassword.failed': 'No password came back. Try again.',
+  'access.resetPassword.replayed':
+    'This password may already have been issued and cannot be shown again. Issue a new one.',
   'access.resetPassword.inactive': 'Reactivate the user before issuing a password.',
   'access.devices.title': 'Shared devices',
   'access.devices.enrol': 'Add a device',
@@ -2381,8 +2384,10 @@ export const en = {
   'inventory.placeRules.edit': 'Edit',
   'inventory.placeRules.edit.place': 'Edit {code}',
   'inventory.placeRules.empty': 'No place has a zone or capacity yet.',
+  'inventory.placeRules.empty.withoutZone': 'No place is without a zone.',
   'inventory.placeRules.empty.filter': 'No place is in this zone.',
   'inventory.placeRules.error.load': 'The place rules could not be loaded.',
+  'inventory.placeRules.error.withoutZone': 'The places with no zone could not be loaded.',
   'inventory.placeRules.error.place': 'What applies to {place} now could not be loaded.',
   'inventory.placeRules.error.zones': 'The zones could not be loaded.',
   'inventory.placeRules.dialog.title': 'Zone and capacity of {code}',
@@ -3117,6 +3122,8 @@ export const en = {
   'quality.disposition.release.blocked.unit':
     'A unit that failed its inspection cannot be released.',
   'quality.disposition.release.blocked.receipt': 'This receipt failed, so it cannot be released.',
+  'quality.disposition.heldStockNotCovered':
+    'More stock is on hold than the open requests cover, so nothing was changed. Check the difference first (on hold / requested): {value}',
   'quality.receipt.notFound': 'No request of this branch belongs to receipt {value}.',
   'quality.receipt.resultExists': 'This receipt already has a result ({value}).',
   'quality.receipt.alreadyReleased': 'A request of this receipt was already released ({value}).',

@@ -36,6 +36,7 @@ import {
 import { DecisionRefusal } from './decision-refusal';
 import { auditedDecision, heldStock, type HeldStock } from './disposition-support';
 import type { QualityPorts } from './ports';
+import { refuseUncoveredStock } from './uncovered-stock';
 
 const DECIDABLE_STATES = ['ready', 'awaiting_decision'];
 /** A cancelled request holds nothing to decide; it is listed with the skipped ones. */
@@ -50,7 +51,7 @@ export interface RejectReceiptFactoryInput {
   readonly branchId: string;
   /** The branch's business date. Without one, the date of the stamp in UTC. */
   readonly businessDate?: string;
-  readonly ports: Pick<QualityPorts, 'changeStockStatus'>;
+  readonly ports: Pick<QualityPorts, 'changeStockStatus' | 'findUncoveredStock'>;
 }
 
 interface RejectedRequest {
@@ -234,11 +235,19 @@ async function rejectUndecided(
   refuseNotReady(toDecide);
   const rejected: RejectedRequest[] = [];
   const auditedRows: AuditedRow[] = [];
+  const moved: HeldStock[] = [];
   for (const lockedRequest of toDecide) {
-    const outcome = await rejectOne(session, factory, loadDecidable(byId.get(lockedRequest.id)));
+    const request = loadDecidable(byId.get(lockedRequest.id));
+    const outcome = await rejectOne(session, factory, request);
+    moved.push(...heldStock(request));
     rejected.push(outcome.rejected);
     auditedRows.push(...outcome.auditedRows);
   }
+  await refuseUncoveredStock(session.tx, factory.ports, {
+    branchId: factory.branchId,
+    moved,
+    field: 'receipt',
+  });
   return { rejected, skipped, auditedRows };
 }
 

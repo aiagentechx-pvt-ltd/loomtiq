@@ -4,6 +4,7 @@ import { resolvePlaceRule, type PlaceRuleSetting } from '../domain/place-rule-re
 import { zoneTakesStatuses } from '../domain/place-zone';
 import type { LocationRecord } from '../infra/location-repository';
 import { findPlaceRulesAtPaths } from '../infra/place-rule-repository';
+import type { BranchRuleRow } from '../infra/suggestion-queries';
 import { refuseWith } from './line-support';
 import type { MoveLineDraft } from './move-stock';
 import type { InventoryPorts } from './ports';
@@ -31,6 +32,19 @@ export function pathsToRoot(path: string): string[] {
     cut = path.lastIndexOf(PATH_SEPARATOR, cut - 1);
   }
   return paths;
+}
+
+/** Each branch's rules by place path, for `resolvePlaceRule`: one path can repeat across branches. */
+export function rulesByBranch(
+  rows: readonly BranchRuleRow[],
+): Map<string, Map<string, PlaceRuleSetting>> {
+  const byBranch = new Map<string, Map<string, PlaceRuleSetting>>();
+  for (const { branchId, path, zoneKey, capacityUnits } of rows) {
+    const rules = byBranch.get(branchId) ?? new Map<string, PlaceRuleSetting>();
+    rules.set(path, { zoneKey, capacityUnits });
+    byBranch.set(branchId, rules);
+  }
+  return byBranch;
 }
 
 /**
