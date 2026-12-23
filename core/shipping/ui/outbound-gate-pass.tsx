@@ -46,6 +46,11 @@ export function OutboundGatePass({ sheet }: { sheet: DispatchSheet }) {
           { key: 'vehicle', label: t('shipping.form.vehicle'), value: sheet.vehicleRef },
           { key: 'driver', label: t('shipping.form.driver'), value: sheet.driverName },
           { key: 'seal', label: t('shipping.form.seal'), value: textOrDash(sheet.sealRef) },
+          {
+            key: 'deliveryNote',
+            label: t('shipping.form.deliveryNote'),
+            value: textOrDash(sheet.deliveryNoteRef),
+          },
           { key: 'units', label: t('shipping.column.units'), value: String(sheet.unitCount) },
           { key: 'customer', label: t('shipping.column.customer'), value: sheet.customerName },
         ]}
