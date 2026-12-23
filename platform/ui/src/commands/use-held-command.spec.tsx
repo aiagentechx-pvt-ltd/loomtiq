@@ -2,6 +2,7 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { RequestFailure } from '../http/screen-http';
 import { CommandOwnerProvider } from './command-owner';
 import { useHeldCommand } from './use-held-command';
 
@@ -35,6 +36,14 @@ describe('useHeldCommand', () => {
       await result.current.send(command, () => Promise.resolve('saved'));
     });
     expect(result.current.held).toBeNull();
+  });
+
+  it('#161 holds the command when the call got no complete answer', async () => {
+    const { result, sendFailing } = setUp();
+
+    await sendFailing(new RequestFailure('request_timeout', 'request-1', undefined));
+
+    expect(result.current.held).toBe(command);
   });
 
   it('#967 TC2 keeps holding a command that is turned away after a lost answer', async () => {

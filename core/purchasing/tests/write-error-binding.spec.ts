@@ -1,12 +1,18 @@
 import 'reflect-metadata';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { PurchaseOrderController } from '../api/purchase-order.controller';
 import { PurchasingController } from '../api/purchasing.controller';
 import { ReceivingDepthController } from '../api/receiving-depth.controller';
 import { SupplierPortalController } from '../api/supplier-portal.controller';
 import { WriteErrorFilter } from '../api/write-error.filter';
 
-const controllers = [PurchasingController, ReceivingDepthController, SupplierPortalController];
+const controllers = [
+  PurchaseOrderController,
+  PurchasingController,
+  ReceivingDepthController,
+  SupplierPortalController,
+];
 
 describe('purchasing controllers answer their own refusals', () => {
   it('#385 TC1 lists every controller file in api/', () => {
