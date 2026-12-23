@@ -11,6 +11,9 @@ export type {
   SignOutResult,
 } from './sign-in/session';
 export type { FloorPerson } from './sign-in/floor-sign-in';
+export { SignInErrorCode } from './sign-in/sign-in-error';
+export { readFloorDevice } from './sign-in/floor-device';
+export type { FloorDevice, ReadFloorDeviceInput } from './sign-in/floor-device';
 export { startFloorAuthorization } from './sign-in/floor-authorization';
 export type {
   FloorAuthorization,

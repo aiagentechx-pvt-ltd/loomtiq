@@ -149,7 +149,8 @@ function redirectAnswer(redirect: string, redirectUri: string): FloorAnswer {
   return { kind: 'redirect', code, state };
 }
 
-function errorCodeOf(json: unknown): string {
+/** The `code` of an error body of IAM, or empty text when it has none. */
+export function errorCodeOf(json: unknown): string {
   const body = errorBodySchema.safeParse(json);
   return body.success ? body.data.code : '';
 }
