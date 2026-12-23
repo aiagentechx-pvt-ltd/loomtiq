@@ -1155,7 +1155,7 @@
 
 .lq-section-inset {
   background: var(--lq-muted);
-  border-radius: 12px;
+  border-radius: 8px;
   overflow: hidden;
 }
 
@@ -1574,7 +1574,7 @@
   margin-top: 16px;
   padding: 10px 16px;
   border: 1px solid var(--lq-border);
-  border-radius: 12px;
+  border-radius: 8px;
 }
 
 .lq-policy-savebar > span {
@@ -3076,7 +3076,7 @@
   padding: 16px;
   background: var(--lq-surface);
   border: 1px solid var(--lq-border);
-  border-radius: 12px;
+  border-radius: 8px;
 }
 
 .lq-record-card-head {
@@ -3519,7 +3519,7 @@
 .lq-movements-wrap {
   overflow-x: auto;
   border: 1px solid var(--lq-border);
-  border-radius: 12px;
+  border-radius: 8px;
 }
 
 .lq-movements {

@@ -150,7 +150,7 @@ function MoreButton({
             className="lq-frame-rail-label"
             style={{
               fontSize: shellMetrics.railLabelFontSize,
-              fontWeight: token.fontWeightStrong,
+              fontWeight: 'var(--lq-font-weight-label)',
             }}
           >
             {t('nav.more')}
@@ -182,13 +182,12 @@ function moduleFlyHandlers(flies: NavFly | undefined, moduleKey: string, onPick:
 }
 
 function RailModuleLabel({ label }: { label: string }) {
-  const { token } = theme.useToken();
   return (
     <span
       className="lq-frame-rail-label"
       style={{
         fontSize: shellMetrics.railLabelFontSize,
-        fontWeight: token.fontWeightStrong,
+        fontWeight: 'var(--lq-font-weight-label)',
         whiteSpace: 'normal',
         overflowWrap: 'anywhere',
       }}

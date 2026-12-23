@@ -53,6 +53,13 @@ describe('NavTree', () => {
     expect(open()).toEqual(['purchasing']);
   });
 
+  it('#771 TC3 draws the current module and screen at the label weight', () => {
+    render(tree('purchase-orders'));
+    for (const name of [en['nav.purchasing'], en['nav.purchasing.orders']]) {
+      expect(screen.getByText(name).style.fontWeight).toBe('var(--lq-font-weight-label)');
+    }
+  });
+
   it('keeps one module open: opening another closes the one that was open', () => {
     render(tree('purchase-orders'));
     fireEvent.click(branch('Inventory'));
