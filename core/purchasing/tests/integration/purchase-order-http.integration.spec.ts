@@ -9,12 +9,10 @@ import { uuidv7 } from '@loomtiq/db';
 import { InMemoryObjectStorage } from '@loomtiq/files';
 import { WriteError } from '@loomtiq/write';
 import { PurchaseOrderController } from '../../api/purchase-order.controller';
-import type { PurchasingRequest } from '../../api/request';
 import { httpWriteFailure } from '../../api/write-error.filter';
 import { permissions } from '../../index';
 import { purchaseOrder } from '../../infra/schema';
 import {
-  ALL_KEYS,
   createSeries,
   database,
   Directory,
@@ -23,6 +21,7 @@ import {
   orderBody,
   orderLineOf,
   readAs,
+  requestAt,
 } from './command-fixture';
 
 const directory = new Directory();
@@ -30,18 +29,6 @@ const parties = { supplierId: directory.add('SUP-1'), itemId: directory.add('ITE
 
 const catalogue = new PermissionCatalogue();
 catalogue.register(permissions);
-
-function requestAt(branchId: string | null): PurchasingRequest {
-  const { user } = home();
-  return {
-    accessPrincipal: {
-      loginId: user.email,
-      permissions: new Set(ALL_KEYS),
-      auth: { tenantId: user.tenantId, userId: user.id, assignment: user.assignment },
-      activeBranchId: branchId,
-    },
-  };
-}
 
 const requestAtHome = () => requestAt(home().branch.id);
 

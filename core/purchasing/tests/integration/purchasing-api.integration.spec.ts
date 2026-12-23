@@ -2,18 +2,17 @@ import { InMemoryObjectStorage } from '@loomtiq/files';
 import { PermissionCatalogue } from '@loomtiq/auth';
 import { uuidv7 } from '@loomtiq/db';
 import { PurchasingController } from '../../api/purchasing.controller';
-import type { PurchasingRequest } from '../../api/request';
 import { encodeCursor } from '../../application/read-support';
 import { permissions } from '../../index';
 import { fakePackageTypes } from '../fake-package-ports';
 import {
-  ALL_KEYS,
   createSeries,
   database,
   Directory,
   home,
   HOST_BUSINESS_DATE,
   optionsFor,
+  requestAt,
 } from './command-fixture';
 import { FakeInventory } from './fake-inventory';
 import { draftBody, placeOrder, type Parties } from './receiving-fixture';
@@ -38,18 +37,6 @@ function controllerWith(inventory: FakeInventory): PurchasingController {
     storage: new InMemoryObjectStorage(),
     businessDateOf: () => Promise.resolve(HOST_BUSINESS_DATE),
   });
-}
-
-function requestAt(branchId: string | null): PurchasingRequest {
-  const { user } = home();
-  return {
-    accessPrincipal: {
-      loginId: user.email,
-      permissions: new Set(ALL_KEYS),
-      auth: { tenantId: user.tenantId, userId: user.id, assignment: user.assignment },
-      activeBranchId: branchId,
-    },
-  };
 }
 
 describe('purchasing routes through the controller', () => {
