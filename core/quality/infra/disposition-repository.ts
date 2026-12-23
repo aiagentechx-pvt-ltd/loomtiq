@@ -1,4 +1,5 @@
 import { and, eq, inArray } from 'drizzle-orm';
+import type { inspectionRequestStates } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
 import {
@@ -11,6 +12,14 @@ import { disposition, inspectionRequest } from './schema';
 
 const RELEASE_ACTION = 'release';
 const PARTIAL_RELEASE_ACTION = 'partial_release';
+/** Until it is decided or cancelled, a request waits for its stock. */
+const WAITING_STATES: readonly (typeof inspectionRequestStates)[number][] = [
+  'needs_standard',
+  'requested',
+  'ready',
+  'in_progress',
+  'awaiting_decision',
+];
 
 export interface RequestToDecide {
   readonly id: string;
@@ -110,6 +119,41 @@ export async function findRequestsToDecide(
     const found = byId.get(requestId);
     return found ? [found] : [];
   });
+}
+
+/** What one open request waits for on a stock key. */
+export interface WaitingQuantity {
+  readonly stockKeyId: string;
+  readonly value: string;
+  readonly unit: string;
+}
+
+/**
+ * What the open requests of the branch wait for on these stock keys. Receipts of the same item
+ * into the same place share a stock key, each with its own request. A handling unit's key belongs
+ * to one request only, so requests made of units are not read.
+ */
+export async function findWaitingQuantities(
+  tx: AppDatabase,
+  wanted: { branchId: string; stockKeyIds: readonly string[] },
+): Promise<readonly WaitingQuantity[]> {
+  const rows = await tx
+    .select({
+      stockKeyId: inspectionRequest.stockKeyId,
+      value: inspectionRequest.lotValue,
+      unit: inspectionRequest.lotUnit,
+    })
+    .from(inspectionRequest)
+    .where(
+      and(
+        eq(inspectionRequest.branchId, wanted.branchId),
+        inArray(inspectionRequest.stockKeyId, [...wanted.stockKeyIds]),
+        inArray(inspectionRequest.state, [...WAITING_STATES]),
+      ),
+    );
+  return rows.flatMap(({ stockKeyId, ...quantity }) =>
+    stockKeyId === null ? [] : [{ stockKeyId, ...quantity }],
+  );
 }
 
 export interface StoredDispositionOfRequest {

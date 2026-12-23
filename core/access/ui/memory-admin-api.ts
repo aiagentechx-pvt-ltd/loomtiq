@@ -186,7 +186,7 @@ export class MemoryAdminApi implements UserAdminApi, RoleAdminApi {
     return { ok: true, data: { user: first, issued: ISSUED } };
   }
 
-  async resetPassword(): Promise<AdminResult<TemporaryPasswordIssue>> {
+  async resetPassword(): Promise<AdminResult<TemporaryPasswordIssue | null>> {
     return { ok: true, data: ISSUED };
   }
 

@@ -11,6 +11,7 @@ import {
 import { uuidv7, type AppDatabase } from '@loomtiq/db';
 import type { ResolvedScope, ScopeResolver, VerifiedAuthContext } from '@loomtiq/tenancy';
 import {
+  executeCommand,
   executeWrite,
   fieldsFromIssues,
   stripClientScope,
@@ -18,6 +19,7 @@ import {
   WriteErrorCode,
   writeErrorMessage,
   type AuditedRow,
+  type CommandDefinition,
   type VersionedRecord,
   type WriteCaller,
   type WriteCommand,
@@ -46,7 +48,6 @@ import {
   type CreateRoleInput,
   type CreateUserInput,
   type IdentityCheckInput,
-  type ResetPasswordInput,
   type RoleActiveInput,
   type RoleData,
   type RolePeopleData,
@@ -59,6 +60,7 @@ import {
   type UserKind,
   type UserData,
 } from '@loomtiq/contracts';
+import { z } from 'zod';
 import {
   rolesEdit,
   rolesSave,
@@ -324,30 +326,33 @@ export function todayFor(deps: AdminDeps, principal: ReadyPrincipal): Promise<st
 }
 
 /**
- * The reset. The audit row is written first: a reset the log does not show must never
- * exist, and an audit row without a password (IAM failed) only over-reports.
+ * The reset. The receipt and the audit row are written first: a reset the log does not show must
+ * never exist, and an audit row without a password (IAM failed) only over-reports. Only the call
+ * that wrote the receipt asks IAM, so a repeat of the same command makes no second password. It
+ * answers `issued: null`, because a password is shown once and never stored.
  */
 export async function resetUserPassword(
   deps: AdminDeps,
   principal: AdminPrincipal,
   id: string,
   body: unknown,
-): Promise<{ data: unknown; issued: TemporaryPasswordIssue }> {
+): Promise<{ data: unknown; issued: TemporaryPasswordIssue | null }> {
   guard(deps, principal, EDIT_USERS);
   const parsed = resetPasswordSchema.safeParse(stripClientScope(body));
   if (!parsed.success) {
     throw invalid(parsed.error.issues);
   }
-  await read(deps, principal, async (tx) => {
-    const existing = await findUser(tx, id);
-    if (!existing) {
-      throw notFound();
-    }
-    if (!existing.active) {
-      throw fieldError('user', 'Reactivate the user before issuing a password.');
-    }
-  });
-  const written = await executeWrite(caller(deps, principal), resetPasswordCommand(id), body);
+  let recorded = false;
+  const written = await executeCommand(
+    caller(deps, principal),
+    resetPasswordCommand(() => {
+      recorded = true;
+    }),
+    { ...parsed.data, personId: id },
+  );
+  if (!recorded) {
+    return { ['data']: written.data, issued: null };
+  }
   try {
     const issued = await deps.identity.issueTemporaryPassword({
       userId: id,
@@ -833,37 +838,65 @@ export async function insertNewUser(
   };
 }
 
+/**
+ * The body as the write pipeline sees it, so the receipt covers the person in the path. `userId` is
+ * a client scope key that the pipeline strips from every body, so the person travels as `personId`.
+ */
+const resetCommandSchema = resetPasswordSchema.extend({ personId: z.string() });
+type ResetCommandBody = z.infer<typeof resetCommandSchema>;
+
+/** What the receipt keeps of a reset: who, and how they were checked, never the password. */
+const resetReceiptSchema = z.object({
+  id: z.uuid(),
+  userId: z.uuid(),
+  reason: z.literal('reset'),
+  checkedBy: z.string(),
+  checkMethod: z.string(),
+  checkedAt: z.iso.datetime(),
+});
+type ResetReceipt = z.infer<typeof resetReceiptSchema>;
+
+/** `onRecorded` runs after this call's own transaction commits, never for a repeat. */
 function resetPasswordCommand(
-  userId: string,
-): WriteCommand<ResetPasswordInput, PasswordIssueRecord> {
+  onRecorded: () => void,
+): CommandDefinition<ResetCommandBody, ResetReceipt> {
   return {
     module: 'access',
-    entity: 'password_issue',
+    name: 'reset-password',
     permission: { kind: 'catalogue', key: EDIT_USERS },
-    schema: resetPasswordSchema,
-    expectedVersion: () => null,
-    load: () => Promise.resolve(null),
-    write: async (session) => {
-      const user = await findUser(session.tx, userId);
+    schema: resetCommandSchema,
+    commandId: (input) => input.commandId,
+    resultSchema: resetReceiptSchema,
+    handle: async ({ tx, input, stamp, afterCommit }) => {
+      const user = await findUser(tx, input.personId);
       if (!user) {
         throw notFound();
       }
-      return insertPasswordIssue(session.tx, {
-        userId,
+      if (!user.active) {
+        throw fieldError('user', 'Reactivate the user before issuing a password.');
+      }
+      const record = await insertPasswordIssue(tx, {
+        userId: user.id,
         reason: 'reset',
-        ...identityCheckColumns(session.input.identityCheck),
-        stamp: session.stamp,
+        ...identityCheckColumns(input.identityCheck),
+        stamp,
       });
+      afterCommit?.(() => {
+        onRecorded();
+        return Promise.resolve();
+      });
+      return {
+        result: {
+          id: record.id,
+          userId: record.userId,
+          reason: 'reset',
+          checkedBy: record.checkedBy,
+          checkMethod: record.checkMethod,
+          checkedAt: record.checkedAt.toISOString(),
+        },
+        auditedRows: [passwordIssueAudit(record)],
+      };
     },
-    auditedRows: (_session, record) => [passwordIssueAudit(record)],
-    toData: (record) => ({
-      id: record.id,
-      userId: record.userId,
-      reason: record.reason,
-      checkedBy: record.checkedBy,
-      checkMethod: record.checkMethod,
-      checkedAt: record.checkedAt.toISOString(),
-    }),
   };
 }
 

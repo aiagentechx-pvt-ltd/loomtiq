@@ -118,7 +118,7 @@ describe('confirm release', () => {
     const command = decideDispositionCommand({
       branchId: otherBranch.id,
       companyId: otherBranch.companyId,
-      ports: { changeStockStatus: status.changeStockStatus },
+      ports: status,
     });
     await expect(
       executeCommand(await callerOf(clerk()), command, decisionBody(requestId)),

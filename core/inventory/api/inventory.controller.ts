@@ -29,6 +29,7 @@ import { readLocations } from '../application/read-locations';
 import { readPlaceRack } from '../application/read-place-rack';
 import { readPlaceRules } from '../application/read-place-rules';
 import { readPlaceZones } from '../application/read-place-zones';
+import { readPlacesWithoutZone } from '../application/read-places-without-zone';
 import { readRequestableItems } from '../application/read-requestable-items';
 import { readScan } from '../application/read-scan';
 import { readStock, readStockLine } from '../application/read-stock';
@@ -170,6 +171,12 @@ export class InventoryController {
   @RequirePermission(permissionKey(placeRuleView))
   placeZones() {
     return { ['data']: readPlaceZones(readPorts(this.deps)) };
+  }
+
+  @Get(routeOf(placeRulePaths.withoutZone))
+  @RequirePermission(permissionKey(placeRuleView))
+  async placesWithoutZone(@Req() request: InventoryRequest, @Query() query: unknown) {
+    return { ['data']: await readPlacesWithoutZone(reader(request, this.deps), query) };
   }
 
   @Post(routeOf(placeRulePaths.rules))

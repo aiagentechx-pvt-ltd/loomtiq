@@ -1,0 +1,1 @@
+CREATE INDEX "movement_tenant_posted_at_idx" ON "inventory"."movement" USING btree ("tenant_id","posted_at","id","branch_id");

@@ -119,6 +119,19 @@ A corporate administrator issues and revokes a person's floor badge (`access.bad
 | 404 `WRITE-002` on revoke | The person holds no badge: none was issued, or it is already revoked |
 | An issue answered `qrPayload: null` | That `commandId` was used before; the QR text is shown once. Issue a new badge |
 
+## Password reset
+
+`POST /v1/access/users/:id/reset-password` (`access.users.edit`, corporate assignment only) takes a `commandId` and an `identityCheck`, and answers `{ data, issued }`.
+
+- The password is in `issued` once. A repeat of the same `commandId` makes no second password and answers `issued: null`. The receipt and the audit row never hold it. The same `commandId` for another person or another check is `idempotency_conflict`.
+- The receipt and the `password_issue` row are stored before IAM makes the password, so no reset is missing from the audit log. When IAM then fails, the row stands without a password and a repeat answers `issued: null`.
+- The Users screen sends the same body again after a lost answer or a refusal, with the first time of check. It makes a new `commandId` once the server has answered with a password or `issued: null`, when the person or the check changes, and when the record is closed or loaded again.
+
+| Symptom | Cause |
+| --- | --- |
+| A reset answered `issued: null` | That `commandId` was used before; the password is shown once. Reset again with a new one |
+| 400 `WRITE-001` on field `user` | The person is inactive (reactivate them first), or IAM has no sign-in account for them |
+
 ## Temporary PINs
 
 A corporate administrator issues a temporary floor PIN for a person (`access.pins.save`, corporate assignment only). `POST /v1/access/pins/issue` takes a `commandId`, the person's `userId` and an `identityCheck` with the check `method`. The person must be an active staff user of the caller's tenant. Without the `floor` port, or for a person of another tenant or an unknown one, it answers `WRITE-002`.

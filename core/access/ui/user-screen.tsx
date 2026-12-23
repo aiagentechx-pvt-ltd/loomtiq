@@ -4,7 +4,7 @@ import { z } from 'zod';
 import {
   createUserSchema,
   identityCheckMethods,
-  resetPasswordSchema,
+  identityCheckSchema,
   updateUserSchema,
   userDataSchema,
   type AssignmentInput,
@@ -39,6 +39,7 @@ import { accessScreenActions } from './actions';
 import { initialsOf } from './initials';
 import type { AdminListQuery, AdminResult, AssignmentPlace, UserAdminApi } from './admin-api';
 import { presentFailure, thrownFailure } from './failure';
+import { usePasswordReset } from './use-password-reset';
 
 /** Text fields only. `.pick` rejects the assignment refinement on the write schema. */
 const createUserFieldsSchema = z.object({
@@ -439,6 +440,9 @@ export function UserScreen({
   const [check, setCheck] = useState<IdentityCheckDraft>(EMPTY_CHECK);
   /** `recordId` is the open record (`edit`) the password was asked for on. */
   const [issued, setIssued] = useState<(IssuedView & { recordId: string }) | null>(null);
+  const passwordReset = usePasswordReset(api);
+  /** Why no password was shown. It sits by the button: the form shows a failure only once it was submitted. */
+  const [resetProblem, setResetProblem] = useState<string | null>(null);
   const [formDirty, setFormDirty] = useState(false);
   const [assignmentsDirty, setAssignmentsDirty] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -451,15 +455,19 @@ export function UserScreen({
   const recordRef = useRef(record);
   const editRef = useRef(edit);
   const onDirtyRef = useRef(onDirtyChange);
+  const finishReset = useRef(passwordReset.finish);
   draftsRef.current = drafts;
   recordRef.current = record;
   editRef.current = edit;
   onDirtyRef.current = onDirtyChange;
+  finishReset.current = passwordReset.finish;
 
   useEffect(() => {
     let cancelled = false;
     setCheck(EMPTY_CHECK);
     setIssued(null);
+    setResetProblem(null);
+    finishReset.current();
     if (!edit || edit === 'new') {
       setRecord(null);
       setMissing(false);
@@ -678,28 +686,23 @@ export function UserScreen({
 
   async function resetPassword() {
     const current = recordRef.current;
-    if (!current || readOnly) {
+    if (!current || readOnly || passwordReset.issuing) {
       return;
     }
-    const parsed = resetPasswordSchema.safeParse({ identityCheck: checkBody(check) });
+    setResetProblem(null);
+    const parsed = identityCheckSchema.safeParse(checkBody(check));
     if (!parsed.success) {
-      setFailure(
-        presentFailure(
-          {
-            code: 'WRITE-001',
-            message: parsed.error.issues[0]?.message ?? 'The request is not valid.',
-          },
-          [],
-        ),
-      );
+      setResetProblem(parsed.error.issues[0]?.message ?? 'The request is not valid.');
       return;
     }
-    const result = await api.resetPassword(current.id, parsed.data);
+    const result = await passwordReset.issue(current.id, parsed.data);
     if (!result.ok) {
-      setFailure(presentFailure(result.failure, []));
+      // An answer that came after the user left that record says nothing about the one open now.
+      if (editRef.current === current.id) {
+        setResetProblem(presentFailure(result.failure, []).message);
+      }
       return;
     }
-    setFailure(null);
     setIssued({ recordId: current.id, name: current.displayName, issue: result.data });
   }
 
@@ -1006,7 +1009,9 @@ export function UserScreen({
         {record.active ? (
           <>
             {identityCheck}
+            {resetProblem ? <p role="alert">{resetProblem}</p> : null}
             <Button
+              disabled={passwordReset.issuing}
               onClick={() => {
                 void resetPassword();
               }}
