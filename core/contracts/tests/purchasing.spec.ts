@@ -839,6 +839,53 @@ describe('PUR-T00f declared packages', () => {
     expect(issuePaths(result)).toEqual(['lines.1.units.0.label']);
   });
 
+  /** Full lines, then one with the rest, all with their own package numbers. */
+  function receiptOf(packageCount: number) {
+    const [line] = newExpectedReceipt.lines;
+    const perLine = purchasingLimits.declaredUnitsPerLineMax;
+    const units = Array.from({ length: packageCount }, (_, index) => ({
+      ...declaredUnit,
+      label: `P-${index}`,
+    }));
+    return {
+      ...newExpectedReceipt,
+      lines: Array.from({ length: Math.ceil(packageCount / perLine) }, (_, index) => ({
+        ...line,
+        purchaseOrderLineId: `0199b2a0-7c31-7abc-8def-${String(index).padStart(12, '0')}`,
+        units: units.slice(index * perLine, (index + 1) * perLine),
+      })),
+    };
+  }
+
+  it('#1189 TC1 refuses a receipt of more packages than its labels can list, naming the limit', () => {
+    const limit = purchasingLimits.labelsPerReceiptMax;
+    expect(saveExpectedReceiptSchema.safeParse(receiptOf(limit)).success).toBe(true);
+
+    const beyond = saveExpectedReceiptSchema.safeParse(receiptOf(limit + 1));
+
+    expect(issuePaths(beyond)).toEqual(['lines']);
+    expect(beyond.error?.issues[0]?.message).toBe(
+      'A receipt declares at most 2000 packages. Split it into smaller receipts.',
+    );
+  });
+
+  it('#1189 TC1 names the limit of one line when a line declares too many packages', () => {
+    const units = Array.from(
+      { length: purchasingLimits.declaredUnitsPerLineMax + 1 },
+      (_, index) => ({
+        ...declaredUnit,
+        label: `P-${index}`,
+      }),
+    );
+
+    const result = saveExpectedReceiptSchema.safeParse(withUnits(units));
+
+    expect(issuePaths(result)).toEqual(['lines.0.units']);
+    expect(result.error?.issues[0]?.message).toBe(
+      'An order line declares at most 500 packages in one receipt.',
+    );
+  });
+
   it('PUR-T00f TC3 accepts distinct package numbers', () => {
     const distinct = withUnits([declaredUnit, { ...declaredUnit, label: 'P-02' }]);
     expect(saveExpectedReceiptSchema.safeParse(distinct).success).toBe(true);

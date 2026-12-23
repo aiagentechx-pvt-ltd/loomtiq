@@ -27,7 +27,6 @@ import { findGateArrivals, type GatePorts, type VehicleArrival } from '@loomtiq/
 import {
   ItemChangeListeners,
   readItemsByCodes,
-  readItemsByIds,
   readPartiesByCodes,
   readPartiesByIds,
 } from '@loomtiq/master-data';
@@ -54,6 +53,7 @@ import {
 import { isActiveUnit, readUnitCodes, readUnitsByCodes } from '@loomtiq/reference';
 import type { LabellingPorts } from '@loomtiq/labelling';
 import type { ShippingPorts } from '@loomtiq/shipping';
+import { itemLookup } from './named-items';
 import {
   loadAllocationPolicy,
   loadApparelPackageTypes,
@@ -249,7 +249,7 @@ function purchasingPorts(
     ...(packageWeightRules ? { packageWeightRules: () => packageWeightRules } : {}),
     checkPackageAttributes: (typeKey, attributes) =>
       checkPackageAttributes(packages, typeKey, attributes),
-    lookupItems: namedItems,
+    lookupItems: itemLookup(),
     lookupUnits: readUnitsByCodes,
     lookupSuppliers: namedParties,
     lookupItemsByCode: readItemsByCodes,
@@ -357,7 +357,7 @@ function qualityPorts(
       defectCatalogue: () => qualityPack.defectCatalogue,
     }),
     ...(floorPush && { inspectionRequested: tellInspectors(floorPush) }),
-    lookupItems: namedItems,
+    lookupItems: itemLookup(),
     lookupSuppliers: namedParties,
     lookupStockLocationType: readStockKeyLocationType,
     changeStockStatus: (call) =>
@@ -397,13 +397,6 @@ function qualityPorts(
       );
     },
   };
-}
-
-async function namedItems(tx: AppDatabase, ids: readonly string[]) {
-  const rows = await readItemsByIds(tx, ids);
-  return new Map(
-    rows.map((row) => [row.id, { id: row.id, code: row.code, name: row.name, active: row.active }]),
-  );
 }
 
 async function namedParties(tx: AppDatabase, ids: readonly string[]) {

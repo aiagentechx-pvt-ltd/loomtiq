@@ -2,12 +2,14 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { purchasingMessages } from '@loomtiq/contracts';
 import {
   MemoryPurchasingApi,
   packingListSampleCommandId,
   packingListSampleFiles,
   receivingSamplePeople,
 } from '@loomtiq/purchasing/ui';
+import { WriteErrorCode, writeErrorMessage } from '@loomtiq/write/envelope';
 import { chooseArrival, openUpload, renderBoard, uploadNamed } from './packing-list-fixtures';
 
 afterEach(() => {
@@ -80,6 +82,27 @@ describe('packing list upload', () => {
     const sent = commit.mock.calls[0]?.[0];
     expect(sent?.request.commandId).toBe(packingListSampleCommandId);
     expect(await screen.findByText(/Imported ER-0002 with 2 packages/)).toBeInTheDocument();
+  });
+
+  it('#1189 TC2 shows why the server refused the import', async () => {
+    const api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id });
+    vi.spyOn(api, 'commitPackingList').mockResolvedValue({
+      ok: false,
+      failure: {
+        code: WriteErrorCode.invalid,
+        message: writeErrorMessage(WriteErrorCode.invalid),
+        fields: [{ field: 'lines', message: purchasingMessages.tooManyPackages }],
+      },
+    });
+    renderBoard(api);
+    await openUpload();
+    await chooseArrival('2026-12-10');
+    await uploadNamed(packingListSampleFiles.clean);
+    await screen.findByRole('table', { name: 'Package rows' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Import' }));
+
+    expect(await screen.findByText(purchasingMessages.tooManyPackages)).toBeInTheDocument();
   });
 
   it('#748 TC5 an import raises the Active tab count by one', async () => {
