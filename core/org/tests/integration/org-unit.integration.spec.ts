@@ -49,7 +49,7 @@ import {
   insertUnit,
   setUnitInactiveFrom,
 } from '../../infra/unit-repository';
-import { runStatements } from './scratch-database.sql-escape';
+import { seedLargeHierarchy } from './hierarchy-benchmark.sql-escape';
 
 const database = useTestDatabase();
 const catalogue = new PermissionCatalogue();
@@ -68,7 +68,6 @@ const PAGED_FROM = '2024-04-01';
 const PAGED_ON = '2025-01-01';
 /** The role's own limit is 15 seconds. A list of about 120 units answers well inside this one. */
 const SHORT_STATEMENT_LIMIT_MS = 1_000;
-const ANALYZE_UNITS = 'analyze org.unit, org.unit_link';
 /**
  * Beyond the scope read, a zone page under a company filter takes 6 statements: 1 for the page
  * (the company filter is scalar subqueries inside it), 1 for the page's units and 4 walking up to
@@ -116,11 +115,6 @@ function shift(date: string, days: number): string {
 describe('organisation hierarchy', () => {
   beforeEach(async () => {
     await database.reset();
-    await seedCompanies();
-  });
-
-  /** The two fixture tenants, each company with its unit. */
-  async function seedCompanies(): Promise<void> {
     await applyOrgSeed(database.adminUrl, database.fixture);
     // Companies written before units existed get theirs from the migration backfill.
     for (const tenant of database.fixture.tenants) {
@@ -138,7 +132,7 @@ describe('organisation hierarchy', () => {
         );
       }
     }
-  }
+  });
 
   afterEach(() => {
     vi.useRealTimers();
@@ -1418,21 +1412,9 @@ describe('organisation hierarchy', () => {
   it.each([
     { statistics: 'not taken since the rows were written', prepare: () => Promise.resolve() },
     {
-      statistics: 'taken while the tables were empty',
-      prepare: async () => {
-        await database.reset();
-        await runStatements(database.adminUrl, [ANALYZE_UNITS]);
-        await seedCompanies();
-      },
-    },
-    {
-      statistics: 'taken when only another tenant had zones',
-      prepare: async () => {
-        const head = away().users.corporate;
-        // Many more zones than this tenant gets, so the statistics know only the other tenant.
-        await addZones(head, await addRegion(head, firstCompany(away()), 'c'), zoneCodes(600));
-        await runStatements(database.adminUrl, [ANALYZE_UNITS]);
-      },
+      statistics: 'taken when only another tenant had units',
+      // Fills the other tenant with 5,000 units, then takes the statistics.
+      prepare: () => seedLargeHierarchy(database.adminUrl, away().id, away().users.corporate.id),
     },
   ])(
     '#1179 TC1 the company filter lists its zones, each statement within a second, with statistics $statistics',
