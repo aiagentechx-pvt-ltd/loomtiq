@@ -358,18 +358,18 @@ describe('disposition screen', () => {
 
   it.each([
     {
-      behaviour:
-        '#900 TC1 names the lot and both quantities when more is on hold than was asked for',
+      testCase: '#900 TC1',
+      cause: 'more is on hold than was asked for',
       refusal: qualityDecisionErrors.heldStockNotCovered,
       difference: 'LOT-7: 55 KGM / 50 KGM',
     },
     {
-      behaviour:
-        '#1185 TC5 names the lot and both quantities when another request would be left short',
+      testCase: '#1185 TC5',
+      cause: 'another request would be left short',
       refusal: qualityDecisionErrors.heldStockShort,
       difference: 'LOT-7: 100 KGM / 160 KGM',
     },
-  ])('$behaviour', async ({ refusal, difference }) => {
+  ])('$testCase names the lot and both quantities when $cause', async ({ refusal, difference }) => {
     const api = new MemoryQualityApi();
     const { code, message } = refusal;
     vi.spyOn(api, 'decide').mockResolvedValue({
