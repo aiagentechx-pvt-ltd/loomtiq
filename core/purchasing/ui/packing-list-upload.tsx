@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ChangeEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import type { PackingListMapping, PackingListPreview } from '@loomtiq/contracts';
 import {
   Button,
@@ -10,11 +10,12 @@ import {
   LookupSelect,
   PlainDateField,
   Select,
+  Stack,
   TextField,
   useIntentCommandId,
   type SelectOption,
 } from '@loomtiq/ui/form';
-import { useMessages } from '@loomtiq/ui/shell';
+import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import {
   canImport,
   mappingFieldLabels,
@@ -22,6 +23,7 @@ import {
   packingListDateFormatOptions,
   packingListDecimalOptions,
 } from './packing-list-upload-logic';
+import { PackingListFileField } from './packing-list-file-field';
 import { PackingListPreviewTable } from './packing-list-preview-table';
 import { PackingListReplace, type ReplaceReceiptApi } from './packing-list-replace';
 import {
@@ -111,44 +113,54 @@ function HeaderFields(props: {
           props.onDraft({ ...props.draft, vehicleRef: vehicleRef === '' ? null : vehicleRef });
         }}
       />
-      <Button onClick={props.onDownload} disabled={props.draft.supplierId === ''}>
-        {t('purchasing.packingListUpload.downloadTemplate')}
-      </Button>
+      <div className="lq-actions">
+        <Button onClick={props.onDownload} disabled={props.draft.supplierId === ''}>
+          {t('purchasing.packingListUpload.downloadTemplate')}
+        </Button>
+      </div>
     </>
+  );
+}
+
+/** A `Select` under its visible name. `LookupSelect` would hand back a plain string, not the option's type. */
+function NamedSelect<T extends string>(props: {
+  labelKey: MessageKey;
+  value: T;
+  options: readonly SelectOption<T>[];
+  disabled: boolean;
+  onChange: (value: T) => void;
+}) {
+  const t = useMessages();
+  const id = useId();
+  return (
+    <div className="lq-field">
+      <label className="lq-field-label" htmlFor={id}>
+        {t(props.labelKey)}
+      </label>
+      <Select
+        id={id}
+        aria-label={t(props.labelKey)}
+        value={props.value}
+        disabled={props.disabled}
+        options={props.options}
+        onChange={props.onChange}
+      />
+    </div>
   );
 }
 
 function FileFields(props: {
   draft: PackingListDraft;
   file: File | null;
-  fileInputId: string;
   onDraft: (draft: PackingListDraft) => void;
   onFile: (file: File | null) => void;
   disabled: boolean;
 }) {
-  const t = useMessages();
-  function chooseFile(event: ChangeEvent<HTMLInputElement>) {
-    const next = event.target.files?.[0] ?? null;
-    event.target.value = '';
-    props.onFile(next);
-  }
   return (
     <>
-      <div className="lq-field">
-        <label className="lq-field-label" htmlFor={props.fileInputId}>
-          {t('purchasing.packingListUpload.file')}
-        </label>
-        <input
-          id={props.fileInputId}
-          type="file"
-          disabled={props.disabled}
-          accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
-          onChange={chooseFile}
-        />
-        {props.file ? <p>{props.file.name}</p> : null}
-      </div>
-      <Select
-        aria-label={t('purchasing.packingListUpload.decimalSeparator')}
+      <PackingListFileField file={props.file} disabled={props.disabled} onFile={props.onFile} />
+      <NamedSelect
+        labelKey="purchasing.packingListUpload.decimalSeparator"
         value={props.draft.decimalSeparator}
         disabled={props.disabled}
         options={packingListDecimalOptions}
@@ -156,8 +168,8 @@ function FileFields(props: {
           props.onDraft({ ...props.draft, decimalSeparator });
         }}
       />
-      <Select
-        aria-label={t('purchasing.packingListUpload.dateFormat')}
+      <NamedSelect
+        labelKey="purchasing.packingListUpload.dateFormat"
         value={props.draft.dateFormat}
         disabled={props.disabled}
         options={packingListDateFormatOptions}
@@ -251,7 +263,6 @@ function ReplaceStep({
 /** Upload dialog: template, preview, optional mapping confirm, then import. */
 export function PackingListUpload(props: PackingListUploadProps) {
   const t = useMessages();
-  const fileInputId = useId();
   const upload = usePackingListUpload(props);
   const { onStage } = props;
   const showsPreview = upload.preview !== null;
@@ -274,37 +285,38 @@ export function PackingListUpload(props: PackingListUploadProps) {
         if (!upload.importBusy) props.onClose();
       }}
     >
-      {props.suppliersProblem}
-      <HeaderFields
-        draft={upload.draft}
-        suppliers={props.suppliers}
-        suppliersLoading={props.suppliersLoading}
-        fixedSupplierId={props.fixedSupplierId}
-        onDraft={upload.changeDraft}
-        disabled={upload.importBusy}
-        onDownload={() => {
-          void upload.downloadTemplate();
-        }}
-      />
-      <FileFields
-        draft={upload.draft}
-        file={upload.file}
-        fileInputId={fileInputId}
-        onDraft={upload.changeDraft}
-        disabled={upload.importBusy}
-        onFile={upload.chooseFile}
-      />
-      <ReplaceStep upload={upload} api={importable ? props.replaceApi : undefined} />
-      <PreviewBody
-        preview={upload.preview}
-        failure={upload.failure}
-        file={upload.file}
-        mappingBusy={upload.mappingBusy}
-        onConfirmMapping={() => {
-          void upload.confirmMapping();
-        }}
-        onRetry={() => upload.changeDraft(upload.draft)}
-      />
+      <Stack gap="small">
+        {props.suppliersProblem}
+        <HeaderFields
+          draft={upload.draft}
+          suppliers={props.suppliers}
+          suppliersLoading={props.suppliersLoading}
+          fixedSupplierId={props.fixedSupplierId}
+          onDraft={upload.changeDraft}
+          disabled={upload.importBusy}
+          onDownload={() => {
+            void upload.downloadTemplate();
+          }}
+        />
+        <FileFields
+          draft={upload.draft}
+          file={upload.file}
+          onDraft={upload.changeDraft}
+          disabled={upload.importBusy}
+          onFile={upload.chooseFile}
+        />
+        <ReplaceStep upload={upload} api={importable ? props.replaceApi : undefined} />
+        <PreviewBody
+          preview={upload.preview}
+          failure={upload.failure}
+          file={upload.file}
+          mappingBusy={upload.mappingBusy}
+          onConfirmMapping={() => {
+            void upload.confirmMapping();
+          }}
+          onRetry={() => upload.changeDraft(upload.draft)}
+        />
+      </Stack>
     </FormDialog>
   );
 }
