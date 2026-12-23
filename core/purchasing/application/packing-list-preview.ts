@@ -248,7 +248,7 @@ function matchMappedRows(args: {
 }
 
 /** The items and units the rows name by code. */
-async function lookupNamedByRows(caller: PurchasingReadCaller, mapped: readonly MappedRow[]) {
+async function lookupItemsAndUnits(caller: PurchasingReadCaller, mapped: readonly MappedRow[]) {
   const itemCodes = distinctValues(mapped, 'itemCode');
   const unitCodes = distinctValues(mapped, 'unit');
   const itemsByCode = await readInScope(caller, (tx) =>
@@ -289,7 +289,7 @@ export async function previewPackingListForCommit(
     ...supplierAtBranch,
     liveReceiptId: document.liveReceipt?.id ?? null,
   });
-  const { itemsByCode, units } = await lookupNamedByRows(caller, mapped);
+  const { itemsByCode, units } = await lookupItemsAndUnits(caller, mapped);
   const matched = matchMappedRows({
     mapped,
     table,
