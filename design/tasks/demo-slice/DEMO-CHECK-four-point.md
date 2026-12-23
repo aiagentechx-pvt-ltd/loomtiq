@@ -32,7 +32,7 @@ Made by the seed (`products/loomtiq/apps/api/src/demo/seed-data.ts`):
 
 | Role (code)                             | Sign in as it for | Keys that matter here                                          |
 | --------------------------------------- | ----------------- | -------------------------------------------------------------- |
-| Buyer (`buyer`)                         | P1                | purchase order save, expected receipt view and save            |
+| Buyer (`buyer`)                         | P1                | purchase order save, expected receipt view, save and edit      |
 | Receiving clerk (`receiving-clerk`)     | P4, R1, S4        | goods receipt save, inspection request view                    |
 | Quality inspector (`quality-inspector`) | S, C, F, D        | inspection view and save, disposition save, status change save |
 | Storekeeper (`storekeeper`)             | V                 | stock and ledger view                                          |
@@ -44,7 +44,7 @@ Made by the seed (`products/loomtiq/apps/api/src/demo/seed-data.ts`):
 | P0   | As the owner, make the four users on **Administration → Users**                                                                                         | **Partly.** The user is saved, but the temporary password never appears (finding 2 in §6)                                                                |
 | P1   | As the buyer, upload a purchase order for `SUP-BG-01`: `THR-POLY-01`, 273 pieces (**Purchase orders → Upload purchase orders**)                         | **Yes.** `order-import-upload.tsx` in `core/purchasing/ui`                                                                                               |
 | P2   | As the owner, turn on handling units for `THR-POLY-01`                                                                                                  | **No screen.** `POST /v1/inventory/tracking-policy/dimensions` with `handlingUnitTracked: true`                                                          |
-| P3   | Upload a packing list with three packages of type `roll`, 91 pieces and an actual length of 91 m each (**Inbound control tower → Upload packing list**) | **Partly.** `packing-list-upload.tsx`. The seeded buyer is refused, so the owner imports it (finding 3 in §6)                                            |
+| P3   | Upload a packing list with three packages of type `roll`, 91 pieces and an actual length of 91 m each (**Inbound control tower → Upload packing list**) | **Partly.** `packing-list-upload.tsx`. On a demo seeded before #1033 the buyer is refused (finding 3 in §6)                                              |
 | P4   | As the clerk, open the receipt, count 273 at `QUA-01`, press **Save draft**, then record the three rolls on a pallet                                    | **Partly.** The web screen says "Pallets are not tracked yet". The field app records a roll with `POST /v1/purchasing/goods-receipts/:id/received-units` |
 
 **Without P2 to P4** a person can still walk S to F on the screens alone, with one roll: receive the seeded `ER-00001` into `QUA-01`. The 100 m of `FAB-WOV-01` become one request, and the capture screen shows the lot as "Roll GRN-…-1 · 1 of 1". Step D2 needs more than one roll.
