@@ -1,4 +1,8 @@
-import { handlingUnitViewSchema, inventoryCommandLimits } from '@loomtiq/contracts';
+import {
+  handlingUnitViewSchema,
+  inventoryCommandLimits,
+  type HandlingUnitView,
+} from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, useTestDatabase } from '@loomtiq/testing';
 import { receiveStockCommand, scrapCommand } from '../../index';
@@ -27,6 +31,8 @@ const { storedUnit } = unitReads(database);
 
 const BIG_UNIT_LINES = 50;
 const SMALL_UNIT_LINES = 2;
+const MANY_BOXES = 20;
+const FEW_BOXES = 2;
 
 /** A pallet holds boxes and stock of its own; a box and a carton hold stock. */
 const readPorts = {
@@ -38,6 +44,12 @@ const readPorts = {
         {
           key: 'type_pallet',
           messageKey: 'pack.pallet',
+          maxContentKeys: 5,
+          mayContain: ['type_box', 'type_crate'],
+        },
+        {
+          key: 'type_crate',
+          messageKey: 'pack.crate',
           maxContentKeys: 5,
           mayContain: ['type_box'],
         },
@@ -81,6 +93,7 @@ function unitLine(input: {
 
 const pallet = (code: string) => ({ code, typeKey: 'type_pallet' });
 const box = (code: string) => ({ code, typeKey: 'type_box' });
+const crate = (code: string) => ({ code, typeKey: 'type_crate' });
 
 async function readUnitByCode(code: string, user = clerk()) {
   const { id } = await storedUnit(code);
@@ -95,6 +108,17 @@ async function readView(code: string, user = clerk()) {
   return handlingUnitViewSchema.parse(view);
 }
 
+/** The nested stock by the code of the unit that holds it. */
+function nestedStockOf(view: HandlingUnitView) {
+  return view.nestedContents
+    .map((line) => ({
+      unit: line.handlingUnit?.code ?? '',
+      itemId: line.item.id,
+      onHand: line.onHand,
+    }))
+    .sort((left, right) => left.unit.localeCompare(right.unit));
+}
+
 /** A pallet P1 at `placeId` with boxes D1 and D2 nested in it and its own stock of `ownItem`. */
 async function palletWithTwoBoxes(placeId: string) {
   const boxItem = await unitItem();
@@ -105,6 +129,32 @@ async function palletWithTwoBoxes(placeId: string) {
   ]);
   await receive([unitLine({ itemId: ownItem, placeId, unit: pallet('P1'), value: '7' })]);
   return { boxItem, ownItem };
+}
+
+/** Puts 9 of a new item, kept on the second branch, into the unit; gives the item's id. */
+async function stockOfAnotherBranchIn(handlingUnitId: string): Promise<string> {
+  const otherPlaceId = await seedLocation('storage', 1);
+  const otherItemId = await seedItem({ unit: 'NAR' });
+  const actor = clerk();
+  await asUser(database, actor, async (tx) => {
+    const { id: stockKeyId } = await internStockKey(tx, writeStamp(actor), {
+      ...availableOwnKey({
+        branchId: branchId(1),
+        itemId: otherItemId,
+        locationId: otherPlaceId,
+      }),
+      handlingUnitId,
+    });
+    await tx.insert(balance).values({
+      tenantId: actor.tenantId,
+      branchId: branchId(1),
+      stockKeyId,
+      qtyBase: '9',
+      createdBy: actor.id,
+      updatedBy: actor.id,
+    });
+  });
+  return otherItemId;
 }
 
 describe('handling unit read', () => {
@@ -136,6 +186,36 @@ describe('handling unit read', () => {
       handlingUnit: { id: view.id, code: 'P1' },
     });
     expect(view.location).toMatchObject({ id: placeId });
+  });
+
+  it("#1040 TC1 a pallet gives its boxes' stock as nested contents, apart from its own", async () => {
+    const { boxItem, ownItem } = await palletWithTwoBoxes(await seedLocation('storage'));
+
+    const view = await readView('P1');
+
+    expect(view.contents.map((line) => line.item.id)).toEqual([ownItem]);
+    expect(nestedStockOf(view)).toEqual([
+      { unit: 'D1', itemId: boxItem, onHand: { value: '10', unit: 'NAR' } },
+      { unit: 'D2', itemId: boxItem, onHand: { value: '10', unit: 'NAR' } },
+    ]);
+  });
+
+  it('#1040 TC2 stock two levels down is nested contents of the pallet', async () => {
+    const placeId = await seedLocation('storage');
+    const itemId = await unitItem();
+    await receive([
+      unitLine({ itemId, placeId, unit: crate('K1'), parent: pallet('P1'), value: '3' }),
+    ]);
+    await receive([unitLine({ itemId, placeId, unit: box('D1'), parent: crate('K1') })]);
+
+    const view = await readView('P1');
+
+    expect(view.children.map((child) => child.code)).toEqual(['K1']);
+    expect(view.contents).toEqual([]);
+    expect(nestedStockOf(view).map((stock) => [stock.unit, stock.onHand.value])).toEqual([
+      ['D1', '10'],
+      ['K1', '3'],
+    ]);
   });
 
   it('INV-FA03 TC1 a box shows the pallet it sits in and the stock it holds', async () => {
@@ -220,33 +300,57 @@ describe('handling unit read', () => {
     const placeId = await seedLocation('storage');
     await palletWithTwoBoxes(placeId);
     const { id: palletId } = await storedUnit('P1');
-    const otherPlaceId = await seedLocation('storage', 1);
-    const otherItemId = await seedItem({ unit: 'NAR' });
-    const actor = clerk();
-    await asUser(database, actor, async (tx) => {
-      const { id: stockKeyId } = await internStockKey(tx, writeStamp(actor), {
-        ...availableOwnKey({
-          branchId: branchId(1),
-          itemId: otherItemId,
-          locationId: otherPlaceId,
-        }),
-        handlingUnitId: palletId,
-      });
-      await tx.insert(balance).values({
-        tenantId: actor.tenantId,
-        branchId: branchId(1),
-        stockKeyId,
-        qtyBase: '9',
-        createdBy: actor.id,
-        updatedBy: actor.id,
-      });
-    });
+    const otherItemId = await stockOfAnotherBranchIn(palletId);
 
     const view = await readView('P1', tenantBranchUser(homeTenant(database), 0));
 
     expect(view.contents.map((line) => line.item.id)).not.toContain(otherItemId);
     expect(view.contents).toHaveLength(1);
     expect(view.location).toMatchObject({ id: placeId });
+  });
+
+  it("#1040 TC2 another branch's stock in a nested unit is not shown", async () => {
+    await palletWithTwoBoxes(await seedLocation('storage'));
+    const { id: boxId } = await storedUnit('D1');
+    const otherItemId = await stockOfAnotherBranchIn(boxId);
+
+    const view = await readView('P1', tenantBranchUser(homeTenant(database), 0));
+
+    expect(view.nestedContents.map((line) => line.item.id)).not.toContain(otherItemId);
+    expect(view.nestedContents).toHaveLength(2);
+  });
+
+  it('#1040 TC3 a pallet of 20 boxes costs the statements of a pallet of 2', async () => {
+    const placeId = await seedLocation('storage');
+    const itemId = await unitItem();
+    const boxLines = (palletCode: string, count: number) =>
+      Array.from({ length: count }, (_, index) =>
+        unitLine({
+          itemId,
+          placeId,
+          unit: box(`${palletCode}-D${index}`),
+          parent: pallet(palletCode),
+        }),
+      );
+    await receive(boxLines('SMALL', FEW_BOXES));
+    await receive(boxLines('BIG', MANY_BOXES));
+    const small = await storedUnit('SMALL');
+    const big = await storedUnit('BIG');
+    const counting = countingReaderOf(database, clerk());
+    try {
+      const statementsOf = async (unitId: string, boxCount: number) => {
+        const before = counting.statements();
+        const view = await readHandlingUnit(counting.reader, stockReadPorts(), unitId);
+        expect(view?.nestedContents).toHaveLength(boxCount);
+        return counting.statements() - before;
+      };
+      await statementsOf(small.id, FEW_BOXES);
+      const fewBoxes = await statementsOf(small.id, FEW_BOXES);
+      const manyBoxes = await statementsOf(big.id, MANY_BOXES);
+      expect(manyBoxes).toBe(fewBoxes);
+    } finally {
+      await counting.end();
+    }
   });
 
   it('INV-FA03 TC5 a unit with 50 lines costs the statements of a unit with 2', async () => {

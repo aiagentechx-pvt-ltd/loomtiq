@@ -156,6 +156,7 @@ describe('handling unit view and scan', () => {
       attributes: [],
       children: [],
       contents: [],
+      nestedContents: [],
     };
     expect(handlingUnitViewSchema.parse(emptyHandlingUnitView)).toEqual(emptyHandlingUnitView);
   });

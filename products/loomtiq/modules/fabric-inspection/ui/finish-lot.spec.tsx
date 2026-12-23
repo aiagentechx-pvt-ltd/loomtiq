@@ -92,6 +92,25 @@ describe('capture screen C: finish the lot', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
+  it('#1031 TC2 sends the same command again when the first answer was lost, then closes the dialog', async () => {
+    const api = new SampleCaptureApi();
+    api.lostLotFinishAnswers = 1;
+    const onFinished = vi.fn();
+    renderScreen(api, { onFinished });
+    await finishOneRoll(api);
+    const dialog = await openFinishLot();
+    const confirm = within(dialog).getByRole('button', { name: 'Finish lot' });
+    await userEvent.click(confirm);
+    expect(await within(dialog).findByText(/Not saved/)).toBeInTheDocument();
+    await waitFor(() => expect(confirm).toBeEnabled());
+    expect(onFinished).not.toHaveBeenCalled();
+    await userEvent.click(confirm);
+    await waitFor(() => expect(onFinished).toHaveBeenCalledTimes(1));
+    expect(api.lotFinishes).toHaveLength(2);
+    expect(api.lotFinishes[1]).toEqual(api.lotFinishes[0]);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
   it('#962 TC3 uses floor density and large tiles on a touch screen only', async () => {
     const { container, unmount } = renderScreen(new SampleCaptureApi(), { touch: true });
     const severity = await screen.findByRole('radiogroup', { name: 'Severity' });

@@ -43,6 +43,7 @@ class Replays<Result> {
 export class MemoryInspectionApi implements QualityInspectionApi {
   private readonly runs = new Map<string, InspectionRun>();
   private readonly started = new Replays<StartInspectionResult>();
+  private readonly finished = new Replays<StartInspectionResult>();
   private readonly captured = new Replays<CaptureResult>();
 
   private unitRun(unitId: string): InspectionRun | undefined {
@@ -210,7 +211,7 @@ export class MemoryInspectionApi implements QualityInspectionApi {
 
   finishInspection(command: Parameters<QualityInspectionApi['finishInspection']>[0]) {
     return Promise.resolve(
-      this.captured.run(command.commandId, () => {
+      this.finished.run(command.commandId, () => {
         const run = this.runs.get(command.requestId);
         if (!run) {
           return refused(NOT_FOUND);
@@ -223,14 +224,24 @@ export class MemoryInspectionApi implements QualityInspectionApi {
         }
         const defects = run.units.flatMap((unit) => unit.defects);
         const lotResult = { ...sampleScore({ defects }), unitsInspected: run.units.length };
+        const version = run.requestVersion + 1;
         this.runs.set(command.requestId, {
           ...run,
           state: 'finished',
           requestState: 'awaiting_decision',
-          requestVersion: run.requestVersion + 1,
+          requestVersion: version,
           lotResult,
         });
-        return { ok: true, result: { commandId: command.commandId, lineId: null } };
+        return {
+          ok: true,
+          result: {
+            commandId: command.commandId,
+            requestId: command.requestId,
+            inspectionId: run.inspectionId,
+            version,
+            state: 'awaiting_decision',
+          },
+        };
       }),
     );
   }
