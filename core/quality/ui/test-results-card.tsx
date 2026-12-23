@@ -42,6 +42,22 @@ const numericColumns: ReadonlySet<MessageKey> = new Set([
   'quality.disposition.results.column.quantity',
 ]);
 
+/** The heading row of a table with one row per sample unit; a number column stands at the end. */
+export function UnitTableHead({ columns }: { columns: readonly MessageKey[] }) {
+  const t = useMessages();
+  return (
+    <thead>
+      <tr>
+        {columns.map((word) => (
+          <th key={word} scope="col" className={numericColumns.has(word) ? 'lq-qty' : undefined}>
+            {t(word)}
+          </th>
+        ))}
+      </tr>
+    </thead>
+  );
+}
+
 export function UnitVerdict({ unit }: { unit: InspectionUnitView }) {
   const t = useMessages();
   if (unit.score === null) {
@@ -126,19 +142,7 @@ export function TestResultsCard({ inspection, unitCount }: TestResultsCardProps)
         </>
       ) : (
         <table className="lq-plan-table" aria-label={t('quality.disposition.results.title')}>
-          <thead>
-            <tr>
-              {columnWords.map((word) => (
-                <th
-                  key={word}
-                  scope="col"
-                  className={numericColumns.has(word) ? 'lq-qty' : undefined}
-                >
-                  {t(word)}
-                </th>
-              ))}
-            </tr>
-          </thead>
+          <UnitTableHead columns={columnWords} />
           <tbody>
             {view.run.units.map((unit) => (
               <UnitRow key={unit.inspectionUnitId} unit={unit} view={view} />
