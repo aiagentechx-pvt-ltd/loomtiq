@@ -118,7 +118,7 @@ export interface AppModuleOptions {
    * The consumer that blocks ERP access when Workforce makes an employee inactive. It needs the
    * tenant ids, which come from IAM when the API opens IAM itself. A test that injects
    * its own identity gives `tenants`, or gets no consumer. `intervalMs: 0` creates the
-   * consumer without the timer, for a test that calls `runOnce` itself.
+   * consumer without its timer; the receipt and session passes still run when the API starts.
    */
   employmentExit?: {
     tenants?: () => Promise<readonly string[]>;
