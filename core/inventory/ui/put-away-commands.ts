@@ -3,6 +3,7 @@ import {
   putAwayCommandSchema,
   type PutAwayQueueRow,
 } from '@loomtiq/contracts';
+import { z } from 'zod';
 import type { useIntentCommandId } from '@loomtiq/ui/form';
 import type { HandlingUnitApi } from './http-handling-unit-api';
 import type { InventoryCommandApi } from './http-inventory-command-api';
@@ -23,13 +24,37 @@ interface PutAwayPlan {
   /** One id per command, kept while a retry may follow (ADR-0008). */
   unitIds: IntentIds;
   lineIds: IntentIds;
-  apis: PutAwayApis;
 }
 
+const rowKeysSchema = z.array(z.string()).readonly();
+
 /** One command to send, and the row keys of its lines in line order. */
-export interface PutAwaySend {
-  rowKeys: readonly string[];
-  send: () => Promise<unknown>;
+const putAwaySendSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('units'),
+    rowKeys: rowKeysSchema,
+    command: moveHandlingUnitsCommandSchema,
+  }),
+  z.object({ kind: z.literal('lines'), rowKeys: rowKeysSchema, command: putAwayCommandSchema }),
+]);
+export type PutAwaySend = z.output<typeof putAwaySendSchema>;
+
+/** One press of Put away selected: how many rows it moves and what it sends. */
+export const putAwayAttemptSchema = z.object({
+  rowCount: z.int().positive(),
+  sends: z.array(putAwaySendSchema).min(1).readonly(),
+});
+export type PutAwayAttempt = z.output<typeof putAwayAttemptSchema>;
+
+/** Sends one command of an attempt. */
+export function sendPutAway(apis: PutAwayApis, sent: PutAwaySend): Promise<unknown> {
+  if (sent.kind === 'lines') {
+    return apis.commands.putAway(sent.command);
+  }
+  if (apis.unitCommands === undefined) {
+    throw new Error(`No client to put away the units ${sent.rowKeys.join(', ')}.`);
+  }
+  return apis.unitCommands.putAwayUnits(sent.command);
 }
 
 /**
@@ -68,16 +93,15 @@ export function putAwaySends(plan: PutAwayPlan): PutAwaySend[] | null {
   }
   const sends: PutAwaySend[] = [];
   if (unitLines.length > 0) {
-    const { unitCommands } = plan.apis;
     const command = moveHandlingUnitsCommandSchema.safeParse({
       commandId: plan.unitIds.commandIdFor(JSON.stringify({ lines: unitLines, businessDate })),
       businessDate,
       lines: unitLines,
     });
-    if (!command.success || unitCommands === undefined) {
+    if (!command.success) {
       return null;
     }
-    sends.push({ rowKeys: unitRowKeys, send: () => unitCommands.putAwayUnits(command.data) });
+    sends.push({ kind: 'units', rowKeys: unitRowKeys, command: command.data });
   }
   if (stockLines.length > 0) {
     const command = putAwayCommandSchema.safeParse({
@@ -88,7 +112,7 @@ export function putAwaySends(plan: PutAwayPlan): PutAwaySend[] | null {
     if (!command.success) {
       return null;
     }
-    sends.push({ rowKeys: stockRowKeys, send: () => plan.apis.commands.putAway(command.data) });
+    sends.push({ kind: 'lines', rowKeys: stockRowKeys, command: command.data });
   }
   return sends.length === 0 ? null : sends;
 }

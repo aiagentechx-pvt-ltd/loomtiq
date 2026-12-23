@@ -3,6 +3,7 @@ import {
   Button,
   ErrorState,
   FormSection,
+  HeldCommandNotice,
   InlineAlert,
   LoadingState,
   LookupSelect,
@@ -101,6 +102,12 @@ function RaiseForm({
   }
   return (
     <>
+      <HeldCommandNotice
+        offer={form.offer}
+        isBusy={form.isBusy}
+        onSendAgain={() => void form.raise()}
+        onDrop={form.drop}
+      />
       <RaiseHeader form={form} productionPlaces={productionPlaces} />
       {form.failure === null ? null : <InlineAlert tone="error" title={form.failure} />}
       <LinesTable form={form} items={items} />

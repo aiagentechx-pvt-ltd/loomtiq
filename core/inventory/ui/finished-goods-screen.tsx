@@ -1,5 +1,12 @@
 import { useState } from 'react';
-import { Button, DisabledReason, FormSection, InlineAlert, TextField } from '@loomtiq/ui/form';
+import {
+  Button,
+  DisabledReason,
+  FormSection,
+  HeldCommandNotice,
+  InlineAlert,
+  TextField,
+} from '@loomtiq/ui/form';
 import { useMessages } from '@loomtiq/ui/shell';
 import { ReceiptRow, type ReceiptRowProps } from './finished-goods-rows';
 import type { PlaceFinder } from './use-place-search';
@@ -48,6 +55,13 @@ function ReceiptForm({
   }
   return (
     <>
+      <HeldCommandNotice
+        offer={form.offer}
+        subject={form.heldJobCode}
+        isBusy={form.isBusy}
+        onSendAgain={() => void form.submit()}
+        onDrop={form.drop}
+      />
       <FormSection titleKey="inventory.finishedGoods.heading">
         <TextField
           labelKey="inventory.finishedGoods.job"

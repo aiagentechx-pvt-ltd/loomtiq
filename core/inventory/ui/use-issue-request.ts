@@ -124,12 +124,19 @@ function useIssueNotice() {
   return { failure, refusedLine, showFailure, showRefusal };
 }
 
+/** The issue of this request whose result is not known: a part issue leaves room for a second one. */
+const useHeldIssue = ({ materialRequestId }: MaterialRequest) =>
+  useHeldCommand({
+    place: `inventory.issue:${materialRequestId}`,
+    schema: issueAgainstRequestCommandSchema,
+  });
+
 /** The chosen lines, and the one issue command that sends them. */
 export function useIssueLines(api: MaterialRequestApi, source: IssueSource) {
   const t = useMessages();
   const { timeZone } = useBranchClock();
   const ids = useIntentCommandId();
-  const { held, send, notJudgedWords } = useHeldCommand<IssueAgainstRequestCommand>();
+  const { held, offer, send, dropOffer, notJudgedWords } = useHeldIssue(source.request);
   const choices = useLineChoices(source.held);
   const { failure, refusedLine, showFailure, showRefusal } = useIssueNotice();
   const [isBusy, setIsBusy] = useState(false);
@@ -180,5 +187,10 @@ export function useIssueLines(api: MaterialRequestApi, source: IssueSource) {
     isLocked: isBusy || held !== null,
     isIssued,
     confirm,
+    offer,
+    drop: () => {
+      dropOffer();
+      showFailure(null);
+    },
   };
 }
