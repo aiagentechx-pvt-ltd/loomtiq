@@ -199,7 +199,7 @@ describe('useHeldCommand with a place in the browser', () => {
 
     expect(after.result.current).toMatchObject({ held: null, offer: null });
     expect(after.result.current.notJudgedWords(alreadySaved)).toBe(
-      'This was already saved the first time it was sent. Check it before you enter it again.',
+      'This was already saved the first time it was sent. Check it. To enter the same again on purpose, reload the page first.',
     );
     after.unmount();
     expect(openScreen().result.current.offer).toBeNull();

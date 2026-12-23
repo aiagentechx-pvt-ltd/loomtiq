@@ -145,7 +145,7 @@ describe('an inventory command kept over a new sign-in', () => {
           { code: 'idempotency_conflict', message: 'Used with different content.' },
           { status: 409 },
         ),
-      'This was already saved the first time it was sent. Check it before you enter it again.',
+      'This was already saved the first time it was sent. Check it. To enter the same again on purpose, reload the page first.',
     ],
   ])('#975 TC1 issue against a request: says above the table that %s', async (_, answer, words) => {
     const fetchImpl = vi
