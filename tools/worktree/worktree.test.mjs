@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   realpathSync,
   rmSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -67,17 +68,39 @@ test('#166 a worktree with its own install is left alone', (context) => {
   const { worktree } = checkoutWithWorktree(context);
   mkdirSync(join(worktree, 'node_modules'));
 
-  assert.throws(() => linkInstall(worktree), /already has a node_modules/);
+  assert.throws(() => linkInstall(worktree), /already exists/);
   assert.deepEqual(unlinkInstall(worktree), []);
   assert.ok(lstatSync(join(worktree, 'node_modules')).isDirectory());
 });
 
 test('#166 a worktree that still has links is not removed', (context) => {
-  const { main, worktree } = checkoutWithWorktree(context);
+  const { worktree } = checkoutWithWorktree(context);
   linkInstall(worktree);
 
   assert.throws(() => removeWorktree(worktree), /still links node_modules/);
   assert.ok(existsSync(worktree));
+});
+
+test('#166 a link whose package.json was deleted still stops the removal', (context) => {
+  const { worktree } = checkoutWithWorktree(context);
+  linkInstall(worktree);
+  git(worktree, 'rm', 'tools/plugin/package.json');
+  unlinkSync(join(worktree, 'node_modules'));
+
+  assert.throws(() => removeWorktree(worktree), /still links tools\/plugin\/node_modules/);
+});
+
+test('#166 a project folder that is taken stops the linking before it starts', (context) => {
+  const { worktree } = checkoutWithWorktree(context);
+  mkdirSync(join(worktree, 'tools/plugin/node_modules'));
+
+  assert.throws(() => linkInstall(worktree), /already exists/);
+  assert.deepEqual(linkedFolders(worktree), []);
+});
+
+test('#166 removing an unlinked worktree leaves the shared install as it was', (context) => {
+  const { main, worktree } = checkoutWithWorktree(context);
+  linkInstall(worktree);
 
   unlinkInstall(worktree);
   removeWorktree(worktree);

@@ -4,7 +4,7 @@
 //   pnpm worktree:remove <path>   remove a worktree, refused while it still has links
 // `worktree:link` runs before the worktree has an install, so this file uses Node only.
 import { spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, readFileSync, symlinkSync, unlinkSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, symlinkSync, unlinkSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,7 +19,7 @@ function git(folder, ...args) {
 }
 
 /** The main checkout of a worktree: git always lists it first. */
-export function mainCheckoutOf(worktree) {
+function mainCheckoutOf(worktree) {
   const [firstLine] = git(worktree, 'worktree', 'list', '--porcelain').split('\n');
   return resolve(firstLine.replace(/^worktree /, ''));
 }
@@ -32,13 +32,23 @@ function installFolders(checkout) {
     .map((manifest) => join(dirname(manifest), 'node_modules'));
 }
 
-function isLink(path) {
-  return lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() ?? false;
+/**
+ * The node_modules folders of a worktree that are links into another install. It looks in every
+ * folder: a link stays behind when its package.json is moved or deleted after linking.
+ */
+export function linkedFolders(worktree, folder = '') {
+  return readdirSync(join(worktree, folder), { withFileTypes: true }).flatMap((entry) => {
+    const path = join(folder, entry.name);
+    if (entry.name === 'node_modules') {
+      return entry.isSymbolicLink() ? [path] : [];
+    }
+    return entry.isDirectory() ? linkedFolders(worktree, path) : [];
+  });
 }
 
-/** The node_modules folders of a worktree that are links into another install. */
-export function linkedFolders(worktree) {
-  return installFolders(worktree).filter((folder) => isLink(join(worktree, folder)));
+/** Whether something is at the path. A link counts, even one whose target is gone. */
+function isTaken(path) {
+  return lstatSync(path, { throwIfNoEntry: false }) !== undefined;
 }
 
 function assertSameLockfile(worktree, mainCheckout) {
@@ -57,18 +67,20 @@ function assertSameLockfile(worktree, mainCheckout) {
 /** Links every node_modules folder of the main checkout into the worktree, and returns them. */
 export function linkInstall(worktree) {
   const mainCheckout = mainCheckoutOf(worktree);
-  if (existsSync(join(worktree, 'node_modules'))) {
-    throw new Error(`${worktree} already has a node_modules folder. Nothing was linked.`);
+  const folders = installFolders(worktree);
+  const taken = folders.find((folder) => isTaken(join(worktree, folder)));
+  if (taken !== undefined) {
+    throw new Error(
+      `${join(worktree, taken)} already exists. Nothing was linked. If it is a link, run pnpm worktree:unlink first.`,
+    );
   }
   assertSameLockfile(worktree, mainCheckout);
-  const folders = installFolders(worktree).filter((folder) =>
-    existsSync(join(mainCheckout, folder)),
-  );
-  for (const folder of folders) {
+  const installed = folders.filter((folder) => existsSync(join(mainCheckout, folder)));
+  for (const folder of installed) {
     // On Windows a junction needs no administrator rights. Other systems ignore the type.
     symlinkSync(join(mainCheckout, folder), join(worktree, folder), 'junction');
   }
-  return folders;
+  return installed;
 }
 
 /** Removes the links of a worktree and returns them. A real node_modules folder stays. */
