@@ -106,6 +106,15 @@ describe('the supplier values line', () => {
     ).toBe('92.4 M · 31.2 KG · lot L-2292');
   });
 
+  it('#988 TC1 writes the quantities with their unit symbols and without trailing zeros', () => {
+    const roll = {
+      ...declaredOf('roll', 'R-1', 'S-1'),
+      quantity: { value: '92.400000', unit: 'MTR' },
+      declaredGrossWeight: { value: '31.200000', unit: 'KGM' },
+    };
+    expect(supplierValuesText(roll, (code) => `lot ${code}`)).toBe('92.4 m · 31.2 kg');
+  });
+
   it('APP-FA09 TC4 leaves out a lot and a weight the supplier did not give', () => {
     expect(
       supplierValuesText(

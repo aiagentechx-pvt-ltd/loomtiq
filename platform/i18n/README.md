@@ -148,7 +148,6 @@ pnpm exec nx test platform-i18n
 | bn, hi, ta, si                           | `floor.receive.scanned`                              |
 | bn, hi, ta, si                           | `floor.receive.currentPallet`                        |
 | bn, hi, ta, si                           | `floor.receive.flagged`                              |
-| bn, hi, ta, si                           | `floor.receive.goesToReview`                         |
 | bn, hi, ta, si                           | `floor.receive.inspectionPick`                       |
 | bn, hi, ta, si                           | `floor.receive.flagIssue`                            |
 | bn, hi, ta, si                           | `floor.receive.closePallet`                          |
