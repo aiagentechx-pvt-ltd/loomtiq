@@ -1,10 +1,17 @@
 import { useState } from 'react';
-import type { GoodsReceiptDetail } from '@loomtiq/contracts';
+import { purchasingLimits, type GoodsReceiptDetail } from '@loomtiq/contracts';
 import type { MessageKey } from '@loomtiq/i18n';
-import { FieldButton, FieldCard, MessageText, type FloorTrailing } from '@loomtiq/mobile-ui';
+import {
+  FieldButton,
+  FieldCard,
+  MessageText,
+  TextField,
+  type FloorTrailing,
+} from '@loomtiq/mobile-ui';
 import type { ScreenProps } from '../navigation/routes';
-import { PAUSE_REASONS, reasonSent, type PauseReason } from './pause-reasons';
+import { FIXED_PAUSE_REASONS, reasonSent, type FixedPauseReason } from './pause-reasons';
 import type { ReceiptFreshness } from './receive-read';
+import { useTypedReason } from './use-typed-reason';
 import type { useUnloadingAction } from './use-unloading-action';
 
 type UnloadingState = GoodsReceiptDetail['unloading']['state'];
@@ -38,7 +45,8 @@ function buttonLabel(next: 'pause' | 'resume', sendsAgain: boolean): MessageKey 
 
 /**
  * Pause or Resume, as the header button, and the reasons a pause asks for first. A send with no
- * answer yet is sent again as it was. The reasons close by themselves when the state changes.
+ * answer yet is sent again as it was. The reasons close by themselves when the state changes. A
+ * typed reason is kept here, so it outlives the moments the button is off (offline, reading again).
  */
 export function useUnloadingControl(input: ControlInput) {
   const { state, action } = input;
@@ -47,41 +55,74 @@ export function useUnloadingControl(input: ControlInput) {
   const sendsAgain = action.unansweredAction !== undefined;
   const next = action.unansweredAction ?? (state === 'running' ? 'pause' : 'resume');
   const offReasonKey = controlOffReason(input);
+  const pauseFor = (reason: string) => {
+    setAskedIn(undefined);
+    void action.send('pause', reason);
+  };
+  const typedReason = useTypedReason(pauseFor);
+  const askForReason = () => {
+    typedReason.close();
+    setAskedIn(state);
+  };
   const trailing: FloorTrailing = {
     labelKey: buttonLabel(next, sendsAgain),
     glyph: next,
     onPress: () => {
-      if (next === 'pause' && !sendsAgain) setAskedIn(state);
+      if (next === 'pause' && !sendsAgain) askForReason();
       else void action.send(next, null);
     },
     offReasonKey,
-  };
-  const choose = (reason: PauseReason) => {
-    setAskedIn(undefined);
-    void action.send('pause', reasonSent(reason));
   };
   return {
     trailing,
     offReasonKey,
     asking: askedIn === state && offReasonKey === undefined,
-    choose,
+    choose: (reason: FixedPauseReason) => pauseFor(reasonSent(reason)),
+    typedReason,
     keepUnloading: () => setAskedIn(undefined),
   };
 }
 
+type TypedReason = ReturnType<typeof useTypedReason>;
+
+/** "Other", and once it is pressed the field for the reason with its own send button. */
+function OtherReason({ typedReason }: { typedReason: TypedReason }) {
+  if (typedReason.text === undefined) {
+    return <FieldButton labelKey="floor.receive.pauseReason.other" onPress={typedReason.open} />;
+  }
+  return (
+    <>
+      <TextField
+        labelKey="floor.receive.pauseReason.typed"
+        text={typedReason.text}
+        onChangeText={typedReason.write}
+        limit={purchasingLimits.reasonLength}
+        errorKey={typedReason.errorKey}
+      />
+      <FieldButton
+        labelKey="floor.receive.pauseReason.send"
+        tone="primary"
+        onPress={typedReason.send}
+      />
+    </>
+  );
+}
+
 interface PauseReasonsProps {
-  choose: (reason: PauseReason) => void;
+  choose: (reason: FixedPauseReason) => void;
+  typedReason: TypedReason;
   keepUnloading: () => void;
 }
 
 /** The reasons a pause is asked for: the contract requires one. */
-export function PauseReasons({ choose, keepUnloading }: PauseReasonsProps) {
+export function PauseReasons({ choose, typedReason, keepUnloading }: PauseReasonsProps) {
   return (
     <FieldCard>
       <MessageText messageKey="floor.receive.pauseWhy" />
-      {PAUSE_REASONS.map((reason) => (
+      {FIXED_PAUSE_REASONS.map((reason) => (
         <FieldButton key={reason} labelKey={reason} onPress={() => choose(reason)} />
       ))}
+      <OtherReason typedReason={typedReason} />
       <FieldButton labelKey="floor.receive.keepUnloading" onPress={keepUnloading} />
     </FieldCard>
   );

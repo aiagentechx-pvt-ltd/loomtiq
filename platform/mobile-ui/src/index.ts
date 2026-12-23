@@ -55,3 +55,4 @@ export { MenuSheet, type MenuSheetProps } from './menu-sheet/menu-sheet';
 export { DataText, type DataTextProps, type DataTextSize } from './data-text/data-text';
 export { SplitRow, type SplitRowProps } from './split-row/split-row';
 export { HistoryRow, type HistoryRowProps } from './history-row/history-row';
+export { TextField, type TextFieldProps } from './text-field/text-field';

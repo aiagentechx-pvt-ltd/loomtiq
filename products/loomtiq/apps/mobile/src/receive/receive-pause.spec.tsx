@@ -1,4 +1,5 @@
-import { screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { purchasingLimits } from '@loomtiq/contracts';
 import { translate } from '@loomtiq/i18n';
 import {
   COMMAND_ID_V7,
@@ -260,9 +261,8 @@ it('APP-FA09 TC2 a refused send whose receipt then cannot be read does not say t
 });
 
 describe('the reason of a pause is stored in one language', () => {
-  async function pauseInHindi(
-    reasonKey: 'floor.receive.pauseReason.break' | 'floor.receive.pauseReason.other',
-  ) {
+  it('APP-FA09 TC2 sends the English words of the reason chosen on a screen in another language', async () => {
+    expect(translate('floor.receive.pauseReason.break', undefined, 'hi')).not.toBe('Break');
     const calls = serverAnswers({
       receipts: [receiptReply(runningUnloading), receiptReply(pausedUnloading)],
       posts: [pausedOk],
@@ -270,24 +270,93 @@ describe('the reason of a pause is stored in one language', () => {
     await renderReceive('online', 'hi');
     await screen.findByText('74 / 120');
     await press('floor.receive.pause', 'hi');
-    await press(reasonKey, 'hi');
+    await press('floor.receive.pauseReason.break', 'hi');
     await waitFor(() => expect(postsTo(calls)).toHaveLength(1));
-    return bodyOf(postsTo(calls)[0]);
+    expect(bodyOf(postsTo(calls)[0])).toMatchObject({ action: 'pause', reason: 'Break' });
+  });
+});
+
+describe('a pause for a reason the worker types', () => {
+  const reasonField = () => screen.getByLabelText(translate('floor.receive.pauseReason.typed'));
+
+  async function renderWithOtherOpen() {
+    const rendered = await renderRunning({
+      receipts: [receiptReply(runningUnloading), receiptReply(pausedUnloading)],
+      posts: [pausedOk],
+    });
+    await press('floor.receive.pause');
+    await press('floor.receive.pauseReason.other');
+    return rendered;
   }
 
-  it('APP-FA09 TC2 sends the English words of the reason chosen on a screen in another language', async () => {
-    expect(translate('floor.receive.pauseReason.break', undefined, 'hi')).not.toBe('Break');
-    expect(await pauseInHindi('floor.receive.pauseReason.break')).toMatchObject({
+  it('#902 TC2 Other opens the reason field and sends nothing yet', async () => {
+    const { calls } = await renderWithOtherOpen();
+    expect(reasonField().props.maxLength).toBe(purchasingLimits.reasonLength);
+    expect(postsTo(calls)).toHaveLength(0);
+  });
+
+  it('#902 TC2 the typed reason is sent as written, without the spaces around it', async () => {
+    const { calls } = await renderWithOtherOpen();
+    await fireEvent.changeText(reasonField(), '  बारिश, Dock 4 is wet ');
+    await press('floor.receive.pauseReason.send');
+    expect(
+      await screen.findByRole('button', { name: translate('floor.receive.resume') }),
+    ).toBeTruthy();
+    expect(postsTo(calls)).toHaveLength(1);
+    expect(bodyOf(postsTo(calls)[0])).toMatchObject({
       action: 'pause',
-      reason: 'Break',
+      reason: 'बारिश, Dock 4 is wet',
     });
   });
 
-  it('APP-FA09 TC2 sends Other as "Other reason (chosen in the field app)"', async () => {
-    expect(await pauseInHindi('floor.receive.pauseReason.other')).toMatchObject({
-      reason: 'Other reason (chosen in the field app)',
-    });
+  it.each(['', '   '])(
+    '#902 TC2 the empty reason "%s" is not sent and the field says why',
+    async (blank) => {
+      const { calls } = await renderWithOtherOpen();
+      await fireEvent.changeText(reasonField(), blank);
+      await press('floor.receive.pauseReason.send');
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        translate('floor.receive.pauseReason.empty'),
+      );
+      expect(postsTo(calls)).toHaveLength(0);
+      await fireEvent.changeText(reasonField(), 'Rain');
+      expect(screen.queryByRole('alert')).toBeNull();
+    },
+  );
+
+  it('#902 TC2 the typed reason is still there after the connection drops and returns', async () => {
+    const { view } = await renderWithOtherOpen();
+    await fireEvent.changeText(reasonField(), 'Rain');
+    await view.setConnection('offline');
+    expect(screen.queryByLabelText(translate('floor.receive.pauseReason.typed'))).toBeNull();
+    await view.setConnection('online');
+    expect(reasonField().props.value).toBe('Rain');
   });
+
+  it('#902 TC2 a pause asked for again starts without the reason typed before', async () => {
+    await renderWithOtherOpen();
+    await fireEvent.changeText(reasonField(), 'Rain');
+    await press('floor.receive.keepUnloading');
+    await press('floor.receive.pause');
+    expect(screen.queryByLabelText(translate('floor.receive.pauseReason.typed'))).toBeNull();
+    await press('floor.receive.pauseReason.other');
+    expect(reasonField().props.value).toBe('');
+  });
+
+  it.each([
+    ['floor.receive.pauseReason.break', 'Break'],
+    ['floor.receive.pauseReason.waiting', 'Waiting for the dock'],
+    ['floor.receive.pauseReason.equipment', 'Equipment problem'],
+  ] as const)(
+    '#902 TC3 the fixed reason %s is sent with one press, also with the field open',
+    async (reasonKey, reason) => {
+      const { calls } = await renderWithOtherOpen();
+      await fireEvent.changeText(reasonField(), 'Rain');
+      await press(reasonKey);
+      await waitFor(() => expect(postsTo(calls)).toHaveLength(1));
+      expect(bodyOf(postsTo(calls)[0])).toMatchObject({ action: 'pause', reason });
+    },
+  );
 });
 
 it('APP-FA09 TC2 a send with no answer is kept while the screen is open, also when it shows another delivery in between', async () => {
