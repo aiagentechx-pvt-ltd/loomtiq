@@ -7,7 +7,7 @@ import {
   type StockByStateCardProps,
 } from '@loomtiq/inventory/ui';
 import { httpPurchasingApi, type PurchasingReadApi } from '@loomtiq/purchasing/ui';
-import { httpQualityApi, type QualityReadApi } from '@loomtiq/quality/ui';
+import { httpQualityApi, tileFigure, type QualityReadApi } from '@loomtiq/quality/ui';
 import {
   Button,
   ColumnPair,
@@ -37,6 +37,7 @@ const openStates = ['requested', 'ready', 'in_progress', 'awaiting_decision'] as
 /** The counts come with every page of the worklist, so the smallest page is enough. */
 const COUNTS_PAGE_SIZE = 1;
 const DECISION_ROWS = 5;
+const WORKLIST_PATH = '/quality/worklist';
 
 type InboundSummaryApi = Pick<PurchasingReadApi, 'inboundSummary'>;
 type WorklistApi = Pick<QualityReadApi, 'worklist'>;
@@ -124,15 +125,6 @@ function ArrivalsCard({ api }: { api: InboundSummaryApi }) {
   );
 }
 
-/** The count of a state, or a dash when the worklist gives none: never a zero standing in for it. */
-function countText(
-  countsByState: WorklistPage['countsByState'],
-  state: (typeof openStates)[number],
-): string {
-  const entry = countsByState.find((candidate) => candidate.state === state);
-  return textOrDash(entry === undefined ? null : String(entry.count));
-}
-
 function InspectionCard({ api }: { api: WorklistApi }) {
   const t = useMessages();
   const load = useCallback(() => api.worklist({ pageSize: COUNTS_PAGE_SIZE }), [api]);
@@ -148,7 +140,7 @@ function InspectionCard({ api }: { api: WorklistApi }) {
           entries={openStates.map((state) => ({
             key: state,
             label: t(`quality.state.${state}`),
-            value: countText(countsByState, state),
+            value: textOrDash(tileFigure(countsByState, state)),
           }))}
         />
       )}
@@ -269,7 +261,7 @@ export default function ExecutivePage() {
     open(`/inventory/stock?state=${encodeURIComponent(stateKey)}`);
   };
   const openWorklist = () => {
-    open('/quality/worklist');
+    open(WORKLIST_PATH);
   };
   return (
     <PageFrame

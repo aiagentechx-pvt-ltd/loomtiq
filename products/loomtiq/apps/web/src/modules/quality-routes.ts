@@ -1,7 +1,7 @@
 import type { WebRoute } from './registry';
 
 // registry.ts is at its max-lines limit; the decision and inspection capture routes are listed here.
-export const inspectionRoutes: readonly WebRoute[] = [
+export const qualityRoutes: readonly WebRoute[] = [
   {
     path: 'quality/requests/*',
     href: 'quality/requests',

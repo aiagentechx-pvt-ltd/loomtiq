@@ -181,7 +181,7 @@ describe('route catalogue', () => {
     );
   });
 
-  it('#86 TC4 lists the executive page for a holder of any of its three view grants only', () => {
+  it('#86 TC4 lists the executive page for a holder of any of its three screens and nobody else', () => {
     const linksWith = (menus: MenuResponse['menus']) =>
       navigationFor(
         {

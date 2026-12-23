@@ -160,7 +160,7 @@ describe('executive page', () => {
       'IR-4',
       'IR-5',
     ]);
-    expect(within(rows[1] ?? document.body).getByText('24 Dec 2026')).toBeVisible();
+    expect(card('Needs a decision').getAllByText('24 Dec 2026')).toHaveLength(5);
     expect(screen.getByText(/^Not measured yet: dock-to-stock time/)).toBeVisible();
   });
 
@@ -251,13 +251,15 @@ describe('executive page', () => {
     expect(screen.queryByRole('button', { name: 'IR-1' })).toBeNull();
   });
 
-  it('#86 TC5 shows a dash without a due date and says when nothing waits for a decision', async () => {
+  it('#86 TC5 shows a dash for a request without a due date', async () => {
     session.grants = [inspectionRight];
     usePorts(requestsIn(['awaiting_decision']));
     renderPage();
     expect(await card('Needs a decision').findByRole('cell', { name: '—' })).toBeVisible();
-    cleanup();
+  });
 
+  it('#86 TC5 says when nothing waits for a decision', async () => {
+    session.grants = [inspectionRight];
     usePorts(requestsIn(['ready']));
     renderPage();
     expect(

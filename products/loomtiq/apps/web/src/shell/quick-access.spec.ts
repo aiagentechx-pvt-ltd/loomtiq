@@ -73,6 +73,10 @@ describe('quick access', () => {
     expect(routeForScreen('nothing.here', webRoutes)).toBeUndefined();
   });
 
+  it('#86 opens the Users page from its key, not the Administration overview that gathers it', () => {
+    expect(routeForScreen('access.users', webRoutes)?.path).toBe('administration/users');
+  });
+
   it('holds the contract limit', () => {
     expect(quickAccessLimit).toBe(preferenceLimits.quickAccess);
   });
