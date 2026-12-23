@@ -14,6 +14,7 @@ Worktrees that run integration tests at the same time on one server each need th
 
 | Symptom | Check |
 | --- | --- |
+| `local-database.integration.spec.ts` fails with `spawnSync docker ENOENT` or an error about `!override` | It starts the real `compose.yaml`, so it needs Docker Compose 2.24.4 or later, even when a database URL is set |
 | "applied migrations that are not in the journal" | Another tree's migrations are in your database: use a lane |
 
 ## Seed

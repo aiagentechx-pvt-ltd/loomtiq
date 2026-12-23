@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
@@ -51,7 +51,11 @@ function stockLine(index: number, over: Partial<StockLine> = {}): StockLine {
   };
 }
 
-function unitView(code: string, index: number): HandlingUnitView {
+function unitView(
+  code: string,
+  index: number,
+  over: Partial<HandlingUnitView> = {},
+): HandlingUnitView {
   return {
     id: sampleId(65, index),
     code,
@@ -61,6 +65,8 @@ function unitView(code: string, index: number): HandlingUnitView {
     attributes: [],
     children: [],
     contents: [stockLine(index + 10), stockLine(index + 20)],
+    nestedContents: [],
+    ...over,
   };
 }
 
@@ -75,12 +81,16 @@ const acceptingApi = (): CreateDispatch =>
 interface FormOptions {
   stock?: StockLine[];
   createDispatch?: CreateDispatch;
+  view?: HandlingUnitView;
 }
 
-function renderForm({ stock = looseStock, createDispatch = acceptingApi() }: FormOptions = {}) {
+function renderForm({
+  stock = looseStock,
+  createDispatch = acceptingApi(),
+  view = unitView('C1', 1),
+}: FormOptions = {}) {
   const send = createDispatch;
   const onCreated = vi.fn();
-  const view = unitView('C1', 1);
   render(
     <UiKitProvider timeZone="UTC" colorScheme="light">
       <DispatchForm
@@ -259,5 +269,36 @@ describe('dispatch form', () => {
 
     expect(await screen.findByText(/Units: 1/)).toBeDefined();
     expect(screen.getByText(/Pieces: 200/)).toBeDefined();
+  });
+
+  it('#1040 TC4 a pallet that holds only packages shows their items and pieces on its row and in both totals', async () => {
+    renderForm({
+      view: unitView('P1', 1, {
+        typeKey: 'pallet',
+        contents: [],
+        nestedContents: [stockLine(2), stockLine(3)],
+      }),
+    });
+
+    await scanUnit('P1');
+
+    const units = await screen.findByRole('table', { name: 'Units on this dispatch' });
+    expect(within(units).getByRole('cell', { name: 'item_2, item_3' })).toBeDefined();
+    expect(within(units).getAllByRole('cell', { name: /^200\b/ })).toHaveLength(2);
+    expect(screen.getByText(/Pieces: 200/)).toBeDefined();
+  });
+
+  it('#1040 TC5 a pallet with stock of its own and in packages counts each once', async () => {
+    renderForm({
+      view: unitView('P1', 1, {
+        typeKey: 'pallet',
+        contents: [stockLine(2)],
+        nestedContents: [stockLine(3), stockLine(4)],
+      }),
+    });
+
+    await scanUnit('P1');
+
+    expect(await screen.findByText(/Pieces: 300/)).toBeDefined();
   });
 });

@@ -8,7 +8,7 @@ pnpm db:up
 pnpm serve:iam
 ```
 
-`pnpm db:up` starts PostgreSQL only. The first time, or after an older volume, recreate it so the `iam` role exists:
+`pnpm db:up` starts PostgreSQL only. The first time, or after an older volume, recreate it so the `iam` role exists. This deletes the local databases; to keep data from an older volume, see [First run](../../README.md#first-run) first:
 
 ```bash
 docker compose down -v
