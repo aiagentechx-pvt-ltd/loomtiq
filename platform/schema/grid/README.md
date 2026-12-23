@@ -42,7 +42,7 @@ A lookup column reads `source` and `valueColumn` from the Data Schema and `label
 
 `cellRenderers` paints a layout column by its `display` name. `textOf` on that function supplies the plain text used for sort and search. A display with no painter still says it is not available.
 
-`features.search` hides the box (`false`), keeps the loaded-row search (`'loaded'`, the default), or emits the text through `onQueryChange` without filtering locally (`'host'`). `features.count: false` hides the server-mode count line.
+`features.search` hides the box (`false`), keeps the loaded-row search (`'loaded'`, the default), or emits the text through `onQueryChange` without filtering locally (`'host'`). `features.count: false` hides the server-mode count line. The loaded-row search keeps each row's text until the columns, the visible columns, `locale`, `toneFor`, `resolveVirtual`, `cellRenderers` or a lookup label change. On large lists, pass those functions with a stable identity.
 
 A bulk action with `confirm: false` runs at once, unless its tone is `danger`, which still asks first. Omit `confirm` and it still asks first. `confirm` may be the confirm sentence. `bulkActions` may be a function of the selected ids and can set `disabled` and `reason`. Set `retry: true` on an action to offer Retry failed and Retry remaining after a failed run. Those buttons use the action returned for the retry ids, including the function form, and they stay hidden when that action is missing, disabled, or not marked `retry`. A retry that needs a confirm opens the same dialog before `onAction({ id, ids, retry })`.
 

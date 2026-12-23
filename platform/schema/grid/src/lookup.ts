@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SchemaDataSource, LookupKey } from '@loomtiq/schema-core'
 import type { ColumnModel } from './columns.js'
 import { takeLookupBatch } from './lookup-batch.js'
@@ -14,6 +14,7 @@ export const LOOKUP_UNCONFIGURED = Symbol('lmtq-lookup-unconfigured')
  * Nothing in the layout or the grid props sets that field. A missing source,
  * an unmatched source id, or a missing label column is "not configured".
  * A network error is retried once and is not stored as "not found".
+ * The returned function changes only when the columns, the sources or a loaded label change.
  */
 export function useLookupText(
   columns: readonly ColumnModel[],
@@ -115,7 +116,7 @@ export function useLookupText(
     }
   }, [tick])
 
-  return (pointer: string, key: string) => {
+  return useCallback((pointer: string, key: string) => {
     const model = columnsRef.current.find((column) => column.pointer === pointer && column.lookup)
     if (!model?.lookup?.labelColumn) return LOOKUP_UNCONFIGURED
     const sourcesNow = sourcesRef.current
@@ -143,5 +144,5 @@ export function useLookupText(
       }
     }
     return undefined
-  }
+  }, [columns, sources, tick])
 }

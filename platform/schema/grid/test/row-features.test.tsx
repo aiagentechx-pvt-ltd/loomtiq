@@ -405,6 +405,18 @@ describe('host cell renderers', () => {
 })
 
 describe('search and count', () => {
+  it('#159 TC1 a search uses the text of the current cell renderers', () => {
+    const chipReading = (text: string) => Object.assign(() => <span>Chip</span>, { textOf: () => text })
+    const gridProps = props({ layout: layout([{ ...titleColumn, display: 'pill' }]), displays: ['pill'] })
+    const view = render(<SchemaGrid {...gridProps} cellRenderers={{ pill: chipReading('waiting') }} />)
+    const search = screen.getByRole('searchbox', { name: 'Search loaded rows' })
+    fireEvent.change(search, { target: { value: 'ready' } })
+    expect(screen.getByText(/No rows match filters/)).toBeTruthy()
+    view.rerender(<SchemaGrid {...gridProps} cellRenderers={{ pill: chipReading('ready now') }} />)
+    fireEvent.change(search, { target: { value: 'ready now' } })
+    expect(screen.getAllByText('Chip')).toHaveLength(2)
+  })
+
   it('can hide search and the count, or emit a host search without filtering', () => {
     const hidden = render(<SchemaGrid {...props({ features: { search: false } })} />)
     expect(screen.queryByRole('searchbox')).toBeNull()
