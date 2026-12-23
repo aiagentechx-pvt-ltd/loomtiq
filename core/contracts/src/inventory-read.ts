@@ -257,6 +257,8 @@ export const handlingUnitViewSchema = unitRef.extend({
   children: z.array(unitRef),
   /** Stock lines the unit holds directly. */
   contents: z.array(stockLineSchema),
+  /** Stock lines held by the units nested in it, at any depth; `contents` is not repeated. */
+  nestedContents: z.array(stockLineSchema),
 });
 
 export type HandlingUnitView = z.infer<typeof handlingUnitViewSchema>;
