@@ -1124,7 +1124,7 @@
   },
   "platform/db/tests/integration/database.integration.spec.ts": {
     "no-restricted-syntax": {
-      "count": 2
+      "count": 1
     }
   },
   "platform/db/tests/journal.spec.ts": {

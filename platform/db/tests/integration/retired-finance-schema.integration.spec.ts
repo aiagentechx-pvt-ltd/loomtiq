@@ -1,47 +1,44 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { discoverModules, type ModuleRegistration } from '../../src/discover';
 import { findWorkspaceRoot } from '../../src/env';
 import { migrate } from '../../src/migrate';
 import { recreateDatabase, tableExists } from '../probes.sql-escape';
+import { databaseUrl, writeJournal } from './migration-fixture';
 
 const MAINTENANCE_URL =
   process.env.MIGRATION_DATABASE_URL ?? 'postgresql://loomtiq:loomtiq@127.0.0.1:5432/loomtiq';
 const TEST_DATABASE = 'loomtiq_db_retired_test';
 const RETIRED_SCHEMA = 'finance_core';
-const RETIRED_TABLES = ['account_group', 'ledger', 'party'];
 
-function databaseUrl(username: string): string {
-  const url = new URL(MAINTENANCE_URL);
-  url.pathname = `/${TEST_DATABASE}`;
-  url.username = username;
-  url.password = username;
-  return url.toString();
-}
-
-const migrationUrl = databaseUrl('loomtiq');
-const urls = { migrationUrl, appUrl: databaseUrl('loomtiq_app') };
+const migrationUrl = databaseUrl(MAINTENANCE_URL, TEST_DATABASE, 'loomtiq');
+const urls = {
+  migrationUrl,
+  appUrl: databaseUrl(MAINTENANCE_URL, TEST_DATABASE, 'loomtiq_app'),
+};
 const currentModules = discoverModules(findWorkspaceRoot());
 
-/** The removed module as it was registered, with one migration that creates `tables`. */
-function retiredModule(tables: readonly string[]): ModuleRegistration {
+/** The three tables with the foreign keys they had, which decide whether one drop can take them. */
+const RETIRED_TABLES = `create table "finance_core"."account_group" (
+  "tenant_id" uuid, "id" uuid, "parent_id" uuid, primary key ("tenant_id", "id"),
+  foreign key ("tenant_id", "parent_id") references "finance_core"."account_group" ("tenant_id", "id")
+);
+create table "finance_core"."ledger" (
+  "tenant_id" uuid, "id" uuid, "group_id" uuid, primary key ("tenant_id", "id"),
+  foreign key ("tenant_id", "group_id") references "finance_core"."account_group" ("tenant_id", "id")
+);
+create table "finance_core"."party" (
+  "tenant_id" uuid, "id" uuid, "control_account_id" uuid, primary key ("tenant_id", "id"),
+  foreign key ("tenant_id", "control_account_id") references "finance_core"."ledger" ("tenant_id", "id")
+);
+`;
+
+/** The removed module as it was registered, with one migration that runs `sql`. */
+function retiredModule(sql: string): ModuleRegistration {
   const migrationsFolder = mkdtempSync(join(tmpdir(), 'loomtiq-retired-'));
-  mkdirSync(join(migrationsFolder, 'meta'));
-  writeFileSync(
-    join(migrationsFolder, 'meta', '_journal.json'),
-    JSON.stringify({
-      version: '7',
-      dialect: 'postgresql',
-      entries: [{ idx: 0, version: '7', when: 1_000, tag: '0000_retired', breakpoints: true }],
-    }),
-  );
-  writeFileSync(
-    join(migrationsFolder, '0000_retired.sql'),
-    tables
-      .map((table) => `create table "${RETIRED_SCHEMA}"."${table}" ("id" uuid primary key);`)
-      .join('\n--> statement-breakpoint\n'),
-  );
+  const tag = '0000_retired';
+  writeJournal(migrationsFolder, [{ idx: 0, when: 1_000, tag }], { [tag]: sql });
   return { moduleName: 'retired', schema: RETIRED_SCHEMA, migrationsFolder };
 }
 
@@ -86,7 +83,9 @@ describe('#1056 the retired finance schema', () => {
   });
 
   it('#1056 TC2 stops the migration when it holds a table nobody expected', async () => {
-    const modules = [retiredModule([...RETIRED_TABLES, 'unexpected'])];
+    const modules = [
+      retiredModule(`${RETIRED_TABLES}create table "finance_core"."unexpected" ("id" uuid);`),
+    ];
     await migrate({ ...urls, modules, check: false });
 
     await expect(migrate({ ...urls, modules: currentModules, check: false })).rejects.toThrow(

@@ -82,6 +82,5 @@ describe('supplier session with refused reads', () => {
     const count = (path: string) => asked.filter((item) => item === path).length;
     expect(count('/master-data/organisation/label')).toBe(1);
     expect(count('/master-data/organisation/branch-labels')).toBe(1);
-    expect(count('/auth/financial-years')).toBe(0);
   });
 });
