@@ -28,7 +28,7 @@ Made by the seed (`products/loomtiq/apps/api/src/demo/seed-data.ts`):
 
 - **Suppliers:** `SUP-BG-01`, `SUP-BG-02` and `SUP-BG-03`, all active, in master data (`demoSuppliers`).
 - **The open order for `SUP-BG-02`** (`demoOpenPurchaseOrder`): three lines, `FAB-WOV-01` 60, `BTN-SHELL-01` 300 and `LBL-CARE-01` 500, at the demo branch `SAVAR-1`, with no expected receipt yet.
-- **`SUP-BG-01`'s two orders**, each already covered by an expected receipt the buyer made. Their lines are not received, so they are still open.
+- **`SUP-BG-01`'s four orders**, each already covered by an expected receipt the buyer made. Three are not received, so their lines are still open; the seed received the fourth, three rolls of `FAB-TWL-01`.
 - **Number series:** `ER-{seq:5}` for expected receipts and `GP-{seq:5}` for gate passes (`NUMBER_SERIES`).
 - **No supplier users.** The seed makes roles only; step I makes the two supplier users.
 - **The roles of this flow:**
@@ -89,7 +89,7 @@ Menu names are the ones in the app today: **Administration → Users**, **Admini
 | Step | Do                                                                                               | Expected                                                            | Built today                                                                                                                                                                                                            | If not built |
 | ---- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
 | X1   | Type `/purchasing/inbound` in the address bar                                                    | An access-denied page; the API refuses the board with 403           | **Yes.** The guard admits a supplier only to portal keys and marked self-service routes (`core/access/api/access.guard.ts`); tests `SUP-A03 TC1`, `SUP-A03 TC2`, `SUP-H01 TC2` (the inbound board is refused with 403) |              |
-| X2   | Sign out. Sign in as `SUP-BG-01.dispatch` (set its password)                                     | Its own two orders and two shipments only; nothing of `SUP-BG-02`'s | **Yes.** Row-level security in purchasing (`core/purchasing/infra/migrations/0020_party_scope.sql`); tests `SUP-U01 TC1`, `SUP-U03 TC2`, `SUP-H01 TC2` (the other supplier's home shows none of it)                    |              |
+| X2   | Sign out. Sign in as `SUP-BG-01.dispatch` (set its password)                                     | Its own orders and shipments only; nothing of `SUP-BG-02`'s         | **Yes.** Row-level security in purchasing (`core/purchasing/infra/migrations/0020_party_scope.sql`); tests `SUP-U01 TC1`, `SUP-U03 TC2`, `SUP-H01 TC2` (the other supplier's home shows none of it)                    |              |
 | X3   | Type the address of `SUP-BG-02`'s gate pass (`/purchasing/supplier/gate-pass/<id>` from step G1) | Not found; nothing of the pass shows                                | **Yes.** The other supplier's sheet answers 404 (`SUP-H01 TC2`); issuing it is refused (`SUP-U02 TC3`)                                                                                                                 |              |
 
 ### R. Back at the buyer

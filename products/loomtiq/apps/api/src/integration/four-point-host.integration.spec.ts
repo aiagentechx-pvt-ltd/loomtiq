@@ -16,6 +16,8 @@ const FOURTEEN_POINTS = ['hole', 'hole', 'hole', 'slub'] as const;
 /** Nine 4-point holes make 36 points, which is over the limit of the default standard. */
 const OVER_THE_LIMIT = Array.from({ length: 9 }, () => 'hole' as const);
 const [{ itemCode: SEEDED_FABRIC }] = demoReceivedRollOrder.lines;
+/** The seeded delivery of rolls that is still expected. */
+const ROLL_RECEIPT_INDEX = 3;
 
 interface WorklistRow {
   requestId: string;
@@ -80,7 +82,7 @@ describe('#963 four-point inspection through the host', () => {
       (candidate) => candidate.item.code === itemCode && candidate.unitCount !== undefined,
     );
     if (!row) {
-      throw new Error('#963 expected an inspection request made of rolls');
+      throw new Error(`Expected an inspection request for ${itemCode} made of rolls`);
     }
     return row;
   }
@@ -266,22 +268,20 @@ describe('#963 four-point inspection through the host', () => {
     const held = await rollRequest(shift, SEEDED_FABRIC);
     const run = await inspectLot(shift, held, [FOURTEEN_POINTS, FOURTEEN_POINTS, OVER_THE_LIMIT]);
     const failedRoll = run.units.find((unit) => unit.score?.verdict === 'fail');
+    if (!failedRoll?.stockKeyId) {
+      throw new Error('#1035 expected the third roll to fail with a stock key');
+    }
 
     await inspectorWrite(shift, `/v1/quality/requests/${held.requestId}/disposition`, {
       requestId: held.requestId,
       expectedRequestVersion: run.requestVersion,
       action: 'release',
       reason: 'Over the 4-point limit',
-      unitActions: [{ stockKeyId: failedRoll?.stockKeyId, action: 'reject' }],
+      unitActions: [{ stockKeyId: failedRoll.stockKeyId, action: 'reject' }],
     });
 
     const rolls = await rollStock(shift, SEEDED_FABRIC);
-    const releasedOrRejected = rolls.filter((roll) => roll.status !== 'quality_hold');
-    expect(releasedOrRejected.map((roll) => roll.status).sort()).toEqual([
-      'available',
-      'available',
-      'blocked',
-    ]);
+    expect(rolls.map((roll) => roll.status).sort()).toEqual(['available', 'available', 'blocked']);
   });
 
   it('#1035 TC4 a fresh seed has an open expected receipt that declares three fabric rolls with their lengths', async () => {
@@ -292,7 +292,7 @@ describe('#963 four-point inspection through the host', () => {
       lines: { item: { code: string }; units: { typeKey: string; attributes: unknown[] }[] }[];
     }>(shift, {
       method: 'GET',
-      path: `/v1/purchasing/expected-receipts/${shift.seeded.expectedReceiptIds.at(-1)}`,
+      path: `/v1/purchasing/expected-receipts/${shift.seeded.expectedReceiptIds[ROLL_RECEIPT_INDEX]}`,
       bearer: shift.clerk,
     });
 

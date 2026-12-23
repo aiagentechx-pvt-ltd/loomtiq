@@ -158,7 +158,7 @@ export const demoWaitingTerms = {
 } as const;
 
 /** The packages the supplier declares on the poly bag delivery: the bags are kept in cartons. */
-export const demoAnnouncedPackages = {
+export const demoPolyBagCartons = {
   typeKey: 'carton',
   labels: ['BAG-CTN-1', 'BAG-CTN-2'],
   value: '500',
@@ -212,7 +212,7 @@ export const demoPurchaseOrders = [
         itemCode: 'BAG-POLY-01',
         value: '1000',
         unitPrice: '1.20',
-        packages: demoAnnouncedPackages,
+        packages: demoPolyBagCartons,
       },
     ],
   },

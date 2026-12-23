@@ -18,7 +18,7 @@ import { assertNeededGrants, NEEDED_SEED_KEYS } from './grants';
 import {
   NUMBER_SERIES,
   RESET_MESSAGE,
-  demoAnnouncedPackages,
+  demoPolyBagCartons,
   demoFinishedGoods,
   demoItems,
   demoItemsKeptInUnits,
@@ -541,7 +541,7 @@ describe('HOST-2 demo seed contracts and grants', () => {
     const announcedLine = demoPurchaseOrders
       .flatMap((order) => [...order.lines])
       .find((line) => line.itemCode === 'BAG-POLY-01');
-    const declared = demoAnnouncedPackages.labels.map(() => demoAnnouncedPackages.value);
+    const declared = demoPolyBagCartons.labels.map(() => demoPolyBagCartons.value);
     const declaredTotal = declared.reduce((sum, value) => addDecimal(sum, value), '0');
     expect(compareDecimal(declaredTotal, announcedLine?.value ?? '0')).toBe(0);
     expect(
@@ -560,10 +560,10 @@ describe('HOST-2 demo seed contracts and grants', () => {
             purchaseOrderLineId: uuidv7(),
             quantity: { value: announcedLine?.value, unit: 'H87' },
             supplierLotCode: null,
-            units: demoAnnouncedPackages.labels.map((label) => ({
+            units: demoPolyBagCartons.labels.map((label) => ({
               label,
-              typeKey: demoAnnouncedPackages.typeKey,
-              quantity: { value: demoAnnouncedPackages.value, unit: 'H87' },
+              typeKey: demoPolyBagCartons.typeKey,
+              quantity: { value: demoPolyBagCartons.value, unit: 'H87' },
               attributes: [],
             })),
           },
@@ -573,7 +573,9 @@ describe('HOST-2 demo seed contracts and grants', () => {
   });
 
   it('#1035 TC1 two deliveries of an inspected fabric declare three rolls each, with their lengths, that add up to the order line', () => {
-    const [openRolls] = demoPurchaseOrders.slice(-1);
+    const openRolls = demoPurchaseOrders.find(
+      (order) => order.vehicleRef === 'DHAKA-METRO-TA-1104',
+    );
     const deliveries = [openRolls, demoReceivedRollOrder];
     const labels: string[] = [];
     for (const delivery of deliveries) {

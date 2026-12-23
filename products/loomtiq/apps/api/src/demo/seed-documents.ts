@@ -210,6 +210,14 @@ async function submitReceiptsForOrders(input: {
   return expectedReceiptIds;
 }
 
+export function orderLineIdOf(placed: PlacedOrder, lineIndex: number): string {
+  const lineId = placed.lineIds[lineIndex];
+  if (!lineId) {
+    throw new Error(`Demo order ${placed.purchaseOrderId} has no line ${lineIndex + 1}.`);
+  }
+  return lineId;
+}
+
 /** Saves and submits the expected receipt of one placed order; returns its id. */
 export async function announceDelivery(input: {
   readonly caller: WriteCaller;
@@ -221,18 +229,12 @@ export async function announceDelivery(input: {
   readonly supplierDocumentRef: string;
 }): Promise<string> {
   const { order, placed } = input;
-  const lines = order.lines.map((line, lineIndex) => {
-    const purchaseOrderLineId = placed.lineIds[lineIndex];
-    if (!purchaseOrderLineId) {
-      throw new Error(`Demo PO line ${line.itemCode} is missing.`);
-    }
-    return {
-      purchaseOrderLineId,
-      quantity: quantityOf(line.itemCode, line.value),
-      supplierLotCode: null,
-      units: declaredPackagesOf(line),
-    };
-  });
+  const lines = order.lines.map((line, lineIndex) => ({
+    purchaseOrderLineId: orderLineIdOf(placed, lineIndex),
+    quantity: quantityOf(line.itemCode, line.value),
+    supplierLotCode: null,
+    units: declaredPackagesOf(line),
+  }));
   const saved = await executeCommand(input.caller, saveExpectedReceiptCommand(input.purchasing), {
     commandId: uuidv7(),
     expectedReceiptId: null,
