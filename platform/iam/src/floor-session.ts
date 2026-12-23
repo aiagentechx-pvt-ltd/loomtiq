@@ -9,6 +9,7 @@ import { endSessionsOnDevice } from './device-sessions.js';
 import type { FloorDevice } from './floor-device.js';
 import { noteRecent } from './floor-recent.js';
 import type { Iam } from './login.js';
+import { resolvePolicy } from './policy.js';
 import { floorDevice, login, session, user } from './schema.js';
 import { attemptKey, recordSuccess } from './sign-in-attempts.js';
 
@@ -31,7 +32,7 @@ export const BUSY = {
 
 /** Better Auth's own session token: 32 letters and digits. */
 const SESSION_TOKEN_LENGTH = 32;
-const MILLISECONDS_PER_SECOND = 1000;
+const MILLISECONDS_PER_HOUR = 60 * 60 * 1000;
 
 const CREDENTIAL_MAX_LENGTH = 200;
 export const PIN_MAX_LENGTH = 64;
@@ -75,7 +76,7 @@ export interface SigningIn {
 async function startDeviceSession(
   db: IamDatabase,
   signingIn: SigningIn,
-  expiresInSeconds: number,
+  absoluteHours: number,
 ): Promise<typeof session.$inferSelect | null> {
   const { device, userId, client } = signingIn;
   return db.transaction(async (tx) => {
@@ -110,7 +111,7 @@ async function startDeviceSession(
     }
     await endSessionsOnDevice(tx, { organizationId: device.organizationId, deviceId: device.id });
     // Better Auth's own `createSession` writes outside this transaction, so the row is made here,
-    // with the same fields it would set.
+    // with the same fields it would set. The end is the policy's absolute limit; nothing moves it.
     const [created] = await tx
       .insert(session)
       .values({
@@ -120,7 +121,7 @@ async function startDeviceSession(
         keepSignedIn: false,
         ipAddress: client.ip,
         userAgent: client.userAgent ?? '',
-        expiresAt: new Date(now.getTime() + expiresInSeconds * MILLISECONDS_PER_SECOND),
+        expiresAt: new Date(now.getTime() + absoluteHours * MILLISECONDS_PER_HOUR),
         createdAt: now,
         updatedAt: now,
       })
@@ -159,7 +160,8 @@ export async function finishSignIn(ctx: FloorContext, db: IamDatabase, signingIn
   if (!signedIn) {
     return refuse();
   }
-  const created = await startDeviceSession(db, signingIn, ctx.context.sessionConfig.expiresIn);
+  const { values } = await resolvePolicy(db, device.organizationId, 'mobile');
+  const created = await startDeviceSession(db, signingIn, values.absoluteHours);
   if (!created) {
     return refuse();
   }

@@ -7,6 +7,7 @@ import { organization } from 'better-auth/plugins/organization';
 import { eq } from 'drizzle-orm';
 import { KEEP_SIGNED_IN_CLAIM, singleTenantId, tenantClaims } from './claims.js';
 import { employeeCodeLogin } from './employee-code-login.js';
+import { ACCESS_TOKEN_SECONDS, floorSessionLimits } from './floor-session-limits.js';
 import { floorSignIn } from './floor-sign-in.js';
 import type { Iam } from './login.js';
 import { hashPassword, verifyPassword } from './password-hash.js';
@@ -160,6 +161,7 @@ function buildAuth(db: IamDatabase, env: IamEnv, settings: ProviderSettings) {
             }),
           ]
         : []),
+      floorSessionLimits(db),
       jwt(),
       organization({
         allowUserToCreateOrganization: false,
@@ -170,7 +172,7 @@ function buildAuth(db: IamDatabase, env: IamEnv, settings: ProviderSettings) {
         scopes: [...scopes],
         // Also the lifetime of the signed sign-in query, which the password-change step reuses.
         codeExpiresIn: PASSWORD_POLICY.changeTicketTtlMs / 1000,
-        accessTokenExpiresIn: 15 * 60,
+        accessTokenExpiresIn: ACCESS_TOKEN_SECONDS,
         refreshTokenExpiresIn: 30 * 24 * 60 * 60,
         refreshTokenReuseInterval: settings.seconds,
         generateClientId: () => env.IAM_WEB_CLIENT_ID,

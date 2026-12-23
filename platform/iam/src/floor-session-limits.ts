@@ -1,0 +1,125 @@
+import type { BetterAuthPlugin } from 'better-auth';
+import { createAuthMiddleware } from 'better-auth/api';
+import { and, eq, isNotNull, max } from 'drizzle-orm';
+import { z } from 'zod';
+import type { IamDatabase } from './db.js';
+import { resolvePolicy } from './policy.js';
+import { endSessions, storedRefreshToken } from './revoke-user.js';
+import { floorDevice, oauthRefreshToken, session } from './schema.js';
+
+/** How long an access token lives. An app has no reason to refresh before it is nearly over. */
+export const ACCESS_TOKEN_SECONDS = 15 * 60;
+
+const MILLISECONDS_PER_SECOND = 1000;
+const MILLISECONDS_PER_MINUTE = 60_000;
+
+const TOKEN_PATH = '/oauth2/token';
+
+/** Where a floor session's cookie still counts: these only end the session, and never extend it. */
+const SIGN_OUT_PATHS: ReadonlySet<string> = new Set([
+  '/sign-out',
+  '/oauth2/end-session',
+  '/oauth2/end-session/confirm',
+]);
+
+const refreshRequestSchema = z.object({
+  grant_type: z.literal('refresh_token'),
+  refresh_token: z.string(),
+});
+
+/** The floor session a refresh token belongs to, or undefined for any other session's token. */
+async function floorSessionOf(db: IamDatabase, refreshToken: string) {
+  const [found] = await db
+    .select({
+      id: session.id,
+      expiresAt: session.expiresAt,
+      organizationId: floorDevice.organizationId,
+    })
+    .from(oauthRefreshToken)
+    .innerJoin(session, eq(session.id, oauthRefreshToken.sessionId))
+    .innerJoin(floorDevice, eq(floorDevice.id, session.deviceId))
+    .where(eq(oauthRefreshToken.token, storedRefreshToken(refreshToken)));
+  return found;
+}
+
+/**
+ * Whether nobody has refreshed the session for longer than an access token lives plus
+ * `idleMinutes`. `idleMinutes` alone would sign out people who are working, because their app only
+ * refreshes when the access token is nearly over; the app's own timer keeps the exact limit.
+ * The newest token of the session counts, not the presented one: that may be a retry of an old one.
+ */
+async function isIdle(
+  db: IamDatabase,
+  floorSession: { id: string; organizationId: string },
+  now: Date,
+): Promise<boolean> {
+  const { values } = await resolvePolicy(db, floorSession.organizationId, 'mobile');
+  const [newest] = await db
+    .select({ refreshedAt: max(oauthRefreshToken.createdAt) })
+    .from(oauthRefreshToken)
+    .where(eq(oauthRefreshToken.sessionId, floorSession.id));
+  const refreshedAt = newest?.refreshedAt?.getTime() ?? 0;
+  const allowedMs =
+    ACCESS_TOKEN_SECONDS * MILLISECONDS_PER_SECOND + values.idleMinutes * MILLISECONDS_PER_MINUTE;
+  return now.getTime() - refreshedAt > allowedMs;
+}
+
+async function endIfPastLimits(db: IamDatabase, refreshToken: string): Promise<void> {
+  const floorSession = await floorSessionOf(db, refreshToken);
+  if (!floorSession) {
+    return;
+  }
+  const now = new Date();
+  if (floorSession.expiresAt <= now || (await isIdle(db, floorSession, now))) {
+    await endSessions(db, [floorSession.id]);
+  }
+}
+
+async function isFloorSession(db: IamDatabase, sessionToken: string): Promise<boolean> {
+  const [found] = await db
+    .select({ id: session.id })
+    .from(session)
+    .where(and(eq(session.token, sessionToken), isNotNull(session.deviceId)));
+  return found !== undefined;
+}
+
+/**
+ * The limits of a session made at a floor device; every other session is left as it is.
+ *
+ * - A refresh past the absolute or idle limit ends the session with its tokens first. The provider
+ *   then does not find the token and answers its own `invalid_grant`, which signs the app out.
+ * - Its cookie is dropped from every request that is not a sign-out. With it, Better Auth would move
+ *   `expiresAt` on at any read, and any route that sets the session cookie would finish a new
+ *   authorisation request, so the person would get a code without a PIN.
+ */
+export function floorSessionLimits(db: IamDatabase): BetterAuthPlugin {
+  return {
+    id: 'floor-session-limits',
+    hooks: {
+      before: [
+        {
+          matcher: (ctx) => ctx.path === TOKEN_PATH,
+          handler: createAuthMiddleware(async (ctx) => {
+            const request = refreshRequestSchema.safeParse(ctx.body);
+            if (request.success) {
+              await endIfPastLimits(db, request.data.refresh_token);
+            }
+          }),
+        },
+        {
+          matcher: (ctx) => ctx.path === undefined || !SIGN_OUT_PATHS.has(ctx.path),
+          handler: createAuthMiddleware(async (ctx) => {
+            const sessionToken = await ctx.getSignedCookie(
+              ctx.context.authCookies.sessionToken.name,
+              ctx.context.secret,
+            );
+            if (!sessionToken || !(await isFloorSession(db, sessionToken))) {
+              return;
+            }
+            return { context: { headers: new Headers({ cookie: '' }) } };
+          }),
+        },
+      ],
+    },
+  };
+}
