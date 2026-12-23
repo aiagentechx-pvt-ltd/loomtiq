@@ -7,7 +7,7 @@ import type { IamDatabase } from './db.js';
 import { ensureNativeClient, ensureWebClient } from './ensure-client.js';
 import { loadEnv } from './env.js';
 import { enrolDevice } from './floor-device.js';
-import { ACCESS_TOKEN_SECONDS } from './floor-session-limits.js';
+import { ACCESS_TOKEN_LIFETIME_SECONDS } from './floor-session-limits.js';
 import { addOrganizationHost } from './host.js';
 import { openIntegrationDatabase } from './integration-database.js';
 import { provisionLogin } from './login.js';
@@ -24,10 +24,10 @@ type Client = typeof fieldClient;
 
 const IDLE_MINUTES = 5;
 const ABSOLUTE_HOURS = 2;
-const MINUTE = 60;
-const HOUR = 60 * MINUTE;
+const MINUTE_SECONDS = 60;
+const HOUR_SECONDS = 60 * MINUTE_SECONDS;
 /** The oldest a last refresh may be. */
-const IDLE_LIMIT_SECONDS = ACCESS_TOKEN_SECONDS + IDLE_MINUTES * MINUTE;
+const IDLE_LIMIT_SECONDS = ACCESS_TOKEN_LIFETIME_SECONDS + IDLE_MINUTES * MINUTE_SECONDS;
 
 const env = loadEnv({
   NODE_ENV: 'test',
@@ -202,7 +202,7 @@ describe('the limits of a floor session (integration)', () => {
       refresh_token: refreshToken,
     });
 
-  async function refreshed(client: Client, refreshToken: string): Promise<string> {
+  async function refreshSuccessfully(client: Client, refreshToken: string): Promise<string> {
     const answer = await refresh(client, refreshToken);
     expect(answer.status).toBe(200);
     return tokenAnswer.parse(await answer.json()).refresh_token;
@@ -218,7 +218,7 @@ describe('the limits of a floor session (integration)', () => {
 
   /** Lets time pass for the person's session and tokens, by moving their instants back. */
   async function letPass(seconds: number): Promise<void> {
-    const ago = sql.raw(`interval '${seconds} seconds'`);
+    const ago = sql`make_interval(secs => ${seconds})`;
     await db
       .update(session)
       .set({
@@ -248,11 +248,13 @@ describe('the limits of a floor session (integration)', () => {
   it('#641 TC1 a floor session past absoluteHours is signed out at the next refresh, however active it was', async () => {
     let { refreshToken } = await signInAtFloor();
     const made = await sessionOfPerson();
-    expect(made.expiresAt.getTime() - made.createdAt.getTime()).toBe(ABSOLUTE_HOURS * HOUR * 1000);
-    const step = 15 * MINUTE;
-    for (let passed = step; passed < ABSOLUTE_HOURS * HOUR; passed += step) {
+    expect(made.expiresAt.getTime() - made.createdAt.getTime()).toBe(
+      ABSOLUTE_HOURS * HOUR_SECONDS * 1000,
+    );
+    const step = ACCESS_TOKEN_LIFETIME_SECONDS;
+    for (let passed = step; passed < ABSOLUTE_HOURS * HOUR_SECONDS; passed += step) {
       await letPass(step);
-      refreshToken = await refreshed(fieldClient, refreshToken);
+      refreshToken = await refreshSuccessfully(fieldClient, refreshToken);
     }
 
     await letPass(step);
@@ -271,22 +273,55 @@ describe('the limits of a floor session (integration)', () => {
   it('#641 TC3 a refresh inside the limits works and the idle time starts again', async () => {
     const { refreshToken } = await signInAtFloor();
     // Later than idleMinutes: a working person's app does not refresh before its access token runs out.
-    await letPass(IDLE_LIMIT_SECONDS - MINUTE);
-    const second = await refreshed(fieldClient, refreshToken);
+    await letPass(IDLE_LIMIT_SECONDS - MINUTE_SECONDS);
+    const second = await refreshSuccessfully(fieldClient, refreshToken);
 
-    await letPass(IDLE_LIMIT_SECONDS - MINUTE);
+    await letPass(IDLE_LIMIT_SECONDS - MINUTE_SECONDS);
 
-    await refreshed(fieldClient, second);
+    await refreshSuccessfully(fieldClient, second);
   });
 
   it('#641 TC3 a refresh sent again after a lost answer counts from the refresh, not from the old token', async () => {
     const { refreshToken } = await signInAtFloor();
     await letPass(IDLE_LIMIT_SECONDS - 10);
-    const second = await refreshed(fieldClient, refreshToken);
+    const second = await refreshSuccessfully(fieldClient, refreshToken);
 
     await letPass(30);
 
-    expect(await refreshed(fieldClient, refreshToken)).toBe(second);
+    expect(await refreshSuccessfully(fieldClient, refreshToken)).toBe(second);
+  });
+
+  it.each([
+    ['the absolute limit', ABSOLUTE_HOURS * HOUR_SECONDS],
+    ['the idle limit', IDLE_LIMIT_SECONDS],
+  ])(
+    '#641 TC7 a grant type written with a space does not get a refresh past %s',
+    async (_name, limitSeconds) => {
+      const { refreshToken } = await signInAtFloor();
+
+      await letPass(limitSeconds + 1);
+
+      await expectSignedOut(
+        await requestTokens({
+          // The provider trims the grant type, so it takes this as a refresh.
+          grant_type: 'refresh_token ',
+          client_id: fieldClient.id,
+          refresh_token: refreshToken,
+        }),
+      );
+    },
+  );
+
+  it('#641 TC7 a lost answer is not repeated once the absolute limit has passed', async () => {
+    const { refreshToken } = await signInAtFloor();
+    await letPass(IDLE_LIMIT_SECONDS - MINUTE_SECONDS);
+    await refreshSuccessfully(fieldClient, refreshToken);
+    await db
+      .update(session)
+      .set({ expiresAt: new Date(Date.now() - 1) })
+      .where(eq(session.userId, userId));
+
+    await expectSignedOut(await refresh(fieldClient, refreshToken));
   });
 
   it.each([
@@ -345,9 +380,9 @@ describe('the limits of a floor session (integration)', () => {
       expect(again.redirect.searchParams.get('code')).toBeTruthy();
 
       // Past the idle and absolute limits, and past the session's own seven days.
-      await letPass(8 * 24 * HOUR);
+      await letPass(8 * 24 * HOUR_SECONDS);
 
-      await refreshed(client, refreshToken);
+      await refreshSuccessfully(client, refreshToken);
     },
   );
 });
