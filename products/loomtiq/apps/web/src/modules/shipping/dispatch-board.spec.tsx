@@ -421,6 +421,90 @@ describe('dispatch board cancel', () => {
   });
 });
 
+describe('dispatch board after a refused cancel', () => {
+  const alreadyShipped =
+    'This dispatch has already gone through the gate, so it cannot be cancelled.';
+
+  /** Opens the cancel dialog of DSP-00001, types a reason and confirms. */
+  async function tryToCancel() {
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel dispatch' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Cancel dispatch DSP-00001' });
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /Reason/ }), 'Wrong customer');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel dispatch' }));
+    return dialog;
+  }
+
+  function boardThatRefuses(refusal: Parameters<typeof writeRefusal>[0]) {
+    const memory = sampleApi();
+    const cancelDispatch = vi
+      .fn<ShippingApi['cancelDispatch']>()
+      .mockResolvedValueOnce(writeRefusal(refusal))
+      .mockImplementation((command) => memory.cancelDispatch(command));
+    renderBoard(memory, { cancelApi: { cancelDispatch } });
+  }
+
+  it('#1124 TC1 a dispatch that already shipped says so by number once the board has reloaded, and the message has the focus', async () => {
+    boardThatRefuses(dispatchErrors.dispatchAlreadyShipped);
+
+    await tryToCancel();
+
+    const alert = await screen.findByRole('alert');
+    await dispatchTable();
+    expect(within(alert).getByText(alreadyShipped)).toBeDefined();
+    expect(within(alert).getByText('Dispatch DSP-00001')).toBeDefined();
+    expect(document.activeElement).toBe(alert.parentElement);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('#1124 TC2 a dispatch cancelled elsewhere leaves the Ready tab, and its message stays with the focus', async () => {
+    const memory = sampleApi();
+    const cancelDispatch = vi.fn<ShippingApi['cancelDispatch']>(async (command) => {
+      await memory.cancelDispatch(command);
+      return writeRefusal(dispatchErrors.dispatchCancelled);
+    });
+    renderBoard(memory, { cancelApi: { cancelDispatch } });
+
+    await tryToCancel();
+
+    expect(await screen.findByText('No dispatch is waiting at the gate.')).toBeDefined();
+    const alert = screen.getByRole('alert');
+    expect(within(alert).getByText('This dispatch was already cancelled.')).toBeDefined();
+    expect(document.activeElement).toBe(alert.parentElement);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('#1124 TC2 a dispatch read at an old version keeps the words in its dialog', async () => {
+    boardThatRefuses({ code: 'WRITE-003', message: 'Your save was not applied.' });
+
+    const dialog = await tryToCancel();
+
+    expect(await within(dialog).findByText('Your save was not applied.')).toBeDefined();
+  });
+
+  it('#1124 TC3 closing the message leaves the rows and moves the focus to the page title', async () => {
+    boardThatRefuses(dispatchErrors.dispatchAlreadyShipped);
+    await tryToCancel();
+    const alert = await screen.findByRole('alert');
+
+    await userEvent.click(within(alert).getByRole('button'));
+
+    await vi.waitFor(() => expect(screen.queryByText(alreadyShipped)).toBeNull());
+    expect(await dispatchTable()).toBeDefined();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  });
+
+  it('#1124 TC4 a cancel that works takes the older message away', async () => {
+    boardThatRefuses(dispatchErrors.dispatchAlreadyShipped);
+    await tryToCancel();
+    await screen.findByText(alreadyShipped);
+
+    await tryToCancel();
+
+    expect(await screen.findByText('No dispatch is waiting at the gate.')).toBeDefined();
+    expect(screen.queryByText(alreadyShipped)).toBeNull();
+  });
+});
+
 describe('cancel dispatch words', () => {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <UiKitProvider timeZone="UTC" colorScheme="light">
@@ -429,22 +513,23 @@ describe('cancel dispatch words', () => {
   );
   const target = { dispatchId: shippingSampleIds.readyDispatch, version: 1 };
 
-  it('#980 TC2 says in our words that a dispatch already shipped, and reloads the board', async () => {
+  it('#980 TC2 says in our words that a dispatch already shipped, and hands them to the board', async () => {
     const onCancelled = vi.fn();
+    const onMovedOn = vi.fn();
     const cancelDispatch = vi.fn<ShippingApi['cancelDispatch']>(() =>
       Promise.resolve(writeRefusal(dispatchErrors.dispatchAlreadyShipped)),
     );
     const { result } = renderHook(
-      () => useCancelDispatch({ api: { cancelDispatch }, target, onCancelled }),
+      () => useCancelDispatch({ api: { cancelDispatch }, target, onCancelled, onMovedOn }),
       { wrapper },
     );
     act(() => result.current.setReason('Wrong customer'));
 
     await act(() => result.current.confirm());
 
-    expect(result.current.failure).toBe(
-      'This dispatch has already gone through the gate, so it cannot be cancelled.',
-    );
-    expect(onCancelled).toHaveBeenCalledTimes(1);
+    expect(onMovedOn.mock.calls).toEqual([
+      ['This dispatch has already gone through the gate, so it cannot be cancelled.'],
+    ]);
+    expect(onCancelled).not.toHaveBeenCalled();
   });
 });

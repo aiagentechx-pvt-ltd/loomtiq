@@ -4015,6 +4015,7 @@ export const en = {
   'shipping.cancel.body':
     'Its gate pass stops working at the gate and its stock is free for another dispatch. Its number is not used again.',
   'shipping.cancel.reason': 'Reason',
+  'shipping.cancel.refusedNumber': 'Dispatch {number}',
   'shipping.cancel.confirm': 'Cancel dispatch',
   'shipping.cancel.keep': 'Keep dispatch',
   'shipping.cancel.error.alreadyShipped':
