@@ -7,7 +7,11 @@ import { DispositionScreen, type DispositionScreenProps } from './disposition-sc
 import { MemoryInspectionApi } from './memory-inspection-api';
 import { MemoryQualityApi } from './memory-quality-api';
 import type { InspectionOutcome } from './quality-inspection-api';
-import { readyRequestSample } from './quality-decision-sample';
+import {
+  failedReceiptRequestSample,
+  readyRequestSample,
+  siblingRequestSample,
+} from './quality-decision-sample';
 import { inspectionPlacesSample } from './quality-sample';
 
 /** A ready lot whose receiving found nothing outside tolerance. */
@@ -156,5 +160,65 @@ export const PartialReleaseChosen: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('radio', { name: /Partial release/ }));
     await userEvent.click(await canvas.findByRole('checkbox', { name: 'Reject Unit 1' }));
+  },
+};
+
+function ReceiptDispositionScreen(
+  props: Omit<DispositionScreenProps, 'api'> & { rows: readonly WorklistRow[] },
+) {
+  const [api] = useState(() => new MemoryQualityApi(props.rows));
+  const { rows: _rows, ...screenProps } = props;
+  return <DispositionScreen api={api} {...screenProps} />;
+}
+
+/** The receipt failed: the banner says nothing can be released and Release is turned off. */
+export const ReceiptFailed: Story = {
+  render: (args) => (
+    <ReceiptDispositionScreen
+      {...args}
+      rows={[failedReceiptRequestSample, siblingRequestSample]}
+      requestId={failedReceiptRequestSample.requestId}
+    />
+  ),
+};
+
+/** No receipt result yet: Record receipt result is available. */
+export const NoReceiptResult: Story = {
+  render: (args) => (
+    <ReceiptDispositionScreen
+      {...args}
+      rows={[readyRequestSample]}
+      requestId={readyRequestSample.requestId}
+    />
+  ),
+};
+
+/** The record receipt result dialog is open. */
+export const RecordReceiptDialogOpen: Story = {
+  render: (args) => (
+    <ReceiptDispositionScreen
+      {...args}
+      rows={[readyRequestSample]}
+      requestId={readyRequestSample.requestId}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Record receipt result' }));
+  },
+};
+
+/** The reject whole receipt dialog is open. */
+export const RejectWholeReceiptDialogOpen: Story = {
+  render: (args) => (
+    <ReceiptDispositionScreen
+      {...args}
+      rows={[failedReceiptRequestSample, siblingRequestSample]}
+      requestId={failedReceiptRequestSample.requestId}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Reject whole receipt' }));
   },
 };

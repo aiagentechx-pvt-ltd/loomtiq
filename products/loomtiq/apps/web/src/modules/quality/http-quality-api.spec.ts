@@ -127,6 +127,45 @@ describe('http quality api', () => {
     await expect(api.decide(decision)).rejects.toMatchObject({ outcome: 'notJudged' });
   });
 
+  it('#1006 TC2 posts a receipt result to its path', async () => {
+    const receipt = readyRequestSample.receipt;
+    if (receipt === undefined) {
+      throw new Error('The sample request needs a receipt.');
+    }
+    const body = {
+      commandId,
+      receipt,
+      verdict: 'pass' as const,
+      reasonCode: null,
+      note: null,
+    };
+    const result = { commandId, receiptResultId: commandId, verdict: 'pass' as const };
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: result }));
+    const api = httpQualityApi(fetchImpl);
+    expect(await api.recordReceiptResult(body)).toEqual({ ok: true, result });
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe('/v1/quality/receipt-results');
+  });
+
+  it('#1006 TC3 posts a receipt rejection to its path', async () => {
+    const receipt = readyRequestSample.receipt;
+    if (receipt === undefined) {
+      throw new Error('The sample request needs a receipt.');
+    }
+    const body = {
+      commandId,
+      receipt,
+      reasonCode: 'quality_reject',
+      note: null,
+    };
+    const result = { commandId, rejected: [], skipped: [] };
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(reply({ ['data']: result }));
+    const api = httpQualityApi(fetchImpl);
+    expect(await api.rejectReceipt(body)).toEqual({ ok: true, result });
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe('/v1/quality/receipt-rejections');
+  });
+
   it('QA-T01b TC6 rejects a reply that fails the schema', async () => {
     const fetchImpl = vi.fn<typeof fetch>();
     fetchImpl.mockResolvedValueOnce(reply({ ['data']: { commandId } }));

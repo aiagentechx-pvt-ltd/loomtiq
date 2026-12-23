@@ -17,8 +17,11 @@ export { MemoryQualityApi } from './memory-quality-api';
 export { inspectionPlacesSample } from './quality-sample';
 export {
   decidedRequestSample,
+  failedReceiptRequestSample,
   readyRequestFindingsSample,
   readyRequestSample,
+  sampleReceipt,
+  siblingRequestSample,
 } from './quality-decision-sample';
 export type {
   DecisionFailure,

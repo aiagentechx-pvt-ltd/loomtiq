@@ -3,7 +3,11 @@ import type {
   DispositionResult,
   MoveToInspectionInput,
   MoveToInspectionResult,
+  ReceiptRejected,
+  ReceiptResultRecorded,
+  RecordReceiptResultInput,
   ReceivingFindings,
+  RejectReceiptInput,
   WorklistPage,
   WorklistQuery,
   WorklistRow,
@@ -26,6 +30,12 @@ export type DecisionOutcome =
 export type MoveOutcome =
   { ok: true; result: MoveToInspectionResult } | { ok: false; failure: DecisionFailure };
 
+export type ReceiptResultOutcome =
+  { ok: true; result: ReceiptResultRecorded } | { ok: false; failure: DecisionFailure };
+
+export type ReceiptRejectOutcome =
+  { ok: true; result: ReceiptRejected } | { ok: false; failure: DecisionFailure };
+
 /** The disposition screen talks to this port: one request, and the release or reject decision. */
 export interface QualityDecisionApi extends QualityReadApi {
   /** Null when the request is unknown. A failed read throws. */
@@ -34,4 +44,6 @@ export interface QualityDecisionApi extends QualityReadApi {
   findings(requestId: string): Promise<ReceivingFindings>;
   /** A refusal comes back as a failure. A send that was not judged throws. */
   decide(command: DecideDispositionInput): Promise<DecisionOutcome>;
+  recordReceiptResult(command: RecordReceiptResultInput): Promise<ReceiptResultOutcome>;
+  rejectReceipt(command: RejectReceiptInput): Promise<ReceiptRejectOutcome>;
 }

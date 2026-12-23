@@ -36,7 +36,7 @@ function matchesFilters(row: WorklistRow, query: WorklistQuery): boolean {
 
 /** In-memory requests for the screen tests and for building screens before the backend exists. */
 export class MemoryQualityReadApi implements QualityReadApi {
-  private rows: WorklistRow[];
+  protected rows: WorklistRow[];
   private readonly moves = new Map<string, MoveOutcome>();
 
   constructor(rows: readonly WorklistRow[] = qualitySample) {

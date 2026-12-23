@@ -79,6 +79,7 @@ function worklistRowOf(
   const keys = names.unitKeys.get(record.id);
   const progress = names.progress.get(record.id);
   const inspectionStandard = names.standards.get(record.id);
+  const receipt = receiptOf(record);
   return worklistRowSchema.parse({
     requestId: record.id,
     number: record.number,
@@ -115,6 +116,7 @@ function worklistRowOf(
     ...(keys === undefined ? {} : { unitCount: keys.length }),
     ...(progress === undefined ? {} : { inspection: progress }),
     ...(inspectionStandard === undefined ? {} : { inspectionStandard }),
+    ...(receipt === null ? {} : { receipt }),
     receiptResult: receiptResultOf(record, names.receiptResults),
   });
 }

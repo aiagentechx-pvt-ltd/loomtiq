@@ -20,6 +20,7 @@ import {
 } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
 import { refusalSentence } from '@loomtiq/write/envelope';
+import { cataloguedReceiptRefusalWords } from './receipt-refusal-words';
 import {
   actionOf,
   dispositionOptions,
@@ -55,6 +56,7 @@ const REASON_FIELD = 'reason';
 
 /** What the last decision left to say: at the remarks when the reason is wrong, else above the button. */
 function useDecisionNotice() {
+  const t = useMessages();
   const [remarksError, setRemarksError] = useState<string | undefined>(undefined);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -64,7 +66,7 @@ function useDecisionNotice() {
   }
 
   function showRefusal(refusal: DecisionFailure) {
-    const words = refusalSentence(refusal);
+    const words = cataloguedReceiptRefusalWords(refusal, t) ?? refusalSentence(refusal);
     if (refusal.fields?.[0]?.field === REASON_FIELD) {
       setRemarksError(words);
     } else {

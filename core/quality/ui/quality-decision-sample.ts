@@ -1,5 +1,11 @@
 import type { ReceivingFindings, WorklistRow } from '@loomtiq/contracts';
 
+export const sampleReceipt = {
+  module: 'purchasing',
+  type: 'goods_receipt',
+  id: 'GR-SAMPLE-1',
+} as const;
+
 /** A lot waiting for a decision. Neutral words only: core knows no industry. */
 export const readyRequestSample: WorklistRow = {
   requestId: '0199b2a0-7c31-7abc-8def-010000000001',
@@ -7,6 +13,7 @@ export const readyRequestSample: WorklistRow = {
   version: 1,
   kind: 'incoming',
   source: 'goods_receipt',
+  receipt: sampleReceipt,
   state: 'ready',
   priority: 'normal',
   item: { id: '0199b2a0-7c31-7abc-8def-020000000001', code: 'ITEM-100', name: 'Steel bolt M8' },
@@ -18,6 +25,26 @@ export const readyRequestSample: WorklistRow = {
   concessionAsked: false,
   standard: null,
   inspector: null,
+};
+
+/** A second request of the same receipt, also waiting for a decision. */
+export const siblingRequestSample: WorklistRow = {
+  ...readyRequestSample,
+  requestId: '0199b2a0-7c31-7abc-8def-010000000005',
+  number: 'INSP-00005',
+};
+
+/** A receipt that failed, so release is turned off. */
+export const failedReceiptRequestSample: WorklistRow = {
+  ...readyRequestSample,
+  requestId: '0199b2a0-7c31-7abc-8def-010000000006',
+  number: 'INSP-00006',
+  receiptResult: {
+    verdict: 'fail',
+    reasonCode: 'quality_fail',
+    recordedAt: '2026-12-01T10:15:00.000Z',
+    recordedBy: 'Inspector A',
+  },
 };
 
 /** A request that was already decided, so the screen offers no decision. */

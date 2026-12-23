@@ -11,6 +11,7 @@ import {
   type WorklistQuery,
 } from '@loomtiq/contracts';
 import { readCommandRefusal } from '@loomtiq/write/envelope';
+import { httpQualityReceiptCommands } from './http-quality-receipt-commands';
 import type { QualityDecisionApi } from './quality-read-api';
 
 const envelopeSchema = z.object({ ['data']: z.unknown() });
@@ -41,6 +42,8 @@ export function httpQualityApi(fetchImpl: typeof fetch = fetch): QualityDecision
       credentials: 'same-origin',
       headers: { 'content-type': 'application/json', ...init.headers },
     });
+
+  const receiptCommands = httpQualityReceiptCommands(send);
 
   return {
     async worklist(query) {
@@ -87,5 +90,7 @@ export function httpQualityApi(fetchImpl: typeof fetch = fetch): QualityDecision
       }
       return { ok: true, result: moveToInspectionResultSchema.parse(await readData(response)) };
     },
+    recordReceiptResult: receiptCommands.recordReceiptResult,
+    rejectReceipt: receiptCommands.rejectReceipt,
   };
 }

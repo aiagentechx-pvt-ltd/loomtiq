@@ -245,6 +245,8 @@ export const worklistRowSchema = z.object({
    * Absent on a worklist row that did not load it. A manual or import request has none.
    */
   receiptResult: requestReceiptResultSchema.nullable().optional(),
+  /** The receipt this request belongs to. Absent for a manual or import request. */
+  receipt: inspectionSourceDocumentSchema.omit({ lineId: true }).optional(),
 });
 
 export const worklistPageSchema = z.object({
