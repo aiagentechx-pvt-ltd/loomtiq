@@ -3,16 +3,12 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "projectType": "library",
   "sourceRoot": "platform/schema/conformance/src",
-  "tags": [
-    "tier:platform", "product:platform",
-    "module:schema",
-    "type:library",
-    "runtime:web"
-  ],
+  "tags": ["tier:platform", "product:platform", "module:schema", "type:library", "runtime:web"],
   "targets": {
     "build": {
       "command": "tsc --noEmit",
       "cache": true,
+      "inputs": ["default", "^default", "{workspaceRoot}/platform/schema/scripts/**/*"],
       "options": {
         "cwd": "platform/schema/conformance"
       }
@@ -37,6 +33,12 @@
       "options": {
         "cwd": "{workspaceRoot}"
       }
+    },
+    "test": {
+      "inputs": ["...", "{workspaceRoot}/platform/schema/scripts/**/*"]
+    },
+    "typecheck": {
+      "inputs": ["...", "{workspaceRoot}/platform/schema/scripts/**/*"]
     }
   }
 }

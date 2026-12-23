@@ -4,7 +4,8 @@
   "projectType": "library",
   "sourceRoot": "core/org",
   "tags": [
-    "tier:core", "module:org",
+    "tier:core",
+    "module:org",
     "type:domain",
     "type:application",
     "type:infra",
@@ -46,6 +47,12 @@
       "options": {
         "cwd": "core/org"
       }
+    },
+    "test": {
+      "inputs": ["...", "{workspaceRoot}/core/org/ui/**/*.ts"]
+    },
+    "typecheck": {
+      "inputs": ["...", "{workspaceRoot}/core/org/ui/**/*.ts"]
     }
   }
 }
