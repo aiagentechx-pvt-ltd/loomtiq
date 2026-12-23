@@ -55,7 +55,7 @@ function refuseTooLargeCommand(
   );
 }
 
-/** The one place the body limits are set. The host and the integration tests both call it. */
+/** `main.ts` and `startHostApiOn` call it. A spec that builds its own host keeps the framework's limit. */
 export function applyBodyLimits(app: NestExpressApplication): void {
   app.useBodyParser('json', { limit: COMMAND_BODY_LIMIT_BYTES, type: isVersionedJson });
   // Nest adds no JSON parser of its own after the one above, so the others get theirs here.

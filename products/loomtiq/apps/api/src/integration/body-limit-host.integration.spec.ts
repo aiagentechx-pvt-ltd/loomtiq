@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { purchasingLimits } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { useTestDatabase } from '@loomtiq/testing';
 import { COMMAND_BODY_LIMIT_BYTES } from '../body-limit';
@@ -9,11 +10,10 @@ const database = useTestDatabase();
 
 const SAVE_PATH = '/v1/purchasing/expected-receipts';
 const FABRIC_CODE = 'FAB-WOV-01';
-/** The most packages one line may declare. Together they hold what the order line has open. */
-const PACKAGES_PER_LINE = 500;
+/** The most packages one line may declare hold together what the order line has open. */
 const METRES_PER_ROLL = '0.12';
 const OPEN_METRES = '60';
-/** The limit of every route before #1128, and still the limit of the routes without a sign-in. */
+/** The framework's default, which the routes without a sign-in keep. */
 const SMALL_LIMIT_BYTES = 100 * 1024;
 
 /** A roll as a supplier declares it: its lot, both weights and the pack's three attributes. */
@@ -38,12 +38,14 @@ const declaredRolls = (count: number) =>
 
 /** The seeded order that is not announced yet: its supplier and its fabric line. */
 async function openFabricOrder(step: Step, shift: InspectionShift) {
+  // The seed places the open order right after the announced ones.
+  const openOrderId = shift.seeded.purchaseOrderIds[demoPurchaseOrders.length];
   const order = await step<{
     supplier: { id: string };
     lines: { lineId: string; item: { code: string } }[];
   }>(shift, {
     method: 'GET',
-    path: `/v1/purchasing/purchase-orders/${shift.seeded.purchaseOrderIds[demoPurchaseOrders.length]}`,
+    path: `/v1/purchasing/purchase-orders/${openOrderId}`,
     bearer: shift.owner,
   });
   const fabric = order.lines.find((line) => line.item.code === FABRIC_CODE);
@@ -74,7 +76,7 @@ describe('body limits of the host', () => {
           purchaseOrderLineId,
           quantity: { value: OPEN_METRES, unit: 'MTR' },
           supplierLotCode: null,
-          units: declaredRolls(PACKAGES_PER_LINE),
+          units: declaredRolls(purchasingLimits.declaredUnitsPerLineMax),
         },
       ],
     };
@@ -123,9 +125,7 @@ describe('body limits of the host', () => {
   });
 
   it('#1128 TC1 the limit holds the most packages one receipt prints labels for', () => {
-    const PACKAGES_PER_RECEIPT = 2000;
-
-    expect(JSON.stringify(declaredRolls(PACKAGES_PER_RECEIPT)).length).toBeLessThan(
+    expect(JSON.stringify(declaredRolls(purchasingLimits.labelsPerReceiptMax)).length).toBeLessThan(
       COMMAND_BODY_LIMIT_BYTES,
     );
   });
