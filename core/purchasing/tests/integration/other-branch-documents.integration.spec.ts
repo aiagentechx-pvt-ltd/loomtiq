@@ -175,7 +175,7 @@ describe('purchasing receipts that name a document of another branch', () => {
     },
   );
 
-  it('#1169 TC1 refuses an expected receipt that replaces a voided one of another branch', async () => {
+  it('#1169 TC1 lets only its own branch replace a voided expected receipt', async () => {
     const supplierDocumentRef = 'DN-1';
     const homeLineIds = await placeOrder(directory, parties);
     const replaces = await voidHomeReceipt(homeLineIds, supplierDocumentRef);
@@ -199,6 +199,7 @@ describe('purchasing receipts that name a document of another branch', () => {
     expect(await stored()).toEqual(before);
 
     const ownBranchSave = saveExpectedReceiptCommand(optionsFor(home(), directory));
-    await expect(run(ownBranchSave, replacementOf(homeLineIds))).resolves.toBeDefined();
+    const replacement = await run(ownBranchSave, replacementOf(homeLineIds));
+    expect(replacement.data.expectedReceiptId).not.toBe(replaces);
   });
 });
