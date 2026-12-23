@@ -1,0 +1,3 @@
+ALTER TABLE "access"."browser_session" DROP CONSTRAINT "browser_session_ended_reason";--> statement-breakpoint
+ALTER TABLE "access"."browser_session" ADD CONSTRAINT "browser_session_ended_reason" CHECK (("access"."browser_session"."ended_at" is null) = ("access"."browser_session"."ended_reason" is null)
+        and ("access"."browser_session"."ended_reason" is null or "access"."browser_session"."ended_reason" in ('replaced', 'idle', 'absolute', 'signed-out', 'refresh-failed')));

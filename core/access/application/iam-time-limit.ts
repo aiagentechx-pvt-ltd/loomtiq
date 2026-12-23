@@ -2,6 +2,12 @@
 export const IAM_CLEANUP_LIMIT_MS = 3_000;
 
 /**
+ * How long a refresh waits for IAM. The session row is locked meanwhile, and the database closes a
+ * transaction that is idle for 30 seconds (`platform/db`), so this stays well below that.
+ */
+export const IAM_REFRESH_LIMIT_MS = 10_000;
+
+/**
  * The answer of an IAM call, or an error after `ms`. The call itself is not stopped and may still
  * succeed later; a late failure is dropped, so it is never an unhandled rejection.
  */

@@ -15,6 +15,7 @@ import {
   createPkce,
   type AccessTokenVerifier,
   type PermissionCatalogue,
+  type TokenSet,
 } from '@loomtiq/auth';
 import {
   assertVerifiedAuth,
@@ -80,7 +81,8 @@ import {
 import { withAccessTransaction } from '../infra/transaction';
 import {
   countUsers,
-  deleteSession,
+  deleteSettledSession,
+  endSession,
   findRole,
   findRoles,
   findSession,
@@ -106,7 +108,8 @@ import {
   topUpBootstrapOwner,
 } from './grants';
 import type { OidcGateway } from './oidc-gateway';
-import { IAM_CLEANUP_LIMIT_MS, iamAnswerWithin } from './iam-time-limit';
+import { endTokensOf, heldRefreshToken, type SessionEndDeps } from './iam-sign-in-end';
+import { IAM_CLEANUP_LIMIT_MS, IAM_REFRESH_LIMIT_MS, iamAnswerWithin } from './iam-time-limit';
 import type { IdentityDirectory } from './identity';
 import { changeOwnPassword, currentPasswordKey, readPasswordRules } from './password';
 import { setOwnDefaultBranch } from './profile';
@@ -124,7 +127,6 @@ import {
   startSession,
   WEB_CHANNEL,
   type EndOthersInput,
-  type SessionEndDeps,
   type SessionSubject,
 } from './session-lifecycle';
 import { toMenu, type AccessPrincipal, type MenuResponse } from './principal';
@@ -241,7 +243,7 @@ export class AccessService {
       resolver: deps.resolver,
       now: this.clock,
       identity: deps.identity,
-      refreshTokenOf: (session) => this.openRefreshToken(session),
+      refreshTokenOf: (session) => heldRefreshToken(session, deps.runtime.sessionKey),
       ...(deps.report ? { report: deps.report } : {}),
     };
   }
@@ -385,13 +387,14 @@ export class AccessService {
         return fallback;
       }
       if (session.endedAt !== null) {
-        // The session ended already (replaced, idle or past its lifetime). The request that ended it
-        // emptied the row and asked IAM to end the refresh token, so there is nothing left to end here.
-        await this.accessTx(parsed, (tx) => deleteSession(tx, session.id));
+        // The session ended already. A row that still holds its refresh token stays: the request that
+        // ended it, or the session pass, ends that token at IAM.
+        await this.accessTx(parsed, (tx) => deleteSettledSession(tx, session.id));
         return fallback;
       }
       const idToken = openedString(openSeal(session.idTokenSeal, this.deps.runtime.sessionKey));
       const user = await this.accessTx(parsed, (tx) => findUser(tx, parsed.userId));
+      // A person's sessions go with their user row, so without a user there is nothing left to end.
       if (user) {
         await recordLogout(
           this.lifecycle,
@@ -403,8 +406,6 @@ export class AccessService {
             `The sign-out of user ${parsed.userId} could not be stored, so the session and its refresh token may still be valid: ${messageOf(error)}`,
           );
         });
-      } else {
-        await this.accessTx(parsed, (tx) => deleteSession(tx, session.id));
       }
       return {
         url: await this.providerSignOutUrl(idToken, parsed.userId),
@@ -747,17 +748,8 @@ export class AccessService {
       keepSessionId,
       keepRefreshToken: keepSessionId ? await this.refreshTokenOf(principal, keepSessionId) : null,
       policy: await this.policies.read(principal.tenantId),
-      refreshTokenOf: (session) => this.openRefreshToken(session),
+      refreshTokenOf: (session) => heldRefreshToken(session, this.deps.runtime.sessionKey),
     };
-  }
-
-  /** The refresh token a stored session holds, or null when its seal cannot be opened. */
-  private openRefreshToken(session: SessionRecord): string | null {
-    try {
-      return openedString(openSeal(session.refreshTokenSeal, this.deps.runtime.sessionKey));
-    } catch {
-      return null;
-    }
   }
 
   /** The refresh token the session holds, or null when it cannot be read. */
@@ -770,8 +762,9 @@ export class AccessService {
       const session = await this.accessTx(identity, (tx) =>
         findSession(tx, sessionId, identity.userId),
       );
-      return session
-        ? openedString(openSeal(session.refreshTokenSeal, this.deps.runtime.sessionKey))
+      // An ended session may still hold its token, for the session pass to end.
+      return session?.endedAt === null
+        ? heldRefreshToken(session, this.deps.runtime.sessionKey)
         : null;
     } catch {
       return null;
@@ -950,7 +943,6 @@ export class AccessService {
     tenantId: string;
     userId: string;
   }): Promise<Date> {
-    const key = this.deps.runtime.sessionKey;
     const result = await this.accessTx(parsed, async (tx) => {
       const locked = await lockSession(tx, parsed.sessionId, parsed.userId);
       if (!locked || locked.endedAt !== null) {
@@ -959,41 +951,89 @@ export class AccessService {
       if (!accessTokenNeedsRefresh(locked.accessExpiresAt, this.clock())) {
         return { status: 'current' as const, expiresAt: locked.accessExpiresAt };
       }
-      const refreshToken = openedString(openSeal(locked.refreshTokenSeal, key));
-      let tokens;
-      try {
-        tokens = await this.deps.oidc.refresh(refreshToken);
-      } catch (error) {
-        await deleteSession(tx, locked.id);
-        return { status: 'rejected' as const, error };
-      }
-      const access = await this.deps.verifier.verifyAccessToken(tokens.accessToken);
-      if (access.subject !== locked.userId || access.tenantId !== locked.tenantId) {
-        await deleteSession(tx, locked.id);
-        return { status: 'foreign' as const };
-      }
-      const previousIdToken = openedString(openSeal(locked.idTokenSeal, key));
-      const idToken = tokens.idToken ?? previousIdToken;
-      await updateSession(tx, locked, {
-        refreshTokenSeal: seal(tokens.refreshToken, key),
-        idTokenSeal: seal(idToken, key),
-        accessExpiresAt: access.expiresAt,
-      });
-      return { status: 'rotated' as const, expiresAt: access.expiresAt };
+      return this.refreshLocked(tx, locked);
     });
-    if (result.status === 'rotated' || result.status === 'current') {
-      return result.expiresAt;
+    if (result.status === 'missing') {
+      throw new AuthError(AuthErrorCode.sessionEnded, 'The sign-in session is no longer valid.');
     }
-    if (result.status === 'foreign') {
+    if (result.status === 'failed') {
+      // After the commit, so the row is not locked while IAM answers.
+      await endTokensOf(this.lifecycle, parsed, {
+        sessions: [result.session],
+        otherRefreshTokens: result.newRefreshToken === null ? [] : [result.newRefreshToken],
+        reason: 'refresh-failed',
+      });
+      throw result.error;
+    }
+    return result.expiresAt;
+  }
+
+  /**
+   * Refreshes the tokens of a locked session. When that fails for any reason, a timeout included, the
+   * session ends: IAM may have used up the old token already.
+   */
+  private async refreshLocked(tx: AppDatabase, locked: SessionRecord) {
+    const key = this.deps.runtime.sessionKey;
+    const refreshToken = openedString(openSeal(locked.refreshTokenSeal, key));
+    const previousIdToken = openedString(openSeal(locked.idTokenSeal, key));
+    let tokens: TokenSet | null = null;
+    let accessExpiresAt: Date;
+    try {
+      tokens = await iamAnswerWithin(this.deps.oidc.refresh(refreshToken), IAM_REFRESH_LIMIT_MS);
+      accessExpiresAt = await this.ownAccessExpiry(tokens.accessToken, locked);
+    } catch (error) {
+      return this.endUnrefreshed(tx, locked, {
+        error,
+        newRefreshToken: tokens?.refreshToken ?? null,
+      });
+    }
+    await updateSession(tx, locked, {
+      refreshTokenSeal: seal(tokens.refreshToken, key),
+      idTokenSeal: seal(tokens.idToken ?? previousIdToken, key),
+      accessExpiresAt,
+    });
+    return { status: 'rotated' as const, expiresAt: accessExpiresAt };
+  }
+
+  /** When the access token ends, once it is known to be this person's. */
+  private async ownAccessExpiry(accessToken: string, session: SessionRecord): Promise<Date> {
+    const access = await this.deps.verifier.verifyAccessToken(accessToken);
+    if (access.subject !== session.userId || access.tenantId !== session.tenantId) {
       throw new AuthError(
         AuthErrorCode.foreignTenant,
         'The token is for a different organisation.',
       );
     }
-    if (result.status === 'rejected' && result.error instanceof AuthError) {
-      throw result.error;
+    return access.expiresAt;
+  }
+
+  /**
+   * Ends a session whose refresh failed. The row keeps the newest token there is, so that the
+   * session pass can still end it when IAM does not answer now.
+   */
+  private async endUnrefreshed(
+    tx: AppDatabase,
+    locked: SessionRecord,
+    failure: { error: unknown; newRefreshToken: string | null },
+  ) {
+    const { error, newRefreshToken } = failure;
+    if (newRefreshToken !== null) {
+      await updateSession(tx, locked, {
+        refreshTokenSeal: seal(newRefreshToken, this.deps.runtime.sessionKey),
+        idTokenSeal: locked.idTokenSeal,
+        accessExpiresAt: locked.accessExpiresAt,
+      });
     }
-    throw new AuthError(AuthErrorCode.sessionEnded, 'The sign-in session is no longer valid.');
+    await endSession(tx, locked.id, 'refresh-failed', this.clock());
+    return {
+      status: 'failed' as const,
+      session: locked,
+      newRefreshToken,
+      error:
+        error instanceof AuthError
+          ? error
+          : new AuthError(AuthErrorCode.sessionEnded, 'The sign-in session is no longer valid.'),
+    };
   }
 
   private async establish(
