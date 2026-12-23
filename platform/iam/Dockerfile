@@ -14,6 +14,12 @@ COPY platform/iam platform/iam
 
 RUN pnpm exec tsc -p platform/iam/tsconfig.build.json
 
+# The code stays owned by root, so the running service cannot change it.
+USER node
 EXPOSE 3100
+
+# Node, because the slim image has neither curl nor wget.
+HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=3 \
+  CMD ["node", "-e", "fetch(`http://127.0.0.1:${process.env.IAM_PORT || 3100}/health`).then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
 
 CMD ["node", "platform/iam/dist/main.js"]
