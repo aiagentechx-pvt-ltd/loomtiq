@@ -22,4 +22,6 @@ export const WithNote: Story = {
     note: 'If it was not saved the first time, the time recorded will be the time you send it again.',
   },
 };
-export const CannotSend: Story = { args: { offer: { kind: 'cannotSend', sentAt } } };
+export const CannotSend: Story = {
+  args: { subject: 'TRK-4471', offer: { kind: 'cannotSend', sentAt } },
+};

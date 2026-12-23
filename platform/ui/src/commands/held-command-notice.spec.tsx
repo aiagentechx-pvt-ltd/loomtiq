@@ -1,17 +1,21 @@
+import axe from 'axe-core';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { UiKitProvider } from '../provider/ui-provider';
+import { UiKitProvider, type UiKitProviderProps } from '../provider/ui-provider';
 import { HeldCommandNotice, type HeldCommandNoticeProps } from './held-command-notice';
 
 afterEach(cleanup);
 
 const sentAt = '2026-12-14T23:59:00.000Z';
 
-function show(props: Partial<HeldCommandNoticeProps>) {
+function show(
+  props: Partial<HeldCommandNoticeProps>,
+  colorScheme: UiKitProviderProps['colorScheme'] = 'light',
+) {
   const onSendAgain = vi.fn();
   const onDrop = vi.fn();
-  render(
-    <UiKitProvider timeZone="UTC">
+  const { container } = render(
+    <UiKitProvider timeZone="UTC" colorScheme={colorScheme}>
       <HeldCommandNotice
         offer={{ kind: 'sendAgain', sentAt }}
         isBusy={false}
@@ -21,7 +25,7 @@ function show(props: Partial<HeldCommandNoticeProps>) {
       />
     </UiKitProvider>,
   );
-  return { onSendAgain, onDrop };
+  return { container, onSendAgain, onDrop };
 }
 
 describe('held command notice', () => {
@@ -67,4 +71,34 @@ describe('held command notice', () => {
     );
     expect(screen.queryByRole('button', { name: 'Send it again' })).toBeNull();
   });
+
+  it('#1129 TC1 says what was sent when it is too old to send again', () => {
+    show({ offer: { kind: 'cannotSend', sentAt }, subject: 'TRK-5000' });
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'TRK-5000 · Check whether it was saved before you enter it again.',
+    );
+  });
+
+  it('#1129 TC2 only says to check when the screen names no subject', () => {
+    show({ offer: { kind: 'cannotSend', sentAt } });
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /can no longer be sent again\s*Check whether it was saved before you enter it again\./,
+    );
+  });
+
+  it.each(['light', 'dark'] as const)(
+    '#1129 TC3 has no axe violations in %s when it is too old to send again',
+    async (colorScheme) => {
+      const { container } = show(
+        { offer: { kind: 'cannotSend', sentAt }, subject: 'TRK-5000' },
+        colorScheme,
+      );
+
+      const results = await axe.run(container, { resultTypes: ['violations'] });
+
+      expect(results.violations).toEqual([]);
+    },
+  );
 });

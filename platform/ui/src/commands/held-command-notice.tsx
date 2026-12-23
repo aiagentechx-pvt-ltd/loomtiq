@@ -17,6 +17,10 @@ export interface HeldCommandNoticeProps {
   onDrop: () => void;
 }
 
+function withSubject(subject: string | undefined, words: string): string {
+  return subject ? `${subject} · ${words}` : words;
+}
+
 /**
  * Offers the command a person sent earlier on this screen without learning its result: after a
  * reload, a reopened tab or a new sign-in. One that can no longer be sent is only named, so that the
@@ -35,7 +39,7 @@ export function HeldCommandNotice(props: HeldCommandNoticeProps) {
       <InlineAlert
         tone="warning"
         title={t('form.held.cannotSend.title', { time })}
-        description={t('form.held.checkFirst')}
+        description={withSubject(subject, t('form.held.checkFirst'))}
         onDismiss={props.onDrop}
       />
     );
@@ -48,7 +52,7 @@ export function HeldCommandNotice(props: HeldCommandNoticeProps) {
     <InlineAlert
       tone="warning"
       title={t('form.held.title', { time })}
-      description={subject ? `${subject} · ${detail}` : detail}
+      description={withSubject(subject, detail)}
       end={
         <div className="lq-row-actions">
           <Button primary size="small" busy={isBusy} onClick={props.onSendAgain}>
