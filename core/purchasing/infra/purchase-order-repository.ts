@@ -78,6 +78,9 @@ export async function findPurchaseOrder(
   return rows[0] ?? null;
 }
 
+/** The primary key of an order line: a client may choose the id, so it can already be stored. */
+export const PURCHASE_ORDER_LINE_PRIMARY_KEY = 'purchase_order_line_pkey';
+
 /** The unique index that lets one source document make only one order per tenant. */
 export const PURCHASE_ORDER_SOURCE_INDEX = 'purchase_order_tenant_source_uidx';
 
@@ -128,9 +131,10 @@ export async function findPurchaseOrdersBySourceExternalIds(
   );
 }
 
-/** One query for the lines and the facts of their orders. Unknown ids are left out. */
+/** One query for the branch's lines and the facts of their orders. Any other id is left out. */
 export async function findOrderLines(
   tx: AppDatabase,
+  branchId: string,
   ids: readonly string[],
 ): Promise<OrderLineRecord[]> {
   const rows = await tx
@@ -145,7 +149,7 @@ export async function findOrderLines(
     })
     .from(purchaseOrderLine)
     .innerJoin(purchaseOrder, eq(purchaseOrder.id, purchaseOrderLine.purchaseOrderId))
-    .where(inArray(purchaseOrderLine.id, [...ids]));
+    .where(and(eq(purchaseOrderLine.branchId, branchId), inArray(purchaseOrderLine.id, [...ids])));
   return rows;
 }
 

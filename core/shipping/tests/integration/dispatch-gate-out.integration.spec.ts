@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { dispatchErrors } from '@loomtiq/contracts';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser, auditEntryProbe } from '@loomtiq/testing';
@@ -45,13 +45,13 @@ async function stored(dispatchId: string) {
   return rows[0];
 }
 
-/** The audited after-values of one kind of change, as `field=value`. Read as text to stay exact. */
+/** The audited after-values of one kind of change, as `field=value`. */
 function auditedAfter(entity: 'dispatch' | 'movement', action: 'insert' | 'update') {
   return asUser(database, home().users.corporate, async (tx) => {
     const rows = await tx
       .select({
         field: auditEntryProbe.fieldName,
-        after: sql<string | null>`${auditEntryProbe.afterValue} #>> '{}'`,
+        after: auditEntryProbe.afterValue,
       })
       .from(auditEntryProbe)
       .where(and(eq(auditEntryProbe.entity, entity), eq(auditEntryProbe.action, action)));

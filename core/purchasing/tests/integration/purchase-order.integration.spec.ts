@@ -29,6 +29,7 @@ const directory = new Directory();
 const supplierId = directory.add('SUP-1');
 const itemId = directory.add('ITEM-1');
 const parties = { supplierId, itemId };
+const LINE_ID_IN_USE = 'A line id is already in use. Send a new line without an id.';
 
 async function saveOrder(body: object, options?: PurchasingCommandOptions) {
   const at = home();
@@ -195,6 +196,20 @@ describe('purchasing purchase order commands', () => {
       });
     }
     expect(await readAs(home().user, (tx) => tx.select().from(purchaseOrder))).toHaveLength(0);
+  });
+
+  it('#1110 TC1 refuses an order whose line id is already stored, and stores nothing', async () => {
+    const [firstLine] = orderBody(parties).lines;
+    const lineId = uuidv7();
+    const body = () => orderBody(parties, { lines: [{ ...firstLine, lineId }] });
+    const saved = await saveOrder(body());
+    await expect(saveOrder(body())).rejects.toMatchObject({
+      code: 'WRITE-001',
+      fields: [{ field: 'lines', message: LINE_ID_IN_USE }],
+    });
+    const orders = await readAs(home().user, (tx) => tx.select().from(purchaseOrder));
+    expect(orders.map((order) => order.id)).toEqual([saved.data.purchaseOrderId]);
+    expect((await storedOrder(saved.data.purchaseOrderId)).lines).toMatchObject([{ id: lineId }]);
   });
 
   it('PUR-T03 TC4 refuses a stale version, a second confirm and a caller without approve', async () => {
