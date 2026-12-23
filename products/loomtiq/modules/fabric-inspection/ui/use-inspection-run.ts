@@ -10,7 +10,7 @@ import {
 import type { QualityInspectionApi } from '@loomtiq/quality/ui';
 import { branchPlainDate, useIntentCommandId } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
-import { refusalSentence } from '@loomtiq/write/envelope';
+import { isAlreadySaved, refusalSentence } from '@loomtiq/write/envelope';
 
 /** What the inspector chooses a defect from: the severity classes, zones and defects the setup lists. */
 export type DefectCatalogue = Pick<InspectionSetup, 'severityClasses' | 'zones' | 'defects'>;
@@ -77,6 +77,10 @@ export interface Reading {
   replacingLineId: string | null;
 }
 
+function sendProblemKey(error: unknown) {
+  return isAlreadySaved(error) ? 'form.held.alreadySaved' : 'inspection.capture.error.send';
+}
+
 /**
  * Records a reading. A correction voids the old line first and then records the new one, each
  * with its own command id that a retry of the same step reuses. The run is read again after every
@@ -135,8 +139,9 @@ export function useRecordReading(api: QualityInspectionApi, refresh: () => Promi
       const failure = voidProblem ?? (await recordNewLine(reading));
       setProblem(failure);
       return failure === null;
-    } catch {
-      setProblem(t('inspection.capture.error.send'));
+    } catch (error) {
+      if (isAlreadySaved(error)) ids.finish();
+      setProblem(t(sendProblemKey(error)));
       return false;
     } finally {
       await refresh();

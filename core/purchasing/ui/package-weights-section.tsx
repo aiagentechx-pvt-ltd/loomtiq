@@ -141,6 +141,16 @@ function LoadedPackages(props: { packages: ReceivedPackagesView; confirmed: bool
   );
 }
 
+/** Why an offered weighing was not saved, when its package is not in the table to say it there. */
+function FailureOutsideTable({ packages }: { packages: ReceivedPackagesView }) {
+  const { failed } = packages.weighing;
+  const isInTable =
+    packages.state.kind === 'ready' &&
+    packages.shown.some((row) => row.packageId === failed?.packageId);
+  if (failed === null || isInTable) return null;
+  return <InlineAlert tone="error" title={failed.message} />;
+}
+
 export interface PackageWeightsSectionProps {
   /** Read by `useReceivedPackages`, which the screen calls so the scan box can sit elsewhere. */
   packages: ReceivedPackagesView;
@@ -167,6 +177,7 @@ export function PackageWeightsSection(props: PackageWeightsSectionProps) {
         onSendAgain={() => void weighing.sendHeld()}
         onDrop={weighing.dropOffer}
       />
+      <FailureOutsideTable packages={props.packages} />
       <div className="lq-field-wide">
         {hasDraft ? (
           <LoadedPackages packages={props.packages} confirmed={props.confirmed} />

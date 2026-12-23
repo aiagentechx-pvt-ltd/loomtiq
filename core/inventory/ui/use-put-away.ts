@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { PutAwayQueueRow } from '@loomtiq/contracts';
 import { branchPlainDate, useHeldCommand, useIntentCommandId } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
-import { CommandNotJudgedError } from '@loomtiq/write/envelope';
+import { isAlreadySaved } from '@loomtiq/write/envelope';
 import { InventoryCommandFailure } from './http-inventory-command-api';
 import type { ChosenPlace } from './put-away-change-cell';
 import {
@@ -137,7 +137,7 @@ async function sendUnlessSaved(apis: PutAwayApis, next: PutAwaySend): Promise<vo
   try {
     await sendPutAway(apis, next);
   } catch (error) {
-    if (!(error instanceof CommandNotJudgedError && error.outcome === 'alreadySaved')) {
+    if (!isAlreadySaved(error)) {
       throw error;
     }
   }

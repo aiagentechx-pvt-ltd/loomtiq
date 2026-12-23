@@ -272,6 +272,34 @@ describe('useHeldCommand with a place in the browser', () => {
     expect(openScreen().result.current.offer).toBeNull();
   });
 
+  it('#975 TC1 an old offer dropped during a send leaves no offer once that send is saved', async () => {
+    const before = openScreen();
+    await before.sendTo(() => Promise.reject(lostAnswer));
+    before.unmount();
+    vi.setSystemTime(new Date('2026-12-22T00:00:00.000Z'));
+    const { result, sendTo } = openScreen();
+
+    await sendTo(
+      async () => {
+        act(() => result.current.dropOffer());
+      },
+      { ...command, commandId: 'id-2' },
+    );
+
+    expect(result.current).toMatchObject({ held: null, offer: null });
+  });
+
+  it('#975 TC1 removes the body of a week-old command when the app opens', async () => {
+    const before = openScreen();
+    await before.sendTo(() => Promise.reject(lostAnswer));
+    before.unmount();
+    vi.setSystemTime(new Date('2026-12-22T00:00:00.000Z'));
+
+    openScreen({ personId: 'person-2' });
+
+    expect(JSON.stringify(localStorage)).not.toContain(command.commandId);
+  });
+
   it('#975 TC1 reads the other record when the screen moves to it', async () => {
     const screen = openScreen();
     await screen.sendTo(() => Promise.reject(lostAnswer));

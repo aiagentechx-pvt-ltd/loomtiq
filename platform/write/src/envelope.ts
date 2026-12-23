@@ -208,6 +208,11 @@ export class CommandNotJudgedError extends Error {
   }
 }
 
+/** True when an earlier send of the command was saved, so its id is finished with. */
+export function isAlreadySaved(error: unknown): boolean {
+  return error instanceof CommandNotJudgedError && error.outcome === 'alreadySaved';
+}
+
 /** The refusal in a non-2xx answer to a command. Throws `CommandNotJudgedError` when it is not one. */
 export async function readCommandRefusal(
   response: JsonBody & { status: number },

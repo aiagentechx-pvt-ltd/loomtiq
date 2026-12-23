@@ -15,6 +15,7 @@ import {
   useIntentCommandId,
 } from '@loomtiq/ui/form';
 import { useBranchClock, useMessages } from '@loomtiq/ui/shell';
+import { isAlreadySaved } from '@loomtiq/write/envelope';
 import { InventoryCommandFailure } from './http-inventory-command-api';
 import type { StockCountApi } from './stock-count-api';
 import { type CountDrafts, type SheetLine, typedOf } from './record-count-drafts';
@@ -169,6 +170,10 @@ function useSaveCounts({ api, sheet, drafts, versionState, onSaved }: UseCountCo
         saveIds.finish();
       } else {
         setFailure(notJudgedWords(error));
+        // A group is saved under its id. Saving all groups again with new ids writes the same counts.
+        if (isAlreadySaved(error)) {
+          saveIds.finish();
+        }
       }
     } finally {
       setIsSaving(false);

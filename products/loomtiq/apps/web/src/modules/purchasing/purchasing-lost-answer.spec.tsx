@@ -184,6 +184,21 @@ describe('a weighing whose answer is lost', () => {
     await expectSentTwiceAlike(fetchImpl);
   });
 
+  it('#975 TC3 a refusal is shown above the table when the packages cannot be read', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(busyGateway())
+      .mockResolvedValueOnce(refusalAt('grossWeight', 'Too many decimals.'));
+    const api = weighingApiOver(fetchImpl);
+    await weighWithLostAnswer(api);
+    vi.spyOn(api, 'receivedPackages').mockRejectedValue(new TypeError('Failed to fetch'));
+
+    await openReceiving(api);
+    fireEvent.click(await sendAgainButton());
+
+    expect(await screen.findByText('The request is not valid.')).toBeInTheDocument();
+  });
+
   it('#975 TC3 a refusal frees the packages again', async () => {
     const reason = 'The quantity has more decimals than its unit allows.';
     const fetchImpl = vi

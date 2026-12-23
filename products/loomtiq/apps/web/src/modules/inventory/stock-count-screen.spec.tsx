@@ -14,6 +14,7 @@ import {
 import type { StockCountReview, StockCountSheet } from '@loomtiq/contracts';
 import { inventoryCommandLimits } from '@loomtiq/contracts';
 import { UiKitProvider } from '@loomtiq/ui/shell';
+import { CommandNotJudgedError } from '@loomtiq/write/envelope';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 afterEach(cleanup);
@@ -293,6 +294,26 @@ describe('StockCountScreen', () => {
     const secondId = record.mock.calls[1]?.[0].commandId ?? '';
     expect(firstId).not.toBe(secondId);
     unmount();
+  });
+
+  it('#975 TC3 a save whose counts were already saved goes out under a new command id', async () => {
+    const api = new MemoryStockCountApi();
+    const record = vi.spyOn(api, 'record');
+    record.mockRejectedValueOnce(new CommandNotJudgedError(409, 'Other body.', 'alreadySaved'));
+    if (counting === undefined) {
+      throw new Error('The sample has no counting sheet.');
+    }
+    const { result } = renderHook(() =>
+      useRecordCounts({ api, sheet: counting, canRecord: true, onSaved: vi.fn() }),
+    );
+    act(() => result.current.setQuantity(counting.lines[0].countLineId, '9'));
+
+    await act(() => result.current.save());
+    await act(() => result.current.save());
+
+    const [first, second] = record.mock.calls.map(([command]) => command);
+    expect(second?.lines).toEqual(first?.lines);
+    expect(second?.commandId).not.toBe(first?.commandId);
   });
 
   it('CNT-T10 finish reuses the command id when the first attempt fails', async () => {

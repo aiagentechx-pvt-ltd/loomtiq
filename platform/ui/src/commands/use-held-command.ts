@@ -124,7 +124,9 @@ function useHeldState<Command>(commandPlace: CommandPlace<Command> | undefined) 
       }
       // Another command may be kept at the place, such as one of another tab: it is offered next.
       changeHere((now) =>
-        now.found === kept ? openPlace(placeKey, commandPlace?.schema) : { ...now, held: null },
+        now.found?.entryKey === kept.entryKey
+          ? openPlace(placeKey, commandPlace?.schema)
+          : { ...now, held: null },
       );
     },
   };
