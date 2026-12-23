@@ -1,9 +1,10 @@
 import { qualityDecisionErrors } from '@loomtiq/contracts';
+import { eq } from 'drizzle-orm';
 import { uuidv7 } from '@loomtiq/db';
 import { asUser } from '@loomtiq/testing';
 import { deriveCommandId, executeCommand } from '@loomtiq/write';
 import { rejectReceiptCommand } from '../../application/reject-receipt';
-import { disposition } from '../../infra/schema';
+import { disposition, inspectionRequest } from '../../infra/schema';
 import { auditedEntityIds, clerk, refusalBody } from './capture-fixtures';
 import {
   decideWith,
@@ -135,7 +136,7 @@ describe('reject a whole receipt', () => {
     expect(status.calls).toHaveLength(3);
   });
 
-  it('QUA-RCV2 TC7 refuses a receipt whose every request is already decided and stores nothing', async () => {
+  it('QUA-RCV2 refuses a receipt whose every request is already decided and stores nothing', async () => {
     await threeRequestsOfOneReceipt();
     await reject(rejectBody());
     const callsBefore = status.calls.length;
@@ -146,6 +147,53 @@ describe('reject a whole receipt', () => {
     });
     expect(await storedReceiptDispositions()).toHaveLength(3);
     expect(status.calls).toHaveLength(callsBefore);
+  });
+
+  async function putInState(requestId: string, state: string) {
+    await asUser(database, clerk(), (tx) =>
+      tx.update(inspectionRequest).set({ state }).where(eq(inspectionRequest.id, requestId)),
+    );
+  }
+
+  it('QUA-RCV2 refuses the whole receipt before any stock moves when a request is still in inspection', async () => {
+    const { first, second, third } = await threeRequestsOfOneReceipt();
+    await putInState(third, 'in_progress');
+    const inProgress = await storedInspectionRequest(third);
+    if (!inProgress) {
+      throw new Error('QUA-RCV2 needs the request in inspection');
+    }
+    const refusal = await refusalBody(reject(rejectBody()));
+    expect(refusal).toMatchObject({
+      code: qualityDecisionErrors.requestNotReady.code,
+      fields: [{ field: 'receipt', message: expect.stringContaining(inProgress.number) }],
+    });
+    expect(status.calls).toHaveLength(0);
+    expect(await storedReceiptDispositions()).toEqual([]);
+    expect(await storedInspectionRequest(first)).toMatchObject({ state: 'ready' });
+    expect(await storedInspectionRequest(second)).toMatchObject({ state: 'ready' });
+  });
+
+  it('QUA-RCV2 lists a cancelled request with the skipped ones and rejects the rest', async () => {
+    const { first, second, third } = await threeRequestsOfOneReceipt();
+    await putInState(first, 'cancelled');
+    const { data: rejected } = await reject(rejectBody());
+    expect(rejected.skipped.map((row) => row.requestId)).toEqual([first]);
+    expect(rejected.rejected.map((row) => row.requestId).sort()).toEqual([second, third].sort());
+    expect(await storedDispositions(first)).toEqual([]);
+  });
+
+  it('QUA-RCV2 stores the reason code alone when the note is only spaces', async () => {
+    const { first } = await threeRequestsOfOneReceipt();
+    await reject(rejectBody({ note: '   ' }));
+    expect(await storedDispositions(first)).toMatchObject([{ reason: 'quality_reject' }]);
+  });
+
+  it('QUA-RCV2 stores the reason code with the note after it', async () => {
+    const { first } = await threeRequestsOfOneReceipt();
+    await reject(rejectBody({ note: 'Shade off' }));
+    expect(await storedDispositions(first)).toMatchObject([
+      { reason: 'quality_reject: Shade off' },
+    ]);
   });
 
   it('QUA-RCV2 TC4 stores nothing when inventory refuses one status change', async () => {

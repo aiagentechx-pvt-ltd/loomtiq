@@ -82,7 +82,7 @@ const REQUEST_TO_DECIDE_COLUMNS = {
   sourceId: inspectionRequest.sourceId,
 };
 
-/** The locked requests of a receipt, with their stock keys, in one pair of statements. */
+/** The requests (the caller holds their locks) of a receipt, with their stock keys, in one pair of statements. */
 export async function findRequestsToDecide(
   tx: AppDatabase,
   request: { requestIds: readonly string[]; branchId: string },

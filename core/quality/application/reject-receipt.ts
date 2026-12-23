@@ -38,6 +38,8 @@ import { auditedDecision, heldStock, type HeldStock } from './disposition-suppor
 import type { QualityPorts } from './ports';
 
 const DECIDABLE_STATES = ['ready', 'awaiting_decision'];
+/** A cancelled request holds nothing to decide; it is listed with the skipped ones. */
+const CANCELLED_STATE = 'cancelled';
 const REJECT_ACTION = 'reject';
 const REJECT_REASON_CODE = 'quality_reject';
 const REJECT_STATUS = 'blocked';
@@ -64,14 +66,6 @@ interface SkippedRequest {
 
 function conflict(): WriteError {
   return new WriteError(WriteErrorCode.conflict, writeErrorMessage(WriteErrorCode.conflict));
-}
-
-function requestNotReady(number: string): WriteError {
-  return new WriteError(WriteErrorCode.invalid, writeErrorMessage(WriteErrorCode.invalid), {
-    fields: [
-      { field: 'receipt', message: `${qualityDecisionErrors.requestNotReady.message} ${number}` },
-    ],
-  });
 }
 
 function dispositionLineOf(line: HeldStock): NewDispositionLine {
@@ -125,8 +119,10 @@ async function postStock(
   return movementResultSchema.parse(result).movementId;
 }
 
+/** The reason code always; the note after it when there is one. */
 function dispositionReason(input: RejectReceiptInput): string {
-  return input.note ?? input.reasonCode;
+  const note = input.note?.trim();
+  return note ? `${input.reasonCode}: ${note}` : input.reasonCode;
 }
 
 async function refuseUnrejectable(
@@ -150,17 +146,19 @@ async function refuseUnrejectable(
   return requests;
 }
 
-function loadDecidable(
-  found: RequestToDecide | undefined,
-  locked: RequestOfReceipt,
-): RequestToDecide {
+function loadDecidable(found: RequestToDecide | undefined): RequestToDecide {
   if (!found) {
     throw new WriteError(WriteErrorCode.notFound, writeErrorMessage(WriteErrorCode.notFound));
   }
-  if (!DECIDABLE_STATES.includes(found.state)) {
-    throw requestNotReady(locked.number);
-  }
   return found;
+}
+
+/** Refuses before any stock moves when a request still to decide is not ready for a decision. */
+function refuseNotReady(toDecide: readonly RequestOfReceipt[]): void {
+  const notReady = toDecide.find((request) => !DECIDABLE_STATES.includes(request.state));
+  if (notReady) {
+    throw new DecisionRefusal(qualityDecisionErrors.requestNotReady, 'receipt', [notReady.number]);
+  }
 }
 
 async function rejectOne(
@@ -227,19 +225,17 @@ async function rejectUndecided(
   });
   const byId = new Map(requests.map((request) => [request.id, request]));
   const dispositions = await findDispositionsOfRequests(session.tx, requestIds);
+  const isSkipped = (request: RequestOfReceipt) =>
+    dispositions.has(request.id) || request.state === CANCELLED_STATE;
+  const skipped: SkippedRequest[] = locked
+    .filter(isSkipped)
+    .map((request) => ({ requestId: request.id, number: request.number }));
+  const toDecide = locked.filter((request) => !isSkipped(request));
+  refuseNotReady(toDecide);
   const rejected: RejectedRequest[] = [];
-  const skipped: SkippedRequest[] = [];
   const auditedRows: AuditedRow[] = [];
-  for (const lockedRequest of locked) {
-    if (dispositions.has(lockedRequest.id)) {
-      skipped.push({ requestId: lockedRequest.id, number: lockedRequest.number });
-      continue;
-    }
-    const outcome = await rejectOne(
-      session,
-      factory,
-      loadDecidable(byId.get(lockedRequest.id), lockedRequest),
-    );
+  for (const lockedRequest of toDecide) {
+    const outcome = await rejectOne(session, factory, loadDecidable(byId.get(lockedRequest.id)));
     rejected.push(outcome.rejected);
     auditedRows.push(...outcome.auditedRows);
   }
