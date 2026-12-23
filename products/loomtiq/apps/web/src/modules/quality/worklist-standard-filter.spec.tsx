@@ -66,6 +66,14 @@ describe('the worklist chips by standard', () => {
     });
   });
 
+  it('#1017 TC1 shows one All chip: the kinds are a select, not a second row of chips', async () => {
+    renderWorklist(await startedRows(), true);
+    await screen.findByRole('tablist', { name: 'Test type' });
+
+    expect(screen.getAllByRole('tab', { name: 'All' })).toHaveLength(1);
+    expect(screen.getByRole('combobox', { name: 'Inspection kind' })).toBeInTheDocument();
+  });
+
   it('#1001 TC5 leads the first line with the standard label, and with the kind before a start', async () => {
     renderWorklist(await startedRows(), true);
 
