@@ -18,6 +18,7 @@ import {
 } from '../infra/expected-receipt-repository';
 import {
   findOpenDraftId,
+  GOODS_RECEIPT_LINE_PRIMARY_KEY,
   insertGoodsReceipt,
   replaceGoodsReceiptDraft,
   type NewGoodsReceiptLine,
@@ -31,6 +32,7 @@ import { assertExpectedReceiptKeptWithUnits } from './goods-receipt-draft-units'
 import { attachReceiptPhotos } from './goods-receipt-photos';
 import { orderLineRefusal } from './expected-receipt';
 import type { PurchasingCommandOptions } from './options';
+import { refuseStoredLineId } from './stored-line-id';
 
 type DraftInput = SaveGoodsReceiptDraftInput;
 
@@ -181,6 +183,20 @@ async function persistDraft(
   return current.version + 1;
 }
 
+/** A client may choose a line id, so the primary key decides whether it is already stored. */
+async function persistDraftOrRefuse(
+  tx: AppDatabase,
+  target: Parameters<typeof persistDraft>[1],
+  draft: Parameters<typeof persistDraft>[2],
+): Promise<number> {
+  try {
+    return await persistDraft(tx, target, draft);
+  } catch (error) {
+    refuseStoredLineId(error, GOODS_RECEIPT_LINE_PRIMARY_KEY);
+    throw error;
+  }
+}
+
 export function saveGoodsReceiptDraftCommand(
   options: PurchasingCommandOptions,
 ): CommandDefinition<DraftInput, GoodsReceiptResult> {
@@ -210,7 +226,7 @@ export function saveGoodsReceiptDraftCommand(
         goodsReceiptId: id,
         photoFileIds: namedPhotoIds(input),
       });
-      const version = await persistDraft(
+      const version = await persistDraftOrRefuse(
         tx,
         { id, branchId: options.branchId },
         { input, header, lines, stamp },
