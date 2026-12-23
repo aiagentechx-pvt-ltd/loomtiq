@@ -15,7 +15,7 @@ export const NATIVE_REFRESH_REUSE_SECONDS = 60;
 /** The refresh token ends at its first use. */
 export const NO_REFRESH_REUSE_SECONDS = 0;
 
-const TOKEN_PATH = '/oauth2/token';
+export const TOKEN_PATH = '/oauth2/token';
 const REVOKE_PATH = '/oauth2/revoke';
 
 const FORM_CONTENT_TYPE = 'application/x-www-form-urlencoded';
