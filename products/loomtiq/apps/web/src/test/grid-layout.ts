@@ -20,9 +20,9 @@ export function stubGridViewport(): void {
     },
   } as DOMRect;
   const emptyRect = { ...rect, bottom: 0, right: 0, width: 0, height: 0 };
-  // Buttons keep jsdom's 0×0 box: antd draws a click ripple only on a visible one,
-  // in a React root that no cleanup reaches. Without transitions the ripple ends five seconds after
-  // the click, which can be after the file's window is gone ("window is not defined").
+  // Buttons get an empty bounding rect: antd draws a click ripple only on a visible one, in a React
+  // root that no cleanup reaches. Without transitions the ripple ends five seconds after the click,
+  // which can be after the file's window is gone ("window is not defined").
   Element.prototype.getBoundingClientRect = function (this: Element) {
     return this.closest('button') ? emptyRect : rect;
   };
