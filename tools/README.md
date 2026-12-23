@@ -33,6 +33,17 @@ It reads the working-tree copy of each staged file, so stage the whole file. It 
 | Hooks you kept in `.git/hooks/` stopped running | `core.hooksPath` replaces that folder for every worktree of the clone; move them into `.githooks/` |
 | You had your own `core.hooksPath` | `pnpm install` replaces it; put your hooks in `.githooks/` locally or set the path back after install |
 
+## Dependency audit
+
+`pnpm audit --prod --audit-level=high` fails when a production dependency has a known high or critical advisory. CI runs it as its own job on every pull request into `main`.
+
+| Problem | Fix |
+| --- | --- |
+| A new advisory | Move the dependency to a fixed version. If that has to wait, add the advisory to `auditConfig.ignoreGhsas` in `pnpm-workspace.yaml`, with a comment that says why it can wait and names the issue that removes it |
+| The registry does not answer | Run the job again. Do not add an exception |
+
+pnpm does not report an exception that is no longer needed, so remove it in the change that moves the dependency.
+
 ## Dependency licences
 
 `pnpm licenses:check` fails when a production dependency has a licence outside `tools/licenses/policy.json`. CI runs it on every pull request.

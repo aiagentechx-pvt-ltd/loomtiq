@@ -1,6 +1,6 @@
 # Pull-request CI.
 #
-# One job, 45-minute timeout: a change to the root package or the lockfile marks
+# The main job has a 45-minute timeout: a change to the root package or the lockfile marks
 # every project affected, and that full run takes longer than 30 minutes.
 # It checks that the Nx workspace files exist, installs
 # with pnpm (store and local Nx cache are cached between runs), starts a
@@ -8,6 +8,7 @@
 # nx affected (base is the PR base SHA, head is the PR head). It then runs
 # db:migrate, db:migrate:check, and db:rls:check, and runs integration-test with
 # nx affected so a pull request that does not touch the database skips it.
+# A second job audits the production dependencies, so an advisory never hides the results above.
 #
 # Only pull requests into main start a run: task pull requests merge into develop on the local
 # checks, and the develop to main pull request runs everything that changed since main.
@@ -191,3 +192,25 @@ jobs:
           NX_BASE: ${{ github.event.pull_request.base.sha }}
           NX_HEAD: ${{ github.event.pull_request.head.sha }}
         run: pnpm exec nx affected -t integration-test --base="${NX_BASE}" --head="${NX_HEAD}"
+
+  # Fails on a high or critical advisory in a production dependency. The exceptions, each with its
+  # reason, are in pnpm-workspace.yaml. It reads only the lockfile, so it installs nothing.
+  dependency-audit:
+    name: Dependency audit
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level=high
