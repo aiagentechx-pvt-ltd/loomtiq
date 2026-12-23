@@ -30,10 +30,12 @@ const packagesSheet = (headers: string[], rows: (string | null)[][]) =>
     },
   ]);
 
-describe('packing list preview refusals', async () => {
-  // The workbook library loads on first use, and a cold load is slow on a busy machine. Load it with the
-  // file, so no test's timeout carries it.
-  await writeXlsx([{ name: 'Warm-up', headers: ['Item code'], rows: [] }]);
+describe('packing list preview refusals', () => {
+  // The workbook library loads on first use, and a cold load is slow on a busy machine. Load it
+  // here, under the hook's timeout, so no test's own timeout carries it.
+  beforeAll(async () => {
+    await writeXlsx([{ name: 'Warm-up', headers: ['Item code'], rows: [] }]);
+  });
 
   it('PUR-T10b TC7 refuses a file over the byte limit and an unreadable workbook', async () => {
     await expect(
