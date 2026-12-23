@@ -1,7 +1,7 @@
 # Pull-request CI.
 #
-# The main job has a 45-minute timeout: a change to the root package or the lockfile marks
-# every project affected, and that full run takes longer than 30 minutes.
+# The main job has a 75-minute timeout: a change to the root package or the lockfile marks
+# every project affected, and that full run took 43 min 32 s on 2026-12-23 (PR 1114).
 # It checks that the Nx workspace files exist, installs
 # with pnpm (store and local Nx cache are cached between runs), starts a
 # PostgreSQL 18 service, and runs lint, typecheck, test, and build with
@@ -42,7 +42,7 @@ jobs:
     name: Lint, typecheck, test, build and database
     if: github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       CI: 'true'
       NX_NO_CLOUD: 'true'

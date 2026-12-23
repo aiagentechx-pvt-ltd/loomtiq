@@ -11,3 +11,8 @@ export function canEnterExpectedReceipt(menu: MenuResponse | null): boolean {
     allows(menu, 'purchasing.expected-receipt.edit')
   );
 }
+
+/** Replacing a receipt voids it and then enters another, so it needs the rights of both. */
+export function canReplaceExpectedReceipt(menu: MenuResponse | null): boolean {
+  return canEnterExpectedReceipt(menu) && allows(menu, 'purchasing.expected-receipt.cancel');
+}

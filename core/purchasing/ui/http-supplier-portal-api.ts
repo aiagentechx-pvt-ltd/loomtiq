@@ -11,6 +11,7 @@ import {
 import { readWriteFailure, readWriteSuccessData, withPathId } from '@loomtiq/write/envelope';
 import { packingListForm } from './http-purchasing-api';
 import { postHeldCommand } from './post-held-command';
+import { readImportRefusal } from './read-import-refusal';
 import type {
   GatePassWriteResult,
   PackingListCommitOutcome,
@@ -72,7 +73,7 @@ async function commitPackingList(
         ok: true,
         result: packingListCommitResultSchema.parse(await readWriteSuccessData(response)),
       }
-    : { ok: false, failure: await readWriteFailure(response) };
+    : { ok: false, failure: await readImportRefusal(response) };
 }
 
 async function gatePassSheet(send: Send, expectedReceiptId: string) {

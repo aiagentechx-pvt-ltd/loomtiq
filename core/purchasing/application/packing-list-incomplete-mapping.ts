@@ -47,10 +47,11 @@ function incompleteMappingPreview(parsed: {
   });
 }
 
-/** The commit-time answer for an incomplete mapping: the preview and no ready packages. */
+/** The commit-time answer for an incomplete mapping: the preview, nothing to replace and no ready packages. */
 export function incompleteMappingResult(parsed: Parameters<typeof incompleteMappingPreview>[0]) {
   return {
     preview: incompleteMappingPreview(parsed),
+    replaces: null,
     readyPackages: new Map<number, PackingListDeclaredPackage>(),
   };
 }

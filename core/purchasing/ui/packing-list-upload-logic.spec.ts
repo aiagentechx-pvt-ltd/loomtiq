@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   canImport,
+  canImportInPlace,
   canPreview,
   emptyPackingListDraft,
   fileFormatOf,
@@ -30,4 +31,17 @@ describe('packing list upload logic', () => {
     expect(needsMappingConfirm(mapping)).toBe(true);
     expect(needsMappingConfirm(clean)).toBe(false);
   });
+
+  it.each([
+    { file: packingListSampleFiles.clean, voidedDocument: 'PL-100', imports: true },
+    { file: packingListSampleFiles.clean, voidedDocument: 'PL-200', imports: false },
+    { file: packingListSampleFiles.liveReceipt, voidedDocument: 'PL-100', imports: false },
+    { file: packingListSampleFiles.bad, voidedDocument: 'PL-100', imports: false },
+    { file: 'unreadable.csv', voidedDocument: 'PL-100', imports: false },
+  ])(
+    'PUR-T10g TC2 imports $file in place of the receipt of $voidedDocument: $imports',
+    ({ file, voidedDocument, imports }) => {
+      expect(canImportInPlace(packingListSamplePreview(file), voidedDocument)).toBe(imports);
+    },
+  );
 });

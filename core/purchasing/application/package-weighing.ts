@@ -144,7 +144,7 @@ export function recordPackageWeightCommand(
     handle: async ({ tx, input, scope, stamp, actor }) => {
       assertBranchInScope(scope, options.branchId);
       await lockGoodsReceipt(tx, input.goodsReceiptId);
-      const receipt = await loadOpenDraft(tx, input.goodsReceiptId);
+      const receipt = await loadOpenDraft(tx, input.goodsReceiptId, options.branchId);
       const declaredPackage = await loadPackageOnReceipt(tx, receipt, input.packageId);
       const measured = input.grossWeight;
       await assertMeasuredWeight(options, tx, { declaredPackage, measured });

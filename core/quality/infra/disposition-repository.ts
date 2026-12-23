@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
 import type { inspectionRequestStates } from '@loomtiq/contracts';
 import type { AppDatabase } from '@loomtiq/db';
 import { stampInsert, stampUpdate, type WriteStamp } from '@loomtiq/write';
@@ -8,7 +8,7 @@ import {
   type RequestStockKey,
 } from './request-stock-key-repository';
 import { dispositionLine } from './result-schema';
-import { disposition, inspectionRequest } from './schema';
+import { disposition, inspectionRequest, inspectionRequestStockKey } from './schema';
 
 const RELEASE_ACTION = 'release';
 const PARTIAL_RELEASE_ACTION = 'partial_release';
@@ -154,6 +154,44 @@ export async function findWaitingQuantities(
   return rows.flatMap(({ stockKeyId, ...quantity }) =>
     stockKeyId === null ? [] : [{ stockKeyId, ...quantity }],
   );
+}
+
+/**
+ * The number of the first open request of the branch that names one of these stock keys, as its own
+ * key or as the key of one of its handling units; null when none does. Letter case is ignored:
+ * inventory accepts the same id in capitals, so an exact match would miss it.
+ */
+export async function findOpenRequestNumberOnKeys(
+  tx: AppDatabase,
+  wanted: { branchId: string; stockKeyIds: readonly string[] },
+): Promise<string | null> {
+  if (wanted.stockKeyIds.length === 0) {
+    return null;
+  }
+  const stockKeyIds = wanted.stockKeyIds.map((stockKeyId) => stockKeyId.toLowerCase());
+  const [found] = await tx
+    .select({ number: inspectionRequest.number })
+    .from(inspectionRequest)
+    .leftJoin(
+      inspectionRequestStockKey,
+      and(
+        eq(inspectionRequestStockKey.tenantId, inspectionRequest.tenantId),
+        eq(inspectionRequestStockKey.requestId, inspectionRequest.id),
+      ),
+    )
+    .where(
+      and(
+        eq(inspectionRequest.branchId, wanted.branchId),
+        inArray(inspectionRequest.state, [...WAITING_STATES]),
+        or(
+          inArray(sql`lower(${inspectionRequest.stockKeyId})`, stockKeyIds),
+          inArray(sql`lower(${inspectionRequestStockKey.stockKeyId})`, stockKeyIds),
+        ),
+      ),
+    )
+    .orderBy(asc(inspectionRequest.number))
+    .limit(1);
+  return found?.number ?? null;
 }
 
 export interface StoredDispositionOfRequest {

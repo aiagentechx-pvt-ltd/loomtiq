@@ -385,6 +385,8 @@ export const en = {
   'nav.masterData.shifts': 'Shifts',
   'nav.sales': 'Sales',
   'nav.sales.orders': 'Sales orders',
+  'nav.overview': 'Overview',
+  'nav.overview.executive': 'Executive MIS',
   'nav.purchasing': 'Warehouse · GRN',
   'nav.purchasing.master': 'Master',
   'nav.purchasing.transaction': 'Transaction',
@@ -2003,6 +2005,23 @@ export const en = {
   'chip.direction.in': 'In',
   'chip.direction.out': 'Out',
 
+  'overview.executive.subtitle':
+    'Live counts. Arrivals and stock cover all your branches; inspections cover the branch you work in.',
+  'overview.executive.arrivals.title': 'Arrivals now',
+  'overview.executive.arrivals.unit': 'Expected receipts',
+  'overview.executive.arrivals.overdue': 'Overdue',
+  'overview.executive.arrivals.error': 'Arrivals could not be loaded.',
+  'overview.executive.inspection.title': 'Inspection',
+  'overview.executive.inspection.unit': 'Requests',
+  'overview.executive.decisions.title': 'Needs a decision',
+  'overview.executive.decisions.request': 'Request',
+  'overview.executive.decisions.item': 'Item',
+  'overview.executive.decisions.due': 'Due date',
+  'overview.executive.decisions.openWorklist': 'Open worklist',
+  'overview.executive.decisions.empty': 'Nothing waits for a decision.',
+  'overview.executive.missing':
+    'Not measured yet: dock-to-stock time, receipts confirmed the same day, first-pass yield, share of stock on hold, record accuracy and posting status.',
+
   'inventory.title': 'Stock',
   'inventory.subtitle': 'Every stock line with one clear state. Select a line to see its history.',
   'inventory.home.empty': 'No stock on hand.',
@@ -2508,6 +2527,43 @@ export const en = {
   'purchasing.newExpectedReceipt.arrival': 'Arrival date',
   'purchasing.newExpectedReceipt.document': 'Supplier document',
   'purchasing.newExpectedReceipt.vehicle': 'Vehicle',
+  'purchasing.newExpectedReceipt.weightUnit': 'Weight unit',
+  'purchasing.newExpectedReceipt.noWeightUnits':
+    'Weights cannot be entered yet: no weight units are set up.',
+  'purchasing.newExpectedReceipt.weightUnitsFailed': 'Weight units could not be read. Try again.',
+  'purchasing.newExpectedReceipt.packages': '2 · Packages by PO line and item',
+  'purchasing.newExpectedReceipt.packagesOfLine': 'Packages of {order} line {line}',
+  'purchasing.newExpectedReceipt.declaredOfOpen': '{declared} of {open}',
+  'purchasing.newExpectedReceipt.chooseLines': 'Choose order lines to add their packages.',
+  'purchasing.newExpectedReceipt.noPackageTypes':
+    'Package types are not set up, so packages cannot be added.',
+  'purchasing.newExpectedReceipt.addPackage': 'Add package',
+  'purchasing.newExpectedReceipt.addPackageTo': 'Add package to {order} line {line}',
+  'purchasing.newExpectedReceipt.removePackage': 'Remove',
+  'purchasing.newExpectedReceipt.column.packageNumber': 'Package no.',
+  'purchasing.newExpectedReceipt.column.type': 'Type',
+  'purchasing.newExpectedReceipt.column.lot': 'Lot',
+  'purchasing.newExpectedReceipt.column.netWeight': 'Net weight',
+  'purchasing.newExpectedReceipt.column.grossWeight': 'Gross weight',
+  'purchasing.newExpectedReceipt.column.actions': 'Actions',
+  'purchasing.newExpectedReceipt.package.label':
+    'Package number of package {number}, {order} line {line}',
+  'purchasing.newExpectedReceipt.package.typeKey': 'Type of package {number}, {order} line {line}',
+  'purchasing.newExpectedReceipt.package.lotCode': 'Lot of package {number}, {order} line {line}',
+  'purchasing.newExpectedReceipt.package.quantity':
+    'Quantity of package {number}, {order} line {line}',
+  'purchasing.newExpectedReceipt.package.netWeight':
+    'Net weight of package {number}, {order} line {line}',
+  'purchasing.newExpectedReceipt.package.grossWeight':
+    'Gross weight of package {number}, {order} line {line}',
+  'purchasing.newExpectedReceipt.package.remove': 'Remove package {number}, {order} line {line}',
+  'purchasing.newExpectedReceipt.attributesOf':
+    'Attributes of package {number}, {order} line {line}',
+  'purchasing.newExpectedReceipt.attributesDropped':
+    'Removed, because the new type does not take them: {names}.',
+  'purchasing.newExpectedReceipt.notGiven': 'Not given',
+  'purchasing.newExpectedReceipt.yes': 'Yes',
+  'purchasing.newExpectedReceipt.no': 'No',
   'purchasing.newExpectedReceipt.submit': 'Save and submit',
   'purchasing.newExpectedReceipt.submitAgain': 'Submit again',
   'purchasing.newExpectedReceipt.notSubmitted':
@@ -2521,6 +2577,17 @@ export const en = {
   'purchasing.newExpectedReceipt.error.tooLong': 'Enter at most {max} characters.',
   'purchasing.newExpectedReceipt.error.lines': 'Choose 1 to {max} order lines.',
   'purchasing.newExpectedReceipt.error.quantity': 'Enter a number above zero, without separators.',
+  'purchasing.newExpectedReceipt.error.tooLarge':
+    'Enter at most {max} digits before the decimal point.',
+  'purchasing.newExpectedReceipt.error.packageNumber':
+    'Enter a package number of at most {max} characters.',
+  'purchasing.newExpectedReceipt.error.packageType': 'Choose a package type.',
+  'purchasing.newExpectedReceipt.error.packageRepeated':
+    'This package number is already on this receipt.',
+  'purchasing.newExpectedReceipt.error.attributeRequired': 'This package type needs a value here.',
+  'purchasing.newExpectedReceipt.error.number': 'Enter a number, without separators.',
+  'purchasing.newExpectedReceipt.error.packageQuantities': 'Enter the quantity of each package.',
+  'purchasing.newExpectedReceipt.error.packagesMax': 'A line takes at most {max} packages.',
   'purchasing.newExpectedReceipt.error.decimals': '{unit} allows at most {decimals} decimals.',
   'purchasing.dock.heading': 'Dock schedule: today',
   'purchasing.dock.unloading': 'Unloading',
@@ -2700,6 +2767,27 @@ export const en = {
   'purchasing.packingListUpload.mapping': 'Column mapping',
   'purchasing.packingListUpload.mappingHint': 'Confirm the suggested columns, then preview again.',
   'purchasing.packingListUpload.confirmMapping': 'Use suggested mapping',
+  'purchasing.packingListUpload.noAnswer': 'The server did not answer.',
+  'purchasing.packingListUpload.importUnknown':
+    'The result of the import is not known. Press Import again: the same file is not imported twice.',
+  'purchasing.packingListReplace.alreadyOn': 'This document is already on {receipt}.',
+  'purchasing.packingListReplace.draft': 'a draft without a number',
+  'purchasing.packingListReplace.open': 'Replace it',
+  'purchasing.packingListReplace.readFailed': 'The receipt could not be read. Try again.',
+  'purchasing.packingListReplace.title': 'Replace {receipt}',
+  'purchasing.packingListReplace.body':
+    'This voids {receipt}, expected on {date}, and then imports this file in its place.',
+  'purchasing.packingListReplace.reason': 'Reason for voiding',
+  'purchasing.packingListReplace.confirm': 'Void and import',
+  'purchasing.packingListReplace.notImported':
+    'The packing list is not imported yet, but {receipt} is now voided. Check the file and import it.',
+  'purchasing.packingListReplace.voided': '{receipt} is now voided.',
+  'purchasing.packingListReplace.voidedElsewhere':
+    'Someone else already voided {receipt}. Check the preview, then import if the file is still right.',
+  'purchasing.packingListReplace.changedElsewhere':
+    'Someone else changed {receipt}, so it was not voided. Check the preview, then replace it again.',
+  'purchasing.packingListReplace.voidUnknown':
+    'It is not known whether {receipt} was voided. Check the preview, then import or replace again.',
   'purchasing.packingListUpload.imported': 'Imported {number} with {packages} packages.',
   'purchasing.packingListUpload.importedNoCount': 'Imported {number}.',
   'purchasing.orderList.title': 'Purchase orders',

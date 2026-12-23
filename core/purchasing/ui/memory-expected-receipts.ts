@@ -27,11 +27,16 @@ import {
 import type { z } from 'zod';
 import { MemoryPackageWeights } from './memory-package-weights';
 import { fail } from './memory-receiving-helpers';
-import type { ExpectedReceiptWriteResult, PurchasingEntryApi } from './purchasing-read-api';
+import type {
+  ExpectedReceiptWriteResult,
+  PackageTypes,
+  PurchasingEntryApi,
+} from './purchasing-read-api';
 import {
   LAST_SAMPLE_RECEIPT_NUMBER,
   numberText,
   openOrderLineSample,
+  packageTypeSample,
   type SampleOpenOrderLine,
 } from './purchasing-sample';
 
@@ -123,6 +128,10 @@ export class MemoryExpectedReceipts extends MemoryPackageWeights implements Purc
       pageToken,
       pageSize,
     );
+  }
+
+  packageTypes(): Promise<PackageTypes> {
+    return Promise.resolve({ rows: structuredClone(packageTypeSample) });
   }
 
   async saveExpectedReceipt(

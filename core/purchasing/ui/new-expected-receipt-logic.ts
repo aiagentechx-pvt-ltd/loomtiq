@@ -1,19 +1,25 @@
 import {
   inventoryCommandLimits,
+  purchasingLimits,
   saveExpectedReceiptSchema,
   type OpenOrderLine,
   type SaveExpectedReceiptInput,
 } from '@loomtiq/contracts';
-import { compareDecimal, parseDecimal, subtractDecimal } from '@loomtiq/decimal';
-import { unitSymbol } from '@loomtiq/ui/form';
+import { compareDecimal, subtractDecimal } from '@loomtiq/decimal';
 import type { MessageKey, useMessages } from '@loomtiq/ui/shell';
-import { fieldsFromIssues, refusalSentence, type WriteFailureBody } from '@loomtiq/write/envelope';
-import { purchasingErrorKey, purchasingErrorText } from './purchasing-error-messages';
+import { fieldsFromIssues, type WriteFailureBody } from '@loomtiq/write/envelope';
+import {
+  declaredUnitsOf,
+  lineQuantityOf,
+  packageFieldKey,
+  type ChosenLine,
+  type PackageField,
+  type PackageRules,
+} from './declared-packages-logic';
+import { purchasingErrorText, refusalText } from './purchasing-error-messages';
+import { lineUnitOf, quantityProblem } from './quantity-entry';
 
 type Messages = ReturnType<typeof useMessages>;
-
-/** The typed quantity of each chosen order line, by the order line's id. A line without one is not chosen. */
-export type ChosenQuantities = Readonly<Record<string, string>>;
 
 export interface ReceiptHeader {
   supplierId: string;
@@ -30,14 +36,21 @@ export const blankReceiptHeader: ReceiptHeader = {
   vehicleRef: '',
 };
 
-/** What stopped the receipt: at a header field, at an order line (by its id), or as one line above the form. */
+/** What stopped the receipt: at a header field, an order line (by its id) or a package's field, or as one line above the form. */
 export interface EntryProblems {
   fields: Readonly<Partial<Record<keyof ReceiptHeader, string>>>;
   lines: Readonly<Record<string, string>>;
+  /** By `packageFieldKey` and `attributeFieldKey`. */
+  packages: Readonly<Record<string, string>>;
   general: string | null;
 }
 
-export const noProblems: EntryProblems = { fields: {}, lines: {}, general: null };
+export const noProblems: EntryProblems = {
+  fields: {},
+  lines: {},
+  packages: {},
+  general: null,
+};
 
 /** What is still open after the other live expected receipts, or blank when they declare all of it. */
 export function prefilledQuantity(line: OpenOrderLine): string {
@@ -45,33 +58,14 @@ export function prefilledQuantity(line: OpenOrderLine): string {
   return compareDecimal(left, '0') > 0 ? left : '';
 }
 
-/** Why the typed quantity cannot be declared in the line's unit, or null when it can. */
-function quantityProblem(
-  typed: string,
-  line: Pick<OpenOrderLine, 'openQuantity' | 'unitDecimals'>,
-  t: Messages,
-): string | null {
-  try {
-    const quantity = parseDecimal(typed.trim());
-    if (!quantity.gt(0)) {
-      return t('purchasing.newExpectedReceipt.error.quantity');
-    }
-    return quantity.decimalPlaces() > line.unitDecimals
-      ? t('purchasing.newExpectedReceipt.error.decimals', {
-          unit: unitSymbol(line.openQuantity.unit),
-          decimals: line.unitDecimals,
-        })
-      : null;
-  } catch {
-    // Text that is not a decimal is a mistake to show beside the box, not a failure.
-    return t('purchasing.newExpectedReceipt.error.quantity');
+function lineProblem({ line, typed, packages }: ChosenLine, t: Messages): string | null {
+  if (packages.length > purchasingLimits.declaredUnitsPerLineMax) {
+    return t('purchasing.newExpectedReceipt.error.packagesMax', {
+      max: purchasingLimits.declaredUnitsPerLineMax,
+    });
   }
-}
-
-/** An order line the receipt declares, with the quantity typed for it. */
-export interface ChosenLine {
-  line: OpenOrderLine;
-  typed: string;
+  // A line with packages declares their sum, and each package shows its own problems.
+  return packages.length > 0 ? null : quantityProblem(typed, lineUnitOf(line), t);
 }
 
 /** The quantity problem of each chosen line that has one, by the order line's id. */
@@ -80,9 +74,9 @@ export function quantityProblemsOf(
   t: Messages,
 ): Readonly<Record<string, string>> {
   return Object.fromEntries(
-    chosenLines.flatMap(({ line, typed }) => {
-      const problem = quantityProblem(typed, line, t);
-      return problem === null ? [] : [[line.purchaseOrderLineId, problem]];
+    chosenLines.flatMap((chosen) => {
+      const problem = lineProblem(chosen, t);
+      return problem === null ? [] : [[chosen.line.purchaseOrderLineId, problem]];
     }),
   );
 }
@@ -95,6 +89,7 @@ function nullIfBlank(text: string): string | null {
 export function saveBodyOf(
   header: ReceiptHeader,
   chosenLines: readonly ChosenLine[],
+  packageRules: PackageRules,
 ): Omit<SaveExpectedReceiptInput, 'commandId'> {
   return {
     expectedReceiptId: null,
@@ -105,11 +100,11 @@ export function saveBodyOf(
     vehicleRef: nullIfBlank(header.vehicleRef),
     replaces: null,
     source: null,
-    lines: chosenLines.map(({ line, typed }) => ({
+    lines: chosenLines.map(({ line, ...entry }) => ({
       purchaseOrderLineId: line.purchaseOrderLineId,
-      quantity: { value: typed.trim(), unit: line.openQuantity.unit },
+      quantity: { value: lineQuantityOf(entry), unit: line.openQuantity.unit },
       supplierLotCode: null,
-      units: [],
+      units: declaredUnitsOf(entry.packages, line.openQuantity.unit, packageRules),
     })),
   };
 }
@@ -126,6 +121,37 @@ function isHeaderField(name: string): name is keyof ReceiptHeader {
   return headerFields.includes(name);
 }
 
+const packageFieldWords = {
+  label: 'purchasing.newExpectedReceipt.error.packageNumber',
+  typeKey: 'purchasing.newExpectedReceipt.error.packageType',
+  lotCode: 'purchasing.newExpectedReceipt.error.tooLong',
+  quantity: 'purchasing.newExpectedReceipt.error.quantity',
+  netWeight: 'purchasing.newExpectedReceipt.error.quantity',
+  grossWeight: 'purchasing.newExpectedReceipt.error.quantity',
+} as const satisfies Record<PackageField, MessageKey>;
+
+function isPackageField(name: string | undefined): name is PackageField {
+  return name !== undefined && Object.hasOwn(packageFieldWords, name);
+}
+
+const LINE_PATH = /^lines[.[](\d+)\]?(?:\.units[.[](\d+)\]?\.(\w+))?/;
+
+/** Reads `lines.0.units.1.grossWeight` and `lines[0].units[1].grossWeight.value`; null for a header field. */
+function linePathOf(field: string) {
+  const [, linePlace, unitPlace, name] = LINE_PATH.exec(field) ?? [];
+  if (linePlace === undefined) {
+    return null;
+  }
+  return {
+    lineIndex: Number(linePlace),
+    /** A refusal names the attributes as a whole, not one of them, so it shows at the package's type. */
+    packagePlace:
+      unitPlace === undefined
+        ? null
+        : { index: Number(unitPlace), field: isPackageField(name) ? name : ('typeKey' as const) },
+  };
+}
+
 /** Puts each problem where the screen shows that field, or above the form when it has no place. */
 function placeProblems(
   found: readonly FieldWords[],
@@ -133,11 +159,14 @@ function placeProblems(
 ): EntryProblems {
   const fields: Partial<Record<keyof ReceiptHeader, string>> = {};
   const lines: Record<string, string> = {};
+  const packages: Record<string, string> = {};
   let general: string | null = null;
   for (const { field, words } of found) {
-    const lineIndex = field.match(/^lines(?:\.|\[)(\d+)\b/)?.[1];
-    const lineId = lineIndex && command.lines[Number(lineIndex)]?.purchaseOrderLineId;
-    if (lineId) {
+    const path = linePathOf(field);
+    const lineId = path && command.lines[path.lineIndex]?.purchaseOrderLineId;
+    if (lineId && path.packagePlace) {
+      packages[packageFieldKey(lineId, path.packagePlace.index, path.packagePlace.field)] ??= words;
+    } else if (lineId) {
       lines[lineId] ??= words;
     } else if (isHeaderField(field)) {
       fields[field] ??= words;
@@ -145,7 +174,7 @@ function placeProblems(
       general ??= words;
     }
   }
-  return { fields, lines, general };
+  return { fields, lines, packages, general };
 }
 
 const headerWords = {
@@ -156,13 +185,22 @@ const headerWords = {
 } as const satisfies Record<keyof ReceiptHeader, MessageKey>;
 
 /** The contract's issue in the clerk's words; the validator's own text is for developers. */
-function issueWords(field: string, t: Messages): string {
+function issueWords(field: string, command: SaveExpectedReceiptInput, t: Messages): string {
   if (isHeaderField(field)) {
     return t(headerWords[field], { max: inventoryCommandLimits.referenceLength });
   }
-  return field === 'lines'
-    ? t('purchasing.newExpectedReceipt.error.lines', { max: inventoryCommandLimits.linesMax })
-    : t('purchasing.newExpectedReceipt.error.quantity');
+  const path = linePathOf(field);
+  if (path === null) {
+    return t('purchasing.newExpectedReceipt.error.lines', { max: inventoryCommandLimits.linesMax });
+  }
+  if (path.packagePlace !== null) {
+    return t(packageFieldWords[path.packagePlace.field], {
+      max: inventoryCommandLimits.referenceLength,
+    });
+  }
+  return command.lines[path.lineIndex]?.units.length === 0
+    ? t('purchasing.newExpectedReceipt.error.quantity')
+    : t('purchasing.newExpectedReceipt.error.packageQuantities');
 }
 
 /** What the contract finds wrong with the command before it is sent, or null when it can be sent. */
@@ -176,16 +214,9 @@ export function commandProblems(
   }
   const found = fieldsFromIssues(parsed.error.issues).map(({ field }) => ({
     field,
-    words: issueWords(field, t),
+    words: issueWords(field, command, t),
   }));
   return placeProblems(found, command);
-}
-
-/** The refusal of a whole command as one line. */
-export function refusalText(failure: WriteFailureBody, t: Messages): string {
-  return purchasingErrorKey(failure.code) === null
-    ? refusalSentence(failure)
-    : purchasingErrorText(failure, t);
 }
 
 /**

@@ -110,6 +110,18 @@ describe('http supplier portal api', () => {
     });
   });
 
+  it('PUR-T10g TC4 does not call a gateway timeout a refused import', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    fetchImpl.mockResolvedValueOnce(new Response('<html></html>', { status: 504 }));
+
+    await expect(
+      httpSupplierPortalApi(fetchImpl).commitPackingList({
+        request: { ...packingListRequest, commandId },
+        file: new File(['a,b'], packingListSampleFiles.clean),
+      }),
+    ).rejects.toThrow('504');
+  });
+
   it('SUP-W01 TC3 reads and issues the gate pass on the C01 paths', async () => {
     const { shipmentWithoutPass } = supplierPortalSampleIds;
     const sheet = sampleGatePassSheet(shipmentWithoutPass);

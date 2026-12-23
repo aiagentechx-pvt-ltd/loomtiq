@@ -1,11 +1,9 @@
-import { useId } from 'react';
 import type { OpenOrderLine } from '@loomtiq/contracts';
 import {
   Checkbox,
   Code,
   EmptyState,
   formatPlainDate,
-  Input,
   LoadingState,
   LoadMore,
   PlanTableCard,
@@ -13,7 +11,10 @@ import {
   textOrDash,
 } from '@loomtiq/ui/form';
 import { useMessages, type MessageKey } from '@loomtiq/ui/shell';
+import { lineQuantityOf } from './declared-packages-logic';
+import { EntryCell } from './entry-cell';
 import type { NewExpectedReceiptForm } from './use-new-expected-receipt';
+import type { LineEntry } from './use-receipt-draft';
 
 const columns = [
   { word: 'purchasing.newExpectedReceipt.column.use' },
@@ -27,45 +28,21 @@ const columns = [
 
 interface OrderLineRowProps {
   line: OpenOrderLine;
-  /** What is typed for the line; undefined while it is not chosen. */
-  typed: string | undefined;
+  /** What is entered for the line; undefined while it is not chosen. */
+  entry: LineEntry | undefined;
   problem: string | undefined;
   form: NewExpectedReceiptForm;
 }
 
-function QuantityCell({ line, typed, problem, form }: OrderLineRowProps & { typed: string }) {
-  const t = useMessages();
-  const problemId = useId();
-  const names = { order: line.purchaseOrder.number, line: line.lineNumber };
-  return (
-    <>
-      <Input
-        aria-label={t('purchasing.newExpectedReceipt.quantityOfLine', names)}
-        aria-describedby={problem === undefined ? undefined : problemId}
-        aria-invalid={problem !== undefined}
-        status={problem === undefined ? '' : 'error'}
-        value={typed}
-        onChange={(next) => form.changeQuantity(line, next)}
-      />
-      {problem === undefined ? null : (
-        <p id={problemId} className="lq-field-error" role="alert">
-          {problem}
-        </p>
-      )}
-    </>
-  );
-}
-
-function OrderLineRow(props: OrderLineRowProps) {
-  const { line, typed, form } = props;
+function OrderLineRow({ line, entry, problem, form }: OrderLineRowProps) {
   const t = useMessages();
   const names = { order: line.purchaseOrder.number, line: line.lineNumber };
   return (
-    <tr aria-selected={typed !== undefined}>
+    <tr aria-selected={entry !== undefined}>
       <td>
         <Checkbox
           aria-label={t('purchasing.newExpectedReceipt.useLine', names)}
-          checked={typed !== undefined}
+          checked={entry !== undefined}
           onChange={(isChosen) => (isChosen ? form.choose(line) : form.leaveOut(line))}
         />
       </td>
@@ -79,7 +56,15 @@ function OrderLineRow(props: OrderLineRowProps) {
       <td className="lq-qty">{quantityText(line.openQuantity)}</td>
       <td>{textOrDash(line.expectedDate && formatPlainDate(line.expectedDate))}</td>
       <td className="lq-qty">
-        {typed === undefined ? null : <QuantityCell {...props} typed={typed} />}
+        {entry === undefined ? null : (
+          <EntryCell
+            label={t('purchasing.newExpectedReceipt.quantityOfLine', names)}
+            value={entry.packages.length === 0 ? entry.typed : lineQuantityOf(entry)}
+            readOnly={entry.packages.length > 0}
+            problem={problem}
+            onChange={(typed) => form.changeQuantity(line, typed)}
+          />
+        )}
       </td>
     </tr>
   );
@@ -142,7 +127,7 @@ export function OpenOrderLinesTable({ form }: { form: NewExpectedReceiptForm }) 
             <OrderLineRow
               key={line.purchaseOrderLineId}
               line={line}
-              typed={form.quantities[line.purchaseOrderLineId]}
+              entry={form.entries[line.purchaseOrderLineId]}
               problem={form.lineProblems[line.purchaseOrderLineId]}
               form={form}
             />

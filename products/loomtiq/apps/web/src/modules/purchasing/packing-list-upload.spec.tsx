@@ -1,51 +1,20 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { purchasingMessages } from '@loomtiq/contracts';
 import {
-  InboundBoard,
   MemoryPurchasingApi,
   packingListSampleCommandId,
   packingListSampleFiles,
   receivingSamplePeople,
 } from '@loomtiq/purchasing/ui';
-import { UiKitProvider, type UiKitProviderProps } from '@loomtiq/ui/shell';
 import { WriteErrorCode, writeErrorMessage } from '@loomtiq/write/envelope';
+import { chooseArrival, openUpload, renderBoard, uploadNamed } from './packing-list-fixtures';
 
 afterEach(() => {
   cleanup();
 });
-
-function renderBoard(
-  api = new MemoryPurchasingApi({ currentUserId: receivingSamplePeople.counter.id }),
-  options: { colorScheme?: UiKitProviderProps['colorScheme'] } = {},
-) {
-  return render(
-    <UiKitProvider timeZone="UTC" colorScheme={options.colorScheme ?? 'light'}>
-      <InboundBoard api={api} packingListApi={api} onOpenRow={vi.fn()} />
-    </UiKitProvider>,
-  );
-}
-
-async function openUpload() {
-  await screen.findByRole('table', { name: 'Inbound' });
-  await userEvent.click(screen.getByRole('button', { name: 'Upload packing list (Excel)' }));
-  expect(await screen.findByRole('dialog', { name: 'Upload packing list' })).toBeInTheDocument();
-}
-
-/** PlainDateField: open the picker and pick the day by its YYYY-MM-DD title. */
-async function chooseArrival(dateText: string) {
-  await userEvent.click(screen.getByLabelText(/Expected arrival/));
-  const day = await screen.findByTitle(dateText);
-  fireEvent.click(day);
-}
-
-async function uploadNamed(fileName: string) {
-  const input = screen.getByLabelText('Packing list file');
-  const file = new File(['sample'], fileName, { type: 'text/csv' });
-  await userEvent.upload(input, file);
-}
 
 describe('packing list upload', () => {
   it('PUR-T10f TC1 opens the dialog with empty arrival, template download and file choices', async () => {
