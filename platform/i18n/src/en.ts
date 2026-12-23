@@ -3483,6 +3483,9 @@ export const en = {
   'floor.signIn.off.tapRow': 'Tap-card sign-in is not switched on yet',
   'floor.signIn.off.recent':
     'Recent people are not shown until sign-in by badge or PIN is switched on',
+  'floor.badge.notAllowed': 'This badge cannot be used on this device. Ask your supervisor.',
+  'floor.badge.cameraRefused':
+    'The camera is not allowed. Use the scanner, or allow the camera in the device settings.',
   'floor.device.enrol': 'Enrol this device',
   'floor.device.enrolHint':
     'Scan or type the device code an administrator made for this device. It works once it is accepted here.',

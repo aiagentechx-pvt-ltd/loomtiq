@@ -14,6 +14,7 @@ export {
   type FloorTrailing,
 } from './floor-frame/floor-frame';
 export { ScanDock, type ScanDockProps } from './scan-dock/scan-dock';
+export { ScanCatcher, type ScanCatcherProps } from './scan-catcher/scan-catcher';
 export type { CaptureMode } from './scan-dock/scan-dock-modes';
 export { PinPad, type PinPadProps } from './pin-pad/pin-pad';
 export {

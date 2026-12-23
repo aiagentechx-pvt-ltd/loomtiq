@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo } from 'react-native';
 import type { MessageKey } from '@loomtiq/i18n';
 import {
   SignInError,
@@ -9,6 +8,7 @@ import {
   type Reachability,
 } from '@loomtiq/mobile-kit';
 import { FieldButton, FieldCard, FloorFrame, MessageText, useMobileUi } from '@loomtiq/mobile-ui';
+import { useAnnouncement } from '../language/use-announcement';
 import { useBackPress } from '../navigation/use-back-press';
 import { FieldScanDock } from '../scan/scan-handling';
 import { isDeviceRefused } from './use-floor-device';
@@ -102,16 +102,6 @@ function messageOf(step: EnrolStep): MessageKey | undefined {
     case 'enrolled':
       return 'floor.device.enrolled';
   }
-}
-
-/** Speaks a message that appears away from the field: a screen reader stays on the field. */
-function useAnnouncement(messageKey: MessageKey | undefined) {
-  const { t } = useMobileUi();
-  useEffect(() => {
-    if (messageKey !== undefined) {
-      AccessibilityInfo.announceForAccessibility(t(messageKey));
-    }
-  }, [messageKey, t]);
 }
 
 function EnrolledCard({
