@@ -22,6 +22,7 @@ import {
   packingListDecimalOptions,
 } from './packing-list-upload-logic';
 import { PackingListPreviewTable } from './packing-list-preview-table';
+import { PackingListReplace, type ReplaceReceiptApi } from './packing-list-replace';
 import {
   usePackingListUpload,
   type PackingListDraft,
@@ -30,6 +31,8 @@ import {
 
 export interface PackingListUploadProps extends PackingListUploadOptions {
   open: boolean;
+  /** Offers to replace the live receipt a document is on; leave it out when the user may not void. */
+  replaceApi?: ReplaceReceiptApi;
   /** Told 'check' while a preview shows and 'upload' once it is cleared. */
   onStage?: (stage: 'upload' | 'check') => void;
 }
@@ -158,6 +161,7 @@ function PreviewBody(props: {
   file: File | null;
   mappingBusy: boolean;
   onConfirmMapping: () => void;
+  onRetry: () => void;
 }) {
   const t = useMessages();
   return (
@@ -178,7 +182,7 @@ function PreviewBody(props: {
         <EmptyState kind="nothing-yet" titleKey="purchasing.packingListUpload.empty" />
       ) : null}
       {props.failure !== null && props.preview === null && props.file !== null ? (
-        <ErrorState titleKey="purchasing.packingListUpload.previewFailed" />
+        <ErrorState titleKey="purchasing.packingListUpload.previewFailed" onRetry={props.onRetry} />
       ) : null}
       {needsMappingConfirm(props.preview) && props.preview?.suggestedMapping ? (
         <MappingStep
@@ -199,6 +203,7 @@ export function PackingListUpload(props: PackingListUploadProps) {
   const upload = usePackingListUpload(props);
   const { onStage } = props;
   const showsPreview = upload.preview !== null;
+  const importable = canImport(upload.preview) && !upload.importBusy && !upload.previewing;
   useEffect(() => {
     onStage?.(showsPreview ? 'check' : 'upload');
   }, [onStage, showsPreview]);
@@ -207,7 +212,7 @@ export function PackingListUpload(props: PackingListUploadProps) {
       open={props.open}
       title={t('purchasing.packingListUpload.title')}
       confirmLabel={t('purchasing.packingListUpload.import')}
-      confirmDisabled={!canImport(upload.preview) || upload.importBusy}
+      confirmDisabled={!importable}
       busy={upload.importBusy}
       onConfirm={() => {
         void upload.importPreview();
@@ -218,11 +223,7 @@ export function PackingListUpload(props: PackingListUploadProps) {
         draft={upload.draft}
         suppliers={props.suppliers}
         fixedSupplierId={props.fixedSupplierId}
-        onDraft={(next) => {
-          upload.setDraft(next);
-          const currentFile = upload.fileRef.current;
-          if (currentFile !== null) void upload.previewFile(next, currentFile);
-        }}
+        onDraft={upload.changeDraft}
         onDownload={() => {
           void upload.downloadTemplate();
         }}
@@ -231,13 +232,18 @@ export function PackingListUpload(props: PackingListUploadProps) {
         draft={upload.draft}
         file={upload.file}
         fileInputId={fileInputId}
-        onDraft={(next) => {
-          upload.setDraft(next);
-          const currentFile = upload.fileRef.current;
-          if (currentFile !== null) void upload.previewFile(next, currentFile);
-        }}
+        onDraft={upload.changeDraft}
         onFile={upload.chooseFile}
       />
+      {upload.notice === null ? null : <InlineAlert tone="warning" title={upload.notice} />}
+      {upload.preview?.liveReceipt ? (
+        <PackingListReplace
+          liveReceipt={upload.preview.liveReceipt}
+          api={importable ? props.replaceApi : undefined}
+          onVoided={upload.importInPlaceOf}
+          onVoidUnknown={upload.previewAfterUnknownVoid}
+        />
+      ) : null}
       <PreviewBody
         preview={upload.preview}
         failure={upload.failure}
@@ -246,6 +252,7 @@ export function PackingListUpload(props: PackingListUploadProps) {
         onConfirmMapping={() => {
           void upload.confirmMapping();
         }}
+        onRetry={() => upload.changeDraft(upload.draft)}
       />
     </FormDialog>
   );

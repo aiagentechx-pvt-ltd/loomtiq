@@ -2767,6 +2767,22 @@ export const en = {
   'purchasing.packingListUpload.mapping': 'Column mapping',
   'purchasing.packingListUpload.mappingHint': 'Confirm the suggested columns, then preview again.',
   'purchasing.packingListUpload.confirmMapping': 'Use suggested mapping',
+  'purchasing.packingListUpload.noAnswer': 'The server did not answer.',
+  'purchasing.packingListUpload.importUnknown':
+    'The result of the import is not known. Press Import again: the same file is not imported twice.',
+  'purchasing.packingListReplace.alreadyOn': 'This document is already on {receipt}.',
+  'purchasing.packingListReplace.draft': 'a draft without a number',
+  'purchasing.packingListReplace.open': 'Replace it',
+  'purchasing.packingListReplace.readFailed': 'The receipt could not be read. Try again.',
+  'purchasing.packingListReplace.title': 'Replace {receipt}',
+  'purchasing.packingListReplace.body':
+    'This voids {receipt}, expected on {date}, and then imports this file in its place.',
+  'purchasing.packingListReplace.reason': 'Reason for voiding',
+  'purchasing.packingListReplace.confirm': 'Void and import',
+  'purchasing.packingListReplace.notImported':
+    'The packing list is not imported yet, but {receipt} is now voided. Check the file and import it.',
+  'purchasing.packingListReplace.voidUnknown':
+    'It is not known whether {receipt} was voided. Check the preview, then import or replace again.',
   'purchasing.packingListUpload.imported': 'Imported {number} with {packages} packages.',
   'purchasing.packingListUpload.importedNoCount': 'Imported {number}.',
   'purchasing.orderList.title': 'Purchase orders',

@@ -1,4 +1,5 @@
 import type {
+  ExpectedReceiptDetail,
   InboundBoardRow,
   PackingListTemplateQuery,
   PurchaseOrderRow,
@@ -30,6 +31,8 @@ import { purchaseOrderSample } from './purchasing-sample';
 
 export interface MemoryImportCommitState {
   packingListCommits: PackingListCommits;
+  /** A preview leaves out a live receipt that is voided here. */
+  expectedReceipts: Map<string, ExpectedReceiptDetail>;
   orderImportCommits: OrderImportCommits;
   /** Mutable purchase-order list rows; a created import prepends here. */
   orderListRows: PurchaseOrderRow[];
@@ -46,6 +49,7 @@ type BoardSupplier = InboundBoardRow['supplier'];
 export class MemoryPurchasingImports {
   private importCommits: MemoryImportCommitState = {
     packingListCommits: new Map(),
+    expectedReceipts: new Map(),
     orderImportCommits: new Map(),
     orderListRows: [],
   };
@@ -70,11 +74,11 @@ export class MemoryPurchasingImports {
   }
 
   previewPackingList(request: PackingListPreviewRequest): Promise<PackingListPreviewOutcome> {
-    return Promise.resolve(memoryPreviewPackingList(request));
+    return Promise.resolve(memoryPreviewPackingList(this.importCommits.expectedReceipts, request));
   }
 
   commitPackingList(request: PackingListCommitRequest): Promise<PackingListCommitOutcome> {
-    const outcome = memoryCommitPackingList(this.importCommits.packingListCommits, request);
+    const outcome = memoryCommitPackingList(this.importCommits, request);
     if (outcome.ok && this.packingListBoardRows !== null && this.resolveBoardSupplier !== null) {
       recordPackingListOnBoard({
         boardRows: this.packingListBoardRows,
