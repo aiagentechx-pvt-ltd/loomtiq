@@ -22,7 +22,7 @@ import {
   type NamedRecord,
   type QualityPorts,
 } from '../../index';
-import type { MovedStockKey, UncoveredStockKey } from '../../application/ports';
+import type { MovedStockKey, MismatchedStockKey } from '../../application/ports';
 
 export const database = useTestDatabase();
 export const catalogue = new PermissionCatalogue();
@@ -209,10 +209,11 @@ export async function createUnitRequest(
 /** Stands in for inventory's status change and its check of what stays on hold: records each call. */
 export function fakeStatusPort() {
   const calls: ChangeStatusCommand[] = [];
-  const behaviour: { refuse: boolean; uncovered: readonly UncoveredStockKey[] } = {
-    refuse: false,
-    uncovered: [],
-  };
+  const behaviour: {
+    refuse: boolean;
+    uncovered: readonly MismatchedStockKey[];
+    short: readonly MismatchedStockKey[];
+  } = { refuse: false, uncovered: [], short: [] };
   const checkedKeys: MovedStockKey[] = [];
   const inner: CommandDefinition<ChangeStatusCommand, MovementResult> = {
     module: 'inventory',
@@ -251,7 +252,19 @@ export function fakeStatusPort() {
     checkedKeys.push(...movedKeys);
     return behaviour.uncovered;
   };
-  return { calls, checkedKeys, behaviour, changeStockStatus, findUncoveredStock };
+  /** Only the short keys the caller asks about, as inventory answers. */
+  const findShortStock: QualityPorts['findShortStock'] = async (_tx, _branchId, movedKeys) =>
+    behaviour.short.filter((key) =>
+      movedKeys.some(({ stockKeyId }) => stockKeyId === key.stockKeyId),
+    );
+  return {
+    calls,
+    checkedKeys,
+    behaviour,
+    changeStockStatus,
+    findUncoveredStock,
+    findShortStock,
+  };
 }
 
 /** Stands in for inventory's transfer: records each command and names the stock key the lot lands on. */

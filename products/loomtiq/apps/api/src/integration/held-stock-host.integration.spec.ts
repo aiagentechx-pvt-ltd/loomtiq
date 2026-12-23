@@ -104,6 +104,27 @@ describe('#900 stock added to a held key, through the host', () => {
     expect((await fabricIn(shift, 'available'))?.onHand.value).toBe('100');
   });
 
+  it('#1151 TC1 refuses a release that would take the stock another receipt still holds, and allows it once the missing stock is back', async () => {
+    const shift = await startShift();
+    await confirmedFabricReceipt(host, shift, 'No expected fabric receipt.');
+    const firstRequest = await fabricRequestRead(host, shift, 'No fabric request.');
+    await receiveUnannouncedFabric(shift);
+    await adjustHeldFabric(shift, '-60');
+
+    const refused = await release(shift, firstRequest);
+
+    expect(refused.body).toMatchObject({
+      code: qualityDecisionErrors.heldStockShort.code,
+      fields: [{ message: expect.stringContaining('100 MTR / 160 MTR') }],
+    });
+    expect((await fabricIn(shift, 'quality_hold'))?.onHand.value).toBe('100');
+    expect(await fabricIn(shift, 'available')).toBeUndefined();
+
+    await adjustHeldFabric(shift, '60');
+    expect((await release(shift, firstRequest)).status).toBe(200);
+    expect((await fabricIn(shift, 'quality_hold'))?.onHand.value).toBe('60');
+  });
+
   /** Receives the 60 m of the open order that no expected receipt announces, into the same place. */
   async function receiveUnannouncedFabric(shift: InspectionShift): Promise<void> {
     const orders = await Promise.all(

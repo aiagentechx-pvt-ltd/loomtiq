@@ -40,6 +40,7 @@ describe('move a request lot to an inspection place', () => {
     status.calls.length = 0;
     status.checkedKeys.length = 0;
     status.behaviour.uncovered = [];
+    status.behaviour.short = [];
   });
 
   async function request(overrides: Parameters<typeof requestBody>[0] = {}) {
@@ -84,6 +85,7 @@ describe('move a request lot to an inspection place', () => {
       ports: {
         lookupStockLocationType: ports.lookupStockLocationType,
         findUncoveredStock: status.findUncoveredStock,
+        findShortStock: status.findShortStock,
         ...(options.withTransferPort === false ? {} : { transferStock: transfer.transferStock }),
       },
     });
@@ -305,6 +307,24 @@ describe('move a request lot to an inspection place', () => {
           field: 'requestId',
           message: expect.stringContaining('LOT-1: 125.5 MTR / 120.5 MTR'),
         },
+      ],
+    });
+    expect(await storedRequest(requestId)).toEqual(before);
+  });
+
+  it('#1151 TC1 refuses a move that would leave another open request short at the old place, and stores nothing', async () => {
+    const requestId = await request({ stockKeyId: storageKeyId });
+    status.behaviour.short = [
+      {
+        stockKeyId: storageKeyId,
+        held: { value: '220.5', unit: 'MTR' },
+        covered: { value: '241', unit: 'MTR' },
+      },
+    ];
+    const before = await storedRequest(requestId);
+    await expect(move(moveBody(requestId))).rejects.toMatchObject({
+      fields: [
+        { field: 'requestId', message: expect.stringContaining('LOT-1: 220.5 MTR / 241 MTR') },
       ],
     });
     expect(await storedRequest(requestId)).toEqual(before);

@@ -27,8 +27,8 @@ export interface MovedStockKey {
   readonly waiting: readonly Quantity[];
 }
 
-/** A stock key that held more than its requests cover, both in the item's base unit. */
-export interface UncoveredStockKey {
+/** A stock key whose stock on hold differs from what its requests cover, both in the item's base unit. */
+export interface MismatchedStockKey {
   readonly stockKeyId: string;
   /** On hand before this transaction's movement. */
   readonly held: Quantity;
@@ -79,7 +79,13 @@ export interface QualityPorts {
     tx: AppDatabase,
     branchId: string,
     movedKeys: readonly MovedStockKey[],
-  ) => Promise<readonly UncoveredStockKey[]>;
+  ) => Promise<readonly MismatchedStockKey[]>;
+  /** As `findUncoveredStock`, those now left with less than the other open requests wait for. */
+  readonly findShortStock: (
+    tx: AppDatabase,
+    branchId: string,
+    movedKeys: readonly MovedStockKey[],
+  ) => Promise<readonly MismatchedStockKey[]>;
   /**
    * Moves stock through inventory's transfer (INS-T05). Without it, moving a lot to an inspection
    * place is a wiring mistake.
