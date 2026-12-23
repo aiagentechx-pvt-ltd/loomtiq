@@ -187,7 +187,7 @@ Every developer, once:
 
 **Claude Code** (planner and reviewer)
 
-- `CLAUDE.md`, `.claude/settings.json` and `.claude/agents/` load from the repository. Default model Sonnet at high effort, with Opus as the advisor (the repository's setting). The settings switch on two development plugins for every session, local or cloud: superpowers (plan, test first, verify before claiming done) and karpathy-guidelines (small, surgical changes). The `task-planner` agent runs on Opus.
+- `CLAUDE.md`, `.claude/settings.json` and `.claude/agents/` load from the repository. Default model Sonnet at high effort, with Opus as the advisor (the repository's setting). The settings switch on two development plugins for every session, local or cloud: superpowers (plan, test first, verify before claiming done) and karpathy-guidelines (small, surgical changes). They also turn off Claude Code's commit trailer, pull request footer and session link (`attribution`), because the repository allows no attribution lines. The `task-planner` agent runs on Opus.
 - Plan with the `task-planner` agent. Review with `code-reviewer` and `readability-reviewer`.
 
 **Cursor** (default implementer)
