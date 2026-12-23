@@ -193,6 +193,11 @@ pnpm exec nx test platform-i18n
 | bn, hi, ta, si                           | `floor.codePin.label`                                |
 | bn, hi, ta, si                           | `floor.codePin.continue`                             |
 | bn, hi, ta, si                           | `floor.codePin.invalid`                              |
+| bn, hi, ta, si                           | `floor.idle.warning`                                 |
+| bn, hi, ta, si                           | `floor.idle.warningAbsolute`                         |
+| bn, hi, ta, si                           | `floor.idle.stay`                                    |
+| bn, hi, ta, si                           | `floor.idle.signedOutAbsolute`                       |
+| bn, hi, ta, si                           | `floor.idle.signedOutRefused`                        |
 
 A new key the field app starts to use is added to all four files; the field-app language spec fails until it is.
 

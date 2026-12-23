@@ -101,6 +101,12 @@ export const bn: Catalogue = {
   'floor.codePin.label': 'কর্মী আইডি',
   'floor.codePin.continue': 'এগিয়ে যান',
   'floor.codePin.invalid': 'এটি কর্মী আইডি নয়। ব্যাজে যেমন আছে তেমন লিখুন।',
+  'floor.idle.warning': 'শীঘ্রই আপনাকে সাইন আউট করা হবে। সাইন ইন থাকতে স্ক্রিন ছুঁয়ে দিন।',
+  'floor.idle.warningAbsolute':
+    'আপনার সাইন ইনের সময় প্রায় শেষ। হাতের কাজ শেষ করে আবার সাইন ইন করুন।',
+  'floor.idle.stay': 'সাইন ইন থাকুন',
+  'floor.idle.signedOutAbsolute': 'আপনার সাইন ইনের সময় শেষ। আবার সাইন ইন করুন।',
+  'floor.idle.signedOutRefused': 'আপনাকে সাইন আউট করা হয়েছে। আবার সাইন ইন করুন।',
   'floor.pin.notFinished': 'সাইন ইন শেষ হয়নি। নেটওয়ার্ক দেখে আবার চেষ্টা করুন।',
   'floor.enrol.wrongLength': 'পিনের দৈর্ঘ্য বদলেছে। নতুন পিন বেছে নিন।',
   'floor.enrol.tooSimple':

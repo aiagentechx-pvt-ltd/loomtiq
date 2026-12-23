@@ -101,6 +101,12 @@ export const si: Catalogue = {
   'floor.codePin.label': 'සේවක හැඳුනුම්පත',
   'floor.codePin.continue': 'ඉදිරියට යන්න',
   'floor.codePin.invalid': 'මෙය සේවක හැඳුනුම්පතක් නොවේ. බැජ් එකේ ඇති පරිදිම ටයිප් කරන්න.',
+  'floor.idle.warning': 'ඔබ ඉක්මනින් පිටවනු ඇත. පිවිසී සිටීමට තිරය ස්පර්ශ කරන්න.',
+  'floor.idle.warningAbsolute':
+    'ඔබේ පිවිසුම් කාලය අවසන් වීමට ආසන්නයි. කරන දේ අවසන් කර නැවත පිවිසෙන්න.',
+  'floor.idle.stay': 'පිවිසී සිටින්න',
+  'floor.idle.signedOutAbsolute': 'ඔබේ පිවිසුම් කාලය අවසන්. නැවත පිවිසෙන්න.',
+  'floor.idle.signedOutRefused': 'ඔබ පිටවනු ලැබීය. නැවත පිවිසෙන්න.',
   'floor.pin.notFinished': 'පිවිසීම අවසන් වුණේ නැහැ. ජාලය පරීක්ෂා කර නැවත උත්සාහ කරන්න.',
   'floor.enrol.wrongLength': 'PIN එකේ දිග වෙනස් වී ඇත. නව PIN එකක් තෝරන්න.',
   'floor.enrol.tooSimple':

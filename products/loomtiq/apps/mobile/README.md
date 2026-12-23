@@ -1,6 +1,6 @@
 # Field app
 
-Expo development build for Android. It opens on a sign-in launcher laid out as `design/screens/AUTH-Floor.dc.html`: status strip, brand header, language row, then a bottom button for typing an employee ID: with a PIN on an enrolled device where the policy allows it, or with a password on a device that is not enrolled (it opens IAM's page). On an enrolled device the badge card reads a badge (see Badge scan below) and tiles show the people who signed in there lately (see PIN below); elsewhere both are turned off with their reason. The tap-card row is a slot drawn turned off until its feature exists. A saved session survives an app restart; a refused refresh returns to the launcher. After `EXPO_PUBLIC_IDLE_MINUTES` with no touch, or a return from the background past that time, push stops, the session clears and the launcher says "Signed out after {minutes} min idle"; it is a client timer, not a security control. Once signed in, the home is laid out as `design/screens/MOB-Home.dc.html` (see Home below).
+Expo development build for Android. It opens on a sign-in launcher laid out as `design/screens/AUTH-Floor.dc.html`: status strip, brand header, language row, then a bottom button for typing an employee ID: with a PIN on an enrolled device where the policy allows it, or with a password on a device that is not enrolled (it opens IAM's page). On an enrolled device the badge card reads a badge (see Badge scan below) and tiles show the people who signed in there lately (see PIN below); elsewhere both are turned off with their reason. The tap-card row is a slot drawn turned off until its feature exists. A saved session survives an app restart only on a device that is not enrolled. The app signs people out by itself (see Signed out by itself below). Once signed in, the home is laid out as `design/screens/MOB-Home.dc.html` (see Home below).
 
 The language row switches between English, বাংলা, हिन्दी, தமிழ் and සිංහල. The choice is kept on the device in `expo-secure-store` (key `language.locale`) and read at start-up. Start-up loads Nunito and the four Noto Sans families with `expo-font` (`src/language/field-fonts.ts`) and draws nothing until they are loaded; a font that fails to load falls back to the system font. The four translations are machine-drafted and need native review (see `platform/i18n/README.md`).
 
@@ -12,16 +12,16 @@ The status strip on the launcher and on every screen says Online or Offline from
 
 `app.config.ts` puts the settings in the Expo config `extra`, and `src/settings.ts` checks them with zod at start-up. A missing or invalid one shows a start-up error screen that names it.
 
-| Setting                             | Source                                                                                                      |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `EXPO_PUBLIC_IAM_ISSUER`            | Environment, at bundle time. IAM's issuer URL.                                                              |
-| `EXPO_PUBLIC_IAM_NATIVE_CLIENT_ID`  | Environment. Equals IAM's `IAM_NATIVE_CLIENT_ID`.                                                           |
-| `iamRedirectUri` in `app.config.ts` | `com.loomtiq.field:/oauth/callback`, built from the scheme. Must be listed in `IAM_NATIVE_REDIRECT_URIS`.   |
-| `EXPO_PUBLIC_IAM_API_AUDIENCE`      | Environment. Equals IAM's `IAM_API_AUDIENCE`.                                                               |
-| `EXPO_PUBLIC_UNIT_CODE`             | Environment. The unit this device serves, such as `P03`. Shown in the status strip and header.              |
-| `EXPO_PUBLIC_GATE_NAME`             | Environment. The gate this device sits at, such as `Main gate`. Shown in the header.                        |
-| `EXPO_PUBLIC_IDLE_MINUTES`          | Environment. Whole minutes, above zero. Shown in the shared-device line; no touch this long signs out soon. |
-| `EXPO_PUBLIC_API_BASE_URL`          | Environment. The API origin the app registers its push token with, such as `http://10.0.2.2:3000`.          |
+| Setting                             | Source                                                                                                                            |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `EXPO_PUBLIC_IAM_ISSUER`            | Environment, at bundle time. IAM's issuer URL.                                                                                    |
+| `EXPO_PUBLIC_IAM_NATIVE_CLIENT_ID`  | Environment. Equals IAM's `IAM_NATIVE_CLIENT_ID`.                                                                                 |
+| `iamRedirectUri` in `app.config.ts` | `com.loomtiq.field:/oauth/callback`, built from the scheme. Must be listed in `IAM_NATIVE_REDIRECT_URIS`.                         |
+| `EXPO_PUBLIC_IAM_API_AUDIENCE`      | Environment. Equals IAM's `IAM_API_AUDIENCE`.                                                                                     |
+| `EXPO_PUBLIC_UNIT_CODE`             | Environment. The unit this device serves, such as `P03`. Shown in the status strip and header.                                    |
+| `EXPO_PUBLIC_GATE_NAME`             | Environment. The gate this device sits at, such as `Main gate`. Shown in the header.                                              |
+| `EXPO_PUBLIC_IDLE_MINUTES`          | Environment. Whole minutes, above zero. The idle time of a device that is not enrolled; an enrolled one takes it from the policy. |
+| `EXPO_PUBLIC_API_BASE_URL`          | Environment. The API origin the app registers its push token with, such as `http://10.0.2.2:3000`.                                |
 
 ## Enrolment
 
@@ -37,7 +37,7 @@ A shared handheld is enrolled once: an administrator makes a device code in the 
 | No answer yet since the app started                       | "The sign-in settings of this device could not be read" and Try again |
 | No answer, after an earlier good one                      | Nothing new: the last good answer stays                               |
 
-The unit, gate and idle minutes still come from the build settings above, not from the enrolment.
+The unit and gate still come from the build settings above, not from the enrolment.
 
 ## Badge scan
 
@@ -62,6 +62,22 @@ The sign-in service gives one answer for a wrong badge, a wrong PIN, a used-up t
 `src/sign-in/code-pin-form.tsx` takes a typed employee ID, for a person without a badge. Its button shows only on an enrolled device whose policy allows employee code and PIN. An enrolled device never offers the password route, and neither does one whose enrolment is not known yet. One whose stored device code cannot be read counts as not enrolled, so it keeps that route; `src/sign-in/typed-sign-in-action.tsx` decides which button shows. An issued badge (`lq1.`) that a hand scanner types into the empty field works too, and its text is not shown on the PIN step; behind typed text it is refused.
 
 After a temporary PIN the person sets their own (`src/sign-in/set-pin-step.tsx`): entered twice, then sent. The temporary PIN is used up by then, so leaving asks first. The ticket for it lasts 15 minutes. If no clear answer comes, the step says that the PIN may be set and to sign in with it.
+
+## Signed out by itself
+
+The app ends a session, push first, and the launcher says why:
+
+- **Idle:** no touch and no scan for the idle minutes, also in the background.
+- **Longest time:** the policy's hours since the sign-in are over, whatever the person does.
+- **Refused:** the sign-in service no longer accepts the session when a screen makes a call.
+
+On an enrolled device both times, and how early to warn, come from the sign-in policy. A device that is not enrolled takes `EXPO_PUBLIC_IDLE_MINUTES`, has no longest time and warns a minute before. `src/sign-in/idle-timer.ts` decides when to warn and when either time is over, and `use-session-limit.ts` keeps the time; a sign-out that fails is tried again each minute and at each touch, and until then no touch or scan reaches the last person's screen.
+
+The warning stands under the screen, so work goes on. A touch, a scan or "Stay signed in" gives the full idle time again. The idle warning never shows before half of the idle time is over. Typing on the phone's own keyboard is no touch the app can see.
+
+An enrolled device never opens on a saved session: when the app starts, it ends the session and shows the launcher, because others use the device too. The PIN steps and the typed employee ID go back to the launcher when nobody gets on with them for the idle minutes, also while the handheld sleeps.
+
+These are timers in the app, not a security control: the sign-in service has its own limits (`platform/iam/README.md`, Floor session limits).
 
 ## Home
 
@@ -197,6 +213,8 @@ First build, with the Gradle cache partly warm: Gradle took 6 minutes 56 seconds
 | Issued badge        | A badge the sign-in service made. Its QR code starts with `lq1.` and is a secret.                                                                                              |
 | Employee-code badge | A badge whose QR code is just the employee code. A device takes it only where its policy allows employee codes.                                                                |
 | Temporary PIN       | A PIN a supervisor hands out. It works once, and only to set one's own PIN.                                                                                                    |
+| Idle time           | How long a person stays signed in without a touch or a scan.                                                                                                                   |
+| Longest time        | The most hours one sign-in may last: `absoluteHours` in the policy, reason `absolute` in the code.                                                                             |
 | Slot                | A launcher prop drawn turned off with a reason until its feature fills it.                                                                                                     |
 | Route               | One place the app can show (`AppRoute`).                                                                                                                                       |
 | Route map           | `src/navigation/routes.ts`: the routes and the built screens.                                                                                                                  |

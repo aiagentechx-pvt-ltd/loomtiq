@@ -25,7 +25,12 @@ function ScreenThatCallsTheApi() {
 function Tree() {
   const { connection, report } = useConnection(settings.apiBaseUrl);
   return (
-    <FieldApiProvider session={session} settings={settings} report={report}>
+    <FieldApiProvider
+      session={session}
+      settings={settings}
+      report={report}
+      onSessionRefused={() => undefined}
+    >
       <ScreenThatCallsTheApi />
       <Text>{connection}</Text>
     </FieldApiProvider>

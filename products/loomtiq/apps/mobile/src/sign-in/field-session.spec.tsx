@@ -399,7 +399,7 @@ describe('idle sign-out', () => {
     ).toBeTruthy();
   });
 
-  it('APP-FA03 TC6 a sign-out that fails leaves the person signed in and the next deadline tries again', async () => {
+  it('APP-FA03 TC6 a sign-out that fails leaves the person signed in and is tried again a minute later', async () => {
     const session = signedInSession({
       signOut: jest
         .fn()
@@ -413,7 +413,7 @@ describe('idle sign-out', () => {
     expect(session.signOut).toHaveBeenCalledTimes(1);
     expect(screen.getByText(signedInText())).toBeTruthy();
 
-    await advanceMinutes(IDLE_MINUTES);
+    await advanceMinutes(1);
     expect(session.signOut).toHaveBeenCalledTimes(2);
     expect(
       await screen.findByText(translate('floor.idle.signedOut', { minutes: IDLE_MINUTES })),
