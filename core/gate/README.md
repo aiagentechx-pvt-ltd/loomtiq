@@ -58,6 +58,7 @@ The Gate in / Gate out switch at the top right of the page chooses what the left
 | Gate-in refused with WRITE-001 on a `details` field   | A weight is zero or has no unit, or a reference is empty or too long            |
 | Gate-in refused with WRITE-001 on `attachments`       | A photo id is not an uploaded, available file of the caller, or is held already |
 | Gate-in or gate-out refused with AUTH-006             | The caller has no active branch                                                 |
+| Gate in or a row's Gate out says "The result is not known" and stays locked | The answer was lost (no network, a 5xx, an unreadable answer). The next press sends the same id, body and business date, also after midnight. After a reload or a new sign-in the same person is offered it for 7 days (`useHeldCommand`) |
 | Gate-out refused with `gate_visit_already_out`        | The vehicle already has a gate-out; a retry with a new command id lands here    |
 | Gate-out refused with `gate_visit_not_found`          | The id is unknown, out of the caller's scope, or the visit is in another branch |
 | A visit is missing from the on-site list              | It has a gate-out, or the caller cannot see its branch                          |

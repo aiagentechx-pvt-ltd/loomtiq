@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import type { ZodError } from 'zod';
-import { recordGateInSchema } from '@loomtiq/contracts';
+import { recordGateInSchema, type RecordGateInInput } from '@loomtiq/contracts';
 import {
   branchPlainDate,
   Checkbox,
+  HeldCommandNotice,
   InlineAlert,
+  LockedFields,
   SectionCard,
   TextField,
+  useHeldCommand,
   useIntentCommandId,
   type LookupOption,
 } from '@loomtiq/ui/form';
@@ -86,22 +89,7 @@ function fieldErrorsOf(error: ZodError): Record<string, string> {
   return errors;
 }
 
-/** The `details` of the command: what was typed, the answers of the checklist and the photo ids. */
-function gateInDetails(args: {
-  details: VisitDetailsDraft;
-  checks: ChecksDraft;
-  photos: readonly VisitPhoto[];
-  defaultWeightUnit: string;
-}) {
-  return {
-    ...visitDetailsPayload(args.details, args.defaultWeightUnit),
-    checks: checksPayload(args.checks),
-    photoFileIds: args.photos.map((photo) => photo.id),
-  };
-}
-
-function useGateInSubmit(args: {
-  api: GateApi;
+interface GateInDraft {
   selected: ReadonlySet<string>;
   vehicleRef: string;
   driverName: string;
@@ -109,44 +97,65 @@ function useGateInSubmit(args: {
   checks: ChecksDraft;
   photos: readonly VisitPhoto[];
   defaultWeightUnit: string;
-  onRecorded: () => void;
-  clearForm: () => void;
-}) {
+}
+
+/** The `details` of the command: what was typed, the answers of the checklist and the photo ids. */
+function gateInDetails(draft: GateInDraft) {
+  return {
+    ...visitDetailsPayload(draft.details, draft.defaultWeightUnit),
+    checks: checksPayload(draft.checks),
+    photoFileIds: draft.photos.map((photo) => photo.id),
+  };
+}
+
+/** Everything the command carries except its id and its date. */
+function gateInBody(draft: GateInDraft) {
+  return {
+    vehicleRef: draft.vehicleRef,
+    driverName: draft.driverName,
+    expectedReceiptIds: [...draft.selected],
+    details: gateInDetails(draft),
+  };
+}
+
+/**
+ * The one gate-in command of what was typed. While its result is not known (`held`), the form is
+ * locked and the next press sends the same command, with its id and its business date.
+ */
+function useGateInSubmit(
+  args: GateInDraft & { api: GateApi; onRecorded: () => void; clearForm: () => void },
+) {
   const { timeZone } = useBranchClock();
   const ids = useIntentCommandId();
+  const { held, offer, send, dropOffer, notJudgedWords } = useHeldCommand({
+    place: 'gate.gateIn',
+    schema: recordGateInSchema,
+  });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [refusal, setRefusal] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function submit() {
-    const expectedReceiptIds = [...args.selected];
-    const details = gateInDetails(args);
-    const commandId = ids.commandIdFor(
-      JSON.stringify({
-        vehicleRef: args.vehicleRef,
-        driverName: args.driverName,
-        expectedReceiptIds,
-        details,
-      }),
-    );
+  /** The command the form makes, or null when a field stops it. */
+  function newCommand(): RecordGateInInput | null {
+    const body = gateInBody(args);
     const parsed = recordGateInSchema.safeParse({
-      commandId,
+      commandId: ids.commandIdFor(JSON.stringify(body)),
       businessDate: branchPlainDate(new Date(), timeZone),
-      vehicleRef: args.vehicleRef,
-      driverName: args.driverName,
-      expectedReceiptIds,
-      details,
+      ...body,
     });
-    if (!parsed.success) {
-      setFieldErrors(fieldErrorsOf(parsed.error));
-      setRefusal(null);
+    setFieldErrors(parsed.success ? {} : fieldErrorsOf(parsed.error));
+    return parsed.data ?? null;
+  }
+
+  async function submit() {
+    setRefusal(null);
+    const command = held ?? newCommand();
+    if (command === null) {
       return;
     }
-    setFieldErrors({});
-    setRefusal(null);
     setBusy(true);
     try {
-      const result = await args.api.recordGateIn(parsed.data);
+      const result = await send(command, (sent) => args.api.recordGateIn(sent));
       if (!result.ok) {
         setRefusal(result.failure.message);
         return;
@@ -154,12 +163,27 @@ function useGateInSubmit(args: {
       ids.finish();
       args.clearForm();
       args.onRecorded();
+    } catch (error) {
+      setRefusal(notJudgedWords(error));
     } finally {
       setBusy(false);
     }
   }
 
-  return { fieldErrors, refusal, busy, submit };
+  return {
+    fieldErrors,
+    refusal,
+    busy,
+    isLocked: busy || held !== null,
+    offer,
+    /** The vehicle the held gate-in names. */
+    heldVehicleRef: held?.vehicleRef,
+    submit,
+    drop: () => {
+      dropOffer();
+      setRefusal(null);
+    },
+  };
 }
 
 function VehicleField(props: {
@@ -308,16 +332,65 @@ function ReceiptSection(props: {
   );
 }
 
-/** The photo control, a refusal if the send failed, and the footer with Gate in. */
-function PhotosAndSubmit(props: {
-  fields: ReturnType<typeof useGateInFields>;
-  uploadPhoto: GatePhotoUpload | undefined;
+/** What the last send left to say, and the footer with Gate in. */
+function SubmitSection(props: {
+  pendingUploads: number;
   submitState: ReturnType<typeof useGateInSubmit>;
 }) {
   const t = useMessages();
-  const { fields, submitState } = props;
+  const { submitState } = props;
   return (
     <>
+      {submitState.refusal ? <InlineAlert tone="error" title={submitState.refusal} /> : null}
+      <GateInFooter
+        busy={submitState.busy}
+        waitReason={props.pendingUploads > 0 ? t('gate.photos.uploading') : undefined}
+        onGateIn={() => void submitState.submit()}
+      />
+    </>
+  );
+}
+
+/** Everything the guard types, ticks and photographs. */
+function GateInFields(
+  props: Omit<GateInFormProps, 'api' | 'choices' | 'onRecorded'> & {
+    fields: ReturnType<typeof useGateInFields>;
+    defaultWeightUnit: string;
+    errors: Record<string, string>;
+  },
+) {
+  const { fields, errors } = props;
+  return (
+    <>
+      <ReceiptSection
+        fields={fields}
+        findGatePass={props.findGatePass}
+        error={errors.expectedReceiptIds}
+      />
+      <VehicleField
+        vehicleRef={fields.vehicleRef}
+        error={errors.vehicleRef}
+        onChange={fields.setVehicleRef}
+      />
+      <VisitDetailFields
+        details={fields.details}
+        weightUnits={props.weightUnits}
+        weightUnitsFailed={props.weightUnitsFailed}
+        defaultWeightUnit={props.defaultWeightUnit}
+        weightTolerance={props.weightTolerance}
+        errors={errors}
+        onChange={fields.setDetails}
+      >
+        <TextField
+          labelKey="gate.in.driver"
+          name="driverName"
+          value={fields.driverName}
+          required
+          error={errors.driverName}
+          onChange={fields.setDriverName}
+        />
+      </VisitDetailFields>
+      <SecurityChecklist ticked={fields.checks} onChange={fields.setChecks} />
       <VisitPhotos
         key={fields.visitPhotos.controlKey}
         photos={fields.photos}
@@ -325,30 +398,15 @@ function PhotosAndSubmit(props: {
         onChange={fields.visitPhotos.setPhotos}
         onPendingChange={fields.visitPhotos.setPendingUploads}
       />
-      {submitState.refusal ? <InlineAlert tone="error" title={submitState.refusal} /> : null}
-      <GateInFooter
-        busy={submitState.busy}
-        waitReason={fields.visitPhotos.pendingUploads > 0 ? t('gate.photos.uploading') : undefined}
-        onGateIn={() => void submitState.submit()}
-      />
     </>
   );
 }
 
 /** The New gate-in card: scan or pick receipts, type vehicle, driver and details, press Gate in. */
-export function GateInForm({
-  api,
-  choices,
-  findGatePass,
-  weightUnits,
-  weightUnitsFailed,
-  weightTolerance,
-  uploadPhoto,
-  onRecorded,
-}: GateInFormProps) {
+export function GateInForm({ api, choices, onRecorded, ...ports }: GateInFormProps) {
   const t = useMessages();
   const fields = useGateInFields(choices);
-  const defaultWeightUnit = weightUnits?.[0]?.value ?? '';
+  const defaultWeightUnit = ports.weightUnits?.[0]?.value ?? '';
   const submitState = useGateInSubmit({
     api,
     selected: fields.selected,
@@ -364,36 +422,22 @@ export function GateInForm({
 
   return (
     <SectionCard title={t('gate.in.title')}>
-      <ReceiptSection
-        fields={fields}
-        findGatePass={findGatePass}
-        error={submitState.fieldErrors.expectedReceiptIds}
+      <HeldCommandNotice
+        offer={submitState.offer}
+        subject={submitState.heldVehicleRef}
+        isBusy={submitState.busy}
+        onSendAgain={() => void submitState.submit()}
+        onDrop={submitState.drop}
       />
-      <VehicleField
-        vehicleRef={fields.vehicleRef}
-        error={submitState.fieldErrors.vehicleRef}
-        onChange={fields.setVehicleRef}
-      />
-      <VisitDetailFields
-        details={fields.details}
-        weightUnits={weightUnits}
-        weightUnitsFailed={weightUnitsFailed}
-        defaultWeightUnit={defaultWeightUnit}
-        weightTolerance={weightTolerance}
-        errors={submitState.fieldErrors}
-        onChange={fields.setDetails}
-      >
-        <TextField
-          labelKey="gate.in.driver"
-          name="driverName"
-          value={fields.driverName}
-          required
-          error={submitState.fieldErrors.driverName}
-          onChange={fields.setDriverName}
+      <LockedFields isLocked={submitState.isLocked}>
+        <GateInFields
+          {...ports}
+          fields={fields}
+          defaultWeightUnit={defaultWeightUnit}
+          errors={submitState.fieldErrors}
         />
-      </VisitDetailFields>
-      <SecurityChecklist ticked={fields.checks} onChange={fields.setChecks} />
-      <PhotosAndSubmit fields={fields} uploadPhoto={uploadPhoto} submitState={submitState} />
+      </LockedFields>
+      <SubmitSection pendingUploads={fields.visitPhotos.pendingUploads} submitState={submitState} />
     </SectionCard>
   );
 }
