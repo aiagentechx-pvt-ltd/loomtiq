@@ -14,7 +14,7 @@ export function ImportIssueList({
     return textOrDash(null);
   }
   return (
-    <ul>
+    <ul className="lq-plain-list">
       {issues.map((issue) => (
         <li key={`${issue.code}-${issue.field ?? ''}-${issue.value ?? ''}`}>
           {purchasingErrorText(issue, t)}

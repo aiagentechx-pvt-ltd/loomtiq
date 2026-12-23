@@ -10,6 +10,7 @@ import {
   LookupSelect,
   PlainDateField,
   Select,
+  Stack,
   TextField,
   useIntentCommandId,
   type SelectOption,
@@ -112,9 +113,11 @@ function HeaderFields(props: {
           props.onDraft({ ...props.draft, vehicleRef: vehicleRef === '' ? null : vehicleRef });
         }}
       />
-      <Button onClick={props.onDownload} disabled={props.draft.supplierId === ''}>
-        {t('purchasing.packingListUpload.downloadTemplate')}
-      </Button>
+      <div>
+        <Button onClick={props.onDownload} disabled={props.draft.supplierId === ''}>
+          {t('purchasing.packingListUpload.downloadTemplate')}
+        </Button>
+      </div>
     </>
   );
 }
@@ -287,36 +290,38 @@ export function PackingListUpload(props: PackingListUploadProps) {
         if (!upload.importBusy) props.onClose();
       }}
     >
-      {props.suppliersProblem}
-      <HeaderFields
-        draft={upload.draft}
-        suppliers={props.suppliers}
-        suppliersLoading={props.suppliersLoading}
-        fixedSupplierId={props.fixedSupplierId}
-        onDraft={upload.changeDraft}
-        disabled={upload.importBusy}
-        onDownload={() => {
-          void upload.downloadTemplate();
-        }}
-      />
-      <FileFields
-        draft={upload.draft}
-        file={upload.file}
-        onDraft={upload.changeDraft}
-        disabled={upload.importBusy}
-        onFile={upload.chooseFile}
-      />
-      <ReplaceStep upload={upload} api={importable ? props.replaceApi : undefined} />
-      <PreviewBody
-        preview={upload.preview}
-        failure={upload.failure}
-        file={upload.file}
-        mappingBusy={upload.mappingBusy}
-        onConfirmMapping={() => {
-          void upload.confirmMapping();
-        }}
-        onRetry={() => upload.changeDraft(upload.draft)}
-      />
+      <Stack gap="small">
+        {props.suppliersProblem}
+        <HeaderFields
+          draft={upload.draft}
+          suppliers={props.suppliers}
+          suppliersLoading={props.suppliersLoading}
+          fixedSupplierId={props.fixedSupplierId}
+          onDraft={upload.changeDraft}
+          disabled={upload.importBusy}
+          onDownload={() => {
+            void upload.downloadTemplate();
+          }}
+        />
+        <FileFields
+          draft={upload.draft}
+          file={upload.file}
+          onDraft={upload.changeDraft}
+          disabled={upload.importBusy}
+          onFile={upload.chooseFile}
+        />
+        <ReplaceStep upload={upload} api={importable ? props.replaceApi : undefined} />
+        <PreviewBody
+          preview={upload.preview}
+          failure={upload.failure}
+          file={upload.file}
+          mappingBusy={upload.mappingBusy}
+          onConfirmMapping={() => {
+            void upload.confirmMapping();
+          }}
+          onRetry={() => upload.changeDraft(upload.draft)}
+        />
+      </Stack>
     </FormDialog>
   );
 }

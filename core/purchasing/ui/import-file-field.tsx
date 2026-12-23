@@ -37,16 +37,18 @@ export function ImportFileField({ labelKey, file, disabled, onFile }: ImportFile
         accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
         onChange={chooseFile}
       />
-      <Button
-        disabled={disabled}
-        aria-describedby={`${labelId} ${chosenId}`}
-        onClick={() => inputRef.current?.click()}
-      >
-        {t('purchasing.packingListUpload.chooseFile')}
-      </Button>{' '}
-      <span id={chosenId} role="status">
-        {file?.name}
-      </span>
+      <div className="lq-actions">
+        <Button
+          disabled={disabled}
+          aria-describedby={`${labelId} ${chosenId}`}
+          onClick={() => inputRef.current?.click()}
+        >
+          {t('purchasing.packingListUpload.chooseFile')}
+        </Button>
+        <span id={chosenId} role="status">
+          {file?.name}
+        </span>
+      </div>
     </div>
   );
 }
