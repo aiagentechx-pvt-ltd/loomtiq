@@ -33,10 +33,11 @@ export interface DispatchRegisterProps extends Omit<DispatchTableProps, 'rows'> 
 const toolbarStyle: CSSProperties = {
   display: 'flex',
   flexWrap: 'wrap',
-  alignItems: 'center',
-  justifyContent: 'space-between',
   gap: 16,
 };
+
+/** The strip takes the room left over: at its own width it would clip the last tab's focus ring. */
+const tabsStyle: CSSProperties = { flex: '1 1 auto' };
 
 /** The tabs and search above the table of dispatches, and its loading, failed and empty words. */
 export function DispatchRegister({
@@ -56,16 +57,18 @@ export function DispatchRegister({
       label={t('shipping.title')}
       toolbar={
         <div style={toolbarStyle}>
-          <Tabs
-            aria-label={t('shipping.tab.label')}
-            active={tabKey}
-            onChange={(key) => {
-              if (isDispatchTabKey(key)) {
-                onTabChange(key);
-              }
-            }}
-            items={dispatchTabs.map((entry) => ({ key: entry.key, label: t(entry.labelKey) }))}
-          />
+          <div style={tabsStyle}>
+            <Tabs
+              aria-label={t('shipping.tab.label')}
+              active={tabKey}
+              onChange={(key) => {
+                if (isDispatchTabKey(key)) {
+                  onTabChange(key);
+                }
+              }}
+              items={dispatchTabs.map((entry) => ({ key: entry.key, label: t(entry.labelKey) }))}
+            />
+          </div>
           {/* FilterBar grows to fill a row; the wrapper keeps it at the end. */}
           <div>
             <FilterBar
