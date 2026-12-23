@@ -32,6 +32,7 @@ import {
 import { DecisionRefusal } from './decision-refusal';
 import { auditedDecision, heldStock, type HeldStock } from './disposition-support';
 import type { QualityPorts } from './ports';
+import { refuseReleaseOfSharedStock } from './shared-stock';
 import { refuseUncoveredStock } from './uncovered-stock';
 
 const DECIDABLE_STATES = ['ready', 'awaiting_decision'];
@@ -204,8 +205,11 @@ async function postStock(
   return movementResultSchema.parse(result).movementId;
 }
 
-/** Marks the request decided, then refuses the decision if it left stock on hold nobody asks about. */
-async function markDecidedAndRefuseUncovered(
+/**
+ * Marks the request decided, then refuses the decision if it released stock another request still
+ * holds, or left stock on hold nobody asks about.
+ */
+async function markDecidedAndCheckStock(
   { tx, stamp }: CommandSession<DecideDispositionInput>,
   { branchId, ports }: DecideDispositionFactoryInput,
   { request, planned }: { request: RequestToDecide; planned: readonly PlannedStock[] },
@@ -213,6 +217,10 @@ async function markDecidedAndRefuseUncovered(
   if (!(await markRequestDecided(tx, request, { ...stamp, version: request.version + 1 }))) {
     throw conflict();
   }
+  const releasedKeyIds = planned
+    .filter((line) => line.action === 'release')
+    .map((line) => line.stockKeyId);
+  await refuseReleaseOfSharedStock(tx, request, releasedKeyIds);
   await refuseUncoveredStock(tx, ports, { branchId, moved: planned, field: 'requestId' });
 }
 
@@ -253,7 +261,7 @@ export function decideDispositionCommand(
         branchId: factory.branchId,
         lines: planned.map(dispositionLineOf),
       });
-      await markDecidedAndRefuseUncovered(session, factory, { request, planned });
+      await markDecidedAndCheckStock(session, factory, { request, planned });
       return {
         result: {
           commandId: input.commandId,
