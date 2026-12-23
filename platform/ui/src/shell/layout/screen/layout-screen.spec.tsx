@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { en } from '../../../i18n/en';
 import { installViewport } from '../../../test/viewport';
 import { ShellFrame } from '../../shell-frame';
@@ -35,10 +35,12 @@ function setup() {
   };
 }
 
-// The first render of the kit is slow. Pay for it as the file loads, so neither a test's
-// timeout nor a hook's carries it.
-setup();
-cleanup();
+// The first render of the kit is slow. Pay for it here, under the hook's timeout, so no test's own
+// timeout carries it.
+beforeAll(() => {
+  setup();
+  cleanup();
+});
 
 // Reduced motion lets antd remove a closed toast at once, which jsdom could not animate.
 const originalMatchMedia = window.matchMedia;
@@ -61,14 +63,12 @@ afterEach(() => {
 
 const toastOf = async (text: string) =>
   (await screen.findByText(text)).closest('[role="status"]') as HTMLElement;
+const undoButton = () => screen.queryByRole('button', { name: en['shell.layout.undo'] });
+const saveButton = () => screen.getByRole('button', { name: en['shell.layout.save'] });
+const resetButton = () => screen.getByRole('button', { name: en['shell.layout.reset'] });
 
-// Naming a control by role reads the style of every candidate on this large page, which is a third of
-// a test's time. The first test finds each control by role; these find it by its label text.
-const buttonOf = (label: string) => screen.queryByText(label)?.closest('button') ?? null;
-const undoButton = () => buttonOf(en['shell.layout.undo']);
-const saveButton = () => buttonOf(en['shell.layout.save']) as HTMLElement;
-const resetButton = () => buttonOf(en['shell.layout.reset']) as HTMLElement;
-
+// Naming the group by role reads the style of every candidate on this large page, which is slow. The
+// first test finds the group by role; this finds its radio by label.
 const pickDensity = (user: ReturnType<typeof userEvent.setup>, option: string) =>
   user.click(
     screen
@@ -83,8 +83,8 @@ describe('LayoutScreen', () => {
   it('renders the title and its actions, with Save disabled until something changes', () => {
     setup();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(en['shell.layout.title']);
-    expect(screen.getByRole('button', { name: en['shell.layout.save'] })).toBeDisabled();
-    expect(screen.getByRole('button', { name: en['shell.layout.reset'] })).toBeEnabled();
+    expect(saveButton()).toBeDisabled();
+    expect(resetButton()).toBeEnabled();
     expect(
       screen.getByRole('radiogroup', { name: new RegExp(`${en['shell.layout.group.density']}$`) }),
     ).toBeInTheDocument();
@@ -150,8 +150,9 @@ describe('LayoutScreen', () => {
   });
 
   it('resets, announces it, and undoes the reset', async () => {
-    const { user, config, api } = setup();
-    act(() => api().update({ density: 'comfortable' }));
+    const { user, config } = setup();
+    await comfortable(user);
+    await user.click(saveButton());
     await user.click(resetButton());
     expect(config()?.density).toBe('compact');
     const toast = await toastOf(en['shell.layout.resetDone']);
