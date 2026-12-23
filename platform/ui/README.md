@@ -46,6 +46,20 @@ After a deploy the hashed files of the old version are gone. A tab opened before
 - Use it only for loads that happen when a person moves to another screen. Pages that hold edits already stop that move with `useBlocker`.
 - Never use it for a dialog or panel that opens over a page. A reload there discards the page underneath.
 
+## Accessibility check of the stories
+
+The unit tests run axe on every story of the kit, in light and dark. There is one `src/stories/axe/<Name>.axe.spec.ts` per stories file, so Vitest spreads them over its workers. `stories-axe-baseline.json` lists the rules a story breaks today; it may only shrink.
+
+- **What it sees:** structure, names, roles and ARIA of a story at the width it asks for (1440 px when it names none), after its first second. jsdom draws nothing, so colour contrast and visible focus are not checked; nor is what appears only after a click. Use the accessibility panel of `pnpm storybook` for those.
+- **Left out:** the axe rule `region`. A component on its own has no page landmarks around it, so it fails for more than half of the stories.
+
+| Failure                        | Fix                                                                   |
+| ------------------------------ | --------------------------------------------------------------------- |
+| "breaks the axe rule …"        | Fix the component or the story. Do not add it to the baseline         |
+| "no longer breaks …"           | The problem is gone. Remove the rule from `stories-axe-baseline.json` |
+| "is not a story"               | The story was renamed or deleted. Remove its entry from the baseline  |
+| A stories file has no axe spec | Copy an existing `<Name>.axe.spec.ts` and change the name in it       |
+
 ## Commands
 
 ```bash
