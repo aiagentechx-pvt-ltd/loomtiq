@@ -36,6 +36,7 @@ describe('stock on hold that no request covers', () => {
     await createSeries(clerk(), branchOf(home(), 0).companyId);
     status.calls.length = 0;
     status.checkedKeys.length = 0;
+    status.shortCheckedKeys.length = 0;
     status.behaviour.uncovered = [];
     status.behaviour.short = [];
   });
@@ -193,7 +194,7 @@ describe('stock on hold that no request covers', () => {
 
     await decideWith(status, decisionBody(released));
 
-    expect(status.checkedKeys).toEqual([
+    expect(status.shortCheckedKeys).toEqual([
       { stockKeyId: sharedKeyId, moved: [LOT_QUANTITY], waiting: [] },
     ]);
   });

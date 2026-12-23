@@ -215,6 +215,7 @@ export function fakeStatusPort() {
     short: readonly MismatchedStockKey[];
   } = { refuse: false, uncovered: [], short: [] };
   const checkedKeys: MovedStockKey[] = [];
+  const shortCheckedKeys: MovedStockKey[] = [];
   const inner: CommandDefinition<ChangeStatusCommand, MovementResult> = {
     module: 'inventory',
     name: 'change_status',
@@ -253,13 +254,16 @@ export function fakeStatusPort() {
     return behaviour.uncovered;
   };
   /** Only the short keys the caller asks about, as inventory answers. */
-  const findShortStock: QualityPorts['findShortStock'] = async (_tx, _branchId, movedKeys) =>
-    behaviour.short.filter((key) =>
+  const findShortStock: QualityPorts['findShortStock'] = async (_tx, _branchId, movedKeys) => {
+    shortCheckedKeys.push(...movedKeys);
+    return behaviour.short.filter((key) =>
       movedKeys.some(({ stockKeyId }) => stockKeyId === key.stockKeyId),
     );
+  };
   return {
     calls,
     checkedKeys,
+    shortCheckedKeys,
     behaviour,
     changeStockStatus,
     findUncoveredStock,
